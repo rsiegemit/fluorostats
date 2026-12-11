@@ -88,15 +88,14 @@
 /* sizes right-aligned in one column, whatever the row holds */
 .meta {
   flex: none;
-  min-width: 56px;
+  min-width: var(--thumb-sm); /* a size column as wide as a rail picture: "1.2 GB" fits */
   color: var(--ink-2);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-/* a row's action: shown on the current row (never hover-only, never one icon repeated down the
-   list); on every row it is in the right-click menu, and Shift+Enter runs it */
-/* a row's action shows at the cursor row and under the pointer, never repeated down the list */
+/* a row's action: shown on the current row, and under the pointer (never one icon repeated down
+   the list); on every row it is in the right-click menu, and Shift+Enter runs it */
 .actionAway {
   visibility: hidden;
 }

@@ -6,7 +6,7 @@ import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { metricInfo, metricValue } from "@/lib/metrics";
 import { fitRows, fitVerdict, fitVerdictHelp, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
-import { ProfileChart } from "./ProfileChart";
+import { PROFILE_H, ProfileChart } from "./ProfileChart";
 import { dashFor, fileNamed, groupOrder, PROFILE_AXES, profileSeries, type ProfileMeasure, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import t from "./ContrastsTable.module.css";
@@ -63,7 +63,7 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
       </p>
       <div className={s.chartCard}>
         {source.isPending ? (
-          <Skeleton height={300} />
+          <Skeleton height={PROFILE_H} />
         ) : source.isError ? (
           <p>{source.error.message}</p>
         ) : (

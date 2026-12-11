@@ -8,6 +8,9 @@ import { ProfileChart, type XAxis } from "./ProfileChart";
 import { fileNamed, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 
+/** The room (px) the objects' chart holds while its table loads. */
+const OBJECTS_SKELETON_H = 200;
+
 /** Every counted object's measures (diameter; shape and direction when the run measured them), per condition. */
 export function ObjectsSection({ run, tool, spec, order, control }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null }) {
   const file = spec.objects ? fileNamed(run.files, spec.objects) : null;
@@ -19,7 +22,7 @@ export function ObjectsSection({ run, tool, spec, order, control }: { run: Run; 
         Objects
       </h2>
       {table.isPending ? (
-        <Skeleton height={200} />
+        <Skeleton height={OBJECTS_SKELETON_H} />
       ) : table.isError ? (
         <p>{table.error.message}</p>
       ) : (

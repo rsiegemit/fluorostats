@@ -16,10 +16,13 @@ export function tableData(table: Table, keep: (row: Table["rows"][number]) => bo
   return { columns: table.columns, rows: table.rows.filter(keep).map((r) => cols.map((c) => formatCell(r[c.index], c))) };
 }
 
+/** The room (px) a table holds while it loads: a few rows. */
+const TABLE_SKELETON_H = 120;
+
 /** A table a section reads, with its loading and error states. */
 export function WithTable({ file, children }: { file: RunFile; children: (t: Table) => ReactNode }) {
   const table = useTable(file.path);
-  if (table.isPending) return <Skeleton height={120} />;
+  if (table.isPending) return <Skeleton height={TABLE_SKELETON_H} />;
   if (table.isError)
     return (
       <Notice tone="error" title={`${file.name} could not be read`}>
