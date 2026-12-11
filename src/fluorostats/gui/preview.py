@@ -595,6 +595,24 @@ class ViabilityIn(Reading):
     attenuation_correction: str | None = None
 
 
+# Live/Dead readouts that compare a stack's 3D segmentation with its 2D shortcuts: on a
+# single plane they only repeat the 2D readouts (a projection "overstating" by 1.00x).
+VIABILITY_3D = frozenset(
+    {
+        "live_frac_mip",
+        "live_frac_3d",
+        "overestimate_mip",
+        "live_frac_midplane",
+        "live_frac_brightest",
+        "viability_3d",
+        "viability_mip",
+        "viability_midplane",
+        "viability_brightest",
+        "viability_mean_slices",
+    }
+)
+
+
 def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> np.ndarray:
     """Live (1) and dead (2) signal of the projections `analyse_stack` measures
     coverage on (attenuation-corrected first when asked), repeated down the stack for
@@ -638,6 +656,8 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
     t0 = time.perf_counter()
     notes = list(st.warnings)
     row = _run(viability_batch.analyse_stack, st.path, cfg, notes=notes)
+    if st.data.shape[1] == 1:  # one plane: 3D, projected and per-slice readouts repeat the 2D ones
+        row = {k: v for k, v in row.items() if k not in VIABILITY_3D}
     found = _run(_viability_found, st.data, st.meta, cfg)
     vs = tuple(float(v) for v in st.meta["voxel_size_um"])
     key = request.app.state.previews.put(Result(found, (vs[0], vs[1], vs[2]), 1))
