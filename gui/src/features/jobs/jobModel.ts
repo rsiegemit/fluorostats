@@ -245,6 +245,13 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
     return `A file the run needs was moved, renamed or is on a drive that is not connected. ${side ? "Check the files where you set it up" : "Check the paths in Experiment"} and run again.`;
   }
   if (/memory/i.test(error)) return "The computer ran out of memory. Close other programs, or run fewer stacks at a time.";
+  if (job.kind === "validate") {
+    // `validate_batch`'s refusals when no image found its truth
+    if (/no label image in .* (could be paired with|has) a ground truth/i.test(error)) {
+      return "No saved label image matched a ground truth in the folder chosen. Score again and choose the folder that holds the true label images: the data folder the run read, or a folder beside it.";
+    }
+    return "The last lines of the log below usually name the image or folder at fault. Score again from the run and choose another ground-truth folder.";
+  }
   return side
     ? "The last lines of the log below usually name the column or setting at fault. Change it where you set it up and run again."
     : "The last lines of the log below usually name the file or setting at fault. Fix it in Experiment and run again.";

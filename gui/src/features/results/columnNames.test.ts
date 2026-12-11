@@ -166,6 +166,10 @@ describe("a folder run's tables in the board's words (r8 N5)", () => {
     expect(voxelSourceText("z:default,y:file,x:file")).toBe("z: none in the file (1 µm assumed); y/x: from the file");
     expect(cellText("z:user,y:file,x:file", col("voxel_size_source", "text"), "quant3d")).toBe("z: given by you; y/x: from the file");
     expect(cellText("first_slice", col("surface_mode", "text"), "depth")).toBe("First slice");
+    // how a score paired each image with its truth
+    expect(cellText("stem", col("paired_by", "text"), null)).toBe("By the shared part of their names");
+    expect(cellText("position", col("paired_by", "text"), null)).toBe("By order in the folder");
+    expect(cellText("name", col("paired_by", "text"), null)).toBe("By name");
     const labels = fileLabels(TEST_CATALOG);
     expect(fileLabel("per_condition.csv", labels)).toBe("Per condition");
     expect(fileLabel("plots/pvalues.csv", labels)).toBe("Comparisons");

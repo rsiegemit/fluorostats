@@ -58,7 +58,8 @@ describe("the Analyze panel's methods", () => {
     const after = methods(a, values, { ...ctx, blank: null, result: { kind: "depth", out } });
     expect(after).toContain("integrated over 0–100 µm and full depth");
     expect(after).toContain("fits with R² below 0.8 were rejected");
-    expect(after).toContain("was treated as right-censored (λ beyond the depths sampled, not missing)");
+    // a preview of one stack knows of no censored λ: the run's Methods says how many were, never the preview
+    expect(after).not.toContain("right-censored");
   });
 
   it("describes quant3d steps in the form's words, the skeleton only when measured", () => {

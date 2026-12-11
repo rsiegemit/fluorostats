@@ -99,6 +99,18 @@ export function trendOrder(groups: readonly string[], control: string | null): s
     .map(({ g }) => g);
 }
 
+/**
+ * Why a group starts the order (`trendOrder`) when it alone has no number in its name and no control was chosen: the
+ * dialog says so, so the base is never put first silently. Null otherwise.
+ */
+export function baseFirstNote(values: SettingValues, control: string | null): string | null {
+  const order = typeof values.order === "string" ? splitItems(values.order) : [];
+  if (control !== null || order.length < SERIES_MIN) return null;
+  const numbers = seriesQuantities(order);
+  if (numbers[0] !== null || numbers.slice(1).some((q) => q === null)) return null;
+  return `“${order[0]}” has no number in its name, so the order starts with it, as the base the numbered groups build on. Move it if it is not.`;
+}
+
 /** The fewest conditions an ordered series has (two are a comparison, not a trend). */
 const SERIES_MIN = 3;
 
@@ -398,6 +410,14 @@ export const leavesExtraOut = (values: SettingValues): boolean => Object.values(
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
 
+/** What a trend run is, wherever its kind is named (the table action's words). */
+const TREND_KIND = "Trend across groups";
+
+/** A side run's kind in words: a Compare groups run of the trend alone (its record's `analyses`) is a trend; any other by `label`, the catalog's title. */
+export function sideRunKind(kind: string, config: Record<string, unknown> | null | undefined, label: (kind: string) => string): string {
+  return kind === "stats" && trendOnly(config ?? {}) ? TREND_KIND : label(kind);
+}
+
 /** A command's dialog heading: a Compare groups set to the trend alone is titled as the action it runs ("Test a trend"), not as Compare groups. */
 export function commandHeading(cmd: Pick<Command, "id" | "title" | "summary">, values: SettingValues): { title: string; summary: string } {
   if (cmd.id === "stats" && trendOnly(values)) {
@@ -428,6 +448,8 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
 export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}, inputName?: string, files: FileLabels = {}): string {
   const what = inputName ?? fileLabel(basename(input), files);
   if (cmd.id === "validate") return `${SCORED}: ${what}`;
+  const ranked = cmd.id === "agreement" && Array.isArray(values.also) ? values.also.length : 0;
+  if (ranked > 0 && typeof values.method_b === "string") return `Methods ranked against ${labels[values.method_b] ?? metricInfo(values.method_b).label} (${ranked + 1} methods)`;
   const head = cmd.id === "stats" && trendOnly(values) ? "Trend" : variant ? `${cmd.title} (${variant.label})` : cmd.title;
   return `${head}: ${question(cmd, values, labels) ?? what}`;
 }

@@ -40,7 +40,10 @@ test.describe("a 2D run that saved its objects as label images", () => {
     expect(body).toMatchObject({ kind: "validate", input_file: outputDir, params: { batch: true, truth: path.join(dataRoot(), "cells2d truth") } });
     await expect(page.getByRole("region", { name: "Run" }).locator("header")).toHaveAttribute("data-status", "succeeded", { timeout: JOB_TIMEOUT });
 
-    await expect(summary(page).getByText(/^F1 \d\.\d+ \(95% CI .+\) over 6 images at an overlap of 0\.5; Dice /)).toBeVisible();
+    // a folder scored in several conditions leads with each condition's F1, in order, and says the pooled F1 after it
+    await expect(summary(page).getByText(/^F1 by condition, in order, at an overlap of 0\.5: Long \d\.\d+ and Round \d\.\d+\./)).toBeVisible();
+    await expect(summary(page).getByText(/^Over every image together: F1 \d\.\d+ \(95% CI .+\) over 6 images at an overlap of 0\.5; Dice /)).toBeVisible();
+    await expect(summary(page).getByRole("figure").filter({ hasText: "F1 by condition" }).locator("svg[role='img']")).toHaveAttribute("aria-label", /^F1 by condition\. Long: .*; Round: /);
     const means = summary(page).getByRole("figure").filter({ hasText: "Mean scores, with 95% intervals" });
     await expect(means.locator("svg[role='img']")).toHaveAttribute("aria-label", /F1 \(objects found\), All images: .*F1 \(objects found\), Long: .*F1 \(objects found\), Round: /);
     await expect(summary(page).getByRole("figure").filter({ hasText: "Average precision by overlap" })).toBeVisible();

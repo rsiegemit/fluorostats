@@ -24,6 +24,11 @@ describe("run names", () => {
     expect(runTitle(job({ label: "Bright regions in a material, 2026-12-08" }), t)).toBe(t);
     expect(runTitle(job({ label: "domains" }), t)).toBe(t);
     expect(runTitle(job({ label: "My gels" }), t)).toBe("My gels");
+    // a run named only by its analysis (and a number to tell it apart) is named by its dataset too
+    expect(runTitle(job({ label: "Bright regions 3", source: "/d/Lab 19.11.2026" }), t)).toBe("Lab — bright regions 3");
+    expect(runTitle(job({ label: "Bright regions in a material", source: "/d/Lab" }), t)).toBe("Lab — bright regions");
+    expect(runTitle(job({ label: "Bright regions 3" }), t)).toBe("Bright regions 3");
+    expect(runTitle(job({ label: "Bright regions of gel 3", source: "/d/Lab" }), t)).toBe("Bright regions of gel 3");
     expect(runTitle({ kind: "power", label: "", source: "/d/x.csv", parent: null }, "Plan sample size")).toBe("Plan sample size");
   });
 
