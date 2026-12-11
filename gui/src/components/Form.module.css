@@ -44,6 +44,13 @@
   line-height: var(--leading-md);
   overflow-wrap: break-word;
 }
+/* where a value came from, under its label: quiet, never a warning */
+.note {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
 /* a label of two lines keeps a little air above and below it */
 .inline .labelBox {
   padding-block: var(--space-1);
