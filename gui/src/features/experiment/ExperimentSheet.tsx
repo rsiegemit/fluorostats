@@ -41,12 +41,16 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
 }
 
 
-/** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." */
-export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0, unreadable = 0, unfit = 0): string {
-  const counted = stacksSentence(
-    draft.conditions.flatMap((c) => c.stacks),
+/** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." Files named like
+    blanks that Run asks about (`blankNamed`) are counted apart: "9 stacks and 3 files named like blanks". */
+export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0, unreadable = 0, unfit = 0, blankNamed: readonly string[] = []): string {
+  const asked = new Set(blankNamed);
+  const all = draft.conditions.flatMap((c) => c.stacks);
+  const named = new Set(all.filter((st) => asked.has(st.path)).map((st) => st.path)).size;
+  const counted = `${stacksSentence(
+    all.filter((st) => !asked.has(st.path)),
     uses,
-  );
+  )}${named ? ` and ${named === 1 ? "a file named like a blank" : `${named} files named like blanks`}` : ""}`;
   // the files gone are said at once, so the count is not read as what the run will read
   const stacks = missing ? `${counted} (${missing} missing)` : counted;
   // files that cannot be read are never counted as stacks (`draft` is without them): said beside the count; `unfit` of
@@ -71,7 +75,7 @@ const unfitCount = (ex: Experiment) => ex.draft.conditions.reduce((n, c) => n + 
 
 const subtitleOf = (ex: Experiment) =>
   ex.sheetKind && ex.showSheet
-    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex))
+    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
     : null;
 
 interface SheetHeaderProps {
