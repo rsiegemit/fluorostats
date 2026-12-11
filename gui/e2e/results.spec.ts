@@ -248,7 +248,12 @@ test.describe("a finished domains run", () => {
       await expect(page).toHaveURL(new RegExp(`job=${jobId}&tool=`));
     };
     await choose("compare conditions");
-    await expect(tabPanel(page).getByRole("region", { name: "Compare conditions" })).toBeVisible();
+    const compare = tabPanel(page).getByRole("region", { name: "Compare conditions" });
+    await expect(compare).toBeVisible();
+    // on the board's strongest measure: the first of its results list ("Strongest first")
+    const on = await tabPanel(page).getByRole("button", { name: /^Compare conditions on /, pressed: true }).getAttribute("aria-label");
+    const strongest = page.getByRole("navigation", { name: "Results" }).getByRole("listitem").first();
+    await expect(strongest).toContainText(on!.replace(/^Compare conditions on /, ""));
     await choose("plan sample size");
     await expect(tabPanel(page).getByRole("region", { name: "Plan sample size" })).toBeVisible();
     await choose("make a figure");
