@@ -40,12 +40,12 @@ def test_quant3d_densities_are_the_library_densities(tmp_path):
     added = report.DENSITY_METRICS["3d"]
     assert list(df.columns) == list(base.columns) + added  # appended last
     pd.testing.assert_frame_equal(df[base.columns], base)
-    arr, meta = iq_io.load_volume(tmp_path / "in" / "GelMA" / "s0.tif")
+    arr, meta = iq_io.load_volume(tmp_path / "in" / "Glass" / "s0.tif")
     metrics, _, mask = cli_measure.measure_loaded_volume(
         arr, meta, ch_override=None, no_skeleton=False, prune=False, min_branch_length=5.0, **SEG3D
     )
     ref = metrics_3d.normalise_skeleton_metrics(metrics, mask.shape, meta["voxel_size_um"])
-    row = df[(df["condition"] == "GelMA") & (df["file"] == "s0.tif")].iloc[0]
+    row = df[(df["condition"] == "Glass") & (df["file"] == "s0.tif")].iloc[0]
     for c in added:
         assert row[c] == pytest.approx(ref[c], rel=1e-12)
     summary = pd.read_csv(dens / "per_condition.csv")
@@ -67,14 +67,14 @@ def test_quant3d_densities_are_nan_without_a_skeleton(tmp_path):
 def test_quant_tile_grid_and_reducer_are_the_library_tiling(tmp_path, cmd, maker, seg):
     out = _quant(tmp_path, cmd, maker, "--tile-grid", "3,4", "--tile-reducer", "median")
     df = pd.read_csv(out / "per_file.csv")
-    path = tmp_path / "in" / "Hybrid" / "s1.tif"
+    path = tmp_path / "in" / "Hollow" / "s1.tif"
     load = iq_io.load_image if cmd == "quant2d" else iq_io.load_volume
     arr, meta = load(path)
     if cmd == "quant2d":  # quant2d crops the borders first (--auto-crop, its default)
         arr, _ = preprocess.auto_crop(arr)
     _, mask = cli_measure.segment_with_options(arr[0], **seg)  # the one channel
     ref = spatial.coverage_heterogeneity(mask, (3, 4), "median")
-    row = df[(df["condition"] == "Hybrid") & (df["file"] == "s1.tif")].iloc[0]
+    row = df[(df["condition"] == "Hollow") & (df["file"] == "s1.tif")].iloc[0]
     for k, v in ref.items():
         assert row[k] == pytest.approx(v, rel=1e-12, nan_ok=True)
     cfg = json.loads((out / "run_config.json").read_text())
@@ -123,8 +123,8 @@ def test_quant3d_measures_blank_named_files_and_refuses_2d_images_with_a_reason(
     make_dataset(tmp_path / "in", blob_3d)
     # a no-dye stack: dim camera noise (one value everywhere would have no contrast to measure)
     blank = np.random.default_rng(0).integers(25, 35, (8, 48, 48)).astype(np.uint16)
-    tifffile.imwrite(tmp_path / "in" / "GelMA" / "blank.tif", blank)
-    tifffile.imwrite(tmp_path / "in" / "Hybrid" / "flat.tif", blob_2d(7))
+    tifffile.imwrite(tmp_path / "in" / "Glass" / "blank.tif", blank)
+    tifffile.imwrite(tmp_path / "in" / "Hollow" / "flat.tif", blob_2d(7))
     out = tmp_path / "out"
     args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(out), "--workers", "1"]
     r = CliRunner().invoke(cli, [*args, "--no-plots", "--no-overlays"])
@@ -141,7 +141,7 @@ def test_quant3d_measures_blank_named_files_and_refuses_2d_images_with_a_reason(
 @pytest.mark.parametrize("cmd, maker", [("quant3d", blob_3d), ("quant2d", blob_2d)])
 def test_leave_out_leaves_the_named_files_out_and_records_them(tmp_path, cmd, maker):
     make_dataset(tmp_path / "in", maker)
-    blank = tmp_path / "in" / "GelMA" / "blank.tif"
+    blank = tmp_path / "in" / "Glass" / "blank.tif"
     tifffile.imwrite(blank, maker(9))
     out = _quant(tmp_path, cmd, maker, "--leave-out", str(blank))
     df = pd.read_csv(out / "per_file.csv")
@@ -163,7 +163,7 @@ def test_a_one_slice_volume_is_refused_by_the_3d_measures():
 @pytest.mark.parametrize("cmd, maker", [("quant3d", blob_3d), ("quant2d", blob_2d)])
 def test_a_label_image_beside_its_image_is_left_out_and_recorded(tmp_path, cmd, maker):
     make_dataset(tmp_path / "in", maker)
-    mask = tmp_path / "in" / "GelMA" / "s0_mask.tif"
+    mask = tmp_path / "in" / "Glass" / "s0_mask.tif"
     tifffile.imwrite(mask, (maker(0) > 0).astype(np.uint8))
     out = _quant(tmp_path, cmd, maker)
     record = json.loads((out / "run_config.json").read_text())

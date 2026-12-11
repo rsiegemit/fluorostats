@@ -33,6 +33,7 @@ import click
 from pydantic import BaseModel
 
 from .. import parallel
+from ..gui_defaults import APP_NAME
 from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_skipped, record_windows_fitted
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 
@@ -51,7 +52,7 @@ KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
 # problem with the data or settings, which the CLI states on an "Error:" line)
 TRACEBACK_LINE = "Traceback (most recent call last):"
 INTERNAL_ERROR = (
-    "FluoroStats stopped on an error of its own, not one in your data or settings. "
+    f"{APP_NAME} stopped on an error of its own, not one in your data or settings. "
     "Run it again; if it fails again, report it with the log"
 )
 # matplotlib's notice when it indexes the system's fonts (once per cache folder): about

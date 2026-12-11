@@ -251,7 +251,7 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
   );
 }
 
-/** The conditions a run had no blank for, when others had one: ", except in Hybrid, which had no blank stack and was not background-subtracted". */
+/** The conditions a run had no blank for, when others had one: ", except in Hollow, which had no blank stack and was not background-subtracted". */
 const blankExcept = (r: RecordView) =>
   r.unblanked.length ? `, except in ${list(r.unblanked)}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
 

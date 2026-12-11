@@ -15,6 +15,7 @@ import s from "./FolderPicker.module.css";
 import { READABLE_FOLDERS } from "@/lib/copy";
 import { APP_NAME } from "@/lib/appName";
 import { RUN_RECORD } from "@/lib/analyses";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 export type PickerMode = Mode;
 
@@ -207,7 +208,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
     return (
       <div className={s.skeletons}>
         {[80, 64, 72, 58].map((w) => (
-          <Skeleton key={w} width={`${w}%`} height={14} />
+          <Skeleton key={w} width={`${w}%`} height={PLACEHOLDER.line} />
         ))}
       </div>
     );

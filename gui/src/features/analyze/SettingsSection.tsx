@@ -30,7 +30,7 @@ export function SettingsSection({ analysis, values, onChange, stackPath, blank, 
   return (
     // named apart from the app's Settings in the top bar
     <Section title="Settings" name="Analysis settings">
-      {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={analysis.id === "depth"} />}
+      {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={!!analysis.blank_is_dye} />}
       <SettingsForm params={withRunOnly(analysis)} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} />
       <RunOnlyNote analysis={analysis} values={values} />
     </Section>

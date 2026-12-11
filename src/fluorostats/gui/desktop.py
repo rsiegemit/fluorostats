@@ -30,14 +30,13 @@ from typing import TYPE_CHECKING, TextIO
 
 from .app import create_app
 from .jobs import FINAL, JobManager
-from ..gui_defaults import CACHE_ENV, DATA_DIR_ENV
+from ..gui_defaults import APP_NAME, CACHE_ENV, DATA_DIR_ENV
 from .settings import LOOPBACK, GuiSettings
 
 if TYPE_CHECKING:
     import uvicorn
     from fastapi import FastAPI
 
-APP_NAME = "FluoroStats"
 STOP_LINE = "stop"
 # (CACHE_ENV and DATA_DIR_ENV: gui_defaults, which the engine reads before this package)
 # Connections the listening socket queues before the server accepts them: the window

@@ -205,7 +205,7 @@ describe("Welch's t-test as the difference of the means", () => {
   });
 });
 
-describe("a test chosen after the run (r8 huvec N7)", () => {
+describe("a test chosen after the run (r8 cells N7)", () => {
   it("is never called a finding: its q is its p, and it is said to be a lead", () => {
     const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "" };
     const text = testsVerdict([one], [], true);

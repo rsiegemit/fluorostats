@@ -171,7 +171,7 @@ def test_domains_workers_raise_the_error_one_process_raises_with_figures(tmp_pat
 @pytest.mark.parametrize("cmd, maker", [("quant2d", blob_2d), ("quant3d", blob_3d)])
 def test_quant_workers_write_identical_tables_and_keep_failures(tmp_path, cmd, maker):
     make_dataset(tmp_path / "in", maker)
-    (tmp_path / "in" / "GelMA" / "s1.tif").write_bytes(b"not an image")  # fails to load
+    (tmp_path / "in" / "Glass" / "s1.tif").write_bytes(b"not an image")  # fails to load
     base = [cmd, "--input", str(tmp_path / "in"), "--no-plots", "--no-overlays"]
     outs = {}
     for workers in ("1", "2"):

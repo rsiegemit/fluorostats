@@ -23,6 +23,12 @@
    "failures": "Stacks not measured",
    "objects": "Per object"
   },
+  "blank_is_dye": false,
+  "several_blanks": false,
+  "extras_unmeasured": true,
+  "stack_figures": false,
+  "fits_field_scale": false,
+  "checks_live_dead": false,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -232,6 +238,12 @@
    "failures": "Stacks not measured",
    "objects": "Per object"
   },
+  "blank_is_dye": false,
+  "several_blanks": false,
+  "extras_unmeasured": true,
+  "stack_figures": false,
+  "fits_field_scale": false,
+  "checks_live_dead": false,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -429,6 +441,12 @@
    "stack_depth_profiles": "Depth profile per stack",
    "depth_profiles": "Depth profile per condition"
   },
+  "blank_is_dye": false,
+  "several_blanks": false,
+  "extras_unmeasured": false,
+  "stack_figures": false,
+  "fits_field_scale": false,
+  "checks_live_dead": true,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -568,6 +586,12 @@
    "omnibus": "Across all conditions",
    "failures": "Stacks not measured"
   },
+  "blank_is_dye": true,
+  "several_blanks": true,
+  "extras_unmeasured": false,
+  "stack_figures": false,
+  "fits_field_scale": false,
+  "checks_live_dead": false,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -697,6 +721,12 @@
    "comparisons": "Comparisons",
    "omnibus": "Across all conditions"
   },
+  "blank_is_dye": false,
+  "several_blanks": false,
+  "extras_unmeasured": false,
+  "stack_figures": true,
+  "fits_field_scale": true,
+  "checks_live_dead": false,
   "preview_fields": [
    "time_points",
    "pixel_size_um",

@@ -73,11 +73,11 @@ describe("histogram bins", () => {
     expect(binEdges([{ name: "A", series: 0, values: [3, 19], excluded: 0 }], null, 4, 3)[0]).toBe(0);
   });
 
-  it("takes as many bins as the values hold (Rice's rule), from 8 to 40 (r10 huvec A-q)", () => {
+  it("takes as many bins as the values hold (Rice's rule), from 8 to 40 (r10 cells A-q)", () => {
     expect([1, 30, 1000, 1e6].map(binTarget)).toEqual([8, 8, 20, 40]);
   });
 
-  it("clips a long tail's axis at the 99th percentile, the values past it counted in the last bar (r10 huvec A-q)", () => {
+  it("clips a long tail's axis at the 99th percentile, the values past it counted in the last bar (r10 cells A-q)", () => {
     const values = [...Array.from({ length: 300 }, (_, i) => i / 3), 5000];
     const g = [{ name: "A", series: 0, values, excluded: 0 }];
     const edges = binEdges(g, null, 10, 0, true);

@@ -2,10 +2,10 @@ import { documentName, projectOf } from "./AppShell";
 
 describe("top bar project", () => {
   it("names the stack's experiment and condition folders", () => {
-    expect(projectOf("/Users/me/data/Dextran study/ALMA 1.5%/dextran 1_2.oib")).toBe("Dextran study / ALMA 1.5%");
+    expect(projectOf("/Users/me/data/Dextran study/Agar 1.5%/dextran 1_2.oib")).toBe("Dextran study / Agar 1.5%");
   });
   it("copes with Windows paths and shallow folders", () => {
-    expect(projectOf("C:\\data\\Exp\\GelMA\\s1.tif")).toBe("Exp / GelMA");
+    expect(projectOf("C:\\data\\Exp\\Glass\\s1.tif")).toBe("Exp / Glass");
     expect(projectOf("/Exp/s1.tif")).toBe("Exp");
     expect(projectOf("/s1.tif")).toBe("");
   });
@@ -13,7 +13,7 @@ describe("top bar project", () => {
 
 describe("top bar document name", () => {
   it("is the open stack's experiment folder, else the library's folder", () => {
-    expect(documentName("/data/Lab Dextran 2026/ALMA 1.5%/dextran 1_2.oib", null)).toBe("Lab Dextran 2026");
+    expect(documentName("/data/Lab Dextran 2026/Agar 1.5%/dextran 1_2.oib", null)).toBe("Lab Dextran 2026");
     expect(documentName(null, "/data/Lab Dextran 2026")).toBe("Lab Dextran 2026");
     expect(documentName(null, null)).toBe("");
     expect(documentName("/Exp/s1.tif", null)).toBe("Exp");
@@ -28,7 +28,7 @@ describe("top bar document name", () => {
     expect(documentName("/Volumes/usb/Other/Ctrl/a.tif", null, [...roots, "/Volumes/usb/Other/Ctrl"], null, ["/Volumes/usb/Other/Ctrl"])).toBe("Ctrl");
   });
   it("drops the date a folder name ends in, since the date shows beside it", () => {
-    expect(documentName("/data/Lab Dextran 19.11.2026/ALMA 1%/dextran 1.oib", null)).toBe("Lab Dextran");
+    expect(documentName("/data/Lab Dextran 19.11.2026/Agar 1%/dextran 1.oib", null)).toBe("Lab Dextran");
     expect(documentName(null, "/data/Lab Dextran 19.11.2026")).toBe("Lab Dextran");
   });
 });

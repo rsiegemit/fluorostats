@@ -212,7 +212,7 @@ def test_cli_domains_runs_and_reports_manifest_errors(data, tmp_path):
 
 
 def test_safe_name():
-    assert report.safe_name("ALMA 1.5% #2 (field)") == "ALMA_1.5_2_field"
+    assert report.safe_name("Agar 1.5% #2 (field)") == "Agar_1.5_2_field"
     assert report.safe_name("%%%") == "stack"
 
 

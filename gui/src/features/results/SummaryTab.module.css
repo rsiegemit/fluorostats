@@ -125,7 +125,7 @@
   color: var(--ink-2);
 }
 /* A side analysis's answer in one line, above its method and charts (as Compare's verdict). */
-/* a verdict (trend, agreement) at the body's size, as a board card's finding reads (r10 timecourse P23, huvec A-c) */
+/* a verdict (trend, agreement) at the body's size, as a board card's finding reads (r10 timecourse P23, cells A-c) */
 .verdict {
   max-width: 72ch;
   color: var(--ink);

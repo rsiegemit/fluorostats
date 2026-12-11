@@ -138,7 +138,7 @@ def test_a_tight_layout_is_measured_on_the_text_that_will_be_drawn(monkeypatch):
         ),  # letters joined; digits keep their order
         ("بيت", "\ufe96\ufef4\ufe91"),  # beh, yeh, teh: initial, medial, final
         ("بَيت", "\ufe96\ufef4\u064e\ufe91"),  # a vowel sign between letters keeps them joined
-        ("GelMA ג׳ל", "GelMA ל׳ג"),  # a Latin start reads left to right
+        ("Glass ג׳ל", "Glass ל׳ג"),  # a Latin start reads left to right
         ("שלום (n=2)", "(n=2) םולש"),  # brackets around a Latin part face it
     ],
 )

@@ -653,6 +653,12 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
         "roles",
         "outputs",
         "output_labels",
+        "blank_is_dye",
+        "several_blanks",
+        "extras_unmeasured",
+        "stack_figures",
+        "fits_field_scale",
+        "checks_live_dead",
     )
     served = [
         {

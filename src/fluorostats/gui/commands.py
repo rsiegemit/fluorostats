@@ -128,7 +128,7 @@ METHOD_OUTPUT_TITLES = {
     "agreement_ratio.csv": "Agreement as ratios",
     "validation.csv": "Segmentation scores",
     "validation_ap.csv": "Average precision by overlap",
-    "validation_summary.csv": "Mean scores, with 95% intervals",
+    "validation_summary.csv": f"Mean scores, with {_CI} intervals",
     "validation_against.csv": "The other segmentation's scores",
     "validation_paired.csv": "Difference from the other segmentation",
 }
@@ -254,7 +254,7 @@ AGREEMENT_TEXT = {
         "Also rank these methods",
         "Further methods' columns, each compared with the second method the same way: every "
         "method is then ranked by its mean absolute error, and its mean error tested against "
-        "0 (one-sample t-test at a Bonferroni level) beside its 95% CI, which is not corrected.",
+        f"0 (one-sample t-test at a Bonferroni level) beside its {_CI} CI, which is not corrected.",
         kind="metrics",
     ),
     "ratio": Text(
@@ -309,7 +309,7 @@ VALIDATE_TEXT = {
     "against": Text(
         "Compare with another segmentation",
         "Optional: a folder (or run) segmenting the same images another way, e.g. another "
-        "tool's labels; adds each score's paired difference with its 95% interval.",
+        f"tool's labels; adds each score's paired difference with its {_CI} interval.",
         kind="folder",
         needs="batch=true",
     ),
@@ -540,7 +540,7 @@ def commands() -> list[Command]:
         Command(
             id="agreement",
             title="Agree with another measure",
-            summary="Bland–Altman bias and limits, Lin's CCC and ICC, with 95% intervals.",
+            summary=f"Bland–Altman bias and limits, Lin's CCC and ICC, with {_CI} intervals.",
             input="table",
             params=_params("agreement", AGREEMENT_TEXT),
             outputs=_method_outputs(

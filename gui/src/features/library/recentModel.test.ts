@@ -20,10 +20,10 @@ const run = (id: string, source: string | null, kind: Job["kind"] = "domains"): 
 
 describe("the Recent screen's cards", () => {
   it("lists the folders of the stacks opened last first, each named with its dataset", () => {
-    const cards = recentCards(["/d/Lab 19.11.2026/ALMA 1%/a.oib", "/d/Lab 19.11.2026/GelMA/g.oib", "/d/Lab 19.11.2026/ALMA 1%/b.oib"], []);
+    const cards = recentCards(["/d/Lab 19.11.2026/Agar 1%/a.oib", "/d/Lab 19.11.2026/Glass/g.oib", "/d/Lab 19.11.2026/Agar 1%/b.oib"], []);
     expect(cards.map((c) => [c.name, c.context, c.opened.length])).toEqual([
-      ["ALMA 1%", "Lab", 2],
-      ["GelMA", "Lab", 1],
+      ["Agar 1%", "Lab", 2],
+      ["Glass", "Lab", 1],
     ]);
   });
 

@@ -9,6 +9,7 @@ import { Notice, Skeleton } from "@/components";
 import { formatCell, typeColumns } from "./tableModel";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
+import { PLACEHOLDER } from "./chartMargins";
 
 /** A results table's own cells (optionally only some rows) as a chart's data table. */
 export function tableData(table: Table, keep: (row: Table["rows"][number]) => boolean = () => true) {
@@ -16,13 +17,11 @@ export function tableData(table: Table, keep: (row: Table["rows"][number]) => bo
   return { columns: table.columns, rows: table.rows.filter(keep).map((r) => cols.map((c) => formatCell(r[c.index], c))) };
 }
 
-/** The room (px) a table holds while it loads: a few rows. */
-const TABLE_SKELETON_H = 120;
 
 /** A table a section reads, with its loading and error states. */
 export function WithTable({ file, children }: { file: RunFile; children: (t: Table) => ReactNode }) {
   const table = useTable(file.path);
-  if (table.isPending) return <Skeleton height={TABLE_SKELETON_H} />;
+  if (table.isPending) return <Skeleton height={PLACEHOLDER.table} />;
   if (table.isError)
     return (
       <Notice tone="error" title={`${file.name} could not be read`}>

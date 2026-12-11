@@ -12,6 +12,7 @@ import { useKindLabel } from "@/lib/kindLabel";
 import { foundClasses, overlayName, overlayOpacity } from "./overlayDisplay";
 import s from "./DisplayPanel.module.css";
 import { plainMessage } from "@/lib/plainMessage";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** The inspector's Display tab: facts about the open stack and how each channel is shown. */
 export function DisplayPanel() {
@@ -26,10 +27,10 @@ export function DisplayPanel() {
   if (meta.isPending)
     return (
       <div className={s.loading} aria-busy="true">
-        <Skeleton height={14} width="60%" />
-        <Skeleton height={14} width="80%" />
-        <Skeleton height={14} width="70%" />
-        <Skeleton height={96} />
+        <Skeleton height={PLACEHOLDER.line} width="60%" />
+        <Skeleton height={PLACEHOLDER.line} width="80%" />
+        <Skeleton height={PLACEHOLDER.line} width="70%" />
+        <Skeleton height={PLACEHOLDER.display.block} />
       </div>
     );
   if (meta.isError)
@@ -90,7 +91,7 @@ function Loaded({ meta }: { meta: StackMeta }) {
       >
         {ready
           ? meta.channels.map((info) => <ChannelControls key={info.index} path={meta.path} info={info} display={channels[info.index]!} />)
-          : <Skeleton height={120} />}
+          : <Skeleton height={PLACEHOLDER.display.panel} />}
       </Section>
       <OverlaySection />
     </div>

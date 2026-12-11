@@ -649,7 +649,7 @@ def test_large_values_are_written_with_thousands_separators(tmp_path, kept_figur
 
 
 def test_long_names_in_rows_stay_apart():
-    stem = "Primary human dermal fibroblasts passage 4 seeded on GelMA then treated with "
+    stem = "Primary human dermal fibroblasts passage 4 seeded on Glass then treated with "
     names = [f"{stem}dose {i} ng per mL" for i in range(1, 11)]
     ax = boxplot_by_condition(_many(10, names=names), "volume_fraction").axes[0]
     shown = _tick_texts(ax.get_yticklabels())

@@ -74,7 +74,7 @@ def test_a_legend_taller_than_the_plot_takes_columns(axes):
 def test_a_legend_over_bars_or_scattered_points_goes_beside_the_plot(axes):
     # W38b: the retention chart's legend sat over its bars (only lines were checked)
     fig, ax = axes
-    for i, name in enumerate(["GelMA deep", "Hybrid deep", "GelMA short", "Hybrid short"]):
+    for i, name in enumerate(["Glass deep", "Hollow deep", "Glass short", "Hollow short"]):
         ax.bar([i], [0.9], label=name)
     ax.legend(loc="lower left")
     fig.canvas.draw()
@@ -109,7 +109,7 @@ def test_a_legend_clear_of_short_bars_band_and_points_stays(axes):
 
 _LONG = (
     "Primary human dermal fibroblasts passage 4 seeded at 20000 cells per cm2 on 5 percent "
-    "GelMA cured 30 s at 405 nm then treated with "
+    "Glass cured 30 s at 405 nm then treated with "
 )
 
 

@@ -18,14 +18,14 @@ from fluorostats.cli import cli
 def test_quant2d_leaves_out_a_preview_beside_its_raw_stack(tmp_path):
     # Regression (M4): a PNG render was measured beside the stack it shows.
     make_dataset(tmp_path / "in", blob_2d)
-    iio.imwrite(tmp_path / "in" / "GelMA" / "s0.png", blob_2d(0))
+    iio.imwrite(tmp_path / "in" / "Glass" / "s0.png", blob_2d(0))
     out = tmp_path / "out"
     res = CliRunner().invoke(
         cli, ["quant2d", "--input", str(tmp_path / "in"), "--output", str(out), "--no-plots"]
     )
     assert res.exit_code == 0, res.output
     assert "Left out 1 image(s) derived from raw data" in res.output
-    assert "GelMA/s0.png" in res.output
+    assert "Glass/s0.png" in res.output
     assert list(pd.read_csv(out / "per_file.csv")["file"]) == ["s0.tif", "s1.tif", "s2.tif"] * 2
 
 
@@ -38,7 +38,7 @@ def test_a_quant_run_without_a_progress_bar_prints_a_line_per_file(tmp_path):
     res = CliRunner().invoke(cli, [*args, "--output", str(tmp_path / "out")])
     assert res.exit_code == 0, res.output
     lines = [line for line in res.output.splitlines() if STACK_LINE.match(line)]
-    assert len(lines) == 6 and "  [GelMA] s0.tif" in lines
+    assert len(lines) == 6 and "  [Glass] s0.tif" in lines
 
 
 def test_quant_plot_look_options_change_the_plots_only(tmp_path, monkeypatch):
@@ -58,15 +58,15 @@ def test_quant_plot_look_options_change_the_plots_only(tmp_path, monkeypatch):
     assert calls[0][3] == (tmp_path / "plain" / "plots" / "area_fraction_bar.png", None)
     calls.clear()
     look = [
-        "--plot-order", "Hybrid, nothing",
-        "--plot-colors", "Hybrid=#3584c9, GelMA=#5e5a54",
+        "--plot-order", "Hollow, nothing",
+        "--plot-colors", "Hollow=#3584c9, Glass=#5e5a54",
         "--plot-percent",
     ]  # fmt: skip
     res = CliRunner().invoke(cli, [*args, *look, "--output", str(tmp_path / "look")])
     assert res.exit_code == 0, res.output
     bar = next(c for c in calls if c[0] == "bar_mean_sem" and c[2] == "area_fraction")
-    palette = {"Hybrid": "#3584c9", "GelMA": "#5e5a54"}
-    assert bar[4] == {"order": ["Hybrid", "GelMA"], "palette": palette, "control": None}
+    palette = {"Hollow": "#3584c9", "Glass": "#5e5a54"}
+    assert bar[4] == {"order": ["Hollow", "Glass"], "palette": palette, "control": None}
     assert bar[3][1] == "Area fraction (%)" and bar[1]["area_fraction"].max() > 1
     panel = next(c for c in calls if c[0] == "summary_panel")
     assert panel[4]["labels"]["largest_component_fraction"] == "In the largest piece (%)"
@@ -74,10 +74,10 @@ def test_quant_plot_look_options_change_the_plots_only(tmp_path, monkeypatch):
     for name in ("per_file.csv", "per_condition.csv", "plots/pvalues.csv"):
         assert (tmp_path / "plain" / name).read_bytes() == (tmp_path / "look" / name).read_bytes()
     config = json.loads((tmp_path / "look" / "run_config.json").read_text())
-    assert config["plot_order"] == "Hybrid, nothing" and config["plot_percent"] is True
-    bad = ["--plot-colors", "Hybrid=blue", "--output", str(tmp_path / "x")]
+    assert config["plot_order"] == "Hollow, nothing" and config["plot_percent"] is True
+    bad = ["--plot-colors", "Hollow=blue", "--output", str(tmp_path / "x")]
     res = CliRunner().invoke(cli, [*args, *bad])
-    assert res.exit_code == 2 and "'Hybrid=blue' is not GROUP=#RRGGBB" in res.output
+    assert res.exit_code == 2 and "'Hollow=blue' is not GROUP=#RRGGBB" in res.output
 
 
 def test_plots_draw_a_given_order_palette_and_percent(tmp_path):

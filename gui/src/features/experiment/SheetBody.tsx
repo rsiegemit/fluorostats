@@ -11,6 +11,7 @@ import type { Kept } from "./useExperimentSetup";
 import type { Experiment } from "./useExperiment";
 import type { KindChoice } from "./useExperimentSetup";
 import s from "./ExperimentWorkspace.module.css";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 interface SheetBodyProps {
   ex: Experiment;
@@ -105,9 +106,9 @@ function LoadingGhost({ label }: { label: string }) {
       <p className={s.loadingText}>{label}</p>
       {[0, 1, 2].map((i) => (
         <div key={i} className={s.ghost}>
-          <Skeleton width={160} height={16} />
-          <Skeleton width="70%" height={12} />
-          <Skeleton width="62%" height={12} />
+          <Skeleton width={PLACEHOLDER.sheet.title.w} height={PLACEHOLDER.sheet.title.h} />
+          <Skeleton width="70%" height={PLACEHOLDER.sheet.line} />
+          <Skeleton width="62%" height={PLACEHOLDER.sheet.line} />
         </div>
       ))}
     </div>

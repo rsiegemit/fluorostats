@@ -48,13 +48,13 @@ def test_domains_job_runs_the_cli_and_streams(env):
             "manifest": domains_manifest(p),
             "output_dir": str(out),
             "confirm_output": str(out),  # the user agreed to write beside the stacks
-            "label": "ALMA",
+            "label": "Agar",
             "params": {"workers": "1"},  # a job option beside the manifest
         },
     )
     assert r.status_code == 201, r.text
     job = r.json()
-    assert job["total"] == 2 and job["label"] == "ALMA"
+    assert job["total"] == 2 and job["label"] == "Agar"
     events = c.get(f"/api/jobs/{job['id']}/events", params={"interval": 0.1}).text
     assert "event: job" in events and '"succeeded"' in events and "event: log" in events
     final = c.get(f"/api/jobs/{job['id']}").json()
@@ -457,10 +457,10 @@ def _record_job(c, output_dir: str, label: str, created: float) -> None:
 def test_a_jobs_zip_is_named_after_the_run_and_its_day(env):
     c, run = env["client"], env["paths"]["run"]
     created = time.mktime((2026, 12, 9, 11, 29, 0, 0, 0, -1))
-    _record_job(c, run, "Compare groups: Per stack / ALMA", created)
+    _record_job(c, run, "Compare groups: Per stack / Agar", created)
     r = c.get("/api/run/zip", params={"path": run})
     assert r.headers["content-disposition"] == (
-        'attachment; filename="Compare groups - Per stack - ALMA 2026-12-09.zip"'
+        'attachment; filename="Compare groups - Per stack - Agar 2026-12-09.zip"'
     )
 
 

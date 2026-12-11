@@ -254,7 +254,7 @@ describe("liveReadout", () => {
     expect(liveReadout("quant3d", null).map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces"]);
   });
 
-  it("says why λ is not measured, in the server's words (huvec U2)", () => {
+  it("says why λ is not measured, in the server's words (cells U2)", () => {
     const reason = "the fit's R² 0.42 is below the 0.85 required: the profile does not fall as one exponential (compare the AUC instead)";
     const poor = { ...depthOut, fit: { lambda_um: null, I0: null, r_squared: 0.42, fit_ok: false, censored: "", reason } };
     const lambda = liveReadout("depth", poor).find((r) => r.key === "lambda_um")!;

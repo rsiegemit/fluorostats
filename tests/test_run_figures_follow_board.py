@@ -133,15 +133,15 @@ def test_a_manifest_colour_counts_only_when_chosen_by_hand():
 
 
 def test_run_order_puts_a_base_before_its_doses_as_the_board_does():
-    assert run_order(["GelMA", "ALMA 1.5%", "ALMA 0.5%", "ALMA 1%"]) == [
-        "GelMA",
-        "ALMA 0.5%",
-        "ALMA 1%",
-        "ALMA 1.5%",
+    assert run_order(["Glass", "Agar 1.5%", "Agar 0.5%", "Agar 1%"]) == [
+        "Glass",
+        "Agar 0.5%",
+        "Agar 1%",
+        "Agar 1.5%",
     ]
     assert run_order(["10 nM", "1 µM", "ctrl", "100 nM"], "ctrl")[0] == "ctrl"
     # a number with decimals is an amount even without a unit; one alone stays a label
-    assert run_order(["ALMA 1,5", "GelMA", "ALMA 0.5", "ALMA 1.0"])[:2] == ["GelMA", "ALMA 0.5"]
+    assert run_order(["Agar 1,5", "Glass", "Agar 0.5", "Agar 1.0"])[:2] == ["Glass", "Agar 0.5"]
     assert run_order(["Gel B", "Gel A", "Gel 2.5 v1.5"]) == ["Gel 2.5 v1.5", "Gel A", "Gel B"]
     # not a series: reading order, the control where it falls
     assert run_order(["Cond 10", "Cond 2", "Cond 1"]) == ["Cond 1", "Cond 2", "Cond 10"]
@@ -180,7 +180,7 @@ def test_measure_names_and_units_come_from_the_shared_dictionary():
 def _two_groups() -> pd.DataFrame:
     return pd.DataFrame(
         {
-            "condition": ["ALMA 1%", "ALMA 1%", "GelMA", "GelMA", "ALMA 2%", "ALMA 2%"],
+            "condition": ["Agar 1%", "Agar 1%", "Glass", "Glass", "Agar 2%", "Agar 2%"],
             "live_cov_frac": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
         }
     )
@@ -192,7 +192,7 @@ def test_box_plots_name_the_measure_in_words_with_a_dark_median():
     ax = fig.axes[0]
     # the axis names the measure, so no title repeats it (N29)
     assert ax.get_title() == "" and ax.get_ylabel() == "Live coverage (%)"
-    assert [t.get_text() for t in ax.get_xticklabels()] == ["GelMA", "ALMA 1%", "ALMA 2%"]
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["Glass", "Agar 1%", "Agar 2%"]
     # two values each: dots in the condition's colour and an ink mean, as on the board; a
     # base and its doses are an ordered series, so the base takes the ramp's first step
     assert to_hex(ax.collections[0].get_facecolor()[0]) == colors.FIGURE_RAMP[0]

@@ -94,7 +94,7 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-/* a condition's head over its per-stack images, which are then named by their files alone (r10 extrusion L3) */
+/* a condition's head over its per-stack images, which are then named by their files alone (r10 injection L3) */
 .conditionHead {
   padding: var(--space-1) var(--space-2) var(--space-half);
   overflow-wrap: anywhere;

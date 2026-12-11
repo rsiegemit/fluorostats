@@ -51,7 +51,7 @@ describe("appMenu", () => {
     press: vi.fn(),
     settings: vi.fn(),
     help: vi.fn(),
-    recent: { datasets: [{ path: "/d", label: "Dextran" }], runs: [{ id: "j1", title: "Dextran — bright regions" }], stacks: ["/d/ALMA 1%/dextran 1.oib"] },
+    recent: { datasets: [{ path: "/d", label: "Dextran" }], runs: [{ id: "j1", title: "Dextran — bright regions" }], stacks: ["/d/Agar 1%/dextran 1.oib"] },
     open: vi.fn(),
     openRun: vi.fn(),
     clearRecent: vi.fn(),
@@ -109,10 +109,10 @@ describe("appMenu", () => {
     expect(menu.recent.map((g) => [g.title, g.items.map((c) => c.label)])).toEqual([
       ["Datasets", ["Dextran"]],
       ["Runs", ["Dextran — bright regions"]],
-      ["Stacks", ["dextran 1 — ALMA 1%"]],
+      ["Stacks", ["dextran 1 — Agar 1%"]],
     ]);
     menu.recent.forEach((g) => g.items[0]!.run());
-    expect(actions.open.mock.calls).toEqual([["/d"], ["/d/ALMA 1%/dextran 1.oib"]]);
+    expect(actions.open.mock.calls).toEqual([["/d"], ["/d/Agar 1%/dextran 1.oib"]]);
     expect(actions.openRun).toHaveBeenCalledWith("j1");
     // the platform's last item empties it
     expect(menu.recentClear?.label).toBe("Clear Menu");

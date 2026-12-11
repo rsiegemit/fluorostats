@@ -327,7 +327,7 @@ function sizedBlanksOf(v: unknown): SizedBlank[] {
   });
 }
 
-/** A path's last two parts ("GelMA 1D/a.oib"): a file the run recorded at its link's target still matches the path it was chosen by. */
+/** A path's last two parts ("Glass 1D/a.oib"): a file the run recorded at its link's target still matches the path it was chosen by. */
 const tail = (p: string) => p.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
 
 /**

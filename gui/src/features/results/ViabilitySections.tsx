@@ -162,7 +162,7 @@ export function ViabilityDepthSection({ run, spec, order, control }: { run: Run;
 }
 
 function RegimeTable({ rows }: { rows: RegimeRow[] }) {
-  // the library's reason for each stack's counting, when the run wrote one (r10 huvec I-g)
+  // the library's reason for each stack's counting, when the run wrote one (r10 cells I-g)
   const reasons = rows.some((r) => r.reason);
   const head = (column: string) => (
     <th scope="col" className={t.r} title={metricInfo(column).help}>

@@ -38,7 +38,7 @@ const BREAK = /[\s›/_-]/;
 
 /**
  * `names` without the start every one of them shares, cut back to a break so no word is
- * split: "_immuno_14D › GelMA 1D", "_immuno_14D › Hybrid 1D" → "GelMA 1D", "Hybrid 1D".
+ * split: "_immuno_14D › Glass 1D", "_immuno_14D › Hollow 1D" → "Glass 1D", "Hollow 1D".
  * Unchanged when there is one name, when nothing is shared, or when a name would be left empty.
  */
 export function withoutSharedPrefix(names: readonly string[]): string[] {

@@ -151,4 +151,34 @@ describe("code reads values from the tokens or named constants", () => {
     // nor a bare number as the component's own default size
     expect(offenders(code, /function (\w*(Icon|Mark|Spinner|Ring)|Thumb)\b[^(]*\(\{[^}]*\bsize\s*=\s*[\d.]/)).toEqual([]);
   });
+  it("sizes every loading placeholder from PLACEHOLDER (results/chartMargins.ts), never a bare number", () => {
+    expect(offenders(code, /<Skeleton\b[^>]*\b(height|width)=\{[\d.]/)).toEqual([]);
+  });
+});
+
+/** Code but the one file that holds a value. */
+const except = (file: string) => code.filter((p) => relative(SRC, p) !== file);
+
+describe("words and levels have one home", () => {
+  it("writes the interval level and the significance level only in lib/copy.ts (held to stats.py by tests/test_literals.py)", () => {
+    expect(offenders(except(join("lib", "copy.ts")), /\b95 ?%|(<|&lt;|≥|>=|≤)\s*0\.05\b/)).toEqual([]);
+  });
+  it("names the app only through lib/appName.ts", () => {
+    expect(offenders(except(join("lib", "appName.ts")), /FluoroStats/)).toEqual([]);
+  });
+  it("writes no user string of 25 characters or more in two files: it is written once and shared (lib/copy.ts)", () => {
+    // a string literal with no interpolation, or a JSX text, that reads as words
+    const STRING = /"((?:[^"\\\n]|\\.){25,})"|'((?:[^'\\\n]|\\.){25,})'|`((?:[^`\\$\n]|\\.){25,})`|>([^<>{}\n]{25,})</g;
+    const where = new Map<string, Set<string>>();
+    for (const p of code) {
+      const text = readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+      for (const m of text.matchAll(STRING)) {
+        const s = (m[1] ?? m[2] ?? m[3] ?? m[4])!.trim();
+        if (s.length < 25 || !/[a-z]{3,} [a-z]{2,}/i.test(s)) continue;
+        where.set(s, (where.get(s) ?? new Set()).add(relative(SRC, p)));
+      }
+    }
+    expect(where.size).toBeGreaterThan(0);
+    expect([...where].filter(([, files]) => files.size > 1).map(([s, files]) => `${s}  (${[...files].join(", ")})`)).toEqual([]);
+  });
 });

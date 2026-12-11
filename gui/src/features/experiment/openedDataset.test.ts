@@ -5,9 +5,9 @@ import { fillStart, libraryFolder, libraryRoots, usableDataset } from "./openDat
 
 describe("where Fill from a folder… opens", () => {
   it("at the dataset open now, never the previous experiment's; else that one, else the first root", () => {
-    expect(fillStart("/srv/HUVEC", "/srv/Time course", "/srv")).toBe("/srv/HUVEC");
+    expect(fillStart("/srv/Cells", "/srv/Time course", "/srv")).toBe("/srv/Cells");
     // a dataset served as the root itself
-    expect(fillStart("/srv/HUVEC", null, "/srv/HUVEC")).toBe("/srv/HUVEC");
+    expect(fillStart("/srv/Cells", null, "/srv/Cells")).toBe("/srv/Cells");
     expect(fillStart(null, "/srv/Time course", "/srv")).toBe("/srv/Time course");
     expect(fillStart(null, null, "/srv")).toBe("/srv");
   });
@@ -35,18 +35,18 @@ describe("a place that holds datasets, never one", () => {
   });
 
   it("is never the root that is the dataset open now (a browser launched on the dataset): it is filled and its draft offered", () => {
-    const roots = { roots: ["/srv/Extrusion"], workdir: "/w" };
-    const lib = libraryRoots(roots, "/srv/Extrusion/");
+    const roots = { roots: ["/srv/Injection"], workdir: "/w" };
+    const lib = libraryRoots(roots, "/srv/Injection/");
     expect(lib).toEqual([]);
-    expect(usableDataset("/srv/Extrusion", lib)).toBe("/srv/Extrusion");
+    expect(usableDataset("/srv/Injection", lib)).toBe("/srv/Injection");
     const saved = {
-      "/srv/Extrusion": { savedAt: 1, kept: { draft: { conditions: [], folder: null, control: null } } },
+      "/srv/Injection": { savedAt: 1, kept: { draft: { conditions: [], folder: null, control: null } } },
       "/srv/Other": { savedAt: 2, kept: { draft: { conditions: [], folder: null, control: null } } },
     };
     // its own draft, never a newer one of another dataset
-    expect(draftToOffer(saved, usableDataset("/srv/Extrusion", lib), (f) => libraryFolder(f, lib))?.folder).toBe("/srv/Extrusion");
+    expect(draftToOffer(saved, usableDataset("/srv/Injection", lib), (f) => libraryFolder(f, lib))?.folder).toBe("/srv/Injection");
     // with the root a library, as before, its own draft is never offered
-    expect(draftToOffer(saved, usableDataset("/srv/Extrusion", ["/srv/Extrusion"]), (f) => libraryFolder(f, ["/srv/Extrusion"]))?.folder).toBe("/srv/Other");
+    expect(draftToOffer(saved, usableDataset("/srv/Injection", ["/srv/Injection"]), (f) => libraryFolder(f, ["/srv/Injection"]))?.folder).toBe("/srv/Other");
   });
 });
 

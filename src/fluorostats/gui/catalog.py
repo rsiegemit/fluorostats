@@ -65,6 +65,19 @@ class Analysis(BaseModel):
     output_labels: dict[str, str] = {}
     # the per-stack columns each opt-in setting adds (`report.OPTIONAL_METRICS`), by setting
     optional_metrics: dict[str, list[str]] = {}
+    # What the interface does for it, by what the analysis does rather than by its id.
+    # Its blank is a no-dye stack (a dye's penetration), not a no-signal image:
+    blank_is_dye: bool = False
+    # a stack opened from a run is previewed against the run's blanks, averaged:
+    several_blanks: bool = False
+    # it records an experiment's extra fields (role "aux") without measuring them:
+    extras_unmeasured: bool = False
+    # its run draws per-stack figures as it goes, which a stop keeps:
+    stack_figures: bool = False
+    # its structure sizes are fitted to the stacks' pixels and field:
+    fits_field_scale: bool = False
+    # its live and dead channels are checked from the stacks' metadata before a run:
+    checks_live_dead: bool = False
 
     @model_validator(mode="after")
     def _name_outputs(self) -> Analysis:
@@ -480,6 +493,8 @@ def _domains_analysis() -> Analysis:
         ],
         uses_blank=True,
         previewable=True,
+        stack_figures=True,
+        fits_field_scale=True,
         tested_metrics=list(domains_batch.CONTRAST_METRICS),
         manifest_fields=list(domains_batch.FIELDS),
         group_fields=list(domains_batch.GROUP_FIELDS),
@@ -614,6 +629,8 @@ def _depth_analysis() -> Analysis:
         ],
         uses_blank=True,
         previewable=True,
+        blank_is_dye=True,
+        several_blanks=True,
         tested_metrics=list(depth_contrasts.CONTRAST_METRICS),
         manifest_fields=list(DEPTH_FIELDS),
         group_fields=list(DEPTH_GROUP_FIELDS),
@@ -770,6 +787,7 @@ def _viability_analysis() -> Analysis:
             *_workers("viability"),
         ],
         previewable=True,
+        checks_live_dead=True,
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
         manifest_fields=list(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
@@ -804,6 +822,7 @@ def catalog() -> list[Analysis]:
             needs="A folder of stacks, one sub-folder per condition.",
             params=click_params(_cli.commands["quant3d"], QUANT_TEXT),
             previewable=True,
+            extras_unmeasured=True,
             tested_metrics=list(QUANT3D_TESTED),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant3d"),
@@ -816,6 +835,7 @@ def catalog() -> list[Analysis]:
             needs="A folder of images, one sub-folder per condition.",
             params=click_params(_cli.commands["quant2d"], QUANT2D_TEXT),
             previewable=True,
+            extras_unmeasured=True,
             tested_metrics=list(METRICS_2D),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant2d"),

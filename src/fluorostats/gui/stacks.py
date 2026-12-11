@@ -30,6 +30,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from .. import io as fio
+from ..gui_defaults import APP_NAME
 from ..notes import collecting
 from ..io_canonical import time_points as time_points_read
 from ..io_vendors import MissingReader
@@ -245,7 +246,7 @@ def refusal_of(p: Path, e: Exception) -> HTTPException:
             403,
             {
                 "reason": "permission",
-                "message": f"cannot read {p.name}: the system did not let FluoroStats read it",
+                "message": f"cannot read {p.name}: the system did not let {APP_NAME} read it",
             },
         )
     if isinstance(e, ImportError) and not isinstance(e, MissingReader):
@@ -261,8 +262,8 @@ UNREADABLE_HEADER = "X-Unreadable"
 # why a stack cannot be read or measured when this install lacks a part it needs (an app
 # build without one of the decoders a file's compression asks for)
 MISSING_PART = (
-    "this copy of FluoroStats lacks a part it needs to read this file. "
-    "Install FluoroStats again; if that does not help, report it"
+    f"this copy of {APP_NAME} lacks a part it needs to read this file. "
+    f"Install {APP_NAME} again; if that does not help, report it"
 )
 
 

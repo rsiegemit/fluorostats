@@ -6,7 +6,7 @@ const primary = (name: string, slices: number, yx: number) => ({ ...imaged(name,
 const extra = (name: string, slices: number, yx: number) => ({ ...imaged(name, slices, yx), role: "aux" as const });
 
 describe("what a depth run will say of its blanks", () => {
-  it("names the extra fields of another size, not the primaries, in the extrusion layout (100-slice blank and primaries, 30-slice 1024² extra fields)", () => {
+  it("names the extra fields of another size, not the primaries, in the injection layout (100-slice blank and primaries, 30-slice 1024² extra fields)", () => {
     const gelatin: ConditionStacks = {
       name: "Gelatin",
       stacks: [primary("deep 1", 100, 512), primary("deep 2", 100, 512), extra("1_1", 30, 1024), extra("1_2", 30, 1024), extra("1_3", 30, 1024)],

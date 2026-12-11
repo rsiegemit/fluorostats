@@ -68,7 +68,7 @@ export function planCorrections(family: TestFamily, nMeasures: number): PlanCorr
     fdr: true,
     meaning: `q < ${PLAN_ALPHA} across the ${nMeasures} measures tested, for this pair alone`,
   };
-  // across the measures is the run's own family when the run made one test per measure: offered once (r9 huvec I9)
+  // across the measures is the run's own family when the run made one test per measure: offered once (r9 cells I9)
   const same = family.n > 1 && family.n === nMeasures;
   return [...(family.n > 1 ? [run] : []), single, ...(nMeasures > 1 && !same ? [measures] : [])];
 }
@@ -98,7 +98,7 @@ const atSmallest = (points: readonly CurvePoint[], n: number) => points.length >
 /** The verdict: how many samples per condition give the chosen chance of a clear result ("or fewer" when the smallest size tried already does). */
 export function planVerdict(points: readonly CurvePoint[], target: number): string {
   const n = neededN(points, target);
-  // the simulated chance at that size, never the target it passed (r10 huvec I-k: "80 %" where the simulation gave 100 %)
+  // the simulated chance at that size, never the target it passed (r10 cells I-k: "80 %" where the simulation gave 100 %)
   const at = points.find((p) => p.n === n)?.power ?? target;
   if (n !== null && atSmallest(points, n)) return `${count(n)} or fewer samples per condition would give about ${chance(at)} of a clear result (already at the smallest size tried), if the difference is as large as the one measured.`;
   if (n !== null) return `${count(n)} samples per condition would give about ${chance(at)} of a clear result, if the difference is as large as the one measured.`;

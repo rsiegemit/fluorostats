@@ -66,4 +66,4 @@ def test_colour_pairs_keep_every_name_as_written():
     assert split_pairs("A = #112233, B=#445566") == [("A", "#112233"), ("B", "#445566")]
     assert split_pairs('"  A" =#112233') == [("  A", "#112233")]
     assert split_pairs('"a=b"') == [("a", "b")]  # no "=" after the quotes: as typed
-    assert split_pairs("Hybrid") == [("", "Hybrid")]
+    assert split_pairs("Hollow") == [("", "Hollow")]

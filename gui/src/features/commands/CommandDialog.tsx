@@ -19,6 +19,7 @@ import { VariantPicker } from "./VariantPicker";
 import { FigurePreview, PREVIEWED } from "./FigurePreview";
 import s from "./Commands.module.css";
 import { APP_NAME } from "@/lib/appName";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** The run a table belongs to: its folder, its control condition and its conditions in order (each keeps its colour). */
 export interface ParentRun {
@@ -70,7 +71,7 @@ export function CommandDialog(props: CommandDialogProps) {
       {failed.message}
     </Notice>
   ) : (
-    <Skeleton height={160} />
+    <Skeleton height={PLACEHOLDER.command} />
   );
   if (props.embed) return body;
   return (

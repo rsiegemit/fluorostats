@@ -71,7 +71,7 @@ describe("a mean's value beside its bar", () => {
   });
 });
 
-describe("the lead's conditions keep their values (r9 extrusion A4)", () => {
+describe("the lead's conditions keep their values (r9 injection A4)", () => {
   it("writes the highest mean's value even when every place near it meets a dot", () => {
     // a dot sits on every candidate place round the first column's bar
     const crowd = [];
@@ -81,7 +81,7 @@ describe("the lead's conditions keep their values (r9 extrusion A4)", () => {
       { cx: 200, half: 10, y: 150, text: "12", dots: [] },
     ];
     const bounds = { left: 0, right: 400, top: 0, bottom: 300 };
-    // past the column's widest dot, never on one (r10 extrusion L14)
+    // past the column's widest dot, never on one (r10 injection L14)
     expect(placeMeans(cols, 11, bounds)[0]).toMatchObject({ at: "right", anchor: "start" });
     expect(placeMeans(cols, 11, bounds)[0]!.x).toBeGreaterThan(140 + 4.6);
     expect(placeMeans(cols, 11, bounds, [0, 1])[0]).not.toBeNull();

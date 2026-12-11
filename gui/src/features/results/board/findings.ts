@@ -98,7 +98,7 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
   const every = above(hi, lo);
   if (!t || t.q === null) return ""; // the caption says why it was not tested
   // its q is the caption's, one line under the chart: said once
-  // a test chosen after seeing the run is exploratory: its q is below 0.05, never called a clear result (carry-over huvec N7)
+  // a test chosen after seeing the run is exploratory: its q is below 0.05, never called a clear result (carry-over cells N7)
   if (isClear(t.q) && t.afterRun) return `${every ? "Their samples don't overlap, and q" : "Q"} is below ${SIGNIFICANT} in a test chosen after the run (exploratory).`;
   if (isClear(t.q)) return every ? `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample, a clear difference.` : "The difference is clear.";
   return every ? "Their samples don't overlap." : "Their samples overlap.";

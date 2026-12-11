@@ -55,7 +55,7 @@ const inside = (a: Box, b: Box) => a.left >= b.left && a.right <= b.right && a.t
 /** The places tried for a column's value, nearest its bar first: beside it, past its dots, then stepping up and down to `reach` ems. */
 function candidates(c: MeanColumn & { y: number }, px: number, reach = REACH_EM): MeanLabel[] {
   const clear = 2 + HALF_EM * px; // a value's middle just off the bar
-  // right of the column's widest dot: a value beside its bar that would sit on a spread dot moves past it (r10 extrusion L14)
+  // right of the column's widest dot: a value beside its bar that would sit on a spread dot moves past it (r10 injection L14)
   const past = Math.max(c.cx + c.half, ...c.dots.map((d) => d.x + DOT_R)) + 4;
   const out: MeanLabel[] = [
     { at: "right", x: c.cx + c.half + 4, y: c.y, anchor: "start" },

@@ -217,6 +217,18 @@ export interface Analysis {
   outputs: Record<string, string>;
   /** Each of those tables in words, by the same roles ("Per stack"): how the interface names them. */
   output_labels?: Record<string, string>;
+  /** Its blank is a no-dye stack (a dye's penetration), not a no-signal image. */
+  blank_is_dye?: boolean;
+  /** A stack opened from a run is previewed against the run's blanks, averaged. */
+  several_blanks?: boolean;
+  /** It records an experiment's extra fields (role "aux") without measuring them. */
+  extras_unmeasured?: boolean;
+  /** Its run draws per-stack figures as it goes, which a stop keeps. */
+  stack_figures?: boolean;
+  /** Its structure sizes are fitted to the stacks' pixels and field. */
+  fits_field_scale?: boolean;
+  /** Its live and dead channels are checked from the stacks' metadata before a run. */
+  checks_live_dead?: boolean;
 }
 
 export type Scalar = number | string | boolean | null;

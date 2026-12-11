@@ -70,7 +70,7 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     expect(leadHasQ(metric, [h4, group("B", [11, 11, 11])], [test("4 h", "B", 0.9, 0)])).toBe(false);
   });
 
-  it("never calls a test chosen after the run clear: it is exploratory (carry-over huvec N7)", () => {
+  it("never calls a test chosen after the run clear: it is exploratory (carry-over cells N7)", () => {
     const after = { ...test("4 h", "72 h", 0.035, -1), afterRun: true };
     expect(plain(findingLead(metric, [h4, h72], [after]))).toBe("72 h higher · no overlap · q 0.035, test chosen after the run");
     expect(findingSentence(metric, [h4, h72], [after])).toContain("in a test chosen after the run (exploratory).");
@@ -119,7 +119,7 @@ describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () 
   });
 });
 
-describe("a lead beside a clear test across all conditions (round-10 FENG MED)", () => {
+describe("a lead beside a clear test across all conditions (round-10 WALK MED)", () => {
   it("never says 'not clear' while the conditions differ overall", () => {
     const groups = [group("A", [1, 2, 3]), group("B", [4, 5, 6]), group("C", [9, 10, 11])];
     const t: Contrast = { metric: "m", window: "", a: "C", b: "A", nA: 3, nB: 3, p: 0.1, q: 0.12, delta: 1, test: "", correction: "", reason: "" };

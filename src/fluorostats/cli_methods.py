@@ -84,8 +84,8 @@ def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], o
     "--ratio",
     is_flag=True,
     help="Also compare as ratios (Bland-Altman on the log scale), for a proportional "
-    "offset: writes agreement_ratio.csv, the geometric mean ratio a/b with its 95% "
-    "interval and the 95% limits of agreement of the ratio",
+    f"offset: writes agreement_ratio.csv, the geometric mean ratio a/b with its {table_stats.CI:.0%} "
+    f"interval and the {table_stats.CI:.0%} limits of agreement of the ratio",
 )
 @where_option
 @cli_options.overwrite_option
@@ -249,7 +249,7 @@ def load_labels(path: Path) -> np.ndarray:
     is_flag=True,
     help="PRED and TRUTH are folders: score every label image of PRED (or of a quant run "
     "saved with --save-labels) against the TRUTH image of the same name; one row per image, "
-    "and each score's mean with its 95% bootstrap interval, overall and per condition "
+    f"and each score's mean with its {table_stats.CI:.0%} bootstrap interval, overall and per condition "
     "(the sub-folder of PRED)",
 )
 @click.option(
@@ -257,7 +257,7 @@ def load_labels(path: Path) -> np.ndarray:
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     default=None,
     help="With --batch: a second segmentation folder or run of the same images; adds each "
-    "score's paired mean difference (PRED minus it) with its 95% bootstrap interval and "
+    f"score's paired mean difference (PRED minus it) with its {table_stats.CI:.0%} bootstrap interval and "
     "the Wilcoxon signed-rank p",
 )
 @click.option(

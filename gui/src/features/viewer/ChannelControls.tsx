@@ -10,6 +10,7 @@ import { fmtNumber } from "@/lib/format";
 import { Histogram } from "./Histogram";
 import { percentileRange } from "./maths";
 import s from "./DisplayPanel.module.css";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 const COLOR_NAMES: Record<ChannelColor, string> = {
   green: "Green",
@@ -101,7 +102,7 @@ function ContrastSection({ path, info, display, set }: ContrastProps) {
         <ContrastActions counts={hist.data?.counts} display={display} set={set} />
       </div>
       {hist.isPending ? (
-        <Skeleton height={64} />
+        <Skeleton height={PLACEHOLDER.channels} />
       ) : hist.isError ? (
         <Notice tone="error">The histogram could not be loaded: {hist.error.message}</Notice>
       ) : (

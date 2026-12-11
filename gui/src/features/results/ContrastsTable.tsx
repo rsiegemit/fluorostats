@@ -157,7 +157,7 @@ function FloorNote({ floor }: { floor: number }) {
     <div className={s.floor}>
       <dt>Limit</dt>
       <dd>
-        With these sample sizes the smallest p this test can give is {statText(floor)}, so no difference can reach p &lt; 0.05, however
+        With these sample sizes the smallest p this test can give is {statText(floor)}, so no difference can reach p &lt; {SIGNIFICANT}, however
         clear. Look at the effect size and the per-sample values, and add samples for a decisive test.
       </dd>
     </div>

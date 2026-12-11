@@ -25,8 +25,8 @@ def test_cli_quant2d(tmp_path):
     df = pd.read_csv(tmp_path / "out" / "per_file.csv")
     assert len(df) == 6 and df["area_fraction"].between(0, 1).all()
     assert set(pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"]) == {
-        "GelMA",
-        "Hybrid",
+        "Glass",
+        "Hollow",
     }
     assert (tmp_path / "out" / "plots" / "pvalues.csv").exists()
 
@@ -171,7 +171,7 @@ def test_quant3d_with_skeleton(tmp_path):
 
 def test_quant3d_single_condition_no_plots(tmp_path):
     """Single-condition run with --no-plots hits the early return in _write_plots_and_pvalues."""
-    d = tmp_path / "in" / "GelMA"
+    d = tmp_path / "in" / "Glass"
     d.mkdir(parents=True)
     for i in range(3):
         tifffile.imwrite(d / f"s{i}.tif", blob_3d(i))
@@ -189,12 +189,12 @@ def test_quant3d_single_condition_no_plots(tmp_path):
     )
     assert res.exit_code == 0, res.output
     assert not (tmp_path / "out" / "plots").exists()
-    assert pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"].tolist() == ["GelMA"]
+    assert pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"].tolist() == ["Glass"]
 
 
 def test_quant2d_single_condition_no_plots(tmp_path):
     """quant2d single condition triggers _write_plots_and_pvalues early return."""
-    d = tmp_path / "in" / "GelMA"
+    d = tmp_path / "in" / "Glass"
     d.mkdir(parents=True)
     tifffile.imwrite(d / "s0.tif", blob_2d(0))
     res = CliRunner().invoke(
@@ -210,7 +210,7 @@ def test_quant2d_single_condition_no_plots(tmp_path):
     )
     assert res.exit_code == 0, res.output
     assert not (tmp_path / "out" / "plots").exists()
-    assert pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"].tolist() == ["GelMA"]
+    assert pd.read_csv(tmp_path / "out" / "per_condition.csv")["condition"].tolist() == ["Glass"]
 
 
 # ---------------------------------------------------------------------------
@@ -526,7 +526,7 @@ def test_cli_quant3d_condition_from_filename(tmp_path):
 def test_quant3d_measures_a_keyence_folder_as_one_volume(tmp_path):
     # Regression: inputs were found by suffix only, so every *_CHF slice of a Keyence
     # BZ-X folder was measured as its own sample and counted as a replicate.
-    for cond, tubes in (("GelMA", ("tube1", "tube2")), ("Hybrid", ("tube3",))):
+    for cond, tubes in (("Glass", ("tube1", "tube2")), ("Hollow", ("tube3",))):
         for ti, tube in enumerate(tubes):
             d = tmp_path / "in" / cond / tube
             d.mkdir(parents=True)
@@ -535,7 +535,7 @@ def test_quant3d_measures_a_keyence_folder_as_one_volume(tmp_path):
                 tifffile.imwrite(
                     d / f"Image_Z{zi + 1:03d}_CHF.bz.ome.tif", np.stack([vol[zi], vol[zi] // 2])
                 )
-    tifffile.imwrite(tmp_path / "in" / "Hybrid" / "plain.tif", blob_3d(5))
+    tifffile.imwrite(tmp_path / "in" / "Hollow" / "plain.tif", blob_3d(5))
     res = CliRunner().invoke(
         cli,
         [
@@ -552,13 +552,13 @@ def test_quant3d_measures_a_keyence_folder_as_one_volume(tmp_path):
     assert "Found 4 volume file(s)" in res.output
     df = pd.read_csv(tmp_path / "out" / "per_file.csv")
     assert df[["file", "condition"]].values.tolist() == [
-        ["tube1", "GelMA"],
-        ["tube2", "GelMA"],
-        ["plain.tif", "Hybrid"],
-        ["tube3", "Hybrid"],
+        ["tube1", "Glass"],
+        ["tube2", "Glass"],
+        ["plain.tif", "Hollow"],
+        ["tube3", "Hollow"],
     ]
     assert (df.loc[df["file"] != "plain.tif", "shape"] == "(2, 8, 48, 48)").all()
-    assert (tmp_path / "out" / "overlays" / "GelMA" / "tube1_overlay.png").exists()
+    assert (tmp_path / "out" / "overlays" / "Glass" / "tube1_overlay.png").exists()
 
 
 @pytest.mark.parametrize("cmd", ["quant2d", "quant3d"])
@@ -581,16 +581,16 @@ def test_rerun_removes_stale_overlays_and_writes_run_config_last(tmp_path, monke
     out = tmp_path / "out"
     args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(out), "--no-plots"]
     assert CliRunner().invoke(cli, args).exit_code == 0
-    assert (out / "overlays" / "GelMA" / "s2_overlay.png").exists()
-    (out / "overlays" / "GelMA" / "notes.png").write_bytes(b"x")  # not the tool's
+    assert (out / "overlays" / "Glass" / "s2_overlay.png").exists()
+    (out / "overlays" / "Glass" / "notes.png").write_bytes(b"x")  # not the tool's
 
-    (tmp_path / "in" / "GelMA" / "s2.tif").unlink()
+    (tmp_path / "in" / "Glass" / "s2.tif").unlink()
     res = CliRunner().invoke(cli, args)
     assert res.exit_code == 0, res.output
-    assert not (out / "overlays" / "GelMA" / "s2_overlay.png").exists()
+    assert not (out / "overlays" / "Glass" / "s2_overlay.png").exists()
     assert "s2_overlay.png (not produced by this run)" in res.output
     assert "s1_overlay.png" not in res.output  # rewritten, not removed
-    assert (out / "overlays" / "GelMA" / "notes.png").exists()
+    assert (out / "overlays" / "Glass" / "notes.png").exists()
     assert json.loads((out / "run_config.json").read_text())["threshold"] == "li"
 
     def fail(*a, **k):

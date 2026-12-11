@@ -11,8 +11,8 @@ const draft: Draft = {
   folder: "/d",
   control: "c1",
   conditions: [
-    { id: "c1", name: "GelMA", color: 0, blanks: [], stacks: [{ id: "s1", path: "/d/a.oib", label: null, role: "primary", suggestion: null }] },
-    { id: "c2", name: "ALMA", color: 1, blanks: [], stacks: [] },
+    { id: "c1", name: "Glass", color: 0, blanks: [], stacks: [{ id: "s1", path: "/d/a.oib", label: null, role: "primary", suggestion: null }] },
+    { id: "c2", name: "Agar", color: 1, blanks: [], stacks: [] },
   ],
 };
 
@@ -63,7 +63,7 @@ describe("the session", () => {
     rememberExperiment({ draft, started: true }, store);
     const back = recallExperiment<{ draft: Draft; started: boolean }>(store)!;
     expect(back.started).toBe(true);
-    expect(back.draft.conditions.map((c) => c.name)).toEqual(["GelMA", "ALMA"]);
+    expect(back.draft.conditions.map((c) => c.name)).toEqual(["Glass", "Agar"]);
     store.setItem(SESSION_KEY, JSON.stringify({ experiment: { draft: { conditions: "no" } } }));
     expect(recallExperiment(store)).toBeNull();
     // a browser tab keeps nothing across launches

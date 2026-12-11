@@ -6,7 +6,7 @@ import type { MetricSpec } from "./summaryModel";
 const summary = (mean: number, spread: number): GroupSummary => ({ metric: "m", spread: "SD", points: [{ group: "A", series: 0, mean, spread, median: null, n: 3 }] }) as GroupSummary;
 const metric = (format: MetricSpec["format"]): MetricSpec => ({ column: "m", label: "Measure", unit: "", format, help: "" }) as MetricSpec;
 
-describe("condition means ± spread (r10 extrusion N7)", () => {
+describe("condition means ± spread (r10 injection N7)", () => {
   it("never draws a share below 0: the interval stops there with a cap", () => {
     const [row] = summaryRows(summary(0.0508, 0.135), metric("percent"));
     expect(row).toMatchObject({ low: 0, lowClipped: true });

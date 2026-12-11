@@ -119,7 +119,7 @@ def bias_verdict(row: dict) -> str:
     if not row["unbiased"]:
         return "significant bias"
     if row["bias_ci_low"] > 0 or row["bias_ci_high"] < 0:
-        return "bias by the 95% CI only, not significant after Bonferroni"
+        return f"bias by the {CI:.0%} CI only, not significant after Bonferroni"
     return "no bias detected"
 
 

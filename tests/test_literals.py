@@ -118,3 +118,55 @@ def test_the_found_colour_is_the_screens():
     found = re.search(r"--found:\s*(#[0-9a-fA-F]{6})", tokens)
     assert found is not None and found[1].lower() == colors.FOUND_COLOR
     assert qc.MASK_OVERLAY_RGB == colors.FOUND_RGB
+
+
+def _copy_ts() -> str:
+    return (REPO / "gui" / "src" / "lib" / "copy.ts").read_text(encoding="utf-8")
+
+
+def test_the_interfaces_levels_are_stats():
+    # the significance level and the interval level: one home in each language, held equal here
+    from fluorostats import stats
+
+    copy = _copy_ts()
+    alpha = re.search(r"export const ALPHA = ([\d.]+);", copy)
+    ci = re.search(r"export const CI_LEVEL = ([\d.]+);", copy)
+    assert alpha is not None and float(alpha[1]) == stats.ALPHA
+    assert ci is not None and float(ci[1]) == stats.CI
+
+
+def test_no_interval_level_is_written_out():
+    # every "95%" a message or label says is built from stats.CI
+    found = [
+        f"{p.relative_to(SRC)}:{line}  {s}"
+        for p in sorted(SRC.rglob("*.py"))
+        for line, s in _strings(p)
+        if re.search(r"\b95 ?%", s)
+    ]
+    assert found == []
+
+
+def test_the_app_is_named_only_by_gui_defaults():
+    from fluorostats.gui_defaults import APP_NAME
+
+    found = [
+        f"{p.relative_to(SRC)}:{line}  {s}"
+        for p in sorted(SRC.rglob("*.py"))
+        if p.name != "gui_defaults.py"
+        for line, s in _strings(p)
+        if APP_NAME in s
+    ]
+    assert found == []
+    app_name = (REPO / "gui" / "src" / "lib" / "appName.ts").read_text(encoding="utf-8")
+    assert f'export const APP_NAME = "{APP_NAME}";' in app_name
+
+
+def test_a_refused_file_is_refused_in_one_wording():
+    # the server's refusal and the interface's (a picture it could not have) name the folders alike
+    from fluorostats.gui.security import refusal
+    from fluorostats.gui_defaults import APP_NAME
+
+    assert (
+        "export const OUTSIDE_READABLE = `outside the folders ${APP_NAME} may read`;" in _copy_ts()
+    )
+    assert f"outside the folders {APP_NAME} may read" in refusal(Path("/elsewhere/a.tif"), ())

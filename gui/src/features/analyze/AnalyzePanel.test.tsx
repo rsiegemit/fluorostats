@@ -25,12 +25,12 @@ const ANALYSES = [
   { id: "domains", title: "Bright regions in a material", summary: "Count regions.", input: "manifest", needs: "", uses_blank: true, previewable: true, tested_metrics: [], manifest_fields: ["channel", "params"], preview_fields: ["channel", "params"], params: [{ ...num("channel", 0), kind: "channel" }, { ...num("enrich", 1.3), group: "params" }] },
   { id: "viability", title: "Live/Dead viability", summary: "Live and dead.", input: "manifest", needs: "", uses_blank: false, previewable: false, tested_metrics: [], manifest_fields: ["seg"], preview_fields: ["min_size"], params: [{ ...num("min_size", 20), group: "seg" }] },
 ] as unknown as Analysis[];
-const STACK = "/data/ALMA/dextran 1.oib";
+const STACK = "/data/Agar/dextran 1.oib";
 const META: StackMeta = { path: STACK, name: "dextran 1.oib", shape: [1, 24, 96, 96], dtype: "uint16", voxel_size_um: [4.8, 2.5, 2.5], voxel_size_source: "file", channels: [{ index: 0, name: "FITC", display_min: 0, display_max: 1 }], warnings: ["No z calibration in the file."] };
 const LISTING: Listing = {
-  path: "/data/ALMA",
+  path: "/data/Agar",
   parent: "/data",
-  entries: ["control.oib", "dextran 1.oib", "dextran 2.oib"].map((name) => ({ name, path: `/data/ALMA/${name}`, kind: "volume", size: 1, modified: 0, format: "oib", reader_missing: null })),
+  entries: ["control.oib", "dextran 1.oib", "dextran 2.oib"].map((name) => ({ name, path: `/data/Agar/${name}`, kind: "volume", size: 1, modified: 0, format: "oib", reader_missing: null })),
 };
 const OUT: PreviewOut = {
   id: "p1",
@@ -84,7 +84,7 @@ describe("AnalyzePanel", () => {
     renderPanel();
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(1), { timeout: 2000 });
     expect(api.preview.mock.calls[0]![0]).toBe("domains");
-    expect(api.preview.mock.calls[0]![1]).toMatchObject({ path: STACK, blank: "/data/ALMA/control.oib", channel: 0, params: { enrich: 1.3 } });
+    expect(api.preview.mock.calls[0]![1]).toMatchObject({ path: STACK, blank: "/data/Agar/control.oib", channel: 0, params: { enrich: 1.3 } });
     expect(await screen.findByRole("group", { name: "Structures summary" })).toBeInTheDocument();
     expect(screen.getByText("No z calibration in the file.")).toBeInTheDocument();
     expect(useApp.getState().overlay).toEqual({ previewId: "p1", analysis: "domains", scale: 2, visible: true, label: "Bright regions (1.3×)" });
@@ -148,7 +148,7 @@ describe("AnalyzePanel", () => {
   });
 
   it("picks the default analysis once: opening another stack never swaps it", async () => {
-    const OTHER = "/data/ALMA/dextran 2.oib";
+    const OTHER = "/data/Agar/dextran 2.oib";
     const channels = (names: string[]) => names.map((name, index) => ({ index, name, display_min: 0, display_max: 1 }));
     api.meta.mockImplementation(async (p: string) => ({ ...META, path: p, shape: [2, 24, 96, 96], channels: channels(p === STACK ? ["Alexa Fluor 488", "PI"] : ["DAPI", "Alexa Fluor 647"]) }));
     useApp.setState({ stackPath: STACK });
@@ -163,9 +163,9 @@ describe("AnalyzePanel", () => {
   });
 
   it("settles the default once per dataset: another dataset opens on its own default, a choice is kept for its dataset", async () => {
-    const HUVEC = "/data/HUVEC/day 1.oib";
+    const Cells = "/data/Cells/day 1.oib";
     const channels = (names: string[]) => names.map((name, index) => ({ index, name, display_min: 0, display_max: 1 }));
-    api.meta.mockImplementation(async (p: string) => ({ ...META, path: p, shape: [2, 24, 96, 96], channels: channels(p === HUVEC ? ["Alexa Fluor 488", "PI"] : ["FITC"]) }));
+    api.meta.mockImplementation(async (p: string) => ({ ...META, path: p, shape: [2, 24, 96, 96], channels: channels(p === Cells ? ["Alexa Fluor 488", "PI"] : ["FITC"]) }));
     api.files.mockImplementation(async (folder: string) => ({ ...LISTING, path: folder, entries: [] }));
     const picker = () => screen.getByRole("combobox", { name: /^Change analysis/ });
     useApp.setState({ stackPath: STACK });
@@ -173,16 +173,16 @@ describe("AnalyzePanel", () => {
     expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("domains");
     // another dataset: its own default, and nothing tuned on the first comes with it
     useAnalyze.getState().setValues("domains", { channel: 0, enrich: 2 });
-    useApp.setState({ stackPath: HUVEC });
+    useApp.setState({ stackPath: Cells });
     await waitFor(() => expect(picker()).toHaveValue("viability"));
     expect(useAnalyze.getState().values).toEqual({});
-    // a choice made on HUVEC is HUVEC's: kept when HUVEC is opened again after another dataset
+    // a choice made on Cells is Cells's: kept when Cells is opened again after another dataset
     fireEvent.change(picker(), { target: { value: "domains" } });
     window.localStorage.clear(); // the first dataset opens by its data, not by the choice remembered for the next launch
     useApp.setState({ stackPath: STACK });
-    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data/ALMA"));
-    useApp.setState({ stackPath: HUVEC });
-    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data/HUVEC"));
+    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data/Agar"));
+    useApp.setState({ stackPath: Cells });
+    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data/Cells"));
     expect(picker()).toHaveValue("domains");
   });
 
@@ -191,7 +191,7 @@ describe("AnalyzePanel", () => {
     useApp.setState({ stackPath: STACK });
     renderPanel();
     expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("viability");
-    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data/ALMA"));
+    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data/Agar"));
     expect(useAnalyze.getState().values.viability).toEqual({ min_size: 30 });
   });
 
@@ -202,7 +202,7 @@ describe("AnalyzePanel", () => {
     await waitFor(() => expect(api.files).toHaveBeenCalled());
     await screen.findByRole("option", { name: "control.oib" });
     fireEvent.click(screen.getByRole("button", { name: "Set up the experiment" }));
-    expect(useApp.getState().pendingRun).toEqual({ analysis: "domains", settings: { channel: 0, enrich: 1.3, blank: "/data/ALMA/control.oib" }, stackPath: STACK });
+    expect(useApp.getState().pendingRun).toEqual({ analysis: "domains", settings: { channel: 0, enrich: 1.3, blank: "/data/Agar/control.oib" }, stackPath: STACK });
     expect(await screen.findByText("Experiment page")).toBeInTheDocument();
   });
 });

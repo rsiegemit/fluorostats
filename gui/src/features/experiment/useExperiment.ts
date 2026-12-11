@@ -72,7 +72,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // stacks in it twice: Run waits until each is answered with a choice that can run
   const duplicateQuestion = useDuplicateQuestion(duplicates, draft);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
-  const { settings: fitted, notes: sized } = useFieldScale(windowed, draft, readable, kind === "domains", overrides, choice.params);
+  const { settings: fitted, notes: sized } = useFieldScale(windowed, draft, readable, !!analysis?.fits_field_scale, overrides, choice.params);
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
@@ -89,7 +89,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const effectiveInput = inputDir ?? draft.folder;
 
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
-  const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
+  const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, !!analysis?.checks_live_dead);
   const mapped = useMemo(() => [...check.mapped, ...stackProblems(check.mapped, unreadableProblems(draft, unreadable, unfitPaths, analysis?.title)), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, analysis?.title, liveDead.problems]);
   const out = useLeaveOut(draft, setup.dispatch);
   const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut);

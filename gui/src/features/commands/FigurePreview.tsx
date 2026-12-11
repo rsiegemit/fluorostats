@@ -10,6 +10,7 @@ import { metricInfo } from "@/lib/metrics";
 import { ellipsis } from "@/features/results/board/labelLayout";
 import { forestLog, forestRows, heatmapGrid, type ForestRow, type HeatGrid } from "./figurePreviewModel";
 import s from "./FigurePreview.module.css";
+import { CI_WORDS } from "@/lib/copy";
 
 /** The kinds this preview draws. */
 export const PREVIEWED = new Set(["forest", "heatmap"]);
@@ -77,7 +78,7 @@ function Forest({ rows, log, reference, title }: { rows: ForestRow[]; log: boole
             {String(Number(t.toPrecision(3)))}
           </text>
         ))}
-        <text className={s.label} x={(left + W) / 2} y={h - CAP} textAnchor="middle">{`${title} (95% CI)`}</text>
+        <text className={s.label} x={(left + W) / 2} y={h - CAP} textAnchor="middle">{`${title} (${CI_WORDS} CI)`}</text>
       </svg>
     </figure>
   );

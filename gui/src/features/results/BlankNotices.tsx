@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import type { Run } from "@/api/types";
+import type { Analysis, Run } from "@/api/types";
 import { Notice } from "@/components";
 import { basename, dirname, fmtNumber } from "@/lib/format";
 import { readRecord, withoutLeftOut, type ShortBlank, type SizedBlank } from "@/lib/record";
@@ -24,15 +24,13 @@ function FileList({ label, paths, why }: { label: string; paths: string[]; why: 
   );
 }
 
-/** The analyses that record an experiment's extra fields without measuring them (`cli_paths`: role "aux" in a --conditions file). */
-const EXTRAS_UNMEASURED = new Set(["quant3d", "quant2d"]);
-
 const isRecord = (o: unknown): o is Record<string, unknown> => typeof o === "object" && o !== null && !Array.isArray(o);
 
-/** The extra fields a 3D or 2D run recorded and did not measure (resolved.groups[].stacks with role "aux"), by path. */
-export function extrasNotMeasured(run: Pick<Run, "tool" | "config">): string[] {
+/** The extra fields a run recorded and did not measure (resolved.groups[].stacks with role "aux"), by path: of an
+    analysis the catalog says records them unmeasured (`extras_unmeasured`; `cli_paths`: role "aux" in a --conditions file). */
+export function extrasNotMeasured(run: Pick<Run, "tool" | "config">, analyses: readonly Analysis[] | undefined): string[] {
   const tool = isRecord(run.config) && typeof run.config.tool === "string" ? run.config.tool : run.tool;
-  if (!tool || !EXTRAS_UNMEASURED.has(tool)) return [];
+  if (!tool || !analyses?.find((a) => a.id === tool)?.extras_unmeasured) return [];
   const resolved = isRecord(run.config) ? run.config.resolved : null;
   const groups = isRecord(resolved) && Array.isArray(resolved.groups) ? resolved.groups.filter(isRecord) : [];
   return groups.flatMap((g) => (Array.isArray(g.stacks) ? g.stacks.filter(isRecord) : [])).flatMap((st) => (st.role === "aux" && typeof st.path === "string" ? [st.path] : []));
@@ -103,10 +101,10 @@ function ShortNote({ short }: { short: ShortBlank[] }) {
  * slice that slice's level was subtracted; and stacks imaged at another size than their blank. Each is one line until
  * opened. Files the user left out for another reason (`leftOut`, the job's) are not said to be blanks.
  */
-export function BlankNotices({ run, leftOut, className }: { run: Run; leftOut?: readonly string[]; className?: string }) {
+export function BlankNotices({ run, analyses, leftOut, className }: { run: Run; analyses: readonly Analysis[] | undefined; leftOut?: readonly string[]; className?: string }) {
   const record = readRecord(withoutLeftOut(run.config, leftOut));
   const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short, sizedBlanks: sized, labelsLeftOut: labels } = record ?? { blanksLeftOut: [], blankNamedSamples: [], shortBlanks: [], sizedBlanks: [], labelsLeftOut: [] };
-  const extras = extrasNotMeasured(run);
+  const extras = extrasNotMeasured(run, analyses);
   if (left.length + kept.length + short.length + sized.length + labels.length + extras.length === 0) return null;
   const shortList = (
     <ul className={x.failures} aria-label="Stacks deeper than their blank">

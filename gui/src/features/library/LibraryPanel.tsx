@@ -16,6 +16,7 @@ import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { OPEN_RESULTS } from "@/features/jobs/JobRow";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** A results table (CSV): statistics, sample-size planning and figures run on it. */
 const isTable = (e: Entry) => e.kind !== "folder" && isTableName(e.name);
@@ -165,7 +166,7 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: Libra
         <div className={s.skeletons} role="status">
           <span className="visually-hidden">Loading folder</span>
           {Array.from({ length: 7 }, (_, i) => (
-            <Skeleton key={i} width={`${88 - ((i * 23) % 40)}%`} height={14} />
+            <Skeleton key={i} width={`${88 - ((i * 23) % 40)}%`} height={PLACEHOLDER.line} />
           ))}
         </div>
       ) : entries.length === 0 ? (

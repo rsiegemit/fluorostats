@@ -19,7 +19,7 @@ def blob_3d(seed):
 
 
 def make_dataset(root, maker):
-    for ci, cond in enumerate(("GelMA", "Hybrid")):
+    for ci, cond in enumerate(("Glass", "Hollow")):
         d = root / cond
         d.mkdir(parents=True)
         for i in range(3):  # 3 replicates -> plots + p-values run

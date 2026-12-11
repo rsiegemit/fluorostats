@@ -17,6 +17,7 @@ import { useExperiment } from "./useExperiment";
 import { useRunningJob } from "./useRunningJob";
 import s from "./ExperimentWorkspace.module.css";
 import { APP_NAME } from "@/lib/appName";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** The run Experiment shows: the one named in the address (?job=), else the last run this page started while it runs. */
 function useShownRun(): [string | null, () => void] {
@@ -118,7 +119,7 @@ function CatalogGate({ catalog, children }: { catalog: ReturnType<typeof useAnal
     return (
       <div className={s.loading}>
         {[0, 1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} width="80%" height={14} />
+          <Skeleton key={i} width="80%" height={PLACEHOLDER.line} />
         ))}
       </div>
     );

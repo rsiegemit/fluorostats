@@ -4,6 +4,7 @@ import { dirname } from "@/lib/format";
 import { FOLDER_UNLISTED } from "@/features/library/libraryModel";
 import { blankGroups } from "./blank";
 import s from "./AnalyzePanel.module.css";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 const NONE = "__none__";
 
@@ -28,7 +29,7 @@ export function BlankPicker({ stackPath, value, onChange, dye = false }: { stack
   return (
     <Field label="Blank" help={files.isError ? `${FOLDER_UNLISTED}, so no blank can be chosen. Check that it is still there.` : help} htmlFor="analyze-blank">
       {files.isPending ? (
-        <Skeleton width={150} height={28} />
+        <Skeleton width={PLACEHOLDER.blankPicker.w} height={PLACEHOLDER.blankPicker.h} />
       ) : (
         <Select quiet id="analyze-blank" className={s.blankSelect} value={value ?? NONE} onChange={(e) => onChange(e.target.value === NONE ? null : e.target.value)} disabled={files.isError}>
           <option value={NONE}>None</option>

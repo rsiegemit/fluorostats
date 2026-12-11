@@ -34,6 +34,7 @@ import { usePreviewKey } from "./usePreviewKey";
 import "./devHooks";
 import s from "./AnalyzePanel.module.css";
 import { APP_NAME } from "@/lib/appName";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {
@@ -62,7 +63,7 @@ function Loading({ label }: { label: string }) {
       <div className={s.loading} role="status">
         <span className="visually-hidden">{label}</span>
         {[0, 1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} height={22} />
+          <Skeleton key={i} height={PLACEHOLDER.settingRow} />
         ))}
       </div>
     </div>

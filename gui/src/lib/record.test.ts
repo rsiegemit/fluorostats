@@ -71,15 +71,15 @@ const depth = {
     fit_offset: false,
     fit_r2_threshold: 0.85,
     groups: [
-      { name: "GelMA", background: "/d/GelMA/control.oib", stacks: [{ label: "1", path: "/d/a" }, { label: "2", path: "/d/b" }, { label: "3", path: "/d/c" }] },
+      { name: "Glass", background: "/d/Glass/control.oib", stacks: [{ label: "1", path: "/d/a" }, { label: "2", path: "/d/b" }, { label: "3", path: "/d/c" }] },
       {
-        name: "ALMA 1%",
-        background: "/d/ALMA/control.oib",
+        name: "Agar 1%",
+        background: "/d/Agar/control.oib",
         stacks: [{ label: "1", path: "/d/e" }, { label: "2", path: "/d/f" }, { label: "3", path: "/d/g" }, { label: "x", path: "/d/h", role: "aux" }],
       },
     ],
   },
-  files_read: { stacks: ["/d/a", "/d/b", "/d/a"], backgrounds: ["/d/GelMA/control.oib"], output_dir: "/exp/results" },
+  files_read: { stacks: ["/d/a", "/d/b", "/d/a"], backgrounds: ["/d/Glass/control.oib"], output_dir: "/exp/results" },
   _environment: env,
 };
 
@@ -119,12 +119,12 @@ describe("readRecord", () => {
     expect(r.settings.find((s) => s.key === "auc_windows_um")?.value).toBe("0–100 µm, 0–200 µm, full depth");
     expect(r.settings.some((s) => s.key === "groups" || s.key === "title" || s.key === "output_dir")).toBe(false);
     expect(r.conditions).toEqual([
-      { name: "GelMA", primary: 3, aux: 0, background: ["/d/GelMA/control.oib"] },
-      { name: "ALMA 1%", primary: 3, aux: 1, background: ["/d/ALMA/control.oib"] },
+      { name: "Glass", primary: 3, aux: 0, background: ["/d/Glass/control.oib"] },
+      { name: "Agar 1%", primary: 3, aux: 1, background: ["/d/Agar/control.oib"] },
     ]);
     expect(r.inputs).toEqual([
       { label: "Stacks", paths: ["/d/a", "/d/b"] },
-      { label: "Blanks", paths: ["/d/GelMA/control.oib"] },
+      { label: "Blanks", paths: ["/d/Glass/control.oib"] },
     ]);
     expect(r.readers).toEqual([
       ["oiffile", true],
@@ -305,7 +305,7 @@ describe("methodsParagraph", () => {
     expect(text).toContain("first 3 slices");
     expect(text).toContain("0–100 µm, 0–200 µm and full depth");
     expect(text).toContain("R² below 0.85");
-    expect(text).toContain("GelMA (n = 3) and ALMA 1% (n = 3)");
+    expect(text).toContain("Glass (n = 3) and Agar 1% (n = 3)");
     expect(text).toContain("One additional field was analysed");
     expect(text).toContain("Mann–Whitney U");
     expect(text).toContain("Library source revision 42ebbe5.");
@@ -314,29 +314,29 @@ describe("methodsParagraph", () => {
   it("says what a run did with blanks: files left out of the samples, stacks deeper than their blank", () => {
     expect(readRecord(depth)!.shortBlanks).toEqual([]);
     expect(methodsParagraph(depth)).not.toContain("did not reach");
-    const short = [{ group: "GelMA", stack: "GelMA 1", blank_depth_um: 475.2, stack_depth_um: 499.2 }, { group: "x" }];
+    const short = [{ group: "Glass", stack: "Glass 1", blank_depth_um: 475.2, stack_depth_um: 499.2 }, { group: "x" }];
     const held = { ...depth, blank_shorter_than_stacks: short };
-    expect(readRecord(held)!.shortBlanks).toEqual([{ group: "GelMA", stack: "GelMA 1", blankDepth: 475.2, stackDepth: 499.2 }]);
+    expect(readRecord(held)!.shortBlanks).toEqual([{ group: "Glass", stack: "Glass 1", blankDepth: 475.2, stackDepth: 499.2 }]);
     expect(readRecord(held)!.settings.some((s) => s.key === "blank_shorter_than_stacks")).toBe(false);
     expect(methodsParagraph(held)).toContain(
-      "For one stack (GelMA 1), the blank did not reach the stack's full depth (blank to 475.2 µm, stack to 499.2 µm); below the blank's last slice, that slice's level was subtracted.",
+      "For one stack (Glass 1), the blank did not reach the stack's full depth (blank to 475.2 µm, stack to 499.2 µm); below the blank's last slice, that slice's level was subtracted.",
     );
-    const two = [short[0]!, { group: "ALMA", stack: "ALMA 2", blank_depth_um: 480, stack_depth_um: 504 }];
+    const two = [short[0]!, { group: "Agar", stack: "Agar 2", blank_depth_um: 480, stack_depth_um: 504 }];
     expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: two })).toContain("For 2 stacks, the blank did not reach the stack's full depth (blanks to 475.2–480 µm, stacks to 499.2–504 µm)");
     // a depth summed from z-steps carries binary noise: it reads at the step's precision
-    const noisy = [{ group: "ALMA", stack: "ALMA 2", blank_depth_um: 475.2, stack_depth_um: 484.79999999999995 }];
+    const noisy = [{ group: "Agar", stack: "Agar 2", blank_depth_um: 475.2, stack_depth_um: 484.79999999999995 }];
     expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: noisy })).toContain("(blank to 475.2 µm, stack to 484.8 µm)");
     expect(settingValue("alpha", 0.05 / 18)).toBe("0.00277778");
     expect(readRecord(depth)!.sizedBlanks).toEqual([]);
     expect(methodsParagraph(depth)).not.toContain("pixels");
-    const sized = [{ group: "GelMA", stack: "GelMA short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }, { group: "x", stack_yx: [3] }];
+    const sized = [{ group: "Glass", stack: "Glass short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }, { group: "x", stack_yx: [3] }];
     const other = { ...depth, blank_size_differs: sized };
-    expect(readRecord(other)!.sizedBlanks).toEqual([{ group: "GelMA", stack: "GelMA short 1", stackYX: [1024, 1024], blankYX: [512, 512] }]);
+    expect(readRecord(other)!.sizedBlanks).toEqual([{ group: "Glass", stack: "Glass short 1", stackYX: [1024, 1024], blankYX: [512, 512] }]);
     expect(readRecord(other)!.settings.some((s) => s.key === "blank_size_differs")).toBe(false);
     expect(methodsParagraph(other)).toContain(
-      "For one stack (GelMA short 1, 1024 × 1024 pixels), the blank was imaged at another size (512 × 512 pixels); only its per-slice level was subtracted, so its size did not enter the result.",
+      "For one stack (Glass short 1, 1024 × 1024 pixels), the blank was imaged at another size (512 × 512 pixels); only its per-slice level was subtracted, so its size did not enter the result.",
     );
-    const sizedTwo = [sized[0]!, { group: "ALMA", stack: "ALMA short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }];
+    const sizedTwo = [sized[0]!, { group: "Agar", stack: "Agar short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }];
     expect(methodsParagraph({ ...depth, blank_size_differs: sizedTwo })).toContain("For 2 stacks, the blank was imaged at another size");
     const left = { ...quant3d, blanks_left_out: ["/d/B/blank.tif", 3] };
     expect(readRecord(left)!.blanksLeftOut).toEqual(["/d/B/blank.tif"]);

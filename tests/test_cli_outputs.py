@@ -31,7 +31,7 @@ def test_empty_input_dir_is_a_usage_error_and_leaves_earlier_outputs(tmp_path, c
 
 
 @pytest.mark.parametrize("cmd", ["quant2d", "quant3d"])
-@pytest.mark.parametrize("sub", [".", "out", "GelMA/out"])
+@pytest.mark.parametrize("sub", [".", "out", "Glass/out"])
 def test_quant_refuses_output_inside_input(tmp_path, cmd, sub):
     # Regression: an output folder inside the input folder was accepted, so a rerun
     # picked up the tool's own overlay/plot PNGs as input images.
@@ -57,7 +57,7 @@ def test_rerun_removes_only_stale_outputs_it_owns(tmp_path):
     (plot_dir / "custom.png").write_bytes(b"x")
 
     # one replicate per condition: box plots are rewritten, bars and p-values are not
-    for cond in ("GelMA", "Hybrid"):
+    for cond in ("Glass", "Hollow"):
         for i in (1, 2):
             (tmp_path / "in" / cond / f"s{i}.tif").unlink()
     res = CliRunner().invoke(cli, args)
@@ -98,7 +98,7 @@ def test_overlays_of_same_named_files_in_different_conditions_are_kept(tmp_path,
         p.relative_to(tmp_path / "out" / "overlays").as_posix()
         for p in (tmp_path / "out" / "overlays").rglob("*.png")
     )
-    assert made == [f"{c}/s{i}_overlay.png" for c in ("GelMA", "Hybrid") for i in range(3)]
+    assert made == [f"{c}/s{i}_overlay.png" for c in ("Glass", "Hollow") for i in range(3)]
 
 
 @pytest.mark.parametrize("other", ["quant3d", None])
@@ -125,20 +125,20 @@ def test_a_file_that_cannot_be_measured_is_listed_and_the_run_exits_1(tmp_path):
     # Regression (vendor report): one unreadable file aborted quant2d/quant3d with a
     # traceback and no tables.
     make_dataset(tmp_path / "in", blob_2d)
-    (tmp_path / "in" / "GelMA" / "broken.tif").write_bytes(b"not a tiff")
+    (tmp_path / "in" / "Glass" / "broken.tif").write_bytes(b"not a tiff")
     out = tmp_path / "out"
     args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(out), "--no-plots"]
     res = CliRunner().invoke(cli, args)
     assert res.exit_code == 1
     assert "1 of 7 file(s) could not be measured" in res.output and "broken.tif" in res.output
     failed = pd.read_csv(out / "failures.csv")
-    assert failed[["file", "condition"]].values.tolist() == [["broken.tif", "GelMA"]]
+    assert failed[["file", "condition"]].values.tolist() == [["broken.tif", "Glass"]]
     assert len(pd.read_csv(out / "per_file.csv")) == 6
     record = json.loads((out / "run_config.json").read_text())
     assert record["tool"] == "quant2d"
-    assert [(f["condition"], f["file"]) for f in record["failures"]] == [("GelMA", "broken.tif")]
+    assert [(f["condition"], f["file"]) for f in record["failures"]] == [("Glass", "broken.tif")]
 
-    (tmp_path / "in" / "GelMA" / "broken.tif").unlink()
+    (tmp_path / "in" / "Glass" / "broken.tif").unlink()
     res = CliRunner().invoke(cli, args)  # fixed input: the stale failures.csv goes
     assert res.exit_code == 0, res.output
     assert not (out / "failures.csv").exists() and "failures.csv" in res.output
@@ -173,7 +173,7 @@ def test_quant_run_config_records_the_files_read(tmp_path, cmd, maker, extra, mo
     assert cfg["files_read"] == {
         "files": [
             str((tmp_path / "in" / c / f"s{i}.tif").resolve())
-            for c in ("GelMA", "Hybrid")
+            for c in ("Glass", "Hollow")
             for i in range(3)
         ],
         "output_dir": str((tmp_path / "out").resolve()),

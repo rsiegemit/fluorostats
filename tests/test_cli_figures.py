@@ -36,7 +36,7 @@ def tables(tmp_path):
     rng = np.random.default_rng(0)
     pd.DataFrame(
         {
-            "condition": np.repeat(["Hybrid", "GelMA", "Control"], 4),
+            "condition": np.repeat(["Hollow", "Glass", "Control"], 4),
             "volume_fraction": rng.random(12),
             "length_um": rng.random(12) * 100,
             "modality": ["live/dead", "immuno"] * 6,
@@ -115,20 +115,20 @@ def test_group_order_and_colours_reach_the_library(tmp_path, tables, monkeypatch
     monkeypatch.setattr(plots, "condition_strip", spy)
     res = run(
         "figure", "strip", tables / "per_file.csv", "--output", tmp_path / "f",
-        "--metric", "volume_fraction", "--order", "Hybrid, GelMA", "--width", 4, "--height", 3,
+        "--metric", "volume_fraction", "--order", "Hollow, Glass", "--width", 4, "--height", 3,
     )  # fmt: skip
     assert res.exit_code == 0, res.output
-    assert seen["order"] == ["Hybrid", "GelMA"] and seen["groups"] == {"Hybrid", "GelMA"}
-    assert seen["palette"] == board_colors(["Hybrid", "GelMA"])
+    assert seen["order"] == ["Hollow", "Glass"] and seen["groups"] == {"Hollow", "Glass"}
+    assert seen["palette"] == board_colors(["Hollow", "Glass"])
 
     res = run(
         "figure", "strip", tables / "per_file.csv", "--output", tmp_path / "g",
-        "--metric", "volume_fraction", "--colors", "GelMA=#5e5a54, Hybrid=#3584C9,",
+        "--metric", "volume_fraction", "--colors", "Glass=#5e5a54, Hollow=#3584C9,",
     )  # fmt: skip
     assert res.exit_code == 0, res.output
-    assert {k: seen["palette"][k] for k in ("GelMA", "Hybrid")} == {
-        "GelMA": "#5e5a54",
-        "Hybrid": "#3584C9",
+    assert {k: seen["palette"][k] for k in ("Glass", "Hollow")} == {
+        "Glass": "#5e5a54",
+        "Hollow": "#3584C9",
     }
 
 
@@ -218,8 +218,8 @@ def test_a_quoted_order_and_colours_reach_the_library(tmp_path, monkeypatch):
         ("strip", "per_file.csv", ["--metric", "nope"], "column(s) nope not in the table"),
         ("strip", "per_file.csv", ["--metric", "note"], "note must hold numbers"),
         ("strip", "per_file.csv", [], "--metric is required"),
-        ("box", "per_file.csv", ["--metric", "length_um", "--order", "GelMA,X"], "no group X"),
-        ("box", "per_file.csv", ["--metric", "length_um", "--colors", "GelMA=red"], "GROUP=#"),
+        ("box", "per_file.csv", ["--metric", "length_um", "--order", "Glass,X"], "no group X"),
+        ("box", "per_file.csv", ["--metric", "length_um", "--colors", "Glass=red"], "GROUP=#"),
         ("box", "per_file.csv", ["--metric", "length_um", "--colors", "=#000000"], "GROUP=#"),
         ("heatmap", "contrasts.csv", ["--metric", "cliffs_delta"], "does not take --metric"),
         ("heatmap", "ci.csv", [], "column(s) metric, cliffs_delta not in the table"),

@@ -75,7 +75,7 @@ interface ProfileGeometry {
 /** `[lo, hi]` with HEADROOM of its span (or of `hi` when flat) above `hi`. */
 const withHeadroom = (lo: number, hi: number): [number, number] => [lo, hi + (hi - lo || Math.abs(hi) || 1) * HEADROOM];
 
-/** The lowest a band reaches: a share never below 0 (r10 extrusion N7); any other measure its mean − SEM. */
+/** The lowest a band reaches: a share never below 0 (r10 injection N7); any other measure its mean − SEM. */
 const bandLow = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.max(0, p.mean - (p.sem ?? 0)) : p.mean - (p.sem ?? 0));
 
 /** The value and depth ranges of `series` (the value range from 0, each value ± its SEM, a share's band from 0). */

@@ -214,12 +214,12 @@ def test_palette_keys():
 
 def test_group_colors_are_the_boards_whatever_the_names():
     # H4: one condition palette for every figure path (scripts included)
-    names = ["Sample A", "Control", "Gel 2", "Alginate", "Hybrid", "Collagen"]
+    names = ["Sample A", "Control", "Gel 2", "Alginate", "Hollow", "Collagen"]
     colors = pubfig.group_colors(names)
     assert list(colors) == names
     assert colors == board_colors(names)
     assert list(pubfig.group_colors(["x", "y"]).values()) == list(
-        pubfig.group_colors(["Hybrid", "GelMA"]).values()
+        pubfig.group_colors(["Hollow", "Glass"]).values()
     )  # no name is special
     grey = pubfig.group_colors(["Day 1", "Day 3", "Day 7"], control="Day 3")
     assert grey == board_colors(["Day 1", "Day 3", "Day 7"], "Day 3")

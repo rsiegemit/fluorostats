@@ -56,8 +56,8 @@ describe("the compare grid", () => {
   });
 
   it("names a pane by its stack, with its folder when it is not the open stack's", () => {
-    expect(paneName("/d/ALMA/dextran 2.oib", "/d/ALMA/dextran 1.oib")).toBe("dextran 2");
-    expect(paneName("/d/GelMA/dextran 2.oib", "/d/ALMA/dextran 1.oib")).toBe("dextran 2, GelMA");
-    expect(compareFolders(["/d/ALMA/1.oib", "/d/ALMA/2.oib", "/d/GelMA/1.oib"])).toBe("ALMA, GelMA");
+    expect(paneName("/d/Agar/dextran 2.oib", "/d/Agar/dextran 1.oib")).toBe("dextran 2");
+    expect(paneName("/d/Glass/dextran 2.oib", "/d/Agar/dextran 1.oib")).toBe("dextran 2, Glass");
+    expect(compareFolders(["/d/Agar/1.oib", "/d/Agar/2.oib", "/d/Glass/1.oib"])).toBe("Agar, Glass");
   });
 });

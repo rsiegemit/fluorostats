@@ -13,7 +13,7 @@ export const MOST_COLUMNS = 8;
 /**
  * On screen, the widest a condition's column grows (px), as a graphing app keeps a column's
  * pitch: two conditions in a wide panel stand side by side, not a window apart. Wide enough
- * that two conditions fill a board column at 1280 and 1680 px (r10 aesthetic 11, huvec A-d);
+ * that two conditions fill a board column at 1280 and 1680 px (r10 aesthetic 11, cells A-d);
  * a chart that needs less sits at the panel's left, its own width.
  */
 export const MOST_PITCH = 240;

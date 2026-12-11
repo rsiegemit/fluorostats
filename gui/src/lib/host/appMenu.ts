@@ -74,7 +74,7 @@ export interface RecentRun {
 /** How many of each kind Open Recent lists. */
 export const RECENT_SHOWN = 5;
 
-/** How Open Recent names a stack: "dextran 1 — ALMA 1%", its condition folder telling apart stacks of one name. */
+/** How Open Recent names a stack: "dextran 1 — Agar 1%", its condition folder telling apart stacks of one name. */
 export const recentLabel = (path: string) => `${fileStem(basename(path))} — ${basename(dirname(path))}`;
 
 const shortcut = (id: ShortcutId, label: string, press: (id: ShortcutId) => void): MenuCommand => ({ id, label, accelerator: accelerator(id), run: () => press(id) });

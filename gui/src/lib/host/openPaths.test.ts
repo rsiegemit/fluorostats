@@ -114,16 +114,16 @@ describe("refusal", () => {
 
 describe("firstStackOf", () => {
   const lists: Record<string, Entry[]> = {
-    "/d": [entry("/d/ALMA 1%", "folder"), entry("/d/GelMA", "folder"), entry("/d/notes.pdf", "other")],
-    "/d/ALMA 1%": [entry("/d/ALMA 1%/blank.tif", "volume"), entry("/d/ALMA 1%/s10.tif", "volume"), entry("/d/ALMA 1%/s2.tif", "volume")],
+    "/d": [entry("/d/Agar 1%", "folder"), entry("/d/Glass", "folder"), entry("/d/notes.pdf", "other")],
+    "/d/Agar 1%": [entry("/d/Agar 1%/blank.tif", "volume"), entry("/d/Agar 1%/s10.tif", "volume"), entry("/d/Agar 1%/s2.tif", "volume")],
     "/c": [entry("/c/blank.tif", "volume")],
     "/e": [entry("/e/notes.pdf", "other")],
   };
   const list = async (folder: string) => listing(lists[folder] ?? []);
 
   it("opens a dataset at its first condition's first stack, passing over the blank", async () => {
-    expect(await firstStackOf("/d", list)).toBe("/d/ALMA 1%/s2.tif");
-    expect(await firstStackOf("/d/ALMA 1%", list)).toBe("/d/ALMA 1%/s2.tif");
+    expect(await firstStackOf("/d", list)).toBe("/d/Agar 1%/s2.tif");
+    expect(await firstStackOf("/d/Agar 1%", list)).toBe("/d/Agar 1%/s2.tif");
   });
 
   it("takes a blank when it is all there is, and nothing from a folder without stacks", async () => {

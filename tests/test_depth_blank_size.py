@@ -2,7 +2,7 @@
 its per-slice level is subtracted, so its size does not enter the result. The run
 says so (a warning per stack, ``blank_size_differs`` in run_config.json).
 
-The layout is the extrusion paper's: 100-slice primaries share their blank's size,
+The layout is a real depth run's: 100-slice primaries share their blank's size,
 30-slice extra fields (``role: "aux"``) are imaged at twice the XY size and share the
 same blank. The expected numbers are those of the driver before blanks were checked
 for size (commit ca73409)."""
@@ -21,7 +21,7 @@ from fluorostats import depth_batch
 NAN = float("nan")  # a 30-µm extra field is too short to fit λ = 40 µm
 
 # (group, λ µm) of the synthetic conditions
-GROUPS = (("GelMA", 40.0), ("Hybrid", 80.0))
+GROUPS = (("Glass", 40.0), ("Hollow", 80.0))
 
 
 def _stack(path, lam, n_z, yx, seed, bg=5.0, i0=150.0):
@@ -31,7 +31,7 @@ def _stack(path, lam, n_z, yx, seed, bg=5.0, i0=150.0):
     tifffile.imwrite(path, (i0 * np.exp(-z / lam) + bg + noise).astype(np.float32))
 
 
-def extrusion_layout(folder):
+def injection_layout(folder):
     """Write the stacks and a manifest: per condition a 100-slice 8 × 8 blank, three
     100-slice 8 × 8 primaries and two 30-slice 16 × 16 extra fields."""
     groups, seed = [], 0
@@ -66,16 +66,16 @@ def extrusion_layout(folder):
 # Pre-W16 (ca73409) auc_per_stack.csv: (stack, lambda_um, auc_normalized_0_10um,
 # auc_normalized_0_29um, auc_normalized_full)
 EXPECTED_STACKS = {
-    "GelMA deep 0": [40.0316, 9.07246, 21.1557, 37.5815],
-    "GelMA deep 1": [40.0765, 9.06425, 21.1262, 37.5693],
-    "GelMA deep 2": [39.9651, 9.07366, 21.1431, 37.5321],
-    "GelMA short 0": [NAN, 9.06998, 21.1513, 21.1513],
-    "GelMA short 1": [NAN, 9.07425, 21.1552, 21.1552],
-    "Hybrid deep 0": [80.0342, 9.50681, 24.6181, 57.474],
-    "Hybrid deep 1": [80.0831, 9.52431, 24.6683, 57.61],
-    "Hybrid deep 2": [80.0323, 9.51931, 24.621, 57.4968],
-    "Hybrid short 0": [NAN, 9.51803, 24.6254, 24.6254],
-    "Hybrid short 1": [NAN, 9.52607, 24.6543, 24.6543],
+    "Glass deep 0": [40.0316, 9.07246, 21.1557, 37.5815],
+    "Glass deep 1": [40.0765, 9.06425, 21.1262, 37.5693],
+    "Glass deep 2": [39.9651, 9.07366, 21.1431, 37.5321],
+    "Glass short 0": [NAN, 9.06998, 21.1513, 21.1513],
+    "Glass short 1": [NAN, 9.07425, 21.1552, 21.1552],
+    "Hollow deep 0": [80.0342, 9.50681, 24.6181, 57.474],
+    "Hollow deep 1": [80.0831, 9.52431, 24.6683, 57.61],
+    "Hollow deep 2": [80.0323, 9.51931, 24.621, 57.4968],
+    "Hollow short 0": [NAN, 9.51803, 24.6254, 24.6254],
+    "Hollow short 1": [NAN, 9.52607, 24.6543, 24.6543],
 }
 
 # Pre-W16 contrasts.csv: (metric, p_value)
@@ -95,13 +95,13 @@ def _run(path, out):
 
 
 def test_a_blank_of_another_xy_size_is_used_and_disclosed(tmp_path):
-    out, said = _run(extrusion_layout(tmp_path), tmp_path / "run")
+    out, said = _run(injection_layout(tmp_path), tmp_path / "run")
     sized = [s for s in said if "pixels but its blank" in s]
     assert len(sized) == 4  # one per extra field, none for a primary
     # named by condition, stack label and file, and the blank's file: never a bare file name
     assert sized[0].startswith(
-        "condition 'GelMA': stack 'GelMA short 0' (GelMA short 0.tif) is 16 × 16 pixels "
-        "but its blank GelMA blank.tif is 8 × 8;"
+        "condition 'Glass': stack 'Glass short 0' (Glass short 0.tif) is 16 × 16 pixels "
+        "but its blank Glass blank.tif is 8 × 8;"
     )
     record = json.loads((out / "run_config.json").read_text())
     assert record["blank_size_differs"] == [
@@ -111,8 +111,8 @@ def test_a_blank_of_another_xy_size_is_used_and_disclosed(tmp_path):
     ]
 
 
-def test_the_extrusion_layout_gives_the_numbers_it_gave_before_blanks_were_sized(tmp_path):
-    out, _ = _run(extrusion_layout(tmp_path), tmp_path / "run")
+def test_the_injection_layout_gives_the_numbers_it_gave_before_blanks_were_sized(tmp_path):
+    out, _ = _run(injection_layout(tmp_path), tmp_path / "run")
     per = pd.read_csv(out / "auc_per_stack.csv").set_index("stack")
     cols = ["lambda_um", "auc_normalized_0_10um", "auc_normalized_0_29um", "auc_normalized_full"]
     for stack, values in EXPECTED_STACKS.items():
