@@ -137,6 +137,17 @@ export function boardColours(groups: readonly StripGroup[], order: readonly stri
   });
 }
 
+/**
+ * Each measure's conditions as the board draws them (`Board.groupsOf`): in the board's colours (`boardColours`), and,
+ * when the run counted a time-lapse's time points as samples, with the files they are of (r10 correctness L3).
+ */
+function boardGroups({ run, spec, table }: BoardTables, order: string[], control: string | null, pseudo: boolean): (column: string) => StripGroup[] {
+  const recolour = controlColor(run.config);
+  const ramp = rampStops();
+  const files = pseudo ? filesPerCondition(table, spec.groupColumn, spec.labelColumn) : null;
+  return (column) => boardColours(stripGroups(table, spec, column, order, control), order, control, recolour, ramp).map((g) => (files?.has(g.name) ? { ...g, files: files.get(g.name)! } : g));
+}
+
 /** The board's measures and open tools, over its loaded tables (a hook: call once the tables are in). */
 export function useBoardState(args: BoardTables): Board {
   const { run, tool, spec, table } = args;
@@ -154,12 +165,7 @@ export function useBoardState(args: BoardTables): Board {
   // ?trend=1 (the palette's "Trend across conditions") opens it on every measure the run tested
   const [params] = useSearchParams();
   const [trend, setTrend] = useState<string | null>(() => (params.get("trend") ? EVERY_MEASURE : null));
-  const recolour = controlColor(run.config);
-  const ramp = rampStops();
-  // time points counted as samples: each condition's count says the files they are of (r10 correctness L3)
-  const files = pseudo ? filesPerCondition(table, spec.groupColumn, spec.labelColumn) : null;
-  const groupsOf = (column: string) =>
-    boardColours(stripGroups(table, spec, column, order, control), order, control, recolour, ramp).map((g) => (files?.has(g.name) ? { ...g, files: files.get(g.name)! } : g));
+  const groupsOf = boardGroups(args, order, control, pseudo);
   const labelGroups = groupsOf(spec.labelColumn);
   // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)
   const worth = (m: MetricSpec) => testsOf(tests, m.column).length > 0 || groupsOf(m.column).some((g) => g.n > 0 || (g.censoredAbove ?? 0) > 0);
