@@ -6,6 +6,7 @@ import { ICON_LG } from "@/components/icon";
 import { ActionMenu, defaultValues, type ActionItem } from "@/components";
 import { useApp } from "@/app/store";
 import { useAnalyses } from "@/api/hooks";
+import { labelWithUnit, windowedParts } from "@/lib/metrics";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
@@ -21,7 +22,7 @@ import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { PANEL_CHART_H, TOOLS } from "./tools";
-import { parentRunOf, runSettingsFor } from "./runFacts";
+import { parentRunOf, runSettingsFor, stackKey } from "./runFacts";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
@@ -46,7 +47,10 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
 
 /** The panel's head on one baseline: the measure and its unit. */
 export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricSpec; onTitle?: () => void }) {
-  const title = <span className={s.title}>{metric.label}</span>;
+  // a depth window's measure carries its unit after the measure, as every window reads ("Normalised AUC (µm), 0–100 µm")
+  const windowed = windowedParts(metric.label);
+  const unitText = metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit;
+  const title = <span className={s.title}>{windowed ? labelWithUnit(metric.label, unitText) : metric.label}</span>;
   return (
     <h2 id={id} className={s.head}>
       {onTitle ? (
@@ -58,14 +62,14 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       )}
       {/* the unit once per head, unless the name already says that unit ("Normalised AUC, 0–100 µm" would read "µm µm");
           read as "Penetration constant λ, in µm", the unit never run into the name */}
-      {metric.unit && metric.format === "number" && !metric.label.split(/[\s,()]+/).includes(metric.unit) && (
+      {!windowed && metric.unit && metric.format === "number" && !metric.label.split(/[\s,()]+/).includes(metric.unit) && (
         <>
           <span className="visually-hidden">{", in "}</span>
           <span className={s.unit}>{metric.unit}</span>
         </>
       )}
-      {metric.format === "percent" && <span className={s.unit}>%</span>}
-      {metric.format === "fold" && <span className={s.unit}>×</span>}
+      {!windowed && metric.format === "percent" && <span className={s.unit}>%</span>}
+      {!windowed && metric.format === "fold" && <span className={s.unit}>×</span>}
     </h2>
   );
 }
@@ -153,14 +157,14 @@ export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly
   );
 }
 
-/** A test of a measure the run did not test: Compare groups on this run's per-sample table, the measure chosen. */
-function TestSetup({ board, metric, onClose }: { board: Board; metric: MetricSpec; onClose: () => void }) {
+/** A test of measures the run did not test: Compare groups on this run's per-sample table, the measures chosen. */
+export function TestSetup({ board, metrics, onClose }: { board: Board; metrics: readonly string[]; onClose: () => void }) {
   return (
     <CommandDialog
       command="stats"
       input={board.perSamplePath}
       run={parentRunOf(board.run)}
-      given={{ group: board.spec.groupColumn, metrics: [metric.column] }}
+      given={{ group: board.spec.groupColumn, metrics: [...metrics] }}
       onClose={onClose}
     />
   );
@@ -172,7 +176,7 @@ function AgreementSetup({ board, metric, onClose }: { board: Board; metric: Metr
 }
 
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
-export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Board; metric: MetricSpec; index?: number; span?: number }) {
+export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { board: Board; metric: MetricSpec; index?: number; span?: number; sameAs?: MetricSpec }) {
   const headId = useId();
   const [samples, setSamples] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
@@ -183,7 +187,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
   const tests = board.testsOf(metric.column);
   const tested = tests.some((t) => t.q !== null);
   // a measure the run did not test (e.g. a quant run's object counts): a side run of Compare groups tests it
-  const testable = !tested && groups.filter((g) => g.n >= 2).length >= 2;
+  const testable = tests.length === 0 && groups.filter((g) => g.n >= 2).length >= 2;
   const setTool = (t: PanelTool) => board.setOpen(t === open ? null : { column: metric.column, tool: t });
   const actions = (
     <>
@@ -202,7 +206,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
       />
       {board.trend === metric.column && <TrendSetup board={board} metrics={[metric.column]} />}
       {agreeing && <AgreementSetup board={board} metric={metric} onClose={() => setAgreeing(false)} />}
-      {testing && <TestSetup board={board} metric={metric} onClose={() => setTesting(false)} />}
+      {testing && <TestSetup board={board} metrics={[metric.column]} onClose={() => setTesting(false)} />}
     </>
   );
   const shownSamples = samples && <SamplesTable metric={metric} groups={groups} />;
@@ -216,7 +220,11 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
         <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
         {actions}
       </div>
-      <PanelBody board={board} metric={metric} groups={groups} tests={tests} tested={tested} onOpen={onOpen} />
+      {sameAs ? (
+        <p className={s.finding}>The same value as {sameAs.label} in every sample, so it is drawn once, there.</p>
+      ) : (
+        <PanelBody board={board} metric={metric} groups={groups} tests={tests} tested={tested} onOpen={onOpen} />
+      )}
       {shownSamples}
     </section>
   );
@@ -225,7 +233,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
 /** A panel's finding, its chart and the statistics line under it; a measure no sample has a value for says so once, with no empty chart. */
 function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Board; metric: MetricSpec; groups: StripGroup[]; tests: Contrast[]; tested: boolean; onOpen: (path: string) => void }) {
   // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
-  const caption = captionLine(tests, groups, board.testedNames);
+  const caption = captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control);
   const omnibus = omnibusText(board.omnibusOf(metric.column));
   const plotted = groups.some((g) => g.points.length > 0);
   return (
@@ -237,7 +245,7 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
-        <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
+        <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       )}
       {/* the statistics on one line, as a results sheet lists them, whole on hover; why there are none, a sentence read whole */}
       {plotted && (

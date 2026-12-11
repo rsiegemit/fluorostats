@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionSummary, countDraft, type Draft, emptyDraft, readiness, reducer, stackLabel } from "./model";
+import { conditionSummary, countDraft, type Draft, emptyDraft, reducer, stackLabel } from "./model";
 import { missingStacks, sheetSentence } from "./ExperimentSheet";
 
 const withTwo = (): Draft => {
@@ -158,15 +158,13 @@ describe("summaries", () => {
     d = reducer(d, { type: "addStacks", id: b!.id, paths: ["/y/1.oib"] });
     const depth = { blanks: true, extras: true };
     const live = { blanks: false, extras: false };
-    expect(readiness(d, depth)).toBe("3 stacks and an extra field in two conditions");
-    expect(readiness(d, live)).toBe("4 stacks in two conditions");
     expect(conditionSummary(d.conditions[0]!, false, depth)).toBe("2 stacks and an extra field");
     expect(conditionSummary(d.conditions[0]!, true, live)).toBe("The control, 3 stacks");
     expect(conditionSummary(d.conditions[1]!, false, depth)).toBe("1 stack");
     expect(conditionSummary({ ...d.conditions[1]!, stacks: [] }, false, depth)).toBe("No stacks yet");
     expect(conditionSummary({ ...d.conditions[1]!, stacks: [] }, true, depth)).toBe("The control, no stacks yet");
     const two = reducer(d, { type: "setRole", id: a!.id, stackId: d.conditions[0]!.stacks[1]!.id, role: "aux" });
-    expect(readiness(two, depth)).toBe("2 stacks and two extra fields in two conditions");
+    expect(conditionSummary(two.conditions[0]!, false, depth)).toBe("1 stack and two extra fields");
     const onlyExtra = reducer(d, { type: "setRole", id: b!.id, stackId: d.conditions[1]!.stacks[0]!.id, role: "aux" });
     expect(conditionSummary(onlyExtra.conditions[1]!, false, depth)).toBe("Only an extra field");
   });

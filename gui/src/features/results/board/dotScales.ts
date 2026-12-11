@@ -12,8 +12,9 @@ import { DOMAIN_PAD, TICKS } from "../chartMargins";
 export const JOURNAL = {
   /** On screen: the label spacing's em, and the names' size. */
   screen: { em: 11, namePx: 12, left: 44 },
-  /** On a figure the names are this much larger than its text, and the left gutter is `leftEm` ems of it plus `leftPx`. */
-  figure: { nameScale: 1.08, leftEm: 5.2, leftPx: 4 },
+  /** On a figure the names are this much larger than its text, and the left gutter is `leftEm` ems of it plus `leftPx`,
+      or the widest tick value and `tickRoomEm` ems more (on screen, that value and `tickLabel` px). */
+  figure: { nameScale: 1.08, leftEm: 5.2, leftPx: 4, tickRoomEm: 2.6 },
   right: 12,
   /** A tick mark's length out from the axis, and its label's right edge left of the axis. */
   tick: 4,
@@ -119,11 +120,21 @@ export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun
   const short = g.short ? `${g.short} extra stop short` : "";
   // a value beyond the depths sampled is censored, not missing: said as its bound (λ's, in µm)
   const censored = Math.min(lacking, g.censoredAbove ?? 0);
-  const beyond = censored ? `${censored} > ${g.censorBound != null ? `${Number(g.censorBound.toPrecision(3))} ${shownUnits("µm")}` : "the stack"} (right-censored)` : "";
+  const beyond = censored ? `${censored} ${boundText(g)} (right-censored)` : "";
   const empty = Math.min(lacking - censored, g.noVolume ?? 0);
   const other = lacking - censored - empty;
   return [control ? "control" : "", counted, g.nAux ? `+${g.nAux} extra` : "", short, beyond, empty ? `${empty} no usable volume` : "", other ? `${other} ${why}` : ""].filter(Boolean);
 }
+
+/** The bound a censored value lies beyond: "> 475 µm" (λ's, in µm), or "> the stack" when the run did not record it. */
+const boundText = (g: Pick<StripGroup, "censorBound">) => `> ${g.censorBound != null ? `${Number(g.censorBound.toPrecision(3))} ${shownUnits("µm")}` : "the stack"}`;
+
+/**
+ * What a condition with samples but no mean shows in place of its mean: the bound its values lie
+ * beyond when they are right-censored ("> 475 µm", not missing), else why it has none.
+ */
+export const missingValue = (g: StripGroup, why = NO_VALUE): string =>
+  (g.censoredAbove ?? 0) > 0 ? boundText(g) : (g.noVolume ?? 0) > 0 && !g.n ? "no usable volume" : why;
 
 /** A condition's colour: the one the user chose, else its place among the condition colours. */
 export const colorOf = (g: Pick<StripGroup, "series" | "color"> | undefined): string => g?.color ?? seriesVar(g?.series ?? 0);

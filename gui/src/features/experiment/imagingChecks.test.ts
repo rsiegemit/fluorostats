@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { imagingNotes, unmeasurable } from "./imagingChecks";
 import type { Imaging } from "./thumbs";
-import { folderUnreadableProblems, unreadableProblems } from "./unreadable";
+import { unreadableProblems } from "./unreadable";
 
 const im = (over: Partial<Imaging> = {}): Imaging => ({ shape: [2, 20, 320, 320], voxel_um: [4.8, 0.828, 0.828], calibrated: true, channels: ["Alexa Fluor 488", "PI"], constant: null, ...over });
 
@@ -17,7 +17,9 @@ describe("checks across an experiment's stacks", () => {
     expect(q3.get("/d/A/flat.png")).toBe("it is a single 2D image, and this analysis measures z-stacks");
     expect(q3.get("/d/A/zeros.tif")).toBe("every voxel holds 0, so there is no signal to measure");
     expect([...unmeasurable(imaging, "quant2d").keys()]).toEqual(["/d/A/zeros.tif"]);
-    expect(folderUnreadableProblems(q3, new Set(q3.keys()))[0]!.text).toBe(
+    const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
+    const both = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [stack("f", "/d/A/flat.png"), stack("z", "/d/A/zeros.tif")] }] };
+    expect(unreadableProblems(both, q3, new Set(q3.keys()))[0]!.text).toBe(
       "2 files cannot be measured: flat.png (it is a single 2D image, and this analysis measures z-stacks) and zeros.tif (every voxel holds 0, so there is no signal to measure). Leave them out to run the rest.",
     );
     const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [{ id: "s", path: "/d/A/zeros.tif", label: null, role: "primary" as const, suggestion: null }] }] };

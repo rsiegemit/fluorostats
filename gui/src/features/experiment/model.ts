@@ -340,12 +340,6 @@ export function stacksSentence(stacks: DraftStack[], uses: Uses): string {
   return stacks.length === extras ? `only ${extra}` : `${main} and ${extra}`;
 }
 
-/** What the run reads: "15 stacks and one extra field in four conditions". */
-export function readiness(d: Draft, uses: Uses): string {
-  const stacks = d.conditions.flatMap((c) => c.stacks);
-  return `${stacksSentence(stacks, uses)} in ${count(d.conditions.length, "condition", undefined, true)}`;
-}
-
 /** One condition's line under its name: "The control, 3 stacks" or "3 stacks and an extra field". */
 export function conditionSummary(c: Condition, isControl: boolean, uses: Uses): string {
   if (!c.stacks.length) return isControl ? "The control, no stacks yet" : "No stacks yet";

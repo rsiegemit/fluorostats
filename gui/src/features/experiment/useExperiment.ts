@@ -3,7 +3,6 @@ import { useMeta } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import { type Analysis, ROLE } from "@/api/types";
 import { settingProblems } from "@/components";
-import { useFolderInputs } from "./FolderInput";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
 import { dataFolder, joinPath, outputFolderName } from "./naming";
 import { describeRun } from "./runReadiness";
@@ -17,7 +16,7 @@ import { useMemoryNote } from "./useMemoryNote";
 import { blankQuestion, controlName, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { useLeaveOutFiles, useStackChecks } from "./useStackChecks";
-import { folderUnreadableProblems, onlyRead, readableDraft, unreadableProblems } from "./unreadable";
+import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
 import { useFieldScale } from "./useFieldScale";
@@ -46,12 +45,10 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
   const { settings: windowed, deep } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
-  // a folder analysis on the experiment's conditions reads their stacks, not a folder by itself
-  const folderInputs = useFolderInputs(sheetKind ? null : (inputDir ?? draft.folder), analysis?.id, String(windowed.condition_from ?? "parent"));
-  // stacks the server cannot read or the analysis cannot measure (the sheet's or the folder's): never counted, the run waits until they are left out
+  // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
-  const stackPaths = sheetKind ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : folderInputs.paths;
-  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates, asks: imagingAsks } = useStackChecks(stackPaths, windowed, analysis?.id, sheetKind ? draft : null);
+  const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
+  const { readable, unreadable, unfitPaths, notes: imagingSaid, duplicates, asks: imagingAsks } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
   const { settings: fitted, notes: sized } = useFieldScale(windowed, draft, readable, kind === "domains", overrides, choice.params);
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
@@ -67,15 +64,12 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
-  const mapped = useMemo(
-    () => (sheetKind ? [...check.mapped, ...unreadableProblems(draft, unreadable, unfitPaths), ...liveDead.problems] : folderUnreadableProblems(unreadable, unfitPaths)),
-    [sheetKind, check.mapped, draft, unreadable, unfitPaths, liveDead.problems],
-  );
+  const mapped = useMemo(() => [...check.mapped, ...unreadableProblems(draft, unreadable, unfitPaths), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, liveDead.problems]);
   const out = useLeaveOut(draft, setup.dispatch);
-  const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(sheetKind ? draft : null, out.leaveOut, effectiveInput);
+  const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut);
 
   const plan = describeRun({
-    analysis, sheetKind, blanksUsed, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, folderInputs, effectiveInput, firstStack,
+    analysis, sheetKind, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, firstStack,
     settingProblems: [...settingProblems(choice.params, settings), ...(liveDead.setting ? [liveDead.setting] : [])],
     firstPlanes: analysis?.id === "quant2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
@@ -88,17 +82,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // several blanks short of their stacks, or of another size: one note per kind, each blank on request
   const blankNotes = useBlankCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
-  const blankAsk = blankQuestion(runStacks(draft, !!sheetKind, folderInputs.paths, String(settings.condition_from ?? "parent")), blanksUsed, controlName(draft));
+  const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft));
   // the conditions being filled again for another analysis: Run waits for them, and says so
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
-  const submit = useSubmitRun({
-    kind, blocked, manifestKind, grouped: !!sheetKind && !manifestKind, manifest: check.manifest, title: check.title, outputBase, input: effectiveInput, settings, draft, analysis,
-    channels: meta.data?.channels ?? [], conditions: folderInputs.names, leftOut: sheetKind ? [] : folderInputs.leftOut,
-  });
+  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, settings, draft, analysis, channels: meta.data?.channels ?? [] });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    checking: plan.checking || surfaceChecking, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths, labelFiles: sheetKind ? [] : folderInputs.labelFiles, imagingAsks,
+    checking: plan.checking || surfaceChecking, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,

@@ -36,13 +36,6 @@ export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, st
   });
 }
 
-/** A folder analysis's files that cannot be read or measured, as one problem (by path, so Leave them out takes them out of the run). */
-export function folderUnreadableProblems(reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string> = new Set()): MappedProblem[] {
-  if (!reasons.size) return [];
-  const paths = [...reasons.keys()];
-  return [{ text: problemText(paths, reasons, unfit), conditionId: null, conditionIds: [], stackIds: paths, blank: false, unreadable: true, unfit: paths.filter((p) => unfit.has(p)).length }];
-}
-
 /** The draft without the stacks that cannot be read: what a run would measure, and so what is counted. */
 export function readableDraft(draft: Draft, reasons: ReadonlyMap<string, string>): Draft {
   if (!reasons.size) return draft;

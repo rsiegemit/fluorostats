@@ -27,6 +27,8 @@ export function PlanCurve({ points, target, height }: { points: CurvePoint[]; ta
     .range([M.left, w - M.right]);
   const y = scaleLinear().domain([0, 1]).range([height - M.bottom, M.top]);
   const answer = neededN(points, target);
+  // the answer is marked where the curve is at that size (at or above the target), never on the target line off the curve
+  const reached = points.find((p) => p.n === answer)?.power ?? target;
   const pct = (v: number) => `${Math.round(v * 100)}\u202f%`;
   const label = `Chance of a clear result against samples per condition: ${points.map((p) => `${p.n}: ${pct(p.power)}`).join(", ")}`;
   return (
@@ -59,9 +61,9 @@ export function PlanCurve({ points, target, height }: { points: CurvePoint[]; ta
         ))}
         {answer !== null && (
           <g className={s.answer}>
-            <line x1={x(answer)} x2={x(answer)} y1={y(target)} y2={height - M.bottom} />
-            <circle cx={x(answer)} cy={y(target)} r={MARK_R.answer} />
-            <text x={x(answer) + ANSWER_LABEL.dx} y={y(target) + ANSWER_LABEL.dy}>
+            <line x1={x(answer)} x2={x(answer)} y1={y(reached)} y2={height - M.bottom} />
+            <circle cx={x(answer)} cy={y(reached)} r={MARK_R.answer} />
+            <text x={x(answer) + ANSWER_LABEL.dx} y={y(reached) + ANSWER_LABEL.dy}>
               {answer} per condition
             </text>
           </g>
