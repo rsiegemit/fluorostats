@@ -224,9 +224,9 @@ describe("figure columns", () => {
   it("names the column a figure kind cannot draw without, before it runs", () => {
     const params = formParams(fig, lollipop);
     expect(missingColumns(params, { label: "metric", value: "cliffs_delta", low: null }, lollipop, pairwise)).toEqual([]);
-    expect(missingColumns(params, { label: null, value: "cliffs_delta" }, lollipop, pairwise)).toEqual(["Choose Labels: this table has no column “label”."]);
-    expect(missingColumns(params, { label: "metric", value: "gone" }, lollipop, pairwise)).toEqual(["Choose Value: this table has no column “gone”."]);
-    expect(missingColumns(params, { label: "metric", value: null }, { ...lollipop, defaults: {} }, pairwise)).toEqual(["Choose Value."]);
+    expect(missingColumns(params, { label: null, value: "cliffs_delta" }, lollipop, pairwise)).toEqual(["Choose labels: this table has no column “label”."]);
+    expect(missingColumns(params, { label: "metric", value: "gone" }, lollipop, pairwise)).toEqual(["Choose value: this table has no column “gone”."]);
+    expect(missingColumns(params, { label: "metric", value: null }, { ...lollipop, defaults: {} }, pairwise)).toEqual(["Choose value."]);
     expect(missingColumns(params, {}, null, pairwise)).toEqual([]);
   });
 
@@ -234,8 +234,8 @@ describe("figure columns", () => {
     const strip = { id: "strip", label: "Strip", help: "", takes: ["group", "metric"], defaults: { group: "condition" }, required: ["group", "metric"] };
     const params = [param("group", "column"), { ...param("metric", "metrics", []), label: "Measures to plot" }];
     const columns = ["group", "area"];
-    expect(missingColumns(params, { group: "group", metric: [] }, strip, columns)).toEqual(["Choose Measures to plot."]);
-    expect(missingColumns(params, { group: "group", metric: ["area", "gone"] }, strip, columns)).toEqual(["Choose Measures to plot: this table has no column “gone”."]);
+    expect(missingColumns(params, { group: "group", metric: [] }, strip, columns)).toEqual(["Choose measures to plot."]);
+    expect(missingColumns(params, { group: "group", metric: ["area", "gone"] }, strip, columns)).toEqual(["Choose measures to plot: this table has no column “gone”."]);
     expect(missingColumns(params, { group: "group", metric: ["area"] }, strip, columns)).toEqual([]);
   });
 });

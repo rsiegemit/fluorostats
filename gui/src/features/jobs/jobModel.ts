@@ -7,6 +7,7 @@ import { countdown, fmtRemaining, leftAt, recall, type EtaAnchor } from "@/lib/e
 import type { Tone } from "@/components";
 import { fmtDuration } from "@/lib/format";
 import { fmtWhen, isAnalysisKind } from "@/lib/runName";
+import { sameDay } from "@/lib/dates";
 import { APP_NAME } from "@/lib/appName";
 
 export const FINAL_STATUSES: readonly JobStatus[] = ["succeeded", "failed", "cancelled", "interrupted"];
@@ -121,8 +122,6 @@ export const durationText = (job: Pick<Job, "started" | "finished">, nowSeconds:
   return d === null ? "" : fmtDuration(d);
 };
 
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 export { fmtWhen };
 

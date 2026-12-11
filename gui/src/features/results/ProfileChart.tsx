@@ -11,9 +11,15 @@ import { formatTick, nearestPoints, tickDecimals, withUnit, type ProfileSeries, 
 import s from "./charts.module.css";
 import { AXIS, LABEL_GAP, MARK_R, MIN_WIDTH, SWATCH, TICKS, frame } from "./chartMargins";
 
-const H = 300;
+/** A profile chart's height (px); its skeleton holds the same room while the table loads. */
+export const PROFILE_H = 300;
+const H = PROFILE_H;
 const LABEL_W = 104;
 const M = frame(60);
+/** The room above the highest value ± SEM, as a share of the range: a band never touches the frame or runs past the top tick. */
+const HEADROOM = 0.06;
+/** A series of this many points or fewer is a set of values (a sweep's): each is marked, not only joined. */
+const MARKED_POINTS = 12;
 /** How far below the plot's top edge the reading tooltip sits (px). */
 const TOOLTIP_INSET = 8;
 
@@ -59,11 +65,14 @@ interface ProfileGeometry {
   format: ValueFormat;
 }
 
+/** `[lo, hi]` with HEADROOM of its span (or of `hi` when flat) above `hi`. */
+const withHeadroom = (lo: number, hi: number): [number, number] => [lo, hi + (hi - lo || Math.abs(hi) || 1) * HEADROOM];
+
 /** The value and depth ranges of `series` (the value range from 0, each value ± its SEM). */
 export function profileDomains(series: readonly ProfileSeries[]): Domains {
   const pts = series.flatMap((sr) => sr.points);
   return {
-    y: [Math.min(0, ...pts.map((p) => p.mean - (p.sem ?? 0))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))],
+    y: withHeadroom(Math.min(0, ...pts.map((p) => p.mean - (p.sem ?? 0))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))),
     x: [0, Math.max(...pts.map((p) => p.depth))],
   };
 }
@@ -252,6 +261,11 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
           strokeDasharray={sr.dash || undefined}
         />
       ))}
+      {series.map(
+        (sr) =>
+          sr.points.length <= MARKED_POINTS &&
+          sr.points.map((p) => <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" className={s.end} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ fill: seriesVar(sr.series) }} />),
+      )}
       {labelsFit &&
         ends.map((e) => (
           <g key={`e-${e.sr.name}`}>

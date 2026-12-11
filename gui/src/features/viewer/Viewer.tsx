@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useMeta } from "@/api/hooks";
 import type { Axis, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Volume3D } from "@/features/volume3d/Volume3D";
 import { basename } from "@/lib/format";
+import { takeStageFocus } from "@/lib/stageFocus";
 import { DepthColumn } from "./DepthColumn";
 import { firstPaneCorner, fittedBox, orthoLayout, sliceLayout } from "./layout";
 import { axisLength, uncalibratedAxes } from "./maths";
@@ -59,6 +60,24 @@ export function Viewer() {
   return <StackView key={meta.data.path} meta={meta.data} />;
 }
 
+/**
+ * A stack opened from a place that goes away (the Library, the palette, a Home card) takes
+ * focus on its image, or on the viewer in 3D, once shown: after the closing sheet's own focus
+ * handling, so focus never lands on the page (WCAG 2.4.3). No cleanup: React's development
+ * double run of an effect would cancel the one focus asked for.
+ */
+function useFocusWhenOpened(path: string, image: RefObject<HTMLElement>): RefObject<HTMLDivElement> {
+  const viewer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!takeStageFocus()) return;
+    window.setTimeout(() => {
+      const to = image.current && image.current.tabIndex >= 0 ? image.current : viewer.current;
+      to?.focus({ preventScroll: true });
+    });
+  }, [path, image]);
+  return viewer;
+}
+
 /** The plane stepping of the current view: depth, or the side axis of a side-on slice. */
 function stepOf(meta: StackMeta, axis: Axis): Step {
   return { axis, length: axisLength(meta.shape, axis), umPerStep: meta.voxel_size_um["zyx".indexOf(axis)]! };
@@ -86,7 +105,7 @@ function StackView({ meta }: { meta: StackMeta }) {
   const { box, depthHeight } = mode === "3d" || !room ? { box: null, depthHeight: null } : stageBox(layout, room, depth, stacked);
   const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `${mode}|${axis}`, 0);
 
-  const column = useRef<HTMLDivElement>(null);
+  const column = useFocusWhenOpened(meta.path, root);
   const space = useRef(false);
   const toggleOutlines = () => overlay && setOverlay({ ...overlay, visible: !overlay.visible });
   const channelKeys = useChannelShortcuts(meta.path);

@@ -3,6 +3,7 @@ import { StopRun } from "./StopRun";
 import type { Job } from "@/api/types";
 import { durationText, fmtWhen, isActive, progress, progressText, remainingText, runStart, jobStatusLabel, jobStatusTone } from "./jobModel";
 import { useRunLabel } from "./runLabel";
+import { refusalInWords } from "./refusal";
 import s from "./JobsIndicator.module.css";
 
 /** Opening a finished run, in words: the run list and the library say it alike. */
@@ -50,7 +51,7 @@ export function JobRow({
       )}
       {job.status === "failed" && job.error && (
         <p className={s.itemError} title={job.error}>
-          {job.error}
+          {refusalInWords(job.error)}
         </p>
       )}
       {active && (

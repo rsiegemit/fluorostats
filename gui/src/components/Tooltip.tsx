@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { floatHome } from "./landmarks";
 import { cssVar } from "@/lib/color";
 import { capOf, SHORTCUTS, type ShortcutId } from "@/lib/shortcuts";
 import { Keys } from "./Keys";
@@ -94,7 +95,7 @@ export function useTooltip(anchor: RefObject<HTMLElement>, content: ReactNode, p
           <div ref={tip} id={id} role="tooltip" className={s.tip} style={pos ?? { top: 0, left: 0, visibility: "hidden" }} onPointerEnter={stay} onPointerLeave={leave}>
             {content}
           </div>,
-          document.body,
+          floatHome(anchor.current),
         )
       : null;
   return { open, id, hover, leave, focus, hide, node };
@@ -118,7 +119,8 @@ function Description({ id, content }: { id: string; content: ReactNode }) {
       <span hidden data-tip-words={id}>
         {content}
       </span>
-      <span id={id} className="visually-hidden" />
+      {/* hidden: read through aria-describedby only, never a second time in the reading order */}
+      <span id={id} hidden />
     </>
   );
 }

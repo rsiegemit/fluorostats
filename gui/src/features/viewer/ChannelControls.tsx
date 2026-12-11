@@ -58,7 +58,7 @@ function ContrastActions({ counts, display, set }: { counts: number[] | undefine
         title="Stretch to the 0.1–99.9 % range of this channel"
         onClick={() => {
           if (!counts) return;
-          const [min, max] = percentileRange(counts, 0.001, 0.999);
+          const [min, max] = percentileRange(counts);
           set({ min, max });
         }}
       >

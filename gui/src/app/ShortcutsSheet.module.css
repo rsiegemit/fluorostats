@@ -4,12 +4,10 @@
   width: var(--control);
   height: var(--control);
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-round);
+  border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-2);
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
   transition:
     background-color var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);

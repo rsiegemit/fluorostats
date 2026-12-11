@@ -150,12 +150,15 @@ function crc32(bytes: Uint8Array): number {
   return ~c >>> 0;
 }
 
+/** An inch in metres: a PNG states its resolution in pixels per metre. */
+const METRES_PER_INCH = 0.0254;
+
 /**
  * A PNG with its resolution written in (a pHYs chunk after the header), so a word processor or layout app
  * places it at its printed size: a canvas writes none, and it would be read as 72 dpi.
  */
 export function withDpi(png: Uint8Array, dpi: number): Uint8Array {
-  const ppm = Math.round(dpi / 0.0254);
+  const ppm = Math.round(dpi / METRES_PER_INCH);
   const chunk = new Uint8Array(21);
   const view = new DataView(chunk.buffer);
   view.setUint32(0, 9);

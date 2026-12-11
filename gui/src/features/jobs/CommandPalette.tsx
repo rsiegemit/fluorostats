@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useOneSheet } from "@/components";
 import { useCommands, type Command } from "./paletteCommands";
 import { step } from "./paletteModel";
 import { optionId, PaletteResults } from "./PaletteResults";
@@ -37,6 +38,7 @@ export function CommandPalette() {
   }, []);
   const close = useCallback(() => dialog.current?.close(), []);
   usePaletteShortcuts(dialog, show, close);
+  useOneSheet(open, close);
 
   useEffect(() => setActive(0), [query]);
   const { groups, flat, activeIndex, current } = usePaletteResults(commands, query, active, open, listId);

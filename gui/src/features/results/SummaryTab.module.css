@@ -88,6 +88,21 @@
   padding: var(--space-4);
   background: var(--paper);
 }
+/* the run's views beyond the board, one at a time behind a switch (MoreViews) */
+.more {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.moreBar {
+  display: flex;
+  min-width: 0;
+  padding: 0 var(--space-4);
+}
+/* many views in a narrow window (or at 400 % zoom): the switch wraps onto a second row, never scrolls sideways */
+.moreBar > [role="radiogroup"] {
+  flex-wrap: wrap;
+}
 .sectionHead {
   display: flex;
   flex-wrap: wrap;

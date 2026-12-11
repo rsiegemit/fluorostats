@@ -12,6 +12,7 @@ import { metricInfo } from "@/lib/metrics";
 import { useApp } from "@/app/store";
 import { Badge } from "@/components";
 import { basename, dirname } from "@/lib/format";
+import { focusStageNext } from "@/lib/stageFocus";
 import { fmtWhen, resultsHref, runStart, sortJobs, jobStatusLabel, jobStatusTone } from "./jobModel";
 import { readRecent, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
 import { safeLocalStorage } from "@/lib/storage";
@@ -19,6 +20,7 @@ import { SHORTCUTS } from "@/lib/shortcuts";
 import { datasetName } from "@/lib/runName";
 import { isSideRun, topRuns, useRunLabel, type RunLabel } from "./runLabel";
 import { useStacksUnder, useTreeStacks } from "./useTreeStacks";
+import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
 
 export interface Command extends PaletteItem {
   icon: ReactNode;
@@ -101,7 +103,7 @@ export const actionCommands = (go: Go, onScreen: string | null = null): Command[
   {
     id: "open-folder",
     group: "Actions",
-    title: "Open a results folder…",
+    title: `${OPEN_RESULTS_FOLDER}…`,
     keywords: "results output browse run_config tables figures record earlier",
     icon: <FolderOpen {...ICON} />,
     run: go("/results?browse=1"),
@@ -177,6 +179,7 @@ const stackCommands = (paths: string[], group: string, openStack: (path: string)
     detail: inDataset ? basename(dirname(path)) : `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`,
     icon: i === 0 ? <FileStack {...ICON} /> : null,
     run: () => {
+      focusStageNext();
       openStack(path);
       navigate("/");
     },

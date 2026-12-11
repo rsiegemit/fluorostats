@@ -31,21 +31,35 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* one row at the top bar's height; at high zoom the actions wrap under the picker, never over it */
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  row-gap: var(--space-2);
   flex-shrink: 0;
-  height: var(--topbar-h);
-  padding: 0 var(--space-4);
+  min-height: var(--topbar-h);
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--line-soft);
 }
 .what {
   display: flex;
   flex: 1 1 240px;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-3);
   min-width: 0;
+}
+/* the picker takes the room left of the actions; the segments give way to a pop-up when they do not fit it (useSegmentsFit) */
+.picker {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.segments {
+  display: inline-flex;
+  max-width: 100%;
 }
 .name {
   overflow: hidden;
@@ -159,13 +173,6 @@
 .headCell:hover .resize::after,
 .resize:active::after {
   background: var(--line);
-}
-.resize:focus-visible {
-  outline: none;
-}
-.resize:focus-visible::after {
-  width: 2px;
-  background: var(--accent);
 }
 .table thead th {
   position: sticky;

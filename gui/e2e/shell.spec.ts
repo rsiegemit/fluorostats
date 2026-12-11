@@ -220,7 +220,8 @@ test.describe("shell", () => {
       expect(buttons.length, `buttons on ${ws}`).toBeGreaterThan(0);
       for (const b of buttons) await expect(b, `a button on ${ws}`).toHaveAccessibleName(/\S/);
       await expect(page.locator("img:not([alt])"), `images without alt on ${ws}`).toHaveCount(0);
-      for (const img of await page.locator('[role="img"]').all()) {
+      // images a screen reader is given: a view behind Summary's switch is hidden until chosen
+      for (const img of await page.locator('[role="img"]:visible').all()) {
         await expect(img, `a role=img element on ${ws}`).toHaveAccessibleName(/\S/);
       }
     }

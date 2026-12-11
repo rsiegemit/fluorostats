@@ -91,6 +91,13 @@ export async function panelAction(panel: Locator, item: string): Promise<void> {
 /** The Explore library's file list (its name is "Files in <folder>"). */
 export const libraryList = (page: Page, folder: string) => page.getByRole("listbox", { name: `Files in ${folder}` });
 
+/** On Summary, show the view `name` of those beyond the board (one at a time behind the "More views" switch). */
+export async function showView(page: Page, name: string): Promise<void> {
+  const choice = page.getByRole("radiogroup", { name: "More views" }).getByRole("radio", { name, exact: true });
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-checked", "true");
+}
+
 /** The row of `name` in a file list. */
 export const fileRow = (list: Locator, name: string) =>
   list.getByRole("option").filter({ has: list.page().getByText(name, { exact: true }) });
