@@ -36,7 +36,8 @@
   padding-bottom: var(--space-4);
 }
 .folder {
-  padding: var(--space-3) var(--space-2) var(--space-2);
+  /* margin, not padding: a clamped line is clipped at the padding box, so padding showed part of a third line */
+  margin: var(--space-3) var(--space-2) var(--space-2);
   overflow: hidden;
   color: var(--ink);
   font-size: var(--text-sm);
