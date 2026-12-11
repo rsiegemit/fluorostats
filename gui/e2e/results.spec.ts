@@ -90,8 +90,8 @@ test.describe("a finished domains run", () => {
     const panel = tabPanel(page);
     const share = panel.getByRole("region", { name: /Share of material volume/ });
     await expect(share.getByRole("group", { name: /^Share of material volume\. Control: mean .*, 2 samples; Treated: mean .*, 2 samples$/ })).toBeVisible();
-    // The finding reads the run's own numbers; with two samples each no q can be below 0.05, so it never claims a difference.
-    const finding = share.getByText(/^Higher mean in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)\./);
+    // The lead reads the run's own numbers in one line; with two samples each no q can be below 0.05, so it never claims a difference.
+    const finding = share.getByText(/^Higher in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)( · (samples overlap|no overlap, not clear))?$/);
     await expect(finding).toBeVisible();
     await expect(finding).not.toContainText(/significan|differs|;/i);
     // the statistics on one results-sheet line under the chart

@@ -8,9 +8,9 @@
 // clear, with its q.
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { columnMetric } from "@/lib/metrics";
+import { columnMetric, shownUnits } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, deltaText, isClear, qText, runTest, capitalFirst, said, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, boundSpan, deltaText, isClear, qText, runTest, capitalFirst, said, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -27,7 +27,7 @@ const unmeasured = (groups: readonly StripGroup[]) => groups.filter((g) => g.n =
 function censoredSentence(metric: Metric, groups: readonly StripGroup[]): string {
   const c = censoredGroups(groups);
   if (!c.length) return "";
-  const bound = (g: StripGroup) => (g.censorBound != null ? ` (> ${valueText(g.censorBound, metric)})` : "");
+  const bound = (g: StripGroup) => (g.censorBound != null ? ` (> ${boundSpan(g.censorBound, g.censorBoundTop, (v) => valueText(v, metric))})` : "");
   const parts = c.map((g) => `${g.censoredAbove} of ${g.nPrimary} ${said(g.name)} samples${bound(g)}`);
   // a mean is biased low only where some of its condition's samples were measured and others lie beyond
   const biased = c.some((g) => g.n > 0) ? ", so the means of the measured samples are biased low" : "";
@@ -98,6 +98,8 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
   const every = above(hi, lo);
   if (!t || t.q === null) return ""; // the caption says why it was not tested
   // its q is the caption's, one line under the chart: said once
+  // a test chosen after seeing the run is exploratory: its q is below 0.05, never called a clear result (carry-over huvec N7)
+  if (isClear(t.q) && t.afterRun) return `${every ? "Their samples don't overlap, and q" : "Q"} is below ${SIGNIFICANT} in a test chosen after the run (exploratory).`;
   if (isClear(t.q)) return every ? `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample, a clear difference.` : "The difference is clear.";
   return every ? "Their samples don't overlap." : "Their samples overlap.";
 }
@@ -157,15 +159,17 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
 function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null): string {
   if (!t || t.q === null) return "";
   const every = above(hi, lo);
+  if (isClear(t.q) && t.afterRun) return `${every ? "no sample overlaps, " : ""}q below ${SIGNIFICANT} in a test chosen after the run`;
   if (isClear(t.q)) return every ? "no sample overlaps, a clear difference" : "a clear difference";
   return every ? "no overlap, not clear" : "samples overlap";
 }
 
 /** "24 h and 72 h beyond 475 µm (censored)": the censored conditions by their bound, the same one for all or else the depths sampled. */
 function beyondText(metric: Metric, censored: readonly StripGroup[]): string {
-  const bounds = [...new Set(censored.map((g) => g.censorBound ?? null))];
-  const only = bounds.length === 1 ? bounds[0]! : null;
-  const bound = only !== null ? valueText(only, metric) : "the depths sampled";
+  const los = censored.map((g) => g.censorBound ?? null);
+  const his = censored.map((g) => g.censorBoundTop ?? g.censorBound ?? null);
+  const known = los.every((b): b is number => b !== null);
+  const bound = known ? boundSpan(Math.min(...los), Math.max(...(his as number[])), (v) => valueText(v, metric)) : "the depths sampled";
   return `${listText(censored.map((g) => said(g.name)))} beyond ${bound} (censored)`;
 }
 
@@ -381,7 +385,27 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
   if (censored.length) return `Beyond the depths sampled in ${listText(censored.map((g) => said(g.name)))}`;
   const none = unmeasured(groups);
   if (top && none.length) return `${most} measured in ${said(top.name)}, none in ${none.map(said).join(", ")}`;
+  // a test chosen after the run is exploratory, said so even in two words
+  if (ran[0]!.afterRun) return top ? `${most} in ${said(top.name)} (exploratory)` : "Exploratory";
   return top ? `${most} in ${said(top.name)}` : "A clear difference";
 }
 
+/** Depths within this share of each other are one depth (a slice's rounding), not stacks of different depths. */
+const SAME_DEPTH = 0.01;
 
+/**
+ * A full-depth window's note when its samples' stacks reach different depths (`window_covered_um_full`, primary
+ * samples): a deeper stack sums more of the profile, so the values do not compare. Null for any other measure,
+ * or when every stack covers about the same depth.
+ */
+export function mixedDepthNote(table: { columns: string[]; rows: unknown[][] }, column: string): string | null {
+  if (!column.endsWith("_full")) return null;
+  const [ci, ri] = [table.columns.indexOf("window_covered_um_full"), table.columns.indexOf("role")];
+  if (ci < 0) return null;
+  const depths = table.rows.filter((r) => ri < 0 || r[ri] !== "aux").map((r) => r[ci]).filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  if (depths.length < 2) return null;
+  const [lo, hi] = [Math.min(...depths), Math.max(...depths)];
+  if (hi - lo <= SAME_DEPTH * hi) return null;
+  const span = boundSpan(lo, hi, (v) => valueText(v, { format: "number", unit: shownUnits("µm") }));
+  return `The full depth spans ${span} across the samples, so a deeper stack sums more: these values do not compare between stacks.`;
+}

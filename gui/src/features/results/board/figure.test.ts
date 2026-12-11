@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { figureCaption, kindApplies } from "./figure";
+import { figureCaption, foldOn, kindApplies } from "./figure";
 
 const diameter: MetricSpec = { column: "median_eq_diameter_um", label: "Typical diameter", unit: "µm", format: "number", help: "" };
 const g = (name: string, n: number, nPrimary = n, nAux = 0): StripGroup => ({ name, series: 0, points: [], mean: 1, n, nPrimary, nAux, missing: nPrimary - n });
@@ -44,5 +44,18 @@ describe("the caption of a box plot and of censored values", () => {
     expect(text).toContain("boxes span the first to third quartile with the median across");
     expect(text).not.toContain("lines mark the condition means");
     expect(text).toContain("4 h, 4 of 7 samples (3 without a value); 24 h, 0 of 6 samples (6 beyond the stack, λ > 475 µm)");
+  });
+});
+
+describe("a figure as fold change (r9 paper main 6)", () => {
+  it("divides every sample and mean by the control's mean, the axis named so", () => {
+    const g = (name: string, values: number[]) => ({ name, series: 0, points: values.map((value) => ({ label: name, value, aux: false })), mean: values.reduce((a, b) => a + b, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
+    const m = { column: "v", label: "Volume fraction", format: "percent", unit: "", help: "" } as const;
+    const out = foldOn(m, [g("Treated", [4, 8]), g("Control", [2, 2])], "Control")!;
+    expect(out.metric.label).toBe("Volume fraction ÷ mean of Control");
+    expect(out.metric.format).toBe("fold");
+    expect(out.groups[0]!.points.map((p) => p.value)).toEqual([2, 4]);
+    expect(out.groups[0]!.mean).toBe(3);
+    expect(foldOn(m, [g("A", [0, 0]), g("B", [1, 2])], "A")).toBeNull();
   });
 });

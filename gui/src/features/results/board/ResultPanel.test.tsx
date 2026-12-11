@@ -16,7 +16,7 @@ const group = (name: string, series: number, values: number[]): StripGroup =>
 const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 95])];
 
 function board(): Board {
-  return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+  return { open: null, figure: null, control: "Control", table: { columns: [], rows: [] }, stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
 }
 
 /** The items of the panel's "⋯" menu, opened as a click (or Enter on it) would. */

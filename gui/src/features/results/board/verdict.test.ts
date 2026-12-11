@@ -83,6 +83,15 @@ describe("numbers in sentences group thousands as the axes do (r9 OOD P30)", () 
   });
 });
 
+describe("the board's last panel (r9 timecourse P30, huvec A8)", () => {
+  it("takes what its row leaves, so no row ends half empty", async () => {
+    const { lastSpan } = await import("../SummaryTab");
+    expect([0, 1, 2, 3, 4, 5, 6].map((i) => lastSpan(i, 7, 2))).toEqual([1, 1, 1, 1, 1, 1, 2]);
+    expect(lastSpan(4, 5, 3)).toBe(2);
+    expect(lastSpan(5, 6, 3)).toBe(1);
+  });
+});
+
 describe("the results list for two conditions (r9 huvec I8)", () => {
   it("says 'Higher in', keeping 'Highest' for three or more", () => {
     expect(gist([group("Day 1", [1, 2]), group("Day 5", [5, 6])], [test("Day 1", "Day 5", 0.01, -1)])).toBe("Higher in Day 5");

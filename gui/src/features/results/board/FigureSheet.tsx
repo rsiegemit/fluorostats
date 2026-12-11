@@ -10,7 +10,7 @@ import { useCopy } from "@/lib/useCopy";
 import type { MetricSpec } from "../summaryModel";
 import type { Pair } from "./compare";
 import { axisTitle } from "@/lib/metrics";
-import { EXPORT_DPI, figureCaption, FIGURE_WIDTHS, figureSize, kindApplies, MM_PER_INCH, PT_PER_INCH, startWidth, widerFigure, type FigureOptions } from "./figure";
+import { EXPORT_DPI, figureCaption, FIGURE_WIDTHS, figureSize, foldOn, kindApplies, MM_PER_INCH, PT_PER_INCH, startWidth, widerFigure, type FigureOptions } from "./figure";
 import { parentRunOf } from "./runFacts";
 import { useWidth } from "../hooks";
 import { JournalDots } from "./JournalDots";
@@ -134,12 +134,16 @@ function OtherKinds({ kinds, onClose }: { kinds: Variant[]; onClose: () => void 
 }
 
 /** A dot or box plot, drawn live as it will be saved; its format and Export in the sheet's `footer`. */
-function DrawnFigure({ board, metric, kind, footer }: { board: Board; metric: MetricSpec; kind: FigureOptions["kind"]; footer: HTMLElement | null }) {
-  const tests = board.testsOf(metric.column);
-  const groups = board.groupsOf(metric.column);
+function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; metric: MetricSpec; kind: FigureOptions["kind"]; footer: HTMLElement | null }) {
+  const tests = board.testsOf(measured.column);
+  const raw = board.groupsOf(measured.column);
   // many conditions start wider, so their names fit under their columns; no gridlines, as a journal prints
-  const [chosen, setO] = useState<Omit<FigureOptions, "kind">>({ width: startWidth(groups.length), pt: 7, dots: true, values: true, counts: true, pair: null, grid: false, format: "png" });
+  const [chosen, setO] = useState<Omit<FigureOptions, "kind">>({ width: startWidth(raw.length), pt: 7, dots: true, values: true, counts: true, pair: null, grid: false, fold: false, format: "png" });
   const o: FigureOptions = { ...chosen, kind };
+  // as fold change: every value over the control's mean (the first condition's without one); the tests are the run's, unchanged
+  const folded = o.fold ? foldOn(measured, raw, board.control) : null;
+  const metric = folded?.metric ?? measured;
+  const groups = folded?.groups ?? raw;
   const [error, setError] = useState<string | null>(null);
   const art = useRef<HTMLDivElement>(null);
   const [artboard, room] = useWidth<HTMLDivElement>();
@@ -277,6 +281,7 @@ function FigureOptionsForm({ o, set, tests }: FormProps) {
         <Switch label="Mean values written" showLabel checked={o.values} onChange={(v) => set("values", v)} />
         <Switch label="Sample counts under names" showLabel checked={o.counts} onChange={(v) => set("counts", v)} />
         <Switch label="Gridlines" showLabel checked={o.grid} onChange={(v) => set("grid", v)} />
+        <Switch label="As fold change" showLabel checked={o.fold} onChange={(v) => set("fold", v)} />
       </div>
     </div>
   );
