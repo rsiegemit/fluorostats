@@ -202,7 +202,7 @@ export function JournalRows(props: Props) {
             {L.caption}
           </text>
         )}
-        {L.keyed && <Key x={L.plot.left} y={L.height - (figure ? 0.6 * L.em : FOOT_PAD + 0.2 * L.em)} />}
+        {L.keyed && <Key x={L.plot.left} y={L.height - (figure ? 0.6 * L.em : FOOT_PAD + 0.2 * L.em)} color={colorOf(groups.find((g) => g.nAux > 0))} />}
         {pair && bracket !== null && <RowBracket a={groups.findIndex((g) => g.name === pair.a)} b={groups.findIndex((g) => g.name === pair.b)} yOf={yOf} x={L.meanRight + 0.4 * L.em} label={bracket} written={!!figure} em={L.em} />}
       </svg>
       {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label, tip.group)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
@@ -299,7 +299,8 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
           </text>
         )}
       </g>
-      <RowLabel g={g} y={y} L={L} name={name} count={L.counts[i]} tip={`${g.name}: ${summary}`} color={figure ? null : color} faded={faded} />
+      {/* every row in one colour: a mark before each name tells nothing apart (r10 aesthetic N28) */}
+      <RowLabel g={g} y={y} L={L} name={name} count={L.counts[i]} tip={`${g.name}: ${summary}`} color={figure || new Set(props.groups.map(colorOf)).size < 2 ? null : color} faded={faded} />
     </g>
   );
 }

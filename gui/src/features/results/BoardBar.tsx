@@ -7,6 +7,10 @@ import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
 import { Button } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { comparesAcross, headlineTests, mixedDepthNote, runCaveatParts } from "./board/findings";
+import { EXTRA_KEY } from "./board/chartMarks";
+
+/** A key's words as they open a line. */
+const capitalFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 
@@ -80,7 +84,7 @@ export function BoardBar({ board }: { board: Board }) {
               <span className={s.hollow} aria-hidden="true">
                 ○
               </span>
-              Extra field: drawn, not in the means or tests
+              {capitalFirst(EXTRA_KEY)}
             </span>
           )}
         </div>
