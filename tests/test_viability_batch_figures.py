@@ -138,7 +138,7 @@ def test_the_options_must_be_true_or_false(tmp_path, key):
 
 
 def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
-    # aesthetic 11 / huvec A6: no title, no frame, native pixels at 300 dpi, a scale bar
+    # aesthetic 11 / cells A6: no title, no frame, native pixels at 300 dpi, a scale bar
     import imageio.v3 as iio
     from PIL import Image
 

@@ -123,11 +123,11 @@ describe("stripGroups", () => {
   });
 
   it("means primary samples only, counts extra fields and missing values apart", () => {
-    const [gelma, alma] = stripGroups(perStack, spec, "density_per_mm3");
-    expect(gelma).toMatchObject({ n: 2, nPrimary: 3, missing: 1, nAux: 0, mean: 15 });
-    expect(alma).toMatchObject({ n: 1, nPrimary: 1, nAux: 1, mean: 30 });
-    expect(alma!.points.find((p) => p.aux)?.label).toBe("Agar 1b");
-    expect(smallestN([gelma!, alma!])).toBe(1);
+    const [glass, agar] = stripGroups(perStack, spec, "density_per_mm3");
+    expect(glass).toMatchObject({ n: 2, nPrimary: 3, missing: 1, nAux: 0, mean: 15 });
+    expect(agar).toMatchObject({ n: 1, nPrimary: 1, nAux: 1, mean: 30 });
+    expect(agar!.points.find((p) => p.aux)?.label).toBe("Agar 1b");
+    expect(smallestN([glass!, agar!])).toBe(1);
   });
 
   it("counts the samples with no usable volume apart from other missing values", () => {
@@ -150,10 +150,10 @@ describe("stripGroups", () => {
       ],
       truncated: false,
     };
-    const [alma, gel] = stripGroups(auc, summarySpec("depth", TEST_CATALOG)!, "lambda_um");
+    const [agar, gel] = stripGroups(auc, summarySpec("depth", TEST_CATALOG)!, "lambda_um");
     // n_lambda_ok and lambda_mean_um of the run's group summary: 1 and 124; 2 and 137
-    expect(alma).toMatchObject({ n: 1, mean: 124, missing: 2, nPrimary: 3 });
-    expect(alma!.points.map((p) => p.value)).toEqual([124]);
+    expect(agar).toMatchObject({ n: 1, mean: 124, missing: 2, nPrimary: 3 });
+    expect(agar!.points.map((p) => p.value)).toEqual([124]);
     expect(gel).toMatchObject({ n: 2, mean: 137, missing: 0 });
     // without the validity column (an older run), every value counts
     const old = { ...auc, columns: auc.columns.slice(0, 4), rows: auc.rows.map((r) => r.slice(0, 4)) };

@@ -35,8 +35,8 @@ describe("showsTables", () => {
 
 describe("naturalCompare", () => {
   it("orders decimals, numbers and prefixes the way a lab reads them", () => {
-    const sorted = ["GelMA", "ALMA 1.5%", "ALMA 10%", "ALMA 1%", "ALMA 0.5%"].sort(naturalCompare);
-    expect(sorted).toEqual(["ALMA 0.5%", "ALMA 1%", "ALMA 1.5%", "ALMA 10%", "GelMA"]);
+    const sorted = ["Glass", "Agar 1.5%", "Agar 10%", "Agar 1%", "Agar 0.5%"].sort(naturalCompare);
+    expect(sorted).toEqual(["Agar 0.5%", "Agar 1%", "Agar 1.5%", "Agar 10%", "Glass"]);
     expect(["dextran 1_2", "dextran 10", "dextran 2", "Dextran 1"].sort(naturalCompare)).toEqual(["Dextran 1", "dextran 1_2", "dextran 2", "dextran 10"]);
   });
 });
@@ -51,10 +51,10 @@ describe("filterEntries", () => {
 
 describe("breadcrumbs", () => {
   it("starts at the root's own name", () => {
-    expect(breadcrumbs("/Users/me/Downloads/Exp/GelMA", "/Users/me/Downloads")).toEqual([
+    expect(breadcrumbs("/Users/me/Downloads/Exp/Glass", "/Users/me/Downloads")).toEqual([
       { name: "Downloads", path: "/Users/me/Downloads" },
       { name: "Exp", path: "/Users/me/Downloads/Exp" },
-      { name: "GelMA", path: "/Users/me/Downloads/Exp/GelMA" },
+      { name: "Glass", path: "/Users/me/Downloads/Exp/Glass" },
     ]);
   });
   it("shows just the root at the root", () => {

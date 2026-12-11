@@ -26,7 +26,7 @@ export interface ReferenceLine {
   dashed?: boolean;
 }
 
-/** The marker shapes, as the board's (lib/color.ts SHAPES): plain outlines, never a glyph that reads as a sign (r10 huvec A-h). */
+/** The marker shapes, as the board's (lib/color.ts SHAPES): plain outlines, never a glyph that reads as a sign (r10 cells A-h). */
 const MARKERS = [symbolCircle, symbolSquare, symbolTriangle, symbolDiamond];
 
 /** Each group's marker shape (circle, square, triangle, diamond, in turn), by index: shape and colour both name the group. */

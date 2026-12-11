@@ -109,12 +109,12 @@ def test_a_dataset_with_a_stray_folder_and_two_flat_datasets_side_by_side(tmp_pa
     # eight conditions and two folders of extra images, grouped deeper: still one dataset
     conds = [
         f"Gel/{g} {d}D/s{i}.oib"
-        for g in ("GelMA", "Hybrid")
+        for g in ("Glass", "Hollow")
         for d in (1, 7, 14, 21)
         for i in (1, 2)
     ]
-    extra = [f"Gel/_immuno/{g} top/s.oib" for g in ("GelMA", "Hybrid")] + [
-        f"Gel/_middle/{g}/s.oib" for g in ("GelMA", "Hybrid")
+    extra = [f"Gel/_immuno/{g} top/s.oib" for g in ("Glass", "Hollow")] + [
+        f"Gel/_middle/{g}/s.oib" for g in ("Glass", "Hollow")
     ]
     # two flat datasets beside each other, one with its sample sheet: each its own
     flat = [
@@ -125,7 +125,7 @@ def test_a_dataset_with_a_stray_folder_and_two_flat_datasets_side_by_side(tmp_pa
         "Pair/by name/KO_1.tif",
     ]
     tree(lib, conds + extra + flat)
-    assert dataset_folder(lib / "Gel" / "GelMA 7D" / "s1.oib", (lib,)) == lib / "Gel"
+    assert dataset_folder(lib / "Gel" / "Glass 7D" / "s1.oib", (lib,)) == lib / "Gel"
     assert dataset_folder(lib / "Pair" / "sheet" / "img1.tif", (lib,)) == lib / "Pair" / "sheet"
 
 

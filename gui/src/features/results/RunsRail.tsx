@@ -13,6 +13,7 @@ import { RunRowMenu, runRowItems } from "./RunRowMenu";
 import s from "./RunsRail.module.css";
 import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
 import { APP_NAME } from "@/lib/appName";
+import { PLACEHOLDER } from "./chartMargins";
 
 interface Props {
   jobs: Job[];
@@ -73,7 +74,7 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
     return (
       <div className={s.skeletons}>
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} height={46} />
+          <Skeleton key={i} height={PLACEHOLDER.runRow} />
         ))}
       </div>
     );

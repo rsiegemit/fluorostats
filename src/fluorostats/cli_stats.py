@@ -122,7 +122,7 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     "metrics), welch (Welch t-test, parametric), "
     "stratified (Mann–Whitney within each --stratum, plus Stouffer pooling across "
     "strata), srh (Scheirer–Ray–Hare two-way on ranks with --factor), bootstrap "
-    "(fold-change and mean 95% intervals), trend (Spearman's rho on the --order and "
+    f"(fold-change and mean {stats.CI:.0%} intervals), trend (Spearman's rho on the --order and "
     "Jonckheere–Terpstra, a trend across ordered groups such as a time course)",
 )
 @click.option(

@@ -8,6 +8,7 @@ import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
 import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
+import { CI_WORDS } from "@/lib/copy";
 
 /** Power's pilot samples, each group's (n_pilot_a, n_pilot_b), and as one heading over both. */
 export const PILOT_SAMPLES = "Pilot samples";
@@ -79,8 +80,8 @@ const COLUMN_WORDS: Record<string, string> = {
   median_a: "Median (first)",
   median_b: "Median (second)",
   fold_change_median: "Fold change of the medians",
-  ci_low: "95% CI from",
-  ci_high: "95% CI to",
+  ci_low: `${CI_WORDS} CI from`,
+  ci_high: `${CI_WORDS} CI to`,
   ci: "Interval",
   method: "Method",
   agg: "Summary of each group",
@@ -103,21 +104,21 @@ const COLUMN_WORDS: Record<string, string> = {
   b: "Second method",
   difference: "Difference (first − second)",
   bias: "Bias",
-  bias_ci_low: "Bias, 95% CI from",
-  bias_ci_high: "Bias, 95% CI to",
+  bias_ci_low: `Bias, ${CI_WORDS} CI from`,
+  bias_ci_high: `Bias, ${CI_WORDS} CI to`,
   sd_diff: "SD of the differences",
   loa_lower: "Lower limit of agreement",
-  loa_lower_ci_low: "Lower limit, 95% CI from",
-  loa_lower_ci_high: "Lower limit, 95% CI to",
+  loa_lower_ci_low: `Lower limit, ${CI_WORDS} CI from`,
+  loa_lower_ci_high: `Lower limit, ${CI_WORDS} CI to`,
   loa_upper: "Upper limit of agreement",
-  loa_upper_ci_low: "Upper limit, 95% CI from",
-  loa_upper_ci_high: "Upper limit, 95% CI to",
+  loa_upper_ci_low: `Upper limit, ${CI_WORDS} CI from`,
+  loa_upper_ci_high: `Upper limit, ${CI_WORDS} CI to`,
   ccc: "Lin's CCC",
-  ccc_ci_low: "Lin's CCC, 95% CI from",
-  ccc_ci_high: "Lin's CCC, 95% CI to",
+  ccc_ci_low: `Lin's CCC, ${CI_WORDS} CI from`,
+  ccc_ci_high: `Lin's CCC, ${CI_WORDS} CI to`,
   icc: "ICC(A,1)",
-  icc_ci_low: "ICC, 95% CI from",
-  icc_ci_high: "ICC, 95% CI to",
+  icc_ci_low: `ICC, ${CI_WORDS} CI from`,
+  icc_ci_high: `ICC, ${CI_WORDS} CI to`,
   pearson: "Pearson r",
   spearman: "Spearman ρ",
   reference: "Reference",
@@ -130,8 +131,8 @@ const COLUMN_WORDS: Record<string, string> = {
   bias_finding: "Bias",
   n_left_out: "Samples left out",
   ratio: "Ratio",
-  ratio_ci_low: "Ratio, 95% CI from",
-  ratio_ci_high: "Ratio, 95% CI to",
+  ratio_ci_low: `Ratio, ${CI_WORDS} CI from`,
+  ratio_ci_high: `Ratio, ${CI_WORDS} CI to`,
   loa_ratio_lower: "Lower limit of the ratio",
   loa_ratio_upper: "Upper limit of the ratio",
   // segmentation scores

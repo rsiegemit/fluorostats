@@ -44,7 +44,7 @@
   font-weight: var(--weight-strong);
   line-height: var(--leading-sm);
   text-align: center;
-  /* a folder name takes two lines before it is cut: "GelMA H…" told nothing */
+  /* a folder name takes two lines before it is cut: "Glass H…" told nothing */
   display: -webkit-box;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;

@@ -21,11 +21,12 @@ import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./charts.module.css";
 import { TOOLS } from "./board/tools";
+import { CI_WORDS } from "@/lib/copy";
 
 const IntervalKey = ({ value }: { value: string }) => (
   <ul className={s.keys} aria-label="Key">
     <KeyItem mark="filled">{value}</KeyItem>
-    <KeyItem mark="interval">95% confidence interval</KeyItem>
+    <KeyItem mark="interval">{`${CI_WORDS} confidence interval`}</KeyItem>
   </ul>
 );
 
@@ -47,7 +48,7 @@ function AgreementTable({ rows }: { rows: Agreement[] }) {
   const heads = ["Samples", "n", "Bias", "Lower limit", "Upper limit", "Lin's CCC", "ICC(A,1)"];
   return (
     <div className={ct.scroll}>
-      <table className={ct.table} aria-label="Agreement, with 95% confidence intervals">
+      <table className={ct.table} aria-label={`Agreement, with ${CI_WORDS} confidence intervals`}>
         <thead>
           <tr>
             {heads.map((h, i) => (
@@ -79,7 +80,7 @@ function BiasChart({ rows, summary, names: [a, b], pct }: { rows: Agreement[]; s
   const dots = biasRows(rows);
   const title = "Bias and limits of agreement, by group";
   return (
-    <ChartFrame title={title} help={`The mean difference between the 1st method (${a}) and the 2nd (${b}) in each group of samples; the line through it spans its 95% limits of agreement.`} data={tableData(summary)}>
+    <ChartFrame title={title} help={`The mean difference between the 1st method (${a}) and the 2nd (${b}) in each group of samples; the line through it spans its ${CI_WORDS} limits of agreement.`} data={tableData(summary)}>
       <DotChart rows={dots} axis={{ title: pct ? `${AXIS_DIFFERENCE}, percentage points` : AXIS_DIFFERENCE, format: "number", reference: 0 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}: ${d.note}`).join("; ")}`} />
     </ChartFrame>
   );
@@ -112,11 +113,11 @@ function AgreementCharts({ summary, points: rawPoints, tool, conditions }: { sum
   return (
     <>
       <p className={st.verdict}>{agreementVerdict(all, a, b, unit)}</p>
-      <p className={st.lede}>Bland–Altman bias and 95% limits of agreement, Lin's concordance correlation and the intraclass correlation, each with its 95% confidence interval.</p>
+      <p className={st.lede}>Bland–Altman bias and {CI_WORDS} limits of agreement, Lin's concordance correlation and the intraclass correlation, each with its {CI_WORDS} confidence interval.</p>
       {points && (
         <ScatterChart
           title="Bland-Altman plot"
-          help={`Each sample's difference between the 1st method (${a}) and the 2nd (${b}), against the mean of the two; the lines are the bias and the 95% limits of agreement of every sample together.`}
+          help={`Each sample's difference between the 1st method (${a}) and the 2nd (${b}), against the mean of the two; the lines are the bias and the ${CI_WORDS} limits of agreement of every sample together.`}
           groups={blandAltmanGroups(points, conditions)}
           x={{ label: pct ? `${AXIS_MEAN} (%)` : AXIS_MEAN, format: "number" }}
           y={{ label: pct ? `${AXIS_DIFFERENCE}, percentage points` : AXIS_DIFFERENCE, format: "number" }}
@@ -130,7 +131,7 @@ function AgreementCharts({ summary, points: rawPoints, tool, conditions }: { sum
         const title = which === "ccc" ? "Concordance (Lin's CCC)" : "Intraclass correlation, ICC(A,1)";
         const dots = concordanceRows(rows, which);
         return (
-          <ChartFrame key={which} title={title} help="1 is perfect agreement; the line through each dot is its 95% confidence interval." data={tableData(summary)} legend={<IntervalKey value={which === "ccc" ? "CCC" : "ICC"} />}>
+          <ChartFrame key={which} title={title} help={`1 is perfect agreement; the line through each dot is its ${CI_WORDS} confidence interval.`} data={tableData(summary)} legend={<IntervalKey value={which === "ccc" ? "CCC" : "ICC"} />}>
             <DotChart rows={dots} axis={{ title, format: "number", reference: 1 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}: ${d.note}`).join("; ")}`} />
           </ChartFrame>
         );
@@ -148,7 +149,7 @@ function Ranking({ table, tool }: { table: Table; tool: AnalysisId | null }) {
     <section className={st.section} aria-label="Methods ranked against the reference">
       <h2 className={st.h2}>{title}</h2>
       <p className={st.verdict}>{rankingVerdict(table, tool)}</p>
-      <ChartFrame title={columnLabel("mae", null)} help="Each method's mean absolute error against the reference, best first; the line spans ± the SD of its errors. Filled: no bias detected, neither by the one-sample t-test at a Bonferroni level nor by the 95% CI of the mean error (not proof of none). Hollow: a bias by either." data={tableData(table)}>
+      <ChartFrame title={columnLabel("mae", null)} help={`Each method's mean absolute error against the reference, best first; the line spans ± the SD of its errors. Filled: no bias detected, neither by the one-sample t-test at a Bonferroni level nor by the ${CI_WORDS} CI of the mean error (not proof of none). Hollow: a bias by either.`} data={tableData(table)}>
         <DotChart rows={rows} axis={{ title: columnLabel("mae", null), format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
       <PlainTable table={rankingTable(table, tool)} tool={tool} />
@@ -204,9 +205,9 @@ function ApChart({ table }: { table: Table }) {
 /** A whole folder's scores: each score's mean and interval, over every image and per condition. */
 function MeanScores({ summary }: { summary: Table }) {
   const rows = summaryScoreRows(summary);
-  const title = "Mean scores, with 95% intervals";
+  const title = `Mean scores, with ${CI_WORDS} intervals`;
   return (
-    <ChartFrame title={title} help="Each score's mean over the images, the line through it its 95% bootstrap interval; over every image, then per condition." data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
+    <ChartFrame title={title} help={`Each score's mean over the images, the line through it its ${CI_WORDS} bootstrap interval; over every image, then per condition.`} data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
       <DotChart rows={rows} axis={{ title: "Score", format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
     </ChartFrame>
   );
@@ -230,7 +231,7 @@ function PairedScores({ table, other }: { table: Table; other: string }) {
   return (
     <>
       <p className={st.verdict}>{pairedVerdict(table, other)}</p>
-      <ChartFrame title={title} help={`Each score's mean difference, image by image (this segmentation minus ${other}); the line through it is its 95% bootstrap interval, and 0 is no difference.`} data={tableData(table)} legend={<IntervalKey value={columnLabel("mean_difference", null)} />}>
+      <ChartFrame title={title} help={`Each score's mean difference, image by image (this segmentation minus ${other}); the line through it is its ${CI_WORDS} bootstrap interval, and 0 is no difference.`} data={tableData(table)} legend={<IntervalKey value={columnLabel("mean_difference", null)} />}>
         <DotChart rows={rows} axis={{ title: "Difference in score", format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
     </>
@@ -266,7 +267,7 @@ function SeriesScores({ summary, perImage, run, scored, iou }: { summary: Table;
   const order = scores.map((c) => c.condition);
   const [f1, dice] = [conditionScoreRows(scores, "f1", order, conditions.control), conditionScoreRows(scores, "dice", order, conditions.control)];
   const chart = (title: string, rows: typeof f1, column: string) => (
-    <ChartFrame title={title} help={`Each condition's mean ${columnLabel(column, null)} over its images, in the conditions' order; the line through it is its 95% bootstrap interval, when it has enough images for one.`} data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
+    <ChartFrame title={title} help={`Each condition's mean ${columnLabel(column, null)} over its images, in the conditions' order; the line through it is its ${CI_WORDS} bootstrap interval, when it has enough images for one.`} data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
       <DotChart rows={rows} axis={{ title: columnLabel(column, null), format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
     </ChartFrame>
   );

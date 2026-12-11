@@ -12,14 +12,15 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
+from ..gui_defaults import APP_NAME
 from . import datasets, duplicates, files, omnibus, prefs, preview, routes, stacks, sweeps
 from .jobs import JobManager
 from .security import LocalOnlyMiddleware
 from .settings import LOOPBACK, GuiSettings
 
-NOT_BUILT = """<!doctype html><meta charset="utf-8"><title>FluoroStats</title>
+NOT_BUILT = f"""<!doctype html><meta charset="utf-8"><title>{APP_NAME}</title>
 <body style="font:16px system-ui;background:#15171a;color:#e7eaee;padding:48px;max-width:640px">
-<h1 style="font-size:22px">The FluoroStats interface is not built</h1>
+<h1 style="font-size:22px">The {APP_NAME} interface is not built</h1>
 <p>The server is running, but this copy of fluorostats has no built interface.
 In a source checkout run <code>npm ci && npm run build</code> in <code>gui/</code>,
 then restart <code>fluorostats gui</code>.</p></body>"""
@@ -56,7 +57,7 @@ def help_url() -> str:
 def create_app(settings: GuiSettings) -> FastAPI:
     """The app for one launch: state (settings, stack cache, previews, jobs), the
     local-only middleware, the API routers and the built interface."""
-    app = FastAPI(title="FluoroStats", version=__version__, docs_url=None, redoc_url=None)
+    app = FastAPI(title=APP_NAME, version=__version__, docs_url=None, redoc_url=None)
     app.state.settings = settings
     files.load_granted(settings)  # the desktop app's folders chosen at earlier launches
     app.state.stacks = stacks.StackCache()
@@ -110,7 +111,7 @@ def serve(settings: GuiSettings, port: int = 0, open_browser: bool = True) -> No
 
     port = port or free_port()
     url = f"http://{LOOPBACK}:{port}/?token={settings.token}"
-    print(f"FluoroStats is running at {url}\nPress Ctrl+C to stop.", flush=True)
+    print(f"{APP_NAME} is running at {url}\nPress Ctrl+C to stop.", flush=True)
     if open_browser:
         threading.Timer(0.8, webbrowser.open, args=(url,)).start()
     uvicorn.run(create_app(settings), host=LOOPBACK, port=port, log_level="warning")

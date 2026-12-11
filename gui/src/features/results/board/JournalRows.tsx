@@ -77,7 +77,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? missingValue(g, metric.missingWhy) : "") : meanText(g, metric.format))) : [];
   const meanW = values.length ? Math.max(4, ...values.map((v) => v.length)) * CHAR_EM * em : 0;
   // on screen the bracket alone, its q in Compare's facts beside the chart (and on hover): the plot keeps its width
-  // (r10 extrusion N8); a figure writes the q beside its bracket
+  // (r10 injection N8); a figure writes the q beside its bracket
   const bracketW = pair && bracket !== null ? (figure ? bracket.length * CHAR_EM + BRACKET_EM.labelled : BRACKET_EM.bare) * em : 0;
   const row = ROW_EM * em;
   // the counts differ between rows (or some samples have no value): each row's own count beside its name, under "samples"

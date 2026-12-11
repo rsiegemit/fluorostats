@@ -52,7 +52,7 @@ def test_a_larger_small_design_is_sampled_with_a_seed_and_a_large_one_approximat
 
 
 def test_the_p_method_follows_the_smallest_group_and_the_arrangements():
-    # Regression (corr L12 / feng S19): 3 x 20 + one group of 3 is past 50 values but its
+    # Regression (corr L12 / walk S19): 3 x 20 + one group of 3 is past 50 values but its
     # small group makes chi-squared unreliable: a seeded permutation p, not chi-squared
     rng = np.random.default_rng(5)
     small_group = [rng.normal(0.2 * i, 1, 20) for i in range(3)] + [rng.normal(1, 1, 3)]

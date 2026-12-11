@@ -24,8 +24,8 @@ def test_conditions_measure_a_label_image_they_name(tmp_path):
     # the experiment kept a mask beside its image as a sample: the groups decide, never the name
     make_dataset(tmp_path / "in", blob_2d)
     root = tmp_path / "in"
-    tifffile.imwrite(root / "GelMA" / "s0_mask.tif", (blob_2d(0) > 0).astype(np.uint8))
-    paths = ["in/GelMA/s0.tif", "in/GelMA/s0_mask.tif", "in/Hybrid/s0.tif", "in/Hybrid/s1.tif"]
+    tifffile.imwrite(root / "Glass" / "s0_mask.tif", (blob_2d(0) > 0).astype(np.uint8))
+    paths = ["in/Glass/s0.tif", "in/Glass/s0_mask.tif", "in/Hollow/s0.tif", "in/Hollow/s1.tif"]
     groups = [
         {"name": "A", "stacks": [{"path": p} for p in paths[:2]]},
         {"name": "B", "stacks": [{"path": p} for p in paths[2:]]},
@@ -49,8 +49,8 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
     )
     root = tmp_path / "in"
     groups = [
-        {"name": "Late", "color": "#123456", "stacks": [{"path": "in/Hybrid/s0.tif"}, {"path": str(root / "GelMA" / "s2.tif")}]},
-        {"name": "Early", "control": True, "color": "#654321", "stacks": [{"path": "in/GelMA/s0.tif"}, {"path": "in/GelMA/s1.tif"}]},
+        {"name": "Late", "color": "#123456", "stacks": [{"path": "in/Hollow/s0.tif"}, {"path": str(root / "Glass" / "s2.tif")}]},
+        {"name": "Early", "control": True, "color": "#654321", "stacks": [{"path": "in/Glass/s0.tif"}, {"path": "in/Glass/s1.tif"}]},
     ]  # fmt: skip
     cond = _conditions(tmp_path / "conditions.json", groups)
     args = ["quant2d", "--input", str(root), "--no-overlays", "--workers", "1"]
@@ -58,7 +58,7 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
     res = CliRunner().invoke(cli, [*args, *out])
     assert res.exit_code == 0, res.output
     # by their folders: files of one name in two folders are two names, never one said twice
-    assert "Not in --conditions, not measured: Hybrid/s1.tif, Hybrid/s2.tif" in res.output
+    assert "Not in --conditions, not measured: Hollow/s1.tif, Hollow/s2.tif" in res.output
     per_file = pd.read_csv(tmp_path / "o" / "per_file.csv")
     assert list(zip(per_file["condition"], per_file["file"], per_file["replicate"])) == [
         ("Late", "s0.tif", 1),
@@ -69,10 +69,10 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
     # two "s0.tif" from different folders: the last column tells them apart
     assert per_file.columns[-1] == "path"
     assert list(per_file["path"]) == [
-        "Hybrid/s0.tif",
-        "GelMA/s2.tif",
-        "GelMA/s0.tif",
-        "GelMA/s1.tif",
+        "Hollow/s0.tif",
+        "Glass/s2.tif",
+        "Glass/s0.tif",
+        "Glass/s1.tif",
     ]
     assert calls[0]["order"] == ["Late", "Early"]
     assert calls[0]["palette"] == {"Late": "#123456", "Early": "#654321"}
@@ -83,7 +83,7 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
         ("Late", None, 2),
         ("Early", True, 2),
     ]
-    assert resolved[1]["stacks"][0]["path"] == str((root / "GelMA" / "s0.tif").resolve())
+    assert resolved[1]["stacks"][0]["path"] == str((root / "Glass" / "s0.tif").resolve())
     # --plot-order and --plot-colors still win over the groups'
     calls.clear()
     look = ["--plot-order", "Early", "--plot-colors", "Late=#000000"]
@@ -99,8 +99,8 @@ def test_conditions_record_extra_fields_without_measuring_them(tmp_path):
     make_dataset(tmp_path / "in", blob_2d)
     root = tmp_path / "in"
     groups = [
-        {"name": "A", "stacks": [{"path": "in/GelMA/s0.tif"}, {"path": "in/GelMA/s1.tif", "role": "aux"}]},
-        {"name": "B", "stacks": [{"path": "in/Hybrid/s0.tif"}, {"path": "in/Hybrid/s1.tif"}]},
+        {"name": "A", "stacks": [{"path": "in/Glass/s0.tif"}, {"path": "in/Glass/s1.tif", "role": "aux"}]},
+        {"name": "B", "stacks": [{"path": "in/Hollow/s0.tif"}, {"path": "in/Hollow/s1.tif"}]},
     ]  # fmt: skip
     cond = _conditions(tmp_path / "conditions.json", groups)
     args = ["quant2d", "--input", str(root), "--no-overlays", "--no-plots", "--workers", "1"]
@@ -108,17 +108,17 @@ def test_conditions_record_extra_fields_without_measuring_them(tmp_path):
         cli, [*args, "--conditions", str(cond), "--output", str(tmp_path / "o")]
     )
     assert res.exit_code == 0, res.output
-    assert "Extra fields, recorded and not measured: GelMA/s1.tif" in res.output
+    assert "Extra fields, recorded and not measured: Glass/s1.tif" in res.output
     per_file = pd.read_csv(tmp_path / "o" / "per_file.csv")
     assert list(zip(per_file["condition"], per_file["path"])) == [
-        ("A", "GelMA/s0.tif"),
-        ("B", "Hybrid/s0.tif"),
-        ("B", "Hybrid/s1.tif"),
+        ("A", "Glass/s0.tif"),
+        ("B", "Hollow/s0.tif"),
+        ("B", "Hollow/s1.tif"),
     ]
     resolved = json.loads((tmp_path / "o" / "run_config.json").read_text())["resolved"]["groups"]
     assert resolved[0]["stacks"] == [
-        {"path": str((root / "GelMA" / "s0.tif").resolve())},
-        {"path": str((root / "GelMA" / "s1.tif").resolve()), "role": "aux"},
+        {"path": str((root / "Glass" / "s0.tif").resolve())},
+        {"path": str((root / "Glass" / "s1.tif").resolve()), "role": "aux"},
     ]
 
 
@@ -132,14 +132,14 @@ def test_conditions_record_extra_fields_without_measuring_them(tmp_path):
         ('{"groups": [{"name": "日 1", "stacks": []}, {"name": "日 1", "stacks": []}]}', "two groups are named 日 1"),
         ('{"groups": [{"name": "A", "stacks": [{"path": "in/nope.tif"}]}]}', "in/nope.tif is not one of the files found"),
         (
-            '{"groups": [{"name": "A", "stacks": [{"path": "in/GelMA/s0.tif"}]}, {"name": "B", "stacks": [{"path": "in/GelMA/s0.tif"}]}]}',
-            "in/GelMA/s0.tif is in both A and B",
+            '{"groups": [{"name": "A", "stacks": [{"path": "in/Glass/s0.tif"}]}, {"name": "B", "stacks": [{"path": "in/Glass/s0.tif"}]}]}',
+            "in/Glass/s0.tif is in both A and B",
         ),
         (
-            '{"groups": [{"name": "A", "stacks": [{"path": "in/GelMA/s0.tif"}, {"path": "in/GelMA/s0.tif", "role": "aux"}]}]}',
-            "in/GelMA/s0.tif is in both A and A",
+            '{"groups": [{"name": "A", "stacks": [{"path": "in/Glass/s0.tif"}, {"path": "in/Glass/s0.tif", "role": "aux"}]}]}',
+            "in/Glass/s0.tif is in both A and A",
         ),
-        ('{"groups": [{"name": "A", "stacks": [{"path": "in/GelMA/s0.tif", "role": "blank"}]}]}', "a stack of A has an unknown role blank"),
+        ('{"groups": [{"name": "A", "stacks": [{"path": "in/Glass/s0.tif", "role": "blank"}]}]}', "a stack of A has an unknown role blank"),
     ],
 )  # fmt: skip
 def test_conditions_file_refuses_what_it_cannot_read(tmp_path, content, said):
@@ -153,7 +153,7 @@ def test_conditions_file_refuses_what_it_cannot_read(tmp_path, content, said):
 
 def test_conditions_and_condition_from_are_not_given_together(tmp_path):
     make_dataset(tmp_path / "in", blob_2d)
-    groups = [{"name": "A", "stacks": [{"path": "in/GelMA/s0.tif"}]}]
+    groups = [{"name": "A", "stacks": [{"path": "in/Glass/s0.tif"}]}]
     cond = _conditions(tmp_path / "c.json", groups)
     args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "o")]
     res = CliRunner().invoke(cli, [*args, "--conditions", str(cond), "--condition-from", "parent"])

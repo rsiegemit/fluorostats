@@ -5,8 +5,20 @@ import { APP_NAME } from "./appName";
 /** The folders the app may read, as Home and the folder picker name them. */
 export const READABLE_FOLDERS = `Folders ${APP_NAME} may read`;
 
+/** Where a refused file is, in the server's refusal's own words (`gui/security.refusal`; held by tests/test_literals.py). */
+export const OUTSIDE_READABLE = `outside the folders ${APP_NAME} may read`;
+
 /** The action that opens an earlier run's folder. */
 export const OPEN_RESULTS_FOLDER = "Open a results folder";
 
 /** The setting that turns the viewer's one-letter keys on or off. */
 export const SINGLE_KEYS = "Single-key shortcuts";
+
+/** The level below which a q (or p) is a clear result, everywhere (`stats.ALPHA`; held equal by tests/test_literals.py). */
+export const ALPHA = 0.05;
+
+/** The level of every interval a run or a table command writes (`stats.CI`; held equal by tests/test_literals.py). */
+export const CI_LEVEL = 0.95;
+
+/** That level in words, as every label and sentence writes it: "95%". */
+export const CI_WORDS = `${Math.round(CI_LEVEL * 100)}%`;

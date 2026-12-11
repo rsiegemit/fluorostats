@@ -88,7 +88,7 @@ export function makePlan({ jobId, analysis, title, draft, settings, channels, gr
       : settingRows(analysis.params, settings, channels),
     control: draft.conditions.find((c) => c.id === draft.control)?.name ?? null,
     channel: typeof settings.channel === "number" ? settings.channel : 0,
-    figures: analysis.id === "domains" && settings.figures !== false,
+    figures: !!analysis.stack_figures && settings.figures !== false,
   };
 }
 

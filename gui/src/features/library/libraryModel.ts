@@ -72,7 +72,7 @@ export function filterEntries(entries: Entry[], query: string): Entry[] {
 /** The one way a folder that cannot be read is named, wherever a listing is shown. */
 export const FOLDER_UNLISTED = "This folder could not be listed";
 
-/** Whole words that say a file holds no dye ("blank 2", "GelMA no fluoro (3)", "unstained", "no_dye"), in any script:
+/** Whole words that say a file holds no dye ("blank 2", "Glass no fluoro (3)", "unstained", "no_dye"), in any script:
     a letter or digit never touches the word's start, nor a letter its end. */
 const BLANK_WORDS = /(?<![\p{L}\p{N}])(?:blanks?|background|bkgd?|autofluo\p{L}*|unstained|unlabell?ed|dye[\s_-]?free|no[\s_-]?(?:fluo\p{L}*|dyes?|stain\p{L}*|label\p{L}*))(?!\p{L})/iu;
 

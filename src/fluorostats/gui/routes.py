@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from ..colors import OKABE
+from ..gui_defaults import APP_NAME
 from ..manifest import resolve_paths
 from ..report import RUN_RECORD  # what makes a folder a run
 from ..table_io import clean_header, number, read_rows
@@ -267,7 +268,7 @@ def _refuse_intensity(paths: list[Path]) -> None:
             raise ValueError(
                 f"{path.name} is an intensity image, not labels: choose a label image "
                 "(0 = background, each object its own number) or a mask. To score "
-                "FluoroStats's own objects, run the analysis with “Save the objects as "
+                f"{APP_NAME}'s own objects, run the analysis with “Save the objects as "
                 "label images” and score the run."
             )
 

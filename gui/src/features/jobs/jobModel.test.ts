@@ -28,7 +28,7 @@ import {
 const job = (patch: Partial<Job> = {}): Job => ({
   id: "j1",
   kind: "depth",
-  label: "ALMA dextran",
+  label: "Agar dextran",
   status: "running",
   created: 1000,
   started: 1010,

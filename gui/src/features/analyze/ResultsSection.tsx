@@ -6,6 +6,7 @@ import { PreviewResults } from "./Results";
 import type { usePreview } from "./usePreview";
 import s from "./AnalyzePanel.module.css";
 import { plainMessage } from "@/lib/plainMessage";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 interface ResultsSectionProps {
   analysis: Analysis;
@@ -39,7 +40,7 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
             <div className={s.loading} role="status">
               <span className="visually-hidden">Waiting for the first preview</span>
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Skeleton key={i} height={16} />
+                <Skeleton key={i} height={PLACEHOLDER.resultRow} />
               ))}
             </div>
           )}

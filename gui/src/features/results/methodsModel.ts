@@ -12,6 +12,7 @@ import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
 import { columnLabel } from "./columnNames";
+import { CI_WORDS } from "@/lib/copy";
 
 /** Values under this are written to three significant figures (`signed`), at most `MAX_DECIMALS` decimals. */
 const SMALL = 0.1;
@@ -65,10 +66,10 @@ export function agreementVerdict(all: Agreement | undefined, a: string, b: strin
   if (!all || all.bias.value === null) return "Too few samples to measure how the two methods agree.";
   const { value, low, high } = all.bias;
   const u = unit ? ` ${unit}` : "";
-  const ci = low !== null && high !== null ? `, 95% CI ${signed(low)} to ${signed(high)}${u}` : "";
+  const ci = low !== null && high !== null ? `, ${CI_WORDS} CI ${signed(low)} to ${signed(high)}${u}` : "";
   const clear = low !== null && high !== null && (low > 0 || high < 0);
   const bias = clear ? `${a} reads ${value > 0 ? "higher" : "lower"} than ${b} on average (bias ${signed(value)}${u}${ci}).` : `No clear bias between ${a} and ${b} (bias ${signed(value)}${u}${ci}).`;
-  const limits = all.lower.value !== null && all.upper.value !== null ? ` For about 95% of samples, the two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)}${u} (limits of agreement, n = ${all.n ?? "—"}).` : "";
+  const limits = all.lower.value !== null && all.upper.value !== null ? ` For about ${CI_WORDS} of samples, the two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)}${u} (limits of agreement, n = ${all.n ?? "—"}).` : "";
   return `${bias}${limits}`;
 }
 
@@ -249,7 +250,7 @@ export function batchVerdict(summary: Table, iou: number | null): string {
   if (!f1) return "";
   // below the bootstrap's minimum of images there is no interval, and the table says why (`ci_note`)
   const ci = (r: Scalar[]) => interval(num(summary, r, "ci_low"), num(summary, r, "ci_high"));
-  const ciText = (r: Scalar[]) => (ci(r) ? `95% CI ${ci(r)}` : str(summary, r, "ci_note") || "95% CI —");
+  const ciText = (r: Scalar[]) => (ci(r) ? `${CI_WORDS} CI ${ci(r)}` : str(summary, r, "ci_note") || `${CI_WORDS} CI —`);
   const dice = of("dice");
   const tail = dice ? `; Dice ${fmtValue(num(summary, dice, "mean"))} (${ci(dice) ?? (str(summary, dice, "ci_note") || "—")})` : "";
   return `F1 ${fmtValue(num(summary, f1, "mean"))} (${ciText(f1)}) over ${num(summary, f1, "n_images") ?? "—"} images at an overlap of ${iou ?? "—"}${tail}.`;
@@ -298,8 +299,8 @@ export function pairedVerdict(t: Table, other = "the other segmentation"): strin
   const [d, low, high] = [num(t, r, "mean_difference"), num(t, r, "ci_low"), num(t, r, "ci_high")];
   const facts = `Wilcoxon ${qText(num(t, r, "p_value"), "p")}, n = ${num(t, r, "n_images") ?? "—"} images`;
   const clear = d !== null && low !== null && high !== null && (low > 0 || high < 0);
-  if (!clear) return `No clear difference in ${name} from ${other} (${signed(d)}, 95% CI ${interval(low, high) ?? "—"}; ${facts}).`;
-  return `${name} is ${d > 0 ? "higher" : "lower"} here than in ${other}, by ${fmtValue(Math.abs(d))} (95% CI ${interval(low, high)}; ${facts}).`;
+  if (!clear) return `No clear difference in ${name} from ${other} (${signed(d)}, ${CI_WORDS} CI ${interval(low, high) ?? "—"}; ${facts}).`;
+  return `${name} is ${d > 0 ? "higher" : "lower"} here than in ${other}, by ${fmtValue(Math.abs(d))} (${CI_WORDS} CI ${interval(low, high)}; ${facts}).`;
 }
 
 /** validation_ap.csv: average precision at each overlap threshold. */
@@ -351,8 +352,8 @@ export function trends(t: Table, groups: readonly string[] = []): Trend[] {
 }
 
 /**
- * The order the trends were tested in, first to last, as the run recorded it ("Order tested: GelMA → ALMA 0.5 →
- * ALMA 1.0"); a measure whose tests left a group out (no value) says its own order.
+ * The order the trends were tested in, first to last, as the run recorded it ("Order tested: Glass → Agar 0.5 →
+ * Agar 1.0"); a measure whose tests left a group out (no value) says its own order.
  */
 export function orderTested(found: readonly Trend[], label: (metric: string) => string): string {
   const arrows = (order: string) => order.split(" < ").join(" → ");
@@ -504,7 +505,7 @@ export function biasFinding(t: Table, r: Scalar[]): BiasFinding {
 /** A bias finding in words, as the ranking's table and notes say it. */
 export const BIAS_WORDS: Record<BiasFinding, string> = {
   significant: "significant bias",
-  ci: "bias detected by the 95% CI only, not significant after Bonferroni",
+  ci: `bias detected by the ${CI_WORDS} CI only, not significant after Bonferroni`,
   none: "no bias detected",
 };
 
@@ -516,7 +517,7 @@ export function rankingRows(t: Table, tool: AnalysisId | null = null): DotRow[] 
     const p = qText(num(t, r, "bias_p"), "p");
     const [lo, hi] = [num(t, r, "bias_ci_low"), num(t, r, "bias_ci_high")];
     // three significant figures throughout, so an interval end near 0 is never shown as 0
-    const ci = lo !== null && hi !== null ? ` (95% CI ${rankNumber(lo)} to ${rankNumber(hi)})` : "";
+    const ci = lo !== null && hi !== null ? ` (${CI_WORDS} CI ${rankNumber(lo)} to ${rankNumber(hi)})` : "";
     const level = num(t, r, "bonferroni_alpha");
     const against = level !== null ? ` (Bonferroni α ${rankNumber(level)})` : "";
     return {
@@ -540,7 +541,7 @@ export function rankingVerdict(t: Table, tool: AnalysisId | null = null): string
   const [bad, ci, none] = [names("significant"), names("ci"), names("none")];
   const split = [
     `Significant bias (mean error tested against 0, one-sample t at a Bonferroni level across the ${t.rows.length} methods): ${bad.join(", ") || "none"}.`,
-    ci.length ? `Bias detected by the 95% CI, which excludes 0, but not significant after Bonferroni: ${ci.join(", ")}.` : "",
+    ci.length ? `Bias detected by the ${CI_WORDS} CI, which excludes 0, but not significant after Bonferroni: ${ci.join(", ")}.` : "",
     `No bias detected by either (not proof of none): ${none.join(", ") || "none"}.`,
   ]
     .filter(Boolean)
@@ -566,5 +567,5 @@ export function ratioVerdict(t: Table, a: string, b: string): string {
   const x = (name: string) => `${fmtValue(num(t, r, name), 2)}×`;
   const out = num(t, r, "n_left_out") ?? 0;
   const left = out ? `; ${out} sample${out === 1 ? "" : "s"} with a value not above 0 left out` : "";
-  return `${a} reads ${x("ratio")} ${b} on average (95% CI ${x("ratio_ci_low")} to ${x("ratio_ci_high")}); for about 95% of samples the ratio is ${x("loa_ratio_lower")} to ${x("loa_ratio_upper")} (n = ${num(t, r, "n") ?? "—"}${left}).`;
+  return `${a} reads ${x("ratio")} ${b} on average (${CI_WORDS} CI ${x("ratio_ci_low")} to ${x("ratio_ci_high")}); for about ${CI_WORDS} of samples the ratio is ${x("loa_ratio_lower")} to ${x("loa_ratio_upper")} (n = ${num(t, r, "n") ?? "—"}${left}).`;
 }

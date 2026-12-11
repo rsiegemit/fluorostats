@@ -92,7 +92,7 @@ interface SizeHistogramProps {
 export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, start = 0 }: SizeHistogramProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const w = chartWidth(width, MIN_WIDTH.chart);
-  // as many bins as the values hold, the axis clipped at the 99th percentile so a few giants do not squash the rest (r10 huvec A-q)
+  // as many bins as the values hold, the axis clipped at the 99th percentile so a few giants do not squash the rest (r10 cells A-q)
   const edges = binEdges(groups, threshold, binTarget(groups.reduce((n, g) => n + g.values.length, 0)), start, true);
   if (edges.length < 2) return <p className={s.noData}>{words.empty}</p>;
   const beyond = beyondAxis(groups, edges);
@@ -102,7 +102,7 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
     .domain([edges[0]!, edges[edges.length - 1]!])
     .range([M.left, w - M.right]);
   const withUnit = (v: number | null) => (unit ? `${fmtMeasure(v)} ${unit}` : fmtMeasure(v));
-  // the median of every object pooled, said so: the board's typical size is the mean of each stack's median (r10 huvec C-b)
+  // the median of every object pooled, said so: the board's typical size is the mean of each stack's median (r10 cells C-b)
   const describe = groups.map((g) => `${g.name}: ${g.values.length} ${words.things}, median of all ${words.things} ${withUnit(median(g.values))}`).join("; ");
   return (
     <div ref={ref} className={s.plot} data-chart="">

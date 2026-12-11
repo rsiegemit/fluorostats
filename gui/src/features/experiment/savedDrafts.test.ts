@@ -11,10 +11,10 @@ const draft = (folder: string, stacks = 2): Draft => ({
 describe("experiments saved per dataset", () => {
   it("saves a draft under its dataset, newest first, and drops one emptied of stacks", () => {
     let saved = withDraft({}, { draft: draft("/d/time course") }, 1);
-    saved = withDraft(saved, { draft: draft("/d/huvec") }, 2);
-    expect(Object.keys(saved)).toEqual(["/d/huvec", "/d/time course"]);
+    saved = withDraft(saved, { draft: draft("/d/cells") }, 2);
+    expect(Object.keys(saved)).toEqual(["/d/cells", "/d/time course"]);
     saved = withDraft(saved, { draft: draft("/d/time course", 0) }, 3);
-    expect(Object.keys(saved)).toEqual(["/d/huvec"]);
+    expect(Object.keys(saved)).toEqual(["/d/cells"]);
     expect(withDraft(saved, { draft: { conditions: [], folder: null, control: null } }, 4)).toBe(saved);
   });
 

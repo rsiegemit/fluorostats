@@ -483,7 +483,7 @@ def test_normalize_refuses_a_nan_surface_reference():
 
 
 def test_every_fit_without_an_accepted_lambda_says_why():
-    # huvec U2: "Not measured" for λ comes with its reason and what to do
+    # cells U2: "Not measured" for λ comes with its reason and what to do
     from fluorostats.depth import lambda_reason
 
     z = np.arange(20.0)

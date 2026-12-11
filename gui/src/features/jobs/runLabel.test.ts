@@ -55,7 +55,7 @@ describe("runs and their side runs", () => {
     ]);
   });
 
-  it("lists no plan without its run: a board's sample-size plan is never a run of its own (r10 extrusion U8)", () => {
+  it("lists no plan without its run: a board's sample-size plan is never a run of its own (r10 injection U8)", () => {
     const lone = job({ id: "lone", kind: "power", parent: null });
     expect(groupRuns([lone, run, orphan])).toEqual([
       { run, side: [] },

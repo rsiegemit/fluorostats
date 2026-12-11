@@ -131,7 +131,7 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
   const s = (n: number) => (n === 1 ? "" : "s");
   return [
     ...(flagged.length ? [{ summary: `${flagged.length} possible extra field${s(flagged.length)} counted as sample${s(flagged.length)}`, detail: flagged.join(", ") }] : []),
-    // left out by choice: a plain note, never the warning an unreadable file gets (r10 extrusion L5/I6)
+    // left out by choice: a plain note, never the warning an unreadable file gets (r10 injection L5/I6)
     ...(chosen.length ? [{ summary: `${chosen.length} stack${s(chosen.length)} left out`, detail: chosen.map(shortStack).join(", "), chosen: true }] : []),
     // left out because it could not be read or measured: the warning, with its reason
     ...(skipped.length ? [{ summary: `${skipped.length} stack${s(skipped.length)} left out (could not be read or measured)`, detail: skipped.map(shortStack).join(", ") }] : []),

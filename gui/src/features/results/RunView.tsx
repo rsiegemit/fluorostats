@@ -250,6 +250,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
   const charted = !!command && CHARTED.includes(command);
   // its charts, counted as its Summary or Figures tab draws them
   const tally = useChartTally(path);
+  const analyses = useAnalyses().data;
   const footer = (
     <>
       <ExportMenu run={run} path={path} state={exportMenu ?? own} />
@@ -264,7 +265,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
       <RunNotices run={run} />
       <ScoreRun run={run} path={path} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />
-      <BlankNotices run={run} leftOut={jobs.find((j) => j.output_dir === path)?.left_out} className={s.pad} />
+      <BlankNotices run={run} analyses={analyses} leftOut={jobs.find((j) => j.output_dir === path)?.left_out} className={s.pad} />
       <Tabs
         label="Result views"
         value={tab}

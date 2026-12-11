@@ -60,7 +60,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
     onShow();
     reveal(column);
   };
-  // under "Strongest first" only what was tested; the rest under their own heading, never ranked with them (r10 huvec U-h)
+  // under "Strongest first" only what was tested; the rest under their own heading, never ranked with them (r10 cells U-h)
   const ranked = title === "Strongest first";
   const first = ranked ? ordered.filter((m) => testedHere(board, m.column) || same.has(m.column)) : ordered;
   const untested = ranked ? ordered.filter((m) => !first.includes(m)) : [];

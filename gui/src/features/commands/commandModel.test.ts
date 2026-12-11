@@ -159,17 +159,17 @@ describe("command forms", () => {
   });
 
   it("starts a trend at the control, then the groups in their numbers' order, never the base gel last", () => {
-    const series = ["ALMA 0.5%", "ALMA 1%", "ALMA 1.5%", "GelMA"];
-    expect(trendOrder(series, null)).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
-    expect(trendOrder(["ALMA 1.5%", "GelMA", "ALMA 1%", "ALMA 0.5%"], null)).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
+    const series = ["Agar 0.5%", "Agar 1%", "Agar 1.5%", "Glass"];
+    expect(trendOrder(series, null)).toEqual(["Glass", "Agar 0.5%", "Agar 1%", "Agar 1.5%"]);
+    expect(trendOrder(["Agar 1.5%", "Glass", "Agar 1%", "Agar 0.5%"], null)).toEqual(["Glass", "Agar 0.5%", "Agar 1%", "Agar 1.5%"]);
     expect(trendOrder(["Day 14", "Day 2", "Day 7"], null)).toEqual(["Day 2", "Day 7", "Day 14"]);
     expect(trendOrder(["10 kDa", "2 kDa", "Blank"], "2 kDa")).toEqual(["2 kDa", "Blank", "10 kDa"]);
     expect(trendOrder(["B", "A"], null)).toEqual(["B", "A"]);
     const stats: Command = { ...figure, id: "stats", variants: [], params: [param("order", "order")] };
-    expect(orderStart(stats, series, "GelMA")).toEqual({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" });
+    expect(orderStart(stats, series, "Glass")).toEqual({ order: "Glass, Agar 0.5%, Agar 1%, Agar 1.5%" });
     // the dialog says why the group with no number starts the order, so the user can move it
-    expect(baseFirstNote({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" }, null)).toBe("“GelMA” has no number in its name, so the order starts with it, as the base the numbered groups build on. Move it if it is not.");
-    expect(baseFirstNote({ order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%" }, "GelMA")).toBeNull();
+    expect(baseFirstNote({ order: "Glass, Agar 0.5%, Agar 1%, Agar 1.5%" }, null)).toBe("“Glass” has no number in its name, so the order starts with it, as the base the numbered groups build on. Move it if it is not.");
+    expect(baseFirstNote({ order: "Glass, Agar 0.5%, Agar 1%, Agar 1.5%" }, "Glass")).toBeNull();
     expect(baseFirstNote({ order: "Day 2, Day 7, Day 14" }, null)).toBeNull();
     expect(baseFirstNote({ order: "B, A" }, null)).toBeNull();
     expect(baseFirstNote({}, null)).toBeNull();
@@ -239,8 +239,8 @@ describe("command forms", () => {
 
   it("names a side run after the question it asks", () => {
     const labels = { density_per_mm3: "Structures per mm³", a: "Auto count", b: "Manual count" };
-    const trend = { analyses: ["trend"], metrics: ["density_per_mm3"], order: "GelMA, ALMA 0.5%, ALMA 1.5%" };
-    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, trend, labels)).toBe("Trend: Structures per mm³ across GelMA → ALMA 1.5%");
+    const trend = { analyses: ["trend"], metrics: ["density_per_mm3"], order: "Glass, Agar 0.5%, Agar 1.5%" };
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, trend, labels)).toBe("Trend: Structures per mm³ across Glass → Agar 1.5%");
     const commaEnds = { ...trend, order: '"Gel, 10 % w／v", Day 3, "Gel, 20 %"' };
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, commaEnds, labels)).toBe("Trend: Structures per mm³ across Gel, 10 % w／v → Gel, 20 %");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
@@ -365,7 +365,7 @@ describe("join columns", () => {
 describe("an ordered series of conditions", () => {
   it("is a dose or time series: three or more conditions numbered apart, a base or control without a number first", () => {
     expect(orderedSeries(["24 h", "4 h", "72 h", "12 h"], null)).toEqual(["4 h", "12 h", "24 h", "72 h"]);
-    expect(orderedSeries(["ALMA 1%", "GelMA", "ALMA 0.5%", "ALMA 1.5%"], null)).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
+    expect(orderedSeries(["Agar 1%", "Glass", "Agar 0.5%", "Agar 1.5%"], null)).toEqual(["Glass", "Agar 0.5%", "Agar 1%", "Agar 1.5%"]);
     expect(orderedSeries(["Day 1", "Day 5"], null)).toBeNull(); // two: their comparison is the trend
     expect(orderedSeries(["Control", "Treated", "Other"], "Control")).toBeNull(); // no numbers
     expect(orderedSeries(["A 1", "B 1", "C 2"], null)).toBeNull(); // two share a number
@@ -400,7 +400,7 @@ describe("an ordered series of conditions", () => {
     expect(orderedSeries(["clone 3", "clone 1", "clone 2"], null)).toBeNull();
     expect(orderedSeries(["4 h", "10 nM", "1 %"], null)).toBeNull(); // no common unit
     expect(orderedSeries(["Gel A 1%", "Gel B 1%", "Gel C 1%"], null)).toBeNull();
-    expect(orderedSeries(["GelMA 1D", "GelMA 7D", "Hybrid 1D", "Hybrid 7D"], null)).toBeNull();
+    expect(orderedSeries(["Glass 1D", "Glass 7D", "Hollow 1D", "Hollow 7D"], null)).toBeNull();
     // the batch number is a label: the doses order the series
     expect(orderedSeries(["Batch 3 0.5%", "Batch 1 1%", "Batch 2 2%"], null)).toEqual(["Batch 3 0.5%", "Batch 1 1%", "Batch 2 2%"]);
     // a hyphen between numbers is no minus sign

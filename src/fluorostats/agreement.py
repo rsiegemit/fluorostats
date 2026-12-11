@@ -13,6 +13,8 @@ import numpy as np
 from numpy.typing import ArrayLike
 from scipy import stats as _sps
 
+from .stats import CI
+
 
 def _paired(a: ArrayLike, b: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
     a = np.asarray(a, float)
@@ -114,7 +116,7 @@ def agreement_report(
 _NAN2 = (float("nan"), float("nan"))
 
 
-def bland_altman_ci(a: ArrayLike, b: ArrayLike, ci: float = 0.95) -> dict:
+def bland_altman_ci(a: ArrayLike, b: ArrayLike, ci: float = CI) -> dict:
     """Bland-Altman bias and 95% limits of agreement with ``ci`` confidence intervals.
 
     The bias interval is ``bias ± t·s/√n``; each limit's is ``limit ± t·s·√(3/n)``
@@ -134,7 +136,7 @@ def bland_altman_ci(a: ArrayLike, b: ArrayLike, ci: float = 0.95) -> dict:
     return out
 
 
-def lins_ccc_ci(a: ArrayLike, b: ArrayLike, ci: float = 0.95) -> tuple[float, float]:
+def lins_ccc_ci(a: ArrayLike, b: ArrayLike, ci: float = CI) -> tuple[float, float]:
     """The ``ci`` interval of Lin's CCC: Fisher's z of the CCC with Lin's (1989,
     Biometrics 45:255; corrected 2000) asymptotic standard error, back-transformed.
     NaN when it is undefined: fewer than three pairs, no correlation, or a CCC of ±1."""
@@ -156,7 +158,7 @@ def lins_ccc_ci(a: ArrayLike, b: ArrayLike, ci: float = 0.95) -> tuple[float, fl
     return float(np.tanh(z - half)), float(np.tanh(z + half))
 
 
-def icc_interval(Y: np.ndarray, ci: float = 0.95) -> tuple[float, float]:
+def icc_interval(Y: np.ndarray, ci: float = CI) -> tuple[float, float]:
     """The ``ci`` interval of ICC(A,1) for an (n targets, k raters) table ``Y``: the
     F-based interval with Satterthwaite's degrees of freedom of McGraw & Wong (1996,
     Psychol Methods 1:30, case 2A). NaN when the ICC is 1 or undefined."""
@@ -182,13 +184,13 @@ def icc_interval(Y: np.ndarray, ci: float = 0.95) -> tuple[float, float]:
     return float(low), float(high)
 
 
-def icc_ci(a: ArrayLike, b: ArrayLike, ci: float = 0.95) -> tuple[float, float]:
+def icc_ci(a: ArrayLike, b: ArrayLike, ci: float = CI) -> tuple[float, float]:
     """The ``ci`` interval of `icc` (two methods as two raters), by `icc_interval`."""
     a, b = _paired(a, b)
     return icc_interval(np.column_stack([a, b]), ci)
 
 
-def agreement_intervals(a: ArrayLike, b: ArrayLike, ci: float = 0.95) -> dict:
+def agreement_intervals(a: ArrayLike, b: ArrayLike, ci: float = CI) -> dict:
     """Bland-Altman bias and limits (`bland_altman_ci`), Lin's CCC and ICC(A,1), each
     with its ``ci`` confidence interval, as one flat dict of named scalars."""
     ccc_low, ccc_high = lins_ccc_ci(a, b, ci)

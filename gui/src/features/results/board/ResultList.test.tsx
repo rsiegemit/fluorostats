@@ -51,7 +51,7 @@ describe("the results index", () => {
     const names = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go")).map((b) => b.textContent);
     expect(names).toEqual(["Structures per mm³No clear difference · samples don't overlap", "Share of gel volumeNo clear difference · largest effect medium", "Structures found"]);
     expect(screen.getByText("Strongest first")).toBeInTheDocument();
-    // the untested measure is listed apart, under its own heading, never ranked among the tested (r10 huvec U-h)
+    // the untested measure is listed apart, under its own heading, never ranked among the tested (r10 cells U-h)
     expect(within(screen.getByRole("list", { name: "Not tested" })).getByRole("button", { name: /^Structures found/ })).toBeInTheDocument();
   });
 
@@ -84,7 +84,7 @@ describe("the results index", () => {
     expect(within(row("Share of gel volume")).getByText("Differ overall")).toBeInTheDocument();
   });
 
-  it("gives a measure equal to one above it in every sample that one's verdict (r9 huvec I7)", () => {
+  it("gives a measure equal to one above it in every sample that one's verdict (r9 cells I7)", () => {
     const PIECES = metric("n_components", "Separate pieces");
     const OBJECTS = metric("n_objects", "Objects counted");
     const table = { columns: ["n_components", "n_objects"], rows: [[3, 3], [5, 5]] };

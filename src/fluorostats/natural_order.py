@@ -124,7 +124,7 @@ def natural_sorted(names: Iterable[object]) -> list:
 
 # The fewest conditions a dose or time series has (two are a comparison, not a series).
 _SERIES_MIN = 3
-# A number written with decimals, standing alone ("ALMA 0.5", "ALMA 1,0"): an amount, as
+# A number written with decimals, standing alone ("Agar 0.5", "Agar 1,0"): an amount, as
 # no label is numbered 0.5 (the interface's quantities.ts reads it so too).
 _DECIMAL = re.compile(r"(?<![\w.,])\d+[.,]\d+(?![\w.,])")
 

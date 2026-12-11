@@ -53,18 +53,18 @@ def _saved(out_base):
 
 def test_depth_groups_take_the_boards_colours_the_control_grey_and_the_manifests_first():
     # W38b (figures follow screen): the depth figures drew the old house palette, a group
-    # named GelMA in its legacy blue, and no grey for the control
+    # named Glass in its legacy blue, and no grey for the control
     groups = [
-        {"name": "GelMA"},
+        {"name": "Glass"},
         {"name": "Blank gel", "control": True},
-        {"name": "Hybrid"},
+        {"name": "Hollow"},
         {"name": "PEG", "color": "#123456"},
     ]
     colours = group_colours(groups)
     assert colours == {
-        "GelMA": FIGURE_SERIES[0],
+        "Glass": FIGURE_SERIES[0],
         "Blank gel": FIGURE_SERIES[CONTROL_SLOT],
-        "Hybrid": FIGURE_SERIES[1],
+        "Hollow": FIGURE_SERIES[1],
         "PEG": "#123456",
     }
     # a colour the manifest gives the control wins over the grey
@@ -321,20 +321,20 @@ def test_retention_divides_by_the_covered_width_not_the_window(tmp_path, last_ax
 
 
 def test_depth_groups_get_distinct_colours_unless_the_manifest_sets_them():
-    # GEN-1: unnamed materials all took one grey, and "GelMA-CMCMA" took GelMA's blue
+    # GEN-1: unnamed materials all took one grey, and "Glass-Coral" took Glass's blue
     from fluorostats.depth_figures import group_colours
 
     groups = [
-        {"name": "GelMA"},
-        {"name": "GelMA-CMCMA"},
+        {"name": "Glass"},
+        {"name": "Glass-Coral"},
         {"name": "PEG"},
         {"name": "Alginate", "color": "#123456"},
     ]
     colours = group_colours(groups)
     assert colours["Alginate"] == "#123456"
     assert len(set(colours.values())) == 4
-    marked = group_colours([{"name": "PEG"}, {"name": "GelMA", "control": True}])
-    assert marked == {"PEG": FIGURE_SERIES[0], "GelMA": FIGURE_SERIES[CONTROL_SLOT]}
+    marked = group_colours([{"name": "PEG"}, {"name": "Glass", "control": True}])
+    assert marked == {"PEG": FIGURE_SERIES[0], "Glass": FIGURE_SERIES[CONTROL_SLOT]}
 
 
 def _auc_names(tmp_path, last_axes, names, stem):

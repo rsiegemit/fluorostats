@@ -15,7 +15,7 @@ export interface PreviewRequest {
     blanks for the stack opened from it, are averaged as the run averaged them. */
 export function buildPreviewRequest(analysis: Analysis, values: SettingValues, path: string, blank: string | null, runBlanks: readonly string[] = []): PreviewRequest | null {
   if (!analysis.previewable) return null;
-  const several = analysis.id === "depth" && runBlanks.length > 1 ? { blanks: [...runBlanks] } : {};
+  const several = analysis.several_blanks && runBlanks.length > 1 ? { blanks: [...runBlanks] } : {};
   return { kind: analysis.id, body: { path, ...(analysis.uses_blank && { blank }), ...several, ...previewBody(analysis, values) } };
 }
 

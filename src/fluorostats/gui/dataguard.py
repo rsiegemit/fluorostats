@@ -17,6 +17,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from ..gui_defaults import APP_NAME
+
 # The refusal's reason, for the interface to ask the user rather than only say no.
 DATA_FOLDER = "data_folder"
 
@@ -86,7 +88,7 @@ def data_folder_of(out: PurePath, data: Iterable[PurePath], workdir: PurePath) -
 # saved experiment's file.
 RUN_REMEDY = (
     "this run",
-    "Leave the output folder empty to keep the files with FluoroStats's runs, choose a "
+    f"Leave the output folder empty to keep the files with {APP_NAME}'s runs, choose a "
     "folder outside your data, or confirm that you want them there.",
 )
 SAVE_REMEDY = (
@@ -104,7 +106,7 @@ def refusal(out: PurePath, folder: PurePath, remedy: tuple[str, str] = RUN_REMED
     )
     reader, instead = remedy
     return (
-        f"{where} a folder {reader} reads its data from, and FluoroStats never writes into "
+        f"{where} a folder {reader} reads its data from, and {APP_NAME} never writes into "
         f"your data without asking. {instead}"
     )
 

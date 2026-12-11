@@ -10,7 +10,7 @@ import type { Imaging } from "@/api/types";
 import { fetchPicture } from "@/lib/thumbPicture";
 import { forgetHeaders } from "./headers";
 import { plainMessage } from "@/lib/plainMessage";
-import { APP_NAME } from "@/lib/appName";
+import { OUTSIDE_READABLE } from "@/lib/copy";
 
 /** Longest side of a thumbnail, in image pixels (a 96 px tile on a 2x screen, rounded up). */
 export const THUMB_PX = 192;
@@ -21,7 +21,7 @@ const UNREADABLE_HEADER = "X-Unreadable";
 /** Said when the server gives no reason. */
 const NO_REASON = "it cannot be read";
 /** Why, for the server's refusals of a picture by their HTTP status. */
-const REFUSED: Record<number, string> = { 403: `${APP_NAME} may not read the file it reaches`, 404: "it is no longer there" };
+const REFUSED: Record<number, string> = { 403: `it is ${OUTSIDE_READABLE}`, 404: "it is no longer there" };
 /** Header of a thumbnail saying how its stack was imaged (`stacks.imaging`), percent-encoded JSON. */
 const IMAGING_HEADER = "X-Imaging";
 

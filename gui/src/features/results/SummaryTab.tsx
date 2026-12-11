@@ -24,6 +24,7 @@ import { strongestMeasures } from "./board/findings";
 import { MOST_COLUMNS } from "./board/labelLayout";
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
+import { PLACEHOLDER } from "./chartMargins";
 
 /** The board's width (px) from which it takes three columns: each panel then still holds a chart of a few conditions at their pitch. */
 const THREE_COLUMNS_W = 1320;
@@ -31,7 +32,7 @@ const THREE_COLUMNS_W = 1320;
 /**
  * The columns panel `i` of `n` spans on a board of `cols`: one; the last takes every column its row leaves only when its
  * chart is drawn in rows (`wide`, many conditions), which fill any width. A chart of a few columns keeps one board
- * column, never a narrow chart in a stretched card (r10 huvec A-d). A measure whose values can lie beyond the stack
+ * column, never a narrow chart in a stretched card (r10 cells A-d). A measure whose values can lie beyond the stack
  * (`full`: λ, its bound and censored arrows) takes a whole row wherever it falls; the grid fills the gap it leaves.
  */
 export const lastSpan = (i: number, n: number, cols: number, wide = true, full = false) => (full ? cols : i === n - 1 && wide ? cols - (i % cols) : 1);
@@ -152,7 +153,7 @@ function EveryTest({ board }: { board: Board }) {
         Every test in this run
       </h2>
       {contrasts.isPending ? (
-        <Skeleton height={120} />
+        <Skeleton height={PLACEHOLDER.summary} />
       ) : contrasts.isError ? (
         <p className={s.lede}>
           The tests ({board.spec.comparisons}) could not be read: {contrasts.error.message}.

@@ -24,7 +24,7 @@ function SpreadHelp({ spread, derived, median }: { spread: GroupSummary["spread"
 /** A spread in its measure's style, without a unit for a share (it follows the mean's). */
 const spreadText = (v: number | null, m: MetricSpec) => (v === null ? null : m.format === "percent" ? sigText(v * 100) : sigText(v));
 
-/** A measure that cannot go below 0 (a share, a fold change): its mean − spread is cut there, never a negative share drawn (r10 extrusion N7). */
+/** A measure that cannot go below 0 (a share, a fold change): its mean − spread is cut there, never a negative share drawn (r10 injection N7). */
 const FLOORED: readonly MetricSpec["format"][] = ["percent", "fold"];
 
 /** A condition's mean as a dot, ± its spread as a line (cut at 0 with a cap for a share), its median as a tick (when the table has one). */

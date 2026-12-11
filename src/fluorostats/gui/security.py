@@ -29,6 +29,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 
+from ..gui_defaults import APP_NAME
 from .settings import LOOPBACK
 
 TOKEN_HEADER = "X-Fluorostats-Token"
@@ -118,7 +119,7 @@ def refusal(path: Path, allowed: tuple[Path, ...]) -> str:
     shown = [r for r in allowed if not any(part.startswith(".") for part in r.parts)]
     folders = ", ".join(f"‘{root.name or root}’" for root in shown)
     return (
-        f"‘{path.name or path}’ is outside the folders FluoroStats may read ({folders or 'none'}). "
+        f"‘{path.name or path}’ is outside the folders {APP_NAME} may read ({folders or 'none'}). "
         "To read it, open its folder with File ▸ Open Folder… in the app, or start "
         "fluorostats gui with --root and that folder."
     )

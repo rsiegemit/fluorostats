@@ -4,6 +4,7 @@ import { resultsHref } from "./jobModel";
 import { JobRow } from "./JobRow";
 import s from "./JobsIndicator.module.css";
 import { APP_NAME } from "@/lib/appName";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 interface JobsListProps {
   jobs: Job[];
@@ -23,9 +24,9 @@ export function JobsList({ jobs, loading, failed, now, cancelling, cancelError, 
     <div className={s.list}>
       {loading ? (
         <div className={s.skeletons}>
-          <Skeleton height={44} />
-          <Skeleton height={44} />
-          <Skeleton height={44} />
+          <Skeleton height={PLACEHOLDER.jobRow} />
+          <Skeleton height={PLACEHOLDER.jobRow} />
+          <Skeleton height={PLACEHOLDER.jobRow} />
         </div>
       ) : failed && jobs.length === 0 ? (
         <EmptyState title="Runs could not be loaded">

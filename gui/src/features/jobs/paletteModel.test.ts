@@ -55,8 +55,8 @@ describe("fuzzyMatch", () => {
 const items: PaletteItem[] = [
   { id: "1", group: "Go to", title: "Go to Explore" },
   { id: "2", group: "Go to", title: "Go to Results" },
-  { id: "3", group: "Recent stacks", title: "dextran 1.oib", detail: "/data/GelMA" },
-  { id: "4", group: "Recent runs", title: "ALMA dextran", keywords: "Finished" },
+  { id: "3", group: "Recent stacks", title: "dextran 1.oib", detail: "/data/Glass" },
+  { id: "4", group: "Recent runs", title: "Agar dextran", keywords: "Finished" },
 ];
 
 describe("rank and group", () => {
@@ -65,9 +65,9 @@ describe("rank and group", () => {
   });
 
   it("ranks title matches above detail and keyword matches", () => {
-    const ids = rank(items, "gelma").map((r) => r.item.id);
-    expect(ids).toEqual(["3"]); // only its folder says GelMA
-    expect(rank(items, "gelma")[0]!.match.indices).toEqual([]); // nothing to highlight in the title
+    const ids = rank(items, "glass").map((r) => r.item.id);
+    expect(ids).toEqual(["3"]); // only its folder says Glass
+    expect(rank(items, "glass")[0]!.match.indices).toEqual([]); // nothing to highlight in the title
     expect(rank(items, "dex").map((r) => r.item.id)).toEqual(["3", "4"]);
     expect(rank(items, "finished").map((r) => r.item.id)).toEqual(["4"]);
   });

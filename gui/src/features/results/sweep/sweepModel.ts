@@ -9,6 +9,7 @@ import { isAnalysisId } from "@/lib/analyses";
 import { isFiniteNumber } from "@/lib/format";
 import { ellipsis } from "../board/labelLayout";
 import { isClear, said, SIGNIFICANT } from "../board/words";
+import { CI_WORDS } from "@/lib/copy";
 
 const MINUS = "−";
 
@@ -351,7 +352,7 @@ export function scoringText(sweep: Sweep): string | null {
 }
 
 /** A score with its interval: "0.91 (95% CI 0.88–0.94)". */
-export const scoreText = (s: SweepScore) => `${s.mean!.toFixed(SCORE_DECIMALS)}${isFiniteNumber(s.ci_low) && isFiniteNumber(s.ci_high) ? ` (95% CI ${s.ci_low.toFixed(SCORE_DECIMALS)}–${s.ci_high.toFixed(SCORE_DECIMALS)})` : ""}`;
+export const scoreText = (s: SweepScore) => `${s.mean!.toFixed(SCORE_DECIMALS)}${isFiniteNumber(s.ci_low) && isFiniteNumber(s.ci_high) ? ` (${CI_WORDS} CI ${s.ci_low.toFixed(SCORE_DECIMALS)}–${s.ci_high.toFixed(SCORE_DECIMALS)})` : ""}`;
 
 /**
  * Where `measure` scores highest (a higher score is better for every score), against the run's own value
@@ -369,6 +370,6 @@ export function bestScore(sweep: Sweep, measure: string, parentValue: number | n
   if (!own) return `${head}.`;
   if (tied.includes(own)) return `${head}${tied.length === 1 ? ", the run's own value" : ""}.`;
   const apart = isFiniteNumber(best.ci_low) && isFiniteNumber(own.ci_high) && best.ci_low > own.ci_high;
-  const overlap = apart ? "Their 95% intervals do not overlap." : "Their 95% intervals overlap: these images do not tell the two apart.";
+  const overlap = apart ? `Their ${CI_WORDS} intervals do not overlap.` : `Their ${CI_WORDS} intervals overlap: these images do not tell the two apart.`;
   return `${head}; the run's own ${nameOf(sweep, own.value)}: ${scoreText(own)}. ${overlap}`;
 }

@@ -2,8 +2,8 @@ import { refusalInWords } from "./refusal";
 
 describe("a run's refusal in the app's words", () => {
   it("names a file in two conditions and what to do, without the option or its paths", () => {
-    const raw = "Error: --conditions /tmp/run/conditions.json: /data/Extrusion/Gel 14D middle.oib is in both GelMA 14D and Hybrid 14D";
-    expect(refusalInWords(raw)).toBe("Gel 14D middle.oib is in two conditions, GelMA 14D and Hybrid 14D. Leave one copy out in Experiment.");
+    const raw = "Error: --conditions /tmp/run/conditions.json: /data/Injection/Gel 14D middle.oib is in both Glass 14D and Hollow 14D";
+    expect(refusalInWords(raw)).toBe("Gel 14D middle.oib is in two conditions, Glass 14D and Hollow 14D. Leave one copy out in Experiment.");
   });
   it("says a file is no longer among those found", () => {
     expect(refusalInWords("--conditions /x/c.json: sub/s 1.tif is not one of the files found to measure")).toBe("s 1.tif is no longer among the stacks in the folder: it was moved, renamed or deleted. Fill the conditions again in Experiment.");

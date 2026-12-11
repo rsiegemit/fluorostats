@@ -52,12 +52,13 @@ describe("a run's settings in words", () => {
       id: "domains",
       title: "Bright regions",
       input: "manifest",
+      stack_figures: true,
       params: [param({ name: "enrich", label: "Brighter by" }), param({ name: "deep", label: "Deep", advanced: true })],
     } as Analysis;
     const plan = makePlan({ jobId: "j1", analysis, title: "Run", draft: d, settings: { enrich: 1.5, channel: 1 }, channels });
     expect(plan.stacks).toEqual([{ group: "Gelatin", label: "dextran 1", name: "dextran 1", path: "/g/dextran 1.oib", color: d.conditions[0]!.color }]);
     expect(plan.settings).toEqual([{ label: "Brighter by", value: "1.5" }]);
-    // a setting under "more settings" the user turned on is part of the run, and said (r8 huvec N10)
+    // a setting under "more settings" the user turned on is part of the run, and said (r8 cells N10)
     const deep = makePlan({ jobId: "j3", analysis: { ...analysis, params: [...analysis.params.slice(0, 1), param({ name: "deep", label: "Live and dead by depth", kind: "boolean", default: false, advanced: true })] }, title: "Run", draft: d, settings: { enrich: 1.5, deep: true }, channels });
     expect(deep.settings).toEqual([{ label: "Brighter by", value: "1.5" }, { label: "Live and dead by depth", value: "On" }]);
     // every switch that is on is said, one on by default under "more settings" too; one off at its default is not
@@ -66,7 +67,7 @@ describe("a run's settings in words", () => {
     const both = makePlan({ jobId: "j5", analysis: { ...analysis, params: [...analysis.params.slice(0, 1), onByDefault, offByDefault] }, title: "Run", draft: d, settings: { enrich: 1.5 }, channels });
     expect(both.settings).toEqual([{ label: "Brighter by", value: "1.5" }, { label: "Fill holes", value: "On" }]);
     expect(plan).toMatchObject({ control: "Gelatin", channel: 1, figures: true, kind: "domains" });
-    const folder = makePlan({ jobId: "j2", analysis: { ...analysis, id: "quant3d", input: "folder" }, title: "", draft: emptyDraft(), settings: {}, channels: [] });
+    const folder = makePlan({ jobId: "j2", analysis: { ...analysis, id: "quant3d", input: "folder", stack_figures: false }, title: "", draft: emptyDraft(), settings: {}, channels: [] });
     expect(folder).toMatchObject({ stacks: [], control: null, channel: 0, figures: false });
     // a folder analysis on the experiment's conditions: they decide the conditions, never "Condition comes from: Folder"
     const from = param({ name: "condition_from", label: "Condition comes from", kind: "choice", choice_labels: { parent: "Folder the file is in" } });

@@ -12,6 +12,7 @@ import { TOOLS } from "@/features/results/board/tools";
 import { CommandDialog } from "./CommandDialog";
 import s from "./Commands.module.css";
 import t from "@/features/results/TablesTab.module.css";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** What can be run on a table: statistics (and a trend across ordered groups), sample-size planning, a figure,
     the agreement of two methods, a join; `given` starts the command's settings. */
@@ -79,7 +80,7 @@ function TableBody({ path, limit }: { path: string; limit?: number }) {
         {table.error.message}
       </Notice>
     );
-  return table.data ? <TablePreview table={table.data} limit={limit} /> : <Skeleton height={120} />;
+  return table.data ? <TablePreview table={table.data} limit={limit} /> : <Skeleton height={PLACEHOLDER.table} />;
 }
 
 /** What can be run on the table, each opening its settings; none until the table is read. */

@@ -185,13 +185,13 @@ describe("finding sentences", () => {
     expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: not the main measure this run compares conditions on.");
   });
 
-  it("gives the results list the effect of the pair the panel is about, never another pair's (r8 extrusion N6)", () => {
+  it("gives the results list the effect of the pair the panel is about, never another pair's (r8 injection N6)", () => {
     const tests = [test("Gel B 1.5%", "Gel A", 0.3, 0.6), test("Gel B 0.5%", "Gel A", 0.01, 1)];
     expect(effectText(tests, [gel, low, high])).toBe("largest effect large");
     expect(effectText(tests)).toBe("samples don't overlap");
   });
 
-  it("gives an older run's p when it recorded no q, never 'could not be run' (r8 extrusion N10)", () => {
+  it("gives an older run's p when it recorded no q, never 'could not be run' (r8 injection N10)", () => {
     const old = { ...test("Gel A", "Gel B 1.5%", 0.4, -1), q: null, p: 0.00004 };
     expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p 4×10⁻⁵ but no q, so it is not read as clear or not.");
   });
@@ -267,7 +267,7 @@ describe("Compare conditions", () => {
       ["Gel B 0.5%", "Gel B 0.5% higher in every sample", 0.13],
       ["Gel B 1%", "Little difference", 0.67],
     ]);
-    // δ says A's samples tend higher, yet B's mean is higher (one large value): never "A higher on average" (r10 extrusion N2)
+    // δ says A's samples tend higher, yet B's mean is higher (one large value): never "A higher on average" (r10 injection N2)
     const [a, b] = [group("A", 0, [5, 6, 7]), group("B", 1, [1, 2, 30])];
     const skew = otherPairs([a, b, gel], [test("A", "B", 0.5, 0.33)], { a: "A", b: "Gel A" });
     expect(skew.map((r) => r.phrase)).toEqual(["A tends higher"]);
@@ -372,9 +372,9 @@ describe("a right-censored measure (λ longer than the stack)", () => {
   });
 
   it("with one condition measured and the other beyond the stack, says the other's bound and points to the AUC", () => {
-    const cmcma: StripGroup = { ...group("Gel A-CMCMA", 1, []), nPrimary: 2, missing: 2, censoredAbove: 2, censorBound: 475 };
-    const s = findingSentence(lambda, [group("Gel A", 0, [80, 82, 84]), cmcma], []);
-    expect(s).toMatch(/^Mean 82\.0\sµm in Gel A, from 3 samples\. Gel A-CMCMA has no measured value to compare it with\. The value lies beyond the depths sampled in 2 of 2 Gel A-CMCMA samples \(> 475\sµm\)/);
+    const coral: StripGroup = { ...group("Gel A-Coral", 1, []), nPrimary: 2, missing: 2, censoredAbove: 2, censorBound: 475 };
+    const s = findingSentence(lambda, [group("Gel A", 0, [80, 82, 84]), coral], []);
+    expect(s).toMatch(/^Mean 82\.0\sµm in Gel A, from 3 samples\. Gel A-Coral has no measured value to compare it with\. The value lies beyond the depths sampled in 2 of 2 Gel A-Coral samples \(> 475\sµm\)/);
     expect(s).toContain("Compare the AUC");
     expect(s).not.toContain("Nothing to compare it with");
   });

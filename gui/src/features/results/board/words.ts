@@ -2,6 +2,7 @@
 // units, the real minus, p and q to two significant figures, Cliff's δ signed to two
 // decimals. And the lookups the sentences share: a measure's tests, a pair's test.
 
+import { ALPHA } from "@/lib/copy";
 import { isFiniteNumber, sciText } from "@/lib/format";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
@@ -126,7 +127,7 @@ export function deltaText(d: number | null): string {
 
 /** Whether `q` is a clear result: q < 0.05 and nothing else. */
 /** The one level below which a q (or p) is a clear result, everywhere a result is called clear. */
-export const SIGNIFICANT = 0.05;
+export const SIGNIFICANT = ALPHA;
 
 export const isClear = (q: number | null): boolean => isFiniteNumber(q) && q < SIGNIFICANT;
 

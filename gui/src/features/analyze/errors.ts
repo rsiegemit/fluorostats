@@ -47,7 +47,8 @@ export function plainSettingNames(message: string, params: readonly Param[]): st
 const FIXES: Record<number, string> = {
   422: "Change the settings or the blank stack, then update the preview.",
   404: "Find it again in the library, or open another stack.",
-  403: `This folder is not one ${APP_NAME} was allowed to read. Restart it with this folder allowed.`,
+  // the server's refusal (`gui/security.refusal`) says which folders may be read and how to add one: nothing to add
+  403: "",
 };
 
 /** "/a/Gels/t1.tif does not exist" → "t1 is missing (last seen in a › Gels)": a missing file by name, never its path. */

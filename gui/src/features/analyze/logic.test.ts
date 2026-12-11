@@ -7,7 +7,7 @@ import { buildPreviewRequest, requestKey } from "./requests";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,
-  path: `/data/ALMA/${name}`,
+  path: `/data/Agar/${name}`,
   kind,
   size: 1,
   modified: 0,
@@ -120,22 +120,22 @@ describe("blank choice", () => {
   const entries = [entry("dextran 2.oib"), entry("dextran 1.oib"), entry("control.oib"), entry("notes.txt", "other"), entry("sub", "folder")];
 
   it("offers the other volume files in the folder, naturally sorted", () => {
-    expect(blankCandidates(entries, "/data/ALMA/dextran 1.oib").map((e) => e.name)).toEqual(["control.oib", "dextran 2.oib"]);
+    expect(blankCandidates(entries, "/data/Agar/dextran 1.oib").map((e) => e.name)).toEqual(["control.oib", "dextran 2.oib"]);
   });
 
   it("suggests a file named like a blank, and nothing otherwise", () => {
-    expect(defaultBlank(blankCandidates(entries, "/x"))).toBe("/data/ALMA/control.oib");
-    expect(defaultBlank([entry("Blank_1.tif")])).toBe("/data/ALMA/Blank_1.tif");
-    expect(defaultBlank([entry("no fluo.czi")])).toBe("/data/ALMA/no fluo.czi");
-    expect(defaultBlank([entry("nofluo.czi")])).toBe("/data/ALMA/nofluo.czi");
+    expect(defaultBlank(blankCandidates(entries, "/x"))).toBe("/data/Agar/control.oib");
+    expect(defaultBlank([entry("Blank_1.tif")])).toBe("/data/Agar/Blank_1.tif");
+    expect(defaultBlank([entry("no fluo.czi")])).toBe("/data/Agar/no fluo.czi");
+    expect(defaultBlank([entry("nofluo.czi")])).toBe("/data/Agar/nofluo.czi");
     expect(defaultBlank([entry("dextran 1.oib")])).toBeNull();
   });
 
   it("keeps the user's choice, including None, over the suggestion", () => {
     const c = blankCandidates(entries, "/x");
-    expect(resolveBlank(undefined, c)).toBe("/data/ALMA/control.oib");
+    expect(resolveBlank(undefined, c)).toBe("/data/Agar/control.oib");
     expect(resolveBlank(null, c)).toBeNull();
-    expect(resolveBlank("/data/ALMA/dextran 2.oib", c)).toBe("/data/ALMA/dextran 2.oib");
+    expect(resolveBlank("/data/Agar/dextran 2.oib", c)).toBe("/data/Agar/dextran 2.oib");
   });
 });
 

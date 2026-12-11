@@ -18,6 +18,7 @@ import { ScoresSweep } from "./ScoresSweep";
 import { SweepTable } from "./SweepTable";
 import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, scoreMeasures, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
 import s from "./Sweep.module.css";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** How often a sweep with runs still going is read again. */
 const POLL_MS = 3000;
@@ -44,7 +45,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
     queryFn: () => api.sweep(path, along),
     refetchInterval: (query) => (finished(query.state.data) ? false : POLL_MS),
   });
-  if (q.isPending) return <Skeleton height={300} />;
+  if (q.isPending) return <Skeleton height={PLACEHOLDER.sweep} />;
   if (q.isError)
     return (
       <Notice tone="error" title="The sweep could not be read">

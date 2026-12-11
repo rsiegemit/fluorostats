@@ -18,9 +18,9 @@ describe("the shared unit table", () => {
 
 describe("a series named with decimals after a word", () => {
   it("is a dose series, its base material first", () => {
-    const groups = ["ALMA 0.5", "ALMA 1.0", "ALMA 1.5", "GelMA"];
-    expect(trendOrder(groups, null)).toEqual(["GelMA", "ALMA 0.5", "ALMA 1.0", "ALMA 1.5"]);
-    expect(orderedSeries(groups, null)).toEqual(["GelMA", "ALMA 0.5", "ALMA 1.0", "ALMA 1.5"]);
+    const groups = ["Agar 0.5", "Agar 1.0", "Agar 1.5", "Glass"];
+    expect(trendOrder(groups, null)).toEqual(["Glass", "Agar 0.5", "Agar 1.0", "Agar 1.5"]);
+    expect(orderedSeries(groups, null)).toEqual(["Glass", "Agar 0.5", "Agar 1.0", "Agar 1.5"]);
   });
 
   it("never takes a whole label number for a dose", () => {

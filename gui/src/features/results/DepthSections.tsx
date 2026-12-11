@@ -29,7 +29,7 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
   const [view, setView] = useState<ProfileView>("mean");
   const means = useTable(fileNamed(run.files, spec.profiles ?? "")?.path ?? null);
   const stacksFile = spec.stackProfiles ? fileNamed(run.files, spec.stackProfiles) : null;
-  // the stacks' own curves, also behind the means: where a condition's count drops with depth (r10 extrusion FA3)
+  // the stacks' own curves, also behind the means: where a condition's count drops with depth (r10 injection FA3)
   const stacks = useTable(stacksFile?.path ?? null);
   const source = view === "mean" ? means : stacks;
   return (

@@ -3,6 +3,7 @@ import { DotChart, type DotRow } from "../DotChart";
 import { SCORES } from "../methodsModel";
 import { bestScore, nameOf, SCORE_DECIMALS, scoreMeasures, scoreText, scoringText } from "./sweepModel";
 import s from "./Sweep.module.css";
+import { CI_WORDS } from "@/lib/copy";
 
 /** A score's name as the score run's own summary says it. */
 const scoreName = (m: string) => SCORES.find((x) => x.column === m)?.label ?? m;
@@ -44,9 +45,9 @@ export function ScoresSweep({ sweep, parentValue }: { sweep: Sweep; parentValue:
           ) : null;
         })}
       </ul>
-      {rows.length > 0 && <DotChart rows={rows} axis={{ title: "Score (0 to 1), with its bootstrap 95% interval", format: "number", domain: [0, 1] }} ariaLabel={`Scores against the ground truth at each ${sweep.label}. ${rows.map((r) => `${r.label}${r.sub ? ` ${r.sub}` : ""}: ${r.note}`).join("; ")}`} />}
+      {rows.length > 0 && <DotChart rows={rows} axis={{ title: `Score (0 to 1), with its bootstrap ${CI_WORDS} interval`, format: "number", domain: [0, 1] }} ariaLabel={`Scores against the ground truth at each ${sweep.label}. ${rows.map((r) => `${r.label}${r.sub ? ` ${r.sub}` : ""}: ${r.note}`).join("; ")}`} />}
       <table className={s.table}>
-        <caption className={s.caption}>Mean over all images, with its bootstrap 95% interval</caption>
+        <caption className={s.caption}>Mean over all images, with its bootstrap {CI_WORDS} interval</caption>
         <thead>
           <tr>
             <th scope="col">{sweep.label}</th>

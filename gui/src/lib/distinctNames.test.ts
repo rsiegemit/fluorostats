@@ -18,7 +18,7 @@ describe("names cut short to a width", () => {
   });
 
   it("take the shortest tail and as much of the head as fits, in whole words", () => {
-    expect(distinctNames(["Hybrid 14D new acquisition A", "Hybrid 14D new acquisition B"], 14)).toEqual(["Hybrid 14D…A", "Hybrid 14D…B"]);
+    expect(distinctNames(["Hollow 14D new acquisition A", "Hollow 14D new acquisition B"], 14)).toEqual(["Hollow 14D…A", "Hollow 14D…B"]);
   });
 
   it("tell apart names that differ only near the start", () => {

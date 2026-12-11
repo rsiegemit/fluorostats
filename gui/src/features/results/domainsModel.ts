@@ -96,7 +96,7 @@ export const beyondAxis = (groups: readonly SizeGroup[], edges: readonly number[
  * Shared histogram bin edges for every group, on round numbers, from `start` (0 for
  * sizes; 1 for elongation, which is never below it; null starts at the smallest value,
  * for measures that can be negative); the threshold widens the range to show its line.
- * With `clip`, a long tail's axis ends at the 99th percentile (r10 huvec A-q).
+ * With `clip`, a long tail's axis ends at the 99th percentile (r10 cells A-q).
  */
 export function binEdges(groups: readonly SizeGroup[], threshold: number | null, target = 16, from: number | null = 0, clip = false): number[] {
   const values = groups.flatMap((g) => g.values);

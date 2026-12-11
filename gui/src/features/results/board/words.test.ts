@@ -13,7 +13,7 @@ describe("Mann–Whitney U", () => {
   });
 });
 
-describe("one number style (r10 aesthetic 10, huvec A-b, dextran A4)", () => {
+describe("one number style (r10 aesthetic 10, cells A-b, dextran A4)", () => {
   it("writes a value from a million with its SI multiple, three significant figures", () => {
     expect(sigText(1_148_979)).toBe("1.15\u202fM");
     expect(sigText(-2_500_000_000)).toBe("−2.5\u202fG");

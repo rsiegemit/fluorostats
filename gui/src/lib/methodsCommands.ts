@@ -7,6 +7,7 @@ import { inProse, metricInfo } from "./metrics";
 import { str, type Obj, type RecordView } from "./record";
 import { columnLabel } from "@/features/results/columnNames";
 import { pyG } from "./windows";
+import { CI_WORDS } from "@/lib/copy";
 
 /** The most groups a sentence names one by one. */
 const MAX_NAMED = 8;
@@ -61,13 +62,13 @@ function statsAnalysisWords(name: string, c: Obj): string {
     case "omnibus":
       return "a Kruskal–Wallis test of each measure across all the groups at once (exact or seeded permutation p; the χ² approximation only above 50 values with at least 5 in every group), Benjamini–Hochberg-corrected across the measures";
     case "welch":
-      return "Welch's t-tests (parametric) of the difference of the means, with its 95% confidence interval";
+      return `Welch's t-tests (parametric) of the difference of the means, with its ${CI_WORDS} confidence interval`;
     case "stratified":
       return `Mann–Whitney U tests within each stratum of ${list(strs(c.strata).map((s) => `“${s}”`)) || "the strata"}, corrected across strata, measures and pairs, and pooled across strata by Stouffer's Z`;
     case "srh":
       return `a Scheirer–Ray–Hare two-way analysis of variance on ranks of the groups and ${str(c.factor) ? `“${str(c.factor)}”` : "a second factor"}`;
     case "bootstrap":
-      return `percentile-bootstrap 95% intervals${boots !== null ? ` (${boots} resamples${asFinite(c.seed) !== null ? `, seed ${asFinite(c.seed)}` : ""})` : ""} of the ratio of the groups' medians and of each group's mean`;
+      return `percentile-bootstrap ${CI_WORDS} intervals${boots !== null ? ` (${boots} resamples${asFinite(c.seed) !== null ? `, seed ${asFinite(c.seed)}` : ""})` : ""} of the ratio of the groups' medians and of each group's mean`;
     case "trend":
       return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(" < ") : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test, each corrected across the measures (Benjamini–Hochberg)`;
     default:

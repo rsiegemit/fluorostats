@@ -631,7 +631,7 @@ def forest_plot(
         ax.set_xscale("log")
     ax.set_yticks(y)
     ax.set_yticklabels(df[label_col].tolist())
-    ax.set_xlabel(xlabel or f"{measures.label(center_col)} (95% CI)")
+    ax.set_xlabel(xlabel or f"{measures.label(center_col)} ({stats.CI:.0%} CI)")
     if title:
         ax.set_title(title)
     tight_layout(fig)

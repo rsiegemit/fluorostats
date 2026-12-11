@@ -10,6 +10,7 @@ import { notTested } from "./ContrastsTable";
 import { SIGNIFICANT, deltaText, qText, sigText, statCeil } from "./board/words";
 import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
+import { CI_WORDS } from "@/lib/copy";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
 export { SIGNIFICANT };
@@ -104,8 +105,8 @@ export function overallQs(t: Table | null | undefined): OverallQ[] {
 export function rowsVerdict(rows: readonly DotRow[], by: "q" | "interval", reference = 0): string {
   if (rows.length === 0) return "";
   const clear = rows.filter((r) => (by === "q" ? r.mark === "filled" : typeof r.low === "number" && typeof r.high === "number" && (r.low > reference || r.high < reference)));
-  const rule = by === "q" ? `q < ${SIGNIFICANT}` : `95% interval leaves out ${reference}`;
-  if (clear.length === 0) return by === "q" ? `None is clear (q ≥ ${SIGNIFICANT} for every row).` : `None is clear (every 95% interval holds ${reference}).`;
+  const rule = by === "q" ? `q < ${SIGNIFICANT}` : `${CI_WORDS} interval leaves out ${reference}`;
+  if (clear.length === 0) return by === "q" ? `None is clear (q ≥ ${SIGNIFICANT} for every row).` : `None is clear (every ${CI_WORDS} interval holds ${reference}).`;
   const names = clear.slice(0, VERDICT_TESTS).map((r) => `${r.label}${r.sub ? ` ${r.sub}` : ""}`);
   const more = clear.length > VERDICT_TESTS ? `; and ${clear.length - VERDICT_TESTS} more` : "";
   const rest = rows.length - clear.length;
@@ -223,7 +224,7 @@ export function welchText(e: WelchEffect, unit = "", scale = 1): string {
   if (e.difference === null) return `${e.a} − ${e.b}: not tested${e.reason ? ` (${e.reason})` : ""}`;
   const u = unit ? ` ${unit}` : "";
   const v = (x: number) => sigText(x * scale);
-  const ci = e.low !== null && e.high !== null ? ` (95% CI ${v(e.low)} to ${v(e.high)}${u})` : "";
+  const ci = e.low !== null && e.high !== null ? ` (${CI_WORDS} CI ${v(e.low)} to ${v(e.high)}${u})` : "";
   const td = e.t !== null && e.df !== null ? `, t = ${sigText(e.t)}, df = ${sigText(e.df)}` : "";
   return `${e.a} − ${e.b} ${v(e.difference)}${u}${ci}${td}, ${qText(e.q)}`;
 }

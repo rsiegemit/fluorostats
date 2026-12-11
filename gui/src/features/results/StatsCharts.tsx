@@ -8,6 +8,7 @@ import st from "./SummaryTab.module.css";
 import { formatCell, typeColumns } from "./tableModel";
 import s from "./charts.module.css";
 import { PILOT_SAMPLES, columnLabel } from "./columnNames";
+import { CI_WORDS } from "@/lib/copy";
 
 /** A results table's own cells as the chart's data table, each column under its name in words (`rename` first). */
 const tableData = (t: Table, rename: Record<string, string> = {}, first: readonly string[] = []): ChartData => {
@@ -133,13 +134,13 @@ export function WelchChart({ table, order, control, tool }: { table: Table; orde
           <ChartFrame
             key={metric}
             title={title}
-            help="Mean of the first condition minus the second (the control second), with its 95% confidence interval from Welch's t-test: right of 0 the first is higher."
+            help={`Mean of the first condition minus the second (the control second), with its ${CI_WORDS} confidence interval from Welch's t-test: right of 0 the first is higher.`}
             data={tableData({ ...table, rows: table.rows.filter((r) => r[table.columns.indexOf("metric")] === metric) })}
             legend={
               <ul className={s.keys} aria-label="Key">
                 <KeyItem mark="filled">{`q < ${SIGNIFICANT}`}</KeyItem>
                 <KeyItem mark="hollow">{`q ≥ ${SIGNIFICANT}`}</KeyItem>
-                <KeyItem mark="interval">95% confidence interval</KeyItem>
+                <KeyItem mark="interval">{`${CI_WORDS} confidence interval`}</KeyItem>
               </ul>
             }
           >

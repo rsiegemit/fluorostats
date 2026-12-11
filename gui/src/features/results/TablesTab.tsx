@@ -17,6 +17,7 @@ import type { ParentRun } from "@/features/commands/CommandDialog";
 import { fileNamed } from "./summaryModel";
 import { useFileLabels, useSummarySpec } from "./hooks";
 import s from "./TablesTab.module.css";
+import { PLACEHOLDER } from "./chartMargins";
 
 const PAGE = 300;
 /** The most tables the toolbar shows side by side as segments; more are chosen from a pop-up button. */
@@ -29,7 +30,7 @@ export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?
   // A table of test results (contrasts.csv) cannot be compared again: the commands then run on the per-sample table.
   const spec = useSummarySpec(tool);
   const perSample = spec ? (fileNamed(files, spec.perSample)?.path ?? null) : null;
-  // a run with tests opens on them, the table a reader of a run looks for first, never its longest (r10 huvec U-j)
+  // a run with tests opens on them, the table a reader of a run looks for first, never its longest (r10 cells U-j)
   const tests = spec?.comparisons ? (fileNamed(files, spec.comparisons) ?? null) : null;
   const file = files.find((f) => f.path === chosen) ?? tests ?? files[0] ?? null;
   if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
@@ -137,7 +138,7 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
       {table.isPending ? (
         <div className={s.skeleton}>
           {Array.from({ length: 8 }, (_, i) => (
-            <Skeleton key={i} height={22} />
+            <Skeleton key={i} height={PLACEHOLDER.tableRow} />
           ))}
         </div>
       ) : table.isError ? (

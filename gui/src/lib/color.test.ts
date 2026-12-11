@@ -30,8 +30,8 @@ describe("colors", () => {
   });
   it("gives the control the neutral grey and the others the colours in turn", () => {
     expect(conditionSeries(["A", "B", "C"])).toEqual([0, 1, 2]);
-    expect(conditionSeries(["GelMA", "A", "B"], "GelMA")).toEqual([CONTROL_SERIES, 0, 1]);
-    expect(conditionSeries(["A", "GelMA", "B"], "GelMA")).toEqual([0, CONTROL_SERIES, 1]);
+    expect(conditionSeries(["Glass", "A", "B"], "Glass")).toEqual([CONTROL_SERIES, 0, 1]);
+    expect(conditionSeries(["A", "Glass", "B"], "Glass")).toEqual([0, CONTROL_SERIES, 1]);
     expect(conditionSeries(["A", "B"], "missing")).toEqual([0, 1]);
   });
   it("gives the grey only to the control: a seventh condition takes a colour of its own, and none repeats up to the twelfth", () => {

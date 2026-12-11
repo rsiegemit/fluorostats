@@ -94,7 +94,7 @@ export function quantitiesIn(raw: string): Quantity[] {
     const timeWord = TIME_WORDS[word.toLowerCase()];
     const [kind, factor] = unit ?? (timeWord && gap ? ["time" as const, timeWord] : ["plain" as const, 1]);
     // a bare whole number after a word is an index of a label ("Cond 3", "Gel B 2") unless the word names a quantity
-    // ("pH 7", "t=24"); one with decimals is an amount ("ALMA 0.5", "ALMA 1.0"): no label is numbered 0.5
+    // ("pH 7", "t=24"); one with decimals is an amount ("Agar 0.5", "Agar 1.0"): no label is numbered 0.5
     if (kind === "plain" && word && gap && !QUANTITY_WORDS.test(word) && !/[.,]/.test(digits)) continue;
     out.push({ value: number * factor, kind });
   }

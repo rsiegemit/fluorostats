@@ -7,6 +7,7 @@ import { drawnChannels } from "./transfer";
 import { View3D } from "./View3D";
 import s from "./Volume3D.module.css";
 import { APP_NAME } from "@/lib/appName";
+import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** The open stack as a volume in true µm proportions, with what the analysis found
     drawn inside it. Fills the viewer's canvas region when the 3D tab is on. */
@@ -51,7 +52,7 @@ export function Volume3D({ adaptive = true }: { adaptive?: boolean }) {
   } else if (!meta.data) {
     body = (
       <div className={s.center} aria-busy="true">
-        <Skeleton width={220} height={10} />
+        <Skeleton width={PLACEHOLDER.volume.w} height={PLACEHOLDER.volume.h} />
       </div>
     );
   } else if (meta.data.shape[1] < 2) {

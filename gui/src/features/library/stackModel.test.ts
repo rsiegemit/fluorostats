@@ -12,8 +12,8 @@ describe("folderStacks", () => {
 
 describe("siblingFolders", () => {
   it("lists the other folders in natural order", () => {
-    const got = siblingFolders([entry("ALMA 1.5%", "folder"), entry("ALMA 0.5%", "folder"), entry("x.oib"), entry("GelMA", "folder")], "/d/ALMA 1.5%");
-    expect(got.map((e) => e.name)).toEqual(["ALMA 0.5%", "GelMA"]);
+    const got = siblingFolders([entry("Agar 1.5%", "folder"), entry("Agar 0.5%", "folder"), entry("x.oib"), entry("Glass", "folder")], "/d/Agar 1.5%");
+    expect(got.map((e) => e.name)).toEqual(["Agar 0.5%", "Glass"]);
   });
 });
 

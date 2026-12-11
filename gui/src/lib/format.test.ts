@@ -34,8 +34,8 @@ describe("format", () => {
   it("formats paths", () => {
     expect(basename("/a/b/c.oib")).toBe("c.oib");
     expect(dirname("/a/b/c.oib")).toBe("/a/b");
-    expect(commonFolder(["/d/exp/GelMA/1.oib", "/d/exp/ALMA/2.oib"])).toBe("/d/exp");
-    expect(commonFolder(["/d/exp/GelMA/1.oib"])).toBe("/d/exp/GelMA");
+    expect(commonFolder(["/d/exp/Glass/1.oib", "/d/exp/Agar/2.oib"])).toBe("/d/exp");
+    expect(commonFolder(["/d/exp/Glass/1.oib"])).toBe("/d/exp/Glass");
     expect(commonFolder([])).toBeNull();
     expect(commonFolder(["/a/1.tif", "/b/2.tif"])).toBeNull();
   });
@@ -43,9 +43,9 @@ describe("format", () => {
   it("drops the extension, OME-TIFF included, keeping any folder", () => {
     expect(fileStem("dextran 1.oib")).toBe("dextran 1");
     expect(fileStem("x.ome.tif")).toBe("x");
-    expect(fileStem(basename("/a/ALMA 1.5%/s 1.tif"))).toBe("s 1");
-    expect(fileStem("figures/GelMA_2_qc.png")).toBe("figures/GelMA_2_qc");
-    expect(fileStem("ALMA 1.5%")).toBe("ALMA 1.5%");
+    expect(fileStem(basename("/a/Agar 1.5%/s 1.tif"))).toBe("s 1");
+    expect(fileStem("figures/Glass_2_qc.png")).toBe("figures/Glass_2_qc");
+    expect(fileStem("Agar 1.5%")).toBe("Agar 1.5%");
   });
 
   it("guards finite numbers", () => {

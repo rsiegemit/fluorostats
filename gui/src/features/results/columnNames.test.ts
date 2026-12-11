@@ -71,7 +71,7 @@ describe("a run's tables in words", () => {
     expect(cellText("volume_fraction", col("metric", "text"), "domains")).toBe("Share of material volume");
     expect(cellText(-12.5, col("depth_um"), null)).toBe("−12.5");
     expect(cellText(null, col("p"), null)).toBe("—");
-    expect(cellText("GelMA", col("group", "text"), null)).toBe("GelMA");
+    expect(cellText("Glass", col("group", "text"), null)).toBe("Glass");
   });
 
   it("names the pickers' columns in the analysis's words, keeping a column it does not know as it is", () => {

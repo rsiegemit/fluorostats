@@ -10,11 +10,11 @@ const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), forma
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const entry = (dir: string, name: string, kind: EntryKind = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
-const ALMA = "/data/Exp/ALMA 1.5%";
+const Agar = "/data/Exp/Agar 1.5%";
 const LISTINGS: Record<string, Listing> = {
-  [ALMA]: { path: ALMA, parent: "/data/Exp", entries: ["dextran 1_2.oib", "control.oib", "dextran 1.oib", "dextran 2.oib"].map((n) => entry(ALMA, n)) },
-  "/data/Exp": { path: "/data/Exp", parent: "/data", entries: [entry("/data/Exp", "ALMA 1.5%", "folder"), entry("/data/Exp", "GelMA", "folder")] },
-  "/data/Exp/GelMA": { path: "/data/Exp/GelMA", parent: "/data/Exp", entries: [entry("/data/Exp/GelMA", "g1.oib")] },
+  [Agar]: { path: Agar, parent: "/data/Exp", entries: ["dextran 1_2.oib", "control.oib", "dextran 1.oib", "dextran 2.oib"].map((n) => entry(Agar, n)) },
+  "/data/Exp": { path: "/data/Exp", parent: "/data", entries: [entry("/data/Exp", "Agar 1.5%", "folder"), entry("/data/Exp", "Glass", "folder")] },
+  "/data/Exp/Glass": { path: "/data/Exp/Glass", parent: "/data/Exp", entries: [entry("/data/Exp/Glass", "g1.oib")] },
   "/data": { path: "/data", parent: null, entries: [entry("/data", "Exp", "folder")] },
 };
 
@@ -34,7 +34,7 @@ beforeEach(() => {
   api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
   api.files.mockImplementation((p: string) => Promise.resolve(LISTINGS[p] ?? { path: p, parent: null, entries: [] }));
   api.formats.mockResolvedValue([]);
-  useApp.getState().openStack(`${ALMA}/dextran 1.oib`);
+  useApp.getState().openStack(`${Agar}/dextran 1.oib`);
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -56,12 +56,12 @@ describe("a rail tile before its picture comes", () => {
 describe("StackRail", () => {
   it("lists the folder's samples by their short names, the blanks after them under their own heading, and marks the open one", async () => {
     wrap(<StackRail onLibrary={() => {}} />);
-    const list = await screen.findByRole("list", { name: "Stacks in ALMA 1.5%" });
+    const list = await screen.findByRole("list", { name: "Stacks in Agar 1.5%" });
     await waitFor(() => expect(within(list).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["dextran 1", "dextran 1_2", "dextran 2"]));
     // a name of two short lines is shown whole, never cut to "dextra…1_2"
     expect(within(list).getByRole("button", { name: "dextran 1_2" })).toHaveTextContent(/^dextran 1_2$/);
     expect(within(list).getByRole("button", { current: true })).toHaveTextContent("dextran 1");
-    const blanks = screen.getByRole("list", { name: "Blanks in ALMA 1.5%" });
+    const blanks = screen.getByRole("list", { name: "Blanks in Agar 1.5%" });
     expect(within(blanks).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["control"]);
   });
 
@@ -86,20 +86,20 @@ describe("StackRail", () => {
         <StackRail onLibrary={() => {}} />
       </aside>,
     );
-    const list = await screen.findByRole("list", { name: "Stacks in ALMA 1.5%" });
+    const list = await screen.findByRole("list", { name: "Stacks in Agar 1.5%" });
     const two = await within(list).findByRole("button", { name: "dextran 2" });
     fireEvent.click(two);
-    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+    expect(useApp.getState().stackPath).toBe(`${Agar}/dextran 2.oib`);
     fireEvent.keyDown(document.body, { key: "j" }); // outside the rail and the viewer: not theirs
-    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+    expect(useApp.getState().stackPath).toBe(`${Agar}/dextran 2.oib`);
     fireEvent.keyDown(two, { key: "j" });
-    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 1_2.oib`);
+    expect(useApp.getState().stackPath).toBe(`${Agar}/dextran 1_2.oib`);
     fireEvent.keyDown(two, { key: "k" });
-    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+    expect(useApp.getState().stackPath).toBe(`${Agar}/dextran 2.oib`);
     fireEvent.keyDown(two, { key: "k" }); // the blanks follow the samples
-    expect(useApp.getState().stackPath).toBe(`${ALMA}/control.oib`);
+    expect(useApp.getState().stackPath).toBe(`${Agar}/control.oib`);
     fireEvent.keyDown(two, { key: "k" }); // the last: nothing after it
-    expect(useApp.getState().stackPath).toBe(`${ALMA}/control.oib`);
+    expect(useApp.getState().stackPath).toBe(`${Agar}/control.oib`);
   });
 
   it("shows another condition's stacks in place, and opens the library from Library", async () => {
@@ -109,8 +109,8 @@ describe("StackRail", () => {
     const others = (await screen.findByText("Other folders (1)")).closest("details")!;
     expect(others).not.toHaveAttribute("open");
     fireEvent.click(screen.getByText("Other folders (1)"));
-    fireEvent.click(await screen.findByRole("button", { name: "GelMA" }));
-    const list = await screen.findByRole("list", { name: "Stacks in GelMA" });
+    fireEvent.click(await screen.findByRole("button", { name: "Glass" }));
+    const list = await screen.findByRole("list", { name: "Stacks in Glass" });
     expect(await within(list).findByRole("button", { name: "g1" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Library" }));
     expect(onLibrary).toHaveBeenCalled();
@@ -120,19 +120,19 @@ describe("StackRail", () => {
 describe("LibrarySheet", () => {
   it("opens on its folder and goes away on Escape", async () => {
     const onClose = vi.fn();
-    wrap(<LibrarySheet start={ALMA} onClose={onClose} />);
+    wrap(<LibrarySheet start={Agar} onClose={onClose} />);
     const sheet = screen.getByRole("dialog", { name: "Library" });
-    expect(await within(sheet).findByRole("listbox", { name: "Files in ALMA 1.5%" })).toBeInTheDocument();
+    expect(await within(sheet).findByRole("listbox", { name: "Files in Agar 1.5%" })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("goes away once a stack is opened from it", async () => {
     const onClose = vi.fn();
-    wrap(<LibrarySheet start={ALMA} onClose={onClose} />);
-    const list = await screen.findByRole("listbox", { name: "Files in ALMA 1.5%" });
+    wrap(<LibrarySheet start={Agar} onClose={onClose} />);
+    const list = await screen.findByRole("listbox", { name: "Files in Agar 1.5%" });
     fireEvent.click(await within(list).findByText("dextran 2.oib"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+    expect(useApp.getState().stackPath).toBe(`${Agar}/dextran 2.oib`);
   });
 });

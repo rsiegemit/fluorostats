@@ -27,7 +27,7 @@ samples the bright phase is the majority. This module
 Domain definitions are contrast-based and fixed, so the same parameters can
 be applied to every condition; a homogeneous control should return ~0.
 Defaults are scaled for ~2.5–5 µm voxels and domains tens to hundreds of µm
-across (FITC-dextran in GelMA/ALMA); they are starting points, so report a
+across (FITC-dextran in hydrogels); they are starting points, so report a
 sensitivity sweep of ``enrich`` with any result.
 """
 
