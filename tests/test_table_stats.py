@@ -266,7 +266,7 @@ def test_check_options_accepts_a_complete_set():
 def test_pairwise_equals_mann_whitney_and_one_bh_family():
     d = _design()
     out = table_stats.pairwise(d)["pairwise.csv"]
-    assert list(out.columns) == table_stats.TWO_GROUP_COLUMNS
+    assert list(out.columns) == [*table_stats.TWO_GROUP_COLUMNS, "same_as"]
     assert len(out) == 2 * 3
     for r in out.to_dict("records"):
         mw = stats.mann_whitney(

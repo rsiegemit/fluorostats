@@ -101,7 +101,7 @@ def test_write_contrasts_csv_formats_floats_and_keeps_text(tmp_path):
     lines = out.read_text().splitlines()
     assert (
         lines[0]
-        == "metric,window,group_a,group_b,n_a,n_b,U,p,q,cliffs_delta,test,correction,reason,n_partial"
+        == "metric,window,group_a,group_b,n_a,n_b,U,p,q,cliffs_delta,test,correction,reason,n_partial,same_as"
     )
     assert lines[1].startswith("auc_normalized,0_10um,a,b,4,3,0,")
     assert lines[3].startswith("lambda_um,,a,b,3,3,")
@@ -266,6 +266,38 @@ def test_lambda_summary_says_which_side_a_rejected_lambda_fell(capsys):
     assert "[λ > 92 µm, the stack's depth: right-censored]" in text
     assert "[λ < 2 µm, the z-step: not resolved]" in text
     assert "WARNING λ is longer than the stack in some stacks of a:" in text  # not aux c
+
+
+@pytest.mark.parametrize("drop", [False, True])
+def test_a_window_identical_to_an_earlier_one_is_named(monkeypatch, drop):
+    # Regression (ood L4): every stack fills "full" as it fills 0-10 µm: the same test,
+    # named in same_as; counted once only when the owner switches that on
+    from fluorostats import stats_omnibus
+
+    monkeypatch.setattr(stats_omnibus, "DROP_SAME_FROM_FAMILY", drop)
+    rows = [
+        _row(g, i, v, 5.0 + i)
+        for g, vals in (("a", (1, 2, 3)), ("b", (4, 5, 7)))
+        for i, v in enumerate(vals)
+    ]
+    for r in rows:
+        r["result"]["auc"]["full"] = dict(r["result"]["auc"]["0_10um"])
+    tests = [c for c in depth_contrasts.contrasts(rows, WINDOWS) if c["metric"] == "auc_normalized"]
+    first, full = tests
+    assert (first["same_as"], full["same_as"]) == ("", "0_10um")
+    assert full["p"] == first["p"] and full["q"] == first["q"]
+    single, two = "none (single test; q = p)", "Benjamini-Hochberg FDR across 2 windows"
+    assert {c["correction"] for c in tests} == {single if drop else two}
+    # the table command's pairs follow the same rule
+    import pandas as pd
+
+    from fluorostats import table_stats
+
+    df = pd.DataFrame({"group": list("aaabbb"), "m1": [1, 2, 3, 4, 5, 7.0]})
+    df["m2"] = df["m1"]
+    pairs = table_stats.pairwise(table_stats.Design(df, "group", ["a", "b"], ["m1", "m2"]))
+    tab = pairs["pairwise.csv"]
+    assert list(tab.same_as) == ["", "m1"] and tab.q[0] == tab.q[1]
 
 
 def test_a_lambda_pair_with_a_censored_group_is_refused_and_out_of_the_family():

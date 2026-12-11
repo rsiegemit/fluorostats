@@ -47,6 +47,10 @@ MIN_GROUPS = 3  # two groups are the pairwise test itself
 # the smallest group the chi-squared approximation is used for (with more than
 # `stats.EXACT_MAX_N` values in all); a design with a smaller group gets a permutation p
 MIN_CHI2_SIZE = 5
+# Whether a test of the same values as an earlier one (``same_as``: a window the stacks
+# fill alike) leaves the BH family and takes that one's q. Off: the family is as it
+# was, so published q values stand; the owner decides whether to switch it on.
+DROP_SAME_FROM_FAMILY = False
 
 
 def _arrangements(sizes: Sequence[int]) -> int:
@@ -170,16 +174,22 @@ def omnibus_table(
     """Per measure of ``df`` (one row per sample, its condition in ``group``), the
     Kruskal-Wallis test across the conditions, its p corrected across the measures
     (Benjamini-Hochberg ``q``); a measure in ``refused`` is listed not tested, for the
-    reason given (e.g. censored values, whose order is not known). Empty with fewer
-    than `MIN_GROUPS` conditions. The table is flagged when the run counted a file's
+    reason given (e.g. censored values, whose order is not known); a measure with the
+    same values as an earlier one names it in ``same_as`` (with
+    `DROP_SAME_FROM_FAMILY`, it takes that one's q and is not counted in the
+    correction). Empty with fewer than `MIN_GROUPS` conditions. The table is flagged when the run counted a file's
     time points as samples (`stats.flag_pseudo_replication`)."""
     labelled = df[df[group].notna()]
     conditions = list(dict.fromkeys(labelled[group]))
     if len(conditions) < MIN_GROUPS:
         return pd.DataFrame()
-    rows = []
+    rows, first = [], {}
     for m in metrics:
         values = pd.to_numeric(labelled[m], errors="coerce")
+        # a measure holding the same values as an earlier one (a window the stacks fill
+        # alike) is the same test, named in ``same_as``
+        key = tuple(map(repr, values.tolist()))
+        same_as = first.setdefault(key, m)
         r = kruskal_wallis([values[labelled[group] == c] for c in conditions], method)
         if refused and m in refused and not r["reason"]:  # else the test's own reason
             r = _refused(r, refused[m])
@@ -194,12 +204,16 @@ def omnibus_table(
                 "p_is_upper_bound": r["p_bound"],
                 "test": TESTS.get(r["p_method"], ""),
                 "reason": r["reason"],
+                "same_as": "" if same_as == m else same_as,
             }
         )
     table = pd.DataFrame(rows)
-    tested = table["p"].notna()
+    copies = (table["same_as"] != "") & DROP_SAME_FROM_FAMILY
+    tested = table["p"].notna() & ~copies
     table["q"] = np.nan
     table.loc[tested, "q"] = stats.bh_fdr(table.loc[tested, "p"].to_numpy())
+    q_of = dict(zip(table["metric"], table["q"]))
+    table.loc[copies, "q"] = table.loc[copies, "same_as"].map(q_of)
     k = int(tested.sum())
     # every correction names its method first: "Benjamini-Hochberg …" or "none (…)"
     table["correction"] = (
@@ -209,7 +223,7 @@ def omnibus_table(
     )
     # a p that is only an upper bound gives a q that is only one too (BH rises with p)
     cols = ["metric", "n", "n_groups", "H", "df", "p", "q", "p_is_upper_bound", "test"]
-    return stats.flag_pseudo_replication(table[[*cols, "correction", "reason"]])
+    return stats.flag_pseudo_replication(table[[*cols, "correction", "reason", "same_as"]])
 
 
 def write_omnibus_csv(

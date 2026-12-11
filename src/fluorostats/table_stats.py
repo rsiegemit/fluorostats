@@ -252,7 +252,8 @@ def pairwise(d: Design) -> dict[str, pd.DataFrame]:
         for m, (a, b) in product(d.metrics, d.pairs())
     ]
     rows = mann_whitney_contrasts(entries, across="metric x group-pair tests")
-    pairs = pd.DataFrame([{**r, "statistic": r["U"]} for r in rows])[TWO_GROUP_COLUMNS]
+    tests = pd.DataFrame([{**r, "statistic": r["U"]} for r in rows])
+    pairs = tests[[*TWO_GROUP_COLUMNS, "same_as"]]
     # with three or more groups, whether any differs at all, beside every pair
     many = len(d.groups) >= stats_omnibus.MIN_GROUPS
     return {"pairwise.csv": pairs, **(omnibus(d) if many else {})}

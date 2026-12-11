@@ -212,6 +212,24 @@ def test_a_measure_refused_is_listed_untested_and_kept_out_of_the_correction():
     assert t.loc[0, "reason"] == "values in fewer than 3 conditions"
 
 
+@pytest.mark.parametrize("drop", [False, True])
+def test_a_measure_identical_to_an_earlier_one_is_named(monkeypatch, drop):
+    # Regression (ood L4): a window every stack fills alike ("full" = "0-130 µm") is
+    # named; it leaves the BH family only when the owner switches that on
+    monkeypatch.setattr(stats_omnibus, "DROP_SAME_FROM_FAMILY", drop)
+    rng = np.random.default_rng(3)
+    df = pd.DataFrame({"condition": np.repeat(list("abc"), 4), "m1": rng.normal(size=12)})
+    df["m2"] = rng.normal(size=12) + np.repeat([0.0, 1.0, 2.0], 4)
+    df["copy"] = df["m2"]
+    t = stats_omnibus.omnibus_table(df, ["m1", "m2", "copy"], "condition").set_index("metric")
+    ref = stats_omnibus.omnibus_table(df, ["m1", "m2"], "condition").set_index("metric")
+    assert list(t["same_as"]) == ["", "", "m2"]
+    assert t.loc["copy", "p"] == t.loc["m2", "p"] and t.loc["copy", "q"] == t.loc["m2", "q"]
+    k = 2 if drop else 3
+    assert set(t.correction) == {f"Benjamini-Hochberg FDR across {k} measures"}
+    assert (list(t.loc[["m1", "m2"], "q"]) == list(ref["q"])) == drop
+
+
 def test_the_omnibus_file_is_written_only_with_three_conditions(tmp_path):
     rows = [{"group": g, "role": "primary", "m": float(i)} for i, g in enumerate("aabbcc")]
     out = tmp_path / "omnibus.csv"
