@@ -599,6 +599,20 @@ def test_gui_help_names_the_default_workdir_the_interface_uses():
     assert f"default: {shown}" in " ".join(help_text.split())
 
 
+def test_every_table_an_analysis_writes_is_named_in_words():
+    # the interface names a run's tables by these, never by their file names
+    from fluorostats.gui.routes import get_analyses
+
+    named: dict[str, str] = {}
+    for a in get_analyses():
+        assert set(a.output_labels) == set(a.outputs), a.id
+        for role, file in a.outputs.items():
+            words = a.output_labels[role]
+            assert words and words != file and "_" not in words, (a.id, role)
+            # one file name, one name in words, whichever analysis wrote it
+            assert named.setdefault(file, words) == words, file
+
+
 def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
     """gui/src/test/catalog.json: the catalog the interface's unit tests build requests from."""
     from pathlib import Path
@@ -614,6 +628,7 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
         "group_fields",
         "roles",
         "outputs",
+        "output_labels",
     )
     served = [
         {

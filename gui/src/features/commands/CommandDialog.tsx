@@ -5,6 +5,7 @@ import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
+import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
 import { censoredNote, colourColumnOf, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
@@ -154,6 +155,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const [output, setOutput] = useState(() => defaultOutput(cmd.id, variantId, parentPath));
   const { submit, submitting, error } = useSubmitCommand(onClose);
   const inputName = useRunName(input);
+  const files = useFileLabels();
   const shared = useJoinColumns(cmd, table, values, change);
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
@@ -169,7 +171,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const run = () =>
     void submit({
       kind: cmd.id,
-      label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels, inputName),
+      label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels, inputName, files),
       input_file: input,
       variant: variantId,
       params: valuesToSend(params, sent),
@@ -198,7 +200,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   );
   if (embed) return <Embedded body={body} footer={footer} slot={embed.footer} />;
   return (
-    <Dialog wide {...headingOf(commandHeading(cmd, values), inputName ?? tableName(input))} onClose={onClose} footer={footer}>
+    <Dialog wide {...headingOf(commandHeading(cmd, values), inputName ?? tableName(input, files))} onClose={onClose} footer={footer}>
       {body}
     </Dialog>
   );
