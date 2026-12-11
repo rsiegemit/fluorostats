@@ -249,7 +249,7 @@ describe("Compare conditions", () => {
     expect(facts).toEqual([
       { value: "18.0", label: "mean in GelMA, against 309 in ALMA 1.5%" },
       { value: "+1.00", label: "Cliff's δ of ALMA 1.5% against GelMA, the largest it can be: ALMA 1.5% higher, no sample overlaps" },
-      { value: "q = 0.094", label: "p = 0.036 before correcting for the 18 tests in this run" },
+      { value: "q = 0.094", label: "p = 0.036 before the Benjamini–Hochberg correction over this run's 18 tests" },
     ]);
     // the same pair chosen the other way round: the same test with the same δ, as the tables and the δ chart give it
     expect(compareFacts(metric, high, gel, tests, { n: 18, ofRun: true })[1]).toEqual(facts[1]);
@@ -280,7 +280,7 @@ describe("Plan sample size", () => {
   const curve = [3, 4, 5, 6, 7, 8].map((n, i) => ({ n, power: [0.05, 0.2, 0.55, 0.82, 0.9, 0.96][i]! }));
 
   it("reads the samples needed off the command's curve", () => {
-    expect(planVerdict(curve, 0.8)).toBe("Six samples per condition would give an 80\u202f% chance of a clear result, if the difference is as large as the one measured.");
+    expect(planVerdict(curve, 0.8)).toBe("Six samples per condition would give about an 82\u202f% chance of a clear result, if the difference is as large as the one measured.");
     expect(planVerdict(curve, 0.99)).toBe("Even 8 samples per condition would give only about a 96\u202f% chance of a clear result, if the difference is as large as the one measured.");
     expect(planFacts(curve, 0.8, 4, 4)).toEqual([
       { value: "6", label: "samples per condition for 80\u202f%" },
@@ -315,7 +315,7 @@ describe("Plan sample size", () => {
       ["measures", "Benjamini–Hochberg across 3 measures, this pair"],
     ]);
     expect(options[0]).toMatchObject({ alpha: 0.05 / 18, fdr: false });
-    expect(options[0]!.meaning).toBe("q < 0.05 after correcting for this run's 18 tests, which at worst (when no other test differs) means p < 0.0028");
+    expect(options[0]!.meaning).toBe("q < 0.05 after the Benjamini–Hochberg correction over this run's 18 tests, which at worst (when no other test differs) means p < 0.0028");
     expect(options[1]).toMatchObject({ alpha: 0.05, fdr: false, meaning: "p < 0.05 in a single test" });
     expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
     // a run of one test, or one that corrected nothing, starts at a single test

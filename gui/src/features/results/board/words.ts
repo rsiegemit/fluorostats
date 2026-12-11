@@ -176,6 +176,9 @@ export function familyOf(tests: readonly Contrast[], column: string): TestFamily
 }
 
 /** A family's correction in words: Benjamini–Hochberg across its tests, or none for a single test. */
+/** The tests a correction ran over, named for what they are: "this run's 18 tests", "the 3 tests of the side run that tested it". */
+export const familyText = (f: TestFamily): string => (f.ofRun ? `this run's ${f.n} tests` : `the ${f.n} tests of the run that tested it`);
+
 export const correctionPhrase = (f: TestFamily): string => (f.n > 1 ? `Benjamini–Hochberg FDR across ${f.n} tests` : "a single test, not corrected");
 
 /** The tests that ran, strongest first: smallest q, then largest |δ|. */

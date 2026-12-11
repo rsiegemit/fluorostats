@@ -238,7 +238,7 @@ export const isolate = (name: string) => (RTL.test(name) && !name.startsWith("\u
  * the tables name each statistic in full).
  */
 const testText = (t: Contrast) =>
-  [`${t.a} vs ${t.b}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${uText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
+  [`${said(t.a)} vs ${said(t.b)}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${uText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
 
 /**
  * " · means ×0.212": the test's first condition's mean over its second's, read the way round its δ is (a fall is

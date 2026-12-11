@@ -54,7 +54,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
     <WidePanel ctx={ctx} tool={TOOLS.plan.name} left={left} onCopy={() => void copy(sentence)} copyState={label(COPY_SENTENCE)}>
       {pair && <PairPicker lead="Plan for" join="against" names={names} pair={pair} onChange={setPair} />}
       {/* while it simulates, the waiting line beside the curve says so once: no second "Simulating…" here */}
-      {(said || plan.status === "failed") && <p className={s.verdict}>{said ?? (plan.status === "failed" ? planFailure(plan.message, metric) : "")}</p>}
+      {(said || plan.status === "failed") && <p className={s.finding}>{said ?? (plan.status === "failed" ? planFailure(plan.message, metric) : "")}</p>}
       <Facts facts={facts} />
       {plan.status === "ready" && floorText(plan.points, correction.alpha) && <p className={s.note}>{floorText(plan.points, correction.alpha)}</p>}
       <div className={s.settings}>

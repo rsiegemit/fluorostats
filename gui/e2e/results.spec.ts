@@ -185,7 +185,7 @@ test.describe("a finished domains run", () => {
     await expect(share.getByRole("button", { name: "Compare conditions" })).toHaveAttribute("aria-pressed", "true");
     // Two samples each: the verdict names q as not a clear result, and the note gives the floor on p.
     await expect(tool.getByText(/the difference isn't clear\.$|Not tested(: .*)?\.$/)).toBeVisible();
-    await expect(tool.getByText(/^p = .* before correcting for the \d+ tests in this run$/)).toBeVisible();
+    await expect(tool.getByText(/^p = .* before the Benjamini–Hochberg correction over this run's \d+ tests$/)).toBeVisible();
     await expect(tool.getByText(/^2 samples against 2\. The smallest p this test can reach is 0\.33/)).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Results" }).getByText("Comparing conditions")).toBeVisible();
     // Plan sample size from the note opens the planner on the same panel.
@@ -236,7 +236,7 @@ test.describe("a finished domains run", () => {
     expect(body.params).toMatchObject({ group: "group", metrics: ["volume_fraction"], ns: PLAN_NS, where: ["role=primary"] });
     await expect(share.getByRole("img", { name: /^Chance of a clear result against samples per condition: 3: / })).toBeVisible({ timeout: 90_000 });
     const tool = tabPanel(page).getByRole("region", { name: "Plan sample size" });
-    await expect(tool.getByText(/samples per condition would give (a|an) \d+\u202f% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
+    await expect(tool.getByText(/samples per condition would give about (a|an) \d+\u202f% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
     await expect(tool.getByRole("slider", { name: "Chance of a clear result" })).toHaveValue(String(Math.round(PLAN_TARGET * 100)));
   });
 
