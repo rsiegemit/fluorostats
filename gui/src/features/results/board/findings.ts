@@ -202,9 +202,13 @@ export function outsideTestsText(untested: readonly string[], tested: readonly s
  * from the run's tables, or that the run tests only `tested` (its measures' names).
  * "" when there is nothing to say that the results list does not.
  */
-export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = [], label?: string, testedUnits?: ReadonlyMap<string, string>): string {
+export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = [], label?: string, testedUnits?: ReadonlyMap<string, string>, control: string | null = null): string {
   const tests = shortTests(fullTests);
   const groups = shortGroups(fullGroups);
+  // with a control, the others are read against it: the strongest test against the control, named so
+  const ctrl = control === null ? null : isolate(shortName(control));
+  const againstControl = ctrl === null ? null : strongestFirst(tests.filter((t) => t.a === ctrl || t.b === ctrl))[0];
+  if (againstControl) return `Against the control: ${testText(againstControl)}`;
   const order = ranked(groups);
   const headline = order.length > 1 ? runTest(tests, order[0]!.name, order[order.length - 1]!.name) : null;
   if (headline && headline.q !== null) return `${testText(headline)}${foldText(order[0]!, order[order.length - 1]!)}`;
