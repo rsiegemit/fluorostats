@@ -517,7 +517,7 @@ def test_extra_fields_are_open_circles_and_the_caption_says_what_is_drawn(tmp_pa
     ]
     assert len(hollow) == 1 and hollow[0].get_offsets()[0][1] == pytest.approx(70.0)
     caption = " ".join(t.get_text() for t in ax.figure.texts)
-    assert "mean ± SEM" in caption and "extra field" in caption
+    assert "mean ± SEM" in caption and "extra fields" in caption
     # no extra field: the caption says only what is drawn
     plt.close("all")
     plot_auc(rows[:3], {"A": "#3F6AB3"}, window, tmp_path / "t")
