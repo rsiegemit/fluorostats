@@ -114,11 +114,11 @@ export const forgetKeptExperiment = () => writeKept(null);
     the analysis chosen there, or the one whose settings were moved while the first was shown; none for a stack of
     another dataset than the one Explore settled its analysis on (`owner`). */
 export function exploreTune(stackPath: string | null): PendingRun | null {
-  const { analysis, values, owner } = useAnalyze.getState();
+  const { analysis, values, changed, owner } = useAnalyze.getState();
   const id = analysis ?? (Object.keys(values)[0] as AnalysisId | undefined);
   const ofOwner = (p: string) => !owner || p === owner || p.startsWith(`${owner.replace(/[\\/]+$/, "")}/`) || p.startsWith(`${owner.replace(/[\\/]+$/, "")}\\`);
   if (!stackPath || !id || !ofOwner(stackPath)) return null;
-  return { analysis: id, settings: { ...(values[id] ?? {}) }, stackPath };
+  return { analysis: id, settings: { ...(values[id] ?? {}) }, stackPath, changed: values[id] !== undefined && changed[id] !== false };
 }
 
 /** One string per tune: equal strings, the same tune. */
@@ -151,7 +151,7 @@ interface TuneSetters {
   setOverrides: (f: (o: Kept["overrides"]) => Kept["overrides"]) => void;
   setTunedOn: (path: string | null) => void;
   setTunedFor: (id: AnalysisId | null) => void;
-  setTuned: (values: SettingValues) => void;
+  setTuned: (values: SettingValues | null) => void;
   setTuneSeen: (key: string | null) => void;
 }
 
@@ -169,9 +169,11 @@ function useTakeTune(held: boolean, set: TuneSetters) {
     if (!pendingRun || held) return;
     set.setAnalysisId(pendingRun.analysis);
     set.setOverrides((o) => ({ ...o, [pendingRun.analysis]: { ...pendingRun.settings } }));
-    set.setTunedOn(pendingRun.stackPath);
-    set.setTunedFor(pendingRun.analysis);
-    set.setTuned({ ...pendingRun.settings });
+    // settings put back to the stack's own are not a tune to name
+    const tuned = pendingRun.changed !== false;
+    set.setTunedOn(tuned ? pendingRun.stackPath : null);
+    set.setTunedFor(tuned ? pendingRun.analysis : null);
+    set.setTuned(tuned ? { ...pendingRun.settings } : null);
     set.setTuneSeen(tuneKey(exploreTune(pendingRun.stackPath)));
     setPendingRun(null);
     // the setters are React's own, stable

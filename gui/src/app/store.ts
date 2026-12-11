@@ -64,6 +64,8 @@ export interface PendingRun {
   analysis: AnalysisId;
   settings: Record<string, unknown>;
   stackPath: string | null;
+  /** Whether a setting differs from the stack's own: only then is the experiment said to be tuned in Explore. */
+  changed?: boolean;
 }
 
 /** The most stacks shown side by side. */
