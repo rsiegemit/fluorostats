@@ -43,7 +43,7 @@ export function effectRows(tests: readonly Contrast[], metrics: readonly MetricS
     sub: pairs ? `${t.a} vs ${t.b}` : undefined,
     value: t.p === null ? null : t.delta,
     mark: significant(t.q) ? "filled" : "hollow",
-    note: t.p === null ? notTested(t) : `${deltaWords(t.delta, t.a, t.b, t.q)}, ${qText(t.q)}`,
+    note: t.p === null ? notTested(t) : `${deltaWords(t.delta, t.a, t.b, t.q, t.afterRun)}, ${qText(t.q)}`,
   }));
 }
 

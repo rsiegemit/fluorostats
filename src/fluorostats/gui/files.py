@@ -136,7 +136,9 @@ def _json_object(p: Path) -> dict | None:
 def _is_run_record(p: Path) -> bool:
     """A run's record: a JSON object naming the ``tool`` that wrote it, beside that run's files."""
     data = _json_object(p)
-    return data is not None and isinstance(data.get("tool"), str) and (p.parent / RUN_RECORD).is_file()
+    return (
+        data is not None and isinstance(data.get("tool"), str) and (p.parent / RUN_RECORD).is_file()
+    )
 
 
 def _is_manifest(p: Path) -> bool:

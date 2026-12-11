@@ -194,5 +194,6 @@ describe("a test chosen after the run (r8 huvec N7)", () => {
     expect(text).toMatch(/^Below q 0\.05: /);
     expect(text).toContain("This is a single test chosen after the run, outside its own tests, so its q is its p: read it as a lead to confirm, not as a finding.");
     expect(testsVerdict([one], [])).toMatch(/^Clear: /);
+    expect(effectRows([{ ...one, afterRun: true }], [])[0]!.note).toBe("Day 1 higher (large), q below 0.05 in a test chosen after the run, q = 0.035");
   });
 });
