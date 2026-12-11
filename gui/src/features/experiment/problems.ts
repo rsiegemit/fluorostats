@@ -21,6 +21,10 @@ export interface MappedProblem {
   unreadable?: boolean;
   /** Of those stacks, how many were read but cannot be measured (a 2D image, a flat stack). */
   unfit?: number;
+  /** They are every stack of the condition: nothing in it can be measured, so removing it is the answer. */
+  whole?: boolean;
+  /** They fail only because the condition's blank leaves no signal to normalise to: removing the blank is the answer. */
+  blankless?: boolean;
 }
 
 const GROUP_PREFIX = /^group '((?:[^']|'(?!:))*)': /;

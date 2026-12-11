@@ -34,7 +34,12 @@ export const unreadableIds = (mapped: readonly MappedProblem[]) => mapped.filter
 const fixSentence = (n: number) => `Fix the ${n === 1 ? "problem" : `${n} problems`} marked beside the conditions to run.`;
 
 /** The files that cannot run, in one line: "A file cannot be read…", "2 files cannot be used…" (`unusable`). */
-const unreadableSentence = (mapped: readonly MappedProblem[]) => {
+const unreadableSentence = (mapped: readonly MappedProblem[], draft: Draft) => {
+  const named = (kind: "whole" | "blankless") => mapped.filter((p) => p[kind]).map((p) => draft.conditions.find((c) => c.id === p.conditionId)?.name.trim() || "a condition");
+  const blankless = named("blankless");
+  if (blankless.length) return `The blank of ${listed(blankless)} leaves no signal to normalise to: remove it to run.`;
+  const whole = named("whole");
+  if (whole.length) return `Nothing in ${listed(whole)} can be measured: remove ${whole.length === 1 ? "it" : "them"} to run the rest.`;
   const n = unreadableIds(mapped).length;
   const verb = unusable(n, mapped.reduce((a, p) => a + (p.unfit ?? 0), 0));
   return n === 1 ? `A file ${verb}. Leave it out to run the rest.` : `${n} files ${verb}. Leave them out to run the rest.`;
@@ -63,7 +68,7 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
     else if (validation.state === "error") blocked = `The experiment could not be checked: ${validation.message}`;
     else if (mapped.length)
       // problems found before asking the server (files it cannot read, stacks without the channels asked for)
-      blocked = mapped.every((p) => p.unreadable) ? unreadableSentence(mapped) : fixSentence(mapped.length);
+      blocked = mapped.every((p) => p.unreadable) ? unreadableSentence(mapped, draft) : fixSentence(mapped.length);
   }
   return { blocked: blocked ?? settingProblems[0] ?? null };
 }
