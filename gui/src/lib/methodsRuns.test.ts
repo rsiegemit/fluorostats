@@ -195,6 +195,9 @@ describe("an Explore preview's Methods paragraph is true for the preview", () =>
     // only the live one by position: the dead one by its channel name
     const one = methodsParagraph(analyzeRecord(viability, {}, { channelNames: ["Hoechst", "PI"], blank: null, version: null, result: result("viability", [warning("live", 0, "'Hoechst', 'PI'")]) }));
     expect(one).toContain("live channel taken by position (channel 1, named “Hoechst”), as no channel name showed a live dye, dead channel identified by its channel name");
+    // a stand-in the interface gave a channel with no name of its own is no name: never "channel 1, named “Channel 1”"
+    const standIn = methodsParagraph(analyzeRecord(viability, {}, { channelNames: ["Channel 1", "Channel 2"], blank: null, version: null, result: result("viability", [warning("live", 0, "'Channel 1', 'Channel 2'"), warning("dead", 1, "'Channel 1', 'Channel 2'")]) }));
+    expect(standIn).toContain("(live: channel 1; dead: channel 2)");
     expect(methodsParagraph(analyzeRecord(viability, {}, { channelNames: ["Calcein", "PI"], blank: null, version: null, result: result("viability", []) }))).toContain("identified by their channel names");
   });
 
