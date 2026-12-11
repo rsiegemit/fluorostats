@@ -362,3 +362,33 @@ def test_numpy_shape_deprecation_inside_skan_neither_fails_nor_shows(monkeypatch
             _spurred_line(), voxel_size_um=(1, 1), prune=True, min_branch_length_um=5
         )
     assert got == want
+
+
+def _warns_rename(fn):
+    """`fn`, warning as skan's summarize does under pandas 3.1 (an in-place rename)."""
+
+    def wrapped(*a, **kw):
+        warnings.warn(
+            "The inplace keyword in DataFrame.rename is deprecated and will be removed in a "
+            "future version (PDEP-8).",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return fn(*a, **kw)
+
+    return wrapped
+
+
+def test_pandas_rename_deprecation_inside_skan_neither_fails_nor_shows(monkeypatch):
+    """pandas 3.1's warning from skan's summarize is not ours to show either: with
+    warnings as errors the skeleton is still measured, unchanged."""
+    want = skeleton_metrics(
+        _spurred_line(), voxel_size_um=(1, 1), prune=True, min_branch_length_um=5
+    )
+    monkeypatch.setattr(skeleton.skan, "summarize", _warns_rename(skeleton.skan.summarize))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        got = skeleton_metrics(
+            _spurred_line(), voxel_size_um=(1, 1), prune=True, min_branch_length_um=5
+        )
+    assert got == want
