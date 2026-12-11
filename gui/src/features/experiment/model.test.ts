@@ -44,7 +44,8 @@ describe("reducer", () => {
     expect(d.leftOut).toEqual(["/x/a.oib"]);
     expect(d.leftOutStacks).toEqual([{ stack: gone, from: id, fromName: "Condition 2" }]);
     d = reducer(d, { type: "restoreStack", path: "/x/a.oib" });
-    expect(d.conditions[1]!.stacks.map((s) => s.path)).toEqual(["/x/b.oib", "/x/a.oib"]);
+    // back in its place by name, not last
+    expect(d.conditions[1]!.stacks.map((s) => s.path)).toEqual(["/x/a.oib", "/x/b.oib"]);
     expect([d.leftOut, d.leftOutStacks]).toEqual([[], []]);
     expect(reducer(d, { type: "restoreStack", path: "/x/none.oib" })).toBe(d);
   });
@@ -65,6 +66,18 @@ describe("reducer", () => {
     const chosen = reducer(lost, { type: "restoreStack", path: "/x/a.oib", into: "new0" });
     expect(chosen.conditions.map((c) => c.stacks.map((s) => s.path))).toEqual([["/x/a.oib"], []]);
     expect(chosen.leftOutStacks).toEqual([]);
+  });
+
+  it("puts a stack back in natural order among its condition's stacks", () => {
+    let d = withTwo();
+    const id = d.conditions[0]!.id;
+    d = reducer(d, { type: "addStacks", id, paths: ["/x/s1.tif", "/x/s2.tif", "/x/s10.tif", "/x/s11.tif"] });
+    d = reducer(d, { type: "removeStacks", stackIds: [d.conditions[0]!.stacks[1]!.id] });
+    d = reducer(d, { type: "restoreStack", path: "/x/s2.tif" });
+    expect(d.conditions[0]!.stacks.map((s) => s.path)).toEqual(["/x/s1.tif", "/x/s2.tif", "/x/s10.tif", "/x/s11.tif"]);
+    d = reducer(d, { type: "removeStacks", stackIds: [d.conditions[0]!.stacks[3]!.id] });
+    d = reducer(d, { type: "restoreStack", path: "/x/s11.tif" });
+    expect(d.conditions[0]!.stacks.at(-1)!.path).toBe("/x/s11.tif");
   });
 
   it("puts a stack back under an id no other stack has, whatever ids a restart gave the rest", () => {
