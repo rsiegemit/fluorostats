@@ -19,3 +19,4 @@ export { useOneSheet } from "./useOneSheet";
 export { ProgressLine, ProgressRing } from "./ProgressLine";
 export { RecentList, type RecentItem } from "./RecentList";
 export { BrandMark, BrandLockup, MARK_SIZES, type MarkSize } from "./BrandMark";
+export { PathValue } from "./PathValue";

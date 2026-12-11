@@ -7,7 +7,7 @@ import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
 import { useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
 import { type Job, ROLE, type Run } from "@/api/types";
-import { Badge, Button, Disclosure, EmptyState, type Tone } from "@/components";
+import { Badge, Button, Disclosure, EmptyState, PathValue, type Tone } from "@/components";
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { asFinite, basename } from "@/lib/format";
@@ -193,13 +193,13 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
         {record.python && <Fact label="Python">{record.python}</Fact>}
         {record.manifest && (
           <Fact label="Experiment file">
-            <Path path={record.manifest} />
+            <PathValue path={record.manifest} />
           </Fact>
         )}
         {/* Where these results are: the record's own output_dir can name the folder the
             manifest asked for rather than the one the run was told to write into. */}
         <Fact label="Output folder">
-          <Path path={run.path || record.outputDir || ""} />
+          <PathValue path={run.path || record.outputDir || ""} />
         </Fact>
       </dl>
       {recordFile && (

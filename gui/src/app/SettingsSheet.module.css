@@ -48,13 +48,10 @@
   min-width: 0;
 }
 .path {
-  min-width: 0;
-  overflow: hidden;
+  justify-content: flex-end;
   color: var(--ink-2);
   font-size: var(--text-md);
   line-height: var(--leading-md);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .hint {
   grid-column: 1 / -1;
