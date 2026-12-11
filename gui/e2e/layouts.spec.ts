@@ -46,7 +46,8 @@ test("removing a condition can be undone, from the bar or with the undo key", as
   await expect(conditions(page)).toHaveCount(1);
   const undo = page.getByRole("group", { name: "Treated removed, with its 2 stacks" });
   await expect(undo).toBeVisible();
-  await undo.getByRole("button", { name: "Undo" }).click();
+  // the status is the words alone; Undo sits beside it
+  await page.getByRole("button", { name: "Undo" }).click();
   await expect(conditions(page)).toHaveCount(2);
 
   await page.getByRole("button", { name: "Remove Treated" }).click();

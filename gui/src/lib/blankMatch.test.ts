@@ -13,8 +13,8 @@ describe("matching blanks to stacks", () => {
   });
 
   it("gives a name the blanks that name its material, or all of them when none does", () => {
-    const blanks = ["/d/Lab Gel no fluo.oib", "/d/Hybrid no fluo.oib"];
-    expect(blanksNamedFor(["Hybrid Dextran deep (1)"], blanks)).toEqual(["/d/Hybrid no fluo.oib"]);
+    const blanks = ["/d/Lab Gel no fluo.oib", "/d/Hydrogel no fluo.oib"];
+    expect(blanksNamedFor(["Hydrogel Dextran deep (1)"], blanks)).toEqual(["/d/Hydrogel no fluo.oib"]);
     expect(blanksNamedFor(["12 h"], blanks)).toEqual(blanks);
     expect(blanksNamedFor(["1"], ["/d/1 no fluo.oib", "/d/2 no fluoro 30.oib"])).toEqual(["/d/1 no fluo.oib"]);
   });

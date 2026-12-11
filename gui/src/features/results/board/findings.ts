@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric, shownUnits } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, boundSpan, deltaText, isClear, qText, runTest, capitalFirst, said, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -155,15 +155,27 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
   return [lead, claritySentence(top, bottom, runTest(tests, top.name, bottom.name)), censored, unmeasuredSentence(metric, groups)].filter(Boolean).join(" ");
 }
 
-/** How the lead's pair sits, after its means: "no sample overlaps, a clear difference", "samples overlap"; "" untested. */
-function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null = null): string {
-  if (!t || t.q === null) return "";
+/** "n = 2", "n = 3 and 2": the samples behind a pair's test. */
+const nText = (hi: StripGroup, lo: StripGroup) => `n = ${hi.n === lo.n ? hi.n : `${hi.n} and ${lo.n}`}`;
+
+/**
+ * How the lead's pair sits, after where the means lie, its q last: "no overlap · clear, q 0.0019", "samples overlap ·
+ * not clear · q 0.34"; [] untested. "Not clear" is left to the board's header when it says so of every test (`noneSaid`),
+ * and names the sample size when no test of so few samples could be clear.
+ */
+function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean): string[] {
+  if (!t || t.q === null) return [];
   const every = above(hi, lo);
-  if (isClear(t.q) && t.afterRun) return `${every ? "no sample overlaps, " : ""}q below ${SIGNIFICANT} in a test chosen after the run`;
-  if (isClear(t.q)) return every ? "no sample overlaps, a clear difference" : "a clear difference";
+  const q = `q ${statText(t.q)}`;
+  if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
+  if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
   // the pair is not resolved, but the test across all conditions is clear: the lead says so, as the rail does
-  if (isClear(overallQ)) return "the conditions differ overall, no single pair resolved";
-  return every ? "no overlap, not clear" : "samples overlap";
+  // (the header says "differ overall" when no pair in the run is clear: then only the pair's part is the lead's)
+  if (isClear(overallQ)) return [noneSaid ? "" : "differ overall", `this pair not resolved, ${q}`];
+  if (noneSaid) return [every ? "no overlap" : "samples overlap", q];
+  // samples that do not overlap yet no clear q: too few samples, said as their number when no test of that size can be clear
+  const few = minimumP(hi.n, lo.n) >= SIGNIFICANT ? ` (${nText(hi, lo)})` : "";
+  return [every ? "" : "samples overlap", `not clear${few}`, q];
 }
 
 /** "24 h and 72 h beyond 475 µm (censored)": the censored conditions by their bound, the same one for all or else the depths sampled. */
@@ -172,15 +184,16 @@ function beyondText(metric: Metric, censored: readonly StripGroup[]): string {
   const his = censored.map((g) => g.censorBoundTop ?? g.censorBound ?? null);
   const known = los.every((b): b is number => b !== null);
   const bound = known ? boundSpan(Math.min(...los), Math.max(...(his as number[])), (v) => valueText(v, metric)) : "the depths sampled";
-  return `${listText(censored.map((g) => said(g.name)))} beyond ${bound} (censored)`;
+  return `${listText(censoredWho(censored, "samples"))} beyond ${bound} (censored)`;
 }
 
 /**
- * The panel's lead, about one line: where the means lie and how the samples sit ("Highest in 72 h (52.0 µm), lowest in
- * 4 h (11.0 µm) · no sample overlaps, a clear difference"). Its q is the caption's; the full sentence
- * (`findingSentence`) is Compare's and the panel's on request.
+ * The panel's lead, one line of about 70 characters: where the means lie (their values are written on the chart), how
+ * the samples sit and the pair's q ("72 h higher · no overlap · clear, q 0.0019"; "Highest in 72 h, lowest in 4 h ·
+ * not clear (n = 2) · q 0.10"). `noneSaid`: the board's header says no difference in the run is clear, so the lead does
+ * not say it again. The full sentence (`findingSentence`) is Compare's and the panel's on request.
  */
-export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[], overallQ: number | null = null): string {
+export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[], overallQ: number | null = null, noneSaid = false): string {
   const groups = shortGroups(fullGroups);
   const order = ranked(groups);
   const censored = censoredGroups(groups);
@@ -191,9 +204,17 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   const [top, bottom] = [order[0]!, order[order.length - 1]!];
   if (valueText(top.mean, metric) === valueText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
   if (censored.length) return `Highest measurable in ${at(top)}${beyond}`;
-  const where = order.length > 2 ? `Highest in ${at(top)}, lowest in ${at(bottom)}` : `Higher in ${at(top)} than in ${at(bottom)}`;
-  const how = leadClarity(top, bottom, runTest(shortTests(fullTests), top.name, bottom.name), overallQ);
-  return how ? `${where}${SEP}${how}` : where;
+  const where = order.length > 2 ? `Highest in ${said(top.name)}, lowest in ${said(bottom.name)}` : `${saidFirst(top.name)} higher`;
+  const how = leadClarity(top, bottom, runTest(shortTests(fullTests), top.name, bottom.name), overallQ, noneSaid);
+  return [where, ...how].filter(Boolean).join(SEP);
+}
+
+/** Whether the lead (`findingLead`) gives its pair's q: the caption's statistics then sit behind it, not on a line of their own. */
+export function leadHasQ(metric: Metric, groups: readonly StripGroup[], tests: readonly Contrast[]): boolean {
+  const order = ranked(shortGroups(groups));
+  if (order.length < 2 || censoredGroups(groups).length) return false;
+  const [top, bottom] = [order[0]!, order[order.length - 1]!];
+  return valueText(top.mean, metric) !== valueText(bottom.mean, metric) && (runTest(shortTests(tests), top.name, bottom.name)?.q ?? null) !== null;
 }
 
 /** "A, B and C". */
@@ -217,7 +238,7 @@ export const isolate = (name: string) => (RTL.test(name) && !name.startsWith("\u
  * the tables name each statistic in full).
  */
 const testText = (t: Contrast) =>
-  [`${t.a} vs ${t.b}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${uText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
+  [`${said(t.a)} vs ${said(t.b)}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${uText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
 
 /**
  * " · means ×0.212": the test's first condition's mean over its second's, read the way round its δ is (a fall is
@@ -376,7 +397,7 @@ export function pseudoReplicated(tests: readonly Contrast[], files: ReadonlyMap<
 export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], overallQ: number | null = null): string {
   const ran = strongestFirst(tests);
   // nothing tested: why, in two words, when every test gives the same reason
-  if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : "Not tested";
+  if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : censoredGroups(groups).length ? "Not tested (censored)" : "Not tested";
   // no pair resolved, yet the conditions differ across all of them: never "No clear difference" beside a clear Kruskal–Wallis
   if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : "No clear difference";
   const order = ranked(groups);
@@ -409,7 +430,7 @@ export function mixedDepthNote(table: { columns: string[]; rows: unknown[][] }, 
   const [lo, hi] = [Math.min(...depths), Math.max(...depths)];
   if (hi - lo <= SAME_DEPTH * hi) return null;
   const span = boundSpan(lo, hi, (v) => valueText(v, { format: "number", unit: shownUnits("µm") }));
-  return `The full depth spans ${span} across the samples, so a deeper stack sums more: these values do not compare between stacks.`;
+  return `The full depth spans ${span} across the samples, so a deeper stack sums more: full-depth values do not compare between stacks.`;
 }
 
 /** Whether a measure's values compare between samples: not a full-depth window over stacks of different depths (`mixedDepthNote`). */

@@ -30,6 +30,10 @@ export const JOURNAL = {
   /** The bracket's bar above the plot, and how far its ends drop toward the columns. */
   bracketTop: 12,
   bracketDrop: 10,
+  /** The plot's top with no bracket above it; the mean labels' top bound inside the plot; the rows' value axis padding, as a share of its span. */
+  topPlain: 14,
+  plotTop: 2,
+  rowsPad: 0.08,
 } as const;
 
 /** The journal chart's text sizes and side gutters: on screen (`fontPx` null), or on a figure with text `fontPx` px tall. One layout for the chart and the figure's width chooser (figure.ts). */
@@ -108,6 +112,19 @@ export function tickText(v: number, format: ValueFormat, decimals: number): stri
 export function bareValue(v: number, format: ValueFormat): string {
   if (format === "percent") return sigText(v * 100);
   return sigText(v);
+}
+
+/** One decimal at most for the mean of counts. */
+const COUNT_MEAN = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+
+/**
+ * A condition's mean as its chart writes it (`bareValue`); the mean of whole numbers (a count of pieces) to one
+ * decimal at most, "4.5" or "5", never "5.00" beside the counts it is the mean of.
+ */
+export function meanText(g: Pick<StripGroup, "mean" | "points">, format: ValueFormat): string {
+  if (g.mean === null) return "";
+  const counts = format === "number" && g.points.length > 0 && g.points.every((p) => Number.isInteger(p.value));
+  return counts && Math.abs(g.mean) < 1e6 ? COUNT_MEAN.format(g.mean).replace(/^-/, "−") : bareValue(g.mean, format);
 }
 
 /** The quartiles and whisker ends (1.5 IQR, clipped to the data) of some values. */

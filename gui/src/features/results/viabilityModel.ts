@@ -77,7 +77,12 @@ export interface RegimeRow {
   snr: number | null;
   crowding: number | null;
   spread: number | null;
+  /** Why the run counted as it did, in the library's words (`count_reason_live`, `count_reason_dead`); "" when it wrote none. */
+  reason: string;
 }
+
+/** The live and dead counting reasons as one: said once when they agree, each named when they differ. */
+const reasonOf = (live: string, dead: string) => (!live || !dead || live === dead ? live || dead : `live: ${live}; dead: ${dead}`);
 
 /** Each stack's counting regime from viability_per_stack.csv, in condition order. */
 export function regimeRows(all: Table, order: readonly string[] = []): RegimeRow[] {
@@ -94,6 +99,7 @@ export function regimeRows(all: Table, order: readonly string[] = []): RegimeRow
     snr: asFinite(at(r, "regime_snr")),
     crowding: asFinite(at(r, "regime_crowding")),
     spread: asFinite(at(r, "viability_count_spread")),
+    reason: reasonOf(text(at(r, "count_reason_live")).trim(), text(at(r, "count_reason_dead")).trim()),
   }));
   const groups = groupOrder(
     rows.map((r) => r.group),
@@ -132,7 +138,7 @@ export function shortcutRows(all: Table, order: readonly string[] = [], control:
         value: mean,
         low: mean !== null && sem !== null ? mean - sem : null,
         high: mean !== null && sem !== null ? mean + sem : null,
-        note: mean === null ? "not measured" : `${fmtPercent(mean)}, n = ${values.length}`,
+        note: mean === null ? "not measured" : `${fmtPercent(mean, 1, true)}, n = ${values.length}`,
       };
     }),
   );
@@ -231,6 +237,7 @@ export function shortcutVerdict(all: Table, order: readonly string[] = []): stri
   const mean = meanOf(ratios);
   const how = mean >= 1 ? "overstates" : "understates";
   const groups = groupOrder(ratios.map((x) => x.group), order).filter(Boolean);
-  const each = groups.length > 1 ? `: ${groups.map((n) => `${fmtFold(meanOf(ratios.filter((x) => x.group === n)))} in ${n}`).join(", ")}` : "";
-  return `Flattening ${how} live coverage: the projection reads ${fmtFold(mean)} the 3D live fraction on average (${ratios.length} stack${ratios.length === 1 ? "" : "s"})${each}.`;
+  // every ratio to two decimals, trailing zeros kept: "2.90×" beside "2.11×"
+  const each = groups.length > 1 ? `: ${groups.map((n) => `${fmtFold(meanOf(ratios.filter((x) => x.group === n)), 2, true)} in ${n}`).join(", ")}` : "";
+  return `Flattening ${how} live coverage: the projection reads ${fmtFold(mean, 2, true)} the 3D live fraction on average (${ratios.length} stack${ratios.length === 1 ? "" : "s"})${each}.`;
 }

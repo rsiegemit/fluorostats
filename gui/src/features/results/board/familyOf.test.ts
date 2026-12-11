@@ -9,7 +9,7 @@ import { familyOf } from "./words";
 // tests), λ in another (one tested pair, the other five not tested).
 const AUC_FIX = "Benjamini-Hochberg FDR across 18 window x group-pair tests";
 const LAMBDA_FIX = "Benjamini-Hochberg FDR across 1 group pairs";
-const row = (metric: string, window: string, correction: string, p: number | null, a = "GelMA", b = "ALMA 1%"): Contrast => ({
+const row = (metric: string, window: string, correction: string, p: number | null, a = "Gel A", b = "Gel B 1%"): Contrast => ({
   metric,
   window,
   a,
@@ -25,16 +25,16 @@ const row = (metric: string, window: string, correction: string, p: number | nul
 });
 const WINDOWS = ["0_100um", "0_200um", "full"];
 const PAIRS = [
-  ["GelMA", "ALMA 0.5%"],
-  ["GelMA", "ALMA 1%"],
-  ["GelMA", "ALMA 1.5%"],
-  ["ALMA 0.5%", "ALMA 1%"],
-  ["ALMA 0.5%", "ALMA 1.5%"],
-  ["ALMA 1%", "ALMA 1.5%"],
+  ["Gel A", "Gel B 0.5%"],
+  ["Gel A", "Gel B 1%"],
+  ["Gel A", "Gel B 1.5%"],
+  ["Gel B 0.5%", "Gel B 1%"],
+  ["Gel B 0.5%", "Gel B 1.5%"],
+  ["Gel B 1%", "Gel B 1.5%"],
 ] as const;
 const tests: Contrast[] = [
   ...WINDOWS.flatMap((w) => PAIRS.map(([a, b]) => row("auc_normalized", w, AUC_FIX, 0.03, a, b))),
-  row("lambda_um", "", LAMBDA_FIX, 0.4, "ALMA 1%", "ALMA 1.5%"),
+  row("lambda_um", "", LAMBDA_FIX, 0.4, "Gel B 1%", "Gel B 1.5%"),
   ...PAIRS.slice(0, 5).map(([a, b]) => row("lambda_um", "", LAMBDA_FIX, null, a, b)),
 ];
 
@@ -51,15 +51,15 @@ describe("a measure's correction family", () => {
 
   it("puts the family's own size in Compare, the figure caption and Plan", () => {
     const lam = familyOf(tests, "lambda_um");
-    const facts = compareFacts(lambda, g("ALMA 1%"), g("ALMA 1.5%"), tests.filter((t) => t.metric === "lambda_um"), lam);
+    const facts = compareFacts(lambda, g("Gel B 1%"), g("Gel B 1.5%"), tests.filter((t) => t.metric === "lambda_um"), lam);
     expect(facts[2]!.label).toBe("p = 0.4 from a single test");
     const auc = familyOf(tests, "auc_normalized_0_100um");
-    const aucFacts = compareFacts(lambda, g("GelMA"), g("ALMA 1%"), tests.slice(0, 6), auc);
-    expect(aucFacts[2]!.label).toBe("p = 0.03 before correcting for the 18 tests corrected with it");
-    const caption = figureCaption(lambda, [g("ALMA 1%"), g("ALMA 1.5%")], tests[18]!, lam);
+    const aucFacts = compareFacts(lambda, g("Gel A"), g("Gel B 1%"), tests.slice(0, 6), auc);
+    expect(aucFacts[2]!.label).toBe("p = 0.03 before the Benjamini–Hochberg correction over the 18 tests of the run that tested it");
+    const caption = figureCaption(lambda, [g("Gel B 1%"), g("Gel B 1.5%")], tests[18]!, lam);
     expect(caption).toContain("(a single test, not corrected)");
     expect(caption).not.toMatch(/19|1 group pairs/);
-    expect(figureCaption(lambda, [g("GelMA"), g("ALMA 1%")], tests[1]!, auc)).toContain("(Benjamini–Hochberg FDR across 18 tests)");
+    expect(figureCaption(lambda, [g("Gel A"), g("Gel B 1%")], tests[1]!, auc)).toContain("(Benjamini–Hochberg FDR across 18 tests)");
     expect(planCorrections(auc, 3)[0]).toMatchObject({ id: "run", label: "As in this run (Benjamini–Hochberg, 18 tests)", alpha: 0.05 / 18 });
     expect(planCorrections(lam, 3).map((o) => o.id)).toEqual(["single", "measures"]);
   });

@@ -58,6 +58,8 @@ describe("a table's column widths", () => {
     await userEvent.keyboard("{Alt>}{ArrowRight}{ArrowRight}{/Alt}");
     const column = [head.closest("th")!, ...screen.getAllByRole("cell").filter((c) => (c as HTMLTableCellElement).cellIndex === 1)];
     for (const cell of column) expect(cell.style.width).toBe("56px");
+    // the new width is said aloud, as a slider says its value (r10 a11y N7)
+    expect(head.closest("th")!.querySelector("[aria-live='polite']")).toHaveTextContent("Width 56 px");
     await userEvent.keyboard("{Alt>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Alt}");
     expect(head.closest("th")!.style.width).toBe("48px"); // never narrower than its heading's first letters
     // arrows alone leave the width (and the page's scrolling) alone
@@ -65,6 +67,7 @@ describe("a table's column widths", () => {
     expect(head.closest("th")!.style.width).toBe("48px");
     await userEvent.keyboard("{Alt>}{Home}{/Alt}");
     expect(head.closest("th")!.style.width).toBe("");
+    expect(head.closest("th")!.querySelector("[aria-live='polite']")).toHaveTextContent("Own width");
   });
 });
 

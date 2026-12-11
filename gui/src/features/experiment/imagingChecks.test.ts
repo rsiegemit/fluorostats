@@ -18,12 +18,55 @@ describe("checks across an experiment's stacks", () => {
     expect(q3.get("/d/A/zeros.tif")).toBe("every voxel holds 0, so there is no signal to measure");
     expect([...unmeasurable(imaging, "quant2d").keys()]).toEqual(["/d/A/zeros.tif"]);
     const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
-    const both = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [stack("f", "/d/A/flat.png"), stack("z", "/d/A/zeros.tif")] }] };
+    const both = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [stack("f", "/d/A/flat.png"), stack("z", "/d/A/zeros.tif"), stack("g", "/d/A/good.oib")] }] };
     expect(unreadableProblems(both, q3, new Set(q3.keys()))[0]!.text).toBe(
       "2 files cannot be measured: flat.png (it is a single 2D image, and this analysis measures z-stacks) and zeros.tif (every voxel holds 0, so there is no signal to measure). Leave them out to run the rest.",
     );
-    const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [{ id: "s", path: "/d/A/zeros.tif", label: null, role: "primary" as const, suggestion: null }] }] };
+    const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [stack("s", "/d/A/zeros.tif"), stack("g", "/d/A/good.oib")] }] };
     expect(unreadableProblems(draft, q3, new Set(q3.keys()))[0]!.text).toBe("zeros.tif cannot be measured: every voxel holds 0, so there is no signal to measure. Leave it out to run the rest.");
+  });
+
+  it("offers to remove a condition nothing in which can be measured, never to leave its every file out", () => {
+    const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
+    const reasons = new Map([
+      ["/d/Flat/a.png", "it is a single 2D image, and this analysis measures z-stacks"],
+      ["/d/Flat/b.png", "it is a single 2D image, and this analysis measures z-stacks"],
+    ]);
+    const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "Flat", color: 0, blanks: [], stacks: [stack("a", "/d/Flat/a.png"), stack("b", "/d/Flat/b.png")] }] };
+    const [p] = unreadableProblems(draft, reasons, new Set(reasons.keys()), "Dye penetration with depth");
+    expect(p!.text).toBe(
+      "Nothing in Flat can be measured by Dye penetration with depth: a.png (it is a single 2D image, and this analysis measures z-stacks) and b.png (it is a single 2D image, and this analysis measures z-stacks). Remove the condition.",
+    );
+    expect(p).toMatchObject({ whole: true, unreadable: true });
+    expect(p!.blankless).toBeUndefined();
+  });
+
+  it("blames the blank, not the samples, when the blank alone leaves their first slices without signal", () => {
+    const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
+    const raw = "near-surface reference is 0 (non-positive or NaN); cannot normalise (check background subtraction / surface orientation)";
+    const reasons = new Map([["/d/Z/sample 1.tif", raw], ["/d/Z/sample 2.tif", raw]]);
+    const withBlank = { folder: "/d", control: null, conditions: [{ id: "c", name: "All zero", color: 0, blanks: ["/d/Z/blank.tif"], stacks: [stack("1", "/d/Z/sample 1.tif"), stack("2", "/d/Z/sample 2.tif")] }] };
+    const [p] = unreadableProblems(withBlank, reasons, new Set(reasons.keys()));
+    expect(p!.text).toBe("The first slices of 2 files (sample 1.tif and sample 2.tif) hold no signal after the blank is subtracted, so their profiles cannot be normalised. Remove the blank to measure them without it.");
+    expect(p).toMatchObject({ blankless: true });
+    expect(p!.whole).toBeUndefined();
+    // without a blank the engine's words are still translated, and nothing is left: remove the condition
+    const noBlank = { ...withBlank, conditions: [{ ...withBlank.conditions[0]!, blanks: [] }] };
+    const [q] = unreadableProblems(noBlank, reasons, new Set(reasons.keys()));
+    expect(q!.text).toBe(
+      "Nothing in All zero can be measured: sample 1.tif (its first slices hold no signal, so its profile cannot be normalised) and sample 2.tif (its first slices hold no signal, so its profile cannot be normalised). Remove the condition.",
+    );
+    expect(q!.text).not.toMatch(/near-surface/);
+  });
+
+  it("blames an unusable blank, not its stacks, and names it", () => {
+    const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
+    const why = "blank blank.tif: no slice has a mean > 0 (it is empty or all zero), so there is no background to subtract";
+    const reasons = new Map([["/d/Z/s1.tif", why], ["/d/Z/s2.tif", why]]);
+    const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "Z", color: 0, blanks: ["/d/Z/blank.tif"], stacks: [stack("1", "/d/Z/s1.tif"), stack("2", "/d/Z/s2.tif")] }] };
+    const [p] = unreadableProblems(draft, reasons, new Set(reasons.keys()));
+    expect(p!.text).toBe("2 files (s1.tif and s2.tif) cannot be measured with the blank blank.tif: no slice has a mean > 0 (it is empty or all zero), so there is no background to subtract. Remove the blank to measure them without it.");
+    expect(p).toMatchObject({ blankless: true });
   });
 
   it("says when stacks were imaged at several pixel sizes or with other channels, and nothing when they agree", () => {
@@ -36,8 +79,18 @@ describe("checks across an experiment's stacks", () => {
     ]);
     expect(imagingNotes(mixed)).toEqual([
       "The stacks were imaged at 3 pixel sizes: 0.828 µm (2 stacks), 0.935 µm (1 stack: x.oib) and 3.98 µm (1 stack: Bottom1.oib). Fractions compare across them; lengths, counts and areas per field depend on the field imaged.",
+      "The stacks were imaged at 2 z-steps: 4.8 µm (3 stacks) and 5 µm (1 stack: x.oib). Fractions compare across them; structures along z are resolved more coarsely at the larger steps.",
       "The stacks carry different channels: Alexa Fluor 488 / PI in 4 stacks and FITC / PI in x.oib. Check that the measured channel is the same dye in every one.",
     ]);
+    // an analysis of depth reads along z only; each channel set names the conditions holding it
+    const conditions = new Map([...mixed.keys()].map((p) => [p, p.split("/")[2]!] as const));
+    expect(imagingNotes(mixed, mixed.size, "depth", conditions)).toEqual([
+      "The stacks were imaged at 3 pixel sizes: 0.828 µm (2 stacks), 0.935 µm (1 stack: x.oib) and 3.98 µm (1 stack: Bottom1.oib). The AUC and λ are measured along z and do not depend on it.",
+      "The stacks were imaged at 2 z-steps: 4.8 µm (3 stacks) and 5 µm (1 stack: x.oib). Depth is read in µm, so the profiles compare; the larger steps resolve depth more coarsely.",
+      "The stacks carry different channels: Alexa Fluor 488 / PI in 4 stacks (A and B) and FITC / PI in x.oib (B). Check that the measured channel is the same dye in every one.",
+    ]);
+    // a single plane has no z-step to differ by
+    expect(imagingNotes(new Map([["/p", im({ shape: [2, 1, 8, 8], voxel_um: [1, 0.828, 0.828] })], ["/q", im()]]))).toEqual([]);
     expect(imagingNotes(new Map([["/a", im()], ["/b", im()]]))).toEqual([]);
     // no channel names: told apart by their count, never matched by a missing name; uncalibrated sizes are not compared
     const unnamed = new Map([

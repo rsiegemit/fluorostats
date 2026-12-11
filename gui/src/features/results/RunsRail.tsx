@@ -129,7 +129,7 @@ function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: b
           setMenu(true);
         }}
         onKeyDown={(ev) => {
-          // the menu key or Shift+F10: WebKit fires no contextmenu event for them
+          // the menu key or Shift+F10: every engine, not only those that turn them into a contextmenu (r10 a11y N6)
           if (!opensMenu(ev)) return;
           ev.preventDefault();
           setMenu(true);

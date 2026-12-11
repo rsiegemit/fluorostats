@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { dropIndex } from "./useConditionDrag";
-import { forgetKeptExperiment, tuneHolds, useExperimentSetup } from "./useExperimentSetup";
+import { forgetKeptExperiment, tuneHolds, tuneShown, useExperimentSetup } from "./useExperimentSetup";
+import { tuneContext } from "./RunPanel";
 import { useApp } from "@/app/store";
 
 afterEach(forgetKeptExperiment);
@@ -10,18 +11,40 @@ describe("the experiment being set up", () => {
   it("is kept while another workspace is shown, and back when Experiment returns", () => {
     const first = renderHook(() => useExperimentSetup());
     act(() => {
-      first.result.current.dispatch({ type: "addCondition", name: "GelMA" });
-      first.result.current.setTitleEdit("Dextran in GelMA");
+      first.result.current.dispatch({ type: "addCondition", name: "Gelatin" });
+      first.result.current.setTitleEdit("Dextran in Gelatin");
       first.result.current.setAnalysisId("depth");
       first.result.current.setStarted(true);
     });
     first.unmount();
 
     const again = renderHook(() => useExperimentSetup());
-    expect(again.result.current.draft.conditions.map((c) => c.name)).toEqual(["GelMA"]);
-    expect(again.result.current.titleEdit).toBe("Dextran in GelMA");
+    expect(again.result.current.draft.conditions.map((c) => c.name)).toEqual(["Gelatin"]);
+    expect(again.result.current.titleEdit).toBe("Dextran in Gelatin");
     expect(again.result.current.analysisId).toBe("depth");
     expect(again.result.current.started).toBe(true);
+  });
+
+  it("continues a saved draft in the analysis and settings it was saved with, not the one shown", () => {
+    const { result } = renderHook(() => useExperimentSetup());
+    act(() => {
+      result.current.setAnalysisId("quant3d");
+      result.current.setOverrides(() => ({ quant3d: { channel: 0 } }));
+    });
+    const draft = { conditions: [{ id: "c1", name: "A", color: 0, blanks: [], stacks: [{ id: "s1", path: "/d/A/a1.tif", label: null, role: "primary" as const, suggestion: null }] }], folder: "/d", control: null };
+    const back = { draft, started: false, analysisId: "viability" as const, overrides: { viability: { live_channel: 1, dead_channel: 0 } }, titleEdit: null, extras: {}, inputDir: null, tunedOn: null, tuneSeen: null, tuned: null, notes: [] };
+    act(() => result.current.restore(back));
+    expect(result.current.analysisId).toBe("viability");
+    expect(result.current.overrides.viability).toEqual({ live_channel: 1, dead_channel: 0 });
+    expect(result.current.started).toBe(true);
+    // a draft saved before it had an analysis continues in the one shown, with its settings
+    act(() => {
+      result.current.setAnalysisId("quant3d");
+      result.current.setOverrides(() => ({ quant3d: { channel: 0 } }));
+    });
+    act(() => result.current.restore({ ...back, analysisId: null, overrides: {} }));
+    expect(result.current.analysisId).toBe("quant3d");
+    expect(result.current.overrides.quant3d).toEqual({ channel: 0 });
   });
 
   it("starts empty once forgotten (as after a reload)", () => {
@@ -86,6 +109,22 @@ describe("whether settings are still a tune", () => {
     expect(tuneHolds({ enrich: 1.6 }, { enrich: 1.5 })).toBe(false);
     expect(tuneHolds({ enrich: 1.5, n_sigma: 3 }, { enrich: 1.5 })).toBe(false);
     expect(tuneHolds({ enrich: 1.5 }, null)).toBe(false);
+  });
+});
+
+describe("the line naming Explore's tune", () => {
+  it("names it for the analysis tuned alone, and not once its settings are reset", () => {
+    expect(tuneShown("/d/a.tif", "depth", "depth", { channel: 1 })).toBe("/d/a.tif");
+    expect(tuneShown("/d/a.tif", "depth", "viability", { live_channel: 0 })).toBeNull();
+    expect(tuneShown("/d/a.tif", "depth", "depth", {})).toBeNull();
+    expect(tuneShown(null, "depth", "depth", { channel: 1 })).toBeNull();
+    // kept before the tune's analysis was recorded: as before
+    expect(tuneShown("/d/a.tif", undefined, "quant3d", { channel: 1 })).toBe("/d/a.tif");
+  });
+
+  it("says an analysis of depth fits its ranges once stacks are added", () => {
+    expect(tuneContext("/d/sample 1.tif", true, true)).toBe("As tuned on sample 1.tif in Explore; the depth ranges are fitted to the stacks once they are added.");
+    expect(tuneContext("/d/sample 1.tif", false, false)).toBe("Tuned on sample 1.tif in Explore, then changed here");
   });
 });
 

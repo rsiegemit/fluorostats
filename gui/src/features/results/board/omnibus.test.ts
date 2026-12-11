@@ -41,6 +41,9 @@ describe("the omnibus test beside the pairwise tests", () => {
     const groups = [g("Cond 1", [10, 12]), g("Cond 2", [20, 22]), g("Cond 6", [], { nPrimary: 3, censoredAbove: 3 })];
     expect(omnibusRefusal(groups)).toBe("Kruskal–Wallis not tested: the values of Cond 6 lie beyond the depths sampled (censored), so they cannot be ranked.");
     expect(omnibusText(undefined, groups)).toBe("Kruskal–Wallis not tested: the values of Cond 6 lie beyond the depths sampled (censored), so they cannot be ranked.");
+    // a condition with only some samples beyond is said by its count, never as a whole (r10 correctness L1)
+    const some = [g("Cond 1", [10, 12]), g("Cond 5", [88], { nPrimary: 3, censoredAbove: 2 }), g("Cond 6", [], { nPrimary: 3, censoredAbove: 3 })];
+    expect(omnibusRefusal(some)).toBe("Kruskal–Wallis not tested: the values of 2 of 3 Cond 5 samples and Cond 6 lie beyond the depths sampled (censored), so they cannot be ranked.");
   });
 
   it("is not run when each condition has one sample (r9 OOD P5)", () => {

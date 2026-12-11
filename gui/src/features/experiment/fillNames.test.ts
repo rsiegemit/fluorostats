@@ -1,5 +1,7 @@
 // Filling from folders named in many ways, beyond any one lab's naming.
 import { describe, expect, it } from "vitest";
+import { differentSamples, eachSampleACondition } from "./fill";
+import { makeStack as stackAt, type Draft as SampleDraft } from "./model";
 import type { Entry, Listing } from "@/api/types";
 import { conditionsFromFolders, splitsByName } from "./fill";
 
@@ -90,5 +92,36 @@ describe("blanks in a fill", () => {
       ["controlled", []],
       ["uncontrolled", []],
     ]);
+  });
+});
+
+describe("one condition of different samples", () => {
+  const lone = (paths: string[], more: Partial<SampleDraft> = {}): SampleDraft => ({ folder: "/d", control: null, conditions: [{ id: "c1", name: "d", color: 0, blanks: ["/d/blank.tif"], stacks: paths.map((p) => stackAt(p)) }], ...more });
+
+  it("finds stacks named apart pooled in one condition, never replicates of one", () => {
+    expect(differentSamples(lone(["/d/a1.tif", "/d/b7.tif", "/d/Zelle ü.tif"]))).toEqual([
+      ["/d/a1.tif", "a"],
+      ["/d/b7.tif", "b"],
+      ["/d/Zelle ü.tif", "Zelle ü"],
+    ]);
+    expect(differentSamples(lone(["/d/d1 (1).tif", "/d/d1 (2).tif", "/d/d1 (3).tif"]))).toBeNull();
+    expect(differentSamples(lone(["/d/1.tif", "/d/2.tif", "/d/3.tif"]))).toBeNull();
+    expect(differentSamples(lone(["/d/WT_rep1.tif", "/d/WT_rep2.tif"]))).toBeNull();
+    expect(differentSamples(lone(["/d/only.tif"]))).toBeNull();
+    // two conditions are already compared
+    const two = lone(["/d/a.tif", "/d/b.tif"]);
+    expect(differentSamples({ ...two, conditions: [...two.conditions, { ...two.conditions[0]!, id: "c2", name: "e" }] })).toBeNull();
+  });
+
+  it("makes each a condition of its own in one step, with the blanks it had", () => {
+    const split = eachSampleACondition(lone(["/d/a1.tif", "/d/b7.tif", "/d/c3.tif"]));
+    expect(split.conditions.map((c) => [c.name, c.stacks.map((st) => st.path), c.blanks])).toEqual([
+      ["a", ["/d/a1.tif"], ["/d/blank.tif"]],
+      ["b", ["/d/b7.tif"], ["/d/blank.tif"]],
+      ["c", ["/d/c3.tif"], ["/d/blank.tif"]],
+    ]);
+    expect(new Set(split.conditions.map((c) => c.color)).size).toBe(3);
+    const same = lone(["/d/x (1).tif", "/d/x (2).tif"]);
+    expect(eachSampleACondition(same)).toBe(same);
   });
 });

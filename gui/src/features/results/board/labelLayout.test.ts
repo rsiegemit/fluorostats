@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { countCaption, ellipsis, nameLayout, shortNames } from "./labelLayout";
 import { startWidth, widerFigure } from "./figure";
 
-const NINE = ["GelMA 1D", "GelMA 7D", "GelMA 14D", "Hybrid 1D", "Hybrid 7D", "Hybrid 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v GelMA at 37 °C on µ-slide"];
+const NINE = ["Basic 1D", "Basic 7D", "Basic 14D", "Mixgel 1D", "Mixgel 7D", "Mixgel 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v Basic at 37 °C on µ-slide"];
 
 describe("condition names under their columns", () => {
   it("cut two long names that share their start so they still read apart (OOD very_long)", () => {
@@ -13,13 +13,13 @@ describe("condition names under their columns", () => {
     expect(ellipsis("short", 30)).toBe("short");
   });
   it("drop the start every name shares before cutting, so long sibling names never cut to the same text (11+ conditions)", () => {
-    const names = ["GelMA", "Hybrid", "GelMA 14D immuno middle", "Hybrid 14D immuno middle"].map((n) => `_immuno_14D › ${n}`);
+    const names = ["Basic", "Mixgel", "Basic 14D immuno middle", "Mixgel 14D immuno middle"].map((n) => `_immuno_14D › ${n}`);
     const short = shortNames(names, 18);
     expect(new Set(short).size).toBe(names.length);
-    expect(short[0]).toBe("GelMA");
+    expect(short[0]).toBe("Basic");
     for (const s of short) expect(s.length).toBeLessThanOrEqual(18);
-    expect(short[2]).toMatch(/^GelMA/);
-    expect(short[3]).toMatch(/^Hybrid/);
+    expect(short[2]).toMatch(/^Basic/);
+    expect(short[3]).toMatch(/^Mixgel/);
     // names that fit are drawn whole, their shared start kept
     expect(shortNames(["Day 1", "Day 5"], 18)).toEqual(["Day 1", "Day 5"]);
     // right-to-left and other scripts are cut the same way
@@ -33,12 +33,12 @@ describe("condition names under their columns", () => {
     expect(new Set(l.lines.map((x) => x[0])).size).toBe(30);
   });
   it("stay on one line when every name fits", () => {
-    expect(nameLayout(["GelMA", "Hybrid"], 200, 12)).toEqual({ mode: "flat", lines: [["GelMA"], ["Hybrid"]], cut: false, depth: 0 });
+    expect(nameLayout(["Basic", "Mixgel"], 200, 12)).toEqual({ mode: "flat", lines: [["Basic"], ["Mixgel"]], cut: false, depth: 0 });
   });
   it("wrap to two lines between words when a column is narrow, and never overlap the next", () => {
-    const l = nameLayout(["GelMA 14D middle", "Hybrid 7D"], 80, 12);
+    const l = nameLayout(["Basic 14D middle", "Mixgel 7D"], 80, 12);
     expect(l.mode).toBe("wrap");
-    expect(l.lines[0]).toEqual(["GelMA 14D", "middle"]);
+    expect(l.lines[0]).toEqual(["Basic 14D", "middle"]);
     expect(l.depth).toBe(1);
     for (const line of l.lines.flat()) expect(line.length * 0.58 * 12).toBeLessThanOrEqual(80);
   });
@@ -58,8 +58,8 @@ describe("condition names under their columns", () => {
     const g = (n: number, nPrimary = n, nAux = 0, short = 0) => ({ n, nPrimary, nAux, short });
     expect(countCaption([g(2), g(2), g(2)])).toBe("2 samples in each condition");
     expect(countCaption([g(1)])).toBe("1 sample in each condition");
-    expect(countCaption([g(1, 4), g(3), g(2, 2, 1)])).toBe("1 to 3 samples per condition, 3 no value, +1 extra");
-    expect(countCaption([g(2, 3), g(2, 2, 0, 2)], "no accepted fit")).toBe("2 samples in each condition, 1 no accepted fit, 2 extra stop short");
+    expect(countCaption([g(1, 4), g(3), g(2, 2, 1)])).toBe("1–3 samples per condition · 3 no value · +1 extra");
+    expect(countCaption([g(2, 3), g(2, 2, 0, 2)], "no accepted fit")).toBe("2 samples in each condition · 1 no accepted fit · 2 extra stop short");
   });
 });
 
@@ -80,7 +80,7 @@ describe("the counts line of a chart with censored values", () => {
   it("counts values beyond the stack apart from rejected fits (r8 timecourse H1)", () => {
     const g = (n: number, nPrimary: number, censoredAbove = 0) => ({ n, nPrimary, nAux: 0, censoredAbove });
     expect(countCaption([g(4, 7, 0), g(6, 6), g(0, 6, 6), g(0, 7, 7)], "no accepted fit")).toBe(
-      "0 to 6 samples per condition, 13 beyond the stack, 3 no accepted fit",
+      "0–6 samples per condition · 13 beyond the stack · 3 no accepted fit",
     );
   });
 });

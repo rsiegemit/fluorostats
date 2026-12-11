@@ -27,11 +27,11 @@ import { TEST_CATALOG } from "@/test/catalog";
 const perStack: Table = {
   columns: ["group", "stack", "role", "density_per_mm3"],
   rows: [
-    ["GelMA", "GelMA 1", "primary", 10],
-    ["GelMA", "GelMA 2", "primary", 20],
-    ["GelMA", "GelMA 3", "primary", null],
-    ["ALMA", "ALMA 1", "primary", 30],
-    ["ALMA", "ALMA 1b", "aux", 99],
+    ["Basic", "Basic 1", "primary", 10],
+    ["Basic", "Basic 2", "primary", 20],
+    ["Basic", "Basic 3", "primary", null],
+    ["Agar", "Agar 1", "primary", 30],
+    ["Agar", "Agar 1b", "aux", 99],
   ],
   truncated: false,
 };
@@ -115,10 +115,10 @@ describe("stripGroups", () => {
   const spec = summarySpec("domains", TEST_CATALOG)!;
 
   it("groups samples by condition, in manifest order when given", () => {
-    const groups = stripGroups(perStack, spec, "density_per_mm3", ["ALMA", "GelMA"]);
+    const groups = stripGroups(perStack, spec, "density_per_mm3", ["Agar", "Basic"]);
     expect(groups.map((g) => [g.name, g.series])).toEqual([
-      ["ALMA", 0],
-      ["GelMA", 1],
+      ["Agar", 0],
+      ["Basic", 1],
     ]);
   });
 
@@ -126,7 +126,7 @@ describe("stripGroups", () => {
     const [gelma, alma] = stripGroups(perStack, spec, "density_per_mm3");
     expect(gelma).toMatchObject({ n: 2, nPrimary: 3, missing: 1, nAux: 0, mean: 15 });
     expect(alma).toMatchObject({ n: 1, nPrimary: 1, nAux: 1, mean: 30 });
-    expect(alma!.points.find((p) => p.aux)?.label).toBe("ALMA 1b");
+    expect(alma!.points.find((p) => p.aux)?.label).toBe("Agar 1b");
     expect(smallestN([gelma!, alma!])).toBe(1);
   });
 
@@ -142,11 +142,11 @@ describe("stripGroups", () => {
     const auc: Table = {
       columns: ["group", "stack", "role", "lambda_um", "lambda_fit_ok"],
       rows: [
-        ["ALMA 0.5%", "d1", "primary", 124, 1],
-        ["ALMA 0.5%", "d2", "primary", 190, 0],
-        ["ALMA 0.5%", "d3", "primary", null, 0],
-        ["GelMA", "g1", "primary", 130, 1],
-        ["GelMA", "g2", "primary", 144, 1],
+        ["Agar 0.5%", "d1", "primary", 124, 1],
+        ["Agar 0.5%", "d2", "primary", 190, 0],
+        ["Agar 0.5%", "d3", "primary", null, 0],
+        ["Basic", "g1", "primary", 130, 1],
+        ["Basic", "g2", "primary", 144, 1],
       ],
       truncated: false,
     };
@@ -228,10 +228,10 @@ describe("depth profiles", () => {
   const summary: Table = {
     columns: ["group", "n_primary_stacks", "depth_um", "normalized_mean", "normalized_sem"],
     rows: [
-      ["GelMA", 3, 4.8, 0.9, 0.01],
-      ["GelMA", 3, 0, 1, 0.001],
-      ["ALMA", 3, 0, 1, null],
-      ["ALMA", 3, 4.8, null, null],
+      ["Basic", 3, 4.8, 0.9, 0.01],
+      ["Basic", 3, 0, 1, 0.001],
+      ["Agar", 3, 0, 1, null],
+      ["Agar", 3, 4.8, null, null],
     ],
     truncated: false,
   };
@@ -239,8 +239,8 @@ describe("depth profiles", () => {
   it("reshapes the group summary into sorted series", () => {
     const series = profileSeries(summary, "normalized");
     expect(series.map((s) => [s.name, s.n, s.points.length])).toEqual([
-      ["GelMA", 3, 2],
-      ["ALMA", 3, 1],
+      ["Basic", 3, 2],
+      ["Agar", 3, 1],
     ]);
     expect(series[0]!.points.map((p) => p.depth)).toEqual([0, 4.8]);
     expect(series[1]!.points[0]!.sem).toBeNull();
@@ -279,8 +279,8 @@ describe("contrasts", () => {
   const table: Table = {
     columns: ["metric", "window", "group_a", "group_b", "n_a", "n_b", "U", "p", "q", "cliffs_delta", "test", "correction", "reason", "n_partial"],
     rows: [
-      ["auc_normalized", "0_100um", "GelMA", "ALMA", 3, 3, 2, 0.4, 0.4, -0.5556, "Mann-Whitney U, two-sided", "BH", null, 0],
-      ["median_enrichment", null, "GelMA", "ALMA", 1, 3, null, null, null, null, "Mann-Whitney U, two-sided", "BH", "n<2", 0],
+      ["auc_normalized", "0_100um", "Basic", "Agar", 3, 3, 2, 0.4, 0.4, -0.5556, "Mann-Whitney U, two-sided", "BH", null, 0],
+      ["median_enrichment", null, "Basic", "Agar", 1, 3, null, null, null, null, "Mann-Whitney U, two-sided", "BH", "n<2", 0],
     ],
     truncated: false,
   };
@@ -315,16 +315,16 @@ describe("contrasts", () => {
 
   it("reads each test treated against control: the control, else the earlier condition, second", () => {
     const [auc, untested] = parseContrasts(table);
-    // GelMA is the control: the pair reads ALMA against GelMA, δ and the sample sizes swapped with it
-    const [flipped] = orientContrasts([auc!], ["GelMA", "ALMA"], "GelMA");
-    expect(flipped).toMatchObject({ a: "ALMA", b: "GelMA", nA: 3, nB: 3, delta: 0.5556, u: 2 });
+    // Basic is the control: the pair reads Agar against Basic, δ and the sample sizes swapped with it
+    const [flipped] = orientContrasts([auc!], ["Basic", "Agar"], "Basic");
+    expect(flipped).toMatchObject({ a: "Agar", b: "Basic", nA: 3, nB: 3, delta: 0.5556, u: 2 });
     // without a control, the later condition of the run's order comes first
-    expect(orientContrasts([auc!], ["ALMA", "GelMA"])[0]).toMatchObject({ a: "GelMA", b: "ALMA", delta: -0.5556 });
+    expect(orientContrasts([auc!], ["Agar", "Basic"])[0]).toMatchObject({ a: "Basic", b: "Agar", delta: -0.5556 });
     // conditions the order does not name fall back to natural order (day 5 after day 1); an untested δ stays null
     const days = { ...untested!, a: "day 1", b: "day 5", nA: 6, nB: 6, delta: -1, u: 0 };
     expect(orientContrasts([days])[0]).toMatchObject({ a: "day 5", b: "day 1", delta: 1, u: 0 });
     expect(orientContrasts([{ ...days, u: 36 }])[0]!.u).toBe(0);
-    expect(orientContrasts([untested!])[0]).toMatchObject({ a: "GelMA", b: "ALMA", delta: null });
+    expect(orientContrasts([untested!])[0]).toMatchObject({ a: "Basic", b: "Agar", delta: null });
   });
 });
 
@@ -348,11 +348,11 @@ describe("failures", () => {
   });
 
   it("puts Cliff's δ in words naming the condition that tends higher", () => {
-    expect(deltaWords(-0.5556, "GelMA", "ALMA")).toBe("ALMA tends higher (large)");
-    expect(deltaWords(0.4, "GelMA", "ALMA")).toBe("GelMA tends higher (medium)");
-    expect(deltaWords(0.2, "GelMA", "ALMA")).toBe("GelMA tends higher (small)");
-    expect(deltaWords(0.1, "GelMA", "ALMA")).toBe("no clear tendency");
-    expect(deltaWords(null, "GelMA", "ALMA")).toBe("not computed");
+    expect(deltaWords(-0.5556, "Basic", "Agar")).toBe("Agar tends higher (large)");
+    expect(deltaWords(0.4, "Basic", "Agar")).toBe("Basic tends higher (medium)");
+    expect(deltaWords(0.2, "Basic", "Agar")).toBe("Basic tends higher (small)");
+    expect(deltaWords(0.1, "Basic", "Agar")).toBe("no clear tendency");
+    expect(deltaWords(null, "Basic", "Agar")).toBe("not computed");
   });
 
   it("knows the smallest p an exact Mann-Whitney test can reach", () => {

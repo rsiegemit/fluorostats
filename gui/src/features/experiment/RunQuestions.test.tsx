@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { RunPanel } from "./RunPanel";
+import { LabelsQuestion } from "./RunQuestions";
 import type { Experiment } from "./useExperiment";
 import { unblanked } from "./useRunQuestions";
 import { groupedNotes, informativeNames, oddChannels, positionNote } from "./useChannelCheck";
@@ -101,7 +102,7 @@ describe("Run's question about a condition without a blank", () => {
     const ex = experiment({ draft, blanksUsed: true, manifestKind: "depth", sheetKind: "depth", kind: "depth" });
     render(<RunPanel ex={ex} onJump={onJump} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
-    expect(screen.getByText(/12 h has no blank, while the other conditions have one/)).toBeInTheDocument();
+    expect(screen.getByText(/“12 h” has no blank, while the other conditions have one/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose a blank for 12 h" })).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Choose a blank for 12 h" }));
     expect(onJump).toHaveBeenCalledWith("12 h");
@@ -151,8 +152,20 @@ describe("stacks whose channel names show no live or dead dye", () => {
   it("say one line per distinct note, the stacks named by condition, three at most and the rest counted", () => {
     const note = "no channel name shows a dead dye (channels: Alexa Fluor 488); taken by position, so it may be the wrong stain";
     const odd = (condition: string, label: string, n = note) => ({ stackId: `${condition}/${label}`, label, sentence: `${label}: ${n}.`, condition, note: n, channels: [] });
-    const many = [odd("GelMA", "dextran 1"), odd("ALMA 1%", "dextran 1"), odd("ALMA 1%", "dextran 2"), odd("ALMA 2%", "dextran 1"), odd("Day 5", "Day 5 (1)", "other")];
-    expect(groupedNotes(many)).toEqual([`4 stacks (GelMA dextran 1, ALMA 1% dextran 1, ALMA 1% dextran 2 and 1 more): ${note}.`, "Day 5 (1): other."]);
-    expect(groupedNotes(many.slice(0, 2))).toEqual([`2 stacks (GelMA dextran 1, ALMA 1% dextran 1): ${note}.`]);
+    const many = [odd("Gelatin", "dextran 1"), odd("Alginate 1%", "dextran 1"), odd("Alginate 1%", "dextran 2"), odd("Alginate 2%", "dextran 1"), odd("Day 5", "Day 5 (1)", "other")];
+    expect(groupedNotes(many)).toEqual([`4 stacks (Gelatin dextran 1, Alginate 1% dextran 1, Alginate 1% dextran 2 and 1 more): ${note}.`, "Day 5 (1): other."]);
+    expect(groupedNotes(many.slice(0, 2))).toEqual([`2 stacks (Gelatin dextran 1, Alginate 1% dextran 1): ${note}.`]);
+  });
+});
+
+describe("Run's question about label images", () => {
+  it("lists them by condition when they are in several", () => {
+    const conditionOf = new Map([
+      ["/d/A/a_mask.tif", "Gel A"],
+      ["/d/A/b_mask.tif", "Gel A"],
+      ["/d/B/c_mask.tif", "Gel B 1 %"],
+    ]);
+    render(<LabelsQuestion files={[...conditionOf.keys()]} conditionOf={conditionOf} onLeaveOut={() => {}} onMeasure={() => {}} />);
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Gel A: a_mask.tif and b_mask.tif", "Gel B 1 %: c_mask.tif"]);
   });
 });
