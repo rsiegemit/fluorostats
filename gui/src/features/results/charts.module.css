@@ -94,6 +94,11 @@
   stroke-width: 2;
   paint-order: stroke;
 }
+/* a value of one sample: a ring in its condition's colour over the paper */
+.hollowMark {
+  fill: var(--paper);
+  stroke-width: 1.5;
+}
 .endLabel {
   fill: var(--ink-2);
   font-size: var(--text-xs);

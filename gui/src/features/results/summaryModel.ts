@@ -269,7 +269,8 @@ export interface ProfileSeries {
   name: string;
   series: number;
   n: number;
-  points: { depth: number; mean: number; sem: number | null }[];
+  /** Each point's mean ± SEM; `n` the samples behind it, when it can differ from point to point (a sweep's values). */
+  points: { depth: number; mean: number; sem: number | null; n?: number }[];
   /** SVG stroke-dasharray: a second cue beside colour (condition of a stack's curve, or compartment). */
   dash?: string;
 }
