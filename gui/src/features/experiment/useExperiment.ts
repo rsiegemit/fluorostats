@@ -110,9 +110,10 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     settingProblems: [...settingProblems(choice.params, settings), liveDead.setting, kind === "depth" ? windowInReference(settings.auc_windows_um, imaging, samples) : null].filter((x): x is string => !!x),
     firstPlanes: analysis?.id === "quant2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
-  // each stack's metadata is asked for once the server has read it for its thumbnail: never one it cannot read
+  // the channel check, of every stack known to be readable
   const explicit = Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel);
-  const { notes: stackNotes, odd: oddChannels } = useChannelCheck(onlyRead(draft, readable), manifestKind, explicit, analyses.find((a) => a.input === "folder")?.title ?? null);
+  // from the stacks' headers (seconds), and Run waits for it: a stack it would refuse is asked about first, never measured unasked
+  const { notes: stackNotes, odd: oddChannels, pending: channelsPending } = useChannelCheck(onlyRead(draft, known), manifestKind, explicit, analyses.find((a) => a.input === "folder")?.title ?? null);
   const channelNotes = useMemo(() => [...stackNotes, ...imagingSaid], [stackNotes, imagingSaid]); // and other pixel sizes or channels
   // a stack too large for this computer at these settings: Run says so, and how to fit it
   const memoryNote = useMemoryNote(analysis, meta.data?.path ?? null, settings);
@@ -130,7 +131,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
-    checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || stackProgress.done < stackProgress.total,
+    checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || channelsPending || stackProgress.done < stackProgress.total,
     stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),

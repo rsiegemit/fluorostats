@@ -20,7 +20,7 @@ import { useFocusRunWhenReady } from "./useFocusRunWhenReady";
 import { DuplicatesQuestion, setAside } from "./Duplicates";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
-import { groupedNotes, type OddChannels } from "./useChannelCheck";
+import { groupedNotes, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
@@ -288,9 +288,6 @@ export function notedStacks(odd: readonly OddChannels[], line: string): OddChann
 }
 
 /** One channel sentence; the stacks it names can be left out right here (Undo and Put back stay on the sheet). */
-/** Why a stack the channel note named was left out, for the run's record. */
-const NO_DYE_WHY = "no live or dead dye in its channel names";
-
 function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddChannels[]; onLeaveOut: (ids: string[]) => void }) {
   return (
     <Notice>

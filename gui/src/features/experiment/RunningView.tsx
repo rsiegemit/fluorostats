@@ -10,7 +10,7 @@ import { announced, partialRun, readableLog, runTitle, type PartialRun, type Sta
 import { useCopy } from "@/lib/useCopy";
 import type { PlannedStack } from "./runPlan";
 import { Thumb } from "./Thumb";
-import { runErrorWords } from "./runErrors";
+import { failureWords, runErrorWords } from "./runErrors";
 import type { RunningJob } from "./useRunningJob";
 import ws from "./ExperimentWorkspace.module.css";
 import s from "./Running.module.css";
@@ -142,7 +142,7 @@ function FailureNotes({ job, partial }: { job: Job; partial: PartialRun | null }
         <Notice tone="warn" title={`${partial.failed === 1 ? "This file" : "These files"} could not be measured`}>
           <ul className={ws.failedFiles}>
             {partial.files.map((f) => (
-              <li key={f}>{f}</li>
+              <li key={f}>{failureWords(f)}</li>
             ))}
           </ul>
           Fix or remove {them} and run again to include {them}.

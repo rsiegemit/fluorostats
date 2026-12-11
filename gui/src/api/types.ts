@@ -98,6 +98,10 @@ export interface StackHeader {
   state: "read" | "unreadable" | "unknown";
   reason: string;
   imaging: Imaging | null;
+  /** Its channels as the app names them ("Channel 1" for an unnamed one), and why a Live/Dead run could not tell
+      their live and dead channels (`viability.channel_note`; "" when it can): read from the header alone. */
+  channel_labels?: string[];
+  live_dead_note?: string;
 }
 
 export interface Histogram {
