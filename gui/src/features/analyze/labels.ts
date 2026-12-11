@@ -298,7 +298,7 @@ function peakCautions(summary: Record<string, Scalar>): Record<string, string> {
 }
 
 /** A preview's measurements the metric dictionary names, in the order the run writes them (records and text left out);
-    a Live/Dead stack's bright-peak counts carry a caution where peaks are counting noise (huvec I-f). */
+    a Live/Dead stack's bright-peak counts carry a caution where peaks are counting noise. */
 export function measuredRows(summary: Record<string, Scalar>, analysis: AnalysisId): StatRow[] {
   const cautions = analysis === "viability" ? peakCautions(summary) : {};
   return Object.entries(summary)
