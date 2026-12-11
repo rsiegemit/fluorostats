@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CONDITION_COLOURS, CONTROL_SERIES, SERIES, SERIES_NAMES, conditionSeries, cssVar, figureHexOf, figureSeriesHex, hexToRgb, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
+import { CONDITION_COLOURS, CONTROL_SERIES, MANY_SERIES, SERIES, SERIES_NAMES, conditionSeries, cssVar, figureHexOf, figureSeriesHex, hexToRgb, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
 
 const SLOTS = ["1", "2", "3", "4", "5", "6", "ctrl", "7", "8", "9", "10", "11", "12"];
 
@@ -34,23 +34,34 @@ describe("colors", () => {
     expect(conditionSeries(["A", "GelMA", "B"], "GelMA")).toEqual([0, CONTROL_SERIES, 1]);
     expect(conditionSeries(["A", "B"], "missing")).toEqual([0, 1]);
   });
-  it("gives the grey only to the control: a seventh condition takes a colour of its own, and none repeats before the thirteenth", () => {
+  it("gives the grey only to the control: a seventh condition takes a colour of its own, and none repeats up to the twelfth", () => {
     // Regression (H1): condition 7 was drawn in the control's grey, 8 and 9 in the sky blue and green again.
-    const names = Array.from({ length: 14 }, (_, i) => `C${i + 1}`);
+    const names = Array.from({ length: 12 }, (_, i) => `C${i + 1}`);
     const series = conditionSeries(names);
     expect(series).not.toContain(CONTROL_SERIES);
-    const colours = series.map(seriesVar);
-    expect(new Set(colours.slice(0, CONDITION_COLOURS)).size).toBe(12);
-    expect(series.map(seriesShape)).toEqual([...Array(12).fill("circle"), "square", "square"]);
-    // a thirteenth condition shares the first one's colour, never its shape
-    expect(colours[12]).toBe(colours[0]);
-    expect(seriesName(series[12]!)).toBe("Sky blue, square");
+    expect(new Set(series.map(seriesVar)).size).toBe(CONDITION_COLOURS);
+    expect(series.map(seriesShape)).toEqual(Array(12).fill("circle"));
     expect(seriesName(series[6]!)).toBe("Coral");
     expect(seriesShape(CONTROL_SERIES)).toBe("circle");
     // with a control, the twelve others still have twelve colours
-    const withControl = conditionSeries(names.slice(0, 13), "C1");
+    const withControl = conditionSeries([...names, "C13"], "C1");
     expect(withControl[0]).toBe(CONTROL_SERIES);
     expect(new Set(withControl.slice(1).map(seriesVar)).size).toBe(12);
+  });
+  it("past twelve conditions draws every one but the control in one colour and one shape: the names tell them apart, not a cycle of shapes", () => {
+    const names = Array.from({ length: 14 }, (_, i) => `C${i + 1}`);
+    const series = conditionSeries(names);
+    expect(new Set(series)).toEqual(new Set([MANY_SERIES]));
+    expect(series.map(seriesShape)).toEqual(Array(14).fill("circle"));
+    expect(seriesVar(MANY_SERIES)).toBe("var(--c-1)");
+    // the control keeps its grey; twelve others plus a control still take twelve colours
+    const withControl = conditionSeries(names, "C3");
+    expect(withControl[2]).toBe(CONTROL_SERIES);
+    expect(withControl.filter((s) => s !== CONTROL_SERIES).every((s) => s === MANY_SERIES)).toBe(true);
+    expect(new Set(conditionSeries(names.slice(0, 13), "C1").slice(1)).size).toBe(12);
+    // the run's order counts too: two conditions of a 20-condition run are drawn as the board draws them
+    const order = Array.from({ length: 20 }, (_, i) => `C${i + 1}`);
+    expect(conditionSeries(["C1", "C2"], null, order)).toEqual([MANY_SERIES, MANY_SERIES]);
   });
   it("reads the live variable", () => {
     const was = cssVar("--c-2");
@@ -146,6 +157,16 @@ describe("the figure palette", () => {
       chromatic.slice(i + 1).forEach(([b, q]) => {
         const gap = Math.abs(p.hue - q.hue) % 360;
         expect(Math.min(gap, 360 - gap), `slots ${a} and ${b}`).toBeGreaterThanOrEqual(18);
+      }),
+    );
+  });
+
+  it("keeps every screen colour, the grey included, 20 or more CIELAB ΔE from every other as seen, so eleven conditions never show two greens or two blues alike", () => {
+    const seen = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    screen.forEach((a, i) =>
+      screen.slice(i + 1).forEach((b) => {
+        const [p, q] = [simulated(a, seen), simulated(b, seen)];
+        expect(Math.hypot(...p.map((v, k) => v - q[k]!)), `${a} and ${b}`).toBeGreaterThanOrEqual(20);
       }),
     );
   });
