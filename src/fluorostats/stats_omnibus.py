@@ -7,7 +7,11 @@ scipy's, tie-corrected, and its p follows the exact Mann-Whitney's policy
 (`stats.mwu_method`): for a small design (up to `stats.EXACT_MAX_N` values) a
 permutation p, exact over every assignment of the values to the groups when there are
 at most `EXACT_ARRANGEMENTS`, else from `RESAMPLES` seeded random assignments; for a
-larger one, or the "scipy" method, the chi-squared approximation. `omnibus_table`
+larger one, or the "scipy" method, the chi-squared approximation. That approximation is
+far off in the tail of a small design: H cannot exceed (N³ - Σnᵢ³) / (N(N + 1)) (27.4 for
+seven groups of about four), where χ² runs on, so for an H near its largest it gives a p
+hundreds of times too large (H 21.8, df 6: χ² 0.0013, permutation about 7e-6). When no
+random arrangement reaches H, the p is only an upper bound (``p_bound``). `omnibus_table`
 tests each measure of a per-sample table and corrects the p across the measures
 (Benjamini-Hochberg).
 """
@@ -76,8 +80,10 @@ def _exact_p(ranks: np.ndarray, sizes: Sequence[int]) -> float:
     return hits / total
 
 
-def _permutation_p(ranks: np.ndarray, sizes: Sequence[int]) -> float:
-    """As `_exact_p`, from `RESAMPLES` seeded random splits ((count + 1) / (resamples + 1))."""
+def _permutation_p(ranks: np.ndarray, sizes: Sequence[int]) -> tuple[float, bool]:
+    """As `_exact_p`, from `RESAMPLES` seeded random splits ((count + 1) / (resamples + 1)),
+    and whether it is only an upper bound: no split reached the observed spread, so the p
+    is below 1 / (resamples + 1), not at it."""
     observed = _rank_spread(ranks, sizes)
     rng = np.random.default_rng(SEED)
     shuffled = rng.permuted(np.tile(ranks, (RESAMPLES, 1)), axis=1)
@@ -87,20 +93,21 @@ def _permutation_p(ranks: np.ndarray, sizes: Sequence[int]) -> float:
         member[a:b, g] = 1
     spread = ((shuffled @ member) ** 2 / np.asarray(sizes, float)).sum(axis=1)
     hits = np.count_nonzero(spread >= observed - 1e-9 * observed)
-    return float((hits + 1) / (RESAMPLES + 1))
+    return float((hits + 1) / (RESAMPLES + 1)), hits == 0
 
 
 def kruskal_wallis(samples: Sequence[ArrayLike], method: str | None = None) -> dict:
     """The Kruskal-Wallis test of ``samples`` (one array per condition; NaN left out).
 
-    Returns ``{"H", "df", "p", "p_method", "n", "n_groups", "reason"}``; H and p are
-    NaN, with the reason, when fewer than two conditions have a value or every value
-    is the same.
+    Returns ``{"H", "df", "p", "p_bound", "p_method", "n", "n_groups", "reason"}``; H
+    and p are NaN, with the reason, when fewer than two conditions have a value or every
+    value is the same. ``p_bound`` is True when p is only an upper bound (no random
+    arrangement reached H: the p is below 1 / (`RESAMPLES` + 1)).
     """
     groups = [g[~np.isnan(g)] for g in (np.asarray(s, float).ravel() for s in samples)]
     kept = [g for g in groups if g.size]
     n = int(sum(g.size for g in kept))
-    out = {"n": n, "n_groups": len(kept), "df": max(len(kept) - 1, 0)}
+    out = {"n": n, "n_groups": len(kept), "df": max(len(kept) - 1, 0), "p_bound": False}
     if len(kept) < 2:
         return {**out, "H": np.nan, "p": np.nan, "p_method": "", "reason": "fewer than 2 groups"}
     pooled = np.concatenate(kept)
@@ -114,7 +121,8 @@ def kruskal_wallis(samples: Sequence[ArrayLike], method: str | None = None) -> d
     elif _arrangements(sizes) <= EXACT_ARRANGEMENTS:
         p, how = _exact_p(ranks, sizes), EXACT
     else:
-        p, how = _permutation_p(ranks, sizes), PERMUTATION
+        (p, bound), how = _permutation_p(ranks, sizes), PERMUTATION
+        out["p_bound"] = bound
     return {**out, "H": h, "p": p, "p_method": how, "reason": ""}
 
 
@@ -140,6 +148,7 @@ def omnibus_table(
                 "H": r["H"],
                 "df": r["df"],
                 "p": r["p"],
+                "p_is_upper_bound": r["p_bound"],
                 "test": TESTS.get(r["p_method"], ""),
                 "reason": r["reason"],
             }
@@ -150,7 +159,9 @@ def omnibus_table(
     table.loc[tested, "q"] = stats.bh_fdr(table.loc[tested, "p"].to_numpy())
     k = int(tested.sum())
     table["correction"] = f"Benjamini-Hochberg FDR across {k} measure{'' if k == 1 else 's'}"
-    return table[["metric", "n", "n_groups", "H", "df", "p", "q", "test", "correction", "reason"]]
+    # a p that is only an upper bound gives a q that is only one too (BH rises with p)
+    cols = ["metric", "n", "n_groups", "H", "df", "p", "q", "p_is_upper_bound", "test"]
+    return table[[*cols, "correction", "reason"]]
 
 
 __all__ = [

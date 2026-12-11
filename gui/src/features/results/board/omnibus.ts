@@ -24,7 +24,9 @@ export function omnibusText(o: Omnibus | undefined): string | null {
   const across = `Across all ${o.n_groups} conditions`;
   if (o.p === null || o.h === null) return `${across}: Kruskal–Wallis not tested${o.reason ? ` (${o.reason})` : ""}.`;
   const p = statText(o.p);
-  return `${across}: Kruskal–Wallis H = ${Number(o.h.toPrecision(3))} (df ${o.df}), p ${p.startsWith("<") ? p : `= ${p}`}, ${qText(o.q)} (${HOW[o.p_method] ?? o.p_method}).`;
+  // no random arrangement reached H: p lies below 1 / (arrangements + 1), and its q below its value too
+  const ps = o.p_bound ? `p < ${p}, q ≤ ${statText(o.q)}` : `p ${p.startsWith("<") ? p : `= ${p}`}, ${qText(o.q)}`;
+  return `${across}: Kruskal–Wallis H = ${Number(o.h.toPrecision(3))} (df ${o.df}), ${ps} (${HOW[o.p_method] ?? o.p_method}).`;
 }
 
 /** Each measure's omnibus test, by column: measures with three or more conditions only, q corrected across them. */
