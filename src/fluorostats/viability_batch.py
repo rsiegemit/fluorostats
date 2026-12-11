@@ -215,6 +215,9 @@ BOUNDS = {
 }
 # The metrics of the two-group contrast (console and contrasts.csv).
 CONTRAST_METRICS = ("live_cov_frac", "live_density_permm2", "viability_area")
+# The dead coverage, on the board beside those: tested in a family of its own
+# (`depth_contrasts.metric_contrasts` ``secondary``), the main family's q unchanged.
+SECONDARY_METRICS = ("dead_cov_frac",)
 # Every table a run writes, by what it holds (the GUI reads them by role).
 OUTPUT_FILES = {
     "per_sample": "viability_per_stack.csv",
@@ -590,7 +593,9 @@ def run(
     tests = contrasts(primary, groups)
     write_contrasts_csv(out / "contrasts.csv", tests)
     # with three or more groups, whether any differs at all (the board's omnibus line)
-    stats_omnibus.write_omnibus_csv(out / OUTPUT_FILES["omnibus"], primary, CONTRAST_METRICS)
+    stats_omnibus.write_omnibus_csv(
+        out / OUTPUT_FILES["omnibus"], primary, CONTRAST_METRICS, secondary=SECONDARY_METRICS
+    )
     if cfg["depth_profile"]:
         profiles = [
             (g, st["label"], r[DEPTH_PROFILE])
@@ -776,8 +781,9 @@ def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
     Cliff's delta on each of `CONTRAST_METRICS` for every pair of groups (NaN stacks
     dropped; a pair with an empty group is skipped), BH-FDR across the metric × pair
     grid (two groups: across the metrics). None with fewer than two groups
-    (`depth_contrasts.metric_contrasts`)."""
-    return metric_contrasts(rows, groups, CONTRAST_METRICS)
+    (`depth_contrasts.metric_contrasts`). Then the `SECONDARY_METRICS` in their own
+    family, each row naming its ``family``."""
+    return metric_contrasts(rows, groups, CONTRAST_METRICS, SECONDARY_METRICS)
 
 
 def _print_summary(rows: list[dict], groups: list[str], tests: list[dict]) -> None:

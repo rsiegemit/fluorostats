@@ -113,8 +113,8 @@ SUMMARY_PANEL = "summary_panel.png"
 # The per-file columns of the opt-in quant analyses, by option (`cli_objects`,
 # `cli_field`). Only runs that ask for an analysis write its columns, after the object
 # columns, so the tables of other runs are unchanged. They are summarised per
-# condition but not tested in pvalues.csv: adding them to its Benjamini-Hochberg family
-# would move the q-values of the standard metrics (test them with `fluorostats stats`).
+# condition and tested in pvalues.csv in a family of their own (`SWITCHED_ON_TESTED`):
+# adding them to its main Benjamini-Hochberg family would move the standard metrics' q.
 RADIAL_SHELLS = 8  # `objects.radial_distribution`'s default number of shells
 OPTIONAL_METRICS = {
     "object_shape": [
@@ -172,6 +172,24 @@ OPTIONAL_METRICS = {
     ],
 }
 _OPTIONAL = [c for columns in OPTIONAL_METRICS.values() for c in columns]
+# Columns of those opt-in measures that are no measure to rank between conditions: angles
+# (179° and 1° lie close, ranked far apart) and the size of the field itself.
+_NOT_RANKED = {
+    "object_mean_orientation_deg",
+    "angular_dominant_deg",
+    "texture_orientation_deg",
+    "fov_volume_mm3",
+}
+# The opt-in columns a quant run tests in pvalues.csv and omnibus.csv as their own family
+# (`stats.compute_pvalues` ``secondary``), the main family's q unchanged: the object
+# counts, the densities and the opt-in analyses' measures, those that rank.
+SWITCHED_ON_TESTED = [
+    c
+    for c in dict.fromkeys(
+        [*OBJECT_METRICS["2d"], *OBJECT_METRICS["3d"], *DENSITY_METRICS["3d"], *_OPTIONAL]
+    )
+    if c not in _NOT_RANKED
+]
 # per_file.csv's last column with --conditions: each file's path under the input folder.
 SOURCE_PATH = "path"
 # The row key holding a file's extra per-object columns ({column: one value per
