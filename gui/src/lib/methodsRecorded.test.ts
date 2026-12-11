@@ -19,7 +19,7 @@ function viability(extra: Record<string, unknown>, n = 2): Record<string, unknow
 describe("Live/Dead Methods on single planes (C1/P44/S18)", () => {
   it("never says maximum-projected over depth, or a 3D opening, for single-plane images", () => {
     const text = methodsParagraph(viability({ n_slices: { min: 1, max: 1 } }));
-    expect(text).toContain("Each channel of the single-plane images was segmented with otsu thresholding, cleaned by morphological opening,");
+    expect(text).toContain("Each channel of the single-plane images was segmented with otsu thresholding, cleaned by morphological opening (a disk of radius 1 pixel),");
     expect(text).toContain("cells were counted on the images");
     expect(text).not.toMatch(/maximum-projected|projections|\(3d|3D \(/i);
   });

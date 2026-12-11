@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import type { AnalysisId, Manifest } from "@/api/types";
-import type { SettingValues } from "@/components";
+import type { GivenValues, SettingValues } from "@/components";
 import { useApp, type PendingRun } from "@/app/store";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { setHasRunnable } from "@/lib/host/menuState";
@@ -133,6 +133,25 @@ export function tuneHolds(settings: SettingValues | undefined, tuned: SettingVal
   if (!tuned) return false;
   const names = new Set([...Object.keys(settings ?? {}), ...Object.keys(tuned)].filter((n) => n !== "blank"));
   return [...names].every((n) => JSON.stringify(settings?.[n]) === JSON.stringify(tuned[n]));
+}
+
+/** The values the app set rather than the person, for the settings form (`GivenValues`): Explore's tune (`tuned`, when
+    its line is shown), then each later stage's values that differ from the one before it (`stages`: the settings after
+    it and where they came from, "the stacks' depth"), never one the person set (`overrides`). Undefined when none. */
+export function givenValues(chosen: SettingValues, stages: readonly (readonly [SettingValues, string])[], tuned: SettingValues | null, overrides: SettingValues | undefined): GivenValues | undefined {
+  const values: SettingValues = { ...tuned };
+  const fromEach: Record<string, string> = {};
+  let before = chosen;
+  for (const [after, from] of stages) {
+    for (const name of Object.keys(after))
+      if (!(name in (overrides ?? {})) && JSON.stringify(after[name]) !== JSON.stringify(before[name])) {
+        values[name] = after[name];
+        fromEach[name] = from;
+      }
+    before = after;
+  }
+  if (!Object.keys(values).length) return undefined;
+  return { values, from: "Explore", ...(Object.keys(fromEach).length ? { fromEach } : {}) };
 }
 
 /** The Explore tune the settings line names, or null: one of the analysis shown (an experiment kept before the tune's
