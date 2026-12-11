@@ -8,7 +8,7 @@ import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
 import type { RunFile } from "@/api/types";
 import { IconButton } from "@/components";
-import { groupFigures, neighbour, savedName, sheetCaption, type Figure, type FigureOrder } from "./figures";
+import { groupFigures, neighbour, savedName, sheetCaption, type Figure, type FigureGroup, type FigureOrder } from "./figures";
 import s from "./FiguresTab.module.css";
 
 /**
@@ -49,24 +49,7 @@ export function FiguresTab({ files, names, order }: { files: RunFile[]; names?: 
         }}
       >
         {groups.map((g) => (
-          <section key={g.id} aria-labelledby={`fig-${g.id}`}>
-            <h2 id={`fig-${g.id}`} className={s.listHead}>
-              {g.title}
-              <span className={s.count}>{g.figures.length}</span>
-            </h2>
-            {byCondition(g.figures).map(({ condition, figures }) => (
-              <div key={condition ?? ""}>
-                {condition && <h3 className={s.conditionHead}>{condition}</h3>}
-                <ul className={s.rows} aria-label={condition ?? undefined}>
-                  {figures.map((f) => (
-                    <li key={f.stem}>
-                      <FigureRow figure={f} name={condition ? f.short : undefined} bare={g.id === BARE} current={f === current} onPick={() => setAt(all.indexOf(f))} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </section>
+          <FigureSection key={g.id} group={g} current={current} onPick={(f) => setAt(all.indexOf(f))} />
         ))}
       </nav>
       <FigureView figure={current} group={groupOf.get(current)} onEnlarge={current.image ? () => setEnlarged(true) : undefined} />
@@ -85,6 +68,30 @@ export function FiguresTab({ files, names, order }: { files: RunFile[]; names?: 
 
 /** The group whose images are drawn on their own dark field, not printed on paper: no paper shows round them. */
 const BARE = "overlay";
+
+/** One group of the list under its quiet head; its per-stack images under their conditions' heads, each by its own name. */
+function FigureSection({ group: g, current, onPick }: { group: FigureGroup; current: Figure; onPick: (f: Figure) => void }) {
+  return (
+    <section aria-labelledby={`fig-${g.id}`}>
+      <h2 id={`fig-${g.id}`} className={s.listHead}>
+        {g.title}
+        <span className={s.count}>{g.figures.length}</span>
+      </h2>
+      {byCondition(g.figures).map(({ condition, figures }) => (
+        <div key={condition ?? ""}>
+          {condition && <h3 className={s.conditionHead}>{condition}</h3>}
+          <ul className={s.rows} aria-label={condition ?? undefined}>
+            {figures.map((f) => (
+              <li key={f.stem}>
+                <FigureRow figure={f} name={condition ? f.short : undefined} bare={g.id === BARE} current={f === current} onPick={() => onPick(f)} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
 
 /** A group's figures in runs of one condition (its per-stack images, each under its condition's head); one run with no head otherwise. */
 function byCondition(figures: readonly Figure[]): { condition: string | null; figures: Figure[] }[] {
