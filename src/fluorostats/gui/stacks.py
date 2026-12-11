@@ -231,24 +231,30 @@ def request_stack(request: Request, path: str, time_points: str = "first") -> St
         raise HTTPException(404, f"{p} does not exist")
     try:
         return s.stacks.get(p, time_points)
-    except PermissionError as e:
+    except fio.READ_ERRORS as e:
+        raise refusal_of(p, e) from e
+
+
+def refusal_of(p: Path, e: Exception) -> HTTPException:
+    """Why the file ``p`` could not be read (``e``, one of `fio.READ_ERRORS`), as the
+    interface says it: 403 when the system refused, else 422."""
+    if isinstance(e, PermissionError):
         # the system refused (macOS privacy settings, the file's own permissions): the
         # interface says what to allow, as for a folder (`files.get_files`)
-        raise HTTPException(
+        return HTTPException(
             403,
             {
                 "reason": "permission",
                 "message": f"cannot read {p.name}: the system did not let FluoroStats read it",
             },
-        ) from e
-    except fio.READ_ERRORS as e:
-        if isinstance(e, ImportError) and not isinstance(e, MissingReader):
-            # a decoder of this install is missing, not the file at fault: no file name or
-            # module name the user cannot act on
-            raise HTTPException(
-                422, {"reason": "missing-part", "message": f"cannot read {p.name}: {MISSING_PART}"}
-            ) from e
-        raise HTTPException(422, f"cannot read {p.name}: {e}") from e
+        )
+    if isinstance(e, ImportError) and not isinstance(e, MissingReader):
+        # a decoder of this install is missing, not the file at fault: no file name or
+        # module name the user cannot act on
+        return HTTPException(
+            422, {"reason": "missing-part", "message": f"cannot read {p.name}: {MISSING_PART}"}
+        )
+    return HTTPException(422, f"cannot read {p.name}: {e}")
 
 
 UNREADABLE_HEADER = "X-Unreadable"
@@ -423,14 +429,26 @@ def get_thumb(
 IMAGING_HEADER = "X-Imaging"
 
 
-def _calibrated(st: Stack) -> bool:
+def _calibrated(shape: tuple[int, ...], meta: dict) -> bool:
     """Whether the file gives the pixel size of every axis the stack has: y and x for a
     single plane (a 2D image has no z step to give), z too for a z-stack. The source reads
     per axis (``"z:default,y:file,x:file"``) or as one word (``"default"``)."""
-    source = str(st.meta.get("voxel_size_source", "default"))
+    source = str(meta.get("voxel_size_source", "default"))
     axes = dict(part.split(":", 1) for part in source.split(",") if ":" in part)
-    needed = ("y", "x") if st.data.shape[-3] == 1 else ("z", "y", "x")
+    needed = ("y", "x") if shape[-3] == 1 else ("z", "y", "x")
     return all("default" not in axes.get(axis, source) for axis in needed)
+
+
+def _imaging(shape: tuple[int, ...], meta: dict, constant: float | None) -> dict:
+    vz, vy, vx = (float(v) for v in meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
+    return {
+        "shape": list(shape),
+        "voxel_um": [vz, vy, vx],
+        "calibrated": _calibrated(shape, meta),
+        "channels": [str(n) for n in meta.get("channel_names") or []],
+        "constant": constant,
+        "time_points": int(meta.get("time_points", 1)),
+    }
 
 
 def imaging(st: Stack) -> dict:
@@ -440,15 +458,47 @@ def imaging(st: Stack) -> dict:
     flat stack (no analysis can measure one), else None (voxels that are not a number
     left out), and the time points of a time-lapse file (1 for any other)."""
     lo, hi = fio.value_range(st.data)  # NaN left out, warning of nothing
-    vz, vy, vx = (float(v) for v in st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
-    return {
-        "shape": list(st.data.shape),
-        "voxel_um": [vz, vy, vx],
-        "calibrated": _calibrated(st),
-        "channels": [str(n) for n in st.meta.get("channel_names") or []],
-        "constant": lo if lo == hi else None,
-        "time_points": int(st.meta.get("time_points", 1)),
-    }
+    return _imaging(st.data.shape, st.meta, lo if lo == hi else None)
+
+
+class HeadersIn(BaseModel):
+    paths: list[str]
+
+
+class Header(BaseModel):
+    path: str
+    # "read": its header was read, and ``imaging`` says how it was imaged (its
+    # ``constant`` unknown: no pixel was read); "unreadable": ``reason`` says why;
+    # "unknown": a format read only with its pixels, or a path its picture must answer for
+    state: Literal["read", "unreadable", "unknown"]
+    reason: str = ""
+    imaging: dict | None = None
+
+
+def _header(path: str, readable: tuple[Path, ...]) -> Header:
+    try:
+        p = confine(path, readable)
+    except HTTPException:  # outside the folders read: its picture says why
+        return Header(path=path, state="unknown")
+    if not p.exists():
+        return Header(path=path, state="unreadable", reason="it is no longer there")
+    try:
+        with collecting():  # its notes are said when it is read
+            shape, meta = fio.read_volume_layout(p)
+    except NotImplementedError:
+        return Header(path=path, state="unknown")
+    except fio.READ_ERRORS as e:
+        return Header(path=path, state="unreadable", reason=unreadable_reason(refusal_of(p, e)))
+    return Header(path=path, state="read", imaging=_imaging(shape, meta, None))
+
+
+@router.post("/headers", response_model=list[Header])
+def post_headers(request: Request, body: HeadersIn) -> list[Header]:
+    """Whether each stack can be read, and how it was imaged, from its file's header
+    alone (`fio.read_volume_layout`): an experiment of hundreds of stacks is checked in
+    seconds, before their pictures (each a whole read) are drawn."""
+    readable = request.app.state.settings.readable
+    return [_header(path, readable) for path in body.paths]
 
 
 @router.get("/volume")
