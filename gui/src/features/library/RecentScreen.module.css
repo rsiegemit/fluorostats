@@ -58,9 +58,11 @@
 /* Folders: a two-column list of rows, separated by hairlines rather than boxed. Each row
    carries its own rules, overlapping the next row's by a pixel, so every rule is as wide
    as its column whether one card or many. */
+/* columns only as many as there are cards to fill (auto-fit), so one card spans to the Open button's edge: one
+   content width, never a lone card with the right half empty */
 .cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--home-card-min)), 1fr));
   column-gap: var(--space-6);
   margin: 0;
   padding: 0 0 1px;
@@ -85,11 +87,6 @@
 }
 .card:hover {
   background: var(--paper);
-}
-@media (min-width: 1440px) {
-  .cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 @media (max-width: 999px) {
   .cards {

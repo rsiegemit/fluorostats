@@ -218,6 +218,9 @@
     right: var(--space-2);
     bottom: var(--space-2);
     flex-wrap: wrap-reverse;
+    /* the plate hugs the zoom and scale bar at the right, never a band across the image */
+    width: fit-content;
+    margin-left: auto;
     justify-content: flex-end;
     row-gap: var(--space-1);
   }
