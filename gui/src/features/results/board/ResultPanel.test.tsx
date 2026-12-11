@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import type { MetricSpec, StripGroup } from "../summaryModel";
+import { withUnit, type MetricSpec, type StripGroup } from "../summaryModel";
 import { metricInfo } from "@/lib/metrics";
 import { ResultPanel, unitParts } from "./ResultPanel";
 import { TOOLS } from "./tools";
@@ -34,8 +34,11 @@ const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label:
 describe("a panel head's unit", () => {
   it("is split out where labelWithUnit puts it, so it can be drawn in grey and the words stay one form (r10 aesthetic 12)", () => {
     expect(unitParts("Normalised AUC, 0–200 µm", "µm")).toEqual(["Normalised AUC", " (µm)", ", 0–200 µm"]);
-    expect(unitParts("Viability (by area)", "%")).toEqual(["Viability (by area", ", %", ")"]);
+    expect(unitParts("Viability (by area)", "%")).toEqual(["Viability (by area)", "\u00a0%", ""]);
     expect(unitParts("Network length", "µm")).toEqual(["Network length", " (µm)", ""]);
+    // an axis names the unit once: never "(by area) (%)" (huv L1)
+    expect(withUnit("Viability (by area)", "percent")).toBe("Viability (by area, %)");
+    expect(withUnit("Viability (by area, %)", "percent")).toBe("Viability (by area, %)");
     expect(unitParts("Structures found", "")).toEqual(["Structures found", "", ""]);
     expect(unitParts("Live cells per mm²", "/mm²")).toEqual(["Live cells per mm²", " (/mm²)", ""]);
   });
