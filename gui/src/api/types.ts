@@ -345,6 +345,8 @@ export interface Omnibus {
   q: number | null;
   /** "exact", "permutation" (seeded), "chi-squared approximation"; "" when not tested. */
   p_method: string;
+  /** p, and the q from it, only an upper bound: no random arrangement reached H. */
+  p_bound: boolean;
   n: number;
   n_groups: number;
   reason: string;
