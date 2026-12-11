@@ -63,6 +63,15 @@ describe("counting regime", () => {
     ]);
     expect(regimeRows({ ...perStack, columns: ["group", "stack"] })).toEqual([]);
   });
+
+  it("gives the library's reason for each stack's counting, once when live and dead agree (r10 huvec I-g)", () => {
+    const table: Table = { ...perStack, columns: ["group", "stack", "role", "regime_method", "count_reason_live", "count_reason_dead"], rows: [
+      ["A", "s1", "primary", "cc", "low noise, few touching cells", "low noise, few touching cells"],
+      ["A", "s2", "primary", "watershed", "crowded", "sparse"],
+      ["A", "s3", "primary", "cc", null, null],
+    ] };
+    expect(regimeRows(table).map((r) => r.reason)).toEqual(["low noise, few touching cells", "live: crowded; dead: sparse", ""]);
+  });
 });
 
 describe("2D shortcuts against 3D", () => {

@@ -68,7 +68,12 @@ export interface RegimeRow {
   snr: number | null;
   crowding: number | null;
   spread: number | null;
+  /** Why the run counted as it did, in the library's words (`count_reason_live`, `count_reason_dead`); "" when it wrote none. */
+  reason: string;
 }
+
+/** The live and dead counting reasons as one: said once when they agree, each named when they differ. */
+const reasonOf = (live: string, dead: string) => (!live || !dead || live === dead ? live || dead : `live: ${live}; dead: ${dead}`);
 
 /** Each stack's counting regime from viability_per_stack.csv, in condition order. */
 export function regimeRows(all: Table, order: readonly string[] = []): RegimeRow[] {
@@ -85,6 +90,7 @@ export function regimeRows(all: Table, order: readonly string[] = []): RegimeRow
     snr: asFinite(at(r, "regime_snr")),
     crowding: asFinite(at(r, "regime_crowding")),
     spread: asFinite(at(r, "viability_count_spread")),
+    reason: reasonOf(text(at(r, "count_reason_live")).trim(), text(at(r, "count_reason_dead")).trim()),
   }));
   const groups = groupOrder(
     rows.map((r) => r.group),

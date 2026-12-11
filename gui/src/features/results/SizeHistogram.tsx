@@ -99,7 +99,8 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
     .domain([edges[0]!, edges[edges.length - 1]!])
     .range([M.left, w - M.right]);
   const withUnit = (v: number | null) => (unit ? `${fmtMeasure(v)} ${unit}` : fmtMeasure(v));
-  const describe = groups.map((g) => `${g.name}: ${g.values.length} ${words.things}, median ${withUnit(median(g.values))}`).join("; ");
+  // the median of every object pooled, said so: the board's typical size is the mean of each stack's median (r10 huvec C-b)
+  const describe = groups.map((g) => `${g.name}: ${g.values.length} ${words.things}, median of all ${words.things} ${withUnit(median(g.values))}`).join("; ");
   return (
     <div ref={ref} className={s.plot} data-chart="">
       <div className={s.toolbar}>
@@ -148,7 +149,7 @@ function SizeTable({ groups, threshold, unit, words }: { groups: SizeGroup[]; th
             <th>Condition</th>
             <th>{things}</th>
             <th>
-              Median {words.measure.toLowerCase()}
+              Median {words.measure.toLowerCase()} of all {words.things}
               {unit ? ` (${unit})` : ""}
             </th>
             {threshold !== null && <th>Large (≥ {fmtNumber(threshold)} {unit})</th>}

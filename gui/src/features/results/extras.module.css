@@ -97,6 +97,11 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
+/* side by side, two pairs' keys keep two lines' room, so one that wraps never drops its chart's baseline below the other's (r10 huvec A-f) */
+.pair .pairKey {
+  align-content: flex-start;
+  min-height: calc(2 * var(--leading-md) + var(--space-1));
+}
 .pairKeyItem {
   display: inline-flex;
   align-items: center;
