@@ -56,6 +56,15 @@ export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map
 /** Whether a measure has anything to draw or say on a panel: a value, a value beyond the depths sampled, or a test that ran (never a panel only to say it has no value). */
 export const hasPanel = (groups: readonly StripGroup[], tests: readonly Contrast[]) => tests.some((t) => t.q !== null) || groups.some((g) => g.points.length > 0 || (g.censoredAbove ?? 0) > 0);
 
+/**
+ * The measures of the one-sample table: the board's panels, then every other measure the run measured (an Euler number,
+ * branches: paper supp 3), since with one sample a condition the table is the result; none twice (`same`).
+ */
+function oneSampleMeasures(panels: readonly MetricSpec[], board: Board, same: ReadonlyMap<string, MetricSpec>): MetricSpec[] {
+  const rest = board.all.filter((m) => !panels.some((p) => p.column === m.column) && board.groupsOf(m.column).some((g) => g.n > 0));
+  return [...panels, ...rest].filter((m) => !same.has(m.column));
+}
+
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
   const [boardRef, boardW] = useWidth<HTMLDivElement>();
@@ -81,7 +90,7 @@ export function SummaryTab({ board }: { board: Board }) {
       <SpreadSection table={board.table} tool={board.tool} spec={board.spec} order={board.order} control={board.control} />
       {board.trend === EVERY_MEASURE && metrics.length > 0 && <TrendSetup board={board} metrics={metrics} />}
       {/* one sample per condition: nothing to test, so the values lead, side by side (r9 paper supp 7) */}
-      {n > 0 && oneSampleEach(board.groupsOf(board.spec.labelColumn)) && <OneSampleTable metrics={panels.filter((m) => !same.has(m.column))} groupsOf={board.groupsOf} />}
+      {n > 0 && oneSampleEach(board.groupsOf(board.spec.labelColumn)) && <OneSampleTable metrics={oneSampleMeasures(panels, board, same)} groupsOf={board.groupsOf} />}
       {n === 0 ? (
         <p className={s.empty}>{board.shown.length ? "No sample has a value for the measures on the board; add another from the list on the left." : "No measure is on the board; add one from the list on the left."}</p>
       ) : (
