@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -327,13 +328,37 @@ def test_concurrent_requests_load_a_stack_once(env, monkeypatch):
     bad.write_bytes(b"not a tiff")
     with ThreadPoolExecutor(3) as pool:
         futures = [pool.submit(cache.get, bad) for _ in range(3)]
-    for f in futures:  # every waiter sees the failure, and a retry loads again
+    for f in futures:  # every waiter sees the failure
         with pytest.raises(ValueError, match="unreadable"):
             f.result()
     assert calls.count(bad) == 1 and cache._loading == {}
+    # a file that cannot be read is refused again without reading it again, until it changes
+    with pytest.raises(ValueError, match="unreadable"):
+        cache.get(bad)
+    assert calls.count(bad) == 1
+    later = bad.stat().st_mtime_ns + 1_000_000_000
+    os.utime(bad, ns=(later, later))
     with pytest.raises(ValueError):
         cache.get(bad)
     assert calls.count(bad) == 2
+
+
+def test_a_stack_that_failed_for_a_passing_reason_is_read_again(env, monkeypatch):
+    """A failure of the system, not the file (a drive gone, a reader missing), is not kept."""
+    from fluorostats.gui import stacks
+
+    calls = []
+
+    def offline(path, time_points="first"):
+        calls.append(path)
+        raise OSError("the drive is not mounted")
+
+    monkeypatch.setattr(stacks, "load_stack", offline)
+    cache = StackCache()
+    for _ in range(2):
+        with pytest.raises(OSError):
+            cache.get(Path(env["paths"]["b1"]))
+    assert len(calls) == 2
 
 
 def test_only_warnings_for_the_user_are_shown_and_a_library_deprecation_is_logged(caplog):
