@@ -16,6 +16,7 @@ import { unreadableIds } from "./runReadiness";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
+import { useFocusRunWhenReady } from "./useFocusRunWhenReady";
 import { DuplicatesQuestion } from "./Duplicates";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
@@ -184,7 +185,7 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
 }
 
 /** Why Run waits, with its one-click ways on: leave out the files that cannot be read, or show the first condition to fix. */
-function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
   const first = ex.checklist.find((item) => item.condition)?.condition;
   const unreadable = unreadableIds(ex.mapped);
   return (
@@ -193,7 +194,13 @@ function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: s
       {(unreadable.length > 0 || first) && (
         <NoticeActions>
           {unreadable.length > 0 && (
-            <Button size="sm" onClick={() => ex.leaveOutUnreadable(unreadable)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                ex.leaveOutUnreadable(unreadable);
+                onLeftOut();
+              }}
+            >
               {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
             </Button>
           )}
@@ -247,6 +254,23 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
   );
 }
 
+/** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
+function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: number; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
+  if (ex.checking) return <span>Checking the experiment…</span>;
+  if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
+    // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
+    return (
+      <span id="run-blocked" className={s.blockedQuiet}>
+        {ex.blocked}
+      </span>
+    );
+  if (ex.blocked) return <BlockedNotice ex={ex} onJump={onJump} onLeftOut={onLeftOut} />;
+  // never "Ready to run." above the question that holds the run back
+  if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "One question before the run:"}</span>;
+  // with conditions, the sheet's header already says what runs: the footer gives only the time
+  return <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>;
+}
+
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
   const disabled = !!ex.blocked || ex.checking;
@@ -257,25 +281,14 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
     q.noBlank.onClose();
     onJump(id);
   };
+  const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked);
   return (
     <footer className={s.foot}>
-      <div className={s.scope} aria-live="polite">
-        {ex.checking ? (
-          <span>Checking the experiment…</span>
-        ) : ex.blocked && ex.sheetKind && !ex.counts.conditions ? (
-          // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
-          <span id="run-blocked" className={s.blockedQuiet}>
-            {ex.blocked}
-          </span>
-        ) : ex.blocked ? (
-          <BlockedNotice ex={ex} onJump={onJump} />
-        ) : q.shown ? (
-          // never "Ready to run." above the question that holds the run back
-          <span>{q.asked > 1 ? `${q.asked} questions before the run:` : "One question before the run:"}</span>
-        ) : (
-          // with conditions, the sheet's header already says what runs: the footer gives only the time
-          <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
-        )}
+      <div className={s.scope}>
+        {/* only the status line is live: the notes under it stay put, never read again on each flip */}
+        <div ref={status} tabIndex={-1} aria-live="polite">
+          <RunStatus ex={ex} asking={q.shown ? Math.max(1, q.asked) : 0} onJump={onJump} onLeftOut={onLeftOut} />
+        </div>
         <FooterNotes ex={ex} q={q} />
         <BlankNoteList notes={ex.blankNotes ?? []} />
         {q.shown === "labels" && !ex.blocked && <LabelsQuestion {...q.labels} />}
@@ -295,6 +308,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         )}
       </div>
       <Button
+        ref={run}
         variant="primary"
         className={s.run}
         data-command="run"

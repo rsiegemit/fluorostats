@@ -28,6 +28,13 @@
   background: var(--paper);
   border-left: 1px solid var(--line-soft);
 }
+/* Firefox makes a scrolling dock a tab stop of its own (the arrow keys then scroll it): its ring
+   is drawn inside its edge, where the docks beside it cannot cover it */
+.inspector:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 
 /* Narrow (a 1280 px window at 200 %): the stage keeps the rail beside it and most of the
    height; the inspector follows under it, and the workspace scrolls as one column. */
