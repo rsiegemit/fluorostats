@@ -124,7 +124,7 @@ OPENING_LABELS = {
 SEGMENTATION_TEXT: dict[str, Text] = {
     "channel": Text(
         "Channel to measure",
-        "Leave empty to use the channel named green or 488 nm, else the only or second channel.",
+        "Automatic uses the channel named green or 488 nm, else the only or second channel.",
         kind="channel",
     ),
     "threshold": Text("Signal threshold", "How bright counts as signal.", labels=THRESHOLD_LABELS),
