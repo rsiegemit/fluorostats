@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
+import { captionLine, findingLead, findingPair, findingSentence, whyUntested } from "./findings";
+import { defaultPair } from "./compare";
+
+const metric: MetricSpec = { column: "m", label: "Network length", format: "number", unit: "µm", help: "" };
+const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" };
+
+const group = (name: string, values: number[], over: Partial<StripGroup> = {}): StripGroup => ({
+  name,
+  series: 0,
+  points: values.map((value, i) => ({ label: `${name} ${i + 1}`, value, aux: false })),
+  mean: values.length ? values.reduce((a, v) => a + v, 0) / values.length : null,
+  n: values.length,
+  nPrimary: values.length,
+  nAux: 0,
+  missing: 0,
+  ...over,
+});
+
+const test = (a: string, b: string, q: number | null, delta: number | null): Contrast => ({
+  metric: "m",
+  window: "",
+  a,
+  b,
+  nA: 3,
+  nB: 3,
+  p: q,
+  q,
+  delta,
+  test: "Mann-Whitney U, two-sided",
+  correction: "BH",
+  reason: q === null ? "n<2" : "",
+});
+const plain = (s: string) => s.replace(/\u202f/g, " ");
+
+const h4 = group("4 h", [10, 11, 12]);
+const h12 = group("12 h", [20, 21, 22]);
+const h72 = group("72 h", [50, 52, 54]);
+
+describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A2)", () => {
+  it("says where the means lie and how the samples sit, in about one line", () => {
+    const clear = findingLead(metric, [h4, h12, h72], [test("4 h", "72 h", 0.0019, -1)]);
+    expect(plain(clear)).toBe("Highest in 72 h (52.0 µm), lowest in 4 h (11.0 µm) · no sample overlaps, a clear difference");
+    const two = findingLead(metric, [group("A", [1, 5, 9]), group("B", [2, 6, 10])], [test("A", "B", 0.7, -0.2)]);
+    expect(plain(two)).toBe("Higher in B (6.00 µm) than in A (5.00 µm) · samples overlap");
+    expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)]))).toBe("Higher in 72 h (52.0 µm) than in 4 h (11.0 µm) · no overlap, not clear");
+    expect(plain(findingLead(metric, [h4, h72], []))).toBe("Higher in 72 h (52.0 µm) than in 4 h (11.0 µm)");
+  });
+
+  it("names the highest measurable condition and the censored ones by their bound (λ beyond the stack)", () => {
+    const beyond = (name: string) => group(name, [], { nPrimary: 6, censoredAbove: 6, censorBound: 475 });
+    const lead = findingLead(lambda, [group("4 h", [80, 90]), group("12 h", [150, 160]), beyond("24 h"), beyond("72 h")], []);
+    expect(plain(lead)).toBe("Highest measurable in 12 h (155 µm) · 24 h and 72 h beyond 475 µm (censored)");
+    expect(plain(findingLead(lambda, [group("4 h", [80, 90]), beyond("24 h")], []))).toBe("Measurable only in 4 h (85.0 µm) · 24 h beyond 475 µm (censored)");
+  });
+
+  it("never says the means are biased low when the censored condition has no measured sample (r9 FI6)", () => {
+    const allBeyond = group("24 h", [], { nPrimary: 3, censoredAbove: 3, censorBound: 475 });
+    expect(findingSentence(lambda, [group("4 h", [80, 90]), group("12 h", [100, 120]), allBeyond], [])).not.toContain("biased low");
+    const someBeyond = group("24 h", [300], { nPrimary: 3, censoredAbove: 2, censorBound: 475 });
+    expect(findingSentence(lambda, [group("4 h", [80, 90]), group("12 h", [100, 120]), someBeyond], [])).toContain("biased low");
+  });
+});
+
+describe("the caption's fold change reads the pair the way its δ does (r9 C5, paper 16)", () => {
+  it("divides the first named condition's mean by the second's", () => {
+    // the run tested 4 h against 72 h: δ −1.00, so the means are ×0.212, never an unsigned ×4.73
+    expect(plain(captionLine([test("4 h", "72 h", 0.01, -1)], [h4, h72]))).toBe("4 h vs 72 h · δ −1.00 · q 0.01 · means ×0.212");
+    expect(plain(captionLine([test("72 h", "4 h", 0.01, 1)], [h4, h72]))).toBe("72 h vs 4 h · δ +1.00 · q 0.01 · means ×4.73");
+    // among three or more, the footer names its pair
+    expect(plain(captionLine([test("4 h", "72 h", 0.01, -1)], [h4, h12, h72]))).toBe("Highest vs lowest: 4 h vs 72 h · δ −1.00 · q 0.01 · means ×0.212");
+  });
+});
+
+describe("why a measure has no test", () => {
+  it("says every condition has one sample, not that one of them does (r9 OOD P33)", () => {
+    expect(whyUntested([group("Alpha", [1]), group("Beta", [2]), group("Gamma", [3])], test("Alpha", "Beta", null, null))).toBe("every condition has one sample");
+  });
+
+  it("gives a reason for every untested panel: one condition, or a run with no tests (r9 IA1, CA1)", () => {
+    expect(captionLine([], [h4])).toBe("Not tested: there is only one condition.");
+    expect(captionLine([], [h4, h72])).toBe("Not tested: this run saved no tests between conditions.");
+  });
+});
+
+describe("Compare opens on the pair the panel's finding names (r9 C6, timecourse P1)", () => {
+  it("prefers the finding's pair, highest against lowest, over another pair that ties on q", () => {
+    const tests = [test("24 h", "4 h", 0.0019, 1), test("72 h", "4 h", 0.0019, 1)];
+    const groups = [h4, group("24 h", [30, 31, 32]), h72];
+    expect(defaultPair(tests, groups.map((g) => g.name), null, findingPair(groups))).toEqual({ a: "72 h", b: "4 h" });
+    // with a control, the strongest test against it, as before
+    expect(defaultPair(tests, groups.map((g) => g.name), "4 h", findingPair(groups))).toEqual({ a: "24 h", b: "4 h" });
+    // a finding pair the run did not test: the strongest test
+    expect(defaultPair([test("24 h", "4 h", 0.2, 1)], groups.map((g) => g.name), null, findingPair(groups))).toEqual({ a: "24 h", b: "4 h" });
+  });
+});

@@ -10,7 +10,7 @@ import { useChosenMetrics } from "./useChosenMetrics";
 import { defaultPair, type Pair } from "./compare";
 import { useOmnibus } from "./omnibus";
 import { familyOf, testsOf, type TestFamily } from "./words";
-import { filesPerCondition, pseudoReplicated } from "./findings";
+import { filesPerCondition, findingPair, pseudoReplicated } from "./findings";
 
 /** A tool opened in place on one result's panel. */
 export type PanelTool = "compare" | "plan";
@@ -171,6 +171,7 @@ export function useBoardState(args: BoardTables): Board {
             testsOf(tests, column),
             groupsOf(column).map((g) => g.name),
             control,
+            findingPair(groupsOf(column)),
           ),
     setPair: (column, pair) => setPairs((m) => new Map(m).set(column, pair)),
     figure,

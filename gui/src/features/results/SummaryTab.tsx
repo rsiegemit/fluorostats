@@ -48,7 +48,7 @@ export function SummaryTab({ board }: { board: Board }) {
   const cols = boardW >= THREE_COLUMNS_W ? 3 : 2;
   const n = board.shown.length;
   // the panels in the results list's order (strongest first), so the board and its index read alike
-  const panels = strongestMeasures(board.shown, board.testsOf);
+  const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
   const same = sameAsEarlier(board.table, panels);
   return (

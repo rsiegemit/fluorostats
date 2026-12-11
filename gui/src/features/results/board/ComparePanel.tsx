@@ -1,7 +1,7 @@
 import { colorOf } from "./dotScales";
 import { useCopy } from "@/lib/useCopy";
-import { findingSentence, longNames } from "./findings";
-import { omnibusText } from "./omnibus";
+import { findingLead, findingPair, findingSentence, longNames } from "./findings";
+import { omnibusHow, omnibusText } from "./omnibus";
 import { compareFacts, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
@@ -44,16 +44,19 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const family = board.familyOf(metric.column);
   const facts = a && b ? compareFacts(metric, a, b, tests, family) : [];
   const note = a && b ? smallSampleNote(a, b) : null;
-  const omnibus = omnibusText(board.omnibusOf(metric.column));
+  const o = board.omnibusOf(metric.column);
+  const omnibus = omnibusText(o, groups);
+  // the card's sentence is about its highest and lowest: beside another pair's bracket, only where the means lie
+  const finding = findingPair(groups);
+  const samePair = !!pair && !!finding && [pair.a, pair.b].sort().join("\u0000") === [finding.a, finding.b].sort().join("\u0000");
   const sentence = [said, ...facts.map((f) => `${f.value}: ${f.label}.`), t?.test ? `${t.test}, ${correctionPhrase(family)}.` : "", omnibus ?? ""].filter(Boolean).join(" ");
 
   const left = (
     <>
       <p className={s.finding} title={longNames(groups)}>
-        {findingSentence(metric, groups, tests)}
+        {samePair ? findingSentence(metric, groups, tests) : findingLead(metric, groups, [])}
       </p>
       <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
-      <p className={`${s.caption} ${s.whole}`}>Each dot is one sample (one stack), each bar a mean. The bracket marks the pair being compared.</p>
     </>
   );
   return (
@@ -61,7 +64,11 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
       {pair && <PairPicker lead="Compare" join="with" names={names} pair={pair} onChange={setPair} />}
       <p className={s.verdict}>{said}</p>
       <Facts facts={facts} />
-      {omnibus && <p className={`${s.caption} ${s.whole}`}>{omnibus}</p>}
+      {omnibus && (
+        <p className={`${s.caption} ${s.whole}`} title={o ? omnibusHow(o) : undefined}>
+          {omnibus}
+        </p>
+      )}
       {note && (
         <div className={s.note}>
           <p>{`${note} ${TOOLS.plan.name} estimates how many would settle it.`}</p>
