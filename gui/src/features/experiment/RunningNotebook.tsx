@@ -7,11 +7,12 @@ import { isActive } from "@/features/jobs/jobModel";
 import { useCancelJob } from "@/features/jobs/useCancelJob";
 import { leftReadout, partialRun } from "./runProgress";
 import { countSentence, speakNow } from "@/lib/progressSpeech";
+import { fmtClock } from "@/lib/dates";
 import type { RunningJob } from "./useRunningJob";
 import s from "./RunPanel.module.css";
 
 const clock = (seconds: number | null | undefined) =>
-  seconds ? new Date(seconds * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "Not yet";
+  seconds ? fmtClock(new Date(seconds * 1000)) : "Not yet";
 
 /** Says "7 of 15 stacks measured, about 25 s left" to screen readers: the count the readout shows, at most every few seconds (`speakNow`). */
 function useProgressAnnouncements(done: number, total: number | null, left: number | null, now: number, active: boolean) {
