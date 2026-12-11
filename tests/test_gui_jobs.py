@@ -813,6 +813,41 @@ def test_a_process_that_cannot_start_fails_the_job(tmp_path):
     assert jm._procs == {}
 
 
+def test_a_start_that_breaks_after_launch_fails_that_job_and_the_queue_runs_on(
+    tmp_path, monkeypatch
+):
+    """A job whose start raises past the launch (its log cannot be opened) ends failed with
+    the reason, its process stopped, and the scheduler keeps starting the next jobs."""
+    import fluorostats.gui.jobs as jobs
+
+    jm = JobManager(tmp_path / "w", max_jobs=0)
+    a = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "a")
+    b = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "b")
+    c = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "c")
+    del jm._args[c.id]  # a queued job whose command is gone fails, never a KeyError
+    (jm.dir(a.id) / "log.txt").mkdir()  # opening a's log fails after its process started
+    started = []
+    real = jobs.subprocess.Popen
+
+    def popen(cmd, **kw):
+        proc = real([sys.executable, "-c", "import time; time.sleep(30)"], **kw)
+        started.append(proc)
+        return proc
+
+    monkeypatch.setattr(jobs.subprocess, "Popen", popen)
+    jm.max_jobs = 1
+    jm._schedule()
+    got = jm.get(a.id)
+    assert got.status == "failed" and "could not start the analysis" in got.error
+    assert started[0].wait(timeout=10) is not None  # its process was stopped
+    assert jm.get(b.id).status == "running"  # the next job started; no KeyError from a
+    jm._schedule()  # scheduling again stays healthy
+    jm.cancel(b.id)
+    assert jm.wait(b.id, timeout=20).status == "cancelled"
+    got = jm.wait(c.id, timeout=20)
+    assert got.status == "failed" and "its command was lost" in got.error
+
+
 def test_a_broken_log_still_ends_the_job(tmp_path):
     import subprocess
 
