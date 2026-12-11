@@ -148,6 +148,9 @@ describe("finding sentences", () => {
     expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [oneValue, overlap])).toBe("Not tested: only 1 of the 3 samples of GelMA has a value for this measure.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
     expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Higher in ALMA 1.5%");
+    // values beyond the depths sampled cannot be ranked: the list says why there is no test (r10 desktop N17)
+    const beyond = { ...group("72 h", 3, []), nPrimary: 3, censoredAbove: 3 };
+    expect(gist([gel, beyond], [test("GelMA", "72 h", null, null)])).toBe("Not tested (censored)");
     // a condition with no value at all (no accepted fit) is never passed over in silence
     const flat = { ...group("24 h", 3, []), nPrimary: 6 };
     expect(gist([gel, high, flat], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest measured in ALMA 1.5%, none in 24 h");

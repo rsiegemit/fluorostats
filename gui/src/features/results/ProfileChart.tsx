@@ -48,6 +48,8 @@ export interface LegendItem {
   series: number;
   dash?: string;
   n?: number;
+  /** Where the count drops with depth, after the count: "2 below 139 µm". */
+  drop?: string;
 }
 
 interface ProfileGeometry {
@@ -135,7 +137,7 @@ const readValue = (v: number, format: ValueFormat) => (format === "percent" ? fm
  * Lines against depth, or another ordered axis (a condition's mean ± SEM, or one stack
  * each), with a crosshair read-out.
  */
-export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, format = "number", domains }: ProfileChartProps) {
+export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, format = "number", domains, drops }: ProfileChartProps & { drops?: ReadonlyMap<string, string> }) {
   // a run of files with no pixel size: depth in px, as every unit of its view
   const xAxis: XAxis = { ...given, title: shownUnits(given.title), read: (d) => shownUnits(given.read(d)) };
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -155,7 +157,7 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
   const at = read.find((r) => r.point)?.point?.depth ?? null;
   // a small multiple leaves "± SEM" to its section, which says it once
   const banded = !domains && pts.some((p) => p.sem !== null);
-  const items = legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n }));
+  const items = legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n, drop: drops?.get(sr.name) }));
   // a small multiple is saved with its set (its section's SVG / PNG), named by its legend
   const multiple = domains ? items.map((it) => (it.n === undefined ? it.name : `${it.name}, ${samplesText(it.n)}`)).join("; ") : undefined;
 
@@ -204,7 +206,7 @@ function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean
         <li key={it.name}>
           <LegendKey series={it.series} dash={it.dash} />
           {it.name}
-          {it.n !== undefined && <span className={s.legendN}>{samplesText(it.n)}</span>}
+          {it.n !== undefined && <span className={s.legendN}>{it.drop ? `${samplesText(it.n)} → ${it.drop}` : samplesText(it.n)}</span>}
         </li>
       ))}
       {banded && <li className={s.legendNote}>Shaded: ± SEM</li>}

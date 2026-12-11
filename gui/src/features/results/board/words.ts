@@ -75,6 +75,15 @@ export function boundSpan(lo: number, hi: number | null | undefined, text: (v: n
   return hi === null || hi === undefined || text(hi) === text(lo) ? text(lo) : `${text(lo).replace(/\s*\D+$/, "")}–${text(hi)}`;
 }
 
+/**
+ * The censored conditions as said: a condition with every sample beyond the depths sampled by its name, one with only
+ * some by their count ("2 of 3 Cond 5"), never a whole condition for a part of it (r10 correctness L1).
+ */
+export const censoredWho = (groups: readonly StripGroup[], noun = ""): string[] =>
+  groups
+    .filter((g) => (g.censoredAbove ?? 0) > 0)
+    .map((g) => ((g.censoredAbove ?? 0) >= g.nPrimary ? said(g.name) : `${g.censoredAbove} of ${g.nPrimary} ${said(g.name)}${noun ? ` ${noun}` : ""}`));
+
 /** What a measure no sample has a value for says, once, wherever its chart would be. */
 export const NO_SAMPLE_VALUE = "No sample has a value for this measure.";
 

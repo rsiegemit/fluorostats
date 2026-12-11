@@ -58,8 +58,8 @@ describe("condition names under their columns", () => {
     const g = (n: number, nPrimary = n, nAux = 0, short = 0) => ({ n, nPrimary, nAux, short });
     expect(countCaption([g(2), g(2), g(2)])).toBe("2 samples in each condition");
     expect(countCaption([g(1)])).toBe("1 sample in each condition");
-    expect(countCaption([g(1, 4), g(3), g(2, 2, 1)])).toBe("1 to 3 samples per condition, 3 no value, +1 extra");
-    expect(countCaption([g(2, 3), g(2, 2, 0, 2)], "no accepted fit")).toBe("2 samples in each condition, 1 no accepted fit, 2 extra stop short");
+    expect(countCaption([g(1, 4), g(3), g(2, 2, 1)])).toBe("1–3 samples per condition · 3 no value · +1 extra");
+    expect(countCaption([g(2, 3), g(2, 2, 0, 2)], "no accepted fit")).toBe("2 samples in each condition · 1 no accepted fit · 2 extra stop short");
   });
 });
 
@@ -80,7 +80,7 @@ describe("the counts line of a chart with censored values", () => {
   it("counts values beyond the stack apart from rejected fits (r8 timecourse H1)", () => {
     const g = (n: number, nPrimary: number, censoredAbove = 0) => ({ n, nPrimary, nAux: 0, censoredAbove });
     expect(countCaption([g(4, 7, 0), g(6, 6), g(0, 6, 6), g(0, 7, 7)], "no accepted fit")).toBe(
-      "0 to 6 samples per condition, 13 beyond the stack, 3 no accepted fit",
+      "0–6 samples per condition · 13 beyond the stack · 3 no accepted fit",
     );
   });
 });

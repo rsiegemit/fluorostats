@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric, shownUnits } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, boundSpan, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -184,7 +184,7 @@ function beyondText(metric: Metric, censored: readonly StripGroup[]): string {
   const his = censored.map((g) => g.censorBoundTop ?? g.censorBound ?? null);
   const known = los.every((b): b is number => b !== null);
   const bound = known ? boundSpan(Math.min(...los), Math.max(...(his as number[])), (v) => valueText(v, metric)) : "the depths sampled";
-  return `${listText(censored.map((g) => said(g.name)))} beyond ${bound} (censored)`;
+  return `${listText(censoredWho(censored, "samples"))} beyond ${bound} (censored)`;
 }
 
 /**
@@ -397,7 +397,7 @@ export function pseudoReplicated(tests: readonly Contrast[], files: ReadonlyMap<
 export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], overallQ: number | null = null): string {
   const ran = strongestFirst(tests);
   // nothing tested: why, in two words, when every test gives the same reason
-  if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : "Not tested";
+  if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : censoredGroups(groups).length ? "Not tested (censored)" : "Not tested";
   // no pair resolved, yet the conditions differ across all of them: never "No clear difference" beside a clear Kruskal–Wallis
   if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : "No clear difference";
   const order = ranked(groups);
