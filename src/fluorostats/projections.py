@@ -49,6 +49,37 @@ def mip_overlay(
     return ax
 
 
+# How far above the background's middle, in its robust standard deviations, the display floor
+# sits: the noise of the background shows black, not as a haze across the image.
+_NOISE_SDS = 5.0
+# An image whose signal covers at most this share of it is sparse: its darker class is the
+# background. Past it (a confluent layer) the darker class holds cells too, so the floor
+# stays the low percentile.
+_SPARSE = 1 / 3
+
+
+def display_range(image: np.ndarray, clip: tuple[float, float] = (1, 99.5)) -> tuple[float, float]:
+    """The intensity range a projection is shown over, so a sparse image's background
+    stays dark: the image is split into background and signal (Otsu); the floor is the
+    higher of the ``clip[0]`` percentile and the background's median plus `_NOISE_SDS`
+    robust SDs (never above the split), the top the ``clip[1]`` percentile of the signal.
+    A per-image percentile range alone stretches the noise of an image with few cells
+    to full brightness. An image of one value gives that value twice."""
+    from skimage.filters import threshold_otsu
+
+    a = np.asarray(image, float).ravel()
+    lo = float(np.percentile(a, clip[0]))
+    if a.max() <= a.min():
+        return lo, lo
+    split = float(threshold_otsu(a))
+    background, signal = a[a <= split], a[a > split]
+    if signal.size <= _SPARSE * a.size:
+        middle = float(np.median(background))
+        sd = 1.4826 * float(np.median(np.abs(background - middle)))
+        lo = max(lo, min(middle + _NOISE_SDS * sd, split))
+    return lo, max(float(np.percentile(signal, clip[1])), lo)
+
+
 def live_dead_mip(
     live: np.ndarray,
     dead: np.ndarray | None = None,
@@ -67,7 +98,8 @@ def live_dead_mip(
 
     ``live`` is the live-cell channel (typically Alexa-488 / Calcein /
     GFP), ``dead`` is the dead-cell channel (typically PI / Alexa-568).
-    Each channel's MIP is independently percentile-clipped, gamma-corrected,
+    Each channel's MIP is shown over its own `display_range` (the floor on its
+    background, the top on its signal), gamma-corrected,
     then composited additively into an RGB image on ``background`` (`pubfig.composite2ch`,
     the one live/dead composite): the dead in magenta, as green and red read alike to most
     colour-blind readers.
@@ -77,14 +109,19 @@ def live_dead_mip(
     """
     if ax is None:
         fig, ax = plt.subplots(figsize=(4, 4))
+    live_mip = live.max(axis=z_axis)
+    dead_mip = None if dead is None else dead.max(axis=z_axis)
     rgb = pubfig.composite2ch(
-        live.max(axis=z_axis),
-        None if dead is None else dead.max(axis=z_axis),
+        live_mip,
+        dead_mip,
         live_rgb=np.array(live_color, dtype=float) / 255.0,
         dead_rgb=np.array(dead_color, dtype=float) / 255.0,
-        clip=percentile_clip,
         gamma=gamma,
         background=np.array(background, dtype=float) / 255.0,
+        levels=(
+            display_range(live_mip, percentile_clip),
+            display_range(live_mip if dead_mip is None else dead_mip, percentile_clip),
+        ),
     )
     ax.imshow(rgb)
     ax.set_xticks([])

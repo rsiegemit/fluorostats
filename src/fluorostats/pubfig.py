@@ -348,15 +348,24 @@ def composite2ch(
     clip: tuple[float, float] = (1, 99.5),
     gamma: float = 1.0,
     background: ArrayLike = (0.0, 0.0, 0.0),
+    levels: tuple[tuple[float, float], tuple[float, float]] | None = None,
 ) -> np.ndarray:
     """Two-channel RGB composite in [0, 1], the one live/dead composite: each channel
-    `imnorm`-ed (percentiles ``clip``), raised to ``gamma``, scaled by its gain and
+    `imnorm`-ed (percentiles ``clip``, or the live and dead ``levels``, each a (low,
+    high) intensity range, when given), raised to ``gamma``, scaled by its gain and
     added in its colour (RGB in [0, 1]); live is blended over ``background``. The
     default green (live) / magenta (dead) is colourblind-safe; ``dead`` may be None."""
-    g = (imnorm(live, *clip) ** gamma * live_gain)[..., None]
+
+    def norm(a, i):
+        if levels is None:
+            return imnorm(a, *clip)
+        lo, hi = levels[i]
+        return np.clip((np.asarray(a, float) - lo) / (hi - lo + 1e-9), 0, 1)
+
+    g = (norm(live, 0) ** gamma * live_gain)[..., None]
     rgb = g * np.asarray(live_rgb) + (1 - g) * np.asarray(background)
     if dead is not None:
-        rgb = rgb + (imnorm(dead, *clip) ** gamma * dead_gain)[..., None] * np.asarray(dead_rgb)
+        rgb = rgb + (norm(dead, 1) ** gamma * dead_gain)[..., None] * np.asarray(dead_rgb)
     return np.clip(rgb, 0, 1)
 
 
