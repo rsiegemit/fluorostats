@@ -11,7 +11,7 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { CensoredArrow, Dot, Key } from "./chartMarks";
-import { bareValue, boxOf, colorOf, countLines, drawnValues, journalSides, missingValue, shareFloor, spreadAt, tickText, valuePad } from "./dotScales";
+import { boxOf, colorOf, countLines, drawnValues, journalSides, meanText, missingValue, shareFloor, spreadAt, tickText, valuePad } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, shortNames } from "./labelLayout";
@@ -71,7 +71,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
   const nameChars = Math.max(4, Math.min(longest, Math.floor((w * NAME_SHARE - markW) / (CHAR_EM * namePx))));
   const nameW = markW + nameChars * CHAR_EM * namePx;
   // a condition with samples but no mean says why in the mean column, in the muted count style
-  const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? missingValue(g, metric.missingWhy) : "") : bareValue(g.mean, metric.format))) : [];
+  const values = options.kind === "dots" && options.values ? groups.map((g) => (g.mean === null ? (g.nPrimary > 0 ? missingValue(g, metric.missingWhy) : "") : meanText(g, metric.format))) : [];
   const meanW = values.length ? Math.max(4, ...values.map((v) => v.length)) * CHAR_EM * em : 0;
   const bracketW = pair && bracket !== null ? (bracket.length * CHAR_EM + 1.8) * em : 0;
   const row = ROW_EM * em;
@@ -286,7 +286,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
         {/* one sample is its own mean: the dot alone, no tick over it */}
         {options.kind === "dots" && g.mean !== null && g.n > 1 && (
           <line className={s.mean} x1={x(g.mean)} x2={x(g.mean)} y1={y - L.row * TICK_REACH} y2={y + L.row * TICK_REACH}>
-            {!L.values[i] && <title>{`Mean ${bareValue(g.mean, metric.format)}`}</title>}
+            {!L.values[i] && <title>{`Mean ${meanText(g, metric.format)}`}</title>}
           </line>
         )}
         {L.values[i] && (

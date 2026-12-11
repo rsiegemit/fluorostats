@@ -1,6 +1,6 @@
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
-import { fmtMeasure, fmtNumber } from "@/lib/format";
+import { fmtMeasure, fmtNumber, fmtValue } from "@/lib/format";
 import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { binCounts, binEdges, histogramCount, type SizeGroup } from "./domainsModel";
@@ -158,9 +158,9 @@ function SizeTable({ groups, threshold, unit, words }: { groups: SizeGroup[]; th
           {groups.map((g) => (
             <tr key={g.name}>
               <td>{g.name}</td>
-              <td>{g.values.length}</td>
+              <td>{fmtValue(g.values.length)}</td>
               <td>{fmtMeasure(median(g.values))}</td>
-              {threshold !== null && <td>{large(g, threshold)}</td>}
+              {threshold !== null && <td>{fmtValue(large(g, threshold))}</td>}
             </tr>
           ))}
         </tbody>

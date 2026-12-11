@@ -17,9 +17,17 @@ export const capitalFirst = (text: string) => text.replace(/^condition /, "Condi
 /** `said` at the start of a sentence. */
 export const saidFirst = (name: string) => capitalFirst(said(name));
 
-/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 1,000 as the axes do. */
+/** From a million, a value is written with its SI multiple to three significant figures: "1.15 M", never seven digits. */
+const SI: readonly [number, string][] = [
+  [1e9, "G"],
+  [1e6, "M"],
+];
+
+/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 1,000 as the axes do, and an SI multiple from a million ("1.15 M"). */
 export function sigText(v: number): string {
   const a = Math.abs(v);
+  const si = SI.find(([at]) => a >= at);
+  if (si) return `${minus(Number((v / si[0]).toPrecision(3)).toString())}${THIN}${si[1]}`;
   const digits = a >= 100 || a === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(a)));
   return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 1000 }).format(v));
 }
@@ -43,7 +51,8 @@ export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | 
   if (metric.format === "percent") return `${sigText(v * 100)}${THIN}%`;
   if (metric.format === "fold") return `${sigText(v)}${THIN}×`;
   const n = sigText(v);
-  return metric.unit ? `${n}${THIN}${metric.unit}` : n;
+  // a unit of several words ("a.u. × µm") never breaks across lines, nor from its value
+  return metric.unit ? `${n}${THIN}${metric.unit.replace(/ /g, "\u00a0")}` : n;
 }
 
 /** A sample's name without its condition's, which the row already gives: "ALMA 1% dextran 1" of ALMA 1% → "dextran 1". */
