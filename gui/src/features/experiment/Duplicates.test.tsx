@@ -38,6 +38,22 @@ describe("stacks in an experiment twice", () => {
     expect(result.current.open).toBe(true);
   });
 
+  it("holds the run on a blank copied into each condition and measured as a sample, until it is kept in one", () => {
+    // a folder of conditions each with the same blank.tif, filled for an analysis that takes no blanks: both are samples
+    const blank: DuplicateGroup = { paths: ["/d/Control/blank.tif", "/d/Treated/blank.tif"], how: "copy" };
+    const filled = draftOf({ Control: ["/d/Control/blank.tif", "/d/Control/c1.tif"], Treated: ["/d/Treated/blank.tif", "/d/Treated/t1.tif"] });
+    const onLeaveOut = vi.fn();
+    const { result, rerender } = renderHook(({ groups, d }) => useDuplicateQuestion(groups, d), { initialProps: { groups: [blank], d: filled } });
+    expect(result.current.open).toBe(true);
+    render(<DuplicatesQuestion question={result.current} onLeaveOut={onLeaveOut} />);
+    expect(screen.getByText("A stack is in both Control and Treated, as byte-identical copies: keep it in one condition.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Keep in Control" }));
+    expect(onLeaveOut).toHaveBeenCalledWith(["/d/Treated/blank.tif"]);
+    // with the copy left out the server finds no copies, and the run may start
+    rerender({ groups: [], d: draftOf({ Control: ["/d/Control/blank.tif", "/d/Control/c1.tif"], Treated: ["/d/Treated/t1.tif"] }) });
+    expect(result.current.open).toBe(false);
+  });
+
   it("offers only what can run for one file reached through a link: leaving the link out", () => {
     const onLeaveOut = vi.fn();
     const { result } = renderHook(() => useDuplicateQuestion([link], draft));
