@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { CircleHelp } from "lucide-react";
 import { Dialog, Keys, Switch, Tooltip, useOneSheet } from "@/components";
+import { ICON_LG } from "@/components/icon";
 import { host } from "@/lib/host";
 import { menuShortcuts } from "@/lib/host/appMenu";
 import { SHORTCUTS, SHORTCUT_GROUPS, setSingleKeys, singleKeysOn, type Shortcut } from "@/lib/shortcuts";
@@ -109,7 +111,7 @@ export function ShortcutsButton({ className }: { className?: string }) {
     <>
       <Tooltip content="Keyboard shortcuts" shortcut="shortcuts" className={className}>
         <button type="button" className={s.help} aria-label="Keyboard shortcuts" aria-keyshortcuts="?" onClick={show}>
-          ?
+          <CircleHelp {...ICON_LG} aria-hidden="true" />
         </button>
       </Tooltip>
       {open && <ShortcutsSheet onClose={hide} />}
