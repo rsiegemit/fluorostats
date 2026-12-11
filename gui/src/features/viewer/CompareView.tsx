@@ -45,7 +45,7 @@ function Comparison({ meta, paths }: { meta: StackMeta; paths: string[] }) {
   const setCompare = useApp((st) => st.setCompare);
   const end = useMemo(() => () => setCompare([]), [setCompare]);
   const layout = useMemo(() => sliceLayout(meta.shape, meta.voxel_size_um, "z"), [meta]);
-  const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `compare|${paths.length}`, 8);
+  const { root, view, fit, changeView, zoomBy } = useFittedView(layout, `compare|${paths.length}`, 0);
   const column = useRef<HTMLDivElement>(null);
   const space = useRef(false);
   const nz = meta.shape[1];
@@ -83,6 +83,10 @@ function Comparison({ meta, paths }: { meta: StackMeta; paths: string[] }) {
         <div className={s.grid} style={{ width: width ?? undefined, gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${grid.rows}, minmax(0, 1fr))` }}>
           {shown.map((p) => (
             <ComparePane key={p} path={p} name={paneName(p, paths[0]!)} open={p === paths[0]} view={view} onView={changeView} space={space} frame={p === paths[0] ? root : undefined} scale={p === last} />
+          ))}
+          {/* a grid's last row short of panes ends in the panes' own ground, never a block of the hairlines' colour */}
+          {Array.from({ length: grid.columns * grid.rows - shown.length }, (_, i) => (
+            <div key={`empty-${i}`} className={s.cell} aria-hidden="true" />
           ))}
         </div>
       </div>
