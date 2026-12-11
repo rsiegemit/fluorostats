@@ -589,10 +589,10 @@ def test_a_condition_of_fewer_than_five_values_is_dots_and_its_mean_not_a_box():
         {"condition": ["a"] * 3 + ["b"] * 6, "volume_fraction": [1, 2, 3, 1, 2, 3, 4, 5, 6.0]}
     )
     ax = boxplot_by_condition(df, "volume_fraction").axes[0]
-    assert len(ax.patches) == 1  # only b, with six values, is a box
+    assert len(ax.patches) == 0  # a has three values, so b's six are dots and a mean too
     means = [line for line in ax.get_lines() if line.get_gid() == "mean"]
-    assert len(means) == 1 and means[0].get_ydata()[0] == pytest.approx(2.0)
-    dots = ax.collections[-1]  # a's, after b's black dots on its box
+    assert len(means) == 2 and means[0].get_ydata()[0] == pytest.approx(2.0)
+    dots = ax.collections[0]  # a's dots, in its colour
     assert to_hex(dots.get_facecolor()[0]) == FIGURE_SERIES[0]
     plt.close("all")
 
@@ -703,9 +703,10 @@ def test_a_share_or_count_box_plot_starts_at_zero_and_has_no_title_repeating_its
     ax = boxplot_by_condition(df, "n_live").axes[0]
     assert ax.get_ylim()[0] == 0  # whole counts, none below 0: the axis starts at 0
     assert ax.get_title() == ""  # the measure's name is the axis title already
-    # a measure neither a share nor a count, or one below 0, keeps its range
-    df = df.assign(n_live=np.linspace(40.5, 51.3, 12))
-    assert boxplot_by_condition(df, "n_live").axes[0].get_ylim()[0] > 0
+    # aes A6: any measure with no value below 0 starts at 0, as the board's axis does (a
+    # density of 60-650 cells per mm² too); one below 0 keeps its range
+    df = df.assign(n_live=np.linspace(60.5, 651.3, 12))
+    assert boxplot_by_condition(df, "n_live").axes[0].get_ylim()[0] == 0
     df = df.assign(n_live=np.linspace(-3, 9, 12))
     assert boxplot_by_condition(df, "n_live").axes[0].get_ylim()[0] < 0
     # a title given on purpose stays
@@ -722,6 +723,69 @@ def test_box_and_bar_figures_are_saved_at_one_scale(tmp_path):
         bar_mean_sem(df, "volume_fraction", tmp_path / "y.png")
         boxplot_by_condition(df, "volume_fraction", tmp_path / "z.png", dpi=600)
     assert [list(o.values()) for o in saved] == [[plots.PNG_DPI], [plots.PNG_DPI], [600]]
+    # huv L12: one publication resolution for every figure a run writes
+    from fluorostats import pubfig
+
+    assert plots.PNG_DPI == pubfig.EXPORT_DPI
+    plt.close("all")
+
+
+def test_no_saved_per_measure_figure_is_titled_unless_asked(tmp_path, kept_figure):
+    # aes A5: "Viability (%)" was titled "Viability", "Live cells per mm²" was not
+    df = pd.DataFrame({"condition": ["a"] * 6 + ["b"] * 6, "viability": np.linspace(0.2, 0.9, 12)})
+    assert boxplot_by_condition(df, "viability", ylabel="Viability (%)").axes[0].get_title() == ""
+    bar_mean_sem(df, "viability", tmp_path / "b.png", ylabel="Share alive")
+    assert kept_figure().axes[0].get_title() == ""
+    plt.close("all")
+
+
+def test_summary_panel_skips_all_zero_measures_and_keeps_names_below_negative_bars(
+    tmp_path, kept_figure
+):
+    # aes A14: an all-zero measure drew an empty panel (axis 0-0.05); negative bars ran
+    # into the condition names on a spine moved to 0
+    df = pd.DataFrame(
+        {
+            "condition": np.repeat(["A", "B", "C"], 3),
+            "v": [-3.0, -2.5, -2.8, 1.0, 1.2, 0.9, -1.0, -1.1, -0.8],
+            "zeros": 0.0,
+        }
+    )
+    summary_panel(df, ["v", "zeros"], tmp_path / "s.png")
+    fig = kept_figure()
+    shown = [ax for ax in fig.axes if ax.get_visible()]
+    assert len(shown) == 1
+    ax = shown[0]
+    renderer = fig.canvas.get_renderer()
+    lowest = min(bar.get_window_extent(renderer).y0 for bar in ax.patches)
+    assert all(t.get_window_extent(renderer).y1 <= lowest for t in ax.get_xticklabels())
+    assert any(line.get_gid() == "zero" for line in ax.get_lines())
+    plt.close("all")
+
+
+def test_a_box_figure_draws_every_condition_in_one_style():
+    # feng S18: only the n = 5 condition got a box, the others dots and a mean
+    df = pd.DataFrame({"condition": ["a"] * 5 + ["b"] * 3 + ["c"] * 2, "v": np.arange(10.0)})
+    ax = boxplot_by_condition(df, "v").axes[0]
+    assert not ax.patches  # no box: every condition its dots and mean, as on the board
+    assert sum(line.get_gid() == "mean" for line in ax.get_lines()) == 3
+    df = pd.DataFrame({"condition": ["a"] * 5 + ["b"] * 6, "v": np.arange(11.0)})
+    assert len(boxplot_by_condition(df, "v").axes[0].patches) == 2
+    plt.close("all")
+
+
+def test_box_names_lean_only_when_they_would_touch():
+    # aes A14: four short names of an ordered series were leaned 30 degrees
+    df = pd.DataFrame(
+        {"condition": np.repeat(["1 h", "2 h", "4 h", "8 h"], 5), "v": np.arange(20.0)}
+    )
+    ax = boxplot_by_condition(df, "v", angled=True).axes[0]
+    assert {t.get_rotation() for t in ax.get_xticklabels()} == {0.0}
+    words = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]
+    long = [f"{w} sample prepared on a longer protocol" for w in words]
+    df = pd.DataFrame({"condition": np.repeat(long, 5), "v": np.arange(30.0)})
+    ax = boxplot_by_condition(df, "v", angled=True).axes[0]
+    assert any(t.get_rotation() or "\n" in t.get_text() for t in ax.get_xticklabels())
     plt.close("all")
 
 
@@ -734,7 +798,7 @@ def test_bars_never_below_zero_stand_on_the_axis_and_others_on_a_zero_spine(tmp_
     plt.close("all")
     summary_panel(df.assign(v=df["v"] - 15), ["v"], tmp_path / "t.png")
     ax = kept_figure().axes[0]
-    assert ax.get_xlim()[0] < 0 and ax.spines["left"].get_position() == ("data", 0.0)
+    assert ax.get_xlim()[0] < 0 and any(line.get_gid() == "zero" for line in ax.get_lines())
     plt.close("all")
     bar_mean_sem(df.head(9), "v", tmp_path / "u.png")
     assert kept_figure().axes[0].get_ylim()[0] == 0
