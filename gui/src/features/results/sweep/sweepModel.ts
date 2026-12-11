@@ -117,6 +117,8 @@ export interface Reading {
   p: number | null;
   /** The trend's q: its p corrected over the run's measures (Benjamini–Hochberg). */
   trendQ: number | null;
+  /** q of the run's own Kruskal–Wallis test across all conditions (omnibus.csv); null when it wrote none. */
+  overallQ: number | null;
 }
 
 /** The q of the run's test of conditions `a` and `b` for `measure` at `value`, either way round; null when untested. */
@@ -152,6 +154,7 @@ export function readings(sweep: Sweep, measure: string): Reading[] {
       rho: trend?.rho ?? null,
       p: trend?.p ?? null,
       trendQ: trend?.q ?? null,
+      overallQ: sweep.omnibus?.find((o) => o.measure === measure && o.value === value)?.q ?? null,
     };
   });
 }
@@ -216,19 +219,25 @@ export interface Verdict {
 export interface VerdictContext {
   waiting?: readonly string[];
   untested?: string | null;
+  /** How many conditions the sweep compares: two have a higher one, not a highest. */
+  conditions?: number;
 }
+
+/** "highest", or "higher" of two conditions. */
+const topWord = (context: VerdictContext) => (context.conditions === 2 ? "higher" : "highest");
 
 const none = (sentence: string): Verdict => ({ claim: null, holds: false, broken: false, sentence });
 
 /** Where the highest mean lies at a value that does not name one: "not known at 0.95 (3 values beyond the depths sampled)". */
-const noHighest = (r: Reading) => (r.unknown === "censored" ? `which condition is highest is not known at ${r.name} (${r.censored} ${r.censored === 1 ? "value lies" : "values lie"} beyond the depths sampled)` : `no one condition is highest at ${r.name}`);
+const noHighest = (r: Reading, top = "highest") => (r.unknown === "censored" ? `which condition is ${top} is not known at ${r.name} (${r.censored} ${r.censored === 1 ? "value lies" : "values lie"} beyond the depths sampled)` : `no one condition is ${top} at ${r.name}`);
 
-/** Why a reading breaks the claim (the clear difference, the clear trend), or null when it keeps it. */
-function breaks(r: Reading, base: Reading, difference: boolean, trend: boolean): string | null {
+/** Why a reading breaks the claim (the clear difference, the clear difference across all conditions, the clear trend), or null when it keeps it. */
+function breaks(r: Reading, base: Reading, difference: boolean, trend: boolean, top = "highest", overall = false): string | null {
   if (difference) {
-    if (r.highest !== base.highest) return r.highest ? `${conditionText(r.highest)} is highest at ${r.name}` : noHighest(r);
+    if (r.highest !== base.highest) return r.highest ? `${conditionText(r.highest)} is ${top} at ${r.name}` : noHighest(r, top);
     if (!isClear(r.q)) return `the difference is not clear at ${r.name} (${qText(r.q)})`;
   }
+  if (overall && !isClear(r.overallQ)) return `the conditions do not differ clearly overall at ${r.name} (Kruskal–Wallis ${qText(r.overallQ)})`;
   if (!trend) return null;
   if (r.censored) return `at ${r.name} ${r.censored} ${r.censored === 1 ? "value lies" : "values lie"} beyond the depths sampled, so no trend is read there`;
   if (r.missing.length) return `at ${r.name} ${listNames(r.missing.map(conditionText))} ${r.missing.length === 1 ? "has" : "have"} no value, so no trend runs over every condition`;
@@ -241,15 +250,17 @@ function breaks(r: Reading, base: Reading, difference: boolean, trend: boolean):
 const waitingText = (waiting: readonly string[]) => (waiting.length ? ` Waiting for ${listNames(waiting)}.` : "");
 
 /** Where the highest mean lies across the values finished, as a description, not a conclusion. */
-function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly string[]): string {
+function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly string[], word = "highest"): string {
   const top = conditionText(base.highest!);
   const same = rs.filter((r) => r.highest === base.highest).map((r) => r.name);
-  const other = rs.filter((r) => r.highest !== base.highest).map((r) => (r.highest ? `${conditionText(r.highest)} at ${r.name}` : noHighest(r)));
-  if (rs.length === 1) return `The highest mean is ${top} at the one value finished so far.`;
-  const all = waiting.length ? `the ${rs.length} values finished so far` : `all ${rs.length} values`;
-  if (!other.length) return `The highest mean stays ${top} at ${all}.`;
-  return `The highest mean is ${top} at ${listNames(same)}; ${other.join("; ")}.`;
+  const other = rs.filter((r) => r.highest !== base.highest).map((r) => (r.highest ? `${conditionText(r.highest)} at ${r.name}` : noHighest(r, word)));
+  if (rs.length === 1) return `The ${word} mean is ${top} at the one value finished so far.`;
+  if (!other.length) return `The ${word} mean stays ${top} at ${finishedText(rs.length, waiting)}.`;
+  return `The ${word} mean is ${top} at ${listNames(same)}; ${other.join("; ")}.`;
 }
+
+/** The values read, as many as have finished: "the 2 values finished so far" while others run, "all 3 values" once none does. */
+export const finishedText = (n: number, waiting: readonly string[]) => (waiting.length ? `the ${n} values finished so far` : `all ${n} values`);
 
 /**
  * Whether the conclusion at the run's own value (`parentValue`) holds at every value of the sweep, by the
@@ -263,28 +274,38 @@ function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly 
 export function verdict(rs: readonly Reading[], parentValue: number, ordered: boolean, context: VerdictContext = {}): Verdict {
   const waiting = context.waiting ?? [];
   if (context.untested) return none(context.untested);
+  const top = topWord(context);
   const base = rs.find((r) => r.value === parentValue);
   if (!base || !base.highest) {
-    const why = base?.unknown === "censored" ? `${noHighest(base)}. Compare the AUC, which is not censored` : "no one condition is highest";
+    const why = base?.unknown === "censored" ? `${noHighest(base, top)}. Compare the AUC, which is not censored` : `no one condition is ${top}`;
     return none(`There is no conclusion to test at this run's own value: ${why}.`);
   }
   const difference = isClear(base.q);
   const trend = ordered && isClear(base.trendQ) && isFiniteNumber(base.rho) && base.rho !== 0;
-  if (!difference && !trend) {
-    return none(`No pair of conditions differs clearly at this run's own value (the highest mean against the lowest, ${qText(base.q)}), so there is no conclusion to test. ${highestAcross(rs, base, waiting)}${waitingText(waiting)}`);
+  // no pair clear, yet the conditions differ across all of them (the run's Kruskal–Wallis test): that is the conclusion
+  const overall = !difference && isClear(base.overallQ);
+  if (!difference && !trend && !overall) {
+    return none(`No pair of conditions differs clearly at this run's own value (the ${top} mean against the lowest, ${qText(base.q)}), so there is no conclusion to test. ${highestAcross(rs, base, waiting, top)}${waitingText(waiting)}`);
   }
-  const claim = [difference ? `${conditionText(base.highest)} highest` : "", trend ? `trend along the conditions' order ρ ${base.rho! > 0 ? ">" : "<"} 0` : ""].filter(Boolean).join("; ");
+  const claim = [
+    difference ? `${conditionText(base.highest)} ${top}` : "",
+    overall ? "the conditions differ overall" : "",
+    trend ? `trend along the conditions' order ρ ${base.rho! > 0 ? ">" : "<"} 0` : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
   const note = trend ? ` ${TREND_NOTE}` : "";
   if (rs.length < 2) {
     const why = waiting.length ? `waiting for ${listNames(waiting)}` : "no other value finished";
     return { claim, holds: false, broken: false, sentence: `The conclusion (${claim}) is not yet tested at another value: ${why}.${note}` };
   }
-  const why = rs.map((r) => ({ r, why: breaks(r, base, difference, trend) }));
+  const why = rs.map((r) => ({ r, why: breaks(r, base, difference, trend, top, overall) }));
   const kept = why.filter((w) => !w.why).map((w) => w.r.name);
   const lost = why.filter((w) => w.why);
   if (!lost.length) {
-    const where = waiting.length ? `at the ${rs.length} values finished so far (${listNames(kept)})` : `at all ${rs.length} values (${listNames(kept)})`;
-    return { claim, holds: !waiting.length, broken: false, sentence: `The conclusion (${claim}) holds ${where}.${waitingText(waiting)}${note}` };
+    const where = `at ${finishedText(rs.length, waiting)} (${listNames(kept)})`;
+    const clearOverall = overall ? ` Kruskal–Wallis q < ${SIGNIFICANT} at ${rs.filter((r) => isClear(r.overallQ)).length} of ${rs.length}.` : "";
+    return { claim, holds: !waiting.length, broken: false, sentence: `The conclusion (${claim}) holds ${where}.${clearOverall}${waitingText(waiting)}${note}` };
   }
   const where = kept.length ? `holds at ${listNames(kept)} but not at ${listNames(lost.map((w) => w.r.name))}` : "holds at no other value";
   return { claim, holds: false, broken: true, sentence: `The conclusion (${claim}) ${where}: ${lost.map((w) => w.why).join("; ")}.${waitingText(waiting)}${note}` };
