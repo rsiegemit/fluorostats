@@ -33,6 +33,7 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
     kind: "depth",
     runCount: 2,
     warning: null,
+    shallow: [],
     submitError: [],
     submitting: false,
     runLabel: "Run",

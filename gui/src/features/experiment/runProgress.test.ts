@@ -79,6 +79,14 @@ describe("each stack's state", () => {
     expect(stackStates(stacks, log, "failed")).toEqual(["measured", "measured", "failed", "notMeasured"]);
     expect(stackStates(stacks, log, "cancelled")).toEqual(["measured", "measured", "notMeasured", "notMeasured"]);
   });
+
+  it("a stack the run named but could not measure failed there, never measured", () => {
+    const error = "2 of 4 file(s) could not be measured (failures.csv):\n  Gelatin/Gelatin d2.oib: it is a z-stack\n  Alginate 1%/Alginate 1% d1.oib: x";
+    const named = `${log}  [Alginate 1%] Alginate 1% d1\n  [Alginate 1%] Alginate 1% d2\n`;
+    expect(stackStates(stacks, named, "failed", error)).toEqual(["measured", "failed", "failed", "measured"]);
+    // a file of the same name in another condition is not the one that failed
+    expect(stackStates([stack("Other", "Gelatin d2")], "  [Other] Gelatin d2\n", "failed", error)).toEqual(["measured"]);
+  });
 });
 
 describe("the readouts", () => {

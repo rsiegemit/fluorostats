@@ -30,6 +30,15 @@ describe("a depth experiment's windows", () => {
     expect(set.result.current.fittedTo).toBeNull();
   });
 
+  it("offer to leave out the stacks a window set by hand reaches past, the deepest window's first", () => {
+    headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 5)], ["/d/a2.tif", read("/d/a2.tif", 11, 10)]]);
+    const { result } = renderHook(() => useDepthWindows(settings, draft, true, settings), { wrapper: wrap });
+    // a2 reaches 100 µm: past the 0–200 µm window only
+    expect(result.current.shallow).toEqual([{ window: "0–200", ids: ["/d/a2.tif"], text: result.current.deep[0] }]);
+    // fitted windows reach no stack: nothing to leave out
+    expect(renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: wrap }).result.current.shallow).toEqual([]);
+  });
+
   it("record no fit when the windows already lie within the shallowest stack: nothing was changed", () => {
     headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 12)], ["/d/a2.tif", read("/d/a2.tif", 21, 24)]]);
     const { result } = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: wrap });

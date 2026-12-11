@@ -76,6 +76,17 @@ describe("removing a condition", () => {
     expect(result.current.undo).toBeNull();
   });
 
+  it("removes several in one step, the Undo naming how many and bringing back every one", () => {
+    const dispatch = vi.fn();
+    const three = { conditions: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), stacks: [], blanks: [] })) } as unknown as Draft;
+    const { result } = renderHook(() => useLeaveOut(three, dispatch));
+    act(() => result.current.removeConditions(["a", "b", "c"]));
+    expect(dispatch.mock.calls.map((c) => c[0])).toEqual(["a", "b", "c"].map((id) => ({ type: "removeCondition", id })));
+    expect(result.current.undo).toBe("3 conditions removed");
+    act(() => result.current.restore());
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "load", draft: three });
+  });
+
   it("ignores an unknown condition, and the undo key does nothing with nothing to undo", () => {
     const dispatch = vi.fn();
     const { result } = renderHook(() => useLeaveOut(draft, dispatch));

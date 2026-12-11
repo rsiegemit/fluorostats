@@ -5,19 +5,29 @@
 
 import { basename, listed } from "@/lib/format";
 import { isBlankName } from "@/features/library/libraryModel";
+import type { Analysis } from "@/api/types";
 import type { Imaging } from "./thumbs";
 
-/** The analyses that measure through depth: a single 2D image has none. */
-const NEEDS_Z: readonly string[] = ["quant3d", "depth", "domains"];
+/** What the checks read of the analysis: its id and the catalog's flags. */
+export type CheckedAnalysis = Pick<Analysis, "id"> & Partial<Pick<Analysis, "planes" | "fits_windows" | "surface_check">>;
+
+/** Whether a reason is `zStackFor2d`'s: a z-stack under an analysis of single 2D images. */
+export const isZStackFor2d = (why: string) => /^it is a z-stack of \d+ planes, and this analysis measures single 2D images/.test(why);
+
+/** Why a z-stack cannot be measured by an analysis of single 2D images, and the two ways on. */
+export const zStackFor2d = (planes: number) =>
+  `it is a z-stack of ${planes} planes, and this analysis measures single 2D images: choose an analysis of z-stacks, or save one plane or a projection of it first`;
 
 /**
  * Why each stack cannot be measured by `analysis`, by path: a single 2D image for an analysis of
- * depth, or a measured channel that holds one value everywhere (nothing to segment or normalise).
+ * z-stacks (`planes` "3d"), a z-stack for an analysis of single 2D images ("2d"; no `planes`: either
+ * shape), or a measured channel that holds one value everywhere (nothing to segment or normalise).
  */
-export function unmeasurable(imaging: ReadonlyMap<string, Imaging>, analysis: string | null | undefined): Map<string, string> {
+export function unmeasurable(imaging: ReadonlyMap<string, Imaging>, analysis: CheckedAnalysis | null | undefined): Map<string, string> {
   const out = new Map<string, string>();
   for (const [path, im] of imaging) {
-    if (analysis && NEEDS_Z.includes(analysis) && im.shape[1] === 1) out.set(path, "it is a single 2D image, and this analysis measures z-stacks");
+    if (analysis?.planes === "3d" && im.shape[1] === 1) out.set(path, "it is a single 2D image, and this analysis measures z-stacks");
+    else if (analysis?.planes === "2d" && im.shape[1] > 1) out.set(path, zStackFor2d(im.shape[1]));
     // a file named like a blank may well be flat (no dye): Run asks whether it is a blank, never this
     else if (im.constant !== null && !isBlankName(path)) out.set(path, `every voxel holds ${im.constant}, so there is no signal to measure`);
   }
@@ -31,8 +41,8 @@ const um = (v: number) => String(Number(v.toPrecision(3)));
 const sizeGroup = (size: string, names: readonly string[]) => `${size} µm (${names.length === 1 ? `1 stack: ${names[0]}` : `${names.length} stacks`})`;
 
 /** What differing pixel sizes and z-steps mean for `analysis`: an analysis of depth reads along z only. */
-function consequences(analysis: string | null | undefined): { pixel: string; step: string } {
-  if (analysis === "depth")
+function consequences(analysis: CheckedAnalysis | null | undefined): { pixel: string; step: string } {
+  if (analysis?.fits_windows)
     return {
       pixel: "The AUC and λ are measured along z and do not depend on it.",
       step: "Depth is read in µm, so the profiles compare; the larger steps resolve depth more coarsely.",
@@ -56,7 +66,7 @@ function sizesOn(imaging: ReadonlyMap<string, Imaging>, axis: 0 | 2): [string, s
  * another dye in some), each set with the conditions holding it (`conditionOf`, by path). While fewer than `total`
  * stacks have been read, each sentence says how many it is of (never a partial count stated as the whole).
  */
-export function imagingNotes(imaging: ReadonlyMap<string, Imaging>, total = imaging.size, analysis?: string | null, conditionOf: ReadonlyMap<string, string> = new Map()): string[] {
+export function imagingNotes(imaging: ReadonlyMap<string, Imaging>, total = imaging.size, analysis?: CheckedAnalysis | null, conditionOf: ReadonlyMap<string, string> = new Map()): string[] {
   const notes = imagingSentences(imaging, analysis, conditionOf);
   return imaging.size < total ? notes.map((n) => `${n.slice(0, -1)} (${imaging.size} of ${total} stacks checked so far).`) : notes;
 }
@@ -79,12 +89,14 @@ function noiseSentences(imaging: ReadonlyMap<string, Imaging>): string[] {
     const lo = Math.min(...snrs).toFixed(1);
     const hi = Math.max(...snrs).toFixed(1);
     const range = lo === hi ? lo : `${lo} to ${hi}`;
+    // 0.0: the brightest voxels are no brighter than the typical one, an even fill rather than a broken reading
+    const even = lo === "0.0" ? ", 0.0 meaning its brightest voxels are no brighter than its typical one" : "";
     const where = names.length === 1 ? `in ${names[0]} (signal-to-noise ${range}` : `in ${names.length} stacks (${listed(names)}: signal-to-noise ${range}`;
-    return `${name} stands near the noise ${where}, where noise alone reads about 3). A measure of that channel there may count noise; check ${names.length === 1 ? "that stack" : "those stacks"} in Explore.`;
+    return `${name} stands near the noise ${where}, where noise alone reads about 3${even}). A measure that outlines structures in that channel there may count noise; check ${names.length === 1 ? "that stack" : "those stacks"} in Explore.`;
   });
 }
 
-function imagingSentences(imaging: ReadonlyMap<string, Imaging>, analysis: string | null | undefined, conditionOf: ReadonlyMap<string, string>): string[] {
+function imagingSentences(imaging: ReadonlyMap<string, Imaging>, analysis: CheckedAnalysis | null | undefined, conditionOf: ReadonlyMap<string, string>): string[] {
   const notes: string[] = [];
   const said = consequences(analysis);
   const sizes = sizesOn(imaging, 2);
@@ -107,5 +119,6 @@ function imagingSentences(imaging: ReadonlyMap<string, Imaging>, analysis: strin
     const of = (set: string) => (where.get(set)?.size ? ` (${listed([...where.get(set)!])})` : "");
     notes.push(`The stacks carry different channels: ${listed(sets.map(([set, n]) => `${set} in ${n.length === 1 ? n[0] : `${n.length} stacks`}${of(set)}`))}. Check that the measured channel is the same dye in every one.`);
   }
-  return [...notes, ...noiseSentences(imaging)];
+  // a profile over depth averages each slice and outlines nothing, so it never counts noise as structure
+  return analysis?.fits_windows ? notes : [...notes, ...noiseSentences(imaging)];
 }
