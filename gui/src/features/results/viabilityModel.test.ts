@@ -81,6 +81,16 @@ describe("counting regime", () => {
     ] };
     expect(regimeRows(table).map((r) => r.reason)).toEqual(["low noise, few touching cells", "live: crowded; dead: sparse", ""]);
   });
+
+  it("gives each stack's own reason for the method its images call for, not the run's mode said on every row (r11 M5)", () => {
+    const mode = "every counting method run; the viability is their median";
+    const table: Table = { ...perStack, columns: ["group", "stack", "role", "regime_method", "regime_reason", "count_reason_live", "count_reason_dead"], rows: [
+      ["Day 1", "a", "primary", "cc", "defaulting to robust CC (SNR 6.1, crowding 1.20)", mode, mode],
+      ["Day 5", "b", "primary", "cc", "low SNR (2.2) — CC is noise-robust", mode, mode],
+      ["Day 5", "c", "primary", "cc", null, mode, mode],
+    ] };
+    expect(regimeRows(table).map((r) => r.reason)).toEqual(["defaulting to robust CC (SNR 6.1, crowding 1.20)", "low SNR (2.2) — CC is noise-robust", mode]);
+  });
 });
 
 describe("2D shortcuts against 3D", () => {

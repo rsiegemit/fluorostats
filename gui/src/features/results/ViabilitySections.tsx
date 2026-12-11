@@ -197,7 +197,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
                 <td className={t.r}>{metricValue(metricInfo("regime_snr"), r.snr).value}</td>
                 <td className={t.r}>{metricValue(metricInfo("regime_crowding"), r.crowding).value}</td>
                 <td className={t.r}>{fmtPercent(r.spread, 1, true)}</td>
-                {reasons && <td>{r.reason || "—"}</td>}
+                {reasons && <td className={t.text}>{r.reason || "—"}</td>}
               </tr>
             ))}
           </tbody>
