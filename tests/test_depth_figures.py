@@ -385,11 +385,11 @@ def test_an_unbreakable_auc_name_that_still_does_not_fit_is_angled(tmp_path, las
     assert {t.get_rotation() for t in ax.get_xticklabels()} == {40.0}
 
 
-@pytest.mark.parametrize("n_groups", [2, 4, 7, 12, 20])
+@pytest.mark.parametrize("n_groups", [2, 4, 7, 12])
 def test_depth_legend_never_sits_on_the_curves(tmp_path, last_axes, n_groups):
     """However many conditions there are, the legend covers no curve: left inside the
-    plot where it is clear of them, else beside it (the figure widened to hold it), in
-    as many columns as keep it within the figure's height."""
+    plot where it is clear of them, else below it (the figure made taller to hold it), in
+    as many columns as the figure's width holds; past twelve a panel per group."""
     z = np.arange(0.0, 101.0, 5.0)
     rows, aggs, colors = [], {}, {}
     for g in range(n_groups):
@@ -448,6 +448,40 @@ def test_groups_past_the_palette_never_share_a_colour_and_draw_no_marks(tmp_path
     ]
     plot_depth_curves(curves, aggs, colors, "normalized", "y", "t", tmp_path / "c")
     assert {ln.get_marker() for ln in last_axes().get_lines()} == {"None"}
+
+
+def test_depth_curves_of_thirty_groups_are_a_panel_each_named_over_it_and_no_legend(
+    tmp_path, last_axes
+):
+    # ood M7 / seed W46: thirty curves in one plot needed a legend of thirty swatches
+    names = [f"Ψ sample {chr(0x3B1 + i)}" for i in range(30)]
+    z = np.linspace(0, 40, 9)
+    aggs = {
+        n: {"depth_um": z, "norm_mean": np.exp(-z / (10 + i)), "norm_sem": np.zeros(9), "n": 2}
+        for i, n in enumerate(names)
+    }
+    curves = [
+        {"group": n, "stack": "s", "role": "primary", "result": {"depth_um": z, "normalized": a}}
+        for n, a in ((n, aggs[n]["norm_mean"]) for n in names)
+    ]
+    colors = group_colours([{"name": n} for n in names])
+    plot_depth_curves(
+        curves, aggs, colors, "normalized", "Normalised", "t", tmp_path / "c", (0, 20)
+    )
+    fig = last_axes().figure
+    shown = [ax for ax in fig.axes if ax.get_visible() and ax.axison]
+    assert len(shown) == 30
+    assert [ax.get_title() for ax in shown] == [f"{n} (n=2)" for n in names]
+    assert all(ax.get_legend() is None for ax in fig.axes)
+    # each panel draws its own group, in that group's colour
+    assert {ax.get_lines()[-1].get_color() for ax in shown} == set(colors.values())
+    assert (tmp_path / "c.png").is_file()
+
+
+def test_the_dots_caption_says_when_a_whisker_is_left_out():
+    from fluorostats.depth_figures import _CAPTION_DOTS
+
+    assert _CAPTION_DOTS == "Line: mean ± SEM (no whisker under 3 stacks)"
 
 
 def test_retention_of_many_groups_is_a_panel_per_window_and_a_row_per_group(tmp_path, monkeypatch):
