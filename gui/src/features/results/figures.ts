@@ -65,14 +65,20 @@ export function figureTitle(stem: string): string {
   const base = stem.split("/").pop() ?? stem;
   const key = base.replace(/^fig_/, "");
   // a plot of one measure by its kind ("live_cov_frac_box", "strip_volume_fraction") is titled by the measure
+  const kind = /_(box|bar|strip)$/.exec(key)?.[1] ?? /^(box|bar|strip)_/.exec(key)?.[1];
   const measureKey = key.replace(/_(box|bar|strip)$/, "").replace(/^(box|bar|strip)_/, "");
+  // two plots of one measure (a bar chart and a box plot) never share a name: the kind is said
+  const of = kind ? `, ${KIND_WORDS[kind]}` : "";
   const measure = metricInfo(measureKey).label;
   const named = SUMMARY_TITLES[key] ?? (measure !== humanise(measureKey) ? measure : null);
-  if (named) return named;
+  if (named) return `${named}${of}`;
   const liveDead = LIVEDEAD.test(key);
-  const words = onceOver(key.replace(LIVEDEAD, "").replace(/_/g, " ").trim());
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${liveDead ? ", live/dead" : ""}`;
+  const words = onceOver((kind ? measureKey : key).replace(LIVEDEAD, "").replace(/_/g, " ").trim());
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${liveDead ? ", live/dead" : ""}${of}`;
 }
+
+/** A plot's kind, as its file name ends or starts ("…_box", "strip_…"), in words. */
+const KIND_WORDS: Record<string, string> = { box: "box plot", bar: "bar chart", strip: "dot plot" };
 
 /** A per-stack live/dead figure's ending (`viability_batch`: `<condition>_<label>_livedead`). */
 const LIVEDEAD = /_livedead$/i;

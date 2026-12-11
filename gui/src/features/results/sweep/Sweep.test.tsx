@@ -80,7 +80,7 @@ describe("the Sweep view", () => {
     expect(api.sweep).toHaveBeenCalledWith("/runs/a", order);
     const runs = screen.getByRole("list", { name: "The runs of this sweep" });
     expect(within(runs).getByRole("link", { name: "1.3" })).toHaveAttribute("href", "/results?job=j1.3");
-    expect(within(runs).getByText("1.5 (the run repeated)")).toBeInTheDocument();
+    expect(within(runs).getByText("1.5 (the original run)")).toBeInTheDocument();
     expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend ρ > 0\) holds at all 3 values/)).toBeInTheDocument();
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(4);

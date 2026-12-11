@@ -45,7 +45,20 @@ export interface Zone {
 const M = FRAME;
 const CHAR_W = 6.4;
 const NOTE_W = 260;
+/** The width of one character of a row's note (its small text), for fitting it. */
+const NOTE_CHAR_W = 5.6;
 const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+
+/**
+ * A row's note in at most two lines of `n` characters, broken after a comma, so the statistic at its end
+ * ("q = 0.012", "95% CI −0.004 to 0.011") is read whole, never cut; a second line still too long is cut.
+ */
+export function noteLines(note: string, n: number): string[] {
+  if (note.length <= n) return [note];
+  const at = note.lastIndexOf(", ", n);
+  if (at <= 0) return [cut(note, n)];
+  return [note.slice(0, at + 1), cut(note.slice(at + 2), n)];
+}
 
 /** The value axis over the plot's width: fixed, or padded round every value, interval end and reference. */
 function valueScale(rows: readonly DotRow[], axis: DotAxis, x0: number, x1: number): ScaleLinear<number, number> {
@@ -63,10 +76,15 @@ function valueScale(rows: readonly DotRow[], axis: DotAxis, x0: number, x1: numb
 export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]; axis: DotAxis; zones?: Zone[]; ariaLabel: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const w = chartWidth(width, 300);
-  const rowH = rows.some((r) => r.sub) ? 34 : 26;
   const left = Math.min(220, Math.max(80, Math.max(...rows.map((r) => Math.max(r.label.length, (r.sub ?? "").length))) * CHAR_W + 16));
   const notes = w >= 600 && rows.some((r) => r.note);
-  const right = w - M.right - (notes ? NOTE_W : 0);
+  // the notes' column as wide as its longest note needs, up to a third of the chart; a longer note takes two lines
+  const longest = Math.max(0, ...rows.map((r) => (r.value === null ? 0 : (r.note ?? "").length)));
+  const noteW = notes ? Math.max(NOTE_W * 0.6, Math.min(longest * NOTE_CHAR_W + 14, Math.max(NOTE_W, w / 3))) : 0;
+  const noteChars = Math.floor((noteW - 14) / NOTE_CHAR_W);
+  const twoLines = notes && rows.some((r) => r.value !== null && noteLines(r.note ?? "", noteChars).length > 1);
+  const rowH = rows.some((r) => r.sub) || twoLines ? 34 : 26;
+  const right = w - M.right - noteW;
   const h = M.top + rows.length * rowH + M.bottom;
   const x = valueScale(rows, axis, left, right);
   const ticks = x.ticks(5);
@@ -92,14 +110,15 @@ export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]
           {withUnit(axis.title, axis.format)}
         </text>
         {rows.map((r, i) => (
-          <DotLine key={r.key} row={r} y={M.top + i * rowH + rowH / 2} x={x} maxChars={maxChars} noteX={notes ? right + 14 : null} />
+          <DotLine key={r.key} row={r} y={M.top + i * rowH + rowH / 2} x={x} maxChars={maxChars} noteX={notes ? right + 14 : null} noteChars={noteChars} />
         ))}
       </svg>
     </div>
   );
 }
 
-function DotLine({ row: r, y, x, maxChars, noteX }: { row: DotRow; y: number; x: ScaleLinear<number, number>; maxChars: number; noteX: number | null }) {
+function DotLine({ row: r, y, x, maxChars, noteX, noteChars }: { row: DotRow; y: number; x: ScaleLinear<number, number>; maxChars: number; noteX: number | null; noteChars: number }) {
+  const lines = r.note ? noteLines(r.note, noteChars) : [];
   const color = r.series === undefined ? "var(--ink)" : seriesVar(r.series);
   const [x0] = x.range() as [number, number];
   const labelY = r.sub ? y - 6 : y;
@@ -126,8 +145,12 @@ function DotLine({ row: r, y, x, maxChars, noteX }: { row: DotRow; y: number; x:
         </>
       )}
       {noteX !== null && r.note && r.value !== null && (
-        <text className={s.rowNote} x={noteX} y={y} dy="0.32em">
-          {cut(r.note, Math.floor(NOTE_W / 5.6))}
+        <text className={s.rowNote} x={noteX} y={lines.length > 1 ? y - 6 : y}>
+          {lines.map((l, i) => (
+            <tspan key={i} x={noteX} dy={i === 0 ? "0.32em" : "1.15em"}>
+              {l}
+            </tspan>
+          ))}
         </text>
       )}
     </g>

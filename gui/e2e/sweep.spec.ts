@@ -30,8 +30,8 @@ test("a run repeated at two other values shows each measure against the setting"
   const panel = tabPanel(page);
   await expect(panel.getByRole("heading", { name: "3 values of “Brighter than surroundings by”" })).toBeVisible();
   const runs = panel.getByRole("list", { name: "The runs of this sweep" });
-  await expect(runs.getByRole("listitem")).toHaveText(["1.3 ×", "1.5 × (the run repeated)", "2 ×"]);
-  await expect(panel.getByText(/runs have finished/)).toBeHidden({ timeout: 300_000 });
+  await expect(runs.getByRole("listitem")).toHaveText(["1.3 ×", "1.5 × (the original run)", "2 ×"]);
+  await expect(panel.getByText(/runs? ha(ve|s) finished/)).toBeHidden({ timeout: 300_000 });
   const share = panel.getByRole("region", { name: "Share of material volume" });
   await expect(share.getByRole("img", { name: /against brighter than surroundings by for Control, Treated/ })).toBeVisible();
   await expect(share.getByText(/^The conclusion \(|^There is no conclusion|^No difference is clear/)).toBeVisible();

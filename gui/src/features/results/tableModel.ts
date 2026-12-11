@@ -110,6 +110,23 @@ export interface Sort {
 const rankOf = (v: Scalar | undefined) => (v === null || v === undefined || v === "" ? 1 : 0);
 
 /** Rows sorted by one column; missing values always last; stable. */
+/**
+ * A table's rows in the run's condition order before the user sorts: by its condition column ("group" or
+ * "condition") in `order`, any condition it lacks after them in natural order ("Cond 2" before "Cond 10"),
+ * each condition's rows as the file has them. A table with no condition column keeps the file's order.
+ */
+export function conditionRows(table: Table, order: readonly string[]): Scalar[][] {
+  const gi = ["group", "condition"].map((c) => table.columns.indexOf(c)).find((i) => i >= 0) ?? -1;
+  if (gi < 0) return [...table.rows];
+  const names = [...new Set(table.rows.map((r) => String(r[gi] ?? "")))];
+  const rest = names.filter((n) => !order.includes(n)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+  const rank = new Map([...order.filter((n) => names.includes(n)), ...rest].map((n, i) => [n, i]));
+  return table.rows
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => rank.get(String(a.row[gi] ?? ""))! - rank.get(String(b.row[gi] ?? ""))! || a.i - b.i)
+    .map((r) => r.row);
+}
+
 export function sortRows(rows: readonly Scalar[][], sort: Sort | null): Scalar[][] {
   if (!sort) return [...rows];
   const sign = sort.dir === "asc" ? 1 : -1;
