@@ -1,0 +1,58 @@
+"""Names the package shares have one home (the Python twin of gui literals.test.ts).
+
+A file name written out a second time drifts from its home on the next rename: the run
+record (`report.RUN_RECORD`) and the interface's copies of shared names are held here."""
+
+from __future__ import annotations
+
+import ast
+import re
+from pathlib import Path
+
+from fluorostats import report
+
+REPO = Path(__file__).resolve().parent.parent
+SRC = REPO / "src" / "fluorostats"
+
+
+def _strings(path: Path) -> list[tuple[int, str]]:
+    """Every string constant of a module's code (docstrings are prose, so left out)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    docs = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    return [
+        (node.lineno, node.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs
+    ]
+
+
+def test_the_run_record_is_named_only_by_report():
+    found = [
+        f"{p.relative_to(SRC)}:{line}"
+        for p in sorted(SRC.rglob("*.py"))
+        if p.name != "report.py"
+        for line, s in _strings(p)
+        if s == report.RUN_RECORD
+    ]
+    assert found == []
+
+
+def test_the_interfaces_run_record_is_reports():
+    analyses = (REPO / "gui" / "src" / "lib" / "analyses.ts").read_text(encoding="utf-8")
+    assert f'export const RUN_RECORD = "{report.RUN_RECORD}";' in analyses
+    # and the interface names it only through that constant
+    gui = REPO / "gui" / "src"
+    quoted = re.compile(rf"[\"'`]{re.escape(report.RUN_RECORD)}[\"'`]")
+    found = [
+        str(p.relative_to(gui))
+        for p in sorted(gui.rglob("*.ts*"))
+        if ".test." not in p.name and p.name != "analyses.ts" and quoted.search(p.read_text())
+    ]
+    assert found == []

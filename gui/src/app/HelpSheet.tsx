@@ -31,15 +31,15 @@ function DesktopParts({ mac }: { mac: boolean }) {
         <Part title="While a run goes on">
           <p>
             {mac
-              ? "Closing the window or quitting during a run asks whether to keep it running. Kept running, FluoroStats steps into the background; when the run ends, its Dock icon shows a badge and bounces once, and macOS shows a notification if FluoroStats may send them. Click the icon or the notification to see the results."
+              ? `Closing the window or quitting during a run asks whether to keep it running. Kept running, ${APP_NAME} steps into the background; when the run ends, its Dock icon shows a badge and bounces once, and macOS shows a notification if ${APP_NAME} may send them. Click the icon or the notification to see the results.`
               : "Closing the window or quitting during a run asks whether to keep it running. Kept running, the window is minimised; its taskbar button flashes when the run ends."}
           </p>
         </Part>
       )}
       {mac && (
-        <Part title="If FluoroStats can’t read a folder">
+        <Part title={`If ${APP_NAME} can’t read a folder`}>
           <p>
-            macOS asks before an app reads your Downloads, Documents or Desktop folder, or an external or network drive. If FluoroStats was not allowed, turn it on in System Settings › Privacy & Security › Files and Folders (for any other folder, under Full Disk Access), then open the folder again.
+            macOS asks before an app reads your Downloads, Documents or Desktop folder, or an external or network drive. If {APP_NAME} was not allowed, turn it on in System Settings › Privacy & Security › Files and Folders (for any other folder, under Full Disk Access), then open the folder again.
           </p>
           {/* the Mac app can open the pane where it is allowed */}
           {host.desktop && (
@@ -71,7 +71,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
           <p>
             {host.desktop
               ? `File › Open Folder… (${mod("O")}) opens a dataset: a folder holding one sub-folder per condition, each with its stacks. File › Open Stack… opens one stack. A folder or a stack dropped on the window or on the Dock icon opens too.`
-              : "The library on the left lists the folders FluoroStats may read: choose a dataset folder, then a stack in it."}
+              : `The library on the left lists the folders ${APP_NAME} may read: choose a dataset folder, then a stack in it.`}
           </p>
         </Part>
         <Part title="Explore a stack">
@@ -79,7 +79,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
         </Part>
         <Part title="Set up and run an experiment">
           <p>
-            In Experiment, “Fill from a folder” makes one condition per sub-folder of the dataset. Give each condition its blank if it has one, check the settings (those tuned in Explore carry over), then Run the experiment ({mod("R")}). FluoroStats asks first about anything that would change what is counted.
+            In Experiment, “Fill from a folder” makes one condition per sub-folder of the dataset. Give each condition its blank if it has one, check the settings (those tuned in Explore carry over), then Run the experiment ({mod("R")}). {APP_NAME} asks first about anything that would change what is counted.
           </p>
         </Part>
         <Part title="Read the results">

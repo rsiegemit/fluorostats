@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
+import { fileLabels } from "@/features/results/columnNames";
+import { TEST_CATALOG } from "@/test/catalog";
+
+const FILES = fileLabels(TEST_CATALOG);
 import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
@@ -66,6 +70,11 @@ describe("command forms", () => {
     // a measure the dictionary knows stays offered even with no value (it says why it has none)
     const lam = { ...table, columns: [...table.columns, "lambda_um"], rows: table.rows.map((r) => [...r, null]) };
     expect(tableContext(lam, "group").numeric).toEqual(["area", "count", "lambda_um"]);
+    // a part of a fit the run may not have made (a fitted floor, the share with no surface) only when it was recorded
+    const unfitted = { ...table, columns: [...table.columns, "lambda_offset", "surface_censored_fraction"], rows: table.rows.map((r) => [...r, null, null]) };
+    expect(tableContext(unfitted, "group").numeric).toEqual(["area", "count"]);
+    const fitted = { ...unfitted, rows: unfitted.rows.map((r, i) => [...r.slice(0, -2), i, 0.1]) };
+    expect(tableContext(fitted, "group").numeric).toEqual(["area", "count", "lambda_offset", "surface_censored_fraction"]);
     // row filters keep text columns only (area and count are numbers; a true/false column would be left out too)
     expect(tableContext(table, "group").values).toEqual({ group: ["B", "A"], file: ["b1", "a1", "b2"], flag: ["yes", "no"] });
     expect(tableContext({ ...table, rows: [[...table.rows[0]!.slice(0, 4), "true"]] }, null).values).not.toHaveProperty("flag");
@@ -160,7 +169,7 @@ describe("command forms", () => {
   });
 
   it("names a side run by the table in words", () => {
-    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv")).toBe("Compare groups: Per stack");
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, {}, {}, undefined, FILES)).toBe("Compare groups: Per stack");
   });
 
   it("names a side run after the question it asks", () => {
@@ -175,10 +184,10 @@ describe("command forms", () => {
     expect(commandHeading(stats, { analyses: ["pairs", "trend"] })).toEqual({ title: "Compare groups", summary: "Tests between groups." });
     const every = { analyses: ["trend"], metrics: ["density_per_mm3", "a", "b", "c"], order: "4 h, 12 h, 24 h, 72 h" };
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, every, labels)).toBe("Trend: 4 measures across 4 h → 72 h");
-    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, { analyses: ["pairs"], metrics: ["a", "b"] }, labels)).toBe("Compare groups: Per stack");
+    expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, { analyses: ["pairs"], metrics: ["a", "b"] }, labels, undefined, FILES)).toBe("Compare groups: Per stack");
     expect(jobLabel({ id: "agreement", title: "Agreement of two methods" }, "/d/t.csv", null, { method_a: "a", method_b: "b" }, labels)).toBe("Agreement of two methods: Auto count and Manual count");
     expect(jobLabel({ id: "agreement", title: "Agreement of two methods" }, "/d/t.csv", null, {}, labels)).toBe("Agreement of two methods: t.csv");
-    expect(tableName("/d/run/domains_per_stack.csv")).toBe("the per stack table");
+    expect(tableName("/d/run/domains_per_stack.csv", FILES)).toBe("the per stack table");
     expect(tableName("/d/counts.csv")).toBe("counts.csv");
     expect(leavesExtraOut({ where: ["role=primary"] }) && !leavesExtraOut({ where: [] })).toBe(true);
   });

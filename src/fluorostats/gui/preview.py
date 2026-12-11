@@ -428,7 +428,7 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     problems = domains_batch.param_problems(body.params)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = _z_stack(read_stack(request, body), "rounded structures in 3D")
+    st = _z_stack(read_stack(request, body), "bright regions in 3D")
     notes = list(st.warnings)
     blank_path = _path(request, body.blank)
     blank = 0.0

@@ -6,7 +6,7 @@ import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_WORKDIR
+from ..gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, DEFAULT_WORKDIR
 
 STATIC_DIR = Path(__file__).parent / "static"
 # The only address the server binds and its pages are loaded from (the desktop shell's
@@ -36,7 +36,7 @@ class GuiSettings:
     token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     max_jobs: int = DEFAULT_MAX_JOBS
     static_dir: Path = STATIC_DIR
-    previews: int = 4
+    previews: int = DEFAULT_PREVIEWS
     desktop: bool = False
     granted: list[Path] = field(default_factory=list, compare=False, hash=False)
 

@@ -34,6 +34,8 @@ import { SweepView } from "./sweep/SweepView";
 import { RepeatButton } from "./sweep/RepeatButton";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
 import s from "./RunView.module.css";
+import { APP_NAME } from "@/lib/appName";
+import { RUN_RECORD } from "@/lib/analyses";
 
 type Tab = "summary" | "tables" | "figures" | "record" | "sweep";
 const TABS: Tab[] = ["summary", "tables", "figures", "record", "sweep"];
@@ -133,8 +135,8 @@ function RunError({ error }: { error: Error }) {
   return (
     <div className={s.pad}>
       {error instanceof ApiError && error.status === 404 ? (
-        <Notice tone="error" title="No FluoroStats results here">
-          This folder has no run record (run_config.json), so a FluoroStats run did not write it, or stopped first. Open the folder a run wrote its tables into; tables a script wrote open one at a time with “Open a table…” from Search in the top bar.
+        <Notice tone="error" title={`No ${APP_NAME} results here`}>
+          This folder has no run record ({RUN_RECORD}), so a {APP_NAME} run did not write it, or stopped first. Open the folder a run wrote its tables into; tables a script wrote open one at a time with “Open a table…” from Search in the top bar.
         </Notice>
       ) : (
         <Notice tone="error" title="These results could not be read">
@@ -210,7 +212,7 @@ function WithBoard({ tables, ...props }: FinishedProps & { tables: BoardTables }
 function NoSummary({ tool }: { tool: AnalysisId | null }) {
   return (
     <p className={s.oneLine}>
-      {tool ? "This run has no per-sample table to chart; its other tables and figures are in the tabs above." : "FluoroStats has no summary for this folder; its tables and figures are in the tabs above."}
+      {tool ? "This run has no per-sample table to chart; its other tables and figures are in the tabs above." : `${APP_NAME} has no summary for this folder; its tables and figures are in the tabs above.`}
     </p>
   );
 }
@@ -289,7 +291,7 @@ function RunNotices({ run }: { run: Run }) {
   const warning = run.warning || null;
   const unfinished = run.config && run.config.status !== undefined && run.config.status !== "complete";
   const notes = [
-    run.truncated === true && `This folder holds more files than FluoroStats lists at once, so the first ${run.files.length} are shown.`,
+    run.truncated === true && `This folder holds more files than ${APP_NAME} lists at once, so the first ${run.files.length} are shown.`,
     warning && `${warning}${run.config ? "" : " The settings that made these tables are unknown."}`,
     unfinished && `This run's record is marked “${String(run.config!.status)}”, so some outputs may be missing.`,
   ].filter((n): n is string => typeof n === "string");

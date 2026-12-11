@@ -25,12 +25,15 @@ export interface ShortcutGroup {
   items: ShortcutId[];
 }
 
+/** The three workspaces, as the top bar, the View menu and the shortcuts name them. */
+export const WORKSPACES = { explore: "Explore", experiment: "Experiment", results: "Results" } as const;
+
 export const SHORTCUTS = {
   palette: { label: "Open a stack, run an analysis", keys: ["mod", "K"] },
   shortcuts: { label: "Show these shortcuts", keys: ["?"] },
-  goExplore: { label: "Go to Explore", keys: ["G", "E"], sequence: true },
-  goExperiment: { label: "Go to Experiment", keys: ["G", "X"], sequence: true },
-  goResults: { label: "Go to Results", keys: ["G", "R"], sequence: true },
+  goExplore: { label: `Go to ${WORKSPACES.explore}`, keys: ["G", "E"], sequence: true },
+  goExperiment: { label: `Go to ${WORKSPACES.experiment}`, keys: ["G", "X"], sequence: true },
+  goResults: { label: `Go to ${WORKSPACES.results}`, keys: ["G", "R"], sequence: true },
   openFolder: { label: "Open a folder", keys: ["mod", "O"] },
   viewSlice: { label: "Slice", keys: ["Q"] },
   viewSides: { label: "Side views", keys: ["W"] },

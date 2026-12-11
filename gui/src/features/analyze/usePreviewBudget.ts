@@ -30,7 +30,7 @@ export const pooling = (values: SettingValues): number | undefined => {
 export const withRegion = (req: PreviewRequest | null, region: Region | null): PreviewRequest | null =>
   req && region ? { ...req, body: { ...req.body, region } } : req;
 
-/** Only analyses whose preview can pool pixels have a memory estimate (3D network, rounded structures). */
+/** Only analyses whose preview can pool pixels have a memory estimate (3D network, bright regions). */
 export const hasBudget = (analysis: Analysis) => (analysis.preview_fields ?? []).includes("downsample_xy");
 
 /**

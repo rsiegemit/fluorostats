@@ -5,11 +5,13 @@ import type { Run } from "@/api/types";
 import { Button } from "@/components";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import s from "./OpenRunFolder.module.css";
+import { APP_NAME } from "@/lib/appName";
+import { RUN_RECORD } from "@/lib/analyses";
 
 const NOT_A_RUN =
-  "That folder has no run_config.json, so it is not a FluoroStats results folder. Choose the folder a run wrote its tables into.";
+  `That folder has no ${RUN_RECORD}, so it is not a ${APP_NAME} results folder. Choose the folder a run wrote its tables into.`;
 
-/** Open a results folder: paste its path, or browse to a folder holding run_config.json. */
+/** Open a results folder: paste its path, or browse to a folder holding the run record. */
 export function OpenRunFolder({ onOpen, onClose }: { onOpen: (path: string) => void; onClose: () => void }) {
   return (
     <div className={s.wrap}>
@@ -48,7 +50,7 @@ function useOpenTypedPath(onOpen: (path: string) => void) {
       onOpen(run.path);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) setError(NOT_A_RUN);
-      else setError(`${err instanceof Error ? err.message : String(err)}. Check the path, and that it is inside a folder FluoroStats may read.`);
+      else setError(`${err instanceof Error ? err.message : String(err)}. Check the path, and that it is inside a folder ${APP_NAME} may read.`);
     } finally {
       setChecking(false);
     }

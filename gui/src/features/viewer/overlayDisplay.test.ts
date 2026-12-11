@@ -6,7 +6,7 @@ const title = (kind: string) => `Title of ${kind}`;
 
 describe("overlay legend", () => {
   it("uses the overlay's own label", () => {
-    expect(overlayName({ analysis: "domains", label: "Rounded structures (1.5×, ≥ 20 µm)" }, title)).toBe("Rounded structures (1.5×, ≥ 20 µm)");
+    expect(overlayName({ analysis: "domains", label: "Bright regions (1.5×, ≥ 20 µm)" }, title)).toBe("Bright regions (1.5×, ≥ 20 µm)");
   });
   it("falls back to the analysis's name", () => {
     expect(overlayName({ analysis: "domains" }, title)).toBe("Title of domains");

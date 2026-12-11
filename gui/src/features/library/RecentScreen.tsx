@@ -17,6 +17,7 @@ import { recentCards, type RecentCard } from "./recentModel";
 import { RecentRuns } from "@/features/results/RecentRuns";
 import { host } from "@/lib/host";
 import s from "./RecentScreen.module.css";
+import { APP_NAME } from "@/lib/appName";
 
 const STACKS_SHOWN = 6;
 
@@ -107,7 +108,7 @@ function RootCards({ onBrowse }: { onBrowse: (path: string) => void }) {
   return (
     <>
       <h2 className={s.subtitle}>Locations</h2>
-      <ul className={s.cards} aria-label="Folders FluoroStats may read">
+      <ul className={s.cards} aria-label={`Folders ${APP_NAME} may read`}>
         {roots.map((path) => (
           <FolderCard key={path} card={{ path, name: basename(path) || path, context: null, opened: [] }} onBrowse={onBrowse} peek={!host.desktop} />
         ))}

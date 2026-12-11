@@ -18,9 +18,9 @@ from . import cli_options, plots, pubfig, report, table_power, table_stats
 from .table_io import read_table
 
 STATS_OUTPUTS = tuple(f for _, files in table_stats.ANALYSES.values() for f in files) + (
-    "run_config.json",
+    report.RUN_RECORD,
 )
-POWER_OUTPUTS = ("power_curve.csv", "power_summary.csv", "power_curve.png", "run_config.json")
+POWER_OUTPUTS = ("power_curve.csv", "power_summary.csv", "power_curve.png", report.RUN_RECORD)
 
 table_argument = click.argument(
     "table", type=click.Path(exists=True, dir_okay=False, path_type=Path)

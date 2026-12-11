@@ -553,7 +553,7 @@
  },
  {
   "id": "domains",
-  "title": "Find rounded structures",
+  "title": "Bright regions in a material",
   "params": [
    {
     "name": "channel",
@@ -937,7 +937,7 @@
  },
  {
   "id": "agreement",
-  "title": "Agreement of two methods",
+  "title": "Agree with another measure",
   "params": [
    {
     "name": "method_a",

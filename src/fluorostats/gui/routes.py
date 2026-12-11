@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from ..colors import OKABE
 from ..manifest import resolve_paths
+from ..report import RUN_RECORD  # what makes a folder a run
 from ..table_io import clean_header, number, read_rows
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
@@ -482,7 +483,6 @@ def inferred_tool(folder: Path) -> str | None:
     return tools.pop() if len(tools) == 1 else None
 
 
-RECORD = "run_config.json"  # what makes a folder a run
 RUN_MAX_DEPTH = 3  # sub-folder levels listed below a run folder
 RUN_MAX_FILES = 2000
 
@@ -497,7 +497,7 @@ def run_files(folder: Path) -> tuple[list[RunFile], bool]:
         # a sub-folder holding its own record is another run (a side run written inside
         # this one): never part of this run's files
         dirs[:] = sorted(
-            d for d in dirs if not d.startswith(".") and not (Path(here) / d / RECORD).is_file()
+            d for d in dirs if not d.startswith(".") and not (Path(here) / d / RUN_RECORD).is_file()
         )
         if dirs and len(rel.parts) >= RUN_MAX_DEPTH:
             truncated, dirs[:] = True, []
@@ -517,18 +517,20 @@ def run_files(folder: Path) -> tuple[list[RunFile], bool]:
 @router.get("/run", response_model=Run)
 def get_run(request: Request, path: str) -> Run:
     """A finished run: its ``run_config.json`` and files. 404 for a folder that is not
-    a run; a record that cannot be read gives ``config: null`` and a ``warning``."""
+    a run; a record that cannot be read gives ``config: null`` and a ``warning``. A
+    folder with no record whose tables say which analysis wrote them (`inferred_tool`:
+    results from before runs kept one) opens from those tables, its settings unknown."""
     folder = confine(path, request.app.state.settings.readable)
-    record = folder / RECORD
+    record = folder / RUN_RECORD
     if not record.is_file():
-        raise HTTPException(404, f"{folder} is not a run folder (no run_config.json)")
+        return _unrecorded_run(folder)
     config, warning = None, None
     try:
         config = json.loads(record.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        warning = f"run_config.json cannot be read: {e}"
+        warning = f"{RUN_RECORD} cannot be read: {e}"
     if config is not None and not isinstance(config, dict):
-        config, warning = None, "run_config.json does not hold a run record"
+        config, warning = None, f"{RUN_RECORD} does not hold a run record"
     files, truncated = run_files(folder)
     tool = (config or {}).get("tool")
     inferred = config is not None and not tool and (tool := inferred_tool(folder)) is not None
@@ -544,12 +546,34 @@ def get_run(request: Request, path: str) -> Run:
     )
 
 
+def _unrecorded_run(folder: Path) -> Run:
+    """A results folder without its record, read from its tables; 404 when they do not
+    say which analysis wrote them."""
+    tool = inferred_tool(folder)
+    if tool is None:
+        raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
+    files, truncated = run_files(folder)
+    warning = (
+        f"This folder has no {RUN_RECORD}: its analysis was read from its tables, and the "
+        "settings and version that made them are unknown."
+    )
+    return Run(
+        path=str(folder),
+        tool=tool,
+        config={"tool": tool},
+        files=files,
+        truncated=truncated,
+        warning=warning,
+        tool_inferred=True,
+    )
+
+
 @router.get("/run/zip")
 def get_run_zip(request: Request, path: str) -> StreamingResponse:
     """Every file a run folder lists (`run_files`), as one .zip download named after the folder."""
     folder = confine(path, request.app.state.settings.readable)
-    if not (folder / "run_config.json").is_file():
-        raise HTTPException(404, f"{folder} is not a run folder (no run_config.json)")
+    if not (folder / RUN_RECORD).is_file() and inferred_tool(folder) is None:
+        raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
     files, _ = run_files(folder)
     spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
     with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:

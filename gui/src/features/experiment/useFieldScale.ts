@@ -8,7 +8,7 @@ import { fieldOf, narrowest, scaledNote, wideStructureNote, withFieldScale } fro
 import type { Draft } from "./model";
 
 /**
- * A "Find rounded structures" experiment's settings with its structure sizes fitted to its counted stacks' narrowest
+ * A "Bright regions in a material" experiment's settings with its structure sizes fitted to its counted stacks' narrowest
  * field and coarsest pixel (`withFieldScale`), and `notes`: that they were fitted, or that the smallest structure is wider
  * than the field. Sizes the user set (`overrides`) are kept as set. Any other analysis's settings as they are; the stacks'
  * metadata is asked for only for this one, of its readable stacks, and the sizes stay the catalog's until each has been read.

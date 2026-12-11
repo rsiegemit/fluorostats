@@ -64,7 +64,7 @@ test.describe("a finished domains run", () => {
     const header = page.getByRole("region", { name: "Run" }).locator("header");
     await expect(header.getByRole("heading", { level: 1 })).toHaveText(LABEL);
     await expect(header).toHaveAttribute("data-status", "succeeded");
-    await expect(header).toContainText("Rounded structures");
+    await expect(header).toContainText("Bright regions");
   });
 
   test("a tab opens at its top, not at the scroll the last tab left", async ({ page }) => {

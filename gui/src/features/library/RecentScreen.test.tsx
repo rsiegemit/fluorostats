@@ -78,13 +78,13 @@ describe("RecentScreen", () => {
   });
 
   it("lists the latest runs, not their side analyses, and opens one in Results", async () => {
-    const run = { id: "r", kind: "domains", label: "Gels, rounded structures", status: "succeeded", created: 0, started: 0, finished: 1, returncode: 0, output_dir: "/o", total: 3, done: 3, error: null, source: "/data/Gels" };
+    const run = { id: "r", kind: "domains", label: "Gels, bright regions", status: "succeeded", created: 0, started: 0, finished: 1, returncode: 0, output_dir: "/o", total: 3, done: 3, error: null, source: "/data/Gels" };
     const plan = { ...run, id: "p", kind: "power", label: "Plan sample size: Density, A against B", parent: "r", total: null };
     api.jobs.mockResolvedValue([plan, run]);
     wrap(<RecentScreen onBrowse={() => {}} />);
     const runs = await screen.findByRole("list", { name: "Runs" });
     expect(within(runs).getAllByRole("button")).toHaveLength(1);
-    fireEvent.click(within(runs).getByRole("button", { name: /Gels, rounded structures/ }));
+    fireEvent.click(within(runs).getByRole("button", { name: /Gels, bright regions/ }));
     expect(await screen.findByText("Results route")).toBeInTheDocument();
   });
 });

@@ -25,6 +25,7 @@ import sys
 import threading
 import time
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
 
@@ -53,6 +54,22 @@ INTERNAL_ERROR = (
     "FluoroStats stopped on an error of its own, not one in your data or settings. "
     "Run it again; if it fails again, report it with the log"
 )
+# matplotlib's notice when it indexes the system's fonts (once per cache folder): about
+# the app's start, not the run, so it is kept out of the run's log
+FONT_CACHE_NOTICE = "Matplotlib is building the font cache"
+
+
+def job_env(base: Mapping[str, str]) -> dict[str, str]:
+    """An analysis's environment: the user's (exception CFG-3: nothing here reads it), with
+    the folder holding this server's own fluorostats first on PYTHONPATH, so a job runs the
+    code the server runs, never another installed copy. A frozen engine carries its own."""
+    env = {**base, "PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg"}
+    if not getattr(sys, "frozen", False):
+        own = str(Path(__file__).resolve().parents[2])
+        env["PYTHONPATH"] = os.pathsep.join(p for p in (own, base.get("PYTHONPATH")) if p)
+    return env
+
+
 _SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
 
 
@@ -478,8 +495,7 @@ class JobManager:
             "from fluorostats.cli import cli; cli(prog_name='fluorostats')",
             *self._args.pop(job.id),
         ]
-        # exception CFG-3: the analysis inherits the user's environment; nothing here reads it
-        env = {**os.environ, "PYTHONUNBUFFERED": "1", "MPLBACKEND": "Agg"}
+        env = job_env(os.environ)
         try:
             proc = subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, **_GROUP
@@ -527,9 +543,11 @@ class JobManager:
         last_error = None
         crashed = False
         for raw in iter(proc.stdout.readline, b""):
+            line = raw.decode("utf-8", errors="replace")
+            if line.startswith(FONT_CACHE_NOTICE):
+                continue
             log.write(raw)
             log.flush()
-            line = raw.decode("utf-8", errors="replace")
             crashed = crashed or line.startswith(TRACEBACK_LINE)
             if line.startswith("Error:"):
                 last_error = line[len("Error:") :].strip()
