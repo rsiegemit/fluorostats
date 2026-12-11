@@ -284,3 +284,12 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
+
+/* the Methods of a run's charted figures, read as their legend */
+.legend {
+  margin: 0;
+  max-width: 80ch;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
