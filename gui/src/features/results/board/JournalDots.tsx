@@ -5,13 +5,13 @@ import type { ScaleLinear } from "d3-scale";
 import { chartWidth, useWidth } from "../hooks";
 import { jitter, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
-import { JOURNAL, bareValue, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, tickText, type Margins } from "./dotScales";
+import { JOURNAL, bareValue, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, spreadAt, tickText, type Margins } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, MOST_PITCH, nameLayout, type NameLayout } from "./labelLayout";
 import { DOT_R, placeMeans, type MeanLabel } from "./meanLabels";
 import { seriesGlyph } from "../SeriesMark";
-import { Dot, Key, type Roving } from "./chartMarks";
+import { CensoredArrow, Dot, Key, type Roving } from "./chartMarks";
 import { JournalRows } from "./JournalRows";
 import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
 import s from "./JournalDots.module.css";
@@ -312,6 +312,8 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
           g.points.map((p, i) => (
             <Dot key={`${p.label}-${i}`} p={p} x={cx + beside + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} summary={summary} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
           ))}
+        {/* its censored samples: arrows from each one's bound up to the axis's top, spread across the column as its dots are */}
+        {options.dots && (g.censoredBounds ?? []).map((b, j, all) => <CensoredArrow key={`c${j}`} g={g} bound={b} from={b === null ? null : sc.y(b)} to={sc.y.range()[1]!} at={cx + beside + spreadAt(j, all.length, Math.max(0, Math.min(14, band * 0.18)))} along="y" color={color} />)}
         {/* one sample is its own mean: the dot alone, no bar over it */}
         {options.kind === "dots" && g.mean !== null && g.n > 1 && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} half={barHalf(band)} label={place.label} />}
       </g>
