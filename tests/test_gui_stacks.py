@@ -169,6 +169,44 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     assert c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")}).status_code == 404
 
 
+def test_a_refused_or_undecodable_stack_is_said_in_words(env, monkeypatch):
+    # Regression (H2, H3): a file macOS refused showed "[Errno 1] Operation not permitted"
+    # and blamed its format; a decoder missing from the app showed the ImportError
+    from urllib.parse import unquote
+
+    from fluorostats.gui.stacks import MISSING_PART
+    from fluorostats.io_vendors import MissingReader
+
+    c, a1 = env["client"], env["paths"]["a1"]
+    stacks = c.app.state.stacks
+
+    def raising(error):
+        def get(*_a, **_k):
+            raise error
+
+        return get
+
+    monkeypatch.setattr(stacks, "get", raising(PermissionError(1, "Operation not permitted")))
+    r = c.get("/api/stack/meta", params={"path": a1})
+    assert r.status_code == 403 and r.json()["detail"]["reason"] == "permission"
+    assert "Errno" not in r.text
+    thumb = c.get("/api/stack/thumb", params={"path": a1})
+    assert thumb.status_code == 204
+    assert "did not let FluoroStats read it" in unquote(thumb.headers["X-Unreadable"])
+
+    monkeypatch.setattr(stacks, "get", raising(ImportError("could not import name 'lzw_decode'")))
+    r = c.get("/api/stack/meta", params={"path": a1})
+    assert r.status_code == 422 and r.json()["detail"]["reason"] == "missing-part"
+    assert MISSING_PART in r.json()["detail"]["message"] and "lzw" not in r.text
+    thumb = c.get("/api/stack/thumb", params={"path": a1})
+    assert unquote(thumb.headers["X-Unreadable"]) == MISSING_PART
+
+    # a reader package the user can install keeps its own words (how to install it)
+    monkeypatch.setattr(stacks, "get", raising(MissingReader("needs the 'oiffile' package")))
+    r = c.get("/api/stack/meta", params={"path": a1})
+    assert r.status_code == 422 and "oiffile" in r.json()["detail"]
+
+
 def test_stack_cache_is_lru_and_flat_channels_get_a_range(env, tmp_path):
     from gui_data import write_stack
 
