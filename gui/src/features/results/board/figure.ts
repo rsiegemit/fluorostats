@@ -60,7 +60,9 @@ export function widerFigure(names: readonly string[], o: Pick<FigureOptions, "wi
 const PX_PER_MM = 6;
 const PREVIEW_MAX_W = 680;
 const MM_PER_PT = 25.4 / 72;
-const DPI = 600;
+/** The resolution a figure's PNG is drawn at, and says it is. */
+export const FIGURE_DPI = 600;
+const DPI = FIGURE_DPI;
 
 /** The preview's size in px, its text size in px, the PNG scale that gives 600 dpi, and the PDF's points per px (its page the real width). */
 export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number; h: number; fontPx: number; pngScale: number; ptScale: number } {

@@ -58,7 +58,11 @@ describe("a table's column widths", () => {
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
     expect(edge).toHaveAttribute("aria-valuenow", "48"); // never narrower than its heading's first letters
     await userEvent.keyboard("{Home}");
-    expect(edge).not.toHaveAttribute("aria-valuenow");
+    // back to its own width, which it still states (a separator always has a value: axe aria-required-attr)
+    expect(edge).toHaveAttribute("aria-valuenow", "48");
+    expect(edge).toHaveAttribute("aria-valuemax");
+    // the heading reads before its width in the Tab order
+    expect(edge.previousElementSibling?.tagName).toBe("BUTTON");
     expect(edge.closest("th")!.style.width).toBe("");
   });
 });
