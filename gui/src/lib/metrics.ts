@@ -132,6 +132,24 @@ export function shellNumber(column: string): number | null {
 const shellInfo = (k: number): MetricInfo =>
   share(`Objects in ring ${k}`, `Share of the objects in ring ${k} round the centre; the rings are of equal width, from the centre (ring 1) out to the farthest object.`);
 
+/**
+ * Readouts that compare a stack's 3D segmentation with its 2D shortcuts (a projection, the middle or brightest
+ * slice): on single planes they only repeat the 2D readouts, so they are not shown. The engine's preview leaves out
+ * the same ones (`gui/preview.py` VIABILITY_3D).
+ */
+export const DEPTH_ONLY: ReadonlySet<string> = new Set([
+  "live_frac_mip",
+  "live_frac_3d",
+  "overestimate_mip",
+  "live_frac_midplane",
+  "live_frac_brightest",
+  "viability_3d",
+  "viability_mip",
+  "viability_midplane",
+  "viability_brightest",
+  "viability_mean_slices",
+]);
+
 // "<analysis>:<column>" only where an analysis writes a column under a name
 // another analysis uses for something else (domains' volume_fraction).
 const METRICS: Record<string, MetricInfo> = {
@@ -228,7 +246,7 @@ const METRICS: Record<string, MetricInfo> = {
     label: "Penetration constant λ",
     unit: "µm",
     format: "number",
-    help: "Depth at which the signal falls to 1/e (37 %) of its surface value, from an exponential fit. Missing where the fit was not accepted.",
+    help: "Depth at which the signal falls to 1/e (37 %) of its surface value, from an exponential fit. Where it is longer than the stack is deep it is right-censored (shown as > the stack's depth); missing where the fit was rejected.",
     validWhen: "lambda_fit_ok",
     missingWhy: "no accepted fit",
     censored: { above: "lambda_censored", bound: "lambda_bound_um" },
@@ -237,6 +255,7 @@ const METRICS: Record<string, MetricInfo> = {
   lambda_bound_um: record("λ censoring bound", "The depth λ is censored at: the stack's depth (above) or its z-step (below).", "µm"),
   auc_absolute: {
     label: "Absolute AUC",
+    unit: "a.u. × µm",
     format: "number",
     help: "Area under the background-subtracted curve over this depth window: the total dye signal, in intensity × µm.",
     perWindow: true,
@@ -489,11 +508,24 @@ export const measureValidityFilters = (metrics: readonly string[], columns: read
     return valid && columns.includes(valid) ? [`${m}:${valid}=1`] : [];
   });
 
-/** A label with its unit in brackets, once: "Network length (µm)", but "Normalised AUC, 0–200 µm" as it is. */
+/** A depth window's label: the measure, then the window ("Normalised AUC, 0–200 µm", "…, full depth", "Signal left at 240 µm"). */
+const WINDOWED = /^(.+?)(, | at )(\d[\d.]*–\d[\d.]* (?:µm|px)|\d[\d.]* (?:µm|px)|full depth)$/;
+
+/** A depth window's label split into its measure and the window with its joint; null for any other label. */
+export const windowedParts = (label: string): { head: string; tail: string } | null => {
+  const m = WINDOWED.exec(label);
+  return m ? { head: m[1]!, tail: `${m[2]}${m[3]}` } : null;
+};
+
 /** A label and its unit in brackets, "Network length (µm)"; a label that already ends in brackets takes the unit
-    inside them, "Viability (by area, %)", never a second pair ("Viability (by area) (%)"). */
+    inside them, "Viability (by area, %)", never a second pair ("Viability (by area) (%)"). A depth window's
+    label takes the unit after its measure, so every window reads alike and a window's own µm is never
+    followed by "(µm)" again: "Normalised AUC (µm), 0–200 µm", "Normalised AUC (µm), full depth". */
 export function labelWithUnit(label: string, unit: string | null | undefined): string {
-  if (!unit || label.includes(unit)) return label;
+  if (!unit) return label;
+  const windowed = windowedParts(label);
+  if (windowed) return `${labelWithUnit(windowed.head, unit)}${windowed.tail}`;
+  if (label.includes(unit)) return label;
   return label.endsWith(")") ? `${label.slice(0, -1)}, ${unit})` : `${label} (${unit})`;
 }
 

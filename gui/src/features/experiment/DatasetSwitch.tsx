@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useApp } from "@/app/store";
+import { useRoots } from "@/api/hooks";
+import { rootOf } from "@/features/library/libraryModel";
+import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { Button, Notice } from "@/components";
-import { dirname } from "@/lib/format";
 import { datasetName } from "@/lib/runName";
 import { dataFolder } from "./naming";
 import type { Experiment } from "./useExperiment";
@@ -9,8 +11,12 @@ import s from "./ExperimentWorkspace.module.css";
 
 const within = (path: string, folder: string) => path === folder || path.startsWith(`${folder.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${folder.replace(/[\\/]+$/, "")}\\`);
 
-/** The dataset open now: the open stack's experiment folder (its grandparent), else the folder the library shows. */
-export const openDataset = (stackPath: string | null, folderPath: string | null) => (stackPath ? dirname(dirname(stackPath)) : folderPath);
+/** The dataset open now, the one the window's title names: the open stack's dataset (`useDatasetOf`), else the folder
+    the library shows; null when that folder may not be read. */
+export function openDataset(stackDataset: string | null, folderPath: string | null, roots: readonly string[]): string | null {
+  const open = stackDataset ?? folderPath;
+  return open && rootOf(open, [...roots]) ? open : null;
+}
 
 /** Whether the experiment's stacks come from another dataset than the one open now. */
 export function fromElsewhere(stacks: readonly string[], open: string | null): boolean {
@@ -24,10 +30,8 @@ export function fromElsewhere(stacks: readonly string[], open: string | null): b
  * and this is asked again. "Keep this one" leaves it as it is.
  */
 export function DatasetSwitch({ ex }: { ex: Experiment }) {
-  const open = openDataset(
-    useApp((st) => st.stackPath),
-    useApp((st) => st.folderPath),
-  );
+  const stackDataset = useDatasetOf(useApp((st) => st.stackPath));
+  const open = openDataset(stackDataset, useApp((st) => st.folderPath), useRoots().data?.roots ?? []);
   const [kept, setKept] = useState<string | null>(null);
   const stacks = ex.draft.conditions.flatMap((c) => c.stacks.map((st) => st.path));
   const mine = dataFolder(ex.draft);

@@ -105,18 +105,21 @@
    a sentence beside a button in a 320 px column wraps into a narrow column. */
 .foot {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--space-3);
+  max-height: 40%;
   padding: var(--space-4);
   border-top: 1px solid var(--line-soft);
   flex: none;
 }
-/* its notes and questions scroll within at most half the window: Run under them and the analysis
-   picker above always stay in view and take the pointer */
+/* its notes and questions scroll within at most 40 % of the column: Run under them, and the settings
+   and the place results go above, always stay in view and take the pointer */
 .scope {
   display: grid;
+  align-content: start;
   gap: var(--space-2);
   min-width: 0;
-  max-height: 50vh;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   text-align: left;
@@ -142,6 +145,11 @@
 }
 .noteMore summary {
   color: var(--ink-2);
+}
+.foldedNotes {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 
 /* a note's one-click remedy, its reason after it */

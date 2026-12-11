@@ -56,6 +56,8 @@
 }
 .tile {
   display: grid;
+  /* one column the tile's width, never its label's: a long name centred wider than the rail was cut at both edges */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--space-2);
   width: 100%;
@@ -131,7 +133,7 @@
   box-shadow: var(--focus-ring);
 }
 .label {
-  max-width: 80px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

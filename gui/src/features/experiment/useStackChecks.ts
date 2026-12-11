@@ -47,7 +47,9 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const unfit = useMemo(() => new Map([...unmeasurable(imaging, analysis), ...predicted]), [imaging, analysis, predictedKey]);
   const unreadable = useMemo(() => (unfit.size ? new Map([...reads.unreadable, ...unfit]) : reads.unreadable), [reads.unreadable, unfit]);
   const unfitPaths = useMemo(() => new Set(unfit.keys()), [unfit]);
-  const notes = useMemo(() => imagingNotes(new Map([...imaging].filter(([p]) => !unfit.has(p)))), [imaging, unfit]);
+  // of the stacks to measure (read, and fit for the analysis): how many have said how they were imaged so far
+  const total = new Set(stackPaths.filter((p) => !reads.unreadable.has(p) && !unfit.has(p))).size;
+  const notes = useMemo(() => imagingNotes(new Map([...imaging].filter(([p]) => !unfit.has(p))), total), [imaging, unfit, total]);
   // stacks in the run twice (a linked folder, a copied file): Run asks before counting them again
   const duplicates = useDuplicates(stackPaths);
   // time-lapses and files without a pixel size: Run asks what to measure, never assumes it

@@ -65,11 +65,14 @@ export function runSize(config: Run["config"] | null, perSample: Table | null = 
   const order = conditionOrder(config, names);
   const listed = stackPaths(config).size;
   const measured = perSample && gi >= 0 && !perSample.truncated ? (perSample.total ?? perSample.rows.length) : 0;
-  const stacks = listed || measured;
+  // what was measured, and of how many listed when some could not be: never the list's count for the measured one
+  const stacks = measured || listed;
+  const of = measured && listed > measured ? `${measured} of ${listed} stacks measured, in ` : "";
   if (!order.length) return null;
   const seen = new Set(names);
   const empty = names.length ? order.filter((c) => !seen.has(c)).length : 0;
-  return `${stacks ? `${stacks} ${stacks === 1 ? "stack" : "stacks"} in ` : ""}${counted(order.length, "condition")}${empty ? `, ${NUMBER_WORDS[empty] ?? empty} with nothing measured` : ""}`;
+  const head = of || (stacks ? `${stacks} ${stacks === 1 ? "stack" : "stacks"} in ` : "");
+  return `${head}${counted(order.length, "condition")}${empty ? `, ${NUMBER_WORDS[empty] ?? empty} with nothing measured` : ""}`;
 }
 
 /** The run's per-sample table, when its analysis has one (its stacks' channels are checked from it), and its condition column. */

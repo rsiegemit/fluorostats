@@ -5,7 +5,7 @@ import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
-import { columnMetric, metricInfo, shownUnits, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { columnMetric, DEPTH_ONLY, metricInfo, shownUnits, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { SIGNIFICANT } from "./board/words";
@@ -38,8 +38,12 @@ const turnedOn = (v: unknown) => v !== undefined && v !== null && v !== false &&
  * catalog's columns by setting; e.g. the Gini and the point-pattern statistics) first, those the run wrote,
  * then the analysis's own (`metricsFor`).
  */
+/** The columns of the measures the run's settings switched on (`optional`: each opt-in setting's columns) that the table has. */
+export const optInColumns = (columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): string[] =>
+  Object.entries(optional ?? {}).flatMap(([setting, cols]) => (turnedOn(config?.[setting]) ? cols.filter((c) => columns.includes(c)) : []));
+
 export function boardMetrics(tool: AnalysisId, columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): MetricSpec[] {
-  const optIn = Object.entries(optional ?? {}).flatMap(([setting, cols]) => (turnedOn(config?.[setting]) ? cols.filter((c) => columns.includes(c)) : []));
+  const optIn = optInColumns(columns, config, optional);
   const own = metricsFor(tool, columns);
   return [...optIn.filter((c) => !own.some((m) => m.column === c)).map((c) => columnSpec(tool, c)), ...own];
 }
@@ -57,8 +61,12 @@ export function columnSpec(tool: AnalysisId | null, column: string): MetricSpec 
  */
 export function chartableMetrics(tool: AnalysisId, table: Table): MetricSpec[] {
   const { groupColumn, labelColumn } = ANALYSES[tool].summary;
+  // every sample a single plane: readouts comparing a stack's 3D segmentation with its 2D shortcuts only repeat the 2D ones
+  const zi = table.columns.indexOf("n_z");
+  const planar = zi >= 0 && table.rows.length > 0 && table.rows.every((r) => asFinite(r[zi]) === 1);
   return table.columns.flatMap((column, i) => {
     if (column === groupColumn || column === labelColumn || column === "role") return [];
+    if (planar && DEPTH_ONLY.has(column)) return [];
     if (!table.rows.some((r) => asFinite(r[i]) !== null)) return [];
     if (columnMetric(column, tool).info.bookkeeping) return [];
     return [columnSpec(tool, column)];
@@ -310,6 +318,8 @@ export function nearestPoints(series: readonly ProfileSeries[], depth: number) {
 // --- contrasts ---------------------------------------------------------------------
 
 export interface Contrast {
+  /** A test chosen after its run, on the run's own table (a side run): a lead, never called clear. */
+  afterRun?: boolean;
   metric: string;
   window: string;
   a: string;
@@ -414,11 +424,12 @@ export function deltaSize(delta: number): DeltaSize {
 
 /** Cliff's δ in words (Romano et al. thresholds), naming the condition that tends higher; with its test's `q` below 0.05,
     a clear difference, as the board says it (never "tends" then). */
-export function deltaWords(delta: number | null, a: string, b: string, q: number | null = null): string {
+export function deltaWords(delta: number | null, a: string, b: string, q: number | null = null, afterRun = false): string {
   if (delta === null) return "not computed";
   const size = deltaSize(delta);
   const higher = delta > 0 ? a : b;
-  if (q !== null && q < SIGNIFICANT && delta !== 0) return `${higher} higher (${size}), a clear difference`;
+  // a test chosen after seeing a run's results is a lead, not a finding: never called clear
+  if (q !== null && q < SIGNIFICANT && delta !== 0) return afterRun ? `${higher} higher (${size}), q below ${SIGNIFICANT} in a test chosen after the run` : `${higher} higher (${size}), a clear difference`;
   return size === "negligible" ? "no clear tendency" : `${higher} tends higher (${size})`;
 }
 

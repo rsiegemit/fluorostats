@@ -205,6 +205,8 @@ def test_files_lists_and_classifies(env, monkeypatch):
     assert listing["in_run"] is False
     run = c.get("/api/files", params={"path": str(root / "run1")}).json()
     assert run["in_run"] is True
+    # what a folder is by its own listing: how a chosen folder opens when its parent may not be read
+    assert run["kind"] == "run" and listing["kind"] == "folder"
 
 
 def test_files_says_when_the_system_refuses_a_folder(env, monkeypatch):
@@ -284,7 +286,7 @@ def test_network_volumes_are_listed_by_name_without_being_read(tmp_path, monkeyp
     monkeypatch.setattr(files, "classify", lambda p: read.append(p) or ("other", None, None))
     listing = files.list_folder(tmp_path, (tmp_path,))
     assert [(e.name, e.kind, e.modified) for e in listing.entries] == [("share", "folder", 0.0)]
-    assert read == []
+    assert read == [tmp_path]  # only the folder listed (its own kind), never the share
     # marked, so a fill that reads sub-folders on its own never opens it unasked
     assert listing.entries[0].network
 
@@ -330,6 +332,19 @@ def test_classify_reader_missing_directory_formats_and_big_json(env, monkeypatch
     big = root / "big.json"
     big.write_text(json.dumps({"groups": [], "pad": "x" * 2_100_000}))
     assert classify(big)[0] == "other"
+    # a run's record opens its results, a statistics run's too (it may list groups): never as an experiment
+    run = root / "stats_run"
+    run.mkdir()
+    (run / "run_config.json").write_text(json.dumps({"tool": "stats", "groups": []}))
+    (run / "copy.json").write_text(json.dumps({"tool": "stats", "groups": []}))
+    (run / "manifest.json").write_text(json.dumps({"groups": []}))
+    (root / "loose.json").write_text(json.dumps({"tool": "stats"}))
+    (root / "broken.json").write_text("[1, 2]")
+    assert classify(run / "run_config.json")[0] == "run"
+    assert classify(run / "copy.json")[0] == "run"
+    assert classify(run / "manifest.json")[0] == "manifest"
+    assert classify(root / "loose.json")[0] == "other"
+    assert classify(root / "broken.json")[0] == "other"
 
     class Fake:
         description = "Fake export"

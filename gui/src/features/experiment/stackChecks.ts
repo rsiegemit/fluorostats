@@ -7,6 +7,8 @@ import { fmtNumber } from "@/lib/format";
 /** What the metadata says of one stack or blank. */
 export interface Imaged {
   name: string;
+  /** Its file, telling apart blanks of one name in several folders ("control.oib" in each condition). */
+  path?: string;
   slices: number;
   /** The z-step (µm). */
   zStep: number;
@@ -67,7 +69,7 @@ interface Hit {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** The distinct blanks and stacks the hits name (a blank shared by conditions counts once). */
-const blanksOf = (hits: readonly Hit[]) => new Set(hits.map((h) => h.blank.name)).size;
+const blanksOf = (hits: readonly Hit[]) => new Set(hits.map((h) => h.blank.path ?? h.blank.name)).size;
 const stacksOf = (hits: readonly Hit[]) => new Set(hits.flatMap((h) => h.stacks.map((s) => `${h.condition}\n${s.name}`))).size;
 
 /** Blanks whose last slice is above some of their condition's stacks' (the run holds the last level below it): one note. */

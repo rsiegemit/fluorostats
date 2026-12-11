@@ -9,13 +9,13 @@ settings.
 
 from __future__ import annotations
 
-import warnings
 
 import numpy as np
 from scipy import ndimage as ndi
 from skimage.measure import euler_number
 from skimage.measure._regionprops_utils import EULER_COEFS3D_26
 
+from . import notes
 from .distance import chunk_slices
 from .segment import label_compact, label_sizes
 
@@ -127,7 +127,7 @@ def _per_unit(count: float, volume: float, what: str = "volume", unit: str = "mm
     """``count / volume``; NaN, with a warning, for a non-positive volume (or area)."""
     if volume > 0:
         return float(count / volume)
-    warnings.warn(
+    notes.warn(
         f"non-positive imaged {what} ({volume} {unit}); density is NaN",
         RuntimeWarning,
         stacklevel=3,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 import commandColumns from "@/test/commandColumns.json";
-import { bootstrapPhrase, cellText, columnLabel, emptyColumns, fileLabel, knownColumn, pickerLabels, sourceText } from "./columnNames";
+import { bootstrapPhrase, cellText, columnLabel, emptyColumns, fileLabel, knownColumn, pickerLabels, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
 import type { Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
@@ -56,7 +56,7 @@ describe("a run's tables in words", () => {
   });
 
   it("names a depth run's per-window columns by measure and window, as the board does", () => {
-    expect(pickerLabels(["lambda_um", "auc_normalized_full"], "depth")).toEqual({ lambda_um: "Penetration constant λ (µm)", auc_normalized_full: "Normalised AUC, full depth (µm)" });
+    expect(pickerLabels(["lambda_um", "auc_normalized_full"], "depth")).toEqual({ lambda_um: "Penetration constant λ (µm)", auc_normalized_full: "Normalised AUC (µm), full depth" });
     expect(cellText("auc_normalized_0_100um", col("metric", "text"), "depth")).toBe("Normalised AUC, 0–100 µm");
   });
 
@@ -105,5 +105,25 @@ describe("every column the table commands write, in words", () => {
     expect(columnLabel("df", null)).toBe("Degrees of freedom");
     expect(columnLabel("n_gt", null)).toBe("True objects");
     expect(columnLabel("voxel_size_um", null)).toBe("Voxel size (µm)");
+  });
+});
+
+describe("a folder run's tables in the board's words (r8 N5)", () => {
+  it("names a condition summary's columns by measure and statistic, a share's in %", () => {
+    expect(columnLabel("total_length_um_count", "quant3d")).toBe("Network length, n");
+    expect(columnLabel("total_length_um_std", "quant3d")).toBe("Network length, SD (µm)");
+    expect(columnLabel("volume_fraction_mean", "quant3d")).toBe("Volume fraction, mean (%)");
+    expect(cellText(0.119, col("volume_fraction_mean"), "quant3d")).toBe("11.9");
+    expect(cellText(4, col("volume_fraction_count", "number", true), "quant3d")).toBe("4");
+    expect(summaryColumn("final_mean", "quant3d")).toBeNull();
+  });
+  it("says machine values in words", () => {
+    expect(voxelSourceText("z:file,y:file,x:file")).toBe("From the file");
+    expect(voxelSourceText("z:default,y:file,x:file")).toBe("z: none in the file (1 µm assumed); y/x: from the file");
+    expect(cellText("z:user,y:file,x:file", col("voxel_size_source", "text"), "quant3d")).toBe("z: given by you; y/x: from the file");
+    expect(cellText("first_slice", col("surface_mode", "text"), "depth")).toBe("First slice");
+    expect(fileLabel("per_condition.csv")).toBe("Per condition");
+    expect(fileLabel("plots/pvalues.csv")).toBe("Comparisons");
+    expect(fileLabel("final_with_lumen_final.csv")).toBe("final_with_lumen_final.csv");
   });
 });

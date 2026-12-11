@@ -93,7 +93,7 @@ export function positionNote(draft: Draft, meta: ReadonlyMap<string, ChannelMeta
 /** A stack or blank as its metadata images it, or null before it is read. */
 function imaged(path: string, meta: Metas): Imaged | null {
   const m = meta.get(path);
-  return m ? { name: basename(path), slices: m.shape[1], zStep: m.voxel_size_um[0], yx: [m.shape[2], m.shape[3]] } : null;
+  return m ? { name: basename(path), path, slices: m.shape[1], zStep: m.voxel_size_um[0], yx: [m.shape[2], m.shape[3]] } : null;
 }
 
 /** What the depth run will say of the conditions' blanks (ending above their stacks, or of another size), a note per kind. */

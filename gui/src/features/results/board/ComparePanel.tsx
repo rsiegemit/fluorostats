@@ -1,11 +1,12 @@
-import { useState } from "react";
 import { colorOf } from "./dotScales";
 import { useCopy } from "@/lib/useCopy";
 import { findingSentence, longNames } from "./findings";
-import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
+import { omnibusText } from "./omnibus";
+import { compareFacts, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
 import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
+import { stackKey } from "./runFacts";
 import { above, correctionPhrase, runTest, qText } from "./words";
 import { COPY_SENTENCE, PANEL_CHART_H, TOOLS } from "./tools";
 import { Button } from "@/components";
@@ -30,7 +31,9 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const { board, metric, groups } = ctx;
   const tests = board.testsOf(metric.column);
   const names = groups.map((g) => g.name);
-  const [pair, setPair] = useState<Pair | null>(() => defaultPair(tests, names, board.control));
+  // the pair Plan was opened on, or Compare's default: the two tools never open on different pairs
+  const pair = board.pairOf(metric.column);
+  const setPair = (p: Pair | null) => board.setPair(metric.column, p);
   const { copy, label } = useCopy();
   const onOpen = useOpenInExplore(board);
   const a = groups.find((g) => g.name === pair?.a);
@@ -41,14 +44,15 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const family = board.familyOf(metric.column);
   const facts = a && b ? compareFacts(metric, a, b, tests, family) : [];
   const note = a && b ? smallSampleNote(a, b) : null;
-  const sentence = [said, ...facts.map((f) => `${f.value}: ${f.label}.`), t?.test ? `${t.test}, ${correctionPhrase(family)}.` : ""].filter(Boolean).join(" ");
+  const omnibus = omnibusText(board.omnibusOf(metric.column));
+  const sentence = [said, ...facts.map((f) => `${f.value}: ${f.label}.`), t?.test ? `${t.test}, ${correctionPhrase(family)}.` : "", omnibus ?? ""].filter(Boolean).join(" ");
 
   const left = (
     <>
       <p className={s.finding} title={longNames(groups)}>
         {findingSentence(metric, groups, tests)}
       </p>
-      <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
+      <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       <p className={`${s.caption} ${s.whole}`}>Each dot is one sample (one stack), each bar a mean. The bracket marks the pair being compared.</p>
     </>
   );
@@ -57,6 +61,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
       {pair && <PairPicker lead="Compare" join="with" names={names} pair={pair} onChange={setPair} />}
       <p className={s.verdict}>{said}</p>
       <Facts facts={facts} />
+      {omnibus && <p className={`${s.caption} ${s.whole}`}>{omnibus}</p>}
       {note && (
         <div className={s.note}>
           <p>{`${note} ${TOOLS.plan.name} estimates how many would settle it.`}</p>

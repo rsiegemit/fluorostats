@@ -33,9 +33,15 @@ const sizeGroup = (size: string, names: readonly string[]) => `${size} µm (${na
 /**
  * What the run would compare without a word, a sentence each: calibrated stacks imaged at more than one
  * pixel size (absolute lengths, counts and areas per field differ with the field), and stacks whose
- * channels differ (the channel setting may pick another dye in some).
+ * channels differ (the channel setting may pick another dye in some). While fewer than `total` stacks have been read,
+ * each sentence says how many it is of (never a partial count stated as the whole).
  */
-export function imagingNotes(imaging: ReadonlyMap<string, Imaging>): string[] {
+export function imagingNotes(imaging: ReadonlyMap<string, Imaging>, total = imaging.size): string[] {
+  const notes = imagingSentences(imaging);
+  return imaging.size < total ? notes.map((n) => `${n.slice(0, -1)} (${imaging.size} of ${total} stacks checked so far).`) : notes;
+}
+
+function imagingSentences(imaging: ReadonlyMap<string, Imaging>): string[] {
   const notes: string[] = [];
   const bySize = new Map<string, string[]>();
   for (const [path, im] of imaging) if (im.calibrated) bySize.set(um(im.voxel_um[2]), [...(bySize.get(um(im.voxel_um[2])) ?? []), basename(path)]);

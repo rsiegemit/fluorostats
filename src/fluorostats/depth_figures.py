@@ -173,7 +173,9 @@ def plot_auc(
     ax.set_xticklabels(groups)
     unit = "normalised" if use_normalized else "absolute"
     ax.set_ylabel(f"AUC {window_title(window)} ({unit})")
-    ax.set_title(f"Signal retained over {window_title(window)}")
+    # retained is the normalised AUC's reading (a share of the surface signal); the absolute AUC is the signal itself
+    what = "Signal retained" if use_normalized else "Total signal"
+    ax.set_title(f"{what} over {window_title(window)}")
     ax.margins(x=0.25)
     _save(fig, out_base, names_on=ax)
 

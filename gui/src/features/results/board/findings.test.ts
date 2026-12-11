@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
-import { findingPair } from "./findings";
+import { captionLine, effectText, findingSentence, gist, longNames, outsideTestsText, runCaveat, runCaveatParts, shortName } from "./findings";
+import { filesPerCondition, findingPair, pseudoReplicated } from "./findings";
+
+describe("a run that counted time points as samples (r8 correctness M1)", () => {
+  it("reads none of its tests as clear, and says what a test of its files could reach", () => {
+    const table = { columns: ["file", "condition"], rows: ["A", "B"].flatMap((c) => ["s1.tif", "s2.tif"].flatMap((f) => [1, 2, 3, 4, 5].map((t) => [`${f} [t ${t}]`, c]))) };
+    const files = filesPerCondition(table, "condition", "file");
+    expect([...files]).toEqual([["A", 2], ["B", 2]]);
+    const clear: Contrast = { metric: "volume_fraction", window: "", a: "B", b: "A", nA: 10, nB: 10, p: 0.0004, q: 0.0019, delta: 1, test: "", correction: "", reason: "" };
+    const [t] = pseudoReplicated([clear], files);
+    expect(t!.q).toBeNull();
+    expect(t!.reason).toBe("its time points were counted as samples, but they are repeated measures of one file: 2 and 2 independent files, whose own test cannot go below p 0.33, so none can be clear");
+    expect(captionLine([t!], [group("A", 0, [1, 2]), group("B", 1, [5, 6])])).toMatch(/^Not tested: its time points were counted as samples/);
+    expect(filesPerCondition({ columns: ["stack", "group"], rows: [["s1_t1", "A"], ["s1_t2", "A"], ["s2_t1", "A"]] }, "group", "stack").get("A")).toBe(2);
+  });
+});
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
 import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
 import { deltaText, qText, statText, testsOf, valueText } from "./words";
@@ -162,24 +176,43 @@ describe("finding sentences", () => {
     expect(plain(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high]))).toBe("Strongest pair: ALMA 0.5% vs ALMA 1.5% · δ −0.50 · q 0.2");
   });
 
-  it("says why a measure has no test: it is not one of the main measures the run compares", () => {
-    expect(captionLine([], [gel, high], ["Share of gel volume", "Structures per mm³", "Brightness inside vs outside"])).toBe(
-      "Not tested: not one of the 3 main measures this run compares conditions on (Share of gel volume, Structures per mm³ and Brightness inside vs outside).",
+  it("says why a measure has no test in a few words: the board's header names the main measures once", () => {
+    const main = ["Share of gel volume", "Structures per mm³", "Brightness inside vs outside"];
+    expect(captionLine([], [gel, high], main)).toBe("Not tested: not one of the main measures this run compares conditions on.");
+    expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: not the main measure this run compares conditions on.");
+    expect(outsideTestsText(["Objects counted", "Object density"], main)).toBe(
+      "2 measures here are not among the run's 3 main measures (Share of gel volume, Structures per mm³ and Brightness inside vs outside), so they have no test.",
     );
-    expect(captionLine([], [gel, high], ["Share of gel volume"])).toBe("Not tested: not the main measure this run compares conditions on (Share of gel volume).");
+    expect(outsideTestsText([], main)).toBeNull();
+  });
+
+  it("gives the results list the effect of the pair the panel is about, never another pair's (r8 extrusion N6)", () => {
+    const tests = [test("ALMA 1.5%", "GelMA", 0.3, 0.6), test("ALMA 0.5%", "GelMA", 0.01, 1)];
+    expect(effectText(tests, [gel, low, high])).toBe("largest effect large");
+    expect(effectText(tests)).toBe("samples don't overlap");
+  });
+
+  it("gives an older run's p when it recorded no q, never 'could not be run' (r8 extrusion N10)", () => {
+    const old = { ...test("GelMA", "ALMA 1.5%", 0.4, -1), q: null, p: 0.00004 };
+    expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p 4×10⁻⁵ but no q, so it is not read as clear or not.");
+  });
+
+  it("never says a measure is not a main one when the run tested its name in other units (r8: Mean cluster area)", () => {
+    const units = new Map([["Mean cluster area", "px"]]);
+    expect(captionLine([], [gel, high], ["Mean cluster area", "Coverage"], "Mean cluster area", units)).toBe("Not tested: the run tested Mean cluster area in px, not in these.");
   });
 });
 
 describe("the run's caveat", () => {
   it("says once, for the whole run, how far few samples let p fall when no difference is clear", () => {
     const t = (nA: number, nB: number, q: number) => ({ ...test("A", "B", q, 1), nA, nB });
-    expect(runCaveat([t(3, 5, 0.094), t(3, 3, 0.2)])).toBe("No difference in this run is clear (every q ≥ 0.05). The tests compare 3–5 samples per condition, so none can reach p below 0.036 before correction.");
+    expect(runCaveat([t(3, 5, 0.094), t(3, 3, 0.2)])).toBe("No difference in this run is clear (every q ≥ 0.05). The tests compare 3–5 samples per condition, so the smallest p any can reach before correction is 0.0357.");
     expect(runCaveat([t(3, 5, 0.01)])).toBeNull(); // a clear result: each panel says so
     expect(runCaveat([t(6, 6, 0.3)])).toBe("No difference in this run is clear (every q ≥ 0.05).");
     expect(runCaveat([])).toBeNull();
     expect(runCaveat([test("A", "B", null, null)])).toBeNull();
     // the board says the headline and gives the reason on request
-    expect(runCaveatParts([t(3, 5, 0.094)])).toEqual({ head: "No difference in this run is clear (every q ≥ 0.05).", why: "The tests compare 3–5 samples per condition, so none can reach p below 0.036 before correction." });
+    expect(runCaveatParts([t(3, 5, 0.094)])).toEqual({ head: "No difference in this run is clear (every q ≥ 0.05).", why: "The tests compare 3–5 samples per condition, so the smallest p any can reach before correction is 0.0357." });
     expect(runCaveatParts([t(6, 6, 0.3)])).toEqual({ head: "No difference in this run is clear (every q ≥ 0.05).", why: "" });
   });
 });
@@ -277,7 +310,7 @@ describe("Plan sample size", () => {
       ["measures", "Benjamini–Hochberg across 3 measures, this pair"],
     ]);
     expect(options[0]).toMatchObject({ alpha: 0.05 / 18, fdr: false });
-    expect(options[0]!.meaning).toBe("q < 0.05 after correcting for this run's 18 tests, which at worst means p < 0.0028");
+    expect(options[0]!.meaning).toBe("q < 0.05 after correcting for this run's 18 tests, which at worst (when no other test differs) means p < 0.0028");
     expect(options[1]).toMatchObject({ alpha: 0.05, fdr: false, meaning: "p < 0.05 in a single test" });
     expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
     // a run of one test, or one that corrected nothing, starts at a single test

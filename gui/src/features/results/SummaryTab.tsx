@@ -13,25 +13,44 @@ import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
 import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
+import type { Table } from "@/api/types";
 import { FigureSheet } from "./board/FigureSheet";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
+import { strongestMeasures } from "./board/findings";
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 
 /** The board's width (px) from which it takes three columns: each panel then still holds a chart of a few conditions at their pitch. */
 const THREE_COLUMNS_W = 1320;
 
-/** The columns the last of `n` panels spans: what its row leaves, so no cell beside it is empty. */
-const lastSpan = (n: number, cols: number) => (n % cols === 0 ? 1 : cols - (n % cols) + 1);
+/** Each measure whose value equals that of a measure before it in every row of `table`, with that measure. */
+export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map<string, MetricSpec> {
+  const values = (column: string) => {
+    const i = table.columns.indexOf(column);
+    return i < 0 ? null : table.rows.map((r) => r[i] ?? null);
+  };
+  const out = new Map<string, MetricSpec>();
+  metrics.forEach((m, i) => {
+    const mine = values(m.column);
+    if (!mine || mine.every((v) => v === null)) return;
+    const twin = metrics.slice(0, i).find((e) => !out.has(e.column) && values(e.column)?.every((v, k) => v === mine[k]));
+    if (twin) out.set(m.column, twin);
+  });
+  return out;
+}
 
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
   const { run, tool, spec, table, order, control } = board;
   const [boardRef, boardW] = useWidth<HTMLDivElement>();
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
-  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0);
+  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
   const cols = boardW >= THREE_COLUMNS_W ? 3 : 2;
   const n = board.shown.length;
+  // the panels in the results list's order (strongest first), so the board and its index read alike
+  const panels = strongestMeasures(board.shown, board.testsOf);
+  // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
+  const same = sameAsEarlier(board.table, panels);
   return (
     <div className={s.page}>
       <BoardBar board={board} />
@@ -40,8 +59,9 @@ export function SummaryTab({ board }: { board: Board }) {
         <p className={s.empty}>No measure is on the board; add one from the list on the left.</p>
       ) : (
         <div ref={boardRef} className={s.board} style={{ "--board-cols": cols } as CSSProperties}>
-          {board.shown.map((m, i) => (
-            <ResultPanel key={m.column} board={board} metric={m} index={i} span={i === n - 1 ? lastSpan(n, cols) : 1} />
+          {/* a last panel alone on its row keeps one column, as a graphing app's grid does: never a chart stretched across the row */}
+          {panels.map((m, i) => (
+            <ResultPanel key={m.column} board={board} metric={m} index={i} sameAs={same.get(m.column)} />
           ))}
         </div>
       )}

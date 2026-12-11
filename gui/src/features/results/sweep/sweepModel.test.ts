@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, listValues, nameOf, parseValues, progressText, readings, scoringText, settingValue, sweepable, SWEEP_CAVEAT, valueText, verdict } from "./sweepModel";
+import { bestScore, listValues, nameOf, parseValues, partialTrend, unchangedBySetting, progressText, readings, scoringText, settingValue, sweepable, SWEEP_CAVEAT, valueText, verdict } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -125,7 +125,7 @@ describe("whether a conclusion holds across the sweep", () => {
     const means = { 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] };
     const rho: Record<number, [number, number]> = { 1.3: [0.8, 0.001], 1.5: [0.8, 0.001], 2: [0.8, 0.001] };
     expect(progressText(sweep(means, rho))).toBeNull();
-    expect(progressText(sweep(means, rho, ["running", "succeeded", "queued"]))).toBe("1 of 3 runs have finished; the rest appear as they finish.");
+    expect(progressText(sweep(means, rho, ["running", "succeeded", "queued"]))).toBe("1 of 3 runs has finished; the rest appear as they finish.");
     expect(progressText(sweep(means, rho, ["failed", "succeeded", "succeeded"]))).toBe("2 of 3 runs have finished; the run at 1.3 did not finish, so that value is missing.");
     expect(readings({ ...sweep(means, rho), trends: [] }, "volume_fraction")[0]).toMatchObject({ rho: null, p: null });
   });
@@ -168,5 +168,19 @@ describe("a sweep of choices or folders, and its scores", () => {
     expect(scoringText(runs([null, null, null]))).toBeNull();
     expect(scoringText(runs(["succeeded", "succeeded", "succeeded"]))).toBeNull();
     expect(scoringText(runs(["succeeded", "queued", "failed"]))).toBe("1 of 3 scores are still being computed; the score at Triangle did not finish.");
+  });
+});
+
+describe("a sweep's trend and the measures it cannot change", () => {
+  it("reads no trend where a condition has no value (every λ beyond the stack), as the trend test does", () => {
+    const sw = sweep({ 1: [NaN, 2, 3, 4], 1.5: [1, 2, 3, 4] }, { 1: [0.87, 0.0001], 1.5: [0.9, 0.0001] });
+    const nan = { ...sw, means: sw.means.map((m) => (Number.isNaN(m.mean) ? { ...m, mean: null } : m)) };
+    expect(partialTrend(nan, "volume_fraction", 1)).toBe(true);
+    expect(partialTrend(nan, "volume_fraction", 1.5)).toBe(false);
+    expect(readings(nan, "volume_fraction")[0]).toMatchObject({ rho: null, trendQ: null });
+  });
+  it("finds a measure the same at every value in every condition", () => {
+    expect(unchangedBySetting(sweep({ 1: [1, 2, 3, 4], 1.5: [1, 2, 3, 4] }, { 1: [1, 0.1], 1.5: [1, 0.1] }), "volume_fraction")).toBe(true);
+    expect(unchangedBySetting(sweep({ 1: [1, 2, 3, 4], 1.5: [1, 2, 3, 5] }, { 1: [1, 0.1], 1.5: [1, 0.1] }), "volume_fraction")).toBe(false);
   });
 });
