@@ -219,6 +219,30 @@ def test_one_picture_in_two_formats_is_measured_once_from_its_lossless_copy(tmp_
     assert any(n["code"] == "lossy" and n["text"].startswith("A/a2.jpg: a JPEG") for n in noted)
 
 
+def test_the_command_line_prints_warnings_as_plain_lines(tmp_path):
+    """A run's log says each note as one plain line, not Python's "file.py:123: DataNote:"."""
+    import os
+    import subprocess
+    import sys
+
+    (tmp_path / "in" / "A").mkdir(parents=True)
+    Image.fromarray(_blobs((32, 32), dtype=np.uint8)).save(tmp_path / "in" / "A" / "a.jpg")
+    args = ["--input", str(tmp_path / "in"), "--no-plots", "--no-overlays", "--workers", "1"]
+    env = {**os.environ, "PYTHONPATH": str(Path(notes.__file__).parents[1]), "MPLBACKEND": "Agg"}
+    for out in ("o1", "o2"):  # in a process of its own (the log a user sees), and in this one
+        cmd = ["quant2d", *args, "--output", str(tmp_path / out)]
+        if out == "o1":
+            run = [sys.executable, "-m", "fluorostats", *cmd]
+            r = subprocess.run(run, env=env, capture_output=True, text=True)
+            assert r.returncode == 0, r.stderr[-2000:]
+            assert "note: A/a.jpg: a JPEG, compressed lossily" in r.stderr
+            assert ".py:" not in r.stderr and "DataNote" not in r.stderr
+        else:
+            assert CliRunner().invoke(cli, cmd).exit_code == 0
+            assert warnings.formatwarning is not notes.plain  # put back when it ends
+    assert notes.plain("odd", UserWarning, "x.py", 1) == "warning: odd\n"
+
+
 # --- measuring ----------------------------------------------------------------------
 
 SEG = {"sigma": 1.0, "bg_radius": 0, "threshold": "otsu", "threshold_scale": 1.0, "min_size": 0}
