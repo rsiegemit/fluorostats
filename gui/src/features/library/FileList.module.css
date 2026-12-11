@@ -96,8 +96,12 @@
 }
 /* a row's action: shown on the current row (never hover-only, never one icon repeated down the
    list); on every row it is in the right-click menu, and Shift+Enter runs it */
+/* a row's action shows at the cursor row and under the pointer, never repeated down the list */
 .actionAway {
   visibility: hidden;
+}
+.row:hover .actionAway {
+  visibility: visible;
 }
 /* a row's right-click menu: the app's menu items */
 .menu {
