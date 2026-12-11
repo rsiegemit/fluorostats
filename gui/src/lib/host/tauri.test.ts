@@ -39,6 +39,7 @@ vi.mock("@tauri-apps/api/menu", () => ({
 }));
 
 import { buildMenu, dispositionName, isZoomInKey, tauriHost } from "./tauri";
+import { setDataFolders } from "./dataFolders";
 import type { AppMenu } from "./types";
 
 const fetchMock = vi.fn();
@@ -117,8 +118,9 @@ describe("the desktop host", () => {
     await vi.waitFor(() => expect(calls.unlisten).toHaveBeenCalled());
   });
 
-  it("saves through the shell's save_file, naming the file in a header", async () => {
+  it("saves through the shell's save_file, naming the file and the data folders it must ask about in headers", async () => {
     const host = tauriHost();
+    setDataFolders(["/data/Gel study", null, "/data/Gel study", "/data/Größe 2"]);
     calls.invoke.mockResolvedValueOnce("/home/me/Fig 1.svg");
     const svg = { arrayBuffer: async () => new TextEncoder().encode("<svg/>").buffer } as Blob;
     const saved = await host.saveFile(svg, "Fig 1.svg");
@@ -126,7 +128,8 @@ describe("the desktop host", () => {
     const [command, body, options] = calls.invoke.mock.calls[0]!;
     expect(command).toBe("save_file");
     expect(new TextDecoder().decode(body as Uint8Array)).toBe("<svg/>");
-    expect(options).toEqual({ headers: { "x-file-name": "Fig%201.svg" } });
+    expect(options).toEqual({ headers: { "x-file-name": "Fig%201.svg", "x-data-folders": "%2Fdata%2FGel%20study\n%2Fdata%2FGr%C3%B6%C3%9Fe%202" } });
+    setDataFolders([]);
   });
 
   it("saves a file the engine serves, and says when it cannot be read", async () => {
@@ -146,11 +149,11 @@ describe("the desktop host", () => {
     fetchMock.mockResolvedValueOnce(new Response("zip", { headers: { "content-disposition": 'attachment; filename="Gels run.zip"' } }));
     calls.invoke.mockResolvedValueOnce("/home/me/Gels run.zip");
     await host.saveUrl("/api/run/zip?path=r", "");
-    expect(calls.invoke.mock.calls[0]![2]).toEqual({ headers: { "x-file-name": "Gels%20run.zip" } });
+    expect(calls.invoke.mock.calls[0]![2]).toEqual({ headers: { "x-file-name": "Gels%20run.zip", "x-data-folders": "" } });
     fetchMock.mockResolvedValueOnce(new Response("zip"));
     calls.invoke.mockResolvedValueOnce(null);
     await host.saveUrl("/api/run/zip?path=r", "");
-    expect(calls.invoke.mock.calls[1]![2]).toEqual({ headers: { "x-file-name": "download" } });
+    expect(calls.invoke.mock.calls[1]![2]).toEqual({ headers: { "x-file-name": "download", "x-data-folders": "" } });
   });
 
   it("reads file names from Content-Disposition", () => {

@@ -89,6 +89,21 @@ test("the jobs list is one click away even when nothing runs", async ({ page }) 
   await expect(page.getByRole("dialog", { name: "Runs" })).toHaveCount(0);
 });
 
+test("Plan sample size from Explore opens the planner on the latest finished run's board, the run named in the address", async ({ page }) => {
+  test.setTimeout(150_000);
+  await runExperimentJob(`E2E palette plan ${Date.now()}`);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Datasets" })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await search(page).fill("plan sample");
+  const plan = palette(page).getByRole("option", { name: /^Plan sample size/ });
+  await expect(plan).toContainText("latest run's board");
+  await plan.click();
+  // the tool asked for is never dropped on the way to the run
+  await expect(page).toHaveURL(/\/results\?job=[^&]+&tool=plan/);
+  await expect(page.getByRole("region", { name: "Run" }).getByRole("region", { name: "Plan sample size" })).toBeVisible({ timeout: 30_000 });
+});
+
 test("from Home, with no stack ever opened, it finds a stack of a dataset a run read", async ({ page }) => {
   test.setTimeout(150_000);
   await runExperimentJob(`E2E palette ${Date.now()}`);

@@ -15,6 +15,7 @@ import { CLOSE_WINDOW, ZOOM_KEYS, type ZoomStep } from "./menuKeys";
 import { platformOf } from "./browser";
 import { APP_NAME } from "@/lib/appName";
 import { loadPrefs, PrefsStorage, sendPrefs } from "./prefsStorage";
+import { DATA_HEADER, dataFoldersHeader } from "./dataFolders";
 import type { AppMenu, Host, MenuEntry, Platform } from "./types";
 
 const REVEAL: Record<Platform, string> = { mac: "Show in Finder", windows: "Show in Explorer", linux: "Show in Files" };
@@ -135,8 +136,9 @@ async function thenRefocus<T>(value: Promise<T>): Promise<T> {
 export function tauriHost(): Host {
   const platform = platformOf();
   let storage: PrefsStorage | undefined;
+  // the data folders go with it: a save into one is asked about first, and never remembered as the next start
   const saveFile = async (data: Blob, name: string) =>
-    thenRefocus(invoke<string | null>(IPC.save, new Uint8Array(await data.arrayBuffer()), { headers: { [NAME_HEADER]: encodeURIComponent(name) } }));
+    thenRefocus(invoke<string | null>(IPC.save, new Uint8Array(await data.arrayBuffer()), { headers: { [NAME_HEADER]: encodeURIComponent(name), [DATA_HEADER]: dataFoldersHeader() } }));
 
   return {
     desktop: true,

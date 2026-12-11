@@ -33,6 +33,9 @@ describe("preview errors", () => {
     expect(flat.fix).toBe("Choose another blank, or none, or set the sample surface to be detected automatically.");
     const noBlank = previewErrorText(new ApiError(422, "near-surface reference is nan (non-positive or NaN); cannot normalise (check background subtraction / surface orientation)"), PARAMS, ["/d/sample 1.tif", ""]);
     expect(noBlank.message).toBe("The first slices of sample 1.tif hold no signal, so the profile cannot be normalised.");
+    // a stack of one value: no setting gives it contrast
+    const constant = previewErrorText(new ApiError(422, "s1.tif: every voxel holds 1000: there is no contrast to measure."), PARAMS, ["/d/s1.tif"]);
+    expect(constant.fix).toBe("No setting changes this: the stack holds one value throughout. Open another stack.");
   });
 
   it("says a depth-range problem in words", () => {

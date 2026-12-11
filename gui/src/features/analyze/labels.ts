@@ -298,9 +298,9 @@ function peakCautions(summary: Record<string, Scalar>): Record<string, string> {
 }
 
 /** A preview's measurements the metric dictionary names, in the order the run writes them (records and text left out);
-    a Live/Dead stack's bright-peak counts carry a caution where peaks are counting noise. */
+    bright-peak counts (of whichever analysis writes them) carry a caution where peaks are counting noise. */
 export function measuredRows(summary: Record<string, Scalar>, analysis: AnalysisId): StatRow[] {
-  const cautions = analysis === "viability" ? peakCautions(summary) : {};
+  const cautions = peakCautions(summary);
   return Object.entries(summary)
     .filter(([k, v]) => {
       const info = metricInfo(k, analysis);
@@ -328,6 +328,7 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
   const values = depth ? depthColumns(depth) : (out && "summary" in out ? out.summary : {});
   const first = depth?.windows[0];
   const flat = depth ? constantText(depth.constant) : null;
+  const said = typeof values.reason === "string" && values.reason.trim() ? sentenceOf(values.reason.trim()) : null;
   return ANALYSES[kind].readout.map((column) => {
     const info = metricInfo(column, kind);
     // a stack of one value: no number is measured, and each row says why, never an area of a flat line
@@ -339,16 +340,21 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
     }
     if (!info.perWindow) {
       const row = statRow(column, values[column], kind);
-      const domain = kind === "domains" ? domainReason(column, values) : undefined;
+      const domain = domainReason(column, values);
       if (domain) return { ...row, reason: domain };
       // λ not measured says why (cells U2: a cell stack, a flat profile), from the server's words
       const reason = column === "lambda_um" && depth && (!depth.fit.fit_ok || row.value === "—") ? depth.fit.reason : undefined;
-      return reason ? { ...row, reason: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.` } : row;
+      if (reason) return { ...row, reason: sentenceOf(reason) };
+      // a number the stack gave none for: the analysis's own reason for the stack (no structure in the usable depth)
+      return row.value === "—" && said ? { ...row, reason: said } : row;
     }
     const value = first ? values[`${column}_${first.label}`] : null;
     return { key: column, label: first ? `${info.label}, ${shownUnits(first.title)}` : info.label, ...rowValue(info, value), hint: info.help };
   });
 }
+
+/** A server's reason as a sentence: capitalised, ending in a full stop. */
+const sentenceOf = (reason: string) => `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${/[.!?]$/.test(reason) ? "" : "."}`;
 
 /** Why nothing is measured on a stack whose every voxel holds one value, or null when it holds more. */
 export const constantText = (constant: number | null | undefined): string | null =>
@@ -374,11 +380,21 @@ export function positionCaveat(warnings: readonly string[] | undefined): string 
   return `These numbers assume the ${which} taken by position: no channel name said which. Check them under Settings.`;
 }
 
+// depth_batch's note on a blank's dark slices: "blank X.oib: left out 1 of its 55 slices whose mean is zero or below (0 mid-stack, 1 at the end)."
+const DARK_BLANK_SLICES = /^blank (.+): left out (\d+) of its (\d+) slices whose mean is zero or below \((\d+) mid-stack, (\d+) at the end\)\.?$/;
+
 /** A library warning in the app's words: a Live/Dead channel taken by position names the dye it took and the setting
     that fixes it, not the manifest key; a depth window past the stack says what the run records, not a column name.
     Any other warning is kept as it is. */
 export function plainWarning(w: string): string {
   const m = BY_POSITION.exec(w);
+  // depth_batch's blank-slice note reads like a log line: a sentence, the blank named as a file
+  const dark = DARK_BLANK_SLICES.exec(w);
+  if (dark) {
+    const [, names, n, of, mid, end] = dark;
+    const where = [Number(mid) ? `${mid} mid-stack` : "", Number(end) ? `${end} at its end` : ""].filter(Boolean).join(", ");
+    return `${n} of the ${of} slices of the blank ${names} ${n === "1" ? "averages" : "average"} zero or below${where ? ` (${where})` : ""}, so ${n === "1" ? "it is" : "they are"} left out of the background subtracted.`;
+  }
   // depth_batch's window warning and the loader's calibration warning point at code names: say what they mean instead
   if (!m)
     return w

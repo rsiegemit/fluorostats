@@ -23,21 +23,23 @@ describe("overlay legend", () => {
 
 describe("found classes", () => {
   it("draws live in the pale green ink and dead in the magenta, as the dyes glow and the saved projections draw them", () => {
-    expect(foundClasses({ analysis: "viability" })).toEqual([
+    expect(foundClasses(["live", "dead"])).toEqual([
       { label: 1, name: "Live", token: "--found-2" },
       { label: 2, name: "Dead", token: "--found" },
     ]);
+    // the same classes are the same list, so a component's effects do not run again
+    expect(foundClasses(["live", "dead"])).toBe(foundClasses(["live", "dead"]));
   });
-  it("keys a Live/Dead overlay's pixels in both masks as Both, in both inks; other findings need no key", () => {
-    expect(overlayKey({ analysis: "viability" })).toEqual([
+  it("keys an overlay of two classes' pixels in both masks as Both, in both inks; one class needs no key", () => {
+    expect(overlayKey(["live", "dead"])).toEqual([
       { name: "Live", swatch: "var(--found-2)" },
       { name: "Dead", swatch: "var(--found)" },
       { name: "Both", swatch: "conic-gradient(var(--found-2) 0 50%, var(--found) 0)" },
     ]);
-    expect(overlayKey({ analysis: "domains" })).toEqual([]);
+    expect(overlayKey(["found"])).toEqual([]);
   });
-  it("draws every other finding in the one found ink, unnamed: its structures are not classes", () => {
-    for (const analysis of ["domains", "quant3d", "quant2d", "depth"] as const) expect(foundClasses({ analysis })).toEqual([{ label: null, name: null, token: "--found" }]);
+  it("draws one class, or a catalog not loaded yet, in the one found ink, unnamed: its structures are not classes", () => {
+    for (const classes of [["found"] as const, undefined]) expect(foundClasses(classes)).toEqual([{ label: null, name: null, token: "--found" }]);
   });
   it("never offers a found ink as a channel colour", () => {
     const found = ["--found", "--found-2"].map((t) => cssVar(t).toLowerCase());

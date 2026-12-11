@@ -85,9 +85,10 @@
      meets --found: conditions are charted where no analysis outline is. Exported figures use the
      same hue in each slot (--fig-c-*). */
   --c-ctrl: #c9c4bb;
-  /* The control's grey as runs before the palette changed wrote it into their files (and the paper grey #5e5a54, token-exempt
-     in the code that reads it): read from old run files to know a control, never drawn. */
+  /* The control's greys as runs before the palettes changed wrote them into their files: the screen grey and the paper
+     grey (--fig-c-ctrl before its 2026-12 contrast check). Read from old run files to know a control, never drawn. */
   --legacy-control: #a39e95;
+  --legacy-paper-grey: #5e5a54;
   --c-1: #62b6e8;
   --c-2: #2fb58a;
   --c-3: #d58cb8;
