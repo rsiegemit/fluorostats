@@ -37,7 +37,7 @@ async function runAndWait(page: Page, dialog: ReturnType<Page["getByRole"]>) {
 
 test("Compare groups on a table picked in the library runs the statistics and shows the tests in words", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
-  const dialog = await openTableCommand(page, "Compare groups…", "Compare groups");
+  const dialog = await openTableCommand(page, "Compare conditions…", "Compare groups");
   // The group column is preset to the table's "group"; tick one measure and add Welch's test.
   await expect(dialog.getByRole("combobox", { name: "Groups come from" })).toHaveValue("group");
   await dialog.getByRole("switch", { name: "Area fraction" }).check();

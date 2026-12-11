@@ -4,7 +4,8 @@ import { fileLabels } from "@/features/results/columnNames";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const FILES = fileLabels(TEST_CATALOG);
-import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
+import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
+import { TOOLS } from "@/features/results/board/tools";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -245,9 +246,9 @@ describe("command forms", () => {
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv", null, commaEnds, labels)).toBe("Trend: Structures per mm³ across Gel, 10 % w／v → Gel, 20 %");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
     const stats = { id: "stats" as const, title: "Compare groups", summary: "Tests between groups." };
-    expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe("Test a trend");
-    // a finished trend run is called a trend wherever its kind is named, never "Compare groups"
-    expect(sideRunKind("stats", { analyses: ["trend"] }, () => "Compare groups")).toBe("Trend across groups");
+    expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe(TOOLS.trend.name);
+    // a finished trend run is called by the trend tool's one name wherever its kind is named, never "Compare groups"
+    expect(sideRunKind("stats", { analyses: ["trend"] }, () => "Compare groups")).toBe(TOOLS.trend.name);
     expect(sideRunKind("stats", { analyses: ["pairs", "trend"] }, () => "Compare groups")).toBe("Compare groups");
     expect(sideRunKind("power", null, () => "Plan sample size")).toBe("Plan sample size");
     expect(commandHeading(stats, { analyses: ["pairs", "trend"] })).toEqual({ title: "Compare groups", summary: "Tests between groups." });
@@ -259,6 +260,15 @@ describe("command forms", () => {
     expect(tableName("/d/run/domains_per_stack.csv", FILES)).toBe("the per stack table");
     expect(tableName("/d/counts.csv")).toBe("counts.csv");
     expect(leavesExtraOut({ where: ["role=primary"] }) && !leavesExtraOut({ where: [] })).toBe(true);
+  });
+});
+
+describe("a trend's form", () => {
+  it("never shows the Tests a trend dialog runs, and shows them to Compare groups", () => {
+    // Regression (feng S8): the trend dialog offered a Tests field beside the trend it was opened to run
+    const params = [param("analyses", "text"), param("metrics", "text")];
+    expect(formFields(params, { analyses: ["trend"] }).map((p) => p.name)).toEqual(["metrics"]);
+    expect(formFields(params, { analyses: ["pairs", "trend"] }).map((p) => p.name)).toEqual(["analyses", "metrics"]);
   });
 });
 
