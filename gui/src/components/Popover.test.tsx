@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ActionMenu, Menu } from "./Popover";
+import { ActionMenu, Menu, Popover } from "./Popover";
 import { placePopover } from "./usePopover";
 import { Dialog } from "./Dialog";
 
@@ -110,5 +110,41 @@ describe("placePopover", () => {
 
   it("keeps a wide panel off the left edge", () => {
     expect(placePopover(rect(100, 150), { width: 300, height: 100 }, view)).toEqual({ top: 130, right: 1440 - 8 - 300 });
+  });
+});
+
+/** A stack tile with its "Leave out" button first and a menu whose close puts focus back on the tile. */
+function Tile() {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLDivElement>(null);
+  // opened once the tile is on the page, as a right-click opens it
+  useEffect(() => setOpen(true), []);
+  const close = () => {
+    setOpen(false);
+    anchor.current?.querySelector<HTMLElement>("[role=button]")?.focus();
+  };
+  return (
+    <div ref={anchor}>
+      <button type="button">Leave out</button>
+      <div role="button" tabIndex={0}>
+        Tile
+      </div>
+      {open && (
+        <Popover anchor={anchor} onClose={close} label="Tile actions" role="menu">
+          <button type="button" role="menuitem">
+            Open
+          </button>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+describe("closing a popover", () => {
+  it.each(["{Escape}", "{Tab}"])("with %s leaves focus where its close put it in the anchor, not on the anchor's first button", async (key) => {
+    render(<Tile />);
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Open" })).toHaveFocus());
+    await userEvent.keyboard(key);
+    expect(screen.getByRole("button", { name: "Tile" })).toHaveFocus();
   });
 });
