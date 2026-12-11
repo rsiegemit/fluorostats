@@ -17,7 +17,8 @@ from matplotlib.figure import Figure
 
 from . import pubfig
 from .pubfig import PALETTE
-from .qc import overlay_rgb
+from .colors import CHROME
+from .qc import MASK_OVERLAY_RGB, overlay_rgb
 
 
 def mip_overlay(
@@ -25,7 +26,7 @@ def mip_overlay(
     mask: np.ndarray | None = None,
     ax: Axes | None = None,
     z_axis: int = 0,
-    overlay_color: tuple[int, int, int] = (220, 60, 220),
+    overlay_color: tuple[int, int, int] = MASK_OVERLAY_RGB,
     overlay_alpha: float = 0.6,
 ) -> Axes:
     """Grey-scale maximum-intensity projection with optional magenta mask.
@@ -191,7 +192,7 @@ def _grid_labels(fig: Figure, gs, col_labels: list[str], row_labels: list[str], 
 
 def _placeholder_cell(ax: Axes, color: str) -> None:
     """Grey cell with a dash, for a (row, col) that has no stack."""
-    ax.set_facecolor("#f0f0f0")
+    ax.set_facecolor(CHROME["placeholder"])
     ax.text(
         0.5,
         0.5,

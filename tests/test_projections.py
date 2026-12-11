@@ -172,7 +172,7 @@ def test_mip_overlay_composites_with_the_qc_rule():
     mask = intensity > 120
     fig, ax = plt.subplots()
     mip_overlay(intensity, mask=mask, ax=ax)
-    expected = qc.overlay_rgb(intensity.max(0), mask.any(0), (220, 60, 220), 0.6)
+    expected = qc.overlay_rgb(intensity.max(0), mask.any(0), qc.MASK_OVERLAY_RGB, 0.6)
     np.testing.assert_array_equal(ax.images[0].get_array(), expected)
     plt.close(fig)
 
