@@ -4,10 +4,11 @@ The pairwise Mann-Whitney tests ask which conditions differ, each corrected acro
 every pair; with many conditions that correction can hide a clear overall difference.
 `kruskal_wallis` asks the one question first, on every value at once: its H is
 scipy's, tie-corrected, and its p follows the exact Mann-Whitney's policy
-(`stats.mwu_method`): for a small design (up to `stats.EXACT_MAX_N` values) a
-permutation p, exact over every assignment of the values to the groups when there are
-at most `EXACT_ARRANGEMENTS`, else from `RESAMPLES` seeded random assignments; for a
-larger one, or the "scipy" method, the chi-squared approximation. That approximation is
+(`stats.mwu_method`): a permutation p, exact over every assignment of the values to the
+groups when there are at most `EXACT_ARRANGEMENTS`, else from `RESAMPLES` seeded random
+assignments, for a small design (up to `stats.EXACT_MAX_N` values) and for any design
+with a group under `MIN_CHI2_SIZE` values; the chi-squared approximation only for a
+large design of large groups, or the "scipy" method. That approximation is
 far off in the tail of a small design: H cannot exceed (N³ - Σnᵢ³) / (N(N + 1)) (27.4 for
 seven groups of about four), where χ² runs on, so for an H near its largest it gives a p
 hundreds of times too large (H 21.8, df 6: χ² 0.0013, permutation about 7e-6). When no
@@ -19,7 +20,7 @@ tests each measure of a per-sample table and corrects the p across the measures
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from itertools import combinations
 from pathlib import Path
 
@@ -30,7 +31,7 @@ from scipy import stats as _sps
 
 from . import stats
 
-EXACT_ARRANGEMENTS = 20_000
+EXACT_ARRANGEMENTS = 10**6
 RESAMPLES = 100_000
 SEED = 0
 EXACT, PERMUTATION, CHI2 = "exact", "permutation", "chi-squared approximation"
@@ -43,22 +44,18 @@ TESTS = {
     CHI2: "Kruskal-Wallis H, tie-corrected (chi-squared approximation)",
 }
 MIN_GROUPS = 3  # two groups are the pairwise test itself
+# the smallest group the chi-squared approximation is used for (with more than
+# `stats.EXACT_MAX_N` values in all); a design with a smaller group gets a permutation p
+MIN_CHI2_SIZE = 5
+# Whether a test of the same values as an earlier one (``same_as``: a window the stacks
+# fill alike) leaves the BH family and takes that one's q. Off: the family is as it
+# was, so published q values stand; the owner decides whether to switch it on.
+DROP_SAME_FROM_FAMILY = False
 
 
 def _arrangements(sizes: Sequence[int]) -> int:
     """How many ways the pooled values split into groups of ``sizes``."""
     return math.factorial(sum(sizes)) // math.prod(math.factorial(s) for s in sizes)
-
-
-def _splits(items: tuple[int, ...], sizes: Sequence[int]) -> Iterator[list[tuple[int, ...]]]:
-    """Every split of ``items`` into groups of ``sizes``, in turn."""
-    if not sizes:
-        yield []
-        return
-    for first in combinations(items, sizes[0]):
-        rest = tuple(i for i in items if i not in first)
-        for others in _splits(rest, sizes[1:]):
-            yield [first, *others]
 
 
 def _rank_spread(ranks: np.ndarray, sizes: Sequence[int]) -> float:
@@ -70,15 +67,30 @@ def _rank_spread(ranks: np.ndarray, sizes: Sequence[int]) -> float:
 
 def _exact_p(ranks: np.ndarray, sizes: Sequence[int]) -> float:
     """The share of all splits of the ranks into groups of ``sizes`` whose spread is
-    at least the observed one."""
+    at least the observed one. The splits are walked group by group, every state at
+    once: each still-unassigned set of positions takes each choice of the next group's
+    members from one index table (the sets left all have the same size), and the last
+    group's sum is what remains, so the count holds at most `EXACT_ARRANGEMENTS` rows."""
     observed = _rank_spread(ranks, sizes)
-    tol = 1e-9 * observed
-    hits = total = 0
-    for split in _splits(tuple(range(ranks.size)), sizes):
-        spread = sum(ranks[list(g)].sum() ** 2 / len(g) for g in split)
-        hits += int(spread >= observed - tol)
-        total += 1
-    return hits / total
+    order = sorted(range(len(sizes)), key=lambda g: sizes[g])  # the largest group last
+    first = [sizes[g] for g in order[:-1]]
+    total_sum = float(ranks.sum())
+    left = np.arange(ranks.size)[None, :]  # each state's unassigned positions
+    spread = np.zeros(1)
+    sums = np.zeros(1)  # the rank sum the assigned groups hold
+    for level, size in enumerate(first, start=1):
+        m = left.shape[1]
+        pick = np.array(list(combinations(range(m), size)), dtype=np.intp)
+        group = ranks[left[:, pick]].sum(axis=2)  # (states, choices)
+        spread = (spread[:, None] + group**2 / size).ravel()
+        sums = (sums[:, None] + group).ravel()
+        if level < len(first):  # the last group takes whatever is left
+            out = np.ones((len(pick), m), bool)
+            out[np.arange(len(pick))[:, None], pick] = False
+            keep = np.nonzero(out)[1].reshape(len(pick), m - size)
+            left = left[:, keep].reshape(-1, m - size)
+    spread = spread + (total_sum - sums) ** 2 / sizes[order[-1]]
+    return float(np.count_nonzero(spread >= observed - 1e-9 * observed) / spread.size)
 
 
 def _permutation_p(ranks: np.ndarray, sizes: Sequence[int]) -> tuple[float, bool]:
@@ -134,7 +146,10 @@ def kruskal_wallis(samples: Sequence[ArrayLike], method: str | None = None) -> d
     h = float(_sps.kruskal(*kept).statistic)
     sizes = [g.size for g in kept]
     ranks = _sps.rankdata(pooled)
-    if stats.mwu_method(method) != "exact" or n > stats.EXACT_MAX_N:
+    # chi-squared only for the "scipy" method or a large design of large groups: with a
+    # group under `MIN_CHI2_SIZE` its tail is far off however many values the rest hold
+    large = n > stats.EXACT_MAX_N and min(sizes) >= MIN_CHI2_SIZE
+    if stats.mwu_method(method) != "exact" or large:
         p, how = float(_sps.chi2.sf(h, len(kept) - 1)), CHI2
     elif _arrangements(sizes) <= EXACT_ARRANGEMENTS:
         p, how = _exact_p(ranks, sizes), EXACT
@@ -159,18 +174,25 @@ def omnibus_table(
     """Per measure of ``df`` (one row per sample, its condition in ``group``), the
     Kruskal-Wallis test across the conditions, its p corrected across the measures
     (Benjamini-Hochberg ``q``); a measure in ``refused`` is listed not tested, for the
-    reason given (e.g. censored values, whose order is not known). Empty with fewer
-    than `MIN_GROUPS` conditions. The table is flagged when the run counted a file's
+    reason given (e.g. censored values, whose order is not known); a measure with the
+    same values as an earlier one names it in ``same_as`` (with
+    `DROP_SAME_FROM_FAMILY`, it takes that one's q and is not counted in the
+    correction). Empty with fewer than `MIN_GROUPS` conditions. The table is flagged when the run counted a file's
     time points as samples (`stats.flag_pseudo_replication`)."""
     labelled = df[df[group].notna()]
     conditions = list(dict.fromkeys(labelled[group]))
     if len(conditions) < MIN_GROUPS:
         return pd.DataFrame()
-    rows = []
+    rows: list[dict] = []
+    first: dict[tuple, str] = {}
     for m in metrics:
         values = pd.to_numeric(labelled[m], errors="coerce")
+        # a measure holding the same values as an earlier one (a window the stacks fill
+        # alike) is the same test, named in ``same_as``
+        key = tuple(map(repr, values.tolist()))
+        same_as = first.setdefault(key, m)
         r = kruskal_wallis([values[labelled[group] == c] for c in conditions], method)
-        if refused and m in refused:
+        if refused and m in refused and not r["reason"]:  # else the test's own reason
             r = _refused(r, refused[m])
         rows.append(
             {
@@ -183,22 +205,26 @@ def omnibus_table(
                 "p_is_upper_bound": r["p_bound"],
                 "test": TESTS.get(r["p_method"], ""),
                 "reason": r["reason"],
+                "same_as": "" if same_as == m else same_as,
             }
         )
     table = pd.DataFrame(rows)
-    tested = table["p"].notna()
+    copies = (table["same_as"] != "") & DROP_SAME_FROM_FAMILY
+    tested = table["p"].notna() & ~copies
     table["q"] = np.nan
     table.loc[tested, "q"] = stats.bh_fdr(table.loc[tested, "p"].to_numpy())
+    q_of = dict(zip(table["metric"], table["q"]))
+    table.loc[copies, "q"] = table.loc[copies, "same_as"].map(q_of)
     k = int(tested.sum())
     # every correction names its method first: "Benjamini-Hochberg …" or "none (…)"
     table["correction"] = (
-        f"Benjamini-Hochberg FDR across {k} measure{'' if k == 1 else 's'}"
+        f"{stats.BENJAMINI_HOCHBERG} FDR across {k} measure{'' if k == 1 else 's'}"
         if k
         else "none (no test had a p-value)"
     )
     # a p that is only an upper bound gives a q that is only one too (BH rises with p)
     cols = ["metric", "n", "n_groups", "H", "df", "p", "q", "p_is_upper_bound", "test"]
-    return stats.flag_pseudo_replication(table[[*cols, "correction", "reason"]])
+    return stats.flag_pseudo_replication(table[[*cols, "correction", "reason", "same_as"]])
 
 
 def write_omnibus_csv(

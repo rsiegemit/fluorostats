@@ -33,7 +33,7 @@ const STATS_VIEWS: Record<string, StatsView[]> = {
   bootstrap: ["fold", "mean"],
   trend: ["trend"],
 };
-const STATS_NOTES: Record<string, string> = { welch: "Assumes normally distributed values; run on request beside the Mann-Whitney tests." };
+const STATS_NOTES: Record<string, string> = { welch: "Assumes normally distributed values; run on request beside the Mann–Whitney tests." };
 
 /** The stats tables a run wrote, each with its title and view, in the catalog's order; the trend's means table is the trend's own. */
 function statsSections(outputs: readonly CommandOutput[], files: readonly RunFile[]) {
@@ -157,7 +157,7 @@ function PowerSummary({ run }: { run: Run }) {
       <section className={st.section} aria-label="Samples needed">
         <h2 className={st.h2}>Samples needed</h2>
         <p className={st.lede}>
-          The fewest samples per group at which a two-sided Mann-Whitney test detects the pilot's difference with
+          The fewest samples per group at which a two-sided Mann–Whitney test detects the pilot's difference with
           {target !== null ? ` ${Math.round(target * 100)} %` : " the target"} power, from simulated experiments resampling the pilot table.
         </p>
         {summary && (

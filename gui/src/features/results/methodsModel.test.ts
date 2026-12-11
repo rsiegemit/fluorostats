@@ -48,10 +48,10 @@ describe("agreement", () => {
   it("answers in words: a bias is clear only when its interval leaves out 0", () => {
     const [all] = agreementRows(AGREEMENT);
     expect(agreementVerdict(all, "Auto count", "Manual count")).toBe(
-      "No clear bias between auto count and manual count (bias −0.250, 95% CI −0.500 to 0.004). For about 95% of samples, the two values differ by −1.58 to 1.08 (limits of agreement, n = 30).",
+      "No clear bias between auto count and manual count (bias −0.250, 95% CI −0.500 to 0.00400). For about 95% of samples, the two values differ by −1.58 to 1.08 (limits of agreement, n = 30).",
     );
     const shifted = { ...all!, bias: { value: -0.25, low: -0.5, high: -0.01 } };
-    expect(agreementVerdict(shifted, "Auto count", "Manual count")).toMatch(/^Auto count reads lower than Manual count on average \(bias −0\.250, 95% CI −0\.500 to −0\.010\)\./);
+    expect(agreementVerdict(shifted, "Auto count", "Manual count")).toMatch(/^Auto count reads lower than Manual count on average \(bias −0\.250, 95% CI −0\.500 to −0\.0100\)\./);
     expect(agreementVerdict(undefined, "a", "b")).toBe("Too few samples to measure how the two methods agree.");
   });
 
@@ -73,7 +73,11 @@ describe("agreement", () => {
     expect(estimateText({ value: 0.91, low: 0.82, high: 0.95 })).toBe("0.910 (0.820 to 0.950)");
     expect(estimateText({ value: 0.2, low: null, high: null })).toBe("0.200");
     expect(estimateText({ value: null, low: null, high: null })).toBe("—");
-    expect(estimateText({ value: 0, low: -0.0001, high: 0.0001 })).toBe("0 (0 to 0)");
+    // Regression (paper-r10 supp 3): a small bound read "to 0"; three significant figures below 0.1
+    expect(estimateText({ value: -0.0057, low: -0.0114, high: 0.00034 })).toBe("−0.00570 (−0.0114 to 0.000340)");
+    expect(estimateText({ value: 0.032, low: 0.0004, high: 0.064 })).toBe("0.0320 (0.000400 to 0.0640)");
+    expect(estimateText({ value: 0, low: -0.5, high: 0.5 })).toBe("0 (−0.500 to 0.500)");
+    expect(estimateText({ value: 0, low: -0.0001, high: 0.0001 })).toBe("0 (−0.000100 to 0.000100)");
   });
 
   it("charts CCC per subset with its interval, and says when a subset has too few samples", () => {
@@ -210,7 +214,7 @@ describe("validation", () => {
     // the other segmentation by its name, when known
     expect(pairedVerdict(paired, "Nuclei · Triangle")).toBe("F1 is higher here than in Nuclei · Triangle, by 0.200 (95% CI 0.100 to 0.300; Wilcoxon p = 0.13, n = 4 images).");
     expect(pairedVerdict({ ...paired, rows: [paired.rows[1]!] }, "Nuclei · Triangle")).toContain("No clear difference in Dice from Nuclei · Triangle (");
-    expect(pairedVerdict({ ...paired, rows: [paired.rows[1]!] })).toBe("No clear difference in Dice from the other segmentation (0, 95% CI −0.010 to 0.010; Wilcoxon p = 1, n = 4 images).");
+    expect(pairedVerdict({ ...paired, rows: [paired.rows[1]!] })).toBe("No clear difference in Dice from the other segmentation (0, 95% CI −0.0100 to 0.0100; Wilcoxon p = 1, n = 4 images).");
     expect(pairedVerdict(table(paired.columns, []))).toBe("");
   });
 

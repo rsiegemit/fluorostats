@@ -80,7 +80,7 @@ function BiasChart({ rows, summary, names: [a, b], pct }: { rows: Agreement[]; s
   const title = "Bias and limits of agreement, by group";
   return (
     <ChartFrame title={title} help={`The mean difference between the 1st method (${a}) and the 2nd (${b}) in each group of samples; the line through it spans its 95% limits of agreement.`} data={tableData(summary)}>
-      <DotChart rows={dots} axis={{ title: pct ? `${AXIS_DIFFERENCE}, points` : AXIS_DIFFERENCE, format: "number", reference: 0 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}: ${d.note}`).join("; ")}`} />
+      <DotChart rows={dots} axis={{ title: pct ? `${AXIS_DIFFERENCE}, percentage points` : AXIS_DIFFERENCE, format: "number", reference: 0 }} ariaLabel={`${title}. ${dots.map((d) => `${d.label}: ${d.note}`).join("; ")}`} />
     </ChartFrame>
   );
 }
@@ -119,7 +119,7 @@ function AgreementCharts({ summary, points: rawPoints, tool, conditions }: { sum
           help={`Each sample's difference between the 1st method (${a}) and the 2nd (${b}), against the mean of the two; the lines are the bias and the 95% limits of agreement of every sample together.`}
           groups={blandAltmanGroups(points, conditions)}
           x={{ label: pct ? `${AXIS_MEAN} (%)` : AXIS_MEAN, format: "number" }}
-          y={{ label: pct ? `${AXIS_DIFFERENCE}, points` : AXIS_DIFFERENCE, format: "number" }}
+          y={{ label: pct ? `${AXIS_DIFFERENCE}, percentage points` : AXIS_DIFFERENCE, format: "number" }}
           references={limitLines(all)}
         />
       )}

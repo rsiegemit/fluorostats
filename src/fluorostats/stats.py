@@ -211,6 +211,14 @@ def welch_t(x: Sequence[float] | np.ndarray, y: Sequence[float] | np.ndarray) ->
 # reports such a pair as untested (p NaN, reason "n<2"), so it never enters a BH
 # denominator.
 MIN_N = 2
+# The significance level every verdict and test uses (a q below it is significant;
+# ``sig_q05`` keeps its name) and the coverage of every confidence interval.
+ALPHA = 0.05
+# The names the tables write, spelled once. ASCII hyphens: the CSV text stays as it
+# has been; the interface renders the en dash (Mann–Whitney).
+MANN_WHITNEY_TEST = "Mann-Whitney U, two-sided"
+BENJAMINI_HOCHBERG = "Benjamini-Hochberg"
+CI = 0.95
 _ALTERNATIVES = ("two-sided", "less", "greater")
 
 # How `mann_whitney` computes p. "exact" (the default): the exact permutation
@@ -365,7 +373,7 @@ def stratified_mann_whitney(
     out = pd.DataFrame(rows)
     if not out.empty:
         out["q"] = bh_fdr(out["p"].values)
-        out["sig_q05"] = out["q"] < 0.05
+        out["sig_q05"] = out["q"] < ALPHA
     return out
 
 
@@ -375,7 +383,7 @@ def significance_stars(p: float) -> str:
         return "***"
     if p < 0.01:
         return "**"
-    if p < 0.05:
+    if p < ALPHA:
         return "*"
     return "ns"
 
@@ -469,8 +477,8 @@ def compute_pvalues(
         out["significance"] = [
             significance_stars(q) if not np.isnan(q) else "" for q in out["q_value"]
         ]
-        out["test"] = "Mann-Whitney U, two-sided"
-        out["correction"] = "Benjamini-Hochberg FDR across all tested rows"
+        out["test"] = MANN_WHITNEY_TEST
+        out["correction"] = f"{BENJAMINI_HOCHBERG} FDR across all tested rows"
         # existing columns first, in their earlier order; the added ones last
         out = out[_PVALUE_COLUMNS]
     return out
@@ -491,7 +499,7 @@ def bootstrap_fold_change_ci(
     x: np.ndarray,
     y: np.ndarray,
     n_boot: int = 5000,
-    ci: float = 0.95,
+    ci: float = CI,
     agg: str = "median",
     seed: int = 0,
 ) -> dict:
@@ -545,7 +553,7 @@ def bootstrap_fold_change_ci(
 def bootstrap_mean_ci(
     x: np.ndarray,
     n_boot: int = 10_000,
-    ci: float = 0.95,
+    ci: float = CI,
     seed: int = 0,
     rng: np.random.Generator | None = None,
 ) -> dict:

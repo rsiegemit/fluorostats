@@ -9,11 +9,15 @@ import { formatCell, typeColumns } from "./tableModel";
 import s from "./charts.module.css";
 import { PILOT_SAMPLES, columnLabel } from "./columnNames";
 
-/** A results table's own cells as the chart's data table. */
-const tableData = (t: Table): ChartData => {
-  const cols = typeColumns(t);
-  return { columns: t.columns, rows: t.rows.map((r) => cols.map((c) => formatCell(r[c.index], c))) };
+/** A results table's own cells as the chart's data table, each column under its name in words (`rename` first). */
+const tableData = (t: Table, rename: Record<string, string> = {}, first: readonly string[] = []): ChartData => {
+  const typed = typeColumns(t);
+  const cols = [...typed.filter((c) => first.includes(c.name)).sort((x, y) => first.indexOf(x.name) - first.indexOf(y.name)), ...typed.filter((c) => !first.includes(c.name))];
+  return { columns: cols.map((c) => rename[c.name] ?? columnLabel(c.name, null)), rows: t.rows.map((r) => cols.map((c) => formatCell(r[c.index], c))) };
 };
+
+/** A fold change's groups as its chart reads them (b ÷ a): the numerator, then the denominator, never "first" and "second". */
+const FOLD_GROUPS = { group_b: "Numerator", group_a: "Denominator" };
 
 const describe = (rows: readonly DotRow[]) =>
   rows
@@ -35,7 +39,7 @@ const STATISTIC = {
     axis: "Stouffer Z",
   },
   srh: {
-    title: "Each factor's effect (Scheirer-Ray-Hare H)",
+    title: "Each factor's effect (Scheirer–Ray–Hare H)",
     help: "H for each measure and source of variation: further right is stronger evidence that the source matters.",
     axis: "H (rank test statistic)",
   },
@@ -65,7 +69,7 @@ export function FoldChart({ table, tool = null }: { table: Table; tool?: Analysi
       <ChartFrame
         title={title}
         help="Each row reads as written: the median of the group named first divided by that of the group named after the ÷. Right of the line at 1×, the group named first is higher. The line through each dot is its bootstrap interval."
-        data={tableData(table)}
+        data={tableData(table, FOLD_GROUPS, ["metric", "group_b", "group_a"])}
         legend={
           <ul className={s.keys} aria-label="Key">
             <KeyItem mark="filled">fold change</KeyItem>
