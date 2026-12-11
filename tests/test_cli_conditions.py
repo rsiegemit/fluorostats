@@ -93,6 +93,34 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
     assert calls[0]["palette"] == {"Late": "#000000", "Early": "#5e5a54"}
 
 
+def test_conditions_record_extra_fields_without_measuring_them(tmp_path):
+    # an experiment's extra fields (role aux) go with their condition: recorded, never measured
+    make_dataset(tmp_path / "in", blob_2d)
+    root = tmp_path / "in"
+    groups = [
+        {"name": "A", "stacks": [{"path": "in/GelMA/s0.tif"}, {"path": "in/GelMA/s1.tif", "role": "aux"}]},
+        {"name": "B", "stacks": [{"path": "in/Hybrid/s0.tif"}, {"path": "in/Hybrid/s1.tif"}]},
+    ]  # fmt: skip
+    cond = _conditions(tmp_path / "conditions.json", groups)
+    args = ["quant2d", "--input", str(root), "--no-overlays", "--no-plots", "--workers", "1"]
+    res = CliRunner().invoke(
+        cli, [*args, "--conditions", str(cond), "--output", str(tmp_path / "o")]
+    )
+    assert res.exit_code == 0, res.output
+    assert "Extra fields, recorded and not measured: GelMA/s1.tif" in res.output
+    per_file = pd.read_csv(tmp_path / "o" / "per_file.csv")
+    assert list(zip(per_file["condition"], per_file["path"])) == [
+        ("A", "GelMA/s0.tif"),
+        ("B", "Hybrid/s0.tif"),
+        ("B", "Hybrid/s1.tif"),
+    ]
+    resolved = json.loads((tmp_path / "o" / "run_config.json").read_text())["resolved"]["groups"]
+    assert resolved[0]["stacks"] == [
+        {"path": str((root / "GelMA" / "s0.tif").resolve())},
+        {"path": str((root / "GelMA" / "s1.tif").resolve()), "role": "aux"},
+    ]
+
+
 @pytest.mark.parametrize(
     "content, said",
     [
@@ -106,6 +134,11 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
             '{"groups": [{"name": "A", "stacks": [{"path": "in/GelMA/s0.tif"}]}, {"name": "B", "stacks": [{"path": "in/GelMA/s0.tif"}]}]}',
             "in/GelMA/s0.tif is in both A and B",
         ),
+        (
+            '{"groups": [{"name": "A", "stacks": [{"path": "in/GelMA/s0.tif"}, {"path": "in/GelMA/s0.tif", "role": "aux"}]}]}',
+            "in/GelMA/s0.tif is in both A and A",
+        ),
+        ('{"groups": [{"name": "A", "stacks": [{"path": "in/GelMA/s0.tif", "role": "blank"}]}]}', "a stack of A has an unknown role blank"),
     ],
 )  # fmt: skip
 def test_conditions_file_refuses_what_it_cannot_read(tmp_path, content, said):

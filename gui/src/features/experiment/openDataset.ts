@@ -1,0 +1,44 @@
+// The dataset the window has open (the one its title names), and whether the experiment being set
+// up comes from another one.
+
+import { useApp } from "@/app/store";
+import { useRoots } from "@/api/hooks";
+import { rootOf } from "@/features/library/libraryModel";
+import { useDatasetOf } from "@/features/jobs/useTreeStacks";
+import type { Draft } from "./model";
+
+const within = (path: string, folder: string) => path === folder || path.startsWith(`${folder.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${folder.replace(/[\\/]+$/, "")}\\`);
+
+/** The dataset open now, the one the window's title names: the open stack's dataset (`useDatasetOf`), else the folder
+    the library shows; null when that folder may not be read. */
+export function openDataset(stackDataset: string | null, folderPath: string | null, roots: readonly string[]): string | null {
+  const open = stackDataset ?? folderPath;
+  return open && rootOf(open, [...roots]) ? open : null;
+}
+
+/** Whether the experiment's stacks come from another dataset than the one open now. */
+export function fromElsewhere(stacks: readonly string[], open: string | null): boolean {
+  return !!open && stacks.length > 0 && !stacks.some((p) => within(p, open));
+}
+
+/** A home folder ("/Users/me", "/home/me", "C:\Users\me") or a folder directly in it ("Downloads", "Documents", "Projects"). */
+const HOME_OR_CHILD = /^(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?:[\\/][^\\/]+)?[\\/]?$/;
+
+/** Whether `path` is a place that holds datasets rather than one: a library root, the home folder or a folder directly in
+    it. Never filled, offered as an experiment, or offered a draft for, on its own. */
+export function libraryFolder(path: string, roots: readonly string[]): boolean {
+  const trim = (p: string) => p.replace(/[\\/]+$/, "");
+  return HOME_OR_CHILD.test(path) || roots.some((r) => trim(r) === trim(path));
+}
+
+/** `path` when it can be a dataset (`libraryFolder`), else null. */
+export const usableDataset = (path: string | null, roots: readonly string[]) => (path && !libraryFolder(path, roots) ? path : null);
+
+/** Every stack path of a draft. */
+export const draftPaths = (draft: Draft) => draft.conditions.flatMap((c) => c.stacks.map((st) => st.path));
+
+/** The dataset open now (`openDataset`), from the window's state. */
+export function useOpenDataset(): string | null {
+  const stackDataset = useDatasetOf(useApp((st) => st.stackPath));
+  return openDataset(stackDataset, useApp((st) => st.folderPath), useRoots().data?.roots ?? []);
+}
