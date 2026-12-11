@@ -263,7 +263,7 @@ test.describe("a finished domains run", () => {
     await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Make a figure…" }).click();
     const dialog = page.getByRole("dialog", { name: "Make a figure" });
     const run = dialog.getByRole("button", { name: "Run" });
-    await expect(dialog.getByText("Choose Measures to plot.")).toBeVisible();
+    await expect(dialog.getByText("Choose measures to plot.")).toBeVisible();
     await expect(run).toBeDisabled();
     await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("switch").first().check();
     await expect(run).toBeEnabled();

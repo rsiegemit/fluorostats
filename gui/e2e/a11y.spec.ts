@@ -109,6 +109,20 @@ test.describe("the keyboard", () => {
     await expect(image).toBeFocused();
   });
 
+  test("plain Tab, without Option, reaches Home's controls in every engine (WebKit, the desktop app's, included)", async ({ page }) => {
+    await login(page);
+    const open = page.getByRole("button", { name: "Open a folder…" });
+    await expect(open).toBeVisible();
+    const reached = new Set<string>();
+    for (let i = 0; i < 30 && !(await open.evaluate((el) => el === document.activeElement)); i++) {
+      await page.keyboard.press("Tab");
+      reached.add(await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim() ?? ""));
+    }
+    await expect(open).toBeFocused();
+    // the top bar's tools are on the way: Search and the keyboard shortcuts
+    expect([...reached].some((n) => /Search/.test(n))).toBe(true);
+  });
+
   test("letters act only in the viewer, and can be turned off", async ({ page }) => {
     await login(page);
     await openStack(page, ["B"], "b1.tif");
