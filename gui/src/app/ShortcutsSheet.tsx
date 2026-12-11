@@ -30,6 +30,12 @@ function Row({ shortcut }: { shortcut: Shortcut }) {
     <li className={s.row}>
       <span className={s.label}>{shortcut.label}</span>
       <span className={s.keys}>
+        {host.desktop && shortcut.menu && (
+          <>
+            <Keys keys={shortcut.menu} />
+            <span className={s.then}>or</span>
+          </>
+        )}
         {shortcut.sequence ? (
           shortcut.keys.map((k, i) => (
             <span key={k} className={s.keys}>

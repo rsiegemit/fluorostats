@@ -61,6 +61,19 @@ describe("the shortcuts sheet", () => {
     expect(screen.getByText("Zoom the image in")).toBeInTheDocument();
     desktop.mockRestore();
   });
+
+  it("names Go to by the menu's keys first in the desktop app, and the search by the menu's words", async () => {
+    const user = userEvent.setup();
+    const desktop = vi.spyOn(host, "desktop", "get").mockReturnValue(true);
+    render(<ShortcutsButton />);
+    await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+    const anywhere = screen.getByRole("region", { name: "Anywhere" });
+    const row = within(anywhere).getByText("Go to Experiment").closest("li")!;
+    expect(row.textContent).toMatch(/^Go to Experiment(⌘|Ctrl)2orGthenX$/);
+    expect(within(anywhere).getByText("Find a stack or command")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Menu bar" })).getByText("View › Find Stack or Command…")).toBeInTheDocument();
+    desktop.mockRestore();
+  });
 });
 
 describe("shortcut keys", () => {

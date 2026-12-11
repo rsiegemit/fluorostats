@@ -18,6 +18,8 @@ export interface Shortcut {
   sequence?: boolean;
   /** Another key that does the same. */
   alt?: Key[];
+  /** The desktop app's menu keys for it, listed first there. */
+  menu?: Key[];
 }
 
 export interface ShortcutGroup {
@@ -29,11 +31,11 @@ export interface ShortcutGroup {
 export const WORKSPACES = { explore: "Explore", experiment: "Experiment", results: "Results" } as const;
 
 export const SHORTCUTS = {
-  palette: { label: "Open a stack, run an analysis", keys: ["mod", "K"] },
+  palette: { label: "Find a stack or command", keys: ["mod", "K"] },
   shortcuts: { label: "Show these shortcuts", keys: ["?"] },
-  goExplore: { label: `Go to ${WORKSPACES.explore}`, keys: ["G", "E"], sequence: true },
-  goExperiment: { label: `Go to ${WORKSPACES.experiment}`, keys: ["G", "X"], sequence: true },
-  goResults: { label: `Go to ${WORKSPACES.results}`, keys: ["G", "R"], sequence: true },
+  goExplore: { label: `Go to ${WORKSPACES.explore}`, keys: ["G", "E"], sequence: true, menu: ["mod", "1"] },
+  goExperiment: { label: `Go to ${WORKSPACES.experiment}`, keys: ["G", "X"], sequence: true, menu: ["mod", "2"] },
+  goResults: { label: `Go to ${WORKSPACES.results}`, keys: ["G", "R"], sequence: true, menu: ["mod", "3"] },
   openFolder: { label: "Open a folder", keys: ["mod", "O"] },
   viewSlice: { label: "Slice", keys: ["Q"] },
   viewSides: { label: "Side views", keys: ["W"] },
