@@ -46,6 +46,7 @@ describe("appMenu", () => {
     run: vi.fn(),
     runBlocked: false,
     canSave: true,
+    canExport: true,
     press: vi.fn(),
     settings: vi.fn(),
     help: vi.fn(),
@@ -92,6 +93,12 @@ describe("appMenu", () => {
     const file = blocked.file.filter((e): e is MenuCommand => e !== "separator");
     expect(file.find((c) => c.id === "run")!.enabled).toBe(false);
     expect(file.find((c) => c.id === "saveExperiment")!.enabled).toBe(false);
+  });
+
+  it("dims Export Tables… while no run is shown to export", () => {
+    expect(byId("exportRun").enabled).toBe(true);
+    const none = appMenu({ ...actions, canExport: false }).file.filter((e): e is MenuCommand => e !== "separator");
+    expect(none.find((c) => c.id === "exportRun")!.enabled).toBe(false);
   });
 
   it("lists recent datasets, runs and stacks under Open Recent, each opening what it names", () => {
