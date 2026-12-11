@@ -8,7 +8,7 @@ import { toolOfTable } from "@/lib/analyses";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
-import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
@@ -80,8 +80,10 @@ export function CommandDialog(props: CommandDialogProps) {
 }
 
 /** A form's values: they start at the catalog's defaults, and an order (and a figure's colours) follow the groups of the group column chosen. */
-function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, given?: SettingValues, parent?: ParentRun) {
+function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, asked?: SettingValues, parent?: ParentRun) {
   const columns = table?.columns ?? [];
+  // a trend never starts ticked on a measure it would call unreliable (censored samples)
+  const given = asked && trendGiven(table, asked);
   const control = parent?.control ?? null;
   // the groups the filters leave with a value: a group with none (no accepted fit) is never in the order
   const groupsOf = (v: SettingValues) => {
@@ -112,7 +114,7 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
       if (name === "group") return { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) };
       return name === "label" ? { ...next, ...colours(next, variant) } : next;
     });
-  return { values, change, reset: (vt: Variant | null) => setValues(start(vt)), guessed };
+  return { values, change, reset: (vt: Variant | null) => setValues(start(vt)), guessed, unticked: untickedNote(asked, given) };
 }
 
 /** Join's "Match rows on": the columns both tables have (null until the other table is read; undefined for
@@ -151,7 +153,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const columns = table?.columns ?? [];
   const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
-  const { values, change, reset, guessed } = useCommandValues(cmd, table, variant, given, parent);
+  const { values, change, reset, guessed, unticked } = useCommandValues(cmd, table, variant, given, parent);
   // empty: with the app's runs, never beside the run or table it reads (a folder the user opened)
   const [output, setOutput] = useState("");
   const { submit, submitting, error, ask, confirm, withRuns, dismiss } = useSubmitCommand(onClose);
@@ -186,7 +188,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
         .map((p) => (
           <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} exclude={input} />
         ))}
-      <FormNotes values={values} notes={[guessed && values.group === guessed ? guessedNote(guessed) : null, baseFirstNote(values, parent?.control ?? null), leftOut.note, censored]} />
+      <FormNotes values={values} notes={[guessed && values.group === guessed ? guessedNote(guessed) : null, baseFirstNote(values, parent?.control ?? null), leftOut.note, censored, unticked]} />
       {/* a forest plot or heatmap drawn live from the table, as the command will draw it, while it is set up */}
       {cmd.id === "figure" && variant && table && PREVIEWED.has(variant.id) && <FigurePreview kind={variant.id} table={table} values={values} />}
       <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
