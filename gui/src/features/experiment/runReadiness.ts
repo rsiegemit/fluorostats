@@ -103,7 +103,7 @@ export function windowInReference(windows: unknown, imaging: ReadonlyMap<string,
 
 /** A warning the run may go ahead despite: 2D coverage on an experiment whose first stack has several planes. */
 function warningOf({ analysis, firstStack, firstPlanes }: RunState): string | null {
-  if (analysis?.id !== "quant2d" || !firstStack || !firstPlanes || firstPlanes < 2) return null;
+  if (analysis?.planes !== "2d" || !firstStack || !firstPlanes || firstPlanes < 2) return null;
   return `${basename(firstStack)} is a z-stack of ${firstPlanes} slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks.`;
 }
 

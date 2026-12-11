@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { SettingValues } from "@/components";
-import { imagingNotes, unmeasurable } from "./imagingChecks";
+import { type CheckedAnalysis, imagingNotes, unmeasurable } from "./imagingChecks";
 import { imagingAsks } from "./ImagingQuestions";
 import type { Imaging, StackHeader } from "@/api/types";
 import { useHeaders } from "./headers";
@@ -57,13 +57,13 @@ export function headerImaging(drawn: ReadonlyMap<string, Imaging>, headers: Read
  * are left out; `unfitPaths` names the second kind), the stacks read, sentences on pixel sizes or channels that
  * differ between the stacks measured, and the stacks in it twice.
  */
-export function useStackChecks(stackPaths: readonly string[], settings: SettingValues, analysis: string | undefined, draft: Draft | null = null) {
+export function useStackChecks(stackPaths: readonly string[], settings: SettingValues, analysis: CheckedAnalysis | undefined, draft: Draft | null = null) {
   const pictured = useStackReads(stackPaths);
   const headers = useHeaders(stackPaths);
   const reads = useMemo(() => withHeaders(pictured, headers), [pictured, headers]);
   const drawn = useImaging(stackPaths);
   const imaging = useMemo(() => headerImaging(drawn, headers), [drawn, headers]);
-  const predicted = useDepthPrecheck(analysis === "depth" ? draft : null, settings, pictured.readable);
+  const predicted = useDepthPrecheck(analysis?.surface_check ? draft : null, settings, pictured.readable);
   const predictedKey = JSON.stringify([...predicted]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `predicted` is rebuilt every render; its content is the key
   const unfit = useMemo(() => new Map([...unmeasurable(imaging, analysis), ...predicted]), [imaging, analysis, predictedKey]);
@@ -90,7 +90,7 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
 
 /** Of the stacks left out (`paths`), those known to be unreadable (by header or picture) or that `analysis` cannot
     measure: a run records them as skipped, never as a choice. Asks for nothing but their headers. */
-export function useSkipped(paths: readonly string[], analysis: string | undefined): string[] {
+export function useSkipped(paths: readonly string[], analysis: CheckedAnalysis | undefined): string[] {
   const pictured = useUnreadable(paths);
   const headers = useHeaders(paths);
   const imaging = headerImaging(useImaging(paths), headers);

@@ -68,17 +68,17 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const analyses = useMemo(() => catalog ?? [], [catalog]);
   const choice = useAnalysisChoice(analyses, setup);
   const { analysis, kind, manifestKind, sheetKind, blanksUsed } = choice;
-  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, kind === "quant2d");
+  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, analysis?.planes === "2d");
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
   const { outputBase, setOutputBase, outputDir } = useOutputFolder(kind);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
-  const { settings: windowed, deep, fittedTo, pending: windowsPending } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
+  const { settings: windowed, deep, fittedTo, pending: windowsPending } = useDepthWindows(choice.settings, draft, !!analysis?.fits_windows, overrides);
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
-  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress, imaging } = useStackChecks(stackPaths, windowed, analysis?.id, draft);
+  const { readable, known, unreadable, unfitPaths, notes: imagingSaid, duplicates, duplicatesPending, asks: imagingAsks, progress: stackProgress, imaging } = useStackChecks(stackPaths, windowed, analysis, draft);
   // stacks in it twice: Run waits until each is answered with a choice that can run
   const duplicateQuestion = useDuplicateQuestion(duplicates, draft);
   // structure sizes fitted to the readable stacks' pixels and field, said so (a smallest structure wider than the field, too)
@@ -87,7 +87,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
   const settingsMeta = useSettingsMeta(setup, firstStack);
-  const labelled = useSignalLabel(kind === "depth", fitted, meta.data?.channels, overrides, choice.params);
+  const labelled = useSignalLabel(!!analysis?.fits_windows, fitted, meta.data?.channels, overrides, choice.params);
   // label images among the stacks: the run saves its objects as label images, so it can be scored against them
   const saved = useMemo(() => withSavedObjects(labelled, draft, choice.params, overrides), [labelled, draft, choice.params, overrides]);
   const settings = saved.settings;
@@ -95,7 +95,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   // every sample known to be readable (by its header), not only those pictured so far: Run waits for all their checks
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && known.has(st.path)).map((st) => st.path));
-  const { above: aboveGel, checking: surfaceChecking } = useStartsAboveGel(samples, settings, kind === "depth");
+  const { above: aboveGel, checking: surfaceChecking } = useStartsAboveGel(samples, settings, !!analysis?.surface_check);
   const effectiveInput = inputDir ?? draft.folder;
 
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
@@ -107,8 +107,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const plan = describeRun({
     analysis, sheetKind, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, firstStack,
     // a depth range inside the slices each profile is normalised to reads the same for every sample: refused before the run
-    settingProblems: [...settingProblems(choice.params, settings), liveDead.setting, kind === "depth" ? windowInReference(settings.auc_windows_um, imaging, samples) : null].filter((x): x is string => !!x),
-    firstPlanes: analysis?.id === "quant2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
+    settingProblems: [...settingProblems(choice.params, settings), liveDead.setting, analysis?.fits_windows ? windowInReference(settings.auc_windows_um, imaging, samples) : null].filter((x): x is string => !!x),
+    firstPlanes: analysis?.planes === "2d" ? (meta.data?.shape[1] ?? null) : null, // 2D coverage on a folder of z-stacks is warned of
   });
   // the channel check, of every stack known to be readable
   const explicit = Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel);
@@ -118,14 +118,14 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // a stack too large for this computer at these settings: Run says so, and how to fit it
   const memoryNote = useMemoryNote(analysis, meta.data?.path ?? null, settings);
   // several blanks short of their stacks, or of another size: one note per kind, each blank on request
-  const blankNotes = useBlankCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
+  const blankNotes = useBlankCheck(onlyRead(draft, readable), blanksUsed && !!analysis?.blank_check);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
   // a file Explore used as the blank where the experiment was tuned is suggested as one, never asked cold
   const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft), useExploreBlank(setup.tunedOn));
   // the conditions being filled again for another analysis: Run waits for them, and says so
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
   // stacks left out because they cannot be read or measured: the run's record says so (incomplete), never a choice
-  const skipped = useSkipped(draft.leftOut ?? [], analysis?.id);
+  const skipped = useSkipped(draft.leftOut ?? [], analysis);
   const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputDir, settings, draft, analysis, channels: meta.data?.channels ?? [], skipped, windowsFittedUm: fittedTo });
 
   return {
