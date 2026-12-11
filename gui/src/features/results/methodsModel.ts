@@ -13,9 +13,15 @@ import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
 import { columnLabel } from "./columnNames";
 
+/** Values under this are written to three significant figures (`signed`), at most `MAX_DECIMALS` decimals. */
+const SMALL = 0.1;
+const MAX_DECIMALS = 10;
+
 /** A number as `fmtValue` gives it, with the real minus: "−0.079"; a value that rounds to zero is "0", with no sign. */
 export function signed(v: number | null | undefined): string {
-  const t = fmtValue(v);
+  // below 0.1 the decimals reach three significant figures, so a small bound reads "0.000340", never "0"
+  const a = Math.abs(v ?? 0);
+  const t = fmtValue(v, a > 0 && a < SMALL ? Math.min(MAX_DECIMALS, Math.ceil(-Math.log10(a)) + 2) : undefined);
   return /^-?0(\.0*)?$/.test(t) ? "0" : t.replace(/^-/, "−");
 }
 

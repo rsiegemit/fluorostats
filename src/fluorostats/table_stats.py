@@ -47,7 +47,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import stats, stats_omnibus, stats_trend
+from . import report, stats, stats_omnibus, stats_trend
 from .items import split_items
 from .depth_contrasts import family_correction, mann_whitney_contrasts
 from .table_io import read_table
@@ -97,7 +97,7 @@ JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
 # A small design's JT p is exact (`stats_trend.jonckheere_terpstra`), as the Mann-Whitney's.
 JT_EXACT_TEST = "Jonckheere-Terpstra, two-sided (exact permutation, ties included)"
 
-OMNIBUS_FILE = "omnibus.csv"
+OMNIBUS_FILE = report.OMNIBUS_FILE
 
 TWO_GROUP_COLUMNS = (
     "metric group_a group_b n_a n_b statistic p q cliffs_delta test correction reason".split()
