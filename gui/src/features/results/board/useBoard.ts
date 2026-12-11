@@ -7,8 +7,8 @@ import type { AnalysisId, Omnibus, Run, Table } from "@/api/types";
 import { boardMetrics, chartableMetrics, optInColumns, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
-import { seriesSteps } from "@/features/commands/commandModel";
-import { rampHex, rampStops } from "@/lib/color";
+import { orderedSeries } from "@/features/commands/commandModel";
+import { CONDITION_COLOURS, conditionColors } from "@/lib/color";
 import { defaultPair, type Pair } from "./compare";
 import { omnibusFromTable, useOmnibus } from "./omnibus";
 import { familyOf, isSecondary, testsOf, type TestFamily } from "./words";
@@ -140,16 +140,19 @@ const testedUnitsOf = (tests: readonly Contrast[], all: readonly MetricSpec[]) =
   );
 
 /**
- * The board's colour of each condition: a control the user recoloured in that colour; a step of an ordered series
- * among `order` (`seriesSteps`) along the ramp `stops`, as the run's figures draw it (colors.py `board_colors`);
- * any other in its condition colour.
+ * The board's colour of each condition: a control the user recoloured in that colour; else its colour among every
+ * condition of the run (`pick`: lib/color `conditionColors` on screen, `conditionFigureColors` on paper, over `order`):
+ * a step of an ordered series along the ramp, or past CONDITION_COLOURS one categorical colour each, as the run's figures
+ * draw them (colors.py `board_colors`). Up to CONDITION_COLOURS categorical conditions keep their series' colour token
+ * (the same swatch, and it follows the theme).
  */
-export function boardColours(groups: readonly StripGroup[], order: readonly string[], control: string | null, recolour: string | null, stops: readonly string[]): StripGroup[] {
-  const steps = seriesSteps(order, control);
+export function boardColours(groups: readonly StripGroup[], order: readonly string[], control: string | null, recolour: string | null, pick: (names: readonly string[], ordered: boolean, control: string | null) => string[]): StripGroup[] {
+  const ordered = orderedSeries(order, control) !== null;
+  const many = order.filter((n) => n !== control).length > CONDITION_COLOURS;
+  const colours = ordered || many ? pick(order, ordered, control) : [];
   return groups.map((g) => {
-    if (recolour && g.name === control) return { ...g, color: recolour };
-    const step = steps.get(g.name);
-    const color = step ? rampHex(stops, step[0], step[1]) : "";
+    if (g.name === control) return recolour ? { ...g, color: recolour } : g;
+    const color = colours[order.indexOf(g.name)] ?? "";
     return color ? { ...g, color } : g;
   });
 }
@@ -160,9 +163,8 @@ export function boardColours(groups: readonly StripGroup[], order: readonly stri
  */
 function boardGroups({ run, spec, table }: BoardTables, order: string[], control: string | null, pseudo: boolean): (column: string) => StripGroup[] {
   const recolour = controlColor(run.config);
-  const ramp = rampStops();
   const files = pseudo ? filesPerCondition(table, spec.groupColumn, spec.labelColumn) : null;
-  return (column) => boardColours(stripGroups(table, spec, column, order, control), order, control, recolour, ramp).map((g) => (files?.has(g.name) ? { ...g, files: files.get(g.name)! } : g));
+  return (column) => boardColours(stripGroups(table, spec, column, order, control), order, control, recolour, conditionColors).map((g) => (files?.has(g.name) ? { ...g, files: files.get(g.name)! } : g));
 }
 
 /** The tool open on the board and the measure a figure is made of: at first those the address asks for (`?tool=`, from

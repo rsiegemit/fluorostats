@@ -15,7 +15,7 @@ import { parentRunOf } from "./runFacts";
 import { useWidth } from "../hooks";
 import { JournalDots, namesCut } from "./JournalDots";
 import { boardColours, type Board } from "./useBoard";
-import { figureRampStops } from "@/lib/color";
+import { conditionFigureColors } from "@/lib/color";
 import { qText, runTest, strongestFirst } from "./words";
 import { TOOLS } from "./tools";
 import s from "./FigureSheet.module.css";
@@ -138,7 +138,7 @@ function OtherKinds({ kinds, onShow }: { kinds: Variant[]; onShow: (() => void) 
 function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; metric: MetricSpec; kind: FigureOptions["kind"]; footer: HTMLElement | null }) {
   const tests = board.testsOf(measured.column);
   // an ordered series in the paper ramp's steps, as the run's own figures draw it
-  const raw = boardColours(board.groupsOf(measured.column), board.order, board.control, null, figureRampStops());
+  const raw = boardColours(board.groupsOf(measured.column), board.order, board.control, null, conditionFigureColors);
   // many conditions start wider, so their names fit under their columns; no gridlines, as a journal prints
   const [chosen, setO] = useState<Omit<FigureOptions, "kind">>({ width: startWidth(raw.length), pt: 7, dots: true, values: true, counts: true, pair: null, grid: false, fold: false, format: "png" });
   const o: FigureOptions = { ...chosen, kind };
