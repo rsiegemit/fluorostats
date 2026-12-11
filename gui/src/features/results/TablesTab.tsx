@@ -9,7 +9,7 @@ import { isMac } from "@/lib/shortcuts";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
-import { commandTarget, conditionRows, liftedColumns, nextSort, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { commandTarget, conditionRows, liftedColumns, nextSort, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, shownScale } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
@@ -112,7 +112,7 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
   // tests between conditions read treated against control, as on the board; the file keeps its own order
   const oriented = useMemo(() => (table.data ? orientTable(table.data, run?.order ?? [], run?.control ?? null) : null), [table.data, run?.order, run?.control]);
   const data = oriented?.table;
-  const columns = useMemo(() => (data ? typeColumns(data) : []), [data]);
+  const columns = useMemo(() => (data ? numeratorFirst(typeColumns(data)) : []), [data]);
   // until the user sorts, the conditions in the run's order (natural past it), as the board lists them
   const rows = useMemo(() => (data ? sortRows(conditionRows(data, run?.order ?? []), sort) : []), [data, sort, run?.order]);
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
@@ -202,7 +202,7 @@ function TableToolbar({ picker, file, tool, perSample, run, data, columns, hidde
     <div className={s.toolbar} role="group" aria-label="Table">
       <div className={s.what}>{picker}</div>
       {data && <AnalyseMenu file={file} table={data} run={run} target={commandTarget(file, data, perSample)} charting={charting} onChart={onChart} />}
-      {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
+      {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: c.label ?? columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
       <SaveLink className={s.download} href={api.rawUrl(file.path, true)} filename={file.name}>
         <Download {...ICON} aria-hidden="true" />
         {SAVE_VERB} CSV
@@ -300,7 +300,7 @@ function TableHead({ visible, tool, sort, onSort, widths, onResize }: HeadProps)
               key={c.index}
               scope="col"
               // named by its words alone: its resize edge's name ("Width of …") is not part of the heading's
-              aria-label={columnLabel(c.name, tool)}
+              aria-label={c.label ?? columnLabel(c.name, tool)}
               style={widthStyle(widths.get(c.name))}
               className={clsx(s.headCell, c.type === "number" && s.num)}
               aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
@@ -377,7 +377,7 @@ function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
   return (
     <>
       <button type="button" className={s.sortButton} title={c.name} aria-describedby={hint} onClick={() => onSort(nextSort(sort, c.index))} onKeyDown={onKeyDown}>
-        <span className={s.headText}>{columnLabel(c.name, tool)}</span>
+        <span className={s.headText}>{c.label ?? columnLabel(c.name, tool)}</span>
         {on && (sort!.dir === "asc" ? <ArrowUp {...ICON_SM_STRONG} aria-hidden="true" /> : <ArrowDown {...ICON_SM_STRONG} aria-hidden="true" />)}
       </button>
       <span id={hint} hidden>

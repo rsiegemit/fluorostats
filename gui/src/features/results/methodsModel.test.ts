@@ -268,7 +268,7 @@ describe("trend", () => {
     expect(trendVerdict(lam!, "Penetration constant λ")).toBe(
       "Penetration constant λ: no trend along the whole order can be read. The tests covered 2 of the 4 groups (4 h, 12 h); 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit), so they were left out, and over two groups the test compares two groups, not a trend (Jonckheere–Terpstra q = 0.014, Spearman ρ +0.80, q = 0.014, n = 10).",
     );
-    expect(trendHeadline([lam!, { ...lam!, metric: "auc", rho: 0.1, jtQ: 0.5, rhoQ: 0.5, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" }], (m) => m)).toBe("No clear trend in the 1 measure read as a trend; the strongest is auc (Jonckheere–Terpstra q = 0.5; ρ 0.100, q = 0.5). lambda_um is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit).");
+    expect(trendHeadline([lam!, { ...lam!, metric: "auc", rho: 0.1, jtQ: 0.5, rhoQ: 0.5, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" }], (m) => m)).toBe("No clear trend in the 1 measure read as a trend; the strongest is auc (Jonckheere–Terpstra q = 0.5; ρ +0.10, q = 0.5). lambda_um is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit).");
     // a clear trend beside one over too few groups: the latter is unreadable, never "not clear (q = 0.014)"
     const clear = { ...lam!, metric: "auc", rho: 0.9, z: 3, jtQ: 0.001, rhoQ: 0.001, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" };
     const head = trendHeadline([clear, lam!], (m) => (m === "auc" ? "AUC" : "Penetration constant λ"));
@@ -289,13 +289,13 @@ describe("trend", () => {
     const t = (metric: string, rho: number, jtQ: number) => ({ metric, order: "", n: 21, rho, rhoP: jtQ, rhoQ: jtQ, j: 1, z: Math.sign(rho), jtP: jtQ, jtQ, reason: "" });
     const label = (m: string) => ({ a100: "AUC 0–100", a200: "AUC 0–200", full: "AUC, full depth" })[m] ?? m;
     const found = [t("a100", 0.3, 0.14), t("a200", 0.913, 7.6e-11), t("full", 0.88, 2e-9)];
-    expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (Jonckheere–Terpstra q = 7.6×10⁻¹¹; ρ 0.913, q = 7.6×10⁻¹¹); also clear in AUC, full depth (q = 2×10⁻⁹); not clear in AUC 0–100 (q = 0.14).");
-    expect(trendHeadline([t("a100", -0.3, 0.14), t("a200", -0.2, 0.3)], label)).toBe("No clear trend in any of the 2 measures read as a trend; the strongest is AUC 0–100 (Jonckheere–Terpstra q = 0.14; ρ −0.300, q = 0.14).");
+    expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (Jonckheere–Terpstra q = 7.6×10⁻¹¹; ρ +0.91, q = 7.6×10⁻¹¹); also clear in AUC, full depth (q = 2×10⁻⁹); not clear in AUC 0–100 (q = 0.14).");
+    expect(trendHeadline([t("a100", -0.3, 0.14), t("a200", -0.2, 0.3)], label)).toBe("No clear trend in any of the 2 measures read as a trend; the strongest is AUC 0–100 (Jonckheere–Terpstra q = 0.14; ρ −0.30, q = 0.14).");
     // ρ beside its own q, never the ordered-trend test's
-    expect(trendHeadline([{ ...t("a100", -0.442, 0.17), rhoQ: 0.082 }, t("a200", -0.2, 0.3)], label)).toContain("(Jonckheere–Terpstra q = 0.17; ρ −0.442, q = 0.082)");
+    expect(trendHeadline([{ ...t("a100", -0.442, 0.17), rhoQ: 0.082 }, t("a200", -0.2, 0.3)], label)).toContain("(Jonckheere–Terpstra q = 0.17; ρ −0.44, q = 0.082)");
     expect(trendHeadline([t("a200", -0.913, 0.001)], label)).toBeNull();
-    expect(trendHeadline([t("a200", -0.913, 0.001), { ...t("x", 0, 1), rhoP: null, jtP: null }], label)).toBe("Clear falling trend in AUC 0–200 (Jonckheere–Terpstra q = 0.001; ρ −0.913, q = 0.001).");
-    expect(trendHeadline([{ ...t("a200", -0.913, 0.001), jtQ: null, jtP: null }, t("x", 0.1, 0.5)], label)).toContain("(ρ −0.913, q = 0.001)");
+    expect(trendHeadline([t("a200", -0.913, 0.001), { ...t("x", 0, 1), rhoP: null, jtP: null }], label)).toBe("Clear falling trend in AUC 0–200 (Jonckheere–Terpstra q = 0.001; ρ −0.91, q = 0.001).");
+    expect(trendHeadline([{ ...t("a200", -0.913, 0.001), jtQ: null, jtP: null }, t("x", 0.1, 0.5)], label)).toContain("(ρ −0.91, q = 0.001)");
   });
 
   it("charts each measure's means in their order, ± SEM", () => {
@@ -326,8 +326,8 @@ describe("several methods against one reference, and ratios", () => {
 
   it("ranks the methods by their error, each with its spread, and says which show a significant bias, never 'unbiased'", () => {
     expect(rankingRows(RANK).map((r) => [r.label, r.value, r.low, r.high, r.mark, r.note])).toEqual([
-      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.00430 (95% CI −0.00350 to 0.0121): no bias detected, p = 0.27 (Bonferroni α 0.00830)"],
-      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.0758 (95% CI −0.0944 to −0.0572): significant bias, p = 1×10⁻⁹ (Bonferroni α 0.00830)"],
+      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.00430 (95% CI −0.00350 to 0.0121): no bias detected, p = 0.270 (Bonferroni α 0.00830)"],
+      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.0758 (95% CI −0.0944 to −0.0572): significant bias, p = 1.00×10⁻⁹ (Bonferroni α 0.00830)"],
     ]);
     expect(rankingVerdict(RANK)).toBe(
       "Closest to manual GT: REAVER (mean absolute error 0.0165). Significant bias (mean error tested against 0, one-sample t at a Bonferroni level across the 2 methods): Fluorostats. No bias detected by either (not proof of none): REAVER.",
@@ -340,7 +340,7 @@ describe("several methods against one reference, and ratios", () => {
     const [row] = rankingRows(counts);
     expect(row!.label).not.toMatch(/_/);
     // the test is not significant after Bonferroni, but the 95% CI excludes 0: never "no significant bias" beside it
-    expect(row!.note).toContain("bias detected by the 95% CI only, not significant after Bonferroni, p = 0.034");
+    expect(row!.note).toContain("bias detected by the 95% CI only, not significant after Bonferroni, p = 0.0340");
     // an interval end near 0 keeps three significant figures, never "to 0"
     const tiny = table(RANK.columns, [["m", "manual_GT", 6, 0.01, -0.005, 0.01, 0.03, 0.0125, "True", 0.9, 0.9, -0.011, -0.00003]]);
     expect(rankingRows(tiny)[0]!.note).toContain("95% CI −0.0110 to −0.0000300");
