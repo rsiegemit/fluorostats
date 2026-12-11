@@ -17,9 +17,17 @@ export const capitalFirst = (text: string) => text.replace(/^condition /, "Condi
 /** `said` at the start of a sentence. */
 export const saidFirst = (name: string) => capitalFirst(said(name));
 
-/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 1,000 as the axes do. */
+/** From a million, a value is written with its SI multiple to three significant figures: "1.15 M", never seven digits. */
+const SI: readonly [number, string][] = [
+  [1e9, "G"],
+  [1e6, "M"],
+];
+
+/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 1,000 as the axes do, and an SI multiple from a million ("1.15 M"). */
 export function sigText(v: number): string {
   const a = Math.abs(v);
+  const si = SI.find(([at]) => a >= at);
+  if (si) return `${minus(Number((v / si[0]).toPrecision(3)).toString())}${THIN}${si[1]}`;
   const digits = a >= 100 || a === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(a)));
   return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 1000 }).format(v));
 }
@@ -43,10 +51,11 @@ export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | 
   if (metric.format === "percent") return `${sigText(v * 100)}${THIN}%`;
   if (metric.format === "fold") return `${sigText(v)}${THIN}×`;
   const n = sigText(v);
-  return metric.unit ? `${n}${THIN}${metric.unit}` : n;
+  // a unit of several words ("a.u. × µm") never breaks across lines, nor from its value
+  return metric.unit ? `${n}${THIN}${metric.unit.replace(/ /g, "\u00a0")}` : n;
 }
 
-/** A sample's name without its condition's, which the row already gives: "ALMA 1% dextran 1" of ALMA 1% → "dextran 1". */
+/** A sample's name without its condition's, which the row already gives: "Gel B 1% dextran 1" of Gel B 1% → "dextran 1". */
 export const sampleName = (label: string, group: string) => (label.length > group.length + 1 && label.startsWith(`${group} `) ? label.slice(group.length + 1) : label);
 
 /** A value with its unit, taking "per mm³" from a measure that carries it in its name: "112 per mm³". */
@@ -65,6 +74,15 @@ export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit
 export function boundSpan(lo: number, hi: number | null | undefined, text: (v: number) => string): string {
   return hi === null || hi === undefined || text(hi) === text(lo) ? text(lo) : `${text(lo).replace(/\s*\D+$/, "")}–${text(hi)}`;
 }
+
+/**
+ * The censored conditions as said: a condition with every sample beyond the depths sampled by its name, one with only
+ * some by their count ("2 of 3 Cond 5"), never a whole condition for a part of it (r10 correctness L1).
+ */
+export const censoredWho = (groups: readonly StripGroup[], noun = ""): string[] =>
+  groups
+    .filter((g) => (g.censoredAbove ?? 0) > 0)
+    .map((g) => ((g.censoredAbove ?? 0) >= g.nPrimary ? said(g.name) : `${g.censoredAbove} of ${g.nPrimary} ${said(g.name)}${noun ? ` ${noun}` : ""}`));
 
 /** What a measure no sample has a value for says, once, wherever its chart would be. */
 export const NO_SAMPLE_VALUE = "No sample has a value for this measure.";
@@ -158,6 +176,9 @@ export function familyOf(tests: readonly Contrast[], column: string): TestFamily
 }
 
 /** A family's correction in words: Benjamini–Hochberg across its tests, or none for a single test. */
+/** The tests a correction ran over, named for what they are: "this run's 18 tests", "the 3 tests of the side run that tested it". */
+export const familyText = (f: TestFamily): string => (f.ofRun ? `this run's ${f.n} tests` : `the ${f.n} tests of the run that tested it`);
+
 export const correctionPhrase = (f: TestFamily): string => (f.n > 1 ? `Benjamini–Hochberg FDR across ${f.n} tests` : "a single test, not corrected");
 
 /** The tests that ran, strongest first: smallest q, then largest |δ|. */

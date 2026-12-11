@@ -63,19 +63,25 @@ export interface EtaAnchor {
   left: number;
 }
 
+/** The seconds an anchor leaves at `now`, never below a few (the item under way is not done yet). */
+export const leftAt = (anchor: EtaAnchor | null, now: number): number | null => (anchor ? Math.max(LEAST_LEFT, anchor.left - (now - anchor.at)) : null);
+
 /**
  * Seconds left, counting down between items rather than up: the projection is made once,
  * when an item finishes (`anchor` is renewed then), and only the time since then is taken
  * off it. It holds at a few seconds rather than reach 0 while an item is still under way.
+ * A new projection never puts the time left back up while the countdown still runs (30 s,
+ * then 45 s, read as going backwards: r10 dextran M7); once it ran out (the work is slower
+ * than said), the new projection is taken as it is.
  */
 export function countdown(anchor: EtaAnchor | null, done: number, total: number | null, elapsed: number, now: number, pace: Pace = NO_PACE): EtaAnchor | null {
   if (anchor && anchor.done === done) return anchor;
   const left = projectRemaining(done, total, elapsed, pace);
-  return left === null ? null : { done, at: now, left };
+  if (left === null) return null;
+  const running = leftAt(anchor, now);
+  return { done, at: now, left: running !== null && running > LEAST_LEFT ? Math.min(left, running) : left };
 }
 
-/** The seconds an anchor leaves at `now`, never below a few (the item under way is not done yet). */
-export const leftAt = (anchor: EtaAnchor | null, now: number): number | null => (anchor ? Math.max(LEAST_LEFT, anchor.left - (now - anchor.at)) : null);
 
 /** Progress against an expected duration: a fraction capped short of 1, and the seconds left (null once overdue). */
 export function estimate(elapsed: number, expected: number | null): { fraction: number | null; remaining: number | null } {

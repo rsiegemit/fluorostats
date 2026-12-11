@@ -1,7 +1,7 @@
 import { StopRun } from "@/features/jobs/StopRun";
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Download, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleMinus, Download, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ICON_SM } from "@/components/icon";
 import { ICON } from "@/components/icon";
@@ -162,7 +162,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
         // one line that warns; the stacks it names behind a disclosure
         <details key={n.summary} className={s.stackNote}>
           <summary>
-            <TriangleAlert {...ICON_SM} className={s.warnGlyph} aria-hidden="true" />
+            {"chosen" in n && n.chosen ? <CircleMinus {...ICON_SM} className={s.noteGlyph} aria-hidden="true" /> : <TriangleAlert {...ICON_SM} className={s.warnGlyph} aria-hidden="true" />}
             {n.summary}
             {/* one chevron in every engine: the browser's own marker is hidden (WebKit draws a triangle, Chromium none here) */}
             <ChevronRight {...ICON_SM} className={s.chevron} aria-hidden="true" />

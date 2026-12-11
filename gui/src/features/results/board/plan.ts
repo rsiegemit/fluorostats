@@ -5,7 +5,7 @@ import { fmtPercent } from "@/lib/format";
 import type { Fact } from "./compare";
 import { inProse } from "@/lib/metrics";
 import { minimumP, type MetricSpec, type StripGroup } from "../summaryModel";
-import { SIGNIFICANT, statText, type TestFamily } from "./words";
+import { familyText, SIGNIFICANT, statText, type TestFamily } from "./words";
 
 export interface CurvePoint {
   n: number;
@@ -54,13 +54,12 @@ export interface PlanCorrection {
 export function planCorrections(family: TestFamily, nMeasures: number): PlanCorrection[] {
   const single: PlanCorrection = { id: "single", label: "None (a single test)", alpha: PLAN_ALPHA, fdr: false, meaning: `p < ${PLAN_ALPHA} in a single test` };
   const strict = PLAN_ALPHA / family.n;
-  const among = family.ofRun ? `this run's ${family.n} tests` : `the ${family.n} tests this measure was corrected with`;
   const run: PlanCorrection = {
     id: "run",
     label: `As in this run (Benjamini–Hochberg, ${family.n} tests)`,
     alpha: strict,
     fdr: false,
-    meaning: `q < ${PLAN_ALPHA} after correcting for ${among}, which at worst (when no other test differs) means p < ${statText(strict)}`,
+    meaning: `q < ${PLAN_ALPHA} after the Benjamini–Hochberg correction over ${familyText(family)}, which at worst (when no other test differs) means p < ${statText(strict)}`,
   };
   const measures: PlanCorrection = {
     id: "measures",
@@ -99,8 +98,10 @@ const atSmallest = (points: readonly CurvePoint[], n: number) => points.length >
 /** The verdict: how many samples per condition give the chosen chance of a clear result ("or fewer" when the smallest size tried already does). */
 export function planVerdict(points: readonly CurvePoint[], target: number): string {
   const n = neededN(points, target);
-  if (n !== null && atSmallest(points, n)) return `${count(n)} or fewer samples per condition would give ${chance(target)} of a clear result (already at the smallest size tried), if the difference is as large as the one measured.`;
-  if (n !== null) return `${count(n)} samples per condition would give ${chance(target)} of a clear result, if the difference is as large as the one measured.`;
+  // the simulated chance at that size, never the target it passed (r10 huvec I-k: "80 %" where the simulation gave 100 %)
+  const at = points.find((p) => p.n === n)?.power ?? target;
+  if (n !== null && atSmallest(points, n)) return `${count(n)} or fewer samples per condition would give about ${chance(at)} of a clear result (already at the smallest size tried), if the difference is as large as the one measured.`;
+  if (n !== null) return `${count(n)} samples per condition would give about ${chance(at)} of a clear result, if the difference is as large as the one measured.`;
   const last = points[points.length - 1];
   if (!last) return "The simulation gave no estimate.";
   return `Even ${last.n} samples per condition would give only about ${chance(last.power)} of a clear result, if the difference is as large as the one measured.`;

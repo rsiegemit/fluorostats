@@ -13,8 +13,9 @@ import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
-import { captionLine, findingLead, findingSentence, longNames, mixedDepthNote } from "./findings";
-import { omnibusHow, omnibusText } from "./omnibus";
+import { captionLine, findingLead, findingSentence, leadHasQ, longNames } from "./findings";
+import { OMNIBUS_MIN, omnibusHow, omnibusText } from "./omnibus";
+import { boardCaveat } from "../BoardBar";
 import { JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
@@ -45,10 +46,35 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
   };
 }
 
-/** The panel's head: the measure and its unit, one pattern for every measure ("Penetration constant λ (µm)", "Normalised AUC (µm), 0–100 µm"), as its axis reads. */
-export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricSpec; onTitle?: () => void }) {
+/**
+ * A measure's name with its unit as `labelWithUnit` writes it everywhere, split where the unit goes in: the name
+ * before and after it, and the unit's own text (" (µm)", ", %"), "" when the name says its unit already.
+ */
+export function unitParts(label: string, unit: string | null | undefined): [string, string, string] {
+  const full = labelWithUnit(label, unit);
+  let head = 0;
+  while (head < label.length && label[head] === full[head]) head++;
+  let tail = 0;
+  while (tail < label.length - head && label[label.length - 1 - tail] === full[full.length - 1 - tail]) tail++;
+  return [label.slice(0, head), full.slice(head, full.length - tail), label.slice(label.length - tail)];
+}
+
+/** A measure's name with its unit in one form wherever the board names it (panel heads, the results list), the unit in grey. */
+export function MeasureName({ metric, className, unitClass }: { metric: Pick<MetricSpec, "label" | "format" | "unit">; className?: string; unitClass?: string }) {
   const unitText = metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit;
-  const title = <span className={s.title}>{labelWithUnit(metric.label, unitText)}</span>;
+  const [before, unit, after] = unitParts(metric.label, unitText);
+  return (
+    <span className={className}>
+      {before}
+      {unit && <span className={unitClass}>{unit}</span>}
+      {after}
+    </span>
+  );
+}
+
+/** The panel's head: the measure and its unit, one pattern for every measure ("Penetration constant λ (µm)", "Normalised AUC (µm), 0–100 µm"), as its axis reads; the unit in grey. */
+export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricSpec; onTitle?: () => void }) {
+  const title = <MeasureName metric={metric} className={s.title} unitClass={s.unit} />;
   return (
     <h2 id={id} className={s.head}>
       {onTitle ? (
@@ -207,7 +233,6 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
     <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index, span)} aria-labelledby={headId}>
       <div className={s.headRow}>
         <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
-        {!tested && !sameAs && <Untested why={captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control)} />}
         {actions}
       </div>
       {sameAs ? (
@@ -217,25 +242,6 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
       )}
       {shownSamples}
     </section>
-  );
-}
-
-/**
- * "Not tested", said once on the panel beside its actions (the results list says it too): its reason a click away,
- * never a sentence repeated under every chart (r9 aesthetic A1).
- */
-function Untested({ why }: { why: string }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <span className={s.untested}>
-      <button type="button" className={s.untestedChip} aria-expanded={open} aria-controls={id} title={why} onClick={() => setOpen(!open)}>
-        Not tested
-      </button>
-      <span id={id} role="note" className={s.untestedWhy} hidden={!open}>
-        {why}
-      </span>
-    </span>
   );
 }
 
@@ -264,14 +270,16 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
   // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
   const caption = captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control);
   const o = board.omnibusOf(metric.column);
-  // the test across all conditions, for a measure the run tested pairwise; why not, when its values cannot be ranked
-  const omnibus = tested ? omnibusText(o, groups) : null;
+  // the test across all conditions: one line, for three or more conditions read with no control (with one, each is read against it)
+  const across = groups.filter((g) => g.nPrimary > 0).length >= OMNIBUS_MIN && board.control === null;
+  const omnibus = tested && across ? omnibusText(o, groups) : null;
   const plotted = groups.some((g) => g.points.length > 0);
-  const depthNote = mixedDepthNote(board.table, metric.column);
+  // the lead gives its pair's q: the statistics behind it on hover, never a second line saying it again
+  const inLead = leadHasQ(metric, groups, tests);
+  const lead = findingLead(metric, groups, tests, o?.q ?? null, boardCaveat(board) !== null);
   return (
     <>
-      <Lead lead={findingLead(metric, groups, tests, o?.q ?? null)} full={findingSentence(metric, groups, tests)} groups={groups} title={longNames(groups)} />
-      {depthNote && <p className={clsx(s.caption, s.whole)}>{depthNote}</p>}
+      <Lead lead={lead} full={findingSentence(metric, groups, tests)} groups={groups} title={[inLead ? caption : "", longNames(groups)].filter(Boolean).join("\n") || undefined} />
       {!plotted ? null : metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
@@ -279,7 +287,8 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       )}
       {/* the statistics as a results sheet lists them, whole on hover; an untested measure says why in its head */}
-      {plotted && tested && (
+      {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 dextran IA1) */}
+      {plotted && (tested ? !inLead : true) && (
         <p className={s.caption} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
           {caption}
         </p>
