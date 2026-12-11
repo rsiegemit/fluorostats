@@ -86,7 +86,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* its last space kept: "GelMA 1 day (1)", never "GelMA 1 day(1)" where the two parts meet */
+  /* its last space kept: "Sample 1 day (1)", never "Sample 1 day(1)" where the two parts meet */
   white-space: pre;
 }
 .nameTail {
