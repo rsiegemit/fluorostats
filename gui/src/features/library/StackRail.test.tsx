@@ -38,6 +38,21 @@ beforeEach(() => {
 });
 afterEach(() => vi.clearAllMocks());
 
+describe("a rail tile before its picture comes", () => {
+  it("shows the skeleton even while its picture is not asked for yet, never a dark square", async () => {
+    // tiles not scrolled into view yet: their pictures wait to be seen
+    vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
+    const dir = "/data/Unseen";
+    LISTINGS[dir] = { path: dir, parent: "/data", entries: [entry(dir, "never seen 1.oib"), entry(dir, "never seen 2.oib")] };
+    useApp.getState().openStack(`${dir}/never seen 1.oib`);
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in Unseen" });
+    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(2));
+    expect(list.querySelectorAll("[data-loading]")).toHaveLength(2);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("StackRail", () => {
   it("lists the folder's samples by their short names, the blanks after them under their own heading, and marks the open one", async () => {
     wrap(<StackRail onLibrary={() => {}} />);
