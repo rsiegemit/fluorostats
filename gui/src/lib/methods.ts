@@ -259,12 +259,12 @@ function choiceWord(analysis: Analysis | undefined, name: string, value: string)
   return label ? label.replace(/\s*\(.*\)$/, "") : value;
 }
 
-// The Methods paragraph names domain settings as a paper would; the form uses plainer labels.
+// The Methods paragraph names bright-region settings as a paper would; the form uses plainer labels.
 const METHODS_TERMS: Record<string, string> = {
   enrich: "enrichment threshold",
   n_sigma: "noise threshold (σ)",
   min_signal_fraction: "minimum signal fraction",
-  min_diameter_um: "minimum domain diameter",
+  min_diameter_um: "minimum region diameter",
   background_sigma_um: "local-background scale",
   split_min_distance_um: "split distance",
 };
@@ -383,11 +383,11 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   const large = asFinite(m.large_diameter_um);
   const settings = settingsWords(m.params, analysis);
   return [
-    `Domains brighter than their surroundings were segmented with ${versionPhrase(r)} using its domain analysis.`,
+    `Regions brighter than the material around them were segmented with ${versionPhrase(r)} using its bright-region analysis.`,
     `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
-    large !== null ? `Domains of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
-    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and signal enrichment inside domains relative to their surroundings were measured.",
+    large !== null ? `Regions of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
+    "Per stack, the number and density of bright regions per usable volume, the volume fraction in them, their size and shape, and signal enrichment inside them relative to the material around them were measured.",
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures", tested),
   ];
