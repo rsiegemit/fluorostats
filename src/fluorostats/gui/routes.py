@@ -187,6 +187,8 @@ class JobIn(BaseModel):
     # those of ``left_out`` left out because they cannot be read or measured: the run's
     # record says it is incomplete
     skipped: list[str] = []
+    # a depth run's AUC windows fitted to its shallowest counted stack, this deep (µm)
+    windows_fitted_um: float | None = None
     # a folder analysis run on an experiment's conditions (quant3d/quant2d --conditions):
     # its groups as a manifest's (name, stacks [{path}], control, color)
     groups: list[dict[str, Any]] | None = None
@@ -323,7 +325,12 @@ def submit_job(request: Request, body: JobIn) -> Job:
         if body.groups is not None:
             spec["groups"] = _folder_groups(body, folder, s.readable)
     label = body.label or body.kind
-    notes = {"flagged": body.flagged, "left_out": body.left_out, "skipped": body.skipped}
+    notes = {
+        "flagged": body.flagged,
+        "left_out": body.left_out,
+        "skipped": body.skipped,
+        "windows_fitted_um": body.windows_fitted_um,
+    }
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)
 
 

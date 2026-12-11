@@ -48,7 +48,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const [outputBase, setOutputBase] = useState<string | null>(null);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
-  const { settings: windowed, deep } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
+  const { settings: windowed, deep, fittedTo, pending: windowsPending } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
@@ -96,12 +96,12 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
   // stacks left out because they cannot be read or measured: the run's record says so (incomplete), never a choice
   const skipped = useSkipped(draft.leftOut ?? [], analysis?.id);
-  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, settings, draft, analysis, channels: meta.data?.channels ?? [], skipped });
+  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, settings, draft, analysis, channels: meta.data?.channels ?? [], skipped, windowsFittedUm: fittedTo });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
-    checking: plan.checking || surfaceChecking || duplicatesPending || stackProgress.done < stackProgress.total,
+    checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || stackProgress.done < stackProgress.total,
     stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),

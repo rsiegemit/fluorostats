@@ -6,6 +6,7 @@ import { type Param, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { deepWindowNotes, stackDepthUm, windowsSet, withDepthWindows } from "@/lib/aucWindows";
 import { type Draft, stackName } from "./model";
+import { useHeaders } from "./headers";
 import { inCondition } from "./naming";
 import { informativeNames } from "./useChannelCheck";
 
@@ -33,15 +34,29 @@ export function useSignalLabel(depth: boolean, settings: SettingValues, channels
  * A depth experiment's settings with its default AUC windows fitted to its shallowest counted stack
  * (`withDepthWindows`), and `deep`: a sentence per window that reaches past counted stacks, naming them. Windows the
  * user set (`overrides`) are kept as set, never changed behind their back; the sentence says what they cover. Any other
- * analysis's settings as they are. The stacks' metadata is asked for only for a depth run, and the windows stay the
- * catalog's until every counted stack has been read.
+ * analysis's settings as they are. Each stack's depth is read from its header (its metadata for a format read only with
+ * its pixels), only for a depth run; the windows stay the catalog's until every counted stack's depth is known
+ * (`pending`: Run waits). `fittedTo`: the depth the windows were fitted to, which the run's record keeps for its Methods.
  */
-export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[] } {
+export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[]; fittedTo: number | null; pending: boolean } {
   const stacks = depth ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary).map((st) => ({ path: st.path, name: inCondition(stackName(st), c.name) }))) : [];
-  const metas = useQueries({ queries: stacks.map((s) => ({ queryKey: keys.meta(s.path), queryFn: () => api.meta(s.path), staleTime: Infinity })) });
-  const settled = stacks.length > 0 && metas.every((m) => m.data || m.isError);
-  const depths = settled ? stacks.flatMap((s, i) => (metas[i]?.data ? [{ name: s.name, depthUm: stackDepthUm(metas[i].data) }] : [])) : [];
+  // each stack's depth from its header (seconds for hundreds); a format read only with its pixels from its metadata
+  const headers = useHeaders(stacks.map((s) => s.path));
+  const byPixels = stacks.filter((s) => headers.get(s.path)?.state === "unknown");
+  const metas = useQueries({ queries: byPixels.map((s) => ({ queryKey: keys.meta(s.path), queryFn: () => api.meta(s.path), staleTime: Infinity })) });
+  // undefined while unknown, null for a stack that cannot be read
+  const depthOf = (path: string): number | null | undefined => {
+    const h = headers.get(path);
+    if (h?.state === "read" && h.imaging) return stackDepthUm({ shape: h.imaging.shape, voxel_size_um: h.imaging.voxel_um });
+    if (h?.state !== "unknown") return h ? null : undefined;
+    const m = metas[byPixels.findIndex((s) => s.path === path)];
+    return m?.data ? stackDepthUm(m.data) : m?.isError ? null : undefined;
+  };
+  const known = stacks.map((s) => ({ name: s.name, depthUm: depthOf(s.path) }));
+  const settled = stacks.length > 0 && known.every((d) => d.depthUm !== undefined);
+  const depths = settled ? known.flatMap((d) => (typeof d.depthUm === "number" ? [{ name: d.name, depthUm: d.depthUm }] : [])) : [];
   const shallowest = depths.length ? Math.min(...depths.map((d) => d.depthUm)) : null;
-  const fitted = useMemo(() => (shallowest === null || windowsSet(overrides) ? settings : withDepthWindows(settings, shallowest)), [settings, shallowest, overrides]);
-  return { settings: fitted, deep: deepWindowNotes(fitted, depths) };
+  const fittedTo = shallowest === null || windowsSet(overrides) ? null : shallowest;
+  const fitted = useMemo(() => (fittedTo === null ? settings : withDepthWindows(settings, fittedTo)), [settings, fittedTo]);
+  return { settings: fitted, deep: deepWindowNotes(fitted, depths), fittedTo, pending: stacks.length > 0 && !settled };
 }
