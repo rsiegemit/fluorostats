@@ -76,6 +76,15 @@ describe("FileSetting", () => {
     expect(await screen.findByText(/No other run of these images saved its objects as label images yet/)).toBeInTheDocument();
   });
 
+  it("names its button by the word it shows and the setting it chooses, so a dialog's other Choose… is not the same button", async () => {
+    const truth = { name: "truth", label: "Ground truth", help: "", kind: "file" } as unknown as Param;
+    const { unmount } = wrap(<FileSetting param={truth} value={undefined} onChange={() => {}} start="/data" />);
+    expect(await screen.findByRole("button", { name: "Choose… Ground truth" })).toHaveTextContent(/^Choose…$/);
+    unmount();
+    wrap(<FileSetting param={truth} value="/data/truth.tif" onChange={() => {}} start="/data" />);
+    expect(await screen.findByRole("button", { name: "Change… Ground truth" })).toHaveTextContent(/^Change…$/);
+  });
+
   it("names a chosen run by its title, not its output folder", async () => {
     wrap(<FileSetting param={AGAINST} folder value="/work/jobs/b/output" onChange={() => {}} start="/data" />);
     expect(await screen.findByTitle("/work/jobs/b/output")).toHaveTextContent("Nuclei watershed");
