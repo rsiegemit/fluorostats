@@ -139,39 +139,6 @@
   display: block;
 }
 
-/* "Not tested" beside the actions: a quiet chip whose reason opens under the head, on its own line */
-.untested {
-  display: contents;
-}
-.untestedChip {
-  flex: none;
-  margin-left: auto;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--text-xs);
-  line-height: var(--leading-md);
-  cursor: pointer;
-}
-.untestedChip:hover,
-.untestedChip[aria-expanded="true"] {
-  color: var(--ink);
-}
-.untestedChip:focus-visible {
-  box-shadow: var(--focus-ring);
-  outline: var(--focus-outline);
-}
-.untestedWhy {
-  flex-basis: 100%;
-  order: 1;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
 /* The head's row: the measure at the left, its actions at the right on the title's line
    (as a results sheet keeps them), never under every chart. */
 .headRow {

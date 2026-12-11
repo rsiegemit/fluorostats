@@ -49,8 +49,10 @@ describe("the results index", () => {
     const tests = { volume_fraction: [t("volume_fraction", 0.3, 0.4)], density_per_mm3: [t("density_per_mm3", 0.094, -1)] } as Record<string, ReturnType<typeof t>[]>;
     render(<ResultList board={board({ shown: [SHARE, COUNT, DENSITY], all: [SHARE, COUNT, DENSITY], testsOf: (c: string) => tests[c] ?? [] })} onShow={vi.fn()} />);
     const names = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go")).map((b) => b.textContent);
-    expect(names).toEqual(["Structures per mm³No clear difference · samples don't overlap", "Share of gel volumeNo clear difference · largest effect medium", "Structures foundNot tested"]);
+    expect(names).toEqual(["Structures per mm³No clear difference · samples don't overlap", "Share of gel volumeNo clear difference · largest effect medium", "Structures found"]);
     expect(screen.getByText("Strongest first")).toBeInTheDocument();
+    // the untested measure is listed apart, under its own heading, never ranked among the tested (r10 huvec U-h)
+    expect(within(screen.getByRole("list", { name: "Not tested" })).getByRole("button", { name: /^Structures found/ })).toBeInTheDocument();
   });
 
   it("names conditions without the start they all share, so the gist keeps the word that tells them apart (r9 I3)", () => {

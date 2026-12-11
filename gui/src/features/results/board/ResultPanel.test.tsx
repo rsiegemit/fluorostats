@@ -70,13 +70,10 @@ describe("a board panel", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Penetration constant λ \(µm\)$/);
   });
 
-  it("says 'Not tested' once, in its head, with the reason a click away (r9 aesthetic A1, IA1)", () => {
+  it("says 'Not tested' once, with its reason, as the panel's footer (r9 aesthetic A1, r10 dextran IA1)", () => {
     render(<ResultPanel board={{ ...board(), testedNames: ["Volume fraction"] } as unknown as Board} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
-    const chip = screen.getByRole("button", { name: "Not tested" });
-    expect(screen.getByText(/^Not tested: /)).not.toBeVisible();
-    fireEvent.click(chip);
-    expect(chip).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("note")).toHaveTextContent("Not tested: not the main measure this run compares conditions on.");
+    expect(screen.getByText("Not tested: not the main measure this run compares conditions on.")).toBeVisible();
+    expect(screen.getAllByText(/Not tested/)).toHaveLength(1);
   });
 
   it("draws any other measure as dots per condition", () => {

@@ -34,9 +34,18 @@ export function listTitle(board: Pick<Board, "shown" | "testsOf" | "groupsOf" | 
   return { title: "Measures", note };
 }
 
-/** The measures on the board the run did not test that a side test can compare (two or more conditions with two samples). */
-export const testableUntested = (board: Pick<Board, "shown" | "testsOf" | "testedNames" | "groupsOf">) =>
-  board.shown.filter((m) => board.testsOf(m.column).length === 0 && !board.testedNames.includes(m.label) && board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2);
+/**
+ * The measures on the board the run did not test that a side test can compare (two or more conditions with two
+ * samples), less any with the very values of a measure above it, which the list shows as "Same as": the count on
+ * "Test the 2 untested" is the rows it tests.
+ */
+export const testableUntested = (board: Pick<Board, "shown" | "testsOf" | "testedNames" | "groupsOf" | "table">) => {
+  const same = sameAsEarlier(primaryRows(board.table), board.shown);
+  return board.shown.filter((m) => !same.has(m.column) && board.testsOf(m.column).length === 0 && !board.testedNames.includes(m.label) && board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2);
+};
+
+/** Whether the run tested a measure: a pair's test or its test across all conditions has a q. */
+const testedHere = (board: Pick<Board, "testsOf" | "omnibusOf">, column: string) => board.testsOf(column).some((t) => t.q !== null) || (board.omnibusOf(column)?.q ?? null) !== null;
 
 /** The results on the board, each with its gist; the measures recorded but not on it fold below. */
 export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
@@ -51,15 +60,24 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
     onShow();
     reveal(column);
   };
+  // under "Strongest first" only what was tested; the rest under their own heading, never ranked with them (r10 huvec U-h)
+  const ranked = title === "Strongest first";
+  const first = ranked ? ordered.filter((m) => testedHere(board, m.column) || same.has(m.column)) : ordered;
+  const untested = ranked ? ordered.filter((m) => !first.includes(m)) : [];
+  const item = (m: MetricSpec) => <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} apart={untested.includes(m)} onGo={() => go(m.column)} />;
   return (
     <nav className={s.nav} aria-label="Results">
       <p className={s.order}>{title}</p>
       {note && <p className={s.note}>{note}</p>}
-      <ul className={s.list}>
-        {ordered.map((m) => (
-          <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} onGo={() => go(m.column)} />
-        ))}
-      </ul>
+      <ul className={s.list}>{first.map(item)}</ul>
+      {untested.length > 0 && (
+        <>
+          <p className={s.order}>Not tested</p>
+          <ul className={s.list} aria-label="Not tested">
+            {untested.map(item)}
+          </ul>
+        </>
+      )}
       <TestUntested board={board} />
       {rest.length > 0 && (
         <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
@@ -111,7 +129,7 @@ function TestUntested({ board }: { board: Board }) {
   );
 }
 
-function ShownItem({ board, metric: m, sameAs, onGo }: { board: Board; metric: MetricSpec; sameAs?: MetricSpec; onGo: () => void }) {
+function ShownItem({ board, metric: m, sameAs, apart = false, onGo }: { board: Board; metric: MetricSpec; sameAs?: MetricSpec; apart?: boolean; onGo: () => void }) {
   // One tool is in progress at a time in the index: the figure sheet, while it is up, over a tool opened on a panel.
   const making = board.figure === m.column;
   const open = !board.figure && board.open?.column === m.column ? board.open.tool : null;
@@ -123,7 +141,9 @@ function ShownItem({ board, metric: m, sameAs, onGo }: { board: Board; metric: M
   const cut = withoutSharedPrefix(groups.map((g) => g.name));
   const short = cut.every((n) => /\p{L}/u.test(n)) ? cut : groups.map((g) => g.name);
   const named = groups.map((g, i) => ({ ...g, name: short[i]! }));
-  const words = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : gist(named, tests, board.omnibusOf(m.column)?.q ?? null);
+  const said = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : gist(named, tests, board.omnibusOf(m.column)?.q ?? null);
+  // under the "Not tested" heading a row says only what the heading does not
+  const words = apart && said === "Not tested" ? "" : said;
   // one line each: the effect in words is the row's tooltip (and read out), not a second line
   const more = !open && !making && effect ? ` · ${effect}` : "";
   return (
