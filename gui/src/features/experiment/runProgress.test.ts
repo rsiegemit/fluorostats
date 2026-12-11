@@ -36,6 +36,18 @@ describe("the log as read on the Running screen", () => {
     );
   });
 
+  it("reads the run's plain note and warning lines, in the app's words, each said once", () => {
+    const note = "note: a.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel. Check voxel_size_um.\n";
+    const log = note + note + "warning: the stack is saturated in 3 % of voxels\n" + "warning: the stack is saturated in 3 % of voxels\r\n" + "Done.";
+    expect(readableLog(log)).toBe(
+      "Note: a.tif: no y/x calibration found in the file; assuming 1.0 µm per pixel. Check the pixel size the microscope saved with the file.\n" +
+        "Warning: the stack is saturated in 3 % of voxels\n" +
+        "Done.",
+    );
+    // a line that only mentions a note is written as it is
+    expect(readableLog("  wrote notes: 3 files")).toBe("  wrote notes: 3 files");
+  });
+
   it("reduces a warning of any category, from any path, to its message", () => {
     const log =
       "/private/tmp/My Data/src/fluorostats/io.py:266: DataNote: labels/s1.tif: no z/y/x calibration found in the file. Check voxel_size_um.\n" +
