@@ -9,6 +9,7 @@ import type { AnalysisId, CommandId } from "./types";
 export const keys = {
   roots: ["roots"] as const,
   files: (path: string) => ["files", path] as const,
+  dataset: (path: string) => ["dataset", path] as const,
   /** A folder and the folders under it, as a fill reads them. */
   fillTree: (path: string) => ["fillTree", path] as const,
   meta: (path: string) => ["meta", path] as const,
@@ -30,6 +31,10 @@ export const useRoots = () => useQuery({ queryKey: keys.roots, queryFn: api.root
 
 export const useFiles = (path: string | null) =>
   useQuery({ queryKey: keys.files(path ?? ""), queryFn: () => api.files(path!), enabled: !!path });
+
+/** The dataset folder of the stack at `path` (the engine's rule); nothing is asked while `path` is null. */
+export const useDataset = (path: string | null) =>
+  useQuery({ queryKey: keys.dataset(path ?? ""), queryFn: () => api.dataset(path!), enabled: !!path, staleTime: Infinity, retry: false });
 
 export const useMeta = (path: string | null) =>
   useQuery({ queryKey: keys.meta(path ?? ""), queryFn: () => api.meta(path!), enabled: !!path, staleTime: Infinity });

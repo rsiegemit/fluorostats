@@ -109,11 +109,13 @@ function applyKept(back: Kept, set: Setters) {
 export const forgetKeptExperiment = () => writeKept(null);
 
 /** Explore's tune, as a pending run, for an Experiment reached by its tab rather than Set up the experiment:
-    the analysis chosen there, or the one whose settings were moved while the first was shown. */
+    the analysis chosen there, or the one whose settings were moved while the first was shown; none for a stack of
+    another dataset than the one Explore settled its analysis on (`owner`). */
 export function exploreTune(stackPath: string | null): PendingRun | null {
-  const { analysis, values } = useAnalyze.getState();
+  const { analysis, values, owner } = useAnalyze.getState();
   const id = analysis ?? (Object.keys(values)[0] as AnalysisId | undefined);
-  if (!stackPath || !id) return null;
+  const ofOwner = (p: string) => !owner || p === owner || p.startsWith(`${owner.replace(/[\\/]+$/, "")}/`) || p.startsWith(`${owner.replace(/[\\/]+$/, "")}\\`);
+  if (!stackPath || !id || !ofOwner(stackPath)) return null;
   return { analysis: id, settings: { ...(values[id] ?? {}) }, stackPath };
 }
 
