@@ -36,7 +36,7 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
     );
   }
   const stacks = plan?.stacks ?? [];
-  const states = stackStates(stacks, log, job.status);
+  const states = stackStates(stacks, log, job.status, job.error);
   const partial = partialRun(job);
   return (
     <section className={ws.sheet} aria-label="Stacks in this run">
@@ -237,7 +237,7 @@ function StackTable({ stacks, states, started, now, perStack }: StackTableProps)
             </td>
             <td>
               <span className={s.cond}>
-                <span className={s.dot} style={{ background: seriesVar(st.color) }} aria-hidden="true" />
+                <span className={s.dot} style={{ background: st.hex || seriesVar(st.color) }} aria-hidden="true" />
                 {st.group}
               </span>
             </td>

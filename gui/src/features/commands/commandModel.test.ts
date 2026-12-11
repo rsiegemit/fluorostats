@@ -265,7 +265,7 @@ describe("command forms", () => {
 
 describe("a trend's form", () => {
   it("never shows the Tests a trend dialog runs, and shows them to Compare groups", () => {
-    // Regression (feng S8): the trend dialog offered a Tests field beside the trend it was opened to run
+    // Regression (table-trend review): the trend dialog offered a Tests field beside the trend it was opened to run
     const params = [param("analyses", "text"), param("metrics", "text")];
     expect(formFields(params, { analyses: ["trend"] }).map((p) => p.name)).toEqual(["metrics"]);
     expect(formFields(params, { analyses: ["pairs", "trend"] }).map((p) => p.name)).toEqual(["analyses", "metrics"]);

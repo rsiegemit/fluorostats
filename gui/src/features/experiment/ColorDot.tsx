@@ -35,7 +35,9 @@ function Swatches({ group, label, chosen, onChoose }: { group: RefObject<HTMLSpa
  * choice of the series. Open, focus is on the chosen colour; the arrows move through them,
  * choosing as they go; Enter, a click, Escape or a press outside closes it back to the dot.
  */
-export function ColorDot({ condition: c, dispatch, colorable }: { condition: Condition; dispatch: (a: Action) => void; colorable: boolean }) {
+export function ColorDot({ condition: c, dispatch, colorable, hex }: { condition: Condition; dispatch: (a: Action) => void; colorable: boolean; hex?: string }) {
+  // the colour the board and the figures draw it in (`draftColors`), its series slot until the palette is read
+  const shown = hex || seriesVar(c.color);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const group = useRef<HTMLSpanElement>(null);
@@ -50,7 +52,7 @@ export function ColorDot({ condition: c, dispatch, colorable }: { condition: Con
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
-  if (!colorable) return <span className={s.dot} data-mark style={{ background: seriesVar(c.color) }} aria-hidden="true" />;
+  if (!colorable) return <span className={s.dot} data-mark style={{ background: shown }} aria-hidden="true" />;
 
   const label = `Colour of ${c.name || "this condition"}`;
   const choose = (i: number) => dispatch({ type: "setColor", id: c.id, color: i });
@@ -73,7 +75,7 @@ export function ColorDot({ condition: c, dispatch, colorable }: { condition: Con
         type="button"
         className={s.dotButton}
         data-mark
-        style={{ "--dot": seriesVar(c.color) } as CSSProperties}
+        style={{ "--dot": shown } as CSSProperties}
         aria-label={`${label}: ${seriesName(c.color)}`}
         aria-haspopup="true"
         aria-expanded={open}

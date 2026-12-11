@@ -46,6 +46,8 @@ export interface ConditionRowProps {
   noBlankSaid?: boolean;
   usesExtras: boolean;
   colorable: boolean;
+  /** Its colour as the board and the figures draw it (`draftColors`). */
+  hex?: string;
   selection: StackSelection;
   drag: TileDrag;
   /** Reordering whole conditions by their grip. */
@@ -115,6 +117,7 @@ export function ConditionRow(p: ConditionRowProps) {
         noBlankSaid={p.noBlankSaid}
         usesExtras={p.usesExtras}
         colorable={p.colorable}
+        hex={p.hex}
         blankPool={experimentBlanks(draft)}
         blankOver={drag.blankOver === c.id}
         blankDrop={drag.blank(c)}

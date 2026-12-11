@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { imagingNotes, unmeasurable } from "./imagingChecks";
+import { imagingNotes, isZStackFor2d, unmeasurable } from "./imagingChecks";
 import type { Imaging } from "./thumbs";
 import { unreadableProblems } from "./unreadable";
 
+const DEPTH = { id: "depth", planes: "3d", fits_windows: true, surface_check: true } as const;
 const im = (over: Partial<Imaging> = {}): Imaging => ({ shape: [2, 20, 320, 320], voxel_um: [4.8, 0.828, 0.828], calibrated: true, channels: ["Alexa Fluor 488", "PI"], constant: null, ...over });
 
 describe("checks across an experiment's stacks", () => {
@@ -13,7 +14,7 @@ describe("checks across an experiment's stacks", () => {
       ["/d/B/c.oib", im({ snr: [52, 18] })],
     ]);
     expect(imagingNotes(imaging)).toEqual([
-      "PI stands near the noise in 2 stacks (a.oib and b.oib: signal-to-noise 2.9 to 3.2, where noise alone reads about 3). A measure of that channel there may count noise; check those stacks in Explore.",
+      "PI stands near the noise in 2 stacks (a.oib and b.oib: signal-to-noise 2.9 to 3.2, where noise alone reads about 3). A measure that outlines structures in that channel there may count noise; check those stacks in Explore.",
     ]);
     expect(imagingNotes(new Map([["/d/A/a.oib", im({ snr: [40, 30] })]]))).toEqual([]);
   });
@@ -21,9 +22,18 @@ describe("checks across an experiment's stacks", () => {
   it("names an unnamed channel by its position, one stack by its name, and passes over channels it could not measure", () => {
     const imaging = new Map([["/d/A/x.tif", im({ channels: ["", ""], snr: [null, 3.4] })]]);
     expect(imagingNotes(imaging)).toEqual([
-      "Channel 2 stands near the noise in x.tif (signal-to-noise 3.4, where noise alone reads about 3). A measure of that channel there may count noise; check that stack in Explore.",
+      "Channel 2 stands near the noise in x.tif (signal-to-noise 3.4, where noise alone reads about 3). A measure that outlines structures in that channel there may count noise; check that stack in Explore.",
     ]);
     expect(imagingNotes(new Map([["/d/A/x.tif", im({ snr: null })]]))).toEqual([]);
+  });
+
+  it("never warns of noise for a profile over depth, and says what a reading of 0.0 means", () => {
+    // a dye spread evenly through the gel: its brightest voxels are its median, signal-to-noise 0
+    const even = new Map([["/d/A/even.tif", im({ channels: ["Dye"], shape: [1, 20, 64, 64], snr: [0] })]]);
+    expect(imagingNotes(even, 1, DEPTH)).toEqual([]);
+    expect(imagingNotes(even)).toEqual([
+      "Dye stands near the noise in even.tif (signal-to-noise 0.0, where noise alone reads about 3, 0.0 meaning its brightest voxels are no brighter than its typical one). A measure that outlines structures in that channel there may count noise; check that stack in Explore.",
+    ]);
   });
 
   it("never measures a single 2D image with an analysis of depth, nor an all-zero stack with any", () => {
@@ -32,11 +42,19 @@ describe("checks across an experiment's stacks", () => {
       ["/d/A/zeros.tif", im({ constant: 0 })],
       ["/d/A/good.oib", im()],
     ]);
-    const q3 = unmeasurable(imaging, "quant3d");
+    const q3 = unmeasurable(imaging, { id: "quant3d", planes: "3d" });
     expect([...q3.keys()]).toEqual(["/d/A/flat.png", "/d/A/zeros.tif"]);
     expect(q3.get("/d/A/flat.png")).toBe("it is a single 2D image, and this analysis measures z-stacks");
     expect(q3.get("/d/A/zeros.tif")).toBe("every voxel holds 0, so there is no signal to measure");
-    expect([...unmeasurable(imaging, "quant2d").keys()]).toEqual(["/d/A/zeros.tif"]);
+    // an analysis of single 2D images measures the plane and refuses every z-stack, saying both ways on
+    const q2 = unmeasurable(imaging, { id: "quant2d", planes: "2d" });
+    expect([...q2.values()].map(isZStackFor2d)).toEqual([true, true]);
+    expect([...q2.keys()]).toEqual(["/d/A/zeros.tif", "/d/A/good.oib"]);
+    expect(q2.get("/d/A/good.oib")).toBe(
+      "it is a z-stack of 20 planes, and this analysis measures single 2D images: choose an analysis of z-stacks, or save one plane or a projection of it first",
+    );
+    // a time-lapse of single planes (T on the channel-free axis) is still one plane deep
+    expect(unmeasurable(new Map([["/t.tif", im({ shape: [1, 1, 64, 64] })]]), { id: "quant2d", planes: "2d" }).size).toBe(0);
     const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
     const both = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [stack("f", "/d/A/flat.png"), stack("z", "/d/A/zeros.tif"), stack("g", "/d/A/good.oib")] }] };
     expect(unreadableProblems(both, q3, new Set(q3.keys()))[0]!.text).toBe(
@@ -104,7 +122,7 @@ describe("checks across an experiment's stacks", () => {
     ]);
     // an analysis of depth reads along z only; each channel set names the conditions holding it
     const conditions = new Map([...mixed.keys()].map((p) => [p, p.split("/")[2]!] as const));
-    expect(imagingNotes(mixed, mixed.size, "depth", conditions)).toEqual([
+    expect(imagingNotes(mixed, mixed.size, DEPTH, conditions)).toEqual([
       "The stacks were imaged at 3 pixel sizes: 0.828 µm (2 stacks), 0.935 µm (1 stack: x.oib) and 3.98 µm (1 stack: Bottom1.oib). The AUC and λ are measured along z and do not depend on it.",
       "The stacks were imaged at 2 z-steps: 4.8 µm (3 stacks) and 5 µm (1 stack: x.oib). Depth is read in µm, so the profiles compare; the larger steps resolve depth more coarsely.",
       "The stacks carry different channels: Alexa Fluor 488 / PI in 4 stacks (A and B) and FITC / PI in x.oib (B). Check that the measured channel is the same dye in every one.",

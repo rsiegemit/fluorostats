@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { viewWillChange } from "@/lib/focusRescue";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useJobs } from "@/api/hooks";
 import { announce } from "@/components";
 import { durationSeconds, isActive, progress, remainingSeconds, resultsHref } from "@/features/jobs/jobModel";
@@ -20,6 +20,9 @@ export function useRunningJob(jobId: string) {
   const plan = useRunPlans((s) => s.plans[jobId]) ?? null;
   const now = useNow();
   const navigate = useNavigate();
+  // the Running screen may stay mounted while another view is shown: only on screen does it speak or move on
+  const onScreen = useRef(false);
+  onScreen.current = useLocation().pathname.startsWith("/experiment");
 
   // Seen running here: when it then succeeds, remember its pace and open Results.
   const watched = useRef(false);
@@ -32,12 +35,14 @@ export function useRunningJob(jobId: string) {
       const took = durationSeconds(job, job.finished ?? Date.now() / 1000);
       const done = progress(job).done;
       if (took !== null) rememberRun(job.kind, took, done);
+      // off screen, the top bar's finish notice says it (useFinishToasts)
+      if (!onScreen.current) return;
       announce(`Run finished: ${done} ${done === 1 ? "stack" : "stacks"} measured. Results are open.`);
       viewWillChange();
       navigate(resultsHref(job.id));
     } else if (watched.current) {
       watched.current = false;
-      announce(job.status === "failed" ? "The run failed. The reason is on screen." : "The run stopped before every stack was measured.");
+      if (onScreen.current) announce(job.status === "failed" ? "The run failed. The reason is on screen." : "The run stopped before every stack was measured.");
     }
     // the job object changes on every event; only its status matters here
     // eslint-disable-next-line react-hooks/exhaustive-deps

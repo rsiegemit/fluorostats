@@ -33,13 +33,18 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
     const reasons = typeof why === "string" ? Object.fromEntries(ids.map((id) => [id, why])) : why;
     dispatch({ type: "removeStacks", stackIds: ids, ...(reasons ? { why: reasons } : {}) });
   };
-  const removeCondition = (id: string) => {
-    const c = draft.conditions.find((x) => x.id === id);
-    if (!c) return;
+  /** Remove conditions in one step, one Undo for all: "Gel A removed, with its 2 stacks", or "7 conditions removed". */
+  const removeConditions = (ids: readonly string[]) => {
+    const gone = draft.conditions.filter((x) => ids.includes(x.id));
+    if (!gone.length) return;
+    const c = gone[0]!;
     const name = c.name.trim() || "The condition";
-    setUndo({ draft, text: c.stacks.length ? `${name} removed, with its ${count(c.stacks.length, "stack")}` : `${name} removed` });
-    dispatch({ type: "removeCondition", id });
+    const stacks = gone.reduce((n, x) => n + x.stacks.length, 0);
+    const text = gone.length > 1 ? `${gone.length} conditions removed${stacks ? `, with their ${count(stacks, "stack")}` : ""}` : stacks ? `${name} removed, with its ${count(stacks, "stack")}` : `${name} removed`;
+    setUndo({ draft, text });
+    for (const x of gone) dispatch({ type: "removeCondition", id: x.id });
   };
+  const removeCondition = (id: string) => removeConditions([id]);
   const restore = () => {
     if (undo) dispatch({ type: "load", draft: undo.draft });
     setUndo(null);
@@ -53,7 +58,7 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
     dispatch({ type: "restoreStack", path, ...(into ? { into } : {}) });
   };
   useModKey("z", () => undo && restore());
-  return { leaveOut, removeCondition, putBack, undo: undo?.text ?? null, restore, dismiss: () => setUndo(null) };
+  return { leaveOut, removeCondition, removeConditions, putBack, undo: undo?.text ?? null, restore, dismiss: () => setUndo(null) };
 }
 
 /** The stacks left out of the run, still listed under the conditions, each with the condition it came from and Put

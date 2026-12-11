@@ -3,6 +3,7 @@ import { seriesVar } from "@/lib/color";
 import { basename, listed } from "@/lib/format";
 import { pyG } from "@/lib/windows";
 import { isManifestKind, usesExtras } from "./manifest";
+import { draftColors } from "./draftColors";
 import { type Counts, countDraft, type Draft } from "./model";
 import type { MappedProblem } from "./problems";
 import { unusable } from "./unreadable";
@@ -103,15 +104,16 @@ export function windowInReference(windows: unknown, imaging: ReadonlyMap<string,
 
 /** A warning the run may go ahead despite: 2D coverage on an experiment whose first stack has several planes. */
 function warningOf({ analysis, firstStack, firstPlanes }: RunState): string | null {
-  if (analysis?.id !== "quant2d" || !firstStack || !firstPlanes || firstPlanes < 2) return null;
+  if (analysis?.planes !== "2d" || !firstStack || !firstPlanes || firstPlanes < 2) return null;
   return `${basename(firstStack)} is a z-stack of ${firstPlanes} slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks.`;
 }
 
 /** What to fix before running: each problem, with its condition, then a failed check. */
 function checklistOf({ mapped, draft, validation }: RunState): ChecklistItem[] {
+  const hex = draftColors(draft);
   const problems = mapped.map((p, i) => {
     const c = draft.conditions.find((x) => x.id === p.conditionId);
-    return { key: `${i}-${p.text}`, text: p.text, condition: c ? { id: c.id, name: c.name, color: seriesVar(c.color) } : undefined };
+    return { key: `${i}-${p.text}`, text: p.text, condition: c ? { id: c.id, name: c.name, color: hex.get(c.id) || seriesVar(c.color) } : undefined };
   });
   return validation.state === "error" ? [...problems, { key: "error", text: validation.message }] : problems;
 }

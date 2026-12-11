@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { conditionColors, seriesHex } from "@/lib/color";
+import { draftColors } from "./draftColors";
 import { Button, Notice, NoticeActions } from "@/components";
 import { BulkBar } from "./BulkBar";
 import { FillChoices } from "./FillChoices";
@@ -25,6 +27,7 @@ export function jumpToCondition(id: string) {
 /** The conditions, each a row of stack tiles, with the bulk bar while stacks are selected. */
 export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: AnalysisId }) {
   const { draft, dispatch, mapped, blanksUsed, startFolder, analysis } = ex;
+  const colors = useMemo(() => draftColors(draft, conditionColors, (i) => seriesHex()[i] ?? ""), [draft]);
   const extras = usesExtras(sheetKind);
   const selection = useSelection(draft);
   const drag = useTileDrag({ selected: selection.ids, usesBlanks: blanksUsed, dispatch });
@@ -62,6 +65,7 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
             usesExtras={extras}
             // the others take their colour by run order, as Results and the run's figures draw them; the control's grey can change
             colorable={!!analysis?.group_fields.includes("color") && c.id === draft.control}
+            hex={colors.get(c.id)}
             selection={selection}
             drag={drag}
             move={move}
