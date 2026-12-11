@@ -261,7 +261,7 @@ describe("trend", () => {
     expect(head).toContain("Penetration constant λ is not read as a trend: its tests covered only 2 of the 4 groups.");
     expect(head).not.toContain("not clear in");
     // an older trend table (no n_groups) read without its means: two groups in its order are no trend either
-    const old = table("metric order n statistic z p q test correction reason".split(" "), t.rows.map((r) => [r[0]!, r[1]!, r[2]!, r[4]!, r[5]!, r[6]!, r[7]!, r[8]!, r[9]!, r[10]!]));
+    const old = table("metric order n statistic z p q test correction reason".split(" "), t.rows.map((r) => [r[0]!, r[1]!, r[2]!, r[4]!, r[5]!, r[6]!, r[7]!, r[8]!, r[9]!, r[10]!] as (string | number | null)[]));
     const [bare] = trends(old);
     expect(trendVerdict(bare!, "Penetration constant λ")).toMatch(/^Penetration constant λ: no trend along the whole order can be read\. The tests covered 2 of the 2 groups/);
     expect(trendVerdict(bare!, "Penetration constant λ")).not.toMatch(/No clear trend/);
