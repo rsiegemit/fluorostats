@@ -40,6 +40,12 @@ export function conditionScores(summary: Table, order: readonly string[] = []): 
   });
 }
 
+/** A score from 0 to 1, always to three decimals ("1.000" beside "0.989"). */
+const score = (v: number | null) => fmtValue(v, 3);
+
+/** The fewest conditions a direction is said along. */
+const SERIES_MIN = 3;
+
 /** The most conditions a sentence names one by one; the chart shows them all. */
 const MAX_SAID = 8;
 
@@ -57,13 +63,14 @@ function steadyDirection(values: readonly number[]): number {
 export function seriesVerdict(scores: readonly ConditionScore[], iou: number | null): string {
   const named = scores.filter((c) => c.f1.value !== null);
   if (named.length === 0) return "";
-  const said = named.length > MAX_SAID ? `${named.length} conditions (the chart below shows each)` : list(named.map((c) => `${c.condition} ${fmtValue(c.f1.value)}`));
+  const said = named.length > MAX_SAID ? `${named.length} conditions (the chart below shows each)` : list(named.map((c) => `${c.condition} ${score(c.f1.value)}`));
   const head = `F1 by condition, in order, at an overlap of ${iou ?? "—"}: ${said}.`;
   const values = named.map((c) => c.f1.value!);
-  const way = named.length === scores.length ? steadyDirection(values) : 0;
+  // a direction is said only along three or more conditions: two are one step, not a series
+  const way = named.length === scores.length && named.length >= SERIES_MIN ? steadyDirection(values) : 0;
   if (way === 0) return head;
   const [first, last] = [named[0]!, named[named.length - 1]!];
-  return `${head} F1 ${way < 0 ? "falls" : "rises"} at every step, from ${fmtValue(first.f1.value)} (${first.condition}) to ${fmtValue(last.f1.value)} (${last.condition}); this describes the scores and is not a test of a trend.`;
+  return `${head} F1 ${way < 0 ? "falls" : "rises"} at every step, from ${score(first.f1.value)} (${first.condition}) to ${score(last.f1.value)} (${last.condition}); this describes the scores and is not a test of a trend.`;
 }
 
 /** "a, b and c". */
@@ -74,6 +81,6 @@ export function conditionScoreRows(scores: readonly ConditionScore[], measure: "
   const colours = conditionSeries(scores.map((c) => c.condition), control, order);
   return scores.map((c, i) => {
     const e = c[measure];
-    return { key: `${measure}-${c.condition}`, label: c.condition, series: colours[i], value: e.value, low: e.low, high: e.high, note: e.value === null ? "not measured" : `${fmtValue(e.value)}, n = ${c.n ?? "—"}${c.why ? ` (${c.why})` : ""}` };
+    return { key: `${measure}-${c.condition}`, label: c.condition, series: colours[i], value: e.value, low: e.low, high: e.high, note: e.value === null ? "not measured" : `${score(e.value)}, n = ${c.n ?? "—"}${c.why ? ` (${c.why})` : ""}` };
   });
 }
