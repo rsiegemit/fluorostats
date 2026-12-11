@@ -140,6 +140,8 @@ export function useBoardState(args: BoardTables): Board {
   const recolour = controlColor(run.config);
   const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
   const labelGroups = groupsOf(spec.labelColumn);
+  // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)
+  const worth = (m: MetricSpec) => testsOf(tests, m.column).length > 0 || groupsOf(m.column).some((g) => g.n > 0 || (g.censoredAbove ?? 0) > 0);
   // the measures the run tested pairwise, each over the samples the board draws
   // (none when time points were counted as samples: the omnibus test would treat them as independent too)
   const tested = pseudo ? [] : all.filter((m) => testsOf(tests, m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
@@ -150,8 +152,8 @@ export function useBoardState(args: BoardTables): Board {
     order,
     control,
     stacks: stackPaths(run.config),
-    all,
-    shown,
+    all: all.filter(worth),
+    shown: shown.filter(worth),
     toggle,
     resetMeasures: () => choose(null),
     familyOf: (column) => familyOf(tests, column),

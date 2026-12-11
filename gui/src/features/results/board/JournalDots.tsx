@@ -110,6 +110,15 @@ function pitched(props: Props, room: number): number {
   return Math.min(room, Math.ceil(m.left + m.right + Math.max(1, props.groups.length) * MOST_PITCH));
 }
 
+/** The columns of the highest and the lowest mean: the panel's lead names them, so their values are always written. */
+function extremes(groups: readonly StripGroup[]): number[] {
+  const with_ = groups.map((g, i) => ({ m: g.mean, i })).filter((x): x is { m: number; i: number } => x.m !== null);
+  if (!with_.length) return [];
+  const top = with_.reduce((a, b) => (b.m > a.m ? b : a));
+  const low = with_.reduce((a, b) => (b.m < a.m ? b : a));
+  return [top.i, low.i];
+}
+
 /** The mean bar's half width in a column `band` px wide. */
 const barHalf = (band: number) => Math.min(20, band * 0.3);
 
@@ -140,6 +149,7 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
         })),
         em,
         { left: m.left, right: w, top: pair ? m.top : 2, bottom: h - m.bottom },
+        extremes(groups),
       )
     : groups.map(() => null);
   return cols.map((c, i) => ({ ...c, label: labels[i] ?? null }));
