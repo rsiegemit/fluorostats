@@ -368,3 +368,32 @@ describe("RunPanel: files named like label images or masks", () => {
     expect(run).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("RunPanel: an output folder inside the data", () => {
+  it("asks first in the footer, as an alert dialog above the notes, its safe answer focused", async () => {
+    const setOutputBase = vi.fn();
+    const confirmDataFolder = vi.fn();
+    const ex = {
+      ...experiment(vi.fn()),
+      outputBase: "/lab/Gel set",
+      outputPreview: "/lab/Gel set/FluoroStats domains 2026-12-11 082203 1iqn",
+      warning: "A standing note on the stacks.",
+      dataAsk: "‘FluoroStats domains …’ is inside ‘Gel set’, a folder this run reads its data from.",
+      setOutputBase,
+      clearSubmitError: vi.fn(),
+      confirmDataFolder,
+    } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    const ask = screen.getByRole("alertdialog", { name: "Write into your data?" });
+    expect(ask).toHaveTextContent("a folder this run reads its data from");
+    // first in the footer's notes: never under them, out of view
+    const notes = screen.getByRole("region", { name: "Run notes" });
+    expect(notes.firstElementChild).toBe(ask);
+    const keep = within(ask).getByRole("button", { name: "Keep with FluoroStats's runs" });
+    expect(keep).toHaveFocus();
+    await userEvent.click(within(ask).getByRole("button", { name: "Write into “Gel set”" }));
+    expect(confirmDataFolder).toHaveBeenCalledTimes(1);
+    await userEvent.click(keep);
+    expect(setOutputBase).toHaveBeenCalledWith(null);
+  });
+});

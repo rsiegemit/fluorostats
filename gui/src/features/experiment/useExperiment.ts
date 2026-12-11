@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMeta } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import { type Analysis, ROLE } from "@/api/types";
@@ -6,7 +6,7 @@ import { settingProblems } from "@/components";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { dirname } from "@/lib/format";
-import { dataFolder, joinPath, outputFolderName } from "./naming";
+import { dataFolder, joinPath, outputFolderName, shortSuffix } from "./naming";
 import { describeRun, windowInReference } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import { useExperimentManifest } from "./useExperimentManifest";
@@ -49,6 +49,16 @@ function useExploreBlank(tunedOn: string | null): UsedBlank | null {
   return folder === null ? null : { folder, path: chosen[folder] };
 }
 
+/**
+ * Where the run's results go: in a folder the user chose (`outputBase`), a results folder named once, when that folder
+ * is chosen (`outputDir`), so the name shown before the run is the one written; null for the app's own folder.
+ */
+function useOutputFolder(kind: string | null) {
+  const [output, setOutput] = useState<{ base: string; at: Date; suffix: string } | null>(null);
+  const setOutputBase = useCallback((base: string | null) => setOutput(base ? { base, at: new Date(), suffix: shortSuffix() } : null), []);
+  return { outputBase: output?.base ?? null, setOutputBase, outputDir: output && kind ? joinPath(output.base, outputFolderName(kind, output.at, output.suffix)) : null };
+}
+
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
     analysis chosen for it, whether it can run, and running it. `firstRoot` is where
     pickers start before any stack has been chosen. */
@@ -61,7 +71,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, kind === "quant2d");
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
-  const [outputBase, setOutputBase] = useState<string | null>(null);
+  const { outputBase, setOutputBase, outputDir } = useOutputFolder(kind);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
   const { settings: windowed, deep, fittedTo, pending: windowsPending } = useDepthWindows(choice.settings, draft, kind === "depth", overrides);
@@ -115,7 +125,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
   // stacks left out because they cannot be read or measured: the run's record says so (incomplete), never a choice
   const skipped = useSkipped(draft.leftOut ?? [], analysis?.id);
-  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, settings, draft, analysis, channels: meta.data?.channels ?? [], skipped, windowsFittedUm: fittedTo });
+  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputDir, settings, draft, analysis, channels: meta.data?.channels ?? [], skipped, windowsFittedUm: fittedTo });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
@@ -126,7 +136,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, kind ? setup.overrides[kind] : undefined),
-    outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
+    outputPreview: outputDir,
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,

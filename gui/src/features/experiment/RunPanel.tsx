@@ -25,7 +25,7 @@ import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
 import s from "./RunPanel.module.css";
-import { shownConditionNames } from "./naming";
+import { dataFolder, shownConditionNames } from "./naming";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
 export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
@@ -102,7 +102,7 @@ function ControlRow({ ex }: { ex: Experiment }) {
 /** The run's name, and where results go: FluoroStats' own folder, or one the user picks. */
 function ResultsLocation({ ex }: { ex: Experiment }) {
   const [pickOut, setPickOut] = useState(false);
-  const { outputBase, setOutputBase, outputPreview, startFolder } = ex;
+  const { outputBase, setOutputBase, outputPreview } = ex;
   return (
     <section className={s.section} aria-labelledby="exp-output">
       <h3 id="exp-output" className={s.h}>
@@ -138,10 +138,12 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
       {pickOut && (
         <FolderPicker
           title="Save results in"
-          start={outputBase ?? startFolder}
+          // the folder last chosen, else one outside the data the run reads (never the dataset, as for Fill)
+          start={outputBase}
           mode={{
             kind: "folder",
             action: "Save in",
+            data: dataFolder(ex.draft),
             onPick: (path) => {
               setOutputBase(path);
               setPickOut(false);
@@ -375,6 +377,8 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
   return (
     <footer className={s.foot}>
       <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
+        {/* the answer to the Run press comes first, in view and focused: never under the standing notes */}
+        {ex.dataAsk && <DataFolderAsk text={ex.dataAsk} folder={basename(ex.outputBase ?? "")} busy={ex.submitting} onWrite={ex.confirmDataFolder} onKeep={() => (ex.setOutputBase(null), ex.clearSubmitError())} />}
         {/* only the status line is live: the notes under it stay put, never read again on each flip */}
         <div ref={status} tabIndex={-1} aria-live="polite">
           <RunStatus ex={ex} of={q.of} topics={q.topics} onJump={onJump} onLeftOut={onLeftOut} />
@@ -387,7 +391,6 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
             <div className={s.foldedNotes}>{notes}</div>
           </details>
         )}
-        {ex.dataAsk && <DataFolderAsk text={ex.dataAsk} folder={basename(ex.outputBase ?? "")} busy={ex.submitting} onWrite={ex.confirmDataFolder} onKeep={() => (ex.setOutputBase(null), ex.clearSubmitError())} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}

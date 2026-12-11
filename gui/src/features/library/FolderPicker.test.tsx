@@ -72,4 +72,23 @@ describe("FolderPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open “stats 1”" }));
     expect(onPick).toHaveBeenCalledWith("/stats 1");
   });
+  it("never opens a results folder's picker inside the data the run reads, and says so of a folder there", async () => {
+    api.roots.mockResolvedValue({ roots: ["/lab"], workdir: "/work" });
+    api.files.mockImplementation((p: string) =>
+      Promise.resolve(p === "/lab" ? { path: p, parent: null, entries: [entry(p, "Gel set", "folder"), entry(p, "out", "folder")] } : { path: p, parent: "/lab", entries: [] }),
+    );
+    // the folder last browsed is the dataset itself (Fill went there): still not where the output picker opens
+    sessionStorage.setItem("fluorostats.library.folder", "/lab/Gel set");
+    const onPick = vi.fn();
+    wrap(<FolderPicker title="Save results in" start="/lab/Gel set" mode={{ kind: "folder", action: "Save in", onPick, data: "/lab/Gel set" }} onCancel={() => {}} />);
+    const lab = await screen.findByRole("listbox", { name: "Folders in lab" });
+    expect(screen.getByRole("button", { name: "Save in “lab”" })).toHaveClass("primary");
+    expect(screen.queryByText(/holds your data/)).toBeNull();
+    fireEvent.doubleClick(within(lab).getByRole("option", { name: /Gel set/ }));
+    await screen.findByText("No folders inside");
+    // inside the data the choice stays possible (the server asks first) but is never the suggested one
+    expect(screen.getByRole("note")).toHaveTextContent("“Gel set” holds the data this run reads: FluoroStats asks before writing into it.");
+    const save = screen.getByRole("button", { name: "Save in “Gel set”" });
+    expect(save).not.toHaveClass("primary");
+  });
 });
