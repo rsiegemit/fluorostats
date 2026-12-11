@@ -124,18 +124,33 @@ export function stackNotes(job: { flagged?: readonly string[]; left_out?: readon
 }
 
 /** The same notes as one-line warnings for the run's header, each with the stacks it names to disclose. */
-export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[]; skipped?: readonly string[] }): { summary: string; detail: string; chosen?: boolean }[] {
+export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[]; skipped?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }): { summary: string; detail: string; chosen?: boolean }[] {
   const flagged = job.flagged ?? [];
   const skipped = job.skipped ?? [];
-  const chosen = (job.left_out ?? []).filter((p) => !skipped.includes(p));
+  // a run read from its record alone names its left-out stacks by their reasons
+  const why = job.left_out_why ?? {};
+  const chosen = (job.left_out ?? Object.keys(why)).filter((p) => !skipped.includes(p));
   const s = (n: number) => (n === 1 ? "" : "s");
+  // each stack with why it was left out, when the run recorded it (an older job did not)
+  const named = (paths: readonly string[]) => paths.map((p) => (why[p] ? `${shortStack(p)} (${why[p]})` : shortStack(p))).join(", ");
   return [
     ...(flagged.length ? [{ summary: `${flagged.length} possible extra field${s(flagged.length)} counted as sample${s(flagged.length)}`, detail: flagged.join(", ") }] : []),
     // left out by choice: a plain note, never the warning an unreadable file gets (r10 extrusion L5/I6)
-    ...(chosen.length ? [{ summary: `${chosen.length} stack${s(chosen.length)} left out`, detail: chosen.map(shortStack).join(", "), chosen: true }] : []),
+    ...(chosen.length ? [{ summary: `${chosen.length} stack${s(chosen.length)} left out`, detail: named(chosen), chosen: true }] : []),
     // left out because it could not be read or measured: the warning, with its reason
-    ...(skipped.length ? [{ summary: `${skipped.length} stack${s(skipped.length)} left out (could not be read or measured)`, detail: skipped.map(shortStack).join(", ") }] : []),
+    ...(skipped.length ? [{ summary: `${skipped.length} stack${s(skipped.length)} left out (could not be read or measured)`, detail: named(skipped) }] : []),
   ];
+}
+
+/** What a run's record alone says of the stacks left out (a run no job of this app ran): why each was left out
+    (`left_out_why`) and those it could not measure (`skipped`), for `stackWarnings`. */
+export function leftOutOfRecord(config: Config): { left_out_why: Record<string, string>; skipped: string[] } {
+  const why = isObj(config?.left_out_why) ? config.left_out_why : {};
+  const skipped = Array.isArray(config?.skipped) ? config.skipped : [];
+  return {
+    left_out_why: Object.fromEntries(Object.entries(why).filter((e): e is [string, string] => typeof e[1] === "string")),
+    skipped: skipped.filter((p): p is string => typeof p === "string"),
+  };
 }
 
 /** Why λ fitted without a blank reads long: said on the run and in its Methods. */

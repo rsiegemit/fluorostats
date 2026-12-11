@@ -33,7 +33,8 @@ import click
 from pydantic import BaseModel
 
 from .. import parallel
-from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_skipped, record_windows_fitted
+from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_left_out_why, record_skipped
+from ..report import record_windows_fitted
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 
 Kind = Literal[
@@ -108,6 +109,9 @@ class Job(BaseModel):
     # the stacks left out because they could not be measured (by path, among
     # ``left_out``): the run's record then says it is incomplete
     skipped: list[str] = []
+    # why each stack of ``left_out`` was left out (by path): "left out by you", "could not
+    # be read: …"; its record says so once it has run. Empty for a job from before.
+    left_out_why: dict[str, str] = {}
     # a depth run's AUC windows fitted to its shallowest counted stack, this deep (µm):
     # its record says so once it has run, for its Methods
     windows_fitted_um: float | None = None
@@ -384,7 +388,7 @@ class JobManager:
         ``<job dir>/output``). With ``reuse``, an earlier job with the same kind, spec
         and output folder that is queued, running or finished with its output still on
         disk is given back instead. ``notes``: the ``flagged`` and ``left_out`` stacks an
-        experiment records. ``after``: the job it waits for (`Job.after`)."""
+        experiment records (and why each was left out). ``after``: the job it waits for (`Job.after`)."""
         key = job_key(kind, spec, output_dir)
         if reuse:
             with self._lock:
@@ -421,6 +425,7 @@ class JobManager:
                 flagged=(notes or {}).get("flagged", []),
                 left_out=(notes or {}).get("left_out", []),
                 skipped=(notes or {}).get("skipped", []),
+                left_out_why=(notes or {}).get("left_out_why", {}),
                 windows_fitted_um=(notes or {}).get("windows_fitted_um"),
                 sweep=(spec.get("manifest", {}) if kind in MANIFEST_KINDS else spec).get("sweep"),
                 after=after,
@@ -604,8 +609,9 @@ class JobManager:
             out = Path(job.output_dir)
             if status == "succeeded" and job.skipped:  # the record says what it left out
                 record_skipped(out, job.skipped)
-            if status == "succeeded":  # and the depth its windows were fitted to
+            if status == "succeeded":  # the depth its windows were fitted to, why stacks left
                 record_windows_fitted(out, job.windows_fitted_um)
+                record_left_out_why(out, job.left_out_why)
             self._save(
                 job.model_copy(
                     update={

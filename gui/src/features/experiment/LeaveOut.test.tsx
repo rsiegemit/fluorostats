@@ -2,6 +2,7 @@ import { act, fireEvent, render, renderHook, screen } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Draft } from "./model";
 import { LeftOutList, UndoBar, useLeaveOut } from "./LeaveOut";
+import { unusableWhy, useLeaveOutFiles } from "./useStackChecks";
 
 const draft = {
   conditions: [{ id: "c", name: "A", stacks: [{ id: "s1", path: "/d/A/a1.tif" }, { id: "s2", path: "/d/A/a2.tif" }], blanks: [] }],
@@ -19,6 +20,29 @@ describe("leaving stacks out", () => {
     act(() => result.current.restore());
     expect(dispatch).toHaveBeenLastCalledWith({ type: "load", draft });
     expect(result.current.undo).toBeNull();
+  });
+
+  it("passes on why a step left them out, one reason for all or one per stack", () => {
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useLeaveOut(draft, dispatch));
+    act(() => result.current.leaveOut(["s1", "s2"], "no live or dead dye in its channel names"));
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "removeStacks", stackIds: ["s1", "s2"], why: { s1: "no live or dead dye in its channel names", s2: "no live or dead dye in its channel names" } });
+    act(() => result.current.leaveOut(["s1"], { s1: "could not be read: empty file" }));
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "removeStacks", stackIds: ["s1"], why: { s1: "could not be read: empty file" } });
+  });
+
+  it("leaves out the stacks that cannot be used each with its own reason, and copies of others", () => {
+    const leaveOut = vi.fn();
+    const unreadable = new Map([
+      ["/d/A/a1.tif", "ValueError: not a TIFF file."],
+      ["/d/A/a2.tif", "a 2D image"],
+    ]);
+    const { result } = renderHook(() => useLeaveOutFiles(draft, leaveOut, unreadable, new Set(["/d/A/a2.tif"])));
+    act(() => result.current.leaveOutUnreadable(["s1", "s2"]));
+    expect(leaveOut).toHaveBeenLastCalledWith(["s1", "s2"], { s1: "could not be read: not a TIFF file", s2: "could not be measured: a 2D image" });
+    act(() => result.current.leaveOutPaths(["/d/A/a2.tif"]));
+    expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "the same stack as another in the run" });
+    expect(unusableWhy("empty", false)).toBe("could not be read: empty");
   });
 
   it("counts several, ignores unknown ids, and stops offering Undo after a while", () => {

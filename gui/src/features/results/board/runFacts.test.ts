@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { stripGroups } from "../summaryModel";
 import { catalogEntry } from "@/test/catalog";
-import { blankWarnings, conditionOrder, controlColor, controlOf, filesReadOf, parentRunOf, runSettingsFor, stackKey, stackNotes, stackPaths, stackWarnings, tableFolderOf } from "./runFacts";
+import { blankWarnings, conditionOrder, leftOutOfRecord, controlColor, controlOf, filesReadOf, parentRunOf, runSettingsFor, stackKey, stackNotes, stackPaths, stackWarnings, tableFolderOf } from "./runFacts";
 
 describe("what a run's record says it read", () => {
   it("leads a side run opened as a folder back to the run whose table it read (carry-over: empty top-bar title)", () => {
@@ -74,7 +74,18 @@ describe("what a run says about the stacks it counted and left out", () => {
       { summary: "1 stack left out", detail: "x/a", chosen: true },
       { summary: "1 stack left out (could not be read or measured)", detail: "x/b" },
     ]);
+    // a job that recorded why: each stack with its reason
+    const why = { "/x/a.tif": "no live or dead dye", "/x/b.tif": "could not be read: not a TIFF file", "/x/c.tif": "left out by you" };
+    expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif", "/x/c.tif"], skipped: ["/x/b.tif"], left_out_why: why })).toEqual([
+      { summary: "2 stacks left out", detail: "x/a (no live or dead dye), x/c (left out by you)", chosen: true },
+      { summary: "1 stack left out (could not be read or measured)", detail: "x/b (could not be read: not a TIFF file)" },
+    ]);
+    // a run opened from its record alone: the stacks are the record's reasons'
+    expect(stackWarnings({ left_out_why: { "/x/a.tif": "left out by you" } })).toEqual([{ summary: "1 stack left out", detail: "x/a (left out by you)", chosen: true }]);
     expect(stackWarnings({})).toEqual([]);
+    // a run no job ran: its record's reasons and the stacks it could not measure
+    expect(leftOutOfRecord({ left_out_why: { "/x/a.tif": "left out by you", "/x/n.tif": 3 }, skipped: ["/x/b.tif", 4] })).toEqual({ left_out_why: { "/x/a.tif": "left out by you" }, skipped: ["/x/b.tif"] });
+    expect(leftOutOfRecord(null)).toEqual({ left_out_why: {}, skipped: [] });
     expect(stackNotes({})).toEqual([]);
   });
 });

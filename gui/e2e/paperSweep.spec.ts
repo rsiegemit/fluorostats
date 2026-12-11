@@ -28,22 +28,32 @@ test.describe("a scored 2D run", () => {
   test("is repeated at other threshold methods from its footer, each repeat scored, the best named", async ({ page }) => {
     test.setTimeout(6 * JOB_TIMEOUT);
     await login(page, `/results?job=${run.id}`);
+    // the board settled before the dialog opens: the run's views remount the dialog (state and all) while its tables load
+    await expect(page.getByRole("region", { name: "Run" }).locator("header")).toHaveAttribute("data-status", "succeeded");
+    await expect(tab(page, "Summary")).toHaveAttribute("aria-selected", "true");
+    await expect(panel(page).getByRole("region").first()).toBeVisible();
     // on the board, not only in Record: the footer acts on the run on screen and names it
     await page.getByRole("region", { name: "Run" }).getByRole("button", { name: "Repeat at other values…" }).last().click();
     const dialog = page.getByRole("dialog", { name: `Repeat “${LABEL}” at other values` });
-    await dialog.getByRole("combobox", { name: "Setting" }).selectOption({ label: "Signal threshold" });
-    const choices = dialog.getByRole("group", { name: "Choices" });
-    await choices.getByLabel(/^Otsu/).check();
-    await choices.getByLabel(/^Triangle/).check();
-    await expect(dialog).toContainText(/This run uses Li .*; this starts 2 linked runs, at Otsu .* and Triangle/);
-    await expect(dialog.getByRole("switch", { name: "Score each repeat against the ground truth" })).toHaveAttribute("aria-checked", "true");
+    const setting = dialog.getByRole("combobox", { name: "Setting" });
+    // what the dialog asks the server (the score's truth, the folders beside) is in before anything is chosen
     await expect(dialog).toContainText("This run was scored against cells2d truth");
+    await expect(setting.locator("option", { hasText: "Folder (the same analysis on other folders)" })).toHaveCount(1);
+    const choose = async (methods: RegExp[], said: RegExp) => {
+      // chosen again until the dialog says it: a remount in between starts it afresh
+      await expect(async () => {
+        await setting.selectOption({ label: "Signal threshold" });
+        const choices = dialog.getByRole("group", { name: "Choices" });
+        for (const m of methods) await choices.getByLabel(m).check({ timeout: 2_000 });
+        await expect(dialog).toContainText(said, { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+    };
+    await choose([/^Otsu/, /^Triangle/], /This run uses Li .*; this starts 2 linked runs, at Otsu .* and Triangle/);
+    await expect(dialog.getByRole("switch", { name: "Score each repeat against the ground truth" })).toHaveAttribute("aria-checked", "true");
     // the folders beside the one it read are offered as a setting too
-    await dialog.getByRole("combobox", { name: "Setting" }).selectOption({ label: "Folder (the same analysis on other folders)" });
+    await setting.selectOption({ label: "Folder (the same analysis on other folders)" });
     await expect(dialog.getByRole("group", { name: "Folders beside the one this run read" }).getByLabel("cells2d truth")).toBeVisible();
-    await dialog.getByRole("combobox", { name: "Setting" }).selectOption({ label: "Signal threshold" });
-    await dialog.getByRole("group", { name: "Choices" }).getByLabel(/^Otsu/).check();
-    await dialog.getByRole("group", { name: "Choices" }).getByLabel(/^Triangle/).check();
+    await choose([/^Otsu/, /^Triangle/], /this starts 2 linked runs/);
     await dialog.getByRole("button", { name: "Start 2 runs" }).click();
     await expect(dialog).toBeHidden();
 
@@ -51,8 +61,9 @@ test.describe("a scored 2D run", () => {
     await expect(panel(page).getByRole("heading", { name: "3 values of “Signal threshold”" })).toBeVisible();
     const scores = panel(page).getByRole("region", { name: "Scored against the ground truth" });
     await expect(scores.getByText(/scores are still being computed/)).toBeHidden({ timeout: 4 * JOB_TIMEOUT });
-    await expect(scores.getByRole("listitem").filter({ hasText: /^F1 \(objects found\) Highest at / })).toBeVisible();
-    await expect(scores.getByRole("table").getByRole("row")).toHaveCount(4);
+    // the best is named once every value's score is read back (the next poll after the last one ends), not at once
+    await expect(scores.getByRole("listitem").filter({ hasText: /^F1 \(objects found\) Highest at / })).toBeVisible({ timeout: JOB_TIMEOUT });
+    await expect(scores.getByRole("table").getByRole("row")).toHaveCount(4, { timeout: JOB_TIMEOUT });
   });
 
   test("an experiment run at a threshold other than the default is repeated from the threshold it used", async ({ page }) => {

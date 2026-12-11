@@ -22,6 +22,8 @@ interface Props {
   folder: string | null;
   /** Why a folder run cannot be repeated on other folders (its experiment chose its stacks), said under the setting. */
   folderWhy?: string | null;
+  /** Why the run cannot be repeated at all (an input it read is gone), said instead of the form; null when it can. */
+  refused?: string | null;
   /** The ground truth the run was last scored against (its repeats can be scored the same way); null when it was not scored. */
   truth: string | null;
   onClose: () => void;
@@ -70,7 +72,7 @@ function useStart(onStart: Props["onStart"], onClose: () => void) {
 }
 
 /** Choose one setting (a number, a choice such as the threshold method, or a folder run's folder) and its values: one linked run per value, same everything else. */
-export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, truth, onClose, onStart }: Props) {
+export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, truth, onClose, onStart }: Props) {
   const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
   const [setting, setSetting] = useState(defaultSetting(params));
   const [text, setText] = useState("");
@@ -97,7 +99,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
   const footer = (
     <>
       <Button onClick={onClose}>Cancel</Button>
-      <Button variant="primary" loading={busy} disabled={!count || !!problem} onClick={() => void run(setting, values, !!truth && score)}>
+      <Button variant="primary" loading={busy} disabled={!count || !!problem || !!refused} onClick={() => void run(setting, values, !!truth && score)}>
         {count ? `Start ${count} run${count === 1 ? "" : "s"}` : "Start"}
       </Button>
     </>
@@ -106,8 +108,8 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
   const note = noteText(problem, of, currentName, values.map(named), unit);
   return (
     <Dialog title={`Repeat “${runName}” at other values`} subtitle="Each value runs the same analysis again, changing only this setting, so you can see whether the result depends on it." onClose={onClose} footer={footer}>
-      {params.length === 0 ? (
-        <Notice title="Nothing to vary">This analysis has no setting to repeat it at.</Notice>
+      {refused || params.length === 0 ? (
+        <NotRepeatable refused={refused} />
       ) : (
         <div className={s.form}>
           <SettingField params={params} setting={setting} onSetting={choose} />
@@ -128,6 +130,12 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
       )}
     </Dialog>
   );
+}
+
+/** Why the dialog offers nothing to start: the run cannot be repeated (`refused`), or has no setting to vary. */
+function NotRepeatable({ refused }: { refused: string | null }) {
+  if (refused) return <Notice title="This run cannot be repeated">{`${refused[0]!.toUpperCase()}${refused.slice(1)}.`}</Notice>;
+  return <Notice title="Nothing to vary">This analysis has no setting to repeat it at.</Notice>;
 }
 
 function SettingField({ params, setting, onSetting }: { params: Param[]; setting: string; onSetting: (name: string) => void }) {

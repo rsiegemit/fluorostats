@@ -92,7 +92,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
   const mapped = useMemo(() => [...check.mapped, ...stackProblems(check.mapped, unreadableProblems(draft, unreadable, unfitPaths, analysis?.title)), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, analysis?.title, liveDead.problems]);
   const out = useLeaveOut(draft, setup.dispatch);
-  const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut);
+  const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut, unreadable, unfitPaths);
 
   const plan = describeRun({
     analysis, sheetKind, draft: readableDraft(draft, unreadable), validation: check.validation, mapped, firstStack,
