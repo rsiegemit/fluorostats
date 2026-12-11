@@ -98,7 +98,9 @@ export function usePopoverDismissal(panel: RefObject<HTMLElement>, anchor: RefOb
     let typedAt = 0;
     const back = () => {
       onClose();
-      selfOrInside(anchor.current, "button")?.focus();
+      // back to the trigger, unless the close already put focus in the anchor (a stack tile, not its "Leave out" button)
+      const a = anchor.current;
+      if (!a?.contains(document.activeElement) || document.activeElement === a) selfOrInside(a, "button")?.focus();
     };
     const onKey = (e: KeyboardEvent) => {
       const p = panel.current;
