@@ -305,9 +305,9 @@ export function useCommands(): Command[] {
   const stackPath = useApp((st) => st.stackPath);
   const meta = useMeta(stackPath).data;
   const shape = useMemo(() => (meta ? { slices: meta.shape[1], channels: meta.shape[0] } : null), [meta]);
-  // the run a board's tools and measures open on: the one on screen, else the latest (as Results opens it), named in
-  // the address so no step on the way drops what was asked
-  const latest = defaultRun(sortJobs(jobs ?? []));
+  // the run a board's tools and measures open on: the one on screen, else the latest that finished (one still going
+  // or failed has no board), named in the address so no step on the way drops what was asked
+  const latest = defaultRun(sortJobs(jobs ?? []).filter((j) => j.status === "succeeded"));
   const onScreenJob = new URLSearchParams(onScreen ?? "").get("job");
   const target = onScreen ?? (latest ? `job=${encodeURIComponent(latest.id)}` : null);
   const targetJob = (jobs ?? []).find((j) => j.id === (onScreenJob ?? (onScreen ? null : latest?.id)));
