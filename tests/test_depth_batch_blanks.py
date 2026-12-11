@@ -69,7 +69,7 @@ def test_a_short_blank_is_held_past_its_end_and_disclosed(tmp_path):
     decay_stack(tmp_path / "s0.tif", n_z=16)
     decay_stack(tmp_path / "s1.tif", n_z=16)
     short = _manifest(tmp_path, [("A", tmp_path / "short.tif", tmp_path / "s0.tif")])
-    with pytest.warns(RuntimeWarning, match=r"s0.tif: its blank covers 0-5 µm of its 15 µm"):
+    with pytest.warns(RuntimeWarning, match=r"s0.tif: its blank covers 0–5 µm of its 15 µm"):
         out = depth_batch.run(short, output_override=str(tmp_path / "short_out"))
     record = json.loads((out / "run_config.json").read_text())
     assert record["blank_shorter_than_stacks"] == [

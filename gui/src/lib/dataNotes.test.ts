@@ -14,6 +14,19 @@ const config = {
   ],
 };
 
+describe("borders cropped before measuring", () => {
+  it("says the crop in the header and in Methods, with the largest share cropped", () => {
+    const cropped = {
+      notes: [
+        { code: "cropped", text: "a.tif: cropped 12 % of the image as a uniform border (kept rows 0–90, columns 4–100 of 100 × 104); turn off cropping if that was the sample." },
+        { code: "cropped", text: "b.tif: cropped 40 % of the image as a uniform border (kept rows 10–70, columns 0–100 of 100 × 100); turn off cropping if that was the sample." },
+      ],
+    };
+    expect(dataNoteWarnings(cropped)[0]!.summary).toBe("2 files cropped of a uniform border (up to 40 % of an image)");
+    expect(dataNoteSentences(cropped)).toEqual(["Uniform borders were cropped from 2 files before measuring (up to 40 % of an image)."]);
+  });
+});
+
 describe("time points counted as samples, or time as the condition", () => {
   it("says the repeated measures in the header and in Methods", () => {
     const each = { notes: [{ code: "time_points_as_samples", text: "A/s1.tif: its 5 time points are 5 samples of one condition: pseudo-replication." }] };

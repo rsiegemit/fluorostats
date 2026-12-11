@@ -6,7 +6,7 @@ import { fmtNumber } from "@/lib/format";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
 import { ScatterChart } from "@/features/results/ScatterChart";
-import { aucRows, besideReadout, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
+import { aucRows, besideReadout, diffuseCaution, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
 import { StatList } from "./StatList";
 import { StructureTable } from "./StructureTable";
 import { isProfile, type PreviewResult } from "./usePreview";
@@ -46,9 +46,11 @@ function DomainsResults({ out, meta }: { out: PreviewOut; meta: StackMeta | unde
 
 function Quant3DResults({ out }: { out: PreviewOut }) {
   const v = quant3dView(out.summary);
+  const caution = diffuseCaution(out.summary);
   return (
     <>
       <StatList rows={besideReadout("quant3d", v.rows)} label="Network and coverage" />
+      {caution && <p className={s.note}>{caution}</p>}
       {v.skeleton.length > 0 && (
         <div className={s.block}>
           <h4 className={s.subhead}>Network branches</h4>
@@ -76,14 +78,16 @@ function Quant2DResults({ out }: { out: PreviewOut }) {
   );
 }
 
-function ViabilityResults({ out }: { out: PreviewOut }) {
+function ViabilityResults({ out, meta }: { out: PreviewOut; meta: StackMeta | undefined }) {
   const { live_channel_name: live, dead_channel_name: dead } = out.summary;
+  // a single plane has no projection to speak of
+  const stack = (meta?.shape[1] ?? 2) > 1;
   return (
     <>
       <StatList rows={besideReadout("viability", measuredRows(out.summary, "viability"))} label="Live and dead" />
       {typeof live === "string" && typeof dead === "string" && (
         <p className={s.note}>
-          Live channel {live}, dead channel {dead}. Coverage is measured on the maximum projection, as the run does.
+          Live channel {live}, dead channel {dead}.{stack && " Coverage is measured on the maximum projection, as the run does."}
         </p>
       )}
     </>

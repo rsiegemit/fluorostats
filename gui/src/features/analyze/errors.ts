@@ -67,10 +67,26 @@ function liveDeadText(message: string): string | null {
     : `This stack has ${short[2]} channels (${names.join(", ")}), so it has no channel ${Number(short[1]) + 1}: choose its live and dead channels again.`;
 }
 
+/** A volume holding NaN or infinite values (`domains`): no setting fixes that. */
+const NOT_NUMBERS = /contains NaN or inf/;
+/** A depth profile whose first slices hold nothing to normalise to (`depth.normalize_to_surface`). */
+const NO_SURFACE_SIGNAL = /^near-surface reference is \S+ \(non-positive or NaN\); cannot normalise/;
+
+const fileName = (path: string | undefined) => path?.split(/[\\/]/).pop() ?? "";
+
+/** The server's messages that are about the data, not the settings, in words; null for any other. */
+function dataProblem(message: string, paths: readonly string[]): string | null {
+  if (NOT_NUMBERS.test(message)) return "The stack holds values that are not numbers (NaN or infinite), so structures cannot be found in it.";
+  if (NO_SURFACE_SIGNAL.test(message.trim())) return `The first slices of ${fileName(paths[0]) || "the stack"} hold no signal${paths[1] ? " after the blank is subtracted" : ""}, so the profile cannot be normalised.`;
+  return null;
+}
+
 /** What to do about a refused preview: a z-stack under 2D coverage needs another analysis; a refused setting
     names the blank stack only when the preview has one (`paths`: the stack, then its blank). */
 function fixFor(err: ApiError, paths: readonly string[]): string {
   if (Z_STACK_FOR_2D.test(err.message)) return "Choose 3D network and coverage for a z-stack, or open a single-slice image, such as a projection saved as a 2D file.";
+  if (NOT_NUMBERS.test(err.message)) return "No setting changes this: export the stack again without masked or empty values, or open another stack.";
+  if (NO_SURFACE_SIGNAL.test(err.message.trim())) return `Choose ${paths[1] ? "another blank, or none" : "a blank only if it is dimmer than the sample"}, or set the sample surface to be detected automatically.`;
   if (err.status === 422 && paths.filter(Boolean).length < 2) return "Change the settings, then update the preview.";
   return FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more.";
 }
@@ -79,6 +95,8 @@ function fixFor(err: ApiError, paths: readonly string[]): string {
 export function previewErrorText(err: unknown, params: readonly Param[] = [], paths: readonly string[] = []): { message: string; fix: string } {
   if (err instanceof ApiError) {
     const gone = err.status === 404 ? GONE.exec(err.message.trim())?.[1] : undefined;
+    const plain = dataProblem(err.message, paths);
+    if (plain) return { message: plain, fix: fixFor(err, paths) };
     const said = gone ? missingText(gone) : withNames(windowProblem(err.message) ?? liveDeadText(err.message) ?? plainSettingNames(err.message, params), paths);
     return { message: sentence(said, paths), fix: fixFor(err, paths) };
   }

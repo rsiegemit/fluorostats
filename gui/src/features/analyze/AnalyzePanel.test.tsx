@@ -126,7 +126,7 @@ describe("AnalyzePanel", () => {
     useApp.setState({ stackPath: STACK });
     renderPanel();
     await waitFor(() => expect(useApp.getState().overlay).not.toBeNull(), { timeout: 2000 });
-    fireEvent.change(screen.getByRole("combobox", { name: "Change analysis" }), { target: { value: "viability" } });
+    fireEvent.change(screen.getByRole("combobox", { name: /^Change analysis/ }), { target: { value: "viability" } });
     expect(screen.getByText("No live preview for this analysis yet.")).toBeInTheDocument();
     expect(useApp.getState().overlay).toBeNull();
   });
@@ -141,10 +141,25 @@ describe("AnalyzePanel", () => {
     expect(within(alert).getByText(/then update the preview/)).toBeInTheDocument();
   });
 
+  it("picks the default analysis once: opening another stack never swaps it", async () => {
+    const OTHER = "/data/ALMA/dextran 2.oib";
+    const channels = (names: string[]) => names.map((name, index) => ({ index, name, display_min: 0, display_max: 1 }));
+    api.meta.mockImplementation(async (p: string) => ({ ...META, path: p, shape: [2, 24, 96, 96], channels: channels(p === STACK ? ["Alexa Fluor 488", "PI"] : ["DAPI", "Alexa Fluor 647"]) }));
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    const picker = await screen.findByRole("combobox", { name: /^Change analysis/ });
+    expect(picker).toHaveValue("viability");
+    useApp.setState({ stackPath: OTHER });
+    await waitFor(() => expect(api.meta).toHaveBeenCalledWith(OTHER));
+    expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("viability");
+    // the default is not a choice: the next Explore still opens by the data
+    expect(window.localStorage.getItem("fluorostats.lastAnalysis")).toBeNull();
+  });
+
   it("hands the settings and blank to Experiment", async () => {
     useApp.setState({ stackPath: STACK });
     renderPanel();
-    await screen.findByRole("combobox", { name: "Change analysis" });
+    await screen.findByRole("combobox", { name: /^Change analysis/ });
     await waitFor(() => expect(api.files).toHaveBeenCalled());
     await screen.findByRole("option", { name: "control.oib" });
     fireEvent.click(screen.getByRole("button", { name: "Set up the experiment" }));

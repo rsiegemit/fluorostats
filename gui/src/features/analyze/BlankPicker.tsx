@@ -7,11 +7,19 @@ import s from "./AnalyzePanel.module.css";
 
 const NONE = "__none__";
 
-/** The blank (no-dye) stack from the open stack's folder; "None" analyses without one. */
-export function BlankPicker({ stackPath, value, onChange }: { stackPath: string; value: string | null; onChange: (path: string | null) => void }) {
+/** What a blank is, in the words of the analysis: a no-dye stack for a dye's penetration (`dye`), else a no-signal
+    (background) image. */
+export function blankHelp(chosen: boolean, dye: boolean): string {
+  const what = dye ? "The no-dye stack" : "The no-signal (background) image";
+  const signal = dye ? "dye" : "signal";
+  return chosen ? `${what}: its mean intensity is subtracted as background before measuring.` : `${what}. Without one, background light and detector offset count as ${signal}.`;
+}
+
+/** The blank from the open stack's folder; "None" analyses without one. `dye`: the analysis measures a dye. */
+export function BlankPicker({ stackPath, value, onChange, dye = false }: { stackPath: string; value: string | null; onChange: (path: string | null) => void; dye?: boolean }) {
   const files = useFiles(dirname(stackPath));
   const candidates = files.data ? blankCandidates(files.data.entries, stackPath) : [];
-  const help = value ? "The no-dye stack: its mean intensity is subtracted as background before measuring." : "The no-dye stack. Without one, background light and detector offset count as dye.";
+  const help = blankHelp(!!value, dye);
   return (
     <Field label="Blank" help={files.isError ? `${FOLDER_UNLISTED}, so no blank can be chosen. Check that it is still there.` : help} htmlFor="analyze-blank">
       {files.isPending ? (

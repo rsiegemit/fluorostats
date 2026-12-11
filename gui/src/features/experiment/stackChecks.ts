@@ -36,6 +36,8 @@ export interface BlankNote {
   swap?: { blanks: Record<string, string[]>; names: string[] } | null;
   /** The note of blanks ending above their stacks. */
   short?: boolean;
+  /** What `items` lists, as the control that opens them says it ("Each blank and condition"). */
+  more?: string;
 }
 
 /** The depth (µm) of the last slice, as the run measures it. */
@@ -50,12 +52,12 @@ function usual(xs: readonly string[]): string {
   return [...counts].sort((a, b) => b[1] - a[1])[0]![0];
 }
 
-/** "its 2 primaries (100 slices) and its 3 extra fields (30 slices)": the stacks by role, each with what `what` says of them. */
+/** "its 2 stacks (100 slices) and its 3 extra fields (30 slices)": the stacks by role, each with what `what` says of them. */
 function byRole(stacks: ConditionStacks["stacks"], what: (s: Imaged) => string): string {
   const parts = ([ROLE.primary, ROLE.aux] as const).flatMap((role) => {
     const of = stacks.filter((s) => s.role === role);
     if (!of.length) return [];
-    const noun = role === ROLE.primary ? (of.length === 1 ? "primary" : "primaries") : of.length === 1 ? "extra field" : "extra fields";
+    const noun = role === ROLE.primary ? (of.length === 1 ? "stack" : "stacks") : of.length === 1 ? "extra field" : "extra fields";
     return [`its ${of.length === 1 ? "" : `${of.length} `}${noun} (${usual(of.map(what))})`];
   });
   return parts.join(" and ");
@@ -72,6 +74,18 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** The distinct blanks and stacks the hits name (a blank shared by conditions counts once). */
 const blanksOf = (hits: readonly Hit[]) => new Set(hits.map((h) => h.blank.path ?? h.blank.name)).size;
 const stacksOf = (hits: readonly Hit[]) => new Set(hits.flatMap((h) => h.stacks.map((s) => `${h.condition}\n${s.name}`))).size;
+const conditionsOf = (hits: readonly Hit[]) => new Set(hits.map((h) => h.condition)).size;
+/** Whether the hits' blanks are shared by several conditions (one blank named once per condition). */
+const shared = (hits: readonly Hit[]) => hits.length > blanksOf(hits) && conditionsOf(hits) > 1;
+
+/** "6 blanks, shared by 3 conditions, end" / "2 blanks end" (`verb`: singular, plural): blanks counted apart from the
+    conditions sharing them, so a shared blank is never counted once per condition. */
+function blanksSubject(hits: readonly Hit[], verb: [string, string]): string {
+  const n = blanksOf(hits);
+  return `${plural(n, "blank", "blanks")}${shared(hits) ? `, shared by ${conditionsOf(hits)} conditions,` : ""} ${n === 1 ? verb[0] : verb[1]}`;
+}
+/** "of their condition", unless the blanks are shared (then each stack's condition goes without saying). */
+const ofCondition = (hits: readonly Hit[]) => (shared(hits) ? "" : " of their condition");
 
 /** Blanks whose last slice is above some of their condition's stacks' (the run holds the last level below it): one note. */
 function shortNote(conditions: readonly ConditionStacks[]): BlankNote[] {
@@ -89,8 +103,9 @@ function shortNote(conditions: readonly ConditionStacks[]): BlankNote[] {
   if (hits.length === 1) return [{ text: `${line(hits[0]!)} ${below}`, items: [], tone, short: true }];
   const short = `by up to ${fmtNumber(gap, 1)} µm (${plural(steps, "slice", "slices")})`;
   return [{
-    text: `${plural(blanksOf(hits), "blank ends", "blanks end")} above ${plural(stacksOf(hits), "stack", "stacks")} of their condition, ${short}. Below a blank's last slice, that slice's level will be subtracted; blanks imaged as deep as their stacks measure the background there.`,
+    text: `${blanksSubject(hits, ["ends", "end"])} above ${plural(stacksOf(hits), "stack", "stacks")}${ofCondition(hits)}, ${short}. Below a blank's last slice, that slice's level will be subtracted; blanks imaged as deep as their stacks measure the background there.`,
     items: hits.map(line),
+    more: "Each blank and condition",
     tone,
     short: true,
   }];
@@ -106,8 +121,9 @@ function sizeNote(conditions: readonly ConditionStacks[]): BlankNote[] {
   const line = (h: Hit) => `The blank ${h.blank.name} of ${h.condition} is ${size(h.blank.yx)} pixels, unlike ${byRole(h.stacks, (s) => `${size(s.yx)} pixels`)}.`;
   if (hits.length === 1) return [{ text: `${line(hits[0]!)} Only its level in each slice is subtracted, so the run uses it and says so.`, items: [], tone: "warn" }];
   return [{
-    text: `${plural(blanksOf(hits), "blank was", "blanks were")} imaged at another size than ${plural(stacksOf(hits), "stack", "stacks")} of their condition. Only a blank's level in each slice is subtracted, so the run uses them and says so.`,
+    text: `${blanksSubject(hits, ["was", "were"])} imaged at another size than ${plural(stacksOf(hits), "stack", "stacks")}${ofCondition(hits)}. Only a blank's level in each slice is subtracted, so the run uses them and says so.`,
     items: hits.map(line),
+    more: "Each blank and condition",
     tone: "warn",
   }];
 }

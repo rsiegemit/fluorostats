@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PreviewEstimate } from "@/api/types";
-import { memoryText } from "./budgetText";
+import { costLine, memoryText } from "./budgetText";
 
 const MB = 2 ** 20;
 const SMALL: PreviewEstimate = { peak_bytes: 318 * MB, analysis_bytes: 3 * MB, limit_bytes: 8192 * MB, seconds: 0.1, fits: true, downsample_xy: 1, region: null, region_seconds: null };
@@ -8,6 +8,12 @@ const SMALL: PreviewEstimate = { peak_bytes: 318 * MB, analysis_bytes: 3 * MB, l
 describe("the memory a preview needs, in words", () => {
   it("says what a small stack adds, not the program's own memory", () => {
     expect(memoryText(SMALL)).toMatch(/^about 3(\.\d)? MB of memory$/);
+  });
+
+  it("gives the run line a short memory per stack, whole from 10 units up", () => {
+    expect(costLine({ ...SMALL, analysis_bytes: 471.9e6 })).toBe("472 MB each");
+    expect(costLine({ ...SMALL, analysis_bytes: 3.4e6 })).toBe("3.4 MB each");
+    expect(costLine({ ...SMALL, peak_bytes: 34e9, fits: false })).toBe("34 GB each, too much here");
   });
 
   it("says the whole peak against the limit when it does not fit", () => {
