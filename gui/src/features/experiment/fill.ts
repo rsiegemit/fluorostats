@@ -6,7 +6,7 @@
 
 import { type Entry, type Listing, ROLE } from "@/api/types";
 import { basename, fileStem, listed } from "@/lib/format";
-import { isBlankName, isLabelName, isLoneControl, looksLikeBlank, mayBeBlankName, naturalCompare } from "@/features/library/libraryModel";
+import { isBlankName, isLabelName, isLoneControl, leftOutCopies, looksLikeBlank, mayBeBlankName, naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries, seriesNumbers } from "@/features/commands/commandModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
@@ -17,7 +17,7 @@ import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, imaging
 /** Entries that can be a sample in a batch analysis: z-stacks. One named like a label image or mask is never left out
     without a word: beside the image it labels it joins that image's condition afterwards (so it never splits the folder
     into conditions or becomes a blank), and Run asks whether to measure it (`markLabels`). */
-const isVolume = (e: Entry) => e.kind === "volume" && !e.label_of;
+const isVolume = (e: Entry) => e.kind === "volume" && !e.label_of && !e.derived;
 
 /**
  * Why each stem looks like an extra field rather than a sample, keyed by stem: a short
@@ -349,7 +349,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   if (levels && level !== null && level < levels.length) {
     const marked = markLabels(levelConditions(leaves, level, sharedBlanks, blanksOf), [root, ...subs]);
     const notes = [levelNote(levels, level, guessed !== null), ...labelNotes(marked)];
-    return { draft: withControl(marked.conditions, root.path), notes, nested: `level-${level}`, levels, ...(truncated ? { truncated } : {}) };
+    return { draft: withCopiesLeftOut(withControl(marked.conditions, root.path), [root, ...subs]), notes, nested: `level-${level}`, levels, ...(truncated ? { truncated } : {}) };
   }
   const read = mode === "group" ? "group" : "split";
 
@@ -391,7 +391,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   }
   const marked = markLabels(conditions, [root, ...subs]);
   notes.push(...labelNotes(marked));
-  const draft = withAsideFiles(withControl(marked.conditions, root.path), unplaced);
+  const draft = withCopiesLeftOut(withAsideFiles(withControl(marked.conditions, root.path), unplaced), [root, ...subs]);
   if (unplaced.length) notes.push(asideNote(unplaced, usesBlanks));
   return { draft, notes, ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
 }
@@ -404,6 +404,19 @@ const ASIDE_WHY = "named like a blank, and in no condition";
 function withAsideFiles(draft: Draft, paths: readonly string[]): Draft {
   if (!paths.length || !draft.conditions.length) return draft;
   return { ...draft, leftOut: [...paths], leftOutStacks: paths.map((p) => ({ stack: makeStack(p), from: null })), leftOutWhy: Object.fromEntries(paths.map((p) => [p, ASIDE_WHY])) };
+}
+
+/** `draft` with the stacks the server names as copies of a stack beside them (`leftOutCopies`) listed as left out, each
+    with why: the stack it copies is measured instead, never both. A preview picture beside a raw stack is no stack: not listed. */
+function withCopiesLeftOut(draft: Draft, listings: readonly Listing[]): Draft {
+  const copies = listings.flatMap((l) => leftOutCopies(l.entries).filter((c) => l.entries.some((x) => x.path === c.path && x.kind === "volume")));
+  if (!copies.length || !draft.conditions.length) return draft;
+  return {
+    ...draft,
+    leftOut: [...(draft.leftOut ?? []), ...copies.map((c) => c.path)],
+    leftOutStacks: [...(draft.leftOutStacks ?? []), ...copies.map((c) => ({ stack: makeStack(c.path), from: null }))],
+    leftOutWhy: { ...draft.leftOutWhy, ...Object.fromEntries(copies.map((c) => [c.path, c.why])) },
+  };
 }
 
 /** The question the fill leaves about files named like blanks that belong to no condition. */

@@ -84,7 +84,7 @@ export interface AnalysisUi {
   overlay?: (body: Settings, params: readonly Param[]) => string;
   /** The manifest's stacks take a role, so extra fields can be kept out of the means. */
   extras: boolean;
-  /** The analysis as a lower-case noun in a run's name ("bright regions"); absent: its catalog title, lower-cased. */
+  /** The analysis as a run's name says it, in the catalog's case ("Bright regions", "Live/Dead viability"); absent: its catalog title. */
   noun?: string;
   /** The Methods sentences, from a run record (lib/methods.ts). */
   methods: SentenceFn;
@@ -130,7 +130,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     readout: ["n_domains", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
     overlay: domainsOverlay,
     extras: true,
-    noun: "bright regions",
+    noun: "Bright regions",
     methods: domainsSentences,
   },
   depth: {
@@ -141,7 +141,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     },
     readout: ["lambda_um", "auc_normalized"],
     extras: true,
-    noun: "dye penetration",
+    noun: "Dye penetration",
     methods: depthSentences,
   },
   viability: {
@@ -154,7 +154,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     overlay: () => "Live and dead cells (maximum projection)",
     // a stack on other stains is kept out of the statistics as an extra field (still measured and listed)
     extras: true,
-    noun: "live/dead",
+    noun: "Live/Dead viability",
     methods: viabilitySentences,
   },
   quant3d: {
