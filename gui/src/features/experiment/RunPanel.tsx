@@ -23,6 +23,7 @@ import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestion
 import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
+import { shallowWhy, type ShallowStacks } from "./useDepthWindows";
 import { BlankNoteList } from "./BlankNoteList";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
 import s from "./RunPanel.module.css";
@@ -258,7 +259,14 @@ function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }
       {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
       {lines.map((line) => (
-        <ChannelNote key={line} line={line} stacks={notedStacks(ex.oddChannels ?? [], line)} onLeaveOut={(ids) => ex.out.leaveOut(ids, NO_DYE_WHY)} />
+        <ChannelNote
+          key={line}
+          line={line}
+          stacks={notedStacks(ex.oddChannels ?? [], line)}
+          shallow={ex.shallow.find((sh) => sh.text === line)}
+          onLeaveOut={(ids) => ex.out.leaveOut(ids, NO_DYE_WHY)}
+          onLeaveShallow={(sh) => ex.out.leaveOut(sh.ids, shallowWhy(sh.window))}
+        />
       ))}
     </>
   );
@@ -304,10 +312,18 @@ export function notedStacks(odd: readonly OddChannels[], line: string): OddChann
 }
 
 /** One channel sentence; the stacks it names can be left out right here (Undo and Put back stay on the sheet). */
-function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddChannels[]; onLeaveOut: (ids: string[]) => void }) {
+function ChannelNote({ line, stacks, shallow, onLeaveOut, onLeaveShallow }: { line: string; stacks: OddChannels[]; shallow?: ShallowStacks; onLeaveOut: (ids: string[]) => void; onLeaveShallow: (s: ShallowStacks) => void }) {
   return (
     <Notice>
       {line}
+      {shallow && (
+        <>
+          {" "}
+          <Button variant="quiet" size="sm" onClick={() => onLeaveShallow(shallow)}>
+            {shallow.ids.length === 1 ? `Leave out the stack shallower than the ${shallow.window} µm window` : `Leave out the ${shallow.ids.length} stacks shallower than the ${shallow.window} µm window`}
+          </Button>
+        </>
+      )}
       {stacks.length > 0 && (
         <>
           {" "}

@@ -34,6 +34,7 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
     kind: "domains",
     runCount: 6,
     warning: null,
+    shallow: [],
     submitError: [],
     submitting: false,
     runLabel: "Run",
@@ -131,6 +132,16 @@ describe("RunPanel", () => {
     const ex = { ...experiment(vi.fn(() => Promise.resolve())), channelNotes: ["Day 5 (1) has DAPI and Alexa Fluor 647, not Alexa Fluor 488 and PI like the other stacks: its live and dead channels would be wrong."] } as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByText(/Day 5 \(1\) has DAPI and Alexa Fluor 647/)).toBeInTheDocument();
+  });
+
+  it("leaves out the stacks a window reaches past in one click, saying why for the run's record", async () => {
+    const leaveOut = vi.fn();
+    const text = "The 0–200 µm window reaches past 2 stacks (a, b): their area covers only their own depth, so it is not comparable with deeper stacks.";
+    const base = experiment(vi.fn(() => Promise.resolve()));
+    const ex = { ...base, channelNotes: [text], shallow: [{ window: "0–200", ids: ["a", "b"], text }], out: { ...base.out, leaveOut } } as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Leave out the 2 stacks shallower than the 0–200 µm window" }));
+    expect(leaveOut).toHaveBeenCalledWith(["a", "b"], "shallower than the 0–200 µm window");
   });
 
   it("asks before measuring depth from the first slice of stacks that seem to start above the sample", async () => {
