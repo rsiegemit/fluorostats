@@ -317,6 +317,16 @@ def test_viability_preview_runs_the_driver_per_stack_function(env):
     assert "live_frac_3d" in out["summary"] and "overestimate_mip" in out["summary"]
 
 
+def test_the_board_hides_the_same_3d_readouts_on_single_planes_as_the_preview():
+    import re
+    from pathlib import Path
+
+    ts = (Path(__file__).parents[1] / "gui" / "src" / "lib" / "metrics.ts").read_text()
+    block = re.search(r"DEPTH_ONLY: ReadonlySet<string> = new Set\(\[(.*?)\]\)", ts, re.S)
+    assert block is not None
+    assert set(re.findall(r'"(\w+)"', block.group(1))) == VIABILITY_3D
+
+
 def test_a_single_plane_previews_live_dead_without_3d_readouts_or_noise_counts(env, tmp_path):
     import tifffile
 
