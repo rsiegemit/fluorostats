@@ -10,13 +10,13 @@ from __future__ import annotations
 from itertools import combinations
 from pathlib import Path
 
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from . import stats
-from .natural_order import natural_sorted
+from . import measures, stats
+from .colors import board_colors, board_round
+from .natural_order import run_order
 from .pubfig import PALETTE, save_figure, tight_layout
 
 
@@ -58,10 +58,20 @@ def _jittered_points(ax, x, data) -> None:
         )
 
 
-def _bars_with_points(ax, x, data, means, sems, colors) -> None:
+# Past the board's colours a condition's colour repeats; its box or bar then takes a hatch
+# per round, so two conditions never look alike (the board changes the mark's shape).
+_HATCHES = ("//", "..", "xx", "\\\\", "++", "--", "oo")
+
+
+def _hatch(rounds: int) -> str | None:
+    """The hatch of a condition whose colour came round ``rounds`` times before (None: first)."""
+    return None if rounds == 0 else _HATCHES[(rounds - 1) % len(_HATCHES)]
+
+
+def _bars_with_points(ax, x, data, means, sems, colors, hatches=None) -> None:
     """Mean ± SEM bars with every replicate value on top: the one bar style of
     `bar_mean_sem` and `summary_panel`."""
-    ax.bar(
+    bars = ax.bar(
         x,
         means,
         yerr=sems,
@@ -72,33 +82,32 @@ def _bars_with_points(ax, x, data, means, sems, colors) -> None:
         capsize=4,
         error_kw={"linewidth": 1.2},
     )
+    for bar, hatch in zip(bars, hatches or []):
+        bar.set_hatch(hatch)
     _jittered_points(ax, x, data)
 
 
-def _condition_colors(n: int) -> list:
-    """``n`` distinct colours: the active theme's colour cycle while it has ``n``, else
-    ``n`` evenly spaced hues (the cycle would repeat colours)."""
-    cycle = plt.rcParams["axes.prop_cycle"].by_key().get("color", [])
-    if n <= len(cycle):
-        return cycle[:n]
-    return list(matplotlib.colormaps["hsv"](np.linspace(0, 1, n, endpoint=False)))
+def _colors_for(conditions: list, palette: dict | None, control: str | None = None) -> list:
+    """Each condition's colour: its ``palette`` entry, else the board's for its place in
+    ``conditions`` (`colors.board_colors`: the ``control`` grey, the others in turn)."""
+    return list(board_colors(conditions, control, palette).values())
 
 
-def _colors_for(conditions: list, palette: dict | None) -> list:
-    """Each condition's colour: its ``palette`` entry, else the theme's in turn."""
-    default = _condition_colors(len(conditions))
-    return [(palette or {}).get(c, d) for c, d in zip(conditions, default)]
+def _hatches_for(conditions: list, control: str | None = None) -> list:
+    """Each condition's hatch: none until the board's colours repeat (`_hatch`)."""
+    return [_hatch(r) for r in board_round(conditions, control).values()]
 
 
-# The metrics that are fractions in [0, 1], drawn as 0-100 by `as_percent`.
-FRACTIONS = ("volume_fraction", "area_fraction", "largest_component_fraction")
+def _order(df: pd.DataFrame, col: str, order: list | None, control: str | None) -> list:
+    """The groups drawn, left to right: ``order``, else the run's order (`run_order`)."""
+    return list(order) if order is not None else run_order(df[col].dropna().unique(), control)
 
 
 def as_percent(df: pd.DataFrame, metrics: list[str]) -> tuple[pd.DataFrame, dict[str, str]]:
-    """``df`` with each fraction among ``metrics`` (`FRACTIONS`) as a percentage, and
-    those metrics' axis labels, which say "(%)"."""
-    shown = [m for m in metrics if m in FRACTIONS and m in df.columns]
-    return df.assign(**{m: df[m] * 100 for m in shown}), {m: f"{_label_for(m)} (%)" for m in shown}
+    """``df`` with each share among ``metrics`` (a measure the board shows in %,
+    `measures.is_share`) as a percentage, and those metrics' axis labels, which say "%"."""
+    shown = [m for m in metrics if measures.is_share(m) and m in df.columns]
+    return df.assign(**{m: df[m] * 100 for m in shown}), {m: measures.axis_title(m) for m in shown}
 
 
 # ---------------------------------------------------------------------------
@@ -118,34 +127,38 @@ def boxplot_by_condition(
     title: str | None = None,
     figsize: tuple[float, float] | None = None,
     angled: bool = False,
+    control: str | None = None,
 ) -> plt.Figure:
     """Boxplot of *metric* grouped by ``group_col``, with individual data points.
 
-    ``order`` lists the groups drawn, left to right (default: every group in reading
-    order, `natural_order.natural_sorted`: 2 before 10, 10 nM before 1 µM);
-    ``palette`` maps groups to their colours (any other group: the theme's colour cycle).
-    ``angled`` leans the group names, so long ones do not run into each other.
-    Saved to ``out_path`` when given; returns the figure.
+    ``order`` lists the groups drawn, left to right (default: every group in the run's
+    order, `natural_order.run_order`: 2 before 10, 10 nM before 1 µM, a base gel before
+    its doses); ``palette`` maps groups to their colours (any other group: the board's,
+    `colors.board_colors`, the ``control`` in grey). ``angled`` leans the group names, so
+    long ones do not run into each other. Titled with the measure's name, as the board
+    names it (`measures`). Saved to ``out_path`` when given; returns the figure.
     """
-    conditions = list(order) if order is not None else natural_sorted(df[group_col].unique())
+    conditions = _order(df, group_col, order, control)
     data = [df.loc[df[group_col] == c, metric].dropna().values for c in conditions]
 
     fig, ax = plt.subplots(figsize=figsize or (max(4, len(conditions) * 1.5), 5))
 
-    bp = ax.boxplot(data, patch_artist=True, widths=0.5, showfliers=False)
+    median = {"color": PALETTE["ink"], "linewidth": 1.5}
+    bp = ax.boxplot(data, patch_artist=True, widths=0.5, showfliers=False, medianprops=median)
     ax.set_xticks(range(1, len(conditions) + 1))
     # set_xticklabels avoids the deprecated boxplot(labels=) kwarg
     ax.set_xticklabels(conditions, rotation=30 if angled else 0, ha="right" if angled else "center")
 
-    colors = _colors_for(conditions, palette)
-    for patch, color in zip(bp["boxes"], colors):
+    colors = _colors_for(conditions, palette, control)
+    for patch, color, hatch in zip(bp["boxes"], colors, _hatches_for(conditions, control)):
         patch.set_facecolor(color)
         patch.set_alpha(0.6)
+        patch.set_hatch(hatch)
 
     _jittered_points(ax, range(1, len(conditions) + 1), data)
 
     ax.set_ylabel(ylabel or _label_for(metric))
-    ax.set_title(title or f"{_label_for(metric)} by Condition")
+    ax.set_title(title or measures.label(metric))
 
     tight_layout(fig)
     if out_path is not None:
@@ -163,6 +176,7 @@ def bar_mean_sem(
     *,
     order: list | None = None,
     palette: dict | None = None,
+    control: str | None = None,
 ) -> None:
     """Bar chart with mean +/- SEM and individual replicate points.
 
@@ -170,18 +184,18 @@ def bar_mean_sem(
     P-value brackets are off by default; set show_pvalues=True to draw them.
     Their stars use Benjamini-Hochberg q-values: from ``pvalues`` (the table
     `compute_pvalues` returns, so the figure matches it) when given, else
-    corrected across the pairs drawn in this panel. ``order`` and ``palette`` as in
-    `boxplot_by_condition`.
+    corrected across the pairs drawn in this panel. ``order``, ``palette`` and ``control``
+    as in `boxplot_by_condition`.
     """
-    conditions = list(order) if order is not None else natural_sorted(df["condition"].unique())
+    conditions = _order(df, "condition", order, control)
     data, means, sems = _group_stats(df, metric, conditions)
 
     x = np.arange(len(conditions))
-    colors = _colors_for(conditions, palette)
+    colors = _colors_for(conditions, palette, control)
 
     fig, ax = plt.subplots(figsize=(max(4, len(conditions) * 1.8), 5))
 
-    _bars_with_points(ax, x, data, means, sems, colors)
+    _bars_with_points(ax, x, data, means, sems, colors, _hatches_for(conditions, control))
 
     # P-value annotations
     if show_pvalues and len(conditions) > 1:
@@ -190,7 +204,7 @@ def bar_mean_sem(
     ax.set_xticks(x)
     ax.set_xticklabels(conditions, rotation=20 if len(conditions) > 3 else 0)
     ax.set_ylabel(ylabel or _label_for(metric))
-    ax.set_title(f"{_label_for(metric)} by Condition")
+    ax.set_title(measures.label(metric))
 
     tight_layout(fig)
     save_figure(fig, {out_path: 200})
@@ -205,7 +219,7 @@ def summary_panel(
     df: pd.DataFrame,
     metrics: list[str],
     out_path: Path,
-    title: str = "Quantification Summary",
+    title: str = "Quantification summary",
     ncols: int = 4,
     show_pvalues: bool = False,
     pvalues: pd.DataFrame | None = None,
@@ -213,14 +227,15 @@ def summary_panel(
     order: list | None = None,
     palette: dict | None = None,
     labels: dict | None = None,
+    control: str | None = None,
 ) -> None:
     """Multi-panel figure: one bar+SEM subplot per metric.
 
     Generates a publication-ready composite figure with all metrics.
     P-value brackets are off by default; set show_pvalues=True to draw them.
     Stars use BH q-values, from ``pvalues`` when given (see `bar_mean_sem`).
-    ``order`` and ``palette`` as in `boxplot_by_condition`; ``labels`` names a metric's
-    axis in place of its default label.
+    ``order``, ``palette`` and ``control`` as in `boxplot_by_condition`; ``labels`` names
+    a metric's axis in place of its default label.
     """
     available = [m for m in metrics if m in df.columns and df[m].notna().any()]
     n = len(available)
@@ -233,15 +248,16 @@ def summary_panel(
         axes = np.array([axes])
     axes = axes.flat
 
-    conditions = list(order) if order is not None else natural_sorted(df["condition"].unique())
-    colors = _colors_for(conditions, palette)
+    conditions = _order(df, "condition", order, control)
+    colors = _colors_for(conditions, palette, control)
+    hatches = _hatches_for(conditions, control)
     x = np.arange(len(conditions))
 
     for idx, metric in enumerate(available):
         ax = axes[idx]
         data, means, sems = _group_stats(df, metric, conditions)
 
-        _bars_with_points(ax, x, data, means, sems, colors)
+        _bars_with_points(ax, x, data, means, sems, colors, hatches)
 
         if show_pvalues and len(conditions) > 1:
             _add_pvalue_annotations(ax, data, x, conditions, q_lookup=_q_lookup(pvalues, metric))
@@ -343,28 +359,11 @@ def _add_pvalue_annotations(ax, data, x, conditions, max_brackets: int = 6, q_lo
 # Labels
 # ---------------------------------------------------------------------------
 
-_LABELS = {
-    # volume_fraction / area_fraction are FRACTIONS in [0, 1] (no ×100 in the pipeline),
-    # so they are NOT labelled "(%)".
-    "volume_fraction": "Volume Fraction",
-    "area_fraction": "Area Fraction",
-    "n_components": "Connected Components",
-    "euler_number": "Euler Number",
-    "largest_component_fraction": "Largest Component Fraction",
-    "total_length_um": "Total Skeleton Length (µm)",
-    "n_branches": "Number of Branches",
-    "n_junctions": "Junction-to-Junction Branches",
-    "n_junction_nodes": "Junctions (Branch Points)",
-    "mean_branch_length_um": "Mean Branch Length (µm)",
-    "mean_cluster_area_px": "Mean Cluster Area (px)",
-    "median_cluster_area_px": "Median Cluster Area (px)",
-    "coverage_tile_cv": "Coverage Tile-to-Tile CV",
-    "coverage_morans_i": "Coverage Moran's I",
-}
-
 
 def _label_for(metric: str) -> str:
-    return _LABELS.get(metric, metric.replace("_", " ").title())
+    """A value axis's title as the board writes it (`measures.axis_title`), the values as
+    the table holds them (a share as its fraction, so no "%")."""
+    return measures.axis_title(metric, percent=False)
 
 
 # ---------------------------------------------------------------------------
@@ -413,7 +412,7 @@ def effect_size_heatmap(
     ax.set_xticks(range(ncols))
     ax.set_xticklabels(pivot.columns, rotation=45, ha="right")
     ax.set_yticks(range(nrows))
-    ax.set_yticklabels([_label_for(r) for r in pivot.index])
+    ax.set_yticklabels([measures.label(r) for r in pivot.index])
     for i in range(nrows):
         for j in range(ncols):
             v = pivot.values[i, j]
@@ -430,7 +429,7 @@ def effect_size_heatmap(
                     color="white" if abs(v) > 0.6 else "black",
                 )
     cbar = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
-    cbar.set_label(value_col)
+    cbar.set_label(measures.label(value_col))
     if title:
         ax.set_title(title)
     tight_layout(fig)
@@ -468,7 +467,7 @@ def forest_plot(
         ax.set_xscale("log")
     ax.set_yticks(y)
     ax.set_yticklabels(df[label_col].tolist())
-    ax.set_xlabel(xlabel or f"{center_col} (95% CI)")
+    ax.set_xlabel(xlabel or f"{measures.label(center_col)} (95% CI)")
     if title:
         ax.set_title(title)
     tight_layout(fig)
@@ -505,9 +504,7 @@ def condition_strip(
     x_levels = list(order) if order is not None else sorted(df[x_col].dropna().unique())
     hue_levels = sorted(df[hue_col].dropna().unique()) if hue_col else [None]
     marker_levels = sorted(df[marker_col].dropna().unique()) if marker_col else [None]
-    palette = palette or {
-        h: c for h, c in zip(hue_levels, _condition_colors(max(1, len(hue_levels))))
-    }
+    palette = palette or board_colors(hue_levels)
     markers = markers or {m: ("^" if i % 2 else "o") for i, m in enumerate(marker_levels)}
     n_hue = max(1, len(hue_levels))
     for xi, xv in enumerate(x_levels):

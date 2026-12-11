@@ -1,0 +1,1021 @@
+{
+ "_about": "Every output column in a biologist's words: label, unit, format (number; percent, a fraction shown x100 as %; fold, a ratio shown with x) and help, keyed by the column names the runs write ('<analysis>:<column>' where an analysis writes a column under a name another uses for something else). Read by the interface's metrics.ts and by fluorostats.measures (the command line's figure labels), so both name a measure alike. 'units' and 'words' spell the parts of a column name no entry knows.",
+ "measures": {
+  "n_domains": {
+   "label": "Structures found",
+   "format": "number",
+   "digits": 0,
+   "help": "Structures counted in the analysed volume."
+  },
+  "n_domains_large": {
+   "label": "Large structures",
+   "format": "number",
+   "digits": 0,
+   "help": "Counted by equivalent-sphere diameter."
+  },
+  "n_domains_untruncated": {
+   "label": "Structures fully inside",
+   "format": "number",
+   "digits": 0,
+   "help": "Structures that do not touch the edge of the stack; the size and shape medians use only these."
+  },
+  "density_large_per_mm3": {
+   "label": "Large structures per mm³",
+   "format": "number",
+   "help": "Large structures counted per cubic millimetre of usable material."
+  },
+  "usable_volume_mm3": {
+   "label": "Analysed material volume",
+   "unit": "mm³",
+   "format": "number",
+   "help": "Volume of material with enough signal to analyse; counts and densities are per this volume."
+  },
+  "depleted_fraction": {
+   "label": "Share of material darker than around it",
+   "format": "percent",
+   "help": "Volume darker than the surrounding material (the signal kept out), as a share of the analysed material volume."
+  },
+  "volume_weighted_eq_diameter_um": {
+   "label": "Volume-weighted diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Equivalent-sphere diameter averaged with each structure weighted by its volume, so large structures count more."
+  },
+  "median_elongation": {
+   "label": "Elongation",
+   "format": "number",
+   "digits": 2,
+   "help": "Median ratio of each structure's longest to shortest axis: 1 is round, higher is stretched."
+  },
+  "median_depth_um": {
+   "label": "Typical depth",
+   "unit": "µm",
+   "format": "number",
+   "help": "Median depth of the structures' centres below the sample surface."
+  },
+  "volume_weighted_enrichment": {
+   "label": "Brightness inside vs outside, volume-weighted",
+   "format": "fold",
+   "help": "Each structure's mean intensity divided by the material just around it, averaged with large structures counting more."
+  },
+  "mean_intensity_domain": {
+   "label": "Intensity inside structures",
+   "format": "number",
+   "help": "Mean intensity (less the blank, when there is one) of every voxel inside a structure."
+  },
+  "mean_intensity_matrix": {
+   "label": "Intensity of surrounding material",
+   "format": "number",
+   "help": "Mean intensity (less the blank, when there is one) of the material outside the structures."
+  },
+  "clark_evans_R": {
+   "label": "Spacing pattern (Clark–Evans R)",
+   "format": "number",
+   "digits": 2,
+   "help": "Below 1 the structures cluster together, about 1 is random, above 1 they are evenly spaced."
+  },
+  "eq_diameter_um": {
+   "label": "Diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Equivalent-sphere diameter: the diameter of a sphere with the structure's volume."
+  },
+  "volume_um3": {
+   "label": "Volume",
+   "unit": "µm³",
+   "format": "number",
+   "help": "Volume of the structure."
+  },
+  "sphericity": {
+   "label": "Roundness",
+   "format": "number",
+   "help": "Sphericity: 1 is a perfect sphere, lower is flattened or irregular.",
+   "digits": 2
+  },
+  "z_um": {
+   "label": "Height in the stack",
+   "unit": "µm",
+   "format": "number",
+   "help": "Position of the centre along the stack (z), from the first slice."
+  },
+  "y_um": {
+   "label": "Position down the image",
+   "unit": "µm",
+   "format": "number",
+   "help": "Position of the centre down the image (y)."
+  },
+  "x_um": {
+   "label": "Position across the image",
+   "unit": "µm",
+   "format": "number",
+   "help": "Position of the centre across the image (x)."
+  },
+  "domains:depth_um": {
+   "label": "Depth",
+   "unit": "µm",
+   "format": "number",
+   "help": "Depth of the centre below the sample surface."
+  },
+  "mean_inside": {
+   "label": "Intensity inside",
+   "format": "number",
+   "help": "Mean intensity (less the blank, when there is one) inside the structure."
+  },
+  "mean_shell": {
+   "label": "Intensity just around it",
+   "format": "number",
+   "help": "Mean intensity (less the blank, when there is one) of the material in a thin shell round the structure."
+  },
+  "enrichment": {
+   "label": "Brightness inside vs around",
+   "format": "fold",
+   "help": "The structure's mean intensity divided by that of the material just around it."
+  },
+  "mean_domain": {
+   "label": "Inside structures",
+   "format": "number",
+   "help": "Mean intensity (less the blank, when there is one) inside structures at this depth."
+  },
+  "mean_matrix": {
+   "label": "Surrounding material",
+   "format": "number",
+   "help": "Mean intensity (less the blank, when there is one) of the material outside structures at this depth."
+  },
+  "mean_depleted": {
+   "label": "Darker than around it",
+   "format": "number",
+   "help": "Mean intensity (less the blank, when there is one) of material darker than its surroundings at this depth."
+  },
+  "domains:density_per_mm3": {
+   "label": "Structures per mm³",
+   "format": "number",
+   "help": "Structures counted per cubic millimetre of usable material."
+  },
+  "domains:volume_fraction": {
+   "label": "Share of material volume",
+   "format": "percent",
+   "help": "Volume inside structures, as a share of the analysed material volume."
+  },
+  "median_eq_diameter_um": {
+   "label": "Typical diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Median equivalent-sphere diameter of the structures that lie fully inside the stack."
+  },
+  "median_sphericity": {
+   "label": "Roundness",
+   "format": "number",
+   "digits": 2,
+   "help": "Median sphericity: 1 is a perfect sphere."
+  },
+  "median_enrichment": {
+   "label": "Brightness inside vs outside",
+   "format": "fold",
+   "help": "Median of each structure's mean intensity divided by the material just around it."
+  },
+  "domain_matrix_ratio": {
+   "label": "Brightness inside vs outside, all structures pooled",
+   "format": "fold",
+   "help": "Mean intensity of all structures together divided by the mean of all surrounding material (blank subtracted), not structure by structure."
+  },
+  "usable_depth_um": {
+   "label": "Usable depth",
+   "unit": "µm",
+   "format": "number",
+   "help": "Deepest slice with enough signal to analyse."
+  },
+  "nn_distance_um": {
+   "label": "Nearest-neighbour spacing",
+   "unit": "µm",
+   "format": "number",
+   "help": "Mean centre-to-centre distance to the closest other structure."
+  },
+  "auc_normalized": {
+   "label": "Normalised AUC",
+   "unit": "µm",
+   "format": "number",
+   "help": "Area under the surface-normalised curve over this depth window: depth-weighted dye amount, in µm of surface-equivalent signal.",
+   "perWindow": true
+  },
+  "retention": {
+   "label": "Signal left",
+   "windowJoin": " at ",
+   "format": "percent",
+   "help": "The surface-normalised signal at this depth below the surface: the share of the surface signal left there. Missing past the stack's depth.",
+   "perWindow": true
+  },
+  "lambda_um": {
+   "label": "Penetration constant λ",
+   "unit": "µm",
+   "format": "number",
+   "help": "Depth at which the signal falls to 1/e (37 %) of its surface value, from an exponential fit. Where it is longer than the stack is deep it is right-censored (shown as > the stack's depth); missing where the fit was rejected.",
+   "validWhen": "lambda_fit_ok",
+   "missingWhy": "no accepted fit",
+   "censored": {
+    "above": "lambda_censored",
+    "bound": "lambda_bound_um"
+   }
+  },
+  "lambda_censored": {
+   "label": "λ beyond the depths sampled",
+   "format": "number",
+   "help": "“above” when the fitted λ is longer than the stack is deep (right-censored: the true λ is longer still), “below” when shorter than a z-step.",
+   "bookkeeping": true
+  },
+  "lambda_bound_um": {
+   "label": "λ censoring bound",
+   "unit": "µm",
+   "format": "number",
+   "help": "The depth λ is censored at: the stack's depth (above) or its z-step (below).",
+   "bookkeeping": true
+  },
+  "auc_absolute": {
+   "label": "Absolute AUC",
+   "unit": "a.u. × µm",
+   "format": "number",
+   "help": "Area under the background-subtracted curve over this depth window: the total dye signal, in intensity × µm.",
+   "perWindow": true
+  },
+  "window_covered_um": {
+   "label": "Depth covered",
+   "unit": "µm",
+   "format": "number",
+   "help": "How much of this depth window the stack actually reaches.",
+   "perWindow": true
+  },
+  "window_complete": {
+   "label": "Window fully imaged",
+   "format": "number",
+   "help": "1 when the stack reaches the end of this depth window, 0 when it stops short.",
+   "bookkeeping": true,
+   "perWindow": true
+  },
+  "lambda_r_squared": {
+   "label": "Fit quality (R²)",
+   "format": "number",
+   "digits": 3,
+   "help": "How closely the exponential fit follows the profile: 1 is perfect. Fits below the run's threshold are not accepted."
+  },
+  "lambda_rmse": {
+   "label": "Fit error (RMSE)",
+   "format": "number",
+   "help": "Typical distance between the profile and the exponential fit, in intensity units."
+  },
+  "lambda_I0": {
+   "label": "Fitted surface intensity",
+   "format": "number",
+   "help": "The exponential fit's intensity at the surface."
+  },
+  "lambda_offset": {
+   "label": "Fitted floor",
+   "format": "number",
+   "help": "The exponential fit's constant floor, when the fit includes one."
+  },
+  "lambda_fit_ok": {
+   "label": "Fit accepted",
+   "format": "number",
+   "help": "1 when the exponential fit was accepted, 0 when it was not.",
+   "bookkeeping": true
+  },
+  "max_depth_um": {
+   "label": "Depth imaged",
+   "unit": "µm",
+   "format": "number",
+   "help": "Depth of the deepest slice below the surface."
+  },
+  "surface_intensity_subtracted": {
+   "label": "Surface intensity",
+   "format": "number",
+   "help": "Background-subtracted intensity at the surface: the value the normalised curve is divided by."
+  },
+  "surface_offset_um": {
+   "label": "Surface offset",
+   "unit": "µm",
+   "format": "number",
+   "help": "How far below the first slice the detected sample surface lies, on average."
+  },
+  "surface_censored_fraction": {
+   "label": "Surface not found",
+   "format": "percent",
+   "help": "Share of the field where no sample surface was detected; those pixels are left out of the profile."
+  },
+  "voxel_z_um": {
+   "label": "Slice spacing",
+   "unit": "µm",
+   "format": "number",
+   "help": "Distance between z slices.",
+   "bookkeeping": true
+  },
+  "n_slices": {
+   "label": "Slices",
+   "format": "number",
+   "help": "Number of z slices in the stack.",
+   "bookkeeping": true
+  },
+  "channel_note": {
+   "label": "Channel note",
+   "format": "number",
+   "help": "Why a stack's live and dead channels were taken by position, when they were.",
+   "bookkeeping": true
+  },
+  "viability_area": {
+   "label": "Viability (by area)",
+   "format": "percent",
+   "help": "Live area as a share of live plus dead area, segmented on the maximum projection itself (thresholds found in 2D)."
+  },
+  "live_cov_frac": {
+   "label": "Live coverage",
+   "format": "percent",
+   "help": "Share of the projected field covered by live signal."
+  },
+  "live_density_permm2": {
+   "label": "Live cells per mm²",
+   "format": "number",
+   "help": "Live cells counted per square millimetre of field."
+  },
+  "dead_cov_frac": {
+   "label": "Dead coverage",
+   "format": "percent",
+   "help": "Share of the projected field covered by dead signal."
+  },
+  "viability_count_consensus": {
+   "label": "Viability (by count)",
+   "format": "percent",
+   "help": "Live cells as a share of all counted cells, the middle value of the counting methods."
+  },
+  "viability_count_spread": {
+   "label": "Counting disagreement",
+   "format": "percent",
+   "help": "Range of viability between the counting methods: a large value means the counting choice matters for these images."
+  },
+  "n_live": {
+   "label": "Live cells",
+   "format": "number",
+   "digits": 0,
+   "help": "Live cells counted with the chosen counting method."
+  },
+  "n_dead": {
+   "label": "Dead cells",
+   "format": "number",
+   "digits": 0,
+   "help": "Dead cells counted with the chosen counting method."
+  },
+  "n_live_cc": {
+   "label": "Live cells (separate blobs)",
+   "format": "number",
+   "digits": 0,
+   "help": "Live cells counted as separate connected blobs."
+  },
+  "n_dead_cc": {
+   "label": "Dead cells (separate blobs)",
+   "format": "number",
+   "digits": 0,
+   "help": "Dead cells counted as separate connected blobs."
+  },
+  "viability_cc": {
+   "label": "Viability (separate blobs)",
+   "format": "percent",
+   "help": "Viability by count, cells counted as separate connected blobs."
+  },
+  "n_live_watershed": {
+   "label": "Live cells (blobs split)",
+   "format": "number",
+   "digits": 0,
+   "help": "Live cells counted after splitting touching cells (watershed)."
+  },
+  "n_dead_watershed": {
+   "label": "Dead cells (blobs split)",
+   "format": "number",
+   "digits": 0,
+   "help": "Dead cells counted after splitting touching cells (watershed)."
+  },
+  "viability_watershed": {
+   "label": "Viability (blobs split)",
+   "format": "percent",
+   "help": "Viability by count, touching cells split apart (watershed)."
+  },
+  "n_live_maxima": {
+   "label": "Live cells (bright peaks)",
+   "format": "number",
+   "digits": 0,
+   "help": "Live cells counted as local brightness peaks."
+  },
+  "n_dead_maxima": {
+   "label": "Dead cells (bright peaks)",
+   "format": "number",
+   "digits": 0,
+   "help": "Dead cells counted as local brightness peaks."
+  },
+  "viability_maxima": {
+   "label": "Viability (bright peaks)",
+   "format": "percent",
+   "help": "Viability by count, cells counted as local brightness peaks."
+  },
+  "live_frac_mip": {
+   "label": "Live coverage, 3D then projected",
+   "format": "percent",
+   "help": "Share of the field covered by live cells when the stack is segmented in 3D and then projected."
+  },
+  "live_frac_3d": {
+   "label": "Live volume fraction (3D)",
+   "format": "percent",
+   "help": "Share of the stack's volume segmented as live."
+  },
+  "live_frac_midplane": {
+   "label": "Live fraction, middle slice",
+   "format": "percent",
+   "help": "Share of the stack's middle slice segmented as live (in 3D): the 2D shortcut of imaging one plane."
+  },
+  "viability_3d": {
+   "label": "Viability (3D, voxelwise)",
+   "format": "percent",
+   "help": "Live voxels as a share of live plus dead voxels, in the whole volume."
+  },
+  "viability_mip": {
+   "label": "Viability, 3D masks projected",
+   "format": "percent",
+   "help": "Live as a share of live plus dead pixels once the stack's 3D masks are projected flat: the 2D shortcut compared with 3D. Not Viability (by area), which segments the projected image itself, so the two can differ by many points."
+  },
+  "viability_midplane": {
+   "label": "Viability, middle slice",
+   "format": "percent",
+   "help": "Live as a share of live plus dead pixels in the stack's middle slice: the 2D shortcut of imaging one plane."
+  },
+  "viability_brightest": {
+   "label": "Viability, brightest slice",
+   "format": "percent",
+   "help": "Live as a share of live plus dead pixels in the stack's brightest slice: the 2D shortcut of imaging the plane in focus."
+  },
+  "viability_mean_slices": {
+   "label": "Viability, mean of slices",
+   "format": "percent",
+   "help": "The mean of every slice's own viability (slices with a live or dead pixel)."
+  },
+  "live_frac_brightest": {
+   "label": "Live fraction, brightest slice",
+   "format": "percent",
+   "help": "Share of the stack's brightest slice segmented as live (in 3D): the 2D shortcut of imaging the plane in focus."
+  },
+  "overestimate_mip": {
+   "label": "Projection overstatement",
+   "format": "fold",
+   "help": "Projected live coverage divided by the 3D live volume fraction: how much a flat projection inflates coverage (1× means not at all)."
+  },
+  "regime_snr": {
+   "label": "Signal-to-noise",
+   "format": "number",
+   "digits": 1,
+   "help": "Estimated signal-to-noise of the image; the counting method is picked from this and the crowding."
+  },
+  "regime_crowding": {
+   "label": "Crowding",
+   "format": "number",
+   "digits": 2,
+   "help": "Brightness peaks per connected blob: well above 1 means cells touch and merge into blobs."
+  },
+  "live_by_z": {
+   "label": "Live coverage",
+   "format": "percent",
+   "help": "Share of the slice's area covered by live signal."
+  },
+  "dead_by_z": {
+   "label": "Dead coverage",
+   "format": "percent",
+   "help": "Share of the slice's area covered by dead signal."
+  },
+  "viability_by_z": {
+   "label": "Viability",
+   "format": "percent",
+   "help": "Live area as a share of live plus dead area in the slice; blank where a slice has neither."
+  },
+  "px_um": {
+   "label": "Pixel size",
+   "unit": "µm",
+   "format": "number",
+   "help": "Width of one pixel.",
+   "bookkeeping": true
+  },
+  "n_z": {
+   "label": "Slices",
+   "format": "number",
+   "help": "Number of z slices in the stack.",
+   "bookkeeping": true
+  },
+  "n_xy": {
+   "label": "Image width",
+   "unit": "px",
+   "format": "number",
+   "help": "Width of the image in pixels.",
+   "bookkeeping": true
+  },
+  "fov_mm2": {
+   "label": "Field area",
+   "unit": "mm²",
+   "format": "number",
+   "help": "Area of the imaged field.",
+   "bookkeeping": true
+  },
+  "volume_fraction": {
+   "label": "Volume fraction",
+   "format": "percent",
+   "help": "Share of the stack's voxels counted as signal."
+  },
+  "area_fraction": {
+   "label": "Area fraction",
+   "format": "percent",
+   "help": "Share of the image counted as signal."
+  },
+  "n_components": {
+   "label": "Separate pieces",
+   "format": "number",
+   "digits": 0,
+   "help": "Separate connected objects found."
+  },
+  "largest_component_fraction": {
+   "label": "In the largest piece",
+   "format": "percent",
+   "help": "Share of all signal in the single largest connected object; near 100 % means one network."
+  },
+  "euler_number": {
+   "label": "Euler number",
+   "format": "number",
+   "digits": 0,
+   "help": "Topology: pieces minus loops plus cavities. Strongly negative means a highly looped network."
+  },
+  "total_length_um": {
+   "label": "Network length",
+   "unit": "µm",
+   "format": "number",
+   "help": "Total centre-line (skeleton) length of the network."
+  },
+  "n_branches": {
+   "label": "Branches",
+   "format": "number",
+   "digits": 0,
+   "help": "Skeleton branches."
+  },
+  "n_junction_nodes": {
+   "label": "Junctions",
+   "format": "number",
+   "digits": 0,
+   "help": "Branch points where three or more branches meet (as AngioTool and AnalyzeSkeleton count them)."
+  },
+  "n_junctions": {
+   "label": "Junction-to-junction branches",
+   "format": "number",
+   "digits": 0,
+   "help": "Branches that connect two junctions."
+  },
+  "mean_branch_length_um": {
+   "label": "Mean branch length",
+   "unit": "µm",
+   "format": "number",
+   "help": "Average skeleton branch length."
+  },
+  "coverage_tile_cv": {
+   "label": "Coverage unevenness (CV)",
+   "format": "number",
+   "digits": 2,
+   "help": "Tile-to-tile coefficient of variation (CV) of coverage: 0 means evenly filled, higher is patchier."
+  },
+  "coverage_morans_i": {
+   "label": "Coverage clustering",
+   "format": "number",
+   "digits": 2,
+   "help": "Moran's I of coverage: above 0 is patchy, near 0 is random, below 0 is evenly spread."
+  },
+  "mean_cluster_area_um2": {
+   "label": "Mean cluster area",
+   "unit": "µm²",
+   "format": "number",
+   "help": "Average area of one cluster."
+  },
+  "n_objects": {
+   "label": "Objects counted",
+   "format": "number",
+   "digits": 0,
+   "help": "Separate objects (for example nuclei) in the signal, after touching ones were split when that was set."
+  },
+  "object_density_per_mm3": {
+   "label": "Objects per mm³",
+   "format": "number",
+   "help": "Objects counted per cubic millimetre of the stack."
+  },
+  "object_density_per_mm2": {
+   "label": "Objects per mm²",
+   "format": "number",
+   "help": "Objects counted per square millimetre of the image."
+  },
+  "quant3d:median_eq_diameter_um": {
+   "label": "Typical object diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Median diameter of a sphere with each object's volume."
+  },
+  "quant2d:median_eq_diameter_um": {
+   "label": "Typical object diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Median diameter of a circle with each object's area."
+  },
+  "quant2d:median_elongation": {
+   "label": "Object elongation",
+   "format": "number",
+   "help": "Median ratio of each object's longest to shortest axis: 1 is round, higher is stretched.",
+   "digits": 2
+  },
+  "median_solidity": {
+   "label": "Object solidity",
+   "format": "number",
+   "help": "Median share of its outline each object fills (its area over that of a band stretched round it): 1 is smooth-edged, lower is ragged or notched.",
+   "digits": 2
+  },
+  "median_major_axis_um": {
+   "label": "Object long axis",
+   "unit": "µm",
+   "format": "number",
+   "help": "Median length of the objects' longest axis."
+  },
+  "median_minor_axis_um": {
+   "label": "Object short axis",
+   "unit": "µm",
+   "format": "number",
+   "help": "Median length of the objects' shortest axis."
+  },
+  "object_orientation_order": {
+   "label": "Object alignment",
+   "format": "number",
+   "help": "How much the objects point the same way: 0 is every direction, 1 all parallel.",
+   "digits": 2
+  },
+  "object_mean_orientation_deg": {
+   "label": "Main object direction",
+   "unit": "°",
+   "format": "number",
+   "help": "The direction the objects' long axes point on average, from 0 to 180 degrees.",
+   "digits": 0,
+   "circular": 180
+  },
+  "nn_mean_distance_um": {
+   "label": "Nearest-neighbour distance",
+   "unit": "µm",
+   "format": "number",
+   "help": "Mean centre-to-centre distance from each object to the closest other object."
+  },
+  "nn_median_distance_um": {
+   "label": "Nearest-neighbour distance (median)",
+   "unit": "µm",
+   "format": "number",
+   "help": "Median centre-to-centre distance from each object to the closest other object."
+  },
+  "clark_evans_r": {
+   "label": "Spacing pattern (Clark–Evans R)",
+   "format": "number",
+   "help": "Nearest-neighbour distance divided by what randomly placed objects would give: below 1 the objects cluster together, about 1 is random, above 1 they are evenly spaced.",
+   "digits": 2
+  },
+  "object_centroid_gini": {
+   "label": "Unevenness of object spread (Gini)",
+   "format": "number",
+   "help": "How unevenly the objects' centres fall over a grid of equal tiles: 0 is the same number in every tile, towards 1 all in a few.",
+   "digits": 2
+  },
+  "object_centroid_cv": {
+   "label": "Variation of object spread",
+   "format": "number",
+   "help": "Tile-to-tile coefficient of variation (CV) of the number of object centres over a grid of equal tiles: 0 is even.",
+   "digits": 2
+  },
+  "morisita_index": {
+   "label": "Clustering of objects (Morisita)",
+   "format": "number",
+   "help": "Morisita's index of the object centres over a grid of equal tiles: about 1 is random, above 1 clustered, below 1 evenly spread.",
+   "digits": 2,
+   "missingWhy": "fewer than 10 objects"
+  },
+  "quadrat_vmr": {
+   "label": "Tile count variance-to-mean",
+   "format": "number",
+   "help": "Variance of the number of object centres per tile over its mean: about 1 is random, above 1 clustered, below 1 evenly spread.",
+   "digits": 2,
+   "missingWhy": "fewer than 10 objects"
+  },
+  "lacunarity": {
+   "label": "Gappiness (lacunarity)",
+   "format": "number",
+   "help": "Gliding-box lacunarity of the object centres: 1 is evenly filled; higher means larger gaps between clusters.",
+   "digits": 2,
+   "missingWhy": "fewer than 10 objects"
+  },
+  "ripley_l_minus_r_um": {
+   "label": "Clustering at a scale (Ripley's L − r)",
+   "unit": "µm",
+   "format": "number",
+   "help": "Ripley's L(r) minus r, at r a tenth of the field's shorter side: above 0 the objects cluster at that scale, below 0 they keep apart.",
+   "missingWhy": "fewer than 10 objects"
+  },
+  "clark_evans_field": {
+   "label": "Spacing over the field (Clark–Evans)",
+   "format": "number",
+   "help": "Nearest-neighbour distance over what randomly placed objects in the whole field would give: below 1 clustered, about 1 random, above 1 evenly spaced.",
+   "digits": 2,
+   "missingWhy": "fewer than 10 objects"
+  },
+  "radial_mean_norm_radius": {
+   "label": "Distance from the centre",
+   "format": "number",
+   "help": "Mean distance of the objects from the centre, as a share of the farthest object's: 0 is at the centre, 1 at the edge.",
+   "digits": 2
+  },
+  "radial_r_max_um": {
+   "label": "Farthest object from the centre",
+   "unit": "µm",
+   "format": "number",
+   "help": "Distance from the centre to the farthest object: the radius the positions are measured against."
+  },
+  "angular_gini": {
+   "label": "Unevenness around the centre",
+   "format": "number",
+   "help": "How unevenly the objects are spread by direction round the centre: 0 is evenly all round, towards 1 bunched in one arc.",
+   "digits": 2
+  },
+  "angular_resultant_length": {
+   "label": "Lopsidedness",
+   "format": "number",
+   "help": "How much the objects lean to one side of the centre: 0 is balanced, 1 all in one direction.",
+   "digits": 2
+  },
+  "angular_dominant_deg": {
+   "label": "Direction objects lean",
+   "unit": "°",
+   "format": "number",
+   "help": "The direction, seen from the centre, the objects lean towards, from 0 to 360 degrees; it means little when lopsidedness is low.",
+   "digits": 0,
+   "circular": 360
+  },
+  "assoc_median_distance_um": {
+   "label": "Distance to the second channel",
+   "unit": "µm",
+   "format": "number",
+   "help": "Median distance from each object's centre to the nearest signal of the second channel."
+  },
+  "assoc_mean_distance_um": {
+   "label": "Distance to the second channel (mean)",
+   "unit": "µm",
+   "format": "number",
+   "help": "Mean distance from each object's centre to the nearest signal of the second channel."
+  },
+  "assoc_fraction_within_voxel": {
+   "label": "Objects on the second channel",
+   "format": "percent",
+   "help": "Share of the objects whose centre lies on, or within one voxel of, the second channel's signal."
+  },
+  "texture_coherence": {
+   "label": "Signal alignment",
+   "format": "number",
+   "help": "How much the signal runs in one direction: 0 is no preferred direction, 1 fully aligned.",
+   "digits": 2
+  },
+  "texture_orientation_deg": {
+   "label": "Main signal direction",
+   "unit": "°",
+   "format": "number",
+   "help": "The direction the signal mostly runs, from 0 to 180 degrees.",
+   "digits": 0,
+   "circular": 180
+  },
+  "mesh_size_um": {
+   "label": "Mesh size",
+   "unit": "µm",
+   "format": "number",
+   "help": "Typical gap between strands of the network: twice the mean distance from a point in a gap to the nearest strand."
+  },
+  "lateral_intensity_gini": {
+   "label": "Signal unevenness across the field",
+   "format": "number",
+   "help": "How unevenly the signal is spread over a grid of equal tiles, without a threshold: 0 is even, towards 1 concentrated in a few tiles.",
+   "digits": 2
+  },
+  "lateral_intensity_cv": {
+   "label": "Signal variation across the field",
+   "format": "number",
+   "help": "Tile-to-tile coefficient of variation (CV) of the signal over a grid of equal tiles, without a threshold: 0 is even.",
+   "digits": 2
+  },
+  "depth_span_um": {
+   "label": "Depth with signal",
+   "unit": "µm",
+   "format": "number",
+   "help": "Depth range in which a slice's mean signal is at least 10 % of the brightest slice's."
+  },
+  "depth_centroid_um": {
+   "label": "Signal centre depth",
+   "unit": "µm",
+   "format": "number",
+   "help": "Average depth of the signal below the first slice, each slice weighted by its signal."
+  },
+  "depth_p25_um": {
+   "label": "Depth of the first quarter of signal",
+   "unit": "µm",
+   "format": "number",
+   "help": "Depth below the first slice above which a quarter of the signal lies."
+  },
+  "depth_p50_um": {
+   "label": "Depth of half the signal",
+   "unit": "µm",
+   "format": "number",
+   "help": "Depth below the first slice above which half of the signal lies."
+  },
+  "depth_p75_um": {
+   "label": "Depth of three quarters of signal",
+   "unit": "µm",
+   "format": "number",
+   "help": "Depth below the first slice above which three quarters of the signal lie."
+  },
+  "ring_outer_area_um2": {
+   "label": "Tube area",
+   "unit": "µm²",
+   "format": "number",
+   "help": "Area inside the tube's outer edge, wall and lumen together."
+  },
+  "ring_lumen_area_um2": {
+   "label": "Lumen area",
+   "unit": "µm²",
+   "format": "number",
+   "help": "Area of the open space inside the tube."
+  },
+  "ring_wall_area_um2": {
+   "label": "Wall area",
+   "unit": "µm²",
+   "format": "number",
+   "help": "Area of wall material."
+  },
+  "ring_wall_coverage_fraction": {
+   "label": "Wall filled",
+   "format": "percent",
+   "help": "Share of the band between the lumen and the outer edge that wall material fills."
+  },
+  "ring_outer_diameter_um": {
+   "label": "Outer diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Diameter of a circle with the tube's outer area."
+  },
+  "ring_inner_diameter_um": {
+   "label": "Lumen diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Diameter of a circle with the lumen's area."
+  },
+  "ring_wall_thickness_mean_um": {
+   "label": "Wall thickness",
+   "unit": "µm",
+   "format": "number",
+   "help": "Mean local thickness of the wall."
+  },
+  "ring_wall_thickness_cv": {
+   "label": "Wall thickness variation",
+   "format": "number",
+   "help": "Coefficient of variation (CV) of the wall's local thickness: 0 is even all round, higher is uneven.",
+   "digits": 2
+  },
+  "ring_lumen_circularity": {
+   "label": "Lumen roundness",
+   "format": "number",
+   "help": "4π × area ÷ perimeter² of the lumen: 1 is a perfect circle.",
+   "digits": 2
+  },
+  "ring_concentricity": {
+   "label": "Lumen centring",
+   "format": "number",
+   "help": "How well the lumen is centred in the tube: 1 is exactly centred, lower is off-centre.",
+   "digits": 2
+  },
+  "ring_lumen_present": {
+   "label": "Lumen found",
+   "format": "number",
+   "help": "1 when a lumen was found in the cross-section, 0 when not.",
+   "bookkeeping": true
+  },
+  "fov_volume_mm3": {
+   "label": "Imaged volume",
+   "unit": "mm³",
+   "format": "number",
+   "help": "Volume of the imaged field; the densities are per this volume.",
+   "bookkeeping": true
+  },
+  "length_density_um_per_mm3": {
+   "label": "Network length per mm³",
+   "unit": "µm/mm³",
+   "format": "number",
+   "help": "Skeleton length per cubic millimetre of imaged volume, comparable across zoom levels."
+  },
+  "junction_density_per_mm3": {
+   "label": "Junctions per mm³",
+   "format": "number",
+   "help": "Branch points per cubic millimetre of imaged volume, comparable across zoom levels."
+  },
+  "branch_density_per_mm3": {
+   "label": "Branches per mm³",
+   "format": "number",
+   "help": "Skeleton branches per cubic millimetre of imaged volume, comparable across zoom levels."
+  },
+  "quant3d:eq_diameter_um": {
+   "label": "Diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Diameter of a sphere with the object's volume."
+  },
+  "quant2d:eq_diameter_um": {
+   "label": "Diameter",
+   "unit": "µm",
+   "format": "number",
+   "help": "Diameter of a circle with the object's area."
+  },
+  "elongation": {
+   "label": "Elongation",
+   "format": "number",
+   "help": "Ratio of the longest to the shortest axis: 1 is round, higher is stretched.",
+   "digits": 2
+  },
+  "solidity": {
+   "label": "Solidity",
+   "format": "number",
+   "help": "Share of its outline the object fills: 1 is smooth-edged, lower is ragged or notched.",
+   "digits": 2
+  },
+  "orientation_deg": {
+   "label": "Direction",
+   "unit": "°",
+   "format": "number",
+   "help": "The direction of the object's long axis, from 0 to 180 degrees; 10° and 190° would be the same line.",
+   "digits": 0,
+   "circular": 180
+  },
+  "major_axis_um": {
+   "label": "Long axis",
+   "unit": "µm",
+   "format": "number",
+   "help": "Length of the object's longest axis."
+  },
+  "minor_axis_um": {
+   "label": "Short axis",
+   "unit": "µm",
+   "format": "number",
+   "help": "Length of the object's shortest axis."
+  },
+  "median_cluster_area_um2": {
+   "label": "Median cluster area",
+   "unit": "µm²",
+   "format": "number",
+   "help": "Middle value of the cluster areas."
+  },
+  "mean_cluster_area_px": {
+   "label": "Mean cluster area",
+   "unit": "px",
+   "format": "number",
+   "help": "Average area of one cluster, in pixels."
+  },
+  "median_cluster_area_px": {
+   "label": "Median cluster area",
+   "unit": "px",
+   "format": "number",
+   "help": "Middle value of the cluster areas, in pixels."
+  },
+  "replicate": {
+   "label": "Replicate",
+   "format": "number",
+   "help": "The file's number within its condition.",
+   "bookkeeping": true
+  }
+ },
+ "units": {
+  "um": "µm",
+  "um2": "µm²",
+  "um3": "µm³",
+  "mm2": "mm²",
+  "mm3": "mm³",
+  "px": "px",
+  "pct": "%"
+ },
+ "words": {
+  "nn": "NN",
+  "gfp": "GFP",
+  "rfp": "RFP",
+  "yfp": "YFP",
+  "cfp": "CFP",
+  "dapi": "DAPI",
+  "fitc": "FITC",
+  "pi": "PI",
+  "dna": "DNA",
+  "cv": "CV",
+  "auc": "AUC",
+  "mip": "MIP",
+  "roi": "ROI",
+  "id": "ID",
+  "2d": "2D",
+  "3d": "3D",
+  "dist": "distance",
+  "vol": "volume"
+ }
+}
