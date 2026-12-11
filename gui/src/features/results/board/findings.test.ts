@@ -264,6 +264,12 @@ describe("Compare conditions", () => {
       ["ALMA 0.5%", "ALMA 0.5% higher in every sample", 0.13],
       ["ALMA 1%", "Little difference", 0.67],
     ]);
+    // δ says A's samples tend higher, yet B's mean is higher (one large value): never "A higher on average" (r10 extrusion N2)
+    const [a, b] = [group("A", 0, [5, 6, 7]), group("B", 1, [1, 2, 30])];
+    const skew = otherPairs([a, b, gel], [test("A", "B", 0.5, 0.33)], { a: "A", b: "GelMA" });
+    expect(skew.map((r) => r.phrase)).toEqual(["A tends higher"]);
+    const plainly = otherPairs([group("A", 0, [5, 6, 9]), group("B", 1, [1, 2, 7]), gel], [test("A", "B", 0.5, 0.56)], { a: "A", b: "GelMA" });
+    expect(plainly.map((r) => r.phrase)).toEqual(["A higher on average"]);
   });
 });
 
