@@ -142,6 +142,10 @@ def test_confine_refuses_paths_outside_roots(env, tmp_path):
     with pytest.raises(HTTPException) as e:
         confine(tmp_path / "elsewhere", allowed)
     assert e.value.status_code == 403
+    # it names the folder refused and the folders that may be read, and how to read it
+    said = e.value.detail
+    assert "‘elsewhere’" in said and f"‘{env['root'].name}’" in said
+    assert "Open Folder" in said and "--root" in said
     loop = env["root"] / "loop"
     os.symlink(loop, loop)
     assert confine(loop, allowed) == loop  # a loop stays inside the root; reading it fails later
@@ -308,7 +312,14 @@ def test_mount_tables_are_read_without_touching_volumes(tmp_path, monkeypatch):
     monkeypatch.setattr(files, "PROC_MOUNTS", proc)
     assert files.network_mounts() == frozenset({"/mnt/my share"})
     monkeypatch.setattr(files, "PROC_MOUNTS", tmp_path / "none")
-    assert files.mount_table("win32") == []
+    assert files.mount_table("freebsd") == []
+    # Windows: every drive letter, a mapped network drive by its drive type
+    types = {"C:\\": 3, "Z:\\": files.DRIVE_REMOTE}
+    drives = files.windows_drives(0b10000000000000000000000101, lambda root: types.get(root, 2))
+    assert drives == [("A:\\", "local"), ("C:\\", "local"), ("Z:\\", "remote")]
+    monkeypatch.setattr(files, "_windows_mounts", lambda: drives)
+    assert files.mount_table("win32") == drives
+    assert "remote" in files.NETWORK_FS
 
     class Done:
         stdout = mac
@@ -581,6 +592,12 @@ def test_cli_gui_command(tmp_path, monkeypatch):
     r = CliRunner().invoke(cli, ["gui", "--no-browser", "--workdir", w, "--max-jobs", "3"])
     assert r.exit_code == 0, r.output
     assert seen["s"].max_jobs == 3
+    assert seen["s"].previews == GuiSettings.previews  # unchanged unless asked
+    r = CliRunner().invoke(cli, ["gui", "--no-browser", "--workdir", w, "--previews", "12"])
+    assert r.exit_code == 0, r.output
+    assert seen["s"].previews == 12
+    r = CliRunner().invoke(cli, ["gui", "--no-browser", "--previews", "0"])
+    assert r.exit_code == 2
     r = CliRunner().invoke(cli, ["gui", "--no-browser", "--max-jobs", "0"])
     assert r.exit_code == 2
     monkeypatch.setitem(sys.modules, "fluorostats.gui", None)
@@ -599,6 +616,20 @@ def test_gui_help_names_the_default_workdir_the_interface_uses():
     assert f"default: {shown}" in " ".join(help_text.split())
 
 
+def test_every_table_an_analysis_writes_is_named_in_words():
+    # the interface names a run's tables by these, never by their file names
+    from fluorostats.gui.routes import get_analyses
+
+    named: dict[str, str] = {}
+    for a in get_analyses():
+        assert set(a.output_labels) == set(a.outputs), a.id
+        for role, file in a.outputs.items():
+            words = a.output_labels[role]
+            assert words and words != file and "_" not in words, (a.id, role)
+            # one file name, one name in words, whichever analysis wrote it
+            assert named.setdefault(file, words) == words, file
+
+
 def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
     """gui/src/test/catalog.json: the catalog the interface's unit tests build requests from."""
     from pathlib import Path
@@ -614,6 +645,7 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
         "group_fields",
         "roles",
         "outputs",
+        "output_labels",
     )
     served = [
         {

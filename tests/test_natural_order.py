@@ -44,3 +44,16 @@ def test_the_command_line_orders_every_shared_unit_series_as_the_interface_does(
     for series in cases["series"]:
         assert natural_sorted(reversed(series)) == series
         assert natural_sorted(sorted(series)) == series
+    from fluorostats.natural_order import _series_quantity
+
+    assert [_series_quantity(n) for n in cases["labels"]] == [None] * len(cases["labels"])
+
+
+def test_a_time_word_before_a_number_makes_it_a_time():
+    from fluorostats.natural_order import _quantity
+
+    assert _quantity("Day 3") == ("time", 72.0)
+    assert _quantity("week_2") == ("time", 336.0)
+    assert _quantity("GelMA day 1") == ("time", 24.0)
+    # glued to its word, or a word that is no time, it is a label's number
+    assert _quantity("Day3") is None and _quantity("Gel 3") is None

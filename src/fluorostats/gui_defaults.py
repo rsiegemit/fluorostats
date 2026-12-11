@@ -10,5 +10,20 @@ WORKDIR_IN_HOME = ".fluorostats/gui"
 DEFAULT_WORKDIR = Path.home() / WORKDIR_IN_HOME
 # Analyses that run at once; others wait in the queue.
 DEFAULT_MAX_JOBS = 1
+# Live previews kept in memory for their overlays and 3D meshes.
+DEFAULT_PREVIEWS = 4
 
-__all__ = ["DEFAULT_MAX_JOBS", "DEFAULT_WORKDIR", "WORKDIR_IN_HOME"]
+# The desktop app's environment (desktop/shell.env, held equal by tests/test_gui_desktop.py):
+# the variable naming the engine's lasting cache folder, read by its entry point before
+# anything else loads, and the one naming its data folder in debug builds.
+CACHE_ENV = "FLUOROSTATS_CACHE"
+DATA_DIR_ENV = "FLUOROSTATS_DATA_DIR"
+
+__all__ = [
+    "CACHE_ENV",
+    "DATA_DIR_ENV",
+    "DEFAULT_MAX_JOBS",
+    "DEFAULT_PREVIEWS",
+    "DEFAULT_WORKDIR",
+    "WORKDIR_IN_HOME",
+]

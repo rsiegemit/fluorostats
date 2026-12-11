@@ -14,7 +14,7 @@ const PREVIEW_DONE = /^Up to date$/;
 
 test.beforeEach(async ({ page }) => login(page));
 
-test("Find rounded structures previews on b1: 2 structures, their share of the gel, the overlay and the methods", async ({ page }) => {
+test("Bright regions in a material previews on b1: 2 structures, their share of the gel, the overlay and the methods", async ({ page }) => {
   const preview = waitForApi(page, "/api/preview/domains");
   await openStack(page, ["B"], "b1.tif");
   const panel = inspector(page);

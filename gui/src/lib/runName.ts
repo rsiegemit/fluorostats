@@ -1,5 +1,5 @@
 // What a run and its data are called, and when things happened, in one style everywhere:
-// a run is named by its dataset ("Dextran study — rounded structures"), dates read
+// a run is named by its dataset ("Dextran study — bright regions"), dates read
 // "19 Nov 2026", and anything in the last week reads "today 00:14", "yesterday 22:58"
 // or "Mon 14:02". ISO dates belong in file names only.
 
@@ -7,7 +7,7 @@ import type { Job } from "@/api/types";
 import { ANALYSES, isAnalysisId } from "./analyses";
 import { basename, isFiniteNumber } from "./format";
 
-/** The analysis as a lower-case noun ("rounded structures", the registry's), else its title lower-cased ("3D network and coverage"). */
+/** The analysis as a lower-case noun ("bright regions", the registry's), else its title lower-cased ("3D network and coverage"). */
 export const analysisGist = (kind: string, title: string) => (isAnalysisId(kind) ? ANALYSES[kind].noun : undefined) ?? title.charAt(0).toLowerCase() + title.slice(1);
 
 /** An analysis run (of stacks), not a table or stack command: one of the registry's. */
@@ -40,7 +40,7 @@ export function datasetName(folder: string): string {
   return stripped || name;
 }
 
-/** A new run's default name: its dataset and analysis, "Dextran study — rounded structures". */
+/** A new run's default name: its dataset and analysis, "Dextran study — bright regions". */
 export function defaultRunTitle(kind: string, title: string, folder: string | null): string {
   const gist = analysisGist(kind, title);
   return folder ? `${datasetName(folder)} — ${gist}` : capital(gist);
@@ -71,7 +71,7 @@ export function sideRunParts(label: string, kindTitle: string): { title: string;
   return at > 0 ? { title: label.slice(0, at), detail: label.slice(at + 2) } : { title: label || kindTitle, detail: "" };
 }
 
-/** The analysis to name beside a run's title, unless the title already says it: "Rounded structures". */
+/** The analysis to name beside a run's title, unless the title already says it: "Bright regions". */
 export function runGist(title: string, kind: string, kindTitle: string): string | null {
   const gist = analysisGist(kind, kindTitle);
   return title.toLowerCase().includes(gist.toLowerCase()) ? null : capital(gist);

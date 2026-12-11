@@ -5,6 +5,7 @@ import type { Param } from "@/api/types";
 import { missingText, withNames } from "@/lib/missing";
 import { windowProblem } from "@/lib/windows";
 import { sameChannelProblem } from "@/features/experiment/liveDead";
+import { APP_NAME } from "@/lib/appName";
 
 /** A server message as a sentence: capitalised (unless it starts with a file's own name, kept as it is
     spelt), ending in a full stop. */
@@ -46,7 +47,7 @@ export function plainSettingNames(message: string, params: readonly Param[]): st
 const FIXES: Record<number, string> = {
   422: "Change the settings or the blank stack, then update the preview.",
   404: "Find it again in the library, or open another stack.",
-  403: "This folder is not one FluoroStats was allowed to read. Restart it with this folder allowed.",
+  403: `This folder is not one ${APP_NAME} was allowed to read. Restart it with this folder allowed.`,
 };
 
 /** "/a/Gels/t1.tif does not exist" → "t1 is missing (last seen in a › Gels)": a missing file by name, never its path. */
@@ -100,5 +101,5 @@ export function previewErrorText(err: unknown, params: readonly Param[] = [], pa
     const said = gone ? missingText(gone) : withNames(windowProblem(err.message) ?? liveDeadText(err.message) ?? plainSettingNames(err.message, params), paths);
     return { message: sentence(said, paths), fix: fixFor(err, paths) };
   }
-  return { message: "The FluoroStats server did not answer.", fix: "Check that FluoroStats is still running, then update the preview." };
+  return { message: `The ${APP_NAME} server did not answer.`, fix: `Check that ${APP_NAME} is still running, then update the preview.` };
 }

@@ -159,7 +159,7 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
     plots.summary_panel(
         shown,
         metrics,
-        plot_dir / "summary_panel.png",
+        plot_dir / report.SUMMARY_PANEL,
         title=summary_title,
         show_pvalues=has_replicates,
         pvalues=pvals,

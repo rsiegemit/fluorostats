@@ -34,6 +34,8 @@ export interface MetricInfo {
   windowJoin?: string;
   /** A record of the run (calibration, a yes/no flag), not a measurement: not offered as a chart. */
   bookkeeping?: boolean;
+  /** A part of a fit or step the run may not have made (a fitted floor): offered as a measure only where a row has a value. */
+  recordedOnly?: boolean;
   /** An angle that wraps round: 180 for an axis (10° and 190° are the same line), 360 for a direction. Charted round, not on a line. */
   circular?: 180 | 360;
   /** The column (of the same row) that is 1 where this value is valid, e.g. an accepted fit; elsewhere the value is missing, as the run's own summaries and tests count it. */
@@ -138,10 +140,10 @@ function pixelUnits(info: MetricInfo): MetricInfo {
   return { ...info, label: inPixelWords(info.label), ...(info.unit ? { unit: inPixelWords(info.unit) } : {}) };
 }
 
-/** Whether the dictionary names `column` as a measure (or a measure's window), not a record of how it was made. */
+/** Whether the dictionary names `column` as a measure (or a measure's window) a run always records, not a record of how it was made nor a part of a fit it may not have made (`recordedOnly`). */
 export const isKnownMeasure = (column: string): boolean => {
   const info = METRICS[column] ?? (windowBase(column) ? METRICS[windowBase(column)!] : undefined);
-  return !!info && !info.bookkeeping;
+  return !!info && !info.bookkeeping && !info.recordedOnly;
 };
 
 /** A per-sample column's metric; a per-window column ("auc_absolute_0_100um") is read as its metric and window label. */

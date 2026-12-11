@@ -1,0 +1,41 @@
+{
+  "_about": "Channel names and what both sides read in them (src/fluorostats/dyes.json): live / dead as viability.py's LIVE_DYES / DEAD_DYES match, the display colour as the interface shows the channel (null: no colour of its own), and whether a stack's names choose the Live/Dead analysis in the interface. Checked by tests/test_viability.py and gui lib/dyes.test.ts.",
+  "names": [
+    {"name": "Calcein AM", "live": true, "dead": false, "color": "green"},
+    {"name": "AF488", "live": true, "dead": false, "color": "green"},
+    {"name": "Alexa Fluor 488", "live": true, "dead": false, "color": "green"},
+    {"name": "488 nm", "live": true, "dead": false, "color": "green"},
+    {"name": "Ch 1488", "live": false, "dead": false, "color": null},
+    {"name": "Green", "live": true, "dead": false, "color": "green"},
+    {"name": "Live", "live": true, "dead": false, "color": null},
+    {"name": "PI", "live": false, "dead": true, "color": "red"},
+    {"name": "Propidium iodide", "live": false, "dead": true, "color": "red"},
+    {"name": "EthD-1", "live": false, "dead": true, "color": "red"},
+    {"name": "SYTOX Green", "live": true, "dead": true, "color": "green"},
+    {"name": "TRITC", "live": false, "dead": true, "color": "red"},
+    {"name": "561 nm", "live": false, "dead": true, "color": "red"},
+    {"name": "640 nm", "live": false, "dead": true, "color": "violet"},
+    {"name": "DRAQ7", "live": false, "dead": true, "color": "violet"},
+    {"name": "Dead", "live": false, "dead": true, "color": null},
+    {"name": "Cy5", "live": false, "dead": false, "color": "violet"},
+    {"name": "DAPI", "live": false, "dead": false, "color": "blue"},
+    {"name": "Hoechst 33342", "live": false, "dead": false, "color": "blue"},
+    {"name": "Brightfield", "live": false, "dead": false, "color": "gray"},
+    {"name": "GFP", "live": false, "dead": false, "color": "green"},
+    {"name": "mCherry", "live": false, "dead": false, "color": "red"},
+    {"name": "Kanal 1", "live": false, "dead": false, "color": null},
+    {"name": "", "live": false, "dead": false, "color": null}
+  ],
+  "stacks": [
+    {"names": ["AF488", "PI"], "live_dead": true},
+    {"names": ["Calcein AM", "EthD-1"], "live_dead": true},
+    {"names": ["DAPI", "Calcein", "Propidium iodide"], "live_dead": true},
+    {"names": ["488 nm", "561 nm"], "live_dead": false},
+    {"names": ["Green", "Red"], "live_dead": false},
+    {"names": ["Live", "Dead"], "live_dead": false},
+    {"names": ["FITC", "TRITC"], "live_dead": false},
+    {"names": ["GFP", "mCherry"], "live_dead": false},
+    {"names": ["SYTOX Green"], "live_dead": false},
+    {"names": [], "live_dead": false}
+  ]
+}

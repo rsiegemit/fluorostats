@@ -43,7 +43,7 @@ const DOMAIN_STATS = [
   "nn_distance_um",
 ] as const;
 
-/** The summary rows of a "Find rounded structures" preview. */
+/** The summary rows of a "Bright regions in a material" preview. */
 export function domainStats(summary: Record<string, Scalar>): StatRow[] {
   const whole = asFinite(summary.n_domains_untruncated);
   const large = asFinite(summary.large_diameter_um);

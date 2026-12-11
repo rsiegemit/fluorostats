@@ -14,7 +14,7 @@ import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
 import type { ParentRun } from "@/features/commands/CommandDialog";
 import { fileNamed } from "./summaryModel";
-import { useSummarySpec } from "./hooks";
+import { useFileLabels, useSummarySpec } from "./hooks";
 import s from "./TablesTab.module.css";
 
 const PAGE = 300;
@@ -37,19 +37,20 @@ export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?
 /** The tables a run wrote, chosen in the toolbar as Numbers chooses a sheet: a segmented control while
     they fit in one (2–4), a pop-up button past that, the open table's name alone when there is one. */
 function TablePicker({ files, chosen, onChoose }: { files: RunFile[]; chosen: RunFile; onChoose: (path: string) => void }) {
+  const labels = useFileLabels();
   if (files.length === 1)
     return (
       <span className={s.name} title={chosen.name}>
-        {fileLabel(chosen.name)}
+        {fileLabel(chosen.name, labels)}
       </span>
     );
   if (files.length <= TABLE_SEGMENTS)
-    return <Segmented size="sm" label="Tables" value={chosen.path} onChange={onChoose} options={files.map((f) => ({ value: f.path, label: fileLabel(f.name), title: f.name }))} />;
+    return <Segmented size="sm" label="Tables" value={chosen.path} onChange={onChoose} options={files.map((f) => ({ value: f.path, label: fileLabel(f.name, labels), title: f.name }))} />;
   return (
     <Select quiet aria-label="Tables" className={s.tableSelect} value={chosen.path} onChange={(e) => onChoose(e.target.value)}>
       {files.map((f) => (
         <option key={f.path} value={f.path}>
-          {fileLabel(f.name)}
+          {fileLabel(f.name, labels)}
         </option>
       ))}
     </Select>

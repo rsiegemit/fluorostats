@@ -74,6 +74,6 @@ describe("the menu's state", () => {
     expect(useMenuState.getState().runBlocked).toBe(false);
     rerender({ on: true });
     unmount();
-    expect(useMenuState.getState()).toEqual({ runBlocked: false, canSave: false });
+    expect(useMenuState.getState()).toEqual({ runBlocked: false, canSave: false, canExport: false });
   });
 });

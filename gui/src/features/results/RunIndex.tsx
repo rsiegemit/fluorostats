@@ -29,6 +29,8 @@ import { land } from "@/lib/focusRescue";
 import { blankWarnings, channelFlagWarnings, conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
 import { dataNoteWarnings } from "@/lib/dataNotes";
 import { fileLabel } from "./columnNames";
+import { useFileLabels } from "./hooks";
+import { useMenuFlag } from "@/lib/host/menuState";
 import s from "./RunView.module.css";
 
 /** Stop a job, keeping the jobs list current with the server's answer. */
@@ -181,6 +183,9 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
   const panel = useRef<HTMLDivElement>(null);
   const { copy, copied } = useCopy();
   const files = (run?.files ?? []).filter((f) => f.kind === "table" || f.kind === "record").slice(0, 8);
+  const labels = useFileLabels();
+  // the menu bar's Export Tables… (⌘E) opens this menu, so it is dimmed while there is none
+  useMenuFlag("canExport", run !== null);
   useModKey("e", () => setOpen((o) => !o));
   // a chosen save or Show in Finder puts the menu away (the save goes on behind it)
   const close = () => setOpen(false);
@@ -195,7 +200,7 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
         <ExportPanel panel={panel} anchor={anchor} onClose={close}>
           {files.map((f) => (
             <SaveLink key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} filename={f.name} title={f.name} onClick={close}>
-              {fileLabel(f.name)}
+              {fileLabel(f.name, labels)}
             </SaveLink>
           ))}
           <span role="separator" className={s.menuRule} />

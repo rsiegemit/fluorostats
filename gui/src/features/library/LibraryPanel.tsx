@@ -13,6 +13,8 @@ import { FileList, type RowAction } from "./FileList";
 import { FOLDER_UNLISTED, formatsText, isStack, isTableName, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
+import { APP_NAME } from "@/lib/appName";
+import { OPEN_RESULTS } from "@/features/jobs/JobRow";
 
 /** A results table (CSV): statistics, sample-size planning and figures run on it. */
 const isTable = (e: Entry) => e.kind !== "folder" && isTableName(e.name);
@@ -21,7 +23,7 @@ const isTable = (e: Entry) => e.kind !== "folder" && isTableName(e.name);
 function entryAction(e: Entry, navigate: NavigateFunction, open: (e: Entry) => void): RowAction | null {
   const icon = (I: typeof FlaskConical) => <I {...ICON} aria-hidden="true" />;
   if (e.kind === "folder") return { label: "Use as experiment", icon: icon(FlaskConical), run: () => navigate(`/experiment?folder=${encodeURIComponent(e.path)}`) };
-  if (e.kind === "run") return { label: "Open results", icon: icon(ChartColumn), run: () => open(e) };
+  if (e.kind === "run") return { label: OPEN_RESULTS, icon: icon(ChartColumn), run: () => open(e) };
   if (e.kind === "manifest") return { label: "Open experiment", icon: icon(FlaskConical), run: () => open(e) };
   if (isTable(e)) return { label: "Compare groups, plan sample size or make a figure", icon: icon(Calculator), run: () => open(e) };
   return null;
@@ -170,7 +172,7 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: Libra
           </EmptyState>
         ) : (
           <EmptyState title="No stacks in this folder">
-            FluoroStats opens {formatsText(formats)}
+            {APP_NAME} opens {formatsText(formats)}
           </EmptyState>
         )
       ) : (
