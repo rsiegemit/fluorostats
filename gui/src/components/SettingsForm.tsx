@@ -77,7 +77,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
   const advanced = shown.filter((p) => p.advanced);
   const row = (p: Param) =>
     isExtra(p) ? (
-      <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={context} />
+      <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
       <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} />
     );

@@ -100,28 +100,38 @@ export interface TableContext {
   continuous?: string[];
   /** Columns naming each row apart (an index, a sample id): neither a grouping nor a method's measure. */
   ids?: string[];
+  /** The columns that can group the samples (`commandModel.groupingColumns`); when given, every grouping offers these. */
+  groupable?: string[];
 }
 
 /** Settings naming the column whose values group the samples. */
-const GROUPINGS = new Set(["group", "factor", "by", "modality"]);
+const GROUPINGS = new Set(["group", "factor", "by", "modality", "strata"]);
+/** Whether a setting names the columns that group the samples. */
+export const isGrouping = (name: string) => GROUPINGS.has(name);
 /** Agreement's settings naming the measures two methods made of each sample. */
 const METHODS = new Set(["method_a", "method_b", "also"]);
+/** Agreement's two methods, which "Also rank" never offers again. */
+const CHOSEN_METHODS = ["method_a", "method_b"];
 
 /**
  * The columns a column or measure setting offers. A measure: the numeric columns but the run's bookkeeping
  * (pixel size, slice count); Agreement's methods also leave out the image's checks (signal-to-noise, a fit's
  * R²) and ids. A grouping: no continuous measure, id, yes/no flag or bookkeeping number. Any other column
- * setting (a figure's value or bound): every column but the bookkeeping.
+ * setting (a figure's value or bound): every column but the bookkeeping. `values`, the form's: "Also rank"
+ * leaves out the two methods already chosen.
  */
-export function columnOptions(p: Pick<Param, "name" | "kind">, table: TableContext | undefined): string[] {
+export function columnOptions(p: Pick<Param, "name" | "kind">, table: TableContext | undefined, values: Record<string, unknown> = {}): string[] {
   if (!table) return [];
   const has = (list: string[] | undefined, c: string) => !!list?.includes(c);
   const bookkeeping = (c: string) => table.numeric.includes(c) && !!metricInfo(c).bookkeeping;
   if (p.kind === "metric" || p.kind === "metrics") {
     const measures = table.numeric.filter((c) => !metricInfo(c).bookkeeping);
-    return METHODS.has(p.name) ? measures.filter((c) => !metricInfo(c).check && !has(table.ids, c)) : measures;
+    if (!METHODS.has(p.name)) return measures;
+    const chosen = p.name === "also" ? CHOSEN_METHODS.map((k) => values[k]) : [];
+    return measures.filter((c) => !metricInfo(c).check && !has(table.ids, c) && !chosen.includes(c));
   }
   if (GROUPINGS.has(p.name)) {
+    if (table.groupable) return table.groupable.filter((c) => table.columns.includes(c) && !bookkeeping(c));
     const flag = (c: string) => !!table.values?.[c]?.length && table.values[c]!.every((v) => /^(true|false)$/i.test(v));
     return table.columns.filter((c) => !bookkeeping(c) && !flag(c) && !has(table.continuous, c) && !has(table.ids, c));
   }

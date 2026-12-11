@@ -12,7 +12,7 @@ import { Button, IconButton } from "./Button";
 import { Field } from "./Field";
 import { Select, Switch } from "./Form";
 import { NumberInput, Slider } from "./Slider";
-import { columnOptions, limitsOf, openOf, splitFilter, type TableContext } from "./settingsModel";
+import { columnOptions, isGrouping, limitsOf, openOf, splitFilter, type TableContext } from "./settingsModel";
 import { HintedSet } from "./HintedSet";
 import { OrderField } from "./OrderField";
 import s from "./SettingsForm.module.css";
@@ -20,6 +20,8 @@ import s from "./SettingsForm.module.css";
 export interface FieldContext {
   /** The input table's columns, for column settings. */
   table?: TableContext;
+  /** The form's values, for a setting whose choices follow another's ("Also rank" leaves out the two methods). */
+  values?: Record<string, unknown>;
   /** The colours a colour setting offers. */
   palette?: Swatch[];
 }
@@ -73,9 +75,10 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
   );
 }
 
-function listOptions(p: Param, table: TableContext | undefined) {
+function listOptions(p: Param, table: TableContext | undefined, values: Record<string, unknown> = {}) {
   if (p.kind === "choices") return (p.choices ?? []).map((c) => ({ value: c, label: p.choice_labels?.[c] ?? c }));
-  const cols = (p.kind === "metrics" ? columnOptions(p, table) : table?.columns) ?? [];
+  // measures, and columns that group (strata), as `columnOptions` offers them; any other column list: every column
+  const cols = p.kind === "metrics" || isGrouping(p.name) ? columnOptions(p, table, values) : (table?.columns ?? []);
   return cols.map((c) => ({ value: c, label: table?.columnLabels?.[c] ?? (p.kind === "metrics" ? metricInfo(c).label : c), title: c }));
 }
 
@@ -253,7 +256,7 @@ export const isExtra = (p: Param) =>
 /** A setting of one of the extra kinds. */
 export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   const table = context.table;
-  if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table)} />;
+  if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table, context.values)} />;
   if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={columnOptions(p, table)} labels={table?.columnLabels} />;
   if (p.kind === "metric") return <Pick param={p} value={value} onChange={onChange} options={columnOptions(p, table)} labels={table?.columnLabels} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;

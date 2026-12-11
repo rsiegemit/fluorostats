@@ -23,6 +23,18 @@ describe("the columns a column setting offers", () => {
     expect(columnOptions(p("group", "column"), table)).toEqual(["condition", "day"]);
   });
 
+  it("offers a grouping the table's own grouping columns when it names them (tableContext's groupable), strata too", () => {
+    const named = { ...table, groupable: ["condition", "day", "batch"], columns: [...table.columns, "batch"] };
+    for (const name of ["group", "by", "factor"]) expect(columnOptions(p(name, "column"), named)).toEqual(["condition", "day", "batch"]);
+    expect(columnOptions({ name: "strata", kind: "columns" } as unknown as Param, named)).toEqual(["condition", "day", "batch"]);
+    expect(columnOptions({ name: "strata", kind: "columns" } as unknown as Param, table)).toEqual(["condition", "day"]);
+  });
+
+  it("leaves the two methods already chosen out of Also rank", () => {
+    expect(columnOptions(p("also", "metrics"), table, { method_a: "day", method_b: "manual_count" })).toEqual(["volume_fraction"]);
+    expect(columnOptions(p("method_a", "metric"), table, { method_a: "day", method_b: "manual_count" })).toEqual(["day", "volume_fraction", "manual_count"]);
+  });
+
   it("keeps every measure for a figure or a test, and every column for a figure's value or bound", () => {
     expect(columnOptions(p("metrics", "metrics"), table)).toEqual(["stack_index", "day", "volume_fraction", "regime_snr", "manual_count"]);
     expect(columnOptions(p("value", "column"), table)).toEqual(["condition", "stack_index", "day", "volume_fraction", "regime_snr", "manual_count", "saturated"]);
