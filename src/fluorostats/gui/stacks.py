@@ -31,6 +31,7 @@ from pydantic import BaseModel
 
 from .. import io as fio
 from ..io_canonical import time_points as time_points_read
+from ..io_vendors import MissingReader
 from ..viability import channel_note
 from .security import confine
 
@@ -230,17 +231,39 @@ def request_stack(request: Request, path: str, time_points: str = "first") -> St
         raise HTTPException(404, f"{p} does not exist")
     try:
         return s.stacks.get(p, time_points)
+    except PermissionError as e:
+        # the system refused (macOS privacy settings, the file's own permissions): the
+        # interface says what to allow, as for a folder (`files.get_files`)
+        raise HTTPException(
+            403,
+            {
+                "reason": "permission",
+                "message": f"cannot read {p.name}: the system did not let FluoroStats read it",
+            },
+        ) from e
     except fio.READ_ERRORS as e:
+        if isinstance(e, ImportError) and not isinstance(e, MissingReader):
+            # a decoder of this install is missing, not the file at fault: no file name or
+            # module name the user cannot act on
+            raise HTTPException(
+                422, {"reason": "missing-part", "message": f"cannot read {p.name}: {MISSING_PART}"}
+            ) from e
         raise HTTPException(422, f"cannot read {p.name}: {e}") from e
 
 
 UNREADABLE_HEADER = "X-Unreadable"
+# why a stack cannot be read or measured when this install lacks a part it needs (an app
+# build without one of the decoders a file's compression asks for)
+MISSING_PART = (
+    "this copy of FluoroStats lacks a part it needs to read this file. "
+    "Install FluoroStats again; if that does not help, report it"
+)
 
 
 def unreadable_reason(e: HTTPException) -> str:
     """Why `request_stack` could not read a stack, without the file's name it repeats
     ("cannot read a.tif: a.tif: the file is empty" → "the file is empty")."""
-    detail = str(e.detail)
+    detail = e.detail["message"] if isinstance(e.detail, dict) else str(e.detail)
     name = detail.removeprefix("cannot read ").split(": ", 1)[0]
     return detail.removeprefix(f"cannot read {name}: ").removeprefix(f"{name}: ")
 
@@ -380,7 +403,7 @@ def get_thumb(
     try:
         st = request_stack(request, path)
     except HTTPException as e:
-        if e.status_code != 422:
+        if e.status_code != 422 and not isinstance(e.detail, dict):
             raise
         return Response(status_code=204, headers={UNREADABLE_HEADER: quote(unreadable_reason(e))})
     if all_channels:
@@ -461,6 +484,7 @@ def get_histogram(request: Request, path: str, channel: int = 0) -> Histogram:
 
 
 __all__ = [
+    "MISSING_PART",
     "Stack",
     "StackCache",
     "StackMeta",

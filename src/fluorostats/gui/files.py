@@ -78,12 +78,18 @@ class Listing(BaseModel):
     parent: str | None
     entries: list[Entry]
     in_run: bool = False  # the folder is a run's, or inside one: its tables are the run's
+    # what the folder itself is, as its own folder would list it: a folder, a run's or a
+    # stack held as a folder; how a chosen folder is opened when its parent may not be read
+    kind: Kind = "folder"
 
 
 class Roots(BaseModel):
     roots: list[str]
     workdir: str
     start: str  # where browsing starts when nothing was opened before
+    # the folders among ``roots`` the user chose in the desktop app: each a dataset (or a
+    # stack's folder), so a stack in one belongs to it, unlike a library root's stacks
+    granted: list[str] = []
 
 
 class FileFormat(BaseModel):
@@ -262,7 +268,13 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
     ]
     entries.sort(key=lambda e: (e.kind not in ("folder", "run"), e.name.lower()))
     parent = None if folder in roots else str(folder.parent)
-    return Listing(path=str(folder), parent=parent, entries=entries, in_run=in_run(folder, roots))
+    return Listing(
+        path=str(folder),
+        parent=parent,
+        entries=entries,
+        in_run=in_run(folder, roots),
+        kind=classify(folder)[0],
+    )
 
 
 def roots_of(s: GuiSettings) -> Roots:
@@ -270,6 +282,7 @@ def roots_of(s: GuiSettings) -> Roots:
         roots=[str(r) for r in s.browsable],
         workdir=str(s.workdir),
         start=str(start_folder(s.roots)),
+        granted=[str(g) for g in s.granted],
     )
 
 

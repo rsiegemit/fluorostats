@@ -36,12 +36,13 @@ from .. import viability as viab
 from .. import viability_batch
 from ..depth import parse_window, window_label, window_title
 from ..io import READ_ERRORS, given_size
+from ..io_vendors import MissingReader
 from ..manifest import depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
 from ..report import OBJECT_DIAMETERS
 from .catalog import GUI_AUC_WINDOWS, click_defaults
 from .security import confine
-from .stacks import Axis, Stack, png, request_stack, take_plane, user_notes
+from .stacks import MISSING_PART, Axis, Stack, png, request_stack, take_plane, user_notes
 
 router = APIRouter(prefix="/api/preview", tags=["preview"])
 
@@ -174,7 +175,9 @@ def _run(fn, *args, notes: list[str] | None = None, **kw):
             warnings.simplefilter("always")
             out = fn(*args, **kw)
     except READ_ERRORS as e:
-        raise HTTPException(422, str(e)) from e
+        # a part of this install missing (an app build without a decoder) is no data problem
+        missing = isinstance(e, ImportError) and not isinstance(e, MissingReader)
+        raise HTTPException(422, MISSING_PART if missing else str(e)) from e
     if notes is not None:
         notes.extend(user_notes(caught))
     return out
