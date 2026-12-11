@@ -170,6 +170,34 @@ def omnibus_table(
     group: str,
     method: str | None = None,
     refused: Mapping[str, str] | None = None,
+    secondary: Sequence[str] = (),
+) -> pd.DataFrame:
+    """`_family_table` of ``metrics`` and, when the run switched on measures of its own
+    (``secondary``: those of them in ``df`` and not in ``metrics``), theirs after it, each
+    family corrected only among its own measures, and each row naming its ``family``
+    ("main" or "secondary"): the main family's q are those without them. Without
+    switched-on measures, the main table alone, with no ``family`` column."""
+    extra = [m for m in dict.fromkeys(secondary) if m in df.columns and m not in metrics]
+    main = _family_table(df, metrics, group, method, refused)
+    if not extra or main.empty:
+        return main
+    more = _family_table(df, extra, group, method, refused, SECONDARY_NOUN)
+    return pd.concat(
+        [main.assign(family="main"), more.assign(family="secondary")], ignore_index=True
+    )
+
+
+# How the correction of the switched-on measures' own family names them.
+SECONDARY_NOUN = "switched-on measure"
+
+
+def _family_table(
+    df: pd.DataFrame,
+    metrics: Sequence[str],
+    group: str,
+    method: str | None,
+    refused: Mapping[str, str] | None,
+    noun: str = "measure",
 ) -> pd.DataFrame:
     """Per measure of ``df`` (one row per sample, its condition in ``group``), the
     Kruskal-Wallis test across the conditions, its p corrected across the measures
@@ -192,8 +220,8 @@ def omnibus_table(
         key = tuple(map(repr, values.tolist()))
         same_as = first.setdefault(key, m)
         r = kruskal_wallis([values[labelled[group] == c] for c in conditions], method)
-        if refused and m in refused and not r["reason"]:  # else the test's own reason
-            r = _refused(r, refused[m])
+        if refused and m in refused:  # the test's own reason first, then the refusal's
+            r = _refused(r, "; ".join(filter(None, [r["reason"], refused[m]])))
         rows.append(
             {
                 "metric": m,
@@ -219,7 +247,7 @@ def omnibus_table(
     k = int(tested.sum())
     # every correction names its method first: "Benjamini-Hochberg …" or "none (…)"
     table["correction"] = (
-        f"{stats.BENJAMINI_HOCHBERG} FDR across {k} measure{'' if k == 1 else 's'}"
+        f"{stats.BENJAMINI_HOCHBERG} FDR across {k} {noun}{'' if k == 1 else 's'}"
         if k
         else "none (no test had a p-value)"
     )
@@ -233,11 +261,14 @@ def write_omnibus_csv(
     rows: Sequence[Mapping],
     metrics: Sequence[str],
     refused: Mapping[str, str] | None = None,
+    secondary: Sequence[str] = (),
 ) -> bool:
     """Write `omnibus_table` of a manifest run's per-sample ``rows`` (each with its
-    ``group``; primary samples only, as the pairwise contrasts) to ``path``; whether it
-    was written: nothing is with fewer than `MIN_GROUPS` conditions."""
-    table = omnibus_table(pd.DataFrame(list(rows)), metrics, "group", refused=refused)
+    ``group``; primary samples only, as the pairwise contrasts) to ``path``, with the
+    run's switched-on measures (``secondary``) in their own family; whether it was
+    written: nothing is with fewer than `MIN_GROUPS` conditions."""
+    rows_df = pd.DataFrame(list(rows))
+    table = omnibus_table(rows_df, metrics, "group", refused=refused, secondary=secondary)
     if table.empty:
         return False
     table.to_csv(path, index=False)

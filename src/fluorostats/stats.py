@@ -2,7 +2,7 @@
 
 A pragmatic non-parametric toolkit:
 
-  - `bh_fdr` — Benjamini-Hochberg q-values from p-values.
+  - `bh_fdr` — Benjamini–Hochberg q-values from p-values.
   - `cliffs_delta` — non-parametric effect size in [-1, 1].
   - `mann_whitney` — two-group two-sided test with effect size + n.
   - `welch_t` — Welch's t-test, for contrasts that explicitly ask for it.
@@ -152,7 +152,7 @@ def cliffs_delta(x: np.ndarray, y: np.ndarray) -> float:
 
 
 def bh_fdr(p_values: ArrayLike) -> np.ndarray:
-    """Benjamini-Hochberg adjusted q-values from a 1D array of p-values.
+    """Benjamini–Hochberg adjusted q-values from a 1D array of p-values.
 
     NaNs are preserved and excluded from the rank denominator.
     """
@@ -236,7 +236,7 @@ EXACT_MAX_N = 50
 
 
 def mwu_method(method: str | None = None) -> str:
-    """The Mann-Whitney p method in force: ``method`` when given, else the
+    """The Mann–Whitney p method in force: ``method`` when given, else the
     ``FLUOROSTATS_MWU_METHOD`` environment variable, else ``"exact"``. ValueError
     for a name not in :data:`MWU_METHODS`."""
     chosen = method if method is not None else os.environ.get(MWU_METHOD_ENV) or "exact"
@@ -275,7 +275,7 @@ def _exact_rank_sum_p(xa: np.ndarray, ya: np.ndarray, alternative: str) -> float
 def mann_whitney(
     x: ArrayLike, y: ArrayLike, alternative: str = "two-sided", method: str | None = None
 ) -> dict:
-    """Mann-Whitney U test with effect size and sample sizes.
+    """Mann–Whitney U test with effect size and sample sizes.
 
     NaN values are dropped. Returns ``u``, ``p``, ``cliffs_delta``, ``n_x``, ``n_y``
     and ``reason``: empty when tested, else why ``p`` is NaN. ``"n<2"``: a group has
@@ -424,13 +424,39 @@ _PVALUE_COLUMNS = (
 ).split()
 
 
+# How the pairwise table's switched-on family (`compute_pvalues` ``secondary``) is corrected.
+SECONDARY_PAIRS_CORRECTION = (
+    f"{BENJAMINI_HOCHBERG} FDR across the switched-on measures' tested rows"
+)
+
+
 def compute_pvalues(
     df: pd.DataFrame,
     metrics: list[str],
+    secondary: Sequence[str] = (),
 ) -> pd.DataFrame:
-    """Compute pairwise Mann-Whitney U p-values for all condition pairs.
+    """`_pair_table` of ``metrics`` and, when the run switched on measures of its own
+    (``secondary``: those of them in ``df`` and not in ``metrics``), theirs after it,
+    corrected only among themselves, each row naming its ``family`` ("main" or
+    "secondary"): the main family's q are those without them. Without switched-on
+    measures, the main table alone, with no ``family`` column."""
+    extra = [m for m in dict.fromkeys(secondary) if m in df.columns and m not in metrics]
+    main = _pair_table(df, metrics)
+    if not extra or main.empty:
+        return main
+    more = _pair_table(df, extra).assign(correction=SECONDARY_PAIRS_CORRECTION)
+    return pd.concat(
+        [main.assign(family="main"), more.assign(family="secondary")], ignore_index=True
+    )
 
-    Multiple-comparison corrected: a Benjamini-Hochberg ``q_value`` is computed
+
+def _pair_table(
+    df: pd.DataFrame,
+    metrics: list[str],
+) -> pd.DataFrame:
+    """Compute pairwise Mann–Whitney U p-values for all condition pairs.
+
+    Multiple-comparison corrected: a Benjamini–Hochberg ``q_value`` is computed
     across every tested row of the grid (metric × condition-pair), and the
     ``significance`` stars reflect the corrected q, matching the library's default
     correction (``stats.bh_fdr``). The raw ``p_value`` is retained for transparency.
@@ -448,7 +474,7 @@ def compute_pvalues(
 
     if unlabelled := int(df["condition"].isna().sum()):
         msg = f"compute_pvalues: left out {unlabelled} row(s) with no condition label"
-        notes.warn(msg, RuntimeWarning, stacklevel=2)
+        notes.warn(msg, RuntimeWarning, stacklevel=3)
     labels = df["condition"].dropna().unique()
     conditions = sorted(labels, key=lambda c: (isinstance(c, str), c))
     rows = []
