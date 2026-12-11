@@ -71,7 +71,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
           <p>
             {host.desktop
               ? `File › Open Folder… (${mod("O")}) opens a dataset: a folder holding one sub-folder per condition, each with its stacks, or one folder of stacks named by condition (A_1, A_2, B_1). File › Open Stack… opens one stack. A folder or a stack dropped on the window or on the Dock icon opens too.`
-              : `The library on the left lists the folders ${APP_NAME} may read: choose a dataset folder, then a stack in it.`}
+              : `The library on the left lists the folders ${APP_NAME} may read: choose a dataset folder, with one sub-folder per condition or its stacks named by condition (A_1, A_2, B_1), then a stack in it.`}
           </p>
         </Part>
         <Part title="Explore a stack">
@@ -79,7 +79,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
         </Part>
         <Part title="Set up and run an experiment">
           <p>
-            In Experiment, “Fill from a folder” makes one condition per sub-folder of the dataset. Give each condition its blank if it has one, check the settings (those tuned in Explore carry over), then Run the experiment ({mod("R")}). {APP_NAME} asks first about anything that would change what is counted.
+            In Experiment, “Fill from a folder” makes one condition per sub-folder of the dataset, or one per name for stacks named by condition. Give each condition its blank if it has one, check the settings (those tuned in Explore carry over), then Run the experiment ({mod("R")}). {APP_NAME} asks first about anything that would change what is counted.
           </p>
         </Part>
         <Part title="Read the results">
