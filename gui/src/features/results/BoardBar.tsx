@@ -81,7 +81,8 @@ export function BoardBar({ board }: { board: Board }) {
 /** The measures on the board the run did not test (switched on, or added), in one line, and those of them a test can compare; null when every one is tested. */
 function outsideTests(board: Board) {
   // a measure with test rows the run could not run (too few values) is one of its tests, said on its panel
-  const untested = board.shown.filter((m) => board.testsOf(m.column).length === 0);
+  // one whose name the run tested in other units ("Mean cluster area" in px) is said on its own panel, never "not among" a list naming it
+  const untested = board.shown.filter((m) => board.testsOf(m.column).length === 0 && !board.testedNames.includes(m.label));
   const text = outsideTestsText(
     untested.map((m) => m.label),
     board.testedNames,

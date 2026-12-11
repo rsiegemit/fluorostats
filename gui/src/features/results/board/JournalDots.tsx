@@ -65,7 +65,7 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const keyed = !!figure && groups.some((g) => g.nAux > 0);
   // the value axis holds its widest tick ("4,000,000"), never cuts it at the chart's edge
   const tickChars = widestTick(groups, metric.format);
-  const side = { left: figure ? Math.max(5.2 * em + 4, (tickChars * CHAR_EM + 2.6) * em) : Math.max(44, tickChars * CHAR_EM * em + 14), right: 12 };
+  const side = { left: figure ? Math.max(5.2 * em + 4, (tickChars * CHAR_EM + 2.6) * em) : Math.max(44, tickChars * CHAR_EM * em + 10), right: 12 };
   const band = (w - side.left - side.right) / Math.max(1, groups.length);
   const names = nameLayout(
     groups.map((g) => g.name),
