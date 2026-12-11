@@ -424,7 +424,7 @@ test.describe("a finished domains run", () => {
     await tab(page, /^Tables/).click();
     const compareOn = async (name: string) => {
       await tabPanel(page).getByRole("button", { name: "Analyse" }).click();
-      await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Compare groups…" }).click();
+      await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Compare conditions…" }).click();
       const dialog = page.getByRole("dialog", { name: "Compare groups" });
       await expect(dialog.getByText(new RegExp(`On ${name}\\.$`))).toBeVisible();
       // the side run is written with FluoroStats's runs, never into the run or beside it (a folder the user may have opened as data)
