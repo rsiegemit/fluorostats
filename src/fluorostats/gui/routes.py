@@ -183,6 +183,9 @@ class JobIn(BaseModel):
     # an experiment's possible extra fields counted as samples, and its left-out stacks
     flagged: list[str] = []
     left_out: list[str] = []
+    # those of ``left_out`` left out because they cannot be read or measured: the run's
+    # record says it is incomplete
+    skipped: list[str] = []
     # a folder analysis run on an experiment's conditions (quant3d/quant2d --conditions):
     # its groups as a manifest's (name, stacks [{path}], control, color)
     groups: list[dict[str, Any]] | None = None
@@ -305,7 +308,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         if body.groups is not None:
             spec["groups"] = _folder_groups(body, folder)
     label = body.label or body.kind
-    notes = {"flagged": body.flagged, "left_out": body.left_out}
+    notes = {"flagged": body.flagged, "left_out": body.left_out, "skipped": body.skipped}
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)
 
 
@@ -354,7 +357,11 @@ def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
     requested = (
         None if out.parent == jobs.dir(job_id) else out
     )  # FluoroStats' own folder: a new one
-    notes = {"flagged": job.flagged, "left_out": [*job.left_out, *gone]}
+    notes = {
+        "flagged": job.flagged,
+        "left_out": [*job.left_out, *gone],
+        "skipped": [*job.skipped, *gone],
+    }
     return jobs.submit(job.kind, again, requested, job.label, notes=notes)
 
 
@@ -594,6 +601,14 @@ _LABEL_COLUMNS = re.compile(
 )
 
 
+def _numeric(rows: list[list[str]], i: int, decimal: str) -> bool:
+    """Whether column ``i`` is a measure: every filled cell of it, in every row, a number
+    (`table_io.number`), as `table_io.read_table` decides; a column holding any other
+    text is names, its numeric-looking cells ("007") kept as written."""
+    filled = [r[i] for r in rows if i < len(r) and r[i].strip()]
+    return all(number(v, decimal) is not None for v in filled)
+
+
 def _cell(v: str, decimal: str = ".") -> Any:
     f = number(v, decimal)  # as the table commands read it (`table_io.number`)
     if f is None:
@@ -647,7 +662,10 @@ def _read_table(p: Path, max_rows: int) -> Table:
         columns, raw, fmt = read_rows(p)
         decimal = fmt.decimal
     shown = raw if not max_rows else raw[:max_rows]
-    text = [bool(_LABEL_COLUMNS.fullmatch(c.strip())) for c in columns]
+    text = [
+        bool(_LABEL_COLUMNS.fullmatch(c.strip())) or not _numeric(raw, i, decimal)
+        for i, c in enumerate(columns)
+    ]
     rows = [
         [v if i < len(text) and text[i] else _cell(v, decimal) for i, v in enumerate(r)]
         for r in shown

@@ -401,6 +401,7 @@
    "per_sample": "viability_per_stack.csv",
    "group_summary": "viability_group_summary.csv",
    "comparisons": "contrasts.csv",
+   "omnibus": "omnibus.csv",
    "stack_depth_profiles": "viability_depth_per_stack.csv",
    "depth_profiles": "viability_depth_group.csv"
   },
@@ -532,6 +533,7 @@
    "per_sample": "auc_per_stack.csv",
    "profiles": "group_depth_summary.csv",
    "comparisons": "contrasts.csv",
+   "omnibus": "omnibus.csv",
    "failures": "failures.csv"
   },
   "preview_fields": [
@@ -652,7 +654,8 @@
    "per_object": "domains_per_domain.csv",
    "partition": "domains_depth_partition.csv",
    "group_summary": "domains_group_summary.csv",
-   "comparisons": "contrasts.csv"
+   "comparisons": "contrasts.csv",
+   "omnibus": "omnibus.csv"
   },
   "preview_fields": [
    "time_points",

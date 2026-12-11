@@ -14,7 +14,7 @@ describe("the omnibus test beside the pairwise tests", () => {
 
   it("says a p no random arrangement reached as a bound, never as a value", () => {
     const text = omnibusText(o({ h: 21.77, p: 1 / 100001, q: 5 / 100001, p_bound: true }));
-    expect(text).toBe("Across all 7 conditions: Kruskal–Wallis H = 21.8 (df 6), p < 1×10⁻⁵, q ≤ 5×10⁻⁵ (permutation p, seeded).");
+    expect(text).toBe("Across all 7 conditions: Kruskal–Wallis H = 21.8 (df 6), p ≤ 1×10⁻⁵, q ≤ 5×10⁻⁵ (permutation p, seeded).");
   });
 
   it("is said only for three or more conditions, and why it was not tested", () => {

@@ -328,14 +328,44 @@ def _git_commit(package_dir: Path) -> str | None:
     return f"{sha}-dirty" if changed else sha
 
 
+# A finished run's status: "complete", or "incomplete" when it left a stack out that
+# it was asked to measure (one it could not measure, under ``failures``, or one an
+# earlier run could not, ``skipped``). The marker of a run still going (or stopped)
+# says "incomplete" too, but holds nothing but its tool; readers of older runs, which
+# say "complete" with their ``failures``, read those as before.
+STATUS_COMPLETE, STATUS_INCOMPLETE = "complete", "incomplete"
+MISSED_KEYS = ("failures", "skipped")
+
+
+def run_status(nested: dict | None) -> str:
+    """`STATUS_INCOMPLETE` when ``nested`` (a run record's structured values) names a
+    stack the run did not measure (`MISSED_KEYS`), else `STATUS_COMPLETE`."""
+    missed = any((nested or {}).get(k) for k in MISSED_KEYS)
+    return STATUS_INCOMPLETE if missed else STATUS_COMPLETE
+
+
+def record_skipped(output_dir: Path, skipped: list[str]) -> bool:
+    """Add ``skipped`` (stacks left out because an earlier run could not measure them)
+    to the finished run's record in ``output_dir`` and mark it incomplete; whether a
+    record was there to change (an unreadable one is left as it is)."""
+    path = Path(output_dir) / RUN_RECORD
+    record = _read_record(path) if path.is_file() else None
+    if record is None or not skipped:
+        return False
+    record = {**record, "status": STATUS_INCOMPLETE, "skipped": [*skipped]}
+    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return True
+
+
 def write_run_config(
     output_dir: Path, params: dict, nested: dict | None = None, tool: str | None = None
 ) -> Path:
     """Write ``run_config.json``: the run's parameters plus `environment`, so an
     output folder says how it was produced.
 
-    ``tool`` (the command that ran, e.g. ``"depth"``) is the first key, then
-    ``"status": "complete"`` (replacing `mark_output_dir`'s marker); the tool is how
+    ``tool`` (the command that ran, e.g. ``"depth"``) is the first key, then its
+    ``"status"`` (`run_status`: "complete", or "incomplete" with ``failures``,
+    replacing `mark_output_dir`'s marker); the tool is how
     `claim_output_dir` knows which tool's outputs a folder holds. The notes on its
     data the run raised (`notes.recorded`) are written under ``notes``. From ``params``
     only paths (as strings) and plain scalars are kept. ``nested`` adds structured
@@ -343,7 +373,7 @@ def write_run_config(
     JSON-native in it is written as its string form. A resolved manifest's ``sweep``
     (`manifest.sweep_problems`) is also written at the top level.
     """
-    config: dict = {} if tool is None else {"tool": tool, "status": "complete"}
+    config: dict = {} if tool is None else {"tool": tool, "status": run_status(nested)}
     for k, v in params.items():
         if isinstance(v, Path):
             config[k] = str(v)

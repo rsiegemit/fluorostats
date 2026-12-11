@@ -23,6 +23,10 @@ describe("a run's tables in words", () => {
     expect(cellText("Benjamini-Hochberg FDR across 1 metrics", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 1 measure");
     expect(cellText("Benjamini-Hochberg FDR across 3 metrics", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 3 measures");
     expect(columnLabel("mystery_thing_px", null)).toBe("Mystery thing (px)");
+    // a pooled table's two strata columns say which is which; one test is one, not "1 tests"
+    expect(["strata", "n_strata"].map((c) => columnLabel(c, null))).toEqual(["Stratified by", "Strata pooled"]);
+    expect(cellText("Benjamini-Hochberg FDR across 1 metric x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 1 test (measure × condition pair)");
+    expect(cellText("Benjamini-Hochberg FDR across 6 stratum x metric x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (stratum × measure × condition pair)");
   });
 
   it("names the channel measured as the menus do, counted from 1, whatever the file keeps", () => {

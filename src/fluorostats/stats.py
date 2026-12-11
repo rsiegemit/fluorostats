@@ -403,7 +403,9 @@ def flag_pseudo_replication(table: pd.DataFrame) -> pd.DataFrame:
     if table.empty or not pseudo_replicated():
         return table
     given = table["reason"].fillna("").astype(str) if "reason" in table else [""] * len(table)
-    joined = [f"{r}; {PSEUDO_REPLICATION_REASON}" if r else PSEUDO_REPLICATION_REASON for r in given]
+    joined = [
+        f"{r}; {PSEUDO_REPLICATION_REASON}" if r else PSEUDO_REPLICATION_REASON for r in given
+    ]
     flagged = table.assign(reason=joined, pseudo_replicated=True)
     return flagged.assign(significance="") if "significance" in table else flagged
 
@@ -584,6 +586,8 @@ from fluorostats.stats_combine import scheirer_ray_hare, stouffer_combine  # noq
 
 __all__ = [
     "compute_pvalues",
+    "flag_pseudo_replication",
+    "pseudo_replicated",
     "significance_stars",
     "describe",
     "REDUCERS",

@@ -140,7 +140,7 @@ import numpy as np
 import pandas as pd
 
 from .io import frame_of, load_volume
-from . import stats
+from . import stats, stats_omnibus
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .depth_tables import common_grid
 from .manifest import (
@@ -204,6 +204,8 @@ OUTPUT_FILES = {
     "per_sample": "viability_per_stack.csv",
     "group_summary": "viability_group_summary.csv",
     "comparisons": "contrasts.csv",
+    # written only with three or more groups (`stats_omnibus.write_omnibus_csv`)
+    "omnibus": "omnibus.csv",
     "stack_depth_profiles": "viability_depth_per_stack.csv",
     "depth_profiles": "viability_depth_group.csv",
 }
@@ -517,6 +519,8 @@ def run(
     )
     tests = contrasts(primary, groups)
     write_contrasts_csv(out / "contrasts.csv", tests)
+    # with three or more groups, whether any differs at all (the board's omnibus line)
+    stats_omnibus.write_omnibus_csv(out / OUTPUT_FILES["omnibus"], primary, CONTRAST_METRICS)
     if cfg["depth_profile"]:
         profiles = [
             (g, st["label"], r[DEPTH_PROFILE])

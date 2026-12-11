@@ -497,6 +497,11 @@ def test_label_columns_stay_text_as_written(env):
     )
     table = c.get("/api/run/table", params={"path": str(root / "named.csv")}).json()
     assert table["rows"] == [["1e-3", "007", "488", 1.5, 2.0]]
+    # a column of names under any heading stays text, its numeric-looking ones too;
+    # a measure column is read as numbers, as the table commands read it
+    (root / "sheet.csv").write_text("Mouse,Weight\n007,1.5\nA12,2\n1e-3,\n")
+    sheet = c.get("/api/run/table", params={"path": str(root / "sheet.csv")}).json()
+    assert sheet["rows"] == [["007", 1.5], ["A12", 2.0], ["1e-3", ""]]
 
 
 def test_bad_input_is_a_client_error_not_a_crash(env):
@@ -851,7 +856,15 @@ def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, slee
     spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
     assert [g["name"] for g in spec["manifest"]["groups"]] == ["A"]
     assert again["left_out"] == [p["b1"]] and again["label"] == "Exp"
+    assert again["skipped"] == [p["b1"]]  # its record will say it is incomplete
     assert again["output_dir"] == str(root / "results 2")  # beside the first run
+    # once it has run, its record says what it left out and that it is incomplete
+    out = Path(again["output_dir"])
+    out.mkdir(exist_ok=True)
+    (out / "run_config.json").write_text(json.dumps({"tool": "domains", "status": "complete"}))
+    jobs._finish(again["id"], 0, None)
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["status"] == "incomplete" and record["skipped"] == [p["b1"]]
 
     grouped = {"input_dir": str(root), "params": {}, "groups": [
         {"name": "A", "stacks": [{"path": p["a1"]}]},
@@ -870,6 +883,12 @@ def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, slee
     again = c.post(f"/api/jobs/{folder.id}/rerun", json=skip).json()
     spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
     assert spec["params"]["leave_out"] == [p["blank"], str(Path(p["b1"]).resolve())]
+    # the kept spec says its settings as the command took them, as run_config.json does
+    shown = {"input_dir": str(root), "params": {"no_skeleton": False}}  # "Measure branches" off
+    kept = json.loads(
+        (jobs.dir(jobs.submit("quant3d", shown, None, "S").id) / "spec.json").read_text()
+    )
+    assert kept["args"] == ["--no-skeleton"] and kept["params"] == {"no_skeleton": False}
 
     def refused(job_id, skip):
         r = c.post(f"/api/jobs/{job_id}/rerun", json={"skip": skip})

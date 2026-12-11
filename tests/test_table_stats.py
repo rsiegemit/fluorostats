@@ -167,6 +167,12 @@ def test_a_windows_encoded_table_and_a_plain_one_read_as_pandas_reads_them(tmp_p
         ('group,value\nA,"1,5"\nB,"2,5"\n', [1.5, 2.5]),  # quoted decimal commas
         ("group;value\nA;1.234,5\nB;980,5\nC;1.000.000\n", [1234.5, 980.5, 1e6]),  # thousands
         ('group,value\nA,"1,234.5"\nB,2.5\nC,−3\n', [1234.5, 2.5, -3.0]),  # and a minus
+        # grouped whole numbers ("1.000") say nothing of the decimal mark: the commas decide
+        ("group;value;x\nA;1.000;1,5\nB;2.000;2,5\nC;6.000;3,5\n", [1000.0, 2000.0, 6000.0]),
+        # only grouped whole numbers: a semicolon table is a decimal-comma one
+        ("group;value\nA;1.000\nB;12.500\n", [1000.0, 12500.0]),
+        # and a comma table a decimal-point one
+        ('group,value\nA,"1,000"\nB,"12,500"\n', [1000.0, 12500.0]),
     ],
 )
 def test_numbers_are_read_as_people_write_them(tmp_path, text, values):
@@ -190,6 +196,11 @@ def test_a_mostly_numeric_column_with_a_word_in_it_is_said_never_dropped(tmp_pat
         df = table_io.read_table(p)
     assert df["value"].tolist() == ["1,5", "n.d.", "2,5"]
     assert table_io.number("n.d.") is None and table_io.number(" 7 ") == 7
+    # a column of numbers written with the other decimal mark is said too, never dropped
+    other = tmp_path / "o.csv"
+    other.write_text('group,a,b\nA,1.5,"1,5"\nB,2.5,"2,5"\nC,3.5,x\n', encoding="utf-8")
+    with pytest.warns(RuntimeWarning, match=r"column .b. is read as text: .*e\.g\. .1,5."):
+        assert table_io.read_table(other)["b"].tolist() == ["1,5", "2,5", "x"]
 
 
 def test_split_groups_drops_unlabelled_rows_and_keeps_order():
