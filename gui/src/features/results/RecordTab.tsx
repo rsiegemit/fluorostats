@@ -95,7 +95,7 @@ export function RecordTab({ run }: { run: Run }) {
   // files the user left out (one that could not be read) are said as left out (`stackNotes`), never as blanks
   const config = withoutLeftOut(run.config, job?.left_out);
   const record = readRecord(config, labelled);
-  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], omnibus: useRecordedOmnibus(run), refused: useRefused(run), ...usePerSampleFacts(run) });
+  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], ...(job?.left_out_why ? { leftOutWhy: job.left_out_why } : {}), omnibus: useRecordedOmnibus(run), refused: useRefused(run), ...usePerSampleFacts(run) });
   const notes = job ? stackNotes(job) : [];
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
   const dataNotes = recordNoteLines(config);

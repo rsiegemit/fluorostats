@@ -272,13 +272,6 @@ function blankWords(r: RecordView): string {
   return `${own} blank (no-fluorophore) ${most > 1 ? "stacks were" : "stack was"} subtracted${replicate}`;
 }
 
-/** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
-export function leftOutSentence(paths: readonly string[] | undefined): string {
-  const n = paths?.length ?? 0;
-  if (!paths || n === 0) return "";
-  return `${countWord(n)} ${n === 1 ? "stack" : "stacks"}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran.`;
-}
-
 const pixels = ([y, x]: readonly [number, number]) => `${y} × ${x} pixels`;
 
 /** Stacks whose blank was imaged at another (Y, X) size: only its per-slice level was subtracted, or "". */
@@ -291,7 +284,7 @@ function sizedBlankSentence(sized: readonly SizedBlank[]): string {
 }
 
 /** Up to three files by name, in parentheses (" (a.tif and b.tif)"); more are only counted. */
-const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
+export const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
 
 /** Files a folder run left out of its samples, chosen as blanks before the run, or "". */
 function blanksLeftOutSentence(paths: readonly string[]): string {
