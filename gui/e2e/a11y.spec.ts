@@ -126,7 +126,7 @@ test.describe("at 200 % zoom", () => {
     await inWindow(page, "Results", bar.getByRole("link", { name: "Results" }));
     await openStack(page, ["B"], "b1.tif");
     await inWindow(page, "Set up the experiment", page.getByRole("button", { name: "Set up the experiment" }));
-    await inWindow(page, "Analysis", page.getByRole("complementary", { name: "Inspector" }).getByRole("combobox", { name: "Analysis" }));
+    await inWindow(page, "Analysis", page.getByRole("complementary", { name: "Inspector" }).getByRole("combobox", { name: "Change analysis" }));
     // nothing wider than the window once the stack has laid out: no content is clipped off its right edge
     await expect.poll(() => page.evaluate(() => document.querySelector("main")!.scrollWidth)).toBeLessThanOrEqual(640);
   });

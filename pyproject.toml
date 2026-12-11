@@ -81,7 +81,7 @@ Issues = "https://github.com/rsiegemit/fluorostats/issues"
 where = ["src"]
 
 [tool.setuptools.package-data]
-fluorostats = ["py.typed", "gui/static/**/*"]
+fluorostats = ["py.typed", "units.json", "gui/static/**/*"]
 
 [tool.ruff]
 line-length = 100

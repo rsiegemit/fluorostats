@@ -65,6 +65,14 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
         ("Early", "s0.tif", 1),
         ("Early", "s1.tif", 2),
     ]
+    # two "s0.tif" from different folders: the last column tells them apart
+    assert per_file.columns[-1] == "path"
+    assert list(per_file["path"]) == [
+        "Hybrid/s0.tif",
+        "GelMA/s2.tif",
+        "GelMA/s0.tif",
+        "GelMA/s1.tif",
+    ]
     assert calls[0]["order"] == ["Late", "Early"]
     assert calls[0]["palette"] == {"Late": "#3584c9", "Early": "#5e5a54"}
     config = json.loads((tmp_path / "o" / "run_config.json").read_text())

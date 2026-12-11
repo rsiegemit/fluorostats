@@ -57,6 +57,8 @@ def test_a_folder_chosen_in_the_app_becomes_readable_and_is_remembered(layout):
     other.rmdir()
     again = client_for(GuiSettings.create([home], work, desktop=True))
     assert again.get("/api/roots").json()["roots"] == [str(home), str(gels)]
+    # the chosen folders, told from the library roots: each one a dataset, not a library of them
+    assert again.get("/api/roots").json()["granted"] == [str(gels)]
     assert again.get("/api/files", params={"path": str(gels)}).status_code == 200
 
 

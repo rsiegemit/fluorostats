@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import { Button, Notice, NoticeActions } from "@/components";
-import { basename, listed } from "@/lib/format";
+import { basename, dirname, listed } from "@/lib/format";
 
 export interface DuplicateGroup {
   paths: string[];
@@ -19,11 +19,37 @@ export function useDuplicates(paths: readonly string[]): DuplicateGroup[] {
 /** Every file of each group but its first: the copies a run would count again. */
 export const copiesOf = (groups: readonly DuplicateGroup[]) => groups.flatMap((g) => g.paths.slice(1));
 
-/** One group in words: "top3.oib and top5.oib are byte-identical copies", "a.oib and b.oib are one file (linked)". */
+/** At most this many groups are said one by one; the rest are counted. */
+const SAID = 3;
+
+/** The files of a group by name, with their folder when the names alone are alike ("A/x.oib and B/x.oib"). */
+const namesOf = (paths: readonly string[]) => {
+  const names = paths.map(basename);
+  return new Set(names).size < names.length ? paths.map((p) => `${basename(dirname(p))}/${basename(p)}`) : names;
+};
+
+/** Groups found again folder for folder, one phrase per pair of folders ("19 stacks of B are in A too, through a link"), else one per group. */
+function phrases(groups: readonly DuplicateGroup[]): string[] {
+  const byFolders = new Map<string, DuplicateGroup[]>();
+  for (const g of groups) {
+    const key = `${g.how}\n${g.paths.map(dirname).join("\n")}`;
+    byFolders.set(key, [...(byFolders.get(key) ?? []), g]);
+  }
+  return [...byFolders.values()].flatMap((same) => {
+    const g = same[0]!;
+    const folders = [...new Set(g.paths.map(dirname))];
+    const how = g.how === "link" ? "the same files, reached through a link" : "byte-identical copies";
+    if (same.length > 1 && folders.length > 1) return [`${same.length} stacks of ${basename(folders[0]!)} are in ${listed(folders.slice(1).map(basename))} too, as ${how}`];
+    return same.map((one) => `${listed(namesOf(one.paths))} ${one.how === "link" ? "are one file, reached through a link" : "are byte-identical copies"}`);
+  });
+}
+
+/** The groups in words, folder by folder and at most `SAID` phrases: "top3.oib and top5.oib are byte-identical copies". */
 export function duplicateSentence(groups: readonly DuplicateGroup[]): string {
-  const one = (g: DuplicateGroup) => `${listed(g.paths.map(basename))} ${g.how === "link" ? "are one file, reached through a link" : "are byte-identical copies"}`;
   const n = copiesOf(groups).length;
-  const head = groups.length === 1 ? one(groups[0]!) : `${groups.length} stacks are here more than once (${groups.map(one).join("; ")})`;
+  const said = phrases(groups);
+  const more = said.length > SAID ? `; and ${said.length - SAID} more` : "";
+  const head = groups.length === 1 ? said[0]! : `${groups.length} stacks are here more than once (${said.slice(0, SAID).join("; ")}${more})`;
   return `${head}: the run would count ${n === 1 ? "the copy" : `${n} copies`} as further samples.`;
 }
 

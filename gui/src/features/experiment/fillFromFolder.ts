@@ -54,17 +54,22 @@ async function sheetFor(root: Listing, subs: readonly Listing[]): Promise<{ name
 /**
  * List a data folder and the folders under it, then group them into conditions; with `mode` "sheet", as the folder's sample sheet names them. A condition
  * given blanks imaged in more than one way keeps those imaged like its stacks
- * (`keepBlanksImagedLike`): the blanks are read first, and the stacks only when they differ.
+ * (`keepBlanksImagedLike`): the blanks are read first, and the stacks only when they differ. With `images`, for an analysis
+ * of single-plane pictures (2D coverage), pictures (PNG, JPEG) count as stacks too, never a preview saved beside a raw file.
  */
-export async function fillFromFolder(path: string, mode: NestMode = "auto", usesBlanks = true): Promise<Filled> {
-  const filled = await fillOnce(path, mode, usesBlanks);
+export async function fillFromFolder(path: string, mode: NestMode = "auto", usesBlanks = true, images = false): Promise<Filled> {
+  const filled = await fillOnce(path, mode, usesBlanks, images);
   // no condition says it is the control: the fill asks, never picks one
   const ask = controlQuestion(filled.draft);
   return ask ? { ...filled, notes: [...filled.notes, ask] } : filled;
 }
 
-async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean): Promise<Filled> {
-  const { root, subs, truncated } = await listTree(path);
+/** A listing whose pictures are read as stacks (`images`), as a 2D analysis reads them. */
+const withPictures = (l: Listing): Listing => ({ ...l, entries: l.entries.map((e) => (e.kind === "image" && !e.derived ? { ...e, kind: "volume" } : e)) });
+
+async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean, images: boolean): Promise<Filled> {
+  const listed = await listTree(path);
+  const { root, subs, truncated } = images ? { ...listed, root: withPictures(listed.root), subs: listed.subs.map(withPictures) } : listed;
   const sheet = await sheetFor(root, subs);
   if (mode === "sheet" && sheet) return conditionsFromSheet(root.path, sheet.stacks, sheet.reading, sheet.name, usesBlanks);
   const fromFolders = conditionsFromFolders(root, subs, mode === "sheet" ? "auto" : mode, truncated, usesBlanks);

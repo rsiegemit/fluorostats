@@ -38,6 +38,8 @@ export interface Listing {
   entries: Entry[];
   /** The folder is a run's, or inside one: its tables are the run's. */
   in_run?: boolean;
+  /** What the folder itself is (a folder, a run's, a stack held as a folder): how a chosen folder opens when its parent may not be read. */
+  kind?: EntryKind;
 }
 
 export interface Roots {
@@ -45,6 +47,8 @@ export interface Roots {
   workdir: string;
   /** Where browsing starts when nothing was opened before (Documents, not the whole home folder). */
   start?: string;
+  /** The folders among `roots` the user chose in the desktop app: each a dataset (or a stack's folder), never a library of them. */
+  granted?: string[];
 }
 
 export type Axis = "z" | "y" | "x";
@@ -330,6 +334,20 @@ export interface SweepRun {
   job: string | null;
   status: string;
   parent: boolean;
+}
+
+/** One measure's Kruskal–Wallis test across its conditions (`gui/omnibus.py`); `q` corrected across the measures sent. */
+export interface Omnibus {
+  measure: string;
+  h: number | null;
+  df: number;
+  p: number | null;
+  q: number | null;
+  /** "exact", "permutation" (seeded), "chi-squared approximation"; "" when not tested. */
+  p_method: string;
+  n: number;
+  n_groups: number;
+  reason: string;
 }
 
 /** A sweep read back from its runs' own tables (`gui/sweeps.py`). */

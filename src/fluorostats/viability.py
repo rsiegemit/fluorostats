@@ -25,12 +25,12 @@ thinner than 3 z-slices, so use ``opening="disk"`` for a monolayer).
 from __future__ import annotations
 
 import re
-import warnings
 from collections.abc import Callable
 from typing import NamedTuple
 
 import numpy as np
 
+from . import notes
 from .objects import count_local_maxima, label_3d, watershed_split
 from .segment import binarize
 
@@ -189,7 +189,7 @@ def live_dead_channels(
         stained = [i for i in free if not NOT_LIVE_DEAD.search(channel_names[i])]
         # a one-channel stack has none free: the preferred index, refused below
         default = (stained or free or [preferred])[0]
-        warnings.warn(
+        notes.warn(
             f"no channel name identifies the {role} channel among "
             f"{channel_names}; using channel {default} by position. Set "
             f"{role}_channel in the manifest if that is wrong.",
@@ -394,7 +394,8 @@ def live_dead_by_count(
       (transparent regime heuristic); the chosen method + reasoning are returned.
     - ``method="maxima"`` — intensity peak counting (`objects.count_local_maxima`,
       a height floor at a fraction of the image maximum, not a prominence); best for
-      crowded single-peak cells. Over-counts flat/noisy cells unless ``smooth_sigma``.
+      crowded single-peak cells. Over-counts flat/noisy cells unless ``smooth_sigma``;
+      a channel with nothing segmented counts 0 (its peaks would be noise).
     - ``method="watershed"`` — distance-transform watershed split of the mask.
     - ``method="cc"`` — connected components; exact for separated cells, noise-robust.
     - ``method="all"`` — run every mode (they are cheap) and return each viability
@@ -430,6 +431,9 @@ def live_dead_by_count(
     rseg = {**seg, "method": threshold}  # regime estimate, same segmentation
 
     def _count_one(ch, m, sig):
+        # a channel where counting segments nothing (no blob to count) holds no cell: its peaks are noise
+        if m == "maxima" and not _mask(ch, **cseg).any():
+            return 0
         return _COUNTERS[m].count(ch, sig, cseg, min_distance, threshold_rel)
 
     if method == "all":
@@ -526,7 +530,7 @@ def viability_2d_vs_3d(
     lm = _mask(live, live_mask, **seg)
     if not lm.any() and live_mask is None and seg.get("opening", "ball") == "ball":
         if _mask(live, **{**seg, "opening": "disk"}).any():
-            warnings.warn(
+            notes.warn(
                 "viability_2d_vs_3d: the 'ball' opening erased every live cell from the "
                 '3D mask (cells thinner than 3 z-slices); pass opening="disk" for a '
                 "monolayer. The 3D fractions are 0 and the overestimates NaN.",

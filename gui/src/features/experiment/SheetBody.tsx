@@ -5,7 +5,6 @@ import { basename } from "@/lib/format";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { FillCount } from "./FillCount";
 import { ConditionSheet } from "./ConditionSheet";
-import { FolderInput } from "./FolderInput";
 import type { ManifestKind } from "./manifest";
 import { StartPanel } from "./StartPanel";
 import type { Kept } from "./useExperimentSetup";
@@ -77,25 +76,11 @@ function KindChoiceNotice({ choice, analyses, onChoose }: { choice: KindChoice; 
   );
 }
 
-/** The folder analysis's input, the loading skeleton, the start panel, or the conditions. */
+/** The loading skeleton, the start panel, or the conditions: every analysis runs on the experiment's conditions. */
 function SheetContent({ ex }: { ex: Experiment }) {
-  const { sheetKind, analysis, loading, showSheet } = ex;
+  const { sheetKind, loading, showSheet } = ex;
   // the stack open in Explore names its dataset, so its Fill is offered however Experiment was reached
   const openStack = useApp((st) => st.stackPath);
-  const conditionParam = ex.params.find((p) => p.name === "condition_from");
-  // a folder analysis reads a folder by itself until the experiment has stacks: then it runs on their conditions
-  if (!sheetKind && analysis)
-    return (
-      <FolderInput
-        analysis={analysis.id}
-        folder={ex.effectiveInput}
-        onFolder={ex.setInputDir}
-        conditionParam={conditionParam}
-        // the setting, else the command's own default as the catalog serves it
-        conditionFrom={String(ex.settings.condition_from ?? conditionParam?.default ?? "")}
-        onConditionFrom={(v) => ex.setSetting("condition_from", v)}
-      />
-    );
   if (loading) return <LoadingGhost label={loading} />;
   if (!sheetKind || !showSheet)
     return (

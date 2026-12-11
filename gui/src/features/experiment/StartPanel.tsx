@@ -3,8 +3,11 @@ import { FolderInput, Plus } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
 import { Button, Tooltip } from "@/components";
 import { basename } from "@/lib/format";
+import { useRoots } from "@/api/hooks";
+import { useApp } from "@/app/store";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { FolderPicker } from "@/features/library/FolderPicker";
+import { NEST_LEVELS } from "./fill";
 import { FillCount } from "./FillCount";
 import { useConditionsAbove } from "./useConditionsAbove";
 import type { Draft } from "./model";
@@ -27,6 +30,23 @@ interface StartPanelProps {
 const fillRules = (usesBlanks: boolean) =>
   `Each sub-folder becomes a condition; a folder without sub-folders is split by name (“A_1”, “A_2”, “B_1”).${usesBlanks ? " Stacks named blank, no fluo, no dye or unstained become its blank." : ""} Second fields such as “sample 1_2” are suggested as extra fields.`;
 
+/** `opened` when it holds `folder` at most `NEST_LEVELS` folders down (as deep as a fill reads) and is no library root. */
+export function openedDataset(opened: string | null, folder: string | null, roots: readonly string[]): string | null {
+  const trim = (p: string) => p.replace(/[\\/]+$/, "");
+  if (!opened || !folder || roots.some((r) => trim(r) === trim(opened))) return null;
+  const rest = folder.startsWith(`${trim(opened)}/`) ? folder.slice(trim(opened).length + 1) : null;
+  return rest !== null && rest.split("/").length <= NEST_LEVELS ? opened : null;
+}
+
+/** The folder holding the whole experiment `folder` is part of, offered first: the dataset the window has open (the
+    title bar's) holding `folder` a few levels down, else the folder above when its sub-folders look like conditions. */
+function useWholeExperiment(folder: string | null, usesBlanks: boolean): string | null {
+  const conditionsAbove = useConditionsAbove(folder, usesBlanks);
+  const opened = useApp((st) => st.folderPath);
+  const roots = useRoots().data?.roots ?? [];
+  return openedDataset(opened, folder, roots) ?? conditionsAbove;
+}
+
 /** The ways into an empty experiment: one line and the buttons. */
 export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, usesBlanks }: StartPanelProps) {
   const [picking, setPicking] = useState(false);
@@ -34,7 +54,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
   // experiment folder: never fill from a library root's unrelated stacks.
   const experimentFolder = useDatasetOf(tunedOn);
   // a stack inside one condition's folder: the folder above holds the whole experiment when its folders look like conditions
-  const above = useConditionsAbove(experimentFolder, usesBlanks);
+  const above = useWholeExperiment(experimentFolder, usesBlanks);
   const saved = useSavedDrafts().data;
   const offer = saved && onContinue ? draftToOffer(saved, experimentFolder ?? startFolder) : null;
   return (
