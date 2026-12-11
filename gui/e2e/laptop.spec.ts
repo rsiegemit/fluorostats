@@ -100,7 +100,7 @@ for (const viewport of [
       await expect(labels).toHaveValue("metric");
       const run = dialog.getByRole("button", { name: "Run" });
       await labels.selectOption("");
-      await expect(dialog.getByText("Choose Labels: this table has no column “label”.")).toBeVisible();
+      await expect(dialog.getByText("Choose labels: this table has no column “label”.")).toBeVisible();
       await expect(run).toBeDisabled();
       await labels.selectOption("metric");
       await expect(run).toBeEnabled();

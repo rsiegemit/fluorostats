@@ -367,12 +367,12 @@ export function missingColumns(params: readonly Param[], values: SettingValues, 
     const p = shown.get(name);
     const chosen = values[name];
     if (p && Array.isArray(chosen)) {
-      if (!chosen.length) return [`Choose ${p.label}.`];
-      return chosen.filter((c) => !columns.includes(String(c))).map((c) => `Choose ${p.label}: this table has no column “${String(c)}”.`);
+      if (!chosen.length) return [`Choose ${inProse(p.label)}.`];
+      return chosen.filter((c) => !columns.includes(String(c))).map((c) => `Choose ${inProse(p.label)}: this table has no column “${String(c)}”.`);
     }
     const column = chosen || variant?.defaults[name];
     if (!p || (typeof column === "string" && columns.includes(column))) return [];
-    return [column ? `Choose ${p.label}: this table has no column “${String(column)}”.` : `Choose ${p.label}.`];
+    return [column ? `Choose ${inProse(p.label)}: this table has no column “${String(column)}”.` : `Choose ${inProse(p.label)}.`];
   });
 }
 
