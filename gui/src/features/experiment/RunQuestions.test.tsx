@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { RunPanel } from "./RunPanel";
@@ -65,9 +65,8 @@ describe("Run's question about stacks on other channels", () => {
     expect(screen.getByRole("button", { name: "Keep it out of the statistics" })).toHaveAccessibleDescription(/may be measured on the wrong channels/);
     await userEvent.click(screen.getByRole("button", { name: "Keep it out of the statistics" }));
     expect(ex.dispatch).toHaveBeenCalledWith({ type: "setRoles", stackIds: ["d5"], role: "aux" });
-    expect(ex.run).not.toHaveBeenCalled();
-    // the answer did not run: the focus goes back to Run, never left on the page
-    await waitFor(() => expect(screen.getByRole("button", { name: "Run" })).toHaveFocus());
+    // answered, the run goes on: one Run, however many questions
+    expect(ex.run).toHaveBeenCalledOnce();
   });
 
   it("runs counting them on Count it anyway", async () => {

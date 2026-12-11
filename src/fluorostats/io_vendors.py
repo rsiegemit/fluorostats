@@ -34,12 +34,16 @@ def install_hint(package: str) -> str:
     return f"pip install {package}"
 
 
+class MissingReader(ImportError):
+    """An optional reader package is not installed (`require`): the user can install it."""
+
+
 def require(package: str, extra: str | None) -> ModuleType:
-    """Import a package or raise an ImportError naming the pip extra that installs it."""
+    """Import a package or raise a `MissingReader` naming the pip extra that installs it."""
     try:
         return importlib.import_module(package)
     except ImportError:
-        raise ImportError(
+        raise MissingReader(
             f"Reading this format requires the '{package}' package.\n"
             f"Install it with: {install_hint(package)}\n"
             f'(or, from a fluorostats checkout: pip install -e ".[{extra}]")'
