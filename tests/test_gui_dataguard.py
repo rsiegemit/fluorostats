@@ -126,6 +126,20 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
     guard(tmp_path / "empty" / "out", [], work, roots=[tmp_path])  # nothing there yet
 
 
+def test_a_catch_all_folder_in_home_is_not_a_dataset(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    downloads, work = home / "Downloads", tmp_path / "work"
+    (downloads / "Projects").mkdir(parents=True)
+    work.mkdir()
+    (downloads / "stray.csv").write_text("x\n")
+    monkeypatch.setattr(Path, "home", lambda: home)
+    guard(downloads / "Projects" / "results", [], work, roots=[home])
+    (downloads / "Projects" / "s.tif").write_bytes(b"")
+    with pytest.raises(HTTPException) as e:
+        guard(downloads / "Projects" / "results", [], work, roots=[home])
+    assert e.value.detail["folder"] == str((downloads / "Projects").resolve())
+
+
 def test_guard_sees_through_links(tmp_path):
     data, work = tmp_path / "data", tmp_path / "work"
     data.mkdir()

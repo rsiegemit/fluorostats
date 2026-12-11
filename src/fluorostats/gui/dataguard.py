@@ -144,9 +144,15 @@ def holdings(folder: Path) -> str | None:
 
 def data_holder(out: Path, roots: Iterable[Path]) -> tuple[Path, str] | None:
     """The nearest folder that is ``out`` or holds it, within the ``roots`` (a root included,
-    unless it is too wide), that `holdings` calls data, with what it holds; else None."""
-    tops = [real(r) for r in roots]
-    near = (f for f in (out, *out.parents) if any(inside(f, t) for t in tops) and not _broad(f))
+    unless it is too wide), that `holdings` calls data, with what it holds; else None. A
+    folder right in the home folder (Downloads, Desktop) is a catch-all, not a dataset: a
+    stray table there would make every folder under it ask."""
+    tops, home = [real(r) for r in roots], real(Path.home())
+    near = (
+        f
+        for f in (out, *out.parents)
+        if any(inside(f, t) for t in tops) and not _broad(f) and f.parent != home
+    )
     return next(((f, held) for f in near if (held := holdings(f))), None)
 
 
