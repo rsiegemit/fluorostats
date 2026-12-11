@@ -192,8 +192,8 @@ def omnibus_table(
         key = tuple(map(repr, values.tolist()))
         same_as = first.setdefault(key, m)
         r = kruskal_wallis([values[labelled[group] == c] for c in conditions], method)
-        if refused and m in refused and not r["reason"]:  # else the test's own reason
-            r = _refused(r, refused[m])
+        if refused and m in refused:  # the test's own reason first, then the refusal's
+            r = _refused(r, "; ".join(filter(None, [r["reason"], refused[m]])))
         rows.append(
             {
                 "metric": m,
