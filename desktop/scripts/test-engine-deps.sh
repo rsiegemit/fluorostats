@@ -4,8 +4,8 @@
 #   desktop/scripts/test-engine-deps.sh            # the whole suite
 #   desktop/scripts/test-engine-deps.sh -x tests/test_stats_omnibus.py   # pytest args
 #
-# The engine's dependencies resolve at their latest releases on the day it is built
-# (engine-env.sh), which can be newer than any development install: a pandas release
+# The engine's dependencies are the versions its lock file pins (engine-env.sh,
+# lock-engine.sh), which can be newer than any development install: a pandas release
 # once made every run of three or more conditions fail in the app while the suite passed
 # on the developer's pandas. build-sidecar.sh runs this before freezing (SKIP_ENGINE_TESTS=1
 # skips it). It first checks that the test environment holds every library at the very

@@ -1,0 +1,2 @@
+# The tools the engine is built with, locked beside its libraries (lock-engine.sh).
+pyinstaller
