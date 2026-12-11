@@ -1,6 +1,6 @@
 """Fitting a figure's text to its room, only when it does not fit: condition names under
 the bars that would run into each other are wrapped or angled (`fit_names`), a legend
-that would cover the plot is moved beside it (`fit_legend`), and a y-axis title taller
+that would cover the plot is moved below it (`fit_legend`), and a y-axis title taller
 than the plot is wrapped (`fit_ylabel`). A figure whose text already
 fits is left exactly as it is, so its files do not change.
 """
@@ -84,9 +84,9 @@ def _angle_names(fig, ax, ticks: list, texts: list[str]) -> None:
 
 # The longest a legend entry's first line runs beside the plot before it is cut.
 _LEGEND_CHARS = 40
-# The share of the figure's height a legend beside the plot may take.
-_LEGEND_HEIGHT = 0.8
-# The room between the plot and a legend beside it, in axes widths.
+# The share of the figure's width a legend below the plot may take.
+_LEGEND_WIDTH = 0.95
+# The room between the x-axis title and a legend below it, in axes heights.
 _LEGEND_PAD = 0.03
 
 
@@ -120,9 +120,11 @@ def _covers_data(legend, ax, renderer) -> bool:
 
 
 def fit_legend(fig, ax) -> bool:
-    """Move the legend of ``ax`` beside the plot, its long names cut, and widen the
-    figure by its width, when the legend covers any of the plotted lines; a legend
-    clear of the data is left where it is. Whether it moved."""
+    """Move the legend of ``ax`` below the plot (under its x-axis title), its long names
+    cut, in as many columns as the figure's width holds, and make the figure taller by
+    its height, when the legend covers any of the plotted data; a legend clear of the
+    data is left where it is. Beside the plot it took up to half the figure's width.
+    Whether it moved."""
     legend = ax.get_legend()
     if legend is None:
         return False
@@ -133,22 +135,24 @@ def fit_legend(fig, ax) -> bool:
     legend.remove()
     pubfig.tight_layout(fig)  # the plot takes back the room the legend it held squeezed it into
     entries = _cut_entries(labels)
-    room = _LEGEND_HEIGHT * fig.get_figheight() * fig.dpi
-    for ncols in range(1, len(entries) + 1):
-        # as few columns as keep the legend within the figure's height
-        beside = ax.legend(
+    box = ax.get_window_extent(renderer)
+    under = (ax.xaxis.get_tightbbox(renderer).y0 - box.y0) / box.height - _LEGEND_PAD
+    room = _LEGEND_WIDTH * fig.bbox.width
+    for ncols in range(len(entries), 0, -1):
+        # as many columns as keep the legend within the figure's width
+        below = ax.legend(
             handles,
             entries,
-            loc="upper left",
-            bbox_to_anchor=(1 + _LEGEND_PAD, 1),
+            loc="upper center",
+            bbox_to_anchor=(0.5, under),
             borderaxespad=0,
             ncols=ncols,
         )
         figure_text.make_drawable(fig)  # measured in the fonts it is drawn in
-        if beside.get_window_extent(renderer).height <= room or ncols == len(entries):
+        if below.get_window_extent(renderer).width <= room or ncols == 1:
             break
-        beside.remove()
-    fig.set_figwidth(fig.get_figwidth() + beside.get_window_extent(renderer).width / fig.dpi)
+        below.remove()
+    fig.set_figheight(fig.get_figheight() + below.get_window_extent(renderer).height / fig.dpi)
     return True
 
 
