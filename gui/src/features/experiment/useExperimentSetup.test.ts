@@ -24,6 +24,28 @@ describe("the experiment being set up", () => {
     expect(again.result.current.started).toBe(true);
   });
 
+  it("continues a saved draft in the analysis and settings it was saved with, not the one shown", () => {
+    const { result } = renderHook(() => useExperimentSetup());
+    act(() => {
+      result.current.setAnalysisId("quant3d");
+      result.current.setOverrides(() => ({ quant3d: { channel: 0 } }));
+    });
+    const draft = { conditions: [{ id: "c1", name: "A", color: 0, blanks: [], stacks: [{ id: "s1", path: "/d/A/a1.tif", label: null, role: "primary" as const, suggestion: null }] }], folder: "/d", control: null };
+    const back = { draft, started: false, analysisId: "viability" as const, overrides: { viability: { live_channel: 1, dead_channel: 0 } }, titleEdit: null, extras: {}, inputDir: null, tunedOn: null, tuneSeen: null, tuned: null, notes: [] };
+    act(() => result.current.restore(back));
+    expect(result.current.analysisId).toBe("viability");
+    expect(result.current.overrides.viability).toEqual({ live_channel: 1, dead_channel: 0 });
+    expect(result.current.started).toBe(true);
+    // a draft saved before it had an analysis continues in the one shown, with its settings
+    act(() => {
+      result.current.setAnalysisId("quant3d");
+      result.current.setOverrides(() => ({ quant3d: { channel: 0 } }));
+    });
+    act(() => result.current.restore({ ...back, analysisId: null, overrides: {} }));
+    expect(result.current.analysisId).toBe("quant3d");
+    expect(result.current.overrides.quant3d).toEqual({ channel: 0 });
+  });
+
   it("starts empty once forgotten (as after a reload)", () => {
     const first = renderHook(() => useExperimentSetup());
     act(() => first.result.current.dispatch({ type: "addCondition" }));
