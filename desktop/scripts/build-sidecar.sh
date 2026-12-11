@@ -22,6 +22,7 @@ work="$desktop/sidecar"
 source "$desktop/shell.env"
 # build_env, the environment the engine is frozen in
 source "$desktop/scripts/engine-env.sh"
+check_engine_env "${build_env[@]}"
 
 if [[ -z "${SKIP_UI:-}" ]]; then
   (cd "$repo/gui" && npm ci && npm run build)
