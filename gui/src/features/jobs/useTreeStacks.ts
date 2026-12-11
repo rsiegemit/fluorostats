@@ -4,7 +4,7 @@
 
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { keys, useFiles, useRoots } from "@/api/hooks";
+import { keys, useDataset, useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import { folderStacks } from "@/features/library/stackModel";
 import { dirname } from "@/lib/format";
@@ -17,12 +17,16 @@ const within = (path: string, root: string) => path === root || path.startsWith(
 /** Condition folders listed at most. */
 const FOLDERS = 16;
 
-/** The dataset folder of a stack: the folder the user opened that holds it (`openedHolding`), else `datasetOf`, from the
-    library roots and the stacks beside it. The window's title, Experiment's "is open now" and the palette all name this one. */
+/** The dataset folder of a stack: the engine's (`useDataset`: the nearest folder whose sub-folders are alike, never a
+    parent of unlike datasets); while it is asked or if it cannot answer, the folder the user opened that holds it
+    (`openedHolding`), else `datasetOf`, from the library roots and the stacks beside it. The window's title,
+    Experiment's "is open now" and the palette all name this one. */
 export function useDatasetOf(stack: string | null): string | null {
+  const engine = useDataset(stack).data?.path;
   const roots = useRoots().data;
   const beside = useFiles(stack ? dirname(stack) : null).data;
   if (!stack) return null;
+  if (engine) return engine;
   const opened = openedHolding(stack, readRecent(safeLocalStorage(), RECENT_DATASETS_KEY));
   return opened ?? datasetOf(stack, roots?.roots ?? [], beside ? folderStacks(beside.entries).map((e) => e.path) : null, roots?.granted);
 }

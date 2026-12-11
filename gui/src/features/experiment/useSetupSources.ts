@@ -46,7 +46,7 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
         setInputDir(folder);
         setFolderPath(folder);
         setStarted(true);
-        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${nothingFound(out).toLowerCase()}. Choose the folder that holds one sub-folder per condition.`);
+        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${nothingFound(out).toLowerCase()}. Choose the folder that holds one sub-folder per condition, or stacks named by condition (A_1, A_2, B_1).`);
       } catch (e) {
         setStartError(`Could not read ${basename(folder)}: ${(e as Error).message}`);
       } finally {
