@@ -14,15 +14,18 @@ describe("Mann–Whitney U", () => {
 });
 
 describe("one number style (r10 aesthetic 10, cells A-b, dextran A4)", () => {
-  it("writes a value from a million with its SI multiple, three significant figures", () => {
-    expect(sigText(1_148_979)).toBe("1.15\u202fM");
-    expect(sigText(-2_500_000_000)).toBe("−2.5\u202fG");
-    expect(sigText(999_999)).toBe("999,999");
-    expect(valueText(1_148_979, { format: "number", unit: "a.u. × µm" })).toBe("1.15\u202fM\u202fa.u.\u00a0×\u00a0µm");
+  it("writes a large mean to three significant figures in full, never with an SI multiple beside full numbers (D7)", () => {
+    expect(sigText(367_770.9)).toBe("368,000");
+    expect(sigText(51_198.4)).toBe("51,200");
+    expect(sigText(1_148_979.5)).toBe("1,150,000");
+    // a whole number (a count) exact
+    expect(sigText(1_148_979)).toBe("1,148,979");
+    expect(sigText(-2_500_000_000)).toBe("−2.50×10⁹");
+    expect(valueText(1_148_979.5, { format: "number", unit: "a.u. × µm" })).toBe("1,150,000\u00a0a.u.\u00a0×\u00a0µm");
   });
 
   it("never breaks a unit of several words from its value or across lines", () => {
-    expect(valueText(37518, { format: "number", unit: "a.u. × µm" })).toBe("37,518\u202fa.u.\u00a0×\u00a0µm");
+    expect(valueText(37518, { format: "number", unit: "a.u. × µm" })).toBe("37,518\u00a0a.u.\u00a0×\u00a0µm");
   });
 
   it("writes the mean of counts to one decimal at most, any other mean to three significant figures", () => {
@@ -39,7 +42,7 @@ describe("a sample's value in its tooltip (r9 C6)", () => {
   it("writes a count as a whole number", () => {
     expect(sampleValue(72, { format: "number", unit: "", label: "Separate pieces" })).toBe("72");
     expect(sampleValue(71.6, { format: "number", unit: "", label: "Length" })).toBe("71.6");
-    expect(sampleValue(0.5, { format: "percent", unit: "", label: "Share" })).toBe("50.0\u202f%");
+    expect(sampleValue(0.5, { format: "percent", unit: "", label: "Share" })).toBe("50.0\u00a0%");
   });
 });
 
@@ -52,8 +55,8 @@ describe("a sample in a tooltip or table", () => {
 
   it("always gives the value's unit, a per-volume one from the measure's name", () => {
     expect(valueWithUnit(112, { label: "Structures per mm³", format: "number" })).toBe("112 per mm³");
-    expect(valueWithUnit(36.54, { label: "Typical diameter", format: "number", unit: "µm" })).toBe("36.5 µm");
-    expect(valueWithUnit(0.081, { label: "Share of gel volume", format: "percent" })).toBe("8.10 %");
+    expect(valueWithUnit(36.54, { label: "Typical diameter", format: "number", unit: "µm" })).toBe("36.5 µm");
+    expect(valueWithUnit(0.081, { label: "Share of gel volume", format: "percent" })).toBe("8.10 %");
     expect(valueWithUnit(null, { label: "Structures per mm³", format: "number" })).toBe("—");
   });
 });

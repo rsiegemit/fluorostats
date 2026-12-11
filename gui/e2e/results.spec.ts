@@ -271,7 +271,7 @@ test.describe("a finished domains run", () => {
     expect(body.params).toMatchObject({ group: "group", metrics: ["volume_fraction"], ns: PLAN_NS, where: ["role=primary"] });
     await expect(share.getByRole("img", { name: /^Chance of a clear result against samples per condition: 3: / })).toBeVisible({ timeout: 90_000 });
     const tool = tabPanel(page).getByRole("region", { name: "Plan sample size" });
-    await expect(tool.getByText(/samples per condition would give about (a|an) \d+\u202f% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
+    await expect(tool.getByText(/samples per condition would give about (a|an) \d+\u00a0% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
     await expect(tool.getByRole("slider", { name: "Chance of a clear result" })).toHaveValue(String(Math.round(PLAN_TARGET * 100)));
   });
 

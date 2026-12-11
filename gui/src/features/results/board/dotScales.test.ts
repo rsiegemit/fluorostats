@@ -1,4 +1,4 @@
-import { bareValue, columnBand, countLines, dotScales, journalSides, tickText } from "./dotScales";
+import { chartNumbers, columnBand, countLines, dotScales, journalSides, meanText, tickText } from "./dotScales";
 import type { StripGroup } from "../summaryModel";
 
 const g = (n: number, nAux = 0, missing = 0): StripGroup => ({ name: "A", series: 0, points: [], mean: 1, n, nPrimary: n + missing, nAux, missing });
@@ -57,8 +57,36 @@ describe("the dot chart's numbers", () => {
     expect(tickText(1.8, "fold", 1)).toBe("1.8");
     expect(tickText(0.4, "percent", 0)).toBe("40");
     expect(tickText(-200, "number", 0)).toBe("−200");
-    expect(bareValue(1.834, "fold")).toBe("1.83");
-    expect(bareValue(0.211, "percent")).toBe("21.1");
+    expect(meanText({ mean: 1.834, points: [] }, "fold")).toBe("1.83");
+    expect(meanText({ mean: 0.211, points: [] }, "percent")).toBe("21.1");
+  });
+});
+
+describe("one notation and one precision per chart (D7: aes A8/A15, tc L7, ext L6/M6)", () => {
+  const grp = (name: string, values: number[]): StripGroup => ({ name, series: 0, points: values.map((value, i) => ({ label: `${name} ${i}`, value, aux: false })), mean: values.reduce((a, v) => a + v, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
+
+  it("writes every mean of a chart to the decimals of its largest", () => {
+    const groups = [grp("A", [6.5, 6.9]), grp("B", [14.6, 14.8]), grp("C", [9.9, 10.1])];
+    const n = chartNumbers(groups, "number");
+    expect(groups.map((g) => meanText(g, "number", n))).toEqual(["6.7", "14.7", "10.0"]);
+  });
+
+  it("gives counts' means one decimal when any is a fraction, none when all are whole", () => {
+    const counts = [grp("A", [10, 10]), grp("B", [6, 7]), grp("C", [11, 11])];
+    expect(counts.map((g) => meanText(g, "number", chartNumbers(counts, "number")))).toEqual(["10.0", "6.5", "11.0"]);
+    const whole = [grp("A", [10, 10]), grp("B", [6, 6])];
+    expect(whole.map((g) => meanText(g, "number", chartNumbers(whole, "number")))).toEqual(["10", "6"]);
+  });
+
+  it("writes a chart of large values in one compact notation, its ticks and means alike", () => {
+    const groups = [grp("A", [367_000.5, 368_541.3]), grp("B", [51_000.2, 51_396.6]), grp("C", [1_140_000.1, 1_160_000.3])];
+    const sc = dotScales(groups, "number", 300, 200, { top: 10, right: 10, bottom: 10, left: 40 });
+    expect(sc.numbers.suffix).toBe("M");
+    const means = groups.map((g) => meanText(g, "number", sc.numbers));
+    expect(means).toEqual(["0.368\u00a0M", "0.051\u00a0M", "1.150\u00a0M"]);
+    expect(sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers)).every((t) => t.endsWith("\u00a0M"))).toBe(true);
+    const k = [grp("A", [367_000.5, 368_541.3]), grp("B", [51_000.2, 51_396.6])];
+    expect(k.map((g) => meanText(g, "number", chartNumbers(k, "number")))).toEqual(["368\u00a0k", "51\u00a0k"]);
   });
 });
 

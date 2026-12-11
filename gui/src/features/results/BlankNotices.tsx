@@ -89,7 +89,7 @@ function ShortNote({ short }: { short: ShortBlank[] }) {
   const pct = Number((share * 100).toPrecision(2));
   return (
     <p className={x.note} role="note">
-      {`The blank ends up to ${Number(gap.toPrecision(3))} µm (${pct}\u202f%) above the bottom of ${plural(short.length, "stack", "stacks")} (${short.map(stackOf).join(", ")}); below its last slice, that slice's level is subtracted.`}
+      {`The blank ends up to ${Number(gap.toPrecision(3))} µm (${pct}\u00a0%) above the bottom of ${plural(short.length, "stack", "stacks")} (${short.map(stackOf).join(", ")}); below its last slice, that slice's level is subtracted.`}
     </p>
   );
 }

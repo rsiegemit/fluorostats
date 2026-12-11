@@ -33,7 +33,7 @@ const test = (a: string, b: string, q: number | null, delta: number | null): Con
   correction: "BH",
   reason: q === null ? "n<2" : "",
 });
-const plain = (s: string) => s.replace(/\u202f/g, " ");
+const plain = (s: string) => s.replace(/\u00a0/g, " ");
 
 const h4 = group("4 h", [10, 11, 12]);
 const h12 = group("12 h", [20, 21, 22]);
