@@ -8,13 +8,15 @@ import { create } from "zustand";
 export interface MenuState {
   /** The screen's Run button is shown and disabled (nothing to run yet, or a problem to fix). */
   runBlocked: boolean;
+  /** The screen's Run button is shown (an experiment is set up), whether or not it can run yet. */
+  runShown: boolean;
   /** Experiment's "Save experiment…" can be used (conditions are set up). */
   canSave: boolean;
   /** A run is shown whose tables Export (⌘E) saves. */
   canExport: boolean;
 }
 
-const DEFAULTS: MenuState = { runBlocked: false, canSave: false, canExport: false };
+const DEFAULTS: MenuState = { runBlocked: false, runShown: false, canSave: false, canExport: false };
 
 export const useMenuState = create<MenuState>(() => DEFAULTS);
 

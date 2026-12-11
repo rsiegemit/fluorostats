@@ -71,7 +71,7 @@ export function useHostShell(documentName: string): void {
   const folderPath = useApp((st) => st.folderPath);
   const { recent, clear } = useRecent();
   const running = (useJobs().data ?? []).some((j) => j.status === "running" || j.status === "queued");
-  const { runBlocked, canSave, canExport } = useMenuState();
+  const { runBlocked, runShown, canSave, canExport } = useMenuState();
   useSession();
 
   const menu = useMemo(
@@ -83,6 +83,7 @@ export function useHostShell(documentName: string): void {
         showLibrary: () => navigate("/", { state: { library: folderPath } }),
         run: () => runCommand(navigate),
         runBlocked,
+        hasRunnable: runShown || folderPath !== null,
         canSave,
         canExport,
         press: (id) => pressShortcut(id),
@@ -93,7 +94,7 @@ export function useHostShell(documentName: string): void {
         openRun: (id) => navigate(resultsHref(id)),
         clearRecent: clear,
       }),
-    [navigate, pickFolder, pickStack, folderPath, recent, clear, openPaths, runBlocked, canSave, canExport],
+    [navigate, pickFolder, pickStack, folderPath, recent, clear, openPaths, runBlocked, runShown, canSave, canExport],
   );
 
   useEffect(() => {
