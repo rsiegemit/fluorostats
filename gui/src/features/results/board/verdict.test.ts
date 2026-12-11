@@ -89,6 +89,8 @@ describe("the board's last panel (r9 timecourse P30, huvec A8)", () => {
     expect([0, 1, 2, 3, 4, 5, 6].map((i) => lastSpan(i, 7, 2))).toEqual([1, 1, 1, 1, 1, 1, 2]);
     expect(lastSpan(4, 5, 3)).toBe(2);
     expect(lastSpan(5, 6, 3)).toBe(1);
+    // a chart of a few columns keeps one board column: never a narrow chart in a stretched card (r10 huvec A-d)
+    expect(lastSpan(4, 5, 3, false)).toBe(1);
   });
 });
 
