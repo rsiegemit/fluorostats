@@ -25,15 +25,15 @@ describe("a flat folder's conditions and their blanks", () => {
   });
 
   it("splits by a shared first word when the full names do not group, and by the same words in any order", () => {
-    const flat = listing("/d/Gels", ["Lab Gel Dextra.oib", "Lab Gel Dextran deep (1).oib", "Hybrid Dextran deep.oib", "Hybrid Dextran deep2 (1).oib", "Hybrid Dextran.oib", "Lab no fluo.oib", "Hybrid no fluo.oib"]);
+    const flat = listing("/d/Gels", ["Lab Gel Dextra.oib", "Lab Gel Dextran deep (1).oib", "Hydrogel Dextran deep.oib", "Hydrogel Dextran deep2 (1).oib", "Hydrogel Dextran.oib", "Lab no fluo.oib", "Hydrogel no fluo.oib"]);
     expect(shape(conditionsFromFolders(flat, []).draft)).toEqual([
-      ["Hybrid", 3, ["Hybrid no fluo.oib"]],
+      ["Hydrogel", 3, ["Hydrogel no fluo.oib"]],
       ["Lab", 2, ["Lab no fluo.oib"]],
     ]);
-    const bag = conditionsFromFolders(listing("/d/H", ["Hybrid 14D middle new1.tif", "Hybrid 14D new middle3.tif", "Hybrid 7D a.tif", "Hybrid 7D a (2).tif"]), []);
+    const bag = conditionsFromFolders(listing("/d/H", ["Hydrogel 14D middle new1.tif", "Hydrogel 14D new middle3.tif", "Hydrogel 7D a.tif", "Hydrogel 7D a (2).tif"]), []);
     expect(shape(bag.draft)).toEqual([
-      ["Hybrid 7D a", 2, []],
-      ["Hybrid 14D middle new", 2, []],
+      ["Hydrogel 7D a", 2, []],
+      ["Hydrogel 14D middle new", 2, []],
     ]);
   });
 
@@ -66,14 +66,14 @@ describe("blanks moving with their stacks", () => {
   it("takes the blanks named for the moved stacks with them, and leaves unnamed blanks where they are", () => {
     let d = reducer(emptyDraft(), { type: "addCondition", name: "Gels" });
     const gels = d.conditions[0]!.id;
-    d = reducer(d, { type: "addStacks", id: gels, paths: ["/Lab Gel deep (1).oib", "/Hybrid deep (1).oib", "/Hybrid deep (2).oib"] });
-    for (const b of ["/Lab Gel no fluo.oib", "/Hybrid no fluo.oib", "/blank.oib"]) d = reducer(d, { type: "addBlank", id: gels, path: b });
-    d = reducer(d, { type: "addCondition", name: "Hybrid" });
-    const ids = flatStacks(d).flatMap(({ stack }) => (stack.path.startsWith("/Hybrid") ? [stack.id] : []));
+    d = reducer(d, { type: "addStacks", id: gels, paths: ["/Lab Gel deep (1).oib", "/Hydrogel deep (1).oib", "/Hydrogel deep (2).oib"] });
+    for (const b of ["/Lab Gel no fluo.oib", "/Hydrogel no fluo.oib", "/blank.oib"]) d = reducer(d, { type: "addBlank", id: gels, path: b });
+    d = reducer(d, { type: "addCondition", name: "Hydrogel" });
+    const ids = flatStacks(d).flatMap(({ stack }) => (stack.path.startsWith("/Hydrogel") ? [stack.id] : []));
     const next = reducer(d, { type: "moveStacks", stackIds: ids, to: d.conditions[1]!.id, index: 0 });
     expect(next.conditions.map((c) => c.blanks)).toEqual([
       ["/blank.oib", "/Lab Gel no fluo.oib"],
-      ["/blank.oib", "/Hybrid no fluo.oib"],
+      ["/blank.oib", "/Hydrogel no fluo.oib"],
     ]);
   });
 

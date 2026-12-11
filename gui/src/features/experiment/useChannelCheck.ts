@@ -25,15 +25,15 @@ export interface OddChannels {
   channels: string[];
 }
 
-/** A stack by its condition and name, the condition once ("GelMA dextran 1", "Day 1 (2)"). */
+/** A stack by its condition and name, the condition once ("Gelatin dextran 1", "Day 1 (2)"). */
 const fullName = (o: OddChannels) => (o.label.toLowerCase().includes(o.condition.toLowerCase()) ? o.label : `${o.condition} ${o.label}`);
 
 /** At most this many stacks are named in a grouped note; the rest are counted. */
 const NAMED = 3;
 
 /**
- * The odd stacks' notes, one line per distinct note, not per stack: "4 stacks (GelMA dextran 1, ALMA dextran 1,
- * ALMA dextran 2 and 1 more): no channel name shows a dead dye …", so fifteen stacks make one line, not fifteen.
+ * The odd stacks' notes, one line per distinct note, not per stack: "4 stacks (Gelatin dextran 1, Alginate dextran 1,
+ * Alginate dextran 2 and 1 more): no channel name shows a dead dye …", so fifteen stacks make one line, not fifteen.
  */
 export function groupedNotes(odd: readonly OddChannels[]): string[] {
   const byNote = new Map<string, OddChannels[]>();

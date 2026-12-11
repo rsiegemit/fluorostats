@@ -130,14 +130,14 @@ export function sharedStems(d: Draft): Set<string> {
 
 /** The label a stack carries in the manifest and the results: its file stem when no other file in the run has it
     (`shared`: `sharedStems`), else its condition and stem, the condition once when the file is already named after it
-    ("GelMA 1 day (1)", "4h_2"). */
+    ("Gelatin 1 day (1)", "4h_2"). */
 export function stackLabel(condition: Condition, stack: DraftStack, shared: ReadonlySet<string>): string {
   if (stack.label) return stack.label;
   if (stack.timePoint !== undefined) return `${stackLabel(condition, { ...stack, timePoint: undefined }, shared)} t${stack.timePoint + 1}`;
   const stem = fileStem(basename(stack.path));
   if (!shared.has(foldStem(stem))) return stem;
   const name = condition.name.trim().toLowerCase();
-  // named after it: the condition, then a break ("4h_2", "GelMA 1 day (1)"), not a longer word ("a1" in "A")
+  // named after it: the condition, then a break ("4h_2", "Gelatin 1 day (1)"), not a longer word ("a1" in "A")
   const rest = stem.slice(name.length);
   const named = name !== "" && rest !== "" && stem.toLowerCase().startsWith(name) && !/^[\p{L}\p{N}]/u.test(rest);
   return named ? stem : `${condition.name} ${stem}`.trim();
