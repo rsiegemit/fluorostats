@@ -108,13 +108,19 @@
   letter-spacing: var(--tracking-title);
   white-space: nowrap;
 }
-/* A picture on its way: the tile breathes, quietly */
+/* A picture on its way (a deep stack's projection can take seconds): the skeleton's shimmer, never a black square */
 .loading {
-  animation: breathe var(--dur-pulse) ease-in-out infinite;
+  background: linear-gradient(90deg, var(--paper) 0%, var(--raise) 50%, var(--paper) 100%);
+  background-size: 200% 100%;
+  opacity: 1;
+  animation: shimmer var(--dur-pulse) ease-in-out infinite;
 }
-@keyframes breathe {
-  50% {
-    background: var(--raise);
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -84,9 +84,11 @@ interface TileProps {
 
 function StackTile({ entry, label, shown, current, compared, thumb, onOpen }: TileProps) {
   const tile = useThumbWhenSeen(entry, !!thumb);
-  const loading = useThumbPending(entry.path);
+  const pending = useThumbPending(entry.path);
   // a stack the server could not read: marked as Experiment marks it, never an empty square
   const unreadable = useThumbFailed(entry.path) && !thumb;
+  // until its picture comes (asked for, or waiting to be seen or for the open stack's first plane): the skeleton
+  const loading = !thumb && !unreadable && (pending || !entry.reader_missing);
   return (
     <li>
       <button
@@ -99,7 +101,7 @@ function StackTile({ entry, label, shown, current, compared, thumb, onOpen }: Ti
         aria-label={label}
         onClick={onOpen}
       >
-        <span className={clsx(s.thumb, loading && s.loading, unreadable && s.unreadable)}>
+        <span className={clsx(s.thumb, loading && s.loading, unreadable && s.unreadable)} data-loading={loading || undefined}>
           {thumb && <img src={thumb} alt="" draggable={false} />}
           {unreadable && (
             <>
