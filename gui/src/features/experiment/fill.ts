@@ -141,6 +141,30 @@ function splitByName(samples: string[]): [string, string[]][] | null {
   return groupsBy(samples, (p) => wordBag(group(p)), group) ?? byWordPlace(samples);
 }
 
+/**
+ * A lone condition's samples that look like different samples, not replicates of one ("a1", "b7", "c3"; never
+ * "d1 (1)", "d1 (2)" nor "1", "2", "3"): two or more, each named apart (`sampleGroups`). Each with the condition it
+ * would make, named by its file; null when they look like replicates, or the draft has other conditions, extra fields or label images.
+ */
+export function differentSamples(draft: Draft): [string, string][] | null {
+  if (draft.conditions.length !== 1) return null;
+  const stacks = draft.conditions[0]!.stacks;
+  if (stacks.length < 2 || stacks.some((st) => st.role !== ROLE.primary || st.labels || st.timePoint !== undefined)) return null;
+  const groups = sampleGroups(stacks.map((st) => st.path));
+  const names = stacks.map((st) => groups.get(st.path)!);
+  if (names.some((n) => !n) || new Set(names.map(wordBag)).size !== names.length) return null;
+  return stacks.map((st, i) => [st.path, names[i]!]);
+}
+
+/** The lone condition's samples each a condition of its own, named by its file and with the condition's blanks (`differentSamples`). */
+export function eachSampleACondition(draft: Draft): Draft {
+  const samples = differentSamples(draft);
+  if (!samples) return draft;
+  const [c] = draft.conditions;
+  const conditions = samples.map(([path, name], i) => ({ id: newId("c"), name, color: colorAt(i), blanks: [...c!.blanks], stacks: c!.stacks.filter((st) => st.path === path) }));
+  return { ...draft, conditions, control: null };
+}
+
 /** The stacks of one folder that a fill takes for blanks. */
 type BlanksOf = (paths: readonly string[]) => string[];
 

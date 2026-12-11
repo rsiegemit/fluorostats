@@ -43,7 +43,8 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
               </p>
             )}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} />
-            {ex.sheetKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
+            {/* one condition is read against nothing: no control to choose */}
+            {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
           </section>
         )}
         <ResultsLocation ex={ex} />

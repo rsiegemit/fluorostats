@@ -64,7 +64,9 @@ describe("describeRun", () => {
     expect(of(cond("a", "Common", 4), cond("b", "Rare", 1))).toBe("Rare has one sample, so it will not be tested.");
     expect(of(cond("a", "A", 3), cond("b", "B", 1), cond("c", "C", 1))).toBe("B and C have one sample each, so they will not be tested.");
     expect(of(cond("a", "A", 2), cond("b", "B", 2))).toBeNull();
-    expect(of(cond("a", "A", 1))).toBeNull();
+    expect(of(cond("a", "A", 1))).toBe("One condition: each measure is summarised, nothing is compared.");
+    expect(of(cond("a", "A", 5), cond("b", "Empty", 0))).toBe("One condition: each measure is summarised, nothing is compared.");
+    expect(of()).toBeNull();
   });
 
   it("never starts a run that would stop at a file it cannot read, though the experiment checks out", () => {

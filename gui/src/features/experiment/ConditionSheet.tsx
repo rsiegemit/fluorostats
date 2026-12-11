@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Notice } from "@/components";
+import { Button, Notice, NoticeActions } from "@/components";
 import { BulkBar } from "./BulkBar";
 import { FillChoices } from "./FillChoices";
-import { noteHolds } from "./fill";
+import { differentSamples, eachSampleACondition, noteHolds } from "./fill";
 import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
 import type { AnalysisId } from "@/api/types";
@@ -89,11 +89,23 @@ function SheetNotices({ ex, noBlank }: { ex: Experiment; noBlank: boolean }) {
   const { ignoredExtras, analysis, nesting } = ex;
   // what the fill said, as long as it still holds: never a split note after a rename, nor the control question once one is chosen
   const notes = ex.notes.filter((n) => noteHolds(n, ex.draft));
-  if (!notes.length && !(ignoredExtras > 0 && analysis) && !noBlank) return null;
+  // one condition of stacks named apart: likely different samples pooled, one click makes each its own
+  const mixed = differentSamples(ex.draft);
+  if (!notes.length && !(ignoredExtras > 0 && analysis) && !noBlank && !mixed) return null;
   // stacks in sub-folders of the condition folders, or a sample sheet: the other ways to read them, one click away
   const current = nesting && nesting.folder === ex.draft.folder ? nesting : null;
   return (
     <div className={s.notes}>
+      {mixed && (
+        <Notice>
+          <span id="mixed-samples">{`These ${mixed.length} stacks look like ${mixed.length} different samples, pooled in one condition, so nothing is compared.`}</span>
+          <NoticeActions>
+            <Button size="sm" aria-describedby="mixed-samples" onClick={() => ex.dispatch({ type: "load", draft: eachSampleACondition(ex.draft) })}>
+              Make each a condition, by its file name
+            </Button>
+          </NoticeActions>
+        </Notice>
+      )}
       {notes.length > 0 && (
         <Notice tone="info">
           {notes.join(" ")}

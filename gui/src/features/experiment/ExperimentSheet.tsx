@@ -55,7 +55,8 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
   const bad = unreadable ? `, and ${unreadable === 1 ? "a file" : `${unreadable} files`} that ${why}` : "";
   const source = draft.folder ? ` from ${datasetName(draft.folder)}` : "";
   const from = bad && source ? `${bad},${source}` : `${bad}${source}`;
-  const control = draft.conditions.find((c) => c.id === draft.control);
+  // a control is a reference for other conditions: one condition alone has none
+  const control = draft.conditions.length > 1 ? draft.conditions.find((c) => c.id === draft.control) : undefined;
   const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
   const gone = draft.leftOutStacks?.length ?? 0;
   const out = gone ? ` ${gone === 1 ? "One stack is" : `${gone} stacks are`} left out, listed below.` : "";
