@@ -81,6 +81,8 @@ export interface RecordView {
   leftOut?: readonly string[];
   /** How many of a depth run's measured stacks had λ beyond the depths sampled (right-censored); null when not read. Not in run_config.json. */
   censored?: number | null;
+  /** The fewest z slices of a depth run's measured stacks (its per-stack table's `n_slices`); null when not read. Not in run_config.json. */
+  fewestSlices?: number | null;
   /** How many of a depth run's measured stacks had no accepted λ fit (λ beyond the stack aside), of how many; null when not read. Not in run_config.json. */
   rejected?: { n: number; of: number } | null;
   /** Each condition's n as the run's per-sample table counts it (primary rows); a folder run's record does not say. Not in run_config.json. */

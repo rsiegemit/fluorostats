@@ -337,6 +337,14 @@ export function blankNamedSentence(r: RecordView): string {
   return `${countWord(n)} ${n === 1 ? "file" : "files"} named like a blank${fileNames(r.blankNamedSamples)} ${n === 1 ? "was" : "were"} measured as ${n === 1 ? "a sample" : "samples"}, not as ${n === 1 ? "a blank" : "blanks"}.`;
 }
 
+/** A short stack's reference, when some stack has no more slices than the reference asks: depth.normalize_to_surface keeps
+    at least one slice beyond it, so averages the first (slices − 1); "" when every stack is deeper, or its slices are unknown. */
+function shortReference(nSurf: number | null, fewest: number | null | undefined): string {
+  if (nSurf === null || fewest == null || fewest > nSurf) return "";
+  const used = Math.max(1, fewest - 1);
+  return ` (the first ${used === 1 ? "slice" : `${used} slices`} on the shortest stacks, of ${fewest} slices, so that a depth beyond the reference remains)`;
+}
+
 /** Whether a depth run's per-stack table, when read, holds no accepted λ: every stack's fit not accepted or beyond the stack. */
 const noAcceptedFit = (r: RecordView) => r.rejected != null && r.rejected.of - r.rejected.n - (r.censored ?? 0) <= 0;
 
@@ -353,7 +361,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `Signal intensity against depth was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     skippedSentence(r.skipped ?? []),
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
-    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
+    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     windowsReachSentence(r, m.auc_windows_um, analysis),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
