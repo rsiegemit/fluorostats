@@ -120,9 +120,10 @@ describe("RunPanel", () => {
     render(<RunPanel ex={depth} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
-    expect(screen.getByText(/2 stacks seem to start above the sample/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Detect the surface automatically" })).toHaveFocus();
-    await userEvent.click(screen.getByRole("button", { name: "Detect the surface automatically" }));
+    // said once, in the question: the settings do not say it again
+    expect(screen.getAllByText(/2 stacks seem to start above the sample/)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Detect surface" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Detect surface" }));
     expect(setSetting).toHaveBeenCalledWith("surface", "detect");
     // answered, the run goes on with the surface detected: one Run, however many questions
     expect(run).toHaveBeenCalledOnce();
