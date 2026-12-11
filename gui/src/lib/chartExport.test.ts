@@ -1,4 +1,22 @@
-import { chartFileName, composeSvg, svgMarkup } from "./chartExport";
+import { chartFileName, composeSvg, physicalSvg, svgMarkup, withDpi } from "./chartExport";
+
+describe("a figure saved at its printed size", () => {
+  it("gives an SVG its size in millimetres, its drawing kept in px", () => {
+    const markup = '<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="510" height="367" role="img"><rect/></svg>';
+    const out = physicalSvg(markup, 510, 367, 85 / 510);
+    expect(out).toContain('<svg xmlns="http://www.w3.org/2000/svg" role="img" width="85mm" height="61.17mm" viewBox="0 0 510 367">');
+    expect(out).toContain("<rect/>");
+  });
+
+  it("writes a PNG's resolution in a pHYs chunk right after its header", () => {
+    const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC"), (c) => c.charCodeAt(0));
+    const out = withDpi(png, 600);
+    const hex = [...out.subarray(33, 54)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    expect(hex).toBe("000000097048597300005c4600005c460114944341");
+    expect(out.length).toBe(png.length + 21);
+    expect([...out.subarray(54)]).toEqual([...png.subarray(33)]);
+  });
+});
 
 describe("saving a chart", () => {
   it("names the file after the chart, as its title reads", () => {

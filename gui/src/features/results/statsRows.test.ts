@@ -186,3 +186,14 @@ describe("Welch's t-test as the difference of the means", () => {
     expect(welchVerdict([effects[1]!])).toBe("No pair could be tested.");
   });
 });
+
+describe("a test chosen after the run (r8 huvec N7)", () => {
+  it("is never called a finding: its q is its p, and it is said to be a lead", () => {
+    const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "" };
+    const text = testsVerdict([one], [], true);
+    expect(text).toMatch(/^Below q 0\.05: /);
+    expect(text).toContain("This is a single test chosen after the run, outside its own tests, so its q is its p: read it as a lead to confirm, not as a finding.");
+    expect(testsVerdict([one], [])).toMatch(/^Clear: /);
+    expect(effectRows([{ ...one, afterRun: true }], [])[0]!.note).toBe("Day 1 higher (large), q below 0.05 in a test chosen after the run, q = 0.035");
+  });
+});

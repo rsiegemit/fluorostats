@@ -10,7 +10,7 @@ import { axisTitle, metricInfo, metricValue } from "@/lib/metrics";
 import { isAnalysisId } from "@/lib/analyses";
 import { ProfileChart, type XAxis } from "../ProfileChart";
 import type { ProfileSeries } from "../summaryModel";
-import { pText, progressText, readings, rhoText, SWEEP_CAVEAT, valueText, verdict } from "./sweepModel";
+import { conditionsWithValue, partialTrend, pText, progressText, readings, rhoText, SWEEP_CAVEAT, unchangedBySetting, valueText, verdict } from "./sweepModel";
 import s from "./Sweep.module.css";
 
 /** How often a sweep with runs still going is read again. */
@@ -59,7 +59,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
         <ul className={s.values} aria-label="The runs of this sweep">
           {sw.runs.map((r) => {
             const id = jobOf(r.path, r.job);
-            const text = `${valueText(r.value)}${unit}${r.parent ? " (the run repeated)" : ""}`;
+            const text = `${valueText(r.value)}${unit}${r.parent ? " (the original run)" : ""}`;
             return (
               <li key={r.path}>
                 {r.path === path ? <strong>{text}</strong> : <Link to={id ? resultsHref(id) : `/results?path=${encodeURIComponent(r.path)}`}>{text}</Link>}
@@ -106,6 +106,16 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
   };
   const v = parentValue === null ? null : verdict(rs, parentValue, ordered);
   const id = `sweep-${measure}`;
+  // a measure the setting cannot change: said in one line, never a chart of flat lines and a table of the same rows
+  if (unchangedBySetting(sweep, measure))
+    return (
+      <section className={s.measure} aria-labelledby={id}>
+        <h3 id={id} className={s.measureTitle}>
+          {info.label}
+        </h3>
+        <p className={s.note}>Not changed by “{sweep.label}”: the same in every condition at all {values.length} values.</p>
+      </section>
+    );
   return (
     <section className={s.measure} aria-labelledby={id}>
       <h3 id={id} className={s.measureTitle}>
@@ -120,6 +130,12 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
       <ValuesTable sweep={sweep} measure={measure} values={values} info={info} ordered={ordered} />
     </section>
   );
+}
+
+/** A value's trend in the table: ρ and its q, or why there is none to read ("— (2 of 4 conditions)", as the trend test says). */
+function trendCell(sweep: Sweep, measure: string, value: number, t: Sweep["trends"][number] | undefined): string {
+  if (partialTrend(sweep, measure, value)) return `— (${conditionsWithValue(sweep, measure, value).length} of ${sweep.conditions.length} conditions)`;
+  return t && t.rho !== null ? `${rhoText(t.rho)}, ${pText(t.q ?? t.p).replace(/^p/, t.q == null ? "p" : "q")}` : "—";
 }
 
 /** Each value's mean per condition and, for an ordered series, its trend: the numbers the chart draws. */
@@ -162,7 +178,7 @@ function ValuesTable({ sweep, measure, values, info, ordered }: { sweep: Sweep; 
                   {cell(value, c)}
                 </td>
               ))}
-              {ordered && <td className={s.r}>{t && t.rho !== null ? `${rhoText(t.rho)}, ${pText(t.q ?? t.p).replace(/^p/, t.q == null ? "p" : "q")}` : "—"}</td>}
+              {ordered && <td className={s.r}>{trendCell(sweep, measure, value, t)}</td>}
             </tr>
           );
         })}

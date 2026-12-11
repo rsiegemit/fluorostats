@@ -332,6 +332,19 @@ def test_classify_reader_missing_directory_formats_and_big_json(env, monkeypatch
     big = root / "big.json"
     big.write_text(json.dumps({"groups": [], "pad": "x" * 2_100_000}))
     assert classify(big)[0] == "other"
+    # a run's record opens its results, a statistics run's too (it may list groups): never as an experiment
+    run = root / "stats_run"
+    run.mkdir()
+    (run / "run_config.json").write_text(json.dumps({"tool": "stats", "groups": []}))
+    (run / "copy.json").write_text(json.dumps({"tool": "stats", "groups": []}))
+    (run / "manifest.json").write_text(json.dumps({"groups": []}))
+    (root / "loose.json").write_text(json.dumps({"tool": "stats"}))
+    (root / "broken.json").write_text("[1, 2]")
+    assert classify(run / "run_config.json")[0] == "run"
+    assert classify(run / "copy.json")[0] == "run"
+    assert classify(run / "manifest.json")[0] == "manifest"
+    assert classify(root / "loose.json")[0] == "other"
+    assert classify(root / "broken.json")[0] == "other"
 
     class Fake:
         description = "Fake export"

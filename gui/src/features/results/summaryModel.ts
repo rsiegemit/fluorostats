@@ -38,8 +38,12 @@ const turnedOn = (v: unknown) => v !== undefined && v !== null && v !== false &&
  * catalog's columns by setting; e.g. the Gini and the point-pattern statistics) first, those the run wrote,
  * then the analysis's own (`metricsFor`).
  */
+/** The columns of the measures the run's settings switched on (`optional`: each opt-in setting's columns) that the table has. */
+export const optInColumns = (columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): string[] =>
+  Object.entries(optional ?? {}).flatMap(([setting, cols]) => (turnedOn(config?.[setting]) ? cols.filter((c) => columns.includes(c)) : []));
+
 export function boardMetrics(tool: AnalysisId, columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): MetricSpec[] {
-  const optIn = Object.entries(optional ?? {}).flatMap(([setting, cols]) => (turnedOn(config?.[setting]) ? cols.filter((c) => columns.includes(c)) : []));
+  const optIn = optInColumns(columns, config, optional);
   const own = metricsFor(tool, columns);
   return [...optIn.filter((c) => !own.some((m) => m.column === c)).map((c) => columnSpec(tool, c)), ...own];
 }
@@ -314,6 +318,8 @@ export function nearestPoints(series: readonly ProfileSeries[], depth: number) {
 // --- contrasts ---------------------------------------------------------------------
 
 export interface Contrast {
+  /** A test chosen after its run, on the run's own table (a side run): a lead, never called clear. */
+  afterRun?: boolean;
   metric: string;
   window: string;
   a: string;
@@ -418,11 +424,12 @@ export function deltaSize(delta: number): DeltaSize {
 
 /** Cliff's δ in words (Romano et al. thresholds), naming the condition that tends higher; with its test's `q` below 0.05,
     a clear difference, as the board says it (never "tends" then). */
-export function deltaWords(delta: number | null, a: string, b: string, q: number | null = null): string {
+export function deltaWords(delta: number | null, a: string, b: string, q: number | null = null, afterRun = false): string {
   if (delta === null) return "not computed";
   const size = deltaSize(delta);
   const higher = delta > 0 ? a : b;
-  if (q !== null && q < SIGNIFICANT && delta !== 0) return `${higher} higher (${size}), a clear difference`;
+  // a test chosen after seeing a run's results is a lead, not a finding: never called clear
+  if (q !== null && q < SIGNIFICANT && delta !== 0) return afterRun ? `${higher} higher (${size}), q below ${SIGNIFICANT} in a test chosen after the run` : `${higher} higher (${size}), a clear difference`;
   return size === "negligible" ? "no clear tendency" : `${higher} tends higher (${size})`;
 }
 

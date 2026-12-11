@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { formatCell, formatNumber, nextSort, sortRows, typeColumns } from "./tableModel";
+import { conditionRows, formatCell, formatNumber, nextSort, sortRows, typeColumns } from "./tableModel";
 
 const table: Table = {
   columns: ["group", "n", "volume_fraction", "truncated", "empty"],
@@ -84,5 +84,14 @@ describe("sorting", () => {
     expect(nextSort({ column: 2, dir: "asc" }, 2)).toEqual({ column: 2, dir: "desc" });
     expect(nextSort({ column: 2, dir: "desc" }, 2)).toBeNull();
     expect(nextSort({ column: 2, dir: "desc" }, 1)).toEqual({ column: 1, dir: "asc" });
+  });
+});
+
+describe("a table's rows before the user sorts", () => {
+  it("are in the run's condition order, then natural order, each condition's rows as the file has them", () => {
+    const t: Table = { columns: ["condition", "v"], rows: [["Cond 1", 1], ["Cond 10", 2], ["Cond 2", 3], ["Ctrl", 4], ["Cond 1", 5]], truncated: false };
+    expect(conditionRows(t, []).map((r) => r[1])).toEqual([1, 5, 3, 2, 4]);
+    expect(conditionRows(t, ["Ctrl"]).map((r) => r[1])).toEqual([4, 1, 5, 3, 2]);
+    expect(conditionRows({ columns: ["x"], rows: [["b"], ["a"]], truncated: false }, []).map((r) => r[0])).toEqual(["b", "a"]);
   });
 });

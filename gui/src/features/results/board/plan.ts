@@ -60,7 +60,7 @@ export function planCorrections(family: TestFamily, nMeasures: number): PlanCorr
     label: `As in this run (Benjamini–Hochberg, ${family.n} tests)`,
     alpha: strict,
     fdr: false,
-    meaning: `q < ${PLAN_ALPHA} after correcting for ${among}, which at worst means p < ${statText(strict)}`,
+    meaning: `q < ${PLAN_ALPHA} after correcting for ${among}, which at worst (when no other test differs) means p < ${statText(strict)}`,
   };
   const measures: PlanCorrection = {
     id: "measures",
@@ -93,6 +93,17 @@ export function planVerdict(points: readonly CurvePoint[], target: number): stri
   const last = points[points.length - 1];
   if (!last) return "The simulation gave no estimate.";
   return `Even ${last.n} samples per condition would give only ${chance(last.power)} of a clear result, if the difference is as large as the one measured.`;
+}
+
+/**
+ * Why the curve is at 0 for its smallest sizes, when it is: "With 5 per condition or fewer the smallest
+ * exact p is 0.0079, above 0.0028, so no experiment that size can be clear." Null when every size can.
+ */
+export function floorText(points: readonly CurvePoint[], alpha: number): string | null {
+  const blocked = points.filter((p) => minimumP(p.n, p.n) >= alpha);
+  if (!blocked.length) return null;
+  const n = Math.max(...blocked.map((p) => p.n));
+  return `With ${n} per condition${blocked.length > 1 ? " or fewer" : ""} the smallest exact p is ${statText(minimumP(n, n))}, not below ${statText(alpha)}, so no experiment that size can be clear, however large the difference.`;
 }
 
 /** Why the simulation could not run: the power command's own reason, with the measure's column in words. */
