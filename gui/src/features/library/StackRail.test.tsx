@@ -42,7 +42,9 @@ describe("StackRail", () => {
   it("lists the folder's stacks, blank first, by their short names, and marks the open one", async () => {
     wrap(<StackRail onLibrary={() => {}} />);
     const list = await screen.findByRole("list", { name: "Stacks in ALMA 1.5%" });
-    await waitFor(() => expect(within(list).getAllByRole("button").map((b) => b.textContent)).toEqual(["control", "dextran 1", "dextran 1_2", "dextran 2"]));
+    await waitFor(() => expect(within(list).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["control", "dextran 1", "dextran 1_2", "dextran 2"]));
+    // a name longer than the rail is cut in its middle: its end, which tells stacks apart, stays
+    expect(within(list).getByRole("button", { name: "dextran 1_2" })).toHaveTextContent("dextra…1_2");
     expect(within(list).getByRole("button", { current: true })).toHaveTextContent("dextran 1");
   });
 

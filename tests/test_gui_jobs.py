@@ -727,6 +727,28 @@ def test_a_failed_run_keeps_every_file_its_error_names(tmp_path):
     )
 
 
+def test_a_run_ending_on_a_traceback_fails_in_words(tmp_path):
+    # Regression (H4): a module missing from the app's engine failed every figure with a
+    # Python traceback as the reason; it is FluoroStats' own error, said so, log kept
+    import subprocess
+
+    from fluorostats.gui.jobs import INTERNAL_ERROR
+
+    jm = JobManager(tmp_path / "w", max_jobs=0)
+    job = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "x")
+    proc = subprocess.Popen(
+        [sys.executable, "-c", "import no_such_module_anywhere"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    jm._procs[job.id] = proc
+    jm._save(job.model_copy(update={"status": "running"}))
+    jm._pump(job.id, proc, open(jm.dir(job.id) / "log.txt", "wb"))
+    assert jm.get(job.id).error == INTERNAL_ERROR
+    assert "ModuleNotFoundError" in (jm.dir(job.id) / "log.txt").read_text()
+
+
 def test_a_process_that_cannot_start_fails_the_job(tmp_path):
     jm = JobManager(tmp_path / "w", max_jobs=1, python=str(tmp_path / "no-python"))
     a = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "a")

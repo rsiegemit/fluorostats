@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 import { fromElsewhere, openDataset } from "./DatasetSwitch";
 
 describe("an experiment from another dataset", () => {
-  it("takes the open stack's experiment folder, else the library's folder", () => {
-    expect(openDataset("/d/Lab Gel Dextran/ALMA 1%/dextran 1.oib", "/x")).toBe("/d/Lab Gel Dextran");
-    expect(openDataset(null, "/d/Gels")).toBe("/d/Gels");
-    expect(openDataset(null, null)).toBeNull();
+  it("takes the open stack's dataset (the one the window's title names), else the library's folder", () => {
+    expect(openDataset("/d/Lab Gel Dextran", "/x", ["/d"])).toBe("/d/Lab Gel Dextran");
+    expect(openDataset(null, "/d/Gels", ["/d"])).toBe("/d/Gels");
+    expect(openDataset(null, null, ["/d"])).toBeNull();
+  });
+
+  it("never offers a folder it may not read", () => {
+    expect(openDataset(null, "/x/Gels", ["/d"])).toBeNull();
+    expect(openDataset("/Volumes/usb/Set", null, ["/home/me", "/Volumes/usb/Set/Ctrl"])).toBeNull();
   });
 
   it("is from elsewhere only when none of its stacks lies in the open dataset", () => {

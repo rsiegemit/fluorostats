@@ -250,32 +250,8 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
   );
 }
 
-/** Run's button, which takes the focus back after an answer that changed the experiment without running it (`settled`
-    counts them): the focus, lost with the answer's button, returns once Run can be pressed, never taken from where the
-    user has moved it meanwhile. */
-function useRefocusRun(settled: number) {
-  const runButton = useRef<HTMLButtonElement>(null);
-  const seen = useRef(0);
-  const pending = useRef(false);
-  useEffect(() => {
-    if (settled !== seen.current) {
-      seen.current = settled;
-      pending.current = true;
-    }
-    const button = runButton.current;
-    if (!pending.current || !button) return;
-    const at = document.activeElement;
-    // still where the lost focus fell: the page, or the heading focus rescue landed it on (lib/focusRescue); Run checking
-    // the changed experiment is disabled a moment and drops it again, so it is taken back once Run is enabled
-    const adrift = !at || at === document.body || at.matches("h1, h2, h3, [data-focus-landing]");
-    if (adrift && !button.disabled) button.focus();
-    else if (!adrift && at !== button) pending.current = false; // the user moved it: theirs
-  });
-  return runButton;
-}
-
 /** The footer's status: checking, why Run waits, that a question comes first, or how long the run takes. */
-function Status({ ex, asking, onJump }: { ex: Experiment; asking: boolean; onJump: (conditionId: string) => void }) {
+function Status({ ex, asked, onJump }: { ex: Experiment; asked: number; onJump: (conditionId: string) => void }) {
   if (ex.checking) return <span>Checking the experiment…</span>;
   // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
   if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
@@ -286,7 +262,7 @@ function Status({ ex, asking, onJump }: { ex: Experiment; asking: boolean; onJum
     );
   if (ex.blocked) return <BlockedNotice ex={ex} onJump={onJump} />;
   // never "Ready to run." above the question that holds the run back
-  if (asking) return <span>One question before the run:</span>;
+  if (asked) return <span>{asked > 1 ? `${asked} questions before the run:` : "One question before the run:"}</span>;
   // with conditions, the sheet's header already says what runs: the footer gives only the time
   return <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>;
 }
@@ -325,7 +301,6 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const q = useRunQuestions(ex);
-  const runButton = useRefocusRun(q.settled);
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);
   const noted = !ex.blocked && (!!ex.warning || !!ex.memoryNote || ex.duplicates.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
@@ -340,7 +315,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
       <div className={s.scope}>
         {/* only the status line is live: the notes under it are not read again at every change of state */}
         <div aria-live="polite">
-          <Status ex={ex} asking={!!q.shown} onJump={onJump} />
+          <Status ex={ex} asked={q.shown ? q.asked : 0} onJump={onJump} />
         </div>
         {!q.shown || ex.blocked ? notes : null}
         {!ex.blocked && <Question ex={ex} q={q} onJump={onJump} />}
@@ -357,7 +332,6 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         )}
       </div>
       <Button
-        ref={runButton}
         variant="primary"
         className={s.run}
         data-command="run"
