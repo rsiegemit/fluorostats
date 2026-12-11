@@ -158,7 +158,9 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const windowsNote = fitted && shownUnits(fitted);
 
   const runOnExperiment = () => {
-    setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath });
+    const own = stackDefaults(analysis, meta.data, folderDepth.depthUm);
+    const changed = Object.keys({ ...own, ...values }).some((n) => JSON.stringify(values[n]) !== JSON.stringify(own[n]));
+    setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath, changed });
     navigate("/experiment");
   };
 
@@ -170,7 +172,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack" }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm))} />
+      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack" }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}

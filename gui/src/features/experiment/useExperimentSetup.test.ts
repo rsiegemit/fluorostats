@@ -103,6 +103,20 @@ describe("an experiment from another dataset than the one open", () => {
   });
 });
 
+describe("a tune whose settings are the stack's own", () => {
+  afterEach(() => useApp.getState().setPendingRun(null));
+
+  it("takes its analysis and settings without saying they were tuned in Explore", () => {
+    const { result } = renderHook(() => useExperimentSetup());
+    act(() => useApp.getState().setPendingRun({ analysis: "depth", settings: { channel: 1 }, stackPath: "/d/A/a1.tif", changed: true }));
+    expect(result.current.tunedOn).toBe("/d/A/a1.tif");
+    act(() => useApp.getState().setPendingRun({ analysis: "depth", settings: { channel: 0 }, stackPath: "/d/A/a1.tif", changed: false }));
+    expect(result.current.analysisId).toBe("depth");
+    expect(result.current.overrides.depth).toEqual({ channel: 0 });
+    expect(result.current.tunedOn).toBeNull();
+  });
+});
+
 describe("whether settings are still a tune", () => {
   it("holds while every setting is the tune's, the preview's blank aside", () => {
     expect(tuneHolds({ enrich: 1.5, blank: "/b" }, { enrich: 1.5 })).toBe(true);

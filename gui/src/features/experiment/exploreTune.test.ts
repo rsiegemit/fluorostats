@@ -1,11 +1,23 @@
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { exploreTune } from "./useExperimentSetup";
 
-beforeEach(() => useAnalyze.setState({ analysis: "depth", owner: "/data/Set A", claim: false, chosenFor: {}, values: { depth: { channel: 0 } }, blanks: {}, fromRun: null }));
+beforeEach(() => useAnalyze.setState({ analysis: "depth", owner: "/data/Set A", claim: false, chosenFor: {}, values: { depth: { channel: 0 } }, changed: {}, blanks: {}, fromRun: null }));
 
 describe("exploreTune", () => {
   it("is Explore's analysis and settings for a stack of the dataset they were settled on", () => {
-    expect(exploreTune("/data/Set A/cond 1/s1.tif")).toEqual({ analysis: "depth", settings: { channel: 0 }, stackPath: "/data/Set A/cond 1/s1.tif" });
+    expect(exploreTune("/data/Set A/cond 1/s1.tif")).toEqual({ analysis: "depth", settings: { channel: 0 }, stackPath: "/data/Set A/cond 1/s1.tif", changed: true });
+  });
+
+  it("says the settings are unchanged once they were put back to the stack's", () => {
+    useAnalyze.getState().setValues("depth", { channel: 0 }, false);
+    expect(exploreTune("/data/Set A/cond 1/s1.tif")?.changed).toBe(false);
+    useAnalyze.getState().setValues("depth", { channel: 1 });
+    expect(exploreTune("/data/Set A/cond 1/s1.tif")?.changed).toBe(true);
+  });
+
+  it("says the settings are unchanged while none was moved", () => {
+    useAnalyze.setState({ values: {} });
+    expect(exploreTune("/data/Set A/cond 1/s1.tif")?.changed).toBe(false);
   });
 
   it("is nothing for a stack of another dataset, whose analysis Explore has not settled", () => {
