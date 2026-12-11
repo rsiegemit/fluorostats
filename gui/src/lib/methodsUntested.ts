@@ -1,0 +1,45 @@
+// The comparisons a run did not test, measure by measure, for its Methods: how many of each measure's pairs had no p,
+// and the reasons its comparisons table gives (`methods.ts` statsSentence and quantTestSentence say them).
+
+import type { Analysis } from "@/api/types";
+import { metricInfo } from "./metrics";
+import type { Condition } from "./record";
+
+/** One measure's comparisons: how many were tested, how many not, and why not (the rows' `reason`s). */
+export interface Untested {
+  metric: string;
+  tested: number;
+  untested: number;
+  reasons: string[];
+}
+
+/** The measures some of whose comparisons have no p, with how many of each and the reasons the table gives. */
+export function untestedOf(rows: readonly { metric: string; p: number | null; reason?: string }[]): Untested[] {
+  return [...new Set(rows.filter((r) => r.p === null && r.metric).map((r) => r.metric))].map((metric) => {
+    const of = rows.filter((r) => r.metric === metric);
+    const missing = of.filter((r) => r.p === null);
+    return { metric, tested: of.length - missing.length, untested: missing.length, reasons: [...new Set(missing.map((r) => (r.reason ?? "").trim()).filter(Boolean))] };
+  });
+}
+
+/** Why a run whose comparisons hold no test reports none: too few samples (two a side, `depth_contrasts.contrasts`), else that it saved none. */
+export function untestedSentence(conditions: readonly Condition[]): string {
+  return conditions.filter((c) => c.primary >= 2).length < 2
+    ? "No pair of conditions was tested: a test needs at least two samples in each condition compared, and no two conditions had them."
+    : "No pair of conditions was tested: the run saved no tests (its table of comparisons is empty), so no p-value is reported.";
+}
+
+/** The measures a run tested only for some of its comparisons, or not at all, each with how many and why, after a space; or "". */
+export function untestedPairsSentence(untested: readonly Untested[] | undefined, analysis: Analysis | undefined): string {
+  return (untested ?? [])
+    .map((u) => {
+      const info = metricInfo(u.metric, analysis?.id);
+      const name = info.label.charAt(0).toUpperCase() + info.label.slice(1);
+      const why = u.reasons.length ? ` (${u.reasons.join("; ")})` : "";
+      if (u.tested === 0) return `${name} was not tested${why}.`;
+      const what = info.perWindow ? "comparisons" : "pairs";
+      return `${name} was tested for ${u.tested} of the ${u.tested + u.untested} ${what}; the other ${u.untested} ${u.untested === 1 ? "was" : "were"} not tested${why}.`;
+    })
+    .map((s) => ` ${s}`)
+    .join("");
+}

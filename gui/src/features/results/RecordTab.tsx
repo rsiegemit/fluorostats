@@ -155,7 +155,6 @@ export function RecordTab({ run }: { run: Run }) {
         </section>
       )}
       <MethodsSection methods={methods} copied={copied} failed={failed} onCopy={() => void copy(methods)} />
-
       <div className={s.columns}>
         <RunSection run={run} record={record} job={job} />
         <SettingsSection settings={withChosenChannels(record.settings, usedChannels ?? null, record.channelFlags)} repeat={<RepeatButton job={job ?? undefined} run={run} />} />
