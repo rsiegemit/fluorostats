@@ -36,5 +36,17 @@ export function sliceMismatch(analysis: Pick<Analysis, "id" | "title">, name: st
   return null;
 }
 
+/** Why Live/Dead cannot count a stack of one channel (`channels`, once read), with what to choose instead; null when it can or it is not Live/Dead. */
+export function channelMismatch(analysis: Pick<Analysis, "id" | "title">, name: string, channels: number | null | undefined): { message: string; fix: string } | null {
+  if (analysis.id !== "viability" || channels !== 1) return null;
+  return { message: `${name} has one channel, so it has no live and dead channels to count.`, fix: "Choose an analysis of one stain, such as 3D network and coverage." };
+}
+
+/** Why `analysis` cannot measure the stack (its slices, else its channels), undefined until its slices are known. */
+export function stackMismatch(analysis: Pick<Analysis, "id" | "title">, name: string, slices: number | null | undefined, channels: number | null | undefined) {
+  const slice = sliceMismatch(analysis, name, slices);
+  return slice === null ? channelMismatch(analysis, name, channels) : slice;
+}
+
 /** A stable key for a request: equal keys mean the same computation. */
 export const requestKey = (r: PreviewRequest | null) => (r ? `${r.kind}:${JSON.stringify(r.body)}` : "");

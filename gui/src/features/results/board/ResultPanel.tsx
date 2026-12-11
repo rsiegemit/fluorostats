@@ -14,6 +14,7 @@ import { chartFileName } from "@/lib/chartExport";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
 import { captionLine, findingSentence, longNames } from "./findings";
+import { omnibusText } from "./omnibus";
 import { JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
@@ -233,6 +234,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
 function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Board; metric: MetricSpec; groups: StripGroup[]; tests: Contrast[]; tested: boolean; onOpen: (path: string) => void }) {
   // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
   const caption = captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control);
+  const omnibus = omnibusText(board.omnibusOf(metric.column));
   const plotted = groups.some((g) => g.points.length > 0);
   return (
     <>
@@ -249,6 +251,11 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
       {plotted && (
         <p className={clsx(s.caption, !tested && s.whole)} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
           {caption}
+        </p>
+      )}
+      {plotted && omnibus && (
+        <p className={clsx(s.caption, s.whole)} title={omnibus}>
+          {omnibus}
         </p>
       )}
     </>

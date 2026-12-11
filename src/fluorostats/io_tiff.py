@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 import re
 import threading
-import warnings
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,6 +20,7 @@ from typing import cast
 import numpy as np
 import tifffile
 
+from . import notes
 from .io_canonical import canonicalize_image, canonicalize_volume
 from .io_vendors import positional_names, valid_size, warn_first_only, warn_unread
 
@@ -187,7 +187,7 @@ def _length_um(value: float, unit: str | None, axis: str) -> tuple[float, str]:
     if factor is not None:
         return value * factor, "file"
     said = "no length unit" if unit is None else f"length unit {unit!r}, which is not recognised"
-    warnings.warn(
+    notes.warn(
         f"the file gives the {axis} voxel size {value} with {said}; keeping it as µm. "
         "Check voxel_size_um.",
         RuntimeWarning,
@@ -264,7 +264,7 @@ def _parse_imagej_metadata(
     spacing = _magnitude(ij_meta.get("spacing"))  # negative: a stack acquired top-down
     has_spacing = read_z and "spacing" in ij_meta
     if has_spacing and not valid_size(spacing):
-        warnings.warn(
+        notes.warn(
             f"ImageJ spacing {ij_meta['spacing']!r} is not a nonzero number; the z "
             "spacing is not read.",
             RuntimeWarning,

@@ -3,11 +3,12 @@ import { useSearchParams } from "react-router-dom";
 import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
-import type { AnalysisId, Run, Table } from "@/api/types";
+import type { AnalysisId, Omnibus, Run, Table } from "@/api/types";
 import { boardMetrics, chartableMetrics, optInColumns, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { defaultPair, type Pair } from "./compare";
+import { useOmnibus } from "./omnibus";
 import { familyOf, testsOf, type TestFamily } from "./words";
 import { filesPerCondition, pseudoReplicated } from "./findings";
 
@@ -44,6 +45,8 @@ export interface Board {
   /** The unit each tested measure's name was tested in ("Mean cluster area" → "px"), for a measure shown in another. */
   testedUnits: Map<string, string>;
   testsOf: (column: string) => Contrast[];
+  /** A measure's Kruskal–Wallis test across its conditions (three or more), q corrected across the tested measures. */
+  omnibusOf: (column: string) => Omnibus | undefined;
   groupsOf: (column: string) => StripGroup[];
   /** The fewest samples any condition has. */
   minN: number;
@@ -94,6 +97,26 @@ export function useBoard(run: Run, tool: AnalysisId | null): BoardState {
 /** The loaded tables a board is built over. */
 export type BoardTables = Pick<Board, "run" | "tool" | "spec" | "table" | "perSamplePath" | "tests">;
 
+/** Whether a run counted a time-lapse's time points as samples (its notes say so). */
+const countsTimePoints = (run: Run) => Array.isArray(run.config?.notes) && run.config.notes.some((n) => (n as { code?: unknown } | null)?.code === "time_points_as_samples");
+
+/** The run's tests as every view reads them: treated against control; none read as clear when time points were counted as samples. */
+function readTests(args: BoardTables, order: string[], control: string | null, pseudo: boolean): Contrast[] {
+  const oriented = orientContrasts(args.tests, order, control);
+  return pseudo ? pseudoReplicated(oriented, filesPerCondition(args.table, args.spec.groupColumn, args.spec.labelColumn)) : oriented;
+}
+
+/** The unit each tested measure's name was tested in. */
+const testedUnitsOf = (tests: readonly Contrast[], all: readonly MetricSpec[]) =>
+  new Map(
+    tests
+      .filter((t) => t.p !== null)
+      .flatMap((t) => {
+        const unit = all.find((m) => m.column === t.metric)?.unit ?? metricInfo(t.metric).unit;
+        return unit ? [[contrastLabel(t, all), unit] as const] : [];
+      }),
+  );
+
 /** The board's measures and open tools, over its loaded tables (a hook: call once the tables are in). */
 export function useBoardState(args: BoardTables): Board {
   const { run, tool, spec, table } = args;
@@ -103,10 +126,8 @@ export function useBoardState(args: BoardTables): Board {
     gi < 0 ? [] : table.rows.map((r) => String(r[gi] ?? "")),
   );
   const control = controlOf(run.config);
-  // every view reads a test treated against control; a run that counted time points as samples has none to read
-  const oriented = orientContrasts(args.tests, order, control);
-  const pseudo = Array.isArray(run.config?.notes) && run.config.notes.some((n) => (n as { code?: unknown } | null)?.code === "time_points_as_samples");
-  const tests = pseudo ? pseudoReplicated(oriented, filesPerCondition(table, spec.groupColumn, spec.labelColumn)) : oriented;
+  const pseudo = countsTimePoints(run);
+  const tests = readTests(args, order, control, pseudo);
   const all = chartableMetrics(tool, table);
   const optional = useAnalyses().data?.find((a) => a.id === tool)?.optional_metrics;
   const { shown, choose, toggle } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, optional));
@@ -119,6 +140,10 @@ export function useBoardState(args: BoardTables): Board {
   const recolour = controlColor(run.config);
   const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
   const labelGroups = groupsOf(spec.labelColumn);
+  // the measures the run tested pairwise, each over the samples the board draws
+  // (none when time points were counted as samples: the omnibus test would treat them as independent too)
+  const tested = pseudo ? [] : all.filter((m) => testsOf(tests, m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
+  const omnibus = useOmnibus(args.perSamplePath, tested);
   return {
     ...args,
     tests,
@@ -132,11 +157,9 @@ export function useBoardState(args: BoardTables): Board {
     familyOf: (column) => familyOf(tests, column),
     optedIn: new Set(optInColumns(table.columns, run.config, optional)),
     testedNames: [...new Set(tests.filter((t) => t.p !== null).map((t) => contrastLabel(t, all)))],
-    testedUnits: new Map(tests.filter((t) => t.p !== null).flatMap((t) => {
-      const unit = all.find((m) => m.column === t.metric)?.unit ?? metricInfo(t.metric).unit;
-      return unit ? [[contrastLabel(t, all), unit] as const] : [];
-    })),
+    testedUnits: testedUnitsOf(tests, all),
     testsOf: (column) => testsOf(tests, column),
+    omnibusOf: (column) => omnibus.get(column),
     groupsOf,
     minN: labelGroups.length ? smallestN(labelGroups) : Infinity,
     open,

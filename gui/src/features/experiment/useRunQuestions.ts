@@ -1,7 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SettingValues } from "@/components";
 import type { BlankAnswer } from "./blankQuestion";
-import { usesExtras } from "./manifest";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
@@ -23,7 +22,7 @@ import { useFirstSliceAsk } from "./SurfaceQuestion";
 import { useImagingAsk } from "./ImagingQuestions";
 
 /** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
-const openSuggestions = (ex: Experiment) => (ex.manifestKind && usesExtras(ex.manifestKind) ? ex.counts.suggestions : 0);
+const openSuggestions = (ex: Experiment) => (ex.sheetKind ? ex.counts.suggestions : 0);
 
 /** A condition with samples and no blank, among others that have one. */
 export interface Unblanked {
@@ -48,14 +47,39 @@ function stackIdsAt(draft: Draft, paths: readonly string[]): string[] {
 /** Run's answer about the label images. Left out: an experiment's stacks leave it (recorded as left out, so the question
     has none left to ask), a folder run is told so (`answer`, its --label-images). Measured: they count as samples in this
     run only. */
-function labelAnswerer(ex: Experiment, labels: readonly LabelFile[], answer: { current: LabelImages | null }, next: (from: Step) => void, close: () => void) {
+function labelAnswerer(ex: Experiment, labels: readonly LabelFile[], answer: { current: LabelImages | null }, next: (from: Step) => void, goOn: (from: Step) => void) {
   return (out: boolean) => {
     if (ex.sheetKind && out) {
       ex.dispatch({ type: "removeStacks", stackIds: stackIdsAt(ex.draft, labels.map((l) => l.path)) });
-      return close();
+      return goOn("labels");
     }
     answer.current = ex.sheetKind ? null : out ? "all" : "none";
     return next("labels");
+  };
+}
+
+/** Go on (`onResume`) from a question whose answer changed the experiment once that change is in and checked: asking
+    the next question, or running, with the old experiment would drop it, and a change that leaves something to fix
+    (a condition with no samples left) stops there, Run saying why. `check`: the experiment's check, as this render has it. */
+function useGoOn(setStep: (step: Step | null) => void, check: { checking: boolean; blocked: string | null }, onResume: (from: Step) => void) {
+  // `settled`: a render has passed since the change, so a check it started shows as `checking`
+  const [resume, setResume] = useState<{ from: Step; settled: boolean } | null>(null);
+  useEffect(() => {
+    if (!resume) return;
+    if (check.blocked) return setResume(null);
+    if (check.checking) return;
+    if (!resume.settled) {
+      const t = window.setTimeout(() => setResume((r) => r && { ...r, settled: true }), 0);
+      return () => window.clearTimeout(t);
+    }
+    setResume(null);
+    onResume(resume.from);
+    // this render's `onResume` carries the change; nothing else starts it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resume, check.checking, check.blocked]);
+  return (from: Step) => {
+    setStep(null);
+    setResume({ from, settled: false });
   };
 }
 
@@ -70,7 +94,9 @@ const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "time"
  * depth taken from the first slice of stacks that seem to start above the sample (asked once for those stacks). Run (and ⌘R, which
  * presses it) goes through the same questions. Files that look like blanks are never taken for
  * blanks or samples without an answer, and that answer holds for those files until they change;
- * the other questions are asked at every run.
+ * the other questions are asked at every run. An answer that changes the experiment (marking extra fields, taking
+ * files as blanks, leaving stacks out) goes on to the next question, or the run, once the change is in: one Run, however
+ * many questions.
  */
 export function useRunQuestions(ex: Experiment) {
   const extras = openSuggestions(ex);
@@ -85,6 +111,7 @@ export function useRunQuestions(ex: Experiment) {
   const answered = blanks && answer?.key === blanks.key ? answer.choice : null;
   const firstSlice = useFirstSliceAsk(ex);
   const imaging = useImagingAsk(ex);
+  const goOn = useGoOn(setStep, { checking: ex.checking, blocked: ex.blocked }, (from) => next(from));
 
   const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null, set: SettingValues = {}) => {
@@ -114,20 +141,22 @@ export function useRunQuestions(ex: Experiment) {
     if (choice === "samples") return next("blanks");
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left
     ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files) });
-    setStep(null);
+    goOn("blanks");
   };
 
-  const answerLabels = labelAnswerer(ex, labels, labelAnswer, next, () => setStep(null));
-  const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), setStep(null));
+  const answerLabels = labelAnswerer(ex, labels, labelAnswer, next, goOn);
+  const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), goOn("extras"));
   // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
-  const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" }), setStep(null));
+  const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" }), goOn("channels"));
 
-  // detecting closes the question (Run then runs with the surface detected); running from the first slice is not asked again
-  const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => setStep(null)), onRun: () => firstSlice.accept(() => next("surface")) };
+  // detecting goes on with the surface detected; running from the first slice is not asked again
+  const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => goOn("surface")), onRun: () => firstSlice.accept(() => next("surface")) };
 
   const shown = step && due[step] ? step : null;
   return {
     shown,
+    // how many questions are still to come, this one first: the footer never says "one" of several
+    asked: shown ? ORDER.slice(ORDER.indexOf(shown)).filter((st) => due[st]).length : 0,
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },

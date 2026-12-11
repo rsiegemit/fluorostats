@@ -2,7 +2,7 @@ import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Draft } from "./model";
-import { type LiveDeadSettings, liveDeadProblems, sameChannelProblem } from "./liveDead";
+import { type LiveDeadSettings, liveDeadProblems, sameChannelProblem, stainProblem } from "./liveDead";
 import type { MappedProblem } from "./problems";
 
 const NONE = { problems: [] as MappedProblem[], setting: null as string | null };
@@ -20,6 +20,6 @@ export function useLiveDeadCheck(draft: Draft, settings: LiveDeadSettings, on: b
   const names = read[0]?.[1].channels.map((ch) => ch.name) ?? [];
   return {
     problems: liveDeadProblems(draft, new Map(read.map(([p, m]) => [p, m.shape[0]])), settings),
-    setting: sameChannelProblem(settings, names),
+    setting: sameChannelProblem(settings, names) ?? stainProblem(settings, read.map(([, m]) => m.channels.map((ch) => ch.name))),
   };
 }

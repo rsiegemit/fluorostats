@@ -41,8 +41,11 @@ export function LivePanel({ job }: { job: Job }) {
   );
 }
 
-/** A failed, stopped or interrupted job: what happened, what to try, and its log (folded away unless it failed:
-    a stopped run's log says nothing the summary does not). */
+/** A Python traceback in a run's log: the run failed on an error inside FluoroStats, said in words above it. */
+const TRACEBACK = /^Traceback \(most recent call last\):/m;
+
+/** A failed, stopped or interrupted job: what happened, what to try, and its log (folded away unless it failed on a
+    problem the log explains: a stopped run's log says nothing the summary does not, and a traceback is for a report). */
 export function StoppedPanel({ job }: { job: Job }) {
   const stream = useJobStream(job.id, false);
   const navigate = useNavigate();
@@ -77,7 +80,7 @@ export function StoppedPanel({ job }: { job: Job }) {
         </div>
       </div>
       {stream.log &&
-        (failed ? (
+        (failed && !TRACEBACK.test(stream.log) ? (
           <>
             <h2 className={s.logTitle}>Log</h2>
             <LogView text={readableLog(stream.log)} live={false} />

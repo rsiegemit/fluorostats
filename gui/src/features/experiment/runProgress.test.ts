@@ -35,6 +35,20 @@ describe("the log as read on the Running screen", () => {
         "Done.",
     );
   });
+
+  it("reduces a warning of any category, from any path, to its message", () => {
+    const log =
+      "/private/tmp/My Data/src/fluorostats/io.py:266: DataNote: labels/s1.tif: no z/y/x calibration found in the file. Check voxel_size_um.\n" +
+      "  return read(Path(str(path)))\n" +
+      "C:\\Program Files\\lib\\site-packages\\tifffile\\tifffile.py:9: TiffFileError: a page could not be read\n" +
+      "    warnings.warn(msg)\n" +
+      "Done.";
+    expect(readableLog(log)).toBe(
+      "Warning: labels/s1.tif: no z/y/x calibration found in the file. Check the pixel size the microscope saved with the file.\n" +
+        "Warning: a page could not be read\n" +
+        "Done.",
+    );
+  });
 });
 
 describe("each stack's state", () => {

@@ -10,11 +10,11 @@ announces and `short_blanks` lists. `depth_batch` composes them.
 
 from __future__ import annotations
 
-import warnings
 from pathlib import Path
 
 import numpy as np
 
+from . import notes
 from . import depth
 
 __all__ = ["blank_reach_um", "blank_size", "short_blanks", "size_differs", "warn_sizes"]
@@ -38,7 +38,7 @@ def warn_sizes(rows: list[dict], groups: list[dict]) -> None:
         blank = ", ".join(Path(p).name for p in ([bg] if isinstance(bg, str) else bg))
         (y, x), (by, bx) = s["stack_yx"], s["blank_yx"]
         stack = Path(paths[s["group"]][s["stack"]]).name
-        warnings.warn(
+        notes.warn(
             f"condition '{s['group']}': stack '{s['stack']}' ({stack}) is {y} × {x} pixels "
             f"but its blank {blank} is {by} × {bx}; the blank's per-slice level is "
             "subtracted, so its size does not enter the result.",
@@ -57,7 +57,7 @@ def blank_reach_um(
         return None
     reach, deepest = float(np.max(blank.depth_um)), float(raw.depth_um[-1])
     if reach < deepest:
-        warnings.warn(
+        notes.warn(
             f"{name}: its blank covers 0-{reach:g} µm of its {deepest:g} µm; deeper, "
             "the blank's last level is subtracted (held constant).",
             RuntimeWarning,

@@ -275,14 +275,14 @@
   align-content: flex-start;
   gap: var(--space-3) var(--space-4);
   min-width: 0;
-  min-height: calc(var(--tile-short) + var(--leading-lg) + var(--space-1));
+  min-height: calc(var(--tile-short) + var(--hit-min) + var(--space-1));
 }
 .tileSlot {
   display: contents;
 }
 .tile {
   /* a tile's name line and the gap above it: the tile's own marks sit just over it */
-  --tile-foot: calc(var(--leading-lg) + var(--space-2));
+  --tile-foot: calc(var(--hit-min) + var(--space-1));
   position: relative;
   display: grid;
   gap: var(--space-1);
@@ -292,7 +292,7 @@
   content: "";
   position: absolute;
   top: 0;
-  bottom: calc(var(--leading-lg) + var(--space-half));
+  bottom: calc(var(--hit-min) + var(--space-half));
   left: calc(-1 * (var(--space-2) + var(--space-half)));
   width: 3px;
   border-radius: var(--radius-hair);
@@ -364,11 +364,11 @@
     opacity: 0;
   }
 }
-/* the name may use the gap beside its tile, so "dextran 3 better" fits whole */
+/* the name may use the gap beside its tile, so a longer name fits whole; a pointer target of its own (WCAG 2.5.8) */
 .tileName {
   width: calc(100% + var(--space-4));
   margin-right: calc(-1 * var(--space-4));
-  height: var(--leading-lg);
+  height: var(--hit-min);
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -402,8 +402,8 @@
 /* one line box of the same height and line-height as a tile's name field, so both sit on one baseline */
 .addText {
   display: block;
-  height: var(--leading-lg);
-  line-height: var(--leading-lg);
+  height: var(--hit-min);
+  line-height: var(--hit-min);
   color: var(--ink-2);
   font-size: var(--text-md);
 }
@@ -469,7 +469,7 @@
     min-height: var(--tile-compact);
   }
   .tile {
-    --tile-foot: calc(var(--leading-sm) + var(--space-1));
+    --tile-foot: calc(var(--hit-min) + var(--space-1));
     gap: 0;
     width: var(--tile-compact);
   }
@@ -484,14 +484,14 @@
     bottom: 0;
     left: 0;
     width: 100%;
-    height: var(--leading-sm);
+    height: var(--hit-min);
     margin: 0;
     padding: 0 var(--space-1);
     border-radius: 0 0 var(--radius-xs) var(--radius-xs);
     background: var(--tile-scrim-strong);
     color: var(--ink);
     font-size: var(--text-xs);
-    line-height: var(--leading-sm);
+    line-height: var(--hit-min);
   }
   .tileName:focus {
     background: var(--sunk);
@@ -501,17 +501,17 @@
     right: 0;
     bottom: 0;
     left: 0;
-    height: var(--leading-sm);
+    height: var(--hit-min);
     overflow: hidden;
     font-size: var(--text-xs);
-    line-height: var(--leading-sm);
+    line-height: var(--hit-min);
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
     pointer-events: none;
   }
   .add {
-    padding-bottom: var(--leading-sm);
+    padding-bottom: var(--hit-min);
   }
   .addRow .add {
     padding-bottom: 0;
@@ -531,15 +531,21 @@
   }
   /* a 56 px tile has no room for the "Extra field" tag over its picture (it would take the click): an
      unmarked tile offers it only with the keyboard on it (the pointer marks a selection from the bulk
-     bar); a marked one keeps the hollow dot alone, its name saying the rest */
+     bar). It stays in the layout, unseen and unclickable, so Tab can always reach it: a tag taken out
+     of the layout while the focus moves to it drops the focus (Chromium). A marked one keeps the
+     hollow dot alone, its name saying the rest. */
   .tile:not(:has(:focus-visible)) .extra:not(.extraOn) {
-    display: none;
+    opacity: 0;
+    pointer-events: none;
   }
   .extraOn > button {
     width: var(--hit-min);
-    padding: 0 var(--space-2);
-    overflow: hidden;
-    white-space: nowrap;
+    justify-content: center;
+    padding: 0;
+  }
+  /* the tag's word is its accessible name already ("Extra field: …"): on the dot alone it is not drawn */
+  .extraOn .extraWord {
+    display: none;
   }
 }
 

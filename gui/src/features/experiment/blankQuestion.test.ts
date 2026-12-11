@@ -7,16 +7,32 @@ describe("blankQuestion", () => {
     expect(blankQuestion([at("/d/A/s1.tif"), at("/d/B/s1.tif")])).toBeNull();
   });
 
-  it("lists the files and says each condition's n either way, suggesting nothing for a Control condition's samples", () => {
-    const q = blankQuestion([at("/d/Control/Control 1.tif"), at("/d/Control/Control 2.tif"), at("/d/Treated/t1.tif"), at("/d/Treated/blank.tif")])!;
-    expect(q.files).toEqual(["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/Treated/blank.tif"]);
+  it("lists the files and says each condition's n either way, suggesting nothing for samples named control", () => {
+    const q = blankQuestion([at("/d/Vehicle/Control 1.tif"), at("/d/Vehicle/Control 2.tif"), at("/d/Treated/t1.tif"), at("/d/Treated/blank.tif")])!;
+    expect(q.files).toEqual(["/d/Vehicle/Control 1.tif", "/d/Vehicle/Control 2.tif", "/d/Treated/blank.tif"]);
     expect(q.conditions).toEqual([
-      { condition: "Control", kept: 2, asBlanks: 0 },
+      { condition: "Vehicle", kept: 2, asBlanks: 0 },
       { condition: "Treated", kept: 2, asBlanks: 1 },
     ]);
-    expect(q.conditions.map(conditionLine)).toEqual(["Control: 2 samples if kept, no samples if used as blanks", "Treated: 2 samples if kept, 1 sample if used as blanks"]);
+    expect(q.conditions.map(conditionLine)).toEqual(["Vehicle: 2 samples if kept, no samples if used as blanks", "Treated: 2 samples if kept, 1 sample if used as blanks"]);
     expect(q.suggestBlanks).toBeNull();
     expect(q.key).toBe(q.files.join("\n"));
+  });
+
+  it("never asks about a control condition's own samples, by its name or as the experiment's control", () => {
+    const named = [at("/d/Control/Control_1.tif"), at("/d/Control/Control_2.tif"), at("/d/KO/k1.tif")];
+    expect(blankQuestion(named)).toBeNull();
+    const chosen = [at("/d/Vehicle/control 1.tif"), at("/d/Vehicle/control 2.tif"), at("/d/KO/k1.tif")];
+    expect(blankQuestion(chosen, true, "Vehicle")).toBeNull();
+    expect(blankQuestion(chosen, true, null)!.files).toHaveLength(2);
+    // a blank word still asks, in any condition
+    expect(blankQuestion([at("/d/Control/blank.tif"), at("/d/Control/c1.tif")], true, "Control")!.files).toEqual(["/d/Control/blank.tif"]);
+  });
+
+  it("asks about a file named just control beside other stacks for an analysis without blanks too", () => {
+    expect(blankQuestion([at("/d/Gel/control.oib"), at("/d/Gel/s1.oib")], false)!.files).toEqual(["/d/Gel/control.oib"]);
+    expect(blankQuestion([at("/d/Gel/control 1.oib"), at("/d/Gel/s1.oib")], false)).toBeNull();
+    expect(blankQuestion([at("/d/Gel/control.oib")], false)).toBeNull();
   });
 
   it("suggests blanks for files alone in a folder named like a blank, saying why", () => {
@@ -24,8 +40,8 @@ describe("blankQuestion", () => {
     expect(q.suggestBlanks).toBe("they are alone in a folder named like a blank (Blanks)");
     // a sample beside them in that folder: nothing suggested
     expect(blankQuestion([at("/d/Blanks/blank 1.tif"), at("/d/Blanks/s1.tif")])!.suggestBlanks).toBeNull();
-    // a Control folder is a Control condition, not a folder of blanks
-    expect(blankQuestion([at("/d/Control/Control 1.tif"), at("/d/Control/Control 2.tif"), at("/d/A/s1.tif")])!.suggestBlanks).toBeNull();
+    // a folder of samples named control is a condition, not a folder of blanks
+    expect(blankQuestion([at("/d/Vehicle/Control 1.tif"), at("/d/Vehicle/Control 2.tif"), at("/d/A/s1.tif")])!.suggestBlanks).toBeNull();
   });
 
   it("suggests blanks for a file named just control beside other stacks, not for a lone one", () => {

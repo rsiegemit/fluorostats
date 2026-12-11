@@ -46,6 +46,8 @@ export function Disclosure({ summary, openSummary, children, defaultOpen = false
 
 interface SectionProps {
   title: string;
+  /** Its toggle's accessible name, holding the title, where the title alone would repeat another control's name. */
+  name?: string;
   /** Its heading level in the page's outline (3 by default: under a dock's h2). */
   level?: 2 | 3 | 4;
   children: ReactNode;
@@ -55,14 +57,14 @@ interface SectionProps {
 }
 
 /** A titled, foldable group of settings inside a dock, on a hairline. */
-export function Section({ title, children, defaultOpen = true, actions, count, level = 3 }: SectionProps) {
+export function Section({ title, name, children, defaultOpen = true, actions, count, level = 3 }: SectionProps) {
   const [open, setOpen] = useState(defaultOpen);
   const Heading = `h${level}` as const;
   return (
     <section className={s.section}>
       <div className={s.sectionHead}>
         <Heading className={s.sectionHeading}>
-          <button type="button" className={s.sectionToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className={s.sectionToggle} aria-expanded={open} aria-label={name} onClick={() => setOpen(!open)}>
             <span>{title}</span>
             {count != null && <span className={s.count}>{count}</span>}
             <ChevronRight {...ICON} className={clsx(s.chev, s.sectionChev, open && s.open)} aria-hidden="true" />

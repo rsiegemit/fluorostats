@@ -52,14 +52,28 @@ export function useGrantChosen() {
   );
 }
 
-/** What `path` is, as the engine lists it in its folder. */
+const failure = (e: unknown): "denied" | "unreadable" => (e instanceof ApiError && e.reason === "permission" ? "denied" : "unreadable");
+
+/** What a folder is by its own listing: a stack held as a folder, a run's, or a folder. */
+function ownKind(listing: Listing): OpenTarget["kind"] {
+  if (listing.kind === "volume") return "stack";
+  return listing.kind === "run" ? "run" : "folder";
+}
+
+/** What `path` is, as the engine lists it in its folder; a chosen folder whose parent may not be read
+    (a granted folder outside home, or inside a folder macOS refuses) by its own listing. */
 export async function targetOf(path: string, roots: string[], list: (folder: string) => Promise<Listing>): Promise<OpenTarget> {
   if (!rootOf(path, roots)) return { kind: "outside", path };
   let listing: Listing;
   try {
+    if (!rootOf(dirname(path), roots)) throw new Error("its folder may not be read");
     listing = await list(dirname(path));
   } catch (e) {
-    return { kind: e instanceof ApiError && e.reason === "permission" ? "denied" : "unreadable", path };
+    try {
+      return { kind: ownKind(await list(path)), path };
+    } catch {
+      return { kind: failure(e), path };
+    }
   }
   const entry = listing.entries.find((e) => e.path === path);
   if (entry?.kind === "volume" || entry?.kind === "image") return { kind: "stack", path };

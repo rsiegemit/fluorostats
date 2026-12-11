@@ -24,6 +24,7 @@ from matplotlib.figure import Figure
 
 from . import cli_options, cli_paths, plots, preprocess, pubfig, report, table_stats
 from . import io as iq_io
+from .natural_order import natural_sorted
 from .table_io import read_table
 
 # The formats every figure command writes, each at the theme's savefig.dpi.
@@ -125,7 +126,7 @@ def _groups(df: pd.DataFrame, o: dict) -> tuple[pd.DataFrame, list[str], dict]:
     group = o["group"]
     _need(df, [group], numeric=o["metric"])
     df = df[df[group].notna()].assign(**{group: lambda d: d[group].astype(str)})
-    present = sorted(df[group].unique())
+    present = natural_sorted(df[group].unique())  # "Day 2" before "Day 14"
     order = [g.strip() for g in o["order"].split(",")] if o["order"] else present
     unknown = [g for g in order if g not in present]
     if unknown:
