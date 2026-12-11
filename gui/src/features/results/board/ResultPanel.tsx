@@ -6,7 +6,7 @@ import { ICON_LG } from "@/components/icon";
 import { ActionMenu, defaultValues, type ActionItem } from "@/components";
 import { useApp } from "@/app/store";
 import { useAnalyses } from "@/api/hooks";
-import { labelWithUnit } from "@/lib/metrics";
+import { labelWithUnit, windowedParts } from "@/lib/metrics";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
@@ -51,6 +51,8 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
  * before and after it, and the unit's own text (" (µm)", ", %"), "" when the name says its unit already.
  */
 export function unitParts(label: string, unit: string | null | undefined): [string, string, string] {
+  // a name that ends in brackets takes its unit after them, never inside ("Viability (by area)" + grey "%", aes 17 / huv L1)
+  if (unit && /\)\s*$/.test(label) && !label.includes(unit) && !windowedParts(label)) return [label, `\u00a0${unit}`, ""];
   const full = labelWithUnit(label, unit);
   let head = 0;
   while (head < label.length && label[head] === full[head]) head++;
@@ -310,10 +312,26 @@ export const panelId = (column: string) => `result-${column}`;
  * its own under the panel's row, across the board. No other panel changes column; the
  * rows below move down by the tool's height.
  */
+/** How long after a tool opens a closing palette may still hand focus back to the page. */
+const FOCUS_SETTLE_MS = 150;
+
 export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ctx: PanelContext; tool: string; left: ReactNode; onCopy: () => void; copyState: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
-  // the tool opens under the row: keep it in view
-  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
+  const head = useRef<HTMLSpanElement>(null);
+  // the tool opens under the row: keep it in view; opened from the palette or an address (focus on nothing, or on the
+  // run's title that arrival gave it), focus moves to the tool's head, never away from a control the user is on (a11y R6)
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+    const lost = () => {
+      const at = document.activeElement;
+      return !at || at === document.body || at.tagName === "H1";
+    };
+    const land = () => lost() && head.current?.focus({ preventScroll: true });
+    land();
+    // a palette that closed as the tool opened hands focus back a moment later (Firefox): landed again then, once
+    const later = window.setTimeout(land, FOCUS_SETTLE_MS);
+    return () => window.clearTimeout(later);
+  }, []);
   const { onClose } = ctx;
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && e.target instanceof HTMLElement && e.target.tagName !== "SELECT") onClose();
@@ -330,7 +348,9 @@ export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ct
       </section>
       <section ref={ref} className={s.expansion} style={{ ...atStyle(ctx.index), "--row-end": ctx.index | 1 } as CSSProperties} aria-label={tool} onKeyDown={onKeyDown}>
         <div className={s.toolHead}>
-          <span className={s.toolName}>{tool}</span>
+          <span ref={head} className={s.toolName} tabIndex={-1}>
+            {tool}
+          </span>
           <button type="button" className={s.quiet} onClick={onCopy}>
             {copyState}
           </button>

@@ -102,7 +102,7 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
 function widestTick(groups: readonly StripGroup[], format: MetricSpec["format"]): number {
   if (!groups.some((g) => g.points.length > 0 || g.mean !== null)) return 0;
   const sc = dotScales(groups, format, 100, 100, { top: 0, right: 0, bottom: 0, left: 0 });
-  return Math.max(0, ...sc.ticks.map((t) => tickText(t, format, sc.decimals).length));
+  return Math.max(0, ...sc.ticks.map((t) => tickText(t, format, sc.decimals, sc.numbers).length));
 }
 
 /** The width of an on-screen chart in a place `room` px wide: no wider than its columns at their widest pitch (MOST_PITCH) need. */
@@ -145,7 +145,7 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
           cx: cols[i]!.cx,
           half: barHalf(band),
           y: g.mean === null ? null : sc.y(g.mean),
-          text: g.mean === null ? null : meanText(g, metric.format),
+          text: g.mean === null ? null : meanText(g, metric.format, sc.numbers),
           dots: options.dots ? g.points.map((p, j) => ({ x: cols[i]!.cx + (cols[i]!.offsets[j] ?? 0), y: sc.y(p.value) })) : [],
         })),
         em,
@@ -257,7 +257,7 @@ function Axis({ sc, w, m, format, figure, height }: AxisProps) {
           {(!figure || figure.grid) && <line className={s.grid} x1={m.left} x2={w - m.right} y1={sc.y(t)} y2={sc.y(t)} />}
           {figure && <line className={s.axis} x1={m.left - JOURNAL.tick} x2={m.left} y1={sc.y(t)} y2={sc.y(t)} />}
           <text className={s.tick} x={m.left - JOURNAL.tickLabel} y={sc.y(t)} dy="0.32em" textAnchor="end">
-            {tickText(t, format, sc.decimals)}
+            {tickText(t, format, sc.decimals, sc.numbers)}
           </text>
         </g>
       ))}
@@ -326,7 +326,7 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
         {/* its censored samples: arrows from each one's bound up to the axis's top, spread across the column as its dots are */}
         {options.dots && (g.censoredBounds ?? []).map((b, j, all) => <CensoredArrow key={`c${j}`} g={g} bound={b} from={b === null ? null : sc.y(b)} to={sc.y.range()[1]!} at={cx + beside + spreadAt(j, all.length, Math.max(0, Math.min(14, band * 0.18)))} along="y" color={color} />)}
         {/* one sample is its own mean: the dot alone, no bar over it */}
-        {options.kind === "dots" && g.mean !== null && g.n > 1 && <MeanBar mean={g.mean} text={meanText(g, metric.format)} cx={cx} y={sc.y} half={barHalf(band)} label={place.label} />}
+        {options.kind === "dots" && g.mean !== null && g.n > 1 && <MeanBar mean={g.mean} text={meanText(g, metric.format, sc.numbers)} cx={cx} y={sc.y} half={barHalf(band)} label={place.label} />}
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
         {/* the name in ink, on screen with its colour as a dot before it (coloured text is harder to read);

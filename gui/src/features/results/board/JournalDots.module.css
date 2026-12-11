@@ -231,6 +231,12 @@
 .censored path {
   stroke: none;
 }
+/* the count of a row's censored samples at its one arrow's start ("6 >") */
+.censored .censoredCount {
+  stroke: none;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
 
 /* Only the dots take the pointer: a mean bar or its value drawn over a dot never hides it. */
 .mean,

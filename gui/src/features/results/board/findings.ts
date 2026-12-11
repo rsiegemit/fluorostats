@@ -9,8 +9,9 @@
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric, shownUnits } from "@/lib/metrics";
+import { middleTruncate } from "@/lib/distinctNames";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -106,12 +107,8 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
 
 /** Names longer than this are shortened in the sentences (`shortName`): a headline never runs on for lines. */
 export const LONG_NAME = 40;
-/** The characters of a long name kept before and after the ellipsis. */
-const NAME_HEAD = 26;
-const NAME_TAIL = 14;
-
-/** A long condition name with its middle left out ("A very long condition name…37 °C, day 14"); a short one as it is; either isolated when it is written right to left. */
-export const shortName = (name: string) => isolate(name.length <= LONG_NAME ? name : `${name.slice(0, NAME_HEAD).trimEnd()}…${name.slice(-NAME_TAIL).trimStart()}`);
+/** A long condition name with its middle left out at word breaks (lib/distinctNames `middleTruncate`, aes A12: never "fibro…1 10 ng"); a short one as it is; either isolated when it is written right to left. */
+export const shortName = (name: string) => isolate(name.length <= LONG_NAME ? name : middleTruncate(name, LONG_NAME));
 
 /** The conditions' names in full, one a line, for the tooltip of a sentence that shortens them; undefined when none is long. */
 export function longNames(groups: readonly Pick<StripGroup, "name">[]): string | undefined {
@@ -169,13 +166,14 @@ function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overall
   const q = `q ${statText(t.q)}`;
   if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
-  // the pair is not resolved, but the test across all conditions is clear: the lead says so, as the rail does
-  // (the header says "differ overall" when no pair in the run is clear: then only the pair's part is the lead's)
-  if (isClear(overallQ)) return [noneSaid ? "" : "differ overall", `this pair not resolved, ${q}`];
-  if (noneSaid) return [every ? "no overlap" : "samples overlap", q];
-  // samples that do not overlap yet no clear q: too few samples, said as their number when no test of that size can be clear
+  // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q 0.1", whatever the
+  // test across all conditions says ("differ overall" is the rail's word); the sample size when no test of it can be clear
   const few = minimumP(hi.n, lo.n) >= SIGNIFICANT ? ` (${nText(hi, lo)})` : "";
-  return [every ? "" : "samples overlap", `not clear${few}`, q];
+  if (every) return ["no overlap", `not resolved${noneSaid || isClear(overallQ) ? "" : few}, ${q}`];
+  // the pair is not resolved, but the test across all conditions is clear: never "not clear" beside it
+  if (isClear(overallQ)) return ["samples overlap", `not resolved, ${q}`];
+  if (noneSaid) return ["samples overlap", q];
+  return ["samples overlap", `not clear${few}`, q];
 }
 
 /** "24 h and 72 h beyond 475 µm (censored)": the censored conditions by their bound, the same one for all or else the depths sampled. */
@@ -205,8 +203,11 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   if (valueText(top.mean, metric) === valueText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
   if (censored.length) return `Highest measurable in ${at(top)}${beyond}`;
   const where = order.length > 2 ? `Highest in ${said(top.name)}, lowest in ${said(bottom.name)}` : `${saidFirst(top.name)} higher`;
-  const how = leadClarity(top, bottom, runTest(shortTests(fullTests), top.name, bottom.name), overallQ, noneSaid);
-  return [where, ...how].filter(Boolean).join(SEP);
+  const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
+  const how = leadClarity(top, bottom, pairTest, overallQ, noneSaid);
+  // a measure switched on for the run is tested in a family of its own: its q is never read as one of the main measures'
+  const apart = how.length && pairTest && isSecondary(pairTest) ? [SEPARATELY] : [];
+  return [where, ...how, ...apart].filter(Boolean).join(SEP);
 }
 
 /** Whether the lead (`findingLead`) gives its pair's q: the caption's statistics then sit behind it, not on a line of their own. */
@@ -267,6 +268,15 @@ const notInFamily = (tested: readonly string[], label?: string, testedUnits?: Re
  * "" when there is nothing to say that the results list does not.
  */
 export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = [], label?: string, testedUnits?: ReadonlyMap<string, string>, control: string | null = null): string {
+  const line = mainCaption(fullTests, fullGroups, tested, label, testedUnits, control);
+  // the measure's tests are the run's secondary family (switched on for it, corrected apart from the main measures)
+  return fullTests.some((t) => t.q !== null && isSecondary(t)) && !line.startsWith("Not tested") ? `Tested separately${SEP}${line}` : line;
+}
+
+/** How a test of a measure switched on for the run is labelled: in its own correction family, apart from the main measures. */
+const SEPARATELY = "tested separately";
+
+function mainCaption(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[], tested: readonly string[], label: string | undefined, testedUnits: ReadonlyMap<string, string> | undefined, control: string | null): string {
   const tests = shortTests(fullTests);
   const groups = shortGroups(fullGroups);
   // with a control, the others are read against it: the strongest test against the control, named so
@@ -399,7 +409,8 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
   // nothing tested: why, in two words, when every test gives the same reason
   if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : censoredGroups(groups).length ? "Not tested (censored)" : "Not tested";
   // no pair resolved, yet the conditions differ across all of them: never "No clear difference" beside a clear Kruskal–Wallis
-  if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : "No clear difference";
+  // values beyond the depths sampled: the test across all conditions is refused, so the measure is untested, never "No clear difference"
+  if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : censoredGroups(groups).length ? "Not tested (censored)" : "No clear difference";
   const order = ranked(groups);
   const top = order[0];
   // "Highest" only among three or more: of two, one is higher

@@ -41,7 +41,7 @@ export function stackCurves(table: Table, measure: string, order: readonly strin
 
 /**
  * Where each condition's count of stacks drops with depth, from its stacks' own curves (`stackCurves`): the count
- * left below the shallowest stack's last depth, "2 below 139 µm", when a stack ends there and others go on (r10 FA3).
+ * reaching deeper than the shallowest stack's last depth, "2 reach deeper than 139 µm" (tc L8), when a stack ends there and others go on (r10 FA3).
  */
 export function depthDrops(curves: readonly ProfileSeries[], groups: readonly string[], colours: readonly number[], unit: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -50,7 +50,7 @@ export function depthDrops(curves: readonly ProfileSeries[], groups: readonly st
     if (ends.length < 2) return;
     const shallow = Math.min(...ends);
     const deeper = ends.filter((d) => d > shallow * (1 + SAME_END)).length;
-    if (deeper > 0 && deeper < ends.length) out.set(g, `${deeper} below ${fmtNumber(shallow, 0)} ${unit}`);
+    if (deeper > 0 && deeper < ends.length) out.set(g, `${deeper} ${deeper === 1 ? "reaches" : "reach"} deeper than ${fmtNumber(shallow, 0)} ${unit}`);
   });
   return out;
 }

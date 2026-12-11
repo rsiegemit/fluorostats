@@ -33,7 +33,7 @@ const test = (a: string, b: string, q: number | null, delta: number | null): Con
   correction: "BH",
   reason: q === null ? "n<2" : "",
 });
-const plain = (s: string) => s.replace(/\u202f/g, " ");
+const plain = (s: string) => s.replace(/\u00a0/g, " ");
 
 const h4 = group("4 h", [10, 11, 12]);
 const h12 = group("12 h", [20, 21, 22]);
@@ -45,7 +45,7 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     expect(plain(clear)).toBe("Highest in 72 h, lowest in 4 h · no overlap · clear, q 0.0019");
     const two = findingLead(metric, [group("A", [1, 5, 9]), group("B", [2, 6, 10])], [test("A", "B", 0.7, -0.2)]);
     expect(plain(two)).toBe("B higher · samples overlap · not clear (n = 3) · q 0.7");
-    expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)]))).toBe("72 h higher · not clear (n = 3) · q 0.1");
+    expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)]))).toBe("72 h higher · no overlap · not resolved (n = 3), q 0.1");
     expect(plain(findingLead(metric, [h4, h72], []))).toBe("72 h higher");
     // a name of digits alone is said as a condition
     expect(plain(findingLead(metric, [group("1", [1, 2]), group("2", [5, 6])], []))).toBe("Condition 2 higher");
@@ -53,12 +53,12 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
 
   it("names the sample size only when no test of so few samples could be clear", () => {
     const five = [group("A", [1, 2, 3, 4, 5]), group("B", [6, 7, 8, 9, 10])];
-    expect(plain(findingLead(metric, five, [{ ...test("A", "B", 0.06, -1), nA: 5, nB: 5 }]))).toBe("B higher · not clear · q 0.06");
-    expect(plain(findingLead(metric, [group("A", [1, 2]), group("B", [5, 6, 7])], [test("A", "B", 0.2, -1)]))).toBe("B higher · not clear (n = 3 and 2) · q 0.2");
+    expect(plain(findingLead(metric, five, [{ ...test("A", "B", 0.06, -1), nA: 5, nB: 5 }]))).toBe("B higher · no overlap · not resolved, q 0.06");
+    expect(plain(findingLead(metric, [group("A", [1, 2]), group("B", [5, 6, 7])], [test("A", "B", 0.2, -1)]))).toBe("B higher · no overlap · not resolved (n = 3 and 2), q 0.2");
   });
 
   it("leaves 'not clear' to the board's header when it says so of every test (r10 aesthetic N26)", () => {
-    expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)], null, true))).toBe("72 h higher · no overlap · q 0.1");
+    expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)], null, true))).toBe("72 h higher · no overlap · not resolved, q 0.1");
     const two = [group("A", [1, 5, 9]), group("B", [2, 6, 10])];
     expect(plain(findingLead(metric, two, [test("A", "B", 0.7, -0.2)], null, true))).toBe("B higher · samples overlap · q 0.7");
   });
@@ -123,10 +123,10 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
   it("never says 'not clear' while the conditions differ overall", () => {
     const groups = [group("A", [1, 2, 3]), group("B", [4, 5, 6]), group("C", [9, 10, 11])];
     const t: Contrast = { metric: "m", window: "", a: "C", b: "A", nA: 3, nB: 3, p: 0.1, q: 0.12, delta: 1, test: "", correction: "", reason: "" };
-    expect(plain(findingLead(metric, groups, [t], 0.0004))).toBe("Highest in C, lowest in A · differ overall · this pair not resolved, q 0.12");
-    expect(plain(findingLead(metric, groups, [t], 0.0004, true))).toBe("Highest in C, lowest in A · this pair not resolved, q 0.12");
-    expect(plain(findingLead(metric, groups, [t], 0.3))).toBe("Highest in C, lowest in A · not clear (n = 3) · q 0.12");
-    expect(plain(findingLead(metric, groups, [t]))).toBe("Highest in C, lowest in A · not clear (n = 3) · q 0.12");
+    expect(plain(findingLead(metric, groups, [t], 0.0004))).toBe("Highest in C, lowest in A · no overlap · not resolved, q 0.12");
+    expect(plain(findingLead(metric, groups, [t], 0.0004, true))).toBe("Highest in C, lowest in A · no overlap · not resolved, q 0.12");
+    expect(plain(findingLead(metric, groups, [t], 0.3))).toBe("Highest in C, lowest in A · no overlap · not resolved (n = 3), q 0.12");
+    expect(plain(findingLead(metric, groups, [t]))).toBe("Highest in C, lowest in A · no overlap · not resolved (n = 3), q 0.12");
   });
 
   it("rounds a q bound up, never down (0.0123 is at most 0.013)", () => {
@@ -134,6 +134,10 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
     expect(statCeil(0.012)).toBe("0.012");
     expect(statCeil(0.00041)).toBe("4.1×10⁻⁴");
     expect(statCeil(0.000412)).toBe("4.2×10⁻⁴");
+    // a bound that would round up to the clear level while every value is below it takes one more digit (corr L1)
+    expect(statCeil(0.04912)).toBe("0.0492");
+    expect(statCeil(0.0495)).toBe("0.0495");
+    expect(statCeil(0.052)).toBe("0.052");
     expect(runCaveat([{ metric: "m", window: "", a: "A", b: "B", nA: 6, nB: 6, p: 0.2, q: 0.2, delta: 0.5, test: "", correction: "", reason: "" }], [{ label: "X", q: 0.004 }, { label: "Y", q: 0.0123 }])).toContain("q ≤ 0.013");
   });
 });

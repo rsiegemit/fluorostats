@@ -1,8 +1,7 @@
 // CSV tables: column typing, cell formatting and sorting.
 
 import type { Scalar, Table } from "@/api/types";
-import { sciText } from "@/lib/format";
-import { sigText } from "./board/words";
+import { fmtSig, sciText, sigFigureDecimals } from "@/lib/format";
 import { controlSide } from "./summaryModel";
 
 export type ColumnType = "number" | "boolean" | "text";
@@ -84,7 +83,7 @@ export function formatNumber(v: number): string {
   if (v === 0) return "0";
   const a = Math.abs(v);
   if (a < 1e-3 || a >= 1e7) return sciText(v, 2); // 6.70×10⁻⁵
-  return sigText(v);
+  return fmtSig(v, sigFigureDecimals(v));
 }
 
 /** The columns that say how a table was made (its test, the correction) rather than what it found. */

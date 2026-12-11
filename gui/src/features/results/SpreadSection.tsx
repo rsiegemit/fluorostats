@@ -7,7 +7,7 @@ import { ScatterChart } from "./ScatterChart";
 import { scatterGroups } from "./chartModel";
 import { countedRows } from "./domainsModel";
 import { columnSpec, type SummarySpec } from "./summaryModel";
-import { CONSENSUS, separations, spearman, spreadCorrelations, withConsensus, type SpreadCorrelation } from "./spreadModel";
+import { CONSENSUS, alignedRho, separations, spearman, spreadCorrelations, withConsensus, type SpreadCorrelation } from "./spreadModel";
 import { asFinite } from "@/lib/format";
 import st from "./SummaryTab.module.css";
 
@@ -16,6 +16,13 @@ const SPREAD = "object_homogeneity";
 const CLUSTERING = "point_pattern";
 
 const rhoText = (rho: number | null) => (rho === null ? "—" : rho.toFixed(3).replace(/^-/, "−"));
+
+/** "ρ −0.913 (aligned +0.913)": the signed ρ, and beside it the ρ turned so that agreeing with clustering is positive, when the two differ. */
+export function rhoNote(column: string, rho: number | null, n: number): string {
+  const aligned = alignedRho(column, rho);
+  const turned = aligned !== null && aligned !== rho ? ` (aligned ${aligned > 0 ? "+" : ""}${rhoText(aligned)})` : "";
+  return `ρ ${rhoText(rho)}${turned}, n = ${n}`;
+}
 
 /** "The Gini rises with X most closely (ρ 0.913, n = 12)", or why there is no ρ. */
 function verdict(found: SpreadCorrelation[], reference: string, tool: AnalysisId): string {
@@ -46,12 +53,12 @@ export function SpreadSection({ table, tool, spec, order, control }: Props) {
   const found = spreadCorrelations(table, reference, others);
   if (found.length === 0) return null;
   const title = `Clustering statistics against ${inProse(metricInfo(reference, tool).label)}`;
-  const rows: DotRow[] = found.map((c) => ({ key: c.column, label: metricInfo(c.column, tool).label, value: c.rho, note: c.rho === null ? "too few samples" : `ρ ${rhoText(c.rho)}, n = ${c.n}` }));
+  const rows: DotRow[] = found.map((c) => ({ key: c.column, label: metricInfo(c.column, tool).label, value: c.rho, note: c.rho === null ? "too few samples" : rhoNote(c.column, c.rho, c.n) }));
   return (
     <section className={st.section} aria-label="Spatial statistics compared">
       <h2 className={st.h2}>Do the spatial statistics agree?</h2>
       <p className={st.verdict}>{verdict(found, reference, tool)}</p>
-      <ChartFrame title={title} help={`Spearman's ρ of each statistic against ${inProse(metricInfo(reference, tool).label)} over the samples with both: 1 or −1 is the same ranking of the samples, 0 none.`} data={{ columns: ["Statistic", "Spearman ρ", "Samples"], rows: found.map((c) => [metricInfo(c.column, tool).label, rhoText(c.rho), c.n]) }}>
+      <ChartFrame title={title} help={`Spearman's ρ of each statistic against ${inProse(metricInfo(reference, tool).label)} over the samples with both: 1 or −1 is the same ranking of the samples, 0 none. Aligned ρ turns a statistic that falls as objects cluster (Clark–Evans), so a positive value agrees with clustering.`} data={{ columns: ["Statistic", "Spearman ρ", "Aligned ρ", "Samples"], rows: found.map((c) => [metricInfo(c.column, tool).label, rhoText(c.rho), rhoText(alignedRho(c.column, c.rho)), c.n]) }}>
         <DotChart rows={rows} axis={{ title: "Spearman ρ", format: "number", domain: [-1, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
       <Consensus {...{ table, tool, spec, order, control, reference, others }} />

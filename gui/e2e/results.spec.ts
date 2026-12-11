@@ -107,9 +107,10 @@ test.describe("a finished domains run", () => {
     await expect(share.getByRole("group", { name: /^Share of material volume\. Control: mean .*, 2 samples; Treated: mean .*, 2 samples$/ })).toBeVisible();
     // The lead reads the run's own numbers in one line, its q last; with two samples each no q can be below 0.05, so it
     // never claims a difference (the board's header says none is clear, so the lead does not say it again)
-    const finding = share.getByText(/^(Control|Treated) higher · (samples overlap|no overlap) · q \S+$/);
+    const finding = share.getByText(/^(Control|Treated) higher · (samples overlap · q \S+|no overlap · not resolved, q \S+)$/);
     await expect(finding).toBeVisible();
     await expect(finding).not.toContainText(/significan|differs|clear|;/i);
+    // one phrase for samples that do not overlap with no clear q, on every card (S7)
     await expect(tabPanel(page).getByText(/^No difference in this run is clear/)).toBeVisible();
     // the statistics as a results-sheet line, on the lead's hover: never a second line saying its q again
     await expect(finding).toHaveAttribute("title", /^\u2068?(Control|Treated)\u2069? vs \u2068?(Control|Treated)\u2069? · δ [+−]?\d\.\d\d · (U \d+ · )?q /);
@@ -250,6 +251,8 @@ test.describe("a finished domains run", () => {
     await choose("compare conditions");
     const compare = tabPanel(page).getByRole("region", { name: "Compare conditions" });
     await expect(compare).toBeVisible();
+    // focus lands in the tool it asked for, never on the run's title (a11y R6)
+    await expect.poll(() => compare.evaluate((el) => el.contains(document.activeElement)), { message: "focus inside Compare" }).toBe(true);
     // on the board's strongest measure: the first of its results list ("Strongest first")
     const on = await tabPanel(page).getByRole("button", { name: /^Compare conditions on /, pressed: true }).getAttribute("aria-label");
     const strongest = page.getByRole("navigation", { name: "Results" }).getByRole("listitem").first();
@@ -271,7 +274,7 @@ test.describe("a finished domains run", () => {
     expect(body.params).toMatchObject({ group: "group", metrics: ["volume_fraction"], ns: PLAN_NS, where: ["role=primary"] });
     await expect(share.getByRole("img", { name: /^Chance of a clear result against samples per condition: 3: / })).toBeVisible({ timeout: 90_000 });
     const tool = tabPanel(page).getByRole("region", { name: "Plan sample size" });
-    await expect(tool.getByText(/samples per condition would give about (a|an) \d+\u202f% chance of a clear result|^Even 12 samples per condition/)).toBeVisible();
+    await expect(tool.getByText(/samples per condition would (give about (a|an) \d+\u00a0% chance of a clear result|almost certainly)|^Even 12 samples per condition/)).toBeVisible();
     await expect(tool.getByRole("slider", { name: "Chance of a clear result" })).toHaveValue(String(Math.round(PLAN_TARGET * 100)));
   });
 
@@ -349,14 +352,15 @@ test.describe("a finished domains run", () => {
     await expect(run).toBeDisabled();
     await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("switch").first().check();
     await expect(run).toBeEnabled();
-    // the request is what is checked: it is not sent on, so no figure job runs beside the other tests
-    const submitted = new Promise<Record<string, unknown>>((resolve) =>
-      void page.route("**/api/jobs", (route) => {
-        if (route.request().method() !== "POST") return route.fallback();
-        resolve(route.request().postDataJSON() as Record<string, unknown>);
-        return route.abort();
-      }),
-    );
+    // the request is what is checked: it is not sent on, so no figure job runs beside the other tests; the route is in
+    // place before Run is pressed (under load an unawaited route let the request through, and no body ever came)
+    let resolveBody: (body: Record<string, unknown>) => void = () => {};
+    const submitted = new Promise<Record<string, unknown>>((resolve) => (resolveBody = resolve));
+    await page.route("**/api/jobs", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      resolveBody(route.request().postDataJSON() as Record<string, unknown>);
+      return route.abort();
+    });
     await run.click();
     const body = (await submitted) as { kind: string; params: Record<string, unknown> };
     expect(body.kind).toBe("figure");
@@ -532,6 +536,30 @@ test.describe("a finished domains run", () => {
     const conditions = panel.getByRole("table");
     await expect(conditions.getByRole("rowheader", { name: "Control" })).toBeVisible();
     await expect(conditions.getByRole("rowheader", { name: "Treated" })).toBeVisible();
+  });
+});
+
+test.describe("a run whose labels repeat in every condition (corr L9.2)", () => {
+  let jobId = "";
+  test.beforeAll(async () => {
+    test.setTimeout(150_000);
+    // the fixture experiment with each condition's stacks labelled alike: "sample 1", "sample 2"
+    const manifest = experimentManifest() as { groups: { stacks: { label: string }[] }[] };
+    const groups = manifest.groups.map((g) => ({ ...g, stacks: g.stacks.map((st, i) => ({ ...st, label: `sample ${i + 1}` })) }));
+    const job = await runJob({ kind: "domains", label: `E2E repeated labels ${Date.now()}`, manifest: { ...manifest, groups } }, 150_000);
+    expect(job.status).toBe("succeeded");
+    jobId = job.id;
+  });
+
+  test("a dot opens its own condition's stack in Explore, never another's of the same label", async ({ page }) => {
+    await login(page, `/results?job=${jobId}`);
+    const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
+    await share.getByRole("button", { name: /^sample 1, Treated: / }).click();
+    await share.getByRole("dialog", { name: "sample 1" }).getByRole("button", { name: "Open in Explore" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    // Treated's first stack (t1.tif), placed in its folder: never Control's "sample 1" (c1.tif)
+    await expect(page.getByRole("heading", { level: 1, name: "t1", exact: true })).toBeVisible();
+    await expect(page.getByText(/^Treated · \d+ of \d+$/)).toBeVisible();
   });
 });
 
