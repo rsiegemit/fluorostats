@@ -18,7 +18,7 @@ import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { useFocusRunWhenReady } from "./useFocusRunWhenReady";
-import { DuplicatesQuestion } from "./Duplicates";
+import { DuplicatesQuestion, setAside } from "./Duplicates";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, type OddChannels } from "./useChannelCheck";
@@ -323,12 +323,14 @@ function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: 
 }
 
 /** One sentence on what will run (or why it cannot yet), and Run. */
-function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+  const q = useRunQuestions(experiment);
+  // files the run leaves out as blanks are no copies to ask about
+  const ex = { ...experiment, duplicateQuestion: setAside(experiment.duplicateQuestion, q.aside) };
   // stacks in it twice wait for an answer that can run, as a question does
   const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open;
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
-  const q = useRunQuestions(ex);
   const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked, q.shown);
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);

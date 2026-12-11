@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import type { BlankAnswer } from "./blankQuestion";
+import { duplicatePaths } from "./Duplicates";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
@@ -69,6 +70,13 @@ function useGoOn(setStep: (step: Step | null) => void, check: { checking: boolea
   };
 }
 
+/** Files that look like blanks among the copies (a blank copied into each condition): which are blanks comes before
+    which copy to keep, so that question is asked first, before Run is pressed. */
+function blanksAmongCopies(ex: Experiment): boolean {
+  const copies = new Set(duplicatePaths(ex.duplicateQuestion));
+  return ex.duplicateQuestion.open && !!ex.blankAsk?.files.some((p) => copies.has(p));
+}
+
 type Step = "labels" | "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
 const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
 
@@ -118,13 +126,15 @@ export function useRunQuestions(ex: Experiment) {
 
   const answerBlanks = (choice: BlankAnswer) => {
     if (!blanks) return;
+    // asked before Run was pressed (the files are among the copies): the answer changes the experiment, and never runs
+    const pressed = step === "blanks";
     setAnswer({ key: blanks.key, choice });
     // a folder analysis (on a folder, or on the experiment's conditions) leaves them out as blanks (`--leave-out`) and runs
-    if (!ex.manifestKind) return go(choice);
-    if (choice === "samples") return next("blanks");
+    if (!ex.manifestKind) return pressed ? go(choice) : undefined;
+    if (choice === "samples") return pressed ? next("blanks") : undefined;
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left
     ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files) });
-    goOn("blanks");
+    if (pressed) goOn("blanks");
   };
 
   const answerLabels = labelAnswerer(ex, labels, next, goOn);
@@ -135,9 +145,11 @@ export function useRunQuestions(ex: Experiment) {
   // detecting goes on with the surface detected; running from the first slice is not asked again
   const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => goOn("surface")), onRun: () => firstSlice.accept(() => next("surface")) };
 
-  const shown = step && due[step] ? step : null;
+  const shown = step && due[step] ? step : due.blanks && blanksAmongCopies(ex) ? "blanks" : null;
   return {
     shown,
+    // the files a folder analysis's run leaves out as blanks: no longer copies to ask about
+    aside: !ex.manifestKind && blanks && answered === "blanks" ? blanks.files : [],
     // how many questions are still to come, this one first: the footer never says "one" of several
     asked: shown ? ORDER.slice(ORDER.indexOf(shown)).filter((st) => due[st]).length : 0,
     press,
