@@ -305,7 +305,9 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   // no pair clear, yet the conditions differ across all of them (the run's Kruskal–Wallis test): that is the conclusion
   const overall = !difference && isClear(base.overallQ);
   if (!difference && !trend && !overall) {
-    return none(`No pair of conditions differs clearly at this run's own value (the ${top} mean against the lowest, ${qText(base.q)}), so there is no conclusion to test. ${highestAcross(rs, base, waiting, top)}${waitingText(waiting)}`);
+    // the run's own test across all conditions, not clear either, is stated beside the pair's (corr L8)
+    const kw = base.overallQ === null ? "" : `; Kruskal–Wallis ${qText(base.overallQ)}`;
+    return none(`No pair of conditions differs clearly at this run's own value (the ${top} mean against the lowest, ${qText(base.q)}${kw}), so there is no conclusion to test. ${highestAcross(rs, base, waiting, top)}${waitingText(waiting)}`);
   }
   const claim = [
     difference ? `${conditionText(base.highest)} ${top}` : "",
