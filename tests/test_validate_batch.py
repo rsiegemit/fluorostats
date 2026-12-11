@@ -279,3 +279,21 @@ def test_a_runs_table_that_cannot_say_leaves_the_folder_name(tmp_path):
     (run / "per_file.csv").write_text("no,columns\n")
     pairs, _, _ = validate_batch.match_pairs(run / "labels", tmp_path / "truth")
     assert [c for c, *_ in pairs] == ["labels"]
+
+
+def test_a_one_folder_run_scored_against_the_folder_above_reads_its_own_condition(tmp_path):
+    """A run of one condition folder, scored against the folder holding every condition's
+    folder (each with truths of the same names): its truths are its own folder's."""
+    run = _flat_run(tmp_path, [("image-final_1.tif", "Level 2")])
+    _labels(run / "labels" / "image-final_1.tif")
+    data = tmp_path / "data"
+    for level in ("Level 1", "Level 2", "Level 3"):
+        _labels(data / level / "image-labels_1.tif")
+    pairs, _, lone_t = validate_batch.match_pairs(run / "labels", data, by="stem")
+    assert [(c, t.parent.name) for c, _, t, _ in pairs] == [("Level 2", "Level 2")]
+    assert lone_t == []
+    # a truth folder with no sub-folder of that name is read whole, as before
+    other = tmp_path / "flat"
+    _labels(other / "image-labels_1.tif")
+    pairs, _, _ = validate_batch.match_pairs(run / "labels", other, by="stem")
+    assert [t.parent.name for _, _, t, _ in pairs] == ["flat"]

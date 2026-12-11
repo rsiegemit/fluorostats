@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Param, Table } from "@/api/types";
-import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, tableContext, tableName, trendOrder } from "./commandModel";
+import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -159,6 +159,14 @@ describe("command forms", () => {
     expect(jobLabel(validate, "/d/labels/pred.tif")).toBe("Segmentation scored against ground truth: pred.tif");
   });
 
+  it("names a ranking of several methods by its reference and count, never by its first pair alone", () => {
+    const agreement = { id: "agreement" as const, title: "Agreement of two methods" };
+    const labels = { auto: "Auto count", manual: "Manual count", other: "Other count", third: "Third count" };
+    expect(jobLabel(agreement, "/d/t.csv", null, { method_a: "auto", method_b: "manual" }, labels)).toBe("Agreement of two methods: Auto count and Manual count");
+    expect(jobLabel(agreement, "/d/t.csv", null, { method_a: "auto", method_b: "manual", also: ["other", "third"] }, labels)).toBe("Methods ranked against Manual count (3 methods)");
+    expect(jobLabel(agreement, "/d/t.csv", null, { method_a: "auto", method_b: "manual", also: [] }, labels)).toBe("Agreement of two methods: Auto count and Manual count");
+  });
+
   it("names a side run by the table in words", () => {
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/domains_per_stack.csv")).toBe("Compare groups: Per stack");
   });
@@ -172,6 +180,10 @@ describe("command forms", () => {
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv", null, { analyses: ["pairs"], metrics: ["density_per_mm3"] }, labels)).toBe("Compare groups: Structures per mm³");
     const stats = { id: "stats" as const, title: "Compare groups", summary: "Tests between groups." };
     expect(commandHeading(stats, { analyses: ["trend"] }).title).toBe("Test a trend");
+    // a finished trend run is called a trend wherever its kind is named, never "Compare groups"
+    expect(sideRunKind("stats", { analyses: ["trend"] }, () => "Compare groups")).toBe("Trend across groups");
+    expect(sideRunKind("stats", { analyses: ["pairs", "trend"] }, () => "Compare groups")).toBe("Compare groups");
+    expect(sideRunKind("power", null, () => "Plan sample size")).toBe("Plan sample size");
     expect(commandHeading(stats, { analyses: ["pairs", "trend"] })).toEqual({ title: "Compare groups", summary: "Tests between groups." });
     const every = { analyses: ["trend"], metrics: ["density_per_mm3", "a", "b", "c"], order: "4 h, 12 h, 24 h, 72 h" };
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, every, labels)).toBe("Trend: 4 measures across 4 h → 72 h");

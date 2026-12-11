@@ -32,6 +32,7 @@ import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
 import { SweepView } from "./sweep/SweepView";
 import { RepeatButton } from "./sweep/RepeatButton";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
+import { ChartTally, useChartTally } from "./chartTally";
 import s from "./RunView.module.css";
 
 type Tab = "summary" | "tables" | "figures" | "record" | "sweep";
@@ -236,6 +237,8 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
   const shown = groupFigures(figures).reduce((n, g) => n + g.figures.length, 0);
   // a score, test or trend writes tables only: its figures are its charts, each saved as SVG or PNG
   const charted = shown === 0 && !!command && CHARTED.includes(command);
+  // its charts, counted as its Summary or Figures tab draws them
+  const tally = useChartTally(path);
   const footer = (
     <>
       <ExportMenu run={run} path={path} state={exportMenu ?? own} />
@@ -258,7 +261,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
         tabs={[
           { value: "summary", label: "Summary" },
           { value: "tables", label: <TabLabel text="Tables" count={tables.length} /> },
-          { value: "figures", label: <TabLabel text="Figures" count={charted ? null : shown} /> },
+          { value: "figures", label: <TabLabel text="Figures" count={charted ? tally.count : shown} /> },
           { value: "record", label: "Record" },
           ...(swept ? [{ value: "sweep" as const, label: "Sweep" }] : []),
         ]}
@@ -268,9 +271,9 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
           <EmptyState title="This folder is empty">The run wrote no files here; it may have stopped before writing them.</EmptyState>
         ) : (
           <>
-            {tab === "summary" && summary()}
+            {tab === "summary" && (charted ? <ChartTally.Provider value={tally.say}>{summary()}</ChartTally.Provider> : summary())}
             {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
-            {tab === "figures" && (charted ? <ChartedFigures run={run} command={command} /> : <FiguresTab files={figures} names={sampleNames(run.config)} />)}
+            {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} />)}
             {tab === "record" && <RecordTab run={run} />}
             {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}
           </>

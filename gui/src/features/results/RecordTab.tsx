@@ -9,10 +9,10 @@ import { useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
 import { type Job, ROLE, type Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState, type Tone } from "@/components";
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
-import { basename } from "@/lib/format";
+import { asFinite, basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
-import { testedOf, type Tested } from "@/lib/methods";
+import { omnibusOf, testedOf, type Omnibus, type Tested } from "@/lib/methods";
 import { readRecord, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
@@ -25,6 +25,16 @@ function useRecordedTest(run: Run): Tested | null {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec ? fileNamed(run.files, spec.comparisons) : null;
   return testedOf(parseContrasts(useTable(file?.path ?? null).data ?? { columns: [], rows: [], truncated: false }));
+}
+
+/** The omnibus test across all conditions the run recorded (its omnibus.csv), for its Methods; null for a run without one. */
+function useRecordedOmnibus(run: Run): Omnibus | null {
+  const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
+  const file = spec?.omnibus ? fileNamed(run.files, spec.omnibus) : null;
+  const table = useTable(file?.path ?? null).data;
+  if (!table) return null;
+  const [test, p] = [table.columns.indexOf("test"), table.columns.indexOf("p")];
+  return omnibusOf(table.rows.map((r) => ({ test: test < 0 ? "" : String(r[test] ?? ""), p: p < 0 ? null : asFinite(r[p]) })));
 }
 
 /** The files the run found and could not measure (its failures.csv), by name. */
@@ -66,7 +76,7 @@ export function RecordTab({ run }: { run: Run }) {
   // files the user left out (one that could not be read) are said as left out (`stackNotes`), never as blanks
   const config = withoutLeftOut(run.config, job?.left_out);
   const record = readRecord(config, labelled);
-  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], ...usePerSampleFacts(run) });
+  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], omnibus: useRecordedOmnibus(run), ...usePerSampleFacts(run) });
   const notes = job ? stackNotes(job) : [];
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
   const dataNotes = dataNoteWarnings(config);

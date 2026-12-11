@@ -1,0 +1,79 @@
+// A folder scored against its ground truth in several conditions (validation_summary.csv): each condition's F1 and
+// Dice in the conditions' order lead, the pooled scores after them. Pure functions; every number is the table's own.
+
+import type { Scalar, Table } from "@/api/types";
+import { conditionSeries } from "@/lib/color";
+import { fmtValue } from "@/lib/format";
+import type { DotRow } from "./DotChart";
+import { ALL_IMAGES, batchVerdict, num, str, type Estimate } from "./methodsModel";
+
+/** The pooled answer of a folder scored in several conditions, said after each condition's own (`seriesVerdict`). */
+export const pooledText = (summary: Table, iou: number | null): string => {
+  const all = batchVerdict(summary, iou);
+  return all ? `Over every image together: ${all}` : "";
+};
+
+/** One condition's mean F1 and Dice over its images (validation_summary.csv), each with its interval or why it has none. */
+export interface ConditionScore {
+  condition: string;
+  n: number | null;
+  f1: Estimate;
+  dice: Estimate;
+  /** Why a score has no interval (too few images), when it has none. */
+  why: string;
+}
+
+/**
+ * Each condition's F1 and Dice, in `order` (the scored run's conditions; any other after them, as the table lists
+ * them); none for a folder scored as one condition, whose answer is the pooled one.
+ */
+export function conditionScores(summary: Table, order: readonly string[] = []): ConditionScore[] {
+  const rows = summary.rows.filter((r) => str(summary, r, "condition") !== ALL_IMAGES);
+  const listed = [...new Set(rows.map((r) => str(summary, r, "condition")))];
+  if (listed.length < 2) return [];
+  const names = [...order.filter((c) => listed.includes(c)), ...listed.filter((c) => !order.includes(c))];
+  const of = (c: string, m: string) => rows.find((r) => str(summary, r, "condition") === c && str(summary, r, "measure") === m);
+  const est = (r: Scalar[] | undefined): Estimate => (r ? { value: num(summary, r, "mean"), low: num(summary, r, "ci_low"), high: num(summary, r, "ci_high") } : { value: null, low: null, high: null });
+  return names.map((c) => {
+    const f1 = of(c, "f1");
+    return { condition: c, n: f1 ? num(summary, f1, "n_images") : null, f1: est(f1), dice: est(of(c, "dice")), why: f1 ? str(summary, f1, "ci_note") : "" };
+  });
+}
+
+/** The most conditions a sentence names one by one; the chart shows them all. */
+const MAX_SAID = 8;
+
+/** Whether the values step one way all along: 1 rising at every step, −1 falling, 0 neither (or too few). */
+function steadyDirection(values: readonly number[]): number {
+  const steps = values.slice(1).map((v, i) => Math.sign(v - values[i]!));
+  if (steps.length === 0) return 0;
+  return steps.every((s) => s > 0) ? 1 : steps.every((s) => s < 0) ? -1 : 0;
+}
+
+/**
+ * A scored series' answer: each condition's F1 in their order, then, when it moves one way at every step, which way,
+ * said as a description of the scores (no test was run); the pooled F1 is said after it (`pooledText`).
+ */
+export function seriesVerdict(scores: readonly ConditionScore[], iou: number | null): string {
+  const named = scores.filter((c) => c.f1.value !== null);
+  if (named.length === 0) return "";
+  const said = named.length > MAX_SAID ? `${named.length} conditions (the chart below shows each)` : list(named.map((c) => `${c.condition} ${fmtValue(c.f1.value)}`));
+  const head = `F1 by condition, in order, at an overlap of ${iou ?? "—"}: ${said}.`;
+  const values = named.map((c) => c.f1.value!);
+  const way = named.length === scores.length ? steadyDirection(values) : 0;
+  if (way === 0) return head;
+  const [first, last] = [named[0]!, named[named.length - 1]!];
+  return `${head} F1 ${way < 0 ? "falls" : "rises"} at every step, from ${fmtValue(first.f1.value)} (${first.condition}) to ${fmtValue(last.f1.value)} (${last.condition}); this describes the scores and is not a test of a trend.`;
+}
+
+/** "a, b and c". */
+const list = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+/** One score of each condition as dot-chart rows, in the conditions' order, each in its run colour, with its interval. */
+export function conditionScoreRows(scores: readonly ConditionScore[], measure: "f1" | "dice", order: readonly string[], control: string | null): DotRow[] {
+  const colours = conditionSeries(scores.map((c) => c.condition), control, order);
+  return scores.map((c, i) => {
+    const e = c[measure];
+    return { key: `${measure}-${c.condition}`, label: c.condition, series: colours[i], value: e.value, low: e.low, high: e.high, note: e.value === null ? "not measured" : `${fmtValue(e.value)}, n = ${c.n ?? "—"}${c.why ? ` (${c.why})` : ""}` };
+  });
+}

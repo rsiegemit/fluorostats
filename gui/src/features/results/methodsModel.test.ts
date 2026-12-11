@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, censoredNote, censoredSamples, isBatch, pairingNote, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends } from "./methodsModel";
+import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, censoredNote, censoredSamples, isBatch, pairingNote, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends, trendMeansText } from "./methodsModel";
+import { conditionScores, conditionScoreRows, seriesVerdict, pooledText } from "./scoreSeries";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -139,6 +140,45 @@ describe("validation", () => {
     expect(isBatch(table(["condition", "pred", "f1"], []))).toBe(true);
   });
 
+  // a series of conditions (four overlap levels), listed out of order in the table
+  const SERIES = table("condition measure n_images mean ci_low ci_high ci_note".split(" "), [
+    ["all", "f1", 8, 0.5, 0.3, 0.7, ""],
+    ["all", "dice", 8, 0.6, 0.5, 0.7, ""],
+    ["Level 3", "f1", 2, 0.151, null, null, "no interval: fewer than 5 images"],
+    ["Level 1", "f1", 2, 0.883, null, null, "no interval: fewer than 5 images"],
+    ["Level 1", "dice", 2, 0.9, null, null, "no interval: fewer than 5 images"],
+    ["Level 2", "f1", 2, 0.4, null, null, "no interval: fewer than 5 images"],
+    ["Level 2", "dice", 2, 0.7, null, null, "no interval: fewer than 5 images"],
+    ["Level 3", "dice", 2, 0.5, null, null, "no interval: fewer than 5 images"],
+  ]);
+
+  it("leads a scored series with each condition's F1 in the conditions' order, never the pooled F1", () => {
+    const scores = conditionScores(SERIES, ["Level 1", "Level 2", "Level 3"]);
+    expect(scores.map((c) => [c.condition, c.f1.value, c.dice.value, c.n])).toEqual([
+      ["Level 1", 0.883, 0.9, 2],
+      ["Level 2", 0.4, 0.7, 2],
+      ["Level 3", 0.151, 0.5, 2],
+    ]);
+    // with no order known, the table's own order
+    expect(conditionScores(SERIES).map((c) => c.condition)).toEqual(["Level 3", "Level 1", "Level 2"]);
+    // a single folder has no conditions to lead with
+    expect(conditionScores({ ...SUMMARY, rows: SUMMARY.rows.slice(0, 2) })).toEqual([]);
+    const verdict = seriesVerdict(scores, 0.5);
+    expect(verdict).toBe("F1 by condition, in order, at an overlap of 0.5: Level 1 0.883, Level 2 0.400 and Level 3 0.151. F1 falls at every step, from 0.883 (Level 1) to 0.151 (Level 3); this describes the scores and is not a test of a trend.");
+    expect(verdict).not.toMatch(/0\.500/);
+    // no direction is claimed when the scores go up and down
+    const zigzag = conditionScores(SERIES, ["Level 2", "Level 1", "Level 3"]);
+    expect(seriesVerdict(zigzag, 0.5)).not.toMatch(/falls|rises/);
+    const rows = conditionScoreRows(scores, "f1", ["Level 1", "Level 2", "Level 3"], null);
+    expect(rows.map((r) => [r.label, r.value, r.series])).toEqual([
+      ["Level 1", 0.883, 0],
+      ["Level 2", 0.4, 1],
+      ["Level 3", 0.151, 2],
+    ]);
+    expect(rows[0]!.note).toBe("0.883, n = 2 (no interval: fewer than 5 images)");
+    expect(pooledText(SERIES, 0.5)).toBe("Over every image together: F1 0.500 (95% CI 0.300 to 0.700) over 8 images at an overlap of 0.5; Dice 0.600 (0.500 to 0.700).");
+  });
+
   it("averages each condition's average precision at each overlap", () => {
     const ap = table("condition pred truth iou_threshold ap".split(" "), [
       ["A", "a", "a", 0.5, 1],
@@ -162,7 +202,10 @@ describe("validation", () => {
       ["F1 (objects found)", 0.2, 0.1, 0.3],
       ["Dice (foreground overlap)", 0, -0.01, 0.01],
     ]);
-    expect(pairedVerdict(paired)).toBe("F1 is higher than the other segmentation's by 0.200 (95% CI 0.100 to 0.300; Wilcoxon p = 0.13, n = 4 images).");
+    expect(pairedVerdict(paired)).toBe("F1 is higher here than in the other segmentation, by 0.200 (95% CI 0.100 to 0.300; Wilcoxon p = 0.13, n = 4 images).");
+    // the other segmentation by its name, when known
+    expect(pairedVerdict(paired, "Nuclei · Triangle")).toBe("F1 is higher here than in Nuclei · Triangle, by 0.200 (95% CI 0.100 to 0.300; Wilcoxon p = 0.13, n = 4 images).");
+    expect(pairedVerdict({ ...paired, rows: [paired.rows[1]!] }, "Nuclei · Triangle")).toContain("No clear difference in Dice from Nuclei · Triangle (");
     expect(pairedVerdict({ ...paired, rows: [paired.rows[1]!] })).toBe("No clear difference in Dice from the other segmentation (0, 95% CI −0.010 to 0.010; Wilcoxon p = 1, n = 4 images).");
     expect(pairedVerdict(table(paired.columns, []))).toBe("");
   });
@@ -249,6 +292,10 @@ describe("trend", () => {
       ["2. 12h", 1, 2, 1.5, 2.5, "n = 5"],
       ["3. 24h", 2, null, null, null, "no values"],
     ]);
+    // read aloud as the screen shows it: never a raw float
+    const raw = table(["metric", "group", "position", "n", "mean", "sem"], [["auc", "4h", 1, 3, 97.10170000000001, 1]]);
+    expect(trendMeansText(trendMeans(raw)[0]!.rows)).toBe("1. 4h: 97.1 (n = 3)");
+    expect(trendMeansText(rows)).toBe("1. 4h: 1 (n = 5); 2. 12h: 2 (n = 5); 3. 24h: no values");
   });
 });
 
@@ -260,8 +307,8 @@ describe("several methods against one reference, and ratios", () => {
 
   it("ranks the methods by their error, each with its spread, and says which show a significant bias, never 'unbiased'", () => {
     expect(rankingRows(RANK).map((r) => [r.label, r.value, r.low, r.high, r.mark, r.note])).toEqual([
-      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.004, 95% CI −0.004 to 0.012: no bias detected (p = 0.27 against the Bonferroni level 0.008)"],
-      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.076, 95% CI −0.094 to −0.057: significant bias (p = 1×10⁻⁹ against the Bonferroni level 0.008)"],
+      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.00430 (95% CI −0.00350 to 0.0121): no bias detected, p = 0.27 (Bonferroni α 0.00830)"],
+      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.0758 (95% CI −0.0944 to −0.0572): significant bias, p = 1×10⁻⁹ (Bonferroni α 0.00830)"],
     ]);
     expect(rankingVerdict(RANK)).toBe(
       "Closest to manual GT: REAVER (mean absolute error 0.0165). Significant bias (mean error tested against 0, one-sample t at a Bonferroni level across the 2 methods): Fluorostats. No bias detected by either (not proof of none): REAVER.",
@@ -274,7 +321,10 @@ describe("several methods against one reference, and ratios", () => {
     const [row] = rankingRows(counts);
     expect(row!.label).not.toMatch(/_/);
     // the test is not significant after Bonferroni, but the 95% CI excludes 0: never "no significant bias" beside it
-    expect(row!.note).toContain("bias detected by the 95% CI only, not significant after Bonferroni (p = 0.034");
+    expect(row!.note).toContain("bias detected by the 95% CI only, not significant after Bonferroni, p = 0.034");
+    // an interval end near 0 keeps three significant figures, never "to 0"
+    const tiny = table(RANK.columns, [["m", "manual_GT", 6, 0.01, -0.005, 0.01, 0.03, 0.0125, "True", 0.9, 0.9, -0.011, -0.00003]]);
+    expect(rankingRows(tiny)[0]!.note).toContain("95% CI −0.0110 to −0.0000300");
     expect(row!.mark).toBe("hollow");
     expect(row!.note).not.toMatch(/unbiased/);
     const verdict = rankingVerdict(counts);
