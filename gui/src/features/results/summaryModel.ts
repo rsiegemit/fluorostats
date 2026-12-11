@@ -38,8 +38,12 @@ const turnedOn = (v: unknown) => v !== undefined && v !== null && v !== false &&
  * catalog's columns by setting; e.g. the Gini and the point-pattern statistics) first, those the run wrote,
  * then the analysis's own (`metricsFor`).
  */
+/** The columns of the measures the run's settings switched on (`optional`: each opt-in setting's columns) that the table has. */
+export const optInColumns = (columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): string[] =>
+  Object.entries(optional ?? {}).flatMap(([setting, cols]) => (turnedOn(config?.[setting]) ? cols.filter((c) => columns.includes(c)) : []));
+
 export function boardMetrics(tool: AnalysisId, columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): MetricSpec[] {
-  const optIn = Object.entries(optional ?? {}).flatMap(([setting, cols]) => (turnedOn(config?.[setting]) ? cols.filter((c) => columns.includes(c)) : []));
+  const optIn = optInColumns(columns, config, optional);
   const own = metricsFor(tool, columns);
   return [...optIn.filter((c) => !own.some((m) => m.column === c)).map((c) => columnSpec(tool, c)), ...own];
 }

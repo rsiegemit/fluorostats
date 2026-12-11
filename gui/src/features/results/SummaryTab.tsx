@@ -44,7 +44,7 @@ export function SummaryTab({ board }: { board: Board }) {
   const { run, tool, spec, table, order, control } = board;
   const [boardRef, boardW] = useWidth<HTMLDivElement>();
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
-  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0);
+  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
   const cols = boardW >= THREE_COLUMNS_W ? 3 : 2;
   const n = board.shown.length;
   // the panels in the results list's order (strongest first), so the board and its index read alike

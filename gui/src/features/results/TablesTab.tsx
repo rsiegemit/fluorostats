@@ -318,7 +318,8 @@ function ResizeEdge({ label, width, onResize }: { label: string; width: number |
         onDoubleClick={() => onResize(null)}
         onKeyDown={onKeyDown}
       />
-      <span id={hint} className="visually-hidden">
+      {/* hidden: read as the separator's description, never as part of the heading's name */}
+      <span id={hint} hidden>
         Left and right arrows narrow or widen the column; Home gives it its own width.
       </span>
     </>
