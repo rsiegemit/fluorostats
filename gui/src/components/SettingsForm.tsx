@@ -147,10 +147,16 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
 }
 
 /** One of the choices, or none when the setting has no default. */
+/** Characters a label and its choice share one inspector row with (its width at body size, less the chevron): a longer
+    pair puts the choice under its label, whole, rather than cutting it ("Folder the file is in", "All methods, with…"). */
+const ROW_CHARS = 32;
+
 function ChoiceRow({ param: p, value, onChange, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; note?: string }) {
   const id = `setting-${p.name}`;
+  const key = String(value ?? "");
+  const shown = p.choice_labels?.[key] ?? (key || (p.choice_labels?.[""] ?? "None"));
   return (
-    <Field label={p.label} help={p.help} htmlFor={id} note={note}>
+    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={p.label.length + shown.length <= ROW_CHARS}>
       <Select quiet id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
         {p.default === null && <option value="">{p.choice_labels?.[""] ?? "None"}</option>}
         {(p.choices ?? []).map((c) => (
