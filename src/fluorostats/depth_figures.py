@@ -14,42 +14,36 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from . import figure_fit, stats
+from .colors import board_colors
 from .depth import window_label, window_title
-from .pubfig import (
-    GROUP_CYCLE,
-    PALETTE,
-    group_colors,
-    lighten,
-    material_color,
-    save_figure,
-    tight_layout,
-)
+from .pubfig import PALETTE, lighten, save_figure, tight_layout
 
-# Past the GROUP_CYCLE colours, a group's colour is a spaced hue that can look like one
-# before it, so each further round of groups also takes a marker on its curve and a hatch
-# on its bars (groups within the palette draw as they always have).
+# Past the board's colours a group's colour repeats one before it, so each further round
+# of a colour also takes a marker on its curve and a hatch on its bars (the board changes
+# the mark's shape); a group in a colour of its own draws plain.
 _MARKERS = ("o", "s", "^", "D", "v", "P", "X")
 _HATCHES = ("//", "..", "xx", "\\\\", "++", "--", "oo")
 
 
-def _round(i: int) -> int | None:
-    """Which round past the palette group ``i`` (in drawing order) is in, else None."""
-    k = i // len(GROUP_CYCLE)
-    return None if k == 0 else (k - 1) % len(_MARKERS)
-
-
-def group_color(name: str, override: str | None) -> str:
-    """One group's colour: the override, else its exact ``MATERIAL_COLORS`` colour.
-
-    For a whole manifest use ``depth_batch.group_colours``, which keeps groups distinct.
-    """
-    return override or material_color(name)
+def _rounds(colors: dict[str, str]) -> dict[str, int | None]:
+    """Each group's round of its colour: None for the first group in it, else the index
+    of its marker and hatch (how many groups before it share the colour, less one)."""
+    seen: dict[str, int] = {}
+    out: dict[str, int | None] = {}
+    for g, c in colors.items():
+        k = seen.get(c.lower(), 0)
+        seen[c.lower()] = k + 1
+        out[g] = None if k == 0 else (k - 1) % len(_MARKERS)
+    return out
 
 
 def group_colours(groups: list[dict]) -> dict[str, str]:
-    """Each manifest group's plot colour: its ``color``, else a distinct default
-    (``pubfig.group_colors``)."""
-    return group_colors([g["name"] for g in groups], {g["name"]: g.get("color") for g in groups})
+    """Each manifest group's plot colour as the board draws it (`colors.board_colors`):
+    its own ``color`` when the manifest gives one, else the control's grey for the group
+    marked ``control``, the others the board's colours in manifest order."""
+    names = [g["name"] for g in groups]
+    control = next((g["name"] for g in groups if g.get("control") is True), None)
+    return board_colors(names, control, {g["name"]: g.get("color") for g in groups})
 
 
 def plot_depth_curves(
@@ -79,7 +73,8 @@ def plot_depth_curves(
         ax.axvspan(auc_window[0], end, color=PALETTE["highlight"], alpha=0.08, lw=0, zorder=0)
         if auc_window[1] <= deepest:
             ax.axvline(auc_window[1], color=PALETTE["muted"], lw=0.8, ls=":", zorder=0)
-    for gi, (g, agg) in enumerate(aggregates.items()):
+    rounds = _rounds(colors)
+    for g, agg in aggregates.items():
         c = colors[g]
         # individual stacks
         for r in rows:
@@ -113,7 +108,7 @@ def plot_depth_curves(
         if ykey == "bg_subtracted" and np.isfinite(agg.get("lambda_mean_um", float("nan"))):
             floor = _group_floor(rows, g) if fit_offset else 0.0
             lab += _plot_lambda_model(ax, agg, mean, c, n_surface, floor)
-        k = _round(gi)
+        k = rounds[g]
         marks: dict[str, Any] = (
             {}
             if k is None
@@ -245,6 +240,7 @@ def plot_retention_multiwindow(
     x = np.arange(nW)
     width = 0.8 / max(len(groups), 1)
     fig, ax = plt.subplots(figsize=(1.6 + 1.3 * nW, 3.8))
+    rounds = _rounds(colors)
     for gi, g in enumerate(groups):
         c = colors[g]
         means, sems, ptsx, ptsy = [], [], [], []
@@ -261,7 +257,7 @@ def plot_retention_multiwindow(
             ptsx += list(np.full(len(fr), xc) + np.linspace(-0.06, 0.06, len(fr)))
             ptsy += list(fr)
         xcs = x + (gi - (len(groups) - 1) / 2) * width
-        k = _round(gi)
+        k = rounds[g]
         hatch: dict[str, Any] = {} if k is None else {"hatch": _HATCHES[k]}
         ax.bar(
             xcs,
