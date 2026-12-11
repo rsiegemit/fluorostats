@@ -518,7 +518,9 @@ def summary_line(row: dict, keys: Sequence[str] = ()) -> str:
     # a p no random arrangement reached is only an upper bound, and so is its q
     bound = {"p", "q"} if row.get("p_is_upper_bound") else set()
     shown = [
-        f"{k}{'≤' if k in bound else '='}{row[k]:.4g}" for k in nums if k in row and row[k] == row[k]
+        f"{k}{'≤' if k in bound else '='}{row[k]:.4g}"
+        for k in nums
+        if k in row and row[k] == row[k]
     ]
     note = f" (not tested: {row['reason']})" if row.get("reason") else ""
     return f"{' '.join(what)}: {', '.join(shown) or 'no value'}{note}"
