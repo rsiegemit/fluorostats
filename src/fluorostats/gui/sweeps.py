@@ -33,7 +33,7 @@ from ..cli_methods import BATCH_TABLES
 from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
 from ..manifest import ROLE_PRIMARY
 from ..natural_order import natural_sorted
-from ..stats_trend import spearman_trend
+from ..stats_trend import SPEARMAN_BATCH_MAX_WORK, spearman_trend
 from ..validate_batch import ALL_IMAGES
 from .catalog import Analysis, catalog
 from .commands import commands
@@ -580,7 +580,8 @@ def _read_run(
                     censored=_censored(per_sample, m, c),
                 )  # fmt: skip
             )
-        t = spearman_trend([v.to_numpy() for v in by])
+        # a finished run's trend: the batch run's exact count, as trend.csv's
+        t = spearman_trend([v.to_numpy() for v in by], max_work=SPEARMAN_BATCH_MAX_WORK)
         trends.append(
             Trend(
                 value=value,
