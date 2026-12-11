@@ -7,7 +7,7 @@ import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
-import { SIGNIFICANT, deltaText, qText, sigText, statCeil } from "./board/words";
+import { SIGNIFICANT, deltaText, numText, qText, sigText, statCeil } from "./board/words";
 import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 import { CI_WORDS } from "@/lib/copy";
@@ -176,7 +176,8 @@ export function meanForests(t: Table, order: readonly string[] = []): { metric: 
           value: at(t, r, "mean"),
           low: lo,
           high: hi,
-          note: `n = ${fmtNumber(at(t, r, "n"), 0)}; ${fmtNumber(lo)} to ${fmtNumber(hi)}`,
+          // the interval at the table's own precision (three significant figures), never "0.003 to 0.004" (supp 4)
+          note: `n = ${fmtNumber(at(t, r, "n"), 0)}; ${numText(lo)} to ${numText(hi)}`,
         };
       }),
   }));

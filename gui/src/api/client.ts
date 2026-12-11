@@ -203,9 +203,9 @@ export const api = {
   sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),
   sweepFolder: (id: string) => get<FolderSweep>(`/jobs/${id}/sweep/folder`),
   /** Whether the run in `path`, which no job ran (a folder opened from disk), can be repeated from its record. */
-  recordRepeat: (path: string) => get<RecordRepeat>("/run/repeat", { path }),
-  /** Repeat the run in `path`, which no job ran, as `startSweep` does: each repeat among FluoroStats's runs. */
-  startRecordSweep: (path: string, setting: string, values: (number | string)[], score = false) => post<Job[]>("/run/sweep", { path, setting, values, score }),
+  recordRepeat: (path: string, input?: string) => get<RecordRepeat>("/run/repeat", input ? { path, input } : { path }),
+  /** Repeat the run in `path`, which no job ran, as `startSweep` does: each repeat among FluoroStats's runs, reading `input` when its folder moved. */
+  startRecordSweep: (path: string, setting: string, values: (number | string)[], score = false, input?: string) => post<Job[]>("/run/sweep", { path, setting, values, score, ...(input && { input_dir: input }) }),
   /** Each measure's Kruskal–Wallis test across its conditions, from the values a board shows. */
   omnibus: (measures: { measure: string; groups: (number | null)[][] }[]) => post<Omnibus[]>("/stats/omnibus", { measures }),
   jobLog: (id: string, offset = 0) => get<{ text: string; offset: number }>(`/jobs/${id}/log`, { offset }),

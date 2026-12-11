@@ -423,6 +423,8 @@ export interface RecordRepeat {
   folder: string | null;
   /** Why a folder analysis cannot be repeated on other folders. */
   folder_why: string | null;
+  /** The folder a folder run read, which is not there now (moved): the user can say where it is. */
+  missing?: string | null;
 }
 
 /** One run's score over all its images, with its bootstrap 95% interval (validation_summary.csv). */

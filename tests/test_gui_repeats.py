@@ -70,6 +70,7 @@ def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
         "why": None,
         "folder": None,
         "folder_why": None,
+        "missing": None,
     }
     data, beside = listing(env["root"]), listing(env["results"])
     r = c.post("/api/run/sweep", json={"path": str(folder), "setting": "enrich", "values": [1.3]})
@@ -110,9 +111,9 @@ def test_a_folder_run_opened_from_disk_is_repeated_with_its_own_options(env, gro
     said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
     # an experiment whose conditions are not its folder's own is not repeated on other folders
     assert said == (
-        {"why": None, "folder": None, "folder_why": NOT_WHOLE}
+        {"why": None, "folder": None, "folder_why": NOT_WHOLE, "missing": None}
         if grouped
-        else {"why": None, "folder": str(env["root"]), "folder_why": None}
+        else {"why": None, "folder": str(env["root"]), "folder_why": None, "missing": None}
     )
     r = c.post("/api/run/sweep", json={"path": str(folder), "setting": "bogus", "values": [1]})
     assert r.status_code == 422 and "not a setting this analysis can be repeated at" in r.text
@@ -154,7 +155,7 @@ def test_a_run_that_cannot_be_repeated_says_why(env):
         write_record(res / "manifest", tool="domains", resolved=resolved): "gone.tif",
         write_record(
             res / "folder gone", tool="quant3d", input_dir=str(res / "nowhere")
-        ): "nowhere, is not there",
+        ): "nowhere is not there: choose where the stacks are now",
         write_record(
             res / "grouped",
             tool="quant3d",
@@ -181,6 +182,58 @@ def test_a_run_that_cannot_be_repeated_says_why(env):
     outside = {"groups": [{"name": "A", "stacks": [{"label": "x", "path": "/etc/hosts"}]}]}
     folder = write_record(res / "far", tool="domains", resolved=outside)
     assert "outside" in c.get("/api/run/repeat", params={"path": str(folder)}).json()["why"]
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_an_older_run_whose_folder_moved_is_repeated_on_the_folder_chosen_now(env, grouped):
+    # Regression (walk S17, ext M3): an older results folder (its record names no analysis
+    # and no status; its input folder since moved) offered no Repeat at all
+    p = env["paths"]
+    gone = env["tmp"] / "moved away"
+    record = {
+        "input_dir": str(gone),
+        "condition_from": "parent",
+        "threshold_scale": 0.9,
+        "no_skeleton": False,
+        "input_path": str(gone),  # keys an older version recorded beside the options
+        "ch_override": None,
+    }
+    if grouped:
+        rel = [Path(p[k]).relative_to(env["root"]) for k in ("a1", "b1")]
+        record["conditions"] = "/old/conditions.json"
+        record["resolved"] = {
+            "groups": [
+                {"name": n, "stacks": [{"label": n, "path": str(gone / r)}]}
+                for n, r in zip("AB", rel)
+            ]
+        }
+    folder = write_record(env["results"] / "Older results", **record)
+    (folder / "per_file.csv").write_text("file,condition,volume_fraction\n")
+    c = client([env["root"], env["results"], env["tmp"]], env["tmp"] / "work")
+    said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
+    assert said["why"] == f"the input folder {gone} is not there: choose where the stacks are now"
+    assert said["missing"] == str(gone)
+    moved = {"path": str(folder), "input": str(env["root"])}
+    now = c.get("/api/run/repeat", params=moved).json()
+    assert now["why"] is None and now["missing"] is None
+    body = {"path": str(folder), "input_dir": str(env["root"]), "setting": "threshold_scale"}
+    r = c.post("/api/run/sweep", json={**body, "values": [0.7]})
+    assert r.status_code == 201, r.text
+    [child] = r.json()
+    spec = json.loads((c.app.state.jobs.dir(child["id"]) / "spec.json").read_text())
+    assert spec["input_dir"] == str(env["root"]) and spec["params"]["threshold_scale"] == 0.7
+    if grouped:  # each stack found at its place in the folder chosen
+        stacks = [s["path"] for g in spec["groups"] for s in g["stacks"]]
+        assert stacks == [p["a1"], p["b1"]]
+    job = c.app.state.jobs.wait(child["id"], timeout=300)
+    assert job.record, job.error
+    # a folder chosen that does not hold the stacks says which is missing
+    empty = env["tmp"] / "empty"
+    empty.mkdir()
+    there = c.get("/api/run/repeat", params={**moved, "input": str(empty)}).json()["why"]
+    assert ("a stack it read, is not there" if grouped else None) == (
+        there and there.split(", ", 1)[1]
+    )
 
 
 def test_what_a_run_worked_out_from_its_manifest_is_not_given_back_as_a_field(env):

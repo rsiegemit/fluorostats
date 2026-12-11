@@ -75,10 +75,16 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
         "Gels · Brighter than surroundings by 1.3",
         "Gels · Brighter than surroundings by 2",
     ]
-    assert started[0]["output_dir"] == str(out.with_name("enrich_enrich-1.3"))
+    assert started[0]["output_dir"] == str(
+        out.with_name("enrich · Brighter than surroundings by 1.3")
+    )
     for j in started:
         assert jobs.wait(j["id"], timeout=300).status == "succeeded"
-    record = json.loads((out.with_name("enrich_enrich-1.3") / "run_config.json").read_text())
+    record = json.loads(
+        (
+            out.with_name("enrich · Brighter than surroundings by 1.3") / "run_config.json"
+        ).read_text()
+    )
     assert record["sweep"] == {"setting": "enrich", "value": 1.3, "parent": str(out)}
     assert record["resolved"]["params"]["enrich"] == 1.3
     assert "sweep" not in json.loads((out / "run_config.json").read_text())
@@ -88,7 +94,7 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
     assert again.status_code == 422 and "itself a repeat" in again.text
 
     # from the parent or from a repeat, the same sweep
-    for folder in (out, out.with_name("enrich_enrich-2")):
+    for folder in (out, out.with_name("enrich · Brighter than surroundings by 2")):
         s = c.post("/api/sweep", json={"path": str(folder), "order": ["B", "A", "gone"]})
         assert s.status_code == 200, s.text
         body = s.json()
@@ -151,10 +157,10 @@ def test_a_folder_analysis_is_repeated_and_read_back_as_a_sweep(env, grouped):
     assert child["sweep"] == {"setting": "threshold_scale", "value": 0.8, "parent": str(out)}
     assert jobs.wait(child["id"], timeout=300).record
     record = json.loads(
-        (out.with_name(f"{out.name}_threshold_scale-0.8") / "run_config.json").read_text()
+        (out.with_name(f"{out.name} · Sensitivity 0.8") / "run_config.json").read_text()
     )
     assert record["threshold_scale"] == 0.8
-    for folder in (out, out.with_name(f"{out.name}_threshold_scale-0.8")):
+    for folder in (out, out.with_name(f"{out.name} · Sensitivity 0.8")):
         body = c.post("/api/sweep", json={"path": str(folder)}).json()
         assert [r["value"] for r in body["runs"]] == [0.8, 0.9]  # the run's own, the default
         assert body["tool"] == "quant3d" and body["setting"] == "threshold_scale"
@@ -356,7 +362,11 @@ def test_a_run_is_repeated_at_each_threshold_method_and_each_repeat_scored(env):
     assert started[0]["label"] == "Nuclei · Signal threshold Otsu (most stacks)"
     assert started[1]["label"] == f"Score a segmentation: {started[0]['label']}"
     assert started[1]["output_dir"] == started[0]["output_dir"] + "_scores"
-    assert Path(started[0]["output_dir"]).name == f"{Path(run.output_dir).name}_threshold-otsu"
+    # Regression (tc L13): named in words, as its job, never "run_threshold-otsu"
+    assert (
+        Path(started[0]["output_dir"]).name
+        == f"{Path(run.output_dir).name} · Signal threshold Otsu (most stacks)"
+    )
     for j in started:
         assert jobs.wait(j["id"], timeout=300).status == "succeeded", jobs.log(j["id"])[0]
     assert jobs.get(started[1]["id"]).total == 2  # counted once the repeat wrote its labels
@@ -382,8 +392,8 @@ def test_a_folder_run_is_repeated_on_other_folders_against_each_folders_truth(en
     assert r.status_code == 201, r.text
     started = r.json()
     assert [Path(j["output_dir"]).name for j in started[::2]] == [
-        f"{Path(run.output_dir).name}_f50",
-        f"{Path(run.output_dir).name}_f25",
+        f"{Path(run.output_dir).name} · f50",
+        f"{Path(run.output_dir).name} · f25",
     ]
     assert started[0]["sweep"]["value"] == str(folders["f50"])
     assert started[0]["label"] == "Nuclei · Folder f50"
@@ -611,6 +621,7 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
     # a preview's permutation p that no arrangement reached is labelled an upper bound
     bound = {"rho": 1.0, "p": 2e-5, "n": 4, "p_method": "permutation", "p_bound": True}
     work = []
+    sweeps._batch_trend.cache_clear()  # the same samples were counted above
     monkeypatch.setattr(
         sweeps, "spearman_trend", lambda samples, max_work: work.append(max_work) or bound
     )
@@ -620,6 +631,35 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
     assert work == [stats_trend.SPEARMAN_BATCH_MAX_WORK]
     # a table that names no file (a manifest analysis's) has no files to count
     assert sweeps.files_per_condition(pd.DataFrame({"group": ["A"]}), "group") == {}
+
+
+def test_a_finished_values_trend_is_counted_once_however_often_the_sweep_is_read(
+    tmp_path, monkeypatch
+):
+    # Regression (corr M2): every poll of the Sweep view counted each value's exact trend
+    # again (37-54 s for a 7-condition sweep); the same samples are counted once
+    import pandas as pd
+
+    calls = []
+    real = sweeps.spearman_trend
+
+    def counted(samples, max_work):
+        calls.append(1)
+        return real(samples, max_work=max_work)
+
+    monkeypatch.setattr(sweeps, "spearman_trend", counted)
+    sweeps._batch_trend.cache_clear()
+    parent = write_run(tmp_path / "run", ROWS, {"threshold_scale": 1.0})
+    child = write_run(tmp_path / "rep", ROWS, {"threshold_scale": 0.8})
+    jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
+    first = sweeps.sweep_summary(parent, jobs)
+    assert len(calls) == 1  # the two values' samples are the same: one count
+    assert sweeps.sweep_summary(parent, jobs) == first
+    assert len(calls) == 1
+    # new values (a repeat run again) are counted
+    pd.DataFrame({**ROWS, "n_components": [9, 7, 2, 1]}).to_csv(child / "per_file.csv", index=False)
+    again = sweeps.sweep_summary(parent, jobs)
+    assert len(calls) == 2 and again.trends != first.trends
 
 
 def test_a_value_reads_its_runs_kruskal_wallis_tests(tmp_path):

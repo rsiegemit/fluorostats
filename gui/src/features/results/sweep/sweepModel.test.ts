@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Analysis, Param, Sweep } from "@/api/types";
+import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, settingValue, sweepable, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -144,6 +144,11 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(s, "volume_fraction"), 1.5, false, { conditions: 2 }).claim).toBe("High 1.5% higher");
     expect(finishedText(2, ["3"])).toBe("the 2 values finished so far");
     expect(finishedText(3, [])).toBe("all 3 values");
+    // Regression (supp 7): two values are "both", and a named value never takes a second pair of parentheses
+    expect(finishedText(2, [])).toBe("both values");
+    expect(runText("Otsu (most stacks)", "", true)).toBe("Otsu (most stacks), the original run");
+    expect(runText("1.5", " ×", true)).toBe("1.5 × (the original run)");
+    expect(runText("2", "", false)).toBe("2");
   });
   it("names the value it breaks at, and how", () => {
     const highest = sweep({ 1.3: [1, 2, 5, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [0.31, 0.21] });
@@ -174,6 +179,9 @@ describe("whether a conclusion holds across the sweep", () => {
       broken: false,
       sentence: "No pair of conditions differs clearly at this run's own value (the highest mean against the lowest, q 0.20), so there is no conclusion to test. The highest mean is High 1.5% at 1.3 and 1.5; Mid 1% at 2.",
     });
+    // Regression (corr L8): the run's own Kruskal–Wallis q, not clear either, is stated beside the pair's
+    const kwNotClear = { ...unclear, omnibus: [{ value: 1.5, measure: "volume_fraction", h: 2, p: 0.33, q: 0.33 }] };
+    expect(verdict(readings(kwNotClear, "volume_fraction"), 1.5, true).sentence).toMatch(/^No pair of conditions differs clearly at this run's own value \(the highest mean against the lowest, q 0\.20; Kruskal–Wallis q 0\.33\), so there/);
     const same = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 6] }, flat, undefined, { 1.3: 0.2, 1.5: 0.2, 2: 0.2 });
     expect(verdict(readings(same, "volume_fraction"), 1.5, false).sentence).toMatch(/The highest mean stays High 1\.5% at all 3 values\.$/);
     // clear at the run's own value, not at another: the conclusion breaks there
@@ -332,5 +340,22 @@ describe("a sweep's trend and the measures it cannot change", () => {
   it("finds a measure the same at every value in every condition", () => {
     expect(unchangedBySetting(sweep({ 1: [1, 2, 3, 4], 1.5: [1, 2, 3, 4] }, { 1: [1, 0.1], 1.5: [1, 0.1] }), "volume_fraction")).toBe(true);
     expect(unchangedBySetting(sweep({ 1: [1, 2, 3, 4], 1.5: [1, 2, 3, 5] }, { 1: [1, 0.1], 1.5: [1, 0.1] }), "volume_fraction")).toBe(false);
+  });
+});
+
+describe("when a sweep is read again", () => {
+  it("changes only when one of its runs or their scores changes state, never on a poll or another job", () => {
+    // Regression (corr M2): the whole sweep was read every 3 s while a run went on
+    const job = (id: string, status: string, extra: Partial<Job>) => ({ id, kind: "domains", label: "", created: 1, status, ...extra }) as Job;
+    const parent = job("p", "succeeded", { output_dir: "/runs/a" });
+    const rep = job("r", "running", { output_dir: "/runs/b", sweep: { setting: "enrich", value: 2, parent: "/runs/a" } });
+    const score = job("s", "queued", { kind: "validate", source: "/runs/b" });
+    const other = job("o", "running", { output_dir: "/elsewhere" });
+    const before = sweepJobs([parent, rep, score, other], "/runs/a");
+    expect(sweepJobs([parent, rep, score, { ...other, status: "succeeded" }], "/runs/a")).toBe(before);
+    expect(sweepJobs([parent, { ...rep, status: "succeeded" }, score, other], "/runs/a")).not.toBe(before);
+    expect(sweepJobs([parent, rep, { ...score, status: "running" }, other], "/runs/a")).not.toBe(before);
+    // read from a repeat, the same jobs
+    expect(sweepJobs([parent, rep, score, other], "/runs/b")).toBe(before);
   });
 });

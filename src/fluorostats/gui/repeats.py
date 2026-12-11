@@ -32,14 +32,30 @@ NOT_RECORDED = "this run did not record what it read, so it cannot be repeated"
 NO_TOOL = "this run's record does not say which analysis made it, so it cannot be repeated"
 
 
-def record_spec(folder: Path, readable: tuple[Path, ...]) -> tuple[Kind, dict[str, Any]]:
+class MissingInput(ValueError):
+    """The folder a folder run read is not where its record says (moved, renamed, on
+    another computer): the user can say where it is now."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(f"the input folder {folder} is not there: choose where the stacks are now")
+        self.folder = folder
+
+
+def record_spec(
+    folder: Path, readable: tuple[Path, ...], input_dir: str | None = None
+) -> tuple[Kind, dict[str, Any]]:
     """The analysis the run in ``folder`` was and what it ran, from its record: a
     manifest analysis's manifest, or a folder analysis's ``{input_dir, params[,
-    groups]}`` as a job keeps them. ValueError, in plain words, when it cannot be
+    groups]}`` as a job keeps them, read from ``input_dir`` when given (the folder it
+    read, since moved). A record from before runs named their analysis has it read from
+    its tables (`routes.inferred_tool`). ValueError, in plain words, when it cannot be
     repeated: no readable record, not an analysis of conditions, itself a repeat, or an
-    input that is missing or cannot be read. HTTP 403 for an input outside ``readable``."""
+    input that is missing (`MissingInput` for a folder run's folder) or cannot be read.
+    HTTP 403 for an input outside ``readable``."""
+    from .routes import inferred_tool
+
     record = _record(folder)
-    tool = record.get("tool")
+    tool = record.get("tool") or inferred_tool(folder)
     if tool is None:
         raise ValueError(NO_TOOL)
     if tool not in (*MANIFEST_KINDS, *GROUPED_KINDS):
@@ -49,7 +65,7 @@ def record_spec(folder: Path, readable: tuple[Path, ...]) -> tuple[Kind, dict[st
     kind = cast(Kind, tool)
     if kind in MANIFEST_KINDS:
         return kind, _manifest(kind, record, readable)
-    return kind, _folder_spec(kind, record, readable)
+    return kind, _folder_spec(kind, record, readable, input_dir)
 
 
 def _manifest(kind: Kind, record: dict, readable: tuple[Path, ...]) -> dict[str, Any]:
@@ -83,28 +99,42 @@ def manifest_fields(kind: str) -> tuple[str, ...]:
     return tuple(known[kind])
 
 
-def _folder_spec(kind: Kind, record: dict, readable: tuple[Path, ...]) -> dict[str, Any]:
-    """A folder run's folder, the options it was given (those not at the command's
-    default, as the interface names them) and its experiment's conditions, if any."""
-    given = record.get("input_dir")
-    if not isinstance(given, str):
+def _folder_spec(
+    kind: Kind, record: dict, readable: tuple[Path, ...], input_dir: str | None
+) -> dict[str, Any]:
+    """A folder run's folder (``input_dir`` when given: where it is now), the options it
+    was given (those not at the command's default, as the interface names them) and its
+    experiment's conditions, if any, each stack found at its place in the folder now."""
+    recorded = record.get("input_dir")
+    if not isinstance(recorded, str):
         raise ValueError(NOT_RECORDED)
-    folder = confine(given, readable)
+    folder = confine(input_dir or recorded, readable)
     if not folder.is_dir():
-        raise ValueError(f"the folder it read, {folder.name}, is not there")
+        raise MissingInput(folder)
     params = recorded_options(kind, record)
     groups = (record.get("resolved") or {}).get("groups") if record.get("conditions") else None
     spec: dict[str, Any] = {"input_dir": str(folder), "params": params}
     if isinstance(groups, list):
         params.pop("label_images", None)  # with conditions, the groups decide
+        groups = [
+            {**g, "stacks": [{**st, "path": moved(st.get("path"), recorded, folder)} for st in g.get("stacks", [])]}
+            for g in groups
+        ]  # fmt: skip
         for g in groups:
-            for st in g.get("stacks", []):
-                path = confine(str(st.get("path", "")), readable)
+            for st in g["stacks"]:
+                path = confine(st["path"], readable)
                 if not path.is_file():
                     raise ValueError(f"{path.name}, a stack it read, is not there")
         spec["groups"] = groups
     option_args(kind, params)  # a value the command would refuse: said now
     return spec
+
+
+def moved(path: Any, recorded: str, folder: Path) -> str:
+    """A stack's ``path`` as recorded, at its place in ``folder`` when it lay in the
+    folder the run recorded (that folder since moved); any other path as it is."""
+    p = Path(str(path or ""))
+    return str(folder / p.relative_to(recorded)) if p.is_relative_to(recorded) else str(p)
 
 
 def recorded_options(kind: str, record: dict) -> dict[str, Any]:
@@ -138,16 +168,21 @@ class RecordRepeat(BaseModel):
     folder: str | None = None
     # why a folder analysis cannot be repeated on other folders
     folder_why: str | None = None
+    # the folder a folder run read, which is not there now: the user can say where it is
+    missing: str | None = None
 
 
 @router.get("/run/repeat", response_model=RecordRepeat)
-def record_repeat(request: Request, path: str) -> RecordRepeat:
-    """Whether the run in ``path`` can be repeated from its record, or why not; for a
-    folder analysis, the folder it read whole (`sweeps.whole_folder`) or why not."""
+def record_repeat(request: Request, path: str, input: str | None = None) -> RecordRepeat:
+    """Whether the run in ``path`` can be repeated from its record (reading ``input``
+    when given: where its folder is now), or why not; for a folder analysis, the folder
+    it read whole (`sweeps.whole_folder`) or why not."""
     s = request.app.state.settings
     folder = confine(path, s.readable)
     try:
-        kind, held = record_spec(folder, s.readable)
+        kind, held = record_spec(folder, s.readable, input)
+    except MissingInput as e:
+        return RecordRepeat(why=str(e), missing=str(e.folder))
     except ValueError as e:
         return RecordRepeat(why=str(e))
     except HTTPException as e:
@@ -161,6 +196,8 @@ def record_repeat(request: Request, path: str) -> RecordRepeat:
 
 class RecordSweepIn(SweepIn):
     path: str
+    # where the folder the run read is now, when it moved
+    input_dir: str | None = None
 
 
 @router.post("/run/sweep", response_model=list[Job], status_code=201)
@@ -170,10 +207,10 @@ def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
     s = request.app.state.settings
     folder = confine(body.path, s.readable)
     try:
-        kind, held = record_spec(folder, s.readable)
+        kind, held = record_spec(folder, s.readable, body.input_dir)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     return repeat_run(request, kind, held, str(folder), folder.name, body, beside=False)
 
 
-__all__ = ["RecordRepeat", "record_spec", "recorded_options", "router"]
+__all__ = ["MissingInput", "RecordRepeat", "moved", "record_spec", "recorded_options", "router"]
