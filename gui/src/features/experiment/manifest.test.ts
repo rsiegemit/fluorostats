@@ -50,7 +50,7 @@ describe("buildManifest", () => {
     let d = reducer(emptyDraft(), { type: "addCondition", name: "   leading spaces" });
     d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/   leading spaces/s 1.tif"] });
     const m = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: d, settings: DOMAIN_SETTINGS, title: "T", colors: COLORS });
-    expect(m.groups).toEqual([expect.objectContaining({ name: "leading spaces", stacks: [{ label: "leading spaces s 1", path: "/d/   leading spaces/s 1.tif", role: "primary" }] })]);
+    expect(m.groups).toEqual([expect.objectContaining({ name: "leading spaces", stacks: [{ label: "s 1", path: "/d/   leading spaces/s 1.tif", role: "primary" }] })]);
   });
 
   it("writes exactly the domains keys, with hex colours and blanks", () => {
@@ -66,7 +66,7 @@ describe("buildManifest", () => {
         background: "/d/GelMA/control.oib",
         stacks: [
           { label: "GelMA dextran 1", path: "/d/GelMA/dextran 1.oib", role: "primary" },
-          { label: "GelMA dextran 2", path: "/d/GelMA/dextran 2.oib", role: "primary" },
+          { label: "dextran 2", path: "/d/GelMA/dextran 2.oib", role: "primary" },
         ],
       },
       {
@@ -75,7 +75,7 @@ describe("buildManifest", () => {
         background: ["/d/A/control.oib", "/d/A/control 2.oib"],
         stacks: [
           { label: "ALMA 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
-          { label: "ALMA 1% dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
+          { label: "dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
         ],
       },
     ]);
@@ -102,14 +102,14 @@ describe("buildManifest", () => {
           name: "GelMA",
           stacks: [
             { label: "GelMA dextran 1", path: "/d/GelMA/dextran 1.oib", role: "primary" },
-            { label: "GelMA dextran 2", path: "/d/GelMA/dextran 2.oib", role: "primary" },
+            { label: "dextran 2", path: "/d/GelMA/dextran 2.oib", role: "primary" },
           ],
         },
         {
           name: "ALMA 1%",
           stacks: [
             { label: "ALMA 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
-            { label: "ALMA 1% dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
+            { label: "dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
           ],
         },
       ],

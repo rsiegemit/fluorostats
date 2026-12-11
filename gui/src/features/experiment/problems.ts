@@ -3,7 +3,7 @@
 
 import { lastSeen, missingText, shownName } from "@/lib/missing";
 import { windowProblem } from "@/lib/windows";
-import { type Draft, stackLabel } from "./model";
+import { type Draft, sharedStems, stackLabel } from "./model";
 
 export interface MappedProblem {
   text: string;
@@ -57,11 +57,11 @@ export function mapProblem(raw: string, draft: Draft): MappedProblem {
     out.text = `The blank ${missingText(m[1]!)}. Choose the blank again.`;
   } else if ((m = /^stack label '(.*)' is used by more than one stack/.exec(rest))) {
     const label = m[1]!;
-    if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s) === label).map((s) => s.id);
+    if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s, sharedStems(draft)) === label).map((s) => s.id);
     out.text = `Two samples are labelled “${label}”. Give each a different label.`;
   } else if ((m = /^stack '(.*)' (.+)$/.exec(rest))) {
     const label = m[1]!;
-    if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s) === label).map((s) => s.id);
+    if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s, sharedStems(draft)) === label).map((s) => s.id);
     out.text = `${label}: ${m[2]}`;
   } else if (/^group '.*' has no stacks$/.test(raw)) {
     out.text = "No stacks yet. Add stacks to this condition or remove it.";

@@ -15,7 +15,7 @@ export const EXTRA_FIELD_MEANING = "An extra field is another view of a sample: 
 export interface DraftStack {
   id: string;
   path: string;
-  /** A label the user typed; null means "<condition> <file stem>". */
+  /** A label the user typed; null means the default (`stackLabel`). */
   label: string | null;
   role: Role;
   /** Why this stack looks like an extra field, until accepted or dismissed. */
@@ -70,7 +70,8 @@ export interface RunNotes {
 
 /** `unusable`: the stacks known to be unreadable or unmeasurable (`useSkipped`). */
 export function runNotes(d: Draft, unusable: readonly string[] = []): RunNotes {
-  const flagged = d.conditions.flatMap((c) => c.stacks.filter((s) => s.suggestion && s.role === ROLE.primary).map((s) => stackLabel(c, s)));
+  const shared = sharedStems(d);
+  const flagged = d.conditions.flatMap((c) => c.stacks.filter((s) => s.suggestion && s.role === ROLE.primary).map((s) => stackLabel(c, s, shared)));
   const left_out = [...(d.leftOut ?? [])];
   return { flagged, left_out, skipped: left_out.filter((p) => unusable.includes(p)) };
 }
@@ -92,6 +93,7 @@ export function eachTimePoint(d: Draft, points: Readonly<Record<string, number>>
 export function timeAsCondition(d: Draft, points: Readonly<Record<string, number>>): Draft {
   const lapse = (st: DraftStack) => st.timePoint === undefined && (points[st.path] ?? 1) > 1;
   const several = d.conditions.filter((c) => c.stacks.some(lapse)).length > 1;
+  const shared = sharedStems(d);
   const out: Condition[] = [];
   for (const c of d.conditions) {
     const lapses = c.stacks.filter(lapse);
@@ -99,7 +101,7 @@ export function timeAsCondition(d: Draft, points: Readonly<Record<string, number
     if (kept.length || !lapses.length) out.push({ ...c, stacks: kept });
     const n = Math.max(0, ...lapses.map((st) => points[st.path]!));
     for (let t = 0; t < n; t += 1) {
-      const stacks = lapses.filter((st) => points[st.path]! > t).map((st) => ({ ...st, id: newId("s"), timePoint: t, label: stackLabel(c, st) }));
+      const stacks = lapses.filter((st) => points[st.path]! > t).map((st) => ({ ...st, id: newId("s"), timePoint: t, label: stackLabel(c, st, shared) }));
       out.push({ id: newId("c"), name: several ? `${c.name} t${t + 1}` : `t${t + 1}`, color: colorAt(out.length), blanks: [...c.blanks], stacks });
     }
   }
@@ -111,12 +113,28 @@ let seq = 0;
 /** A unique id for a condition or stack within this page. */
 export const newId = (prefix: string) => `${prefix}${(seq += 1)}`;
 
-/** The label a stack carries in the manifest and the results: its condition and file stem, the condition once
-    when the file is already named after it ("GelMA 1 day (1)", "4h_2"). */
-export function stackLabel(condition: Condition, stack: DraftStack): string {
+/** A stem as a case- and normalisation-blind disk compares it. */
+const foldStem = (stem: string) => stem.normalize("NFC").toLowerCase();
+
+/** The file stems (folded: `foldStem`) that more than one file in the draft carries: a stack with one of them needs its
+    condition in its label to stay unique, also as a file name on a case-blind disk. */
+export function sharedStems(d: Draft): Set<string> {
+  const paths = new Map<string, Set<string>>();
+  for (const st of d.conditions.flatMap((c) => c.stacks)) {
+    const stem = foldStem(fileStem(basename(st.path)));
+    paths.set(stem, (paths.get(stem) ?? new Set()).add(st.path));
+  }
+  return new Set([...paths].filter(([, p]) => p.size > 1).map(([stem]) => stem));
+}
+
+/** The label a stack carries in the manifest and the results: its file stem when no other file in the run has it
+    (`shared`: `sharedStems`), else its condition and stem, the condition once when the file is already named after it
+    ("GelMA 1 day (1)", "4h_2"). */
+export function stackLabel(condition: Condition, stack: DraftStack, shared: ReadonlySet<string>): string {
   if (stack.label) return stack.label;
-  if (stack.timePoint !== undefined) return `${stackLabel(condition, { ...stack, timePoint: undefined })} t${stack.timePoint + 1}`;
+  if (stack.timePoint !== undefined) return `${stackLabel(condition, { ...stack, timePoint: undefined }, shared)} t${stack.timePoint + 1}`;
   const stem = fileStem(basename(stack.path));
+  if (!shared.has(foldStem(stem))) return stem;
   const name = condition.name.trim().toLowerCase();
   // named after it: the condition, then a break ("4h_2", "GelMA 1 day (1)"), not a longer word ("a1" in "A")
   const rest = stem.slice(name.length);
