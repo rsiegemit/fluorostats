@@ -123,7 +123,7 @@ export function shortcutRows(all: Table, order: readonly string[] = [], control:
         value: mean,
         low: mean !== null && sem !== null ? mean - sem : null,
         high: mean !== null && sem !== null ? mean + sem : null,
-        note: mean === null ? "not measured" : `${fmtPercent(mean)}, n = ${values.length}`,
+        note: mean === null ? "not measured" : `${fmtPercent(mean, 1, true)}, n = ${values.length}`,
       };
     }),
   );
@@ -222,6 +222,7 @@ export function shortcutVerdict(all: Table, order: readonly string[] = []): stri
   const mean = meanOf(ratios);
   const how = mean >= 1 ? "overstates" : "understates";
   const groups = groupOrder(ratios.map((x) => x.group), order).filter(Boolean);
-  const each = groups.length > 1 ? `: ${groups.map((n) => `${fmtFold(meanOf(ratios.filter((x) => x.group === n)))} in ${n}`).join(", ")}` : "";
-  return `Flattening ${how} live coverage: the projection reads ${fmtFold(mean)} the 3D live fraction on average (${ratios.length} stack${ratios.length === 1 ? "" : "s"})${each}.`;
+  // every ratio to two decimals, trailing zeros kept: "2.90×" beside "2.11×"
+  const each = groups.length > 1 ? `: ${groups.map((n) => `${fmtFold(meanOf(ratios.filter((x) => x.group === n)), 2, true)} in ${n}`).join(", ")}` : "";
+  return `Flattening ${how} live coverage: the projection reads ${fmtFold(mean, 2, true)} the 3D live fraction on average (${ratios.length} stack${ratios.length === 1 ? "" : "s"})${each}.`;
 }
