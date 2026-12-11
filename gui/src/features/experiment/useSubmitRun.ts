@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Analysis, AnalysisId, ChannelInfo, Job, JobIn, Manifest, Param } from "@/api/types";
-import { uniqueTitle } from "@/lib/runName";
+import { distinctTitle } from "@/lib/runName";
 import type { SettingValues } from "@/components";
 import { folderGroups, type ManifestKind } from "./manifest";
 import { runNotes, type Draft } from "./model";
@@ -72,6 +72,13 @@ export function groupedJob(kind: AnalysisId, title: string, draft: Draft, option
   return { kind, label: title, input_dir, groups, params: withLeftOut({ ...options, plot_percent: true }, leaveOut), output_dir, ...runNotes(draft, skipped) };
 }
 
+/** What tells a run apart from an earlier one of its name: its control and how many stacks it leaves out. */
+export function runTraits(draft: Draft): string[] {
+  const control = draft.conditions.length > 1 ? draft.conditions.find((c) => c.id === draft.control)?.name.trim() : undefined;
+  const out = draft.leftOut?.length ?? 0;
+  return [...(control ? [`${control} as control`] : []), ...(out ? [`${out} left out`] : [])];
+}
+
 /** Submit the run and show it running; a refused run reports the server's problems as text.
     `leaveOut`: the files of a folder analysis's run to leave out of its samples, as blanks. */
 export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, outputBase, settings: given, draft, analysis, channels, skipped = [], windowsFittedUm = null }: RunRequest) {
@@ -89,8 +96,8 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
     setSubmitting(true);
     setSubmitError([]);
     const output_dir = outputBase ? joinPath(outputBase, outputFolderName(kind, new Date())) : null;
-    // never two runs of one name in Runs: a repeat gets "… 2"
-    const label = uniqueTitle(title, (queryClient.getQueryData<Job[]>(keys.jobs) ?? []).map((j) => j.label));
+    // never two runs of one name in Runs: a run of a name already used is told apart by what it is, else "… 2"
+    const label = distinctTitle(title, (queryClient.getQueryData<Job[]>(keys.jobs) ?? []).map((j) => j.label), runTraits(draft));
     try {
       const job = manifestKind
         ? await api.submitJob({ kind, label, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft, skipped), ...(windowsFittedUm === null ? {} : { windows_fitted_um: windowsFittedUm }) })
