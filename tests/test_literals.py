@@ -190,6 +190,7 @@ _DASH_MODULES = (
     "domains_figures",
     "figure_fit",
     "figure_text",
+    "gui/catalog",
     "plots",
     "point_patterns",
     "projections",
