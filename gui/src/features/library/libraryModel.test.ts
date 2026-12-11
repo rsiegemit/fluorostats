@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, FileFormat } from "@/api/types";
-import { breadcrumbs, filterEntries, formatsText, holdsTablesOnly, isBlankName, isLoneControl, isWorkFile, looksLikeBlank, nameEnds, namesControl, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, showsTables, sortEntries, stackFacts } from "./libraryModel";
+import { breadcrumbs, filterEntries, formatsText, holdsTablesOnly, isBlankName, isLoneControl, isWorkFile, leftOutCopies, looksLikeBlank, nameEnds, namesControl, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, showsTables, sortEntries, stackFacts } from "./libraryModel";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,
@@ -156,8 +156,26 @@ describe("a stack row's facts", () => {
 
 describe("a name cut in its middle", () => {
   it("keeps its end whole, so names that differ only there stay apart", () => {
-    expect(nameEnds("final_with_lumen_A.csv")).toEqual(["final_with_lume", "n_A.csv"]);
+    expect(nameEnds("final_with_lumen_A.csv")).toEqual(["final_with_", "lumen_A.csv"]);
     expect(nameEnds("short.csv")).toEqual(["short.csv", ""]);
+    // the word that tells two names apart is kept whole with their shared end, and every space stays
+    expect(nameEnds("Hybrid Dextran deep2 (1).oib")).toEqual(["Hybrid Dextran ", "deep2 (1).oib"]);
+    expect(nameEnds("GelMA 1 day (1).oib")).toEqual(["GelMA 1 ", "day (1).oib"]);
+    // one long word: its last characters
+    expect(nameEnds("abcdefghijklmnopqrstuvwxyz.tif")).toEqual(["abcdefghijklmnopqrstuvw", "xyz.tif"]);
+  });
+});
+
+describe("copies left out of a folder's stacks", () => {
+  it("names each copy and the stack measured instead, so none is left out silently", () => {
+    const raw = entry("sample 1.tif");
+    const copy = { ...entry("sample 1.png", "image"), derived: true };
+    const lone = { ...entry("other.jpg", "image"), derived: true };
+    expect(leftOutCopies([raw, copy, lone, entry("sample 2.tif")])).toEqual([
+      { path: "/data/sample 1.png", why: "a copy of sample 1.tif, which is measured instead" },
+      { path: "/data/other.jpg", why: "a copy of a stack beside it, which is measured instead" },
+    ]);
+    expect(leftOutCopies([raw])).toEqual([]);
   });
 });
 
