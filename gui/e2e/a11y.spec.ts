@@ -5,7 +5,7 @@
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { dataRoot, expect, image, login, openStack, runExperimentJob, test } from "./fixtures";
+import { dataRoot, expect, fileRow, image, libraryList, login, openStack, runExperimentJob, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 
@@ -87,6 +87,26 @@ test.describe("the keyboard", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
     await expect(page.getByRole("heading", { level: 1, name: "Conditions" })).toBeFocused();
+  });
+
+  test("focus never falls to the page: a stack opened from the Library or the palette lands on its image", async ({ page }) => {
+    await login(page);
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(page.getByRole("dialog", { name: "Library" })).toBeVisible();
+    await fileRow(libraryList(page, "data"), "B").dblclick();
+    await fileRow(libraryList(page, "B"), "b1.tif").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Library" })).toHaveCount(0);
+    const image = page.locator("[aria-roledescription='image']");
+    await expect(image).toHaveAccessibleName(/^b1\.tif\./);
+    await expect(image).toBeFocused();
+    // the palette's stacks do the same
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.getByRole("combobox").fill("b2");
+    await palette.getByRole("option", { name: /b2\.tif/ }).first().click();
+    await expect(image).toHaveAccessibleName(/^b2\.tif\./);
+    await expect(image).toBeFocused();
   });
 
   test("letters act only in the viewer, and can be turned off", async ({ page }) => {

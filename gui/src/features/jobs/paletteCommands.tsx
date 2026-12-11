@@ -12,6 +12,7 @@ import { metricInfo } from "@/lib/metrics";
 import { useApp } from "@/app/store";
 import { Badge } from "@/components";
 import { basename, dirname } from "@/lib/format";
+import { focusStageNext } from "@/lib/stageFocus";
 import { fmtWhen, resultsHref, runStart, sortJobs, jobStatusLabel, jobStatusTone } from "./jobModel";
 import { readRecent, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
 import { safeLocalStorage } from "@/lib/storage";
@@ -177,6 +178,7 @@ const stackCommands = (paths: string[], group: string, openStack: (path: string)
     detail: inDataset ? basename(dirname(path)) : `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`,
     icon: i === 0 ? <FileStack {...ICON} /> : null,
     run: () => {
+      focusStageNext();
       openStack(path);
       navigate("/");
     },
