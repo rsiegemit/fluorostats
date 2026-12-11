@@ -208,3 +208,28 @@ describe("a folder run's tables in the board's words (r8 N5)", () => {
     expect(fileLabel("final_with_lumen_final.csv", labels)).toBe("final_with_lumen_final.csv");
   });
 });
+
+describe("a depth fit's cells read with their row", () => {
+  const row = (r: Record<string, string | number>) => (name: string) => r[name];
+  it("say whether the fit was accepted in words, and why not", () => {
+    const ok = col("lambda_fit_ok", "number", true);
+    expect(cellText(1, ok, "depth", undefined, row({}))).toBe("Yes");
+    expect(cellText(0, ok, "depth", undefined, row({ lambda_r_squared: 0.8149 }))).toBe("No: R² 0.81");
+    expect(cellText(0, ok, "depth", undefined, row({ lambda_censored: "above", lambda_bound_um: 475.2 }))).toBe("Beyond the stack (> 475 µm)");
+    expect(cellText(0, ok, "depth", undefined, row({}))).toBe("No");
+  });
+  it("leave a rejected fit's λ blank, and show a censored λ as its bound", () => {
+    const lam = col("lambda_um");
+    expect(cellText(138.2, lam, "depth", 1, row({ lambda_fit_ok: 0 }))).toBe("");
+    expect(cellText(Number.NaN, lam, "depth", 1, row({ lambda_fit_ok: 0, lambda_censored: "above", lambda_bound_um: 475.2 }))).toBe("> 475");
+    expect(cellText(81.94, lam, "depth", 1, row({ lambda_fit_ok: 1 }))).toBe("81.9");
+  });
+  it("say why a pair was not tested in words, never the file's shorthand", () => {
+    expect(cellText("n<2", col("reason", "text"), "depth")).toBe("fewer than 2 samples");
+    expect(cellText("all values tied", col("reason", "text"), "depth")).toBe("all values tied");
+  });
+  it("say whether a window was fully imaged as Yes or No", () => {
+    const done = col("window_complete_0_200um", "number", true);
+    expect([1, 0].map((v) => cellText(v, done, "depth"))).toEqual(["Yes", "No"]);
+  });
+});
