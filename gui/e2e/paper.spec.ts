@@ -67,7 +67,7 @@ test("Open a table… from the palette reaches every test on any CSV, and Run wa
   const opened = page.getByRole("region", { name: "counts.csv" });
   await expect(opened.getByRole("heading", { level: 1, name: "counts.csv" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "counts.csv" })).toHaveCount(0);
-  await opened.getByRole("button", { name: "Compare groups…" }).click();
+  await opened.getByRole("button", { name: "Compare conditions…" }).click();
   const dialog = page.getByRole("dialog", { name: "Compare groups" });
   await dialog.getByRole("switch", { name: /Within each stratum/ }).check();
   await expect(dialog.getByText("Choose “Compare within each” before running.")).toBeVisible();
