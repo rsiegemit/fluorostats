@@ -87,14 +87,17 @@ function usePerSample(run: Run | null, tool: string | null) {
   const catalog = useAnalyses();
   const spec = tool && isAnalysisId(tool) ? summarySpec(tool, catalog.data) : null;
   const file = spec && run ? fileNamed(run.files, spec.perSample) : null;
-  return { table: useTable(file?.path ?? null).data ?? null, group: spec?.groupColumn ?? null };
+  const fitsWindows = !!catalog.data?.find((a) => a.id === tool)?.fits_windows;
+  return { table: useTable(file?.path ?? null).data ?? null, group: spec?.groupColumn ?? null, fitsWindows };
 }
 
 /** A depth run's per-stack profiles (depth_profiles_long.csv), read only when it measured from the first slice. */
 function useStackProfiles(run: Run | null, tool: string | null) {
   const catalog = useAnalyses();
-  const firstSlice = tool === "depth" && (run?.config?.resolved as { surface?: unknown } | undefined)?.surface === "first_slice";
-  const spec = firstSlice ? summarySpec("depth", catalog.data) : null;
+  // an analysis whose stacks' surface is checked (a catalog flag), measured from the first slice
+  const checked = !!tool && isAnalysisId(tool) && !!catalog.data?.find((a) => a.id === tool)?.surface_check;
+  const firstSlice = checked && (run?.config?.resolved as { surface?: unknown } | undefined)?.surface === "first_slice";
+  const spec = firstSlice && isAnalysisId(tool) ? summarySpec(tool, catalog.data) : null;
   const file = spec?.stackProfiles && run ? fileNamed(run.files, spec.stackProfiles) : null;
   return useTable(file?.path ?? null).data ?? null;
 }
@@ -155,7 +158,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // a depth run from the first slice of stacks that seem to start above the sample: said with its results, not only before the run
   const profiles = useStackProfiles(run, tool);
   const resolved = run?.config?.resolved as { surface?: unknown } | undefined;
-  const notes = [...stackWarnings(job ?? leftOutOfRecord(run?.config ?? null)), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
+  const notes = [...stackWarnings(job ?? leftOutOfRecord(run?.config ?? null)), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table, perSample.fitsWindows), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
