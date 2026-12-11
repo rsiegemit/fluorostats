@@ -159,8 +159,8 @@ describe("a name cut in its middle", () => {
     expect(nameEnds("final_with_lumen_A.csv")).toEqual(["final_with_", "lumen_A.csv"]);
     expect(nameEnds("short.csv")).toEqual(["short.csv", ""]);
     // the word that tells two names apart is kept whole with their shared end, and every space stays
-    expect(nameEnds("Hybrid Dextran deep2 (1).oib")).toEqual(["Hybrid Dextran ", "deep2 (1).oib"]);
-    expect(nameEnds("GelMA 1 day (1).oib")).toEqual(["GelMA 1 ", "day (1).oib"]);
+    expect(nameEnds("Lab Gel Dextran deep2 (1).oib")).toEqual(["Lab Gel Dextran ", "deep2 (1).oib"]);
+    expect(nameEnds("Sample 1 day (1).oib")).toEqual(["Sample ", "1 day (1).oib"]);
     // one long word: its last characters
     expect(nameEnds("abcdefghijklmnopqrstuvwxyz.tif")).toEqual(["abcdefghijklmnopqrstuvw", "xyz.tif"]);
   });
