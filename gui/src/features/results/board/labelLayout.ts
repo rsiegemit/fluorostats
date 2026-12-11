@@ -127,9 +127,3 @@ export function countCaption(groups: readonly CountOf[], why = "no value", head 
   const counted = !head ? "" : lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo} to ${hi} samples per condition`;
   return [counted, censored ? `${censored} beyond the stack` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(", ");
 }
-
-/** Whether a figure of these names at this column width has to angle or cut them: the figure sheet suggests a wider figure. */
-export const crowded = (names: readonly string[], band: number, px: number) => {
-  const l = nameLayout(names, band, px);
-  return l.mode === "angled" || l.cut;
-};
