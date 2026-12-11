@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -26,17 +26,28 @@ function truthOf(score: Run | undefined): string | null {
 /**
  * "Repeat at other values…" on the run on screen (`job`): its dialog names the run, offers its number
  * settings, its choices (the threshold method) and, for a folder run, the folders beside the one it read;
- * a run scored against a ground truth can have each repeat scored too. Then its Sweep tab. `autoOpen`:
- * the palette's request (`?sweep=1`) opens it at once, on one button only.
+ * a run scored against a ground truth can have each repeat scored too. Then its Sweep tab. Whether it is
+ * open is kept in the URL (`?sweep=1`, also the palette's request), not in this component: the run's views
+ * remount it when its tables reload. Every button opens it; the one with `autoOpen` (the footer's, on every
+ * tab) draws it, so it is drawn once.
  */
 export function RepeatButton({ job, run, autoOpen = false, footer = false }: { job: Job; run: Run; autoOpen?: boolean; footer?: boolean }) {
   const [params, setParams] = useSearchParams();
-  const asked = autoOpen && params.get("sweep") === "1";
-  const [open, setOpen] = useState(asked);
-  // asked again while the run is on screen (the palette from Results)
-  useEffect(() => {
-    if (asked) setOpen(true);
-  }, [asked]);
+  const open = autoOpen && params.get("sweep") === "1";
+  // once the repeats have started, closing the dialog opens the Sweep tab (one change of the URL, never two)
+  const started = useRef(false);
+  const setOpen = (on: boolean) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (on) next.set("sweep", "1");
+        else next.delete("sweep");
+        if (!on && started.current) next.set("tab", "sweep");
+        started.current = false;
+        return next;
+      },
+      { replace: true },
+    );
   const queryClient = useQueryClient();
   const analysis = useAnalyses().data?.find((a) => a.id === run.tool);
   const jobs = useJobs().data ?? [];
@@ -47,22 +58,11 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
   const folder = FOLDER_RUNS.includes(job.kind) && !grouped && job.source ? job.source : null;
   // a run that skipped a stack it could not measure wrote its tables for the rest: it can be repeated too
   if (job.sweep || (job.status !== "succeeded" && !isIncomplete(job)) || (sweepable(analysis).length === 0 && !folder)) return null;
-  const close = () => {
-    setOpen(false);
-    if (params.get("sweep")) setParams((p) => Object.fromEntries([...p].filter(([k]) => k !== "sweep")), { replace: true });
-  };
+  const close = () => setOpen(false);
   const start = async (setting: string, values: (number | string)[], scored: boolean) => {
     await api.startSweep(job.id, setting, values, scored);
     await queryClient.invalidateQueries({ queryKey: keys.jobs });
-    setParams(
-      (p) => {
-        const next = new URLSearchParams(p);
-        next.set("tab", "sweep");
-        next.delete("sweep");
-        return next;
-      },
-      { replace: true },
-    );
+    started.current = true;
   };
   return (
     <>
