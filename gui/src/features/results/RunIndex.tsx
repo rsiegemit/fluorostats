@@ -245,7 +245,8 @@ export function RunsToggle({ open: forced, children }: { open: boolean; children
   const open = chosen || forced;
   // Escape folds the list again, as it closes any other list that opened over the index
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Escape" || !chosen) return;
+    // a run row's menu inside the list closes itself first: its Escape reaches here through the portal
+    if (e.key !== "Escape" || !chosen || (e.target as HTMLElement).closest("[role=menu]")) return;
     e.stopPropagation();
     setOpen(false);
     toggle.current?.focus();
