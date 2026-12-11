@@ -33,7 +33,7 @@ from .. import cli_measure, cli_options, depth_batch, domains_batch, preprocess,
 from . import budget
 from .. import viability as viab
 from .. import viability_batch
-from ..depth import parse_window, window_label, window_title
+from ..depth import lambda_reason, parse_window, window_label, window_title
 from ..io import READ_ERRORS, given_size
 from ..io_vendors import MissingReader
 from ..notes import collecting
@@ -563,6 +563,8 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
                 # why λ is out of range ("above": right-censored, past the stack), as the run says
                 "censored": fit.censored,
                 "bound_um": fit.bound_um,
+                # why no λ is accepted, in words (empty when one is), for the readout
+                "reason": lambda_reason(fit, cfg["fit_r2_threshold"]),
             }
         ),
         surface=clean(

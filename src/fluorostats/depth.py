@@ -366,6 +366,34 @@ MIN_FIT_SLICES = 4
 TOO_FEW_SLICES = "too_few_slices"
 
 
+def lambda_reason(fit: PenetrationFit, r2_threshold: float = FIT_R2_THRESHOLD) -> str:
+    """Why ``fit`` gives no accepted λ, in words with what to do; ``""`` when it does.
+    λ past the stack is right-censored (a bound, said apart by its callers) but has its
+    reason too."""
+    if fit.fit_ok:
+        return ""
+    if fit.censored == TOO_FEW_SLICES:
+        return (
+            f"the profile has {fit.n_points} slices; a decay needs {MIN_FIT_SLICES} or more to fit"
+        )
+    if fit.censored == "above":
+        return (
+            f"the signal falls too little over the {fit.bound_um:g} µm sampled for λ to be "
+            "measured: λ lies beyond the stack (compare the AUC instead)"
+        )
+    if fit.censored == "below":
+        return (
+            f"the signal falls within one z-step ({fit.bound_um:g} µm), so the slices do "
+            "not resolve λ: image with finer z-steps"
+        )
+    if not np.isfinite(fit.r_squared):
+        return "no single exponential could be fitted to the profile (compare the AUC instead)"
+    return (
+        f"the fit's R² {fit.r_squared:.2f} is below the {r2_threshold:g} required: the "
+        "profile does not fall as one exponential (compare the AUC instead)"
+    )
+
+
 def fit_penetration_depth(
     depth_um: np.ndarray,
     intensity: np.ndarray,

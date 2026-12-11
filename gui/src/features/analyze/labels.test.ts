@@ -225,6 +225,15 @@ describe("liveReadout", () => {
     expect(liveReadout("quant3d", null).map((r) => r.label)).toEqual(["Volume fraction", "Separate pieces"]);
   });
 
+  it("says why λ is not measured, in the server's words (huvec U2)", () => {
+    const reason = "the fit's R² 0.42 is below the 0.85 required: the profile does not fall as one exponential (compare the AUC instead)";
+    const poor = { ...depthOut, fit: { lambda_um: null, I0: null, r_squared: 0.42, fit_ok: false, censored: "", reason } };
+    const lambda = liveReadout("depth", poor).find((r) => r.key === "lambda_um")!;
+    expect(lambda.value).toBe("—");
+    expect(lambda.reason).toBe("The fit's R² 0.42 is below the 0.85 required: the profile does not fall as one exponential (compare the AUC instead).");
+    expect(liveReadout("depth", depthOut).find((r) => r.key === "lambda_um")!.reason).toBeUndefined();
+  });
+
   it("shows volume fraction and pieces for quant3d", () => {
     expect(liveReadout("quant3d", found({ volume_fraction: 0.125, n_components: 14 })).map((r) => r.value)).toEqual(["12.5", "14"]);
   });

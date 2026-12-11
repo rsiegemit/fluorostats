@@ -20,6 +20,8 @@ export interface MethodsContext {
   result: PreviewResult | null;
   /** The open stack, when it records no pixel size: it is measured in pixels, as a run of it would note. */
   uncalibrated?: string | null;
+  /** The open stack's z slices, when known: one is a single plane, which a run records (`n_slices`) and Methods says. */
+  slices?: number | null;
 }
 
 /** What the newest preview of this analysis ran with, in the record's keys. */
@@ -55,6 +57,7 @@ export function analyzeRecord(a: Analysis, values: SettingValues, ctx: MethodsCo
     ...(ctx.uncalibrated ? { notes: [{ code: "uncalibrated", text: `${basename(ctx.uncalibrated)}: no y/x calibration found in the file; lengths, areas and densities are in pixel units.` }] } : {}),
     _environment: { packages: ctx.version ? { fluorostats: ctx.version } : {} },
     ...previewFlags(a, ctx.result),
+    ...(ctx.slices ? { n_slices: { min: ctx.slices, max: ctx.slices } } : {}),
   };
   return a.input === "manifest" ? { ...common, resolved: settings } : { ...common, ...settings };
 }

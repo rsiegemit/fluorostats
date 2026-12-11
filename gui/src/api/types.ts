@@ -259,8 +259,9 @@ export interface DepthOut {
     normalized: (number | null)[];
   };
   auc: Record<string, { absolute: number | null; normalized: number | null; covered_um: number; width_um: number }>;
-  /** `censored`: "above" when λ is longer than the stack is deep (right-censored at `bound_um`), "below" when shorter than a z-step, else "". */
-  fit: { lambda_um: number | null; I0: number | null; r_squared: number | null; fit_ok: boolean; censored?: string; bound_um?: number | null };
+  /** `censored`: "above" when λ is longer than the stack is deep (right-censored at `bound_um`), "below" when shorter than a z-step, else "".
+      `reason`: why no λ is accepted, in words (`depth.lambda_reason`); "" when one is. */
+  fit: { lambda_um: number | null; I0: number | null; r_squared: number | null; fit_ok: boolean; censored?: string; bound_um?: number | null; reason?: string };
   surface: { surface_mode: string; surface_offset_um: number | null; surface_censored_fraction: number | null };
   /** The fit is accepted (`fit_ok`) at this R² or above. */
   r2_threshold: number;
