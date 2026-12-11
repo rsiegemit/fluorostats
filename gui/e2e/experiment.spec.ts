@@ -268,7 +268,7 @@ test("a folder analysis lists the channels of the folder's stacks and runs the o
   // Tune 3D network on the second channel of a two-channel stack.
   await openStack(page, ["livedead", "Day1"], "d1_1.tif");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await inspector.getByRole("combobox", { name: "Analysis" }).selectOption("quant3d");
+  await inspector.getByRole("combobox", { name: "Change analysis" }).selectOption("quant3d");
   const tuned = inspector.getByRole("combobox", { name: "Channel to measure" });
   await expect(tuned.locator("option")).toHaveCount(3); // Automatic and both channels
   const names = await tuned.locator("option").allTextContents();
@@ -279,10 +279,11 @@ test("a folder analysis lists the channels of the folder's stacks and runs the o
   // Before a folder is chosen the carried channel is shown as itself, never as "Automatic".
   const channel = side(page).getByRole("combobox", { name: "Channel to measure" });
   await expect(channel).toHaveValue("1");
-  // The folder the run reads: its stacks' channels are listed, by the names Explore gave them.
-  // the picker opens on the tuned stack's dataset (its folder of condition folders), never inside one condition
-  const picker = page.getByRole("group", { name: "Folder to analyse" });
-  await picker.getByRole("button", { name: "Analyse “livedead”" }).click();
+  // The experiment the run reads: its stacks' channels are listed, by the names Explore gave them.
+  // the tuned stack's dataset (its folder of condition folders) is offered, never one condition alone
+  await expect(page.getByRole("heading", { level: 1, name: "Conditions" })).toBeVisible();
+  await page.getByRole("button", { name: "Fill from livedead" }).click();
+  await expect(page.getByRole("region", { name: /^Condition / }).first()).toBeVisible();
   await expect(channel.locator("option")).toHaveText(names);
   // the channel the run sends is the one shown, and the one tuned
   await expect(channel).toHaveValue("1");

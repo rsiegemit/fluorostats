@@ -105,7 +105,7 @@ test("2D coverage previews a 2D image live: the area fraction and the outline of
   await openStack(page, [], "image.png");
   const panel = page.getByRole("complementary", { name: "Inspector" });
   const preview = waitForApi(page, "/api/preview/quant2d");
-  await panel.getByRole("combobox", { name: "Analysis" }).selectOption("quant2d");
+  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("quant2d");
   const body = (await preview).request().postDataJSON() as { path: string; threshold: string };
   expect(body.path).toMatch(/image\.png$/);
   await expect(panel.getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });

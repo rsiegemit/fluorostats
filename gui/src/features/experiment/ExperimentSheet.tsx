@@ -2,7 +2,6 @@ import { type ReactNode, useState } from "react";
 import { Plus } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Button } from "@/components";
-import { basename } from "@/lib/format";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
@@ -65,13 +64,9 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
 export const missingStacks = (problems: readonly MappedProblem[]): number => new Set(problems.filter((p) => p.missing && !p.blank).flatMap((p) => p.stackIds)).size;
 
 const subtitleOf = (ex: Experiment) =>
-  ex.sheetKind
-    ? ex.showSheet
-      ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length)
-      : null
-    : ex.effectiveInput
-      ? `The analysis reads ${basename(ex.effectiveInput)}, one sub-folder per condition.`
-      : "One folder, with one sub-folder per condition.";
+  ex.sheetKind && ex.showSheet
+    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length)
+    : null;
 
 interface SheetHeaderProps {
   ex: Experiment;
@@ -86,7 +81,7 @@ function SheetHeader({ ex, libraryToggle, refill, onToggleRefill, saveOpen, onTo
   return (
     <header className={s.head}>
       <div className={s.titleBlock}>
-        <h1 className={s.title}>{ex.sheetKind ? "Conditions" : "Folder"}</h1>
+        <h1 className={s.title}>Conditions</h1>
         {subtitleOf(ex) && <p className={s.sub}>{subtitleOf(ex)}</p>}
       </div>
       {ex.showSheet && (

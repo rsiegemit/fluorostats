@@ -30,7 +30,9 @@ from PIL import Image
 from pydantic import BaseModel
 
 from .. import io as fio
+from ..notes import collecting
 from ..io_canonical import time_points as time_points_read
+from ..io_vendors import MissingReader
 from ..viability import channel_note
 from .security import confine
 
@@ -110,8 +112,7 @@ def user_notes(caught: Iterable[warnings.WarningMessage]) -> list[str]:
 def load_stack(path: Path, time_points: str = "first") -> Stack:
     """A volume (or a 2D image, as one z-slice) with its display ranges and the
     reader's warnings; a time-lapse read by ``time_points`` (`io_canonical.time_points`)."""
-    with warnings.catch_warnings(record=True) as caught, time_points_read(time_points):
-        warnings.simplefilter("always")
+    with collecting() as caught, time_points_read(time_points):
         if path.is_dir() or path.suffix.lower() in fio.VOLUME_SUFFIXES:
             data, meta = fio.load_volume(path)
         else:
@@ -230,17 +231,39 @@ def request_stack(request: Request, path: str, time_points: str = "first") -> St
         raise HTTPException(404, f"{p} does not exist")
     try:
         return s.stacks.get(p, time_points)
+    except PermissionError as e:
+        # the system refused (macOS privacy settings, the file's own permissions): the
+        # interface says what to allow, as for a folder (`files.get_files`)
+        raise HTTPException(
+            403,
+            {
+                "reason": "permission",
+                "message": f"cannot read {p.name}: the system did not let FluoroStats read it",
+            },
+        ) from e
     except fio.READ_ERRORS as e:
+        if isinstance(e, ImportError) and not isinstance(e, MissingReader):
+            # a decoder of this install is missing, not the file at fault: no file name or
+            # module name the user cannot act on
+            raise HTTPException(
+                422, {"reason": "missing-part", "message": f"cannot read {p.name}: {MISSING_PART}"}
+            ) from e
         raise HTTPException(422, f"cannot read {p.name}: {e}") from e
 
 
 UNREADABLE_HEADER = "X-Unreadable"
+# why a stack cannot be read or measured when this install lacks a part it needs (an app
+# build without one of the decoders a file's compression asks for)
+MISSING_PART = (
+    "this copy of FluoroStats lacks a part it needs to read this file. "
+    "Install FluoroStats again; if that does not help, report it"
+)
 
 
 def unreadable_reason(e: HTTPException) -> str:
     """Why `request_stack` could not read a stack, without the file's name it repeats
     ("cannot read a.tif: a.tif: the file is empty" → "the file is empty")."""
-    detail = str(e.detail)
+    detail = e.detail["message"] if isinstance(e.detail, dict) else str(e.detail)
     name = detail.removeprefix("cannot read ").split(": ", 1)[0]
     return detail.removeprefix(f"cannot read {name}: ").removeprefix(f"{name}: ")
 
@@ -380,7 +403,7 @@ def get_thumb(
     try:
         st = request_stack(request, path)
     except HTTPException as e:
-        if e.status_code != 422:
+        if e.status_code != 422 and not isinstance(e.detail, dict):
             raise
         return Response(status_code=204, headers={UNREADABLE_HEADER: quote(unreadable_reason(e))})
     if all_channels:
@@ -400,6 +423,16 @@ def get_thumb(
 IMAGING_HEADER = "X-Imaging"
 
 
+def _calibrated(st: Stack) -> bool:
+    """Whether the file gives the pixel size of every axis the stack has: y and x for a
+    single plane (a 2D image has no z step to give), z too for a z-stack. The source reads
+    per axis (``"z:default,y:file,x:file"``) or as one word (``"default"``)."""
+    source = str(st.meta.get("voxel_size_source", "default"))
+    axes = dict(part.split(":", 1) for part in source.split(",") if ":" in part)
+    needed = ("y", "x") if st.data.shape[-3] == 1 else ("z", "y", "x")
+    return all("default" not in axes.get(axis, source) for axis in needed)
+
+
 def imaging(st: Stack) -> dict:
     """How a stack was imaged, for checks across an experiment's stacks: its (C, Z, Y, X)
     shape, voxel size (µm, Z Y X) and whether that was read from the file, its channel
@@ -413,7 +446,7 @@ def imaging(st: Stack) -> dict:
     return {
         "shape": list(st.data.shape),
         "voxel_um": [vz, vy, vx],
-        "calibrated": "default" not in str(st.meta.get("voxel_size_source", "default")),
+        "calibrated": _calibrated(st),
         "channels": [str(n) for n in st.meta.get("channel_names") or []],
         "constant": lo if lo == hi else None,
         "time_points": int(st.meta.get("time_points", 1)),
@@ -461,6 +494,7 @@ def get_histogram(request: Request, path: str, channel: int = 0) -> Histogram:
 
 
 __all__ = [
+    "MISSING_PART",
     "Stack",
     "StackCache",
     "StackMeta",

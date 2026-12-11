@@ -62,12 +62,12 @@ describe("words for what the library says", () => {
   it("names a Live/Dead channel taken by position in the app's words, and keeps any other warning", () => {
     const raw = "no channel name identifies the dead channel among ['DAPI', 'Alexa Fluor 647']; using channel 1 by position. Set dead_channel in the manifest if that is wrong.";
     expect(plainWarning(raw)).toBe(
-      "No channel name shows a dead dye (DAPI, Alexa Fluor 647), so the dead channel was taken by position: Alexa Fluor 647. It may be the wrong stain: choose the dead channel in the settings if it is.",
+      "No channel name shows a dead dye (DAPI, Alexa Fluor 647), so the dead channel was taken by position: channel 2, named “Alexa Fluor 647”. It may be the wrong stain: choose the dead channel in the settings if it is.",
     );
     expect(plainWarning("no channel name identifies the live channel among ['A']; using channel 3 by position")).toMatch(/taken by position: channel 4\./);
     // any names, a quote inside one, or none at all
     expect(plainWarning(`no channel name identifies the live channel among ["Hoechst's", 'カルセイン']; using channel 1 by position`)).toMatch(
-      /^No channel name shows a live dye \(Hoechst's, カルセイン\), so the live channel was taken by position: カルセイン\./,
+      /^No channel name shows a live dye \(Hoechst's, カルセイン\), so the live channel was taken by position: channel 2, named “カルセイン”\./,
     );
     expect(plainWarning("no channel name identifies the dead channel among ['', '']; using channel 1 by position")).toMatch(
       /^The stack names no channels, so the dead channel was taken by position: channel 2\./,

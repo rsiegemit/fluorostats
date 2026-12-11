@@ -12,11 +12,24 @@ included, and `report.write_run_config` writes them to ``run_config.json`` under
 from __future__ import annotations
 
 import contextlib
+import re
+import sys
 import warnings
 from collections.abc import Iterator
+from contextvars import ContextVar
 from pathlib import Path
 
-__all__ = ["CODES", "DataNote", "about", "note", "recorded", "recording"]
+__all__ = [
+    "CODES",
+    "DataNote",
+    "about",
+    "collecting",
+    "note",
+    "quiet",
+    "recorded",
+    "recording",
+    "warn",
+]
 
 # The kinds of note, by code.
 CODES = (
@@ -48,7 +61,71 @@ class DataNote(RuntimeWarning):
 
 def note(text: str, code: str, stacklevel: int = 2) -> None:
     """Warn with a `DataNote` of kind ``code``, attributed ``stacklevel`` frames up."""
-    warnings.warn(DataNote(text, code), stacklevel=stacklevel + 1)
+    warn(DataNote(text, code), stacklevel=stacklevel + 1)
+
+
+# What the current call (thread or task) collects (`collecting`), the files it reads
+# (`about`, outermost first) and the notes it keeps quiet (`quiet`). Context variables,
+# not the warnings module's process-wide filters and hook: calls running at once in
+# threads (the interface's stack reads and previews) each keep only their own warnings.
+_sink: ContextVar[list[warnings.WarningMessage] | None] = ContextVar("notes_sink", default=None)
+_files: ContextVar[tuple[tuple[str, str], ...]] = ContextVar("notes_files", default=())
+_quiet: ContextVar[tuple[re.Pattern[str] | None, ...]] = ContextVar("notes_quiet", default=())
+
+
+def warn(
+    message: str | Warning, category: type[Warning] = UserWarning, stacklevel: int = 1
+) -> None:
+    """`warnings.warn` for the library's warnings to the user, attributed ``stacklevel``
+    frames up: a `DataNote` named for the file being read (`about`), dropped when kept
+    `quiet`, and inside `collecting` kept for this call only (every time, whatever the
+    warning filters say) instead of shown."""
+    if isinstance(message, Warning):
+        category = type(message)
+    else:
+        message = category(message)
+    for label, name in reversed(_files.get()):  # the innermost file first, as read
+        text = str(message)
+        if isinstance(message, DataNote) and not text.startswith(label):
+            message = DataNote(f"{label}: {text.removeprefix(f'{name}: ')}", message.code)
+    if any(q is None or q.match(str(message)) for q in _quiet.get()):
+        return
+    sink = _sink.get()
+    if sink is None:
+        warnings.warn(message, stacklevel=stacklevel + 1)
+        return
+    frame = sys._getframe(stacklevel)
+    sink.append(
+        warnings.WarningMessage(message, category, frame.f_code.co_filename, frame.f_lineno)
+    )
+
+
+@contextlib.contextmanager
+def collecting(
+    into: list[warnings.WarningMessage] | None = None,
+) -> Iterator[list[warnings.WarningMessage]]:
+    """Collect the library's warnings (`warn`) raised in this call while the block runs,
+    into ``into`` (or a new list), in order, instead of showing them. Thread-safe: a
+    call running at the same time in another thread collects its own; threads that
+    `parallel.map_slices` starts for this call collect into the same list."""
+    caught: list[warnings.WarningMessage] = [] if into is None else into
+    token = _sink.set(caught)
+    try:
+        yield caught
+    finally:
+        _sink.reset(token)
+
+
+@contextlib.contextmanager
+def quiet(pattern: str | None = None) -> Iterator[None]:
+    """Drop the library's warnings (`warn`) raised in this call while the block runs:
+    those whose text matches ``pattern`` from its start, ignoring case (as
+    `warnings.filterwarnings` matches), or all of them."""
+    token = _quiet.set((*_quiet.get(), None if pattern is None else re.compile(pattern, re.I)))
+    try:
+        yield
+    finally:
+        _quiet.reset(token)
 
 
 @contextlib.contextmanager
@@ -59,18 +136,11 @@ def about(path: str | Path) -> Iterator[None]:
     label = f"{path.parent.name}/{path.name}" if path.parent.name else path.name
     frame = getattr(path, "frame", None)  # one time point of a time-lapse (`io.Frame`)
     label += "" if frame is None else f" [t {frame + 1}]"
-    caught: list[warnings.WarningMessage] = []
+    token = _files.set((*_files.get(), (label, path.name)))
     try:
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            yield
+        yield
     finally:
-        for w in caught:
-            message = w.message
-            if isinstance(message, DataNote) and not str(message).startswith(label):
-                text = str(message).removeprefix(f"{path.name}: ")
-                message = DataNote(f"{label}: {text}", message.code)
-            warnings.warn_explicit(message, w.category, w.filename, w.lineno)
+        _files.reset(token)
 
 
 _recorded: list[dict[str, str]] | None = None

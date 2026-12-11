@@ -2,10 +2,11 @@
 // record a run of them would write (run_config.json's shape), described by the
 // same generator a finished run's Record uses (`methodsParagraph`).
 
-import type { Analysis } from "@/api/types";
+import { type Analysis, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { manifestPart, previewTakes } from "@/lib/settingsRequest";
-import { asFinite } from "@/lib/format";
+import { asFinite, basename } from "@/lib/format";
+import { byPositionOf } from "./labels";
 import { isProfile, type PreviewResult } from "./usePreview";
 
 export interface MethodsContext {
@@ -17,6 +18,8 @@ export interface MethodsContext {
   version: string | null;
   /** The newest preview: what the server ran with that the settings do not say (AUC windows, R² threshold, grid). */
   result: PreviewResult | null;
+  /** The open stack, when it records no pixel size: it is measured in pixels, as a run of it would note. */
+  uncalibrated?: string | null;
 }
 
 /** What the newest preview of this analysis ran with, in the record's keys. */
@@ -26,6 +29,15 @@ function previewFacts(a: Analysis, result: PreviewResult | null): Record<string,
   if (isProfile(out)) return { auc_windows_um: out.windows.map((w) => w.label), fit_r2_threshold: out.r2_threshold };
   const large = asFinite(out.summary.large_diameter_um);
   return { ...(out.scale !== 1 && { downsample_xy: out.scale }), ...(large !== null && { large_diameter_um: large }) };
+}
+
+/** The Live/Dead channels the newest preview took by position (its warnings say which), as a run records them (`channel_flags`). */
+function previewFlags(a: Analysis, result: PreviewResult | null): Record<string, unknown> {
+  if (!result || result.kind !== a.id) return {};
+  const taken = (result.out.warnings ?? []).flatMap((w) => byPositionOf(w) ?? []);
+  if (!taken.length) return {};
+  const note = `no channel name shows a ${taken.map((t) => t.role).join(" or ")} dye; taken by position`;
+  return { channel_flags: [{ stack: "", role: ROLE.primary, note, taken: Object.fromEntries(taken.map((t) => [t.role, t.index])) }] };
 }
 
 /** The run record these settings would make: a manifest's keys under `resolved`, a folder run's flat. */
@@ -38,8 +50,11 @@ export function analyzeRecord(a: Analysis, values: SettingValues, ctx: MethodsCo
   const common = {
     tool: a.id,
     channel_names: ctx.channelNames,
-    files_read: { backgrounds: ctx.blank ? [ctx.blank] : [] },
+    files_read: { backgrounds: ctx.blank ? [ctx.blank] : [], ...(ctx.uncalibrated ? { stacks: [ctx.uncalibrated] } : {}) },
+    // the loader's note on such a stack (`io._record_calibration`), so Methods says its lengths are in pixels
+    ...(ctx.uncalibrated ? { notes: [{ code: "uncalibrated", text: `${basename(ctx.uncalibrated)}: no y/x calibration found in the file; lengths, areas and densities are in pixel units.` }] } : {}),
     _environment: { packages: ctx.version ? { fluorostats: ctx.version } : {} },
+    ...previewFlags(a, ctx.result),
   };
   return a.input === "manifest" ? { ...common, resolved: settings } : { ...common, ...settings };
 }

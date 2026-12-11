@@ -45,4 +45,12 @@ describe("checks across an experiment's stacks", () => {
     ]);
     expect(imagingNotes(unnamed)).toEqual(["The stacks carry different channels: 3 unnamed channels in 2 stacks and 1 unnamed channel in a.tif. Check that the measured channel is the same dye in every one."]);
   });
+
+  it("says how many stacks a note is of while the others are still being read", () => {
+    const two = new Map([["/a", im()], ["/b", im({ voxel_um: [4.8, 0.621, 0.621] })]]);
+    expect(imagingNotes(two, 5)).toEqual([
+      "The stacks were imaged at 2 pixel sizes: 0.621 µm (1 stack: b) and 0.828 µm (1 stack: a). Fractions compare across them; lengths, counts and areas per field depend on the field imaged (2 of 5 stacks checked so far).",
+    ]);
+    expect(imagingNotes(two, 2)[0]).not.toContain("checked so far");
+  });
 });

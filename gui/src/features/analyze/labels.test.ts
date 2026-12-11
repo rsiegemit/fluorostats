@@ -239,6 +239,10 @@ describe("liveReadout", () => {
       ["Normalised AUC", "—"],
     ]);
     expect(liveReadout("depth", { ...depthOut, fit: { ...depthOut.fit, fit_ok: false } })[0]!.value).toBe("—");
+    // beyond the depths sampled: its bound, right-censored, never "Not measured"
+    const beyond = { ...depthOut, fit: { ...depthOut.fit, lambda_um: null, fit_ok: false, censored: "above" as const, bound_um: 475.2 } };
+    expect(liveReadout("depth", beyond)[0]).toMatchObject({ value: "> 475.2", unit: "µm" });
+    expect(liveReadout("depth", { ...beyond, fit: { ...beyond.fit, bound_um: null } })[0]).toMatchObject({ value: "> stack depth" });
   });
 });
 

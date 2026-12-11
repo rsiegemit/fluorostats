@@ -9,17 +9,19 @@ from pathlib import Path
 import click
 import pandas as pd
 
-from . import cli_options, cli_paths, natural_order, plots, pubfig, report, stats
+from . import cli_options, cli_paths, natural_order, plots, pubfig, report, stats, stats_omnibus
 
 # The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
 QUANT_OUTPUTS = {
     "per_sample": "per_file.csv",
     "group_summary": "per_condition.csv",
     "comparisons": f"{report.PLOTS_DIR}/pvalues.csv",
+    "omnibus": f"{report.PLOTS_DIR}/omnibus.csv",
     "failures": "failures.csv",
     "objects": "objects.csv",
 }
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
+_OMNIBUS = Path(QUANT_OUTPUTS["omnibus"])
 
 
 def report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title, look) -> None:
@@ -47,6 +49,12 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, 
     """
     if not no_plots and len(df["condition"].unique()) > 1:
         draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title, look)
+
+
+def paths_from(input_path: Path, conditions: Path | None) -> Path | None:
+    """Where per_file.csv's ``path`` column starts: with --conditions, whose groups may hold
+    files of one name from different folders, the input folder; else no such column."""
+    return None if conditions is None else Path(input_path)
 
 
 def grouped(files: list[Path], conditions: Path | None, condition_from: str):
@@ -104,6 +112,8 @@ def finish(output_path: Path, config: dict, previous: list[Path], tool: str, fai
             "files_read": read,
             **({"blanks_left_out": left_out} if left_out else {}),
             **({"label_images_left_out": labels} if labels else {}),
+            # the files it could not measure (failures.csv): read, never among the results
+            **({"failures": failures} if failures else {}),
         }
         if config.get("groups"):  # --conditions: the conditions as the run resolved them
             nested["resolved"] = {"groups": config["groups"]}
@@ -163,5 +173,10 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
         if len(pvals) > 0:
             pvals.to_csv(str(plot_dir / _PVALUES.name), index=False)
             click.echo(f"\nStatistical comparisons: {plot_dir / _PVALUES.name}")
+        # with three or more conditions, whether any differs at all (one test per measure)
+        omnibus = stats_omnibus.omnibus_table(df, metrics, "condition")
+        if len(omnibus) > 0:
+            omnibus.to_csv(str(plot_dir / _OMNIBUS.name), index=False)
+            click.echo(f"Kruskal-Wallis across the conditions: {plot_dir / _OMNIBUS.name}")
 
     click.echo(f"Plots saved to {plot_dir}")

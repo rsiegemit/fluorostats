@@ -23,10 +23,13 @@ export function RunCost({ kind, estimate }: { kind: string; estimate?: PreviewEs
   // the same bytes the sentence names: the analysis's own when it fits, the peak when it does not
   const fits = !estimate || estimate.fits || estimate.limit_bytes === null;
   const short = estimate ? `${fmtBytes(fits ? estimate.analysis_bytes : estimate.peak_bytes)} per stack${fits ? "" : ", too much here"}` : [count, time].filter(Boolean).join(" · ");
+  const sentence = `${full.charAt(0).toUpperCase()}${full.slice(1)}.`;
+  // plain text, not a tab stop: the pointer reads the sentence in the tooltip, a screen reader reads it in the line
   return (
-    <Tooltip content={`${full.charAt(0).toUpperCase()}${full.slice(1)}.`} className={s.costTip}>
-      <p className={s.cost} tabIndex={0}>
-        {short}
+    <Tooltip content={sentence} className={s.costTip}>
+      <p className={s.cost}>
+        <span aria-hidden="true">{short}</span>
+        <span className="visually-hidden">{sentence}</span>
       </p>
     </Tooltip>
   );

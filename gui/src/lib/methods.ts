@@ -17,7 +17,7 @@ const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eig
 /** A count that starts a sentence ("Two", "12"). */
 const countWord = (n: number) => WORDS[n] ?? String(n);
 
-const list = (items: string[]) =>
+export const list = (items: string[]) =>
   items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 
 function conditionsSentence(conditions: Condition[]): string {
@@ -124,7 +124,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}${note}`;
 }
 
-const versionPhrase = (r: RecordView) =>
+export const versionPhrase = (r: RecordView) =>
   `fluorostats${r.version ? ` ${r.version}` : ""}${r.python ? ` (Python ${r.python})` : ""}`;
 
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
@@ -185,13 +185,51 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
 const blankExcept = (r: RecordView) =>
   r.unblanked.length ? `, except in ${list(r.unblanked)}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
 
+/**
+ * Which blank stacks were subtracted: one shared by every condition, each condition's own, and how replicate blanks
+ * were combined (`depth_batch`: averaged slice by slice). "the condition's blank (no-fluorophore) stack was subtracted".
+ */
+function blankWords(r: RecordView): string {
+  const sets = r.conditions.filter((c) => c.background.length > 0).map((c) => [...c.background].sort().join("\n"));
+  const most = Math.max(1, ...r.conditions.map((c) => c.background.length));
+  const replicate = most > 1 ? ` (replicate blanks averaged slice by slice)` : "";
+  if (sets.length > 1 && new Set(sets).size === 1) {
+    return most > 1
+      ? `the mean of the same ${most} blank (no-fluorophore) stacks, averaged slice by slice, was subtracted from every condition`
+      : "the same blank (no-fluorophore) stack was subtracted from every condition";
+  }
+  const own = new Set(sets).size > 1 ? "each condition's own" : "the condition's";
+  return `${own} blank (no-fluorophore) ${most > 1 ? "stacks were" : "stack was"} subtracted${replicate}`;
+}
+
+/** "480" or "480–499.2": the span of some depths, one number when they agree. */
+const span = (values: readonly number[]) => {
+  const [lo, hi] = [Math.min(...values), Math.max(...values)];
+  return lo === hi ? fmtNumber(lo, 1) : `${fmtNumber(lo, 1)}–${fmtNumber(hi, 1)}`;
+};
+
 /** Stacks deeper than their blank: past its last slice, that slice's level was subtracted (held), or "". */
 function shortBlankSentence(short: readonly ShortBlank[]): string {
   if (short.length === 0) return "";
-  const reach = Math.min(...short.map((b) => b.blankDepth));
-  const deepest = Math.max(...short.map((b) => b.stackDepth));
   const which = short.length === 1 ? `For one stack (${short[0]!.stack})` : `For ${short.length} stacks`;
-  return `${which}, the blank did not reach the stack's full depth (blank to ${fmtNumber(reach, 1)} µm, stacks to ${fmtNumber(deepest, 1)} µm); below the blank's last slice, that slice's level was subtracted.`;
+  const depths = `${short.length === 1 ? "blank" : "blanks"} to ${span(short.map((b) => b.blankDepth))} µm, ${short.length === 1 ? "stack" : "stacks"} to ${span(short.map((b) => b.stackDepth))} µm`;
+  return `${which}, the blank did not reach the stack's full depth (${depths}); below the blank's last slice, that slice's level was subtracted.`;
+}
+
+/** How right-censored λ was treated, with how many stacks it applied to when the per-stack table was read. */
+function censoredSentence(censored: number | null): string {
+  const rule =
+    "A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): such stacks have no λ value and are left out of the λ means and tests, which therefore rest on the measured stacks alone; the AUC, which is not censored, compares them.";
+  if (censored === null) return rule;
+  if (censored === 0) return "No stack's λ lay beyond the depths sampled (none was right-censored).";
+  return `${rule} ${countWord(censored)} ${censored === 1 ? "stack's λ was" : "stacks' λ were"} right-censored.`;
+}
+
+/** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
+export function leftOutSentence(paths: readonly string[] | undefined): string {
+  const n = paths?.length ?? 0;
+  if (!paths || n === 0) return "";
+  return `${countWord(n)} ${n === 1 ? "stack" : "stacks"}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran.`;
 }
 
 const pixels = ([y, x]: readonly [number, number]) => `${y} × ${x} pixels`;
@@ -234,9 +272,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
   // the surface is always said: the first slice is the depth analysis's default
   const surface = m.surface === "detect" ? ", with depth measured below the sample surface detected locally across the field" : ", taking the first slice as the sample surface";
-  // several conditions with blanks of their own: each subtracted its own, never one blank for all
-  const own = new Set(r.conditions.flatMap((c) => c.background)).size > 1 ? "each condition's own" : "the condition's";
-  const blank = r.blanked ? `, and ${own} blank (no-fluorophore) stack was subtracted as background${blankExcept(r)}` : ", without blank subtraction";
+  const blank = r.blanked ? `, and ${blankWords(r)} as background${blankExcept(r)}` : ", without blank subtraction";
   const reducer = str(m.reducer);
   const nSurf = asFinite(m.n_surface);
   const r2 = asFinite(m.fit_r2_threshold);
@@ -247,7 +283,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}.`,
     r.blanked ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
-    "A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): those stacks have no λ value and are left out of the λ means and tests, which therefore rest on the measured stacks alone; the AUC, which is not censored, compares them.",
+    censoredSentence(r.censored ?? null),
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
@@ -280,17 +316,43 @@ const channelWord = (r: RecordView, i: number) => {
   return name && !PLACEHOLDER.test(name) ? name : String(i + 1);
 };
 
-/** How the live and dead channels were chosen, for the Methods' first sentence: as set, by a dye name in the channel
-    names, or by position where no name showed a dye (`flagged` of the run's `total` stacks; run_config's channel_flags). */
+/** How the live and dead channels were chosen, for the Methods' first sentence: as set, by their channel names (a dye, a
+    laser line or a colour), or by position where no name showed the dye, each role on its own (run_config's channel_flags;
+    a preview's flag, which records no conditions, covers its one stack). */
 function liveDeadChoice(r: RecordView, live: number | null, dead: number | null): string {
   if (live !== null && dead !== null) return `live channel ${channelWord(r, live)}, dead channel ${channelWord(r, dead)}`;
   const set = live !== null ? `live channel ${channelWord(r, live)}, ` : dead !== null ? `dead channel ${channelWord(r, dead)}, ` : "";
-  const what = live !== null ? "dead channel" : dead !== null ? "live channel" : "live and dead channels";
-  const flagged = r.channelFlags.length;
-  const total = r.conditions.reduce((a, c) => a + c.primary + c.aux, 0);
-  if (!flagged) return `${set}${what} identified by ${live !== null || dead !== null ? "its dye name" : "their dye names"}`;
-  if (flagged >= total) return `${set}${what} taken by position, as no channel name showed a live or dead dye`;
-  return `${set}${what} identified by ${live !== null || dead !== null ? "its dye name" : "their dye names"} except in the stacks named below, taken by position`;
+  const open = (["live", "dead"] as const).filter((role) => (role === "live" ? live : dead) === null);
+  // the stacks each open role was taken by position in: a note that names no role covers both
+  const flaggedFor = (role: string) => r.channelFlags.filter((f) => !f.roles.length || f.roles.includes(role));
+  // a preview of one stack records no conditions: its flag is the whole run
+  const total = Math.max(1, r.conditions.reduce((a, c) => a + c.primary + c.aux, 0));
+  const state = (role: string) => (flaggedFor(role).length === 0 ? "name" : flaggedFor(role).length >= total ? "position" : "some");
+  const phrase = (roles: readonly ("live" | "dead")[]) => {
+    const what = roles.length === 2 ? "live and dead channels" : `${roles[0]} channel`;
+    const its = roles.length === 2 ? "their channel names" : "its channel name";
+    const s = state(roles[0]!);
+    if (s === "name") return `${what} identified by ${its}`;
+    if (s === "some") return `${what} identified by ${its} except in the stacks named below, taken by position`;
+    return `${what} taken by position${takenWord(r, roles)}, as no channel name showed a ${roles.join(" or ")} dye`;
+  };
+  const same = open.length === 2 && state("live") === state("dead");
+  return `${set}${same ? phrase(open) : open.map((role) => phrase([role])).join(", ")}`;
+}
+
+/** The channel each role was taken from by position, when every flag records the same one: " (channel 1, named “C1”)"; "" when not known. */
+function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
+  const at = (role: "live" | "dead") => {
+    const seen = new Set(r.channelFlags.map((f) => f.taken?.[role]));
+    const [only] = seen;
+    return seen.size === 1 && typeof only === "number" ? only : null;
+  };
+  const named = (i: number) => {
+    const name = (r.channelNames[i] ?? "").trim();
+    return `channel ${i + 1}${name ? `, named “${name}”` : ""}`;
+  };
+  const known = roles.flatMap((role) => (at(role) === null ? [] : [`${roles.length === 2 ? `${role}: ` : ""}${named(at(role)!)}`]));
+  return known.length === roles.length ? ` (${known.join("; ")})` : "";
 }
 
 /** Live/Dead stacks whose channels no dye name identified, so were taken by position, and whether they entered the statistics; or "". */
@@ -321,7 +383,8 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const attenuation = str(m.attenuation_correction);
   return [
     `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${liveDeadChoice(r, live, dead)}).`,
-    live !== null && dead !== null ? "" : byPositionSentence(r.channelFlags),
+    // a preview (no conditions) says it in the sentence above: it has no stacks to name
+    (live !== null && dead !== null) || r.conditions.length === 0 ? "" : byPositionSentence(r.channelFlags),
     attenuation
       ? `Before any measurement, every z slice of both channels was scaled so that its mean intensity matched a reference slice (${inProse(choiceWord(analysis, "attenuation_correction", attenuation))}), to correct for signal lost with depth.`
       : "",
@@ -342,24 +405,57 @@ function segmentationSentence(m: Obj, analysis: Analysis | undefined, is3d: bool
   const scale = asFinite(m.threshold_scale);
   const opening = str(m.opening);
   const minSize = asFinite(m.min_size);
+  const pool = asFinite(m.downsample_xy);
   const steps = [
-    sigma !== null ? ` (Gaussian σ = ${sigma} px${is3d ? " in-plane" : ""})` : "",
-    bg ? `, background-subtracted (radius ${bg} px)` : "",
-    ` and segmented${thr ? ` with ${choiceWord(analysis, "threshold", thr)} thresholding` : ""}${scale !== null ? ` scaled by ${scale}` : ""}`,
+    // σ 0 is no smoothing: never "smoothed (Gaussian σ = 0 px)"
+    sigma ? ` smoothed (Gaussian σ = ${pyG(sigma)} px${is3d ? " in-plane" : ""})` : "",
+    bg ? `${sigma ? "," : ""} background-subtracted (rolling radius ${bg} px)` : "",
+    `${sigma || bg ? " and" : ""} segmented${thr ? ` with ${choiceWord(analysis, "threshold", thr)} thresholding` : ""}${scale !== null && scale !== 1 ? ` scaled by ${pyG(scale)}` : ""}`,
     opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
     minSize !== null ? `; objects smaller than ${minSize} ${is3d ? "voxels" : "pixels"} were removed` : "",
   ];
-  return `${is3d ? "Stacks" : "Images"} were smoothed${steps.join("")}.`;
+  const pooled = pool !== null && pool > 1 ? `Every ${pool} × ${pool} pixels were first averaged into one, in-plane. ` : "";
+  return `${pooled}${is3d ? "Stacks" : "Images"} were${steps.join("")}.`;
 }
 
-/** The object count of a folder run (Count objects; a split distance implies it), or "". */
+/** The measures that count objects although Count objects is off (each says "Counts objects" in its help). */
+const COUNTING = (m: Obj) =>
+  m.object_spacing === true || m.point_pattern === true || m.object_homogeneity === true || (str(m.radial_centre) ?? "off") !== "off" || m.associate_channel != null;
+
+/** The object count of a folder run (Count objects, or a measure that counts them; a split distance implies it), or "". */
 function objectSentence(m: Obj, is3d: boolean): string {
   const split = asFinite(m.split_min_distance_um) ?? 0;
-  if (m.count_objects !== true && split <= 0) return "";
+  if (m.count_objects !== true && split <= 0 && !COUNTING(m)) return "";
   const how = split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${pyG(split)} µm)` : "";
+  const edge = m.exclude_border_objects === true ? "; objects touching the image edge were left out" : "";
   const per = is3d ? "mm³ and their median equivalent-sphere diameter" : "mm² and their median equivalent-circle diameter";
-  return `Objects were counted as connected regions of the segmented signal${how}, and reported as their number, density per ${per}.`;
+  return `Objects were counted as connected regions of the segmented signal${how}${edge}, and reported as their number, density per ${per}.`;
 }
+
+/** The optional measures a folder run switched on, in one sentence, or "". */
+function extrasSentence(r: RecordView, m: Obj, is3d: boolean): string {
+  const assoc = asFinite(m.associate_channel);
+  const radial = str(m.radial_centre);
+  const parts = [
+    m.object_spacing === true ? "the distance from each object to its nearest neighbour and the Clark–Evans ratio R (clustered, random or evenly spread)" : "",
+    m.point_pattern === true ? "point-pattern statistics of the object centres (whether they lie clustered, random or regular)" : "",
+    m.object_homogeneity === true ? "how evenly the object centres spread over the field (Gini coefficient and coefficient of variation of their counts per tile)" : "",
+    radial && radial !== "off" ? "the objects' positions around the centre of the field (towards the middle or the edge, and around it)" : "",
+    assoc !== null ? `the distance from each object to the signal in the ${channelPhrase(assoc, r.channelNames[assoc]).slice(2, -1)}` : "",
+    m.texture === true ? "the signal's texture (its alignment in one direction and the typical gap between strands)" : "",
+    m.intensity_morphometry === true ? "the spread of the signal without a threshold (how evenly it covers the field and how deep it reaches)" : "",
+    m.densities === true ? `network length, junctions and branches per ${is3d ? "mm³" : "mm²"}` : "",
+  ].filter(Boolean);
+  return parts.length ? `Also measured: ${list(parts)}.` : "";
+}
+
+/** How coverage uniformity was measured: the tile grid and how each tile's coverage was summarised, or "". */
+function tilesPhrase(m: Obj): string {
+  const grid = /^\s*(\d+)\s*,\s*(\d+)\s*$/.exec(str(m.tile_grid) ?? "");
+  const reducer = str(m.tile_reducer);
+  return grid ? ` (over a ${grid[1]} × ${grid[2]} grid of tiles${reducer ? `, each tile's ${reducer} coverage` : ""})` : "";
+}
+
 
 /** quant3d and quant2d: one folder of images, conditions from the folders. */
 function quantSentences(is3d: boolean): SentenceFn {
@@ -371,17 +467,26 @@ function quantSentences(is3d: boolean): SentenceFn {
     const skeleton = is3d && m.no_skeleton !== true;
     const branch = asFinite(m.min_branch_length);
     const prune = skeleton && m.prune === true && branch !== null ? ` (spurs shorter than ${pyG(branch)} µm pruned)` : "";
-    const by = m.condition_from === "parent" ? "their parent folder" : (str(m.condition_from) ?? "folder");
+    // a run on the experiment's conditions (--conditions) records them as groups; a folder run derives them from each path
+    const sheet = r.conditions.length > 0;
+    const BY: Record<string, string> = { parent: "the folder each file is in", grandparent: "the folder above each file's folder", filename: "each file's name" };
+    const by = sheet ? "as the experiment assigned them" : `by ${BY[str(m.condition_from) ?? "parent"] ?? str(m.condition_from)}`;
+    // a folder run's record does not list its conditions (a linked folder's files are recorded at their targets): its
+    // per-sample table counts them, when the caller read it
+    const conditions = sheet ? r.conditions : (r.counted ?? []).map(([name, n]) => ({ name, primary: n, aux: 0, background: [] }));
+    const ch = asFinite(typeof m.channel === "string" && /^\d+$/.test(m.channel) ? Number(m.channel) : m.channel);
     return [
-      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${unit}` : ""}${channelPhrase(asFinite(m.channel), null)}, grouped into conditions by ${by}.`,
+      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${unit}` : ""}${channelPhrase(ch, ch === null ? null : r.channelNames[ch])}, grouped into conditions ${by}.`,
       skippedSentence(skipped),
       blanksLeftOutSentence(r.blanksLeftOut),
       labelsLeftOutSentence(r.labelsLeftOut),
       segmentationSentence(m, analysis, is3d),
       is3d
-        ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity were measured per stack.`
-        : "Area fraction, cluster size and coverage uniformity were measured per image.",
+        ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity${tilesPhrase(m)} were measured per stack.`
+        : `Area fraction, cluster size and coverage uniformity${tilesPhrase(m)} were measured per image.`,
       objectSentence(m, is3d),
+      extrasSentence(r, m, is3d),
+      conditionsSentence(conditions),
       "Values are reported per file and summarised per condition.",
       quantTestSentence(analysis, tested),
     ];

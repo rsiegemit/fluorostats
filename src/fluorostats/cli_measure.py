@@ -121,9 +121,11 @@ def reading_options(f):
 
 
 def quantify_files(
-    files, condition_from, label, measure, workers: int = 1
+    files, condition_from, label, measure, workers: int = 1, paths_from: Path | None = None
 ) -> tuple[list[dict], list[dict]]:
-    """Run ``measure(path) -> dict`` over files, tagging condition + replicate.
+    """Run ``measure(path) -> dict`` over files, tagging condition + replicate, and with
+    ``paths_from`` each file's path under it (``path``, as written; absolute when the file
+    lies elsewhere), so files of one name in different folders stay told apart.
 
     Returns ``(rows, failures)``, in file order. A file that cannot be loaded or
     measured does not stop the batch: it becomes a failure ``{"file", "condition",
@@ -156,7 +158,12 @@ def quantify_files(
             continue
         replicate = rep_counter.next(condition)
         name = cli_paths.sample_name(fpath)
-        rows.append({"file": name, "condition": condition, "replicate": replicate, **metrics})
+        row = {"file": name, "condition": condition, "replicate": replicate, **metrics}
+        if paths_from is not None:
+            where = Path(fpath)
+            under = where.is_relative_to(paths_from)
+            row[report.SOURCE_PATH] = str(where.relative_to(paths_from) if under else where)
+        rows.append(row)
     return rows, failures
 
 

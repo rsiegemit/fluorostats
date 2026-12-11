@@ -45,3 +45,47 @@ export function liveDeadProblems(draft: Draft, channels: ReadonlyMap<string, num
     }),
   );
 }
+
+// The run's own rules for a channel's role by name (`viability.LIVE_DYES` / `DEAD_DYES` / `NOT_LIVE_DEAD`; keep in step):
+// a stain or laser line named for the role, and the channels it never takes by position.
+const LIVE_NAME = /calcein|fitc|fluorescein|alexa.*488|af\s*488|cf\s*488|(?<!\d)488(?!\d)|\blive\b|\bgreen\b/i;
+const DEAD_NAME = /propidium|\bpi\b|ethd|ethidium|sytox|7-?aad|draq\s*7|to-?pro|tritc|(?<!\d)(?:561|594|640)(?!\d)|\bdead\b|\bred\b/i;
+const NOT_LIVE_DEAD = /dapi|hoechst|draq\s*5|nucblue|bright[\s_-]?field|\bbf\b|\bdic\b|\bphase\b|\btl\b|transmitted|\btrans\b/i;
+const IMAGED_AS = /(?<!\d)(?:488|561|594|640)(?!\d)|\bgreen\b|\bred\b/gi;
+
+/** Whether `name` names `role`'s dye, a dye's own name outranking a laser line or colour ("SYTOX Green" is dead). */
+function namesRole(name: string, role: RegExp, other: RegExp): boolean {
+  if (!role.test(name)) return false;
+  const dye = name.replace(IMAGED_AS, " ");
+  return role.test(dye) || !other.test(dye);
+}
+
+/** The channel the run would take by position for a role no channel name shows, as `viability.live_dead_channels` guesses it. */
+function guessed(names: readonly string[], preferred: number, taken: number | null): number {
+  const order = [...names.keys()].sort((a, b) => Number(a !== preferred) - Number(b !== preferred));
+  const free = order.filter((i) => i !== taken);
+  return (free.filter((i) => !NOT_LIVE_DEAD.test(names[i]!))[0] ?? free[0] ?? preferred);
+}
+
+/**
+ * When no setting chooses the channels and every stack read would have a nuclear stain or transmitted light taken by
+ * position as its live or dead channel (Hoechst and mCherry: no dead dye named, so Hoechst would count as dead), the
+ * sentence that holds the run until the channels are chosen; null otherwise. Such a channel marks every cell (or none),
+ * so its count is no viability. `stacks`: each stack's channel names.
+ */
+export function stainProblem(settings: LiveDeadSettings, stacks: readonly (readonly string[])[]): string | null {
+  if (index(settings.live_channel) !== null && index(settings.dead_channel) !== null) return null;
+  const wrong = stacks.map((names) => {
+    if (names.length < 2) return null;
+    const byName = (role: RegExp, other: RegExp) => names.findIndex((n) => namesRole(n, role, other));
+    const liveNamed = byName(LIVE_NAME, DEAD_NAME);
+    const deadNamed = byName(DEAD_NAME, LIVE_NAME);
+    const live = index(settings.live_channel) ?? (liveNamed >= 0 ? liveNamed : guessed(names, 0, deadNamed >= 0 ? deadNamed : null));
+    const dead = index(settings.dead_channel) ?? (deadNamed >= 0 ? deadNamed : guessed(names, 1, live));
+    const role = NOT_LIVE_DEAD.test(names[dead] ?? "") ? "dead" : NOT_LIVE_DEAD.test(names[live] ?? "") ? "live" : null;
+    return role ? { role, name: names[role === "dead" ? dead : live]! } : null;
+  });
+  const first = wrong[0];
+  if (!first || wrong.some((w) => !w)) return null;
+  return `No channel name shows a ${first.role} dye, and by position the run would count ${first.name} as ${first.role}, which is a nuclear stain or transmitted light, not a live or dead dye. Choose the live and dead channels in the settings.`;
+}
