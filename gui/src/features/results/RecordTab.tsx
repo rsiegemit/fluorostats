@@ -18,6 +18,8 @@ import { readRecord, withoutLeftOut, type RecordView, type SkippedFile } from "@
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
+import { trends } from "./methodsModel";
+import type { Refused } from "@/lib/methodsCommands";
 import { RepeatButton } from "./sweep/RepeatButton";
 import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
@@ -43,6 +45,16 @@ function useRecordedOmnibus(run: Run): Omnibus | null {
   const [test, p] = [table.columns.indexOf("test"), table.columns.indexOf("p")];
   return omnibusOf(table.rows.map((r) => ({ test: test < 0 ? "" : String(r[test] ?? ""), p: p < 0 ? null : asFinite(r[p]) })));
 }
+
+/** The measures a stats run's trend did not test, with why (its trend.csv), for its Methods; none for any other run. */
+function useRefused(run: Run): Refused[] {
+  const file = run.tool === "stats" ? run.files.find((f) => basename(f.name) === TREND_FILE) : undefined;
+  const table = useTable(file?.path ?? null).data;
+  return table ? trends(table).filter((tr) => tr.rhoP === null && tr.jtP === null).map((tr) => ({ metric: tr.metric, reason: tr.reason })) : [];
+}
+
+/** A stats run's trend tests (`table_stats`). */
+const TREND_FILE = "trend.csv";
 
 /** The files the run found and could not measure (its failures.csv), by name. */
 function useSkipped(run: Run): SkippedFile[] {
@@ -83,7 +95,7 @@ export function RecordTab({ run }: { run: Run }) {
   // files the user left out (one that could not be read) are said as left out (`stackNotes`), never as blanks
   const config = withoutLeftOut(run.config, job?.left_out);
   const record = readRecord(config, labelled);
-  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], omnibus: useRecordedOmnibus(run), ...usePerSampleFacts(run) });
+  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], omnibus: useRecordedOmnibus(run), refused: useRefused(run), ...usePerSampleFacts(run) });
   const notes = job ? stackNotes(job) : [];
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
   const dataNotes = recordNoteLines(config);

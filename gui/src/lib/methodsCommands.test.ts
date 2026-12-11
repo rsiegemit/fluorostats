@@ -38,6 +38,17 @@ describe("a command's Methods in words", () => {
     expect(methodsParagraph(stats)).not.toMatch(kw);
   });
 
+  it("names each measure a trend run did not test, and why, from its results (r10 leftovers)", () => {
+    const trend = { ...stats, analyses: ["trend"], order: ["A", "B", "C"], groups: ["A", "B", "C"] };
+    const refused = [{ metric: "lambda_um", reason: "the values of B and C lie beyond the depths sampled" }];
+    expect(methodsParagraph(trend, undefined, null, [], { refused })).toContain("Penetration constant λ was not tested: the values of B and C lie beyond the depths sampled.");
+    const two = [...refused, { metric: "auc_normalized_0_100um", reason: "" }];
+    expect(methodsParagraph(trend, undefined, null, [], { refused: two })).toContain(
+      "Not tested: penetration constant λ (the values of B and C lie beyond the depths sampled) and normalised AUC, 0–100 µm.",
+    );
+    expect(methodsParagraph(trend)).not.toContain("not tested");
+  });
+
   it("says a yes/no filter as yes or no, and a filter on another column of one measure as such", () => {
     const text = methodsParagraph({ ...stats, where: ["flagged=0"], measure_where: ["auc_normalized_0_100um:window_fully_imaged_0_100um=1"] });
     expect(text).toContain("is “no”");

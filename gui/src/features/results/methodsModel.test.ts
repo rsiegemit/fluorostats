@@ -48,7 +48,7 @@ describe("agreement", () => {
   it("answers in words: a bias is clear only when its interval leaves out 0", () => {
     const [all] = agreementRows(AGREEMENT);
     expect(agreementVerdict(all, "Auto count", "Manual count")).toBe(
-      "No clear bias between auto count and manual count (bias −0.250, 95% CI −0.500 to 0.00400). For about 95% of samples, the two values differ by −1.58 to 1.08 (limits of agreement, n = 30).",
+      "No clear bias between Auto count and Manual count (bias −0.250, 95% CI −0.500 to 0.00400). For about 95% of samples, the two values differ by −1.58 to 1.08 (limits of agreement, n = 30).",
     );
     const shifted = { ...all!, bias: { value: -0.25, low: -0.5, high: -0.01 } };
     expect(agreementVerdict(shifted, "Auto count", "Manual count")).toMatch(/^Auto count reads lower than Manual count on average \(bias −0\.250, 95% CI −0\.500 to −0\.0100\)\./);
@@ -238,7 +238,7 @@ describe("trend", () => {
     ]);
     const [auc, flat] = trends(t);
     expect(auc).toMatchObject({ metric: "auc", order: "4h < 12h", n: 20, rho: 0.91, rhoP: 0.0001, rhoQ: 0.0002, j: 120, z: 3.2, jtP: 0.0012, jtQ: 0.0024 });
-    expect(trendText(auc!)).toBe("Spearman ρ 0.910, p 1×10⁻⁴; Jonckheere-Terpstra J 120 (z 3.20), p 0.0012; n = 20");
+    expect(trendText(auc!)).toBe("Spearman ρ +0.91, p 1×10⁻⁴; Jonckheere–Terpstra J 120 (z 3.20), p 0.0012; n = 20");
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
   });
