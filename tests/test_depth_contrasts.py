@@ -163,7 +163,7 @@ def test_a_group_of_one_is_reported_untested_with_the_reason():
     rows = [_row("a", 0, 1.0, 5.0), _row("b", 0, 2.0, 6.0), _row("b", 1, 3.0, 7.0)]
     tests = depth_contrasts.contrasts(rows, WINDOWS)
     assert all(np.isnan(c["p"]) and np.isnan(c["q"]) and c["reason"] == "n<2" for c in tests)
-    assert tests[0]["correction"] == "Benjamini-Hochberg FDR across 0 windows"
+    assert tests[0]["correction"] == "none (no test had a p-value)"
 
 
 def test_a_group_with_no_accepted_lambda_keeps_its_pairs_as_untested_rows():
@@ -176,7 +176,7 @@ def test_a_group_with_no_accepted_lambda_keeps_its_pairs_as_untested_rows():
         ("a", "c", "n<2"),
         ("b", "c", "n<2"),
     ]
-    assert lam[0]["correction"] == "Benjamini-Hochberg FDR across 1 group pairs"
+    assert lam[0]["correction"] == "none (single test; q = p)"
     assert lam[0]["q"] == lam[0]["p"]
 
 
@@ -210,7 +210,7 @@ def test_metric_contrasts_drop_nan_and_skip_a_metric_with_an_empty_group():
     assert depth_contrasts.by_group(rows, ["a", "b"], "m") == {"a": [1.0, 2.0], "b": [3.0, 4.0]}
     (c,) = depth_contrasts.metric_contrasts(rows, ["a", "b"], ["m", "e"])
     assert (c["metric"], c["window"], c["n_a"], c["n_b"]) == ("m", "", 2, 2)
-    assert c["correction"] == "Benjamini-Hochberg FDR across 1 metrics"
+    assert c["correction"] == "none (single test; q = p)"
     assert depth_contrasts.metric_contrasts(rows, ["a"], ["m"]) == []
 
 
