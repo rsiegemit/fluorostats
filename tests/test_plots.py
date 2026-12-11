@@ -614,7 +614,7 @@ def test_bars_draw_no_error_bar_below_three_values_and_none_below_the_floor(tmp_
     assert x0 == x1 == 1 and lo == pytest.approx(0.0) and hi == pytest.approx(4.0)
 
 
-def test_past_the_colours_conditions_share_the_first_and_draw_no_hatches(tmp_path, kept_figure):
+def test_past_the_colours_conditions_never_share_one_and_draw_no_hatches(tmp_path, kept_figure):
     from matplotlib.colors import to_hex
 
     from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES
@@ -623,7 +623,7 @@ def test_past_the_colours_conditions_share_the_first_and_draw_no_hatches(tmp_pat
     fig = boxplot_by_condition(df, "volume_fraction", control="Cond 1")
     boxes = fig.axes[0].patches
     assert to_hex(boxes[0].get_facecolor()) == FIGURE_SERIES[CONTROL_SLOT]
-    assert {to_hex(b.get_facecolor()) for b in boxes[1:]} == {FIGURE_SERIES[0]}
+    assert len({to_hex(b.get_facecolor()) for b in boxes[1:]}) == 13
     assert {b.get_hatch() for b in boxes} == {None}
     plt.close(fig)
 

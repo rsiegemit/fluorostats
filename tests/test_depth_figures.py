@@ -424,12 +424,12 @@ def test_a_plot_without_labels_draws_no_legend(tmp_path, last_axes):
     assert last_axes().figure.get_figwidth() == pytest.approx(4.6)
 
 
-def test_groups_past_the_palette_share_the_first_colour_and_no_marks(tmp_path, last_axes):
+def test_groups_past_the_palette_never_share_a_colour_and_draw_no_marks(tmp_path, last_axes):
     windows = [parse_window([0, 10]), parse_window("full")]
     names = [f"G{i}" for i in range(22)]
     rows = [_auc_row(n, 0, windows, 0.5) for n in names]
     colors = group_colours([{"name": n} for n in names])
-    assert set(colors.values()) == {FIGURE_SERIES[0]}
+    assert len(set(colors.values())) == 22 and colors["G0"] == FIGURE_SERIES[0]
     plot_retention_multiwindow(rows, colors, windows, tmp_path / "ret", title="t")
     assert not last_axes().patches  # no hatched bars
     z = np.linspace(0, 10, 8)
