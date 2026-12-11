@@ -17,8 +17,7 @@
   --press: #34302b; /* pressed control, slider and switch track, key caps */
   --tooltip: #22201d; /* tooltips and floating bars */
   --scrim: rgb(8 7 6 / 0.58); /* behind a sheet */
-  --scrim-drawer: rgb(8 7 6 / 0.8); /* beside the library drawer: the page behind it dims whole, no half line reads through */
-  --scrim-blur: blur(6px); /* and blurs, so cut words do not read */
+  --scrim-drawer: rgb(8 7 6 / 0.8); /* beside the library drawer: the page behind it dims whole (a sheet dims, never blurs), so no half line reads through */
   --knob: #f3efe7; /* a slider's knob */
   --knob-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
   --on-image: #ffffff; /* scale bars and labels drawn over the image */
@@ -73,22 +72,23 @@
   --err: #e58a7a;
 
   /* Conditions: the control is always neutral grey; the rest after Okabe–Ito, lifted for dark:
-     sky blue, bluish green, violet, vermillion, reddish purple, yellow. On screen the third is a
-     violet, not Okabe–Ito's orange, which sat too close to the vermillion and the yellow
-     (ΔE 29 and 31); every pair is now ΔE ≥ 39 apart, and every pair, the grey included, stays
-     apart under deuteranopia and protanopia (CIELAB ΔE ≥ 15 simulated, Machado 2009). Each
-     is ≥ 4.5:1 on --paper. The grey is light because a mid grey and the bluish green look
-     alike to deuteranopes. The reddish purple never meets --found: conditions are charted
-     where no analysis outline is. Exported figures use the same hue in each slot (--fig-c-*). */
+     sky blue, bluish green, reddish purple, vermillion, yellow, then a lime in place of Okabe–Ito's
+     orange (it sat too close to the vermillion and the yellow, ΔE 29 and 31). No violet or indigo:
+     that is every web framework's default accent, and a third condition is on almost every board.
+     The first six, the grey included, are CIELAB ΔE ≥ 26 apart as seen and ≥ 15 under simulated
+     deuteranopia and protanopia (Machado 2009). Each is ≥ 4.5:1 on --paper. The grey is light
+     because a mid grey and the bluish green look alike to deuteranopes. The reddish purple never
+     meets --found: conditions are charted where no analysis outline is. Exported figures use the
+     same hue in each slot (--fig-c-*). */
   --c-ctrl: #c9c4bb;
   --c-1: #62b6e8;
   --c-2: #2fb58a;
-  --c-3: #7872fa;
+  --c-3: #d58cb8;
   --c-4: #e3743c;
-  --c-5: #d58cb8;
-  --c-6: #e8dc5a;
+  --c-5: #e8dc5a;
+  --c-6: #b9e280;
   /* Conditions 7 to 12, past the six above, each a hue family of its own: coral, amber, green,
-     aqua, blue, orchid, set in the gaps between the first six (CIELAB hue ≥ 18° from every other
+     aqua, blue, rose, set in the gaps between the first six (CIELAB hue ≥ 18° from every other
      slot, so no two read as one family). Each is ≥ 4.5:1 on --paper and CIELAB ΔE ≥ 10 from every
      other slot, the grey included, as seen and under simulated deuteranopia, protanopia and
      tritanopia (Machado 2009). Past 12 the colours repeat and the marks change shape (lib/color.ts). */
@@ -97,14 +97,14 @@
   --c-9: #61b569;
   --c-10: #3ad8d8;
   --c-11: #4d97fd;
-  --c-12: #b072ca;
+  --c-12: #f63075;
 
   /* Exported figures: light paper. Dots, then text labels per condition. Each slot keeps its screen
      hue, so a condition is the same colour on the board and in print: Okabe–Ito where it matches,
-     a print violet in the third slot, a deeper sky blue so it stays apart from the bluish green
-     under tritanopia, and a mustard yellow and deeper orange so every slot is ≥ 3:1 on white.
-     Every pair, the grey included, is CIELAB ΔE ≥ 12 apart under simulated deuteranopia,
-     protanopia and tritanopia (Machado 2009). */
+     a deeper sky blue so it stays apart from the bluish green under tritanopia, a mustard yellow,
+     a sage lime, a wine rose and a deeper orange so every slot is ≥ 3:1 on white. Every pair, the
+     grey included, is CIELAB ΔE ≥ 12 apart under simulated deuteranopia, protanopia and tritanopia
+     (Machado 2009). */
   --fig-paper: #ffffff;
   --fig-ink: #111111;
   --fig-grid: #e3e1dc;
@@ -115,10 +115,10 @@
   --fig-c-ctrl: #5e5a54;
   --fig-c-1: #3584c9;
   --fig-c-2: #009e73;
-  --fig-c-3: #5a52d5;
+  --fig-c-3: #cc79a7;
   --fig-c-4: #bc4f00;
-  --fig-c-5: #cc79a7;
-  --fig-c-6: #9c9900;
+  --fig-c-5: #9c9900;
+  --fig-c-6: #809c5e;
   /* conditions 7 to 12 in print: the screen slot's hue, ≥ 3:1 on white, ΔE ≥ 10 from every other
      slot as seen and under the three simulated deficiencies */
   --fig-c-7: #f54c43;
@@ -126,7 +126,7 @@
   --fig-c-9: #075e1e;
   --fig-c-10: #03747b;
   --fig-c-11: #1b4995;
-  --fig-c-12: #925ba1;
+  --fig-c-12: #790531;
 
   /* Channel look-up colours: what each channel of a stack is painted in, on the image ground */
   --lut-green: #3fdc6a;
@@ -223,12 +223,16 @@
   --panel-head-h: 40px; /* a docked panel's title bar */
   --tab-h: 32px; /* a tab strip: its items at the call-to-action height */
   --tile: 96px; /* a stack's thumbnail tile */
+  --tile-short: 72px; /* a dense tile: Experiment's stacks, a Home folder's preview */
+  --tile-compact: 56px; /* Experiment's stacks in a short window (below 900 px tall), the caption on the tile */
+  --home-max-w: 1200px; /* Home's content at its widest: three columns of folders */
   --popover-w: 320px; /* the widest a popover, a tooltip or the library sheet gets */
   --hit-min: 24px; /* the smallest pointer target (WCAG 2.5.8) */
   --card-w: 320px; /* the narrowest a card in a grid of cards gets */
   --contact-w: 232px; /* the narrowest a print on a contact sheet gets (a QC strip: half as much again) */
   --menu-w: 280px; /* a menu or picker list hanging from a button */
   --key-w: 88px; /* the key column of a key / value table */
+  --label-col-min: 96px; /* an inspector row's label column at its narrowest (it takes 40 % of the row) */
   --log-max-h: 320px; /* a run's log, open, before it scrolls */
   --slide-in: 40px; /* how far a sheet travels as it slides in */
   --sticky-foot-h: calc(var(--control-lg) + 2 * var(--space-3) + 1px); /* a dock's sticky action footer: scroll-padding under it */
@@ -236,6 +240,8 @@
   --phone-stage-min: 440px; /* the same at 300 % and 400 % zoom, where the stage's tools wrap over the image */
   /* Breakpoints. A media query cannot read a variable, so these are written in the
      queries themselves; styles/literals.test.ts allows no other widths:
+       1440px  wide: Home's folders go to three columns
+       899px   short (a height): Experiment's rows go compact, seven conditions to a 1280 x 800 window
        1279px  laptop: the Results board and Experiment rows go to one column
        999px   narrow, also a 1280 px window at 200 % zoom: docks stack under the stage and scroll
        480px   phone-wide, a 1280 px window at 300 % and 400 % zoom (427 and 320 CSS px): the top bar's

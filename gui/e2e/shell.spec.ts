@@ -85,11 +85,11 @@ test.describe("shell", () => {
     }
   });
 
-  test("the top bar carries the FluoroStats mark and Explore's first screen the designed lock-up, both named", async ({ page }) => {
+  test("the top bar carries the FluoroStats mark, named, and Explore's first screen no second logo", async ({ page }) => {
     await expect(page.getByRole("banner").getByRole("img", { name: "FluoroStats" })).toBeVisible();
-    const lockup = page.locator(`img[alt="FluoroStats"]`);
-    await expect(lockup).toBeVisible();
-    expect(await lockup.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(page.getByRole("heading", { level: 1, name: "Datasets" })).toBeVisible();
+    // the mark names the app once: Home shows no lock-up of its own (Finder and Prism's welcome show none)
+    await expect(page.locator(`img[alt="FluoroStats"]`)).toHaveCount(0);
     const favicon = await page.evaluate(() => fetch("/favicon.svg").then((r) => r.text()));
     expect(favicon).toContain("<title>FluoroStats</title>");
   });

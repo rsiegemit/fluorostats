@@ -66,4 +66,4 @@ def test_an_xlsx_without_openpyxl_is_refused_with_what_to_do(env, monkeypatch):
     monkeypatch.setattr(builtins, "__import__", no_openpyxl)
     r = table(c, root / "sheet.xlsx")
     assert r.status_code == 422 and "save the sheet as .csv" in r.json()["detail"]
-    assert table(c, root / "notes.txt").status_code == 400
+    assert table(c, root / "notes.pdf").status_code == 400  # a .txt is read as a table

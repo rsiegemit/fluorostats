@@ -15,7 +15,12 @@ export interface Settings {
   depth: [number, number];
   surface: SurfaceStyle;
   surfaceOpacity: number;
+  /** Depth drawn this many times its true length; the axes keep true µm. */
+  zStretch: number;
 }
+
+/** How far the depth can be stretched: true proportions, or a deep stack over a small field drawn deeper. */
+export const Z_STRETCHES = [1, 2, 5, 10] as const;
 
 interface Props {
   open: boolean;
@@ -67,6 +72,17 @@ function RenderRows({ settings: st, onChange, slices, sliceUm, qualityNote }: Ro
         />
       </div>
       {qualityNote && <p className={s.note}>{qualityNote}</p>}
+      <div className={s.row}>
+        <span className={s.rowLabel}>Depth drawn</span>
+        <Segmented
+          size="sm"
+          label="Depth drawn"
+          value={String(st.zStretch)}
+          onChange={(v) => onChange({ zStretch: Number(v) })}
+          options={Z_STRETCHES.map((z) => ({ value: String(z), label: z === 1 ? "True" : `×${z}` }))}
+        />
+      </div>
+      {st.zStretch !== 1 && <p className={s.note}>{`Depth drawn ${st.zStretch} times its length; the axes give true µm.`}</p>}
       <div className={s.rowStack}>
         <span className={s.rowLabel}>Depth shown</span>
         <DepthRange value={st.depth} onChange={(depth) => onChange({ depth })} slices={slices} stepUm={sliceUm} />

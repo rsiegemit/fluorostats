@@ -375,6 +375,8 @@ export interface ManifestStack {
   label: string;
   path: string;
   role?: "primary" | "aux";
+  /** One time point of a time-lapse file, counted from 0. */
+  time_point?: number;
 }
 
 export interface ManifestGroup {

@@ -11,7 +11,6 @@ import s from "./ConditionRow.module.css";
 interface BlankLineProps {
   condition: Condition;
   dispatch: (a: Action) => void;
-  channel: number;
   /** A library stack is being dragged over the line. */
   over: boolean;
   /** Drop handlers: a library stack dropped here becomes the blank. */
@@ -20,14 +19,14 @@ interface BlankLineProps {
 }
 
 /** "Blank", its thumbnail and file name; the name opens a menu to choose or remove blanks. */
-export function BlankLine({ condition: c, dispatch, channel, over, drop, onChoose }: BlankLineProps) {
+export function BlankLine({ condition: c, dispatch, over, drop, onChoose }: BlankLineProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const label = c.blanks.length === 0 ? "None" : c.blanks.length === 1 ? basename(c.blanks[0]!) : `${c.blanks.length} blanks`;
   return (
     <div className={clsx(s.blankLine, over && s.blankOver)} {...drop}>
       <span className={s.blankLabel}>Blank</span>
-      {c.blanks.length > 0 && <Thumb path={c.blanks[0]!} channel={channel} size="row" />}
+      {c.blanks.length > 0 && <Thumb path={c.blanks[0]!} size="row" />}
       <button ref={trigger} type="button" className={s.blankPick} aria-haspopup="dialog" aria-expanded={open} aria-label={`Blank of ${c.name || "this condition"}: ${label}`} onClick={() => setOpen(!open)}>
         <span>{label}</span>
         <ChevronDown {...ICON} aria-hidden="true" />

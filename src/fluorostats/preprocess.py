@@ -6,11 +6,12 @@ import math
 import re
 import shutil
 import tempfile
-import warnings
 
 import numpy as np
 from skimage.filters import gaussian
 from skimage.morphology import disk, white_tophat
+
+from . import notes
 
 
 # `auto_crop`: a row or column whose intensity variance is below this fraction of
@@ -55,12 +56,14 @@ def green_channel_index(
     if n_channels == 1:
         return 0
     idx = 1 if n_channels in (2, 3, 4) else 0
-    warnings.warn(
-        f"no channel name identifies the green channel among {n_channels} channels "
-        f"{channel_names}; using channel {idx} by position. Pass an explicit channel "
-        "(e.g. --channel) if that is not the signal to measure.",
-        RuntimeWarning,
-        stacklevel=3,
+    name = f" ({channel_names[idx]})" if idx < len(channel_names) else ""
+    names = ", ".join(channel_names) or "no names"
+    notes.note(
+        f"no channel name shows which of the {n_channels} channels ({names}) to measure; "
+        f"measured channel {idx + 1}{name}, taken by position. Choose the channel to "
+        "measure if that is not the signal.",
+        "channel_position",
+        stacklevel=2,
     )
     return idx
 

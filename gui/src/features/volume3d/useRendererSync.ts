@@ -42,6 +42,9 @@ export function useRendererSync({ renderer, ready, channels, drawn, settings, sl
     if (ready) renderer.current?.setMeshStyle(settings.surface, settings.surfaceOpacity);
   }, [renderer, ready, settings.surface, settings.surfaceOpacity]);
   useEffect(() => {
+    if (ready) renderer.current?.setZStretch(settings.zStretch);
+  }, [renderer, ready, settings.zStretch]);
+  useEffect(() => {
     if (ready) renderer.current?.setMesh(showFound && meshData ? meshData : null);
   }, [renderer, ready, showFound, meshData]);
 }

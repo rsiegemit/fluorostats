@@ -1,3 +1,4 @@
+import { useState } from "react";
 import clsx from "clsx";
 import { Trash2 } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -15,10 +16,13 @@ export interface HeaderProps {
   dispatch: (a: Action) => void;
   problems: MappedProblem[];
   usesBlanks: boolean;
+  /** No condition has a blank, which the sheet says once: the row does not say it again. */
+  noBlankSaid?: boolean;
   usesExtras: boolean;
   /** The analysis draws each condition in its colour (the manifest group's `color`), so it can be chosen. */
   colorable: boolean;
-  channel: number;
+  /** The name as the header shows it while not edited: cut so it stays apart from the other conditions'. */
+  shownName: string;
   blankOver: boolean;
   blankDrop: object;
   onChooseBlank: () => void;
@@ -36,13 +40,17 @@ export function ConditionHeader(p: HeaderProps) {
   const { condition: c, dispatch } = p;
   const unreadable = p.problems.filter((x) => x.unreadable).flatMap((x) => x.stackIds);
   const readable = c.stacks.filter((st) => !unreadable.includes(st.id));
+  const [editing, setEditing] = useState(false);
   return (
     <div className={s.header}>
       <div className={s.nameLine}>
         <ColorDot condition={c} dispatch={dispatch} colorable={p.colorable} />
         <input
           className={clsx(s.name, !c.name.trim() && s.invalid)}
-          value={c.name}
+          value={editing ? c.name : p.shownName}
+          title={p.shownName === c.name ? undefined : c.name}
+          onFocus={() => setEditing(true)}
+          onBlur={() => setEditing(false)}
           placeholder="Name this condition"
           aria-label={c.name.trim() ? `Name of ${c.name}` : "Condition name"}
           aria-invalid={!c.name.trim() || undefined}
@@ -61,18 +69,18 @@ export function ConditionHeader(p: HeaderProps) {
       <p className={s.summary}>
         {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras }) : "No stack that can be read"}
       </p>
-      {p.usesBlanks && <BlankLine condition={c} dispatch={dispatch} channel={p.channel} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
+      {p.usesBlanks && <BlankLine condition={c} dispatch={dispatch} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
       <Problems {...p} />
     </div>
   );
 }
 
 /** Each problem as one sentence after a warning mark, with its one action. */
-function Problems({ condition: c, problems, usesBlanks, usesExtras, onChooseBlank, onLeaveOut }: HeaderProps) {
+function Problems({ condition: c, problems, usesBlanks, noBlankSaid, usesExtras, onChooseBlank, onLeaveOut }: HeaderProps) {
   const suggested = usesExtras ? c.stacks.filter((st) => st.suggestion) : [];
   return (
     <>
-      {usesBlanks && !c.blanks.length && (
+      {usesBlanks && !c.blanks.length && !noBlankSaid && (
         <Notice>
           No blank, so no background is subtracted.
           <NoticeActions>

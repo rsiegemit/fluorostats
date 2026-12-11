@@ -39,7 +39,7 @@ export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: 
           <li key={o.stackId}>{o.sentence}</li>
         ))}
       </ul>
-      <NoticeActions>{all ? [count, keepOut] : [keepOut, count]}</NoticeActions>
+      <NoticeActions alert>{all ? [count, keepOut] : [keepOut, count]}</NoticeActions>
     </Notice>
   );
 }
@@ -90,7 +90,7 @@ export function NoBlankQuestion({ conditions, onShow, onRun }: { conditions: rea
       <span id="run-noBlank">
         {`${names} ${one ? "has" : "have"} no blank, while the other conditions have one: ${one ? "its" : "their"} background would not be subtracted, so comparing ${one ? "it" : "them"} with the others mixes two treatments.`}
       </span>{" "}
-      <NoticeActions>
+      <NoticeActions alert>
         <Button size="sm" ref={first} onClick={() => onShow(conditions[0]!.id)}>
           {one ? `Choose a blank for ${conditions[0]!.name}` : `Show ${conditions[0]!.name}`}
         </Button>

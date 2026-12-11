@@ -29,9 +29,9 @@ test("a depth experiment with an all-zero blank is refused before it starts, nam
 
 test("an unreadable stack is named on its tile, in its condition and by Run, with why", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "edge", "quant"))}`);
-  // the 2D image beside it is named too: an analysis of depth cannot measure one slice (said before the run, not after)
+  // the 2D image beside it is named too: an analysis of depth cannot measure one slice (said before the run, not after); a reader's byte offset is machine detail, left out
   const why =
-    /^2 files cannot be used: cut\.tif \(the file is truncated or damaged, invalid page offset \d+\) and flat\.tif \(it is a single 2D image, and this analysis measures z-stacks\)\. Leave them out to run the rest\.$/;
+    /^2 files cannot be used: cut\.tif \(the file is cut short or damaged\) and flat\.tif \(it is a single 2D image, and this analysis measures z-stacks\)\. Leave them out to run the rest\.$/;
   const row = page.getByRole("region", { name: /^Condition B/ });
   const tile = row.getByRole("button", { name: "cut, unreadable" });
   await expect(tile).toBeVisible({ timeout: 15_000 });

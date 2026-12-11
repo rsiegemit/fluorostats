@@ -27,17 +27,17 @@ const SERIES_TOKENS = ["--c-1", "--c-2", "--c-3", "--c-4", "--c-5", "--c-6", "--
 export const SERIES_NAMES = [
   "Sky blue",
   "Bluish green",
-  "Violet",
-  "Vermillion",
   "Reddish purple",
+  "Vermillion",
   "Yellow",
+  "Lime",
   "Grey",
   "Coral",
   "Amber",
   "Green",
   "Aqua",
   "Blue",
-  "Orchid",
+  "Rose",
 ] as const;
 
 /** How many slots there are, the control's grey included. */

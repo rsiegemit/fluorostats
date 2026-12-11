@@ -5,6 +5,7 @@ label-image flags the GUI shows."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import os
 
 import numpy as np
@@ -118,6 +119,55 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
     assert none.status_code == 422 and "not been repeated" in none.text
 
 
+@pytest.mark.parametrize("grouped", [False, True])
+def test_a_folder_analysis_is_repeated_and_read_back_as_a_sweep(env, grouped):
+    """3D network and coverage, on a folder or on the experiment's conditions (--conditions),
+    repeated at other values of one of its settings: its own options at each value, read back
+    from its per-file table and its tests (pvalues.csv), from the parent or a repeat."""
+    import pandas as pd
+
+    c, p = env["client"], env["paths"]
+    jobs = c.app.state.jobs
+    # FluoroStats' own folder for its runs: a folder analysis never writes inside what it reads
+    spec = {"kind": "quant3d", "label": "Net", "input_dir": str(env["root"])}
+    if grouped:
+        groups = [
+            {"name": "A", "stacks": [{"path": p["a1"]}, {"path": p["a2"]}]},
+            {"name": "B", "stacks": [{"path": p["b1"]}, {"path": p["b3"]}]},
+        ]
+        spec["groups"] = groups
+    else:
+        spec["params"] = {"leave_out": [p["blank"]]}
+    r = c.post("/api/jobs", json=spec)
+    assert r.status_code == 201, r.text
+    parent = jobs.wait(r.json()["id"], timeout=300)
+    assert parent.record  # finished (a folder run's 2D image is skipped: incomplete, not failed)
+    out = Path(parent.output_dir)
+    r = c.post(f"/api/jobs/{parent.id}/sweep", json={"setting": "threshold_scale", "values": [0.8]})
+    assert r.status_code == 201, r.text
+    child = r.json()[0]
+    assert child["sweep"] == {"setting": "threshold_scale", "value": 0.8, "parent": str(out)}
+    assert jobs.wait(child["id"], timeout=300).record
+    record = json.loads(
+        (out.with_name(f"{out.name} threshold_scale 0.8") / "run_config.json").read_text()
+    )
+    assert record["threshold_scale"] == 0.8
+    for folder in (out, out.with_name(f"{out.name} threshold_scale 0.8")):
+        body = c.post("/api/sweep", json={"path": str(folder)}).json()
+        assert [r["value"] for r in body["runs"]] == [0.8, 0.9]  # the run's own, the default
+        assert body["tool"] == "quant3d" and body["setting"] == "threshold_scale"
+        assert set(body["conditions"]) == {"A", "B"}
+    per_file = pd.read_csv(out / "per_file.csv")
+    mean_a = per_file.loc[per_file["condition"] == "A", "volume_fraction"].mean()
+    got = [
+        m
+        for m in body["means"]
+        if m["value"] == 0.9 and m["condition"] == "A" and m["measure"] == "volume_fraction"
+    ]
+    assert got[0]["mean"] == pytest.approx(mean_a)
+    assert {x["value"] for x in body["contrasts"]} == {0.8, 0.9}
+
+
 def test_a_sweep_is_refused_with_the_reason(env):
     c = env["client"]
     jobs = c.app.state.jobs
@@ -125,9 +175,16 @@ def test_a_sweep_is_refused_with_the_reason(env):
         c.post("/api/jobs/nope/sweep", json={"setting": "enrich", "values": [1.0]}).status_code
         == 404
     )
-    folder = jobs.submit("quant2d", {"input_dir": str(env["root"]), "params": {}}, None, "q")
-    r = c.post(f"/api/jobs/{folder.id}/sweep", json={"setting": "min_size", "values": [3]})
+    table = env["root"] / "t.csv"
+    table.write_text("group,v\nA,1\nB,2\n")
+    folder = jobs.submit("stats", {"input": str(table), "params": {}}, None, "s")
+    r = c.post(f"/api/jobs/{folder.id}/sweep", json={"setting": "n_boot", "values": [3]})
     assert r.status_code == 422 and "analysis of conditions" in r.text
+    quant = jobs.submit("quant3d", {"input_dir": str(env["root"]), "params": {}}, None, "q")
+    (jobs.dir(quant.id) / "spec.json").unlink()  # a run from before its settings were kept
+    r = c.post(f"/api/jobs/{quant.id}/sweep", json={"setting": "min_size", "values": [3]})
+    assert r.status_code == 422 and "settings are gone" in r.text
+    jobs.cancel(quant.id)
     job = jobs.submit("domains", {"manifest": two_by_two(env["paths"]), "params": {}}, None, "d")
     for body, words in [
         ({"setting": "surface", "values": [1]}, "not a number setting"),
@@ -139,7 +196,7 @@ def test_a_sweep_is_refused_with_the_reason(env):
         assert r.status_code == 422 and words in r.text, (body, r.text)
     (jobs.dir(job.id) / "manifest.json").unlink()
     r = c.post(f"/api/jobs/{job.id}/sweep", json={"setting": "enrich", "values": [2.0]})
-    assert r.status_code == 422 and "manifest is gone" in r.text
+    assert r.status_code == 422 and "settings are gone" in r.text
     jobs.cancel(job.id)
     jobs.cancel(folder.id)
 

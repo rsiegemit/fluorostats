@@ -9,6 +9,8 @@ import numpy as np
 import pytest
 import tifffile
 
+from fluorostats.notes import DataNote
+
 from fluorostats import io, io_vendors
 from fluorostats.io import (
     load_volume,
@@ -236,6 +238,9 @@ def test_voxel_size_source_records_defaulted_axes_and_warns(tmp_path):
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # fully calibrated: no warning
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         _, meta2 = load_volume(ome)
     assert meta2["voxel_size_source"] == "z:file,y:file,x:file"
 
@@ -308,7 +313,9 @@ def test_ome_time_series_keeps_first_time_point_by_name(tmp_path):
     p = tmp_path / "t.ome.tif"
     tzcyx = np.stack([_two_channel("ZCYX", 5), _two_channel("ZCYX", 5, value=9)])
     tifffile.imwrite(p, tzcyx, ome=True, metadata={"axes": "TZCYX"})
-    with pytest.warns(RuntimeWarning, match="time point 0 of 2"):
+    with pytest.warns(
+        RuntimeWarning, match="a time-lapse of 2 time points: only the first is measured"
+    ):
         arr, _ = load_volume(p)
     assert arr.shape == (2, 5, 16, 16)
     assert (arr[0].mean(), arr[1].mean()) == (0, 7)
@@ -434,6 +441,9 @@ def test_load_auto_single_plane_drops_z_from_calibration_record(tmp_path):
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # x/y calibrated, z irrelevant: no warning
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         arr, meta = load_auto(p)
     assert arr.shape == (2, 8, 8)
     assert meta["voxel_size_um"] == (0.5, 0.5)
@@ -508,6 +518,9 @@ def test_labelled_few_channels_one_slice_does_not_warn(tmp_path):
     )
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        warnings.filterwarnings(
+            "ignore", ".*there is no contrast", DataNote
+        )  # a zero-filled fixture
         arr, _ = load_volume(p)
     assert arr.shape == (3, 1, 8, 8)
 

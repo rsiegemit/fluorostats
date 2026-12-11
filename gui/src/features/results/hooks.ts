@@ -9,6 +9,13 @@ export function useSummarySpec(tool: AnalysisId | null): SummarySpec | null {
   return tool ? summarySpec(tool, catalog) : null;
 }
 
+/**
+ * A chart's width in its place `measured` px wide: the place's own width once it is laid out,
+ * however narrow (a 320 px window at 400 % zoom), so a chart never pushes its page sideways;
+ * `before` only for the frame before the place is measured.
+ */
+export const chartWidth = (measured: number, before: number) => (measured > 0 ? measured : before);
+
 /** The content width of an element, kept current as it resizes (charts). */
 export function useWidth<T extends HTMLElement>(): [RefCallback<T>, number] {
   const [width, setWidth] = useState(0);

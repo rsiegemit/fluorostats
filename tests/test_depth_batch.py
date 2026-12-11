@@ -659,3 +659,53 @@ def test_figure_labels_say_the_default_signal_in_lower_case(
     depth_batch._write_figures([], {}, {}, cfg, sig, tmp_path)
     assert seen[0][0].startswith(mean) and seen[0][1] == f"{sig} intensity vs depth"
     assert seen[1][1] == f"{normalised} vs depth"
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_a_stack_that_fails_is_skipped_named_and_the_rest_written(tmp_path, workers):
+    """One degenerate stack (all zero: no signal at the surface) and one damaged file
+    never stop the run: the others are written as usual, failures.csv names each by its
+    condition and file, and the run ends with an error naming them; with every stack
+    failing it fails as before, on the first stack's own error."""
+    stacks = {}
+    for g in ("A", "B"):
+        for i in range(2):
+            p = tmp_path / g / f"sample {i}.tif"
+            p.parent.mkdir(exist_ok=True)
+            _smoke_decay_stack(p, lam=8.0 if g == "A" else 30.0)
+            stacks[(g, i)] = p
+    tifffile.imwrite(tmp_path / "B" / "sample 2.tif", np.zeros((20, 8, 8), np.float32))
+    (tmp_path / "A" / "sample 2.tif").write_bytes(b"not a tiff")
+    groups = [
+        {"name": g, "stacks": [{"label": f"{g}{i}", "path": str(tmp_path / g / f"sample {i}.tif")} for i in range(3)]}
+        for g in ("A", "B")
+    ]  # fmt: skip
+    m = {"n_surface": 2, "output_dir": str(tmp_path / "out"), "groups": groups}
+    mpath = tmp_path / "m.json"
+    mpath.write_text(json.dumps(m))
+    with pytest.warns(RuntimeWarning), pytest.raises(ValueError) as e:
+        depth_batch.run(mpath, workers=workers)
+    assert str(e.value).startswith("2 of 6 file(s) could not be measured (failures.csv):")
+    assert "\n  A/sample 2.tif: " in str(
+        e.value
+    ) and "\n  B/sample 2.tif: near-surface reference is 0" in str(e.value)
+    out = tmp_path / "out"
+    failed = pd.read_csv(out / "failures.csv")
+    assert list(failed.columns) == ["file", "condition", "stack", "error"]
+    assert list(failed["condition"]) == ["A", "B"] and set(failed["file"]) == {"sample 2.tif"}
+    assert len(pd.read_csv(out / "auc_per_stack.csv")) == 4  # the other four, written as usual
+    assert json.loads((out / "run_config.json").read_text())["tool"] == "depth"
+
+    # every stack failing: no tables, the first stack's own error, as before
+    bad = {
+        **m,
+        "output_dir": str(tmp_path / "bad"),
+        "groups": [{"name": "B", "stacks": [groups[1]["stacks"][2]]}],
+    }
+    mpath.write_text(json.dumps(bad))
+    with (
+        pytest.warns(RuntimeWarning),
+        pytest.raises(ValueError, match="sample 2.tif: near-surface reference is 0"),
+    ):
+        depth_batch.run(mpath, workers=workers)
+    assert not (tmp_path / "bad" / "failures.csv").exists()

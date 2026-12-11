@@ -131,7 +131,8 @@ export function figureCaption(stem: string, groupId: string, names: ReadonlyMap<
     sample, the condition once: "Tube A · 1", "GelMA 2"; an overlay outside a condition folder by its sample. */
 function overlayCaption(stem: string): string {
   const parts = stem.split("/");
-  const sample = (parts.pop() ?? stem).replace(/[_-]overlay$/i, "").replace(/_/g, " ");
+  // "s1.ome_overlay": the sample is the file without its format, ".ome" too
+  const sample = (parts.pop() ?? stem).replace(/[_-]overlay$/i, "").replace(/\.ome$/i, "").replace(/_/g, " ");
   const condition = parts.length > 1 ? parts[parts.length - 1]! : null;
   if (!condition || sample.toLowerCase().startsWith(condition.toLowerCase())) return sample;
   return `${condition} · ${sample}`;

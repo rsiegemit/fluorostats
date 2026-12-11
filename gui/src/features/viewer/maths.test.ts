@@ -69,7 +69,8 @@ describe("niceScaleBar", () => {
   });
   it("labels in µm, mm or nm", () => {
     expect(niceScaleBar(1, 120).label).toBe("100 µm");
-    expect(niceScaleBar(20, 120).label).toBe("2 mm");
+    expect(niceScaleBar(20, 120).label).toBe("2,000 µm");
+    expect(niceScaleBar(200, 120).label).toBe("20 mm");
     expect(niceScaleBar(0.005, 120).label).toBe("500 nm");
   });
 });
@@ -148,6 +149,10 @@ describe("describeCalibration", () => {
   });
   it("names partially missing axes", () => {
     expect(describeCalibration("z:default,y:file,x:file").text).toContain("for z");
+  });
+  it("ignores the z of a single plane, which nothing measures", () => {
+    expect(describeCalibration("z:default,y:file,x:file", 1)).toEqual({ text: "Read from the file", calibrated: true });
+    expect(describeCalibration("z:default,y:default,x:default", 1).calibrated).toBe(false);
   });
 });
 

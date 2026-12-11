@@ -5,11 +5,10 @@ import { ICON, ICON_LG } from "@/components/icon";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/app/store";
 import { dirname } from "@/lib/format";
-import { distinctNames } from "@/lib/distinctNames";
 import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
-import { stackName, type Action, type Condition, type Draft } from "./model";
+import { type Action, type Condition, type Draft, stackName } from "./model";
 import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
 import { keyboardMove } from "./stackEdits";
@@ -17,8 +16,10 @@ import { StackTile } from "./StackTile";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
+import { shownConditionNames, withoutCondition } from "./naming";
+import { distinctNames } from "@/lib/distinctNames";
 
-/** The characters a tile's name holds: its width (--tile and --space-4, 112 px) over a character of --text-md (about 7.5 px). */
+/** About as many characters of a caption as a tile shows. */
 const TILE_CHARS = 14;
 
 export interface ConditionRowProps {
@@ -28,10 +29,10 @@ export interface ConditionRowProps {
   dispatch: (a: Action) => void;
   problems: MappedProblem[];
   usesBlanks: boolean;
+  /** No condition has a blank, which the sheet says once. */
+  noBlankSaid?: boolean;
   usesExtras: boolean;
   colorable: boolean;
-  /** The channel thumbnails are drawn in (the analysis's tracer channel). */
-  channel: number;
   selection: StackSelection;
   drag: TileDrag;
   /** Reordering whole conditions by their grip. */
@@ -92,13 +93,14 @@ export function ConditionRow(p: ConditionRowProps) {
       </button>
       <ConditionHeader
         condition={c}
+        shownName={shownConditionNames(draft.conditions.map((x) => x.name))[p.index] ?? c.name}
         isControl={draft.control === c.id}
         dispatch={dispatch}
         problems={p.problems}
         usesBlanks={p.usesBlanks}
+        noBlankSaid={p.noBlankSaid}
         usesExtras={p.usesExtras}
         colorable={p.colorable}
-        channel={p.channel}
         blankOver={drag.blankOver === c.id}
         blankDrop={drag.blank(c)}
         onChooseBlank={() => setPicker("blank")}
@@ -115,12 +117,13 @@ export function ConditionRow(p: ConditionRowProps) {
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable, unfit }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable, unfit }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
+  // each caption without the condition's name (the row's header says it), then cut apart from its neighbours'
+  const captions = distinctNames(c.stacks.map((st) => withoutCondition(stackName(st), c.name)), TILE_CHARS);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
-  const shortNames = distinctNames(c.stacks.map(stackName), TILE_CHARS);
   const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {
     const action = keyboardMove(draft, stackId, key);
@@ -137,8 +140,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
         <div key={st.id} data-stack={st.id} className={s.tileSlot}>
           <StackTile
             stack={st}
-            shortName={shortNames[i]!}
-            channel={channel}
+            shortName={captions[i]!}
             selected={selection.ids.includes(st.id)}
             lifted={!!drag.dragging?.includes(st.id)}
             slotBefore={slot === i}
@@ -162,7 +164,13 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, channel, selection, 
         <button type="button" className={s.add} aria-expanded={adding} aria-label={`Add stacks to ${c.name || "this condition"}`} onClick={onAdd}>
           <Plus {...ICON_LG} aria-hidden="true" />
         </button>
-        <span className={s.addText}>Add stacks</span>
+        <span className={s.addText}>
+          <span className={s.addLong}>Add stacks</span>
+          {/* a compact tile has room for the verb alone; the button names the condition in full */}
+          <span className={s.addShort} aria-hidden="true">
+            Add
+          </span>
+        </span>
       </div>
     </div>
   );

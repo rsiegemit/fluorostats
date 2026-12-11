@@ -10,7 +10,7 @@ import { basename } from "@/lib/format";
 import { host } from "@/lib/host";
 import { NativePicker } from "@/lib/host/NativePicker";
 import { FileList } from "./FileList";
-import { breadcrumbs, FOLDER_UNLISTED, formatsText, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, FOLDER_UNLISTED, formatsText, isTableName, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 import s from "./FolderPicker.module.css";
 
 export type PickerMode = Mode;
@@ -50,7 +50,7 @@ const LISTED: Record<Mode["kind"], EntryKind[]> = {
 };
 
 /** Whether a listed entry belongs in a mode's list (a table picker lists CSV files only). */
-const listed = (kind: Mode["kind"], e: Entry) => LISTED[kind].includes(e.kind) && (kind !== "table" || e.kind === "folder" || e.name.toLowerCase().endsWith(".csv"));
+const listed = (kind: Mode["kind"], e: Entry) => LISTED[kind].includes(e.kind) && (kind !== "table" || e.kind === "folder" || isTableName(e.name) || /\.txt$/i.test(e.name));
 
 const asFolder = (path: string): Entry => ({ name: basename(path), path, kind: "folder", size: null, modified: 0, format: null, reader_missing: null });
 
@@ -229,7 +229,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
 /** The picker's buttons: what choosing means depends on the mode. */
 function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
   // tables written by a script, not by a FluoroStats run (no run record): say why it does not open, and what does
-  const scriptTables = mode.kind === "run" && !!folder && !!files.data && !files.data.in_run && files.data.entries.some((e) => e.name.toLowerCase().endsWith(".csv"));
+  const scriptTables = mode.kind === "run" && !!folder && !!files.data && !files.data.in_run && files.data.entries.some((e) => isTableName(e.name));
   // the platform's order: hints and extras, then Cancel, then the action at the far right
   return (
     <div className={s.foot}>

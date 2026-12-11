@@ -83,6 +83,47 @@ def test_a_thumbnail_is_the_slice_with_most_contrast_as_explore_shows_it(env):
     assert c.get("/api/stack/thumb", params={"path": path, "max_dim": 2}).status_code == 422
 
 
+def test_an_all_channel_thumbnail_puts_every_channel_side_by_side_and_names_them(env):
+    """The picture Explore's rail, Home and Experiment paint in the channels' colours: each
+    channel at the one z with the most contrast, block-averaged (not strided, which turns
+    sparse cells to speckle), left to right, its channels named as the GUI names them."""
+    import json
+    from urllib.parse import unquote
+
+    import tifffile
+
+    c, root = env["client"], env["root"]
+    vol = np.zeros((4, 3, 40, 60), np.float32)  # Z, C, Y, X
+    vol[2, 0, 10:30, 10:30] = 1000.0  # channel 1: a structure on slice 2
+    vol[2, 1, 21:23, 41:43] = 1000.0  # channel 2: a speck there too, across four blocks
+    vol[0, 2] = 50.0  # channel 3: flat but for one slice
+    vol[:, :, 0, 0] = 1.0  # every channel has a range to draw over
+    path = str(root / "three.tif")
+    tifffile.imwrite(path, vol, imagej=True, metadata={"axes": "ZCYX"})
+    r = c.get("/api/stack/thumb", params={"path": path, "max_dim": 30, "all_channels": True})
+    assert json.loads(unquote(r.headers["X-Channels"])) == ["Channel 1", "Channel 2", "Channel 3"]
+    picture = png_array(r)
+    assert picture.shape == (20, 90)  # three 20 x 30 tiles, side by side
+    first, second = picture[:, :30], picture[:, 30:60]
+    assert first[5:15, 5:15].min() > 200  # the structure, at full brightness
+    assert 0 < second[10, 20] < 255  # a 2 x 2 speck averaged into its block, not dropped
+    one = png_array(
+        c.get("/api/stack/thumb", params={"path": env["paths"]["b1"], "all_channels": True})
+    )
+    assert one.ndim == 2
+    # a strip thinner than one block: strided, never stretched or empty
+    thin = np.zeros((2, 1, 2, 64), np.float32)
+    thin[:, :, :, ::2] = 100.0
+    tifffile.imwrite(str(root / "thin.tif"), thin, imagej=True, metadata={"axes": "ZCYX"})
+    strip = c.get(
+        "/api/stack/thumb",
+        params={"path": str(root / "thin.tif"), "max_dim": 8, "all_channels": True},
+    )
+    assert png_array(strip).shape == (1, 8)
+    # and it says how the stack was imaged, as the one-channel picture does
+    assert json.loads(unquote(r.headers["X-Imaging"]))["shape"] == [3, 4, 40, 60]
+
+
 def test_a_thumbnail_says_how_its_stack_was_imaged(env):
     """The picture's X-Imaging header: shape, voxel size, channels, and the one value of an
     all-zero or flat channel, so Experiment checks its stacks without reading them again."""
@@ -201,7 +242,7 @@ def test_concurrent_requests_load_a_stack_once(env, monkeypatch):
 
     real, calls = stacks.load_stack, []
 
-    def slow(path):
+    def slow(path, time_points="first"):
         calls.append(path)
         time.sleep(0.3)
         if path.name == "garbage.tif":

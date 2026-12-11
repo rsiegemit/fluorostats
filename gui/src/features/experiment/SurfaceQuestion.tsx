@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Notice } from "@/components";
-import s from "./RunPanel.module.css";
+import { Button, Notice, NoticeActions } from "@/components";
 
 /**
  * Whether Run asks about depth from the first slice: stacks seem to start above the sample
@@ -39,14 +38,14 @@ export function SurfaceQuestion({ n, onDetect, onRun }: { n: number; onDetect: (
       <span id="run-surface">
         {n === 1 ? "1 stack seems" : `${n} stacks seem`} to start above the sample. Taken from the first slice, depth also measures what is above the sample and inflates the area under the curve.
       </span>{" "}
-      <span className={s.answers}>
-        <button ref={first} type="button" className={s.link} onClick={onDetect} aria-describedby="run-surface">
+      <NoticeActions alert>
+        <Button size="sm" ref={first} onClick={onDetect} aria-describedby="run-surface">
           Detect the surface automatically
-        </button>
-        <button type="button" className={s.link} onClick={onRun} aria-describedby="run-surface">
+        </Button>
+        <Button size="sm" onClick={onRun} aria-describedby="run-surface">
           Run from the first slice
-        </button>
-      </span>
+        </Button>
+      </NoticeActions>
     </Notice>
   );
 }

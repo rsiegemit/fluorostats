@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import stats
+from . import depth, stats
 from .depth import window_label, window_title
 
 # The contrasted metrics (contrasts.csv ``metric``): the normalised AUC, one row per
@@ -262,6 +262,10 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
             flag += f"  [λ > {fit.bound_um:.4g} µm, the stack's depth: right-censored]"
         elif fit.censored == "below":
             flag += f"  [λ < {fit.bound_um:.4g} µm, the z-step: not resolved]"
+        elif fit.censored == depth.TOO_FEW_SLICES:
+            flag += (
+                f"  [too few slices for λ: {fit.n_points}, at least {depth.MIN_FIT_SLICES} needed]"
+            )
         print(
             f"  [{r['group']}/{r['role']}] {r['stack']}: "
             f"λ={fit.lambda_um:7.2f} µm  R²={fit.r_squared:.4f}{flag}"
