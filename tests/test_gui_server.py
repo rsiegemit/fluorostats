@@ -639,6 +639,26 @@ def test_every_table_an_analysis_writes_is_named_in_words():
             assert named.setdefault(file, words) == words, file
 
 
+def test_the_catalog_says_what_each_analysis_does_by_flags_not_by_id(env):
+    """What the interface branches on (windows, surface, planes, blank check, outlined classes) comes from the catalog."""
+    from fluorostats.gui.catalog import catalog
+
+    flags = {
+        a.id: (a.fits_windows, a.surface_check, a.planes, a.blank_check, a.found_classes)
+        for a in catalog()
+    }
+    assert flags == {
+        "quant3d": (False, False, "3d", False, ["found"]),
+        "quant2d": (False, False, "2d", False, ["found"]),
+        "viability": (False, False, "3d", False, ["live", "dead"]),
+        "depth": (True, True, "3d", True, ["found"]),
+        "domains": (False, False, "3d", False, ["found"]),
+    }
+    served = {a["id"]: a for a in env["client"].get("/api/analyses").json()}
+    assert served["viability"]["found_classes"] == ["live", "dead"]
+    assert served["quant2d"]["planes"] == "2d"
+
+
 def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
     """gui/src/test/catalog.json: the catalog the interface's unit tests build requests from."""
     from pathlib import Path
@@ -661,6 +681,11 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
         "stack_figures",
         "fits_field_scale",
         "checks_live_dead",
+        "fits_windows",
+        "surface_check",
+        "planes",
+        "blank_check",
+        "found_classes",
     )
     served = [
         {
