@@ -1,9 +1,11 @@
 // Which analysis Explore and Experiment open on before one is chosen, by one rule: the one the user chose
-// last (on this computer), else the one the stack at hand suits (Live/Dead when its channels name a live
-// and a dead dye), never a specialised analysis that only fits one kind of experiment. The rule is applied
-// once, before an analysis is shown: data that arrives later never switches what the user already sees.
+// last (on this computer), else the one the data at hand suits (Live/Dead when the stack's channels name a
+// live and a dead dye; Dye penetration with depth for a one-channel z-stack with no-dye stacks beside it),
+// else the general analysis for its planes. The rule is applied once, when what it needs has been read:
+// data that arrives later, and other stacks opened later, never switch what the user already sees.
 
-import type { Analysis, AnalysisId } from "@/api/types";
+import type { Analysis, AnalysisId, Entry } from "@/api/types";
+import { isBlankName } from "@/features/library/libraryModel";
 import { namesLiveDead } from "./liveDeadDyes";
 import { safeLocalStorage } from "./storage";
 
@@ -30,13 +32,21 @@ function lastAnalysis(): string | null {
   }
 }
 
+/** Whether a folder listing holds a stack whose name says it has no dye ("no fluo 2", "blank", "unstained"); a file
+    named "control" does not say so (a control group is a condition). */
+export const holdsBlanks = (entries: readonly Pick<Entry, "kind" | "path">[]) => entries.some((e) => e.kind === "volume" && isBlankName(e.path));
+
+/** Whether the data looks like a dye's penetration: one channel, several planes, and no-dye stacks beside it. */
+const looksLikePenetration = (planes: number | null, channels: readonly string[], blanksBeside: boolean) => blanksBeside && channels.length === 1 && planes !== null && planes > 1;
+
 /**
  * The analysis to open on: the one last chosen when the catalog still has it; else Live/Dead for a stack whose
- * `channels` name a live and a dead dye (Alexa Fluor 488 and PI); else, for a stack of one plane (`planes` 1),
- * 2D coverage; else 3D network and coverage; else the catalog's first.
+ * `channels` name a live and a dead dye (Alexa Fluor 488 and PI); else Dye penetration with depth for a one-channel
+ * z-stack with no-dye stacks beside it (`blanksBeside`, `holdsBlanks` of its folder); else, for a stack of one plane
+ * (`planes` 1), 2D coverage; else 3D network and coverage; else the catalog's first.
  */
-export function defaultAnalysis(analyses: readonly Analysis[], planes: number | null = null, channels: readonly string[] = []): Analysis | undefined {
+export function defaultAnalysis(analyses: readonly Analysis[], planes: number | null = null, channels: readonly string[] = [], blanksBeside = false): Analysis | undefined {
   const byId = (id: string | null) => (id ? analyses.find((a) => a.id === id) : undefined);
-  const suited = namesLiveDead(channels) ? byId("viability") : undefined;
+  const suited = namesLiveDead(channels) ? byId("viability") : looksLikePenetration(planes, channels, blanksBeside) ? byId("depth") : undefined;
   return byId(lastAnalysis()) ?? suited ?? byId(planes === 1 ? GENERAL_2D : GENERAL_3D) ?? byId(GENERAL_3D) ?? analyses[0];
 }

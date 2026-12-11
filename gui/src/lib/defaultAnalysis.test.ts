@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Analysis } from "@/api/types";
-import { defaultAnalysis, rememberAnalysis } from "./defaultAnalysis";
+import { defaultAnalysis, holdsBlanks, rememberAnalysis } from "./defaultAnalysis";
 
 const analyses = ["quant3d", "quant2d", "depth", "viability"].map((id) => ({ id, title: id }) as Analysis);
 
@@ -13,6 +13,25 @@ describe("the analysis Explore and Experiment open on", () => {
     expect(defaultAnalysis(analyses, 1, ["Ch1"])?.id).toBe("quant2d");
     expect(defaultAnalysis(analyses)?.id).toBe("quant3d");
     expect(defaultAnalysis(analyses.filter((a) => a.id !== "viability"), 30, ["FITC", "PI"])?.id).toBe("quant3d");
+  });
+
+  it("opens a one-channel z-stack with no-dye stacks beside it on Dye penetration with depth", () => {
+    expect(defaultAnalysis(analyses, 40, ["FITC"], true)?.id).toBe("depth");
+    expect(defaultAnalysis(analyses, 40, [""], true)?.id).toBe("depth");
+    // not without the blanks, not on one plane, not with several channels, and not when the catalog lacks it
+    expect(defaultAnalysis(analyses, 40, ["FITC"], false)?.id).toBe("quant3d");
+    expect(defaultAnalysis(analyses, 1, ["FITC"], true)?.id).toBe("quant2d");
+    expect(defaultAnalysis(analyses, 40, ["DAPI", "Phalloidin"], true)?.id).toBe("quant3d");
+    expect(defaultAnalysis(analyses, null, ["FITC"], true)?.id).toBe("quant3d");
+    expect(defaultAnalysis(analyses.filter((a) => a.id !== "depth"), 40, ["FITC"], true)?.id).toBe("quant3d");
+  });
+
+  it("says whether a folder holds stacks named as having no dye, never taking a control for one", () => {
+    const vol = (name: string) => ({ name, path: `/d/${name}`, kind: "volume" as const });
+    expect(holdsBlanks([vol("s1.tif"), vol("no fluo 2.tif")])).toBe(true);
+    expect(holdsBlanks([vol("s1.tif"), vol("control.tif")])).toBe(false);
+    expect(holdsBlanks([vol("s1.tif"), { ...vol("blank"), kind: "folder" as const }])).toBe(false);
+    expect(holdsBlanks([])).toBe(false);
   });
 
   it("is the one last chosen, whatever the stack", () => {

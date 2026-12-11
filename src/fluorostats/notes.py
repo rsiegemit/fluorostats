@@ -45,6 +45,7 @@ CODES = (
     "negative",  # values below zero (signed data)
     "no_contrast",  # every voxel of a channel holds one value
     "lossy",  # a lossily compressed (JPEG) picture
+    "cropped",  # an image's uniform border cropped before measuring (`preprocess.auto_crop`)
 )
 
 
