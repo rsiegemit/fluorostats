@@ -1,5 +1,5 @@
 import { failureText } from "@/lib/missing";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { useNavigate, type NavigateFunction } from "react-router-dom";
 import { Calculator, ChartColumn, CornerLeftUp, FlaskConical, HardDrive, Search, X } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -9,7 +9,7 @@ import { Button, EmptyState, IconButton, Notice, Select, Skeleton } from "@/comp
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
 import { focusStageNext } from "@/lib/stageFocus";
-import { TableDialog } from "@/features/commands/TableActions";
+import { tableHref } from "@/features/commands/OpenTable";
 import { FileList, type RowAction } from "./FileList";
 import { FOLDER_UNLISTED, formatsText, isStack, isTableName, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
@@ -40,7 +40,6 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
   const navigate = useNavigate();
   const stackPath = useApp((st) => st.stackPath);
   const openStack = useApp((st) => st.openStack);
-  const [table, setTable] = useState<string | null>(null);
 
   const open = (e: Entry) => {
     if (e.kind === "folder") go(e.path);
@@ -51,7 +50,8 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
     // a run folder, or its record (run_config.json) seen inside it: the run's results, never an experiment
     else if (e.kind === "run") navigate(`/results?path=${encodeURIComponent(/\.json$/i.test(e.path) ? dirname(e.path) : e.path)}`);
     else if (e.kind === "manifest") navigate(`/experiment?manifest=${encodeURIComponent(e.path)}`);
-    else if (isTable(e)) setTable(e.path);
+    // a table: on its own page in Results, as a run opens there
+    else if (isTable(e)) navigate(tableHref(e.path));
   };
 
   return (
@@ -61,7 +61,6 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
       {crumbs.length > 1 && <LibraryCrumbs crumbs={crumbs.slice(0, -1)} onGo={go} />}
       <FilterBox filter={filter} onFilter={setFilter} inputRef={filterRef} />
       <LibraryBody library={library} filterRef={filterRef} selectedPath={stackPath} onOpen={open} action={(e) => entryAction(e, navigate, open)} />
-      {table && <TableDialog path={table} onClose={() => setTable(null)} />}
       {missing && (
         <div className={s.pad}>
           <Notice tone="warn" title="Some files need a reader">

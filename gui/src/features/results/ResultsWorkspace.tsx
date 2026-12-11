@@ -10,6 +10,7 @@ import { safeLocalStorage } from "@/lib/storage";
 import { RunsRail } from "./RunsRail";
 import { SCORABLE } from "./ScoreRun";
 import { OpenTable } from "@/features/commands/OpenTable";
+import { TablePage } from "@/features/commands/TableActions";
 import { RunView } from "./RunView";
 import { RunsToggle } from "./RunIndex";
 import s from "./ResultsWorkspace.module.css";
@@ -17,8 +18,8 @@ import v from "./RunView.module.css";
 
 const RECENT_FOLDERS = "fluorostats.recentRunFolders";
 
-/** What the palette may ask of the newest run: set up a trend, a score or a table, open a tab, repeat it at other values. */
-const CARRIED = ["trend", "score", "table", "tab", "sweep"] as const;
+/** What the palette may ask of the newest run: set up a trend, a score or a table (or show one opened), open a tab, repeat it at other values. */
+const CARRIED = ["trend", "score", "table", "tablePath", "tab", "sweep"] as const;
 
 /** The palette's requests in `params`, to carry on to the run opened. */
 const carried = (params: URLSearchParams): Record<string, string> => Object.fromEntries(CARRIED.flatMap((k) => (params.get(k) ? [[k, params.get(k)!]] : [])));
@@ -71,11 +72,27 @@ export function ResultsWorkspace() {
     />
   );
 
-  const closeTable = () => setParams((p) => Object.fromEntries([...p].filter(([k]) => k !== "table")), { replace: true });
+  const pane = <RunPane jobId={jobId} job={job} path={path} loading={isPending} rail={rail} browsing={browsing} newest={scoring && !fallback ? (defaultRun(sorted) ?? null) : null} />;
+  return <TableOrRun pane={pane} />;
+}
+
+const without = (key: string) => (p: URLSearchParams) => Object.fromEntries([...p].filter(([k]) => k !== key));
+
+/** A table opened ("Open a table…", or picked in the library) on its own page in place of the run, Close
+    returning to the run; else the run, with the table picker over it while one is being chosen. */
+function TableOrRun({ pane }: { pane: ReactNode }) {
+  const [params, setParams] = useSearchParams();
+  const tablePath = params.get("tablePath");
+  if (tablePath)
+    return (
+      <section className={s.workspace} aria-label="Table">
+        <TablePage path={tablePath} onClose={() => setParams(without("tablePath"))} />
+      </section>
+    );
   return (
     <section className={s.workspace} aria-label="Run">
-      {params.get("table") === "1" && <OpenTable onClose={closeTable} />}
-      <RunPane jobId={jobId} job={job} path={path} loading={isPending} rail={rail} browsing={browsing} newest={scoring && !fallback ? (defaultRun(sorted) ?? null) : null} />
+      {params.get("table") === "1" && <OpenTable onOpen={(p) => setParams((cur) => ({ ...without("table")(cur), tablePath: p }))} onClose={() => setParams(without("table"), { replace: true })} />}
+      {pane}
     </section>
   );
 }

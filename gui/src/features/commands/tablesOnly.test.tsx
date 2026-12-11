@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Entry, Table } from "@/api/types";
 import { firstPresent, guessGroupColumn } from "./commandModel";
 import { isWorkFile, showsTables } from "@/features/library/libraryModel";
-import { TableDialog } from "./TableActions";
+import { TableDialog, TablePage } from "./TableActions";
 
 const de: Table = {
   columns: ["Probe", "Gruppe", "Fläche [µm²]", "Zellzahl"],
@@ -81,5 +81,29 @@ describe("a table written elsewhere", () => {
     );
     expect(screen.getByText("x.csv could not be read.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Compare groups…" })).toBeDisabled();
+  });
+});
+
+describe("a table opened on its own page", () => {
+  it("is a page, not a dialog: its name, every row it read, what to run on it, and a way back", async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => [`S${i + 1}`, i % 2 ? "Kontrolle" : "Behandelt", 100 + i, 50 + i]);
+    table.data = { ...de, rows, total: 20 };
+    table.isError = false;
+    const onClose = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TablePage path="/d/measurements_de.csv" onClose={onClose} />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "measurements_de.csv" })).toBeTruthy();
+    expect(screen.getByText("20 rows and 4 columns")).toBeTruthy();
+    expect(screen.getAllByRole("row")).toHaveLength(21);
+    await userEvent.click(screen.getByRole("button", { name: "Compare groups…" }));
+    expect(screen.getByTestId("command").textContent).toBe("stats null");
+    // the page stays under the command's dialog
+    expect(screen.getByRole("heading", { level: 1, name: "measurements_de.csv" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close the table" }));
+    expect(onClose).toHaveBeenCalled();
   });
 });

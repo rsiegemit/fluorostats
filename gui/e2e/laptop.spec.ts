@@ -47,7 +47,7 @@ for (const viewport of [
       await fileRow(libraryList(page, "data"), "join").dblclick();
       await showOtherFiles(page);
       await fileRow(libraryList(page, "join"), "run_table.csv").click();
-      await page.getByRole("dialog", { name: "run_table.csv" }).getByRole("button", { name: "Add another table's columns…" }).click();
+      await page.getByRole("region", { name: "run_table.csv" }).getByRole("button", { name: "Add another table's columns…" }).click();
       const dialog = page.getByRole("dialog", { name: "Add another table's columns" });
       // the keys wait for the other table: only the columns both have can match rows
       await expect(dialog.getByRole("group", { name: "Match rows on" })).toHaveCount(0);
@@ -90,7 +90,7 @@ for (const viewport of [
       const stats = await runJob({ kind: "stats", label: `E2E pairs ${Date.now()}`, input_file: path.join(dataRoot(), "tables", "samples.csv"), params: { analyses: ["pairs"] } });
       expect(stats.status).toBe("succeeded");
       await login(page, `/results?path=${encodeURIComponent(stats.output_dir)}`);
-      const dialog = await analyseTable(page, "pairwise.csv", "Make a figure…", "Make a figure");
+      const dialog = await analyseTable(page, "Every pair of groups", "Make a figure…", "Make a figure");
       // the heatmap is previewed live while it is set up, as the command will draw it
       await dialog.getByRole("radio", { name: /Heatmap/ }).click();
       await expect(dialog.getByRole("img", { name: /^Heatmap of / })).toBeVisible();

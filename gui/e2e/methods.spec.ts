@@ -17,7 +17,7 @@ async function openCountsCommand(page: Page, action: string, title: string) {
   await fileRow(libraryList(page, "data"), "tables").dblclick();
   await showOtherFiles(page);
   await fileRow(libraryList(page, "tables"), "counts.csv").click();
-  await page.getByRole("dialog", { name: "counts.csv" }).getByRole("button", { name: action }).click();
+  await page.getByRole("region", { name: "counts.csv" }).getByRole("button", { name: action }).click();
   const dialog = page.getByRole("dialog", { name: title });
   await expect(dialog).toBeVisible();
   return dialog;
