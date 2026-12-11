@@ -163,7 +163,7 @@ export function JournalRows(props: Props) {
           <Row key={g.name} g={g} i={i} y={yOf(i)} x={x} L={L} props={props} faded={faded(g.name)} focus={focus} move={move} start={starts[i]!} onTip={setTip} />
         ))}
         {L.caption && (
-          <text className={s.count} x={Math.max(0, L.markW - CAPTION_INSET_EM * L.em)} y={L.base + (TICKS_EM + TITLE_EM) * L.em + (figure ? LINE_EM * L.em : 0)}>
+          <text className={s.count} x={figure ? L.markW : Math.max(0, L.markW - CAPTION_INSET_EM * L.em)} y={L.base + (TICKS_EM + TITLE_EM) * L.em + (figure ? LINE_EM * L.em : 0)}>
             {L.caption}
           </text>
         )}
