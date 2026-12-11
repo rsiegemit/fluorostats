@@ -54,6 +54,13 @@ describe("a run's tables in words", () => {
     expect(cellText("Benjamini-Hochberg FDR across 6 stratum x metric x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (stratum × measure × condition pair)");
   });
 
+  it("names a depth run's windows and its correction over them as the board does, never by their file labels", () => {
+    expect(cellText("0_100um", col("window", "text"), "depth")).toBe("0–100 µm");
+    expect(cellText("12.5_200um", col("window", "text"), "depth")).toBe("12.5–200 µm");
+    expect(cellText("full", col("window", "text"), "depth")).toBe("full depth");
+    expect(cellText("Benjamini-Hochberg FDR across 18 window x group-pair tests", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 18 tests (window × condition pair)");
+  });
+
   it("names the channel measured as the menus do, counted from 1, whatever the file keeps", () => {
     expect(columnLabel("channel_used", "quant3d")).toBe("Channel measured");
     expect(cellText("1 (Alexa Fluor 488)", col("channel_used", "text"), "quant3d")).toBe("Alexa Fluor 488");
