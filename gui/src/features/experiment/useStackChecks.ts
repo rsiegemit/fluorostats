@@ -80,7 +80,7 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const progress = { done: reads.answered.size, total: new Set(stackPaths).size };
   // the stacks known to be readable, by header or picture: the checks Run waits for start on these at once
   const known = useMemo(() => new Set([...reads.answered].filter((p) => !unreadable.has(p))), [reads.answered, unreadable]);
-  return { readable: pictured.readable, known, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, asks, progress };
+  return { readable: pictured.readable, known, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, asks, progress, imaging };
 }
 
 /** Of the stacks left out (`paths`), those known to be unreadable (by header or picture) or that `analysis` cannot

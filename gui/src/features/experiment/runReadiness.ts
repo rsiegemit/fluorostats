@@ -1,6 +1,7 @@
-import { type Analysis, type AnalysisId, ROLE } from "@/api/types";
+import { type Analysis, type AnalysisId, type Imaging, ROLE } from "@/api/types";
 import { seriesVar } from "@/lib/color";
 import { basename, listed } from "@/lib/format";
+import { pyG } from "@/lib/windows";
 import { isManifestKind, usesExtras } from "./manifest";
 import { type Counts, countDraft, type Draft } from "./model";
 import type { MappedProblem } from "./problems";
@@ -71,6 +72,33 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
       blocked = mapped.every((p) => p.unreadable) ? unreadableSentence(mapped, draft) : fixSentence(mapped.length);
   }
   return { blocked: blocked ?? settingProblems[0] ?? null };
+}
+
+/** The slices a depth profile is normalised to: its first 3, at most all but the last (`depth.normalize_to_surface`). */
+const REFERENCE_SLICES = 3;
+
+/**
+ * A depth range that ends inside the slices a profile is normalised to: its AUC is the reference itself, the same for
+ * every sample, so a run would compare nothing. Read from each sample's z-step (`imaging`, by path); null when every
+ * range ends deeper, or no stack's depth is known.
+ */
+export function windowInReference(windows: unknown, imaging: ReadonlyMap<string, Imaging>, samples: readonly string[]): string | null {
+  const ranges = (Array.isArray(windows) ? windows : []).filter((w): w is [number, number] => Array.isArray(w) && w.length === 2 && w.every((x) => typeof x === "number"));
+  // the depth of each sample's last reference slice: slices are 0, dz, 2 dz… deep
+  const reach = samples.flatMap((p) => {
+    const im = imaging.get(p);
+    const slices = im?.shape[1] ?? 0;
+    return im && slices > 1 ? [(Math.max(1, Math.min(REFERENCE_SLICES, slices - 1)) - 1) * im.voxel_um[0]] : [];
+  });
+  if (!reach.length) return null;
+  for (const [from, to] of ranges) {
+    const inside = reach.filter((r) => to <= r);
+    if (!inside.length) continue;
+    const deepest = Math.max(...inside);
+    const where = inside.length === reach.length ? "every stack" : `${inside.length} of ${reach.length} stacks`;
+    return `The depth range ${pyG(from)}–${pyG(to)} µm ends inside the first slices each profile is normalised to (down to ${pyG(deepest)} µm in ${where}), so it would read the same for every sample: end it deeper than ${pyG(deepest)} µm.`;
+  }
+  return null;
 }
 
 /** A warning the run may go ahead despite: 2D coverage on an experiment whose first stack has several planes. */

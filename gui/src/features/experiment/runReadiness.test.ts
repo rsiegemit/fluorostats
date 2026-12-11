@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, AnalysisId } from "@/api/types";
 import type { Draft } from "./model";
-import { describeRun, type RunState } from "./runReadiness";
+import { describeRun, type RunState, windowInReference } from "./runReadiness";
+import type { Imaging } from "@/api/types";
 import { unreadableProblems } from "./unreadable";
 
 const analysis = (id: AnalysisId, title: string) => ({ id, title }) as Analysis;
@@ -91,5 +92,30 @@ describe("describeRun", () => {
     expect(mapped[0]!.text).toBe("a2.tif cannot be read: the plane files do not match the image (Z: 0 planes, mainfile 13), so it is not read. Leave it out to run the rest.");
     expect(mapped[0]!.stackIds).toEqual(["s2"]);
     expect(describeRun(experimentRun({ mapped })).blocked).toBe("A file cannot be read. Leave it out to run the rest.");
+  });
+});
+
+describe("a depth range inside the slices each profile is normalised to", () => {
+  const im = (slices: number, dz: number): Imaging => ({ shape: [1, slices, 64, 64], voxel_um: [dz, 1, 1], calibrated: true, channels: [], constant: null });
+  const imaging = new Map([
+    ["/d/a.tif", im(20, 1)],
+    ["/d/b.tif", im(20, 1)],
+    ["/d/thin.tif", im(2, 5)],
+    ["/d/flat.tif", im(1, 1)],
+  ]);
+  it("is refused before the run, with the depth to end past", () => {
+    expect(windowInReference([[0, 2], "full"], imaging, ["/d/a.tif", "/d/b.tif"])).toBe(
+      "The depth range 0–2 µm ends inside the first slices each profile is normalised to (down to 2 µm in every stack), so it would read the same for every sample: end it deeper than 2 µm.",
+    );
+    expect(windowInReference([[0, 60]], imaging, ["/d/a.tif", "/d/b.tif"])).toBeNull();
+    expect(windowInReference(["full"], imaging, ["/d/a.tif"])).toBeNull();
+  });
+
+  it("counts the stacks it is inside for, and knows nothing of a stack not read or of one slice", () => {
+    const deep = new Map([...imaging, ["/d/c.tif", im(20, 0.5)]]);
+    expect(windowInReference([[0, 1.5]], deep, ["/d/a.tif", "/d/c.tif"])).toMatch(/down to 2 µm in 1 of 2 stacks/);
+    // a two-slice stack keeps its last slice past a one-slice reference
+    expect(windowInReference([[0, 1]], imaging, ["/d/thin.tif", "/d/flat.tif", "/d/gone.tif"])).toBeNull();
+    expect(windowInReference([[0, 1]], imaging, [])).toBeNull();
   });
 });

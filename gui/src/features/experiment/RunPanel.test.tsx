@@ -82,7 +82,7 @@ describe("RunPanel", () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
     // a question is still to come: never "Ready to run." above it
-    expect(screen.getByText("Run asks one question first.")).toBeInTheDocument();
+    expect(screen.getByText("Ready to run; Run asks one question first (extra fields).")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
