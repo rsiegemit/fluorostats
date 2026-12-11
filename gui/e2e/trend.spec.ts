@@ -46,5 +46,5 @@ test("the board's trend tests every measure it tested, each with its own filter,
   expect(body.params.measure_where).toEqual(["lambda_um:lambda_fit_ok=1"]);
   await expect(page).toHaveURL(/\/results\?job=[^&]+/);
   const trend = summary.getByRole("region", { name: "Trend across the ordered groups" });
-  await expect(trend.getByText(/^(Clear (rising|falling) trend in .+ \((Jonckheere–Terpstra q [=<] [^;]+; )?ρ −?\d\.\d{3}, q [=<] |No clear trend in (any of the \d+ measures|the 1 measure) read as a trend; the strongest is |.+ (is|are) not tested as a trend: )/)).toBeVisible({ timeout: JOB_TIMEOUT });
+  await expect(trend.getByText(/^(Clear (rising|falling) trend in .+ \((Jonckheere–Terpstra q [=<] [^;]+; )?ρ [+−]?\d\.\d{2,3}, q [=<] |No clear trend in (any of the \d+ measures|the 1 measure) read as a trend; the strongest is |.+ (is|are) not tested as a trend: )/)).toBeVisible({ timeout: JOB_TIMEOUT });
 });

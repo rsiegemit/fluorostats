@@ -9,7 +9,9 @@ import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
 import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
+import { deltaText, isClear, statText } from "./board/words";
 import st from "./SummaryTab.module.css";
+import tt from "./TablesTab.module.css";
 import s from "./charts.module.css";
 
 /** The conditions of the run whose table a stats run read: its order and control, so each keeps its colour from there. */
@@ -79,6 +81,53 @@ function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; 
   );
 }
 
+/** A measure's trend in a few words for the table under the answer: its direction when the ordered-trend test
+    (Jonckheere–Terpstra; Spearman's when it alone ran) is clear, else why there is none to read. */
+export function trendDirection(tr: Trend): string {
+  if (tr.rhoP === null && tr.jtP === null) return "Not tested";
+  const ran = tr.order ? tr.order.split(" < ").length : 0;
+  if ((tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? ran) < 3) return `Not read: ${tr.nGroups ?? ran} of ${ran + (tr.missing?.length ?? 0)} groups`;
+  const [q, sign] = tr.jtQ !== null ? [tr.jtQ, tr.z ?? 0] : [tr.rhoQ, tr.rho ?? 0];
+  if (!isClear(q) || sign === 0) return "No clear trend";
+  return sign > 0 ? "Rises" : "Falls";
+}
+
+/** Each measure's trend in one row (measure, direction, the ordered-trend test's q, Spearman's ρ and its q, n): read
+    under the answer in place of a sentence per measure. */
+function TrendTable({ found, labelOf }: { found: readonly Trend[]; labelOf: (metric: string) => string }) {
+  const q = (v: number | null) => (v === null ? "—" : statText(v));
+  return (
+    <div className={tt.scroll} tabIndex={0} role="region" aria-label="Each measure">
+      <table className={tt.table}>
+        <thead>
+          <tr>
+            <th scope="col">Measure</th>
+            <th scope="col">Direction</th>
+            <th scope="col">Jonckheere–Terpstra q</th>
+            <th scope="col">Spearman ρ</th>
+            <th scope="col">ρ q</th>
+            <th scope="col">n</th>
+          </tr>
+        </thead>
+        <tbody>
+          {found.map((tr) => (
+            <tr key={tr.metric}>
+              <th scope="row">
+                {labelOf(tr.metric)}
+              </th>
+              <td>{trendDirection(tr)}</td>
+              <td className={tt.num}>{q(tr.jtQ)}</td>
+              <td className={tt.num}>{tr.rho === null ? "—" : deltaText(tr.rho)}</td>
+              <td className={tt.num}>{q(tr.rhoQ)}</td>
+              <td className={tt.num}>{tr.n ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** The trends' answer, what the tests are, each measure's chart and the table; a measure whose tests left groups out (no value) says which. */
 function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Table | null; tool: AnalysisId | null; conditions: Conditions }) {
   const gi = means ? means.columns.indexOf("group") : -1;
@@ -89,12 +138,17 @@ function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Ta
   return (
     <>
       {headline && <p className={st.verdict}>{headline}</p>}
-      {/* one answer at verdict size; each measure's own line beneath it, at body size */}
-      <ul className={st.verdicts} aria-label="Each measure">
-        {found.map((tr) => (
-          <li key={tr.metric}>{trendVerdict(tr, metricInfo(tr.metric, tool).label)}</li>
-        ))}
-      </ul>
+      {/* one answer at verdict size; under it each measure in a row of a compact table, never a sentence each
+          repeating the answer; a single measure's one sentence is its answer */}
+      {headline ? (
+        <TrendTable found={found} labelOf={(m) => metricInfo(m, tool).label} />
+      ) : (
+        <ul className={st.verdicts} aria-label="Each measure">
+          {found.map((tr) => (
+            <li key={tr.metric}>{trendVerdict(tr, metricInfo(tr.metric, tool).label)}</li>
+          ))}
+        </ul>
+      )}
       {tested && <p className={st.lede}>{tested}</p>}
       <p className={st.lede}>
         Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere–Terpstra test of an ordered trend.
