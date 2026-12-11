@@ -420,7 +420,15 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
         samples = [d.values(g, m) for g in d.order]
         # the order the test ran on: a group with no value of this metric is not in it
         tested_order = " < ".join(g for g, v in zip(d.order, samples) if v.size)
-        rows += _trend_tests(m, tested_order, samples)
+        tests = _trend_tests(m, tested_order, samples)
+        k = sum(v.size > 0 for v in samples)
+        if k < len(d.order):
+            # values in only some of the ordered groups: no trend over the order, and
+            # not counted in the metrics' BH family (a refused fit, a filtered measure)
+            gap = f"values in {k} of the {len(d.order)} ordered groups: not a trend"
+            no_test = {"statistic": np.nan, "z": np.nan, "p": np.nan}
+            tests = [{**r, **no_test, "reason": r["reason"] or gap} for r in tests]
+        rows += tests
         for i, (g, v) in enumerate(zip(d.order, samples), start=1):
             mean = float(v.mean()) if v.size else np.nan
             sem = float(v.std(ddof=1) / np.sqrt(v.size)) if v.size > 1 else np.nan

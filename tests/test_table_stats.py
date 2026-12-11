@@ -482,6 +482,23 @@ def test_a_trend_names_its_method_and_a_bound():
     assert rows.loc[0, "p"] == pytest.approx(2 / labellings, rel=1e-9)
 
 
+def test_a_measure_missing_from_some_ordered_groups_is_no_trend_and_out_of_the_family():
+    # Regression (corr M1): a measure measured in 2 of 4 ordered groups (a fit refused
+    # at the late time points) was tested as a trend and counted in the BH family
+    df = _table(groups=("A", "B", "C", "D"))
+    df["m3"] = df["m1"].where(df["group"].isin(["A", "B"]))
+    order = ("A", "B", "C", "D")
+    full = table_stats.trend(Design(df, "group", list(order), ["m1", "m2", "m3"], order=order))
+    alone = table_stats.trend(Design(df, "group", list(order), ["m1", "m2"], order=order))
+    tab, ref = full["trend.csv"], alone["trend.csv"]
+    m3 = tab[tab.metric == "m3"]
+    assert m3.p.isna().all() and m3.q.isna().all() and m3.statistic.isna().all()
+    assert set(m3.reason) == {"values in 2 of the 4 ordered groups: not a trend"}
+    tested = tab[tab.metric != "m3"].reset_index(drop=True)
+    assert list(tested.q) == list(ref.q)
+    assert set(tab.correction) == set(ref.correction) == {"Benjamini-Hochberg FDR across 2 metrics"}
+
+
 def test_summary_line():
     row = {"day": 1, "metric": "m1", "group_a": "A", "group_b": "B", "p": 0.01, "q": float("nan")}
     assert table_stats.summary_line(row, ["day"]) == "day=1 m1 A vs B: p=0.01"
