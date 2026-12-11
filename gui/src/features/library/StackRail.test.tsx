@@ -105,6 +105,10 @@ describe("StackRail", () => {
   it("shows another condition's stacks in place, and opens the library from Library", async () => {
     const onLibrary = vi.fn();
     wrap(<StackRail onLibrary={onLibrary} />);
+    // the folders beside the dataset wait behind one closed line, counted: never a long list of unrelated folders
+    const others = (await screen.findByText("Other folders (1)")).closest("details")!;
+    expect(others).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("Other folders (1)"));
     fireEvent.click(await screen.findByRole("button", { name: "GelMA" }));
     const list = await screen.findByRole("list", { name: "Stacks in GelMA" });
     expect(await within(list).findByRole("button", { name: "g1" })).toBeInTheDocument();
