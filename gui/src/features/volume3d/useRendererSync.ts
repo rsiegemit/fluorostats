@@ -15,8 +15,8 @@ interface Options {
   settings: Settings;
   slices: number;
   showFound: boolean;
-  /** The found structures' surface, once built. */
-  meshData: Mesh | undefined;
+  /** The found structures' surfaces, one per class, once built. */
+  meshData: readonly Mesh[] | undefined;
 }
 
 /** Push the channel looks, the settings and the found surface into the renderer as they change. */

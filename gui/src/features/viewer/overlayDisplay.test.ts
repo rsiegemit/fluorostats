@@ -1,6 +1,6 @@
 import { CHANNEL_COLORS, defaultChannels } from "@/app/store";
 import { cssVar } from "@/lib/color";
-import { overlayName, overlayOpacity } from "./overlayDisplay";
+import { foundClasses, overlayName, overlayOpacity } from "./overlayDisplay";
 
 const title = (kind: string) => `Title of ${kind}`;
 
@@ -18,6 +18,22 @@ describe("overlay legend", () => {
     expect(overlayOpacity({ opacity: 0.4 })).toBe(0.4);
     expect(overlayOpacity({ opacity: 2 })).toBe(1);
     expect(overlayOpacity({ opacity: -1 })).toBe(0);
+  });
+});
+
+describe("found classes", () => {
+  it("draws live and dead in two inks, named, for a Live/Dead overlay", () => {
+    expect(foundClasses({ analysis: "viability" })).toEqual([
+      { label: 1, name: "Live", token: "--found" },
+      { label: 2, name: "Dead", token: "--found-2" },
+    ]);
+  });
+  it("draws every other finding in the one found ink, unnamed: its structures are not classes", () => {
+    for (const analysis of ["domains", "quant3d", "quant2d", "depth"] as const) expect(foundClasses({ analysis })).toEqual([{ label: null, name: null, token: "--found" }]);
+  });
+  it("never offers a found ink as a channel colour", () => {
+    const found = ["--found", "--found-2"].map((t) => cssVar(t).toLowerCase());
+    for (const token of Object.values(CHANNEL_COLORS)) expect(found).not.toContain(cssVar(token).toLowerCase());
   });
 });
 

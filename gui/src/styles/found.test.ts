@@ -1,0 +1,59 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { hexToRgb } from "../lib/color";
+
+// What an analysis found is drawn over images and next to charts of conditions: it must never
+// be mistaken for a condition, and the two classes of a two-class finding (live, dead) must never
+// be mistaken for each other, by any reader.
+
+const tokens = readFileSync(join(process.cwd(), "src/styles/tokens.css"), "utf8");
+const token = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(tokens)?.[1];
+const CONDITIONS = [...tokens.matchAll(/--c-(?:ctrl|\d+):\s*(#[0-9a-f]{6})/g)].map((m) => m[1]!);
+
+const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+// Machado, Oliveira & Fernandes (2009), severity 1, applied to linear RGB
+const VIEWS: Record<string, number[][]> = {
+  seen: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  deuteranopia: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+  protanopia: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+  tritanopia: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]],
+};
+
+/** CIELAB (D65) of a colour as a reader with ``view`` sees it, clipped to the gamut. */
+function lab(hex: string, view: number[][]): number[] {
+  const rgb = hexToRgb(hex).map(linear);
+  const [r, g, b] = view.map((row) => Math.min(1, Math.max(0, row.reduce((sum, k, i) => sum + k * rgb[i]!, 0)))) as [number, number, number];
+  const xyz = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883];
+  const [fx, fy, fz] = xyz.map((t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)) as [number, number, number];
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+const deltaE = (a: string, b: string, view: number[][]) => {
+  const [p, q] = [lab(a, view), lab(b, view)];
+  return Math.hypot(...p.map((v, k) => v - q[k]!));
+};
+
+describe("the found colours", () => {
+  const found = [token("--found")!, token("--found-2")!];
+
+  it("are read from tokens.css beside all thirteen condition colours", () => {
+    expect(found.every(Boolean)).toBe(true);
+    expect(CONDITIONS).toHaveLength(13);
+  });
+
+  it("keep 15 or more CIELAB ΔE from every condition colour, as seen and under each simulated deficiency", () => {
+    for (const [name, view] of Object.entries(VIEWS))
+      for (const f of found)
+        for (const c of CONDITIONS) expect(deltaE(f, c, view), `${f} and ${c} under ${name}`).toBeGreaterThanOrEqual(15);
+  });
+
+  it("keep live and dead 50 or more apart for every reader, so the two classes never read as one", () => {
+    for (const [name, view] of Object.entries(VIEWS)) expect(deltaE(found[0]!, found[1]!, view), name).toBeGreaterThanOrEqual(50);
+  });
+
+  it("hold the found area to the found colour", () => {
+    const [r, g, b] = hexToRgb(found[0]!).map((c) => Math.round(c * 255));
+    expect(tokens).toContain(`--found-area: rgb(${r} ${g} ${b} / 0.22)`);
+  });
+});

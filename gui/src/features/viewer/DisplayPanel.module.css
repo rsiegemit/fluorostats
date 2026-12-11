@@ -38,6 +38,22 @@
   flex: none;
   box-shadow: inset 0 0 0 1px var(--image-edge);
 }
+/* a two-class overlay's key (live, dead): each ink beside its name, in one row */
+.classKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+.classKey li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
 /* The channel's colour: its 16 px swatch inside a full-size hit area, opening the palette */
 .colorButton {
   position: relative;

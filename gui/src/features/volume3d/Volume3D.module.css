@@ -176,6 +176,12 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--line-soft);
 }
+/* one class of a two-class finding: its ink and its name */
+.foundKey {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
 .foundSwatch {
   width: 8px;
   height: 8px;

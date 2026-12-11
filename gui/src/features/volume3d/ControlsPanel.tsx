@@ -6,6 +6,7 @@ import { DepthRange } from "./DepthRange";
 import type { ViewPreset } from "./geometry";
 import { QUALITIES, QUALITY_LABEL, type Quality } from "./quality";
 import type { RenderMode, SurfaceStyle } from "./renderer";
+import type { FoundClass } from "@/features/viewer/overlayDisplay";
 import s from "./Volume3D.module.css";
 
 export interface Settings {
@@ -33,6 +34,8 @@ interface Props {
   qualityNote: string | null;
   /** What the analysis overlay is doing; absent when there is none. */
   found: { state: "loading" | "ready" | "empty" | "error"; message?: string } | null;
+  /** The classes the surfaces are drawn in (live and dead apart); one class is just "Found". */
+  foundClasses?: readonly FoundClass[];
   onView: (preset: ViewPreset | "reset") => void;
   onSave: () => void;
   saving: boolean;
@@ -91,17 +94,29 @@ function RenderRows({ settings: st, onChange, slices, sliceUm, qualityNote }: Ro
   );
 }
 
-type FoundProps = Pick<Props, "settings" | "onChange"> & { found: NonNullable<Props["found"]> };
+type FoundProps = Pick<Props, "settings" | "onChange" | "foundClasses"> & { found: NonNullable<Props["found"]> };
 
 /** How the analysis's found structures are drawn, and what the overlay is doing. */
-function FoundBlock({ settings: st, onChange, found }: FoundProps) {
+function FoundBlock({ settings: st, onChange, found, foundClasses = [] }: FoundProps) {
+  const named = foundClasses.filter((c) => c.name);
   return (
     <div className={s.foundBlock}>
       <div className={s.row}>
-        <span className={s.rowLabel}>
-          <span className={s.foundSwatch} aria-hidden="true" />
-          Found
-        </span>
+        {named.length > 1 ? (
+          <span className={s.rowLabel}>
+            {named.map((c) => (
+              <span key={c.token} className={s.foundKey}>
+                <span className={s.foundSwatch} style={{ background: `var(${c.token})` }} aria-hidden="true" />
+                {c.name}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className={s.rowLabel}>
+            <span className={s.foundSwatch} aria-hidden="true" />
+            Found
+          </span>
+        )}
         <Segmented
           size="sm"
           label="Found structures drawn as"
@@ -178,7 +193,7 @@ export function ControlsPanel(p: Props) {
 
       <div className={s.rows}>
         <RenderRows settings={p.settings} onChange={p.onChange} slices={p.slices} sliceUm={p.sliceUm} qualityNote={p.qualityNote} />
-        {p.found && <FoundBlock settings={p.settings} onChange={p.onChange} found={p.found} />}
+        {p.found && <FoundBlock settings={p.settings} onChange={p.onChange} found={p.found} foundClasses={p.foundClasses} />}
       </div>
 
       <PanelFoot onView={p.onView} onSave={p.onSave} saving={p.saving} canSave={p.canSave} />
