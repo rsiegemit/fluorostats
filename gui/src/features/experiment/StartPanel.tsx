@@ -81,7 +81,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
           </Button>
         </p>
       )}
-      <p className={s.lead}>Choose a folder that holds one sub-folder per condition, or stacks named by condition.</p>
+      <p className={s.lead}>Choose a folder that holds one sub-folder per condition, or one folder of stacks named by condition (A_1, A_2, B_1).</p>
       <div className={s.actions}>
         <Tooltip content={fillRules(usesBlanks)}>
           <Button onClick={() => setPicking(!picking)} aria-expanded={picking}>
