@@ -33,7 +33,7 @@ test("the board's trend tests every measure it tested, each with its own filter,
   const offer = summary.getByRole("button", { name: /^Test a trend( in all \d+ measures)?$/ });
   await expect(offer).toBeVisible({ timeout: JOB_TIMEOUT });
   await offer.click();
-  const dialog = page.getByRole("dialog", { name: "Test a trend" });
+  const dialog = page.getByRole("dialog", { name: /^(Test a trend|Trend across conditions)$/ }); // the trend tool's one name (board/tools.ts)
   await expect(dialog).toBeVisible();
   await dialog.getByRole("switch", { name: /^Penetration constant λ/ }).check();
   const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");

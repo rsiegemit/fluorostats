@@ -17,8 +17,8 @@ import { PLACEHOLDER } from "@/features/results/chartMargins";
 /** What can be run on a table: statistics (and a trend across ordered groups), sample-size planning, a figure,
     the agreement of two methods, a join; `given` starts the command's settings. */
 export const TABLE_COMMANDS: { id: CommandId; key: string; text: string; icon: ReactNode; given?: SettingValues }[] = [
-  { id: "stats", key: "compare", text: "Compare groups…", icon: <Calculator {...ICON} /> },
-  { id: "stats", key: "trend", text: "Trend across groups…", icon: <TrendingUp {...ICON} />, given: { analyses: ["trend"] } },
+  { id: "stats", key: "compare", text: `${TOOLS.compare.name}…`, icon: <Calculator {...ICON} /> },
+  { id: "stats", key: "trend", text: `${TOOLS.trend.name}…`, icon: <TrendingUp {...ICON} />, given: { analyses: ["trend"] } },
   { id: "figure", key: "figure", text: `${TOOLS.figure.name}…`, icon: <ChartColumn {...ICON} /> },
   { id: "power", key: "power", text: `${TOOLS.plan.name}…`, icon: <Users {...ICON} /> },
   { id: "agreement", key: "agreement", text: `${TOOLS.agreement.name}…`, icon: <Scale {...ICON} /> },
