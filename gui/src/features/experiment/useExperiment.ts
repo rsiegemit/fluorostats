@@ -10,7 +10,7 @@ import { dataFolder, joinPath, outputFolderName, shortSuffix } from "./naming";
 import { describeRun, windowInReference } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import { useExperimentManifest } from "./useExperimentManifest";
-import { tuneHolds, tuneShown, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
+import { givenValues, tuneHolds, tuneShown, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
 import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
@@ -137,6 +137,13 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, kind ? setup.overrides[kind] : undefined),
+    // what the app set (windows fitted to the stacks, the dye named from its channel, Explore's tune): "Set from …", never a change
+    given: givenValues(
+      choice.settings,
+      [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [settings, "the label images"]],
+      tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides) ? setup.tuned : null,
+      overrides,
+    ),
     outputPreview: outputDir,
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),

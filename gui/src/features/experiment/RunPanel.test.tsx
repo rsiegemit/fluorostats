@@ -52,11 +52,22 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
 describe("RunPanel settings carried from Explore", () => {
   it("says a value Explore set is set from Explore, not changed, and offers no Reset for it", () => {
     const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true };
-    const ex = { ...experiment(vi.fn()), params: [DYE], settings: { dye: "Dye X" }, tuned: { dye: "Dye X" }, tuneLine: "a.tif", tuneHolds: true, setSetting: () => {}, resetSettings: () => {} } as unknown as Experiment;
+    const ex = { ...experiment(vi.fn()), params: [DYE], settings: { dye: "Dye X" }, given: { values: { dye: "Dye X" }, from: "Explore" }, tuneLine: "a.tif", tuneHolds: true, setSetting: () => {}, resetSettings: () => {} } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByText("1 more setting, 1 set from Explore")).toBeInTheDocument();
     expect(screen.queryByText(/changed/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Reset to defaults" })).toBeNull();
+  });
+
+  it("says windows fitted to the stacks and a dye named from its channel are set from them, never changed", () => {
+    const LABEL = { name: "signal_label", label: "Dye name on figures", help: "", kind: "text", default: "Signal", advanced: true };
+    const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "", kind: "text", default: [[0, 200], "full"], advanced: true };
+    const settings = { signal_label: "Alexa Fluor 488", auc_windows_um: [[0, 100], "full"] };
+    const given = { values: settings, from: "Explore", fromEach: { signal_label: "the channel's name", auc_windows_um: "the stacks' depth" } };
+    const ex = { ...experiment(vi.fn()), params: [LABEL, WINDOWS], settings, given, setSetting: () => {}, resetSettings: () => {} } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText("2 more settings, 1 set from the channel's name, 1 set from the stacks' depth")).toBeInTheDocument();
+    expect(screen.queryByText(/changed/)).toBeNull();
   });
 });
 
