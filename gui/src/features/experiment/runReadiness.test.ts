@@ -57,6 +57,16 @@ describe("describeRun", () => {
     expect(describeRun(experimentRun({})).emptyConditions).toEqual([]);
   });
 
+  it("says before the run which conditions cannot be tested for want of a second sample", () => {
+    const cond = (id: string, name: string, n: number) => ({ id, name, color: 0, blanks: [], stacks: Array.from({ length: n }, (_, i) => stack(`${id}${i}`, `/data/${name}/${i}.tif`)) });
+    const of = (...cs: ReturnType<typeof cond>[]) => describeRun(experimentRun({ draft: { ...draft, conditions: cs } })).designNote;
+    expect(of(cond("a", "A", 1), cond("b", "B", 1))).toBe("No condition has two samples, so nothing can be tested: the run reports values only.");
+    expect(of(cond("a", "Common", 4), cond("b", "Rare", 1))).toBe("Rare has one sample, so it will not be tested.");
+    expect(of(cond("a", "A", 3), cond("b", "B", 1), cond("c", "C", 1))).toBe("B and C have one sample each, so they will not be tested.");
+    expect(of(cond("a", "A", 2), cond("b", "B", 2))).toBeNull();
+    expect(of(cond("a", "A", 1))).toBeNull();
+  });
+
   it("never starts a run that would stop at a file it cannot read, though the experiment checks out", () => {
     const bad = { text: "a.tif cannot be read: x.", conditionId: "c", conditionIds: ["c"], stackIds: ["s2", "s3"], blank: false, unreadable: true };
     const base = { analysis: analysis("depth", "Dye penetration with depth"), sheetKind: "depth" as const, validation: { state: "ok" as const, problems: [] as [] } };

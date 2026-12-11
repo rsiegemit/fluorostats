@@ -211,6 +211,9 @@ describe("summaries", () => {
     // files that cannot be read are not counted: the draft passed is the readable one
     expect(sheetSentence(d, uses, 0, 3)).toBe("6 stacks, and 3 files that cannot be read, from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(d, uses, 0, 1)).toBe("6 stacks, and a file that cannot be read, from Lab Gel Dextran, in two conditions.");
+    // readable files the analysis cannot measure (a 2D image for a z-stack analysis, a blank image) are said so
+    expect(sheetSentence(d, uses, 0, 2, 2)).toBe("6 stacks, and 2 files that cannot be measured, from Lab Gel Dextran, in two conditions.");
+    expect(sheetSentence(d, uses, 0, 3, 1)).toBe("6 stacks, and 3 files that cannot be read or measured, from Lab Gel Dextran, in two conditions.");
     const gone = d.conditions[0]!.stacks.slice(0, 2).map((s) => s.id);
     const problems = [
       { text: "", conditionId: a!.id, conditionIds: [a!.id], stackIds: gone, blank: false, missing: ["/x/1.oib", "/x/2.oib"] },

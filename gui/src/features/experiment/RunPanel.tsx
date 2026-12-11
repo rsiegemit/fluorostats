@@ -110,7 +110,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
   return (
     <section className={s.section} aria-labelledby="exp-output">
       <h3 id="exp-output" className={s.h}>
-        Results
+        Output
       </h3>
       <Field label="Run name" htmlFor="exp-title" inline={false}>
         <TextInput id="exp-title" value={ex.title} onChange={ex.setTitleEdit} />
@@ -237,6 +237,7 @@ function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }
   return (
     <>
       {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
+      {ex.designNote && !ex.blocked && <Notice>{ex.designNote}</Notice>}
       {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
       {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
@@ -315,7 +316,7 @@ function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: 
     );
   if (ex.blocked) return <BlockedNotice ex={ex} onJump={onJump} onLeftOut={onLeftOut} />;
   // never "Ready to run." above the question that holds the run back
-  if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "One question before the run:"}</span>;
+  if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "Before the run:"}</span>;
   if (ex.duplicateQuestion.open) return <span>Some stacks are in the experiment more than once: choose below to run.</span>;
   // with conditions, the sheet's header already says what runs: the footer gives only the time
   return <span>{runTime(ex.kind, ex.runCount)}</span>;
@@ -331,7 +332,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
   const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked);
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);
-  const noted = !ex.blocked && (!!ex.warning || !!ex.memoryNote || ex.duplicateQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
+  const noted = !ex.blocked && (!!ex.warning || !!ex.designNote || !!ex.memoryNote || ex.duplicateQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
   const notes = (
     <>
       <FooterNotes ex={ex} lines={lines} />
@@ -340,7 +341,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
   );
   return (
     <footer className={s.foot}>
-      <div className={s.scope}>
+      <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
         {/* only the status line is live: the notes under it stay put, never read again on each flip */}
         <div ref={status} tabIndex={-1} aria-live="polite">
           <RunStatus ex={ex} asking={q.shown ? Math.max(1, q.asked) : 0} onJump={onJump} onLeftOut={onLeftOut} />
