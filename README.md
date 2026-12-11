@@ -359,7 +359,8 @@ The engine is frozen with the library versions pinned in `desktop/engine-require
 (`desktop/scripts/lock-engine.sh` renews the pins), so every build of a checkout is the
 same; they can be newer than your own install's, so `build-sidecar.sh` first runs the test suite against exactly those
 versions (`desktop/scripts/test-engine-deps.sh`, which also runs alone and takes pytest's
-arguments; `SKIP_ENGINE_TESTS=1` skips it).
+arguments; `SKIP_ENGINE_TESTS=1` skips it). Both first check that the engine's environment
+imports this checkout's `fluorostats`, and stop if it holds another copy or none.
 
 On macOS this makes `FluoroStats.app` and a `.dmg` under
 `desktop/src-tauri/target/release/bundle/`. The builds are not signed, so the first launch

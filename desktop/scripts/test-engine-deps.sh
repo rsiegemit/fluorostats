@@ -16,6 +16,8 @@ desktop="$(cd "$(dirname "$0")/.." && pwd)"
 repo="$(dirname "$desktop")"
 source "$desktop/scripts/engine-env.sh"
 test_env=("${build_env[@]}" --with pytest --with httpx)
+check_engine_env "${build_env[@]}"
+check_engine_env "${test_env[@]}"
 
 versions='from importlib.metadata import distributions as d
 print("\n".join(sorted({x.metadata["Name"].lower() + "==" + x.version for x in d()})))'
