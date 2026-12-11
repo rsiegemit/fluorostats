@@ -1,7 +1,7 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Draft } from "./model";
-import { useLeaveOut } from "./LeaveOut";
+import { LeftOutList, useLeaveOut } from "./LeaveOut";
 
 const draft = {
   conditions: [{ id: "c", name: "A", stacks: [{ id: "s1", path: "/d/A/a1.tif" }, { id: "s2", path: "/d/A/a2.tif" }], blanks: [] }],
@@ -58,5 +58,44 @@ describe("removing a condition", () => {
     act(() => result.current.removeCondition("nope"));
     act(undoKey);
     expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("putting a left-out stack back", () => {
+  const out = {
+    conditions: [
+      { id: "c", name: "A", stacks: [], blanks: [] },
+      { id: "d", name: "B", stacks: [], blanks: [] },
+    ],
+    leftOutStacks: [
+      { stack: { id: "s1", path: "/d/B/b1.tif" }, from: "gone", fromName: "B" },
+      { stack: { id: "s2", path: "/d/blank.tif" }, from: null },
+    ],
+  } as unknown as Draft;
+
+  it("puts it back with an Undo, as leaving it out does", () => {
+    const dispatch = vi.fn();
+    const { result } = renderHook(() => useLeaveOut(out, dispatch));
+    act(() => result.current.putBack("/d/B/b1.tif"));
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "restoreStack", path: "/d/B/b1.tif" });
+    expect(result.current.undo).toBe("b1 put back in B");
+    act(() => result.current.restore());
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "load", draft: out });
+  });
+
+  it("names the condition it goes back to by name, and asks where for a stack of no condition", () => {
+    render(<LeftOutList draft={out} onPutBack={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Put b1 back in B" })).toBeInTheDocument();
+    expect(screen.getByText("not in any condition")).toBeInTheDocument();
+    expect(screen.queryByText(/from A/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Put blank in a condition" })).toBeInTheDocument();
+  });
+
+  it("puts a stack of no condition in the one chosen", () => {
+    const onPutBack = vi.fn();
+    render(<LeftOutList draft={out} onPutBack={onPutBack} />);
+    fireEvent.click(screen.getByRole("button", { name: "Put blank in a condition" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "B" }));
+    expect(onPutBack).toHaveBeenCalledWith("/d/blank.tif", "d");
   });
 });

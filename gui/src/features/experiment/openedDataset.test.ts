@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { openedDataset } from "./StartPanel";
+import { libraryFolder, usableDataset } from "./openDataset";
+
+describe("a place that holds datasets, never one", () => {
+  it("is a library root, a home folder or a folder directly in it, on any system", () => {
+    for (const p of ["/Users/me", "/Users/me/Downloads", "/Users/me/Documents/", "/home/ana/Escritorio", "C:\\Users\\me\\Desktop", "/srv/data"])
+      expect([p, libraryFolder(p, ["/srv/data"])]).toEqual([p, true]);
+    for (const p of ["/Users/me/Downloads/Live Dead", "/home/ana/datos/Gel A", "D:\\scans\\day 1", "/srv/data/set"])
+      expect([p, libraryFolder(p, ["/srv/data"])]).toEqual([p, false]);
+    expect(usableDataset("/Users/me/Downloads", [])).toBeNull();
+    expect(usableDataset("/Users/me/Downloads/Set", [])).toBe("/Users/me/Downloads/Set");
+    expect(usableDataset(null, [])).toBeNull();
+  });
+});
 
 describe("the dataset open in the window, offered as the whole experiment", () => {
   it("holds the stack's folder a few levels down, and is never a library root", () => {

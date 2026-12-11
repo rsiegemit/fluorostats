@@ -8,6 +8,7 @@ import { safeLocalStorage } from "@/lib/storage";
 import type { ManifestKind } from "./manifest";
 import { emptyDraft, inRunOrder, reducer, type Draft } from "./model";
 import { saveDraft } from "./savedDrafts";
+import { draftPaths, fromElsewhere } from "./openDataset";
 
 /** A saved experiment that would run as more than one analysis, waiting for the user's pick. */
 export interface KindChoice {
@@ -32,6 +33,8 @@ export interface Kept {
   /** The settings that tune gave, to tell whether they still hold. */
   tuned: SettingValues | null;
   notes: string[];
+  /** The open dataset the user chose to keep this experiment beside ("Keep this one"): not asked again for it. */
+  keptOn?: string | null;
 }
 /** Kept in the window's session storage too, so a reload (or the app's webview reloading) keeps the
     draft; closing the window ends the session and the draft with it. */
@@ -124,9 +127,41 @@ function inShownAnalysis(back: Kept, shown: AnalysisId | null, overrides: Kept["
   return { ...back, started: true, analysisId: shown, overrides: { ...back.overrides, [shown]: overrides[shown] ?? back.overrides[shown] ?? {} } };
 }
 
-/** The experiment being set up: its conditions and everything chosen or loaded so far, kept when Explore or Results is shown. */
-export function useExperimentSetup() {
+interface TuneSetters {
+  setAnalysisId: (id: AnalysisId) => void;
+  setOverrides: (f: (o: Kept["overrides"]) => Kept["overrides"]) => void;
+  setTunedOn: (path: string | null) => void;
+  setTuned: (values: SettingValues) => void;
+  setTuneSeen: (key: string | null) => void;
+}
+
+/** Take Explore's tune: on arriving from Analyze, once; shown by the tab, what Explore has tuned since the last tune taken
+    (as its button would), or a tune of another dataset than the experiment's. Never while `held` (the experiment is of
+    another dataset and the user has not said which to keep: Start from the open one takes it, Keep this one drops it). */
+function useTakeTune(held: boolean, set: TuneSetters) {
   const pendingRun = useApp((st) => st.pendingRun);
+  const setPendingRun = useApp((st) => st.setPendingRun);
+  useEffect(() => {
+    const tune = exploreTune(useApp.getState().stackPath);
+    if (!useApp.getState().pendingRun && tune && (tuneKey(tune) !== kept?.tuneSeen || held)) setPendingRun(tune);
+  }, [setPendingRun, held]);
+  useEffect(() => {
+    if (!pendingRun || held) return;
+    set.setAnalysisId(pendingRun.analysis);
+    set.setOverrides((o) => ({ ...o, [pendingRun.analysis]: { ...pendingRun.settings } }));
+    set.setTunedOn(pendingRun.stackPath);
+    set.setTuned({ ...pendingRun.settings });
+    set.setTuneSeen(tuneKey(exploreTune(pendingRun.stackPath)));
+    setPendingRun(null);
+    // the setters are React's own, stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingRun, setPendingRun, held]);
+}
+
+/** The experiment being set up: its conditions and everything chosen or loaded so far, kept when Explore or Results is shown.
+    `open`: the dataset the window has open (`useOpenDataset`); while the experiment comes from another one and the
+    user has not said which to keep (`switchPending`), Explore's tune waits, so nothing changes before the answer. */
+export function useExperimentSetup(open: string | null = null) {
   const setPendingRun = useApp((st) => st.setPendingRun);
   if (!recalled) {
     recalled = true;
@@ -144,46 +179,41 @@ export function useExperimentSetup() {
   const [tuneSeen, setTuneSeen] = useState<string | null>(kept?.tuneSeen ?? null);
   const [tuned, setTuned] = useState<SettingValues | null>(kept?.tuned ?? null);
   const [notes, setNotes] = useState<string[]>(kept?.notes ?? []);
+  const [keptOn, setKeptOn] = useState<string | null>(kept?.keptOn ?? null);
   useEffect(() => {
-    const next = { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes };
+    const next = { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes, keptOn };
     writeKept(next);
     rememberExperiment(next);
     saveDraft(next); // per dataset, with the engine: continued after a restart (savedDrafts.ts)
-  }, [draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes]);
+  }, [draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes, keptOn]);
   const [loading, setLoading] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [kindChoice, setKindChoice] = useState<KindChoice | null>(null);
+  // the experiment comes from another dataset than the one open, and the user has not said which to keep
+  const switchPending = !!open && keptOn !== open && fromElsewhere(draftPaths(draft), open);
+  useTakeTune(switchPending, { setAnalysisId, setOverrides, setTunedOn, setTuned, setTuneSeen });
 
-  // Shown by the tab: take what Explore has tuned since the last tune taken, as its button would.
-  useEffect(() => {
-    const tune = exploreTune(useApp.getState().stackPath);
-    if (!useApp.getState().pendingRun && tune && tuneKey(tune) !== kept?.tuneSeen) setPendingRun(tune);
-  }, [setPendingRun]);
-
-  // Arriving from Analyze: take its analysis and the settings tuned there, once.
-  useEffect(() => {
-    if (!pendingRun) return;
-    setAnalysisId(pendingRun.analysis);
-    setOverrides((o) => ({ ...o, [pendingRun.analysis]: { ...pendingRun.settings } }));
-    setTunedOn(pendingRun.stackPath);
-    setTuned({ ...pendingRun.settings });
-    setTuneSeen(tuneKey(exploreTune(pendingRun.stackPath)));
+  /** Keep the experiment as it is beside the open dataset: its tune is passed over, and the question not asked again. */
+  const keepThisOne = () => {
+    setKeptOn(open);
+    const waiting = useApp.getState().pendingRun;
+    if (waiting) setTuneSeen(tuneKey(waiting));
     setPendingRun(null);
-  }, [pendingRun, setPendingRun]);
+  };
 
   /** Load a kept experiment, every field as it was kept. */
   const load = (back: Kept) => {
     dispatch({ type: "load", draft: back.draft });
-    applyKept(back, { started: setStarted, analysisId: setAnalysisId, overrides: setOverrides, titleEdit: setTitleEdit, extras: setExtras, inputDir: setInputDir, tunedOn: setTunedOn, tuneSeen: setTuneSeen, tuned: setTuned, notes: setNotes });
+    applyKept({ ...back, keptOn: back.keptOn ?? null }, { started: setStarted, analysisId: setAnalysisId, overrides: setOverrides, titleEdit: setTitleEdit, extras: setExtras, inputDir: setInputDir, tunedOn: setTunedOn, tuneSeen: setTuneSeen, tuned: setTuned, notes: setNotes, keptOn: (v) => setKeptOn(v ?? null) });
   };
   /** Set the experiment aside under `folder` (its data folder), and bring back the one set aside under `next`: whether there was one. */
   const swap = (folder: string | null, next: string): boolean => {
-    const back = swapParked(folder, next, { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes });
+    const back = swapParked(folder, next, { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes, keptOn });
     if (back) load(back);
     return !!back;
   };
   return {
-    swap,
+    swap, switchPending, keepThisOne,
     // continue an experiment saved earlier (savedDrafts.ts): its conditions, in the analysis shown and with its settings
     restore: (back: Kept) => load(inShownAnalysis(back, analysisId, overrides)),
     draft, dispatch, started, setStarted, analysisId, setAnalysisId, overrides, setOverrides, titleEdit, setTitleEdit,
