@@ -21,7 +21,7 @@ import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { PANEL_CHART_H, TOOLS } from "./tools";
-import { parentRunOf, runSettingsFor } from "./runFacts";
+import { parentRunOf, runSettingsFor, stackKey } from "./runFacts";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
@@ -175,7 +175,7 @@ function AgreementSetup({ board, metric, onClose }: { board: Board; metric: Metr
 }
 
 /** One result: its finding, the dots, the statistic behind it, and what to do next. Compare and Plan open in place. */
-export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Board; metric: MetricSpec; index?: number; span?: number }) {
+export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { board: Board; metric: MetricSpec; index?: number; span?: number; sameAs?: MetricSpec }) {
   const headId = useId();
   const [samples, setSamples] = useState(false);
   const [agreeing, setAgreeing] = useState(false);
@@ -219,7 +219,11 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
         <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
         {actions}
       </div>
-      <PanelBody board={board} metric={metric} groups={groups} tests={tests} tested={tested} onOpen={onOpen} />
+      {sameAs ? (
+        <p className={s.finding}>The same value as {sameAs.label} in every sample, so it is drawn once, there.</p>
+      ) : (
+        <PanelBody board={board} metric={metric} groups={groups} tests={tests} tested={tested} onOpen={onOpen} />
+      )}
       {shownSamples}
     </section>
   );
@@ -239,7 +243,7 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
-        <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l) => board.stacks.get(l)} onOpen={onOpen} />
+        <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       )}
       {/* the statistics on one line, as a results sheet lists them, whole on hover; why there are none, a sentence read whole */}
       {plotted && (

@@ -63,6 +63,8 @@ export async function targetOf(path: string, roots: string[], list: (folder: str
   }
   const entry = listing.entries.find((e) => e.path === path);
   if (entry?.kind === "volume" || entry?.kind === "image") return { kind: "stack", path };
+  // a run's record (run_config.json) opens its run's folder
+  if (entry?.kind === "run" && /\.json$/i.test(path)) return { kind: "run", path: dirname(path) };
   if (entry?.kind === "folder" || entry?.kind === "run") return { kind: entry.kind, path };
   return { kind: entry ? "unsupported" : "unreadable", path };
 }

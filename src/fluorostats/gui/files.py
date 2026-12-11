@@ -106,6 +106,9 @@ def classify(p: Path) -> tuple[Kind, str | None, str | None]:
         return "folder", None, None
     ext = p.suffix.lower()
     if ext == ".json":
+        # a run's own record (any tool's, a statistics run's too) opens its results, never as an experiment
+        if p.name == RUN_RECORD or _is_run_record(p):
+            return "run", None, None
         return ("manifest" if _is_manifest(p) else "other"), None, None
     spec = fio.FORMATS.get(ext)
     if spec is None:
@@ -119,15 +122,27 @@ def _missing_reader(spec: fio.Format) -> str | None:
     return spec.package if spec.package and not importlib.util.find_spec(spec.package) else None
 
 
-def _is_manifest(p: Path) -> bool:
-    """A JSON object with a ``groups`` list (depth / viability / domains manifests)."""
+def _json_object(p: Path) -> dict | None:
+    """A small JSON file's object; None for anything else or a file that cannot be read."""
     try:
         if p.stat().st_size > 2_000_000:
-            return False
+            return None
         data = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return False
-    return isinstance(data, dict) and isinstance(data.get("groups"), list)
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _is_run_record(p: Path) -> bool:
+    """A run's record: a JSON object naming the ``tool`` that wrote it, beside that run's files."""
+    data = _json_object(p)
+    return data is not None and isinstance(data.get("tool"), str) and (p.parent / RUN_RECORD).is_file()
+
+
+def _is_manifest(p: Path) -> bool:
+    """A JSON object with a ``groups`` list (depth / viability / domains manifests)."""
+    data = _json_object(p)
+    return data is not None and isinstance(data.get("groups"), list)
 
 
 def parse_proc_mounts(text: str) -> list[tuple[str, str]]:

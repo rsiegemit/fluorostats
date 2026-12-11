@@ -13,6 +13,7 @@ import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
 import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
+import type { Table } from "@/api/types";
 import { FigureSheet } from "./board/FigureSheet";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
 import { strongestMeasures } from "./board/findings";
@@ -21,6 +22,22 @@ import s from "./SummaryTab.module.css";
 
 /** The board's width (px) from which it takes three columns: each panel then still holds a chart of a few conditions at their pitch. */
 const THREE_COLUMNS_W = 1320;
+
+/** Each measure whose value equals that of a measure before it in every row of `table`, with that measure. */
+export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map<string, MetricSpec> {
+  const values = (column: string) => {
+    const i = table.columns.indexOf(column);
+    return i < 0 ? null : table.rows.map((r) => r[i] ?? null);
+  };
+  const out = new Map<string, MetricSpec>();
+  metrics.forEach((m, i) => {
+    const mine = values(m.column);
+    if (!mine || mine.every((v) => v === null)) return;
+    const twin = metrics.slice(0, i).find((e) => !out.has(e.column) && values(e.column)?.every((v, k) => v === mine[k]));
+    if (twin) out.set(m.column, twin);
+  });
+  return out;
+}
 
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
@@ -32,6 +49,8 @@ export function SummaryTab({ board }: { board: Board }) {
   const n = board.shown.length;
   // the panels in the results list's order (strongest first), so the board and its index read alike
   const panels = strongestMeasures(board.shown, board.testsOf);
+  // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
+  const same = sameAsEarlier(board.table, panels);
   return (
     <div className={s.page}>
       <BoardBar board={board} />
@@ -42,7 +61,7 @@ export function SummaryTab({ board }: { board: Board }) {
         <div ref={boardRef} className={s.board} style={{ "--board-cols": cols } as CSSProperties}>
           {/* a last panel alone on its row keeps one column, as a graphing app's grid does: never a chart stretched across the row */}
           {panels.map((m, i) => (
-            <ResultPanel key={m.column} board={board} metric={m} index={i} />
+            <ResultPanel key={m.column} board={board} metric={m} index={i} sameAs={same.get(m.column)} />
           ))}
         </div>
       )}

@@ -301,10 +301,10 @@ describe("an agreement of two shares, and its colours", () => {
     expect(p.bias.value).toBeCloseTo(-15.04);
     expect(p.ccc.value).toBe(0.9);
     expect(agreementVerdict(p, "Live coverage", "Viability", "percentage points")).toContain("percentage points");
-    expect(pointsInPercent({ columns: ["subset", "mean", "difference"], rows: [["all rows", 0.5, -0.1]] }).rows[0]).toEqual(["all rows", 50, -10]);
+    expect(pointsInPercent({ columns: ["subset", "mean", "difference"], rows: [["all rows", 0.5, -0.1]], truncated: false }).rows[0]).toEqual(["all rows", 50, -10]);
   });
   it("draws each condition in the colour of the run it came from, its control grey", () => {
-    const t: Table = { columns: ["subset", "mean", "difference"], rows: [["Day 5", 1, 0], ["Day 1", 1, 0], ["all rows", 1, 0]] };
+    const t: Table = { columns: ["subset", "mean", "difference"], rows: [["Day 5", 1, 0], ["Day 1", 1, 0], ["all rows", 1, 0]], truncated: false };
     const plain = blandAltmanGroups(t, { order: ["Day 1", "Day 5"], control: null });
     const ctrl = blandAltmanGroups(t, { order: ["Day 1", "Day 5"], control: "Day 1" });
     expect(plain.find((g) => g.name === "Day 1")!.series).toBe(0);

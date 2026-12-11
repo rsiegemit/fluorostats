@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { stripGroups } from "../summaryModel";
 import { catalogEntry } from "@/test/catalog";
-import { conditionOrder, controlColor, controlOf, parentRunOf, runSettingsFor, stackNotes, stackPaths, stackWarnings } from "./runFacts";
+import { conditionOrder, controlColor, controlOf, parentRunOf, runSettingsFor, stackKey, stackNotes, stackPaths, stackWarnings } from "./runFacts";
 
 describe("the settings a run measured a stack with, for Open in Explore", () => {
   it("reads a manifest run's resolved settings and the stack's condition's blanks, the first and all of them", () => {
@@ -67,7 +67,11 @@ describe("the run's conditions", () => {
     expect(controlOf({ tool: "quant3d" })).toBeNull();
     expect(controlOf(null)).toBeNull();
     expect(conditionOrder(record())).toEqual(["ALMA 1%", "GelMA"]);
-    expect(stackPaths(record()).get("g1")).toBe("/d/g1.tif");
+    expect(stackPaths(record()).get(stackKey("GelMA", "g1"))).toBe("/d/g1.tif");
+    // one label in two conditions is two stacks (r8 correctness M2): never the other condition's file
+    const twice = { resolved: { groups: [{ name: "Cond 1", stacks: [{ label: "s1", path: "/d/1/s1.tif" }] }, { name: "Cond 4", stacks: [{ label: "s1", path: "/d/4/s1.tif" }] }] } };
+    expect(stackPaths(twice).size).toBe(2);
+    expect(stackPaths(twice).get(stackKey("Cond 1", "s1"))).toBe("/d/1/s1.tif");
   });
 
   it("keeps a folder run's dose series in its natural order, the base gel first, on every chart", () => {

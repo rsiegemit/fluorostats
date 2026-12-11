@@ -10,7 +10,7 @@ const listing = (entries: Entry[]): Listing => ({ path: "/home/me/data", parent:
 describe("targetOf", () => {
   const roots = ["/home/me"];
   const list = vi.fn(async () =>
-    listing([entry("/home/me/data/a.oib", "volume"), entry("/home/me/data/p.png", "image"), entry("/home/me/data/Gels", "folder"), entry("/home/me/data/run", "run"), entry("/home/me/data/n.pdf", "other")]),
+    listing([entry("/home/me/data/a.oib", "volume"), entry("/home/me/data/p.png", "image"), entry("/home/me/data/Gels", "folder"), entry("/home/me/data/run", "run"), entry("/home/me/data/run_config.json", "run"), entry("/home/me/data/n.pdf", "other")]),
   );
 
   it("names what the engine lists at the path", async () => {
@@ -18,6 +18,8 @@ describe("targetOf", () => {
     expect((await targetOf("/home/me/data/p.png", roots, list)).kind).toBe("stack");
     expect((await targetOf("/home/me/data/Gels", roots, list)).kind).toBe("folder");
     expect((await targetOf("/home/me/data/run", roots, list)).kind).toBe("run");
+    // a run's record opens its run's folder (a statistics run's too: never an experiment)
+    expect(await targetOf("/home/me/data/run_config.json", roots, list)).toEqual({ kind: "run", path: "/home/me/data" });
     expect((await targetOf("/home/me/data/n.pdf", roots, list)).kind).toBe("unsupported");
     expect((await targetOf("/home/me/data/gone", roots, list)).kind).toBe("unreadable");
     expect(list).toHaveBeenCalledWith("/home/me/data");

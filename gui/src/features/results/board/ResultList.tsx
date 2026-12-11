@@ -77,7 +77,7 @@ function ShownItem({ board, metric: m, onGo }: { board: Board; metric: MetricSpe
   const making = board.figure === m.column;
   const open = !board.figure && board.open?.column === m.column ? board.open.tool : null;
   const tests = board.testsOf(m.column);
-  const effect = effectText(tests);
+  const effect = effectText(tests, board.groupsOf(m.column));
   const words = open ? OPEN_GIST[open] : making ? "Making a figure" : gist(board.groupsOf(m.column), tests);
   // one line each: the effect in words is the row's tooltip (and read out), not a second line
   const more = !open && !making && effect ? ` · ${effect}` : "";

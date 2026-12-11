@@ -27,7 +27,7 @@ describe("a run's size in its header", () => {
     const stack = (p: string) => ({ label: p, path: `/d/${p}.tif` });
     const config = { manifest: { groups: [{ name: "2D images", stacks: [stack("a")] }, { name: "Both", stacks: [stack("b")] }, { name: "Stacks", stacks: [stack("c")] }] } };
     const table = { columns: ["stack", "group"], rows: [["b", "Both"], ["c", "Stacks"]], truncated: false };
-    expect(runSize(config, table, "group")).toBe("3 stacks in three conditions, one with nothing measured");
+    expect(runSize(config, table, "group")).toBe("2 of 3 stacks measured, in three conditions, one with nothing measured");
     expect(runSize(config, { ...table, rows: [...table.rows, ["a", "2D images"]] }, "group")).toBe("3 stacks in three conditions");
   });
 });
