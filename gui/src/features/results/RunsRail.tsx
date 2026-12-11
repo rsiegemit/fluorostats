@@ -77,7 +77,8 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
     return <p className={s.note}>The list of runs could not be loaded. Check that FluoroStats is still running, then reload the page.</p>;
   }
   if (jobs.length === 0) {
-    return <p className={s.note}>No runs yet</p>;
+    // said once, by the page beside the rail (with what to do), never in both places
+    return null;
   }
   return (
     <ul className={s.list} aria-label="Analyses run here">

@@ -6,6 +6,7 @@
 import type { Job } from "@/api/types";
 import { ANALYSES, isAnalysisId } from "./analyses";
 import { basename, isFiniteNumber } from "./format";
+import { fmtClock, fmtDate, fmtWeekday, sameDay } from "./dates";
 
 /** The analysis as a lower-case noun ("rounded structures", the registry's), else its title lower-cased ("3D network and coverage"). */
 export const analysisGist = (kind: string, title: string) => (isAnalysisId(kind) ? ANALYSES[kind].noun : undefined) ?? title.charAt(0).toLowerCase() + title.slice(1);
@@ -77,10 +78,7 @@ export function runGist(title: string, kind: string, kindTitle: string): string 
   return title.toLowerCase().includes(gist.toLowerCase()) ? null : capital(gist);
 }
 
-const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-
-/** "19 Nov 2026". */
-export const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+export { fmtDate };
 
 const DAY = 86_400_000;
 
@@ -88,11 +86,10 @@ const DAY = 86_400_000;
 export function fmtWhen(seconds: number | null | undefined, now: Date = new Date()): string {
   if (!isFiniteNumber(seconds)) return "—";
   const d = new Date(seconds * 1000);
-  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const time = fmtClock(d);
   if (sameDay(d, now)) return `today ${time}`;
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (sameDay(d, yesterday)) return `yesterday ${time}`;
+  if (sameDay(d, new Date(now.getTime() - DAY))) return `yesterday ${time}`;
   const age = now.getTime() - d.getTime();
-  if (age > 0 && age < 7 * DAY) return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${time}`;
+  if (age > 0 && age < 7 * DAY) return `${fmtWeekday(d)} ${time}`;
   return fmtDate(d);
 }
