@@ -645,10 +645,10 @@ VIABILITY_3D = frozenset(
 )
 
 
-def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> np.ndarray:
+def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarray, int, int]:
     """Live (1) and dead (2) signal of the projections `analyse_stack` measures
-    coverage on (attenuation-corrected first when asked), repeated down the stack for
-    the overlay."""
+    coverage on (attenuation-corrected first when asked), as one (Y, X) plane, with the
+    live and dead channels' indices."""
     li, di = viab.live_dead_channels(
         meta["channel_names"], cfg["live_channel"], cfg["dead_channel"]
     )
