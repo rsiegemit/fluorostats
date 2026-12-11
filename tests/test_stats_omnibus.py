@@ -75,6 +75,31 @@ def test_the_table_tests_each_measure_and_corrects_across_them():
     assert stats_omnibus.omnibus_table(two, ["m1"], "condition").empty
 
 
+def test_a_quant_run_of_three_conditions_writes_the_omnibus_table(tmp_path):
+    import tifffile
+    from click.testing import CliRunner
+
+    from cli_data import blob_2d, make_dataset
+    from fluorostats.cli import cli
+
+    root = tmp_path / "in"
+    make_dataset(root, blob_2d)
+    (root / "Third").mkdir()
+    for i in range(3):
+        tifffile.imwrite(root / "Third" / f"s{i}.tif", blob_2d(30 + i))
+    args = ["quant2d", "--input", str(root), "--output", str(tmp_path / "o")]
+    res = CliRunner().invoke(cli, [*args, "--no-overlays", "--workers", "1"])
+    assert res.exit_code == 0, res.output
+    table = pd.read_csv(tmp_path / "o" / "plots" / "omnibus.csv")
+    assert set(table.n_groups) == {3} and table["metric"].is_unique
+    # two conditions: the pairwise test is the whole question, no omnibus table
+    two = tmp_path / "two"
+    make_dataset(two, blob_2d)
+    out = ["quant2d", "--input", str(two), "--output", str(tmp_path / "o2")]
+    assert CliRunner().invoke(cli, [*out, "--no-overlays", "--workers", "1"]).exit_code == 0
+    assert not (tmp_path / "o2" / "plots" / "omnibus.csv").exists()
+
+
 def test_the_interface_tests_the_samples_its_board_draws(tmp_path):
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
