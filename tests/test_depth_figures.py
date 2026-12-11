@@ -6,6 +6,7 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.collections import PathCollection  # noqa: E402
 import pytest  # noqa: E402
 
 from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES  # noqa: E402
@@ -146,15 +147,6 @@ def test_auc_figure_of_an_uncalibrated_run_says_px(tmp_path, last_axes):
     assert ax.get_title() == "Absolute AUC, 0–10 px"
     assert ax.get_ylabel() == "Absolute AUC (a.u. × px)"
     assert len(ax.containers) == 0  # two stacks: no whisker
-
-
-def test_auc_dots_of_near_values_spread_apart(tmp_path, last_axes):
-    window = parse_window([0, 10])
-    rows = [_auc_row("A", i, [window], v) for i, v in enumerate((1.0, 1.0001, 1.0002, 5.0))]
-    plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "s")
-    xs = sorted(last_axes().collections[0].get_offsets()[:, 0])
-    assert xs[0] == pytest.approx(-0.2) and xs[-1] == pytest.approx(0.2)
-    assert min(np.diff(xs)) > 0.1
 
 
 def test_many_auc_groups_are_listed_in_rows(tmp_path, last_axes):
@@ -474,3 +466,81 @@ def test_retention_of_many_groups_is_a_panel_per_window_and_a_row_per_group(tmp_
     assert fig.get_supxlabel() == "Kept" and first.get_legend() is None
     assert len(_means(first)) == 30
     plt.close("all")
+
+
+# ---- round 10: λ overlay, beeswarm, extra fields, captions, one name, print geometry ----
+
+
+def _accepted_fit(ok: bool):
+    return PenetrationFit(
+        lambda_um=10.0, I0=100.0, offset=None, r_squared=0.99 if ok else 0.2,
+        rmse=0.0, n_points=21, fit_ok=ok,
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("accepted, drawn", [(1, False), (2, True), (3, True)])
+def test_the_lambda_model_is_drawn_only_when_half_the_groups_fits_were_accepted(
+    tmp_path, last_axes, accepted, drawn
+):
+    rows, aggs, _ = _overlay_case(0.0, False)
+    fits = [_accepted_fit(i < accepted) for i in range(4)]
+    rows = [{**rows[0], "stack": f"s{i}", "result": {**rows[0]["result"], "fit": f}} for i, f in enumerate(fits)]  # fmt: skip
+    aggs["A"] = {**aggs["A"], "n": 4, "n_lambda_ok": accepted}
+    plot_depth_curves(rows, aggs, {"A": "#3F6AB3"}, "bg_subtracted", "y", "t", tmp_path / "c")
+    overlay = [ln for ln in last_axes().get_lines() if ln.get_zorder() == 4]
+    assert bool(overlay) is drawn
+    assert f"({accepted}/4 fits accepted)" in last_axes().get_legend().get_texts()[0].get_text()
+
+
+def test_auc_dots_stand_apart_only_where_they_would_overlap(tmp_path, last_axes):
+    window = parse_window([0, 10])
+    values = (1.0, 1.0001, 1.0002, 5.0, 9.0)
+    rows = [_auc_row("A", i, [window], v) for i, v in enumerate(values)]
+    plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "s")
+    offsets = last_axes().collections[0].get_offsets()
+    xs, ys = offsets[:, 0], offsets[:, 1]
+    assert np.all(np.abs(xs) <= 0.2 + 1e-9)  # within the group's ±0.2
+    lone = [x for x, y in zip(xs, ys) if y > 20]  # 50 and 90: nothing near them
+    assert lone == [0.0, 0.0]
+    close = sorted(x for x, y in zip(xs, ys) if y < 20)  # three near-equal values
+    assert len(set(close)) == 3 and min(np.diff(close)) > 0.04
+
+
+def test_extra_fields_are_open_circles_and_the_caption_says_what_is_drawn(tmp_path, last_axes):
+    window = parse_window([0, 10])
+    rows = [_auc_row("A", i, [window], 1.0 + i) for i in range(3)]
+    rows.append(_auc_row("A", 9, [window], 7.0, role="aux"))
+    plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "s")
+    ax = last_axes()
+    hollow = [
+        c for c in ax.collections if isinstance(c, PathCollection) and c.get_facecolor().size == 0
+    ]
+    assert len(hollow) == 1 and hollow[0].get_offsets()[0][1] == pytest.approx(70.0)
+    caption = " ".join(t.get_text() for t in ax.figure.texts)
+    assert "mean ± SEM" in caption and "extra field" in caption
+    # no extra field: the caption says only what is drawn
+    plt.close("all")
+    plot_auc(rows[:3], {"A": "#3F6AB3"}, window, tmp_path / "t")
+    caption = " ".join(t.get_text() for t in last_axes().figure.texts)
+    assert "mean ± SEM" in caption and "extra field" not in caption
+
+
+def test_depth_curves_say_their_band_and_retention_has_one_name(tmp_path, last_axes):
+    rows, aggs, _ = _overlay_case(0.0, False)
+    plot_depth_curves(rows, aggs, {"A": "#3F6AB3"}, "bg_subtracted", "y", "t", tmp_path / "c")
+    assert "mean ± SEM" in " ".join(t.get_text() for t in last_axes().figure.texts)
+    plt.close("all")
+    windows = [parse_window([0, 10]), parse_window("full")]
+    rows = [_auc_row("A", i, windows, 0.5) for i in range(3)]
+    plot_retention_multiwindow(rows, {"A": "#3F6AB3"}, windows, tmp_path / "r")
+    assert last_axes().get_title() == "Fraction retained per window"
+
+
+def test_depth_figures_are_saved_at_the_export_resolution(tmp_path, monkeypatch):
+    from fluorostats import depth_figures, pubfig
+
+    saved = []
+    monkeypatch.setattr(depth_figures, "save_figure", lambda fig, outs, **k: saved.append(outs))
+    window = parse_window([0, 10])
+    plot_auc([_auc_row("A", 0, [window], 1.0)], {"A": "#3F6AB3"}, window, tmp_path / "s")
+    assert [d for o in saved for p, d in o.items() if p.suffix == ".png"] == [pubfig.EXPORT_DPI]
