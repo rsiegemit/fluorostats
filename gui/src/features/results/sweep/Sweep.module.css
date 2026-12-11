@@ -13,6 +13,12 @@
   font-size: var(--text-sm);
 }
 
+/* the way to say where a moved folder is now, on its own line under the reason */
+.relocate {
+  display: block;
+  margin-top: var(--space-2);
+}
+
 .error {
   margin: 0;
   color: var(--err);
