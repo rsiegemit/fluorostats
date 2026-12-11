@@ -65,6 +65,20 @@ describe("RecentScreen", () => {
     expect(onBrowse).toHaveBeenLastCalledWith(null);
   });
 
+  it("pictures a folder of datasets with the first stacks two folders down, not a lone folder glyph", async () => {
+    const deep: Record<string, Listing> = {
+      "/lab": { path: "/lab", parent: null, entries: [entry("/lab", "depth", "folder"), entry("/lab", "quant", "folder")] },
+      "/lab/depth": { path: "/lab/depth", parent: "/lab", entries: [entry("/lab/depth", "A", "folder"), entry("/lab/depth", "B", "folder")] },
+      "/lab/depth/A": { path: "/lab/depth/A", parent: "/lab/depth", entries: [entry("/lab/depth/A", "blank.tif"), entry("/lab/depth/A", "s1.tif"), entry("/lab/depth/A", "s2.tif")] },
+    };
+    api.roots.mockResolvedValue({ roots: ["/lab"], workdir: "/work" });
+    api.files.mockImplementation((p: string) => Promise.resolve(deep[p] ?? { path: p, parent: null, entries: [] }));
+    wrap(<RecentScreen onBrowse={() => {}} />);
+    await vi.waitFor(() => expect(api.pictureUrl).toHaveBeenCalledWith("/lab/depth/A/s1.tif", expect.any(Number)));
+    expect(api.pictureUrl).toHaveBeenCalledWith("/lab/depth/A/s2.tif", expect.any(Number));
+    expect(api.pictureUrl).not.toHaveBeenCalledWith("/lab/depth/A/blank.tif", expect.any(Number));
+  });
+
   it("lists the dataset a run read, and opens the library there", async () => {
     api.jobs.mockResolvedValue([{ id: "r", kind: "domains", label: "", status: "succeeded", created: 0, started: 0, finished: 1, returncode: 0, output_dir: "/o", total: 3, done: 3, error: null, source: "/data/Gels" }]);
     const onBrowse = vi.fn();

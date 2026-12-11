@@ -3,6 +3,7 @@ import { Folder, FolderOpen } from "lucide-react";
 import { ICON_LG, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
 import { useFiles, useJobs, useRoots } from "@/api/hooks";
+import type { Entry } from "@/api/types";
 import { Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
 import { readRecent } from "@/features/jobs/paletteModel";
@@ -75,16 +76,23 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   const thumbs = useThumbs();
   const { data } = useFiles(peek ? card.path : null);
   const own = data ? folderStacks(data.entries) : [];
-  // a dataset holds condition folders, not stacks: its pictures come from its first condition
-  const sub = data && !own.length ? (data.entries.find((e) => e.kind === "folder")?.path ?? null) : null;
+  // a dataset holds condition folders, not stacks: its pictures come from its first condition, and a
+  // folder of datasets (analyses side by side, each with its conditions) from the first one's first condition
+  const firstFolder = (entries: Entry[] | undefined) => entries?.find((e) => e.kind === "folder")?.path ?? null;
+  const sub = data && !own.length ? firstFolder(data.entries) : null;
   const inSub = useFiles(sub).data;
-  const stacks = own.length ? own : inSub ? folderStacks(inSub.entries).filter((e) => !looksLikeBlank(e.path)) : [];
+  const subStacks = inSub ? folderStacks(inSub.entries) : [];
+  const deeper = inSub && !subStacks.length ? firstFolder(inSub.entries) : null;
+  const inDeeper = useFiles(deeper).data;
+  const found = own.length ? own : subStacks.length ? subStacks : inDeeper ? folderStacks(inDeeper.entries) : [];
+  const stacks = own.length ? own : found.filter((e) => !looksLikeBlank(e.path));
   // a dataset folder holds condition folders: its pictures are those of any stack inside it
   const inside = Object.keys(thumbs).filter((p) => p.startsWith(`${card.path}/`));
   const first = stacks.slice(0, 4).map((e) => e.path);
   useThumbsOf(first);
   const shown = [...card.opened, ...first, ...inside];
-  const waiting = useAnyPending(shown) || (peek && !data);
+  // breathing until the folders it looks into are read and its first pictures drawn, never a blank tile
+  const waiting = useAnyPending(shown) || (peek && !data) || (!!sub && !inSub) || (!!deeper && !inDeeper);
   const opened = card.opened.length ? `, ${card.opened.length} opened before` : "";
   const open = () => {
     const last = card.opened[0];
