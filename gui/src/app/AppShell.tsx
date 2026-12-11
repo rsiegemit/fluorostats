@@ -8,7 +8,7 @@ import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { openPalette } from "@/features/jobs/usePaletteShortcuts";
 import { ActionMenu, Announcer, BrandMark, Tooltip } from "@/components";
-import { ariaKeys, SHORTCUTS } from "@/lib/shortcuts";
+import { ariaKeys, SHORTCUTS, WORKSPACES as WORKSPACE_NAMES } from "@/lib/shortcuts";
 import { Menu as MenuIcon, Search, Settings } from "lucide-react";
 import { host } from "@/lib/host";
 import { ICON_LG } from "@/components/icon";
@@ -27,9 +27,9 @@ import { useApp } from "./store";
 import s from "./AppShell.module.css";
 
 const WORKSPACES = [
-  { to: "/", label: "Explore", end: true },
-  { to: "/experiment", label: "Experiment", end: false },
-  { to: "/results", label: "Results", end: false },
+  { to: "/", label: WORKSPACE_NAMES.explore, end: true },
+  { to: "/experiment", label: WORKSPACE_NAMES.experiment, end: false },
+  { to: "/results", label: WORKSPACE_NAMES.results, end: false },
 ];
 
 /** The open stack's experiment and condition: its grandparent and parent folder names. */
