@@ -49,7 +49,6 @@ const testedHere = (board: Pick<Board, "testsOf" | "omnibusOf">, column: string)
 
 /** The results on the board, each with its gist; the measures recorded but not on it fold below. */
 export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
-  const [more, setMore] = useState(false);
   const { title, note } = listTitle(board);
   const ordered = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
   // a measure with the very value of one above it in every sample (objects counted = separate pieces) takes that one's verdict
@@ -79,6 +78,16 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
         </>
       )}
       <TestUntested board={board} />
+      <MoreMeasures board={board} rest={rest} onGo={go} />
+    </nav>
+  );
+}
+
+/** The measures recorded but not on the board, folded under "N more measures": each one added with a click. */
+function MoreMeasures({ board, rest, onGo: go }: { board: Board; rest: MetricSpec[]; onGo: (column: string) => void }) {
+  const [more, setMore] = useState(false);
+  return (
+    <>
       {rest.length > 0 && (
         <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
           {more ? "Fewer measures" : `${rest.length} more measure${rest.length === 1 ? "" : "s"}`}
@@ -110,7 +119,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
           </li>
         </ul>
       )}
-    </nav>
+    </>
   );
 }
 
