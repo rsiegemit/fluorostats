@@ -5,14 +5,17 @@ import { useApp } from "@/app/store";
 import { useRoots } from "@/api/hooks";
 import { rootOf } from "@/features/library/libraryModel";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
+import { browsedElsewhere } from "@/lib/dataset";
 import type { Draft } from "./model";
 
 const within = (path: string, folder: string) => path === folder || path.startsWith(`${folder.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${folder.replace(/[\\/]+$/, "")}\\`);
 
 /** The dataset open now, the one the window's title names: the open stack's dataset (`useDatasetOf`), else the folder
-    the library shows; null when that folder may not be read. */
+    the library shows, which is also the one open once the library has gone to another dataset (`browsedElsewhere`);
+    null when that folder may not be read. */
 export function openDataset(stackDataset: string | null, folderPath: string | null, roots: readonly string[]): string | null {
-  const open = stackDataset ?? folderPath;
+  const browsed = browsedElsewhere(stackDataset, folderPath) && !!rootOf(folderPath, [...roots]);
+  const open = browsed ? folderPath : (stackDataset ?? folderPath);
   return open && rootOf(open, [...roots]) ? open : null;
 }
 

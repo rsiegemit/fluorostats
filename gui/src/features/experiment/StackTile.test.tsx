@@ -27,6 +27,17 @@ const tile = (over: Partial<Parameters<typeof StackTile>[0]>) =>
     />,
   );
 
+describe("a stack tile's label", () => {
+  it("holds the whole label as its value; the short caption is drawn over it, never read out", () => {
+    tile({ stack: { id: "s", path: "/d/B/Gel A day 1 (1).tif", label: null, role: "primary", suggestion: null }, shortName: "1" });
+    const field = screen.getByRole("textbox", { name: "Label for Gel A day 1 (1).tif" });
+    expect(field).toHaveValue("Gel A day 1 (1)");
+    expect(screen.getByText("1")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.focus(field);
+    expect(screen.queryByText("1")).toBeNull();
+  });
+});
+
 describe("a stack tile the run cannot use", () => {
   it("says a file the server could not read is unreadable", () => {
     tile({ unreadable: "the file is truncated" });

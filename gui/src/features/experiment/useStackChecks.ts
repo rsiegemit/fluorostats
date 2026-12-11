@@ -4,7 +4,9 @@ import { api } from "@/api/client";
 import type { SettingValues } from "@/components";
 import { imagingNotes, unmeasurable } from "./imagingChecks";
 import { imagingAsks } from "./ImagingQuestions";
-import { useImaging, useStackReads } from "./thumbs";
+import type { Imaging, StackHeader } from "@/api/types";
+import { useHeaders } from "./headers";
+import { useImaging, useStackReads, useUnreadable } from "./thumbs";
 import type { Draft } from "./model";
 import { useDuplicates } from "./Duplicates";
 
@@ -30,17 +32,38 @@ export function useDepthPrecheck(draft: Draft | null, settings: SettingValues, r
   return new Map(stacks.flatMap((st, i) => (checks[i]?.data?.problem ? [[st.path, checks[i].data.problem] as const] : [])));
 }
 
+/** The stacks a header or picture said cannot be read (the picture's word wins), and every stack answered for: its
+    header read or refused, or its picture drawn or refused (a format read only with its pixels). */
+export function withHeaders(
+  pictured: { unreadable: ReadonlyMap<string, string>; readable: ReadonlySet<string> },
+  headers: ReadonlyMap<string, StackHeader>,
+): { unreadable: ReadonlyMap<string, string>; answered: ReadonlySet<string> } {
+  const refused = [...headers.values()].filter((h) => h.state === "unreadable");
+  const unreadable = refused.length ? new Map([...refused.map((h) => [h.path, h.reason] as const), ...pictured.unreadable]) : pictured.unreadable;
+  const byHeader = [...headers.values()].filter((h) => h.state !== "unknown").map((h) => h.path);
+  return { unreadable, answered: new Set([...byHeader, ...pictured.readable, ...pictured.unreadable.keys()]) };
+}
+
+/** How each stack was imaged: its picture's word, else its header's (which cannot know an all-zero stack). */
+export function headerImaging(drawn: ReadonlyMap<string, Imaging>, headers: ReadonlyMap<string, StackHeader>): ReadonlyMap<string, Imaging> {
+  const fromHeaders = [...headers.values()].flatMap((h) => (h.imaging && !drawn.has(h.path) ? [[h.path, h.imaging] as const] : []));
+  return fromHeaders.length ? new Map([...drawn, ...fromHeaders]) : drawn;
+}
+
 /**
- * What the stacks of a run say before it starts, from their thumbnails: those the server cannot read
+ * What the stacks of a run say before it starts, from their headers and then their thumbnails: those the server cannot read
  * and those read that `analysis` cannot measure (a 2D image for an analysis of depth, an all-zero stack, and for a
  * depth run on `draft` a stack it would skip, `useDepthPrecheck`), together in `unreadable` (the run waits until they
  * are left out; `unfitPaths` names the second kind), the stacks read, sentences on pixel sizes or channels that
  * differ between the stacks measured, and the stacks in it twice.
  */
 export function useStackChecks(stackPaths: readonly string[], settings: SettingValues, analysis: string | undefined, draft: Draft | null = null) {
-  const reads = useStackReads(stackPaths);
-  const imaging = useImaging(stackPaths);
-  const predicted = useDepthPrecheck(analysis === "depth" ? draft : null, settings, reads.readable);
+  const pictured = useStackReads(stackPaths);
+  const headers = useHeaders(stackPaths);
+  const reads = useMemo(() => withHeaders(pictured, headers), [pictured, headers]);
+  const drawn = useImaging(stackPaths);
+  const imaging = useMemo(() => headerImaging(drawn, headers), [drawn, headers]);
+  const predicted = useDepthPrecheck(analysis === "depth" ? draft : null, settings, pictured.readable);
   const predictedKey = JSON.stringify([...predicted]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `predicted` is rebuilt every render; its content is the key
   const unfit = useMemo(() => new Map([...unmeasurable(imaging, analysis), ...predicted]), [imaging, analysis, predictedKey]);
@@ -53,9 +76,21 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const duplicates = useDuplicates(stackPaths);
   // time-lapses and files without a pixel size: Run asks what to measure, never assumes it
   const asks = useMemo(() => imagingAsks(new Map([...imaging].filter(([p]) => !unfit.has(p)))), [imaging, unfit]);
-  // how many stacks the server has read (or said it cannot): Run waits for all, never "ready" before
-  const progress = { done: reads.readable.size + reads.unreadable.size, total: new Set(stackPaths).size };
-  return { readable: reads.readable, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, asks, progress };
+  // how many stacks the server has answered for, by header or picture: Run waits for all, never "ready" before
+  const progress = { done: reads.answered.size, total: new Set(stackPaths).size };
+  // the stacks known to be readable, by header or picture: the checks Run waits for start on these at once
+  const known = useMemo(() => new Set([...reads.answered].filter((p) => !unreadable.has(p))), [reads.answered, unreadable]);
+  return { readable: pictured.readable, known, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, asks, progress };
+}
+
+/** Of the stacks left out (`paths`), those known to be unreadable (by header or picture) or that `analysis` cannot
+    measure: a run records them as skipped, never as a choice. Asks for nothing but their headers. */
+export function useSkipped(paths: readonly string[], analysis: string | undefined): string[] {
+  const pictured = useUnreadable(paths);
+  const headers = useHeaders(paths);
+  const imaging = headerImaging(useImaging(paths), headers);
+  const unfit = unmeasurable(imaging, analysis);
+  return paths.filter((p) => pictured.has(p) || headers.get(p)?.state === "unreadable" || unfit.has(p));
 }
 
 /** Leaving the experiment's stacks out of the run, each with an Undo (`leaveOutStacks`): by id, or by path (`leaveOutPaths`). */

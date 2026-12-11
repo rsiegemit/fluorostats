@@ -366,6 +366,20 @@ def record_skipped(output_dir: Path, skipped: list[str]) -> bool:
     return True
 
 
+def record_windows_fitted(output_dir: Path, depth_um: float | None) -> bool:
+    """Say in the finished run's record in ``output_dir`` that its AUC windows were
+    fitted to its shallowest counted stack, ``depth_um`` deep (Experiment's windows when
+    the user set none), under ``auc_windows_fitted_to_um``, so its Methods can say so;
+    whether a record was there to change."""
+    path = Path(output_dir) / RUN_RECORD
+    record = _read_record(path) if path.is_file() else None
+    if record is None or depth_um is None:
+        return False
+    record = {**record, "auc_windows_fitted_to_um": float(depth_um)}
+    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return True
+
+
 def write_run_config(
     output_dir: Path, params: dict, nested: dict | None = None, tool: str | None = None
 ) -> Path:

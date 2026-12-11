@@ -128,6 +128,8 @@ export interface StripGroup {
   censorBound?: number | null;
   /** The deepest of its censored samples' bounds, when they differ (each sample's own stack depth): the bound is then a range. */
   censorBoundTop?: number | null;
+  /** Each censored sample's own bound (its stack's depth; null when the run did not record it), in table order: one arrow each on the charts. */
+  censoredBounds?: (number | null)[];
   /** Primary samples with no value because no volume of them could be analysed (usable volume 0). */
   noVolume?: number;
 }
@@ -196,7 +198,8 @@ export function stripGroups(
     const primary = points.filter((p) => !p.aux);
     const censored = ai < 0 ? [] : rows.filter((r) => !isAux(r) && valueOf(r) === null && r[ai] === "above");
     const noVolume = ui < 0 ? 0 : rows.filter((r) => !isAux(r) && valueOf(r) === null && asFinite(r[ui]) === 0).length;
-    const bounds = censored.map((r) => asFinite(r[bi])).filter((b): b is number => b !== null);
+    const each = censored.map((r) => (bi < 0 ? null : asFinite(r[bi])));
+    const bounds = each.filter((b): b is number => b !== null);
     return {
       name,
       series,
@@ -207,7 +210,7 @@ export function stripGroups(
       nAux: points.length - primary.length,
       missing,
       short: all.length - rows.length,
-      ...(censored.length ? { censoredAbove: censored.length, censorBound: bounds.length ? Math.min(...bounds) : null, censorBoundTop: bounds.length ? Math.max(...bounds) : null } : {}),
+      ...(censored.length ? { censoredAbove: censored.length, censorBound: bounds.length ? Math.min(...bounds) : null, censorBoundTop: bounds.length ? Math.max(...bounds) : null, censoredBounds: each } : {}),
       ...(noVolume ? { noVolume } : {}),
     };
   });

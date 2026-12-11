@@ -202,6 +202,31 @@ def test_olympus_planes_that_disagree_with_the_mainfile_raise(monkeypatch, tmp_p
         _load_olympus(monkeypatch, tmp_path, _axis_sections(C=2, Z=3), files[:2] + files[3:])
 
 
+@pytest.mark.parametrize(
+    "sizes", [{"C": 2, "Z": 4}, {"C": 2}, {"C": 1, "T": 5}, {"C": 2, "Z": 3, "T": 2}]
+)
+def test_olympus_layout_from_its_settings_and_first_plane_is_the_loaded_one(
+    monkeypatch, tmp_path, sizes
+):
+    mainfile = {"Channel 1 Parameters": {"DyeName": "FITC"}, **_axis_sections(**sizes)}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        arr, meta = _load_olympus(monkeypatch, tmp_path, mainfile, _plane_files(**sizes))
+        shape, said = io.read_volume_layout(tmp_path / "sample.oib")
+    assert shape == arr.shape and said["dtype"] == "uint16"
+    for key in ("voxel_size_um", "voxel_size_source", "channel_names", "time_points", "format"):
+        assert said.get(key) == meta.get(key)
+
+
+def test_olympus_layout_refuses_a_file_missing_planes_before_reading_one(monkeypatch, tmp_path):
+    monkeypatch.setitem(
+        sys.modules, "oiffile", _make_fake_oiffile(_axis_sections(C=2, Z=4), _plane_files(C=2, Z=3))
+    )
+    (tmp_path / "sample.oib").write_bytes(b"")
+    with pytest.raises(ValueError, match="hold 3 of its 4 Z planes"):
+        io.read_volume_layout(tmp_path / "sample.oib")
+
+
 def test_olympus_comma_decimal_pixel_size_is_read(monkeypatch, tmp_path):
     # Regression: '0,207.0' (0.207 written under a comma-decimal locale) failed to
     # parse and was reported as "no y/x calibration found in the file".

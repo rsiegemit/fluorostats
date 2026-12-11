@@ -6,7 +6,9 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api } from "@/api/client";
+import type { Imaging } from "@/api/types";
 import { fetchPicture } from "@/lib/thumbPicture";
+import { forgetHeaders } from "./headers";
 import { plainMessage } from "@/lib/plainMessage";
 import { APP_NAME } from "@/lib/appName";
 
@@ -23,20 +25,7 @@ const REFUSED: Record<number, string> = { 403: `${APP_NAME} may not read the fil
 /** Header of a thumbnail saying how its stack was imaged (`stacks.imaging`), percent-encoded JSON. */
 const IMAGING_HEADER = "X-Imaging";
 
-/** How a stack was imaged, as its thumbnail says (`stacks.imaging`). */
-export interface Imaging {
-  /** (C, Z, Y, X). */
-  shape: [number, number, number, number];
-  /** µm, (Z, Y, X). */
-  voxel_um: [number, number, number];
-  /** The voxel size was read from the file on every axis. */
-  calibrated: boolean;
-  channels: string[];
-  /** The one value of the drawn channel when every voxel holds it (an all-zero stack), else null. */
-  constant: number | null;
-  /** The time points of a time-lapse file (1, or absent from an older server: not a time-lapse). */
-  time_points?: number;
-}
+export type { Imaging };
 
 const done = new Map<string, Promise<string | null>>();
 const waiting: (() => void)[] = [];
@@ -116,6 +105,7 @@ export function loadThumb(path: string): Promise<string | null> {
 
 /** Ask the server again about these stacks (files fixed in place since): their thumbnails are drawn afresh. */
 export function recheck(paths: readonly string[]): void {
+  forgetHeaders(paths);
   for (const key of [...done.keys()]) if (paths.includes(key)) done.delete(key);
   const copy = new Map(unreadable);
   paths.forEach((p) => copy.delete(p));

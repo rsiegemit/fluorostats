@@ -33,7 +33,7 @@ import click
 from pydantic import BaseModel
 
 from .. import parallel
-from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_skipped
+from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_skipped, record_windows_fitted
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 
 Kind = Literal[
@@ -108,6 +108,9 @@ class Job(BaseModel):
     # the stacks left out because they could not be measured (by path, among
     # ``left_out``): the run's record then says it is incomplete
     skipped: list[str] = []
+    # a depth run's AUC windows fitted to its shallowest counted stack, this deep (µm):
+    # its record says so once it has run, for its Methods
+    windows_fitted_um: float | None = None
     # a run repeated at another value of one setting (its manifest's ``sweep``:
     # setting, value, and the output folder of the run it repeats)
     sweep: dict[str, Any] | None = None
@@ -374,7 +377,7 @@ class JobManager:
         output_dir: Path | None,
         label: str,
         reuse: bool = False,
-        notes: dict[str, list[str]] | None = None,
+        notes: dict[str, Any] | None = None,
         after: str | None = None,
     ) -> Job:
         """Queue a job writing to ``output_dir`` (or a free sibling of it; default
@@ -418,6 +421,7 @@ class JobManager:
                 flagged=(notes or {}).get("flagged", []),
                 left_out=(notes or {}).get("left_out", []),
                 skipped=(notes or {}).get("skipped", []),
+                windows_fitted_um=(notes or {}).get("windows_fitted_um"),
                 sweep=(spec.get("manifest", {}) if kind in MANIFEST_KINDS else spec).get("sweep"),
                 after=after,
             )
@@ -600,6 +604,8 @@ class JobManager:
             out = Path(job.output_dir)
             if status == "succeeded" and job.skipped:  # the record says what it left out
                 record_skipped(out, job.skipped)
+            if status == "succeeded":  # and the depth its windows were fitted to
+                record_windows_fitted(out, job.windows_fitted_um)
             self._save(
                 job.model_copy(
                     update={

@@ -2,7 +2,6 @@
 // fared (right-censored, not accepted). `depthSentences` (methods.ts) joins them.
 
 import type { Analysis } from "@/api/types";
-import { windowsForDepth } from "./aucWindows";
 import { fmtNumber } from "./format";
 import { countWord, list } from "./methods";
 import type { RecordView, ShortBlank } from "./record";
@@ -51,25 +50,23 @@ export function rejectedPhrase(rejected: { n: number; of: number } | null | unde
 const bounds = (w: unknown): [number, number] | null => (Array.isArray(w) && w.length === 2 && w.every((x) => typeof x === "number") ? [w[0] as number, w[1] as number] : null);
 
 /**
- * How a depth run's AUC windows met its stacks' depths (`stack_depth_um`, recorded by the run): set from the shallowest
- * stack (the analysis's default windows fitted to it, `windowsForDepth`), a window reaching past the shallowest stack,
- * and a full-depth window over stacks of different depths; "" when every window lies within every stack, or the
- * depths were not recorded.
+ * How a depth run's AUC windows met its stacks: fitted to the shallowest counted stack (the depth the run recorded,
+ * `auc_windows_fitted_to_um`, which Experiment fits its default windows to), a window reaching past the shallowest
+ * stack, and a full-depth window over stacks of different depths (`stack_depth_um`); "" for a run that recorded
+ * neither, or whose windows lie within every stack.
  */
 export function windowsReachSentence(r: RecordView, windows: unknown, analysis: Analysis | undefined): string {
+  if (!Array.isArray(windows)) return "";
   const d = r.stackDepths;
-  if (!d || !Array.isArray(windows)) return "";
-  const defaults = analysis?.params.find((p) => p.name === "auc_windows_um")?.default;
-  const fit = windowsForDepth(defaults, d.shallowest);
-  const fitted = Array.isArray(defaults) && fit !== defaults && JSON.stringify(fit) === JSON.stringify(windows);
   const numeric = windows.map(bounds).filter((b): b is [number, number] => b !== null);
   const range = (b: readonly [number, number]) => `${pyG(b[0])}–${pyG(b[1])}`;
   const sentences: string[] = [];
-  if (fitted) {
-    const parts = numeric.length === 2 ? ["half its depth", "its depth"] : ["its depth"];
-    const shown = list((defaults as unknown[]).map(bounds).filter((b): b is [number, number] => b !== null).map(range));
-    sentences.push(`The AUC windows were set from the shallowest stack, ${pyG(d.shallowest)} µm deep (${list([...parts, "the full profile"])}), as the default windows (${shown} µm) do not all lie within it.`);
-  } else {
+  if (r.windowsFittedTo !== null) {
+    const defaults = analysis?.params.find((p) => p.name === "auc_windows_um")?.default;
+    const shown = Array.isArray(defaults) ? list(defaults.map(bounds).filter((b): b is [number, number] => b !== null).map(range)) : "";
+    const ranges = numeric.length ? ` (${list(numeric.map(range))} µm${windows.some((w) => windowLabelOf(w) === "full") ? " and the full profile" : ""})` : "";
+    sentences.push(`The AUC windows${ranges} were fitted to the shallowest stack, ${pyG(r.windowsFittedTo)} µm deep, as the default windows${shown ? ` (${shown} µm)` : ""} do not all lie within it.`);
+  } else if (d) {
     const past = numeric.filter((b) => b[1] > d.shallowest).map((b) => `${range(b)} µm`);
     if (past.length) {
       const which = past.length === 1 ? `The ${past[0]} window reaches` : `The ${list(past)} windows reach`;
@@ -78,6 +75,6 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
   }
   const full = windows.some((w) => windowLabelOf(w) === "full");
   // depths a few slices apart are one protocol (as Experiment's note on mixed depths)
-  if (full && d.deepest - d.shallowest > 0.05 * d.deepest) sentences.push(`The full-depth window spans each stack's own depth (${pyG(d.shallowest)}–${pyG(d.deepest)} µm), so its areas are over different depths.`);
+  if (d && full && d.deepest - d.shallowest > 0.05 * d.deepest) sentences.push(`The full-depth window spans each stack's own depth (${pyG(d.shallowest)}–${pyG(d.deepest)} µm), so its areas are over different depths.`);
   return sentences.join(" ");
 }

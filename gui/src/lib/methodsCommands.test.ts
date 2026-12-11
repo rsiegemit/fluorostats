@@ -31,6 +31,13 @@ describe("a command's Methods in words", () => {
     expect(text).not.toContain("“group”");
   });
 
+  it("describes the Kruskal–Wallis test a Compare groups of three or more groups writes (round-10 tables-only HIGH)", () => {
+    const kw = /Kruskal–Wallis test of each measure across all the groups/;
+    expect(methodsParagraph({ ...stats, groups: ["A", "B", "C"] })).toMatch(kw);
+    expect(methodsParagraph({ ...stats, analyses: ["pairs", "omnibus"], groups: ["A", "B", "C"] }).match(new RegExp(kw.source, "g"))).toHaveLength(1);
+    expect(methodsParagraph(stats)).not.toMatch(kw);
+  });
+
   it("says a yes/no filter as yes or no, and a filter on another column of one measure as such", () => {
     const text = methodsParagraph({ ...stats, where: ["flagged=0"], measure_where: ["auc_normalized_0_100um:window_fully_imaged_0_100um=1"] });
     expect(text).toContain("is “no”");

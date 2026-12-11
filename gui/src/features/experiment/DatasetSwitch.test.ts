@@ -8,6 +8,14 @@ describe("an experiment from another dataset", () => {
     expect(openDataset(null, null, ["/d"])).toBeNull();
   });
 
+  it("follows the library to another dataset's folder (Home opening a dataset), not to a folder in or above the stack's", () => {
+    expect(openDataset("/d/Cells", "/d/Gel time course", ["/d"])).toBe("/d/Gel time course");
+    expect(openDataset("/d/Cells", "/d/Cells/Day 5", ["/d"])).toBe("/d/Cells");
+    expect(openDataset("/d/Sets/Cells", "/d/Sets", ["/d"])).toBe("/d/Sets/Cells");
+    // a dataset with a name that starts like the stack's is another one
+    expect(openDataset("/d/Cells", "/d/Cells 2", ["/d"])).toBe("/d/Cells 2");
+  });
+
   it("never offers a folder it may not read", () => {
     expect(openDataset(null, "/x/Gels", ["/d"])).toBeNull();
     expect(openDataset("/Volumes/usb/Set", null, ["/home/me", "/Volumes/usb/Set/Ctrl"])).toBeNull();
