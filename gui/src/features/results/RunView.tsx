@@ -6,14 +6,14 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { useSearchParams } from "react-router-dom";
 import { ApiError } from "@/api/client";
-import { useJobs, useRun } from "@/api/hooks";
+import { useAnalyses, useJobs, useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
 import { useApp } from "@/app/store";
 import { commonFolder } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
-import { isAnalysisId } from "@/lib/analyses";
+import { isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
 import { LivePanel, StoppedPanel } from "./JobPanels";
 import { partialRun } from "@/features/experiment/runProgress";
@@ -312,9 +312,16 @@ function TabLabel({ text, count }: { text: string; count: number | null }) {
 
 /** The figures of a run that writes tables only: its charts, drawn as on its Summary, each with SVG and PNG to save. */
 function ChartedFigures({ run, command }: { run: Run; command: CommandId }) {
+  // the legend the figures go with: the run's Methods, as its record states it (`methodsCommands`)
+  const legend = methodsParagraph(run.config, useAnalyses().data);
   return (
     <>
       <p className={s.oneLine}>This run writes tables only; its figures are these charts of them. Save each as SVG or PNG from its corner.</p>
+      {legend && (
+        <section className={s.pad} aria-label="Methods of these figures">
+          <p className={s.legend}>{legend}</p>
+        </section>
+      )}
       <CommandSummary run={run} tool={command} />
     </>
   );
