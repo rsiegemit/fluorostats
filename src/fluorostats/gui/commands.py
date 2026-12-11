@@ -80,8 +80,13 @@ class Command(BaseModel):
 
 
 ANALYSIS_LABELS = {
-    "pairs": f"Every pair of groups ({MANN_WHITNEY} U with Cliff's δ)",
-    "omnibus": "Whether any group differs (Kruskal–Wallis, 3 or more groups)",
+    # with three or more groups the pairs analysis also writes the Kruskal-Wallis table
+    # (`table_stats.ANALYSES`): said here, so its option never reads as off
+    "pairs": (
+        f"Every pair of groups ({MANN_WHITNEY} U with Cliff's δ), and with 3 or more "
+        "groups whether any differs (Kruskal–Wallis)"
+    ),
+    "omnibus": "Only whether any group differs (Kruskal–Wallis, 3 or more groups)",
     "welch": "Welch t-test (parametric)",
     "stratified": "Within each stratum, pooled (Stouffer)",
     "srh": "Two factors (Scheirer-Ray-Hare)",

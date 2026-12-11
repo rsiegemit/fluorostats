@@ -7,7 +7,7 @@ import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
-import { SIGNIFICANT, deltaText, qText, sigText, statText } from "./board/words";
+import { SIGNIFICANT, deltaText, qText, sigText, statCeil } from "./board/words";
 import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 
@@ -88,7 +88,7 @@ export interface OverallQ {
 
 /** "Area (Kruskal–Wallis q = 0.004)", "2 measures (Kruskal–Wallis q ≤ 0.02)". */
 const overallWords = (differ: readonly OverallQ[], label: (metric: string) => string) =>
-  differ.length === 1 ? `${label(differ[0]!.metric)} (Kruskal–Wallis ${qText(differ[0]!.q)})` : `${differ.length} measures (Kruskal–Wallis q ≤ ${statText(Math.max(...differ.map((o) => o.q!)))})`;
+  differ.length === 1 ? `${label(differ[0]!.metric)} (Kruskal–Wallis ${qText(differ[0]!.q)})` : `${differ.length} measures (Kruskal–Wallis q ≤ ${statCeil(Math.max(...differ.map((o) => o.q!)))})`;
 
 /** The measures and q of an omnibus.csv (`stats_omnibus.omnibus_table`): empty for any other table. */
 export function overallQs(t: Table | null | undefined): OverallQ[] {

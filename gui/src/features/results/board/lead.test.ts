@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, comparesAcross, findingLead, findingPair, findingSentence, headlineTests, mixedDepthNote, whyUntested } from "./findings";
+import { captionLine, comparesAcross, findingLead, findingPair, findingSentence, headlineTests, mixedDepthNote, runCaveat, whyUntested } from "./findings";
+import { statCeil } from "./words";
 import { defaultPair } from "./compare";
 
 const metric: MetricSpec = { column: "m", label: "Network length", format: "number", unit: "µm", help: "" };
@@ -91,6 +92,24 @@ describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () 
     expect(headlineTests([full, shallow], { columns: ["window_covered_um_full"], rows: [[475], [475]] })).toEqual([full, shallow]);
     expect(comparesAcross(table, "auc_normalized_full")).toBe(false);
     expect(comparesAcross(table, "auc_normalized_0_100um")).toBe(true);
+  });
+});
+
+describe("a lead beside a clear test across all conditions (round-10 FENG MED)", () => {
+  it("never says 'not clear' while the conditions differ overall", () => {
+    const groups = [group("A", [1, 2, 3]), group("B", [4, 5, 6]), group("C", [9, 10, 11])];
+    const t: Contrast = { metric: "m", window: "", a: "C", b: "A", nA: 3, nB: 3, p: 0.1, q: 0.12, delta: 1, test: "", correction: "", reason: "" };
+    expect(plain(findingLead(metric, groups, [t], 0.0004))).toMatch(/· the conditions differ overall, no single pair resolved$/);
+    expect(plain(findingLead(metric, groups, [t], 0.3))).toMatch(/· no overlap, not clear$/);
+    expect(plain(findingLead(metric, groups, [t]))).toMatch(/· no overlap, not clear$/);
+  });
+
+  it("rounds a q bound up, never down (0.0123 is at most 0.013)", () => {
+    expect(statCeil(0.0123)).toBe("0.013");
+    expect(statCeil(0.012)).toBe("0.012");
+    expect(statCeil(0.00041)).toBe("4.1×10⁻⁴");
+    expect(statCeil(0.000412)).toBe("4.2×10⁻⁴");
+    expect(runCaveat([{ metric: "m", window: "", a: "A", b: "B", nA: 6, nB: 6, p: 0.2, q: 0.2, delta: 0.5, test: "", correction: "", reason: "" }], [{ label: "X", q: 0.004 }, { label: "Y", q: 0.0123 }])).toContain("q ≤ 0.013");
   });
 });
 

@@ -96,9 +96,12 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   // The top bar names the experiment: the folder every stack of this run came from, or, for a
   // side run (a trend, a figure) of a run's table, every stack of that run.
   const setFolderPath = useApp((st) => st.setFolderPath);
-  const parentJob = useJobs().data?.find((j) => j.id === job?.parent && j.record);
-  // a side run opened as a folder (no job to say its parent): the run whose table it read, by that table's folder
-  const parentRun = useRun(parentJob?.output_dir ?? tableFolderOf(run.data));
+  const jobs = useJobs().data ?? [];
+  // a side run opened as a folder (no job to say its parent): the run whose table it read, by that table's folder,
+  // when it is a run the app knows (never a request for a folder that may not be one)
+  const tableFolder = tableFolderOf(run.data);
+  const parentJob = jobs.find((j) => j.id === job?.parent && j.record) ?? jobs.find((j) => !!tableFolder && j.output_dir === tableFolder && j.record);
+  const parentRun = useRun(parentJob?.output_dir ?? null);
   useEffect(() => {
     const own = filesReadOf(run.data?.config ?? null);
     const stacks = own.length ? own : filesReadOf(parentRun.data?.config ?? null);

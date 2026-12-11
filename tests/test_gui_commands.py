@@ -87,6 +87,9 @@ def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
     titles = {o.file: o.title for o in stats}
     assert titles[table_stats.OMNIBUS_FILE] == "Across all groups"
     assert titles["pairwise.csv"] == "Every pair of groups"
+    # the pairs option says it also runs Kruskal-Wallis with 3+ groups, so an unticked
+    # "only whether any differs" never reads as the test being off
+    assert "Kruskal–Wallis" in ANALYSIS_LABELS["pairs"]
     assert titles["bootstrap_mean.csv"] == "Group means, with 95% bootstrap intervals"
     assert [o.file for o in by_id["power"].outputs] == [
         f for f in cli_stats.POWER_OUTPUTS if f.endswith(".csv")
