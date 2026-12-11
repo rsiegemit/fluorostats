@@ -146,6 +146,7 @@ import pandas as pd
 from .io import frame_of, load_volume
 from . import stats, stats_omnibus
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
+from .colors import manifest_colors
 from .depth_tables import common_grid
 from .manifest import (
     CHANNEL_BOUND,
@@ -574,7 +575,7 @@ def run(
             out,
             primary,
             groups,
-            {g["name"]: g["color"] for g in m["groups"] if "color" in g},
+            manifest_colors(m["groups"]),
             next((g["name"] for g in m["groups"] if g.get("control") is True), None),
         )
         if m.get("figures")
