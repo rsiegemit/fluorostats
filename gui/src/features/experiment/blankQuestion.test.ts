@@ -1,6 +1,8 @@
-import { blankQuestion, conditionLine, conditionOf, questionLine, type RunStack } from "./blankQuestion";
+import { basename, dirname } from "@/lib/format";
+import { blankQuestion, conditionLine, questionLine, runStacks, type RunStack } from "./blankQuestion";
 
-const at = (path: string, from = "parent"): RunStack => ({ path, condition: conditionOf(path, from) });
+/** A file in the condition its folder names. */
+const at = (path: string): RunStack => ({ path, condition: basename(dirname(path)) });
 
 describe("blankQuestion", () => {
   it("asks nothing when no file looks like a blank", () => {
@@ -51,10 +53,10 @@ describe("blankQuestion", () => {
     expect(blankQuestion([at("/d/A/control 1.oib"), at("/d/A/s1.oib")])!.suggestBlanks).toBeNull();
   });
 
-  it("groups files into conditions as the folder run will", () => {
-    expect(conditionOf("/d/Gel/day 1/a.tif", "grandparent")).toBe("Gel");
-    expect(conditionOf("/d/Gel/a.ome.tif", "filename")).toBe("a");
-    expect(conditionOf("/d/Gel/a.tif", "parent")).toBe("Gel");
+  it("asks about the experiment's samples in their conditions, never its extra fields", () => {
+    const stack = (id: string, role: "primary" | "aux" = "primary") => ({ id, path: `/d/${id}.tif`, label: null, role, suggestion: null });
+    const draft = { folder: "/d", control: null, conditions: [{ id: "a", name: "Gel", color: 0, blanks: [], stacks: [stack("s1"), stack("blank"), stack("blank 2", "aux")] }] };
+    expect(runStacks(draft)).toEqual([{ path: "/d/s1.tif", condition: "Gel" }, { path: "/d/blank.tif", condition: "Gel" }]);
   });
 
   it("names the files in its first line, two at most", () => {
