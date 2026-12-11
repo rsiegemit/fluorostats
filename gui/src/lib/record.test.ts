@@ -394,8 +394,12 @@ describe("methodsParagraph", () => {
     const kept = { ...quant3d, files_read: { files: ["/d/Control/Control 1.tif", "/d/B/no fluo.tif", "/d/B/blank 2.tif", "/d/B/b1.tif"], output_dir: "/out" } };
     expect(readRecord(kept)!.blankNamedSamples).toEqual(["/d/B/no fluo.tif", "/d/B/blank 2.tif"]);
     expect(methodsParagraph(kept)).toContain("Two files named like a blank (no fluo.tif and blank 2.tif) were measured as samples, not as blanks.");
-    const one = { ...depth, files_read: { stacks: ["/d/A/control.oib"], backgrounds: ["/d/A/blank.oib"] } };
-    expect(methodsParagraph(one)).toContain("One file named like a blank (control.oib) was measured as a sample, not as a blank.");
+    // a control is a sample, in a run that takes blanks too: never called named like a blank
+    const control = { ...depth, files_read: { stacks: ["/d/A/control.oib", "/d/Control/Control_1.tif"], backgrounds: ["/d/A/blank.oib"] } };
+    expect(readRecord(control)!.blankNamedSamples).toEqual([]);
+    expect(methodsParagraph(control)).not.toContain("named like a blank");
+    const one = { ...depth, files_read: { stacks: ["/d/A/no dye.oib", "/d/A/Control_1.tif"], backgrounds: ["/d/A/blank.oib"] } };
+    expect(methodsParagraph(one)).toContain("One file named like a blank (no dye.oib) was measured as a sample, not as a blank.");
     expect(methodsParagraph(depth)).not.toContain("named like a blank");
   });
 
