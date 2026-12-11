@@ -25,11 +25,13 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
     const t = window.setTimeout(() => setUndo(null), UNDO_MS);
     return () => window.clearTimeout(t);
   }, [undo]);
-  const leaveOut = (ids: string[]) => {
+  /** `why`: the reason a step leaves them out (one for all, or by stack id), for the run's record; none when the user chose to. */
+  const leaveOut = (ids: string[], why?: string | Readonly<Record<string, string>>) => {
     const gone = flatStacks(draft).filter(({ stack }) => ids.includes(stack.id));
     if (!gone.length) return;
     setUndo({ draft, text: gone.length === 1 ? `${stackName(gone[0]!.stack)} left out` : `${gone.length} stacks left out` });
-    dispatch({ type: "removeStacks", stackIds: ids });
+    const reasons = typeof why === "string" ? Object.fromEntries(ids.map((id) => [id, why])) : why;
+    dispatch({ type: "removeStacks", stackIds: ids, ...(reasons ? { why: reasons } : {}) });
   };
   const removeCondition = (id: string) => {
     const c = draft.conditions.find((x) => x.id === id);

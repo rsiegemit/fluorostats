@@ -142,7 +142,7 @@ export function RecordTab({ run }: { run: Run }) {
 
       <div className={s.columns}>
         <RunSection run={run} record={record} job={job} />
-        <SettingsSection settings={record.settings} repeat={job ? <RepeatButton job={job} run={run} /> : null} />
+        <SettingsSection settings={record.settings} repeat={<RepeatButton job={job ?? undefined} run={run} />} />
       </div>
 
       {record.conditions.length > 0 && <ConditionsSection conditions={record.conditions} />}

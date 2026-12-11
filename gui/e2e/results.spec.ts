@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { apiClient, chooseTable, dataRoot, expect, login, panelAction, runExperimentJob, showView, test } from "./fixtures";
+import { apiClient, chooseTable, dataRoot, expect, experimentManifest, login, panelAction, runExperimentJob, runJob, showView, test } from "./fixtures";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = /^version = "(.+)"$/m.exec(readFileSync(path.resolve(here, "..", "..", "pyproject.toml"), "utf8"))![1]!;
@@ -552,4 +552,18 @@ test.describe("a folder run that skipped a file", () => {
     await panel.getByText("What n, p, q and Cliff's δ mean").click();
     await expect(panel.getByText(/^Every pair of conditions, one row per measure and pair, Mann-Whitney U, two-sided\.$/)).toBeVisible();
   });
+});
+
+test("each stack the experiment left out is named on the run with why", async ({ page }) => {
+  test.setTimeout(150_000);
+  const manifest = experimentManifest() as { groups: { stacks: { path: string }[] }[] };
+  const gone = manifest.groups[1]!.stacks.pop()!.path;
+  const mine = manifest.groups[0]!.stacks.pop()!.path;
+  const why = { [gone]: "no live or dead dye in its channel names", [mine]: "left out by you" };
+  const run = await runJob({ kind: "domains", label: `E2E left out why ${Date.now()}`, manifest, left_out: [gone, mine], left_out_why: why });
+  expect(run.status).toBe("succeeded");
+  await login(page, `/results?job=${run.id}`);
+  const note = page.getByRole("region", { name: "Run" }).locator("details").filter({ hasText: "2 stacks left out" });
+  await note.locator("summary").click();
+  await expect(note).toContainText("Treated/t2 (no live or dead dye in its channel names), Control/c2 (left out by you)");
 });

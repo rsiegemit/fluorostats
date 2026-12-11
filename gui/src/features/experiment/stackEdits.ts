@@ -9,7 +9,8 @@ export type StackAction =
   /** Put `stackIds` (in their on-screen order) into condition `to`, before its stack at `index` (at the end when past it). */
   | { type: "moveStacks"; stackIds: string[]; to: string; index: number }
   | { type: "setRoles"; stackIds: string[]; role: Role }
-  | { type: "removeStacks"; stackIds: string[] }
+  /** Leave `stackIds` out of the run; `why`: the reason a step gave, by stack id (none: the user's own choice). */
+  | { type: "removeStacks"; stackIds: string[]; why?: Readonly<Record<string, string>> }
   /** Make condition `id` the control (null: none), drawn in the control's grey. */
   | { type: "setControl"; id: string | null };
 
@@ -110,7 +111,12 @@ export function editStacks(d: Draft, a: StackAction): Draft {
       // the run records what was left out (`runNotes`)
       const gone = flatStacks(d).filter(({ stack }) => a.stackIds.includes(stack.id));
       const kept = gone.map(({ stack, condition }) => ({ stack, from: condition.id, fromName: condition.name }));
-      return { ...mapStacks(d, a.stackIds, () => null), leftOut: [...(d.leftOut ?? []), ...gone.map(({ stack }) => stack.path)], leftOutStacks: [...(d.leftOutStacks ?? []), ...kept] };
+      const paths = gone.map(({ stack }) => stack.path);
+      // a reason given now replaces an earlier one; none (the user's choice) clears it
+      const earlier = Object.entries(d.leftOutWhy ?? {}).filter(([p]) => !paths.includes(p));
+      const given = gone.flatMap(({ stack }) => (a.why?.[stack.id] ? [[stack.path, a.why[stack.id]!] as const] : []));
+      const leftOutWhy = Object.fromEntries([...earlier, ...given]);
+      return { ...mapStacks(d, a.stackIds, () => null), leftOut: [...(d.leftOut ?? []), ...paths], leftOutStacks: [...(d.leftOutStacks ?? []), ...kept], leftOutWhy };
     }
     case "setControl":
       return setControl(d, a.id);
