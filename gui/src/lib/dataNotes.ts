@@ -24,7 +24,9 @@ export function measuredInPixels(config: unknown): boolean {
   const bare = new Set(notes.filter((n) => n.code === "uncalibrated" && /no (z\/)?y\/x calibration/.test(n.text)).map((n) => noteFile(n.text)));
   const read = isObj(config) && isObj(config.files_read) ? config.files_read : {};
   const files = [read.files, read.stacks].find(Array.isArray) ?? [];
-  return bare.size > 0 && bare.size >= files.length && !notes.some((n) => n.code === "pixel_size_given");
+  // a file it could not read (its record's failures) measured nothing, in pixels or µm
+  const failed = isObj(config) && Array.isArray(config.failures) ? config.failures.length : 0;
+  return bare.size > 0 && bare.size >= files.length - failed && !notes.some((n) => n.code === "pixel_size_given");
 }
 
 /** The file a note is about: its leading "folder/name.ext: " (`notes.about`), else the whole note. */

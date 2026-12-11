@@ -6,7 +6,7 @@ import type { AnalysisId, DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { ANALYSES } from "@/lib/analyses";
 import { channelUsed } from "@/lib/channelName";
 import { asFinite, fmtNumber, fmtPercent } from "@/lib/format";
-import { humanise, metricInfo, metricValue, type MetricInfo } from "@/lib/metrics";
+import { humanise, metricInfo, metricValue, shownUnits, type MetricInfo } from "@/lib/metrics";
 
 export interface StatRow {
   key: string;
@@ -51,7 +51,7 @@ export function domainStats(summary: Record<string, Scalar>): StatRow[] {
     if (column === "n_domains" && asFinite(summary.n_domains) !== null && whole !== null) {
       return { ...row, hint: `${fmtNumber(whole, 0)} lie fully inside the stack; the rest touch its edges, so their size is a lower bound.` };
     }
-    if (column === "n_domains_large" && large !== null) return { ...row, label: `Structures ≥ ${fmtNumber(large)} µm` };
+    if (column === "n_domains_large" && large !== null) return { ...row, label: `Structures ≥ ${fmtNumber(large)} ${shownUnits("µm")}` };
     return row;
   });
 }
@@ -171,13 +171,14 @@ export function aucRows(out: Pick<DepthOut, "auc" | "windows">): AucRow[] {
       return [
         {
           key: label,
-          label: title.charAt(0).toUpperCase() + title.slice(1),
+          // in pixels for a stack that records no pixel size (`shownUnits`), as every unit is
+          label: shownUnits(title.charAt(0).toUpperCase() + title.slice(1)),
           value: fmtNumber(w.normalized),
-          unit: "µm",
+          unit: shownUnits("µm"),
           hint: help,
           caveat:
             label !== "full" && w.covered_um < w.width_um - 1e-9
-              ? `The stack covers only ${fmtNumber(w.covered_um)} of these ${fmtNumber(w.width_um)} µm, so this area is not comparable with deeper stacks.`
+              ? `The stack covers only ${fmtNumber(w.covered_um)} of these ${fmtNumber(w.width_um)} ${shownUnits("µm")}, so this area is not comparable with deeper stacks.`
               : undefined,
         },
       ];
@@ -194,14 +195,14 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
   }
   // out of the depths sampled: censored, as the run's board says, never a poor fit
   if (fit.censored === "above") {
-    const bound = fit.bound_um != null ? `${fmtNumber(fit.bound_um)} µm` : "the stack's depth";
+    const bound = fit.bound_um != null ? `${fmtNumber(fit.bound_um)} ${shownUnits("µm")}` : "the stack's depth";
     return {
       value: null,
       explanation: `λ lies beyond the depths sampled (> ${bound}, right-censored): the signal barely falls over the stack, so λ is longer than that, not missing. Compare the AUC, which is not censored.`,
     };
   }
   if (fit.censored === "below") {
-    const bound = fit.bound_um != null ? `${fmtNumber(fit.bound_um)} µm` : "a z-step";
+    const bound = fit.bound_um != null ? `${fmtNumber(fit.bound_um)} ${shownUnits("µm")}` : "a z-step";
     return {
       value: null,
       explanation: `λ is shorter than a z-step (< ${bound}), so the slices cannot resolve it. Use the AUC values instead.`,
@@ -229,7 +230,7 @@ export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
       key: "surface_offset_um",
       label: "Median surface depth in the stack",
       value: fmtNumber(surface.surface_offset_um),
-      unit: "µm",
+      unit: shownUnits("µm"),
       hint: "How far below the first slice the sample surface lies, median over the field.",
     },
     {
@@ -274,6 +275,11 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
   const first = depth?.windows[0];
   return ANALYSES[kind].readout.map((column) => {
     const info = metricInfo(column, kind);
+    // λ beyond the depths sampled is right-censored, not missing: its bound, never "Not measured"
+    if (column === "lambda_um" && depth?.fit.censored === "above") {
+      const bound = depth.fit.bound_um;
+      return { key: column, label: info.label, value: bound != null ? `> ${fmtNumber(bound)}` : "> stack depth", ...(bound != null && info.unit ? { unit: info.unit } : {}), hint: info.help };
+    }
     if (!info.perWindow) {
       return statRow(column, values[column], kind);
     }
@@ -288,6 +294,12 @@ export const besideReadout = (kind: AnalysisId, rows: StatRow[]): StatRow[] => r
 // viability.resolve_channels' warning: "no channel name identifies the live channel among ['DAPI', 'Alexa Fluor 647']; using channel 0 by position. …"
 const BY_POSITION = /^no channel name identifies the (live|dead) channel among \[(.*)\]; using channel (\d+) by position\b/;
 
+/** The Live/Dead role a library warning says was taken by position, and the channel (index) taken; null for any other warning. */
+export function byPositionOf(w: string): { role: "live" | "dead"; index: number } | null {
+  const m = BY_POSITION.exec(w);
+  return m ? { role: m[1] as "live" | "dead", index: Number(m[3]) } : null;
+}
+
 /** A library warning in the app's words: a Live/Dead channel taken by position names the dye it took and the setting
     that fixes it, not the manifest key; a depth window past the stack says what the run records, not a column name.
     Any other warning is kept as it is. */
@@ -301,7 +313,8 @@ export function plainWarning(w: string): string {
   const [, role, list, index] = m;
   // Python's list repr: each name in single quotes, or double quotes when it holds one ("Hoechst's")
   const names = [...list!.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1] ?? x[2] ?? "");
-  const taken = names[Number(index)] || `channel ${Number(index) + 1}`;
+  // the channel by its number, as the settings name it ("Channel 1"), with the name the file gives it ("C1"), if any
+  const taken = `channel ${Number(index) + 1}${names[Number(index)] ? `, named “${names[Number(index)]}”` : ""}`;
   const shown = names.some(Boolean) ? `No channel name shows a ${role} dye (${names.join(", ")})` : "The stack names no channels";
   return `${shown}, so the ${role} channel was taken by position: ${taken}. It may be the wrong stain: choose the ${role} channel in the settings if it is.`;
 }

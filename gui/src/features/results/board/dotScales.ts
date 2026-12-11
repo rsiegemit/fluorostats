@@ -3,6 +3,7 @@
 
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
+import { shownUnits } from "@/lib/metrics";
 import { sigText } from "./words";
 import { tickDecimals, type StripGroup, type ValueFormat } from "../summaryModel";
 
@@ -96,7 +97,7 @@ export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun
 }
 
 /** The bound a censored value lies beyond: "> 475 µm" (λ's, in µm), or "> the stack" when the run did not record it. */
-const boundText = (g: Pick<StripGroup, "censorBound">) => `> ${g.censorBound != null ? `${Number(g.censorBound.toPrecision(3))} µm` : "the stack"}`;
+const boundText = (g: Pick<StripGroup, "censorBound">) => `> ${g.censorBound != null ? `${Number(g.censorBound.toPrecision(3))} ${shownUnits("µm")}` : "the stack"}`;
 
 /**
  * What a condition with samples but no mean shows in place of its mean: the bound its values lie
