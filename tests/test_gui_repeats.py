@@ -186,7 +186,7 @@ def test_a_run_that_cannot_be_repeated_says_why(env):
 
 @pytest.mark.parametrize("grouped", [False, True])
 def test_an_older_run_whose_folder_moved_is_repeated_on_the_folder_chosen_now(env, grouped):
-    # Regression (feng S17, ext M3): an older results folder (its record names no analysis
+    # Regression (walk S17, ext M3): an older results folder (its record names no analysis
     # and no status; its input folder since moved) offered no Repeat at all
     p = env["paths"]
     gone = env["tmp"] / "moved away"

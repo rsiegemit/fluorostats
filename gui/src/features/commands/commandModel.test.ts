@@ -108,7 +108,7 @@ describe("command forms", () => {
   });
 
   it("offers measures with values to test, and only columns that can name groups to group by", () => {
-    // Regression (huv U-c, tc P40, ood P40): a column with one value was a measure, and measures, notes and
+    // Regression (tc P40, ood P40): a column with one value was a measure, and measures, notes and
     // per-sample reasons were offered as "Groups come from"
     const wide: Table = {
       columns: ["condition", "stack", "day", "area", "lone", "channel_note", "count_reason_live", "empty", "lambda_um", "n_slices"],
@@ -120,12 +120,12 @@ describe("command forms", () => {
     expect(ctx.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
     // groups: any text column of two or more values (13 conditions too), whole numbers with 2–12 levels (a day);
     // never a measure, a note, a per-sample reason or an empty column
-    // never a column naming every row apart (a stack each): one sample per group is no grouping (feng S10)
+    // never a column naming every row apart (a stack each): one sample per group is no grouping (walk S10)
     expect(ctx.groupable).toEqual(["condition", "day"]);
   });
 
   it("never offers a count with no value, or a measured count as the groups", () => {
-    // Regression (feng S10, huv U-c, dex U7): live and dead cells offered when every stack was counted as a whole,
+    // Regression (walk S10): live and dead cells offered when every stack was counted as a whole,
     // and a hand-made table's "Nuclei count" offered as "Groups come from"
     const counts: Table = {
       columns: ["Formulation", "Sample", "n_live", "n_dead", "viability", "Nuclei count"],
@@ -282,7 +282,7 @@ describe("command forms", () => {
 
 describe("a trend's form", () => {
   it("never shows the Tests a trend dialog runs, and shows them to Compare groups", () => {
-    // Regression (feng S8): the trend dialog offered a Tests field beside the trend it was opened to run
+    // Regression (walk S8): the trend dialog offered a Tests field beside the trend it was opened to run
     const params = [param("analyses", "text"), param("metrics", "text")];
     expect(formFields(params, { analyses: ["trend"] }).map((p) => p.name)).toEqual(["metrics"]);
     expect(formFields(params, { analyses: ["pairs", "trend"] }).map((p) => p.name)).toEqual(["analyses", "metrics"]);
@@ -376,7 +376,7 @@ describe("join columns", () => {
     const depth: Table = { columns: ["group", "role", "volume_fraction", "lambda_um", "lambda_fit_ok"], rows: [["A", "primary", 0.1, 80, 1], ["A", "aux", 0.2, null, 0]], truncated: false };
     expect(rowFilterStart(fig, depth, { metric: ["lambda_um"] })).toEqual({ where: ["role=primary", "lambda_fit_ok=1"] });
     expect(figureLook(fig, { metric: ["volume_fraction"] })).toEqual({ center: "mean", percent: true, ylabel: "Volume fraction (%)" });
-    // Regression (feng S11, ud N11): the groups' axis is the group column's name in words, never a fixed "Condition"
+    // Regression (walk S11, ud N11): the groups' axis is the group column's name in words, never a fixed "Condition"
     expect(groupAxis(fig, { group: "formulation", xlabel: "" }, { formulation: "Formulation" })).toMatchObject({ xlabel: "Formulation" });
     expect(groupAxis(fig, { group: "Gel type" }, {})).toMatchObject({ xlabel: "Gel type" });
     expect(groupAxis(fig, { group: "group", xlabel: "Dose (mM)" }, { group: "Condition" })).toMatchObject({ xlabel: "Dose (mM)" });

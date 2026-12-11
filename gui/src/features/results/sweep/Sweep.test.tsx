@@ -86,7 +86,7 @@ describe("Repeat at other values", () => {
   });
 
   it("offers to choose where a moved folder is now, and repeats the run from there", async () => {
-    // Regression (feng S17): an older results folder whose input folder moved could not be repeated at all
+    // Regression (walk S17): an older results folder whose input folder moved could not be repeated at all
     api.files.mockResolvedValue({ path: "/data", parent: null, entries: [{ name: "Gels now", path: "/data/Gels now", kind: "folder", size: null, modified: 0, format: null, reader_missing: null }] });
     const onRelocate = vi.fn();
     const why = "the input folder /old/Gels is not there: choose where the stacks are now";
@@ -117,7 +117,7 @@ describe("Repeat at other values", () => {
     // the run's own choice is not offered again
     const choices = screen.getByRole("group", { name: "Choices" });
     expect(within(choices).queryByLabelText("Li (fainter structures)")).toBeNull();
-    // Regression (huv L7): Start disabled with nothing ticked says why beside it
+    // Regression (walk L7): Start disabled with nothing ticked says why beside it
     expect(screen.getByText("This run uses Li (fainter structures). Tick at least one value to start.")).toBeInTheDocument();
     fireEvent.click(within(choices).getByLabelText("Otsu (most stacks)"));
     fireEvent.click(within(choices).getByLabelText("triangle"));
