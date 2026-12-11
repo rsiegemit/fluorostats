@@ -36,6 +36,6 @@ describe("LiveReadout", () => {
   it("says why when the analysis gave no reason: the value was not measured on this stack", () => {
     const { container } = render(<LiveReadout rows={rows} computing={false} />);
     expect(container.querySelector("[data-none]")!.textContent).toBe("—");
-    expect(screen.getByText("Not measured")).toBeVisible();
+    expect(screen.getByText("Not measured on this stack.")).toBeVisible();
   });
 });

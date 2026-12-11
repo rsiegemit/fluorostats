@@ -145,8 +145,10 @@
 .liveNone {
   color: var(--ink-3);
 }
-/* why a value is not measured (or that it was not), under the dash, in the small type the units take; it wraps */
+/* why a value is not measured, under its label, in the small type the units take; it wraps */
 .liveReason {
+  order: -1;
+  margin: 0;
   display: block;
   white-space: normal;
   text-wrap: pretty;

@@ -26,13 +26,12 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
                 </>
               ) : (
                 // a number this preview has none for: a quiet dash in the value's own slot, so the row of numbers
-                // keeps its line, and under it in words why (or that it was not measured)
+                // keeps its line; why is said in words under the label
                 <>
                   <span className={s.liveNone} data-none="" aria-hidden="true">
                     {NONE}
                   </span>
-                  {r.reason ? <span className="visually-hidden">Not measured. </span> : null}
-                  <span className={s.liveReason}>{r.reason ?? "Not measured"}</span>
+                  <span className="visually-hidden">Not measured</span>
                 </>
               )
             ) : (
@@ -46,6 +45,8 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
               </>
             )}
           </dd>
+          {/* why it is not measured, under the label (the cell stacks bottom-up: this comes last on screen) */}
+          {r.value === NONE && !computing && <dd className={s.liveReason}>{r.reason ?? "Not measured on this stack."}</dd>}
         </div>
       ))}
     </dl>
