@@ -15,7 +15,7 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Literal
 
@@ -36,10 +36,13 @@ Kind = Literal["folder", "volume", "image", "manifest", "run", "other"]
 router = APIRouter(prefix="/api", tags=["files"])
 
 RUN_DEPTH = 3  # folder levels below a run whose tables still belong to it
-# File systems served over the network (the mount table's names on Linux and macOS)
+# File systems served over the network (the mount table's names on Linux and macOS;
+# "remote" for a Windows drive mapped to a network share, `windows_drives`)
 NETWORK_FS = frozenset(
     {"nfs", "nfs4", "smbfs", "smb3", "cifs", "afpfs", "webdav", "davfs", "fuse.sshfs", "9p"}
+    | {"remote"}
 )
+DRIVE_REMOTE = 4  # Windows GetDriveTypeW: a drive mapped to a network share
 PROC_MOUNTS = Path("/proc/self/mounts")
 BSD_MOUNT = "/sbin/mount"  # macOS: prints the mount table without touching any volume
 MOUNT_TIMEOUT = 2.0  # seconds
@@ -189,7 +192,23 @@ def mount_table(platform: str = sys.platform) -> list[tuple[str, str]]:
         except (OSError, subprocess.SubprocessError):
             return []
         return parse_bsd_mount(out)
+    if platform == "win32":
+        return _windows_mounts()
     return []
+
+
+def windows_drives(letters: int, drive_type: Callable[[str], int]) -> list[tuple[str, str]]:
+    """Each drive of the ``letters`` bit mask (A first) as its root, "remote" when it is
+    mapped to a network share, else "local"."""
+    roots = [f"{chr(ord('A') + i)}:\\" for i in range(26) if letters >> i & 1]
+    return [(r, "remote" if drive_type(r) == DRIVE_REMOTE else "local") for r in roots]
+
+
+def _windows_mounts() -> list[tuple[str, str]]:  # pragma: no cover — Windows only
+    import ctypes
+
+    kernel = ctypes.windll.kernel32  # type: ignore[attr-defined]
+    return windows_drives(kernel.GetLogicalDrives(), kernel.GetDriveTypeW)
 
 
 def network_mounts() -> frozenset[str]:

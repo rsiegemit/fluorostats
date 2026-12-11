@@ -33,6 +33,7 @@ from ..manifest import (
 from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS
 from .budget import MAX_DOWNSAMPLE
 from .forms import (
+    MANN_WHITNEY,
     OPENING_LABELS,
     SEGMENTATION_TEXT,
     THRESHOLD_LABELS,
@@ -448,7 +449,7 @@ def _domains_run_params() -> list[Param]:
 def _domains_analysis() -> Analysis:
     return Analysis(
         id="domains",
-        title="Find rounded structures",
+        title="Bright regions in a material",
         summary="Count and measure regions brighter than the material around them (for example phase-separated domains): size, number, depth, and fluorescence inside versus outside. To count cells or nuclei, use 3D network and coverage with Count objects.",
         input="manifest",
         needs="Stacks grouped by condition, ideally with a blank (no-dye) stack per condition.",
@@ -532,8 +533,8 @@ def _depth_run_params() -> list[Param]:
         Param(
             name="parametric",
             label="Also run Welch t-tests (parametric)",
-            help="Adds Welch t-tests to the log beside the Mann-Whitney tests. These assume "
-            "normally distributed values; the Mann-Whitney tests stay the reported ones.",
+            help=f"Adds Welch t-tests to the log beside the {MANN_WHITNEY} tests. These assume "
+            f"normally distributed values; the {MANN_WHITNEY} tests stay the reported ones.",
             kind="boolean",
             default=_DEPTH["parametric"],
             advanced=True,

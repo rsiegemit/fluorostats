@@ -929,3 +929,21 @@ def test_the_font_cache_notice_stays_out_of_the_run_log(tmp_path):
     jm._save(job.model_copy(update={"status": "running"}))
     jm._pump(job.id, proc, open(jm.dir(job.id) / "log.txt", "wb"))
     assert (jm.dir(job.id) / "log.txt").read_text() == "measured\n"
+
+
+def test_jobs_import_the_servers_own_fluorostats(monkeypatch):
+    # an analysis runs the checkout the server runs, never another installed copy
+    import os
+
+    import fluorostats
+    from fluorostats.gui.jobs import job_env
+    from pathlib import Path
+
+    own = str(Path(fluorostats.__file__).resolve().parents[1])
+    env = job_env({"PYTHONPATH": "/elsewhere", "HOME": "/h"})
+    assert env["PYTHONPATH"].split(os.pathsep) == [own, "/elsewhere"]
+    assert env["HOME"] == "/h" and env["MPLBACKEND"] == "Agg"
+    assert job_env({})["PYTHONPATH"] == own
+    # the desktop app's frozen engine carries its own package: nothing to point at
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert "PYTHONPATH" not in job_env({})

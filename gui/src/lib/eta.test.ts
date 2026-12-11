@@ -15,7 +15,7 @@ function memoryStorage(): Storage {
   };
 }
 
-/** A recorded run: 15 stacks of "Find rounded structures" in 8 workers on this kind of computer,
+/** A recorded run: 15 stacks of "Bright regions in a material" in 8 workers on this kind of computer,
     each stack's finish in seconds after the start (from its figures' times); the last stack
     finished at 32.4 s. Two sets: 8 finish together near 11 s, the other 7 from 22 s on. */
 const RECORDED = [10.9, 11.2, 11.3, 11.5, 11.5, 11.7, 11.7, 11.8, 22.3, 22.7, 25.2, 31.0, 31.3, 32.0, 32.4];

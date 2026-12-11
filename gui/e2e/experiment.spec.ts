@@ -25,7 +25,7 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Set up the experiment" }).click();
   await expect(page).toHaveURL(/\/experiment$/);
   await expect(side(page).getByText("As tuned on c1.tif in Explore")).toBeVisible();
-  await expect(side(page).getByRole("heading", { level: 2, name: "Find rounded structures" })).toBeVisible();
+  await expect(side(page).getByRole("heading", { level: 2, name: "Bright regions in a material" })).toBeVisible();
 
   // Fill from the experiment folder: one condition per sub-folder, the one named Control first as the control.
   await page.getByRole("button", { name: "Fill from a folder" }).click();
@@ -175,7 +175,7 @@ test("the jobs pill shows progress while a run is going, and lists it as finishe
   // When it ends, the row says Finished and offers the results.
   await expect(row.getByText("Finished", { exact: true })).toBeVisible({ timeout: JOB_TIMEOUT });
   await expect(row.getByRole("button", { name: /^Open results: / })).toBeVisible();
-  await expect(row).toContainText("Rounded structures");
+  await expect(row).toContainText("Bright regions");
   await page.keyboard.press("Escape");
   await expect(popover).toHaveCount(0);
 });

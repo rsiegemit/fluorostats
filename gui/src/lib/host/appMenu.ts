@@ -5,7 +5,7 @@
 import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { APP_NAME } from "@/lib/appName";
 import { basename, dirname, fileStem } from "../format";
-import { isMac, SHORTCUTS, type ShortcutId } from "../shortcuts";
+import { isMac, SHORTCUTS, WORKSPACES, type ShortcutId } from "../shortcuts";
 import { CLOSE_WINDOW, ZOOM_KEYS } from "./menuKeys";
 import type { AppMenu, MenuCommand, MenuEntry, RecentGroup } from "./types";
 
@@ -103,9 +103,9 @@ export function appMenu(a: MenuActions): AppMenu {
     recent: recentGroups(a),
     recentClear: { id: "recentClear", label: "Clear Menu", run: a.clearRecent },
     view: [
-      { id: "goExplore", label: "Explore", accelerator: "CmdOrCtrl+1", run: () => a.go("/") },
-      { id: "goExperiment", label: "Experiment", accelerator: "CmdOrCtrl+2", run: () => a.go("/experiment") },
-      { id: "goResults", label: "Results", accelerator: "CmdOrCtrl+3", run: () => a.go("/results") },
+      { id: "goExplore", label: WORKSPACES.explore, accelerator: "CmdOrCtrl+1", run: () => a.go("/") },
+      { id: "goExperiment", label: WORKSPACES.experiment, accelerator: "CmdOrCtrl+2", run: () => a.go("/experiment") },
+      { id: "goResults", label: WORKSPACES.results, accelerator: "CmdOrCtrl+3", run: () => a.go("/results") },
       "separator",
       shortcut("palette", "Find Stack or Command…", a.press),
       { id: "library", label: "Show Library", accelerator: "CmdOrCtrl+L", run: a.showLibrary },

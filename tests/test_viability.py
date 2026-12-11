@@ -507,8 +507,13 @@ def test_the_dye_vocabulary_is_read_from_its_one_file():
     table = json.loads(
         (Path(viability.__file__).with_name("dyes.json")).read_text(encoding="utf-8")
     )
+
     def every(role: str) -> list[str]:
-        return [p for section in ("dyes", "filter_sets", "words", "imaged_as") for p in table[role].get(section, [])]
+        return [
+            p
+            for section in ("dyes", "filter_sets", "words", "imaged_as")
+            for p in table[role].get(section, [])
+        ]
 
     assert viability.LIVE_DYES.pattern == "|".join(every("live"))
     assert viability.DEAD_DYES.pattern == "|".join(every("dead"))

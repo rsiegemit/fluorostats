@@ -344,7 +344,9 @@ def test_the_engine_contract_is_shell_env_wherever_named():
     # to access files in your Downloads folder"), not the crate's lower-case binary
     assert conf["mainBinaryName"] == env["APP_NAME"]
     sidecar = (REPO / "desktop" / "sidecar" / "fluorostats_server.py").read_text()
-    assert f'os.environ.get("{env["CACHE_ENV"]}")' in sidecar
+    assert desktop.CACHE_ENV == env["CACHE_ENV"]
+    assert "from fluorostats.gui_defaults import CACHE_ENV" in sidecar
+    assert "os.environ.get(CACHE_ENV)" in sidecar
     rust = "".join(p.read_text() for p in (tauri / "src").glob("*.rs"))
     for key in ("STOP_LINE", "CACHE_ENV", "DATA_DIR_ENV", "SPLASH_WHY", "APP_NAME"):
         assert f'env!("{key}")' in rust, key
@@ -377,7 +379,10 @@ def test_zoom_steps_are_shell_env_wherever_named():
     steps = {env["ZOOM_IN"], env["ZOOM_OUT"], env["ZOOM_RESET"]}
     menu = (REPO / "gui" / "src" / "lib" / "host" / "menuKeys.ts").read_text()
     assert set(re.findall(r'step: "(\w+)"', menu)) == steps
-    assert set(re.search(r"type ZoomStep = ([^;]*);", menu).group(1).replace('"', "").split(" | ")) == steps
+    assert (
+        set(re.search(r"type ZoomStep = ([^;]*);", menu).group(1).replace('"', "").split(" | "))
+        == steps
+    )
     zoom = (REPO / "desktop" / "src-tauri" / "src" / "zoom.rs").read_text()
     for key in ("ZOOM_IN", "ZOOM_OUT", "ZOOM_RESET"):
         assert f'env!("{key}")' in zoom, key

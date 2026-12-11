@@ -5,7 +5,7 @@ import type { Param } from "@/api/types";
 import { ANALYSES } from "@/lib/analyses";
 import type { PreviewRequest } from "./requests";
 
-/** "Rounded structures (1.5×, ≥ 20 µm)" or "Segmented signal (Otsu × 0.9)"; null for previews without an overlay. */
+/** "Bright regions (1.5×, ≥ 20 µm)" or "Segmented signal (Otsu × 0.9)"; null for previews without an overlay. */
 export function overlayLabel(req: PreviewRequest, params: readonly Param[]): string | null {
   return ANALYSES[req.kind].overlay?.(req.body, params) ?? null;
 }
