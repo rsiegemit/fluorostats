@@ -86,8 +86,10 @@
   font-weight: var(--weight-strong);
 }
 
+/* as wide as its numbers, never spread over a wide window (each condition's column right-aligned by its head) */
 .table {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }

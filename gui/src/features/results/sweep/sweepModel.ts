@@ -272,7 +272,15 @@ function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly 
 }
 
 /** The values read, as many as have finished: "the 2 values finished so far" while others run, "all 3 values" once none does. */
-export const finishedText = (n: number, waiting: readonly string[]) => (waiting.length ? `the ${n} values finished so far` : `all ${n} values`);
+export const finishedText = (n: number, waiting: readonly string[]) => (waiting.length ? `the ${n} values finished so far` : n === 2 ? "both values" : `all ${n} values`);
+
+/** A run of the sweep as its list names it: its value, and for the run repeated "the original run", never in a second
+    pair of parentheses ("Otsu (most stacks), the original run"). */
+export function runText(name: string, unit: string, parent: boolean): string {
+  const text = `${name}${unit}`;
+  if (!parent) return text;
+  return text.endsWith(")") ? `${text}, the original run` : `${text} (the original run)`;
+}
 
 /**
  * Whether the conclusion at the run's own value (`parentValue`) holds at every value of the sweep, by the

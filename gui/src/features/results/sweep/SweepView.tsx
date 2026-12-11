@@ -7,8 +7,8 @@ import type { Job, Sweep } from "@/api/types";
 import { Button, Notice, Skeleton } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { resultsHref } from "@/features/jobs/jobModel";
-import { conditionSeries } from "@/lib/color";
-import { axisTitle, metricInfo } from "@/lib/metrics";
+import { conditionColors, conditionSeries } from "@/lib/color";
+import { axisTitle, labelWithUnit, metricInfo } from "@/lib/metrics";
 import { isAnalysisId } from "@/lib/analyses";
 import { valueText } from "../board/words";
 import { DotChart, type DotRow } from "../DotChart";
@@ -16,7 +16,7 @@ import { ProfileChart, type LegendItem, type XAxis } from "../ProfileChart";
 import type { ProfileSeries } from "../summaryModel";
 import { ScoresSweep } from "./ScoresSweep";
 import { SweepTable } from "./SweepTable";
-import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, scoreMeasures, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
+import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 
@@ -60,7 +60,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
         <ul className={s.values} aria-label="The runs of this sweep">
           {sw.runs.map((r) => {
             const id = jobOf(r.path, r.job);
-            const text = `${nameOf(sw, r.value)}${unit}${r.parent ? " (the original run)" : ""}`;
+            const text = runText(nameOf(sw, r.value), unit, r.parent);
             return (
               <li key={r.path}>
                 {r.path === path ? <strong>{text}</strong> : <Link to={id ? resultsHref(id) : `/results?path=${encodeURIComponent(r.path)}`}>{text}</Link>}
@@ -151,7 +151,7 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
           {v.sentence}
         </p>
       )}
-      {values.length > 1 ? <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} /> : <p className={s.note}>The chart appears once a second value has finished.</p>}
+      {values.length > 1 ? <MeasureChart sweep={sweep} measure={measure} values={values} info={info} colours={conditionSeries(sweep.conditions, control, order)} hex={sweepColors(sweep.conditions, order, ordered, control)} /> : <p className={s.note}>The chart appears once a second value has finished.</p>}
       <SweepTable sweep={sweep} measure={measure} values={values} info={info} ordered={ordered} />
     </section>
   );
@@ -163,10 +163,19 @@ interface ChartProps {
   values: number[];
   info: ReturnType<typeof metricInfo>;
   colours: number[];
+  /** Each condition's colour, as the board and Experiment draw it (`conditionColors`); "" where the palette is unread. */
+  hex: string[];
+}
+
+/** Each of the sweep's conditions in its colour on the board: picked among every condition of the run, in its order. */
+function sweepColors(conditions: readonly string[], order: readonly string[], ordered: boolean, control: string | null): string[] {
+  const all = [...order, ...conditions.filter((c) => !order.includes(c))];
+  const hex = conditionColors(all, ordered, control);
+  return conditions.map((c) => hex[all.indexOf(c)] ?? "");
 }
 
 /** A number setting's values as a line per condition; a choice's or folder's, which have no order between them, as dots with ± SEM. */
-function MeasureChart({ sweep, measure, values, info, colours }: ChartProps) {
+function MeasureChart({ sweep, measure, values, info, colours, hex }: ChartProps) {
   const format = info.format === "percent" ? "percent" : "number";
   if (sweep.names?.length) {
     const rows = categoryRows(sweep, measure, values, info, colours);
@@ -174,7 +183,7 @@ function MeasureChart({ sweep, measure, values, info, colours }: ChartProps) {
   }
   const series: ProfileSeries[] = sweep.conditions.map((c, i) => {
     const means = sweep.means.filter((mn) => mn.measure === measure && mn.condition === c && mn.mean !== null);
-    return { name: c, series: colours[i]!, n: Math.max(0, ...means.map((mn) => mn.n)), points: means.map((mn) => ({ depth: mn.value, mean: mn.mean!, sem: mn.sem, n: mn.n })) };
+    return { name: c, series: colours[i]!, ...(hex[i] && { color: hex[i] }), n: Math.max(0, ...means.map((mn) => mn.n)), points: means.map((mn) => ({ depth: mn.value, mean: mn.mean!, sem: mn.sem, n: mn.n })) };
   });
   return <ProfileChart series={series} legend={legendOf(sweep, measure, series)} axis={axisTitle(info)} x={sweepAxis(sweep, values)} format={format} />;
 }
@@ -198,16 +207,21 @@ function categoryRows(sweep: Sweep, measure: string, values: readonly number[], 
  */
 function legendOf(sweep: Sweep, measure: string, series: readonly ProfileSeries[]): LegendItem[] {
   return series.map((sr) => {
+    const own = { series: sr.series, ...(sr.color && { color: sr.color }) };
     const files = sweep.untested ? sweep.files?.[sr.name] : undefined;
-    if (files !== undefined) return { name: `${sr.name} (${files} ${files === 1 ? "file" : "files"})`, series: sr.series };
+    if (files !== undefined) return { name: `${sr.name} (${files} ${files === 1 ? "file" : "files"})`, ...own };
+    // a condition whose every value lies beyond the depths sampled has none to draw: said so, never "0 samples"
+    const beyond = Math.max(0, ...sweep.means.filter((m) => m.measure === measure && m.condition === sr.name).map((m) => m.censored ?? 0));
+    if (sr.n === 0 && beyond > 0) return { name: `${sr.name} (${beyond} beyond the depths sampled)`, ...own };
     const ns = new Set(sweep.means.filter((m) => m.measure === measure && m.condition === sr.name && m.mean !== null).map((m) => m.n));
-    return ns.size > 1 ? { name: `${sr.name} (n varies, see the table)`, series: sr.series } : { name: sr.name, series: sr.series, n: sr.n };
+    return ns.size > 1 ? { name: `${sr.name} (n varies, see the table)`, ...own } : { name: sr.name, ...own, n: sr.n };
   });
 }
 
 /** The sweep's x axis: its setting against its values. */
 function sweepAxis(sweep: Sweep, values: number[]): XAxis {
-  const setting = sweep.unit ? `${sweep.label} (${sweep.unit})` : sweep.label;
+  // the unit once, though the setting's own name says it ("Live threshold (%)")
+  const setting = labelWithUnit(sweep.label, sweep.unit);
   return {
     title: setting,
     // the setting as it is named, in its own case: "against “Accept a fit from R²”"

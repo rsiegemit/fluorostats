@@ -117,6 +117,8 @@ describe("Repeat at other values", () => {
     // the run's own choice is not offered again
     const choices = screen.getByRole("group", { name: "Choices" });
     expect(within(choices).queryByLabelText("Li (fainter structures)")).toBeNull();
+    // Regression (huv L7): Start disabled with nothing ticked says why beside it
+    expect(screen.getByText("This run uses Li (fainter structures). Tick at least one value to start.")).toBeInTheDocument();
     fireEvent.click(within(choices).getByLabelText("Otsu (most stacks)"));
     fireEvent.click(within(choices).getByLabelText("triangle"));
     expect(screen.getByText("This run uses Li (fainter structures); this starts 2 linked runs, at Otsu (most stacks) and triangle.")).toBeInTheDocument();
@@ -230,7 +232,7 @@ describe("the Sweep view", () => {
     // no best named while Triangle is still being scored
     expect(screen.getByText("1 of 3 scores is still being computed.")).toBeInTheDocument();
     expect(screen.queryByText(/Highest at/)).toBeNull();
-    expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures) (the original run)")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures), the original run")).toBeInTheDocument();
     expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values \(Otsu \(most stacks\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
     // methods have no order between them: dots with their spread, never a line; the scores with their intervals drawn
     expect(screen.getByRole("img", { name: /^Share of material volume at each signal threshold\. Otsu \(most stacks\), Gel: / })).toBeInTheDocument();
