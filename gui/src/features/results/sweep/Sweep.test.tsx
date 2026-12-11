@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import type { Analysis, Job, Param, Sweep } from "@/api/types";
+import type { Analysis, Job, Param, Run, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
+import { finished } from "./RepeatButton";
 import { SweepDialog } from "./SweepDialog";
 import { SweepView } from "./SweepView";
 
@@ -82,6 +83,25 @@ describe("Repeat at other values", () => {
     expect(screen.getByText("What it read cannot be read now: a1.tif does not exist.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Setting" })).toBeNull();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+  });
+
+  it("offers to choose where a moved folder is now, and repeats the run from there", async () => {
+    // Regression (feng S17): an older results folder whose input folder moved could not be repeated at all
+    api.files.mockResolvedValue({ path: "/data", parent: null, entries: [{ name: "Gels now", path: "/data/Gels now", kind: "folder", size: null, modified: 0, format: null, reader_missing: null }] });
+    const onRelocate = vi.fn();
+    const why = "the input folder /old/Gels is not there: choose where the stacks are now";
+    wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} refused={why} missing="/old/Gels" onRelocate={onRelocate} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
+    expect(screen.getByText(/^The input folder \/old\/Gels is not there: choose where the stacks are now\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Choose the folder…" }));
+    expect(await screen.findByText("Where the stacks are now")).toBeInTheDocument();
+  });
+
+  it("offers a run no job ran when its record keeps no status (written once it had finished)", () => {
+    const run = { path: "/r", tool: "quant3d", config: { tool: "quant3d" }, files: [], truncated: false } as unknown as Run;
+    expect(finished(undefined, run)).toBe(true);
+    expect(finished(undefined, { ...run, config: { status: "running" } })).toBe(false);
+    expect(finished(undefined, { ...run, config: { status: "complete" } })).toBe(true);
   });
 
   it("says when an analysis has nothing to vary", () => {
