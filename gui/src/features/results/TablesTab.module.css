@@ -256,10 +256,10 @@ th[aria-sort="descending"] .sortButton {
 .more {
   padding: var(--space-3) var(--space-4);
 }
-.pickerAnchor {
+.columnsAnchor {
   display: inline-flex;
 }
-.picker {
+.columns {
   position: fixed;
   z-index: var(--z-menu);
   display: flex;
@@ -271,7 +271,7 @@ th[aria-sort="descending"] .sortButton {
   background: var(--paper);
   box-shadow: var(--e3);
 }
-.pickerHead {
+.columnsHead {
   display: flex;
   justify-content: flex-end;
   padding: var(--space-2) var(--space-3);
@@ -293,7 +293,7 @@ th[aria-sort="descending"] .sortButton {
   color: var(--ink-2);
   cursor: default;
 }
-.pickerList {
+.columnsList {
   margin: 0;
   padding: var(--space-1);
   overflow-y: auto;

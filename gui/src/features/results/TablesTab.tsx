@@ -392,7 +392,7 @@ function ColumnPicker({ columns, hidden, onChange }: ColumnsProps) {
 
   return (
     <>
-      <span ref={anchor} className={s.pickerAnchor}>
+      <span ref={anchor} className={s.columnsAnchor}>
         <Button
           variant="quiet"
           icon={<Columns3 {...ICON} />}
@@ -421,13 +421,13 @@ function ColumnPanel({ anchor, onClose, columns, hidden, onChange }: ColumnsProp
   };
 
   return (
-    <div ref={panel} className={s.picker} role="dialog" aria-label="Choose columns" style={pos ?? { visibility: "hidden" }}>
-      <div className={s.pickerHead}>
+    <div ref={panel} className={s.columns} role="dialog" aria-label="Choose columns" style={pos ?? { visibility: "hidden" }}>
+      <div className={s.columnsHead}>
         <button type="button" className={s.linkButton} onClick={() => onChange(new Set())} disabled={hidden.size === 0}>
           Show all
         </button>
       </div>
-      <ul className={s.pickerList}>
+      <ul className={s.columnsList}>
         {columns.map((c) => (
           <li key={c.index}>
             <label className={s.check}>
