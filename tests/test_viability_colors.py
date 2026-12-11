@@ -38,3 +38,8 @@ def test_box_plots_without_group_colours_are_as_before(tmp_path, monkeypatch):
     mp.write_text(json.dumps(man))
     viability_batch.run(mp)
     assert calls and all(not k["palette"] for k in calls)
+    # written at the export resolution, as every other saved figure (huvec A-p)
+    from fluorostats import pubfig
+
+    assert all(k["dpi"] == pubfig.EXPORT_DPI for k in calls)
+    assert viability_batch.OUTPUT_FILES["omnibus"] == "omnibus.csv"

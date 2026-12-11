@@ -39,6 +39,8 @@ _MPL_ORIENTATION = tuple(int(p) for p in matplotlib.__version__.split(".")[:2]) 
 _MEAN_HALF = 0.25
 # The gap between a summary panel's title and its panels, in inches.
 _TITLE_GAP_IN = 0.15
+# The resolution of a run's box, bar and summary PNGs: one, so their type prints alike.
+PNG_DPI = 200
 
 
 # ---------------------------------------------------------------------------
@@ -140,6 +142,33 @@ def _bars_with_points(ax, x, data, means, sems, colors, rows: bool = False) -> N
         **err,
     )
     _jittered_points(ax, x, data, rows)
+    _zero_base(ax, rows, data, means)
+
+
+def _zero_base(ax, rows: bool, data, means) -> None:
+    """Stand bars on their 0: a value axis that starts at 0 when no value or mean is below
+    it, else the category axis's spine drawn at 0, so no spine floats below the bars."""
+    values = [v for d in data for v in d] + [m for m in means if np.isfinite(m)]
+    if values and min(values) >= 0:
+        (ax.set_xlim if rows else ax.set_ylim)(0, None)
+    else:
+        ax.spines["left" if rows else "bottom"].set_position(("data", 0.0))
+
+
+def _from_zero_if_counted(ax, rows: bool, data, metric: str) -> None:
+    """Start the value axis at 0, as the board does, for a share or a count (every value a
+    whole number) with no value below 0; any other measure keeps its own range."""
+    values = np.concatenate([np.asarray(d, dtype=float) for d in data]) if data else np.array([])
+    counted = measures.is_share(metric) or bool(np.all(values == np.round(values)))
+    if values.size and counted and values.min() >= 0:
+        (ax.set_xlim if rows else ax.set_ylim)(0, None)
+
+
+def _title(ax, metric: str, value_label: str, title: str | None) -> None:
+    """Title the plot with ``title``, else with the measure's name only when the value
+    axis does not already say it (N29)."""
+    name = measures.label(metric)
+    ax.set_title(title or ("" if value_label.startswith(name) else name))
 
 
 def _colors_for(conditions: list, palette: dict | None, control: str | None = None) -> list:
@@ -247,6 +276,7 @@ def boxplot_by_condition(
     figsize: tuple[float, float] | None = None,
     angled: bool = False,
     control: str | None = None,
+    dpi: int = PNG_DPI,
 ) -> plt.Figure:
     """Boxplot of *metric* grouped by ``group_col``, with individual data points.
 
@@ -256,8 +286,9 @@ def boxplot_by_condition(
     `colors.board_colors`, the ``control`` in grey). ``angled`` leans the group names, so
     long ones do not run into each other. A group of fewer than five values is drawn as
     its dots and its mean (a box of three says nothing more); past eight groups they are
-    listed in rows. Titled with the measure's name, as the board names it (`measures`).
-    Saved to ``out_path`` when given; returns the figure.
+    listed in rows. A share or a count starts at 0, as on the board. Titled with ``title``,
+    else with the measure's name, as the board names it (`measures`), unless the value
+    axis says it already. Saved to ``out_path`` at ``dpi`` when given; returns the figure.
     """
     conditions = _order(df, group_col, order, control)
     data = [df.loc[df[group_col] == c, metric].dropna().values for c in conditions]
@@ -265,15 +296,17 @@ def boxplot_by_condition(
 
     fig, ax = plt.subplots(figsize=figsize or _size(conditions, 1.5))
     _boxes(ax, data, _colors_for(conditions, palette, control), rows)
+    _from_zero_if_counted(ax, rows, data, metric)
     _category_axis(ax, conditions, rows, first=1)
     if angled and not rows:
         ax.set_xticks(ax.get_xticks(), conditions, rotation=30, ha="right")
-    _value_axis(ax, rows, ylabel or _label_for(metric))
-    ax.set_title(title or measures.label(metric))
+    value_label = ylabel or _label_for(metric)
+    _value_axis(ax, rows, value_label)
+    _title(ax, metric, value_label, title)
 
     _fit(fig, [] if angled or rows else [ax])
     if out_path is not None:
-        save_figure(fig, {out_path: 150})
+        save_figure(fig, {out_path: dpi})
     return fig
 
 
@@ -312,11 +345,12 @@ def bar_mean_sem(
         )
 
     _category_axis(ax, conditions, rows)
-    _value_axis(ax, rows, ylabel or _label_for(metric))
-    ax.set_title(measures.label(metric))
+    value_label = ylabel or _label_for(metric)
+    _value_axis(ax, rows, value_label)
+    _title(ax, metric, value_label, None)
 
     _fit(fig, [] if rows else [ax])
-    save_figure(fig, {out_path: 200})
+    save_figure(fig, {out_path: PNG_DPI})
 
 
 # ---------------------------------------------------------------------------
@@ -396,7 +430,7 @@ def summary_panel(
     # the title just above the panels, however tall the figure (the saved page takes it in)
     top = fig.subplotpars.top + _TITLE_GAP_IN / fig.get_figheight()
     fig.suptitle(title, y=top, va="bottom")
-    save_figure(fig, {out_path: 200}, bbox_inches="tight")
+    save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
 
 
 # ---------------------------------------------------------------------------
@@ -561,7 +595,7 @@ def effect_size_heatmap(
         ax.set_title(title)
     tight_layout(fig)
     if out_path is not None:
-        save_figure(fig, {out_path: 200}, bbox_inches="tight")
+        save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
     return fig
 
 
@@ -599,7 +633,7 @@ def forest_plot(
         ax.set_title(title)
     tight_layout(fig)
     if out_path is not None:
-        save_figure(fig, {out_path: 200}, bbox_inches="tight")
+        save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
     return fig
 
 
@@ -733,7 +767,7 @@ def modality_panel(
         fig.suptitle(title)
     tight_layout(fig)
     if out_path is not None:
-        save_figure(fig, {out_path: 200}, bbox_inches="tight")
+        save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
     return fig
 
 
@@ -752,5 +786,5 @@ def power_curve_plot(curve: pd.DataFrame, out_path: Path, target: float) -> plt.
     ax.set_ylabel("power")
     ax.legend()
     tight_layout(fig)
-    save_figure(fig, {out_path: 200}, bbox_inches="tight")
+    save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
     return fig

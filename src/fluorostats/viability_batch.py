@@ -147,6 +147,7 @@ from .io import frame_of, load_volume
 from . import stats, stats_omnibus
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .colors import manifest_colors
+from .table_stats import OMNIBUS_FILE
 from .depth_tables import common_grid
 from .manifest import (
     CHANNEL_BOUND,
@@ -210,7 +211,7 @@ OUTPUT_FILES = {
     "group_summary": "viability_group_summary.csv",
     "comparisons": "contrasts.csv",
     # written only with three or more groups (`stats_omnibus.write_omnibus_csv`)
-    "omnibus": "omnibus.csv",
+    "omnibus": OMNIBUS_FILE,
     "stack_depth_profiles": "viability_depth_per_stack.csv",
     "depth_profiles": "viability_depth_group.csv",
 }
@@ -489,7 +490,7 @@ def _box_figures(
         path = out / FIGURES_DIR / f"{metric}_box.png"
         fig = plots.boxplot_by_condition(
             df, metric, path, labels.get(metric), group_col="group", order=groups,
-            palette=palette, control=control,
+            palette=palette, control=control, dpi=pubfig.EXPORT_DPI,
         )  # fmt: skip
         plt.close(fig)
         paths.append(path)

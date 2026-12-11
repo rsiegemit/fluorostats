@@ -186,11 +186,12 @@ def _two_groups() -> pd.DataFrame:
     )
 
 
-def test_box_plots_title_the_measure_in_words_with_a_dark_median():
+def test_box_plots_name_the_measure_in_words_with_a_dark_median():
     df, labels = plots.as_percent(_two_groups(), ["live_cov_frac"])
     fig = plots.boxplot_by_condition(df, "live_cov_frac", ylabel=labels["live_cov_frac"])
     ax = fig.axes[0]
-    assert ax.get_title() == "Live coverage" and ax.get_ylabel() == "Live coverage (%)"
+    # the axis names the measure, so no title repeats it (N29)
+    assert ax.get_title() == "" and ax.get_ylabel() == "Live coverage (%)"
     assert [t.get_text() for t in ax.get_xticklabels()] == ["GelMA", "ALMA 1%", "ALMA 2%"]
     # two values each: dots in the condition's colour and an ink mean, as on the board; a
     # base and its doses are an ordered series, so the base takes the ramp's first step
