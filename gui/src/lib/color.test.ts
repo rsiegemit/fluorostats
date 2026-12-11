@@ -171,6 +171,17 @@ describe("the figure palette", () => {
     );
   });
 
+  it("keeps the analysis outline (--found) apart from every condition colour, as seen and under each simulated deficiency", () => {
+    const found = token("--found")!;
+    // the reddish purple (slot 3) is the documented exception: conditions are charted where no outline is (tokens.css)
+    const near = token("--c-3");
+    for (const [name, m] of Object.entries({ seen: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], ...CVD }))
+      for (const c of screen.filter((h) => h !== near)) {
+        const [p, q] = [simulated(found, m), simulated(c, m)];
+        expect(Math.hypot(...p.map((v, k) => v - q[k]!)), `--found and ${c} under ${name}`).toBeGreaterThanOrEqual(10);
+      }
+  });
+
   it("holds no violet or indigo, on screen or in print: the web's default accent reads as generated (T1)", () => {
     for (const hex of [...screen, ...paper]) {
       const [, a, b] = simulated(hex, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);

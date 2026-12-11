@@ -6,6 +6,7 @@ import type { Entry, EntryKind } from "@/api/types";
 import { Badge, Popover } from "@/components";
 import { useFormats } from "@/api/hooks";
 import { fmtBytes } from "@/lib/format";
+import { useThumbs } from "@/lib/thumbs";
 import { DRAG_TYPE, isStack, readerHint } from "./libraryModel";
 import s from "./FileList.module.css";
 
@@ -33,6 +34,16 @@ const TYPEAHEAD_MS = 500;
 export function KindIcon({ kind, size = ICON.size }: { kind: EntryKind; size?: IconSize }) {
   const Icon = ICONS[kind];
   return <Icon {...ICON} size={size} aria-hidden="true" className={clsx(s.icon, s[`k_${kind}`])} />;
+}
+
+/**
+ * A row's mark: a stack or picture shows its own channels (the thumbnail the rail and Home
+ * already made), never one glyph repeated down the list; with none yet, the mark's room stays
+ * empty. Folders, runs and files keep their kind's glyph.
+ */
+function RowMark({ entry, thumb }: { entry: Entry; thumb: string | undefined }) {
+  if (entry.kind !== "volume" && entry.kind !== "image") return <KindIcon kind={entry.kind} />;
+  return <span className={s.thumb}>{thumb && <img src={thumb} alt="" draggable={false} />}</span>;
 }
 
 /** A row's one action (a folder used as an experiment, a table's commands): a quiet icon at the
@@ -145,6 +156,7 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
   const rowRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   const { data: formats } = useFormats();
+  const thumbs = useThumbs();
   const hint = e.reader_missing ? readerHint(e, formats) : e.path;
   return (
     <div
@@ -177,7 +189,7 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
         if (folderish && !singleClickFolders) onOpen(e);
       }}
     >
-      <KindIcon kind={e.kind} />
+      <RowMark entry={e} thumb={thumbs[e.path]} />
       <span className={s.name}>{e.name}</span>
       {e.reader_missing && (
         <Badge tone="warn" className={s.badge}>

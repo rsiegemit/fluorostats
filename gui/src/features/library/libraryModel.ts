@@ -31,13 +31,12 @@ export function naturalCompare(a: string, b: string): number {
 
 const FOLDERISH: EntryKind[] = ["folder", "run"];
 
-/** Folders (and run folders) first, then everything else; natural order within. */
+/** Where an entry sorts: folders (and run folders) first, then tables (the figures beside them are drawn from them), then everything else. */
+const rank = (e: Entry) => (FOLDERISH.includes(e.kind) ? 0 : isTableName(e.name) ? 1 : 2);
+
+/** Folders first, then tables, then everything else; natural order within. */
 export function sortEntries(entries: Entry[]): Entry[] {
-  return [...entries].sort((a, b) => {
-    const fa = FOLDERISH.includes(a.kind) ? 0 : 1;
-    const fb = FOLDERISH.includes(b.kind) ? 0 : 1;
-    return fa - fb || naturalCompare(fileStem(a.name), fileStem(b.name)) || naturalCompare(a.name, b.name);
-  });
+  return [...entries].sort((a, b) => rank(a) - rank(b) || naturalCompare(fileStem(a.name), fileStem(b.name)) || naturalCompare(a.name, b.name));
 }
 
 /** Entries whose name contains every word of ``query`` (case-insensitive). */
@@ -52,10 +51,13 @@ export const isTableName = (name: string) => /\.(csv|tsv)$/i.test(name);
 /** A plain-text note beside tables (a README, findings): it never hides them. */
 const isNoteName = (name: string) => /\.(txt|md|markdown|rtf)$/i.test(name);
 
+/** A figure saved as a vector file beside its tables (SVG, PDF, EPS): it never hides them either. */
+const isFigureName = (name: string) => /\.(svg|pdf|eps)$/i.test(name);
+
 /** Whether a folder's tables are listed by default: a run's, or a folder of results (tables, with only figures, sub-folders
-    and notes beside them: no 3D stack, and no other kind of file, as a downloads folder's PDFs and archives). */
+    (pictures or SVG/PDF/EPS), sub-folders and notes beside them: no 3D stack, and no other kind of file, as a downloads folder's archives and installers). */
 export const showsTables = (entries: readonly Entry[], inRun: boolean) =>
-  inRun || (entries.some((e) => isTableName(e.name)) && entries.every((e) => e.kind !== "volume" && (e.kind !== "other" || isTableName(e.name) || isNoteName(e.name))));
+  inRun || (entries.some((e) => isTableName(e.name)) && entries.every((e) => e.kind !== "volume" && (e.kind !== "other" || isTableName(e.name) || isNoteName(e.name) || isFigureName(e.name))));
 
 export function filterEntries(entries: Entry[], query: string): Entry[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
