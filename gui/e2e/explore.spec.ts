@@ -86,6 +86,8 @@ test("K and J step through the folder's stacks, another folder unfolds in the ra
   await image(page).press("j");
   await expect(title(page)).toHaveText("b1");
 
+  // the folders beside it wait behind one counted line
+  await page.getByRole("navigation", { name: "Stacks" }).getByText(/^Other folders \(\d+\)$/).click();
   await page.getByRole("navigation", { name: "Stacks" }).getByRole("button", { name: "A", exact: true }).click();
   await rail(page, "A").getByRole("button", { name: "a1" }).click();
   await expect(title(page)).toHaveText("a1");
