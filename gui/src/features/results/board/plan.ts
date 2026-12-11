@@ -69,7 +69,9 @@ export function planCorrections(family: TestFamily, nMeasures: number): PlanCorr
     fdr: true,
     meaning: `q < ${PLAN_ALPHA} across the ${nMeasures} measures tested, for this pair alone`,
   };
-  return [...(family.n > 1 ? [run] : []), single, ...(nMeasures > 1 ? [measures] : [])];
+  // across the measures is the run's own family when the run made one test per measure: offered once (r9 huvec I9)
+  const same = family.n > 1 && family.n === nMeasures;
+  return [...(family.n > 1 ? [run] : []), single, ...(nMeasures > 1 && !same ? [measures] : [])];
 }
 
 /** A pilot of at most this many samples per condition is small: power planned from it tends to come out too high. */

@@ -15,7 +15,7 @@ const board = {
   spec: summarySpec("depth", TEST_CATALOG)!,
 };
 const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", format: "number", unit: "µm", help: "" };
-const [run, single, measures] = planCorrections({ n: 2, ofRun: true }, 2);
+const [run, single, measures] = planCorrections({ n: 2, ofRun: true }, 3);
 
 describe("the power job Plan runs", () => {
   it("is one simulation whichever way round the pair is chosen", () => {

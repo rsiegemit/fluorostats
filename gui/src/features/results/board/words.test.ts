@@ -4,7 +4,7 @@ import { cellText } from "../columnNames";
 
 describe("Mann–Whitney U", () => {
   it("is a whole number or a half, never with trailing zeros, in the caption and the tables alike", () => {
-    expect([0, 2, 2.5, 12, 1250, 12500].map(uText)).toEqual(["0", "2", "2.5", "12", "1250", "12,500"]);
+    expect([0, 2, 2.5, 12, 1250, 12500].map(uText)).toEqual(["0", "2", "2.5", "12", "1,250", "12,500"]);
     expect(uText(2.37)).toBe("2.37"); // not a count of pairs: as any measured value
     const column = { index: 0, name: "U", type: "number", integer: false } as const;
     // a column holding 0 and 2.5 is not whole numbers, yet 0 reads "0" beside "2.5", not "0.00"
