@@ -270,6 +270,13 @@ describe("liveReadout", () => {
     expect(liveReadout("depth", { ...beyond, fit: { ...beyond.fit, bound_um: null } })[0]).toMatchObject({ value: "> stack depth" });
   });
 
+  it("measures nothing on a stack of one value, and says so on every row (ood P11)", () => {
+    const rows = liveReadout("depth", { ...depthOut, constant: 1000 });
+    expect(rows.map((r) => r.value)).toEqual(["—", "—"]);
+    expect(rows.every((r) => r.reason === "Every voxel holds 1,000, so there is no signal to measure.")).toBe(true);
+    expect(liveReadout("depth", { ...depthOut, constant: null })[0]!.value).toBe("19.6");
+  });
+
   it("names the window in pixels on a stack that records no pixel size (ood P58)", () => {
     setPixelUnits(true);
     try {

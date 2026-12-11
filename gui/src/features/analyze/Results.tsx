@@ -3,10 +3,11 @@ import type { AnalysisId, DepthOut, PreviewOut, StackMeta } from "@/api/types";
 import { Disclosure } from "@/components";
 import { channelUsed } from "@/lib/channelName";
 import { fmtNumber } from "@/lib/format";
+import { shownUnits } from "@/lib/metrics";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
 import { ScatterChart } from "@/features/results/ScatterChart";
-import { aucRows, besideReadout, diffuseCaution, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
+import { aucRows, besideReadout, constantText, diffuseCaution, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
 import { StatList } from "./StatList";
 import { StructureTable } from "./StructureTable";
 import { isProfile, type PreviewResult } from "./usePreview";
@@ -99,6 +100,8 @@ function DepthResults({ out }: { out: DepthOut }) {
   const auc = aucRows(out);
   const lambda = lambdaText(out.fit, out.r2_threshold);
   const surface = surfaceRows(out.surface);
+  const flat = constantText(out.constant);
+  if (flat) return <p className={s.note}>{flat}</p>;
   return (
     <>
       <DepthChart points={points} />
@@ -129,7 +132,7 @@ function DepthResults({ out }: { out: DepthOut }) {
           <table className={s.table}>
             <thead>
               <tr>
-                <th scope="col">Depth µm</th>
+                <th scope="col">Depth {shownUnits("µm")}</th>
                 <th scope="col">Raw</th>
                 <th scope="col">Minus blank</th>
                 <th scope="col">Normalised</th>

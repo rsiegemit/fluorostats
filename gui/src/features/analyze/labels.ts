@@ -299,8 +299,11 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
   const depth = out && "profile" in out ? out : null;
   const values = depth ? depthColumns(depth) : (out && "summary" in out ? out.summary : {});
   const first = depth?.windows[0];
+  const flat = depth ? constantText(depth.constant) : null;
   return ANALYSES[kind].readout.map((column) => {
     const info = metricInfo(column, kind);
+    // a stack of one value: no number is measured, and each row says why, never an area of a flat line
+    if (flat) return { key: column, label: info.perWindow && first ? `${info.label}, ${shownUnits(first.title)}` : info.label, value: "—", reason: flat, hint: info.help };
     // λ beyond the depths sampled is right-censored, not missing: its bound, never "Not measured"
     if (column === "lambda_um" && depth?.fit.censored === "above") {
       const bound = depth.fit.bound_um;
@@ -318,6 +321,10 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
     return { key: column, label: first ? `${info.label}, ${shownUnits(first.title)}` : info.label, ...rowValue(info, value), hint: info.help };
   });
 }
+
+/** Why nothing is measured on a stack whose every voxel holds one value, or null when it holds more. */
+export const constantText = (constant: number | null | undefined): string | null =>
+  constant === null || constant === undefined ? null : `Every voxel holds ${fmtNumber(constant)}, so there is no signal to measure.`;
 
 /** Result rows other than the readout's: the numbers pinned above are not listed again below. */
 export const besideReadout = (kind: AnalysisId, rows: StatRow[]): StatRow[] => rows.filter((r) => !ANALYSES[kind].readout.includes(r.key));
