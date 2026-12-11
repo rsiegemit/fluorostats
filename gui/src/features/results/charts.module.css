@@ -111,6 +111,12 @@
   fill: transparent;
   cursor: crosshair;
 }
+/* under a histogram whose axis was clipped: how many values lie past it, in its last bar */
+.clipNote {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
 .noData {
   padding: var(--space-6) 0;
   color: var(--ink-2);

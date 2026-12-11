@@ -3,7 +3,7 @@ import { seriesVar } from "@/lib/color";
 import { fmtMeasure, fmtNumber, fmtValue } from "@/lib/format";
 import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
-import { binCounts, binEdges, histogramCount, type SizeGroup } from "./domainsModel";
+import { beyondAxis, binCounts, binEdges, binTarget, histogramCount, type SizeGroup } from "./domainsModel";
 import s from "./charts.module.css";
 import x from "./extras.module.css";
 import { AXIS, GRID, LEGEND, MIN_WIDTH, TICKS, frame } from "./chartMargins";
@@ -92,8 +92,11 @@ interface SizeHistogramProps {
 export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, start = 0 }: SizeHistogramProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const w = chartWidth(width, MIN_WIDTH.chart);
-  const edges = binEdges(groups, threshold, 16, start);
+  // as many bins as the values hold, the axis clipped at the 99th percentile so a few giants do not squash the rest (r10 huvec A-q)
+  const edges = binEdges(groups, threshold, binTarget(groups.reduce((n, g) => n + g.values.length, 0)), start, true);
   if (edges.length < 2) return <p className={s.noData}>{words.empty}</p>;
+  const beyond = beyondAxis(groups, edges);
+  const clipped = beyond ? `${fmtValue(beyond)} ${beyond === 1 ? words.things.replace(/s$/, "") : words.things} beyond ${fmtNumber(edges[edges.length - 1]!)}${unit ? ` ${unit}` : ""} ${beyond === 1 ? "is" : "are"} counted in the last bar.` : "";
   const h = M.top + groups.length * ROW_H + M.bottom;
   const xs = scaleLinear()
     .domain([edges[0]!, edges[edges.length - 1]!])
@@ -106,7 +109,7 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
       <div className={s.toolbar}>
         <ChartActions title={words.title} />
       </div>
-      <svg width={w} height={h} role="img" aria-label={`${words.title}. ${describe}`}>
+      <svg width={w} height={h} role="img" aria-label={`${words.title}. ${describe}${clipped ? `. ${clipped}` : ""}`}>
         {xs.ticks(TICKS.along).map((t) => (
           <g key={t}>
             <line className={s.grid} x1={xs(t)} x2={xs(t)} y1={M.top} y2={h - M.bottom} />
@@ -131,6 +134,11 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
           {unit ? `${words.measure} (${unit})` : words.measure}
         </text>
       </svg>
+      {clipped && (
+        <p className={s.clipNote} aria-hidden="true">
+          {clipped}
+        </p>
+      )}
       <SizeTable groups={groups} threshold={threshold} unit={unit} words={words} />
     </div>
   );
