@@ -260,6 +260,26 @@ def test_window_covered_um_is_clamped_at_zero(tmp_path):
     assert np.isnan(res["auc"]["50_60um"]["normalized"])
 
 
+def test_a_window_inside_the_normalisation_slices_has_no_normalised_auc(tmp_path):
+    """A window ending within the slices each profile is normalised to measures the
+    reference itself (its normalised AUC is its width for every stack): NaN, said why."""
+    s0 = tmp_path / "s0.tif"
+    decay_stack(s0, n_z=11)  # 0-10 µm at the 1 µm default; slices 0-2 µm are the reference
+    cfg = {
+        "channel": 0,
+        "reducer": "mean",
+        "n_surface": 3,
+        "fit_offset": False,
+        "fit_r2_threshold": 0.85,
+        "windows": [(0.0, 2.0), (0.0, 5.0)],
+    }
+    with pytest.warns(RuntimeWarning, match=r"0–2 µm ends within the first 3 slices"):
+        res = depth_batch.analyse_stack(s0, None, cfg)
+    assert np.isnan(res["auc"]["0_2um"]["normalized"])
+    assert res["auc"]["0_2um"]["absolute"] > 0  # the signal there is still measured
+    assert np.isfinite(res["auc"]["0_5um"]["normalized"])
+
+
 def test_the_record_says_how_deep_the_primary_stacks_reach(tmp_path):
     # FC4: Methods says how the AUC windows met the stacks, from the depths recorded here
     for name, n_z in (("a", 16), ("b", 8), ("c", 30)):

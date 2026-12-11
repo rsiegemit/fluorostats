@@ -8,7 +8,8 @@ import { dataNoteSentences, measuredInPixels } from "./dataNotes";
 import { inPixelWords } from "./metrics";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
-import { blankNamedSentence, depthSentences, domainsSentences, leftOutSentence, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
+import { blankNamedSentence, depthSentences, domainsSentences, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
+import { leftOutSentence } from "./methodsLeftOut";
 import { commandSentences, refusedSentence, type Refused } from "./methodsCommands";
 import { isObj, readRecord, withoutLeftOut, withoutSkipped, type SkippedFile } from "./record";
 
@@ -220,7 +221,9 @@ export function methodsParagraph(
   // a run of files that record no pixel size measured every length in pixels: its sentences say so, never µm
   // the omnibus test across every condition, when the run recorded one (an older run has no omnibus table: nothing said)
   const analysis = [...sentences, omnibusSentence(facts.omnibus), refusedSentence(facts.refused ?? [])].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
-  const notes = [leftOutSentence(r.leftOut), ...dataNoteSentences(config), blankNamedSentence(r)];
+  // why each was left out: as the job says, else as the run's record does (`left_out_why`)
+  const recordedWhy = isObj(config) && isObj(config.left_out_why) ? (config.left_out_why as Record<string, string>) : {};
+  const notes = [leftOutSentence(r.leftOut, facts.leftOutWhy ?? recordedWhy), ...dataNoteSentences(config), blankNamedSentence(r)];
   if (r.commit) notes.push(`Library source revision ${r.commit}.`);
   return [...analysis, ...notes].filter(Boolean).join(" ");
 }
@@ -229,6 +232,8 @@ export function methodsParagraph(
     of its stacks' λ lay beyond the depths sampled (right-censored; its per-stack table). */
 export interface RunFacts {
   leftOut?: readonly string[];
+  /** Why each of those was left out, by path (the job's `left_out_why`), for Methods to say. */
+  leftOutWhy?: Readonly<Record<string, string>>;
   censored?: number | null;
   /** How many measured stacks had no accepted λ fit, λ beyond the stack aside, of how many (its per-stack table). */
   rejected?: { n: number; of: number } | null;
