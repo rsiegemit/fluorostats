@@ -1,0 +1,39 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+
+// a desktop host whose system calls are recorded
+const fake = vi.hoisted(() => ({ revealLabel: "Show in Finder" as string | null, reveal: vi.fn(async () => {}), copyText: vi.fn(async () => {}) }));
+vi.mock("@/lib/host", () => ({ host: fake }));
+
+import { PathValue } from "./PathValue";
+
+const PATH = "/private/tmp/some/long/folder/of/the/run/experiment.json";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  fake.revealLabel = "Show in Finder";
+});
+
+describe("a path as a value", () => {
+  it("shows the file's name, the whole path on hover, and copies or reveals the whole path", async () => {
+    render(<PathValue path={PATH} />);
+    const name = screen.getByText("experiment.json");
+    expect(name).toHaveAttribute("title", PATH);
+    expect(screen.queryByText(PATH)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show in Finder" }));
+    expect(fake.reveal).toHaveBeenCalledWith(PATH);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy path" })));
+    expect(fake.copyText).toHaveBeenCalledWith(PATH);
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("offers only Copy path where a path cannot be shown (the browser)", () => {
+    fake.revealLabel = null;
+    render(<PathValue path={PATH} />);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Copy path"]);
+  });
+
+  it("can show a folder's path cut in its middle instead of its name alone", () => {
+    render(<PathValue path="/home/me/.fluorostats/gui" show="path" />);
+    expect(screen.getByText("/home/me/.fluorostats/gui")).toBeInTheDocument();
+  });
+});

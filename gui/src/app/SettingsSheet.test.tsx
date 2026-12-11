@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { singleKeysOn } from "@/lib/shortcuts";
 import { useMenuFlag, useMenuState } from "@/lib/host/menuState";
-import { middlePath, openSettings, SettingsHost, useSettingsSheet } from "./SettingsSheet";
+import { middlePath } from "@/lib/format";
+import { openSettings, SettingsHost, useSettingsSheet } from "./SettingsSheet";
 
 const { api } = vi.hoisted(() => ({ api: { roots: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
@@ -74,6 +75,6 @@ describe("the menu's state", () => {
     expect(useMenuState.getState().runBlocked).toBe(false);
     rerender({ on: true });
     unmount();
-    expect(useMenuState.getState()).toEqual({ runBlocked: false, canSave: false, canExport: false });
+    expect(useMenuState.getState()).toEqual({ runBlocked: false, runShown: false, canSave: false, canExport: false });
   });
 });

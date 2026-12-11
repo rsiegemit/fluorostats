@@ -104,6 +104,23 @@ export function commonFolder(paths: string[]): string | null {
 }
 
 /** The last path component. */
+/** The most characters a folder's path shows before its middle gives way to "…". */
+const PATH_CHARS = 44;
+
+/** A long path cut in its middle, never inside its last folder's name: "/Users/me/…/fluorostats/gui". */
+export function middlePath(path: string, max = PATH_CHARS): string {
+  if (path.length <= max) return path;
+  const parts = path.split(/(?<=[\\/])/);
+  const last = parts.pop() ?? path;
+  let head = "";
+  for (const part of parts) {
+    if (head.length + part.length + last.length + 1 > max) break;
+    head += part;
+  }
+  const sep = path.includes("/") ? "/" : "\\";
+  return `${head}…${sep}${last}`;
+}
+
 export const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? path;
 
 /** A file name without its extension (".ome.tif" counts as one): "dextran 1.oib" → "dextran 1".
