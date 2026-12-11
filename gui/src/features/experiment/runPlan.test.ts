@@ -55,7 +55,7 @@ describe("a run's settings in words", () => {
       params: [param({ name: "enrich", label: "Brighter by" }), param({ name: "deep", label: "Deep", advanced: true })],
     } as Analysis;
     const plan = makePlan({ jobId: "j1", analysis, title: "Run", draft: d, settings: { enrich: 1.5, channel: 1 }, channels });
-    expect(plan.stacks).toEqual([{ group: "GelMA", label: "GelMA dextran 1", name: "dextran 1", path: "/g/dextran 1.oib", color: d.conditions[0]!.color }]);
+    expect(plan.stacks).toEqual([{ group: "GelMA", label: "dextran 1", name: "dextran 1", path: "/g/dextran 1.oib", color: d.conditions[0]!.color }]);
     expect(plan.settings).toEqual([{ label: "Brighter by", value: "1.5" }]);
     // a setting under "more settings" the user turned on is part of the run, and said (r8 huvec N10)
     const deep = makePlan({ jobId: "j3", analysis: { ...analysis, params: [...analysis.params.slice(0, 1), param({ name: "deep", label: "Live and dead by depth", kind: "boolean", default: false, advanced: true })] }, title: "Run", draft: d, settings: { enrich: 1.5, deep: true }, channels });

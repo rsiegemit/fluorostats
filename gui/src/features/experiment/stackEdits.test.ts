@@ -51,7 +51,7 @@ describe("what the run records about its stacks", () => {
     d = reducer(d, { type: "removeStacks", stackIds: [id(d, "b1")] });
     expect(d.leftOut).toEqual(["/a2.oib", "/b1.oib"]);
     const flagged = { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.map((s) => (s.path === "/a3.oib" ? { ...s, suggestion: "second field of a1?" } : s)) })) };
-    expect(runNotes(flagged)).toEqual({ flagged: ["A a3"], left_out: ["/a2.oib", "/b1.oib"], skipped: [] });
+    expect(runNotes(flagged)).toEqual({ flagged: ["a3"], left_out: ["/a2.oib", "/b1.oib"], skipped: [] });
     // left out because it cannot be read: recorded as skipped too (the run is then incomplete), never a choice
     expect(runNotes(flagged, ["/b1.oib", "/elsewhere.oib"]).skipped).toEqual(["/b1.oib"]);
     // a suggestion the user accepted is an extra field, not a flagged sample

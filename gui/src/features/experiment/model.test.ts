@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionSummary, countDraft, type Draft, emptyDraft, leftOutHome, reducer, stackLabel } from "./model";
+import { conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
 import { missingStacks, sheetSentence } from "./ExperimentSheet";
 
 const withTwo = (): Draft => {
@@ -142,8 +142,41 @@ describe("reducer", () => {
     d = reducer(d, { type: "setLabel", id, stackId: s2.id, label: "Best" });
     d = reducer(d, { type: "renameCondition", id, name: "ALMA 1%" });
     const c = d.conditions[0]!;
-    expect(stackLabel(c, c.stacks[0]!)).toBe("ALMA 1% dextran 1");
-    expect(stackLabel(c, c.stacks[1]!)).toBe("Best");
+    // unique stems: the stem alone, whatever the condition is called
+    expect(stackLabel(c, c.stacks[0]!, sharedStems(d))).toBe("dextran 1");
+    expect(stackLabel(c, c.stacks[1]!, sharedStems(d))).toBe("Best");
+  });
+
+  it("labels a stack by its stem alone unless another file in the run has the same stem", () => {
+    let d = withTwo();
+    const [a, b] = d.conditions.map((c) => c.id);
+    d = reducer(d, { type: "renameCondition", id: a!, name: "Day 1" });
+    d = reducer(d, { type: "renameCondition", id: b!, name: "Tag 5 – Gel B, 1 %" });
+    d = reducer(d, { type: "addStacks", id: a!, paths: ["/x/d1/Gel B 1 day (1).png", "/x/d1/1.tif", "/x/d1/Ünïcødé, ünd 2.tif", "/x/d1/" + "long".repeat(30) + ".tif"] });
+    d = reducer(d, { type: "addStacks", id: b!, paths: ["/x/d5/1.tif", "/x/d5/5.tif", "/x/d5/ÜNÏCØDÉ, ÜND 2.tif"] });
+    const shared = sharedStems(d);
+    const labels = d.conditions.flatMap((c) => c.stacks.map((s) => stackLabel(c, s, shared)));
+    expect(labels).toEqual([
+      "Gel B 1 day (1)",
+      "Day 1 1",
+      "Day 1 Ünïcødé, ünd 2",
+      "long".repeat(30),
+      "Tag 5 – Gel B, 1 % 1",
+      "5",
+      "Tag 5 – Gel B, 1 % ÜNÏCØDÉ, ÜND 2",
+    ]);
+    // unique, also as file names on a case-blind disk
+    expect(new Set(labels.map((l) => l.toLowerCase())).size).toBe(labels.length);
+    // the same name decomposed (as some disks store it) is the same file name
+    const café = reducer(withTwo(), { type: "addCondition", name: "C" });
+    const twice = reducer(reducer(café, { type: "addStacks", id: café.conditions[0]!.id, paths: ["/p/Café.tif"] }), { type: "addStacks", id: café.conditions[2]!.id, paths: ["/q/" + "Café".normalize("NFD") + ".tif"] });
+    expect(sharedStems(twice)).toEqual(new Set(["café"]));
+    // the same file split into time points is one file, not a collision
+    const two = withTwo();
+    const one = reducer(two, { type: "addStacks", id: two.conditions[0]!.id, paths: ["/x/s.tif"] });
+    const split = eachTimePoint(one, { "/x/s.tif": 2 });
+    const c = split.conditions[0]!;
+    expect(c.stacks.map((s) => stackLabel(c, s, sharedStems(split)))).toEqual(["s t1", "s t2"]);
   });
 
   it("never repeats the condition when the file is named after it", () => {
@@ -152,9 +185,11 @@ describe("reducer", () => {
     d = reducer(d, { type: "renameCondition", id, name: "GelMA 1 day" });
     d = reducer(d, { type: "addStacks", id, paths: ["/x/GelMA 1 day (1).oib", "/x/gelma 1 day_2.oib", "/x/4h_2.tif"] });
     const c = d.conditions[0]!;
-    expect(c.stacks.map((s) => stackLabel(c, s))).toEqual(["GelMA 1 day (1)", "gelma 1 day_2", "GelMA 1 day 4h_2"]);
+    // the same stems in another condition: each keeps its condition once
+    const shared = new Set(["gelma 1 day (1)", "gelma 1 day_2", "4h_2"]);
+    expect(c.stacks.map((s) => stackLabel(c, s, shared))).toEqual(["GelMA 1 day (1)", "gelma 1 day_2", "GelMA 1 day 4h_2"]);
     const h = { ...c, name: "4h" };
-    expect(stackLabel(h, c.stacks[2]!)).toBe("4h_2");
+    expect(stackLabel(h, c.stacks[2]!, shared)).toBe("4h_2");
   });
 
   it("accepts every suggestion as extra; a role change or dismissal clears one", () => {
