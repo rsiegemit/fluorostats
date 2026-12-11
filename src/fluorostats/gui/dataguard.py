@@ -206,11 +206,11 @@ def guard(
     target, work = real(out), real(workdir)
     if inside(target, work) or (confirmed and real(confirmed) == target):
         return
-    folder = data_folder_of(target, [real(f) for f in data], work)
-    holder = None if folder else data_holder(target, roots)
-    if folder is None and holder is None:
+    read = data_folder_of(target, [real(f) for f in data], work)
+    found = (read, None) if read else data_holder(target, roots)
+    if found is None:
         return
-    folder, held = (folder, None) if folder else holder
+    folder, held = found
     message = refusal(target, folder, remedy, held)
     raise HTTPException(409, {"reason": DATA_FOLDER, "message": message, "folder": str(folder)})
 
