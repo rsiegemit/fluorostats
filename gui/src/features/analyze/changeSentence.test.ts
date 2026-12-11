@@ -30,6 +30,16 @@ describe("changeSentence", () => {
     expect(changeSentence(next, prev, count)).toBe("Turning off count objects, the readout did not change.");
   });
 
+  it("counts results added to the list below the readout, never saying nothing changed when they came", () => {
+    const count = [...PARAMS, param("count_objects", "Count objects", null, { kind: "boolean" })];
+    const prev = { ...snap({ count_objects: false }, "7", "4.1"), results: 9 };
+    const next = { ...snap({ count_objects: true }, "7", "4.1"), results: 12 };
+    expect(changeSentence(prev, next, count)).toBe("Turning on count objects added 3 results.");
+    expect(changeSentence(next, prev, count)).toBe("Turning off count objects removed 3 results.");
+    const moved = { ...snap({ count_objects: true }, "8", "4.1"), results: 12 };
+    expect(changeSentence(prev, moved, count)).toBe("Turning on count objects, 1 more structures found, and added 3 results.");
+  });
+
   it("counts several changed settings, and says when the readout held still", () => {
     const prev = snap({ params: { min_diameter_um: 10, enrich: 1.5 } }, "7", "4.1");
     const next = snap({ params: { min_diameter_um: 12, enrich: 1.6 } }, "7", "4.1");

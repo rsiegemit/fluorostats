@@ -12,6 +12,13 @@ export function blankCandidates(entries: Entry[], stackPath: string): Entry[] {
 /** The candidates whose names say they are blanks. */
 export const namedBlanks = (candidates: Entry[]) => candidates.filter((e) => looksLikeBlank(e.name));
 
+/** The blank select's choices: the candidates named as blanks, then every other stack (a dye stack is rarely the blank). */
+export function blankGroups(entries: Entry[], stackPath: string): { blanks: Entry[]; others: Entry[] } {
+  const all = blankCandidates(entries, stackPath);
+  const blanks = namedBlanks(all);
+  return { blanks, others: all.filter((e) => !blanks.includes(e)) };
+}
+
 /**
  * The candidate whose name says it is a blank; of several, the one that goes with the stack at
  * `stackPath` (`rankBlanks`: its material, then its field and slices, from `imaging` as read so
