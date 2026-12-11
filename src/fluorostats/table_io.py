@@ -79,20 +79,30 @@ def _separator(lines: list[str]) -> str:
     return SEPARATORS[best] if counts[best] else ","
 
 
-def _decimal(rows: list[list[str]], sep: str = ",") -> str:
+def _decimal(rows: list[list[str]], sep: str = ",", name: str = "") -> str:
     """A comma when more of the table's numbers, over every row, are written with a
     decimal comma than with a decimal point (a stray "3.5" among "1,5" decides nothing).
     A grouped whole number ("1.000", "1,000") could be either, so it counts for neither;
     on a tie, a table separated by semicolons or tabs (a European spreadsheet's) has
-    decimal commas, any other decimal points."""
+    decimal commas, any other decimal points. When only grouped whole numbers could
+    tell, the separator decides and that is said (`notes.warn`, naming ``name``): a
+    "1.500" in a semicolon table is read as 1500, never silently."""
     cells = [c.strip() for r in rows[1:] for c in r]
-    plain = [
-        c for c in cells if not (_POINT_THOUSANDS.fullmatch(c) or _COMMA_THOUSANDS.fullmatch(c))
-    ]
+    grouped = [c for c in cells if _POINT_THOUSANDS.fullmatch(c) or _COMMA_THOUSANDS.fullmatch(c)]
+    plain = [c for c in cells if c not in grouped]
     comma = sum(1 for c in plain if _COMMA_DECIMAL.fullmatch(c))
     point = sum(1 for c in plain if _POINT_DECIMAL.fullmatch(c))
     if comma == point:
-        return "," if sep in (";", "\t") else "."
+        mark = "," if sep in (";", "\t") else "."
+        if grouped and not comma:
+            notes.warn(
+                f"{name}: numbers such as {grouped[0]!r} could be read either way; they are "
+                f"read with the decimal mark {mark!r}, as a table separated by {sep!r} "
+                "usually is. Check the values.",
+                RuntimeWarning,
+                stacklevel=4,
+            )
+        return mark
     return "," if comma > point else "."
 
 
@@ -117,7 +127,7 @@ def table_format(path: Path) -> TableFormat:
     lines = text.splitlines() or [""]
     sep = _separator(lines[:_SAMPLE_LINES])
     # every line: a table's first decimals may come late; quoted "1,5" in a comma table too
-    decimal = _decimal(list(csv.reader(lines, delimiter=sep)), sep)
+    decimal = _decimal(list(csv.reader(lines, delimiter=sep)), sep, Path(path).name)
     return TableFormat("utf-8" if encoding == "utf-8-sig" else encoding, sep, decimal)
 
 

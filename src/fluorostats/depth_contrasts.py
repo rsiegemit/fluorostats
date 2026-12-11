@@ -81,7 +81,7 @@ def _mann_whitney_row(metric: str, window: str, by_group: Mapping[str, Sequence[
         "U": mw["u"],
         "p": mw["p"],
         "cliffs_delta": mw["cliffs_delta"],
-        "test": "Mann-Whitney U, two-sided",
+        "test": stats.MANN_WHITNEY_TEST,
         "reason": mw["reason"],
         "n_partial": 0,
     }
@@ -101,7 +101,7 @@ def family_correction(n_tested: int, across: str) -> str:
         return "none (no test had a p-value)"
     if n_tested == 1:
         return "none (single test; q = p)"
-    return f"Benjamini-Hochberg FDR across {n_tested} {across}"
+    return f"{stats.BENJAMINI_HOCHBERG} FDR across {n_tested} {across}"
 
 
 def mann_whitney_contrasts(
