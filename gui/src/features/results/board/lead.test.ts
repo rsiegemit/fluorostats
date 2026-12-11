@@ -48,6 +48,13 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     expect(plain(findingLead(metric, [h4, h72], []))).toBe("Higher in 72 h (52.0 µm) than in 4 h (11.0 µm)");
   });
 
+  it("never calls a test chosen after the run clear: it is exploratory (carry-over huvec N7)", () => {
+    const after = { ...test("4 h", "72 h", 0.035, -1), afterRun: true };
+    expect(plain(findingLead(metric, [h4, h72], [after]))).toBe("Higher in 72 h (52.0 µm) than in 4 h (11.0 µm) · no sample overlaps, q below 0.05 in a test chosen after the run");
+    expect(findingSentence(metric, [h4, h72], [after])).toContain("in a test chosen after the run (exploratory).");
+    expect(findingSentence(metric, [h4, h72], [after])).not.toMatch(/clear difference/);
+  });
+
   it("names the highest measurable condition and the censored ones by their bound (λ beyond the stack)", () => {
     const beyond = (name: string) => group(name, [], { nPrimary: 6, censoredAbove: 6, censorBound: 475 });
     const lead = findingLead(lambda, [group("4 h", [80, 90]), group("12 h", [150, 160]), beyond("24 h"), beyond("72 h")], []);

@@ -98,6 +98,8 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
   const every = above(hi, lo);
   if (!t || t.q === null) return ""; // the caption says why it was not tested
   // its q is the caption's, one line under the chart: said once
+  // a test chosen after seeing the run is exploratory: its q is below 0.05, never called a clear result (carry-over huvec N7)
+  if (isClear(t.q) && t.afterRun) return `${every ? "Their samples don't overlap, and q" : "Q"} is below ${SIGNIFICANT} in a test chosen after the run (exploratory).`;
   if (isClear(t.q)) return every ? `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample, a clear difference.` : "The difference is clear.";
   return every ? "Their samples don't overlap." : "Their samples overlap.";
 }
@@ -157,6 +159,7 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
 function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null): string {
   if (!t || t.q === null) return "";
   const every = above(hi, lo);
+  if (isClear(t.q) && t.afterRun) return `${every ? "no sample overlaps, " : ""}q below ${SIGNIFICANT} in a test chosen after the run`;
   if (isClear(t.q)) return every ? "no sample overlaps, a clear difference" : "a clear difference";
   return every ? "no overlap, not clear" : "samples overlap";
 }
@@ -382,6 +385,8 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
   if (censored.length) return `Beyond the depths sampled in ${listText(censored.map((g) => said(g.name)))}`;
   const none = unmeasured(groups);
   if (top && none.length) return `${most} measured in ${said(top.name)}, none in ${none.map(said).join(", ")}`;
+  // a test chosen after the run is exploratory, said so even in two words
+  if (ran[0]!.afterRun) return top ? `${most} in ${said(top.name)} (exploratory)` : "Exploratory";
   return top ? `${most} in ${said(top.name)}` : "A clear difference";
 }
 
