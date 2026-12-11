@@ -315,7 +315,7 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
       return reason ? { ...row, reason: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.` } : row;
     }
     const value = first ? values[`${column}_${first.label}`] : null;
-    return { key: column, label: first ? `${info.label}, ${first.title}` : info.label, ...rowValue(info, value), hint: info.help };
+    return { key: column, label: first ? `${info.label}, ${shownUnits(first.title)}` : info.label, ...rowValue(info, value), hint: info.help };
   });
 }
 

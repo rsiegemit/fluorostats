@@ -8,7 +8,7 @@ import { methodsParagraph } from "@/lib/analyses";
 import { fittedWindowsNote, stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes, withFieldScale } from "@/lib/domainScale";
 import { basename, dirname, fileStem } from "@/lib/format";
-import { setPixelUnits } from "@/lib/metrics";
+import { setPixelUnits, shownUnits } from "@/lib/metrics";
 import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { uncalibratedAxes } from "@/features/viewer/maths";
@@ -154,7 +154,8 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
-  const windowsNote = fittedWindowsNote(catalogWindows(analysis), values, folderDepth.depthUm);
+  const fitted = fittedWindowsNote(catalogWindows(analysis), values, folderDepth.depthUm);
+  const windowsNote = fitted && shownUnits(fitted);
 
   const runOnExperiment = () => {
     setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath });

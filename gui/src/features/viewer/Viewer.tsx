@@ -80,7 +80,7 @@ function useFocusWhenOpened(path: string, image: RefObject<HTMLElement>): RefObj
 
 /** The plane stepping of the current view: depth, or the side axis of a side-on slice. */
 function stepOf(meta: StackMeta, axis: Axis): Step {
-  return { axis, length: axisLength(meta.shape, axis), umPerStep: meta.voxel_size_um["zyx".indexOf(axis)]! };
+  return { axis, length: axisLength(meta.shape, axis), umPerStep: meta.voxel_size_um["zyx".indexOf(axis)]!, pixels: uncalibratedAxes(meta.voxel_size_source).has(axis) };
 }
 
 function StackView({ meta }: { meta: StackMeta }) {

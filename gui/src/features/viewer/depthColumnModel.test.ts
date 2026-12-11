@@ -1,4 +1,14 @@
-import { countsPath, depthTicks, peakPlane, planeAt, planeFraction, profileSignal } from "./depthColumnModel";
+import { countsPath, depthTicks, depthUnit, peakPlane, planeAt, planeFraction, profileSignal } from "./depthColumnModel";
+
+describe("depthUnit", () => {
+  it("says depth in the scale bar's unit: pixels when the file records no size, nm below a micrometre, mm from 10 mm", () => {
+    expect(depthUnit(110, false)).toEqual({ unit: "µm", per: 1 });
+    expect(depthUnit(110, true)).toEqual({ unit: "px", per: 1 });
+    expect(depthUnit(0.6, false)).toEqual({ unit: "nm", per: 1000 });
+    expect(depthUnit(25_000, false)).toEqual({ unit: "mm", per: 0.001 });
+    expect(depthUnit(0, false)).toEqual({ unit: "µm", per: 1 });
+  });
+});
 
 describe("depthTicks", () => {
   it("puts a few round ticks from the top down to the stack's depth", () => {

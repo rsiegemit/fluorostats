@@ -1,6 +1,7 @@
 import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
 import { channelUsed } from "@/lib/channelName";
+import { setPixelUnits } from "@/lib/metrics";
 import { aucRows, besideReadout, diffuseCaution, domainStats, lambdaText, liveReadout, measuredRows, positionCaveat, quant3dView, sliceOf, sortStructures, structurePoints, surfaceRows, toStructures, uniqueWarnings } from "./labels";
 
 const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
@@ -267,6 +268,21 @@ describe("liveReadout", () => {
     const beyond = { ...depthOut, fit: { ...depthOut.fit, lambda_um: null, fit_ok: false, censored: "above" as const, bound_um: 475.2 } };
     expect(liveReadout("depth", beyond)[0]).toMatchObject({ value: "> 475.2", unit: "µm" });
     expect(liveReadout("depth", { ...beyond, fit: { ...beyond.fit, bound_um: null } })[0]).toMatchObject({ value: "> stack depth" });
+  });
+
+  it("names the window in pixels on a stack that records no pixel size (ood P58)", () => {
+    setPixelUnits(true);
+    try {
+      expect(liveReadout("depth", depthOut)[1]!.label).toBe("Normalised AUC, 0–100 px");
+    } finally {
+      setPixelUnits(false);
+    }
+  });
+
+  it("gives a dashed λ the server's reason even when the fit itself passed", () => {
+    const reason = "the stack ends before the signal falls to 37 %";
+    const lambda = liveReadout("depth", { ...depthOut, fit: { ...depthOut.fit, lambda_um: null, reason } })[0]!;
+    expect(lambda).toMatchObject({ value: "—", reason: "The stack ends before the signal falls to 37 %." });
   });
 });
 
