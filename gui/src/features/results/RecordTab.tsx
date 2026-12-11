@@ -9,6 +9,7 @@ import { useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
 import { type Job, ROLE, type Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState, type Tone } from "@/components";
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
+import { useRunLabel } from "@/features/jobs/runLabel";
 import { asFinite, basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
@@ -170,6 +171,7 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
   const recordFile = fileNamed(run.files, RUN_RECORD);
   const failures = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null)?.failures;
   const status = runStatus(record, job, !!failures && !!fileNamed(run.files, failures));
+  const runName = useRunLabel();
   return (
     <section aria-labelledby="run-title" className={s.block}>
       <h2 id="run-title" className={s.h2}>
@@ -183,7 +185,8 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
         <Fact label="Status">
           <Badge tone={status.tone}>{status.label}</Badge>
         </Fact>
-        {record.title && <Fact label="Title">{record.title}</Fact>}
+        {/* the run's one name, as the rail and its header give it; a folder this app did not run by its record */}
+        {(job || record.title) && <Fact label="Title">{job ? runName(job).title : record.title}</Fact>}
         <Fact label="FluoroStats version">{record.version ?? "not recorded"}</Fact>
         {record.commit && <Fact label="Source revision">{record.commit}</Fact>}
         {record.python && <Fact label="Python">{record.python}</Fact>}
