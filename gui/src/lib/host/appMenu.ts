@@ -41,6 +41,8 @@ export interface MenuActions {
   run: () => void;
   /** The window's Run button is shown and disabled, so the menu's Run is dimmed too. */
   runBlocked: boolean;
+  /** The experiment being set up has a stack to run; without one Run is dimmed too. */
+  hasRunnable: boolean;
   /** Experiment's "Save experiment…" can be used. */
   canSave: boolean;
   /** A run is shown, so Export Tables… has tables to save. */
@@ -97,7 +99,7 @@ export function appMenu(a: MenuActions): AppMenu {
       { id: "openTable", label: "Open Table…", run: () => a.go(OPEN_TABLE_ROUTE) },
       "separator",
       { ...shortcut("saveExperiment", "Save Experiment…", a.press), enabled: a.canSave },
-      { id: "run", label: "Run Experiment", accelerator: "CmdOrCtrl+R", enabled: !a.runBlocked, run: a.run },
+      { id: "run", label: "Run Experiment", accelerator: "CmdOrCtrl+R", enabled: !a.runBlocked && a.hasRunnable, run: a.run },
       { ...shortcut("exportRun", "Export Tables…", a.press), enabled: a.canExport },
     ],
     recent: recentGroups(a),
@@ -123,7 +125,7 @@ export interface MenuShortcut {
 const noop = () => {};
 /** The menu with nothing to act on: only its words and keys are read. */
 const IDLE: MenuActions = {
-  go: noop, pickFolder: noop, pickStack: noop, showLibrary: noop, run: noop, runBlocked: false, canSave: true, canExport: true, press: noop, settings: noop, help: noop,
+  go: noop, pickFolder: noop, pickStack: noop, showLibrary: noop, run: noop, runBlocked: false, hasRunnable: true, canSave: true, canExport: true, press: noop, settings: noop, help: noop,
   recent: { datasets: [], runs: [], stacks: [] }, open: noop, openRun: noop, clearRecent: noop,
 };
 
