@@ -374,8 +374,9 @@ def bootstrap(d: Design) -> dict[str, pd.DataFrame]:
 
 def _trend_tests(metric: str, order: str, samples: list[np.ndarray]) -> list[dict]:
     """One metric's `stats_trend.spearman_trend` and `stats_trend.jonckheere_terpstra`
-    rows of trend.csv (Spearman's statistic is ρ, which has no z)."""
-    rho = stats_trend.spearman_trend(samples)
+    rows of trend.csv (Spearman's statistic is ρ, which has no z). A batch run: the
+    exact Spearman p within `stats_trend.SPEARMAN_BATCH_MAX_WORK`."""
+    rho = stats_trend.spearman_trend(samples, max_work=stats_trend.SPEARMAN_BATCH_MAX_WORK)
     jt = stats_trend.jonckheere_terpstra(samples)
     return [
         {

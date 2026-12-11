@@ -16,6 +16,7 @@ Both are two-sided: a rise and a fall are both a trend.
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Sequence
 
@@ -46,50 +47,82 @@ def _refusal(groups: list[np.ndarray]) -> str:
     return ""
 
 
-def _exact_spearman_p(groups: list[np.ndarray], max_states: int | None = None) -> float | None:
+SPEARMAN_EXACT, SPEARMAN_T = "exact", "t approximation"
+# The exact Spearman p (`_exact_spearman_p`) counts S's distribution in arrays whose
+# cells, times the groups, it adds once each ("work"): about 10⁹ a second. An
+# interactive preview counts at most `SPEARMAN_MAX_WORK` (about a second); a batch run
+# (trend.csv) `SPEARMAN_BATCH_MAX_WORK` (half a minute at most). A design past its
+# budget has a seeded permutation p, as one past `stats.EXACT_MAX_N` values has the t
+# approximation. The walk's arrangements of group counts (Π (nᵢ + 1)) and its largest
+# step's memory are capped whatever the budget.
+SPEARMAN_MAX_WORK = 10**9
+SPEARMAN_BATCH_MAX_WORK = 2 * 10**10
+SPEARMAN_MAX_ARRANGEMENTS = 10**6
+SPEARMAN_MAX_CELLS = 32 * 10**6  # 256 MB of 8-byte counts in one step
+
+
+def _spearman_scores(groups: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray, int]:
+    """The values' and the groups' rank scores, each shifted to start at 0 and divided by
+    its common factor, and the observed S = Σ (a value's score x its group's score).
+    Doubled midranks are whole numbers, so S is counted exactly; with the group sizes
+    fixed, S rises with Spearman's ρ (the shifts and factors only add and scale)."""
+    sizes = [g.size for g in groups]
+    value = np.rint(2 * _sps.rankdata(np.concatenate(groups))).astype(np.int64)
+    position = np.concatenate([np.full(s, i) for i, s in enumerate(sizes)])
+    group = np.rint(2 * _sps.rankdata(position)).astype(np.int64)[np.cumsum(sizes) - 1]
+    value -= value.min()
+    group -= group[0]
+    value //= math.gcd(*value.tolist()) or 1
+    group //= math.gcd(*group.tolist()) or 1
+    return value, group, int(group[position] @ value)
+
+
+def _exact_spearman_p(groups: list[np.ndarray], max_work: float | None = None) -> float | None:
     """The exact permutation p of Spearman's ρ between the values of ``groups`` and
     their group's position, ties included: over every assignment of the pooled values
-    to groups of these sizes, each equally likely. With the groups' sizes and the
-    values' ranks fixed, ρ rises with S = Σ (a group's position rank x the ranks of
-    its values), so S's distribution is walked one value at a time. Two-sided: twice
-    the smaller one-sided p, capped at 1, as the exact Jonckheere-Terpstra. None when
-    the walk would hold more than ``max_states`` states at once (too large to be quick)."""
-    sizes = tuple(g.size for g in groups)
-    k = len(sizes)
-    pooled = np.concatenate(groups)
-    # doubled midranks: whole numbers, so S is counted exactly
-    value_rank = np.rint(2 * _sps.rankdata(pooled)).astype(int)
-    position = np.concatenate([np.full(s, i) for i, s in enumerate(sizes)])
-    group_rank = [int(r) for r in np.rint(2 * _sps.rankdata(position))[np.cumsum(sizes) - 1]]
-    observed = sum(group_rank[g] * int(r) for g, r in zip(position, value_rank))
-    # state: (values placed per group, S so far) -> number of assignments
-    dist: dict[tuple[tuple[int, ...], int], int] = {((0,) * k, 0): 1}
-    for r in value_rank:
-        nxt: dict[tuple[tuple[int, ...], int], int] = {}
-        for (placed, s), ways in dist.items():
-            for g in range(k):
-                if placed[g] < sizes[g]:
-                    key = (
-                        placed[:g] + (placed[g] + 1,) + placed[g + 1 :],
-                        s + group_rank[g] * int(r),
-                    )
-                    nxt[key] = nxt.get(key, 0) + ways
-        if max_states is not None and len(nxt) > max_states:
-            return None
-        dist = nxt
-    total = sum(dist.values())
-    greater = sum(w for (_, s), w in dist.items() if s >= observed) / total
-    less = sum(w for (_, s), w in dist.items() if s <= observed) / total
-    return min(1.0, 2 * min(greater, less))
+    to groups of these sizes, each equally likely. S (`_spearman_scores`) is counted
+    one value at a time: after i values, one row per way of splitting i among the
+    groups, holding how many assignments reach each S. Two-sided: twice the smaller
+    one-sided p, capped at 1, as the exact Jonckheere-Terpstra. Counts are integers
+    while every assignment fits in 62 bits, else floats (relative error ~1e-15). None
+    when the count would take more than ``max_work`` (see `SPEARMAN_MAX_WORK`)."""
+    sizes = [g.size for g in groups]
+    if math.prod(s + 1 for s in sizes) > SPEARMAN_MAX_ARRANGEMENTS:
+        return None
+    value, group, observed = _spearman_scores(groups)
+    width = int(np.sort(np.repeat(group, sizes)) @ np.sort(value)) + 1  # the largest S + 1
+    layers: list[list[tuple[int, ...]]] = [[] for _ in range(value.size + 1)]
+    for split in itertools.product(*(range(s + 1) for s in sizes)):
+        layers[sum(split)].append(split)
+    peak = max(len(layer) for layer in layers) * width
+    if peak > SPEARMAN_MAX_CELLS or (
+        max_work is not None and peak * value.size * len(sizes) > max_work
+    ):
+        return None
+    row = {split: j for layer in layers for j, split in enumerate(layer)}
+    log_total = math.lgamma(value.size + 1) - sum(math.lgamma(s + 1) for s in sizes)
+    dtype = np.int64 if log_total < 62 * math.log(2) else np.float64
+    counts = np.ones((1, 1), dtype)
+    for i, v in enumerate(value.tolist(), start=1):
+        nxt = np.zeros((len(layers[i]), min(counts.shape[1] + v * int(group[-1]), width)), dtype)
+        for g, score in enumerate(group.tolist()):
+            into = [j for j, split in enumerate(layers[i]) if split[g]]
+            came = [
+                row[split[:g] + (split[g] - 1,) + split[g + 1 :]]
+                for split in (layers[i][j] for j in into)
+            ]
+            # a partial S never passes the largest S (every score is ≥ 0): cut the zeros
+            reach = min(counts.shape[1], nxt.shape[1] - v * score)
+            nxt[into, v * score : v * score + reach] += counts[came, :reach]
+        counts = nxt
+    dist = counts[0]
+    total = dist.sum()
+    greater, less = dist[observed:].sum() / total, dist[: observed + 1].sum() / total
+    return float(min(1.0, 2 * min(greater, less)))
 
 
-SPEARMAN_EXACT, SPEARMAN_T = "exact", "t approximation"
-# The exact Spearman p's walk (`_exact_spearman_p`) holds at most this many states at
-# once (about a second at worst); a design that needs more has the t approximation,
-# as a design past the exact Jonckheere-Terpstra's size has the normal one.
-SPEARMAN_MAX_STATES = 60_000
 SPEARMAN_PERMUTATION = "permutation"
-# A small design too wide to walk has a permutation p from this many seeded random
+# A small design past its exact budget has a permutation p from this many seeded random
 # assignments (the Kruskal-Wallis omnibus test's).
 RESAMPLES = 100_000
 SEED = 0
@@ -120,29 +153,35 @@ def smallest_p(sizes: Sequence[int]) -> float:
     return min(1.0, 2 * math.exp(-log_labellings))
 
 
-def _spearman_p(kept: list[np.ndarray], t_p: float, method: str | None) -> tuple[float, str, bool]:
+def _spearman_p(
+    kept: list[np.ndarray], t_p: float, method: str | None, max_work: float
+) -> tuple[float, str, bool]:
     """``(p, p_method, p_bound)`` of Spearman's ρ under the exact Mann-Whitney's policy:
-    exact, else a seeded permutation, for a small design; the t approximation (``t_p``)
-    for a larger one; none below `smallest_p`. The "scipy" method: scipy's p as it is."""
+    exact within ``max_work``, else a seeded permutation, for a small design; the t
+    approximation (``t_p``) for a larger one; none below `smallest_p`. The "scipy"
+    method: scipy's p as it is."""
     if stats.mwu_method(method) != "exact":
         return t_p, SPEARMAN_T, False
     floor = smallest_p([g.size for g in kept])
     if sum(g.size for g in kept) > stats.EXACT_MAX_N:
         return max(t_p, floor), SPEARMAN_T, False
-    exact = _exact_spearman_p(kept, SPEARMAN_MAX_STATES)
+    exact = _exact_spearman_p(kept, max_work)
     if exact is not None:
         return max(exact, floor), SPEARMAN_EXACT, False
     p, bound = _permutation_spearman_p(kept)
     return max(p, floor), SPEARMAN_PERMUTATION, bound
 
 
-def spearman_trend(samples: Sequence[ArrayLike], method: str | None = None) -> dict:
+def spearman_trend(
+    samples: Sequence[ArrayLike], method: str | None = None, max_work: float = SPEARMAN_MAX_WORK
+) -> dict:
     """Spearman's ρ of the values against their condition's position (``samples[0]``
     is position 1), with its two-sided p (`_spearman_p`). For a small design, under the
     exact Mann-Whitney's policy (``method``, as `stats.mwu_method`: "exact", the
     default, up to `stats.EXACT_MAX_N` values): exact (`_exact_spearman_p`, ties
-    included) while its walk stays within `SPEARMAN_MAX_STATES`, else from `RESAMPLES`
-    seeded random assignments. A larger design has `scipy.stats.spearmanr`'s t
+    included) while its count stays within ``max_work`` (`SPEARMAN_MAX_WORK`, an
+    interactive preview's; a batch run passes `SPEARMAN_BATCH_MAX_WORK`), else from
+    `RESAMPLES` seeded random assignments. A larger design has `scipy.stats.spearmanr`'s t
     approximation. No p is below the smallest the design can reach (`smallest_p`),
     which the t approximation of a few values would claim; the "scipy" method keeps
     scipy's p as it is. ``p_method`` says which; ``p_bound`` is True when the p is
@@ -160,7 +199,9 @@ def spearman_trend(samples: Sequence[ArrayLike], method: str | None = None) -> d
         return {"rho": np.nan, "p": np.nan, "n": n, "n_groups": n_groups, "reason": reason}
     position = np.concatenate([np.full(g.size, i + 1.0) for i, g in enumerate(groups)])
     res = _sps.spearmanr(position, np.concatenate(groups))
-    p, p_method, bound = _spearman_p([g for g in groups if g.size], float(res.pvalue), method)
+    p, p_method, bound = _spearman_p(
+        [g for g in groups if g.size], float(res.pvalue), method, max_work
+    )
     return {
         "rho": float(res.statistic),
         "p": p,
@@ -294,7 +335,8 @@ __all__ = [
     "SPEARMAN_EXACT",
     "RESAMPLES",
     "SEED",
-    "SPEARMAN_MAX_STATES",
+    "SPEARMAN_BATCH_MAX_WORK",
+    "SPEARMAN_MAX_WORK",
     "SPEARMAN_PERMUTATION",
     "SPEARMAN_T",
     "jonckheere_terpstra",
