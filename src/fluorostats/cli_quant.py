@@ -16,8 +16,8 @@ QUANT_OUTPUTS = {
     "per_sample": "per_file.csv",
     "group_summary": "per_condition.csv",
     "comparisons": f"{report.PLOTS_DIR}/pvalues.csv",
-    "omnibus": f"{report.PLOTS_DIR}/omnibus.csv",
-    "failures": "failures.csv",
+    "omnibus": f"{report.PLOTS_DIR}/{report.OMNIBUS_FILE}",
+    "failures": report.FAILURES_FILE,
     "objects": "objects.csv",
 }
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])

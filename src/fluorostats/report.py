@@ -98,6 +98,10 @@ DENSITY_METRICS = {
 OBJECT_DIAMETERS = "eq_diameters_um"
 # The record every run writes in its output folder: settings, environment, inputs read.
 RUN_RECORD = "run_config.json"
+# Every run's omnibus test table (three or more groups) and its list of the files it
+# could not measure, by one name each.
+OMNIBUS_FILE = "omnibus.csv"
+FAILURES_FILE = "failures.csv"
 # The folders a quant run writes beside its tables: the QC overlays, the comparison plots
 # (and pvalues.csv), and the label images ``--save-labels`` keeps.
 OVERLAYS_DIR = "overlays"

@@ -35,6 +35,7 @@ const COLUMN_WORDS: Record<string, string> = {
   correction: "Correction",
   reason: "Why not tested",
   n_partial: "Partial samples",
+  same_as: "Same test as",
   n: "n",
   mean: "Mean",
   sem: "SEM",
