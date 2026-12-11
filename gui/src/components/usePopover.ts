@@ -61,6 +61,26 @@ export function initialFocus(panel: HTMLElement): HTMLElement {
   return panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
 }
 
+/** The controls Tab stops on inside `panel`, in order: enabled, shown, not taken out by tabindex -1,
+    and of a native radio group only its checked radio (its first when none is), as engines do. */
+const TABBABLE = `${FOCUSABLE}, [tabindex]:not([tabindex='-1'])`;
+const isRadioStop = (el: HTMLElement) => {
+  if (!(el instanceof HTMLInputElement) || el.type !== "radio" || !el.name) return true;
+  const group = [...(el.form ?? el.ownerDocument).querySelectorAll<HTMLInputElement>(`input[type=radio][name="${CSS.escape(el.name)}"]`)];
+  return el.checked || (!group.some((r) => r.checked) && group[0] === el);
+};
+export function tabStops(panel: HTMLElement): HTMLElement[] {
+  return [...panel.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.tabIndex >= 0 && !el.closest("[hidden], [inert]") && (el.checkVisibility?.() ?? true) && isRadioStop(el));
+}
+
+/** Whether Tab (or Shift+Tab when `back`) from `from` would leave `panel`: from its last stop
+    forward, its first stop backward, or the panel itself. */
+export function tabsOut(panel: HTMLElement, from: HTMLElement, back: boolean): boolean {
+  const stops = tabStops(panel);
+  if (!stops.length || from === panel) return true;
+  return from === (back ? stops[0] : stops[stops.length - 1]);
+}
+
 /** A menu's keys: ↑ ↓ move (wrapping), Home and End jump to the ends, letters jump to the next
     item that starts with them. Returns whether the key was the menu's. */
 export function menuKey(panel: HTMLElement, key: string, typed: string): boolean {
@@ -109,7 +129,17 @@ export function usePopoverDismissal(panel: RefObject<HTMLElement>, anchor: RefOb
         back();
         return;
       }
-      if (!p || !isMenu(p) || !p.contains(e.target as Node) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!p || !p.contains(e.target as Node) || e.metaKey || e.ctrlKey) return;
+      // a dialog keeps Tab inside until it would leave its first or last control: then it closes
+      // back to its trigger, as a menu does at once, so focus never falls past a portalled panel
+      if (e.key === "Tab" && p.getAttribute("role") === "dialog") {
+        if (tabsOut(p, e.target as HTMLElement, e.shiftKey)) {
+          e.preventDefault();
+          back();
+        }
+        return;
+      }
+      if (!isMenu(p) || e.altKey) return;
       if (e.key === "Tab") {
         e.preventDefault();
         back();
