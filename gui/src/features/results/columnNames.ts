@@ -9,6 +9,7 @@ import { channelUsed } from "@/lib/channelName";
 import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
 import { CI_WORDS } from "@/lib/copy";
+import { windowTitle } from "@/lib/windows";
 
 /** Power's pilot samples, each group's (n_pilot_a, n_pilot_b), and as one heading over both. */
 export const PILOT_SAMPLES = "Pilot samples";
@@ -244,6 +245,7 @@ export const correctionText = (v: string) =>
     .replace("Benjamini-Hochberg", "Benjamini–Hochberg")
     .replace(/across (\d+) stratum x metric x group-pair tests/, (_, n: string) => `across ${n} tests (stratum × measure × condition pair)`)
     .replace(/across (\d+) metric x group-pair tests/, (_, n: string) => `across ${n} tests (measure × condition pair)`)
+    .replace(/across (\d+) window x group-pair tests/, (_, n: string) => `across ${n} tests (window × condition pair)`)
     .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`)
     .replace(/across 1 (test|window|measure|source|pair)s\b/, "across 1 $1");
 
@@ -282,6 +284,8 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (n !== null && (column.name === "U" || column.name === "u")) return uText(n);
   if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
+  // a depth window as the board names it ("0–100 µm"), never its file label ("0_100um")
+  if (column.name === "window" && typeof v === "string" && v) return windowTitle(v);
   if (column.name === "test" && typeof v === "string") return testText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
   if (column.name === "voxel_size_source" && typeof v === "string") return voxelSourceText(v);
