@@ -13,6 +13,8 @@ const { api } = vi.hoisted(() => ({
     files: vi.fn(),
     health: vi.fn(),
     preview: vi.fn(),
+    roots: vi.fn(),
+    dataset: vi.fn(),
   },
 }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
@@ -61,8 +63,10 @@ beforeEach(() => {
   api.files.mockResolvedValue(LISTING);
   api.health.mockResolvedValue({ status: "ok", version: "0.9.1" });
   api.preview.mockResolvedValue(OUT);
+  api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
+  api.dataset.mockImplementation(async (p: string) => ({ path: p.replace(/\/[^/]*$/, "") }));
   useApp.setState({ stackPath: null, overlay: null, pendingRun: null, index: { z: 0, y: 0, x: 0 } });
-  useAnalyze.setState({ analysis: null, values: {}, blanks: {} });
+  useAnalyze.setState({ analysis: null, owner: null, claim: false, chosenFor: {}, values: {}, blanks: {}, fromRun: null });
   window.localStorage.clear(); // the analysis chosen last is remembered
 });
 afterEach(() => vi.clearAllMocks());
@@ -154,6 +158,39 @@ describe("AnalyzePanel", () => {
     expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("viability");
     // the default is not a choice: the next Explore still opens by the data
     expect(window.localStorage.getItem("fluorostats.lastAnalysis")).toBeNull();
+  });
+
+  it("settles the default once per dataset: another dataset opens on its own default, a choice is kept for its dataset", async () => {
+    const HUVEC = "/data/HUVEC/day 1.oib";
+    const channels = (names: string[]) => names.map((name, index) => ({ index, name, display_min: 0, display_max: 1 }));
+    api.meta.mockImplementation(async (p: string) => ({ ...META, path: p, shape: [2, 24, 96, 96], channels: channels(p === HUVEC ? ["Alexa Fluor 488", "PI"] : ["FITC"]) }));
+    api.files.mockImplementation(async (folder: string) => ({ ...LISTING, path: folder, entries: [] }));
+    const picker = () => screen.getByRole("combobox", { name: /^Change analysis/ });
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("domains");
+    // another dataset: its own default, and nothing tuned on the first comes with it
+    useAnalyze.getState().setValues("domains", { channel: 0, enrich: 2 });
+    useApp.setState({ stackPath: HUVEC });
+    await waitFor(() => expect(picker()).toHaveValue("viability"));
+    expect(useAnalyze.getState().values).toEqual({});
+    // a choice made on HUVEC is HUVEC's: kept when HUVEC is opened again after another dataset
+    fireEvent.change(picker(), { target: { value: "domains" } });
+    window.localStorage.clear(); // the first dataset opens by its data, not by the choice remembered for the next launch
+    useApp.setState({ stackPath: STACK });
+    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data/ALMA"));
+    useApp.setState({ stackPath: HUVEC });
+    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data/HUVEC"));
+    expect(picker()).toHaveValue("domains");
+  });
+
+  it("keeps a run's analysis and settings when its stack is opened from the run", async () => {
+    useAnalyze.getState().applyRun({ name: "run 1", analysis: "viability", stack: STACK }, { min_size: 30 }, null);
+    useApp.setState({ stackPath: STACK });
+    renderPanel();
+    expect(await screen.findByRole("combobox", { name: /^Change analysis/ })).toHaveValue("viability");
+    await waitFor(() => expect(useAnalyze.getState().owner).toBe("/data/ALMA"));
+    expect(useAnalyze.getState().values.viability).toEqual({ min_size: 30 });
   });
 
   it("hands the settings and blank to Experiment", async () => {

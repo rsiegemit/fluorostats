@@ -19,7 +19,7 @@ export interface Session {
   route?: string;
   stackPath?: string | null;
   folderPath?: string | null;
-  analyze?: Pick<ReturnType<typeof useAnalyze.getState>, "analysis" | "values" | "blanks">;
+  analyze?: Pick<ReturnType<typeof useAnalyze.getState>, "analysis" | "owner" | "chosenFor" | "values" | "blanks">;
   /** The experiment being set up, as useExperimentSetup keeps it. */
   experiment?: { draft: Draft } & Record<string, unknown>;
 }
@@ -101,7 +101,7 @@ export function useSession(): void {
       // the store changes with every pointer move; only the open stack and folder are kept
       if (st.stackPath !== was.stackPath || st.folderPath !== was.folderPath) writeSession(storage, { stackPath: st.stackPath, folderPath: st.folderPath });
     });
-    const stopAnalyze = useAnalyze.subscribe((st) => writeSession(storage, { analyze: { analysis: st.analysis, values: st.values, blanks: st.blanks } }));
+    const stopAnalyze = useAnalyze.subscribe((st) => writeSession(storage, { analyze: { analysis: st.analysis, owner: st.owner, chosenFor: st.chosenFor, values: st.values, blanks: st.blanks } }));
     return () => {
       stopApp();
       stopAnalyze();

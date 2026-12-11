@@ -29,7 +29,7 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
 
   // Fill from the experiment folder: one condition per sub-folder, the one named Control first as the control.
   await page.getByRole("button", { name: "Fill from a folder" }).click();
-  const picker = page.getByRole("group", { name: "Folder with one sub-folder per condition" });
+  const picker = page.getByRole("group", { name: "Folder holding the conditions" });
   const folders = picker.getByRole("listbox", { name: "Folders in experiment" });
   await expect(folders).toBeVisible();
   // what the fill will make is counted before it is confirmed

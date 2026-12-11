@@ -156,7 +156,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
       {/* the first launch: what FluoroStats does with a folder, in the order the workspaces go */}
       {recent.length === 0 && cards.length === 0 && (
         <p className={s.firstRun}>
-          Open the folder that holds your stacks, one sub-folder per condition. Tune an analysis on one stack in Explore, set up the conditions in Experiment and run them, then read the
+          Open the folder that holds your stacks: one sub-folder per condition, or stacks named by condition (A_1, A_2, B_1). Tune an analysis on one stack in Explore, set up the conditions in Experiment and run them, then read the
           answers in Results.
         </p>
       )}
