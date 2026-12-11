@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { X } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { ActionMenu, Button, IconButton } from "@/components";
@@ -92,9 +92,13 @@ export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (pa
 
 /** The bar after stacks were left out: what went, and Undo. */
 export function UndoBar({ text, onUndo, onDismiss }: { text: string; onUndo: () => void; onDismiss: () => void }) {
+  const id = useId();
+  // only the words are live: a status holding its buttons read them out with every change
   return (
-    <div className={s.bar} role="status">
-      <span className={s.count}>{text}</span>
+    <div className={s.bar} role="group" aria-labelledby={id}>
+      <span id={id} className={s.count} role="status">
+        {text}
+      </span>
       <Button variant="quiet" onClick={onUndo}>
         Undo
       </Button>
