@@ -476,17 +476,14 @@ def _caption(fig, text: str):
 def _room(fig, note) -> dict:
     """The layout room the caption ``note`` keeps at the figure's foot (`tight_layout`'s
     ``rect``), at the figure's present height."""
-    if note is None:
-        return {}
     height = note.get_window_extent(fig.canvas.get_renderer()).height
     return {"rect": (0, height / fig.bbox.height + 0.01, 1, 1)}
 
 
-def _save(
-    fig, out_base: Path, names_on=None, legend_on=None, ylabel_on=None, caption: str = ""
-) -> None:
+def _save(fig, out_base: Path, *, caption: str, names_on=None, legend_on=None, ylabel_on=None):
+    """Lay out and save ``fig`` as ``<out_base>.png`` and ``.pdf``, ``caption`` under it."""
     # Append, not with_suffix: a fractional window label ("0.5_100um") has a dot.
-    note = _caption(fig, caption) if caption else None
+    note = _caption(fig, caption)
     tight_layout(fig, **_room(fig, note))
     # names that run into each other are wrapped or angled, a legend that would cover the
     # plot goes below it, a y title taller than the plot is wrapped; only then is the
@@ -511,9 +508,9 @@ def _save(
 
 def _close_gap(fig, legend, note) -> None:
     """Take out the empty band a legend moved below the plot leaves under itself, above
-    the caption (or the figure's foot), so the figure is no taller than its marks."""
+    the caption, so the figure is no taller than its marks."""
     renderer = fig.canvas.get_renderer()
-    floor = note.get_window_extent(renderer).y1 if note is not None else 0.0
+    floor = note.get_window_extent(renderer).y1
     gap = legend.get_window_extent(renderer).y0 - floor - _GAP_PX * fig.dpi / 72
     if gap > 0:
         fig.set_figheight(fig.get_figheight() - gap / fig.dpi)
