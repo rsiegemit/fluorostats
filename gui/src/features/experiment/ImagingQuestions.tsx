@@ -119,7 +119,9 @@ export function TimeLapseQuestion({ n, points, onChoose, asConditions = false, s
     <Notice>
       <span id="run-time">
         {`${files(n)} a time-lapse (up to ${points} time points): which time should be measured?`}
-        {asConditions && " Time as the condition makes each time point a condition and each file one sample in it; each time point as a sample counts one file several times in a condition, which the tests take as independent samples."}
+        {asConditions
+          ? " Time as the condition makes each time point a condition and each file one sample in it; each time point as a sample counts one file several times in a condition, which the tests take as independent samples."
+          : " The first time point and the maximum over time measure each file once; each time point as a sample counts one file several times in a condition, which the tests take as independent samples."}
       </span>
       <NoticeActions>
         {asConditions && (
