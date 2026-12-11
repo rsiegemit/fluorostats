@@ -8,6 +8,7 @@ import type { MetricSpec } from "../summaryModel";
 import { effectText, gist, strongestMeasures } from "./findings";
 import { panelId, TestSetup } from "./ResultPanel";
 import { sameAsEarlier } from "../SummaryTab";
+import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
 import s from "./ResultList.module.css";
 
@@ -42,7 +43,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   const { title, note } = listTitle(board);
   const ordered = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
   // a measure with the very value of one above it in every sample (objects counted = separate pieces) takes that one's verdict
-  const same = sameAsEarlier(board.table, ordered);
+  const same = sameAsEarlier(primaryRows(board.table), ordered);
   // by column: the board's usual measures are other objects than the same measures in `all`
   const rest = board.all.filter((m) => !board.shown.some((x) => x.column === m.column));
   const go = (column: string) => {

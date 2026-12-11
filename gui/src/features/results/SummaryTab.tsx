@@ -11,7 +11,7 @@ import { GroupSummarySection } from "./GroupSummarySection";
 import { SampleScatter } from "./SampleCharts";
 import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
-import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
+import { primaryRows, ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
 import type { Table } from "@/api/types";
 import { FigureSheet } from "./board/FigureSheet";
@@ -50,7 +50,7 @@ export function SummaryTab({ board }: { board: Board }) {
   // the panels in the results list's order (strongest first), so the board and its index read alike
   const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
-  const same = sameAsEarlier(board.table, panels);
+  const same = sameAsEarlier(primaryRows(board.table), panels);
   return (
     <div className={s.page}>
       <BoardBar board={board} />
