@@ -36,7 +36,8 @@ export function useSignalLabel(depth: boolean, settings: SettingValues, channels
  * user set (`overrides`) are kept as set, never changed behind their back; the sentence says what they cover. Any other
  * analysis's settings as they are. Each stack's depth is read from its header (its metadata for a format read only with
  * its pixels), only for a depth run; the windows stay the catalog's until every counted stack's depth is known
- * (`pending`: Run waits). `fittedTo`: the depth the windows were fitted to, which the run's record keeps for its Methods.
+ * (`pending`: Run waits). `fittedTo`: the depth the windows were fitted to, which the run's record keeps for its Methods; null when the
+ * fit changed nothing (the windows already lie within every counted stack).
  */
 export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[]; fittedTo: number | null; pending: boolean } {
   const stacks = depth ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary).map((st) => ({ path: st.path, name: inCondition(stackName(st), c.name) }))) : [];
@@ -56,7 +57,9 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
   const settled = stacks.length > 0 && known.every((d) => d.depthUm !== undefined);
   const depths = settled ? known.flatMap((d) => (typeof d.depthUm === "number" ? [{ name: d.name, depthUm: d.depthUm }] : [])) : [];
   const shallowest = depths.length ? Math.min(...depths.map((d) => d.depthUm)) : null;
-  const fittedTo = shallowest === null || windowsSet(overrides) ? null : shallowest;
-  const fitted = useMemo(() => (fittedTo === null ? settings : withDepthWindows(settings, fittedTo)), [settings, fittedTo]);
+  const fitTo = shallowest === null || windowsSet(overrides) ? null : shallowest;
+  const fitted = useMemo(() => (fitTo === null ? settings : withDepthWindows(settings, fitTo)), [settings, fitTo]);
+  // recorded only when the fit changed the windows: windows already within every stack were not fitted
+  const fittedTo = fitted === settings ? null : fitTo;
   return { settings: fitted, deep: deepWindowNotes(fitted, depths), fittedTo, pending: stacks.length > 0 && !settled };
 }

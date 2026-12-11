@@ -15,7 +15,7 @@ const read = (path: string, z: number, dz: number): StackHeader => ({ path, stat
 const stack = (path: string) => ({ id: path, path, label: null, role: "primary" as const, suggestion: null });
 const draft: Draft = { folder: "/d", control: null, conditions: [{ id: "a", name: "A", color: 0, blanks: [], stacks: [stack("/d/a1.tif"), stack("/d/a2.tif")] }] };
 const wrap = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
-const settings = { auc_windows_um: "0-100" };
+const settings = { auc_windows_um: [[0, 100], [0, 200], "full"] };
 
 describe("a depth experiment's windows", () => {
   it("are fitted to the shallowest stack from the headers alone, and say how deep for the run's record", () => {
@@ -23,10 +23,19 @@ describe("a depth experiment's windows", () => {
     const { result } = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: wrap });
     expect(result.current.pending).toBe(false);
     expect(result.current.fittedTo).toBe(100);
+    expect(result.current.settings.auc_windows_um).toEqual([[0, 50], [0, 100], "full"]);
     expect(meta).not.toHaveBeenCalled();
     // windows the user set stay as set: nothing was fitted
     const set = renderHook(() => useDepthWindows(settings, draft, true, { auc_windows_um: "0-50" }), { wrapper: wrap });
     expect(set.result.current.fittedTo).toBeNull();
+  });
+
+  it("record no fit when the windows already lie within the shallowest stack: nothing was changed", () => {
+    headers = new Map([["/d/a1.tif", read("/d/a1.tif", 41, 12)], ["/d/a2.tif", read("/d/a2.tif", 21, 24)]]);
+    const { result } = renderHook(() => useDepthWindows(settings, draft, true, undefined), { wrapper: wrap });
+    expect(result.current.pending).toBe(false);
+    expect(result.current.settings).toBe(settings);
+    expect(result.current.fittedTo).toBeNull();
   });
 
   it("wait while a stack's depth is unknown, and leave a stack that cannot be read out", () => {
@@ -37,6 +46,8 @@ describe("a depth experiment's windows", () => {
     headers = new Map([...headers, ["/d/a2.tif", { path: "/d/a2.tif", state: "unreadable", reason: "the file is empty", imaging: null } as StackHeader]]);
     rerender();
     expect(result.current.pending).toBe(false);
-    expect(result.current.fittedTo).toBe(200);
+    // a1 alone: 200 µm deep, so the 0-200 µm window fits and nothing changes
+    expect(result.current.fittedTo).toBeNull();
+    expect(result.current.settings).toBe(settings);
   });
 });
