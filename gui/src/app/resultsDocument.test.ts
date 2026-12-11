@@ -1,7 +1,7 @@
 import type { Job } from "@/api/types";
 import { resultsDocumentName } from "./resultsDocument";
 
-const job = (id: string, kind: string, source: string | null, label = `Run ${id}`) => ({ id, kind, source, label }) as unknown as Job;
+const job = (id: string, kind: string, source: string | null, label = `Run ${id}`, output_dir = `/runs/${id}`) => ({ id, kind, source, label, output_dir }) as unknown as Job;
 const at = (query: string) => new URLSearchParams(query);
 
 describe("the Results title", () => {
@@ -17,6 +17,18 @@ describe("the Results title", () => {
   });
   it("names a table command's file, without its extension", () => {
     expect(resultsDocumentName(at("job=b"), jobs)).toBe("stack_metrics");
+  });
+  it("names a command on a run's table after that run's data, through a table of a table too", () => {
+    const derived = [
+      job("v", "viability", "/data/Cells 01.12.2026", "Run v", "/runs/v"),
+      job("s", "stats", "/runs/v/viability_per_stack.csv", "Compare", "/runs/s"),
+      job("g", "agreement", "/runs/s/pairwise.csv", "Agree", "/runs/g"),
+      job("x", "stats", "/runs/x/own.csv", "Loop", "/runs/x"),
+    ];
+    expect(resultsDocumentName(at("job=s"), derived)).toBe("Cells");
+    expect(resultsDocumentName(at("job=g"), derived)).toBe("Cells");
+    expect(resultsDocumentName(at("job=x"), derived)).toBe("own"); // its own table: never loops
+    expect(resultsDocumentName(at("job=s"), derived.slice(1))).toBe("viability_per_stack"); // the run is gone
   });
   it("names a run that recorded no source by its own name", () => {
     expect(resultsDocumentName(at("job=c"), jobs)).toBe("Cells over a week");
