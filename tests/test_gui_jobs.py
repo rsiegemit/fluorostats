@@ -888,3 +888,25 @@ def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, slee
     assert c.post("/api/jobs/nope/rerun", json={"skip": []}).status_code == 404
     for j in jobs.list():
         jobs.cancel(j.id)
+
+
+def test_a_job_waits_for_the_one_it_follows(env):
+    """A job sent ``after`` another starts once that one has ended, and is cancelled when
+    that one was cancelled (or is gone)."""
+    jobs = env["client"].app.state.jobs
+    table = env["root"] / "t.csv"
+    table.write_text("group,v\nA,1\nA,2\nB,3\nB,4\n")
+    spec = {"input": str(table), "params": {}}
+    first = jobs.submit("stats", spec, None, "first")
+    then = jobs.submit("stats", spec, None, "then", after=first.id)
+    assert jobs.wait(then.id, timeout=120).status == "succeeded"
+    assert jobs.get(then.id).started >= jobs.get(first.id).finished
+    held = jobs.submit("stats", spec, None, "held", after="20990101-000000-gone00")
+    assert jobs.get(held.id).status == "cancelled"
+    assert jobs.get(held.id).error == "the run it waited for did not finish"
+    slow = jobs.submit("stats", spec, None, "slow")
+    behind = jobs.submit("stats", spec, None, "behind", after=slow.id)
+    jobs.cancel(slow.id)
+    assert jobs.wait(behind.id, timeout=60).status == "cancelled"
+    (jobs.dir(behind.id) / "spec.json").unlink()
+    assert jobs._count(jobs.get(behind.id)) is None

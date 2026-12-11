@@ -32,6 +32,10 @@ export interface BlankNote {
   text: string;
   items: string[];
   tone: "warn" | "info";
+  /** Blanks set aside that reach as deep as the stacks (`deeperBlanks`): one click takes them instead. */
+  swap?: { blanks: Record<string, string[]>; names: string[] } | null;
+  /** The note of blanks ending above their stacks. */
+  short?: boolean;
 }
 
 /** The depth (µm) of the last slice, as the run measures it. */
@@ -82,12 +86,13 @@ function shortNote(conditions: readonly ConditionStacks[]): BlankNote[] {
   const tone = steps <= 1 ? "info" : "warn";
   const line = (h: Hit) => `The blank ${h.blank.name} of ${h.condition} has ${h.blank.slices} slices, fewer than ${byRole(h.stacks, (s) => `${s.slices} slices`)}.`;
   const below = "Below its last slice, that slice's level will be subtracted; a blank imaged as deep as its stacks measures the background there.";
-  if (hits.length === 1) return [{ text: `${line(hits[0]!)} ${below}`, items: [], tone }];
+  if (hits.length === 1) return [{ text: `${line(hits[0]!)} ${below}`, items: [], tone, short: true }];
   const short = `by up to ${fmtNumber(gap, 1)} µm (${plural(steps, "slice", "slices")})`;
   return [{
     text: `${plural(blanksOf(hits), "blank ends", "blanks end")} above ${plural(stacksOf(hits), "stack", "stacks")} of their condition, ${short}. Below a blank's last slice, that slice's level will be subtracted; blanks imaged as deep as their stacks measure the background there.`,
     items: hits.map(line),
     tone,
+    short: true,
   }];
 }
 
@@ -105,6 +110,37 @@ function sizeNote(conditions: readonly ConditionStacks[]): BlankNote[] {
     items: hits.map(line),
     tone: "warn",
   }];
+}
+
+/** A condition's stacks and every blank it may take: its own and those it set aside. */
+export interface BlankChoice {
+  id: string;
+  name: string;
+  /** Its primary stacks, as read so far. */
+  stacks: readonly Imaged[];
+  blanks: readonly (Imaged & { path: string })[];
+  setAside: readonly (Imaged & { path: string })[];
+}
+
+/**
+ * For each condition whose blanks end above its primary stacks while blanks it set aside reach as deep as all of them,
+ * at the same (Y, X) size: those blanks instead (by condition id), and their names; null when no condition has such.
+ * A condition with a stack or blank not read yet is left as it is.
+ */
+export function deeperBlanks(conditions: readonly BlankChoice[]): { blanks: Record<string, string[]>; names: string[] } | null {
+  const out: Record<string, string[]> = {};
+  const names: string[] = [];
+  for (const c of conditions) {
+    if (!c.stacks.length || !c.setAside.length) continue;
+    const deepest = Math.max(...c.stacks.map(reach));
+    if (!c.blanks.some((b) => reach(b) < deepest)) continue;
+    const sameField = (b: Imaged) => c.stacks.every((s) => s.yx[0] === b.yx[0] && s.yx[1] === b.yx[1]);
+    const deep = c.setAside.filter((b) => reach(b) >= deepest && sameField(b));
+    if (!deep.length) continue;
+    out[c.id] = deep.map((b) => b.path);
+    names.push(...deep.map((b) => b.name));
+  }
+  return names.length ? { blanks: out, names: [...new Set(names)] } : null;
 }
 
 /** What the depth run will say of the blanks, one note per kind (several blanks grouped), before it runs. */
