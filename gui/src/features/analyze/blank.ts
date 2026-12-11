@@ -4,9 +4,9 @@ import type { Entry } from "@/api/types";
 import { looksLikeBlank, naturalCompare } from "@/features/library/libraryModel";
 import { type Imaging, rankBlanks } from "@/lib/blankMatch";
 
-/** Volume files in the folder that could be the blank: every volume but the open stack. */
+/** Volume files in the folder that could be the blank: every volume but the open stack, and none no installed reader opens. */
 export function blankCandidates(entries: Entry[], stackPath: string): Entry[] {
-  return entries.filter((e) => e.kind === "volume" && e.path !== stackPath).sort((a, b) => naturalCompare(a.name, b.name));
+  return entries.filter((e) => e.kind === "volume" && e.path !== stackPath && !e.reader_missing).sort((a, b) => naturalCompare(a.name, b.name));
 }
 
 /** The candidates whose names say they are blanks. */
