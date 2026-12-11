@@ -14,7 +14,7 @@ import { NativePicker } from "@/lib/host/NativePicker";
 import { FileList } from "./FileList";
 import { breadcrumbs, FOLDER_UNLISTED, formatsText, isTableName, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 import s from "./FolderPicker.module.css";
-import { READABLE_FOLDERS } from "@/lib/copy";
+import { READABLE_FOLDERS, RUNS_FOLDER } from "@/lib/copy";
 import { APP_NAME } from "@/lib/appName";
 import { RUN_RECORD } from "@/lib/analyses";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
@@ -61,8 +61,6 @@ const listed = (kind: Mode["kind"], e: Entry) => LISTED[kind].includes(e.kind) &
 
 const asFolder = (path: string, name = basename(path)): Entry => ({ name, path, kind: "folder", size: null, modified: 0, format: null, reader_missing: null });
 
-/** The work folder's name where runs are picked: what it holds, not its folder's own name ("data", "work"). */
-const RUNS_FOLDER = `${APP_NAME} runs`;
 
 /** The folders a picker may browse: the readable roots, plus the work folder when picking runs. */
 function useRootList(runs: boolean) {
