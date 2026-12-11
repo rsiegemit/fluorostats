@@ -36,7 +36,7 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
     );
   }
   const stacks = plan?.stacks ?? [];
-  const states = stackStates(stacks, log, job.status);
+  const states = stackStates(stacks, log, job.status, job.error);
   const partial = partialRun(job);
   return (
     <section className={ws.sheet} aria-label="Stacks in this run">

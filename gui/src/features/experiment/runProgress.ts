@@ -6,6 +6,7 @@ import { type Job, ROLE } from "@/api/types";
 import { isIncomplete, PARTIAL_ERROR, progress } from "@/features/jobs/jobModel";
 import type { PlannedStack } from "./runPlan";
 import { plainWarning } from "@/features/analyze/labels";
+import { basename } from "@/lib/format";
 
 export type StackState = "measured" | "measuring" | "waiting" | "failed" | "notMeasured";
 
@@ -88,14 +89,29 @@ export function readableLog(log: string): string {
 const named = (lines: { tag: string; label: string }[], st: PlannedStack) =>
   lines.some((l) => l.label === st.label && (l.tag === st.group || l.tag.startsWith(`${st.group}/`)));
 
-/** Every planned stack's state: named in the log is measured; while it runs, the first
-    one not named yet is being measured; after a failure it is the one that failed. */
-export function stackStates(stacks: readonly PlannedStack[], log: string, status: Job["status"]): StackState[] {
+/** The files a run could not measure, from its error ("  Gelatin/a.oib: why"), as "condition/file". */
+function failedFiles(error: string | null | undefined): Set<string> {
+  if (!error || !PARTIAL_ERROR.test(error)) return new Set();
+  return new Set(error.split("\n").slice(1).flatMap((line) => {
+    const at = line.trim().indexOf(": ");
+    return at > 0 ? [line.trim().slice(0, at)] : [];
+  }));
+}
+
+/** Whether `st` is among the run's failed files (by its condition and its file name or label). */
+const failedOne = (failed: ReadonlySet<string>, st: PlannedStack) => [basename(st.path), st.label].some((n) => failed.has(`${st.group}/${n}`));
+
+/** Every planned stack's state: named in the log is measured, unless the run's error (`error`) lists
+    it as a file it could not measure; while it runs, the first one not named yet is being measured;
+    after a failure it is the one that failed. */
+export function stackStates(stacks: readonly PlannedStack[], log: string, status: Job["status"], error?: string | null): StackState[] {
   if (status === "succeeded") return stacks.map(() => "measured");
   const lines = announced(log);
+  const failed = failedFiles(error);
   const seen = stacks.map((st) => named(lines, st));
   const firstOpen = seen.indexOf(false);
-  return stacks.map((_, i) => {
+  return stacks.map((st, i) => {
+    if (failedOne(failed, st)) return "failed";
     if (seen[i]) return "measured";
     if (status === "queued") return "waiting";
     if (status === "running") return i === firstOpen ? "measuring" : "waiting";
