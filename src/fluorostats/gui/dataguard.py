@@ -4,12 +4,14 @@ A run, a side run or a saved experiment writes where it is told. The server refu
 folder that is, or lies inside, a folder the request reads its data from: a stack's folder
 and the folder holding every stack of an experiment, a folder analysed, the folder of a
 table, stack or run a command reads and the folder that one sits in (an opened results
-folder's own folder). Two ways through: the app's own work folder (its runs), and a folder
+folder's own folder), and the data of the run that wrote that table (its run record's
+stacks, blanks and folder analysed, and the folder holding them). Two ways through: the app's own work folder (its runs), and a folder
 the user agreed to in a dialog that named it (``confirmed``: that very folder, sent back).
 """
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterable
 from pathlib import Path, PurePath
@@ -18,6 +20,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from ..gui_defaults import APP_NAME
+from ..report import RUN_RECORD
 
 # The refusal's reason, for the interface to ask the user rather than only say no.
 DATA_FOLDER = "data_folder"
@@ -58,6 +61,47 @@ def input_folders(paths: Iterable[str | os.PathLike[str]]) -> list[Path]:
         base = r if r.is_dir() else r.parent
         out += [base, base.parent]
     return [f for f in dict.fromkeys(out) if not _broad(f)]
+
+
+def _record(base: Path) -> dict[str, Any]:
+    """The run record (``run_config.json``) in ``base`` or the folder holding it, if one
+    is there and reads as a record; else empty."""
+    for folder in (base, base.parent):
+        try:
+            record = json.loads((folder / RUN_RECORD).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        return record if isinstance(record, dict) else {}
+    return {}
+
+
+def run_data_folders(paths: Iterable[str | os.PathLike[str]]) -> list[Path]:
+    """The data folders of the runs that wrote what a command reads (a run's table, or its
+    folder): every stack, blank and file each run read, as `stack_folders`, and the folder it
+    analysed; through a table made from another run's table, that run's too."""
+    read: list[str] = []
+    dirs: list[Path] = []
+    todo, seen = [real(p) for p in paths], set()
+    while todo:
+        r = todo.pop(0)
+        base = r if r.is_dir() else r.parent
+        if base in seen:
+            continue
+        seen.add(base)
+        record = _record(base)
+        resolved = record.get("resolved")
+        read += manifest_paths(resolved) if isinstance(resolved, dict) else []
+        files = record.get("files_read")
+        files = files if isinstance(files, dict) else {}
+        for key in ("stacks", "backgrounds", "files"):
+            value = files.get(key)
+            read += [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+        if isinstance(files.get("table"), str):  # a table of a table: its run's data
+            todo.append(real(files["table"]))
+        if isinstance(record.get("input_dir"), str):
+            dirs.append(real(record["input_dir"]))
+    folders = stack_folders(read) + [d for d in dirs if not _broad(d)]
+    return list(dict.fromkeys(folders))
 
 
 def manifest_paths(manifest: dict[str, Any]) -> list[str]:
@@ -141,5 +185,6 @@ __all__ = [
     "manifest_paths",
     "real",
     "refusal",
+    "run_data_folders",
     "stack_folders",
 ]
