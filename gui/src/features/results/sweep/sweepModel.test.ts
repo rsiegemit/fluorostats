@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Analysis, Param, Sweep } from "@/api/types";
+import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, settingValue, sweepable, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -332,5 +332,22 @@ describe("a sweep's trend and the measures it cannot change", () => {
   it("finds a measure the same at every value in every condition", () => {
     expect(unchangedBySetting(sweep({ 1: [1, 2, 3, 4], 1.5: [1, 2, 3, 4] }, { 1: [1, 0.1], 1.5: [1, 0.1] }), "volume_fraction")).toBe(true);
     expect(unchangedBySetting(sweep({ 1: [1, 2, 3, 4], 1.5: [1, 2, 3, 5] }, { 1: [1, 0.1], 1.5: [1, 0.1] }), "volume_fraction")).toBe(false);
+  });
+});
+
+describe("when a sweep is read again", () => {
+  it("changes only when one of its runs or their scores changes state, never on a poll or another job", () => {
+    // Regression (corr M2): the whole sweep was read every 3 s while a run went on
+    const job = (id: string, status: string, extra: Partial<Job>) => ({ id, kind: "domains", label: "", created: 1, status, ...extra }) as Job;
+    const parent = job("p", "succeeded", { output_dir: "/runs/a" });
+    const rep = job("r", "running", { output_dir: "/runs/b", sweep: { setting: "enrich", value: 2, parent: "/runs/a" } });
+    const score = job("s", "queued", { kind: "validate", source: "/runs/b" });
+    const other = job("o", "running", { output_dir: "/elsewhere" });
+    const before = sweepJobs([parent, rep, score, other], "/runs/a");
+    expect(sweepJobs([parent, rep, score, { ...other, status: "succeeded" }], "/runs/a")).toBe(before);
+    expect(sweepJobs([parent, { ...rep, status: "succeeded" }, score, other], "/runs/a")).not.toBe(before);
+    expect(sweepJobs([parent, rep, { ...score, status: "running" }, other], "/runs/a")).not.toBe(before);
+    // read from a repeat, the same jobs
+    expect(sweepJobs([parent, rep, score, other], "/runs/b")).toBe(before);
   });
 });
