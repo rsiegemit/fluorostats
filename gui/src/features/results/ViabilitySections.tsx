@@ -53,10 +53,7 @@ export function ViabilitySection({ table: all, tool, order, control }: { table: 
       <h2 id="viability-title" className={s.h2}>
         Counting and projection checks
       </h2>
-      <p className={s.lede}>
-        The same stacks read two ways. Where the two readouts of a stack sit far apart, the choice of readout matters for these images:
-        report the one that suits them, and say which.
-      </p>
+      <p className={s.lede}>The same stacks read two ways: where they sit far apart, say which readout you report.</p>
       <div className={s.grid}>
         <Pair table={table} tool={tool} columns={["viability_area", "viability_count_consensus"]} title="Viability: by area and by count" order={order} control={control} />
         <Pair table={table} tool={tool} columns={["live_frac_3d", "live_frac_mip"]} title="Live signal: in 3D and flattened" order={order} control={control} />
@@ -93,8 +90,8 @@ function Shortcuts({ table, order, control }: { table: Table; order: string[]; c
   return (
     <div className={x.pair}>
       {viability.length > 0 && <Segmented label="2D shortcuts compare" size="sm" value={shown} onChange={setView} options={SHORTCUT_VIEWS} />}
-      <p className={s.verdict}>{shown === "viability" ? shortcutBias(table, readouts) : shortcutVerdict(table, order)}</p>
-      {shown === "viability" && projectionNote(table, order) && <p className={s.verdict}>{projectionNote(table, order)}</p>}
+      <p className={s.lede}>{shown === "viability" ? shortcutBias(table, readouts) : shortcutVerdict(table, order)}</p>
+      {shown === "viability" && projectionNote(table, order) && <p className={s.lede}>{projectionNote(table, order)}</p>}
       <ChartFrame title={title} help={help} data={{ columns: ["Readout", "Condition", "Mean"], rows: rows.map((r) => [r.label, r.sub ?? "", r.note ?? ""]) }}>
         <DotChart rows={rows} axis={{ title: what, format: "percent", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
@@ -166,9 +163,8 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
   return (
     <div className={x.regime}>
       <h3 className={x.h3}>Counting method per stack</h3>
-      <p className={s.lede}>
-        Which way of counting cells each stack's images call for, from how clean (signal-to-noise) and how crowded they are. Crowded
-        images merge touching cells into one blob, so the counting methods disagree there.
+      <p className={s.lede} title="Crowded images merge touching cells into one blob, so the counting methods disagree there.">
+        The counting each stack calls for, from its signal-to-noise and crowding.
       </p>
       <div className={t.scroll}>
         <table className={t.table}>
@@ -190,7 +186,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
                 <td>{methodWords(r.method)}</td>
                 <td className={t.r}>{metricValue(metricInfo("regime_snr"), r.snr).value}</td>
                 <td className={t.r}>{metricValue(metricInfo("regime_crowding"), r.crowding).value}</td>
-                <td className={t.r}>{fmtPercent(r.spread)}</td>
+                <td className={t.r}>{fmtPercent(r.spread, 1, true)}</td>
               </tr>
             ))}
           </tbody>

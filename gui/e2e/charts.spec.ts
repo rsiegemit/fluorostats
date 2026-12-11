@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { chooseTable, dataRoot, expect, login, runJob, test } from "./fixtures";
+import { chooseTable, dataRoot, expect, login, runJob, showView, test } from "./fixtures";
 
 test.describe.configure({ mode: "default" });
 
@@ -22,6 +22,7 @@ test.describe("a 2D run that measured every object's shape", () => {
 
   test.beforeEach(async ({ page }) => {
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
+    await showView(page, "Objects");
     await expect(summary(page).getByRole("heading", { name: "Objects", exact: true })).toBeVisible();
   });
 
@@ -40,6 +41,7 @@ test.describe("a 2D run that measured every object's shape", () => {
   });
 
   test("saves a chart as SVG and as PNG", async ({ page }) => {
+    await showView(page, "Two measures");
     const card = summary(page).locator("figure").filter({ hasText: "Two measures per sample" });
     const svg = page.waitForEvent("download");
     await card.getByRole("button", { name: "Save Two measures per sample as SVG" }).click();

@@ -72,15 +72,20 @@ function PairCaption({ a, b, title }: { a: MetricSpec; b: MetricSpec; title: str
   return (
     <figcaption className={s.caption}>
       <span className={s.chartTitle}>{withUnit(title, a.format)}</span>
+      {/* each mark kept with its words: the key wraps between its two items, never inside one */}
       <span className={x.pairKey}>
-        <svg width={SWATCH.dot} height={SWATCH.dot} aria-hidden="true">
-          <circle cx={SWATCH.dot / 2} cy={SWATCH.dot / 2} r={MARK_R.paired} className={x.keyMark} />
-        </svg>
-        {a.label}
-        <svg width={SWATCH.box} height={SWATCH.box} aria-hidden="true">
-          <path d="M7 1L13 7L7 13L1 7Z" className={x.keyMarkOpen} />
-        </svg>
-        {b.label}
+        <span className={x.pairKeyItem}>
+          <svg width={SWATCH.dot} height={SWATCH.dot} aria-hidden="true">
+            <circle cx={SWATCH.dot / 2} cy={SWATCH.dot / 2} r={MARK_R.paired} className={x.keyMark} />
+          </svg>
+          {a.label}
+        </span>
+        <span className={x.pairKeyItem}>
+          <svg width={SWATCH.box} height={SWATCH.box} aria-hidden="true">
+            <path d="M7 1L13 7L7 13L1 7Z" className={x.keyMarkOpen} />
+          </svg>
+          {b.label}
+        </span>
       </span>
     </figcaption>
   );

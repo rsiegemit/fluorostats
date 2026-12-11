@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, login, runJob, test } from "./fixtures";
+import { dataRoot, expect, login, runJob, showView, test } from "./fixtures";
 
 test.describe.configure({ mode: "default" });
 
@@ -41,8 +41,10 @@ test.describe("a 3D network run with the per-object and texture measures", () =>
 
   test("shows every object's diameter per condition, and where the objects sit ring by ring", async ({ page }) => {
     const panel = summary(page);
+    await showView(page, "Objects");
     await expect(panel.getByRole("heading", { name: "Objects", exact: true })).toBeVisible();
     await expect(panel.getByRole("img", { name: /^Object diameter\. Day1: \d+ objects, median [\d.,]+ µm; Day5: \d+ objects/ })).toBeVisible();
+    await showView(page, "Rings");
     await expect(panel.getByRole("heading", { name: "Where objects sit, inner to outer" })).toBeVisible();
     await expect(panel.getByRole("img", { name: "Share of objects against ring for Day1, Day5" })).toBeVisible();
   });
@@ -63,6 +65,7 @@ test.describe("a Live/Dead run with live and dead by depth", () => {
   test("charts viability against depth per condition, and each stack's own line", async ({ page }) => {
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
     const panel = summary(page);
+    await showView(page, "By depth");
     const section = panel.getByRole("region", { name: "Live and dead by depth" });
     await expect(section.getByRole("img", { name: "Viability against depth for Day1, Day5" })).toBeVisible();
     await section.getByRole("radio", { name: "Dead coverage" }).click();
