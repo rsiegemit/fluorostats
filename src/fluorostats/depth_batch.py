@@ -262,15 +262,33 @@ def analyse_stack(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> di
 
 
 def _window_aucs(
-    depth_um: np.ndarray, absolute: np.ndarray, normalized: np.ndarray, windows: list, name: str
+    depth_um: np.ndarray,
+    absolute: np.ndarray,
+    normalized: np.ndarray,
+    windows: list,
+    name: str,
+    n_reference: int = 1,
 ) -> dict:
     """Absolute and normalised AUC per depth window, with the depth each window
-    actually covers; a window reaching past the stack is warned about."""
+    actually covers; a window reaching past the stack is warned about. A window ending
+    within the first ``n_reference`` slices (those the profile is normalised to) has
+    no normalised AUC: it would measure the reference itself, the same for every stack."""
     max_depth = float(depth_um[-1])
+    reference_end = float(depth_um[min(n_reference, depth_um.size) - 1])
     auc = {}
     for w in windows:
         z0, z1 = depth.window_bounds(w, max_depth)
         covered = max(min(z1, max_depth) - z0, 0.0)
+        inside_reference = z1 <= reference_end
+        if inside_reference:
+            notes.warn(
+                f"{name}: AUC window {depth.window_title(w)} ends within the first "
+                f"{n_reference} slices ({reference_end:g} µm), which every profile is "
+                "normalised to: its normalised AUC would be the window's width for every "
+                "stack, so it is left empty (choose a window ending deeper).",
+                RuntimeWarning,
+                stacklevel=3,
+            )
         if z1 > max_depth:
             notes.warn(
                 f"{name}: AUC window {depth.window_title(w)} reaches past the "
@@ -282,7 +300,9 @@ def _window_aucs(
             )
         auc[depth.window_label(w)] = {
             "absolute": depth.auc_depth(depth_um, absolute, z_min=z0, z_max=z1),
-            "normalized": depth.auc_depth(depth_um, normalized, z_min=z0, z_max=z1),
+            "normalized": float("nan")
+            if inside_reference
+            else depth.auc_depth(depth_um, normalized, z_min=z0, z_max=z1),
             "covered_um": float(covered),
             "width_um": float(z1 - z0),
         }
@@ -320,7 +340,9 @@ def analyse_volume(
     assert norm_curve is not None  # normalize_to_surface always sets it
 
     max_depth = float(raw.depth_um[-1])
-    auc = _window_aucs(raw.depth_um, subtracted.mean, norm_curve, cfg["windows"], name)
+    # the slices normalised to: as `depth.normalize_to_surface` takes them
+    n_reference = max(1, min(cfg["n_surface"], raw.depth_um.size - 1))
+    auc = _window_aucs(raw.depth_um, subtracted.mean, norm_curve, cfg["windows"], name, n_reference)
 
     # Penetration constant λ from a single-exponential fit of the absolute
     # (background-subtracted) profile — λ is gain-independent so it is fit on
