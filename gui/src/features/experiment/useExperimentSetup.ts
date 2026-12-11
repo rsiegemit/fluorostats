@@ -127,9 +127,10 @@ export function tuneHolds(settings: SettingValues | undefined, tuned: SettingVal
   return [...names].every((n) => JSON.stringify(settings?.[n]) === JSON.stringify(tuned[n]));
 }
 
-/** A saved experiment to continue, started, in the analysis shown (`shown`, with its settings) rather than the one it was saved with. */
+/** A saved experiment to continue, started, in the analysis and settings it was saved with; one saved before it had an
+    analysis takes the one shown (`shown`, with its settings). */
 function inShownAnalysis(back: Kept, shown: AnalysisId | null, overrides: Kept["overrides"]): Kept {
-  if (!shown) return { ...back, started: true };
+  if (back.analysisId || !shown) return { ...back, started: true };
   return { ...back, started: true, analysisId: shown, overrides: { ...back.overrides, [shown]: overrides[shown] ?? back.overrides[shown] ?? {} } };
 }
 
@@ -220,7 +221,7 @@ export function useExperimentSetup(open: string | null = null) {
   };
   return {
     swap, switchPending, keepThisOne,
-    // continue an experiment saved earlier (savedDrafts.ts): its conditions, in the analysis shown and with its settings
+    // continue an experiment saved earlier (savedDrafts.ts): its conditions, analysis and settings
     restore: (back: Kept) => load(inShownAnalysis(back, analysisId, overrides)),
     draft, dispatch, started, setStarted, analysisId, setAnalysisId, overrides, setOverrides, titleEdit, setTitleEdit,
     extras, setExtras, inputDir, setInputDir, tunedOn, setTunedOn, setTuneSeen, tuned, setTuned, notes, setNotes, loading, setLoading, startError, setStartError, kindChoice, setKindChoice,
