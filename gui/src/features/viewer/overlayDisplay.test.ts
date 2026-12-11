@@ -1,6 +1,6 @@
 import { CHANNEL_COLORS, defaultChannels } from "@/app/store";
 import { cssVar } from "@/lib/color";
-import { foundClasses, overlayName, overlayOpacity } from "./overlayDisplay";
+import { foundClasses, overlayKey, overlayName, overlayOpacity } from "./overlayDisplay";
 
 const title = (kind: string) => `Title of ${kind}`;
 
@@ -22,11 +22,19 @@ describe("overlay legend", () => {
 });
 
 describe("found classes", () => {
-  it("draws live and dead in two inks, named, for a Live/Dead overlay", () => {
+  it("draws live in the pale green ink and dead in the magenta, as the dyes glow and the saved projections draw them", () => {
     expect(foundClasses({ analysis: "viability" })).toEqual([
-      { label: 1, name: "Live", token: "--found" },
-      { label: 2, name: "Dead", token: "--found-2" },
+      { label: 1, name: "Live", token: "--found-2" },
+      { label: 2, name: "Dead", token: "--found" },
     ]);
+  });
+  it("keys a Live/Dead overlay's pixels in both masks as Both, in both inks; other findings need no key", () => {
+    expect(overlayKey({ analysis: "viability" })).toEqual([
+      { name: "Live", swatch: "var(--found-2)" },
+      { name: "Dead", swatch: "var(--found)" },
+      { name: "Both", swatch: "conic-gradient(var(--found-2) 0 50%, var(--found) 0)" },
+    ]);
+    expect(overlayKey({ analysis: "domains" })).toEqual([]);
   });
   it("draws every other finding in the one found ink, unnamed: its structures are not classes", () => {
     for (const analysis of ["domains", "quant3d", "quant2d", "depth"] as const) expect(foundClasses({ analysis })).toEqual([{ label: null, name: null, token: "--found" }]);

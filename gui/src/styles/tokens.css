@@ -52,7 +52,8 @@
   --focus: #f0e0bb;
 
   /* Only what an analysis found. Never a control, link or selection. A magenta and, for the
-     second class of a two-class finding (dead beside live), a pale mint: each CIELAB ΔE ≥ 15 from
+     second class of a two-class finding, a pale mint (live is the mint and dead the magenta, as
+     the dyes glow; a pixel in both alternates the two): each CIELAB ΔE ≥ 15 from
      every condition colour, as seen and under simulated deuteranopia, protanopia and tritanopia
      (Machado 2009), and ΔE ≥ 50 from each other under all four (styles/found.test.ts). */
   --found: #e048b8;
