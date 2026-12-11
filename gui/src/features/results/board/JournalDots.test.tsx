@@ -13,18 +13,18 @@ const group = (name: string, series: number, values: number[]): StripGroup => ({
   nAux: 0,
   missing: 0,
 });
-const groups = [group("GelMA", 0, [10, 12, 14]), group("ALMA 1%", 1, [400, 480, 520])];
-const names = (c: HTMLElement) => [...c.querySelectorAll("text")].map((t) => t.textContent).filter((t) => t === "●GelMA" || t === "GelMA");
+const groups = [group("Gel A", 0, [10, 12, 14]), group("Gel B 1%", 1, [400, 480, 520])];
+const names = (c: HTMLElement) => [...c.querySelectorAll("text")].map((t) => t.textContent).filter((t) => t === "●Gel A" || t === "Gel A");
 
 describe("the journal dot chart's condition names", () => {
   it("carry a colour dot on screen", () => {
     const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} />);
-    expect(names(container)).toEqual(["●GelMA"]);
+    expect(names(container)).toEqual(["●Gel A"]);
   });
 
   it("are plain on an exported figure, where the column's place says the condition", () => {
     const { container } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} figure={{ axisTitle: "Structures per mm³", fontPx: 9 }} />);
-    expect(names(container)).toEqual(["GelMA"]);
+    expect(names(container)).toEqual(["Gel A"]);
   });
 });
 
@@ -43,11 +43,11 @@ describe("an exported figure", () => {
 describe("the journal dot chart by keyboard and screen reader", () => {
   it("is a group with one tab stop, its samples named without repeating the condition, the arrows moving between them", () => {
     const { container, getByRole } = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} />);
-    expect(getByRole("group", { name: /^Structures per mm³\. GelMA: mean 12\.0, 3 samples/ })).toBeTruthy();
+    expect(getByRole("group", { name: /^Structures per mm³\. Gel A: mean 12\.0, 3 samples/ })).toBeTruthy();
     const dots = [...container.querySelectorAll<SVGElement>("[data-dot]")];
     expect(dots.map((d) => d.getAttribute("tabindex"))).toEqual(["0", "-1", "-1", "-1", "-1", "-1"]);
     // a whole number as one, never "10.0" (r10 extrusion L7)
-    expect(dots[0]!.getAttribute("aria-label")).toBe("1, GelMA: 10 per mm³");
+    expect(dots[0]!.getAttribute("aria-label")).toBe("1, Gel A: 10 per mm³");
     dots[0]!.focus();
     fireEvent.keyDown(dots[0]!, { key: "ArrowRight" });
     expect(dots[1]!.getAttribute("tabindex")).toBe("0");
@@ -56,7 +56,7 @@ describe("the journal dot chart by keyboard and screen reader", () => {
   });
 
   it("keys a hollow dot in a figure, not under each chart on screen (the board says it once), and counts on short lines", () => {
-    const extra: StripGroup = { ...groups[0]!, points: [...groups[0]!.points, { label: "GelMA 1b", value: 30, aux: true }], nAux: 1 };
+    const extra: StripGroup = { ...groups[0]!, points: [...groups[0]!.points, { label: "Gel A 1b", value: 30, aux: true }], nAux: 1 };
     const { container, unmount } = render(<JournalDots metric={metric} groups={[extra, groups[1]!]} control={null} height={300} width={400} />);
     expect(container.textContent).not.toMatch(/extra field/);
     expect([...container.querySelectorAll("tspan")].map((t) => t.textContent)).toEqual(expect.arrayContaining(["3 samples", "+1 extra"]));

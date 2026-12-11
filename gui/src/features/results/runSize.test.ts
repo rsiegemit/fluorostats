@@ -5,7 +5,7 @@ describe("a run's size in its header", () => {
   it("counts a folder run's conditions and stacks from its per-sample table, not from where linked files point", () => {
     // four conditions read through links whose targets all lie in one folder
     const config = { condition_from: "parent", files_read: { files: ["/real/immuno/a.oib", "/real/immuno/b.oib", "/real/immuno/c.oib", "/real/immuno/d.oib", "/real/immuno/e.oib"] } };
-    const table = { columns: ["file", "condition"], rows: [["a", "Gel top"], ["b", "Gel middle"], ["c", "Hybrid top"], ["d", "Hybrid middle"], ["e", "Hybrid middle"]], truncated: false };
+    const table = { columns: ["file", "condition"], rows: [["a", "Gel top"], ["b", "Gel middle"], ["c", "Gel C top"], ["d", "Gel C middle"], ["e", "Gel C middle"]], truncated: false };
     // before its table is read, the files its record lists still give the stack count (carry-over: a folder run's rail had none)
     expect(runSize(config)).toBe("5 stacks in one condition");
     expect(runSize(config, table, "condition")).toBe("5 stacks in four conditions");
