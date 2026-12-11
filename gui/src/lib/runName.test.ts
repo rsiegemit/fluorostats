@@ -13,27 +13,31 @@ describe("run names", () => {
   });
 
   it("names a new run by its dataset and analysis", () => {
-    expect(defaultRunTitle("domains", "Bright regions in a material", "/d/Lab Dextran 19.11.2026")).toBe("Lab Dextran — bright regions");
+    expect(defaultRunTitle("domains", "Bright regions in a material", "/d/Lab Dextran 19.11.2026")).toBe("Lab Dextran — Bright regions");
     expect(defaultRunTitle("domains", "Bright regions in a material", null)).toBe("Bright regions");
-    expect(analysisGist("power", "Plan sample size")).toBe("plan sample size");
+    // in the catalog's own case: "Live/Dead viability", never "live/dead"
+    expect(defaultRunTitle("viability", "Live/Dead viability", "/d/Gels")).toBe("Gels — Live/Dead viability");
+    expect(defaultRunTitle("depth", "Dye penetration with depth", "/d/Gels")).toBe("Gels — Dye penetration");
+    expect(defaultRunTitle("quant3d", "3D network and coverage", "/d/Gels")).toBe("Gels — 3D network and coverage");
+    expect(analysisGist("power", "Plan sample size")).toBe("Plan sample size");
   });
 
   it("renames runs that carry the old dated default, and keeps a chosen name", () => {
     const t = "Bright regions in a material";
-    expect(runTitle(job({ label: "Bright regions in a material, 2026-12-08", source: "/d/Lab 19.11.2026" }), t)).toBe("Lab — bright regions");
+    expect(runTitle(job({ label: "Bright regions in a material, 2026-12-08", source: "/d/Lab 19.11.2026" }), t)).toBe("Lab — Bright regions");
     expect(runTitle(job({ label: "Bright regions in a material, 2026-12-08" }), t)).toBe(t);
     expect(runTitle(job({ label: "domains" }), t)).toBe(t);
     expect(runTitle(job({ label: "My gels" }), t)).toBe("My gels");
     // a run named only by its analysis (and a number to tell it apart) is named by its dataset too
-    expect(runTitle(job({ label: "Bright regions 3", source: "/d/Lab 19.11.2026" }), t)).toBe("Lab — bright regions 3");
-    expect(runTitle(job({ label: "Bright regions in a material", source: "/d/Lab" }), t)).toBe("Lab — bright regions");
+    expect(runTitle(job({ label: "Bright regions 3", source: "/d/Lab 19.11.2026" }), t)).toBe("Lab — Bright regions 3");
+    expect(runTitle(job({ label: "Bright regions in a material", source: "/d/Lab" }), t)).toBe("Lab — Bright regions");
     expect(runTitle(job({ label: "Bright regions 3" }), t)).toBe("Bright regions 3");
     expect(runTitle(job({ label: "Bright regions of gel 3", source: "/d/Lab" }), t)).toBe("Bright regions of gel 3");
     expect(runTitle({ kind: "power", label: "", source: "/d/x.csv", parent: null }, "Plan sample size")).toBe("Plan sample size");
   });
 
   it("names the analysis beside a title only when the title does not", () => {
-    expect(runGist("Lab — bright regions", "domains", "Bright regions in a material")).toBeNull();
+    expect(runGist("Lab — Bright regions", "domains", "Bright regions in a material")).toBeNull();
     expect(runGist("My gels", "domains", "Bright regions in a material")).toBe("Bright regions");
   });
 
