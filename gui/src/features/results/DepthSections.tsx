@@ -6,6 +6,7 @@ import { Notice, Segmented, Skeleton } from "@/components";
 import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { metricInfo, metricValue, shownUnits } from "@/lib/metrics";
+import { blankUse } from "./board/runFacts";
 import { depthDrops, fitRows, fitVerdict, fitVerdictHelp, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
 import { PROFILE_H, ProfileChart } from "./ProfileChart";
 import { dashFor, fileNamed, groupOrder, PROFILE_AXES, profileSeries, type ProfileMeasure, type SummarySpec } from "./summaryModel";
@@ -46,16 +47,19 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
               options={PROFILE_VIEWS}
             />
           )}
-          <Segmented
-            label="Profile measure"
-            size="sm"
-            value={measure}
-            onChange={setMeasure}
-            options={[
-              { value: "normalized", label: "Relative to surface" },
-              { value: "bg_subtracted", label: "Background-subtracted" },
-            ]}
-          />
+          {/* with no blank subtracted there is no background-subtracted profile to offer (r10 OOD L2) */}
+          {blankUse(run.config) !== "none" && (
+            <Segmented
+              label="Profile measure"
+              size="sm"
+              value={measure}
+              onChange={setMeasure}
+              options={[
+                { value: "normalized", label: "Relative to surface" },
+                { value: "bg_subtracted", label: "Background-subtracted" },
+              ]}
+            />
+          )}
         </div>
       </div>
       <p className={s.lede}>

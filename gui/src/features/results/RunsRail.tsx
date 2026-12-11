@@ -12,6 +12,7 @@ import { RunRowMenu, runRowItems } from "./RunRowMenu";
 import s from "./RunsRail.module.css";
 import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
 import { APP_NAME } from "@/lib/appName";
+import { opensMenu } from "@/features/experiment/TileMenu";
 
 interface Props {
   jobs: Job[];
@@ -123,6 +124,12 @@ function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: b
         onClick={open}
         onContextMenu={(ev) => {
           // the run's actions at the row, as a Finder row's are
+          ev.preventDefault();
+          setMenu(true);
+        }}
+        onKeyDown={(ev) => {
+          // the menu key or Shift+F10: every engine, not only those that turn them into a contextmenu (r10 a11y N6)
+          if (!opensMenu(ev)) return;
           ev.preventDefault();
           setMenu(true);
         }}

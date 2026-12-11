@@ -261,6 +261,9 @@
 .stackNote summary::-webkit-details-marker {
   display: none;
 }
+.stackNote summary::marker {
+  content: "";
+}
 .chevron {
   flex: none;
   transition: transform var(--dur-fast) var(--ease-out);
@@ -275,6 +278,11 @@
 .warnGlyph {
   flex: none;
   color: var(--warn);
+}
+/* a stack left out by choice: noted, not warned of */
+.noteGlyph {
+  flex: none;
+  color: var(--ink-2);
 }
 
 /* A 2D or 3D run that saved its objects: scoring them against a ground truth (ScoreRun). */
