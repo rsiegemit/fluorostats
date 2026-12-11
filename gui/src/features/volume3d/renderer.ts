@@ -14,7 +14,9 @@ export type RenderMode = "mip" | "translucent";
 export type SurfaceStyle = "surface" | "outline";
 
 export interface Theme {
+  /** What an analysis found, and the second class of a two-class finding (dead beside live). */
   found: string;
+  found2: string;
   line: string;
   label: string;
   font: string;
@@ -56,9 +58,8 @@ export class VolumeRenderer {
   private dummy = new THREE.Data3DTexture(new Uint8Array(1), 1, 1, 1);
   private textures: { data: Uint8Array; tex: THREE.Data3DTexture }[] = [];
   private axes: AxesFrame | null = null;
-  private mesh: THREE.Mesh | null = null;
-  private solid: THREE.MeshPhysicalMaterial;
-  private outline: THREE.ShaderMaterial;
+  /** What the analysis found, one surface per class (live and dead apart), each in its own ink. */
+  private meshes: { mesh: THREE.Mesh; solid: THREE.MeshPhysicalMaterial; outline: THREE.ShaderMaterial }[] = [];
   private clipPlanes = [new THREE.Plane(), new THREE.Plane()];
   private extent: Vec3 = [1, 1, 1];
   private origin: Vec3 = [0, 0, 0];
@@ -95,9 +96,6 @@ export class VolumeRenderer {
     this.box.renderOrder = 0;
     this.group.add(this.box);
     this.scene.add(this.group);
-
-    this.solid = solidMaterial(theme.found, this.clipPlanes);
-    this.outline = outlineMaterial(theme.found, this.clipPlanes);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.zoomToCursor = true;
@@ -219,14 +217,13 @@ export class VolumeRenderer {
     this.clipPlanes[1]!.set(new THREE.Vector3(0, 0, -1), z1).applyMatrix4(m);
   }
 
-  /** Draw what the analysis found (vertices in µm, x y z), or nothing. */
-  setMesh(data: MeshData | null) {
-    if (this.mesh) {
-      this.group.remove(this.mesh);
-      this.mesh.geometry.dispose();
-      this.mesh = null;
-    }
-    if (data && data.indices.length > 0) {
+  /** Draw what the analysis found (vertices in µm, x y z), one surface per class in the
+      theme's found inks in turn (live in --found, dead in --found-2), or nothing. */
+  setMesh(parts: readonly MeshData[] | null) {
+    this.clearMeshes();
+    const inks = [this.theme.found, this.theme.found2];
+    (parts ?? []).forEach((data, i) => {
+      if (data.indices.length === 0) return;
       const geom = new THREE.BufferGeometry();
       geom.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
       // vertices arrive with their axes reversed (z y x → x y z), a mirror: restore the winding
@@ -238,12 +235,24 @@ export class VolumeRenderer {
       }
       geom.setIndex(new THREE.BufferAttribute(idx, 1));
       geom.computeVertexNormals();
-      this.mesh = new THREE.Mesh(geom, this.solid);
-      this.mesh.renderOrder = 1;
-      this.group.add(this.mesh);
-      this.applyMeshStyle();
-    }
+      const ink = inks[i] ?? this.theme.found;
+      const part = { mesh: new THREE.Mesh(geom), solid: solidMaterial(ink, this.clipPlanes), outline: outlineMaterial(ink, this.clipPlanes) };
+      part.mesh.renderOrder = 1;
+      this.group.add(part.mesh);
+      this.meshes.push(part);
+    });
+    this.applyMeshStyle();
     this.invalidate();
+  }
+
+  private clearMeshes() {
+    for (const { mesh, solid, outline } of this.meshes) {
+      this.group.remove(mesh);
+      mesh.geometry.dispose();
+      solid.dispose();
+      outline.dispose();
+    }
+    this.meshes = [];
   }
 
   setMeshStyle(style: SurfaceStyle, opacity: number) {
@@ -255,13 +264,13 @@ export class VolumeRenderer {
 
   private applyMeshStyle() {
     const o = this.meshOpacity;
-    this.solid.opacity = o;
-    this.solid.transparent = o < 0.999;
-    this.solid.depthWrite = o > 0.5;
-    this.outline.uniforms.uOpacity!.value = o;
-    if (this.mesh) {
-      this.mesh.material = this.meshStyle === "surface" ? this.solid : this.outline;
-      this.mesh.visible = o > 0.001;
+    for (const { mesh, solid, outline } of this.meshes) {
+      solid.opacity = o;
+      solid.transparent = o < 0.999;
+      solid.depthWrite = o > 0.5;
+      outline.uniforms.uOpacity!.value = o;
+      mesh.material = this.meshStyle === "surface" ? solid : outline;
+      mesh.visible = o > 0.001;
     }
   }
 
@@ -399,9 +408,7 @@ export class VolumeRenderer {
     this.box.geometry.dispose();
     this.box.material.dispose();
     this.axes?.dispose();
-    this.mesh?.geometry.dispose();
-    this.solid.dispose();
-    this.outline.dispose();
+    this.clearMeshes();
     this.gl.dispose();
   }
 }

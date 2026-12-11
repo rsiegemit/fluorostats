@@ -9,7 +9,7 @@ import { stackFailure } from "./StackError";
 import { failureText, isMissing } from "@/lib/missing";
 import { describeCalibration } from "./maths";
 import { useKindLabel } from "@/lib/kindLabel";
-import { overlayName, overlayOpacity } from "./overlayDisplay";
+import { foundClasses, overlayName, overlayOpacity } from "./overlayDisplay";
 import s from "./DisplayPanel.module.css";
 import { plainMessage } from "@/lib/plainMessage";
 
@@ -105,15 +105,26 @@ function OverlaySection() {
   const label = overlay ? overlayName(overlay, kindLabel) : null;
   if (!overlay) return null;
   const set = (patch: Partial<typeof overlay>) => setOverlay({ ...overlay, ...patch });
+  const classes = foundClasses(overlay);
   return (
     <Section title="Analysis overlay">
       <div className={s.channelHead}>
         <Switch checked={overlay.visible} onChange={(visible) => set({ visible })} label="Show the analysis overlay" id="overlay-vis" />
-        <span className={s.dot} style={{ background: "var(--found)" }} aria-hidden="true" />
+        {classes.length === 1 && <span className={s.dot} style={{ background: `var(${classes[0]!.token})` }} aria-hidden="true" />}
         <label className={s.channelName} htmlFor="overlay-vis" title={label ?? undefined}>
           {label}
         </label>
       </div>
+      {classes.length > 1 && (
+        <ul className={s.classKey} aria-label="Overlay colours">
+          {classes.map((c) => (
+            <li key={c.token}>
+              <span className={s.dot} style={{ background: `var(${c.token})` }} aria-hidden="true" />
+              {c.name}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className={overlay.visible ? s.gamma : `${s.gamma} ${s.dim}`}>
         <span className={s.sub}>Opacity</span>
         {/* in percent, as an opacity reads; stored as a fraction */}

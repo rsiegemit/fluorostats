@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 import struct
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -417,6 +419,71 @@ def test_a_region_result_places_its_planes_and_mesh_on_the_whole_grid():
     assert res.plane("z", 1)[12:14, 22:24].all() and res.plane("z", 1).sum() == 4
     assert res.plane("x", 22).shape == (4, 40) and res.plane("x", 22)[1:3, 12:14].all()
     assert res.plane("x", 0).sum() == 0
+
+
+def test_live_and_dead_overlays_and_surfaces_take_two_colours(env):
+    """Live (label 1) and dead (label 2) are told apart by colour, not by one ink for both:
+    the overlay paints dead in the second found colour, and the mesh draws one class at a time."""
+    from fluorostats.colors import FOUND_2_COLOR, FOUND_2_RGB, FOUND_RGB
+    from fluorostats.gui.preview import Result
+
+    c = env["client"]
+    found = np.zeros((4, 12, 12), np.uint8)
+    found[1:3, 2:5, 2:5] = 1
+    found[1:3, 7:10, 7:10] = 2
+    key = c.app.state.previews.put(Result(found, (2.0, 0.5, 0.5), 1, live_dead=True))
+    over = png_array(c.get(f"/api/preview/{key}/overlay", params={"index": 1}))
+    assert tuple(over[3, 3, :3]) == FOUND_RGB and tuple(over[8, 8, :3]) == FOUND_2_RGB
+    assert FOUND_RGB != FOUND_2_RGB
+    tokens = (Path(__file__).parents[1] / "gui" / "src" / "styles" / "tokens.css").read_text(
+        "utf-8"
+    )
+    second = re.search(r"--found-2:\s*(#[0-9a-fA-F]{6})", tokens)
+    assert second is not None and second[1].lower() == FOUND_2_COLOR  # the screen's second ink
+
+    def verts(label):
+        mesh = c.get(f"/api/preview/{key}/mesh", params={"label": label}).content
+        nv = struct.unpack("<II", mesh[:8])[0]
+        return np.frombuffer(mesh[8 : 8 + nv * 12], "<f4").reshape(-1, 3)
+
+    live, dead = verts(1), verts(2)
+    assert len(live) and len(dead)
+    assert live[:, 0].max() < 6 * 0.5 < dead[:, 0].min()  # apart in x (µm), each its own surface
+    # a domains result's labels are structures, not classes: one ink however many there are
+    many = c.app.state.previews.put(Result(found, (2.0, 0.5, 0.5), 1))
+    plain = png_array(c.get(f"/api/preview/{many}/overlay", params={"index": 1}))
+    assert tuple(plain[8, 8, :3]) == FOUND_RGB
+
+
+def test_viability_surface_sits_where_the_projected_signal_came_from():
+    """The 2D overlay is the projection the counts are made on, but its 3D surface keeps
+    only the depths each pixel's projected brightness came from: a cell, not a column
+    through the whole stack (a column claims signal at every depth)."""
+    from fluorostats.gui.preview import _viability_depths
+
+    data = np.zeros((2, 20, 8, 8), np.float32)
+    data[0, 4:7, 1:3, 1:3] = 100.0  # a live cell 3 slices deep
+    data[1, 12:14, 5:7, 5:7] = 80.0  # a dead cell further down
+    projected = np.zeros((8, 8), np.uint8)
+    projected[1:3, 1:3], projected[5:7, 5:7] = 1, 2
+    vol = _viability_depths(data, projected, live=0, dead=1)
+    assert vol.shape == (20, 8, 8)
+    assert set(np.flatnonzero((vol == 1).any(axis=(1, 2)))) == {4, 5, 6}
+    assert set(np.flatnonzero((vol == 2).any(axis=(1, 2)))) == {12, 13}
+    # a flat pixel (one value down the stack) keeps the whole column: nothing says where
+    flat = np.ones((2, 5, 2, 2), np.float32)
+    assert (_viability_depths(flat, np.ones((2, 2), np.uint8), live=0, dead=1) == 1).all()
+
+
+def test_viability_preview_surface_is_not_a_column(env):
+    c, b2 = env["client"], env["paths"]["b2"]
+    out = c.post("/api/preview/viability", json={"path": b2, "live_channel": 0, "dead_channel": 1})
+    res = c.app.state.previews.get(out.json()["id"])
+    assert res.live_dead and res.volume is not None
+    assert res.volume.shape == res.found.shape
+    assert ((res.volume > 0) <= (res.found > 0)).all()  # never outside the projection
+    mesh = c.get(f"/api/preview/{out.json()['id']}/mesh", params={"label": 1}).content
+    assert len(mesh) >= 8
 
 
 def test_a_region_preview_mesh_is_shifted_to_the_region(env):

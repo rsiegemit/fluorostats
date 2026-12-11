@@ -109,8 +109,11 @@ HOUSE_CYCLE_MORE = ("#6BAA75", "#9A6FB0")
 
 # What an analysis found: the overlay ink of the GUI previews, the QC overlays and the domains
 # figures (`--found` in gui/src/styles/tokens.css, held equal by a test), as hex and 0-255 RGB.
-FOUND_COLOR = "#ff4fc4"
+FOUND_COLOR = "#e048b8"
 FOUND_RGB = tuple(int(FOUND_COLOR[i : i + 2], 16) for i in (1, 3, 5))
+# The second class of a two-class finding (dead beside live): `--found-2`, a pale mint.
+FOUND_2_COLOR = "#b0f8b8"
+FOUND_2_RGB = tuple(int(FOUND_2_COLOR[i : i + 2], 16) for i in (1, 3, 5))
 
 # Dark render palette (presentation slides)
 DARK_PALETTE = {

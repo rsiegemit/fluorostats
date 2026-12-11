@@ -170,8 +170,9 @@ export const api = {
   previewEstimate: (kind: AnalysisId, path: string, downsampleXy?: number) =>
     post<PreviewEstimate | null>("/preview/estimate", { kind, path, ...(downsampleXy !== undefined && { downsample_xy: downsampleXy }) }),
   overlayUrl: (id: string, axis: Axis, index: number) => imageUrl(`/preview/${id}/overlay`, { axis, index }),
-  async mesh(id: string, maxVertices = 400_000): Promise<Mesh> {
-    const res = await fetch(`/api/preview/${id}/mesh?${q({ max_vertices: maxVertices })}`, { credentials: "same-origin" });
+  /** The surface of what a preview found, or of one class of it (`label`: 1 live, 2 dead). */
+  async mesh(id: string, maxVertices = 400_000, label: number | null = null): Promise<Mesh> {
+    const res = await fetch(`/api/preview/${id}/mesh?${q({ max_vertices: maxVertices, ...(label !== null && { label }) })}`, { credentials: "same-origin" });
     if (!res.ok) return fail(res);
     const buf = await res.arrayBuffer();
     const [nv, nf] = new Uint32Array(buf, 0, 2) as unknown as [number, number];
