@@ -413,7 +413,13 @@ def test_a_run_downloads_whole_as_one_zip(env):
 def test_a_run_records_its_flagged_and_left_out_stacks(env):
     """Possible extra fields counted as samples, and stacks left out, are part of the run's record."""
     c, p = env["client"], env["paths"]
-    notes = {"flagged": ["B b1"], "left_out": [p["b1"] + ".gone"], "windows_fitted_um": 150.0}
+    gone = p["b1"] + ".gone"
+    notes = {
+        "flagged": ["B b1"],
+        "left_out": [gone],
+        "left_out_why": {gone: "no live or dead dye"},
+        "windows_fitted_um": 150.0,
+    }
     r = c.post("/api/jobs", json={"kind": "domains", "manifest": domains_manifest(p), **notes})
     assert r.status_code == 201, r.text
     assert {k: r.json()[k] for k in notes} == notes
@@ -427,8 +433,11 @@ def test_a_run_records_its_flagged_and_left_out_stacks(env):
     with open(os.path.join(again.output_dir, "run_config.json"), encoding="utf-8") as fh:
         record = json.load(fh)
     assert again.status == "succeeded" and record["auc_windows_fitted_to_um"] == 150.0
+    # why each stack was left out, as the job and as the record say it
+    assert again.left_out_why == notes["left_out_why"]
+    assert record["left_out_why"] == notes["left_out_why"]
     plain = c.post("/api/jobs", json={"kind": "quant3d", "input_dir": str(env["root"])}).json()
-    assert plain["flagged"] == [] and plain["left_out"] == []
+    assert plain["flagged"] == [] and plain["left_out"] == [] and plain["left_out_why"] == {}
 
 
 def test_a_side_run_inside_a_run_folder_is_not_one_of_its_files(env):
@@ -886,6 +895,7 @@ def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, slee
     assert [g["name"] for g in spec["manifest"]["groups"]] == ["A"]
     assert again["left_out"] == [p["b1"]] and again["label"] == "Exp"
     assert again["skipped"] == [p["b1"]]  # its record will say it is incomplete
+    assert again["left_out_why"] == {p["b1"]: "could not be measured in the run it repeats"}
     assert again["output_dir"] == str(root / "results 2")  # beside the first run
     # once it has run, its record says what it left out and that it is incomplete
     out = Path(again["output_dir"])

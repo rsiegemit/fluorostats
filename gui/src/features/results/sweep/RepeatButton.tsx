@@ -5,6 +5,7 @@ import { api } from "@/api/client";
 import { keys, useAnalyses, useJobs, useRun } from "@/api/hooks";
 import type { Job, Run } from "@/api/types";
 import { Button } from "@/components";
+import { basename } from "@/lib/format";
 import { isIncomplete } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { SWEEP_TITLE, SweepDialog } from "./SweepDialog";
@@ -16,6 +17,20 @@ const FOLDER_RUNS: readonly string[] = ["quant2d", "quant3d"];
 /** The newest score of the run in `path` that finished (a validate run reading it), or null. */
 export const lastScore = (jobs: readonly Job[], path: string): Job | null =>
   jobs.filter((j) => j.kind === "validate" && j.status === "succeeded" && j.source === path).reduce<Job | null>((a, j) => (!a || j.created > a.created ? j : a), null);
+
+/** Whether the run on screen is itself a repeat: its job's, else its record's `sweep`. */
+const isRepeat = (job: Job | undefined, run: Run) => (job ? !!job.sweep : !!run.config?.sweep);
+
+/** Whether the run wrote its tables: its job succeeded or skipped only stacks it could not measure; a run no job ran,
+    by its record's status (a run still going, or stopped, has only its marker). */
+const finished = (job: Job | undefined, run: Run) => (job ? job.status === "succeeded" || isIncomplete(job) : ["complete", "incomplete"].includes(String(run.config?.status)));
+
+/** The folder the run can be repeated beside, why not, and for a run no job ran why it cannot be repeated at all. */
+async function repeatable(job: Job | undefined, path: string): Promise<{ folder: string | null; why: string | null; refused: string | null }> {
+  if (job) return { ...(await api.sweepFolder(job.id)), refused: null };
+  const said = await api.recordRepeat(path);
+  return { folder: said.folder, why: said.folder_why, refused: said.why };
+}
 
 /** The ground truth a score run read, from its record. */
 function truthOf(score: Run | undefined): string | null {
@@ -30,9 +45,11 @@ function truthOf(score: Run | undefined): string | null {
  * a run scored against a ground truth can have each repeat scored too. Then its Sweep tab. Whether it is
  * open is kept in the URL (`?sweep=1`, also the palette's request), not in this component: the run's views
  * remount it when its tables reload. Every button opens it; the one with `autoOpen` (the footer's, on every
- * tab) draws it, so it is drawn once.
+ * tab) draws it, so it is drawn once. A run no job ran (a results folder opened from disk) is repeated from its record
+ * (`api.recordRepeat`): the dialog says why when an input it read is gone, and its repeats are written among
+ * FluoroStats's runs, never beside the folder.
  */
-export function RepeatButton({ job, run, autoOpen = false, footer = false }: { job: Job; run: Run; autoOpen?: boolean; footer?: boolean }) {
+export function RepeatButton({ job, run, autoOpen = false, footer = false }: { job?: Job; run: Run; autoOpen?: boolean; footer?: boolean }) {
   const [params, setParams] = useSearchParams();
   const open = autoOpen && params.get("sweep") === "1";
   // once the repeats have started, closing the dialog opens the Sweep tab (one change of the URL, never two)
@@ -52,17 +69,19 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
   const queryClient = useQueryClient();
   const analysis = useAnalyses().data?.find((a) => a.id === run.tool);
   const jobs = useJobs().data ?? [];
-  const runName = useRunLabel()(job).title;
+  const runLabel = useRunLabel();
+  const runName = job ? runLabel(job).title : basename(run.path);
   const score = lastScore(jobs, run.path);
   const truth = truthOf(useRun(open && score ? score.output_dir : null).data);
-  const folderRun = FOLDER_RUNS.includes(job.kind);
-  // whether it read its folder whole, the server says (an experiment's conditions may be exactly the folder's)
-  const folders = useQuery({ queryKey: ["sweep-folder", job.id], queryFn: () => api.sweepFolder(job.id), enabled: open && folderRun });
+  const folderRun = FOLDER_RUNS.includes(job?.kind ?? run.tool ?? "");
+  // whether it read its folder whole, the server says (an experiment's conditions may be exactly the folder's); for a
+  // run no job ran, also whether what it read is still there to run again
+  const folders = useQuery({ queryKey: ["sweep-folder", job?.id ?? run.path], queryFn: () => repeatable(job, run.path), enabled: open && (folderRun || !job) });
   // a run that skipped a stack it could not measure wrote its tables for the rest: it can be repeated too
-  if (job.sweep || (job.status !== "succeeded" && !isIncomplete(job)) || (sweepable(analysis).length === 0 && !folderRun)) return null;
+  if (isRepeat(job, run) || !finished(job, run) || (sweepable(analysis).length === 0 && !folderRun)) return null;
   const close = () => setOpen(false);
   const start = async (setting: string, values: (number | string)[], scored: boolean) => {
-    await api.startSweep(job.id, setting, values, scored);
+    await (job ? api.startSweep(job.id, setting, values, scored) : api.startRecordSweep(run.path, setting, values, scored));
     await queryClient.invalidateQueries({ queryKey: keys.jobs });
     started.current = true;
   };
@@ -79,6 +98,7 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
           runName={runName}
           folder={folders.data?.folder ?? null}
           folderWhy={folders.data?.why ?? null}
+          refused={folders.data?.refused ?? null}
           truth={score ? (truth ?? "the ground truth it was scored against") : null}
           onClose={close}
           onStart={start}

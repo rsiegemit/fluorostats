@@ -1,0 +1,216 @@
+"""A results folder no job of the app ran (opened from disk) repeated at other values of
+one setting, from its run record: what it ran read back, refused in plain words when an
+input is gone, each repeat written among FluoroStats's runs, never beside the folder."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from fluorostats.gui import create_app  # noqa: E402
+from fluorostats.gui.repeats import recorded_options  # noqa: E402
+from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
+from fluorostats.gui.settings import GuiSettings  # noqa: E402
+from fluorostats.gui.sweeps import IS_REPEAT, NOT_WHOLE  # noqa: E402
+from gui_data import domains_manifest, droplets, make_tree, write_stack  # noqa: E402
+
+SRC = os.path.join(os.path.dirname(__file__), os.pardir, "src")
+
+
+def client(roots: list[Path], work: Path) -> TestClient:
+    settings = GuiSettings.create(roots, work)
+    c = TestClient(create_app(settings), base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+    return c
+
+
+def listing(folder: Path) -> list[str]:
+    return sorted(str(p.relative_to(folder)) for p in folder.rglob("*"))
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", os.path.abspath(SRC))  # subprocesses import this checkout
+    root = tmp_path / "data"
+    root.mkdir()
+    paths = make_tree(root)
+    paths["a2"] = write_stack(root / "A" / "a2.tif", droplets(3, factor=1.2))
+    paths["b3"] = write_stack(root / "B" / "b3.tif", droplets(4))
+    results = tmp_path / "results"  # runs opened from disk: no job of the app ran them
+    results.mkdir()
+    return {"root": root, "paths": paths, "results": results, "tmp": tmp_path}
+
+
+def run_elsewhere(env, body: dict, name: str) -> Path:
+    """A run made by another app (its own work folder), moved where the user keeps runs."""
+    other = client([env["root"]], env["tmp"] / "elsewhere")
+    r = other.post("/api/jobs", json=body)
+    assert r.status_code == 201, r.text
+    job = other.app.state.jobs.wait(r.json()["id"], timeout=300)
+    assert job.record, job.error
+    return Path(shutil.move(job.output_dir, env["results"] / name))
+
+
+def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
+    p = env["paths"]
+    m = domains_manifest(p)
+    m["groups"][0]["stacks"].append({"label": "a2", "path": p["a2"]})
+    m["groups"][1]["stacks"].append({"label": "b3", "path": p["b3"]})
+    folder = run_elsewhere(env, {"kind": "domains", "manifest": m}, "Gel run")
+    c = client([env["root"], env["results"]], env["tmp"] / "work")
+    assert c.get("/api/run/repeat", params={"path": str(folder)}).json() == {
+        "why": None,
+        "folder": None,
+        "folder_why": None,
+    }
+    data, beside = listing(env["root"]), listing(env["results"])
+    r = c.post("/api/run/sweep", json={"path": str(folder), "setting": "enrich", "values": [1.3]})
+    assert r.status_code == 201, r.text
+    [child] = r.json()
+    assert child["label"] == "Gel run · Brighter than surroundings by 1.3"
+    assert child["sweep"] == {"setting": "enrich", "value": 1.3, "parent": str(folder)}
+    work = (env["tmp"] / "work").resolve()
+    assert Path(child["output_dir"]).resolve().is_relative_to(work)
+    assert c.app.state.jobs.wait(child["id"], timeout=300).status == "succeeded"
+    record = json.loads((Path(child["output_dir"]) / "run_config.json").read_text())
+    assert record["resolved"]["params"]["enrich"] == 1.3
+    assert [g["name"] for g in record["resolved"]["groups"]] == ["A", "B"]
+    # nothing written into the data or beside the opened run
+    assert listing(env["root"]) == data and listing(env["results"]) == beside
+    # read back as one sweep from the opened folder
+    body = c.post("/api/sweep", json={"path": str(folder)}).json()
+    assert [x["value"] for x in body["runs"]] == [1.3, 1.5]
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_a_folder_run_opened_from_disk_is_repeated_with_its_own_options(env, grouped):
+    p = env["paths"]
+    body: dict = {
+        "kind": "quant3d",
+        "input_dir": str(env["root"]),
+        "params": {"threshold_scale": 0.8, "no_overlays": False},  # shown as "Save overlays"
+    }
+    if grouped:
+        body["groups"] = [
+            {"name": "A", "stacks": [{"path": p["a1"]}, {"path": p["a2"]}]},
+            {"name": "B", "stacks": [{"path": p["b1"]}, {"path": p["b3"]}]},
+        ]
+    else:
+        body["params"]["leave_out"] = [p["blank"]]
+    folder = run_elsewhere(env, body, "Net run")
+    c = client([env["root"], env["results"]], env["tmp"] / "work")
+    said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
+    # an experiment whose conditions are not its folder's own is not repeated on other folders
+    assert said == (
+        {"why": None, "folder": None, "folder_why": NOT_WHOLE}
+        if grouped
+        else {"why": None, "folder": str(env["root"]), "folder_why": None}
+    )
+    r = c.post("/api/run/sweep", json={"path": str(folder), "setting": "bogus", "values": [1]})
+    assert r.status_code == 422 and "not a setting this analysis can be repeated at" in r.text
+    r = c.post(
+        "/api/run/sweep",
+        json={"path": str(folder), "setting": "threshold_scale", "values": [0.7, 0.8]},
+    )
+    assert r.status_code == 201, r.text
+    [child] = r.json()  # its own value is not run again
+    spec = json.loads((c.app.state.jobs.dir(child["id"]) / "spec.json").read_text())
+    want = {"threshold_scale": 0.7, "no_overlays": False}
+    assert spec["params"] == (want if grouped else {**want, "leave_out": [p["blank"]]})
+    assert ("groups" in spec) == grouped
+    job = c.app.state.jobs.wait(child["id"], timeout=300)
+    assert job.record and Path(job.output_dir).resolve().is_relative_to(
+        (env["tmp"] / "work").resolve()
+    )
+    record = json.loads((Path(job.output_dir) / "run_config.json").read_text())
+    assert record["threshold_scale"] == 0.7 and record["no_overlays"] is True
+
+
+def write_record(folder: Path, **record) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "run_config.json").write_text(json.dumps(record))
+    return folder
+
+
+def test_a_run_that_cannot_be_repeated_says_why(env):
+    res = env["results"]
+    c = client([env["root"], res], env["tmp"] / "work")
+    stack = write_stack(res / "gone.tif", droplets(5))
+    resolved = {"groups": [{"name": "A", "stacks": [{"label": "g", "path": stack}]}]}
+    cases = {
+        res / "empty": "has no readable run record",
+        write_record(res / "stats", tool="stats"): "only an analysis of conditions",
+        write_record(res / "repeat", tool="domains", sweep={"setting": "enrich"}): IS_REPEAT,
+        write_record(res / "marker", tool="domains", status="incomplete"): "did not record",
+        write_record(res / "nofolder", tool="quant3d"): "did not record",
+        write_record(res / "manifest", tool="domains", resolved=resolved): "gone.tif",
+        write_record(
+            res / "folder gone", tool="quant3d", input_dir=str(res / "nowhere")
+        ): "nowhere, is not there",
+        write_record(
+            res / "grouped",
+            tool="quant3d",
+            input_dir=str(res),
+            conditions="/old/conditions.json",
+            resolved=resolved,
+        ): "gone.tif, a stack it read, is not there",
+        write_record(
+            res / "bad value", tool="quant3d", input_dir=str(env["root"]), threshold_scale=-1
+        ): "threshold_scale",
+        write_record(res / "outside", tool="quant3d", input_dir="/"): "/",
+    }
+    (res / "empty").mkdir()
+    os.remove(stack)
+    for folder, why in cases.items():
+        said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
+        assert said["why"] is not None and why in said["why"], (folder.name, said)
+        r = c.post(
+            "/api/run/sweep",
+            json={"path": str(folder), "setting": "threshold_scale", "values": [0.5]},
+        )
+        assert r.status_code in (403, 422), (folder.name, r.text)
+    # a manifest stack outside the folders the app may read
+    outside = {"groups": [{"name": "A", "stacks": [{"label": "x", "path": "/etc/hosts"}]}]}
+    folder = write_record(res / "far", tool="domains", resolved=outside)
+    assert "outside" in c.get("/api/run/repeat", params={"path": str(folder)}).json()["why"]
+
+
+def test_what_a_run_worked_out_from_its_manifest_is_not_given_back_as_a_field(env):
+    """A record's resolved manifest holds what the run derived (a depth run's ``windows``):
+    the repeat gives back only the manifest's own fields, so the driver takes it."""
+    c = client([env["root"], env["results"]], env["tmp"] / "work")
+    resolved = {**domains_manifest(env["paths"]), "windows": [[0, 50]], "output_dir": "/old"}
+    folder = write_record(env["results"] / "derived", tool="domains", resolved=resolved)
+    assert c.get("/api/run/repeat", params={"path": str(folder)}).json()["why"] is None
+    old = write_record(env["results"] / "old", x=1)  # from before records named their analysis
+    assert (
+        "does not say which analysis"
+        in c.get("/api/run/repeat", params={"path": str(old)}).json()["why"]
+    )
+
+
+def test_a_folder_runs_record_gives_back_its_changed_options():
+    record = {
+        "threshold": "otsu",  # the default: not given again
+        "threshold_scale": 0.7,
+        "no_overlays": True,  # shown inverted ("Save overlay images")
+        "channel": None,
+        "workers": 3,
+        "conditions": "/x/conditions.json",
+        "pruning": True,  # not an option
+        "blanks_left_out": ["/d/blank.tif"],
+    }
+    assert recorded_options("quant3d", record) == {
+        "threshold_scale": 0.7,
+        "no_overlays": False,
+        "leave_out": ["/d/blank.tif"],
+    }
+    assert recorded_options("quant3d", {"blanks_left_out": []}) == {}

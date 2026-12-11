@@ -98,8 +98,29 @@ export function useSkipped(paths: readonly string[], analysis: string | undefine
   return paths.filter((p) => pictured.has(p) || headers.get(p)?.state === "unreadable" || unfit.has(p));
 }
 
-/** Leaving the experiment's stacks out of the run, each with an Undo (`leaveOutStacks`): by id, or by path (`leaveOutPaths`). */
-export function useLeaveOutFiles(draft: Draft, leaveOutStacks: (ids: string[]) => void) {
-  const leaveOutPaths = (paths: string[]) => leaveOutStacks(draft.conditions.flatMap((c) => c.stacks.filter((st) => paths.includes(st.path)).map((st) => st.id)));
-  return { leaveOutUnreadable: leaveOutStacks, leaveOutPaths };
+/** Why a stack that cannot be used was left out, for the run's record: "could not be read: …", or "could not be measured: …"
+    for one read that the analysis cannot measure (`unfit`). */
+export const unusableWhy = (reason: string, unfit: boolean) => `${unfit ? "could not be measured" : "could not be read"}: ${reason.replace(/^[A-Za-z]*Error: /, "").replace(/[.\s]+$/, "")}`;
+
+/** Why a stack in the run twice was left out. */
+export const DUPLICATE_WHY = "the same stack as another in the run";
+
+/** Leaving the experiment's stacks out of the run, each with an Undo (`leaveOutStacks`), each with why for the run's
+    record: those that cannot be used, by id, each with its reason (`unreadable`, `unfit`); copies of others, by path. */
+export function useLeaveOutFiles(
+  draft: Draft,
+  leaveOutStacks: (ids: string[], why?: Readonly<Record<string, string>>) => void,
+  unreadable: ReadonlyMap<string, string> = new Map(),
+  unfit: ReadonlySet<string> = new Set(),
+) {
+  const idsAt = (paths: readonly string[]) => draft.conditions.flatMap((c) => c.stacks.filter((st) => paths.includes(st.path)).map((st) => st.id));
+  const leaveOutPaths = (paths: string[]) => {
+    const ids = idsAt(paths);
+    leaveOutStacks(ids, Object.fromEntries(ids.map((id) => [id, DUPLICATE_WHY])));
+  };
+  const leaveOutUnreadable = (ids: string[]) => {
+    const stacks = draft.conditions.flatMap((c) => c.stacks).filter((st) => ids.includes(st.id));
+    leaveOutStacks(ids, Object.fromEntries(stacks.flatMap((st) => (unreadable.has(st.path) ? [[st.id, unusableWhy(unreadable.get(st.path)!, unfit.has(st.path))]] : []))));
+  };
+  return { leaveOutUnreadable, leaveOutPaths };
 }
