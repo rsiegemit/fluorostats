@@ -23,18 +23,19 @@ export interface Nesting {
 
 /** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read),
     blanks taken by name only when the analysis `usesBlanks`. Choosing an analysis that does the other before the filled
-    conditions are changed fills them again, so blanks come and go with the analysis. */
-export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup, usesBlanks: boolean) {
+    conditions are changed fills them again, so blanks come and go with the analysis; so do pictures (PNG, JPEG), taken
+    as stacks by an analysis of single-plane pictures (`images`). */
+export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup, usesBlanks: boolean, images = false) {
   const setFolderPath = useApp((st) => st.setFolderPath);
   const [nesting, setNesting] = useState<Nesting | null>(null);
-  const [last, setLast] = useState<{ folder: string; mode: NestMode; usesBlanks: boolean; draft: Draft } | null>(null);
+  const [last, setLast] = useState<{ folder: string; mode: NestMode; usesBlanks: boolean; images: boolean; draft: Draft } | null>(null);
   const fill = useCallback(
     async (folder: string, mode: NestMode = "auto") => {
       setLoading(`Reading ${basename(folder)}…`);
       setStartError(null);
       try {
-        const out = await fillFromFolder(folder, mode, usesBlanks);
-        setLast({ folder, mode, usesBlanks, draft: out.draft });
+        const out = await fillFromFolder(folder, mode, usesBlanks, images);
+        setLast({ folder, mode, usesBlanks, images, draft: out.draft });
         dispatch({ type: "load", draft: out.draft });
         // a double-click that opened the folder must not leave the new rows selected
         window.getSelection()?.removeAllRanges();
@@ -51,11 +52,11 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
         setLoading(null);
       }
     },
-    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, usesBlanks],
+    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, usesBlanks, images],
   );
-  // the conditions were filled for an analysis that does the other with blanks, and are unchanged since: filled again,
-  // and `updating` until then, so Run waits for them
-  const stale = !!last && last.usesBlanks !== usesBlanks && last.draft === draft;
+  // the conditions were filled for an analysis that does the other with blanks (or pictures), and are unchanged since:
+  // filled again, and `updating` until then, so Run waits for them
+  const stale = !!last && (last.usesBlanks !== usesBlanks || last.images !== images) && last.draft === draft;
   useEffect(() => {
     if (stale && last) void fill(last.folder, last.mode);
   }, [stale, last, fill]);

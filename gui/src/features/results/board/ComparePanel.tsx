@@ -2,6 +2,7 @@ import { useState } from "react";
 import { colorOf } from "./dotScales";
 import { useCopy } from "@/lib/useCopy";
 import { findingSentence, longNames } from "./findings";
+import { omnibusText } from "./omnibus";
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
@@ -41,7 +42,8 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const family = board.familyOf(metric.column);
   const facts = a && b ? compareFacts(metric, a, b, tests, family) : [];
   const note = a && b ? smallSampleNote(a, b) : null;
-  const sentence = [said, ...facts.map((f) => `${f.value}: ${f.label}.`), t?.test ? `${t.test}, ${correctionPhrase(family)}.` : ""].filter(Boolean).join(" ");
+  const omnibus = omnibusText(board.omnibusOf(metric.column));
+  const sentence = [said, ...facts.map((f) => `${f.value}: ${f.label}.`), t?.test ? `${t.test}, ${correctionPhrase(family)}.` : "", omnibus ?? ""].filter(Boolean).join(" ");
 
   const left = (
     <>
@@ -57,6 +59,7 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
       {pair && <PairPicker lead="Compare" join="with" names={names} pair={pair} onChange={setPair} />}
       <p className={s.verdict}>{said}</p>
       <Facts facts={facts} />
+      {omnibus && <p className={`${s.caption} ${s.whole}`}>{omnibus}</p>}
       {note && (
         <div className={s.note}>
           <p>{`${note} ${TOOLS.plan.name} estimates how many would settle it.`}</p>

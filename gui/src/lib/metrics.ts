@@ -132,6 +132,24 @@ export function shellNumber(column: string): number | null {
 const shellInfo = (k: number): MetricInfo =>
   share(`Objects in ring ${k}`, `Share of the objects in ring ${k} round the centre; the rings are of equal width, from the centre (ring 1) out to the farthest object.`);
 
+/**
+ * Readouts that compare a stack's 3D segmentation with its 2D shortcuts (a projection, the middle or brightest
+ * slice): on single planes they only repeat the 2D readouts, so they are not shown. The engine's preview leaves out
+ * the same ones (`gui/preview.py` VIABILITY_3D).
+ */
+export const DEPTH_ONLY: ReadonlySet<string> = new Set([
+  "live_frac_mip",
+  "live_frac_3d",
+  "overestimate_mip",
+  "live_frac_midplane",
+  "live_frac_brightest",
+  "viability_3d",
+  "viability_mip",
+  "viability_midplane",
+  "viability_brightest",
+  "viability_mean_slices",
+]);
+
 // "<analysis>:<column>" only where an analysis writes a column under a name
 // another analysis uses for something else (domains' volume_fraction).
 const METRICS: Record<string, MetricInfo> = {
@@ -418,7 +436,7 @@ export function humanise(key: string): string {
 const windowBase = (column: string) => Object.keys(METRICS).find((k) => METRICS[k]!.perWindow && column.startsWith(`${k}_`));
 
 /** A per-window or per-depth measure's label with its window: "Normalised AUC, 0–100 µm", "Signal left at 240 µm". */
-export const windowedLabel = (info: Pick<MetricInfo, "label" | "windowJoin">, window: string): string => `${info.label}${info.windowJoin ?? ", "}${windowTitle(window)}`;
+export const windowedLabel = (info: Pick<MetricInfo, "label" | "windowJoin">, window: string): string => shownUnits(`${info.label}${info.windowJoin ?? ", "}${windowTitle(window)}`);
 
 /** A column in words: the analysis's own meaning first, then the shared one, then a per-window metric with its window ("Normalised AUC, full depth"), else humanised. */
 export function metricInfo(column: string, analysis?: AnalysisId | null): MetricInfo {
@@ -451,7 +469,7 @@ const PIXEL_UNITS: [RegExp, string][] = [
   [/mm³/g, "10⁹ voxels"],
   [/mm²/g, "10⁶ px²"],
 ];
-const inPixelWords = (text: string) => PIXEL_UNITS.reduce((t, [unit, px]) => t.replace(unit, px), text);
+export const inPixelWords = (text: string) => PIXEL_UNITS.reduce((t, [unit, px]) => t.replace(unit, px), text);
 
 /** Words that name a unit ("Depth (µm)"), in pixels while a run of uncalibrated files shows (`setPixelUnits`). */
 export const shownUnits = (text: string) => (inPixels ? inPixelWords(text) : text);
@@ -513,5 +531,9 @@ export function metricValue(info: MetricInfo, v: Scalar | undefined): { value: s
 /** A label inside a sentence: "Penetration constant λ" → "penetration constant λ"; acronyms stay ("AUC"). */
 export function inProse(label: string): string {
   const second = label.charAt(1);
+  // a measure named after a person keeps the name's capital mid-sentence ("Euler number", "Clark–Evans R")
+  if (EPONYM.test(label)) return label;
   return second && second === second.toUpperCase() && second !== second.toLowerCase() ? label : label.charAt(0).toLowerCase() + label.slice(1);
 }
+
+const EPONYM = /^(Euler|Clark|Gini|Ripley|Morisita|Pearson|Spearman|Cliff|Mann|Feret|Shannon|Jonckheere|Welch|Hill|Otsu|Li|Gaussian|Fiji|Moran|Hessian|Sholl)\b/;

@@ -73,11 +73,13 @@ const trim = (v: number) => String(Number(v.toPrecision(6)));
 const MAX_UM_LABEL = 10_000;
 
 /** The longest 1-2-5 × 10ⁿ µm length that fits in `maxPx` screen pixels. */
-export function niceScaleBar(umPerPx: number, maxPx = 120): ScaleBar {
+export function niceScaleBar(umPerPx: number, maxPx = 120, pixels = false): ScaleBar {
   const maxUm = umPerPx * maxPx;
   const pow = Math.pow(10, Math.floor(Math.log10(maxUm)));
   const um = [5, 2, 1].map((m) => m * pow).find((v) => v <= maxUm * (1 + 1e-9)) ?? pow;
-  const label = um >= MAX_UM_LABEL ? `${trim(um / 1000)} mm` : um < 1 ? `${trim(um * 1000)} nm` : `${Number(trim(um)).toLocaleString("en-US")} µm`;
+  const label = pixels
+    ? `${Number(trim(um)).toLocaleString("en-US")} px`
+    : um >= MAX_UM_LABEL ? `${trim(um / 1000)} mm` : um < 1 ? `${trim(um * 1000)} nm` : `${Number(trim(um)).toLocaleString("en-US")} µm`;
   return { um, px: um / umPerPx, label };
 }
 

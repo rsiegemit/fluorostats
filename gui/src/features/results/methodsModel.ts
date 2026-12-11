@@ -329,6 +329,18 @@ export function trends(t: Table, groups: readonly string[] = []): Trend[] {
   return [...out.values()];
 }
 
+/**
+ * The order the trends were tested in, first to last, as the run recorded it ("Order tested: GelMA → ALMA 0.5 →
+ * ALMA 1.0"); a measure whose tests left a group out (no value) says its own order.
+ */
+export function orderTested(found: readonly Trend[], label: (metric: string) => string): string {
+  const arrows = (order: string) => order.split(" < ").join(" → ");
+  const orders = [...new Set(found.map((tr) => tr.order).filter(Boolean))];
+  if (!orders.length) return "";
+  if (orders.length === 1) return `Order tested, first to last: ${arrows(orders[0]!)}.`;
+  return `Orders tested, first to last: ${found.filter((tr) => tr.order).map((tr) => `${label(tr.metric)}: ${arrows(tr.order)}`).join("; ")}.`;
+}
+
 /** "ρ 0.91, p 0.0001; J 120 (z 3.2), p 0.001; n 20" for a trend. */
 export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
@@ -350,7 +362,8 @@ export function trendVerdict(tr: Trend, label: string): string {
   const rho = `Spearman ρ ${deltaText(tr.rho)}${jt ? `, ${qText(tr.rhoQ)}` : ""}`;
   const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, ${rho}, n = ${tr.n ?? "—"}`;
   if (partialTrend(tr)) return `${label}: no trend along the whole order can be read. ${coverText(tr)} (${facts}).`;
-  if (!isClear(q) || sign === 0) return `No clear trend in ${inProse(label)} along the order (${facts}).`;
+  // a measure named by a preposition ("In the largest piece") is not preceded by another "in"
+  if (!isClear(q) || sign === 0) return `No clear trend ${/^in\b/i.test(label) ? "" : "in "}${inProse(label)} along the order (${facts}).`;
   return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
@@ -388,8 +401,11 @@ export function trendHeadline(found: readonly Trend[], labelOf: (metric: string)
   if (!isClearTrend(best)) return `No clear trend in any of the ${tested.length} measures; the strongest is ${labelOf(best.metric)} (${facts}).`;
   const list = (trs: Trend[]) => trs.map((tr) => `${labelOf(tr.metric)} (${qText(trendQ(tr))})`).join(", ");
   const also = tested.slice(1).filter(isClearTrend);
-  const not = tested.filter((tr) => !isClearTrend(tr));
-  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.`;
+  // a trend over too few groups of the order is not read as one, whatever its q: never "not clear (q = 0.013)"
+  const partial = tested.filter(partialTrend);
+  const not = tested.filter((tr) => !isClearTrend(tr) && !partialTrend(tr));
+  const names = (trs: Trend[]) => trs.map((tr) => labelOf(tr.metric)).join(", ");
+  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}${partial.length ? `; no trend along the whole order can be read in ${names(partial)} (too few groups measured)` : ""}.`;
 }
 
 /**

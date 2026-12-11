@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { datasetOf } from "./dataset";
+import { datasetOf, openedHolding } from "./dataset";
 
 describe("the dataset a stack belongs to", () => {
   it("is the folder of condition folders it sits in", () => {
@@ -19,5 +19,21 @@ describe("the dataset a stack belongs to", () => {
 
   it("is the stack's own folder when the folder above lies outside every root", () => {
     expect(datasetOf("/data/Gels/c1.tif", ["/data/Gels"], null)).toBe("/data/Gels");
+  });
+});
+
+describe("the folder the user opened, as a stack's dataset (M5)", () => {
+  it("is the newest opened folder holding the stack, however deep, else none", () => {
+    const opened = ["/data/Set B", "/data/Set A", "/data/Set A/Days"];
+    expect(openedHolding("/data/Set A/Days/14 days/s1.oib", opened)).toBe("/data/Set A");
+    expect(openedHolding("/data/Set B/s1.tif", opened)).toBe("/data/Set B");
+    // a folder whose name only starts the same is another folder
+    expect(openedHolding("/data/Set BB/c/s1.tif", opened)).toBeNull();
+    expect(openedHolding("/data/Other/c/s1.tif", [])).toBeNull();
+  });
+
+  it("is the opened folder a granted root, never a sub-folder of it", () => {
+    expect(datasetOf("/Volumes/usb/Set/Group 01/a.tif", ["/home/me", "/Volumes/usb/Set"], null, ["/Volumes/usb/Set"])).toBe("/Volumes/usb/Set");
+    expect(datasetOf("/Volumes/usb/Set/Group 01/a.tif", ["/home/me", "/Volumes/usb/Set"], null)).toBe("/Volumes/usb/Set/Group 01");
   });
 });

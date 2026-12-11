@@ -47,6 +47,13 @@ MANIFEST_KINDS = ("depth", "viability", "domains")
 GROUPED_KINDS = ("quant3d", "quant2d")
 SPEC_FILE = "spec.json"  # what a job ran, kept in its folder
 KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
+# why a run failed when it ended on a Python traceback (an error inside FluoroStats, not a
+# problem with the data or settings, which the CLI states on an "Error:" line)
+TRACEBACK_LINE = "Traceback (most recent call last):"
+INTERNAL_ERROR = (
+    "FluoroStats stopped on an error of its own, not one in your data or settings. "
+    "Run it again; if it fails again, report it with the log"
+)
 _SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
 
 
@@ -486,10 +493,12 @@ class JobManager:
         """Copy output to the log and count analysed stacks; the CLI's last error."""
         assert proc.stdout is not None
         last_error = None
+        crashed = False
         for raw in iter(proc.stdout.readline, b""):
             log.write(raw)
             log.flush()
             line = raw.decode("utf-8", errors="replace")
+            crashed = crashed or line.startswith(TRACEBACK_LINE)
             if line.startswith("Error:"):
                 last_error = line[len("Error:") :].strip()
             elif last_error is not None and line.startswith("  ") and line.strip():
@@ -502,7 +511,7 @@ class JobManager:
                     # stacks are analysed (depth's λ lines): never count past the total
                     if job.total is None or job.done < job.total:
                         self._save(job.model_copy(update={"done": job.done + 1}))
-        return last_error
+        return last_error or (INTERNAL_ERROR if crashed else None)
 
     def _finish(self, job_id: str, code: int, error: str | None) -> None:
         """Record how a job ended (a run that completed counts as succeeded even when

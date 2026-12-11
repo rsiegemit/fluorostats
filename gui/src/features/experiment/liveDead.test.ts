@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Draft } from "./model";
-import { liveDeadProblems, sameChannelProblem } from "./liveDead";
+import { liveDeadProblems, sameChannelProblem, stainProblem } from "./liveDead";
 
 const names = ["Alexa Fluor 488", "PI"];
 
@@ -35,5 +35,28 @@ describe("Live/Dead channels, checked before the run", () => {
     // a channel chosen past a stack's channels
     const [past] = liveDeadProblems(draft, new Map([["/d/5/b.tif", 2]]), { live_channel: 0, dead_channel: 2 });
     expect(past!.text).toBe("b.tif has 2 channels, so it has no channel 3 for dead. Leave it out, or choose its channels again.");
+  });
+
+  it("holds the run when every stack would count a nuclear stain or transmitted light as live or dead by position", () => {
+    const none = { live_channel: null, dead_channel: null };
+    expect(stainProblem(none, [["Hoechst 33342", "mCherry"]])).toBe(
+      "No channel name shows a dead dye, and by position the run would count Hoechst 33342 as dead, which is a nuclear stain or transmitted light, not a live or dead dye. Choose the live and dead channels in the settings.",
+    );
+    expect(stainProblem(none, [["Brightfield", "Calcein"]])).toBe(
+      "No channel name shows a dead dye, and by position the run would count Brightfield as dead, which is a nuclear stain or transmitted light, not a live or dead dye. Choose the live and dead channels in the settings.",
+    );
+    // named dyes, a laser line outranked by a dye name, and a nuclear stain left beside both: nothing to ask
+    expect(stainProblem(none, [names, ["SYTOX Green", "Calcein-AM"], ["DAPI", "Alexa Fluor 488", "PI"], ["488 nm", "561 nm"]])).toBeNull();
+    // one stack among others that would: each is then asked about apart (Run's channel question), not the whole run
+    expect(stainProblem(none, [names, ["DAPI", "Alexa Fluor 647"]])).toBeNull();
+    // chosen in the settings, or nothing read yet, or one channel (said per stack)
+    expect(stainProblem({ live_channel: 1, dead_channel: 0 }, [["Hoechst 33342", "mCherry"]])).toBeNull();
+    expect(stainProblem(none, [])).toBeNull();
+    expect(stainProblem(none, [["Ch1"]])).toBeNull();
+    // live given, dead by position onto the nuclear stain
+    expect(stainProblem({ live_channel: 1, dead_channel: null }, [["DAPI", "GFP"]])).toContain("count DAPI as dead");
+    // dead named, live by position onto transmitted light
+    expect(stainProblem(none, [["DIC", "PI", "mCherry"]])).toBeNull();
+    expect(stainProblem(none, [["DIC", "PI"]])).toContain("count DIC as live");
   });
 });

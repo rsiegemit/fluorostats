@@ -3,6 +3,8 @@ import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { ChannelControls } from "./ChannelControls";
+import { stackFailure } from "./StackError";
+import { failureText, isMissing } from "@/lib/missing";
 import { describeCalibration } from "./maths";
 import { useKindLabel } from "@/lib/kindLabel";
 import { overlayName, overlayOpacity } from "./overlayDisplay";
@@ -32,7 +34,7 @@ export function DisplayPanel() {
     return (
       <div className={s.loading}>
         <Notice tone="error" title="The stack could not be read">
-          {meta.error.message}
+          {isMissing(meta.error) ? `${failureText(meta.error, path)}.` : stackFailure(path, meta.error).message}
         </Notice>
       </div>
     );

@@ -62,16 +62,20 @@ interface PlanInput {
   draft: Draft;
   settings: Record<string, unknown>;
   channels: readonly ChannelInfo[];
+  /** A folder analysis run on the experiment's conditions: they decide the conditions, not "Condition comes from". */
+  grouped?: boolean;
 }
 
-export function makePlan({ jobId, analysis, title, draft, settings, channels }: PlanInput): RunPlan {
+export function makePlan({ jobId, analysis, title, draft, settings, channels, grouped = false }: PlanInput): RunPlan {
   const stacks = analysis.input === "manifest" ? draft.conditions.flatMap((c) => c.stacks.map((st) => ({ group: c.name, label: stackLabel(c, st), name: stackName(st), path: st.path, color: c.color }))) : [];
   return {
     jobId,
     kind: analysis.id,
     title,
     stacks,
-    settings: settingRows(analysis.params, settings, channels),
+    settings: grouped
+      ? [{ label: "Conditions", value: "The experiment's conditions" }, ...settingRows(analysis.params.filter((p) => p.name !== "condition_from"), settings, channels)]
+      : settingRows(analysis.params, settings, channels),
     control: draft.conditions.find((c) => c.id === draft.control)?.name ?? null,
     channel: typeof settings.channel === "number" ? settings.channel : 0,
     figures: analysis.id === "domains" && settings.figures !== false,

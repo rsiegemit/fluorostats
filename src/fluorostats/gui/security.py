@@ -107,7 +107,8 @@ def confine(path: str | Path, allowed: tuple[Path, ...]) -> Path:
     except (OSError, ValueError) as e:  # e.g. a NUL byte in the path
         raise HTTPException(400, f"invalid path: {e}") from e
     if not any(p == root or root in p.parents for root in allowed):
-        raise HTTPException(403, f"{p} is outside the folders this GUI may read")
+        # the name, not the whole path: the message reaches the user as it is
+        raise HTTPException(403, f"‘{p.name or p}’ is outside the folders FluoroStats may read.")
     return p
 
 

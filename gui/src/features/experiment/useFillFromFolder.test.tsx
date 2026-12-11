@@ -41,7 +41,7 @@ describe("filling again for another analysis", () => {
     expect(hook.result.current.updating).toBe(false);
     hook.rerender({ uses: false });
     expect(hook.result.current.updating).toBe(true);
-    await waitFor(() => expect(fillFromFolder).toHaveBeenLastCalledWith("/d", "auto", false));
+    await waitFor(() => expect(fillFromFolder).toHaveBeenLastCalledWith("/d", "auto", false, false));
     hook.rerender({ uses: false });
     await waitFor(() => expect(hook.result.current.updating).toBe(false));
   });

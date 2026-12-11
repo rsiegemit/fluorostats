@@ -15,8 +15,9 @@ export interface Step {
 }
 
 /** On the image, bottom right: the zoom (screen pixels per image pixel, as a percentage), the scale bar, and a spinner while planes load. */
-export function StackFoot({ view, loading, zoom = null }: { view: View | null; loading: boolean; zoom?: number | null }) {
-  const bar = view ? niceScaleBar(1 / view.zoom, 120) : null;
+export function StackFoot({ view, loading, zoom = null, pixels = false }: { view: View | null; loading: boolean; zoom?: number | null; pixels?: boolean }) {
+  // a file that records no pixel size is laid out at 1 µm per pixel: its bar is in pixels, never in placeholder µm
+  const bar = view ? niceScaleBar(1 / view.zoom, 120, pixels) : null;
   return (
     <div className={s.foot}>
       {loading && <Spinner size={ICON.size} className={s.footSpin} />}

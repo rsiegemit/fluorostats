@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Notice } from "@/components";
 import { BulkBar } from "./BulkBar";
 import { FillChoices } from "./FillChoices";
+import { noteHolds } from "./fill";
 import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
 import type { AnalysisId } from "@/api/types";
@@ -85,7 +86,9 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
 
 /** What the fill left to say: the folder's notes, and extra fields this analysis does not have. */
 function SheetNotices({ ex, noBlank }: { ex: Experiment; noBlank: boolean }) {
-  const { notes, ignoredExtras, analysis, nesting } = ex;
+  const { ignoredExtras, analysis, nesting } = ex;
+  // what the fill said, as long as it still holds: never a split note after a rename, nor the control question once one is chosen
+  const notes = ex.notes.filter((n) => noteHolds(n, ex.draft));
   if (!notes.length && !(ignoredExtras > 0 && analysis) && !noBlank) return null;
   // stacks in sub-folders of the condition folders, or a sample sheet: the other ways to read them, one click away
   const current = nesting && nesting.folder === ex.draft.folder ? nesting : null;

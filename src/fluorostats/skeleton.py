@@ -12,13 +12,13 @@ Two junction conventions are exposed deliberately:
 
 from __future__ import annotations
 
-import warnings
 
 import numpy as np
 import skan
 from scipy.ndimage import label, convolve
 from skimage.morphology import skeletonize
 
+from . import notes
 from ._numpy_compat import quiet_shape_setting
 
 
@@ -218,7 +218,7 @@ def skeleton_metrics(
             "mean_branch_length_um": mean_branch_length,
         }
     except Exception as exc:  # any skeletonize/skan failure: surfaced, never a fake zero
-        warnings.warn(
+        notes.warn(
             f"skeleton_metrics failed ({type(exc).__name__}: {exc}); returning NaN (not measured).",
             RuntimeWarning,
             stacklevel=2,
