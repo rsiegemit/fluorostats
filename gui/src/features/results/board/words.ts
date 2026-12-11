@@ -55,7 +55,7 @@ export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | 
   return metric.unit ? `${n}${THIN}${metric.unit.replace(/ /g, "\u00a0")}` : n;
 }
 
-/** A sample's name without its condition's, which the row already gives: "ALMA 1% dextran 1" of ALMA 1% → "dextran 1". */
+/** A sample's name without its condition's, which the row already gives: "Gel B 1% dextran 1" of Gel B 1% → "dextran 1". */
 export const sampleName = (label: string, group: string) => (label.length > group.length + 1 && label.startsWith(`${group} `) ? label.slice(group.length + 1) : label);
 
 /** A value with its unit, taking "per mm³" from a measure that carries it in its name: "112 per mm³". */

@@ -77,7 +77,7 @@ export function figureSize(o: Pick<FigureOptions, "width" | "pt">): { w: number;
 
 /**
  * The measure as a fold of `reference`'s mean: each sample and mean divided by it, the axis named so ("Volume
- * fraction ÷ mean of GelMA"). Null when the reference has no mean above 0, where a fold means nothing.
+ * fraction ÷ mean of Gel A"). Null when the reference has no mean above 0, where a fold means nothing.
  */
 export function foldOn(metric: MetricSpec, groups: readonly StripGroup[], reference: string | null): { metric: MetricSpec; groups: StripGroup[] } | null {
   const ref = groups.find((g) => g.name === reference && g.mean !== null) ?? groups.find((g) => g.mean !== null);

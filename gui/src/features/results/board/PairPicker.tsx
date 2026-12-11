@@ -13,7 +13,7 @@ interface Props {
   onChange: (p: Pair) => void;
 }
 
-/** A sentence whose two conditions are choices: "Compare [ALMA 1.5 % ▾] with [GelMA ▾]". */
+/** A sentence whose two conditions are choices: "Compare [Gel B 1.5 % ▾] with [Gel A ▾]". */
 export function PairPicker({ lead, join, names, pair, onChange }: Props) {
   const choice = (value: string, other: string, label: string, set: (v: string) => Pair) => (
     <span className={s.choice}>
