@@ -23,7 +23,7 @@ from pydantic import BaseModel
 
 from ..colors import OKABE
 from ..manifest import resolve_paths
-from ..table_io import clean_header, read_rows
+from ..table_io import clean_header, number, read_rows
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
 from .commands import variant_problem
@@ -595,9 +595,8 @@ _LABEL_COLUMNS = re.compile(
 
 
 def _cell(v: str, decimal: str = ".") -> Any:
-    try:
-        f = float(v.replace(",", ".") if decimal == "," else v)
-    except ValueError:
+    f = number(v, decimal)  # as the table commands read it (`table_io.number`)
+    if f is None:
         return v
     return f if f == f else None  # NaN -> None
 

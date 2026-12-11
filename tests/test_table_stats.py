@@ -158,6 +158,40 @@ def test_a_windows_encoded_table_and_a_plain_one_read_as_pandas_reads_them(tmp_p
     assert table_io.read_rows(empty)[:2] == ([], [])
 
 
+@pytest.mark.parametrize(
+    ("text", "values"),
+    [
+        ("group;value\nA;1,5E-3\nB;2,5e-3\n", [0.0015, 0.0025]),  # exponents
+        ("group;value\n" + "A;1\n" * 60 + "B;2,5\n", [1.0] * 60 + [2.5]),  # decimals late
+        ("group;value\nA;1,5\nB;1,7\nC;3.5\nD;2,25\n", [1.5, 1.7, 3.5, 2.25]),  # a stray point
+        ('group,value\nA,"1,5"\nB,"2,5"\n', [1.5, 2.5]),  # quoted decimal commas
+        ("group;value\nA;1.234,5\nB;980,5\nC;1.000.000\n", [1234.5, 980.5, 1e6]),  # thousands
+        ('group,value\nA,"1,234.5"\nB,2.5\nC,−3\n', [1234.5, 2.5, -3.0]),  # and a minus
+    ],
+)
+def test_numbers_are_read_as_people_write_them(tmp_path, text, values):
+    from fluorostats import table_io
+
+    p = tmp_path / "t.csv"
+    p.write_text(text, encoding="utf-8")
+    df = table_io.read_table(p)
+    assert df["value"].tolist() == pytest.approx(values)
+    # the interface reads the same numbers
+    cols, rows, fmt = table_io.read_rows(p)
+    assert [table_io.number(r[1], fmt.decimal) for r in rows] == pytest.approx(values)
+
+
+def test_a_mostly_numeric_column_with_a_word_in_it_is_said_never_dropped(tmp_path):
+    from fluorostats import table_io
+
+    p = tmp_path / "t.csv"
+    p.write_text("group;value;name\nA;1,5;x\nB;n.d.;y\nC;2,5;z\n", encoding="utf-8")
+    with pytest.warns(RuntimeWarning, match=r"t.csv: column 'value' is read as text: 1 of its 3"):
+        df = table_io.read_table(p)
+    assert df["value"].tolist() == ["1,5", "n.d.", "2,5"]
+    assert table_io.number("n.d.") is None and table_io.number(" 7 ") == 7
+
+
 def test_split_groups_drops_unlabelled_rows_and_keeps_order():
     df = _table(groups=("B", "A"))
     df.loc[0, "group"] = None
