@@ -167,6 +167,20 @@ def test_a_time_lapse_is_read_as_asked_and_said(tmp_path):
         assert io.load_volume(tmp_path / "t.tif")[0][0, 0, 1, 1] == 3
 
 
+def test_the_uncalibrated_note_speaks_of_the_image_it_is_about(tmp_path):
+    """A single plane has no volumes; the note asks for the microscope's pixel size in words,
+    not a setting's key."""
+    tifffile.imwrite(tmp_path / "plane.tif", _blobs((16, 16), dtype=np.uint8))
+    with pytest.warns(DataNote) as got:
+        io.load_image(tmp_path / "plane.tif")
+    said = " ".join(str(w.message) for w in got if "calibration" in str(w.message))
+    assert "lengths, areas and densities" in said and "volumes" not in said
+    assert said.endswith("Check the pixel size the microscope saved with the file.")
+    tifffile.imwrite(tmp_path / "stack.tif", _blobs((3, 16, 16)))
+    with pytest.warns(DataNote, match="lengths, areas, volumes and densities"):
+        io.load_volume(tmp_path / "stack.tif")
+
+
 def test_a_pixel_size_given_is_used_only_where_the_file_has_none(tmp_path, monkeypatch):
     tifffile.imwrite(tmp_path / "bare.tif", _blobs((3, 16, 16)))
     monkeypatch.setenv(io.Z_STEP_ENV, "9")  # restored as it was when the block ends

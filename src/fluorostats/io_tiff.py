@@ -201,7 +201,7 @@ def _length_um(value: float, unit: str | None, axis: str) -> tuple[float, str]:
     said = "no length unit" if unit is None else f"length unit {unit!r}, which is not recognised"
     notes.warn(
         f"the file gives the {axis} voxel size {value} with {said}; keeping it as µm. "
-        "Check voxel_size_um.",
+        "Check the pixel size the microscope saved with the file.",
         RuntimeWarning,
         stacklevel=3,
     )

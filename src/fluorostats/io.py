@@ -91,10 +91,15 @@ def _record_calibration(meta: dict, axes: str, path: Path) -> None:
         f"{a}:{noted.get(a) or ('file' if a in read else 'default')}" for a in axes
     )
     if missing:
+        sizes = (
+            "lengths, areas, volumes and densities"
+            if "z" in axes
+            else "lengths, areas and densities"
+        )
         notes.note(
             f"{path.name}: no {'/'.join(missing)} calibration found in the file; assuming "
-            "1.0 µm per pixel on that axis, so lengths, areas, volumes and densities along "
-            "it are in pixel units. Check voxel_size_um.",
+            f"1.0 µm per pixel on that axis, so {sizes} along it are in pixel units. Check "
+            "the pixel size the microscope saved with the file.",
             "uncalibrated",
             stacklevel=3,
         )
