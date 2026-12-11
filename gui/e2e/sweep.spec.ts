@@ -1,8 +1,10 @@
 // A setting sweep: a finished domains run repeated at other values of one setting from
-// its Record tab, and the Sweep tab that reads the runs back as one chart and table.
+// its Record tab, and the Sweep tab that reads the runs back as one chart and table; and a sweep of
+// many conditions, whose verdict reads the test across all of them.
 
+import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, login, runExperimentJob, test } from "./fixtures";
+import { apiClient, dataRoot, expect, login, runExperimentJob, runJob, test } from "./fixtures";
 
 const LABEL = `E2E sweep ${Date.now()}`;
 
@@ -36,6 +38,9 @@ test("a run repeated at two other values shows each measure against the setting"
   const share = panel.getByRole("region", { name: "Share of material volume" });
   await expect(share.getByRole("img", { name: /against “Brighter than surroundings by” for Control, Treated/ })).toBeVisible();
   await expect(share.getByText(/^The conclusion \(|^There is no conclusion|^No pair of conditions differs clearly/)).toBeVisible();
+  // Regression (corr L8, L9.1): a value with no clear pair states its Kruskal–Wallis q, or has none to state (two conditions)
+  const noPair = share.getByText(/^No pair of conditions differs clearly/);
+  if (await noPair.count()) await expect(noPair).toHaveText(/^No pair of conditions differs clearly at this run's own value \(the highest mean against the lowest, q [=<] [^;)]+(; Kruskal–Wallis q [=<] [^)]+)?\)/);
   await expect(panel.getByText(/Settings tried after seeing the data are not independent tests/)).toBeVisible();
   await expect(share.getByRole("table").getByRole("row")).toHaveCount(4);
 
@@ -44,4 +49,28 @@ test("a run repeated at two other values shows each measure against the setting"
   await expect(page.getByRole("region", { name: "Run" }).locator("header").getByRole("heading", { level: 1 })).toHaveText(`${LABEL} · Brighter than surroundings by 2`);
   await tab(page, "Sweep").click();
   await expect(tabPanel(page).getByRole("list", { name: "The runs of this sweep" }).getByText("2 ×", { exact: true })).toBeVisible();
+});
+
+test("a sweep of many conditions reads each value's test across all of them", async ({ page }) => {
+  // Regression (corr L8, L9.1): with no clear pair among many conditions, the verdict states the run's own
+  // Kruskal–Wallis q (or that the conditions differ overall), never only the pair's
+  test.setTimeout(420_000);
+  const run = await runJob({ kind: "quant2d", label: `E2E many sweep ${Date.now()}`, input_dir: path.join(dataRoot(), "many"), params: { no_overlays: true, workers: "1" } }, 150_000);
+  expect(run.status).toBe("succeeded");
+  const api = await apiClient();
+  try {
+    const res = await api.post(`/api/jobs/${run.id}/sweep`, { data: { setting: "threshold_scale", values: [0.7] } });
+    expect(res.status(), await res.text()).toBe(201);
+    const [repeat] = (await res.json()) as { id: string }[];
+    await expect.poll(async () => ((await (await api.get(`/api/jobs/${repeat!.id}`)).json()) as { status: string }).status, { timeout: 150_000 }).toBe("succeeded");
+  } finally {
+    await api.dispose();
+  }
+  await login(page, `/results?job=${run.id}&tab=sweep`);
+  const panel = tabPanel(page);
+  await expect(panel.getByRole("heading", { name: /^2 values of / })).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByText(/runs? ha(ve|s) finished/)).toBeHidden({ timeout: 60_000 });
+  const verdicts = panel.getByText(/^(The conclusion \(|There is no conclusion|No pair of conditions differs clearly)/);
+  await expect(verdicts.first()).toBeVisible();
+  await expect(panel.getByText(/Kruskal–Wallis q|the conditions differ overall/).first()).toBeVisible();
 });
