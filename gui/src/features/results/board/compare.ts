@@ -4,7 +4,7 @@
 
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
 import { eachText, notTestedText, shortGroups, shortTests, whyUntested } from "./findings";
-import { above, deltaOf, deltaText, higherOf, isClear, runTest, qText, said, saidFirst, samplesText, statText, strongestFirst, valueText, type TestFamily } from "./words";
+import { above, deltaOf, deltaText, higherOf, isClear, runTest, qText, said, saidFirst, samplesText, statText, strongestFirst, valueText, type TestFamily, familyText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 
@@ -64,7 +64,7 @@ export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests
   const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${said(a.name)}, against ${valueText(b.mean, metric)} in ${said(b.name)}` }];
   if (!t) return facts;
   facts.push({ value: deltaText(t.delta), label: deltaLabel(t) });
-  const before = family.n > 1 ? `before correcting for the ${family.n} tests ${family.ofRun ? "in this run" : "corrected with it"}` : "from a single test";
+  const before = family.n > 1 ? `before the Benjamini–Hochberg correction over ${familyText(family)}` : "from a single test";
   facts.push({ value: qText(t.q), label: t.p === null ? `not tested${t.reason ? `: ${t.reason}` : ""}` : `${qText(t.p, "p")} ${before}` });
   return facts;
 }

@@ -55,7 +55,7 @@ describe("a measure's correction family", () => {
     expect(facts[2]!.label).toBe("p = 0.4 from a single test");
     const auc = familyOf(tests, "auc_normalized_0_100um");
     const aucFacts = compareFacts(lambda, g("GelMA"), g("ALMA 1%"), tests.slice(0, 6), auc);
-    expect(aucFacts[2]!.label).toBe("p = 0.03 before correcting for the 18 tests corrected with it");
+    expect(aucFacts[2]!.label).toBe("p = 0.03 before the Benjamini–Hochberg correction over the 18 tests of the run that tested it");
     const caption = figureCaption(lambda, [g("ALMA 1%"), g("ALMA 1.5%")], tests[18]!, lam);
     expect(caption).toContain("(a single test, not corrected)");
     expect(caption).not.toMatch(/19|1 group pairs/);
