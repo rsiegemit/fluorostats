@@ -13,7 +13,7 @@ import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
-import { captionLine, findingLead, findingSentence, longNames } from "./findings";
+import { captionLine, findingLead, findingSentence, longNames, mixedDepthNote } from "./findings";
 import { omnibusHow, omnibusText } from "./omnibus";
 import { JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
@@ -267,9 +267,11 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
   // the test across all conditions, for a measure the run tested pairwise; why not, when its values cannot be ranked
   const omnibus = tested ? omnibusText(o, groups) : null;
   const plotted = groups.some((g) => g.points.length > 0);
+  const depthNote = mixedDepthNote(board.table, metric.column);
   return (
     <>
       <Lead lead={findingLead(metric, groups, tests)} full={findingSentence(metric, groups, tests)} groups={groups} title={longNames(groups)} />
+      {depthNote && <p className={clsx(s.caption, s.whole)}>{depthNote}</p>}
       {!plotted ? null : metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />

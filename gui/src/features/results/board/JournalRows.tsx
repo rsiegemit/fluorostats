@@ -11,7 +11,7 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { Dot, Key } from "./chartMarks";
-import { bareValue, boxOf, colorOf, countLines, journalSides, missingValue, shareFloor, tickText } from "./dotScales";
+import { bareValue, boxOf, colorOf, countLines, journalSides, missingValue, shareFloor, tickText, valuePad } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, ellipsis } from "./labelLayout";
@@ -107,7 +107,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
 function valueScale(groups: readonly StripGroup[], format: MetricSpec["format"], from: number, to: number) {
   const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
   const [lo, hi] = [Math.min(...all), Math.max(...all)];
-  const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
+  const pad = valuePad(lo, hi) * 0.08;
   const x = scaleLinear()
     .domain([shareFloor(format, lo, pad), hi + pad])
     // one dot's radius kept clear of the mean column: a dot at the largest value never runs into its numbers
@@ -163,7 +163,7 @@ export function JournalRows(props: Props) {
           <Row key={g.name} g={g} i={i} y={yOf(i)} x={x} L={L} props={props} faded={faded(g.name)} focus={focus} move={move} start={starts[i]!} onTip={setTip} />
         ))}
         {L.caption && (
-          <text className={s.count} x={Math.max(0, L.markW - CAPTION_INSET_EM * L.em)} y={L.base + (TICKS_EM + TITLE_EM) * L.em + (figure ? LINE_EM * L.em : 0)}>
+          <text className={s.count} x={figure ? L.markW : Math.max(0, L.markW - CAPTION_INSET_EM * L.em)} y={L.base + (TICKS_EM + TITLE_EM) * L.em + (figure ? LINE_EM * L.em : 0)}>
             {L.caption}
           </text>
         )}
