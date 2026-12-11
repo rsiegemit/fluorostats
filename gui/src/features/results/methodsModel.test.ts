@@ -169,6 +169,10 @@ describe("validation", () => {
     // no direction is claimed when the scores go up and down
     const zigzag = conditionScores(SERIES, ["Level 2", "Level 1", "Level 3"]);
     expect(seriesVerdict(zigzag, 0.5)).not.toMatch(/falls|rises/);
+    // two conditions are one step, not a series: no direction; every score to three decimals, a perfect one too
+    const two = conditionScores({ ...SERIES, rows: SERIES.rows.filter((r) => r[0] !== "Level 3").map((r) => (r[0] === "Level 1" && r[1] === "f1" ? ["Level 1", "f1", 2, 1, null, null, ""] : r)) }, ["Level 1", "Level 2"]);
+    expect(seriesVerdict(two, 0.5)).toBe("F1 by condition, in order, at an overlap of 0.5: Level 1 1.000 and Level 2 0.400.");
+    expect(conditionScoreRows(two, "f1", [], null)[0]!.note).toBe("1.000, n = 2");
     const rows = conditionScoreRows(scores, "f1", ["Level 1", "Level 2", "Level 3"], null);
     expect(rows.map((r) => [r.label, r.value, r.series])).toEqual([
       ["Level 1", 0.883, 0],
