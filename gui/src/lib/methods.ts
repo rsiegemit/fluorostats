@@ -86,6 +86,16 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
   return { test: first.test, families: [...families.values()] };
 }
 
+/** A run's comparisons table read and holding no test (a header alone): its Methods says no test ran, never an assumed one. */
+export const NO_TESTS: Tested = { test: "", families: [] };
+
+/** Why a run whose comparisons hold no test reports none: too few samples (two a side, `depth_contrasts.contrasts`), else that it saved none. */
+function untestedSentence(conditions: readonly Condition[]): string {
+  return conditions.filter((c) => c.primary >= 2).length < 2
+    ? "No pair of conditions was tested: a test needs at least two samples in each condition compared, and no two conditions had them."
+    : "No pair of conditions was tested: the run saved no tests (its table of comparisons is empty), so no p-value is reported.";
+}
+
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures had a p. */
 export interface Omnibus {
   tests: string[];
@@ -161,6 +171,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   // the condition tables give the SEM; the condition charts draw the SD (`GroupSummarySection`)
   const base = "Values are reported per stack and, per condition, as the mean with its SEM in the tables and ± SD in the condition charts.";
   if (conditions.length < 2) return base;
+  if (tested && tested.families.length === 0) return `${base} ${untestedSentence(conditions)}`;
   const measures = testedMetrics(analysis, tested);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
   const on = measures ? ` on ${measures}` : "";
@@ -557,7 +568,7 @@ function quantSentences(is3d: boolean): SentenceFn {
       extrasSentence(r, m, is3d),
       conditionsSentence(conditions, false),
       `Values are reported per ${is3d ? "stack" : "image"} and summarised per condition.`,
-      quantTestSentence(analysis, tested),
+      quantTestSentence(analysis, tested, conditions),
     ];
   };
 }
@@ -570,9 +581,10 @@ function skippedSentence(skipped: readonly SkippedFile[]): string {
   return `${countWord(n)} further ${n === 1 ? "file" : "files"}${fileNames(names)} could not be measured and ${n === 1 ? "was" : "were"} left out of the results.`;
 }
 
-/** A folder run's comparisons, as its comparisons table records them (pvalues.csv), or "" when it records none. */
-function quantTestSentence(analysis: Analysis | undefined, tested?: Tested | null): string {
-  if (!tested || tested.families.length === 0) return "";
+/** A folder run's comparisons as its table records them (pvalues.csv); when it records none, that no test ran and why, or "". */
+function quantTestSentence(analysis: Analysis | undefined, tested: Tested | null | undefined, conditions: readonly Condition[]): string {
+  if (!tested) return "";
+  if (tested.families.length === 0) return conditions.length >= 2 ? untestedSentence(conditions) : "";
   const measures = testedMetrics(analysis, tested);
   const on = measures ? ` on ${measures}` : "";
   const fix = correctionWords(tested.families, analysis);
