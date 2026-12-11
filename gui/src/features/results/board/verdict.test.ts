@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, StripGroup } from "../summaryModel";
 import { gist, runCaveatParts, strongestMeasures } from "./findings";
+import { sigText, uText } from "./words";
 
 const test = (a: string, b: string, q: number | null, delta: number | null, n = 3, metric = "m"): Contrast => ({
   metric,
@@ -71,6 +72,14 @@ describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4
     expect(strongestMeasures(metrics, (c) => tests[c]!, (c) => overall[c] ?? null).map((m) => m.column)).toEqual(["y", "x", "z"]);
     // without the overall test, as before
     expect(strongestMeasures(metrics, (c) => tests[c]!).map((m) => m.column)).toEqual(["x", "y", "z"]);
+  });
+});
+
+describe("numbers in sentences group thousands as the axes do (r9 OOD P30)", () => {
+  it("writes 3,581 and a U of 1,250, never 3581", () => {
+    expect(sigText(3581)).toBe("3,581");
+    expect(sigText(999)).toBe("999");
+    expect(uText(1250)).toBe("1,250");
   });
 });
 

@@ -1,7 +1,7 @@
 // Facts a run records about its conditions (run_config.json): their order, which one
 // is the control, and where each sample's stack lives.
 
-import { type Analysis, ROLE, type Run } from "@/api/types";
+import { type Analysis, ROLE, type Run, type Table } from "@/api/types";
 import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
@@ -115,6 +115,9 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
 }
 
 /** Why λ fitted without a blank reads long: said on the run and in its Methods. */
+/** The no-blank note of a depth run with no accepted λ: only the AUC carries the background. */
+export const NO_BLANK_AUC = "No blank (no-dye) stack was subtracted, so each profile and its AUC keep the background. Compare conditions imaged alike.";
+
 export const NO_BLANK_LAMBDA =
   "No blank (no-dye) stack was subtracted, so each profile keeps its background: a level that does not fall with depth flattens the decay, and λ comes out longer than the dye's own. The AUC carries the same background. Compare conditions imaged alike, and add a blank for λ itself.";
 
@@ -129,13 +132,20 @@ export function blankUse(config: Config): "all" | "some" | "none" {
   return blanked === 0 ? "none" : blanked === groups.length ? "all" : "some";
 }
 
-export function blankWarnings(config: Config): { summary: string; detail: string }[] {
+/** Whether a depth run's per-sample table holds an accepted λ: unknown (true) without the table or its column. */
+function anyLambda(perSample: Pick<Table, "columns" | "rows"> | null): boolean {
+  const i = perSample ? perSample.columns.indexOf("lambda_um") : -1;
+  return i < 0 || perSample!.rows.some((r) => typeof r[i] === "number" && Number.isFinite(r[i]));
+}
+
+/** Warnings on the run's blanks; "λ is biased high" only when the run has a λ to bias (`perSample`'s accepted fits). */
+export function blankWarnings(config: Config, perSample: Pick<Table, "columns" | "rows"> | null = null): { summary: string; detail: string }[] {
   const groups = groupsOf(config);
   const has = (g: Record<string, unknown>) => (Array.isArray(g.background) ? g.background.length > 0 : typeof g.background === "string" && g.background !== "");
   const without = groups.filter((g) => !has(g)).map((g) => String(g.name ?? ""));
   // a depth run with no blank at all: the background stays in every profile, and λ reads long
   if (without.length && without.length === groups.length && config?.tool === "depth")
-    return [{ summary: "No blank: λ is biased high", detail: NO_BLANK_LAMBDA }];
+    return anyLambda(perSample) ? [{ summary: "No blank: λ is biased high", detail: NO_BLANK_LAMBDA }] : [{ summary: "No blank subtracted", detail: NO_BLANK_AUC }];
   if (!without.length || without.length === groups.length) return [];
   const one = without.length === 1;
   return [{ summary: `${without.length} condition${one ? "" : "s"} without a blank`, detail: `${without.join(", ")}: not background-subtracted, unlike the others` }];

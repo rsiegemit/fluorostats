@@ -79,7 +79,7 @@ describe("finding sentences", () => {
   it("sets a right-to-left name apart, so its value in brackets stays after it", () => {
     // Regression (OOD naming/multilingual): "Highest in (9042) مجموعة المعالجة" — the bracket ran into the Arabic name
     const arabic = group("مجموعة المعالجة", 1, [9000, 9084]);
-    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9042) than in GelMA (18.0).");
+    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9,042) than in GelMA (18.0).");
     expect(findingSentence(metric, [gel, low], [])).not.toMatch(/[⁨⁩]/); // a left-to-right name is left as it is
   });
 
@@ -311,6 +311,8 @@ describe("Plan sample size", () => {
     expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
     // a run of one test, or one that corrected nothing, starts at a single test
     expect(planCorrections({ n: 1, ofRun: true }, 1).map((o) => o.id)).toEqual(["single"]);
+    // one test per measure (two conditions): across the measures is the run's own family, offered once
+    expect(planCorrections({ n: 3, ofRun: true }, 3).map((o) => o.id)).toEqual(["run", "single"]);
     expect(planCorrections({ n: 0, ofRun: false }, 3)[0]!.id).toBe("single");
   });
 });

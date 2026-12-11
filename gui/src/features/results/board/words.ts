@@ -17,11 +17,11 @@ export const capitalFirst = (text: string) => text.replace(/^condition /, "Condi
 /** `said` at the start of a sentence. */
 export const saidFirst = (name: string) => capitalFirst(said(name));
 
-/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 10 000. */
+/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 1,000 as the axes do. */
 export function sigText(v: number): string {
   const a = Math.abs(v);
   const digits = a >= 100 || a === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(a)));
-  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 10000 }).format(v));
+  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 1000 }).format(v));
 }
 
 /**
@@ -31,7 +31,7 @@ export function sigText(v: number): string {
  */
 export function uText(u: number): string {
   if (!Number.isInteger(2 * u)) return sigText(u);
-  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1, useGrouping: Math.abs(u) >= 10000 }).format(u));
+  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1, useGrouping: Math.abs(u) >= 1000 }).format(u));
 }
 
 /** `sigText`, or "—" for a missing value. */
