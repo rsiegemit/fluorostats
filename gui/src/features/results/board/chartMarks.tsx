@@ -91,6 +91,9 @@ const HEAD = { half: 0.9, long: 1.8 } as const;
  * bound to the value axis's end (`to`), an arrowhead there, never as a dot at a value it does not have. Along the
  * axis `along` ("x" in rows, "y" in columns); `at` is its place across the axis. With no recorded bound, the head alone.
  */
+/** How far a row's censored count sits above its arrow. */
+const COUNT_RISE = "-0.4em";
+
 export function CensoredArrow({ g, bound, from, to, at, along, color, count = 1 }: { g: Pick<StripGroup, "name">; bound: number | null; from: number | null; to: number; at: number; along: "x" | "y"; color: string; count?: number }) {
   // the head points the way the axis grows: right in rows, up in columns (to is above from)
   const dir = along === "x" ? 1 : -1;
@@ -105,7 +108,7 @@ export function CensoredArrow({ g, bound, from, to, at, along, color, count = 1 
       <path d={head} />
       {/* several censored samples of one row: one arrow, their count at its start ("6 >"), never a sawtooth of heads (tc L18) */}
       {count > 1 && along === "x" && (
-        <text className={s.censoredCount} x={start} y={at} dy="-0.4em" textAnchor="start" aria-hidden="true">
+        <text className={s.censoredCount} x={start} y={at} dy={COUNT_RISE} textAnchor="start" aria-hidden="true">
           {`${count} >`}
         </text>
       )}
