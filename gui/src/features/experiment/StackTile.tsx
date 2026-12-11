@@ -1,5 +1,6 @@
+import { useState } from "react";
 import clsx from "clsx";
-import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { Check, X } from "lucide-react";
 import { ICON_SM_STRONG, ICON_STRONG } from "@/components/icon";
 import { IconButton, Tag } from "@/components";
@@ -18,9 +19,9 @@ const modifiers = (ev: MouseEvent | KeyboardEvent): Modifiers => ({ shift: ev.sh
 
 interface StackTileProps {
   stack: DraftStack;
-  /** Its name as the tile shows it while not edited: cut to stay apart from its neighbours' (distinctNames); its whole name when not given. */
+  /** Its caption while not edited: its name without its condition's ("(1)" under "Gel A day 1"), cut to stay
+      apart from its neighbours' (distinctNames); its whole name when not given. */
   shortName?: string;
-  channel: number;
   selected: boolean;
   /** A dragged tile leaves a faint square where it was. */
   lifted: boolean;
@@ -52,7 +53,7 @@ interface StackTileProps {
 /** One stack: its thumbnail (click to select, drag to move), its name, and the Extra field tag: shown,
     with the charts' hollow dot, on a stack marked as one; on the others, with Leave out, only while the
     tile is pointed at, focused or selected (the bulk bar marks a selection too). */
-export function StackTile({ stack, shortName, channel, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
+export function StackTile({ stack, shortName, selected, lifted, slotBefore, usesExtras, missing = false, unreadable, unfit = false, describedBy, drag, onSelect, onMove, onExtra, onKeep, onLabel, onLeaveOut, onOpen }: StackTileProps) {
   const name = stackName(stack);
   const file = basename(stack.path);
   const extra = usesExtras && stack.role === "aux";
@@ -83,7 +84,7 @@ export function StackTile({ stack, shortName, channel, selected, lifted, slotBef
         onKeyDown={onKeyDown}
         {...drag.tile(stack.id)}
       >
-        <Thumb key={mark ?? ""} path={stack.path} channel={channel} size="tile" mark={mark} />
+        <Thumb key={mark ?? ""} path={stack.path} size="tile" mark={mark} />
         {selected && (
           <span className={s.check} aria-hidden="true">
             <Check {...ICON_SM_STRONG} />
@@ -100,19 +101,19 @@ export function StackTile({ stack, shortName, channel, selected, lifted, slotBef
           </Tag>
         </span>
       )}
-      <TileName name={name} shortName={shortName ?? name} file={file} onLabel={onLabel} />
+      <TileName name={name} caption={shortName ?? name} file={file} onLabel={onLabel} />
     </div>
   );
 }
 
-/** A tile's label, cut to stay apart from its neighbours' while not edited, whole while it is. */
-function TileName({ name, shortName, file, onLabel }: { name: string; shortName: string; file: string; onLabel: (label: string) => void }) {
+/** A tile's label: its caption without the condition's name while not edited, whole while it is. */
+function TileName({ name, caption, file, onLabel }: { name: string; caption: string; file: string; onLabel: (label: string) => void }) {
   const [editing, setEditing] = useState(false);
   return (
     <input
       className={s.tileName}
-      value={editing ? name : shortName}
-      title={shortName === name ? undefined : name}
+      value={editing ? name : caption}
+      title={caption === name ? undefined : name}
       aria-label={`Label for ${file}`}
       spellCheck={false}
       onFocus={() => setEditing(true)}

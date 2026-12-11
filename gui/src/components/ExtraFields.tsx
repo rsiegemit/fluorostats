@@ -73,6 +73,10 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
   );
 }
 
+/** The columns that can group samples: none of the run's bookkeeping numbers (pixel size, a fit's 1/0) nor a yes/no column. */
+const groupable = (table: TableContext | undefined) =>
+  (table?.columns ?? []).filter((c) => !(table?.numeric.includes(c) && metricInfo(c).bookkeeping) && !(table?.values?.[c]?.length && table.values[c]!.every((v) => /^(true|false)$/i.test(v))));
+
 /** The table's measures: its numeric columns, without the run's bookkeeping (pixel size, slice count, yes/no flags). */
 const measures = (table: TableContext | undefined) => (table?.numeric ?? []).filter((c) => !metricInfo(c).bookkeeping);
 
@@ -253,7 +257,7 @@ export const isExtra = (p: Param) =>
 export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   const table = context.table;
   if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table)} />;
-  if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={columnChoices(table)} labels={table?.columnLabels} />;
+  if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={p.name === "group" ? groupable(table) : columnChoices(table)} labels={table?.columnLabels} />;
   if (p.kind === "metric") return <Pick param={p} value={value} onChange={onChange} options={measures(table)} labels={table?.columnLabels} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;
   if (p.kind === "order") return <OrderField label={p.label} help={p.help} value={value} groups={table?.groups ?? []} onChange={onChange} autoFocus={table?.focusOrder} />;

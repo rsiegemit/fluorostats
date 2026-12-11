@@ -23,10 +23,20 @@ from pydantic import BaseModel
 
 from ..colors import OKABE
 from ..manifest import resolve_paths
+from ..table_io import clean_header, read_rows
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
 from .commands import variant_problem
-from .jobs import FINAL, GROUPED_KINDS, MANIFEST_KINDS, Job, Kind, option_args
+from .jobs import (
+    FINAL,
+    GROUPED_KINDS,
+    MANIFEST_KINDS,
+    SPEC_FILE,
+    Job,
+    Kind,
+    option_args,
+    rerun_spec,
+)
 from .preview import preview_fields
 from .security import confine
 
@@ -316,6 +326,38 @@ def get_job(request: Request, job_id: str) -> Job:
     return _job(request, job_id)
 
 
+class Skipped(BaseModel):
+    condition: str
+    file: str  # the file's name, as failures.csv names it
+
+
+class RerunIn(BaseModel):
+    skip: list[Skipped]
+
+
+@router.post("/jobs/{job_id}/rerun", response_model=Job, status_code=201)
+def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
+    """Run ``job_id`` again without the stacks it could not measure (``skip``): the same
+    analysis and settings, beside its folder, the stacks left out recorded as such."""
+    job = _job(request, job_id)
+    jobs = request.app.state.jobs
+    try:
+        spec = json.loads((jobs.dir(job_id) / SPEC_FILE).read_text(encoding="utf-8"))
+        again, gone = rerun_spec(job.kind, spec, [(s.condition, s.file) for s in body.skip])
+    except OSError as e:
+        raise HTTPException(
+            422, "this run's settings were not kept, so it cannot be run again"
+        ) from e
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    out = Path(job.output_dir)
+    requested = (
+        None if out.parent == jobs.dir(job_id) else out
+    )  # FluoroStats' own folder: a new one
+    notes = {"flagged": job.flagged, "left_out": [*job.left_out, *gone]}
+    return jobs.submit(job.kind, again, requested, job.label, notes=notes)
+
+
 @router.post("/jobs/{job_id}/cancel", response_model=Job)
 def cancel_job(request: Request, job_id: str) -> Job:
     _job(request, job_id)
@@ -376,6 +418,7 @@ async def job_events(request: Request, job_id: str, interval: float = Query(0.25
 
 _KINDS = {
     ".csv": "table",
+    ".tsv": "table",
     ".png": "image",
     ".jpg": "image",
     ".pdf": "pdf",
@@ -541,9 +584,19 @@ class Table(BaseModel):
     total: int  # data rows in the file, of which ``rows`` are the first
 
 
-def _cell(v: str) -> Any:
+# Columns that name things (a condition, a stack, a file) are text exactly as written,
+# even when every value reads as a number: "1e-3", "007" and "1.50" are names, not 0.001,
+# 7 and 1.5. Measures (every other column) are numbers.
+_LABEL_COLUMNS = re.compile(
+    r"(condition|group|stack|file|filename|sample|label|name|path|role|note|channel_used"
+    r"|(condition|group|stack|sample)_[ab]|.*_(name|label|file|path|note))",
+    re.IGNORECASE,
+)
+
+
+def _cell(v: str, decimal: str = ".") -> Any:
     try:
-        f = float(v)
+        f = float(v.replace(",", ".") if decimal == "," else v)
     except ValueError:
         return v
     return f if f == f else None  # NaN -> None
@@ -551,12 +604,13 @@ def _cell(v: str) -> Any:
 
 @router.get("/run/table", response_model=Table)
 def get_table(request: Request, path: str, max_rows: int = Query(5000, ge=0)) -> Table:
-    """A table's first ``max_rows`` rows (0: every row, which charts draw), and how many it
-    holds: a run's .csv, or a sample sheet beside the stacks (.csv, .tsv, or .xlsx's first
-    sheet when openpyxl is installed)."""
+    """A table's first ``max_rows`` rows (0: every row, which charts draw), and how many
+    it holds: a run's, or one written elsewhere (a sample sheet beside the stacks), however
+    its values are separated and its decimals written (`table_io`), its columns named as
+    the table commands name them; an .xlsx's first sheet when openpyxl is installed."""
     p = confine(path, request.app.state.settings.readable)
     if p.suffix.lower() not in TABLE_SUFFIXES:
-        raise HTTPException(400, "only .csv, .tsv and .xlsx tables can be read")
+        raise HTTPException(400, "only .csv, .tsv, .txt and .xlsx tables can be read")
     if not p.is_file():
         raise HTTPException(404, f"{p} is not a file")
     try:
@@ -566,7 +620,7 @@ def get_table(request: Request, path: str, max_rows: int = Query(5000, ge=0)) ->
 
 
 # The table files the GUI reads: runs write .csv; a sample sheet may be any of these.
-TABLE_SUFFIXES = (".csv", ".tsv", ".xlsx")
+TABLE_SUFFIXES = (".csv", ".tsv", ".txt", ".xlsx")
 
 
 def _xlsx_rows(p: Path) -> list[list[str]]:
@@ -586,14 +640,20 @@ def _xlsx_rows(p: Path) -> list[list[str]]:
 
 
 def _read_table(p: Path, max_rows: int) -> Table:
+    decimal = "."
     if p.suffix.lower() == ".xlsx":
-        lines: list[list[str]] = _xlsx_rows(p)
+        lines = _xlsx_rows(p)
+        columns, raw = (clean_header(lines[0]), lines[1:]) if lines else ([], [])
     else:
-        with open(p, newline="", encoding="utf-8") as f:
-            lines = list(csv.reader(f, delimiter="\t" if p.suffix.lower() == ".tsv" else ","))
-    columns, body = (lines[0], lines[1:]) if lines else ([], [])
-    rows = [[_cell(v) for v in r] for r in (body if not max_rows else body[:max_rows])]
-    return Table(columns=columns, rows=rows, truncated=len(rows) < len(body), total=len(body))
+        columns, raw, fmt = read_rows(p)
+        decimal = fmt.decimal
+    shown = raw if not max_rows else raw[:max_rows]
+    text = [bool(_LABEL_COLUMNS.fullmatch(c.strip())) for c in columns]
+    rows = [
+        [v if i < len(text) and text[i] else _cell(v, decimal) for i, v in enumerate(r)]
+        for r in shown
+    ]
+    return Table(columns=columns, rows=rows, truncated=len(rows) < len(raw), total=len(raw))
 
 
 @router.get("/raw")

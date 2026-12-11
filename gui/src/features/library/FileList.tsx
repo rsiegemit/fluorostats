@@ -1,9 +1,9 @@
 import clsx from "clsx";
-import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ChartColumn, File, FileJson, Folder, Image, Layers } from "lucide-react";
 import { ICON, type IconSize } from "@/components/icon";
 import type { Entry, EntryKind } from "@/api/types";
-import { Badge } from "@/components";
+import { Badge, Popover } from "@/components";
 import { useFormats } from "@/api/hooks";
 import { fmtBytes } from "@/lib/format";
 import { DRAG_TYPE, isStack, readerHint } from "./libraryModel";
@@ -142,10 +142,13 @@ interface FileRowProps {
 
 function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, action, mark, singleClickFolders, draggable }: FileRowProps) {
   const folderish = e.kind === "folder";
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState(false);
   const { data: formats } = useFormats();
   const hint = e.reader_missing ? readerHint(e, formats) : e.path;
   return (
     <div
+      ref={rowRef}
       id={id}
       data-index={index}
       role="option"
@@ -161,6 +164,12 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
         dragImage(ev, e);
       }}
       onMouseDown={() => onCursor(index)}
+      onContextMenu={(ev) => {
+        // the row's actions in a menu at the row, as a Finder row's are: never an icon repeated down the list
+        ev.preventDefault();
+        onCursor(index);
+        setMenu(true);
+      }}
       onClick={() => {
         if (!folderish || singleClickFolders) onOpen(e);
       }}
@@ -177,27 +186,65 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
       )}
       <span className={s.meta}>{e.size != null ? fmtBytes(e.size) : <span className="visually-hidden">{KIND_LABEL[e.kind]}</span>}</span>
       {mark}
-      {action && (
-        <>
-          <span id={`${id}-action`} className="visually-hidden">
-            Shift+Enter: {action.label}
-          </span>
-          {/* the pointer's way to the action; the keyboard's is Shift+Enter on the row */}
-          <span
-            className={s.action}
-            aria-hidden="true"
-            title={action.label}
-            onClick={(ev) => {
-              ev.stopPropagation();
-              action.run();
-            }}
-            onDoubleClick={(ev) => ev.stopPropagation()}
-          >
-            {action.icon}
-          </span>
-        </>
-      )}
+      {action && <ActionIcon id={id} action={action} away={!(isCursor || selected)} />}
+      {menu && <RowMenu anchor={rowRef} entry={e} action={action} onOpen={onOpen} onClose={() => setMenu(false)} />}
     </div>
+  );
+}
+
+/** A row's action for the pointer: an icon on the current row (the keyboard's way is Shift+Enter, which the row's description says). */
+function ActionIcon({ id, action, away }: { id: string; action: RowAction; away: boolean }) {
+  return (
+    <>
+      <span id={`${id}-action`} className="visually-hidden">
+        Shift+Enter: {action.label}
+      </span>
+      <span
+        className={clsx(s.action, away && s.actionAway)}
+        aria-hidden="true"
+        title={action.label}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          action.run();
+        }}
+        onDoubleClick={(ev) => ev.stopPropagation()}
+      >
+        {action.icon}
+      </span>
+    </>
+  );
+}
+
+interface RowMenuProps {
+  anchor: RefObject<HTMLDivElement>;
+  entry: Entry;
+  action: RowAction | null;
+  onOpen: (e: Entry) => void;
+  onClose: () => void;
+}
+
+/** A row's right-click menu, as a Finder row's: Open, then the row's action. Its keys and clicks stay in it (the list behind would take them). */
+function RowMenu({ anchor, entry, action, onOpen, onClose }: RowMenuProps) {
+  const items = [{ key: "open", label: isStack(entry) ? "Open in Explore" : "Open", run: () => onOpen(entry) }, ...(action ? [{ key: "action", label: action.label, run: action.run }] : [])];
+  return (
+    <Popover anchor={anchor} onClose={onClose} label={entry.name} role="menu" className={s.menu}>
+      <div onKeyDown={(ev) => ev.stopPropagation()} onClick={(ev) => ev.stopPropagation()} onDoubleClick={(ev) => ev.stopPropagation()} onMouseDown={(ev) => ev.stopPropagation()}>
+        {items.map((i) => (
+          <button
+            key={i.key}
+            type="button"
+            role="menuitem"
+            className={s.menuItem}
+            onClick={() => {
+              onClose();
+              i.run();
+            }}
+          >
+            {i.label}
+          </button>
+        ))}
+      </div>
+    </Popover>
   );
 }
 

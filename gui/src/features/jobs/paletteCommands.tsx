@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileStack, FlaskConical, FolderOpen, Keyboard, LayoutGrid, Microscope, Play, Settings, Sheet, Table2, Target, TrendingUp } from "lucide-react";
+import { FileStack, FlaskConical, FolderOpen, Image, Keyboard, LayoutGrid, Microscope, Play, Repeat, Settings, Sheet, Table2, Target, TrendingUp } from "lucide-react";
 import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { openSettings } from "@/app/SettingsSheet";
 import { pressShortcut } from "@/lib/host/appMenu";
@@ -36,7 +36,7 @@ export const GO = [
   { key: "r", to: "/results", title: SHORTCUTS.goResults.label, icon: <Table2 {...ICON} />, keywords: "runs tables figures outputs" },
 ];
 
-type Go = (to: string) => () => void;
+export type Go = (to: string) => () => void;
 
 /** The app commands the desktop menu bar and the top bar hold, found here by name in the browser too. */
 const APP_COMMANDS: Command[] = [
@@ -58,7 +58,29 @@ const APP_COMMANDS: Command[] = [
   },
 ];
 
-const actionCommands = (go: Go): Command[] => [
+/** What is done to the latest run from anywhere: its figures, or the run again at other values. */
+const latestRunCommands = (go: Go): Command[] => [
+  {
+    id: "figures",
+    group: "Actions",
+    title: "Figures of the latest run",
+    keywords: "figure figures fig plot graph chart make export publication pdf png svg print journal",
+    icon: <Image {...ICON} />,
+    // the latest run's Figures tab, where each figure is saved or made again
+    run: go("/results?tab=figures"),
+  },
+  {
+    id: "sweep",
+    group: "Actions",
+    title: "Repeat the latest run at other values…",
+    keywords: "sweep parameter range vary values setting sensitivity robustness repeat",
+    icon: <Repeat {...ICON} />,
+    // the latest run's Record, its "Repeat at other values…" open
+    run: go("/results?tab=record&sweep=1"),
+  },
+];
+
+export const actionCommands = (go: Go): Command[] => [
   {
     id: "run",
     group: "Actions",
@@ -101,6 +123,7 @@ const actionCommands = (go: Go): Command[] => [
     // the latest 2D or 3D run's scoring, against a folder of true label images
     run: go("/results?score=1"),
   },
+  ...latestRunCommands(go),
   ...APP_COMMANDS,
   ...GO.map((g) => ({
     id: `go-${g.key}`,
@@ -135,13 +158,15 @@ const analysisCommands = (analyses: readonly Analysis[], go: Go): Command[] =>
     };
   });
 
-const stackCommands = (paths: string[], group: string, openStack: (path: string) => void, navigate: (to: string) => void): Command[] =>
-  paths.map((path) => ({
+/** Stacks to open. Under a dataset's own group a row names only its condition (the group names the dataset),
+    and only the group's first row carries the stack mark: never one glyph repeated down the list. */
+const stackCommands = (paths: string[], group: string, openStack: (path: string) => void, navigate: (to: string) => void, inDataset = false): Command[] =>
+  paths.map((path, i) => ({
     id: `stack:${path}`,
     group,
     title: basename(path),
-    detail: `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`,
-    icon: <FileStack {...ICON} />,
+    detail: inDataset ? basename(dirname(path)) : `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`,
+    icon: i === 0 ? <FileStack {...ICON} /> : null,
     run: () => {
       openStack(path);
       navigate("/");
@@ -189,7 +214,7 @@ export function useCommands(): Command[] {
       ...analysisCommands(analyses ?? [], go),
       ...stackCommands(recent, "Recent stacks", openStack, navigate),
       ...[tree, second, third].flatMap((t) =>
-        t.root ? stackCommands(t.paths.filter((p) => !recent.includes(p)), `Stacks in ${datasetName(t.root)}`, openStack, navigate) : [],
+        t.root ? stackCommands(t.paths.filter((p) => !recent.includes(p)), `Stacks in ${datasetName(t.root)}`, openStack, navigate, true) : [],
       ),
       ...runCommands(jobs ?? [], go, label),
     ];

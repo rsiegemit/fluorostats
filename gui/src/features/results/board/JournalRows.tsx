@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import clsx from "clsx";
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 
-import { useWidth } from "../hooks";
+import { chartWidth, useWidth } from "../hooks";
 import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
@@ -119,7 +119,7 @@ export function JournalRows(props: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
-  const w = props.width ?? Math.min(MOST_WIDTH, Math.max(measured, 260));
+  const w = props.width ?? Math.min(MOST_WIDTH, chartWidth(measured, 260));
   const L = rowsLayout(props, w);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;

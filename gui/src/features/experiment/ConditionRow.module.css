@@ -3,9 +3,9 @@
 .row {
   user-select: none;
   display: grid;
-  grid-template-columns: var(--hit-min) 232px minmax(0, 1fr);
+  grid-template-columns: var(--hit-min) 200px minmax(0, 1fr);
   column-gap: var(--space-4);
-  padding: var(--space-4) 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -275,7 +275,7 @@
   align-content: flex-start;
   gap: var(--space-3) var(--space-4);
   min-width: 0;
-  min-height: 120px;
+  min-height: calc(var(--tile-short) + var(--leading-lg) + var(--space-1));
 }
 .tileSlot {
   display: contents;
@@ -286,7 +286,7 @@
   position: relative;
   display: grid;
   gap: var(--space-1);
-  width: var(--tile);
+  width: var(--tile-short);
 }
 .slotBefore::before {
   content: "";
@@ -300,8 +300,8 @@
 }
 .pick {
   position: relative;
-  width: var(--tile);
-  height: var(--tile);
+  width: var(--tile-short);
+  height: var(--tile-short);
   border-radius: var(--radius-xs);
   cursor: default;
 }
@@ -386,8 +386,8 @@
 .add {
   display: grid;
   place-items: center;
-  width: var(--tile);
-  height: var(--tile);
+  width: var(--tile-short);
+  height: var(--tile-short);
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
@@ -406,6 +406,9 @@
   line-height: var(--leading-lg);
   color: var(--ink-2);
   font-size: var(--text-md);
+}
+.addShort {
+  display: none;
 }
 /* left alone on a row of its own: one line under the tiles, "+ Add stacks", not an orphan square */
 .addRow {
@@ -428,6 +431,115 @@
 @media (max-width: 1279px) {
   .row {
     grid-template-columns: var(--hit-min) 200px minmax(0, 1fr);
+  }
+}
+
+/* A short window (a 1280 x 800 laptop): compact rows, so seven conditions show at once. The tiles
+   are 56 px with their caption on the tile's bottom edge, one line on a plate (never hidden, never
+   hover-only); the count and the blank share the line under the name. */
+@media (max-height: 899px) {
+  .row {
+    padding: var(--space-1) 0;
+  }
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: start;
+    column-gap: var(--space-3);
+    row-gap: 0;
+  }
+  .nameLine {
+    flex-basis: 100%;
+  }
+  .summary {
+    margin: 0 0 0 var(--space-5);
+  }
+  .header > .summary + .blankLine {
+    margin-left: 0;
+  }
+  .blankLine {
+    min-height: var(--control-sm);
+  }
+  .header > :global(*):not(.nameLine):not(.summary):not(.blankLine) {
+    flex-basis: 100%;
+  }
+  .tiles {
+    gap: var(--space-2) var(--space-3);
+    min-height: var(--tile-compact);
+  }
+  .tile {
+    --tile-foot: calc(var(--leading-sm) + var(--space-1));
+    gap: 0;
+    width: var(--tile-compact);
+  }
+  .pick,
+  .add {
+    width: var(--tile-compact);
+    height: var(--tile-compact);
+  }
+  .tileName {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: var(--leading-sm);
+    margin: 0;
+    padding: 0 var(--space-1);
+    border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+    background: var(--tile-scrim-strong);
+    color: var(--ink);
+    font-size: var(--text-xs);
+    line-height: var(--leading-sm);
+  }
+  .tileName:focus {
+    background: var(--sunk);
+  }
+  .addText {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--leading-sm);
+    overflow: hidden;
+    font-size: var(--text-xs);
+    line-height: var(--leading-sm);
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .add {
+    padding-bottom: var(--leading-sm);
+  }
+  .addRow .add {
+    padding-bottom: 0;
+  }
+  .addRow .addText {
+    position: static;
+    font-size: var(--text-md);
+  }
+  .tile:not(.addRow) .addLong {
+    display: none;
+  }
+  .tile:not(.addRow) .addShort {
+    display: inline;
+  }
+  .slotBefore::before {
+    bottom: 0;
+  }
+  /* a 56 px tile has no room for the "Extra field" tag over its picture (it would take the click): an
+     unmarked tile offers it only with the keyboard on it (the pointer marks a selection from the bulk
+     bar); a marked one keeps the hollow dot alone, its name saying the rest */
+  .tile:not(:has(:focus-visible)) .extra:not(.extraOn) {
+    display: none;
+  }
+  .extraOn > button {
+    width: var(--hit-min);
+    padding: 0 var(--space-2);
+    overflow: hidden;
+    white-space: nowrap;
   }
 }
 

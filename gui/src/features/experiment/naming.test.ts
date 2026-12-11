@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyDraft, reducer } from "./model";
-import { commonFolder, dataFolder, defaultSavePath, isoDate, outputFolderName, shortSuffix } from "./naming";
+import { commonFolder, dataFolder, defaultSavePath, isoDate, outputFolderName, shortSuffix, shownConditionNames, withoutCondition } from "./naming";
 
 const day = new Date(2026, 11, 8, 9, 5);
 
@@ -38,5 +38,33 @@ describe("naming", () => {
     d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/A/1.oib", "/d/A/2.oib"] });
     expect(dataFolder(d)).toBe("/d/A");
     expect(defaultSavePath({ ...d, folder: "/d" }, "/root")).toBe("/d/fluorostats experiment.json");
+  });
+});
+
+describe("withoutCondition", () => {
+  it("drops the condition's name from a tile's caption, as the rail does", () => {
+    expect(withoutCondition("Gel A day 1 (1)", "Gel A day 1")).toBe("(1)");
+    expect(withoutCondition("gel a_2", "Gel A")).toBe("2");
+    expect(withoutCondition("Sample A - 3", "Sample A")).toBe("3");
+    expect(withoutCondition("样本 A（2）", "样本 A")).toBe("（2）");
+    expect(withoutCondition("عينة 1", "عينة")).toBe("1");
+  });
+  it("leaves a name that only begins like the condition's, is just its name, or has none in front", () => {
+    expect(withoutCondition("Gel A day 12 2", "Gel A day 1")).toBe("Gel A day 12 2");
+    expect(withoutCondition("Gel A", "Gel A")).toBe("Gel A");
+    expect(withoutCondition("Gel A --", "Gel A")).toBe("Gel A --");
+    expect(withoutCondition("tube 3", "Gel A")).toBe("tube 3");
+    expect(withoutCondition("tube 3", "  ")).toBe("tube 3");
+  });
+});
+
+describe("shownConditionNames", () => {
+  it("cuts long names that share their start so that no two look alike, and leaves short ones whole", () => {
+    const start = "Primary human dermal fibroblasts passage 4 seeded on 5 percent gel cured at 405 nm then treated with";
+    const shown = shownConditionNames([`${start} vehicle`, `${start} growth factor 10 ng per mL`, "Gel A"]);
+    expect(new Set(shown).size).toBe(3);
+    for (const name of shown.slice(0, 2)) expect(name.length).toBeLessThanOrEqual(16);
+    expect(shown[2]).toBe("Gel A");
+    expect(shownConditionNames(["对照组", "处理群", "مجموعة المعالجة"])).toEqual(["对照组", "处理群", "مجموعة المعالجة"]);
   });
 });

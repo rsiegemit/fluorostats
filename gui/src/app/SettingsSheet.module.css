@@ -1,41 +1,65 @@
-.rows {
+/* Settings as macOS Settings lays them out: titled groups, each one inset surface of rows on
+   hairlines, the setting's name at the left and its control at the right. */
+.groups {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
-
-.row {
+.group {
   display: grid;
-  gap: var(--space-1);
-  justify-items: start;
+  gap: var(--space-2);
   min-width: 0;
 }
-
-.row + .row {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
+.groupTitle {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-md);
 }
-
+.rows {
+  display: grid;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--sunk);
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-4);
+  row-gap: var(--space-half);
+  min-height: var(--control-lg);
+  padding: var(--space-2) var(--space-3);
+}
+.row + .row {
+  border-top: 1px solid var(--line-soft);
+}
 .label {
   color: var(--ink);
   font-size: var(--text-md);
+  line-height: var(--leading-md);
+  white-space: nowrap;
 }
-
+.control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
 .path {
-  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   color: var(--ink-2);
   font-size: var(--text-md);
+  line-height: var(--leading-md);
   white-space: nowrap;
   text-overflow: ellipsis;
-  user-select: text;
 }
-
 .hint {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--ink-2);
   font-size: var(--text-sm);
-}
-
-.reveal {
-  margin-top: var(--space-1);
+  line-height: var(--leading-sm);
 }

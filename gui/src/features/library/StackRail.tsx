@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { LayoutGrid } from "lucide-react";
-import { ICON_XL } from "@/components/icon";
+import { FileX, LayoutGrid } from "lucide-react";
+import { ICON, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
 import { useFiles, useRoots } from "@/api/hooks";
 import type { Entry } from "@/api/types";
@@ -9,7 +9,7 @@ import { Tooltip } from "@/components";
 import { inSingleKeyScope } from "@/lib/shortcuts";
 import { toggleCompared, useApp } from "@/app/store";
 import { basename, dirname, fileStem } from "@/lib/format";
-import { THUMB_SIZE, requestThumb, useThumbPending, useThumbs } from "@/lib/thumbs";
+import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbPending, useThumbs } from "@/lib/thumbs";
 import { looksLikeBlank, rootOf } from "./libraryModel";
 import { folderStacks, shortNames, siblingFolders, stepStack } from "./stackModel";
 import s from "./StackRail.module.css";
@@ -54,7 +54,7 @@ function useThumbWhenSeen(entry: Entry, has: boolean) {
   const tile = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (has || entry.reader_missing) return;
-    const ask = () => requestThumb(entry.path, api.thumbUrl(entry.path, 0, 2 * THUMB_SIZE));
+    const ask = () => requestThumb(entry.path, api.pictureUrl(entry.path, 2 * THUMB_SIZE));
     if (typeof IntersectionObserver === "undefined" || !tile.current) return ask();
     const io = new IntersectionObserver(([e]) => e?.isIntersecting && (ask(), io.disconnect()));
     io.observe(tile.current);
@@ -76,6 +76,8 @@ interface TileProps {
 function StackTile({ entry, label, current, compared, thumb, onOpen }: TileProps) {
   const tile = useThumbWhenSeen(entry, !!thumb);
   const loading = useThumbPending(entry.path);
+  // a stack the server could not read: marked as Experiment marks it, never an empty square
+  const unreadable = useThumbFailed(entry.path) && !thumb;
   return (
     <li>
       <button
@@ -87,7 +89,15 @@ function StackTile({ entry, label, current, compared, thumb, onOpen }: TileProps
         title={entry.name}
         onClick={onOpen}
       >
-        <span className={clsx(s.thumb, loading && s.loading)}>{thumb && <img src={thumb} alt="" draggable={false} />}</span>
+        <span className={clsx(s.thumb, loading && s.loading, unreadable && s.unreadable)}>
+          {thumb && <img src={thumb} alt="" draggable={false} />}
+          {unreadable && (
+            <>
+              <FileX {...ICON} aria-hidden="true" />
+              <span className={s.unreadableWord}>Unreadable</span>
+            </>
+          )}
+        </span>
         <span className={s.label}>{label}</span>
       </button>
     </li>

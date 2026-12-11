@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { FolderOpen } from "lucide-react";
-import { ICON_LG } from "@/components/icon";
+import { Folder, FolderOpen } from "lucide-react";
+import { ICON_LG, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
 import { useFiles, useJobs, useRoots } from "@/api/hooks";
-import { BrandLockup, Button, Tooltip } from "@/components";
+import { Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
 import { readRecent } from "@/features/jobs/paletteModel";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
-import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbs } from "@/lib/thumbs";
+import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbPending, useThumbs } from "@/lib/thumbs";
 import { datasetName } from "@/lib/runName";
 import { looksLikeBlank } from "./libraryModel";
 import { contentsText, folderStacks } from "./stackModel";
@@ -23,7 +23,7 @@ const STACKS_SHOWN = 6;
 /** Ask for the pictures of `paths` not drawn yet (one stack read each, at most once). */
 function useThumbsOf(paths: readonly string[]) {
   const wanted = paths.join("\n");
-  useEffect(() => wanted.split("\n").filter(Boolean).forEach((p) => requestThumb(p, api.thumbUrl(p, 0, 2 * THUMB_SIZE))), [wanted]);
+  useEffect(() => wanted.split("\n").filter(Boolean).forEach((p) => requestThumb(p, api.pictureUrl(p, 2 * THUMB_SIZE))), [wanted]);
 }
 
 /** A stack opened recently: its picture, name and folder; one that could not be read says so. */
@@ -38,13 +38,20 @@ function RecentStack({ path, thumb, onOpen }: { path: string; thumb: string | un
   );
 }
 
-/** Four pictures of a folder's stacks, or the newest alone when fewer; a plain tile before any is drawn. */
-function Mosaic({ paths }: { paths: string[] }) {
+/** Up to four pictures of a folder's stacks, each in its place as it is drawn (one fills the tile, two
+    split it, three or four make a 2 × 2 mosaic); breathing while the first is drawn; a folder's mark
+    when it holds no stack to picture. */
+function Mosaic({ paths, waiting }: { paths: string[]; waiting: boolean }) {
   const thumbs = useThumbs();
   const pictures = [...new Set(paths)].map((p) => thumbs[p]).filter((t): t is string => !!t).slice(0, 4);
-  if (pictures.length < 4) return <span className={s.mark}>{pictures[0] && <img src={pictures[0]} alt="" draggable={false} />}</span>;
+  if (pictures.length === 0)
+    return (
+      <span className={waiting ? s.markWaiting : s.mark} aria-hidden="true">
+        {!waiting && <Folder {...ICON_XL} className={s.folderGlyph} />}
+      </span>
+    );
   return (
-    <span className={s.mosaic}>
+    <span className={s.mosaic} data-count={Math.min(pictures.length, 3)}>
       {pictures.map((src, i) => (
         <img key={i} src={src} alt="" draggable={false} />
       ))}
@@ -52,11 +59,19 @@ function Mosaic({ paths }: { paths: string[] }) {
   );
 }
 
-/** One folder: its pictures, its name and what it holds. Opens its last stack, or the library there. */
-function FolderCard({ card, onBrowse }: { card: RecentCard; onBrowse: (path: string) => void }) {
+/** Whether any of `paths` has its picture on the way. */
+function useAnyPending(paths: readonly string[]): boolean {
+  const thumbs = useThumbs();
+  const first = paths.find((p) => !thumbs[p]) ?? "";
+  return useThumbPending(first);
+}
+
+/** One folder: its pictures, its name and what it holds. Opens its last stack, or the library there.
+    Without `peek` (a place the desktop app has not been given yet) nothing in it is read. */
+function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrowse: (path: string) => void; peek?: boolean }) {
   const openStack = useApp((st) => st.openStack);
   const thumbs = useThumbs();
-  const { data } = useFiles(card.path);
+  const { data } = useFiles(peek ? card.path : null);
   const own = data ? folderStacks(data.entries) : [];
   // a dataset holds condition folders, not stacks: its pictures come from its first condition
   const sub = data && !own.length ? (data.entries.find((e) => e.kind === "folder")?.path ?? null) : null;
@@ -66,11 +81,13 @@ function FolderCard({ card, onBrowse }: { card: RecentCard; onBrowse: (path: str
   const inside = Object.keys(thumbs).filter((p) => p.startsWith(`${card.path}/`));
   const first = stacks.slice(0, 4).map((e) => e.path);
   useThumbsOf(first);
+  const shown = [...card.opened, ...first, ...inside];
+  const waiting = useAnyPending(shown) || (peek && !data);
   const opened = card.opened.length ? `, ${card.opened.length} opened before` : "";
   return (
     <li>
       <button type="button" className={s.card} title={card.path} onClick={() => (card.opened[0] ? openStack(card.opened[0]) : onBrowse(card.path))}>
-        <Mosaic paths={[...card.opened, ...first, ...inside]} />
+        <Mosaic paths={shown} waiting={waiting} />
         <span className={s.cardText}>
           <span className={s.cardName}>{card.name}</span>
           <span className={s.cardDetail}>{[card.context, data ? `${contentsText(data.entries)}${opened}` : null].filter(Boolean).join(" · ") || " "}</span>
@@ -80,17 +97,22 @@ function FolderCard({ card, onBrowse }: { card: RecentCard; onBrowse: (path: str
   );
 }
 
-/** A first launch: the folders FluoroStats may read, each with what it holds; a click browses it. */
+/** Every folder FluoroStats may read, always listed, as Finder lists its locations: each with what
+    it holds (the desktop app reads none before it is opened: a home folder may hold network
+    volumes); a click browses it. */
 function RootCards({ onBrowse }: { onBrowse: (path: string) => void }) {
   const { data } = useRoots();
   const roots = data?.roots ?? [];
   if (roots.length === 0) return null;
   return (
-    <ul className={s.cards} aria-label="Folders FluoroStats may read">
-      {roots.map((path) => (
-        <FolderCard key={path} card={{ path, name: basename(path) || path, context: null, opened: [] }} onBrowse={onBrowse} />
-      ))}
-    </ul>
+    <>
+      <h2 className={s.subtitle}>Locations</h2>
+      <ul className={s.cards} aria-label="Folders FluoroStats may read">
+        {roots.map((path) => (
+          <FolderCard key={path} card={{ path, name: basename(path) || path, context: null, opened: [] }} onBrowse={onBrowse} peek={!host.desktop} />
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -105,9 +127,16 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
   useThumbsOf(stacks);
   return (
     <div className={s.screen}>
-      <BrandLockup className={s.brand} />
-      {/* one name for the start screen, whatever it lists: the datasets to open */}
-      <h1 className={s.title}>Datasets</h1>
+      {/* one name for the start screen, whatever it lists: the datasets to open; the way in on the same line
+          (the top bar's mark already names the app: no second logo) */}
+      <div className={s.head}>
+        <h1 className={s.title}>Datasets</h1>
+        <Tooltip content={SHORTCUTS.openFolder.label} shortcut="openFolder" className={s.openTip}>
+          <Button icon={<FolderOpen {...ICON_LG} aria-hidden="true" />} onClick={() => onBrowse(null)}>
+            Open a folder…
+          </Button>
+        </Tooltip>
+      </div>
       {/* the first launch: what FluoroStats does with a folder, in the order the workspaces go */}
       {recent.length === 0 && cards.length === 0 && (
         <p className={s.firstRun}>
@@ -115,21 +144,18 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
           answers in Results.
         </p>
       )}
-      <Tooltip content={SHORTCUTS.openFolder.label} shortcut="openFolder" className={s.openTip}>
-        <Button icon={<FolderOpen {...ICON_LG} aria-hidden="true" />} onClick={() => onBrowse(null)}>
-          Open a folder…
-        </Button>
-      </Tooltip>
       {host.desktop && <p className={s.dropHint}>Or drop a dataset folder or a stack anywhere on this window.</p>}
-      {/* the desktop app reads no folder before one is chosen (a home folder may hold network volumes) */}
-      {cards.length === 0 && stacks.length === 0 && !host.desktop && <RootCards onBrowse={onBrowse} />}
       {cards.length > 0 && (
-        <ul className={s.cards} aria-label="Folders">
-          {cards.map((c) => (
-            <FolderCard key={c.path} card={c} onBrowse={onBrowse} />
-          ))}
-        </ul>
+        <>
+          <h2 className={s.subtitle}>Recent</h2>
+          <ul className={s.cards} aria-label="Recent">
+            {cards.map((c) => (
+              <FolderCard key={c.path} card={c} onBrowse={onBrowse} />
+            ))}
+          </ul>
+        </>
       )}
+      <RootCards onBrowse={onBrowse} />
       <RecentRuns jobs={jobs ?? []} />
       {stacks.length > 0 && (
         <>

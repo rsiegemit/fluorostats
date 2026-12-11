@@ -4,7 +4,7 @@
 
 import type { AnalysisId, Scalar } from "@/api/types";
 import { RUN_RECORD } from "@/lib/analyses";
-import { metricInfo, labelWithUnit } from "@/lib/metrics";
+import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
 import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
@@ -157,7 +157,8 @@ export const knownColumn = (name: string, tool: AnalysisId | null = null) => Obj
 /** A column's name in words, with its unit: "Typical diameter (µm)", "Condition"; a share's "(%)" only
     where its cells are shown in % (`percent`, the tables), not where a measure is chosen. */
 export function columnLabel(name: string, tool: AnalysisId | null, percent = true): string {
-  if (Object.hasOwn(COLUMN_WORDS, name)) return COLUMN_WORDS[name]!;
+  // "Depth (µm)" of a run of files with no pixel size reads "Depth (px)"; the table itself keeps its column
+  if (Object.hasOwn(COLUMN_WORDS, name)) return shownUnits(COLUMN_WORDS[name]!);
   const info = metricInfo(name, tool);
   if (info.format === "percent") return percent ? `${info.label} (%)` : info.label;
   return info.format === "number" ? labelWithUnit(info.label, info.unit) : info.label;

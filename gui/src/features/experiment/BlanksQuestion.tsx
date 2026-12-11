@@ -55,7 +55,7 @@ export function BlanksQuestion({ question, meaning, onAnswer }: Props) {
           <li key={c.condition}>{conditionLine(c)}</li>
         ))}
       </ul>
-      <NoticeActions>{suggested ? [blanks, samples] : [samples, blanks]}</NoticeActions>
+      <NoticeActions alert>{suggested ? [blanks, samples] : [samples, blanks]}</NoticeActions>
     </Notice>
   );
 }

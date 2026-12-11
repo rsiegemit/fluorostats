@@ -1,3 +1,5 @@
+import { setPixelUnits } from "@/lib/metrics";
+import { measuredInPixels } from "@/lib/dataNotes";
 import clsx from "clsx";
 import { useEffect, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -82,6 +84,8 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   const finished = !job || job.status === "succeeded" || partialRun(job) !== null;
   const run = useRun(finished ? path : null);
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
+  // units go back to µm when the run's view goes (another run sets its own)
+  useEffect(() => () => setPixelUnits(false), []);
 
   // The top bar names the experiment: the folder every stack of this run came from, or, for a
   // side run (a trend, a figure) of a run's table, every stack of that run.
@@ -109,6 +113,8 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   if (run.isPending) return layout(<Loading />);
   if (run.isError) return layout(<RunError error={run.error} />);
   if (!run.data) return layout(null);
+  // a run of files with no pixel size: every unit below says pixels, not the 1 µm placeholder (set before they draw)
+  setPixelUnits(measuredInPixels(run.data.config));
   return <Finished run={run.data} path={path} runs={runs} header={header} tool={isAnalysisId(tool) ? tool : null} command={isCommandId(tool) ? tool : null} />;
 }
 

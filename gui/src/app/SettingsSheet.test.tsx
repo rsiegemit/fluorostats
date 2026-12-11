@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { singleKeysOn } from "@/lib/shortcuts";
 import { useMenuFlag, useMenuState } from "@/lib/host/menuState";
-import { openSettings, SettingsHost, useSettingsSheet } from "./SettingsSheet";
+import { middlePath, openSettings, SettingsHost, useSettingsSheet } from "./SettingsSheet";
 
 const { api } = vi.hoisted(() => ({ api: { roots: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
@@ -51,6 +51,18 @@ describe("the settings sheet", () => {
     expect(singleKeysOn()).toBe(false);
     fireEvent.click(toggle);
     expect(singleKeysOn()).toBe(true);
+  });
+});
+
+describe("middlePath", () => {
+  it("cuts a long path in its middle, never inside its last folder's name", () => {
+    expect(middlePath("/home/me/.fluorostats/gui")).toBe("/home/me/.fluorostats/gui");
+    const cut = middlePath("/private/tmp/claude-501/-Users-someone-Downloads-Projects/3918f4f3-e5a7-4a32/scratchpad/work");
+    expect(cut.length).toBeLessThanOrEqual(46);
+    expect(cut.startsWith("/private/tmp/")).toBe(true);
+    expect(cut.endsWith("…/work")).toBe(true);
+    expect(middlePath("C:\\Users\\me\\AppData\\Local\\FluoroStats\\runs\\of\\the\\lab\\results", 24)).toBe("C:\\Users\\me\\…\\results");
+    expect(middlePath(`/${"x".repeat(60)}`, 10)).toBe(`…/${"x".repeat(60)}`);
   });
 });
 

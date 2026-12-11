@@ -150,6 +150,14 @@ describe("the figure palette", () => {
     );
   });
 
+  it("holds no violet or indigo, on screen or in print: the web's default accent reads as generated (T1)", () => {
+    for (const hex of [...screen, ...paper]) {
+      const [, a, b] = simulated(hex, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+      const h = ((Math.atan2(b!, a!) * 180) / Math.PI + 360) % 360;
+      expect(Math.hypot(a!, b!) < 15 || h < 290 || h > 330, `${hex} at CIELAB hue ${h.toFixed(0)}°`).toBe(true);
+    }
+  });
+
   it("draws every slot, the yellow included, at 3:1 or more on white paper, so no dot fades into the page", () => {
     const contrast = (hex: string) => 1.05 / (luminance(hex) + 0.05);
     SLOTS.forEach((slot, i) => expect(contrast(paper[i]!), `figure slot ${slot} (${paper[i]}) on white`).toBeGreaterThanOrEqual(3));

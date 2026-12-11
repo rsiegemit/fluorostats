@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
-import { breadcrumbs, filterEntries, isWorkFile, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, filterEntries, isWorkFile, recallFolder, rememberFolder, rootOf, showsTables, sortEntries } from "./libraryModel";
 
 /** The folder the library shows: where it starts, how it moves, and its filtered listing. */
 export function useLibraryFolder(startFolder: string | null | undefined) {
@@ -48,7 +48,7 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
 
   const [allFiles, setAllFiles] = useState(false);
   const listed = files.data?.entries ?? [];
-  const inRun = !!files.data?.in_run;
+  const inRun = showsTables(listed, !!files.data?.in_run);
   const otherFiles = listed.filter((e) => !isWorkFile(e, inRun)).length;
   const entries = useMemo(
     () => filterEntries(sortEntries((files.data?.entries ?? []).filter((e) => allFiles || isWorkFile(e, inRun))), filter),

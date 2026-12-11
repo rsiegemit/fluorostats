@@ -45,12 +45,12 @@ describe("a sweep's values and settings", () => {
     expect(listValues([2])).toBe("2");
     expect(listValues([])).toBe("");
   });
-  it("offers the number settings of a manifest analysis only, never the job's workers", () => {
+  it("offers the number settings of an analysis of conditions, a folder analysis's too, never the job's workers", () => {
     const domains = catalog.find((a) => a.id === "domains") as unknown as Analysis;
     const names = sweepable({ ...domains, params: [...domains.params, { name: "workers", kind: "integer" } as Param, { name: "enrich", kind: "number" } as Param] }).map((p) => p.name);
     expect(names).toContain("enrich");
     expect(names).not.toContain("workers");
-    expect(sweepable({ ...domains, input: "folder", params: [{ name: "enrich", kind: "number" } as Param] })).toEqual([]);
+    expect(sweepable({ ...domains, input: "folder", params: [{ name: "threshold_scale", kind: "number" } as Param] }).map((p) => p.name)).toEqual(["threshold_scale"]);
     expect(sweepable(undefined)).toEqual([]);
   });
   it("finds a setting's value in the run's manifest, else its default", () => {

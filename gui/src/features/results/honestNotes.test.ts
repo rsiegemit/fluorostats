@@ -22,6 +22,9 @@ describe("Live/Dead stacks whose stains no channel name shows", () => {
       { summary: "1 stack with no live or dead stain named counted in the statistics", detail: `Day 5 Day 5 (1): ${note}` },
       { summary: "1 stack with no live or dead stain named left out of the statistics", detail: `Day 1 Day 1 (4): ${note}` },
     ]);
+    // only the dead stain unnamed: the warning names that role, not both
+    const dead = "no channel name shows a dead dye (channels: Calcein-AM, Ch2); taken by position, so it may be the wrong stain";
+    expect(channelFlagWarnings({ channel_flags: [{ group: "A", stack: "a1", role: "primary", note: dead }] })[0]!.summary).toBe("1 stack with no dead stain named counted in the statistics");
     expect(channelFlagWarnings({})).toEqual([]);
     expect(channelFlagWarnings(null)).toEqual([]);
   });

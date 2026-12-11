@@ -24,7 +24,7 @@ test("files that cannot be read are named before the run, never counted, and lef
   const problem = mixed.getByText(/^3 files cannot be read: /);
   await expect(problem).toContainText("not a tiff.tif (not a TIFF file, it has no TIFF header)");
   await expect(problem).toContainText("zero bytes.tif (the file is empty, 0 bytes)");
-  await expect(problem).toContainText("truncated.tif (the file is truncated or damaged");
+  await expect(problem).toContainText("truncated.tif (the file is cut short or damaged");
   await expect(page.getByText("4 stacks, and 3 files that cannot be read, from corrupt, in two conditions.")).toBeVisible();
 
   const run = side(page).getByRole("button", { name: "Run the experiment" });

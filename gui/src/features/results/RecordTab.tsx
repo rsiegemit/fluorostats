@@ -1,3 +1,4 @@
+import { dataNoteWarnings } from "@/lib/dataNotes";
 import { Fragment, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -9,12 +10,12 @@ import { SAVE_VERB } from "@/lib/download";
 import { keys, useAnalyses, useJobs, useTable } from "@/api/hooks";
 import type { Analysis, Job, Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState, type Tone } from "@/components";
-import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
+import { isIncomplete, jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { testedOf, type Tested } from "@/lib/methods";
-import { readRecord, withoutLeftOut, type RecordView } from "@/lib/record";
+import { readRecord, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
@@ -30,11 +31,11 @@ function useRecordedTest(run: Run): Tested | null {
 }
 
 /** The files the run found and could not measure (its failures.csv), by name. */
-function useSkipped(run: Run): string[] {
+function useSkipped(run: Run): SkippedFile[] {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.failures ? fileNamed(run.files, spec.failures) : null;
   const table = useTable(file?.path ?? null).data;
-  return table ? parseFailures(table).map((f) => f.file) : [];
+  return table ? parseFailures(table).map((f) => ({ condition: f.condition, file: f.file })) : [];
 }
 
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
@@ -46,6 +47,8 @@ export function RecordTab({ run }: { run: Run }) {
   const record = readRecord(config, catalog);
   const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run));
   const notes = job ? stackNotes(job) : [];
+  // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
+  const dataNotes = dataNoteWarnings(config);
   const { copy, copied, failed } = useCopy();
 
   const warning = (run as Run & { warning?: unknown }).warning;
@@ -72,6 +75,15 @@ export function RecordTab({ run }: { run: Run }) {
           {notes.map((n) => (
             <p key={n} className={s.note}>
               {n}
+            </p>
+          ))}
+        </section>
+      )}
+      {dataNotes.length > 0 && (
+        <section aria-label="Notes on the data">
+          {dataNotes.map((n) => (
+            <p key={n.summary} className={s.note}>
+              {`${n.summary}. ${n.detail}`}
             </p>
           ))}
         </section>
@@ -167,10 +179,12 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
 
 /** "Repeat at other values…": the run again at other values of one number setting, then its Sweep tab. */
 function RepeatButton({ job, run, analysis }: { job: Job; run: Run; analysis: Analysis | undefined }) {
-  const [open, setOpen] = useState(false);
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // the palette's "Repeat the latest run at other values…" opens it at once
+  const [open, setOpen] = useState(() => params.get("sweep") === "1");
   const queryClient = useQueryClient();
-  if (job.status !== "succeeded" || sweepable(analysis).length === 0) return null;
+  // a run that skipped a stack it could not measure wrote its tables for the rest: it can be repeated too
+  if ((job.status !== "succeeded" && !isIncomplete(job)) || sweepable(analysis).length === 0) return null;
   const start = async (setting: string, values: number[]) => {
     await api.startSweep(job.id, setting, values);
     await queryClient.invalidateQueries({ queryKey: keys.jobs });
@@ -188,7 +202,7 @@ function RepeatButton({ job, run, analysis }: { job: Job; run: Run; analysis: An
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
         {SWEEP_TITLE}
       </Button>
-      {open && <SweepDialog analysis={analysis} resolved={run.config?.resolved} of="this run" onClose={() => setOpen(false)} onStart={start} />}
+      {open && <SweepDialog analysis={analysis} resolved={run.config?.resolved ?? run.config} of="this run" onClose={() => setOpen(false)} onStart={start} />}
     </>
   );
 }

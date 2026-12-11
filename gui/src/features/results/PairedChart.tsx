@@ -1,6 +1,6 @@
 import { scaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
-import { useWidth } from "./hooks";
+import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { formatValue } from "./StripPlot";
 import { formatTick, tickDecimals, withUnit, type MetricSpec } from "./summaryModel";
@@ -31,7 +31,7 @@ function lines(rows: readonly PairRow[]): Line[] {
 /** Two readouts of each stack on one axis, joined by a line, grouped by condition. */
 export function PairedChart({ rows, a, b, title }: { rows: PairRow[]; a: MetricSpec; b: MetricSpec; title: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const w = Math.max(width, 320);
+  const w = chartWidth(width, 320);
   const values = rows.flatMap((r) => [r.a, r.b]).filter((v): v is number => v !== null);
   const ls = lines(rows);
   const h = M.top + ls.length * ROW + M.bottom;
@@ -114,26 +114,29 @@ function PairLine({ line: l, y, xs }: { line: Line; y: number; xs: (v: number) =
 /** Every stack's two values as a table, for screen readers. */
 function PairTable({ rows, a, b, title }: { rows: PairRow[]; a: MetricSpec; b: MetricSpec; title: string }) {
   return (
-    <table className="visually-hidden">
-      <caption>{title}</caption>
-      <thead>
-        <tr>
-          <th>Condition</th>
-          <th>Sample</th>
-          <th>{a.label}</th>
-          <th>{b.label}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={`${r.group}-${r.stack}-${i}`}>
-            <td>{r.group}</td>
-            <td>{r.stack}</td>
-            <td>{formatValue(r.a, a.format, a.unit)}</td>
-            <td>{formatValue(r.b, b.format, b.unit)}</td>
+    <div className="visually-hidden">
+      {/* in a clipped box: a table keeps its own width, so hidden alone it would widen its page (WebKit) */}
+      <table>
+        <caption>{title}</caption>
+        <thead>
+          <tr>
+            <th>Condition</th>
+            <th>Sample</th>
+            <th>{a.label}</th>
+            <th>{b.label}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={`${r.group}-${r.stack}-${i}`}>
+              <td>{r.group}</td>
+              <td>{r.stack}</td>
+              <td>{formatValue(r.a, a.format, a.unit)}</td>
+              <td>{formatValue(r.b, b.format, b.unit)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

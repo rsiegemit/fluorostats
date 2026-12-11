@@ -1,7 +1,7 @@
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { fmtMeasure, fmtNumber } from "@/lib/format";
-import { useWidth } from "./hooks";
+import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { binCounts, binEdges, histogramCount, type SizeGroup } from "./domainsModel";
 import s from "./charts.module.css";
@@ -89,7 +89,7 @@ interface SizeHistogramProps {
 /** One value per structure or object, per condition, as small-multiple histograms on one axis; a large size marked when given. */
 export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, start = 0 }: SizeHistogramProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const w = Math.max(width, 320);
+  const w = chartWidth(width, 320);
   const edges = binEdges(groups, threshold, 16, start);
   if (edges.length < 2) return <p className={s.noData}>{words.empty}</p>;
   const h = M.top + groups.length * ROW_H + M.bottom;
@@ -137,29 +137,32 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
 function SizeTable({ groups, threshold, unit, words }: { groups: SizeGroup[]; threshold: number | null; unit: string; words: HistogramWords }) {
   const things = words.things.charAt(0).toUpperCase() + words.things.slice(1);
   return (
-    <table className="visually-hidden">
-      <caption>{words.title} per condition</caption>
-      <thead>
-        <tr>
-          <th>Condition</th>
-          <th>{things}</th>
-          <th>
-            Median {words.measure.toLowerCase()}
-            {unit ? ` (${unit})` : ""}
-          </th>
-          {threshold !== null && <th>Large (≥ {fmtNumber(threshold)} {unit})</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {groups.map((g) => (
-          <tr key={g.name}>
-            <td>{g.name}</td>
-            <td>{g.values.length}</td>
-            <td>{fmtMeasure(median(g.values))}</td>
-            {threshold !== null && <td>{large(g, threshold)}</td>}
+    <div className="visually-hidden">
+      {/* in a clipped box: a table keeps its own width, so hidden alone it would widen its page (WebKit) */}
+      <table>
+        <caption>{words.title} per condition</caption>
+        <thead>
+          <tr>
+            <th>Condition</th>
+            <th>{things}</th>
+            <th>
+              Median {words.measure.toLowerCase()}
+              {unit ? ` (${unit})` : ""}
+            </th>
+            {threshold !== null && <th>Large (≥ {fmtNumber(threshold)} {unit})</th>}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {groups.map((g) => (
+            <tr key={g.name}>
+              <td>{g.name}</td>
+              <td>{g.values.length}</td>
+              <td>{fmtMeasure(median(g.values))}</td>
+              {threshold !== null && <td>{large(g, threshold)}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
