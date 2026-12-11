@@ -13,6 +13,7 @@ processes x threads does not exceed them.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import math
 import multiprocessing
 import os
@@ -23,6 +24,8 @@ from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
+
+from . import notes
 
 AUTO = "auto"
 # Peak resident memory of a process analysing one stack, as a multiple of the stack's
@@ -210,8 +213,8 @@ def _unwrap(f: Future, registry: dict) -> Any:
 def run_recording_warnings(fn: Callable[..., Any], a: tuple) -> tuple[bool, Any, list]:
     """``(True, fn(*a), warnings)``, or ``(False, the exception, warnings)``: what a
     worker process sends back, so its warnings and its error reach the parent."""
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
+    with warnings.catch_warnings(record=True) as caught, notes.collecting(caught):
+        warnings.simplefilter("always")  # another library's warnings, in the same list
         try:
             value = fn(*a)
         # exception ERR-2: the error is not swallowed; the parent raises it (_unwrap)
@@ -243,8 +246,10 @@ def map_slices(fn: Callable[..., Any], args: Sequence[tuple]) -> list:
     threads = min(len(args), _thread_budget or os.cpu_count() or 1)
     if threads <= 1:
         return [fn(*a) for a in args]
+    # each slice runs in a copy of this call's context, taken here: its notes are this call's
     with ThreadPoolExecutor(threads) as pool:
-        return list(pool.map(lambda a: fn(*a), args))
+        futures = [pool.submit(contextvars.copy_context().run, fn, *a) for a in args]
+        return [f.result() for f in futures]
 
 
 __all__ = [

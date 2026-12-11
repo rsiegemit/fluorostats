@@ -284,8 +284,6 @@ def _read_run(folder: Path, value: float, order: list[str], measures: list[str])
             )
         t = spearman_trend([v.to_numpy() for v in by])
         trends.append(Trend(value=value, measure=m, rho=_num(t["rho"]), p=_num(t["p"]), n=t["n"]))
-    qs = stats.bh_fdr([math.nan if t.p is None else t.p for t in trends])
-    trends = [t.model_copy(update={"q": _num(q)}) for t, q in zip(trends, qs)]
     tests_file = folder / outputs["comparisons"]
     # a folder run of one condition draws no tests: no table, no contrast
     tests = (
@@ -307,6 +305,12 @@ def _read_run(folder: Path, value: float, order: list[str], measures: list[str])
                     q=_num(_first(r, "q", "q_value")),
                 )  # fmt: skip
             )
+    # a measure the board says is not tested (no comparison of it has a p: too few samples)
+    # has no trend claimed either
+    tested = {c.measure for c in contrasts if c.p is not None}
+    trends = [t if t.measure in tested else t.model_copy(update={"p": None}) for t in trends]
+    qs = stats.bh_fdr([math.nan if t.p is None else t.p for t in trends])
+    trends = [t.model_copy(update={"q": _num(q)}) for t, q in zip(trends, qs)]
     return {"means": means, "contrasts": contrasts, "trends": trends}
 
 

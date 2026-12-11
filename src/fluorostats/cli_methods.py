@@ -10,7 +10,6 @@ Each writes tidy CSV tables, prints one ``  [tag] ...`` line per result row
 
 from __future__ import annotations
 
-import warnings
 from pathlib import Path
 
 import click
@@ -22,6 +21,7 @@ from skimage.measure import label as connected_objects
 from . import cli_options, pubfig, report, table_agreement, table_join, table_stats
 from . import ground_truth, validate, validate_batch
 from . import io as iq_io
+from . import notes
 from .cli_figures import figure_paths, finish_run, use_style, write_figure
 from .cli_stats import output_option, table_argument, where_option
 from .table_io import read_table
@@ -206,9 +206,8 @@ def load_labels(path: Path) -> np.ndarray:
     value besides 0) has its connected objects labelled, and says so. ValueError
     for an unreadable file, several channels or non-integer values."""
     try:
-        with warnings.catch_warnings():
-            # objects are matched by voxel overlap: a missing calibration changes nothing
-            warnings.filterwarnings("ignore", "no .* calibration found", RuntimeWarning)
+        # objects are matched by voxel overlap: a missing calibration changes nothing
+        with notes.quiet(r"(.*: )?no .* calibration found"):
             arr, _ = iq_io.load_auto(path)
     except iq_io.READ_ERRORS as e:
         raise ValueError(f"cannot read {path}: {e}") from e

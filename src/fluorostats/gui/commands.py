@@ -333,7 +333,13 @@ def _col(label: str, help_: str) -> Text:
 FIGURE_TEXT = {
     "group": _col("Groups come from", "The column naming each sample's group."),
     "metric": Text("Measures to plot", "One figure (or panel column) per measure.", kind="metrics"),
-    "order": Text("Groups, in order", "Separated by commas; empty draws all, sorted.", kind="text"),
+    "order": Text(
+        "Groups, in order",
+        "The order the groups are drawn in, first to last: a series by its doses or times, a group "
+        "named without one (the base material) first. Move a group with its arrows; untick it to "
+        "leave it out.",
+        kind="order",
+    ),
     "colors": Text(
         "Group colours",
         "GROUP=#RRGGBB, separated by commas; from a run, each group keeps its colour there.",

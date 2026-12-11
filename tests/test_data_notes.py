@@ -54,6 +54,35 @@ def test_a_note_names_its_file_and_is_recorded_once():
     assert notes.recorded() == []  # forgotten once the recording ends
 
 
+def test_a_call_collects_its_own_notes_its_slice_threads_included_and_keeps_some_quiet():
+    from fluorostats import parallel
+
+    def slice_note(i):
+        notes.note(f"slice {i} saturated", "saturated")
+        return i
+
+    parallel.set_thread_budget(4)
+    try:
+        with notes.collecting() as caught, notes.about(Path("/d/Gel/s1.tif")):
+            assert parallel.map_slices(slice_note, [(i,) for i in range(4)]) == [0, 1, 2, 3]
+            notes.warn("not about the data", RuntimeWarning)
+            with notes.quiet("(.*: )?no .* calibration"):
+                notes.note("s1.tif: no z calibration found", "uncalibrated")
+                notes.note("kept", "nan")
+            with notes.quiet():
+                notes.warn("dropped")
+    finally:
+        parallel.set_thread_budget(None)
+    texts = sorted(str(w.message) for w in caught)
+    assert texts == sorted(
+        [f"Gel/s1.tif: slice {i} saturated" for i in range(4)]
+        + ["not about the data", "Gel/s1.tif: kept"]
+    )
+    assert all(w.filename.endswith(".py") and w.lineno > 0 for w in caught)
+    with pytest.warns(DataNote, match="^outside"):  # no collector: shown as before
+        notes.note("outside", "nan")
+
+
 def test_a_note_survives_a_worker_process_and_an_error():
     back = pickle.loads(pickle.dumps(DataNote("x", "nan")))
     assert str(back) == "x" and back.code == "nan" and isinstance(back, RuntimeWarning)
