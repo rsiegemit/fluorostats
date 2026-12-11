@@ -559,7 +559,7 @@ def test_a_value_repeated_again_is_read_once_from_its_newest_run(tmp_path):
     assert [(r.value, r.status) for r in body.runs] == [(0.8, "succeeded"), (1.0, "succeeded")]
 
 
-def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path):
+def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, monkeypatch):
     """A run that counted a time-lapse's time points as samples: its tests and trends are
     pseudo-replicated, so the sweep reads none of them, and says why with the files."""
     import pandas as pd
@@ -580,6 +580,11 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path):
     clean = write_run(tmp_path / "clean", ROWS, {"threshold_scale": 1.0})
     read = sweeps._read_run(clean, 1.0, ["A", "B"], ["n_components"])
     assert read["contrasts"][0].q == 0.01 and read["trends"][0].method == "exact"
+    # a preview's permutation p that no arrangement reached is labelled an upper bound
+    bound = {"rho": 1.0, "p": 2e-5, "n": 4, "p_method": "permutation", "p_bound": True}
+    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples: bound)
+    read = sweeps._read_run(clean, 1.0, ["A", "B"], ["n_components"])
+    assert read["trends"][0].method == "permutation, upper bound"
     # a table that names no file (a manifest analysis's) has no files to count
     assert sweeps.files_per_condition(pd.DataFrame({"group": ["A"]}), "group") == {}
 
