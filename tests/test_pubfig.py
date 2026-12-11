@@ -261,6 +261,11 @@ def test_composite2ch_colours_gamma_and_background_are_parameters():
     n = pubfig.imnorm(live, 0, 100) ** 0.5
     np.testing.assert_allclose(rgb[..., 1], np.clip(n + (1 - n) * 0.2, 0, 1))
     np.testing.assert_allclose(rgb[..., 0], (1 - n) * 0.2)
+    # a display range given per channel replaces the percentiles
+    fixed = pubfig.composite2ch(live, dead, levels=((0.25, 0.75), (0.0, 0.5)))
+    np.testing.assert_allclose(fixed[..., 1], np.clip((live - 0.25) / 0.5, 0, 1), atol=1e-6)
+    r = np.clip(dead / 0.5, 0, 1)
+    np.testing.assert_allclose(fixed[..., 2], r, atol=1e-6)
 
 
 def test_caption_is_written_as_utf8(tmp_path):

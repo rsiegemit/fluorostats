@@ -185,12 +185,15 @@ def test_live_dead_mip_is_the_pubfig_composite_of_the_projections():
     live, dead = rng.random((2, 4, 12, 12))
     fig, ax = plt.subplots()
     live_dead_mip(live, dead, ax=ax, gamma=0.75)
+    from fluorostats.projections import display_range
+
     expected = pubfig.composite2ch(
         live.max(0),
         dead.max(0),
         live_rgb=np.array([40, 220, 60]) / 255,
         dead_rgb=np.array([255, 0, 255]) / 255,
         gamma=0.75,
+        levels=(display_range(live.max(0)), display_range(dead.max(0))),
     )
     np.testing.assert_array_equal(ax.images[0].get_array(), expected)
     plt.close(fig)
@@ -216,3 +219,48 @@ def test_live_dead_mip_draws_the_dead_in_magenta():
     np.testing.assert_allclose(rgb[..., 0], rgb[..., 2], atol=1e-6)
     assert rgb[..., 1].max() == 0 and rgb[..., 0].max() == pytest.approx(1.0)
     plt.close(fig)
+
+
+def _cells(n, shape=(8, 256, 256), bright=3000.0, seed=0):
+    """A noisy stack (background 200 ± 30) with ``n`` bright round cells, and their mask."""
+    rng = np.random.default_rng(seed)
+    v = rng.normal(200, 30, shape).clip(0)
+    yy, xx = np.indices(shape[1:])
+    near = np.zeros(shape[1:], bool)
+    for _ in range(n):
+        y, x, z = (int(rng.integers(0, s)) for s in (shape[1], shape[2], shape[0]))
+        v[z] += bright * np.exp(-((yy - y) ** 2 + (xx - x) ** 2) / (2 * 6.0**2))
+        near |= (yy - y) ** 2 + (xx - x) ** 2 < 16**2
+    return v, near
+
+
+@pytest.mark.parametrize("n_live,n_dead", [(6, 2), (200, 40)])
+def test_live_dead_mip_keeps_the_background_dark_on_a_sparse_or_a_dense_stack(n_live, n_dead):
+    # aes A2: a percentile range per image stretched a sparse stack's noise to full
+    # brightness, so the projection read as a purple haze instead of cells on black
+    live, live_near = _cells(n_live, seed=1)
+    dead, dead_near = _cells(n_dead, bright=1500.0, seed=2)
+    fig, ax = plt.subplots()
+    live_dead_mip(live, dead, ax=ax)
+    rgb = np.asarray(ax.images[0].get_array())
+    background = ~(live_near | dead_near)
+    assert background.sum() > 1000
+    assert rgb[background].mean() < 0.06, rgb[background].mean(axis=0)
+    # the cells still reach the top of the range: green for live, magenta for dead
+    assert rgb[..., 1].max() == pytest.approx(220 / 255, abs=0.02)
+    assert rgb[..., 2].max() == pytest.approx(1.0, abs=0.02)
+    plt.close(fig)
+
+
+def test_display_range_anchors_the_floor_on_the_background_and_the_top_on_the_signal():
+    from fluorostats.projections import display_range
+
+    live, _ = _cells(6)
+    mip = live.max(0)
+    lo, hi = display_range(mip)
+    # above the background's noise, below the cells' peaks
+    assert lo > np.percentile(mip, 75) and hi > 2000
+    # an image with no signal, or one value, keeps a usable range
+    assert display_range(np.zeros((8, 8))) == (0.0, 0.0)
+    flat_lo, flat_hi = display_range(np.full((8, 8), 7.0))
+    assert flat_lo == flat_hi == 7.0
