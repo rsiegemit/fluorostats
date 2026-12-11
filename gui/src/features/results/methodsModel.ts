@@ -12,6 +12,7 @@ import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
 import { columnLabel } from "./columnNames";
+import { formatNumber } from "./tableModel";
 import { CI_WORDS } from "@/lib/copy";
 
 /** Values under this are written to three significant figures (`signed`), at most `MAX_DECIMALS` decimals. */
@@ -525,7 +526,9 @@ export function rankingRows(t: Table, tool: AnalysisId | null = null): DotRow[] 
   return t.rows.map((r) => {
     const [mae, sd, bias] = [num(t, r, "mae"), num(t, r, "residual_sd"), num(t, r, "mean_bias")];
     const finding = biasFinding(t, r);
-    const p = qText(num(t, r, "bias_p"), "p");
+    // p at the table's precision (`formatNumber`, as its column shows it), so the chart and the table agree
+    const pv = num(t, r, "bias_p");
+    const p = pv === null || pv === 0 ? qText(pv, "p") : `p = ${formatNumber(pv)}`;
     const [lo, hi] = [num(t, r, "bias_ci_low"), num(t, r, "bias_ci_high")];
     // three significant figures throughout, so an interval end near 0 is never shown as 0
     const ci = lo !== null && hi !== null ? ` (${CI_WORDS} CI ${rankNumber(lo)} to ${rankNumber(hi)})` : "";

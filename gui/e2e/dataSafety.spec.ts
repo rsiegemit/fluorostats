@@ -9,7 +9,8 @@ const JOB_TIMEOUT = 120_000;
 
 test("Test on an opened results folder writes to FluoroStats's runs, and a folder inside the data is asked about", async ({ page }) => {
   test.setTimeout(3 * JOB_TIMEOUT);
-  const params = { count_objects: true, object_homogeneity: true };
+  // the objects' main direction, an angle, is the switched-on measure a run leaves untested
+  const params = { count_objects: true, object_shape: true };
   const made = await runJob({ kind: "quant2d", label: `E2E opened ${Date.now()}`, input_dir: path.join(dataRoot(), "cells2d"), params }, JOB_TIMEOUT);
   expect(made.status).toBe("succeeded");
   // the run as the user keeps it among their data: a results folder FluoroStats did not write there
@@ -19,9 +20,9 @@ test("Test on an opened results folder writes to FluoroStats's runs, and a folde
   try {
     await login(page, `/results?path=${encodeURIComponent(opened)}`);
     const summary = page.getByRole("tabpanel", { name: "summary" });
-    const gini = summary.getByRole("region", { name: /^Unevenness of object spread \(Gini\)/ });
-    await expect(gini).toBeVisible({ timeout: JOB_TIMEOUT });
-    await gini.getByRole("button", { name: /^Test/ }).first().click();
+    const direction = summary.getByRole("region", { name: /^Main object direction/ });
+    await expect(direction).toBeVisible({ timeout: JOB_TIMEOUT });
+    await direction.getByRole("button", { name: /^Test/ }).first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue("");
     const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
@@ -130,8 +131,10 @@ test("an opened results folder no job ran is repeated at other values among Fluo
     await login(page, `/results?path=${encodeURIComponent(moved)}`);
     await runRegion.getByRole("button", { name: "Repeat at other values…" }).last().click();
     const refused = page.getByRole("dialog", { name: "Repeat “moved run” at other values" });
-    await expect(refused).toContainText("This run cannot be repeated");
-    await expect(refused).toContainText("The folder it read, no such folder, is not there.");
+    // it says the folder moved and offers to choose where the stacks are now; nothing starts until the user has
+    await expect(refused).toContainText("The folder this run read has moved");
+    await expect(refused).toContainText(/The input folder .*no such folder is not there: choose where the stacks are now\./);
+    await expect(refused.getByRole("button", { name: "Choose the folder…" })).toBeVisible();
     await expect(refused.getByRole("button", { name: "Start" })).toBeDisabled();
   } finally {
     rmSync(path.dirname(results), { recursive: true, force: true });

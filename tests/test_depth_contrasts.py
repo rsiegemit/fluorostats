@@ -1,5 +1,8 @@
 """Tests for fluorostats.depth_contrasts (the depth driver's two-group statistics)."""
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -245,6 +248,27 @@ def test_a_full_depth_window_over_stacks_of_different_depths_is_not_tested(tmp_p
     o = pd.read_csv(tmp_path / "o.csv", keep_default_na=False)
     assert list(o.loc[o.metric == "auc_normalized_full", "reason"]) == ["depths differ"]
     assert set(o["correction"]) == {"Benjamini-Hochberg FDR across 2 measures"}
+
+
+def test_stacks_one_z_step_apart_are_one_depth():
+    # Regression: 475.2 and 480.0 µm stacks (one 4.8 µm step) differ by
+    # 1.0000000000000022 % by float rounding, so their full-depth window was refused.
+    # The interface decides on the same cases (findings.ts depthsAlike).
+    cases = json.loads((Path(__file__).parent / "same_depth_cases.json").read_text("utf-8"))
+    for case in cases["cases"]:
+        stacks = [(d, np.nan if s is None else s) for d, s in case["stacks"]]
+        assert depth_contrasts.depths_alike(stacks) is case["alike"], case["why"]
+
+
+def test_a_full_depth_pair_one_z_step_apart_is_tested():
+    rows = [{**r, "result": {**r["result"], "voxel_z_um": 4.8}} for r in ROWS]
+    for r in rows:
+        r["result"]["auc"] = {**r["result"]["auc"]}
+        deep = 480.0 if r["group"] == "b" else 475.2
+        r["result"]["auc"]["full"] = {**r["result"]["auc"]["full"], "covered_um": deep}
+    full = [c for c in depth_contrasts.contrasts(rows, WINDOWS) if c["window"] == "full"]
+    assert [c["reason"] for c in full] == [""]
+    assert full[0]["p"] == full[0]["p"]
 
 
 def test_the_retention_switched_on_is_tested_in_its_own_family(tmp_path):

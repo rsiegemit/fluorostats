@@ -335,8 +335,8 @@ describe("several methods against one reference, and ratios", () => {
 
   it("ranks the methods by their error, each with its spread, and says which show a significant bias, never 'unbiased'", () => {
     expect(rankingRows(RANK).map((r) => [r.label, r.value, r.low, r.high, r.mark, r.note])).toEqual([
-      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.00430 (95% CI −0.00350 to 0.0121): no bias detected, p = 0.27 (Bonferroni α 0.00830)"],
-      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.0758 (95% CI −0.0944 to −0.0572): significant bias, p = 1×10⁻⁹ (Bonferroni α 0.00830)"],
+      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.00430 (95% CI −0.00350 to 0.0121): no bias detected, p = 0.270 (Bonferroni α 0.00830)"],
+      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.0758 (95% CI −0.0944 to −0.0572): significant bias, p = 1.00×10⁻⁹ (Bonferroni α 0.00830)"],
     ]);
     expect(rankingVerdict(RANK)).toBe(
       "Closest to manual GT: REAVER (mean absolute error 0.0165). Significant bias (mean error tested against 0, one-sample t at a Bonferroni level across the 2 methods): Fluorostats. No bias detected by either (not proof of none): REAVER.",
@@ -349,7 +349,7 @@ describe("several methods against one reference, and ratios", () => {
     const [row] = rankingRows(counts);
     expect(row!.label).not.toMatch(/_/);
     // the test is not significant after Bonferroni, but the 95% CI excludes 0: never "no significant bias" beside it
-    expect(row!.note).toContain("bias detected by the 95% CI only, not significant after Bonferroni, p = 0.034");
+    expect(row!.note).toContain("bias detected by the 95% CI only, not significant after Bonferroni, p = 0.0340");
     // an interval end near 0 keeps three significant figures, never "to 0"
     const tiny = table(RANK.columns, [["m", "manual_GT", 6, 0.01, -0.005, 0.01, 0.03, 0.0125, "True", 0.9, 0.9, -0.011, -0.00003]]);
     expect(rankingRows(tiny)[0]!.note).toContain("95% CI −0.0110 to −0.0000300");

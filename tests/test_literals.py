@@ -172,6 +172,16 @@ def test_a_refused_file_is_refused_in_one_wording():
     assert f"outside the folders {APP_NAME} may read" in refusal(Path("/elsewhere/a.tif"), ())
 
 
+def test_the_apps_runs_folder_is_named_alike_by_the_refusal_and_the_interface():
+    # the server's question about writing into the data tells the user to keep the files in the
+    # folder the interface's button of that name ("Keep in “FluoroStats runs”") keeps them in
+    from fluorostats.gui.dataguard import RUN_REMEDY
+    from fluorostats.gui_defaults import APP_NAME
+
+    assert "export const RUNS_FOLDER = `${APP_NAME} runs`;" in _copy_ts()
+    assert f"‘{APP_NAME} runs’" in RUN_REMEDY[1]
+
+
 # Two people's names joined in a test's or a ratio's name are joined by an en dash in prose
 # ("Mann–Whitney"), as the interface writes them; the tables keep their ASCII hyphen in
 # the ``test`` column (a value scripts match), so only docstrings and comments are held.

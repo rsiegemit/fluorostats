@@ -822,7 +822,7 @@ def _viability_analysis() -> Analysis:
 
 def _optional(command: str) -> dict[str, list[str]]:
     """The opt-in measures of the quant ``command``'s settings, by setting (counting
-    objects: its counts, density and size, which pvalues.csv leaves untested)."""
+    objects: its counts, density and size, which pvalues.csv tests in their own family)."""
     names = {p.name for p in _cli.commands[command].params}
     counts = {"count_objects": OBJECT_METRICS[command.removeprefix("quant")]}
     return {k: list(v) for k, v in (counts | OPTIONAL_METRICS).items() if k in names}

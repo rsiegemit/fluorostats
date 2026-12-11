@@ -12,6 +12,8 @@ export interface Column {
   type: ColumnType;
   /** Integers only (counts): shown without decimals. */
   integer: boolean;
+  /** Its heading in words where the table gives the column a meaning of its own (`numeratorFirst`); else the dictionary's. */
+  label?: string;
 }
 
 /**
@@ -19,12 +21,13 @@ export interface Column {
  * each pair treated against control, the control (else the condition earlier in `order`) second,
  * so δ > 0 means the first-named condition tends higher. A row the file wrote the other way
  * round has its "_a"/"_b" columns swapped and its δ negated; every U is the smaller of the
- * pair's two, as the board gives it. Any other table is returned as it is, with no row swapped.
+ * pair's two, as the board gives it. Any other table is returned as it is, with no row swapped,
+ * a fold-change table too: its fold is b ÷ a, which a swap would not invert (`numeratorFirst`).
  */
 export function orientTable(table: Table, order: readonly string[], control: string | null): { table: Table; swapped: number } {
   const at = (name: string) => table.columns.indexOf(name);
   const [ga, gb] = at("group_a") >= 0 ? [at("group_a"), at("group_b")] : [at("condition_a"), at("condition_b")];
-  if (ga < 0 || gb < 0) return { table, swapped: 0 };
+  if (ga < 0 || gb < 0 || at(FOLD) >= 0) return { table, swapped: 0 };
   const before = controlSide(order, control);
   // every column with a partner: x_a beside x_b
   const partner = table.columns.map((c, i) => {
@@ -46,6 +49,23 @@ export function orientTable(table: Table, order: readonly string[], control: str
     });
   });
   return { table: { ...table, rows }, swapped };
+}
+
+/** A fold-change table's estimate: the median of group b ÷ that of group a. */
+const FOLD = "fold_change_median";
+/** A fold-change table's groups and their n in words, as its chart names them (b ÷ a). */
+const FOLD_WORDS: Record<string, string> = { group_b: "Numerator", n_b: "n (numerator)", group_a: "Denominator", n_a: "n (denominator)" };
+/** Each fold-change column's partner, whose place it takes. */
+const FOLD_PARTNER: Record<string, string> = { group_a: "group_b", group_b: "group_a", n_a: "n_b", n_b: "n_a" };
+
+/**
+ * A fold-change table's columns read as its fold reads (b ÷ a): the numerator's group and n before the
+ * denominator's, each named so, never "first" beside a fold that divides by it. Any other table's as they are.
+ */
+export function numeratorFirst(columns: readonly Column[]): Column[] {
+  if (!columns.some((c) => c.name === FOLD)) return [...columns];
+  const named = columns.map((c) => (Object.hasOwn(FOLD_WORDS, c.name) ? { ...c, label: FOLD_WORDS[c.name] } : c));
+  return named.map((c) => named.find((x) => x.name === FOLD_PARTNER[c.name]) ?? c);
 }
 
 const isBoolText = (v: Scalar) => typeof v === "string" && /^(true|false)$/i.test(v);

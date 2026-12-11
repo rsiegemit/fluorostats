@@ -117,6 +117,9 @@ BOUNDS = {
     **{k: POSITIVE for k in PARAM_FIELDS},
 }
 CONTRAST_METRICS = ("volume_fraction", "density_per_mm3", "median_enrichment")
+# The domains' size, on the board beside those: tested in a family of its own
+# (`depth_contrasts.metric_contrasts` ``secondary``), the main family's q unchanged.
+SECONDARY_METRICS = ("median_eq_diameter_um",)
 # Every table a run writes, by what it holds (the GUI reads them by role).
 OUTPUT_FILES = {
     "per_sample": "domains_per_stack.csv",
@@ -333,7 +336,9 @@ def run(
     )
     write_contrasts_csv(out / OUTPUT_FILES["comparisons"], contrasts(primary, groups))
     # with three or more groups, whether any differs at all (the board's omnibus line)
-    stats_omnibus.write_omnibus_csv(out / OUTPUT_FILES["omnibus"], primary, CONTRAST_METRICS)
+    stats_omnibus.write_omnibus_csv(
+        out / OUTPUT_FILES["omnibus"], primary, CONTRAST_METRICS, secondary=SECONDARY_METRICS
+    )
     report.write_run_config(
         out,
         {"manifest": Path(manifest_path), "workers": n_workers},
@@ -405,8 +410,9 @@ def _write_tagged(path: Path, items: list[tuple[dict, dict]]) -> None:
 
 def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
     """Mann-Whitney on `CONTRAST_METRICS` (NaN dropped) for every pair of groups, BH-FDR
-    across the metric × pair grid (`depth_contrasts.metric_contrasts`)."""
-    return metric_contrasts(rows, groups, CONTRAST_METRICS)
+    across the metric × pair grid (`depth_contrasts.metric_contrasts`); then the
+    `SECONDARY_METRICS` in their own family, each row naming its ``family``."""
+    return metric_contrasts(rows, groups, CONTRAST_METRICS, SECONDARY_METRICS)
 
 
 def _files_read(m: dict, out: Path) -> dict:
