@@ -12,7 +12,7 @@ export const SWEEP_TITLE = "Repeat at other values…";
 
 interface Props {
   analysis: Analysis | undefined;
-  /** The run's (or the experiment's) manifest, for each setting's present value. */
+  /** The run's settings (`runSettings`), for each setting's present value. */
   resolved: unknown;
   /** "this run" or "the experiment": what the present value is of. */
   of: string;
@@ -20,6 +20,8 @@ interface Props {
   runName: string;
   /** The folder a folder run read: it can be repeated on the folders beside it. Null for a run on chosen stacks. */
   folder: string | null;
+  /** Why a folder run cannot be repeated on other folders (its experiment chose its stacks), said under the setting. */
+  folderWhy?: string | null;
   /** The ground truth the run was last scored against (its repeats can be scored the same way); null when it was not scored. */
   truth: string | null;
   onClose: () => void;
@@ -68,7 +70,7 @@ function useStart(onStart: Props["onStart"], onClose: () => void) {
 }
 
 /** Choose one setting (a number, a choice such as the threshold method, or a folder run's folder) and its values: one linked run per value, same everything else. */
-export function SweepDialog({ analysis, resolved, of, runName, folder, truth, onClose, onStart }: Props) {
+export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, truth, onClose, onStart }: Props) {
   const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
   const [setting, setSetting] = useState(defaultSetting(params));
   const [text, setText] = useState("");
@@ -109,6 +111,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, truth, on
       ) : (
         <div className={s.form}>
           <SettingField params={params} setting={setting} onSetting={choose} />
+          {folderWhy && <p className={s.note}>Other folders are not offered: {folderWhy}.</p>}
           {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} invalid={!!parsed.error && text.trim() !== ""} />}
           {kind === "choice" && param && <Picks legend="Choices" options={(param.choices ?? []).filter((c) => c !== current)} name={(c) => choiceName(param, c)} ticked={ticked} onTicked={setTicked} />}
           {kind === "folder" && <FolderValues siblings={siblings} ticked={ticked} onTicked={setTicked} />}

@@ -370,12 +370,11 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   return { draft, notes, ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
 }
 
-/** `draft` with the files that may be blanks yet belong to no condition listed as left out, each ready to be put back
-    into the first condition: nothing measures them, or makes them a condition, without the user's say. */
+/** `draft` with the files that may be blanks yet belong to no condition listed as left out, from no condition (put in
+    the one the user chooses): nothing measures them, or makes them a condition, without the user's say. */
 function withAsideFiles(draft: Draft, paths: readonly string[]): Draft {
-  const first = draft.conditions[0];
-  if (!paths.length || !first) return draft;
-  return { ...draft, leftOut: [...paths], leftOutStacks: paths.map((p) => ({ stack: makeStack(p), from: first.id })) };
+  if (!paths.length || !draft.conditions.length) return draft;
+  return { ...draft, leftOut: [...paths], leftOutStacks: paths.map((p) => ({ stack: makeStack(p), from: null })) };
 }
 
 /** The question the fill leaves about files named like blanks that belong to no condition. */
@@ -405,7 +404,7 @@ function labelNotes(marked: { n: number; unplaced: string[] }): string[] {
   const one = marked.unplaced.length === 1;
   return [
     ...(marked.n ? [labelsNote(marked.n)] : []),
-    ...(marked.unplaced.length ? [`${listed(marked.unplaced.map(nameOf))}: label ${one ? "image" : "images"} of a file that is not a stack here, so left out.`] : []),
+    ...(marked.unplaced.length ? [`${listed(marked.unplaced.map(nameOf))}: label ${one ? "image" : "images"} of a file that is not a stack here: nothing to score against ${one ? "it" : "them"}, so ${one ? "it is" : "they are"} left out without asking.`] : []),
   ];
 }
 
@@ -459,7 +458,7 @@ export const isControlName = (name: string) => CONTROL_WORDS.test(name) || CONTR
 
 /** The one condition named as the control; else, in a dose or time series, the one at zero ("0 nM", "t=0"); else none. */
 function controlOf(conditions: readonly Condition[]): Condition | null {
-  const named = conditions.filter((c) => isControlName(c.name));
+  const named = conditions.filter((c) => isControlName(c.name.split(" › ").at(-1)!)); // the leaf of "batch A › Control"
   if (named.length) return named.length === 1 ? named[0]! : null;
   const numbers = seriesNumbers(conditions.map((c) => c.name));
   const zero = numbers.flatMap((n, i) => (n === 0 ? [conditions[i]!] : []));
@@ -468,6 +467,8 @@ function controlOf(conditions: readonly Condition[]): Condition | null {
 
 /** How the fill's note on a folder split by name begins; the condition names follow. */
 const SPLIT_NOTE = "The folder has no sub-folders, so its stacks were split into conditions by name: ";
+/** The note on folders read through their sub-folders (`nestedNote`): the folders' names, first. */
+const NESTED_NOTE = /^(.+) (?:holds its|hold their) stacks in sub-folders/;
 
 /** Whether a fill's note still says what `draft` is: a split note naming the conditions it has now, the control question
     while no condition is the control (a rename, or a control chosen, makes them stale); any other note holds. */
@@ -477,10 +478,13 @@ export function noteHolds(note: string, draft: Draft): boolean {
     const names = draft.conditions.map((c) => c.name);
     return listed.length === names.join(", ").length && names.every((n) => listed.includes(n));
   }
+  // the folders read through their sub-folders: while a condition of one of them is left
+  const nested = NESTED_NOTE.exec(note);
+  if (nested) return draft.conditions.some((c) => nested[1]!.includes(c.name.split(" › ")[0]!.trim()) && c.name.trim() !== "");
   return note !== CONTROL_QUESTION || controlQuestion(draft) !== null;
 }
 
-const CONTROL_QUESTION = "No condition says it is the control (such as Control, WT, vehicle or 0 nM): choose it under Control condition, or leave none.";
+const CONTROL_QUESTION = "No condition is named as the control (such as Control, WT, vehicle or 0 nM): choose one under Control condition to read the others against it and draw it in grey, or leave none.";
 
 /** When no condition says it is the control: a sentence asking for one (Run's settings choose it), else null. */
 export function controlQuestion(draft: Draft): string | null {

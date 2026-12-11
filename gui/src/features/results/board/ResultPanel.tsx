@@ -6,15 +6,15 @@ import { ICON_LG } from "@/components/icon";
 import { ActionMenu, defaultValues, type ActionItem } from "@/components";
 import { useApp } from "@/app/store";
 import { useAnalyses } from "@/api/hooks";
-import { labelWithUnit, windowedParts } from "@/lib/metrics";
+import { labelWithUnit } from "@/lib/metrics";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
-import { captionLine, findingSentence, longNames } from "./findings";
-import { omnibusText } from "./omnibus";
+import { captionLine, findingLead, findingSentence, longNames, mixedDepthNote } from "./findings";
+import { omnibusHow, omnibusText } from "./omnibus";
 import { JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
@@ -45,12 +45,10 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
   };
 }
 
-/** The panel's head on one baseline: the measure and its unit. */
+/** The panel's head: the measure and its unit, one pattern for every measure ("Penetration constant λ (µm)", "Normalised AUC (µm), 0–100 µm"), as its axis reads. */
 export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricSpec; onTitle?: () => void }) {
-  // a depth window's measure carries its unit after the measure, as every window reads ("Normalised AUC (µm), 0–100 µm")
-  const windowed = windowedParts(metric.label);
   const unitText = metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit;
-  const title = <span className={s.title}>{windowed ? labelWithUnit(metric.label, unitText) : metric.label}</span>;
+  const title = <span className={s.title}>{labelWithUnit(metric.label, unitText)}</span>;
   return (
     <h2 id={id} className={s.head}>
       {onTitle ? (
@@ -60,16 +58,6 @@ export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricS
       ) : (
         title
       )}
-      {/* the unit once per head, unless the name already says that unit ("Normalised AUC, 0–100 µm" would read "µm µm");
-          read as "Penetration constant λ, in µm", the unit never run into the name */}
-      {!windowed && metric.unit && metric.format === "number" && !metric.label.split(/[\s,()]+/).includes(metric.unit) && (
-        <>
-          <span className="visually-hidden">{", in "}</span>
-          <span className={s.unit}>{metric.unit}</span>
-        </>
-      )}
-      {!windowed && metric.format === "percent" && <span className={s.unit}>%</span>}
-      {!windowed && metric.format === "fold" && <span className={s.unit}>×</span>}
     </h2>
   );
 }
@@ -114,7 +102,8 @@ export function PanelActions({ metric, groups, open, tested, onTest, samples, on
   return (
     <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
       {lead && (
-        <button type="button" className={clsx(s.action, lead.on && s.actionOn)} aria-pressed={lead.on} aria-label={lead.tool.name} title={lead.tool.name} onClick={lead.run}>
+        // named with its measure: the board holds one Compare per panel (r9 a11y B7)
+        <button type="button" className={clsx(s.action, lead.on && s.actionOn)} aria-pressed={lead.on} aria-label={tested ? `${lead.tool.name} on ${metric.label}` : lead.tool.name} title={lead.tool.name} onClick={lead.run}>
           {lead.tool.word}
         </button>
       )}
@@ -218,6 +207,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
     <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index, span)} aria-labelledby={headId}>
       <div className={s.headRow}>
         <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
+        {!tested && !sameAs && <Untested why={captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control)} />}
         {actions}
       </div>
       {sameAs ? (
@@ -230,31 +220,72 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
   );
 }
 
-/** A panel's finding, its chart and the statistics line under it; a measure no sample has a value for says so once, with no empty chart. */
+/**
+ * "Not tested", said once on the panel beside its actions (the results list says it too): its reason a click away,
+ * never a sentence repeated under every chart (r9 aesthetic A1).
+ */
+function Untested({ why }: { why: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <span className={s.untested}>
+      <button type="button" className={s.untestedChip} aria-expanded={open} aria-controls={id} title={why} onClick={() => setOpen(!open)}>
+        Not tested
+      </button>
+      <span id={id} role="note" className={s.untestedWhy} hidden={!open}>
+        {why}
+      </span>
+    </span>
+  );
+}
+
+/** The lead's full sentence when it says more than the lead (censored or unmeasured conditions), behind "Why". */
+function Lead({ lead, full, groups, title }: { lead: string; full: string; groups: readonly StripGroup[]; title?: string }) {
+  const [open, setOpen] = useState(false);
+  // conditions beyond the depths sampled, or with no value: the reason is the sentence's, not the lead's
+  const more = full !== lead && groups.some((g) => (g.censoredAbove ?? 0) > 0 || (g.n === 0 && g.nPrimary > 0));
+  return (
+    <>
+      <p className={s.finding} title={title}>
+        {lead}
+        {more && (
+          <button type="button" className={s.why} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Less" : "Why"}
+          </button>
+        )}
+      </p>
+      {more && open && <p className={clsx(s.caption, s.whole)}>{full}</p>}
+    </>
+  );
+}
+
+/** A panel's lead, its chart and the statistics under it; a measure no sample has a value for says so once, with no empty chart. */
 function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Board; metric: MetricSpec; groups: StripGroup[]; tests: Contrast[]; tested: boolean; onOpen: (path: string) => void }) {
   // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
   const caption = captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control);
-  const omnibus = omnibusText(board.omnibusOf(metric.column));
+  const o = board.omnibusOf(metric.column);
+  // the test across all conditions, for a measure the run tested pairwise; why not, when its values cannot be ranked
+  const omnibus = tested ? omnibusText(o, groups) : null;
   const plotted = groups.some((g) => g.points.length > 0);
+  const depthNote = mixedDepthNote(board.table, metric.column);
   return (
     <>
-      <p className={s.finding} title={longNames(groups)}>
-        {findingSentence(metric, groups, tests)}
-      </p>
+      <Lead lead={findingLead(metric, groups, tests)} full={findingSentence(metric, groups, tests)} groups={groups} title={longNames(groups)} />
+      {depthNote && <p className={clsx(s.caption, s.whole)}>{depthNote}</p>}
       {!plotted ? null : metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       )}
-      {/* the statistics on one line, as a results sheet lists them, whole on hover; why there are none, a sentence read whole */}
-      {plotted && (
-        <p className={clsx(s.caption, !tested && s.whole)} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
+      {/* the statistics as a results sheet lists them, whole on hover; an untested measure says why in its head */}
+      {plotted && tested && (
+        <p className={s.caption} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
           {caption}
         </p>
       )}
       {plotted && omnibus && (
-        <p className={clsx(s.caption, s.whole)} title={omnibus}>
+        <p className={s.caption} title={o ? omnibusHow(o) : omnibus}>
           {omnibus}
         </p>
       )}

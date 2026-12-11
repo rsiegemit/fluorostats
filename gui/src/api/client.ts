@@ -7,6 +7,7 @@ import type {
   Command,
   DepthOut,
   FileFormat,
+  FolderSweep,
   Histogram,
   Job,
   JobIn,
@@ -189,6 +190,7 @@ export const api = {
   /** Run a job again without the stacks it could not measure (each by condition and file name, as failures.csv names them), with `settings` changed (e.g. saving its objects). */
   rerunJob: (id: string, skip: { condition: string; file: string }[], settings: Record<string, unknown> = {}) => post<Job>(`/jobs/${id}/rerun`, { skip, settings }),
   sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),
+  sweepFolder: (id: string) => get<FolderSweep>(`/jobs/${id}/sweep/folder`),
   /** Each measure's Kruskal–Wallis test across its conditions, from the values a board shows. */
   omnibus: (measures: { measure: string; groups: (number | null)[][] }[]) => post<Omnibus[]>("/stats/omnibus", { measures }),
   jobLog: (id: string, offset = 0) => get<{ text: string; offset: number }>(`/jobs/${id}/log`, { offset }),

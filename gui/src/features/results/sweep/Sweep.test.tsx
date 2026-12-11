@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import type { Analysis, Param, Sweep } from "@/api/types";
+import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
 import { SweepDialog } from "./SweepDialog";
 import { SweepView } from "./SweepView";
 
-const { api } = vi.hoisted(() => ({ api: { sweep: vi.fn(), files: vi.fn() } }));
+const { api } = vi.hoisted(() => ({ api: { sweep: vi.fn(), files: vi.fn(), startSweep: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 // the served catalog's parameters in brief (the test catalog keeps their names only)
@@ -65,6 +65,12 @@ describe("Repeat at other values", () => {
     expect(onStart).toHaveBeenCalledWith("enrich", [1.3, 2], false);
     fireEvent.click(screen.getByRole("button", { name: "Start 2 runs" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("says why a run is not offered on other folders", () => {
+    wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} folderWhy="its conditions were chosen in the experiment" truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
+    expect(screen.getByText("Other folders are not offered: its conditions were chosen in the experiment.")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /^Folder/ })).toBeNull();
   });
 
   it("says when an analysis has nothing to vary", () => {
@@ -130,11 +136,44 @@ describe("the Sweep view", () => {
     const runs = screen.getByRole("list", { name: "The runs of this sweep" });
     expect(within(runs).getByRole("link", { name: "1.3" })).toHaveAttribute("href", "/results?job=j1.3");
     expect(within(runs).getByText("1.5 (the original run)")).toBeInTheDocument();
-    expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend ρ > 0\) holds at all 3 values/)).toBeInTheDocument();
+    const holds = screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values/);
+    expect(holds).toHaveAttribute("data-broken", "false");
+    expect(holds).toHaveTextContent("not one of the board's tests");
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(4);
     expect(within(table).getAllByText("+0.86, q < 0.001")).toHaveLength(3);
+    // the board's precision: three significant figures (1/15 is 6.67 %, not 7 %)
+    expect(within(table).getAllByText(/^6\.67\s%$/)).toHaveLength(1);
+    expect(within(table).getByText(/this sweep’s own test, not one of the board’s/)).toBeInTheDocument();
+    // a number setting is a line per condition, its name kept in case inside a sentence
+    expect(screen.getByRole("img", { name: /against brighter than surroundings by for Gel/ })).toBeInTheDocument();
     expect(screen.getByText(/Settings tried after seeing the data are not independent tests/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Run the missing/ })).toBeNull();
+  });
+
+  it("tests nothing when time points were counted as samples, and names the files", async () => {
+    api.sweep.mockResolvedValue({ ...SWEEP, untested: "its time points were counted as samples, but they are repeated measures of one file", files: { Gel: 1, "Low 0.5%": 2, "Mid 1%": 2, "High 1.5%": 2 } });
+    wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
+    expect(await screen.findByText("No test is possible: its time points were counted as samples, but they are repeated measures of one file (1, 2, 2 and 2 files).")).toBeInTheDocument();
+    expect(screen.queryByText(/The conclusion/)).toBeNull();
+    const legend = screen.getByRole("list", { name: "Legend" });
+    expect(within(legend).getByText("Gel (1 file)")).toBeInTheDocument();
+    expect(within(legend).queryByText(/samples/)).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Trend ρ" })).toBeNull();
+  });
+
+  it("says n per value where it varies, and runs a value that did not finish again", async () => {
+    const runs = SWEEP.runs.map((r) => (r.value === 2 ? { ...r, status: "cancelled", setting_value: 2 } : r));
+    const means = SWEEP.means.filter((m) => m.value !== 2).map((m) => (m.value === 1.3 && m.condition === "Gel" ? { ...m, n: 1 } : m));
+    api.sweep.mockResolvedValue({ ...SWEEP, runs, means });
+    api.startSweep.mockResolvedValue([]);
+    const parent = { id: "p", output_dir: "/runs/a" } as Job;
+    wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[parent]} />);
+    expect(await screen.findByText("2 of 3 runs have finished; the run at 2 did not finish, so that value is missing.")).toBeInTheDocument();
+    expect(screen.getByText(/^7\.69\s% \(n = 1\)$/)).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Legend" })).getByText("Gel (n varies, see the table)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Run the missing value" }));
+    await waitFor(() => expect(api.startSweep).toHaveBeenCalledWith("p", "enrich", [2], false));
   });
 
   it("names a choice sweep's values, and says which scores best against the ground truth", async () => {
@@ -157,10 +196,26 @@ describe("the Sweep view", () => {
     api.sweep.mockResolvedValue(scored);
     wrap(<SweepView path="/runs/1" order={order} control={null} jobs={[]} />);
     expect(await screen.findByRole("heading", { name: "Scored against the ground truth" })).toBeInTheDocument();
-    expect(screen.getByText(/Highest at Otsu \(most stacks\): 0\.95 \(95% CI 0\.93–0\.97\); the run's own Li \(fainter structures\): 0\.80 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
+    // no best named while Triangle is still being scored
     expect(screen.getByText("1 of 3 scores are still being computed.")).toBeInTheDocument();
+    expect(screen.queryByText(/Highest at/)).toBeNull();
     expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures) (the original run)")).toBeInTheDocument();
-    expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend ρ > 0\) holds at all 3 values \(Otsu \(most stacks\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
+    expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values \(Otsu \(most stacks\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
+    // methods have no order between them: dots with their spread, never a line; the scores with their intervals drawn
+    expect(screen.getByRole("img", { name: /^Share of material volume at each signal threshold\. Otsu \(most stacks\), Gel: / })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Scores against the ground truth at each Signal threshold\. Otsu \(most stacks\): 0\.95 \(95% CI 0\.93–0\.97\)/ })).toBeInTheDocument();
+  });
+
+  it("names the best score once every value is scored", async () => {
+    const names = ["Otsu (most stacks)", "Li (fainter structures)"];
+    const runs = [0, 1].map((value) => ({ value, path: `/runs/${value}`, job: `j${value}`, status: "succeeded", parent: value === 1, score: "succeeded" }));
+    const scores = [
+      { value: 0, measure: "f1", mean: 0.95, ci_low: 0.93, ci_high: 0.97, n: 8 },
+      { value: 1, measure: "f1", mean: 0.8, ci_low: 0.75, ci_high: 0.85, n: 8 },
+    ];
+    api.sweep.mockResolvedValue({ ...SWEEP, kind: "choice", names, label: "Signal threshold", runs, means: [], contrasts: [], trends: [], measures: [], scores });
+    wrap(<SweepView path="/runs/1" order={order} control={null} jobs={[]} />);
+    expect(await screen.findByText(/Highest at Otsu \(most stacks\): 0\.95 \(95% CI 0\.93–0\.97\); the run's own Li \(fainter structures\): 0\.80 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
   });
 
   it("says why it cannot be read", async () => {

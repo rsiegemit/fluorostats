@@ -20,7 +20,13 @@ export function estimateText(kind: string, stacks: number, storage?: Storage): s
   return `about ${h} hours`;
 }
 
-/** The footer's line under the conditions' own sentence: how long the run takes here, once known. */
+/** The footer's line while the experiment is checked: how many stacks the server has read so far, once there are any to read. */
+export function checkingText(progress: { done: number; total: number }): string {
+  if (progress.total < 1 || progress.done >= progress.total) return "Checking the experiment…";
+  return `Checking the stacks… ${progress.done} of ${progress.total} read`;
+}
+
+/** The footer's line under the conditions' own sentence, once every check is done: how long the run takes here, once known. */
 export function runTime(kind: string | null, stacks: number, storage?: Storage): string {
   const time = kind ? estimateText(kind, stacks, storage) : null;
   return time ? `${time.charAt(0).toUpperCase()}${time.slice(1)} on this computer.` : "Ready to run.";

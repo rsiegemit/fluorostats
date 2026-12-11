@@ -42,15 +42,17 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
 
 
 /** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." */
-export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0, unreadable = 0): string {
+export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0, unreadable = 0, unfit = 0): string {
   const counted = stacksSentence(
     draft.conditions.flatMap((c) => c.stacks),
     uses,
   );
   // the files gone are said at once, so the count is not read as what the run will read
   const stacks = missing ? `${counted} (${missing} missing)` : counted;
-  // files that cannot be read are never counted as stacks (`draft` is without them): said beside the count
-  const bad = unreadable ? `, and ${unreadable === 1 ? "a file" : `${unreadable} files`} that cannot be read` : "";
+  // files that cannot be read are never counted as stacks (`draft` is without them): said beside the count; `unfit` of
+  // them were read and cannot be measured by this analysis, said so
+  const why = unfit >= unreadable ? "cannot be measured" : unfit ? "cannot be read or measured" : "cannot be read";
+  const bad = unreadable ? `, and ${unreadable === 1 ? "a file" : `${unreadable} files`} that ${why}` : "";
   const source = draft.folder ? ` from ${datasetName(draft.folder)}` : "";
   const from = bad && source ? `${bad},${source}` : `${bad}${source}`;
   const control = draft.conditions.find((c) => c.id === draft.control);
@@ -63,9 +65,12 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
 /** How many of the draft's stacks the engine says are missing (a missing blank is not a stack). */
 export const missingStacks = (problems: readonly MappedProblem[]): number => new Set(problems.filter((p) => p.missing && !p.blank).flatMap((p) => p.stackIds)).size;
 
+/** How many of the stacks left aside the server read and the analysis cannot measure (each draft stack at such a path). */
+const unfitCount = (ex: Experiment) => ex.draft.conditions.reduce((n, c) => n + c.stacks.filter((st) => ex.unfitPaths.has(st.path)).length, 0);
+
 const subtitleOf = (ex: Experiment) =>
   ex.sheetKind && ex.showSheet
-    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length)
+    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex))
     : null;
 
 interface SheetHeaderProps {

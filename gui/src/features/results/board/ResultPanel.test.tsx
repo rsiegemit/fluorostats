@@ -16,7 +16,7 @@ const group = (name: string, series: number, values: number[]): StripGroup =>
 const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 95])];
 
 function board(): Board {
-  return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+  return { open: null, figure: null, control: "Control", table: { columns: [], rows: [] }, stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
 }
 
 /** The items of the panel's "⋯" menu, opened as a click (or Enter on it) would. */
@@ -55,6 +55,20 @@ describe("a board panel", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC \(µm\), full depth$/);
   });
 
+  it("writes every unit in one pattern, the measure then its unit in brackets, as its axis does (r9 I2, P29, P52)", () => {
+    render(<ResultPanel board={board()} metric={metric({ column: "lambda_um", label: "Penetration constant λ", unit: "µm" })} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Penetration constant λ \(µm\)$/);
+  });
+
+  it("says 'Not tested' once, in its head, with the reason a click away (r9 aesthetic A1, IA1)", () => {
+    render(<ResultPanel board={{ ...board(), testedNames: ["Volume fraction"] } as unknown as Board} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
+    const chip = screen.getByRole("button", { name: "Not tested" });
+    expect(screen.getByText(/^Not tested: /)).not.toBeVisible();
+    fireEvent.click(chip);
+    expect(chip).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("note")).toHaveTextContent("Not tested: not the main measure this run compares conditions on.");
+  });
+
   it("draws any other measure as dots per condition", () => {
     render(<ResultPanel board={board()} metric={metric({ column: "volume_fraction", label: "Share of gel volume" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("img", { name: "Dots per condition" })).toBeInTheDocument();
@@ -65,18 +79,20 @@ describe("a board panel", () => {
     // the run's tests cover the network measures only: n_objects has none
     const { unmount } = render(<ResultPanel board={board()} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("button", { name: "Test the conditions on this measure" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Compare conditions" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Compare conditions/ })).toBeNull();
     unmount();
     const tested = { ...board(), testsOf: () => [{ a: "Control", b: "Treated", q: 0.2, p: 0.2, delta: 1 }] } as unknown as Board;
     render(<ResultPanel board={tested} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("button", { name: "Compare conditions" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Compare conditions on Objects counted" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Test the conditions on this measure" })).toBeNull();
   });
 
   it("says the Kruskal–Wallis test across all its conditions beside the pairwise tests", () => {
     const omnibus = { measure: "m", h: 21.84, df: 6, p: 0.0013, q: 0.0041, p_method: "permutation", p_bound: false, n: 29, n_groups: 7, reason: "" };
-    render(<ResultPanel board={{ ...board(), omnibusOf: () => omnibus } as unknown as Board} metric={metric({})} />, { wrapper: MemoryRouter });
-    expect(screen.getByText("Across all 7 conditions: Kruskal–Wallis H = 21.8 (df 6), p = 0.0013, q = 0.0041 (permutation p, seeded).")).toBeInTheDocument();
+    const tested = { ...board(), testsOf: () => [{ a: "Control", b: "Treated", q: 0.2, p: 0.2, delta: 1 }], omnibusOf: () => omnibus } as unknown as Board;
+    render(<ResultPanel board={tested} metric={metric({})} />, { wrapper: MemoryRouter });
+    const line = screen.getByText("Kruskal–Wallis across 7 conditions · p 0.0013 · q 0.0041");
+    expect(line).toHaveAttribute("title", expect.stringContaining("H = 21.8 (df 6), permutation p, seeded"));
   });
 
   it("offers no test where too few samples leave nothing to compare", () => {
@@ -107,7 +123,7 @@ describe("a board panel", () => {
     const tested = { ...board(), testsOf: () => [{ a: "Control", b: "Treated", q: 0.2, p: 0.2, delta: 1 }] } as unknown as Board;
     render(<ResultPanel board={tested} metric={metric({})} />, { wrapper: MemoryRouter });
     const actions = screen.getByRole("group", { name: "What to do with Measure" });
-    expect([...actions.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Compare conditions", "More for Measure"]);
+    expect([...actions.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Compare conditions on Measure", "More for Measure"]);
     expect(moreItems()).toEqual(["Plan sample size", "Make a figure…", "Agree with another measure…", "Show samples", "Download values as CSV"]);
     // no row of actions under the chart: the caption is the panel's last line
     expect(screen.getByRole("region").lastElementChild?.tagName).toBe("P");
