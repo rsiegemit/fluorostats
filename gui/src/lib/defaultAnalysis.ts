@@ -1,8 +1,10 @@
-// Which analysis Analyze and Experiment open on before one is chosen: the one the user chose
-// last (on this computer), else the one the open stack suits, never a specialised analysis
-// that only fits one kind of experiment.
+// Which analysis Explore and Experiment open on before one is chosen, by one rule: the one the user chose
+// last (on this computer), else the one the stack at hand suits (Live/Dead when its channels name a live
+// and a dead dye), never a specialised analysis that only fits one kind of experiment. The rule is applied
+// once, before an analysis is shown: data that arrives later never switches what the user already sees.
 
 import type { Analysis, AnalysisId } from "@/api/types";
+import { namesLiveDead } from "./liveDeadDyes";
 import { safeLocalStorage } from "./storage";
 
 const LAST_KEY = "fluorostats.lastAnalysis";
@@ -29,10 +31,12 @@ function lastAnalysis(): string | null {
 }
 
 /**
- * The analysis to open on: the one last chosen when the catalog still has it; else, for a stack of one
- * plane (`planes` 1), 2D coverage; else 3D network and coverage; else the catalog's first.
+ * The analysis to open on: the one last chosen when the catalog still has it; else Live/Dead for a stack whose
+ * `channels` name a live and a dead dye (Alexa Fluor 488 and PI); else, for a stack of one plane (`planes` 1),
+ * 2D coverage; else 3D network and coverage; else the catalog's first.
  */
-export function defaultAnalysis(analyses: readonly Analysis[], planes: number | null = null): Analysis | undefined {
+export function defaultAnalysis(analyses: readonly Analysis[], planes: number | null = null, channels: readonly string[] = []): Analysis | undefined {
   const byId = (id: string | null) => (id ? analyses.find((a) => a.id === id) : undefined);
-  return byId(lastAnalysis()) ?? byId(planes === 1 ? GENERAL_2D : GENERAL_3D) ?? byId(GENERAL_3D) ?? analyses[0];
+  const suited = namesLiveDead(channels) ? byId("viability") : undefined;
+  return byId(lastAnalysis()) ?? suited ?? byId(planes === 1 ? GENERAL_2D : GENERAL_3D) ?? byId(GENERAL_3D) ?? analyses[0];
 }

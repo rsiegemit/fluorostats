@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { useFiles, useRoots } from "@/api/hooks";
+import { useFiles } from "@/api/hooks";
 import { datasetOf } from "@/lib/dataset";
-import { folderStacks } from "@/features/library/stackModel";
+import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
 import { openPalette } from "@/features/jobs/usePaletteShortcuts";
@@ -42,8 +42,8 @@ export function projectOf(stackPath: string): string {
 
 /** The document's name: the open stack's dataset (`datasetOf`: its experiment folder, never a library
     root), else the folder the library shows; without a date the folder name ends in (the date shows once, beside it). */
-export function documentName(stackPath: string | null, folderPath: string | null, roots: readonly string[] = [], siblings: readonly string[] | null = null): string {
-  if (stackPath) return datasetName(datasetOf(stackPath, roots, siblings));
+export function documentName(stackPath: string | null, folderPath: string | null, roots: readonly string[] = [], siblings: readonly string[] | null = null, granted: readonly string[] = []): string {
+  if (stackPath) return datasetName(datasetOf(stackPath, roots, siblings, granted));
   return folderPath && folderPath !== "/" ? datasetName(folderPath) : "";
 }
 
@@ -57,11 +57,10 @@ function useStackDate(stackPath: string | null): string | null {
   return entry ? fileDate(entry.modified) : null;
 }
 
-/** The document's name, from the library roots and the stacks beside the open one. */
+/** The document's name: the open stack's dataset (`useDatasetOf`), else the folder the library shows. */
 function useDocumentName(stack: string | null, folder: string | null): string {
-  const roots = useRoots().data?.roots ?? [];
-  const beside = useFiles(stack ? dirname(stack) : null).data;
-  return documentName(stack, folder, roots, beside ? folderStacks(beside.entries).map((e) => e.path) : null);
+  const dataset = useDatasetOf(stack);
+  return dataset ? datasetName(dataset) : documentName(null, folder);
 }
 
 /** The left of the top bar: the mark, the document's name and its date. */

@@ -123,17 +123,17 @@ export function TimeLapseQuestion({ n, points, onChoose, asConditions = false, s
       </span>
       <NoticeActions>
         {asConditions && (
-          <Button size="sm" ref={byTime ? first : undefined} onClick={() => onChoose("conditions")}>
+          <Button size="sm" ref={byTime ? first : undefined} onClick={() => onChoose("conditions")} aria-describedby="run-time">
             Time as the condition
           </Button>
         )}
-        <Button size="sm" onClick={() => onChoose("each")}>
+        <Button size="sm" onClick={() => onChoose("each")} aria-describedby="run-time">
           Each time point, as a sample
         </Button>
-        <Button size="sm" ref={byTime ? undefined : first} onClick={() => onChoose("first")}>
+        <Button size="sm" ref={byTime ? undefined : first} onClick={() => onChoose("first")} aria-describedby="run-time">
           The first time point
         </Button>
-        <Button size="sm" onClick={() => onChoose("max")}>
+        <Button size="sm" onClick={() => onChoose("max")} aria-describedby="run-time">
           The maximum over time
         </Button>
       </NoticeActions>
@@ -155,6 +155,8 @@ export function CalibrationQuestion({ n, z, onGive, onPixels }: { n: number; z: 
   const [pixel, setPixel] = useState("");
   const [step, setStep] = useState("");
   const given = size(pixel) ?? (z ? size(step) : null);
+  // the question answers the Run press: the keyboard goes to its first answer, the size
+  useEffect(() => document.getElementById("run-pixel-size")?.focus(), []);
   return (
     <Notice>
       <span id="run-calibration">{`${files(n)} without a pixel size: lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels.`}</span>
@@ -163,10 +165,10 @@ export function CalibrationQuestion({ n, z, onGive, onPixels }: { n: number; z: 
         {z && <TextInput id="run-z-step" aria-label="Z-step (µm)" placeholder="Z-step, µm" value={step} onChange={setStep} />}
       </span>
       <NoticeActions>
-        <Button size="sm" disabled={given === null} onClick={() => onGive(size(pixel), z ? size(step) : null)}>
+        <Button size="sm" disabled={given === null} onClick={() => onGive(size(pixel), z ? size(step) : null)} aria-describedby="run-calibration">
           Use this size
         </Button>
-        <Button size="sm" onClick={onPixels}>
+        <Button size="sm" onClick={onPixels} aria-describedby="run-calibration">
           Measure in pixels
         </Button>
       </NoticeActions>

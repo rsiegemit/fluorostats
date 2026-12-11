@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionsFromFolders, fillSummary, isControlName, suggestExtras } from "./fill";
+import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, noteHolds, suggestExtras } from "./fill";
 
 const ROOT = "/data/Dextran";
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({
@@ -297,5 +297,22 @@ describe("nested folders", () => {
     const deep: Listing = { path: "/data/deep", parent: "/data", entries: [e("/data/deep", "a", "folder")] };
     const a: Listing = { path: "/data/deep/a", parent: "/data/deep", entries: [e("/data/deep/a", "b", "folder")] };
     expect(fillSummary(conditionsFromFolders(deep, [a], "split", true))).toBe("No stacks in its first 3 levels of sub-folders");
+  });
+});
+
+describe("the fill's notes, while they still hold", () => {
+  const cond = (id: string, name: string) => ({ id, name, color: 0, blanks: [], stacks: [] });
+  const draft = { folder: "/d", control: null, conditions: [cond("a", "4h"), cond("b", "12 h")] };
+  const split = "The folder has no sub-folders, so its stacks were split into conditions by name: 4h, 12 h.";
+
+  it("drop the split note once a condition is renamed or added, and the control question once a control is chosen", () => {
+    expect(noteHolds(split, draft)).toBe(true);
+    expect(noteHolds(split, { ...draft, conditions: [cond("b", "12 h"), cond("a", "4h")] })).toBe(true);
+    expect(noteHolds(split, { ...draft, conditions: [cond("a", "4 h"), cond("b", "12 h")] })).toBe(false);
+    expect(noteHolds(split, { ...draft, conditions: [...draft.conditions, cond("c", "x")] })).toBe(false);
+    const ask = controlQuestion(draft)!;
+    expect(noteHolds(ask, draft)).toBe(true);
+    expect(noteHolds(ask, { ...draft, control: "a" })).toBe(false);
+    expect(noteHolds("2 folders have no stacks, so they were left out.", { ...draft, control: "a" })).toBe(true);
   });
 });

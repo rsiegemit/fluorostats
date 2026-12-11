@@ -205,6 +205,8 @@ def test_files_lists_and_classifies(env, monkeypatch):
     assert listing["in_run"] is False
     run = c.get("/api/files", params={"path": str(root / "run1")}).json()
     assert run["in_run"] is True
+    # what a folder is by its own listing: how a chosen folder opens when its parent may not be read
+    assert run["kind"] == "run" and listing["kind"] == "folder"
 
 
 def test_files_says_when_the_system_refuses_a_folder(env, monkeypatch):
@@ -284,7 +286,7 @@ def test_network_volumes_are_listed_by_name_without_being_read(tmp_path, monkeyp
     monkeypatch.setattr(files, "classify", lambda p: read.append(p) or ("other", None, None))
     listing = files.list_folder(tmp_path, (tmp_path,))
     assert [(e.name, e.kind, e.modified) for e in listing.entries] == [("share", "folder", 0.0)]
-    assert read == []
+    assert read == [tmp_path]  # only the folder listed (its own kind), never the share
     # marked, so a fill that reads sub-folders on its own never opens it unasked
     assert listing.entries[0].network
 

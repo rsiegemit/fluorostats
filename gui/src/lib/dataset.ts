@@ -11,12 +11,19 @@ const within = (path: string, root: string) => {
   return trimmed(path) === base || path.startsWith(base.endsWith("/") ? base : `${base}/`);
 };
 
-/** The dataset folder of `stack`, given the library roots and the stacks beside it (null while unknown). */
-export function datasetOf(stack: string, roots: readonly string[], siblings: readonly string[] | null): string {
+/** The folder the user opened as a dataset that holds `stack` (the newest of `opened`, newest first), else null: it names
+    the dataset, whatever sub-folders the stack sits in (a dataset of sets of conditions, say). */
+export function openedHolding(stack: string, opened: readonly string[]): string | null {
+  return opened.find((o) => within(dirname(stack), o)) ?? null;
+}
+
+/** The dataset folder of `stack`, given the library roots, the stacks beside it (null while unknown), and the roots the
+    user chose as datasets (`granted`: the folder opened is the dataset, never a library of them). */
+export function datasetOf(stack: string, roots: readonly string[], siblings: readonly string[] | null, granted: readonly string[] = []): string {
   const parent = dirname(stack);
   const grand = dirname(parent);
   if (grand === parent || dirname(grand) === grand) return parent;
-  const isRoot = roots.some((r) => trimmed(r) === trimmed(grand));
+  const isRoot = roots.some((r) => trimmed(r) === trimmed(grand)) && !granted.some((g) => trimmed(g) === trimmed(grand));
   const outside = roots.length > 0 && !roots.some((r) => within(grand, r));
   return isRoot || outside || (siblings && splitsByName(siblings)) ? parent : grand;
 }

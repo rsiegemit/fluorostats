@@ -134,7 +134,9 @@ def test_a_file_that_cannot_be_measured_is_listed_and_the_run_exits_1(tmp_path):
     failed = pd.read_csv(out / "failures.csv")
     assert failed[["file", "condition"]].values.tolist() == [["broken.tif", "GelMA"]]
     assert len(pd.read_csv(out / "per_file.csv")) == 6
-    assert json.loads((out / "run_config.json").read_text())["tool"] == "quant2d"
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["tool"] == "quant2d"
+    assert [(f["condition"], f["file"]) for f in record["failures"]] == [("GelMA", "broken.tif")]
 
     (tmp_path / "in" / "GelMA" / "broken.tif").unlink()
     res = CliRunner().invoke(cli, args)  # fixed input: the stale failures.csv goes

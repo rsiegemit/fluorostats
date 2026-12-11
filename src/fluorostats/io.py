@@ -243,7 +243,7 @@ def _frame(path: str, frame: int) -> Frame:
 def time_point_count(path: str | Path) -> int:
     """How many time points a file holds (1 for any file that is not a time-lapse): it
     is read once, its notes kept quiet (each of its time points says its own)."""
-    with warnings.catch_warnings():
+    with warnings.catch_warnings(), notes.quiet():
         warnings.simplefilter("ignore")
         return int(load_auto(path)[1].get("time_points", 1))
 
@@ -291,7 +291,7 @@ def load_auto(path: str | Path) -> tuple[np.ndarray, dict]:
     except Exception as exc:
         # A genuine volume-read failure (not a format we recognise as 2D) should not
         # be silently retried as a 2D read — surface it so a real error is visible.
-        warnings.warn(
+        notes.warn(
             f"load_volume failed for {path.name} ({type(exc).__name__}: {exc}); "
             "falling back to a 2D image read.",
             RuntimeWarning,

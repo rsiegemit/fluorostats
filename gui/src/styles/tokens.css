@@ -240,7 +240,7 @@
   --contact-w: 232px; /* the narrowest a print on a contact sheet gets (a QC strip: half as much again) */
   --menu-w: 280px; /* a menu or picker list hanging from a button */
   --key-w: 88px; /* the key column of a key / value table */
-  --label-col-min: 96px; /* an inspector row's label column at its narrowest (it takes 40 % of the row) */
+  --input-col: 50%; /* a typed value's box in an inspector row: the same share of every row, so boxes stacked in a form share both edges */
   --log-max-h: 320px; /* a run's log, open, before it scrolls */
   --slide-in: 40px; /* how far a sheet travels as it slides in */
   --sticky-foot-h: calc(var(--control-lg) + 2 * var(--space-3) + 1px); /* a dock's sticky action footer: scroll-padding under it */

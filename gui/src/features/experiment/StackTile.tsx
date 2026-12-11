@@ -98,7 +98,7 @@ export function StackTile({ stack, shortName, selected, lifted, slotBefore, uses
         <span className={clsx(s.extra, extra && s.extraOn)}>
           <Tag on={extra} onClick={() => onExtra(!extra)} label={`Extra field: ${name}`} title={EXTRA_FIELD_MEANING}>
             {extra && <span className={s.hollow} aria-hidden="true" />}
-            Extra field
+            <span className={s.extraWord}>Extra field</span>
           </Tag>
         </span>
       )}

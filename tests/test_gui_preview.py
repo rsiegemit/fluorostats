@@ -16,6 +16,7 @@ from fluorostats.gui.preview import (  # noqa: E402
     DomainsIn,
     Quant2DIn,
     Quant3DIn,
+    VIABILITY_3D,
     ViabilityIn,
     clean,
     found_per_slice,
@@ -313,6 +314,38 @@ def test_viability_preview_runs_the_driver_per_stack_function(env):
     assert c.get(f"/api/preview/{corrected.json()['id']}/overlay").status_code == 200
     odd = c.post("/api/preview/viability", json={**body, "attenuation_correction": "x"})
     assert odd.status_code == 422 and "attenuation_correction" in odd.json()["detail"]
+    assert "live_frac_3d" in out["summary"] and "overestimate_mip" in out["summary"]
+
+
+def test_the_board_hides_the_same_3d_readouts_on_single_planes_as_the_preview():
+    import re
+    from pathlib import Path
+
+    ts = (Path(__file__).parents[1] / "gui" / "src" / "lib" / "metrics.ts").read_text()
+    block = re.search(r"DEPTH_ONLY: ReadonlySet<string> = new Set\(\[(.*?)\]\)", ts, re.S)
+    assert block is not None
+    assert set(re.findall(r'"(\w+)"', block.group(1))) == VIABILITY_3D
+
+
+def test_a_single_plane_previews_live_dead_without_3d_readouts_or_noise_counts(env, tmp_path):
+    import tifffile
+
+    # live cells on one plane, a dead channel of noise only
+    rng = np.random.default_rng(0)
+    plane = np.zeros((2, 96, 96), np.uint16)
+    plane[1] = rng.integers(0, 6, (96, 96))
+    for y, x in ((20, 20), (20, 70), (70, 40)):
+        plane[0, y - 5 : y + 5, x - 5 : x + 5] = 3000
+    path = env["root"] / "flat.tif"
+    tifffile.imwrite(path, plane[None], imagej=True, metadata={"axes": "ZCYX"})
+    body = {"path": str(path), "live_channel": 0, "dead_channel": 1, "count_method": "all"}
+    r = env["client"].post("/api/preview/viability", json=body)
+    assert r.status_code == 200, r.text
+    summary = r.json()["summary"]
+    assert not set(summary) & VIABILITY_3D
+    assert summary["dead_cov_frac"] == 0
+    assert summary["n_dead_maxima"] == 0 and summary["n_live_maxima"] > 0
+    assert summary["viability_count_spread"] == 0
 
 
 def test_depth_preview_subtracts_the_mean_of_a_runs_blanks(env):

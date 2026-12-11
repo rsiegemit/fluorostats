@@ -46,7 +46,9 @@ interface FolderInputProps {
 /** The input of a folder analysis: the folder, its condition sub-folders (read-only)
     and how samples are grouped into conditions. */
 export function FolderInput({ analysis, folder, onFolder, conditionParam, conditionFrom, onConditionFrom }: FolderInputProps) {
-  const [picking, setPicking] = useState(!folder);
+  // the picker opens only when asked: opened on mount it popped up unasked (a native sheet in the app), and a
+  // choice made in it was lost when the analysis resolved and this input was replaced
+  const [picking, setPicking] = useState(false);
   const inputs = useFolderInputs(folder, analysis, conditionFrom);
   // with no folder yet, the picker opens on the open stack's dataset (the folder of condition folders), never inside one condition
   const dataset = useDatasetOf(useApp((st) => st.stackPath));

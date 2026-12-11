@@ -58,12 +58,13 @@ export function PreviewSurfaceHint({
   return <SurfaceHint stacks={[stack]} onDetect={onDetect} />;
 }
 
-/** The stacks of a depth run that, measured from their first slice, seem to start above the sample (each checked once, by its live preview). */
+/** The stacks of a depth run that, measured from their first slice, seem to start above the sample (each checked once, by its
+    live preview): none until every stack is checked (`checking` meanwhile), so the list never changes while it is shown. */
 export function useStartsAboveGel(
   stacks: readonly string[],
   settings: Record<string, unknown>,
   active: boolean,
-): string[] {
+): { above: string[]; checking: boolean } {
   const on = active && settings.surface !== "detect";
   const channel = typeof settings.channel === "number" ? settings.channel : 0;
   const checks = useQueries({
@@ -80,10 +81,11 @@ export function useStartsAboveGel(
       retry: false,
     })),
   });
-  return on
-    ? stacks.filter((_, i) => {
-        const d = checks[i]?.data;
-        return !!d && startsAboveGel(d.profile.raw_mean);
-      })
-    : [];
+  // a check that failed (a stack the preview cannot read) is settled: the run says what it cannot read apart
+  const checking = on && checks.some((q) => q.isPending);
+  const above = on && !checking ? stacks.filter((_, i) => {
+    const d = checks[i]?.data;
+    return !!d && startsAboveGel(d.profile.raw_mean);
+  }) : [];
+  return { above, checking };
 }

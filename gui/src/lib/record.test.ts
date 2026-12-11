@@ -304,13 +304,13 @@ describe("methodsParagraph", () => {
     expect(readRecord(held)!.shortBlanks).toEqual([{ group: "GelMA", stack: "GelMA 1", blankDepth: 475.2, stackDepth: 499.2 }]);
     expect(readRecord(held)!.settings.some((s) => s.key === "blank_shorter_than_stacks")).toBe(false);
     expect(methodsParagraph(held)).toContain(
-      "For one stack (GelMA 1), the blank did not reach the stack's full depth (blank to 475.2 µm, stacks to 499.2 µm); below the blank's last slice, that slice's level was subtracted.",
+      "For one stack (GelMA 1), the blank did not reach the stack's full depth (blank to 475.2 µm, stack to 499.2 µm); below the blank's last slice, that slice's level was subtracted.",
     );
     const two = [short[0]!, { group: "ALMA", stack: "ALMA 2", blank_depth_um: 480, stack_depth_um: 504 }];
-    expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: two })).toContain("For 2 stacks, the blank did not reach the stack's full depth (blank to 475.2 µm, stacks to 504 µm)");
+    expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: two })).toContain("For 2 stacks, the blank did not reach the stack's full depth (blanks to 475.2–480 µm, stacks to 499.2–504 µm)");
     // a depth summed from z-steps carries binary noise: it reads at the step's precision
     const noisy = [{ group: "ALMA", stack: "ALMA 2", blank_depth_um: 475.2, stack_depth_um: 484.79999999999995 }];
-    expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: noisy })).toContain("(blank to 475.2 µm, stacks to 484.8 µm)");
+    expect(methodsParagraph({ ...depth, blank_shorter_than_stacks: noisy })).toContain("(blank to 475.2 µm, stack to 484.8 µm)");
     expect(settingValue("alpha", 0.05 / 18)).toBe("0.00277778");
     expect(readRecord(depth)!.sizedBlanks).toEqual([]);
     expect(methodsParagraph(depth)).not.toContain("pixels");
@@ -361,13 +361,13 @@ describe("methodsParagraph", () => {
     // no names at all (an ImageJ file), every stack by position
     const all = methodsParagraph({ ...run(2), channel_flags: flags(2) });
     expect(all).toContain("(live and dead channels taken by position, as no channel name showed a live or dead dye)");
-    expect(all).not.toContain("identified by their dye names");
+    expect(all).not.toContain("identified by their channel names");
     // some stacks by name, some by position
-    expect(methodsParagraph({ ...run(3), channel_flags: flags(1) })).toContain("(live and dead channels identified by their dye names except in the stacks named below, taken by position)");
-    expect(methodsParagraph(run(2))).toContain("(live and dead channels identified by their dye names)");
+    expect(methodsParagraph({ ...run(3), channel_flags: flags(1) })).toContain("(live and dead channels identified by their channel names except in the stacks named below, taken by position)");
+    expect(methodsParagraph(run(2))).toContain("(live and dead channels identified by their channel names)");
     // one channel set, the other found: said apart
-    expect(methodsParagraph({ ...run(2, { live_channel: 4 }), channel_flags: flags(2) })).toContain("(live channel 5, dead channel taken by position, as no channel name showed a live or dead dye)");
-    expect(methodsParagraph(run(2, { dead_channel: 1 }))).toContain("(dead channel 2, live channel identified by its dye name)");
+    expect(methodsParagraph({ ...run(2, { live_channel: 4 }), channel_flags: flags(2) })).toContain("(live channel 5, dead channel taken by position, as no channel name showed a dead dye)");
+    expect(methodsParagraph(run(2, { dead_channel: 1 }))).toContain("(dead channel 2, live channel identified by its channel name)");
     // six channels named only "Ch1"…"Ch6": the numbers, never the placeholders, as if they were dyes
     const six = { ...run(2, { live_channel: 4, dead_channel: 5 }), channel_names: ["Ch1", "Ch2", "Ch3", "Ch4", "C5", "Channel 6"] };
     expect(methodsParagraph(six)).toContain("(live channel 5, dead channel 6)");
@@ -449,9 +449,9 @@ describe("methodsParagraph", () => {
     const named = { ...viability, resolved: { ...viability.resolved, channel_names: ["Alexa Fluor 488", "PI"] } };
     expect(methodsParagraph(named)).toContain("(live channel Alexa Fluor 488, dead channel PI)");
     const automatic = { ...viability, resolved: { ...viability.resolved, live_channel: null, dead_channel: null } };
-    expect(methodsParagraph(automatic)).toContain("(live and dead channels identified by their dye names)");
+    expect(methodsParagraph(automatic)).toContain("(live and dead channels identified by their channel names)");
     const q = methodsParagraph(quant3d);
-    expect(q).toContain("on 2 z-stacks, grouped into conditions by their parent folder");
+    expect(q).toContain("on 2 z-stacks, grouped into conditions by the folder each file is in");
     expect(q).toContain("Gaussian σ = 1 px in-plane");
     expect(q).not.toContain("background-subtracted");
     expect(q).toContain("skeleton length and branching");

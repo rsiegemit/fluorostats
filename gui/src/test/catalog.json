@@ -11,6 +11,7 @@
    "per_sample": "per_file.csv",
    "group_summary": "per_condition.csv",
    "comparisons": "plots/pvalues.csv",
+   "omnibus": "plots/omnibus.csv",
    "failures": "failures.csv",
    "objects": "objects.csv"
   },
@@ -211,6 +212,7 @@
    "per_sample": "per_file.csv",
    "group_summary": "per_condition.csv",
    "comparisons": "plots/pvalues.csv",
+   "omnibus": "plots/omnibus.csv",
    "failures": "failures.csv",
    "objects": "objects.csv"
   },

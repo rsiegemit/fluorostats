@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMeta } from "@/api/hooks";
 import { useApp } from "@/app/store";
-import { type Analysis, ROLE, type StackMeta } from "@/api/types";
+import { type Analysis, ROLE } from "@/api/types";
 import { settingProblems } from "@/components";
 import { useFolderInputs } from "./FolderInput";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
@@ -14,22 +14,19 @@ import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSour
 import { useSubmitRun } from "./useSubmitRun";
 import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
 import { useMemoryNote } from "./useMemoryNote";
-import { blankQuestion, runStacks } from "./blankQuestion";
+import { blankQuestion, controlName, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { useLeaveOutFiles, useStackChecks } from "./useStackChecks";
 import { folderUnreadableProblems, onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
 import { useFieldScale } from "./useFieldScale";
-import { useLiveDeadDefault } from "./useLiveDeadDefault";
 
 /**
  * The metadata the settings name channels by, as the stacks do ("Alexa Fluor 488"): the experiment's first stack, else
- * the stack the settings were tuned on (or the one open in Explore), never "Channel 1" for the same channel. Before an
- * analysis is chosen, a first stack named for a live and a dead dye (Alexa Fluor 488 and PI) chooses Live/Dead.
+ * the stack the settings were tuned on (or the one open in Explore), never "Channel 1" for the same channel.
  */
-function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null, first: StackMeta | undefined, analyses: readonly Analysis[]) {
-  useLiveDeadDefault(setup.analysisId, setup.setAnalysisId, first?.channels.map((c) => c.name) ?? [], analyses);
+function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null) {
   const openStack = useApp((st) => st.stackPath);
   return useMeta(firstStack ?? setup.tunedOn ?? openStack);
 }
@@ -42,7 +39,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const analyses = useMemo(() => catalog ?? [], [catalog]);
   const choice = useAnalysisChoice(analyses, setup);
   const { analysis, kind, manifestKind, sheetKind, blanksUsed } = choice;
-  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed);
+  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, kind === "quant2d");
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
   const [outputBase, setOutputBase] = useState<string | null>(null);
@@ -60,12 +57,12 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
-  const settingsMeta = useSettingsMeta(setup, firstStack, meta.data, analyses);
+  const settingsMeta = useSettingsMeta(setup, firstStack);
   const settings = useSignalLabel(kind === "depth", fitted, meta.data?.channels, overrides, choice.params);
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && readable.has(st.path)).map((st) => st.path));
-  const aboveGel = useStartsAboveGel(samples, settings, kind === "depth");
+  const { above: aboveGel, checking: surfaceChecking } = useStartsAboveGel(samples, settings, kind === "depth");
   const effectiveInput = inputDir ?? draft.folder;
 
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
@@ -91,7 +88,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // several blanks short of their stacks, or of another size: one note per kind, each blank on request
   const blankNotes = useBlankCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
-  const blankAsk = blankQuestion(runStacks(draft, !!sheetKind, folderInputs.paths, String(settings.condition_from ?? "parent")), blanksUsed);
+  const blankAsk = blankQuestion(runStacks(draft, !!sheetKind, folderInputs.paths, String(settings.condition_from ?? "parent")), blanksUsed, controlName(draft));
   // the conditions being filled again for another analysis: Run waits for them, and says so
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
   const submit = useSubmitRun({
@@ -101,7 +98,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
-    blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths, labelFiles: sheetKind ? [] : folderInputs.labelFiles, imagingAsks,
+    checking: plan.checking || surfaceChecking, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicates, leaveOutPaths, labelFiles: sheetKind ? [] : folderInputs.labelFiles, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,

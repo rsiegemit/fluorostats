@@ -8,7 +8,6 @@ import json
 import os
 import re
 import subprocess
-import warnings
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -167,6 +166,8 @@ OPTIONAL_METRICS = {
     ],
 }
 _OPTIONAL = [c for columns in OPTIONAL_METRICS.values() for c in columns]
+# per_file.csv's last column with --conditions: each file's path under the input folder.
+SOURCE_PATH = "path"
 # The row key holding a file's extra per-object columns ({column: one value per
 # object}, e.g. --object-shape's), for objects.csv.
 OBJECT_COLUMNS = "object_columns"
@@ -189,7 +190,9 @@ def write_per_file_csv(
     ids, metrics, records = _mode(mode)
     optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode] + _OPTIONAL
     counted = [c for c in optional if any(c in r for r in rows)]
-    df = pd.DataFrame(rows, columns=ids + metrics + records + counted)
+    # last: the file's path, when the run tells files of one name apart by it
+    source = [SOURCE_PATH] if any(SOURCE_PATH in r for r in rows) else []
+    df = pd.DataFrame(rows, columns=ids + metrics + records + counted + source)
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -460,7 +463,7 @@ def _foreign(out_dir: Path, tool: str, owned: list[Path], overwrite: bool, found
             "did not write. Choose another folder, or pass --overwrite (overwrite=True)."
         )
     names = _names([p for p in owned if os.path.lexists(p)], out_dir)
-    warnings.warn(
+    notes.warn(
         f"{out_dir}: replacing {names}, not written by an earlier fluorostats {tool} run.",
         RuntimeWarning,
         stacklevel=3,

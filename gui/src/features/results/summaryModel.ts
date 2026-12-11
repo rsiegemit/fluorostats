@@ -5,7 +5,7 @@ import { type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
-import { columnMetric, metricInfo, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { columnMetric, DEPTH_ONLY, metricInfo, shownUnits, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { SIGNIFICANT } from "./board/words";
@@ -57,8 +57,12 @@ export function columnSpec(tool: AnalysisId | null, column: string): MetricSpec 
  */
 export function chartableMetrics(tool: AnalysisId, table: Table): MetricSpec[] {
   const { groupColumn, labelColumn } = ANALYSES[tool].summary;
+  // every sample a single plane: readouts comparing a stack's 3D segmentation with its 2D shortcuts only repeat the 2D ones
+  const zi = table.columns.indexOf("n_z");
+  const planar = zi >= 0 && table.rows.length > 0 && table.rows.every((r) => asFinite(r[zi]) === 1);
   return table.columns.flatMap((column, i) => {
     if (column === groupColumn || column === labelColumn || column === "role") return [];
+    if (planar && DEPTH_ONLY.has(column)) return [];
     if (!table.rows.some((r) => asFinite(r[i]) !== null)) return [];
     if (columnMetric(column, tool).info.bookkeeping) return [];
     return [columnSpec(tool, column)];
@@ -443,5 +447,5 @@ export function contrastLabel(c: Pick<Contrast, "metric" | "window" | "stratum">
   const direct = metrics.find((m) => m.column === c.metric || (c.window && m.column === `${c.metric}_${c.window}`));
   if (direct) return `${direct.label}${within}`;
   const text = metricInfo(c.metric).label;
-  return `${c.window ? `${text}, ${windowTitle(c.window)}` : text}${within}`;
+  return `${c.window ? `${text}, ${shownUnits(windowTitle(c.window))}` : text}${within}`;
 }
