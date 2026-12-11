@@ -93,7 +93,8 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
   // an angled first name leans left past its column: the plot moves right to keep it in the figure
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
-  const m: Margins = { top: pair ? 3 * em : JOURNAL.topPlain, ...side, left: side.left + Math.max(0, lean - side.left - band * JOURNAL.columnAt), bottom };
+  // a saved figure's top value label keeps a label's height of paper above it (r10 aesthetic 14)
+  const m: Margins = { top: (pair ? 3 * em : JOURNAL.topPlain) + (figure ? em : 0), ...side, left: side.left + Math.max(0, lean - side.left - band * JOURNAL.columnAt), bottom };
   return { em, keyed, names, namePx, nameDepth, caption, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
 }
 
