@@ -30,6 +30,7 @@ import { blankWarnings, channelFlagWarnings, conditionOrder, stackPaths, stackWa
 import { dataNoteWarnings } from "@/lib/dataNotes";
 import { fileLabel } from "./columnNames";
 import { useFileLabels } from "./hooks";
+import { useMenuFlag } from "@/lib/host/menuState";
 import s from "./RunView.module.css";
 
 /** Stop a job, keeping the jobs list current with the server's answer. */
@@ -183,6 +184,8 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
   const { copy, copied } = useCopy();
   const files = (run?.files ?? []).filter((f) => f.kind === "table" || f.kind === "record").slice(0, 8);
   const labels = useFileLabels();
+  // the menu bar's Export Tables… (⌘E) opens this menu, so it is dimmed while there is none
+  useMenuFlag("canExport", run !== null);
   useModKey("e", () => setOpen((o) => !o));
   // a chosen save or Show in Finder puts the menu away (the save goes on behind it)
   const close = () => setOpen(false);
