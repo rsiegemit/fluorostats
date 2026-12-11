@@ -29,7 +29,7 @@ export function ScoresSweep({ sweep, parentValue }: { sweep: Sweep; parentValue:
   const waiting = scoringText(sweep);
   const rows = scoreRows(sweep, measures, values);
   return (
-    <section className={s.measure} aria-labelledby="sweep-scores">
+    <section className={s.measure} aria-labelledby="sweep-scores" data-actions-shown="">
       <h3 id="sweep-scores" className={s.measureTitle}>
         Scored against the ground truth
       </h3>

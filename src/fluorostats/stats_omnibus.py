@@ -183,7 +183,8 @@ def omnibus_table(
     conditions = list(dict.fromkeys(labelled[group]))
     if len(conditions) < MIN_GROUPS:
         return pd.DataFrame()
-    rows, first = [], {}
+    rows: list[dict] = []
+    first: dict[tuple, str] = {}
     for m in metrics:
         values = pd.to_numeric(labelled[m], errors="coerce")
         # a measure holding the same values as an earlier one (a window the stacks fill

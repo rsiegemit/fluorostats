@@ -144,8 +144,9 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
         <p className={s.note}>Not changed by “{sweep.label}”: the same in every condition at {finishedText(values.length, waitingFor(sweep))}.</p>
       </section>
     );
+  // the chart's SVG and PNG always shown, as on the trend charts (charts.module.css data-actions-shown)
   return (
-    <section className={s.measure} aria-labelledby={id}>
+    <section className={s.measure} aria-labelledby={id} data-actions-shown="">
       <h3 id={id} className={s.measureTitle}>
         {info.label}
       </h3>
