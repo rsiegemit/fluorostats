@@ -85,6 +85,15 @@ describe("the correction in Methods", () => {
   });
 });
 
+describe("extra fields in Methods", () => {
+  it("says a 2D or 3D run recorded its extra fields without measuring them", () => {
+    const groups = [{ name: "Day 1", stacks: [{ path: "/d/a.tif" }, { path: "/d/b.tif", role: "aux" }, { path: "/d/c.tif", role: "aux" }] }];
+    const text = methodsParagraph({ tool: "quant3d", input_dir: "/d", condition_from: "parent", resolved: { groups }, _environment: env });
+    expect(text).toContain("Conditions: Day 1 (n = 1). Two additional fields were recorded with their condition but not measured.");
+    expect(text).not.toContain("analysed but excluded");
+  });
+});
+
 describe("the λ fits in Methods", () => {
   it("counts the stacks with no accepted fit, λ beyond the stack aside", () => {
     const columns = ["file", "lambda_fit_ok", "lambda_censored"];
