@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from . import figure_fit, measures, stats
-from .colors import board_colors, manifest_colors
+from .colors import PAPER, board_colors, manifest_colors
 from .depth import window_label, window_title
 from .manifest import ROLE_PRIMARY
 from .pubfig import PALETTE, lighten, save_figure, tight_layout
@@ -191,7 +191,7 @@ def _dots_and_mean(ax, at: float, vals: list[float], c: str, rows: bool, half: f
     def put(a, b):
         return (b, a) if rows else (a, b)
 
-    ax.scatter(*put(pos, kept), color=c, edgecolors="white", s=36, lw=0.7, zorder=3)
+    ax.scatter(*put(pos, kept), color=c, edgecolors=PAPER, s=36, lw=0.7, zorder=3)
     ax.plot(
         *put([at - half, at + half], [d["mean"]] * 2),
         color=PALETTE["ink"],
@@ -284,7 +284,7 @@ def plot_retention_multiwindow(
             _dots_and_mean(ax, x[wi] + offset, fr, colors[g], False, width * 0.4)
             d = stats.describe(fr)
             top = np.nanmax([top, *fr, d["mean"] + np.nan_to_num(d["sem"])])
-        ax.scatter([], [], color=colors[g], edgecolors="white", s=36, label=g)  # legend key
+        ax.scatter([], [], color=colors[g], edgecolors=PAPER, s=36, label=g)  # legend key
     ax.set_xticks(x, [in_unit(window_title(w), unit) for w in windows])
     ax.set_ylabel(ylabel)
     ax.set_title(title)

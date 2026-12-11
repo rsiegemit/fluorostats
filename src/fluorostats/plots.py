@@ -15,8 +15,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from . import figure_fit, measures, stats
-from .colors import board_colors
+from . import figure_fit, measures, pubfig, stats
+from .colors import INK, PAPER, REFERENCE_LINE, board_colors
 from .natural_order import natural_sorted, run_order
 from .pubfig import PALETTE, save_figure, tight_layout
 
@@ -25,10 +25,10 @@ from .pubfig import PALETTE, save_figure, tight_layout
 _BOX_MIN_N = 5
 # An error bar needs this many values; with fewer the spread is not worth a whisker.
 _SEM_MIN_N = 3
-# The widest a one-measure figure runs: a journal's two-column width, 180 mm.
-_MAX_WIDTH_IN = 180 / 25.4
+# The widest a one-measure figure runs: a journal's two-column width (the board's too).
+_MAX_WIDTH_IN = pubfig.COLUMN_MM["two"] / pubfig.MM_PER_INCH
 # Each condition's height when the conditions are listed in rows, in inches.
-_ROW_IN = 0.24
+_ROW_IN = pubfig.ROW_IN
 # The room a rows figure keeps for its title and value axis, in inches.
 _ROWS_FRAME_IN = 1.4
 # A rows figure's width, and a rows summary panel's, in inches.
@@ -86,7 +86,7 @@ def _jittered_points(ax, x, data, rows: bool = False, colors=None) -> None:
     rng = np.random.default_rng(42)
     for i, (xi, d) in enumerate(zip(x, data)):
         look = (
-            {"color": "k", "alpha": 0.7}
+            {"color": INK, "alpha": 0.7}
             if colors is None
             else {"color": colors[i], "edgecolors": PALETTE["ink"], "linewidths": 0.4}
         )
@@ -133,7 +133,7 @@ def _bars_with_points(ax, x, data, means, sems, colors, rows: bool = False) -> N
         means,
         0.6,
         color=colors,
-        edgecolor="black",
+        edgecolor=INK,
         linewidth=0.8,
         capsize=4,
         error_kw={"linewidth": 1.2},
@@ -471,7 +471,7 @@ def _add_pvalue_annotations(
         y = y_max + offset + drawn_idx * step
         ax.plot(
             *_put(rows, [x[i], x[i], x[j], x[j]], [y - step * 0.2, y, y, y - step * 0.2]),
-            color="black",
+            color=INK,
             linewidth=0.8,
         )
         place = {"ha": "left", "va": "center"} if rows else {"ha": "center", "va": "bottom"}
@@ -553,7 +553,7 @@ def effect_size_heatmap(
                     txt,
                     ha="center",
                     va="center",
-                    color="white" if abs(v) > 0.6 else "black",
+                    color=PAPER if abs(v) > 0.6 else INK,
                 )
     cbar = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
     cbar.set_label(measures.label(value_col))
@@ -587,9 +587,9 @@ def forest_plot(
     err = np.array([df[center_col] - df[lo_col], df[hi_col] - df[center_col]])
     figsize = figsize or (8, max(2, 0.4 * len(df)))
     fig, ax = plt.subplots(figsize=figsize)
-    ax.barh(y, df[center_col], xerr=err, color=color, alpha=0.65, edgecolor="black", capsize=4)
+    ax.barh(y, df[center_col], xerr=err, color=color, alpha=0.65, edgecolor=INK, capsize=4)
     if reference is not None:
-        ax.axvline(reference, color="black", lw=0.7)
+        ax.axvline(reference, color=REFERENCE_LINE, lw=0.7)
     if log_scale:
         ax.set_xscale("log")
     ax.set_yticks(y)
@@ -648,7 +648,7 @@ def condition_strip(
                     continue
                 offset = (hi - (n_hue - 1) / 2) * 0.25
                 x = xi + offset + _jitter(rng, vals.size)
-                color = palette.get(hv if hue_col else xv, palette.get(None, "k"))
+                color = palette.get(hv if hue_col else xv, palette.get(None, INK))
                 ax.scatter(
                     x,
                     vals,
@@ -656,7 +656,7 @@ def condition_strip(
                     marker=markers.get(mv, "o"),
                     s=55,
                     alpha=0.8,
-                    edgecolors="black",
+                    edgecolors=INK,
                     linewidths=0.4,
                 )
                 if show_median:
@@ -683,7 +683,7 @@ def _hue_legend(ax: plt.Axes, hue_levels: list, palette: dict) -> None:
             [0],
             [0],
             marker="o",
-            color="w",
+            color=PAPER,
             markerfacecolor=palette[h],
             markersize=8,
             label=str(h),
@@ -746,7 +746,7 @@ def power_curve_plot(curve: pd.DataFrame, out_path: Path, target: float) -> plt.
     for (a, b, m), sub in curve.groupby(["group_a", "group_b", "metric"], sort=False):
         label = f"{_label_for(m)} ({b} vs {a})" if several else _label_for(m)
         ax.plot(sub["n"], sub["power"], marker="o", label=label)
-    ax.axhline(target, color="black", lw=0.7, ls="--")
+    ax.axhline(target, color=REFERENCE_LINE, lw=0.7, ls="--")
     ax.set_ylim(0, 1.02)
     ax.set_xlabel("n per group")
     ax.set_ylabel("power")

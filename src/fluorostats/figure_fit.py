@@ -73,7 +73,7 @@ def _angle_names(fig, ax, ticks: list, texts: list[str]) -> None:
     cut, said = short_names(texts, _NAME_CHARS)
     name_axis(ax.xaxis, said)
     ax.set_xticks(ticks, cut, rotation=_NAME_ANGLE, ha="right", rotation_mode="anchor")
-    line = max(t.get_fontsize() for t in ax.get_xticklabels()) * fig.dpi / 72
+    line = max(t.get_fontsize() for t in ax.get_xticklabels()) * fig.dpi / pubfig.PT_PER_INCH
     xs = ax.transData.transform([(x, 0) for x in ticks])[:, 0]
     step = float(np.min(np.diff(np.sort(xs))))
     need = _NAME_LEADING * line / np.sin(np.radians(_NAME_ANGLE))
@@ -280,7 +280,7 @@ def name_axis(axis, said: str) -> None:
         else (box.height * ax.figure.get_figheight())
     )
     size = axis.label.get_fontsize()
-    chars = max(_SAID_MIN_CHARS, int(length_in * 72 / (size * _CHAR_EM)))
+    chars = max(_SAID_MIN_CHARS, int(length_in * pubfig.PT_PER_INCH / (size * _CHAR_EM)))
     axis.set_label_text(textwrap.fill(f"{label}: {said}" if label else said, chars))
 
 
