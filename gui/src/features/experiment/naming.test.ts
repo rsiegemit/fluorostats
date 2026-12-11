@@ -43,10 +43,14 @@ describe("naming", () => {
 
 describe("withoutCondition", () => {
   it("drops the condition's name from a tile's caption, as the rail does", () => {
-    expect(withoutCondition("Gel A day 1 (1)", "Gel A day 1")).toBe("(1)");
+    expect(withoutCondition("Gel A day 1 (1)", "Gel A day 1")).toBe("1");
+    // numbered alike whatever the brackets: "4h_1" and "12 h (1)" both read "1"
+    expect(withoutCondition("12 h (1)", "12 h")).toBe(withoutCondition("4h_1", "4h"));
+    expect(withoutCondition("Gel A [rep 2]", "Gel A")).toBe("rep 2");
+    expect(withoutCondition("Gel A (1) (2)", "Gel A")).toBe("(1) (2)");
     expect(withoutCondition("gel a_2", "Gel A")).toBe("2");
     expect(withoutCondition("Sample A - 3", "Sample A")).toBe("3");
-    expect(withoutCondition("样本 A（2）", "样本 A")).toBe("（2）");
+    expect(withoutCondition("样本 A（2）", "样本 A")).toBe("2");
     expect(withoutCondition("عينة 1", "عينة")).toBe("1");
   });
   it("leaves a name that only begins like the condition's, is just its name, or has none in front", () => {
