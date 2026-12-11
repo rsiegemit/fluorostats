@@ -276,15 +276,50 @@ export function shownScale(column: Column, tool: AnalysisId | null): number {
   return !Object.hasOwn(COLUMN_WORDS, column.name) && metricInfo(column.name, tool).format === "percent" ? 100 : 1;
 }
 
-/** A cell as the table shows it. `decimals` (`columnDecimals`): the fixed decimals of its column's measured values. */
-export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null, decimals?: number): string {
+/** Another cell of the same row, by its column's name (a fit's R² beside its "Fit accepted"). */
+export type RowCell = (name: string) => Scalar | undefined;
+
+/** Columns that are 1 or 0 for yes or no: a fit accepted, a window fully imaged. */
+const YES_NO = /^(lambda_fit_ok|window_complete(_.+)?)$/;
+
+/** A fit's "accepted" flag in words, with why not from its row: "No: R² 0.81", "Beyond the stack (> 475.2 µm)". */
+function fitAcceptedText(v: number, row: RowCell | undefined): string {
+  if (v === 1) return "Yes";
+  const bound = asFiniteScalar(row?.("lambda_bound_um"));
+  const censored = row?.("lambda_censored");
+  if (censored === "above" && bound !== null) return shownUnits(`Beyond the stack (> ${formatNumber(bound)} µm)`);
+  if (censored === "below" && bound !== null) return shownUnits(`Within one z-step (< ${formatNumber(bound)} µm)`);
+  const r2 = asFiniteScalar(row?.("lambda_r_squared"));
+  return r2 !== null ? `No: R² ${r2.toFixed(2)}` : "No";
+}
+
+const asFiniteScalar = (v: Scalar | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** A measure valid only where its row's flag is 1 (`validWhen`, λ's accepted fit): blank where it is 0, its bound
+    ("> 475.2") where its row says it lies beyond the depths sampled; null for any other cell. */
+function validityText(column: Column, tool: AnalysisId | null, row: RowCell | undefined): string | null {
+  const info = metricInfo(column.name, tool);
+  if (!row || !info.validWhen || row(info.validWhen) !== 0) return null;
+  const bound = info.censored ? asFiniteScalar(row(info.censored.bound)) : null;
+  return info.censored && row(info.censored.above) === "above" && bound !== null ? `> ${formatNumber(bound)}` : "";
+}
+
+/** A cell as the table shows it. `decimals` (`columnDecimals`): the fixed decimals of its column's measured values;
+    `row`: the other cells of its row, for a cell whose words depend on them (a fit's flag and its λ). */
+export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null, decimals?: number, row?: RowCell): string {
   const n = typeof v === "number" && Number.isFinite(v) ? v : null;
+  if (n !== null && column.name === "lambda_fit_ok") return fitAcceptedText(n, row);
+  if (n !== null && YES_NO.test(column.name)) return n === 1 ? "Yes" : "No";
+  const valid = validityText(column, tool, row);
+  if (valid !== null) return valid;
   if (n !== null && ["p", "q", "p_value", "q_value"].includes(column.name)) return statText(n);
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
   // Mann–Whitney U counts pairs: a whole number or a half, never "2.00" beside "0"
   if (n !== null && (column.name === "U" || column.name === "u")) return uText(n);
   if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
+  // the tests' shorthand for a group below the minimum n ("n<2"), in words
+  if (column.name === "reason" && typeof v === "string") return v.replace(/\bn<(\d+)/g, "fewer than $1 samples");
   // a depth window as the board names it ("0–100 µm"), never its file label ("0_100um")
   if (column.name === "window" && typeof v === "string" && v) return windowTitle(v);
   if (column.name === "test" && typeof v === "string") return testText(v);
