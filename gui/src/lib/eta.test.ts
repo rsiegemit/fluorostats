@@ -105,3 +105,22 @@ describe("the countdown between items (r10 dextran M7)", () => {
     expect(countdown({ done: 1, at: 0, left: 5 }, 2, 4, 40, 100)?.left).toBe(40);
   });
 });
+
+describe("a cold run's time left (dex M7, wave 12 re-check)", () => {
+  it("only counts down while the countdown runs, second by second, through a slow first set of stacks", () => {
+    // a cold start: the first set of 8 is slow (files read from disk for the first time), the rest twice as fast
+    const finishes = [...Array.from({ length: 8 }, (_, i) => 40 + i * 0.2), ...Array.from({ length: 7 }, (_, i) => 60 + i * 2)];
+    let anchor: ReturnType<typeof countdown> = null;
+    let shown: number | null = null;
+    let rises = 0;
+    for (let now = 1; now <= finishes[finishes.length - 1]!; now += 1) {
+      const done = finishes.filter((t) => t <= now).length;
+      anchor = countdown(anchor, done, finishes.length, now, now, { firstAt: done ? finishes[0]! : null, remembered: null, workers: 8 });
+      const left = leftAt(anchor, now);
+      // a rise is allowed only once the countdown had run out (the work slower than said), never while it runs
+      if (shown !== null && left !== null && left > shown && shown > 1) rises += 1;
+      shown = left;
+    }
+    expect(rises).toBe(0);
+  });
+});
