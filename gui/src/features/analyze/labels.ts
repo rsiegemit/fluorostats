@@ -65,8 +65,8 @@ export function domainStats(summary: Record<string, Scalar>): StatRow[] {
       return { ...row, hint: `${fmtNumber(whole, 0)} lie fully inside the stack; the rest touch its edges, so their size is a lower bound.` };
     }
     if (column === "n_domains_large" && large !== null) return { ...row, label: `Structures ≥ ${fmtNumber(large)} ${shownUnits("µm")}` };
-    const why = domainWhy(column, summary);
-    return why ? { ...row, why } : row;
+    const reason = domainReason(column, summary);
+    return reason ? { ...row, reason } : row;
   });
 }
 
