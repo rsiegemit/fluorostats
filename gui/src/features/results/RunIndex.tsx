@@ -20,6 +20,7 @@ import { durationText, fmtWhen, isActive, jobStatusLabel, resultsHref, runStart,
 import { useNow } from "@/features/jobs/useNow";
 import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist } from "@/lib/runName";
+import { sideRunKind } from "@/features/commands/commandModel";
 import { runLabel } from "@/features/jobs/runLabel";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
@@ -112,7 +113,9 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
   // a side run (a plan, a comparison) is titled with what it ran on, in full; a run by its dataset
   const title = job ? (isAnalysisKind(job.kind) ? runLabel(job, kindLabel(job.kind)).title : job.label || kindLabel(job.kind)) : (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
-  const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : tool && !title.startsWith(kindLabel(tool)) ? kindLabel(tool) : null;
+  const kind = tool ? sideRunKind(tool, run?.config, kindLabel) : null;
+  // a side run whose title already names its kind ("Compare groups: …", "Trend: …") gets no subtitle saying it again
+  const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : kind && !title.startsWith(kind) && !title.startsWith(`${kind.split(" ")[0]}:`) ? kind : null;
   const when = job ? fmtWhen(runStart(job)) : null;
   const took = job && job.started !== null ? durationText(job, now) : null;
   // a run that wrote its tables for the files it could measure is incomplete, as its results say, not failed

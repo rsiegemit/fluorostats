@@ -7,7 +7,7 @@ import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
-import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
+import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import st from "./SummaryTab.module.css";
 import s from "./charts.module.css";
 
@@ -47,12 +47,12 @@ function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; 
   const legend = (
     <ul className={s.keys} aria-label="Key">
       <KeyItem mark="filled">mean</KeyItem>
-      <KeyItem mark="interval">± SEM (the Summary's condition means show ± SD)</KeyItem>
+      <KeyItem mark="interval">± SEM</KeyItem>
     </ul>
   );
   return (
     <ChartFrame title={title} help={`Top to bottom in the order given. ${tests}.`} data={tableData(means, (r) => r[means.columns.indexOf("metric")] === metric)} legend={legend}>
-      <DotChart rows={rows} axis={metricAxis(metric, tool)} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.value ?? "no value"}`).join("; ")}. ${tests}`} />
+      <DotChart rows={rows} axis={metricAxis(metric, tool)} ariaLabel={`${title}. ${trendMeansText(rows)}. ${tests}`} />
     </ChartFrame>
   );
 }

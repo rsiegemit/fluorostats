@@ -124,12 +124,28 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
 
 
 def rerun_spec(
-    kind: str, spec: dict[str, Any], skip: list[tuple[str, str]]
+    kind: str,
+    spec: dict[str, Any],
+    skip: list[tuple[str, str]],
+    settings: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """``spec`` again without the stacks ``skip`` names, each by its (condition, file
     name) as failures.csv does, and the paths left out: dropped from a manifest's or an
-    experiment's groups, or added to a folder run's --leave-out. ValueError when one
-    names no stack of the run, or none would be left."""
+    experiment's groups, or added to a folder run's --leave-out; a folder run's
+    ``settings`` changed as given (e.g. saving its objects). ValueError when one names no
+    stack of the run, none would be left, or settings are given for a manifest run."""
+    if settings and kind in MANIFEST_KINDS:
+        raise ValueError("this run's settings cannot be changed when it is run again")
+    out, gone = _without(kind, spec, skip)
+    if settings:
+        out = {**out, "params": {**out.get("params", {}), **settings}}
+    return out, gone
+
+
+def _without(
+    kind: str, spec: dict[str, Any], skip: list[tuple[str, str]]
+) -> tuple[dict[str, Any], list[str]]:
+    """`rerun_spec` without its settings: ``spec`` less the stacks ``skip`` names."""
     wanted = set(skip)
     if kind in MANIFEST_KINDS or spec.get("groups"):
         holder = copy.deepcopy(spec["manifest"] if kind in MANIFEST_KINDS else spec)

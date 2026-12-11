@@ -82,6 +82,37 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
   return { test: first.test, families: [...families.values()] };
 }
 
+/** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures had a p. */
+export interface Omnibus {
+  tests: string[];
+  n: number;
+}
+
+/** An omnibus.csv's rows as Methods reads them; null for a table that tested no measure (an older run has none at all). */
+export function omnibusOf(rows: readonly { test: string; p: number | null }[]): Omnibus | null {
+  const ran = rows.filter((r) => r.p !== null && r.test);
+  return ran.length ? { tests: [...new Set(ran.map((r) => r.test))], n: ran.length } : null;
+}
+
+/** "Kruskal-Wallis H, tie-corrected (exact permutation p)" as prose: "tie-corrected Kruskal–Wallis H", "exact permutation p". */
+function omnibusTestWords(test: string): { name: string; how: string } {
+  const m = /^(.*?)(?:,\s*(tie-corrected))?\s*(?:\((.*)\))?$/.exec(test.trim());
+  const name = `${m?.[2] ? `${m[2]} ` : ""}${(m?.[1] ?? test).trim()}`.replace("Kruskal-Wallis", "Kruskal–Wallis");
+  return { name, how: m?.[3] ?? "" };
+}
+
+/** The omnibus sentence: each measure tested across all conditions at once, and its correction across the measures; "" when none ran. */
+export function omnibusSentence(o: Omnibus | null | undefined): string {
+  if (!o) return "";
+  const words = o.tests.map(omnibusTestWords);
+  const hows = [...new Set(words.map((w) => w.how).filter(Boolean))];
+  const how = hows.length ? ` (${hows.join(" or ")})` : "";
+  // one test named once; several p methods (exact for small samples, permutation or χ² for larger) name the test in the plural
+  const test = o.tests.length > 1 ? `${words[0]!.name} tests${how}` : `a ${words[0]!.name} test${how}`;
+  const fix = o.n === 1 ? " (a single test, not corrected)" : `, with Benjamini–Hochberg false-discovery-rate correction across the ${o.n} measures`;
+  return `Across all conditions at once, each measure was also tested with ${test}${fix}.`;
+}
+
 /** The recorded test in prose: "two-sided Mann–Whitney U" for the commands' "Mann-Whitney U, two-sided"; any other as written. */
 function testWords(test: string): string {
   const m = /^(.*?),\s*(two-sided|one-sided)$/.exec(test.trim());

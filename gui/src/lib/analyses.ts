@@ -8,7 +8,7 @@ import { dataNoteSentences, measuredInPixels } from "./dataNotes";
 import { inPixelWords } from "./metrics";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
-import { blankNamedSentence, depthSentences, domainsSentences, leftOutSentence, quantSentences, viabilitySentences, type SentenceFn, type Tested } from "./methods";
+import { blankNamedSentence, depthSentences, domainsSentences, leftOutSentence, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
 import { commandSentences } from "./methodsCommands";
 import { isObj, readRecord, withoutLeftOut, withoutSkipped, type SkippedFile } from "./record";
 
@@ -34,6 +34,8 @@ export interface SummaryFiles {
   comparisons: string;
   /** Each condition's mean and spread per measure, as the run summarised them. */
   groupSummary?: string;
+  /** The Kruskal–Wallis test of each measure across all conditions, when the run wrote one (omnibus.csv). */
+  omnibus?: string;
   /** The files the run could not measure (file, condition, error). */
   failures?: string;
   /** Domains: one row per structure. */
@@ -55,6 +57,7 @@ const FILE_ROLES: Record<keyof SummaryFiles, string> = {
   comparisons: "comparisons",
   groupSummary: "group_summary",
   failures: "failures",
+  omnibus: "omnibus",
   perObject: "per_object",
   partition: "partition",
   objects: "objects",
@@ -215,7 +218,8 @@ export function methodsParagraph(
   const m = isObj(measured.resolved) ? { ...measured, ...measured.resolved } : measured;
   const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : commandSentences(r, measured);
   // a run of files that record no pixel size measured every length in pixels: its sentences say so, never µm
-  const analysis = sentences.filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
+  // the omnibus test across every condition, when the run recorded one (an older run has no omnibus table: nothing said)
+  const analysis = [...sentences, omnibusSentence(facts.omnibus)].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
   const notes = [leftOutSentence(r.leftOut), ...dataNoteSentences(config), blankNamedSentence(r)];
   if (r.commit) notes.push(`Library source revision ${r.commit}.`);
   return [...analysis, ...notes].filter(Boolean).join(" ");
@@ -228,6 +232,8 @@ export interface RunFacts {
   censored?: number | null;
   /** Each condition's n from the per-sample table (primary rows), for a run whose record does not list its conditions. */
   conditions?: readonly (readonly [string, number])[];
+  /** The omnibus test across all conditions the run recorded (its omnibus.csv), for its Methods sentence. */
+  omnibus?: Omnibus | null;
 }
 
 /** The files a run records it could not measure (`failures`, beside its failures.csv). */
