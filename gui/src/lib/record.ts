@@ -73,6 +73,8 @@ export interface RecordView {
   slices: { min: number; max: number } | null;
   /** The shallowest and deepest measured stack of a depth run, in µm (`stack_depth_um`); null when not recorded. */
   stackDepths: { shallowest: number; deepest: number } | null;
+  /** The depth (µm) a depth run's AUC windows were fitted to, its shallowest counted stack (`auc_windows_fitted_to_um`); null when not fitted or not recorded. */
+  windowsFittedTo: number | null;
   /** Files a folder run left out of its samples as label images or masks (`label_images_left_out`; their paths). */
   labelsLeftOut: string[];
   /** Stacks the user left out of the experiment before it ran (the job's `left_out`; paths). Not in run_config.json: the caller gives them. */
@@ -174,6 +176,7 @@ const NOT_SETTINGS = new Set([
   "channel_guesses", // facts about the stacks, said in Methods
   "n_slices",
   "stack_depth_um",
+  "auc_windows_fitted_to_um",
   "label_images_left_out",
   "label_images", // which of them a folder run left out: said with the files left out
   "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
@@ -298,6 +301,7 @@ const blankChoices = (config: Obj, filesRead: Obj, usesBlank: boolean) => ({
   })),
   slices: pairOf(config.n_slices, "min", "max"),
   stackDepths: pairOf(config.stack_depth_um, "shallowest", "deepest"),
+  windowsFittedTo: typeof config.auc_windows_fitted_to_um === "number" ? config.auc_windows_fitted_to_um : null,
   labelsLeftOut: strings(config.label_images_left_out),
 });
 

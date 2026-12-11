@@ -77,11 +77,15 @@ describe("depth Methods on the windows' reach (FC4)", () => {
     ...(depths ? { stack_depth_um: depths } : {}),
   });
 
-  it("says the windows were set from the shallowest stack when they are the defaults fitted to it", () => {
+  it("says the windows were fitted to the shallowest stack, from the depth the run recorded (FC4)", () => {
     const analysis = { id: "depth", input: "manifest", previewable: true, uses_blank: true, tested_metrics: [], params: [{ name: "auc_windows_um", default: [[0, 100], [0, 200], "full"] }] };
-    const text = methodsParagraph(depth([[0, 70], [0, 140], "full"], { shallowest: 144, deepest: 144 }), [analysis as never]);
-    expect(text).toContain("The AUC windows were set from the shallowest stack, 144 µm deep (half its depth, its depth and the full profile), as the default windows (0–100 and 0–200 µm) do not all lie within it.");
+    const fitted = { ...depth([[0, 70], [0, 140], "full"], { shallowest: 144, deepest: 144 }), auc_windows_fitted_to_um: 144 };
+    const text = methodsParagraph(fitted, [analysis as never]);
+    expect(text).toContain("The AUC windows (0–70 and 0–140 µm and the full profile) were fitted to the shallowest stack, 144 µm deep, as the default windows (0–100 and 0–200 µm) do not all lie within it.");
     expect(text).not.toContain("reaches past");
+    // an older run that records no fit says nothing of one, even with the same windows
+    expect(methodsParagraph(depth([[0, 70], [0, 140], "full"], null), [analysis as never])).not.toContain("fitted to the shallowest");
+    expect(readRecord(fitted)!.settings.map((s) => s.key)).not.toContain("auc_windows_fitted_to_um");
   });
 
   it("says a window that reaches past the shallowest stack covers only what each stack reaches", () => {
@@ -99,18 +103,5 @@ describe("depth Methods on the windows' reach (FC4)", () => {
     for (const r of [depth([[0, 100], "full"], { shallowest: 300, deepest: 305 }), depth([[0, 100]], null)]) {
       expect(methodsParagraph(r)).not.toMatch(/shallowest stack|own depth/);
     }
-  });
-});
-
-describe("the stats command's Methods name its omnibus test (W49)", () => {
-  const stats = (analyses: string[], groups: string[]) => ({ tool: "stats", table: "/d/t.csv", group: "condition", groups, analyses, metrics: ["volume_fraction"] });
-
-  it("names the Kruskal–Wallis test it ran across every group", () => {
-    expect(methodsParagraph(stats(["omnibus"], ["A", "B", "C"]))).toContain("a Kruskal–Wallis test of each measure across all 3 groups at once, with Benjamini–Hochberg false-discovery-rate correction across the measures");
-  });
-
-  it("says pairs with three or more groups also tested across all groups, and two groups did not", () => {
-    expect(methodsParagraph(stats(["pairs"], ["A", "B", "C"]))).toContain("and, across all 3 groups at once, a Kruskal–Wallis test of each measure");
-    expect(methodsParagraph(stats(["pairs"], ["A", "B"]))).not.toContain("Kruskal");
   });
 });

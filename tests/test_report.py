@@ -186,6 +186,15 @@ def test_a_run_that_left_a_stack_out_records_itself_incomplete(tmp_path):
     assert not report.record_skipped(tmp_path, [])
 
 
+def test_a_run_records_the_depth_its_windows_were_fitted_to(tmp_path):
+    report.write_run_config(tmp_path, {}, tool="depth")
+    assert report.record_windows_fitted(tmp_path, 182)
+    cfg = json.loads((tmp_path / "run_config.json").read_text())
+    assert cfg["auc_windows_fitted_to_um"] == 182.0 and cfg["tool"] == "depth"
+    assert not report.record_windows_fitted(tmp_path, None)
+    assert not report.record_windows_fitted(tmp_path / "none", 182)
+
+
 def _record(folder, **cfg):
     (folder / "run_config.json").write_text(json.dumps(cfg))
 

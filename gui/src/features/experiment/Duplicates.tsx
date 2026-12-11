@@ -82,6 +82,22 @@ export function useDuplicateQuestion(groups: readonly DuplicateGroup[], draft: D
 
 export type DuplicateQuestion = ReturnType<typeof useDuplicateQuestion>;
 
+/** Every file the question is about. */
+export const duplicatePaths = (q: DuplicateQuestion): string[] =>
+  [...q.copies, ...q.links, ...q.across.flatMap((b) => b.groups.map(({ group }) => group))].flatMap((g) => g.paths);
+
+/** The question without the files set `aside` (taken for blanks a run leaves out): a group with one file left is no
+    longer in the run twice. */
+export function setAside(q: DuplicateQuestion, aside: readonly string[]): DuplicateQuestion {
+  if (!aside.length) return q;
+  const kept = (g: DuplicateGroup) => g.paths.filter((p) => !aside.includes(p)).length > 1;
+  const across = q.across.map((b) => ({ ...b, groups: b.groups.filter(({ group }) => kept(group)) })).filter((b) => b.groups.length > 0);
+  const links = q.links.filter(kept);
+  const copies = q.copies.filter(kept);
+  const copiesOpen = q.copiesOpen && copies.length > 0;
+  return { ...q, across, links, copies, copiesOpen, open: copiesOpen || links.length > 0 || across.length > 0 };
+}
+
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /** One sentence and its files, then the answers. */

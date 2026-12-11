@@ -9,7 +9,6 @@ import { APP_NAME } from "@/lib/appName";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
-import { SurfaceHint } from "@/features/analyze/SurfaceHint";
 import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { checkingText, runTime } from "./runEstimate";
@@ -18,7 +17,7 @@ import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
 import { useFocusRunWhenReady } from "./useFocusRunWhenReady";
-import { DuplicatesQuestion } from "./Duplicates";
+import { DuplicatesQuestion, setAside } from "./Duplicates";
 import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestions";
 import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, type OddChannels } from "./useChannelCheck";
@@ -45,7 +44,6 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             )}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} />
             {ex.sheetKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
-            {ex.aboveGel.length > 0 && <SurfaceHint stacks={ex.aboveGel} onDetect={() => ex.setSetting("surface", "detect")} />}
           </section>
         )}
         <ResultsLocation ex={ex} />
@@ -197,6 +195,7 @@ function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (con
           {unreadable.length > 0 && (
             <Button
               size="sm"
+              aria-describedby="run-blocked"
               onClick={() => {
                 ex.leaveOutUnreadable(unreadable);
                 onLeftOut();
@@ -206,7 +205,7 @@ function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (con
             </Button>
           )}
           {first && (
-            <Button size="sm" onClick={() => onJump(first.id)}>
+            <Button size="sm" onClick={() => onJump(first.id)} aria-describedby="run-blocked">
               Show {first.name || "it"}
             </Button>
           )}
@@ -305,7 +304,7 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
 }
 
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
-function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: number; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
+function RunStatus({ ex, asking, due = 0, onJump, onLeftOut }: { ex: Experiment; asking: number; due?: number; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
   if (ex.checking) return <span>{checkingText(ex.stackProgress)}</span>;
   if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
     // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
@@ -318,17 +317,21 @@ function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: 
   // never "Ready to run." above the question that holds the run back
   if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "Before the run:"}</span>;
   if (ex.duplicateQuestion.open) return <span>Some stacks are in the experiment more than once: choose below to run.</span>;
+  // a question is still to come: never "Ready to run." above it
+  if (due) return <span>{due > 1 ? `Run asks ${due} questions first.` : "Run asks one question first."}</span>;
   // with conditions, the sheet's header already says what runs: the footer gives only the time
   return <span>{runTime(ex.kind, ex.runCount)}</span>;
 }
 
 /** One sentence on what will run (or why it cannot yet), and Run. */
-function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+  const q = useRunQuestions(experiment);
+  // files the run leaves out as blanks are no copies to ask about
+  const ex = { ...experiment, duplicateQuestion: setAside(experiment.duplicateQuestion, q.aside) };
   // stacks in it twice wait for an answer that can run, as a question does
   const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open;
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
-  const q = useRunQuestions(ex);
   const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked, q.shown);
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);
@@ -344,7 +347,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
       <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
         {/* only the status line is live: the notes under it stay put, never read again on each flip */}
         <div ref={status} tabIndex={-1} aria-live="polite">
-          <RunStatus ex={ex} asking={q.shown ? Math.max(1, q.asked) : 0} onJump={onJump} onLeftOut={onLeftOut} />
+          <RunStatus ex={ex} asking={q.shown ? Math.max(1, q.asked) : 0} due={q.due} onJump={onJump} onLeftOut={onLeftOut} />
         </div>
         {!q.shown || ex.blocked ? notes : null}
         {!ex.blocked && <Question ex={ex} q={q} onJump={onJump} />}

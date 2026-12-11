@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric, shownUnits } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, boundSpan, deltaText, isClear, qText, runTest, capitalFirst, said, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, boundSpan, deltaText, isClear, qText, runTest, capitalFirst, said, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -156,11 +156,13 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
 }
 
 /** How the lead's pair sits, after its means: "no sample overlaps, a clear difference", "samples overlap"; "" untested. */
-function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null): string {
+function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null = null): string {
   if (!t || t.q === null) return "";
   const every = above(hi, lo);
   if (isClear(t.q) && t.afterRun) return `${every ? "no sample overlaps, " : ""}q below ${SIGNIFICANT} in a test chosen after the run`;
   if (isClear(t.q)) return every ? "no sample overlaps, a clear difference" : "a clear difference";
+  // the pair is not resolved, but the test across all conditions is clear: the lead says so, as the rail does
+  if (isClear(overallQ)) return "the conditions differ overall, no single pair resolved";
   return every ? "no overlap, not clear" : "samples overlap";
 }
 
@@ -178,7 +180,7 @@ function beyondText(metric: Metric, censored: readonly StripGroup[]): string {
  * 4 h (11.0 µm) · no sample overlaps, a clear difference"). Its q is the caption's; the full sentence
  * (`findingSentence`) is Compare's and the panel's on request.
  */
-export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[]): string {
+export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[], overallQ: number | null = null): string {
   const groups = shortGroups(fullGroups);
   const order = ranked(groups);
   const censored = censoredGroups(groups);
@@ -190,7 +192,7 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   if (valueText(top.mean, metric) === valueText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
   if (censored.length) return `Highest measurable in ${at(top)}${beyond}`;
   const where = order.length > 2 ? `Highest in ${at(top)}, lowest in ${at(bottom)}` : `Higher in ${at(top)} than in ${at(bottom)}`;
-  const how = leadClarity(top, bottom, runTest(shortTests(fullTests), top.name, bottom.name));
+  const how = leadClarity(top, bottom, runTest(shortTests(fullTests), top.name, bottom.name), overallQ);
   return how ? `${where}${SEP}${how}` : where;
 }
 
@@ -285,7 +287,7 @@ export function runCaveat(tests: readonly Contrast[], overall: readonly OverallT
 /** "Volume fraction (Kruskal–Wallis q = 0.0034)", "2 measures (Kruskal–Wallis q ≤ 0.02)": the measures that differ across all conditions. */
 function overallText(clear: readonly OverallTest[]): string {
   if (clear.length === 1) return `${clear[0]!.label} (Kruskal–Wallis ${qText(clear[0]!.q)})`;
-  return `${clear.length} measures (Kruskal–Wallis q ≤ ${statText(Math.max(...clear.map((o) => o.q!)))})`;
+  return `${clear.length} measures (Kruskal–Wallis q ≤ ${statCeil(Math.max(...clear.map((o) => o.q!)))})`;
 }
 
 /**
@@ -409,3 +411,13 @@ export function mixedDepthNote(table: { columns: string[]; rows: unknown[][] }, 
   const span = boundSpan(lo, hi, (v) => valueText(v, { format: "number", unit: shownUnits("µm") }));
   return `The full depth spans ${span} across the samples, so a deeper stack sums more: these values do not compare between stacks.`;
 }
+
+/** Whether a measure's values compare between samples: not a full-depth window over stacks of different depths (`mixedDepthNote`). */
+export const comparesAcross = (table: { columns: string[]; rows: unknown[][] }, column: string) => mixedDepthNote(table, column) === null;
+
+/**
+ * The tests the run's headline may lead with: those of measures whose values compare between samples. A full-depth
+ * window over stacks of different depths keeps its tests on its panel, with its note, never in the headline.
+ */
+export const headlineTests = (tests: readonly Contrast[], table: { columns: string[]; rows: unknown[][] }) =>
+  tests.filter((t) => comparesAcross(table, t.window ? `${t.metric}_${t.window}` : t.metric));
