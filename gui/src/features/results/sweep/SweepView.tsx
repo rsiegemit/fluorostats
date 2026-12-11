@@ -26,7 +26,8 @@ interface Props {
   jobs: readonly Job[];
 }
 
-const finished = (sw: Sweep | undefined) => !!sw && sw.runs.every((r) => !["queued", "running"].includes(r.status));
+/** Whether every run of the sweep, and every score asked of one, has ended: until then the sweep is read again. */
+const finished = (sw: Sweep | undefined) => !!sw && sw.runs.every((r) => ![r.status, r.score].some((s) => s === "queued" || s === "running"));
 
 /** A run repeated at other values of one setting: each main measure against the setting, and whether the conclusion holds. */
 export function SweepView({ path, order, control, jobs }: Props) {
