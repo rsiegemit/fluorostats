@@ -11,7 +11,7 @@ import { Badge, Button, Disclosure, EmptyState, type Tone } from "@/components";
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
-import { RUN_RECORD, isAnalysisId, methodsParagraph } from "@/lib/analyses";
+import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
 import { testedOf, type Tested } from "@/lib/methods";
 import { readRecord, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
@@ -35,6 +35,23 @@ function useSkipped(run: Run): SkippedFile[] {
   return table ? parseFailures(table).map((f) => ({ condition: f.condition, file: f.file })) : [];
 }
 
+/** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
+    run without λ, or until read. */
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "conditions"> {
+  const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
+  const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
+  const table = useTable(file?.path ?? null).data;
+  // a table read only in part cannot be counted
+  if (!spec || !table || table.truncated) return {};
+  const role = table.columns.indexOf("role");
+  const rows = table.rows.filter((r) => role < 0 || r[role] !== "aux");
+  const at = table.columns.indexOf("lambda_censored");
+  const group = table.columns.indexOf(spec.groupColumn);
+  const counts = new Map<string, number>();
+  if (group >= 0) for (const r of rows) counts.set(String(r[group] ?? ""), (counts.get(String(r[group] ?? "")) ?? 0) + 1);
+  return { censored: at < 0 ? null : rows.filter((r) => r[at] === "above").length, conditions: [...counts] };
+}
+
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
 export function RecordTab({ run }: { run: Run }) {
   const { data: catalog } = useAnalyses();
@@ -42,7 +59,7 @@ export function RecordTab({ run }: { run: Run }) {
   // files the user left out (one that could not be read) are said as left out (`stackNotes`), never as blanks
   const config = withoutLeftOut(run.config, job?.left_out);
   const record = readRecord(config, catalog);
-  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run));
+  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], ...usePerSampleFacts(run) });
   const notes = job ? stackNotes(job) : [];
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
   const dataNotes = dataNoteWarnings(config);
