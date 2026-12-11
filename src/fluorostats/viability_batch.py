@@ -62,7 +62,7 @@ Manifest schema (all fields except groups/stacks optional)::
       "output_dir": "viability_out",
       "groups": [
         {"name": "Day 1", "control": true,  # optional; the reference condition (recorded only)
-         "color": "#5E5A54",               # optional; its box plots' colour, else the theme's
+         "color": "#5E5A54",               # optional; its box plots' colour, else the board's
          "stacks": [{"label": "Day1 #1", "path": "/abs/f.oib"}, ...]},
         {"name": "Day 5", "stacks": [...]}
       ]
@@ -403,24 +403,29 @@ def _livedead_figure(live: np.ndarray, dead: np.ndarray, figure: tuple[str, str]
 
 
 def _box_figures(
-    out: Path, rows: list[dict], groups: list[str], palette: dict[str, str] | None = None
+    out: Path,
+    rows: list[dict],
+    groups: list[str],
+    palette: dict[str, str] | None = None,
+    control: str | None = None,
 ) -> list[Path]:
     """A box plot of each `FIGURE_METRICS` measure by condition (`plots.boxplot_by_condition`),
-    each condition in its ``palette`` colour (the groups' ``color``), else the theme's."""
+    each condition in its ``palette`` colour (the groups' ``color``), else the board's (the
+    ``control`` grey); a share in %, as the board shows it."""
     import matplotlib.pyplot as plt
 
     from . import plots, pubfig
 
     pubfig.apply_style("house")
-    df = pd.DataFrame(rows)
+    df, labels = plots.as_percent(pd.DataFrame(rows), list(FIGURE_METRICS))
     paths = []
     for metric in FIGURE_METRICS:
         path = out / FIGURES_DIR / f"{metric}_box.png"
-        plt.close(
-            plots.boxplot_by_condition(
-                df, metric, path, group_col="group", order=groups, palette=palette
-            )
-        )
+        fig = plots.boxplot_by_condition(
+            df, metric, path, labels.get(metric), group_col="group", order=groups,
+            palette=palette, control=control,
+        )  # fmt: skip
+        plt.close(fig)
         paths.append(path)
     return paths
 
@@ -503,7 +508,11 @@ def run(
 
     drawn = [Path(f[1]) for f in figures if f] + (
         _box_figures(
-            out, primary, groups, {g["name"]: g["color"] for g in m["groups"] if "color" in g}
+            out,
+            primary,
+            groups,
+            {g["name"]: g["color"] for g in m["groups"] if "color" in g},
+            next((g["name"] for g in m["groups"] if g.get("control") is True), None),
         )
         if m.get("figures")
         else []

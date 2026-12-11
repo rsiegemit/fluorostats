@@ -13,6 +13,14 @@ describe("a folder run's own plots", () => {
       plot_percent: true,
     });
   });
+  it("put a base before its doses, as the board orders a series", () => {
+    // Regression (W38): the plots drew GelMA last, in the fourth colour, while the board drew it first in the first
+    expect(plotLook(["ALMA 0.5%", "ALMA 1%", "ALMA 1.5%", "GelMA"], "parent", paper)).toEqual({
+      plot_order: "GelMA, ALMA 0.5%, ALMA 1%, ALMA 1.5%",
+      plot_colors: "GelMA=#100001, ALMA 0.5%=#100002, ALMA 1%=#100003, ALMA 1.5%=#100004",
+      plot_percent: true,
+    });
+  });
   it("leave out a name that cannot be listed, and only scale when the conditions are not known yet", () => {
     // the unlistable name still holds its colour, so C keeps the board's second colour
     expect(plotLook(["A, B", "C"], "parent", paper)).toMatchObject({ plot_order: "C", plot_colors: "C=#100002" });

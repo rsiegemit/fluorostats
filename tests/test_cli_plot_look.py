@@ -66,10 +66,10 @@ def test_quant_plot_look_options_change_the_plots_only(tmp_path, monkeypatch):
     assert res.exit_code == 0, res.output
     bar = next(c for c in calls if c[0] == "bar_mean_sem" and c[2] == "area_fraction")
     palette = {"Hybrid": "#3584c9", "GelMA": "#5e5a54"}
-    assert bar[4] == {"order": ["Hybrid", "GelMA"], "palette": palette}
-    assert bar[3][1] == "Area Fraction (%)" and bar[1]["area_fraction"].max() > 1
+    assert bar[4] == {"order": ["Hybrid", "GelMA"], "palette": palette, "control": None}
+    assert bar[3][1] == "Area fraction (%)" and bar[1]["area_fraction"].max() > 1
     panel = next(c for c in calls if c[0] == "summary_panel")
-    assert panel[4]["labels"]["largest_component_fraction"] == "Largest Component Fraction (%)"
+    assert panel[4]["labels"]["largest_component_fraction"] == "In the largest piece (%)"
     # the tables and tests keep the measured fractions
     for name in ("per_file.csv", "per_condition.csv", "plots/pvalues.csv"):
         assert (tmp_path / "plain" / name).read_bytes() == (tmp_path / "look" / name).read_bytes()
@@ -87,7 +87,7 @@ def test_plots_draw_a_given_order_palette_and_percent(tmp_path):
     )
     shown, labels = plots.as_percent(df, ["volume_fraction", "n", "area_fraction"])
     assert list(shown["volume_fraction"]) == pytest.approx([10, 20, 30, 40])
-    assert labels == {"volume_fraction": "Volume Fraction (%)"} and list(shown["n"]) == [1] * 4
+    assert labels == {"volume_fraction": "Volume fraction (%)"} and list(shown["n"]) == [1] * 4
     look = {"order": ["B", "A"], "palette": {"B": "#3584c9"}}
     plots.bar_mean_sem(shown, "volume_fraction", tmp_path / "b.png", **look)
     plots.summary_panel(shown, ["volume_fraction"], tmp_path / "s.png", labels=labels, **look)
