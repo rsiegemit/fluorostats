@@ -1,7 +1,7 @@
 import { labelWithUnit } from "@/lib/metrics";
 import type { ReactNode } from "react";
 import { scaleLinear } from "d3-scale";
-import { symbol, symbolsFill } from "d3-shape";
+import { symbol, symbolCircle, symbolDiamond, symbolSquare, symbolTriangle } from "d3-shape";
 import { seriesVar } from "@/lib/color";
 import { chartWidth, useWidth } from "./hooks";
 import { ChartFrame } from "./ChartFrame";
@@ -26,8 +26,11 @@ export interface ReferenceLine {
   dashed?: boolean;
 }
 
-/** Each group's marker shape (circle, cross, diamond, square, star, triangle, wye), by index: shape and colour both name the group. */
-export const shapePath = (series: number, size = 64) => symbol(symbolsFill[series % symbolsFill.length]!, size)() ?? "";
+/** The marker shapes, as the board's (lib/color.ts SHAPES): plain outlines, never a glyph that reads as a sign (r10 huvec A-h). */
+const MARKERS = [symbolCircle, symbolSquare, symbolTriangle, symbolDiamond];
+
+/** Each group's marker shape (circle, square, triangle, diamond, in turn), by index: shape and colour both name the group. */
+export const shapePath = (series: number, size = 64) => symbol(MARKERS[series % MARKERS.length]!, size)() ?? "";
 
 const axisTitle = (a: Axis) => ((a.format === "number" ? labelWithUnit(a.label, a.unit) : withUnit(a.label, a.format)));
 
@@ -44,7 +47,7 @@ export function ScatterChart({ groups, x, y, title, help, things = "samples", co
       {groups.map((g) => (
         <li key={g.name}>
           <svg width={SWATCH.box} height={SWATCH.box} aria-hidden="true">
-            <path className={s.symbol} transform={`translate(${SWATCH.box / 2} ${SWATCH.box / 2})`} d={shapePath(g.series, 60)} style={{ fill: seriesVar(g.series) }} />
+            <path className={s.symbol} transform={`translate(${SWATCH.box / 2} ${SWATCH.box / 2})`} d={shapePath(g.series, 60)} style={{ stroke: seriesVar(g.series) }} />
           </svg>
           {g.name}
           <span className={s.legendN}>
@@ -107,7 +110,7 @@ function ScatterPlot({ groups, x: xa, y: ya, label, references }: { groups: Scat
           </g>
         ))}
         {groups.map((g) => (
-          <g key={g.name} style={{ fill: seriesVar(g.series) }}>
+          <g key={g.name} style={{ stroke: seriesVar(g.series) }}>
             {g.points.map((p, i) => (
               <path key={i} className={s.symbol} transform={`translate(${x(p.x)} ${y(p.y)})`} d={shapePath(g.series)}>
                 <title>{`${p.label} (${g.name}): ${formatValue(p.x, xa.format, xa.unit)}, ${formatValue(p.y, ya.format, ya.unit)}`}</title>

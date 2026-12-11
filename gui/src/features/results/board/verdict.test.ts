@@ -93,6 +93,12 @@ describe("the board's last panel (r9 timecourse P30, huvec A8)", () => {
     expect(lastSpan(4, 5, 3, false)).toBe(1);
   });
 
+  it("gives a measure whose values can lie beyond the stack (λ) a whole row, wherever it falls, for its bound and arrows", async () => {
+    const { lastSpan } = await import("../SummaryTab");
+    expect(lastSpan(1, 4, 2, false, true)).toBe(2);
+    expect(lastSpan(0, 3, 3, false, true)).toBe(3);
+  });
+
   it("draws no panel for a measure with no value and no test, but keeps one whose values lie beyond the stack (r10 ood L1)", async () => {
     const { hasPanel } = await import("../SummaryTab");
     const g = (over: object) => ({ name: "A", series: 0, points: [], mean: null, n: 0, nPrimary: 3, nAux: 0, missing: 3, ...over }) as never;

@@ -80,6 +80,11 @@
   background: var(--paper);
   color: var(--ink-2);
 }
+/* a notice above a run's sections, on the content's edge as the sections' own text is */
+.noticeInset {
+  padding: var(--space-3) var(--space-4) 0;
+  background: var(--paper);
+}
 .section {
   display: grid;
   align-content: start;

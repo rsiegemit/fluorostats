@@ -132,6 +132,8 @@ export interface StripGroup {
   censoredBounds?: (number | null)[];
   /** Primary samples with no value because no volume of them could be analysed (usable volume 0). */
   noVolume?: number;
+  /** When the run counted a time-lapse's time points as samples: the files those time points are of (the independent samples). */
+  files?: number;
 }
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -267,9 +269,12 @@ export interface ProfileSeries {
   name: string;
   series: number;
   n: number;
-  points: { depth: number; mean: number; sem: number | null }[];
+  /** Each point's mean ± SEM; `n` the samples behind it, when it can differ from point to point (a sweep's values). */
+  points: { depth: number; mean: number; sem: number | null; n?: number }[];
   /** SVG stroke-dasharray: a second cue beside colour (condition of a stack's curve, or compartment). */
   dash?: string;
+  /** Its own colour, used instead of `series` (a step of an ordered series, as the board draws it). */
+  color?: string;
 }
 
 /** Line patterns that tell series apart without colour, by index (solid first). */
@@ -316,7 +321,7 @@ export function nearestPoints(series: readonly ProfileSeries[], depth: number) {
   return series.map((s) => {
     let best = s.points[0] ?? null;
     for (const p of s.points) if (best && Math.abs(p.depth - depth) < Math.abs(best.depth - depth)) best = p;
-    return { name: s.name, series: s.series, point: best };
+    return { name: s.name, series: s.series, color: s.color, point: best };
   });
 }
 

@@ -18,6 +18,15 @@ describe("a profile chart", () => {
   });
 });
 
+describe("a value of one sample (r10 timecourse P22)", () => {
+  it("is drawn hollow, apart from the means of several", () => {
+    const short = [{ name: "A", series: 0, n: 3, points: [{ ...pt(1, 0.2, 0.01), n: 3 }, { ...pt(2, 0.3), n: 1 }, { ...pt(3, 0.25, 0.02), n: 3 }] }];
+    const { container } = render(<ProfileChart series={short} axis="Share" />);
+    const marks = [...container.querySelectorAll("[data-value-mark]")];
+    expect(marks.map((m) => m.hasAttribute("data-one"))).toEqual([false, true, false]);
+  });
+});
+
 describe("a share's band (r10 extrusion N7)", () => {
   it("never reaches below 0", () => {
     const share = [{ name: "A", series: 0, n: 3, points: [{ depth: 0, mean: 0.02, sem: 0.05 }, { depth: 1, mean: 0.1, sem: 0.01 }] }];

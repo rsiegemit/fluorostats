@@ -351,6 +351,8 @@ export interface Job {
   flagged?: string[];
   /** Stacks the user left out of the experiment (by path). */
   left_out?: string[];
+  /** Those of `left_out` left out because they could not be read or measured. */
+  skipped?: string[];
   /** A run repeated at another value of one setting: which, the value, and the repeated run's output folder. */
   sweep?: SweepNote | null;
   /** The job this one waits for (a repeat's score waits for the repeat). */

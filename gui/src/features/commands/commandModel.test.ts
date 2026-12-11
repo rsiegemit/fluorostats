@@ -312,6 +312,16 @@ describe("a figure's colours from its run", () => {
     expect(runColorsStart({ ...figure, id: "stats" }, ["Gel A"], run, paper)).toEqual({});
   });
 
+  it("colours an ordered series along the paper ramp, as the board and the run's own figures do (the control in grey)", () => {
+    const ramp = ["#000000", "#303030", "#606060", "#909090"];
+    const course = { order: ["0 h", "4 h", "12 h", "24 h"], control: "0 h", recolour: null };
+    expect(runColorsStart(figure, ["24 h", "0 h", "4 h", "12 h"], course, paper, ramp).colors).toBe("0 h=#777777, 4 h=#000000, 12 h=#484848, 24 h=#909090");
+    // a subset keeps each step's colour from the whole run
+    expect(runColorsStart(figure, ["24 h"], course, paper, ramp).colors).toBe("24 h=#909090");
+    // outside a run the groups alone form the series
+    expect(runColorsStart(figure, ["1 day", "2 days", "3 days"], undefined, paper, ramp).colors).toBe("1 day=#000000, 2 days=#484848, 3 days=#909090");
+  });
+
   it("colours a lollipop's labels, any other kind's groups", () => {
     const lollipop = { id: "lollipop", label: "", help: "", takes: ["label", "value", "colors"], defaults: { label: "metric" } };
     const strip = { ...lollipop, id: "strip", takes: ["group", "metric", "colors"] };

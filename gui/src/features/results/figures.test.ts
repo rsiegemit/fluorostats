@@ -1,5 +1,5 @@
 import type { RunFile } from "@/api/types";
-import { figureCaption, figureTitle, groupFigures, neighbour, sampleNames, sheetCaption } from "./figures";
+import { figureCaption, figureTitle, groupFigures, neighbour, sampleNames, savedName, sheetCaption } from "./figures";
 
 const f = (name: string, kind: RunFile["kind"] = name.endsWith(".pdf") ? "pdf" : "image"): RunFile => ({
   name,
@@ -24,13 +24,13 @@ describe("groupFigures", () => {
   const groups = groupFigures(files);
 
   it("groups by what the figure shows, in a fixed order", () => {
-    expect(groups.map((g) => g.id)).toEqual(["qc", "3d", "overlay", "figures"]);
-    expect(groups[0]!.figures.map((x) => x.stem)).toEqual(["figures/Gel A_2_qc", "figures/Gel A_10_qc", "qc/Gel A 1 slices"]);
-    expect(groups[1]!.figures.map((x) => x.stem)).toEqual(["figures/Gel A_2_3d", "render3d/Gel A 1"]);
+    expect(groups.map((g) => g.id)).toEqual(["figures", "qc", "3d", "overlay"]);
+    expect(groups[1]!.figures.map((x) => x.stem)).toEqual(["qc/Gel A 1 slices", "figures/Gel A_2_qc", "figures/Gel A_10_qc"]);
+    expect(groups[2]!.figures.map((x) => x.stem)).toEqual(["render3d/Gel A 1", "figures/Gel A_2_3d"]);
   });
 
   it("pairs a PNG with its PDF and keeps PDF-only figures", () => {
-    const summary = groups[3]!.figures;
+    const summary = groups[0]!.figures;
     const depth = summary.find((x) => x.stem === "fig_depth_normalized")!;
     expect(depth.image?.name).toBe("fig_depth_normalized.png");
     expect(depth.pdf?.name).toBe("fig_depth_normalized.pdf");
@@ -41,6 +41,37 @@ describe("groupFigures", () => {
 
   it("ignores non-figures and returns nothing for no figures", () => {
     expect(groupFigures([f("a.csv", "table")])).toEqual([]);
+  });
+});
+
+describe("the Figures list's order (r10 dextran A5, extrusion L3, ood P54)", () => {
+  it("leads with the summary figures in the board's order, the per-stack images last", () => {
+    const files = [f("fig_auc_absolute_0_100um.png"), f("fig_depth_absolute.png"), f("fig_auc_normalized_0_100um.png"), f("figures/Gel A_1_qc.png"), f("overlays/Gel A/s1_overlay.png")];
+    const groups = groupFigures(files, new Map(), { measures: ["auc_normalized_0_100um", "auc_absolute_0_100um"] });
+    expect(groups.map((g) => g.id)).toEqual(["figures", "qc", "overlay"]);
+    expect(groups[0]!.figures.map((x) => x.stem)).toEqual(["fig_auc_normalized_0_100um", "fig_auc_absolute_0_100um", "fig_depth_absolute"]);
+  });
+
+  it("orders per-stack images by the run's conditions, then their stacks naturally, each named by its file under its condition", () => {
+    const files = ["Gel A/s 3 better", "Gel A/s 3", "Gel B/b_1", "Gel A/s 1_2", "Gel A/s 1"].map((n) => f(`overlays/${n}_overlay.png`));
+    const [overlays] = groupFigures(files, new Map(), { conditions: ["Gel B", "Gel A"] });
+    expect(overlays!.figures.map((x) => [x.condition, x.short])).toEqual([
+      ["Gel B", "b_1"],
+      ["Gel A", "s 1"],
+      ["Gel A", "s 1_2"],
+      ["Gel A", "s 3"],
+      ["Gel A", "s 3 better"],
+    ]);
+    // a quality check named by its sample: under its condition, the sample alone
+    const names = new Map([["Gel A_1", "Gel A S1"]]);
+    const [qc] = groupFigures([f("figures/Gel A_1_qc.png")], names, { conditions: ["Gel A"] });
+    expect(qc!.figures.map((x) => [x.condition, x.short])).toEqual([["Gel A", "S1"]]);
+  });
+
+  it("suggests the shown title as a saved file's name, without characters a folder refuses", () => {
+    expect(savedName("Absolute AUC, 0–40 µm", "fig_auc_absolute_0_40um.png")).toBe("Absolute AUC, 0–40 µm.png");
+    expect(savedName("Gel A/B · 1: check?", "x.pdf")).toBe("Gel A-B · 1- check-.pdf");
+    expect(savedName("", "strip_nuclei_count.svg")).toBe("strip_nuclei_count.svg");
   });
 });
 
@@ -72,7 +103,7 @@ describe("captions from sample names", () => {
     expect(sheetCaption("Gel B 1.5 % dextran 2, quality check")).toBe("Gel B 1.5 % dextran 2");
     expect(figureCaption("figures/S9_qc", "qc", names)).toBe("S9 qc");
     const groups = groupFigures([f("figures/S1_qc.png"), f("figures/S1_3d.png"), f("fig_depth.png")], names);
-    expect(groups.map((g) => g.figures.map((x) => x.title))).toEqual([["Gel A S1, quality check"], ["Gel A S1, 3D"], ["Depth"]]);
+    expect(groups.map((g) => g.figures.map((x) => x.title))).toEqual([["Depth"], ["Gel A S1, quality check"], ["Gel A S1, 3D"]]);
   });
 
   it("returns no names for records without figure labels, so figures keep their stems", () => {
@@ -93,8 +124,8 @@ describe("figure titles and navigation", () => {
 
   it("captions a segmentation overlay with its condition and sample, each once", () => {
     expect(figureCaption("overlays/Tube A/1_overlay", "overlay", new Map())).toBe("Tube A · 1");
-    expect(figureCaption("overlays/P001/P001_biopsy1.ome_overlay", "overlay", new Map())).toBe("P001 biopsy1");
-    expect(figureCaption("overlays/Gel A/Gel A_2_overlay", "overlay", new Map())).toBe("Gel A 2");
+    expect(figureCaption("overlays/P001/P001_biopsy1.ome_overlay", "overlay", new Map())).toBe("P001_biopsy1");
+    expect(figureCaption("overlays/Gel A/Gel A_2_overlay", "overlay", new Map())).toBe("Gel A_2");
     expect(figureCaption("overlays/b1_overlay", "overlay", new Map())).toBe("b1");
   });
 
@@ -125,7 +156,7 @@ describe("figure titles and navigation", () => {
     expect(figureTitle("fig_auc_absolute_0_100um")).toBe("Absolute AUC, 0–100 µm");
     expect(figureTitle("fig_depth_absolute")).toBe("Intensity against depth");
     expect(figureTitle("fig_depth_normalized")).toBe("Normalised intensity against depth");
-    expect(figureTitle("fig_auc_retention_multiwindow")).toBe("Signal retained, window by window");
+    expect(figureTitle("fig_auc_retention_multiwindow")).toBe("Fraction retained per window");
     // a figure of no known measure keeps its name in words
     expect(figureTitle("fig_overview_panel")).toBe("Overview panel");
   });

@@ -24,11 +24,11 @@ describe("the day's count", () => {
   const run = job({ id: "run", created: at(11), started: at(11) });
   const side = (id: string) => job({ id, kind: "power", parent: "run", created: at(11), started: at(11) });
 
-  it("counts the runs the list shows, and names the side analyses under them apart", () => {
-    expect(todayText([run, side("p1"), side("p2")], now)).toBe("1 run and 2 side analyses today");
+  it("counts the runs the list shows, and only those: a side analysis listed under its run is not one (r10 dextran L7)", () => {
+    expect(todayText([run, side("p1"), side("p2")], now)).toBe("1 run today");
     expect(todayText([run, job({ id: "b", created: at(9), started: at(9) })], now)).toBe("2 runs today");
     expect(todayText([job({ id: "old", created: at(9, 8), started: at(9, 8) })], now)).toBe("");
-    expect(todayText([run, side("p1")], now)).toBe("1 run and 1 side analysis today");
+    expect(todayText([run, side("p1")], now)).toBe("1 run today");
   });
 
   it("dates a run by when it started, the time every screen shows", () => {
@@ -53,6 +53,15 @@ describe("runs and their side runs", () => {
       { run: old, side: [] },
       { run: orphan, side: [] },
     ]);
+  });
+
+  it("lists no plan without its run: a board's sample-size plan is never a run of its own (r10 extrusion U8)", () => {
+    const lone = job({ id: "lone", kind: "power", parent: null });
+    expect(groupRuns([lone, run, orphan])).toEqual([
+      { run, side: [] },
+      { run: orphan, side: [] },
+    ]);
+    expect(topRuns([lone])).toEqual([]);
   });
 
   it("opens Results on the newest analysis run, never on a side run", () => {

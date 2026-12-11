@@ -3,7 +3,8 @@ import { CONDITION_MEANS } from "./GroupSummarySection";
 import { useTable } from "@/api/hooks";
 import type { Run, Table } from "@/api/types";
 import { Notice, Segmented, Skeleton } from "@/components";
-import { conditionSeries } from "@/lib/color";
+import { conditionSeries, rampHex, rampStops } from "@/lib/color";
+import { seriesSteps } from "@/features/commands/commandModel";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { metricInfo, metricValue, shownUnits } from "@/lib/metrics";
 import { blankUse } from "./board/runFacts";
@@ -83,7 +84,8 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
 function Profiles({ table, stacks, view, measure, order, control }: { table: Table; stacks: Table | null; view: ProfileView; measure: ProfileMeasure; order: string[]; control: string | null }) {
   const axis = PROFILE_AXES[measure];
   if (view === "mean") {
-    const series = profileSeries(table, measure, order, control);
+    const step = stepColour(order, control);
+    const series = profileSeries(table, measure, order, control).map((sr) => ({ ...sr, color: step(sr.name) }));
     const drops = stacks ? depthDrops(stackCurves(stacks, measure, order, control), series.map((sr) => sr.name), series.map((sr) => sr.series), shownUnits("µm")) : undefined;
     return <ProfileChart series={series} axis={axis} drops={drops} />;
   }
@@ -101,8 +103,22 @@ export function StackProfiles({ table, measure, order, control, ...chart }: Stac
     order,
   );
   const colours = conditionSeries(groups, control, order);
-  const legend = groups.map((name, i) => ({ name, series: colours[i]!, dash: dashFor(i), n: curves.filter((c) => c.series === colours[i]).length }));
-  return <ProfileChart series={curves} legend={legend} {...chart} />;
+  const step = stepColour(order, control);
+  const legend = groups.map((name, i) => ({ name, series: colours[i]!, color: step(name), dash: dashFor(i), n: curves.filter((c) => c.series === colours[i]).length }));
+  // each stack's curve in its condition's step of an ordered series, while each condition has a colour of its own
+  const own = new Set(colours).size === colours.length;
+  const byIndex = new Map(legend.map((l) => [l.series, l.color]));
+  return <ProfileChart series={own ? curves.map((c) => ({ ...c, color: byIndex.get(c.series) })) : curves} legend={legend} {...chart} />;
+}
+
+/** A condition's colour as the board draws it when the conditions form an ordered series (its ramp step), else none. */
+function stepColour(order: readonly string[], control: string | null): (name: string) => string | undefined {
+  const steps = seriesSteps(order, control);
+  const stops = rampStops();
+  return (name) => {
+    const step = steps.get(name);
+    return (step && rampHex(stops, step[0], step[1])) || undefined;
+  };
 }
 
 /** Each stack's exponential fit (λ, R², accepted or not) and surface detection, flagging stacks whose fit failed. */

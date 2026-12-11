@@ -36,11 +36,15 @@ export interface RunGroup {
   side: Job[];
 }
 
-/** Runs newest first, each with its side runs under it; a side run whose run is gone stands alone. */
+/**
+ * Runs newest first, each with its side runs under it; a side run whose run is gone stands alone, but a sample-size plan
+ * (a board's Plan, drawn on its panel) without its run is no run of its own and is not listed.
+ */
 export function groupRuns(jobs: readonly Job[]): RunGroup[] {
   const ids = new Set(jobs.map((j) => j.id));
   const under = (j: Job) => isSideRun(j) && !!j.parent && ids.has(j.parent);
-  return jobs.filter((j) => !under(j)).map((run) => ({ run, side: jobs.filter((j) => under(j) && j.parent === run.id) }));
+  const loosePlan = (j: Job) => j.kind === "power" && !under(j);
+  return jobs.filter((j) => !under(j) && !loosePlan(j)).map((run) => ({ run, side: jobs.filter((j) => under(j) && j.parent === run.id) }));
 }
 
 /** The runs, newest first, without the side runs listed under them (`groupRuns`). */
@@ -48,13 +52,10 @@ export const topRuns = (jobs: readonly Job[]): Job[] => groupRuns(jobs).map((g) 
 
 export { runStart };
 
-/** The day's count as the jobs list shows it: its runs, and the side analyses under them apart ("" when none started today). */
+/** The day's count as the jobs list shows it: the runs it lists, never the side analyses it does not ("" when none started today). */
 export function todayText(jobs: readonly Job[], now: Date = new Date()): string {
   const runs = runsToday(topRuns(jobs), now);
-  const side = runsToday(jobs, now) - runs;
-  if (runs + side === 0) return "";
-  const head = `${runs} run${runs === 1 ? "" : "s"}`;
-  return side ? `${head} and ${side} side ${side === 1 ? "analysis" : "analyses"} today` : `${head} today`;
+  return runs ? `${runs} run${runs === 1 ? "" : "s"} today` : "";
 }
 
 /** The run Results opens on when none is chosen: the newest analysis run, never a side run. */

@@ -124,14 +124,17 @@ export function stackNotes(job: { flagged?: readonly string[]; left_out?: readon
 }
 
 /** The same notes as one-line warnings for the run's header, each with the stacks it names to disclose. */
-export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[] }): { summary: string; detail: string; chosen?: boolean }[] {
+export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[]; skipped?: readonly string[] }): { summary: string; detail: string; chosen?: boolean }[] {
   const flagged = job.flagged ?? [];
-  const gone = job.left_out ?? [];
+  const skipped = job.skipped ?? [];
+  const chosen = (job.left_out ?? []).filter((p) => !skipped.includes(p));
   const s = (n: number) => (n === 1 ? "" : "s");
   return [
     ...(flagged.length ? [{ summary: `${flagged.length} possible extra field${s(flagged.length)} counted as sample${s(flagged.length)}`, detail: flagged.join(", ") }] : []),
     // left out by choice: a plain note, never the warning an unreadable file gets (r10 extrusion L5/I6)
-    ...(gone.length ? [{ summary: `${gone.length} stack${s(gone.length)} left out`, detail: gone.map(shortStack).join(", "), chosen: true }] : []),
+    ...(chosen.length ? [{ summary: `${chosen.length} stack${s(chosen.length)} left out`, detail: chosen.map(shortStack).join(", "), chosen: true }] : []),
+    // left out because it could not be read or measured: the warning, with its reason
+    ...(skipped.length ? [{ summary: `${skipped.length} stack${s(skipped.length)} left out (could not be read or measured)`, detail: skipped.map(shortStack).join(", ") }] : []),
   ];
 }
 

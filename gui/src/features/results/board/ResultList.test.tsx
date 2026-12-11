@@ -99,4 +99,21 @@ describe("the results index", () => {
     expect(screen.queryByText("Comparing conditions")).toBeNull();
     expect(within(row("Share of gel volume")).getByText("Not tested")).toBeInTheDocument();
   });
+
+  it("offers a trend for the untested measures of an ordered series, a comparison of groups otherwise (paper r10)", () => {
+    const g = (name: string) => ({ name, series: 0, points: [], mean: 1, n: 3, nPrimary: 3, nAux: 0, missing: 0 });
+    const course = [g("1 day"), g("2 days"), g("3 days")];
+    const { unmount } = render(<ResultList board={board({ control: null, groupsOf: () => course as never })} onShow={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Test a trend in the 2 untested" })).toBeInTheDocument();
+    unmount();
+    render(<ResultList board={board({ control: null, groupsOf: () => [g("Gel A"), g("Gel B")] as never })} onShow={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Test the 2 untested" })).toBeInTheDocument();
+  });
+
+  it("names each measure with its unit as its panel does, the unit apart (r10 aesthetic 12)", () => {
+    const depth = { ...metric("lambda_um", "Penetration constant λ"), unit: "µm" };
+    render(<ResultList board={board({ shown: [depth], all: [depth] })} onShow={vi.fn()} />);
+    expect(row("Penetration constant λ \\(µm\\)")).toBeInTheDocument();
+    expect(within(row("Penetration constant λ")).getByText("(µm)")).toBeInTheDocument();
+  });
 });

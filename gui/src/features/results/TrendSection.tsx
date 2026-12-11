@@ -53,7 +53,12 @@ export function CensoringNote({ config }: { config: Run["config"] }) {
   const path = typeof config?.table === "string" ? config.table : null;
   const table = useTable(path).data;
   const n = table ? censoredSamples(table, config?.metrics) : 0;
-  return n > 0 ? <Notice title="Some λ values lie beyond the stack">{censoredNote(n)}</Notice> : null;
+  // inset as the board's notices are, so its icon starts on the content's edge (r10 timecourse L15)
+  return n > 0 ? (
+    <div className={st.noticeInset}>
+      <Notice title="Some λ values lie beyond the stack">{censoredNote(n)}</Notice>
+    </div>
+  ) : null;
 }
 
 /** One measure's group means in their order, each ± its SEM, with the trend tests above the plot. */

@@ -9,7 +9,7 @@ import { inPixelWords } from "./metrics";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
 import { blankNamedSentence, depthSentences, domainsSentences, leftOutSentence, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
-import { commandSentences } from "./methodsCommands";
+import { commandSentences, refusedSentence, type Refused } from "./methodsCommands";
 import { isObj, readRecord, withoutLeftOut, withoutSkipped, type SkippedFile } from "./record";
 
 type Settings = Record<string, unknown>;
@@ -219,7 +219,7 @@ export function methodsParagraph(
   const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : commandSentences(r, measured);
   // a run of files that record no pixel size measured every length in pixels: its sentences say so, never µm
   // the omnibus test across every condition, when the run recorded one (an older run has no omnibus table: nothing said)
-  const analysis = [...sentences, omnibusSentence(facts.omnibus)].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
+  const analysis = [...sentences, omnibusSentence(facts.omnibus), refusedSentence(facts.refused ?? [])].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
   const notes = [leftOutSentence(r.leftOut), ...dataNoteSentences(config), blankNamedSentence(r)];
   if (r.commit) notes.push(`Library source revision ${r.commit}.`);
   return [...analysis, ...notes].filter(Boolean).join(" ");
@@ -236,6 +236,8 @@ export interface RunFacts {
   conditions?: readonly (readonly [string, number])[];
   /** The omnibus test across all conditions the run recorded (its omnibus.csv), for its Methods sentence. */
   omnibus?: Omnibus | null;
+  /** The measures the run did not test, with why (a stats run's results: its trend.csv), for its Methods. */
+  refused?: readonly Refused[];
 }
 
 /** The files a run records it could not measure (`failures`, beside its failures.csv). */

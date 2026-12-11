@@ -67,7 +67,7 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> =
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
   cropped: (n, texts) => `${files(n)} cropped of a uniform border${mostCropped(texts)}`,
   blanks_common_depth: (_, texts) => `Blanks averaged over their common depth${commonDepth(texts)}`,
-  time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample, tested as independent`,
+  time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample; the run's tables test them as independent (flagged); not tested here`,
   time_points_as_conditions: (n) => `${files(n)} in every time-point condition: the comparisons do not pair them`,
 };
 
