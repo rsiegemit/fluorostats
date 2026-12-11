@@ -49,10 +49,10 @@ const test = (a: string, b: string, q: number | null, delta: number | null, p: n
   reason: q === null ? "n<2" : "",
 });
 
-const gel = group("GelMA", 6, [10, 18, 26]);
-const low = group("ALMA 0.5%", 0, [100, 112, 124]);
-const high = group("ALMA 1.5%", 2, [250, 309, 368], [900]);
-const overlap = group("ALMA 1%", 1, [20, 200, 380]);
+const gel = group("Gel A", 6, [10, 18, 26]);
+const low = group("Gel B 0.5%", 0, [100, 112, 124]);
+const high = group("Gel B 1.5%", 2, [250, 309, 368], [900]);
+const overlap = group("Gel B 1%", 1, [20, 200, 380]);
 
 // Words that claim a difference; never allowed unless q < 0.05.
 const CLAIM = /significan|differs|is higher than|clear difference|difference is clear|clearly/i;
@@ -63,28 +63,28 @@ const plain = (s: string) => s.replace(/[\u2068\u2069]/g, "");
 
 describe("finding sentences", () => {
   it("says a clear result plainly, with the means in parentheses; its q is the caption's, said once", () => {
-    const s = findingSentence(metric, [gel, high], [test("ALMA 1.5%", "GelMA", 0.012, 1)]);
-    expect(s).toBe("Higher mean in ALMA 1.5% (309) than in GelMA (18.0). Every ALMA 1.5% sample is above every GelMA sample, a clear difference.");
-    const mixed = findingSentence(metric, [gel, low, overlap], [test("ALMA 1%", "GelMA", 0.03, 0.6)]);
-    expect(mixed).toBe("Highest in ALMA 1% (200), lowest in GelMA (18.0). The difference is clear.");
-    expect(plain(captionLine([test("ALMA 1.5%", "GelMA", 0.012, 1)], [gel, high]))).toContain("q 0.012");
+    const s = findingSentence(metric, [gel, high], [test("Gel B 1.5%", "Gel A", 0.012, 1)]);
+    expect(s).toBe("Higher mean in Gel B 1.5% (309) than in Gel A (18.0). Every Gel B 1.5% sample is above every Gel A sample, a clear difference.");
+    const mixed = findingSentence(metric, [gel, low, overlap], [test("Gel B 1%", "Gel A", 0.03, 0.6)]);
+    expect(mixed).toBe("Highest in Gel B 1% (200), lowest in Gel A (18.0). The difference is clear.");
+    expect(plain(captionLine([test("Gel B 1.5%", "Gel A", 0.012, 1)], [gel, high]))).toContain("q 0.012");
   });
 
   it("writes a bracketed name's value after a colon, never two pairs of brackets", () => {
     // Regression (L4): "Highest in immuno 14D (100%) (33.0 %)"
     const bracketed = group("immuno 14D (100%)", 1, [300, 310, 320]);
-    expect(findingSentence(metric, [gel, low, bracketed], [])).toMatch(/^Highest in immuno 14D \(100%\): 310, lowest in GelMA \(18\.0\)\./);
+    expect(findingSentence(metric, [gel, low, bracketed], [])).toMatch(/^Highest in immuno 14D \(100%\): 310, lowest in Gel A \(18\.0\)\./);
   });
 
   it("sets a right-to-left name apart, so its value in brackets stays after it", () => {
     // Regression (OOD naming/multilingual): "Highest in (9042) مجموعة المعالجة" — the bracket ran into the Arabic name
     const arabic = group("مجموعة المعالجة", 1, [9000, 9084]);
-    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9,042) than in GelMA (18.0).");
+    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9,042) than in Gel A (18.0).");
     expect(findingSentence(metric, [gel, low], [])).not.toMatch(/[⁨⁩]/); // a left-to-right name is left as it is
   });
 
   it("never claims a difference when q is not below 0.05, and says the difference isn't clear", () => {
-    const tests = [test("GelMA", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1%", 0.45, -0.4), test("ALMA 0.5%", "ALMA 1.5%", 0.05, -1)];
+    const tests = [test("Gel A", "Gel B 1.5%", 0.094, -1), test("Gel A", "Gel B 1%", 0.45, -0.4), test("Gel B 0.5%", "Gel B 1.5%", 0.05, -1)];
     for (const groups of [[gel, high], [gel, overlap], [low, high], [gel, low, high]]) {
       const s = findingSentence(metric, groups, tests);
       expect(s).not.toMatch(CLAIM);
@@ -93,11 +93,11 @@ describe("finding sentences", () => {
       expect(s).not.toMatch(/q =|samples each/); // the caveat is said once, for the run
     }
     expect(findingSentence(metric, [gel, low, high], tests)).toBe(
-      "Highest in ALMA 1.5% (309), lowest in GelMA (18.0). Their samples don't overlap.",
+      "Highest in Gel B 1.5% (309), lowest in Gel A (18.0). Their samples don't overlap.",
     );
-    expect(findingSentence(metric, [gel, overlap], tests)).toBe("Higher mean in ALMA 1% (200) than in GelMA (18.0). Their samples overlap.");
+    expect(findingSentence(metric, [gel, overlap], tests)).toBe("Higher mean in Gel B 1% (200) than in Gel A (18.0). Their samples overlap.");
     // q = 0.05 exactly is not below 0.05
-    const five = group("ALMA 1.5%", 2, [250, 300, 309, 330, 368]);
+    const five = group("Gel B 1.5%", 2, [250, 300, 309, 330, 368]);
     expect(findingSentence(metric, [low, five], tests)).toMatch(/Their samples don't overlap\.$/);
   });
 
@@ -110,47 +110,50 @@ describe("finding sentences", () => {
   });
 
   it("leaves why a measure was not tested to the caption, saying it once", () => {
-    expect(findingSentence(metric, [gel, low, high], [])).toBe("Highest in ALMA 1.5% (309), lowest in GelMA (18.0).");
-    const one = group("GelMA", 6, [18]);
-    expect(findingSentence(metric, [one, high], [test("GelMA", "ALMA 1.5%", null, null)])).toBe("Higher mean in ALMA 1.5% (309) than in GelMA (18.0).");
-    expect(findingSentence(metric, [gel], [])).toBe("Mean 18.0 in GelMA, from 3 samples. Nothing to compare it with.");
+    expect(findingSentence(metric, [gel, low, high], [])).toBe("Highest in Gel B 1.5% (309), lowest in Gel A (18.0).");
+    const one = group("Gel A", 6, [18]);
+    expect(findingSentence(metric, [one, high], [test("Gel A", "Gel B 1.5%", null, null)])).toBe("Higher mean in Gel B 1.5% (309) than in Gel A (18.0).");
+    expect(findingSentence(metric, [gel], [])).toBe("Mean 18.0 in Gel A, from 3 samples. Nothing to compare it with.");
     expect(findingSentence(metric, [group("Empty", 0, [])], [])).toBe("No sample has a value for this measure.");
   });
 
   it("leaves extra fields out of 'every sample'", () => {
-    // the extra field (900) of ALMA 1.5% would not change the claim, but a low one would
-    const withLowExtra = group("ALMA 1.5%", 2, [250, 309, 368], [5]);
-    expect(findingSentence(metric, [gel, withLowExtra], [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toMatch(/Every ALMA 1.5% sample is above/);
+    // the extra field (900) of Gel B 1.5% would not change the claim, but a low one would
+    const withLowExtra = group("Gel B 1.5%", 2, [250, 309, 368], [5]);
+    expect(findingSentence(metric, [gel, withLowExtra], [test("Gel B 1.5%", "Gel A", 0.01, 1)])).toMatch(/Every Gel B 1.5% sample is above/);
   });
 
   it("captions the strongest test as the run wrote it, on one results-sheet line, and gives a gist for the list", () => {
-    const tests = [test("GelMA", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1%", 0.45, -0.4)];
-    expect(plain(captionLine(tests))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · q 0.094");
+    const tests = [test("Gel A", "Gel B 1.5%", 0.094, -1), test("Gel A", "Gel B 1%", 0.45, -0.4)];
+    expect(plain(captionLine(tests))).toBe("Gel A vs Gel B 1.5% · δ −1.00 · q 0.094");
     expect(plain(captionLine([test("A", "B", 0.5, 0)]))).toBe("A vs B · δ 0.00 · q 0.5");
     // a right-to-left name is set apart, so "vs" and the numbers keep their places beside it
     expect(captionLine([test("ג׳ל א", "B", 0.5, 0)])).toBe("\u2068ג׳ל א\u2069 vs B · δ 0.00 · q 0.5");
     expect(captionLine([], [gel, high])).toBe("Not tested: this run saved no tests between conditions.");
-    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [group("GelMA", 6, [18]), overlap])).toBe("Not tested: GelMA has one sample, and a test needs at least two in each condition.");
-    expect(captionLine([test("GelMA", "ALMA 1%", null, null)])).toBe("Not tested: too few samples.");
+    expect(captionLine([test("Gel A", "Gel B 1%", null, null)], [group("Gel A", 6, [18]), overlap])).toBe("Not tested: Gel A has one sample, and a test needs at least two in each condition.");
+    expect(captionLine([test("Gel A", "Gel B 1%", null, null)])).toBe("Not tested: too few samples.");
     // a very long name is shortened in its middle in the sentences (the panel's tooltip has it whole), so it never runs on for lines
-    const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % GelMA, 37 °C, day 14";
+    const long = "A very long condition name that keeps going well past any reasonable chart label width – 10 % Gel A, 37 °C, day 14";
     const shown = shortName(long);
     expect(shown).toBe("A very long condition name…37 °C, day 14");
-    expect(shortName("GelMA")).toBe("GelMA");
-    const caption = captionLine([test(long, "GelMA", 0.01, 1)]);
-    expect(plain(caption)).toBe(`${shown} vs GelMA · δ +1.00 · q 0.01`);
+    expect(shortName("Gel A")).toBe("Gel A");
+    const caption = captionLine([test(long, "Gel A", 0.01, 1)]);
+    expect(plain(caption)).toBe(`${shown} vs Gel A · δ +1.00 · q 0.01`);
     expect(longNames([group(long, 0, [1]), gel])).toBe(long);
     expect(longNames([gel])).toBeUndefined();
     // samples there, but none with a value (a fit that failed on each): said as it is
-    const noValues = { ...group("GelMA", 6, []), nPrimary: 3, missing: 3 };
-    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [noValues, overlap])).toBe("Not tested: no sample of GelMA has a value for this measure.");
-    const oneValue = { ...group("GelMA", 6, [18]), nPrimary: 3, missing: 2 };
-    expect(captionLine([test("GelMA", "ALMA 1%", null, null)], [oneValue, overlap])).toBe("Not tested: only 1 of the 3 samples of GelMA has a value for this measure.");
+    const noValues = { ...group("Gel A", 6, []), nPrimary: 3, missing: 3 };
+    expect(captionLine([test("Gel A", "Gel B 1%", null, null)], [noValues, overlap])).toBe("Not tested: no sample of Gel A has a value for this measure.");
+    const oneValue = { ...group("Gel A", 6, [18]), nPrimary: 3, missing: 2 };
+    expect(captionLine([test("Gel A", "Gel B 1%", null, null)], [oneValue, overlap])).toBe("Not tested: only 1 of the 3 samples of Gel A has a value for this measure.");
     expect(gist([gel, high], tests)).toBe("No clear difference");
-    expect(gist([gel, high], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Higher in ALMA 1.5%");
+    expect(gist([gel, high], [test("Gel A", "Gel B 1.5%", 0.01, -1)])).toBe("Higher in Gel B 1.5%");
+    // values beyond the depths sampled cannot be ranked: the list says why there is no test (r10 desktop N17)
+    const beyond = { ...group("72 h", 3, []), nPrimary: 3, censoredAbove: 3 };
+    expect(gist([gel, beyond], [test("Gel A", "72 h", null, null)])).toBe("Not tested (censored)");
     // a condition with no value at all (no accepted fit) is never passed over in silence
     const flat = { ...group("24 h", 3, []), nPrimary: 6 };
-    expect(gist([gel, high, flat], [test("GelMA", "ALMA 1.5%", 0.01, -1)])).toBe("Highest measured in ALMA 1.5%, none in 24 h");
+    expect(gist([gel, high, flat], [test("Gel A", "Gel B 1.5%", 0.01, -1)])).toBe("Highest measured in Gel B 1.5%, none in 24 h");
     expect(gist([gel, high], [])).toBe("Not tested");
   });
 
@@ -165,15 +168,15 @@ describe("finding sentences", () => {
   });
 
   it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
-    // the sentence says "Highest in ALMA 1.5%, lowest in GelMA": the caption is that pair, its δ as the run's tables give it
-    const ties = [test("ALMA 0.5%", "ALMA 1.5%", 0.094, -1), test("GelMA", "ALMA 1.5%", 0.094, -1)];
-    expect(plain(captionLine(ties, [gel, low, high]))).toBe("Highest vs lowest: GelMA vs ALMA 1.5% · δ −1.00 · q 0.094 · means ×0.0583");
+    // the sentence says "Highest in Gel B 1.5%, lowest in Gel A": the caption is that pair, its δ as the run's tables give it
+    const ties = [test("Gel B 0.5%", "Gel B 1.5%", 0.094, -1), test("Gel A", "Gel B 1.5%", 0.094, -1)];
+    expect(plain(captionLine(ties, [gel, low, high]))).toBe("Highest vs lowest: Gel A vs Gel B 1.5% · δ −1.00 · q 0.094 · means ×0.0583");
     // with the run's U, and no fold change across a sign
-    const withU = [{ ...test("GelMA", "ALMA 1.5%", 0.0012, -1), u: 0 }];
-    expect(plain(captionLine(withU, [gel, high]))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · U 0 · q 0.0012 · means ×0.0583");
-    expect(plain(captionLine(withU, [{ ...gel, mean: -1 }, high]))).toBe("GelMA vs ALMA 1.5% · δ −1.00 · U 0 · q 0.0012");
+    const withU = [{ ...test("Gel A", "Gel B 1.5%", 0.0012, -1), u: 0 }];
+    expect(plain(captionLine(withU, [gel, high]))).toBe("Gel A vs Gel B 1.5% · δ −1.00 · U 0 · q 0.0012 · means ×0.0583");
+    expect(plain(captionLine(withU, [{ ...gel, mean: -1 }, high]))).toBe("Gel A vs Gel B 1.5% · δ −1.00 · U 0 · q 0.0012");
     // the finding's pair was not tested: the strongest pair, named as such
-    expect(plain(captionLine([test("ALMA 0.5%", "ALMA 1.5%", 0.2, -0.5)], [gel, low, high]))).toBe("Strongest pair: ALMA 0.5% vs ALMA 1.5% · δ −0.50 · q 0.2");
+    expect(plain(captionLine([test("Gel B 0.5%", "Gel B 1.5%", 0.2, -0.5)], [gel, low, high]))).toBe("Strongest pair: Gel B 0.5% vs Gel B 1.5% · δ −0.50 · q 0.2");
   });
 
   it("says why a measure has no test in a few words", () => {
@@ -183,13 +186,13 @@ describe("finding sentences", () => {
   });
 
   it("gives the results list the effect of the pair the panel is about, never another pair's (r8 extrusion N6)", () => {
-    const tests = [test("ALMA 1.5%", "GelMA", 0.3, 0.6), test("ALMA 0.5%", "GelMA", 0.01, 1)];
+    const tests = [test("Gel B 1.5%", "Gel A", 0.3, 0.6), test("Gel B 0.5%", "Gel A", 0.01, 1)];
     expect(effectText(tests, [gel, low, high])).toBe("largest effect large");
     expect(effectText(tests)).toBe("samples don't overlap");
   });
 
   it("gives an older run's p when it recorded no q, never 'could not be run' (r8 extrusion N10)", () => {
-    const old = { ...test("GelMA", "ALMA 1.5%", 0.4, -1), q: null, p: 0.00004 };
+    const old = { ...test("Gel A", "Gel B 1.5%", 0.4, -1), q: null, p: 0.00004 };
     expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p 4×10⁻⁵ but no q, so it is not read as clear or not.");
   });
 
@@ -214,27 +217,27 @@ describe("the run's caveat", () => {
 });
 
 describe("Compare conditions", () => {
-  const tests = [test("ALMA 1.5%", "GelMA", 0.094, 1, 0.036), test("ALMA 0.5%", "GelMA", 0.13, 1, 0.1), test("ALMA 1%", "GelMA", 0.67, 0.1, 0.6)];
+  const tests = [test("Gel B 1.5%", "Gel A", 0.094, 1, 0.036), test("Gel B 0.5%", "Gel A", 0.13, 1, 0.1), test("Gel B 1%", "Gel A", 0.67, 0.1, 0.6)];
 
   it("opens on the strongest pair with the control, the control second", () => {
-    expect(defaultPair(tests, ["GelMA", "ALMA 1.5%"], "GelMA")).toEqual({ a: "ALMA 1.5%", b: "GelMA" });
-    expect(defaultPair([test("GelMA", "ALMA 1%", 0.2, -0.5)], [], "GelMA")).toEqual({ a: "ALMA 1%", b: "GelMA" });
+    expect(defaultPair(tests, ["Gel A", "Gel B 1.5%"], "Gel A")).toEqual({ a: "Gel B 1.5%", b: "Gel A" });
+    expect(defaultPair([test("Gel A", "Gel B 1%", 0.2, -0.5)], [], "Gel A")).toEqual({ a: "Gel B 1%", b: "Gel A" });
     expect(defaultPair([], ["X", "Y"], null)).toEqual({ a: "X", b: "Y" });
     expect(defaultPair([], ["X"], null)).toBeNull();
     // Plan opens on the pair the finding names: the highest mean against the lowest (A5)
-    expect(findingPair([gel, low, high])).toEqual({ a: "ALMA 1.5%", b: "GelMA" });
+    expect(findingPair([gel, low, high])).toEqual({ a: "Gel B 1.5%", b: "Gel A" });
     expect(findingPair([gel])).toBeNull();
   });
 
   it("gives an honest verdict either way", () => {
-    expect(verdict(metric, high, gel, tests)).toBe("Every ALMA 1.5% sample is above every GelMA sample, but with 3 samples each the difference isn't clear.");
-    expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.45, 0.4)])).toBe("ALMA 1% has the higher mean (200 against 18.0), but the samples overlap and the difference isn't clear.");
-    expect(verdict(metric, overlap, gel, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA (200 against 18.0).");
-    expect(verdict(metric, gel, high, [test("ALMA 1.5%", "GelMA", 0.01, 1)])).toBe("Every ALMA 1.5% sample is above every GelMA sample.");
-    expect(verdict(metric, gel, low, [])).toBe("ALMA 0.5% has the higher mean (112 against 18.0). Not tested.");
+    expect(verdict(metric, high, gel, tests)).toBe("Every Gel B 1.5% sample is above every Gel A sample, but with 3 samples each the difference isn't clear.");
+    expect(verdict(metric, overlap, gel, [test("Gel B 1%", "Gel A", 0.45, 0.4)])).toBe("Gel B 1% has the higher mean (200 against 18.0), but the samples overlap and the difference isn't clear.");
+    expect(verdict(metric, overlap, gel, [test("Gel B 1%", "Gel A", 0.01, 0.6)])).toBe("Gel B 1% is higher than Gel A (200 against 18.0).");
+    expect(verdict(metric, gel, high, [test("Gel B 1.5%", "Gel A", 0.01, 1)])).toBe("Every Gel B 1.5% sample is above every Gel A sample.");
+    expect(verdict(metric, gel, low, [])).toBe("Gel B 0.5% has the higher mean (112 against 18.0). Not tested.");
     // a tie is not a higher mean
     const twin = group("Twin", 3, [10, 18, 26]);
-    expect(verdict(metric, gel, twin, [test("GelMA", "Twin", 1, 0)])).toBe("GelMA and Twin have the same mean (18.0), and the samples overlap.");
+    expect(verdict(metric, gel, twin, [test("Gel A", "Twin", 1, 0)])).toBe("Gel A and Twin have the same mean (18.0), and the samples overlap.");
     for (const v of [verdict(metric, high, gel, tests), verdict(metric, gel, low, [])]) {
       expect(v).not.toMatch(CLAIM);
       expect(v).not.toMatch(STYLE);
@@ -244,14 +247,14 @@ describe("Compare conditions", () => {
   it("states the three facts, δ with one sign whichever way the pair is chosen, p before correction", () => {
     const facts = compareFacts(metric, gel, high, tests, { n: 18, ofRun: true });
     expect(facts).toEqual([
-      { value: "18.0", label: "mean in GelMA, against 309 in ALMA 1.5%" },
-      { value: "+1.00", label: "Cliff's δ of ALMA 1.5% against GelMA, the largest it can be: ALMA 1.5% higher, no sample overlaps" },
-      { value: "q = 0.094", label: "p = 0.036 before correcting for the 18 tests in this run" },
+      { value: "18.0", label: "mean in Gel A, against 309 in Gel B 1.5%" },
+      { value: "+1.00", label: "Cliff's δ of Gel B 1.5% against Gel A, the largest it can be: Gel B 1.5% higher, no sample overlaps" },
+      { value: "q = 0.094", label: "p = 0.036 before the Benjamini–Hochberg correction over this run's 18 tests" },
     ]);
     // the same pair chosen the other way round: the same test with the same δ, as the tables and the δ chart give it
     expect(compareFacts(metric, high, gel, tests, { n: 18, ofRun: true })[1]).toEqual(facts[1]);
-    expect(plain(captionLine(tests.slice(0, 1)))).toBe("ALMA 1.5% vs GelMA · δ +1.00 · q 0.094");
-    expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[1]!.label).toBe("Cliff's δ of ALMA 1% against GelMA: no clear tendency");
+    expect(plain(captionLine(tests.slice(0, 1)))).toBe("Gel B 1.5% vs Gel A · δ +1.00 · q 0.094");
+    expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[1]!.label).toBe("Cliff's δ of Gel B 1% against Gel A: no clear tendency");
     expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[2]!.label).toBe("p = 0.6 from a single test");
   });
 
@@ -259,11 +262,17 @@ describe("Compare conditions", () => {
     expect(smallSampleNote(high, gel)).toBe("3 samples against 3. The smallest p this test can reach is 0.1 before correction, so few samples limit what q can show.");
     const five = group("Five", 0, [1, 2, 3, 4, 5]);
     expect(smallSampleNote(five, five)).toBeNull();
-    const rows = otherPairs([gel, low, high, overlap], tests, { a: "GelMA", b: "ALMA 1.5%" });
+    const rows = otherPairs([gel, low, high, overlap], tests, { a: "Gel A", b: "Gel B 1.5%" });
     expect(rows.map((r) => [r.a, r.phrase, r.q])).toEqual([
-      ["ALMA 0.5%", "ALMA 0.5% higher in every sample", 0.13],
-      ["ALMA 1%", "Little difference", 0.67],
+      ["Gel B 0.5%", "Gel B 0.5% higher in every sample", 0.13],
+      ["Gel B 1%", "Little difference", 0.67],
     ]);
+    // δ says A's samples tend higher, yet B's mean is higher (one large value): never "A higher on average" (r10 extrusion N2)
+    const [a, b] = [group("A", 0, [5, 6, 7]), group("B", 1, [1, 2, 30])];
+    const skew = otherPairs([a, b, gel], [test("A", "B", 0.5, 0.33)], { a: "A", b: "Gel A" });
+    expect(skew.map((r) => r.phrase)).toEqual(["A tends higher"]);
+    const plainly = otherPairs([group("A", 0, [5, 6, 9]), group("B", 1, [1, 2, 7]), gel], [test("A", "B", 0.5, 0.56)], { a: "A", b: "Gel A" });
+    expect(plainly.map((r) => r.phrase)).toEqual(["A higher on average"]);
   });
 });
 
@@ -271,7 +280,7 @@ describe("Plan sample size", () => {
   const curve = [3, 4, 5, 6, 7, 8].map((n, i) => ({ n, power: [0.05, 0.2, 0.55, 0.82, 0.9, 0.96][i]! }));
 
   it("reads the samples needed off the command's curve", () => {
-    expect(planVerdict(curve, 0.8)).toBe("Six samples per condition would give an 80\u202f% chance of a clear result, if the difference is as large as the one measured.");
+    expect(planVerdict(curve, 0.8)).toBe("Six samples per condition would give about an 82\u202f% chance of a clear result, if the difference is as large as the one measured.");
     expect(planVerdict(curve, 0.99)).toBe("Even 8 samples per condition would give only about a 96\u202f% chance of a clear result, if the difference is as large as the one measured.");
     expect(planFacts(curve, 0.8, 4, 4)).toEqual([
       { value: "6", label: "samples per condition for 80\u202f%" },
@@ -283,8 +292,8 @@ describe("Plan sample size", () => {
 
   it("says why the simulation could not run, naming the measure in words", () => {
     const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", format: "number", help: "" };
-    expect(planFailure("group 'ALMA 0.5%' has fewer than 2 measured values of lambda_um (n=1); a pilot needs at least 2 per group.", lambda)).toBe(
-      "The simulation could not run: group 'ALMA 0.5%' has fewer than 2 measured values of penetration constant λ (n=1); a pilot needs at least 2 per group.",
+    expect(planFailure("group 'Gel B 0.5%' has fewer than 2 measured values of lambda_um (n=1); a pilot needs at least 2 per group.", lambda)).toBe(
+      "The simulation could not run: group 'Gel B 0.5%' has fewer than 2 measured values of penetration constant λ (n=1); a pilot needs at least 2 per group.",
     );
     expect(planFailure("", lambda)).toBe("The simulation could not run.");
   });
@@ -306,7 +315,7 @@ describe("Plan sample size", () => {
       ["measures", "Benjamini–Hochberg across 3 measures, this pair"],
     ]);
     expect(options[0]).toMatchObject({ alpha: 0.05 / 18, fdr: false });
-    expect(options[0]!.meaning).toBe("q < 0.05 after correcting for this run's 18 tests, which at worst (when no other test differs) means p < 0.0028");
+    expect(options[0]!.meaning).toBe("q < 0.05 after the Benjamini–Hochberg correction over this run's 18 tests, which at worst (when no other test differs) means p < 0.0028");
     expect(options[1]).toMatchObject({ alpha: 0.05, fdr: false, meaning: "p < 0.05 in a single test" });
     expect(options[2]).toMatchObject({ alpha: 0.05, fdr: true });
     // a run of one test, or one that corrected nothing, starts at a single test
@@ -363,9 +372,9 @@ describe("a right-censored measure (λ longer than the stack)", () => {
   });
 
   it("with one condition measured and the other beyond the stack, says the other's bound and points to the AUC", () => {
-    const cmcma: StripGroup = { ...group("GelMA-CMCMA", 1, []), nPrimary: 2, missing: 2, censoredAbove: 2, censorBound: 475 };
-    const s = findingSentence(lambda, [group("GelMA", 0, [80, 82, 84]), cmcma], []);
-    expect(s).toMatch(/^Mean 82\.0\sµm in GelMA, from 3 samples\. GelMA-CMCMA has no measured value to compare it with\. The value lies beyond the depths sampled in 2 of 2 GelMA-CMCMA samples \(> 475\sµm\)/);
+    const cmcma: StripGroup = { ...group("Gel A-CMCMA", 1, []), nPrimary: 2, missing: 2, censoredAbove: 2, censorBound: 475 };
+    const s = findingSentence(lambda, [group("Gel A", 0, [80, 82, 84]), cmcma], []);
+    expect(s).toMatch(/^Mean 82\.0\sµm in Gel A, from 3 samples\. Gel A-CMCMA has no measured value to compare it with\. The value lies beyond the depths sampled in 2 of 2 Gel A-CMCMA samples \(> 475\sµm\)/);
     expect(s).toContain("Compare the AUC");
     expect(s).not.toContain("Nothing to compare it with");
   });
@@ -388,7 +397,7 @@ describe("conditions named by a number", () => {
   });
 
   it("keep a name with letters as written, in any script, and read digits of any script as a number", () => {
-    expect(verdict(metric, gel, overlap, [test("ALMA 1%", "GelMA", 0.01, 0.6)])).toBe("ALMA 1% is higher than GelMA (200 against 18.0).");
+    expect(verdict(metric, gel, overlap, [test("Gel B 1%", "Gel A", 0.01, 0.6)])).toBe("Gel B 1% is higher than Gel A (200 against 18.0).");
     const ja = group("対照", 6, [10, 18, 26]);
     const ar = group("٢", 2, [250, 309, 368]);
     expect(verdict(metric, ja, ar, [test("٢", "対照", 0.01, 1)])).toBe("Every condition ٢ sample is above every 対照 sample.");

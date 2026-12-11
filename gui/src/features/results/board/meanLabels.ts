@@ -10,8 +10,9 @@ const GAP = 1;
 /** A digit's width and a line's half height, in ems of the value text (generous: a box never under-reaches the glyphs). */
 const DIGIT_EM = 0.62;
 const HALF_EM = 0.8;
-/** How far a value may step away from its bar before it is left out, in ems. */
+/** How far a value may step away from its bar before it is left out, in ems; a value that must be written (`first`) steps further before it would sit on a dot. */
 const REACH_EM = 3;
+const MUST_REACH_EM = 8;
 
 export interface Box {
   left: number;
@@ -51,16 +52,19 @@ export function labelBox(p: MeanLabel, text: string, px: number): Box {
 const meets = (a: Box, b: Box) => a.left < b.right + GAP && b.left < a.right + GAP && a.top < b.bottom + GAP && b.top < a.bottom + GAP;
 const inside = (a: Box, b: Box) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
 
-/** The places tried for a column's value, nearest its bar first. */
-function candidates(c: MeanColumn & { y: number }, px: number): MeanLabel[] {
+/** The places tried for a column's value, nearest its bar first: beside it, past its dots, then stepping up and down to `reach` ems. */
+function candidates(c: MeanColumn & { y: number }, px: number, reach = REACH_EM): MeanLabel[] {
   const clear = 2 + HALF_EM * px; // a value's middle just off the bar
+  // right of the column's widest dot: a value beside its bar that would sit on a spread dot moves past it (r10 extrusion L14)
+  const past = Math.max(c.cx + c.half, ...c.dots.map((d) => d.x + DOT_R)) + 4;
   const out: MeanLabel[] = [
     { at: "right", x: c.cx + c.half + 4, y: c.y, anchor: "start" },
+    { at: "right", x: past, y: c.y, anchor: "start" },
     { at: "above", x: c.cx, y: c.y - clear, anchor: "middle" },
     { at: "below", x: c.cx, y: c.y + clear, anchor: "middle" },
     { at: "left", x: c.cx - c.half - 4, y: c.y, anchor: "end" },
   ];
-  for (let step = 2; step <= REACH_EM * px; step += 2) {
+  for (let step = 2; step <= reach * px; step += 2) {
     out.push({ at: "above", x: c.cx, y: c.y - clear - step, anchor: "middle" }, { at: "below", x: c.cx, y: c.y + clear + step, anchor: "middle" });
   }
   return out;
@@ -83,7 +87,7 @@ export function placeMeans(cols: readonly MeanColumn[], px: number, bounds: Box,
   const place = (i: number, must: boolean) => {
     const { y, text, ...c } = cols[i]!;
     if (y === null || text === null) return;
-    const tried = candidates({ ...c, y, text }, px).map((p) => ({ p, box: labelBox(p, text, px) }));
+    const tried = candidates({ ...c, y, text }, px, must ? MUST_REACH_EM : REACH_EM).map((p) => ({ p, box: labelBox(p, text, px) }));
     const ok = (b: Box, dots: boolean) => inside(b, bounds) && !placed.some((m) => meets(b, m)) && (!dots || !marks.some((m) => meets(b, m)));
     const hit = tried.find((t) => ok(t.box, true)) ?? (must ? tried.find((t) => ok(t.box, false)) : undefined);
     if (!hit) return;

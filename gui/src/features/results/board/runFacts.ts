@@ -57,8 +57,10 @@ export function controlOf(config: Config): string | null {
 
 /** The control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker. */
 const LEGACY_CONTROL_GREY = "#a39e95"; // token-exempt: a value old run files hold
-/** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older one. */
-const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], LEGACY_CONTROL_GREY];
+/** The paper grey (--fig-c-ctrl) runs wrote before the figure palette's 2026-12 contrast check moved it. */
+const LEGACY_PAPER_GREY = "#5e5a54"; // token-exempt: a value old run files hold
+/** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older ones. */
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], LEGACY_CONTROL_GREY, LEGACY_PAPER_GREY];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null
@@ -122,13 +124,14 @@ export function stackNotes(job: { flagged?: readonly string[]; left_out?: readon
 }
 
 /** The same notes as one-line warnings for the run's header, each with the stacks it names to disclose. */
-export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[] }): { summary: string; detail: string }[] {
+export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[] }): { summary: string; detail: string; chosen?: boolean }[] {
   const flagged = job.flagged ?? [];
   const gone = job.left_out ?? [];
   const s = (n: number) => (n === 1 ? "" : "s");
   return [
     ...(flagged.length ? [{ summary: `${flagged.length} possible extra field${s(flagged.length)} counted as sample${s(flagged.length)}`, detail: flagged.join(", ") }] : []),
-    ...(gone.length ? [{ summary: `${gone.length} stack${s(gone.length)} left out`, detail: gone.map(shortStack).join(", ") }] : []),
+    // left out by choice: a plain note, never the warning an unreadable file gets (r10 extrusion L5/I6)
+    ...(gone.length ? [{ summary: `${gone.length} stack${s(gone.length)} left out`, detail: gone.map(shortStack).join(", "), chosen: true }] : []),
   ];
 }
 

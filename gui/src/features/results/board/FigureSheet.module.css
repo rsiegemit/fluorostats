@@ -60,3 +60,23 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
+/* the link from the kinds a per-sample table cannot draw to the board's effect-size charts */
+.link {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-hair);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration-color: currentColor;
+}
+.link:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}

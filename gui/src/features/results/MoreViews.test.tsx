@@ -30,4 +30,15 @@ describe("the views beyond the board", () => {
     rerender(<MoreViews views={[{ key: "b", label: "B", node: <Nothing /> }]} />);
     expect(screen.queryByRole("region", { name: "More views of this run" })).toBeNull();
   });
+  it("shows the view its owner asks for, so a link elsewhere on the board can open the tests", () => {
+    const views = [
+      { key: "means", label: "Means", node: <p>condition means</p> },
+      { key: "tests", label: "Tests", node: <p>every test</p> },
+    ];
+    const { rerender } = render(<MoreViews views={views} chosen={null} onChoose={() => undefined} />);
+    expect(screen.getByText("condition means")).toBeVisible();
+    rerender(<MoreViews views={views} chosen="tests" onChoose={() => undefined} />);
+    expect(screen.getByText("every test")).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Tests" })).toHaveAttribute("aria-checked", "true");
+  });
 });

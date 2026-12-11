@@ -12,10 +12,11 @@ export const MOST_COLUMNS = 8;
 
 /**
  * On screen, the widest a condition's column grows (px), as a graphing app keeps a column's
- * pitch: two conditions in a wide panel stand side by side, not a window apart. The chart
- * then sits at the panel's left, its own width.
+ * pitch: two conditions in a wide panel stand side by side, not a window apart. Wide enough
+ * that two conditions fill a board column at 1280 and 1680 px (r10 aesthetic 11, huvec A-d);
+ * a chart that needs less sits at the panel's left, its own width.
  */
-export const MOST_PITCH = 160;
+export const MOST_PITCH = 240;
 
 /** A character's mean width, in ems of its text, for the UI and figure faces (digits and lower case). */
 export const CHAR_EM = 0.58;
@@ -124,6 +125,7 @@ export function countCaption(groups: readonly CountOf[], why = "no value", head 
   const short = groups.reduce((a, g) => a + (g.short ?? 0), 0);
   const samples = (n: number) => (n === 1 ? "sample" : "samples");
   // without its head, only what each row's own count leaves out (its rows say how many samples each has)
-  const counted = !head ? "" : lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo} to ${hi} samples per condition`;
-  return [counted, censored ? `${censored} beyond the stack` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(", ");
+  const counted = !head ? "" : lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo}–${hi} samples per condition`;
+  // one short line, its parts apart as the board's other lines keep them (r10 aesthetic 31)
+  return [counted, censored ? `${censored} beyond the stack` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(" · ");
 }
