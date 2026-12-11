@@ -83,6 +83,15 @@ run_config.json. It stays in the statistics unless its role is ``aux``. A stack 
 live or dead channel only a laser line or colour names ("488 nm", "Red") has it by that
 guess (`viability.imaged_as_only`), recorded under ``channel_guesses``; a stack with only
 a nuclear stain or transmitted light left for a role is refused, asking for the channel.
+
+A stack that cannot be read or measured (a damaged file, or one refused for its channels
+as above) is skipped, not the run: the others are analysed and written as usual,
+``failures.csv`` (``file``, ``condition``, ``stack``, ``error``) names each skipped stack
+and why, as ``run_config.json`` does under ``failures`` (its status then "incomplete"),
+and the run ends with an error naming them, as `depth_batch` does. An ``aux`` stack
+(never in the statistics) that cannot be measured is only noted, under
+``extra_fields_not_measured`` with the same fields: the run stays complete. A run where every
+stack fails, or where none does, is unchanged: the first error, or no ``failures.csv``.
 ``n_slices`` records the fewest and most z slices of the stacks (1: single planes).
 
 Outputs: ``viability_per_stack.csv`` (``group``, ``stack``, ``role``, then the
@@ -143,7 +152,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .io import frame_of, load_volume
+from .io import READ_ERRORS, frame_of, load_volume
 from . import stats, stats_omnibus
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .colors import manifest_colors
@@ -214,9 +223,13 @@ OUTPUT_FILES = {
     "omnibus": OMNIBUS_FILE,
     "stack_depth_profiles": "viability_depth_per_stack.csv",
     "depth_profiles": "viability_depth_group.csv",
+    # written only when a stack was skipped (module docstring)
+    "failures": report.FAILURES_FILE,
 }
 # Every file a run writes; an earlier run's copies are removed when a run starts.
 _OUTPUTS = (*OUTPUT_FILES.values(), report.RUN_RECORD)
+# The run record's key for the extra (aux) stacks it could not measure (module docstring).
+AUX_NOT_MEASURED = "extra_fields_not_measured"
 # The per-depth columns of `viability.viability_depth_profile` (depth_profile tables).
 DEPTH_COLUMNS = ("live_by_z", "dead_by_z", "viability_by_z")
 # The key of `analyse_stack`'s result holding the per-depth profile (depth_profile).
@@ -528,7 +541,7 @@ def run(
     stems = _figure_stems(jobs)
     figures = [str(out / FIGURES_DIR / f"{s}.png") if m.get("figures") else None for s in stems]
     results = parallel.map_stacks(
-        analyse_stack,
+        analyse_or_failure,
         [
             (frame_of(st["path"], st.get("time_point")), {**cfg, "figure": fig})
             for (_, st), fig in zip(jobs, figures)
@@ -536,6 +549,17 @@ def run(
         n_workers,
         lambda i: report.print_stack_line(jobs[i][0], jobs[i][1]["label"]),
     )
+    missed = _failures(jobs, results)
+    if len(missed) == len(jobs):
+        # nothing to write: the run fails as it always has, on the first stack's own error
+        raise results[0]["exception"]
+    # an extra field it cannot measure is only noted: it was never among the statistics
+    failures = [f for f, (_, st) in missed if st.get("role", ROLE_PRIMARY) == ROLE_PRIMARY]
+    aux_skipped = [f for f, (_, st) in missed if st.get("role", ROLE_PRIMARY) != ROLE_PRIMARY]
+    # the stacks measured, and only theirs: a skipped stack has no row, figure or guess
+    kept = [i for i, r in enumerate(results) if "error" not in r]
+    jobs, results = [jobs[i] for i in kept], [results[i] for i in kept]
+    stems, figures = [stems[i] for i in kept], [figures[i] for i in kept]
     rows = [
         {
             "group": g,
@@ -547,6 +571,8 @@ def run(
     ]
     primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.mark_output_dir(out, "viability")  # only now: a failed run leaves no new folder
+    if failures:
+        _write_failures(out / OUTPUT_FILES["failures"], failures)
 
     # per-stack CSV (load_manifest guarantees every group has stacks)
     fields = list(rows[0].keys())
@@ -601,6 +627,14 @@ def run(
     # how many z slices the stacks had: one is a single plane, measured as it is (Methods)
     slices = [int(r["n_z"]) for r in rows]
     nested["n_slices"] = {"min": min(slices), "max": max(slices)}
+    if failures:  # the stacks it could not measure (failures.csv): read, never among the results
+        nested["failures"] = failures
+    if aux_skipped:  # extra fields it could not measure: the run is complete without them
+        nested[AUX_NOT_MEASURED] = aux_skipped
+        for s in aux_skipped:
+            print(
+                f"  NOTE {s['condition']} / {s['stack']} (extra field) not measured: {s['error']}"
+            )
     report.write_run_config(
         out,
         params,
@@ -608,7 +642,50 @@ def run(
         tool="viability",
     )
     print(f"\nOutputs written to {out}/")
+    if failures:
+        listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
+        raise ValueError(
+            f"{len(failures)} of {len(missed) + len(rows)} file(s) could not be measured "
+            f"({OUTPUT_FILES['failures']}):{listed}"
+        )
     return out
+
+
+def analyse_or_failure(path: Path, cfg: dict) -> dict:
+    """`analyse_stack`, or ``{"error": why, "exception": e}`` for a stack that cannot be
+    read or measured, so one such stack never stops the others (module docstring)."""
+    try:
+        return analyse_stack(path, cfg)
+    except READ_ERRORS as e:
+        return {"error": str(e).removeprefix(f"{Path(path).name}: "), "exception": e}
+
+
+def _failures(
+    jobs: list[tuple[str, dict]], results: list[dict]
+) -> list[tuple[dict, tuple[str, dict]]]:
+    """Each skipped stack's ``file`` (name), ``condition``, ``stack`` (label) and
+    ``error``, with its job."""
+    return [
+        (
+            {
+                "file": Path(st["path"]).name,
+                "condition": g,
+                "stack": st["label"],
+                "error": r["error"],
+            },
+            (g, st),
+        )
+        for (g, st), r in zip(jobs, results)
+        if "error" in r
+    ]
+
+
+def _write_failures(path: Path, failures: list[dict]) -> None:
+    """``failures.csv``: each skipped stack's file, condition, label and why."""
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["file", "condition", "stack", "error"])
+        w.writeheader()
+        w.writerows(failures)
 
 
 def write_depth_tables(out: Path, profiles: list[tuple[str, str, dict]], groups: list[str]) -> None:

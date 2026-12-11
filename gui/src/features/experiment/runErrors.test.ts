@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runErrorWords } from "./runErrors";
+import { failureWords, runErrorWords } from "./runErrors";
 
 describe("why a run stopped, in the app's words", () => {
   it("says a file in two conditions by name and condition, with what to do", () => {
@@ -23,5 +23,24 @@ describe("why a run stopped, in the app's words", () => {
     expect(said).toBe("Directory ‘run 1’ does not exist.");
     expect(runErrorWords("two conditions --conditions /a/b.json: two groups are named 日 1")).toBe("Two conditions are named 日 1: rename one in Experiment and run again.");
     expect(runErrorWords("")).toBe("");
+  });
+
+  const NUCLEAR =
+    "no channel name identifies the dead channel among ['DAPI', 'Alexa Fluor 647'], and the channel left by position (DAPI) is a nuclear stain or transmitted light, not a dead dye; set dead_channel to choose it";
+
+  it("says Live/Dead's channel refusal in words: no Python list, no setting's key, and where to choose", () => {
+    const said = runErrorWords(NUCLEAR);
+    expect(said).toBe(
+      "No channel name shows a dead dye, and the channel left, DAPI, is a nuclear stain or transmitted light, which marks every cell or none: choose the dead channel in the settings, or leave the stack out.",
+    );
+    expect(said).not.toMatch(/\[|'|_channel/);
+  });
+
+  it("says each file a run could not measure by its condition and name, the why in words", () => {
+    expect(failureWords(`  Day 5/Sample A (1).oib: ${NUCLEAR}`)).toBe(
+      "Day 5/Sample A (1).oib: No channel name shows a dead dye, and the channel left, DAPI, is a nuclear stain or transmitted light, which marks every cell or none: choose the dead channel in the settings, or leave the stack out.",
+    );
+    // any other list of names reads as the names
+    expect(failureWords("A/x.tif: channel names [\"Hoechst's\", 'カルセイン'] are not known")).toBe("A/x.tif: channel names Hoechst's, カルセイン are not known");
   });
 });

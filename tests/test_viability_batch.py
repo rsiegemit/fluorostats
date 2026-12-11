@@ -625,3 +625,100 @@ def test_the_record_names_the_folder_the_run_wrote(tmp_path):
     out = viability_batch.run(_one_stack_manifest(tmp_path), str(tmp_path / "elsewhere"))
     cfg = json.loads((out / "run_config.json").read_text())
     assert cfg["resolved"]["output_dir"] == str((tmp_path / "elsewhere").resolve())
+
+
+def _named_by_path(monkeypatch, odd: str):
+    """Stacks read with Live/Dead dye names, but ``odd`` (a path's stem) with a nuclear
+    stain and a far-red one: no live or dead dye, the nuclear stain left for dead."""
+    real = viability_batch.load_volume
+
+    def named(path):
+        vol, meta = real(path)
+        names = ["DAPI", "Alexa Fluor 647"] if Path(path).stem == odd else ["Calcein AM", "PI"]
+        return vol, {**meta, "channel_names": names}
+
+    monkeypatch.setattr(viability_batch, "load_volume", named)
+
+
+def _thirteen_and_one(tmp: Path, with_odd: bool) -> Path:
+    """Two days of 7 and 6 good stacks (+ one DAPI / far-red stack on day 5), no channels set."""
+    groups = []
+    for g, (n, base) in {"Day 1": (7, 5), "Day 5": (6, 40)}.items():
+        stacks = []
+        for i in range(n):
+            p = tmp / f"{g[-1]}_{i}.npy"
+            np.save(p, _blob_stack(base + i, 4, seed=10 * len(groups) + i))
+            stacks.append({"label": f"{g} ({i + 1})", "path": str(p)})
+        groups.append({"name": g, "stacks": stacks})
+    if with_odd:
+        p = tmp / "odd.npy"
+        np.save(p, _blob_stack(30, 30, seed=99))
+        groups[1]["stacks"].insert(0, {"label": "Day 5 (odd)", "path": str(p)})
+    man = {
+        "seg": {"method": "otsu", "min_size": 5},
+        "output_dir": str(tmp / "out"),
+        "groups": groups,
+    }
+    mp = tmp / "manifest.json"
+    mp.write_text(json.dumps(man))
+    return mp
+
+
+def test_a_stack_with_no_live_or_dead_dye_is_skipped_not_the_run(tmp_path, monkeypatch):
+    # a DAPI / far-red stack among Live/Dead stacks has no dead channel to measure (the
+    # nuclear stain is refused): it is skipped and named, the other 13 are measured
+    _named_by_path(monkeypatch, "odd")
+    (tmp_path / "a").mkdir()
+    with pytest.raises(ValueError, match=r"^1 of 14 file\(s\) could not be measured") as e:
+        viability_batch.run(_thirteen_and_one(tmp_path / "a", with_odd=True))
+    assert "Day 5/odd.npy: no channel name identifies the dead channel" in str(e.value)
+    out = tmp_path / "a" / "out"
+    rows = pd.read_csv(out / "viability_per_stack.csv")
+    assert len(rows) == 13 and "Day 5 (odd)" not in set(rows["stack"])
+    failed = pd.read_csv(out / "failures.csv")
+    assert failed[["file", "condition", "stack"]].values.tolist() == [
+        ["odd.npy", "Day 5", "Day 5 (odd)"]
+    ]
+    assert "nuclear stain" in failed["error"][0]
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["status"] == "incomplete"
+    assert [f["stack"] for f in record["failures"]] == ["Day 5 (odd)"]
+    # every table holds the numbers of the same run without that stack
+    (tmp_path / "b").mkdir()
+    ref = viability_batch.run(_thirteen_and_one(tmp_path / "b", with_odd=False))
+    for name in ("viability_per_stack.csv", "viability_group_summary.csv", "contrasts.csv"):
+        pd.testing.assert_frame_equal(pd.read_csv(out / name), pd.read_csv(ref / name))
+    assert not (ref / "failures.csv").exists()
+    assert json.loads((ref / "run_config.json").read_text())["status"] == "complete"
+
+
+def test_every_stack_refused_fails_on_the_first_stacks_own_error(tmp_path, monkeypatch):
+    _named_by_path(monkeypatch, "s")  # the one stack is DAPI / far-red
+    mp = _one_stack_manifest(tmp_path)
+    man = json.loads(mp.read_text())
+    del man["live_channel"], man["dead_channel"]
+    mp.write_text(json.dumps(man))
+    with pytest.raises(ValueError, match="no channel name identifies the dead channel"):
+        viability_batch.run(mp)
+
+
+def test_an_extra_field_it_cannot_measure_is_noted_and_the_run_completes(tmp_path, monkeypatch):
+    # the DAPI / far-red stack as an extra field (aux): never in the statistics, so not
+    # measuring it leaves the run complete, its numbers those of the 13, and says why
+    _named_by_path(monkeypatch, "odd")
+    (tmp_path / "a").mkdir()
+    mp = _thirteen_and_one(tmp_path / "a", with_odd=True)
+    man = json.loads(mp.read_text())
+    man["groups"][1]["stacks"][0]["role"] = "aux"
+    mp.write_text(json.dumps(man))
+    out = viability_batch.run(mp)
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["status"] == "complete" and "failures" not in record
+    [noted] = record[viability_batch.AUX_NOT_MEASURED]
+    assert (noted["stack"], noted["file"]) == ("Day 5 (odd)", "odd.npy")
+    assert "nuclear stain" in noted["error"]
+    assert not (out / "failures.csv").exists()
+    (tmp_path / "b").mkdir()
+    ref = viability_batch.run(_thirteen_and_one(tmp_path / "b", with_odd=False))
+    for name in ("viability_per_stack.csv", "viability_group_summary.csv", "contrasts.csv"):
+        pd.testing.assert_frame_equal(pd.read_csv(out / name), pd.read_csv(ref / name))

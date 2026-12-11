@@ -6,6 +6,7 @@ import { keys, useJobs, useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
 import { Button, Notice, NoticeActions } from "@/components";
 import { runningHref } from "@/features/experiment/useSubmitRun";
+import { runErrorWords } from "@/features/experiment/runErrors";
 import { fileNamed, parseFailures, type Failure } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import x from "./extras.module.css";
@@ -61,7 +62,7 @@ export function FailuresNotice({ run, tool, className }: { run: Run; tool: Analy
             {failures.map((f, i) => (
               <li key={`${f.condition}/${f.file}-${i}`}>
                 <span className={x.file}>{f.condition ? `${f.condition}/${f.file}` : f.file}</span>
-                <span>{f.error || "no reason recorded"}</span>
+                <span>{f.error ? runErrorWords(f.error) : "no reason recorded"}</span>
               </li>
             ))}
           </ul>

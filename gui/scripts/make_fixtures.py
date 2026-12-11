@@ -28,6 +28,11 @@ dead cells grow with depth and with the culture day::
 
     livedead/{Day1,Day5}/{d1,d5}_{1,2}.tif
 
+and the same as OME-TIFFs that name their dyes (Calcein AM, Ethidium homodimer), with one
+Day5 stack on a nuclear and a far-red dye (DAPI, Alexa Fluor 647) instead::
+
+    stains/Day1/{a1,a2}.tif, stains/Day5/{b1,b2,b3}.tif (b3: DAPI, Alexa Fluor 647)
+
 and a two-condition folder of 2D images for the per-object shape measures, round
 objects pointing every way against long ones sharing a direction::
 
@@ -216,6 +221,39 @@ def make_livedead(root: Path) -> dict[str, str]:
                 metadata={"spacing": Z_UM, "unit": "um", "axes": "ZCYX"},
             )
             paths[f"livedead/{day}/{path.stem}"] = str(path)
+    return paths
+
+
+# The channel names of the stains folder's stacks: a live and a dead dye, and one stack on others.
+LIVE_DEAD_NAMES, OTHER_NAMES = ["Calcein AM", "Ethidium homodimer"], ["DAPI", "Alexa Fluor 647"]
+
+
+def make_stains(root: Path) -> dict[str, str]:
+    """Live/Dead stacks whose files name their dyes, two per culture day, and on Day5 one
+    more stained with a nuclear and a far-red dye: no live or dead channel to measure."""
+    paths: dict[str, str] = {}
+    stacks = [("Day1", "a1", LIVE_DEAD_NAMES), ("Day1", "a2", LIVE_DEAD_NAMES)]
+    stacks += [
+        ("Day5", "b1", LIVE_DEAD_NAMES),
+        ("Day5", "b2", LIVE_DEAD_NAMES),
+        ("Day5", "b3", OTHER_NAMES),
+    ]
+    for k, (day, name, channels) in enumerate(stacks):
+        folder = root / "stains" / day
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{name}.tif"
+        tifffile.imwrite(
+            path,
+            cells(70 + k, LIVEDEAD[day]),
+            ome=True,
+            metadata={
+                "axes": "ZCYX",
+                "Channel": {"Name": channels},
+                **{f"PhysicalSize{a}": XY_UM for a in "XY"},
+                "PhysicalSizeZ": Z_UM,
+            },
+        )
+        paths[f"stains/{day}/{name}"] = str(path)
     return paths
 
 
@@ -467,7 +505,7 @@ def make_fixtures(dest: Path) -> dict[str, str]:
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_timecourse, make_edge, make_many)
-    parts += (make_named_like_blanks, make_layouts, make_crowd)
+    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
