@@ -68,13 +68,14 @@ export const SHORTCUTS = {
   saveExperiment: { label: "Save the experiment", keys: ["mod", "S"] },
   undoRemove: { label: "Undo leaving out stacks or removing a condition", keys: ["mod", "Z"] },
   settings: { label: "Settings", keys: ["mod", ","] },
+  help: { label: "Help", keys: ["mod", "?"] },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
 
 /** The sheet's groups, in the order it shows them. */
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
-  { title: "Anywhere", items: ["palette", "shortcuts", "settings", "openFolder", "goExplore", "goExperiment", "goResults"] },
+  { title: "Anywhere", items: ["palette", "shortcuts", "help", "settings", "openFolder", "goExplore", "goExperiment", "goResults"] },
   { title: "Viewing a stack", items: ["viewSlice", "viewSides", "view3d", "outlines", "projection", "channel", "autoContrast"] },
   // the plane keys name the axis the slice is cut along, a scheme of their own beside the view keys
   { title: "Which way a slice is cut", items: ["planeXY", "planeXZ", "planeYZ"] },

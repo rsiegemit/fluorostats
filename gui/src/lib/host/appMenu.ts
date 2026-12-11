@@ -89,6 +89,9 @@ function recentGroups(a: MenuActions): RecentGroup[] {
   ];
 }
 
+/** Help's keys in the menu bar: ⌘? (Ctrl+? elsewhere), "?" being Shift with "/". */
+export const HELP_ACCELERATOR = "CmdOrCtrl+Shift+/";
+
 /** File, View and Help, and the app menu's Settings…; the rest of App, Edit and Window are the platform's own (lib/host/tauri.ts). */
 export function appMenu(a: MenuActions): AppMenu {
   return {
@@ -112,7 +115,8 @@ export function appMenu(a: MenuActions): AppMenu {
       shortcut("palette", "Find Stack or Command…", a.press),
       { id: "library", label: "Show Library", accelerator: "CmdOrCtrl+L", run: a.showLibrary },
     ],
-    help: [{ id: "help", label: `${APP_NAME} Help`, run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
+    // ⌘? as every Mac app's Help, written as the keys that type "?" (a menu accelerator names keys, not characters)
+    help: [{ id: "help", label: `${APP_NAME} Help`, accelerator: HELP_ACCELERATOR, run: a.help }, shortcut("shortcuts", "Keyboard Shortcuts", a.press)],
   };
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useEffect, type ReactNode } from "react";
 import { create } from "zustand";
 import { useHealth } from "@/api/hooks";
 import { Button, Dialog, useOneSheet } from "@/components";
@@ -6,7 +6,8 @@ import { APP_NAME } from "@/lib/appName";
 import { host } from "@/lib/host";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { FILES_AND_FOLDERS } from "@/lib/host/openPaths";
-import { isMac } from "@/lib/shortcuts";
+import { isMac, typingIn } from "@/lib/shortcuts";
+import { modKey } from "@/lib/useModKey";
 import s from "./HelpSheet.module.css";
 
 /** Whether the help sheet is open (Help › FluoroStats Help). */
@@ -102,5 +103,15 @@ export function HelpHost() {
   const open = useHelpSheet((st) => st.open);
   const close = useCallback(() => useHelpSheet.setState({ open: false }), []);
   useOneSheet(open, close);
+  // ⌘? (Ctrl+? elsewhere), as the Help menu says, in the browser too; "?" alone shows the shortcuts
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!modKey(e) || e.altKey || e.key !== "?" || typingIn(e.target)) return;
+      e.preventDefault();
+      openHelp();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return open ? <HelpSheet onClose={close} /> : null;
 }

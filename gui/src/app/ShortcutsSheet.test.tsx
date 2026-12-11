@@ -18,7 +18,7 @@ describe("the shortcuts sheet", () => {
     const user = userEvent.setup();
     render(<ShortcutsButton />);
     await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
-    const sheet = screen.getByRole("dialog", { name: "Keyboard" });
+    const sheet = screen.getByRole("dialog", { name: "Keyboard Shortcuts" });
     for (const g of SHORTCUT_GROUPS) {
       const group = within(sheet).getByRole("region", { name: g.title });
       for (const id of g.items) expect(within(group).getByText(SHORTCUTS[id].label)).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe("the shortcuts sheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     (document.activeElement as HTMLElement).blur();
     await user.keyboard("?");
-    const sheet = screen.getByRole("dialog", { name: "Keyboard" });
+    const sheet = screen.getByRole("dialog", { name: "Keyboard Shortcuts" });
     within(sheet).getByRole("button", { name: "Close" }).focus(); // a browser moves focus into a modal; jsdom does not
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -62,7 +62,7 @@ describe("the shortcuts sheet", () => {
     desktop.mockRestore();
   });
 
-  it("names Go to by the menu's keys first in the desktop app, and the search by the menu's words", async () => {
+  it("names Go to by the menu's keys first in the desktop app, and lists each keys once: never a menu command the sheet already lists", async () => {
     const user = userEvent.setup();
     const desktop = vi.spyOn(host, "desktop", "get").mockReturnValue(true);
     render(<ShortcutsButton />);
@@ -71,7 +71,13 @@ describe("the shortcuts sheet", () => {
     const row = within(anywhere).getByText("Go to Experiment").closest("li")!;
     expect(row.textContent).toMatch(/^Go to Experiment(⌘|Ctrl)2orGthenX$/);
     expect(within(anywhere).getByText("Find a stack or command")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Menu bar" })).getByText("View › Find Stack or Command…")).toBeInTheDocument();
+    const menu = within(screen.getByRole("region", { name: "Menu bar" }));
+    // ⌘K, ⌘, and ⌘? are listed once, in Anywhere; the menu's own commands stay
+    expect(menu.queryByText("View › Find Stack or Command…")).toBeNull();
+    expect(menu.queryByText(/› Settings…$/)).toBeNull();
+    expect(menu.queryByText("Help › FluoroStats Help")).toBeNull();
+    expect(within(anywhere).getByText("Help")).toBeInTheDocument();
+    expect(menu.getByText("View › Show Library")).toBeInTheDocument();
     desktop.mockRestore();
   });
 });
