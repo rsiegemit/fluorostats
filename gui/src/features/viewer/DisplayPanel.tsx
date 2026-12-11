@@ -1,4 +1,6 @@
-import { Button, EmptyState, Notice, Section, Skeleton, Slider, Stat, Switch } from "@/components";
+import { MoreHorizontal } from "lucide-react";
+import { ActionMenu, EmptyState, Notice, Section, Skeleton, Slider, Stat, Switch } from "@/components";
+import { ICON } from "@/components/icon";
 import { useMeta } from "@/api/hooks";
 import type { StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
@@ -62,19 +64,30 @@ function Loaded({ meta }: { meta: StackMeta }) {
           ))}
         </Section>
       )}
-      <Section title="Channels">
-        {meta.channels.length === 2 && ready && !safe && (
-          <Button
-            size="sm"
-            title="Cyan and yellow stay distinct with every common kind of colour blindness, and neither looks like the analysis overlay"
-            onClick={() => {
-              update(0, { color: "cyan" });
-              update(1, { color: "yellow" });
-            }}
-          >
-            Colour-blind safe (cyan + yellow)
-          </Button>
-        )}
+      <Section
+        title="Channels"
+        actions={
+          meta.channels.length === 2 &&
+          ready && (
+            // cyan and yellow stay distinct with every common kind of colour blindness, and neither looks like the analysis overlay
+            <ActionMenu
+              label="Channel colours"
+              icon={<MoreHorizontal {...ICON} />}
+              items={[
+                {
+                  key: "safe",
+                  label: "Colour-blind safe (cyan + yellow)",
+                  checked: safe,
+                  onSelect: () => {
+                    update(0, { color: "cyan" });
+                    update(1, { color: "yellow" });
+                  },
+                },
+              ]}
+            />
+          )
+        }
+      >
         {ready
           ? meta.channels.map((info) => <ChannelControls key={info.index} path={meta.path} info={info} display={channels[info.index]!} />)
           : <Skeleton height={120} />}
