@@ -4,7 +4,7 @@
 
 import type { Entry } from "@/api/types";
 import { basename, dirname, fileStem } from "@/lib/format";
-import { countsAsStack, looksLikeBlank, naturalCompare } from "./libraryModel";
+import { countsAsStack, isTableName, looksLikeBlank, naturalCompare } from "./libraryModel";
 
 /** The stacks of a folder listing: blanks first, then natural order by name. */
 export function folderStacks(entries: readonly Entry[]): Entry[] {
@@ -46,14 +46,30 @@ export function positionText(index: number, count: number): string {
 /** How many stacks a folder holds, as a sentence fragment: "6 stacks", "one stack". */
 export const stacksText = (n: number) => (n === 1 ? "one stack" : `${n} stacks`);
 
-/** What a folder holds, in words: "6 stacks", "3 folders", "2 folders and one stack", "no stacks". */
+/** Whether a folder holds a run's results: tables or a run's record, and no volumes or folders (its pictures are the
+    run's figures). */
+export const isResultsFolder = (entries: readonly Entry[]) =>
+  entries.some((e) => e.kind === "run" || isTableName(e.name)) && !entries.some((e) => e.kind === "volume" || e.kind === "folder");
+
+const counted = (n: number, one: string, many: string) => (n === 1 ? `one ${one}` : `${n} ${many}`);
+
+/**
+ * What a folder holds, in words, its blanks counted apart as the rail lists them: "26 stacks and 6 blanks", "3 folders",
+ * "one folder, one stack and one blank"; "Results" for a folder of a run's tables and records (never "no stacks");
+ * else "no stacks".
+ */
 export function contentsText(entries: readonly Entry[]): string {
-  const stacks = entries.filter(countsAsStack).length;
+  if (isResultsFolder(entries)) return "Results";
+  const stacks = entries.filter(countsAsStack);
+  const blanks = stacks.filter((e) => looksLikeBlank(e.path)).length;
   const folders = entries.filter((e) => e.kind === "folder").length;
-  const folderText = folders === 1 ? "one folder" : `${folders} folders`;
-  if (folders && stacks) return `${folderText} and ${stacksText(stacks)}`;
-  if (folders) return folderText;
-  return stacks ? stacksText(stacks) : "no stacks";
+  const parts = [
+    ...(folders ? [counted(folders, "folder", "folders")] : []),
+    ...(stacks.length - blanks ? [stacksText(stacks.length - blanks)] : []),
+    ...(blanks ? [counted(blanks, "blank", "blanks")] : []),
+  ];
+  if (parts.length) return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  return "no stacks";
 }
 
 export interface RecentFolder {
