@@ -297,7 +297,9 @@ def print_auc_summary(
                     print(f"  ({which} less deep than the deepest: its area is over less depth)")
                 else:
                     which = "1 stack covers" if n == 1 else f"{n} stacks cover"
-                    print(f"  ({which} only part of the window: its area is over the depth reached)")
+                    print(
+                        f"  ({which} only part of the window: its area is over the depth reached)"
+                    )
 
 
 def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) -> None:
