@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { FolderInput, Plus } from "lucide-react";
-import { ICON_LG } from "@/components/icon";
 import { Button, Tooltip } from "@/components";
 import { basename } from "@/lib/format";
 import { useRoots } from "@/api/hooks";
@@ -87,7 +85,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
       <p className={s.lead}>Choose a folder that holds one sub-folder per condition, or stacks named by condition.</p>
       <div className={s.actions}>
         <Tooltip content={fillRules(usesBlanks)}>
-          <Button icon={<FolderInput {...ICON_LG} />} onClick={() => setPicking(!picking)} aria-expanded={picking}>
+          <Button onClick={() => setPicking(!picking)} aria-expanded={picking}>
             Fill from a folder
           </Button>
         </Tooltip>
@@ -101,7 +99,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
             {`Fill from ${basename(experimentFolder)}`}
           </Button>
         )}
-        <Button variant="quiet" icon={<Plus {...ICON_LG} />} onClick={onEmpty}>
+        <Button onClick={onEmpty}>
           Start empty
         </Button>
       </div>
