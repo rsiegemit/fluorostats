@@ -37,7 +37,7 @@ describe("a flat folder's conditions and their blanks", () => {
     ]);
   });
 
-  it("keeps the blanks imaged like most of a condition's stacks, and says which were set aside", () => {
+  it("keeps the blanks that reach a condition's deepest stack, else those imaged like most of its stacks, and says which were set aside", () => {
     const names = ["1_1", "1_2", "1_3 deep", "2_1", "2_2", "1 no fluo", "1 no fluo2 30st", "1 no fluo2", "2 no fluoro 30"];
     const filled = conditionsFromFolders(listing("/d/Extruded", names.map((n) => `${n}.oib`)), []);
     const at = (n: string) => `/d/Extruded/${n}.oib`;
@@ -50,12 +50,13 @@ describe("a flat folder's conditions and their blanks", () => {
     ]);
     const out = keepBlanksImagedLike(filled, imaging);
     expect(shape(out.draft)).toEqual([
-      ["1", 3, ["1 no fluo2 30st.oib"]],
+      ["1", 3, ["1 no fluo2.oib"]],
       ["2", 2, ["2 no fluoro 30.oib"]],
     ]);
-    expect(out.notes.at(-1)).toBe("1 takes 1 no fluo2 30st, imaged like most of its stacks (31 slices of 1024 × 1024); 1 no fluo and 1 no fluo2 were set aside.");
+    // only a blank's level per slice is subtracted: the 100-slice blank covers the 100-slice stack and the 30-slice ones
+    expect(out.notes.at(-1)).toBe("“1” takes 1 no fluo2, which reaches its deepest stack (100 slices); 1 no fluo and 1 no fluo2 30st were set aside.");
     // kept with the condition, to offer back once its short stacks are left out
-    expect(out.draft.conditions[0]!.setAside).toEqual([at("1 no fluo"), at("1 no fluo2")]);
+    expect(out.draft.conditions[0]!.setAside).toEqual([at("1 no fluo"), at("1 no fluo2 30st")]);
     // a file not read leaves the fill as it is
     expect(keepBlanksImagedLike(filled, new Map())).toBe(filled);
   });

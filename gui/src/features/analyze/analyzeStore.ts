@@ -19,6 +19,9 @@ export interface FromRun {
 interface AnalyzeState {
   analysis: AnalysisId | null;
   setAnalysis: (id: AnalysisId) => void;
+  /** Open on `id` when no analysis is shown yet (the default for the data at hand): not remembered as a choice, and
+      never replacing one already shown, so opening another stack keeps the analysis. */
+  settleAnalysis: (id: AnalysisId) => void;
   /** Settings per analysis, so switching back returns to what was set. */
   values: Partial<Record<AnalysisId, SettingValues>>;
   setValues: (id: AnalysisId, v: SettingValues) => void;
@@ -37,6 +40,7 @@ export const useAnalyze = create<AnalyzeState>((set) => ({
     rememberAnalysis(analysis);
     set({ analysis, fromRun: null });
   },
+  settleAnalysis: (id) => set((s) => (s.analysis ? s : { analysis: id })),
   values: {},
   setValues: (id, v) => set((s) => ({ values: { ...s.values, [id]: v }, fromRun: null })),
   blanks: {},

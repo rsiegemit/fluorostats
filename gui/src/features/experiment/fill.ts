@@ -12,7 +12,7 @@ import { type Condition, type Draft, count, makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
 import { guessConditionLevel, levelNames } from "./fillLevels";
 import { colorAt } from "./stackEdits";
-import { blanksImagedLike, blanksNamedFor, type Imaging, imagingWords, nameOf } from "@/lib/blankMatch";
+import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, imagingWords, nameOf } from "@/lib/blankMatch";
 
 /** Entries that can be a sample in a batch analysis: z-stacks. One named like a label image or mask is never left out
     without a word: beside the image it labels it joins that image's condition afterwards (so it never splits the folder
@@ -423,11 +423,15 @@ export function keepBlanksImagedLike(filled: Filled, imaging: ReadonlyMap<string
     const stacks = c.stacks.filter((st) => st.role === ROLE.primary).map((st) => imaging.get(st.path));
     const blanks = c.blanks.map((path) => ({ path, im: imaging.get(path) }));
     if (stacks.some((st) => !st) || blanks.some((b) => !b.im)) return c;
-    const kept = blanksImagedLike(stacks as Imaging[], blanks.map((b) => ({ ...b.im!, path: b.path })));
+    const read = blanks.map((b) => ({ ...b.im!, path: b.path }));
+    // the blanks that reach its deepest stack first (blanks of several depths are averaged over the shortest)
+    const deep = blanksReaching(stacks as Imaging[], read);
+    const kept = deep ?? blanksImagedLike(stacks as Imaging[], read);
     if (!kept) return c;
     const aside = c.blanks.filter((b) => !kept.some((k) => k.path === b)).map(nameOf);
     const was = aside.length === 1 ? "was" : "were";
-    notes.push(`${c.name} takes ${listed(kept.map((k) => nameOf(k.path)))}, imaged like most of its stacks (${imagingWords(kept[0]!)}); ${listed(aside)} ${was} set aside.`);
+    const why = deep ? `${kept.length === 1 ? "which reaches" : "which reach"} its deepest stack (${kept[0]!.slices} slices)` : `imaged like most of its stacks (${imagingWords(kept[0]!)})`;
+    notes.push(`“${c.name}” takes ${listed(kept.map((k) => nameOf(k.path)))}, ${why}; ${listed(aside)} ${was} set aside.`);
     // kept with the condition, to offer back should its stacks change (`deeperBlanks`)
     return { ...c, blanks: kept.map((k) => k.path), setAside: c.blanks.filter((b) => !kept.some((k) => k.path === b)) };
   });

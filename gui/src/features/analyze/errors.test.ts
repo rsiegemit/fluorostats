@@ -24,6 +24,17 @@ describe("preview errors", () => {
     expect(t.fix).toMatch(/Change the settings/);
   });
 
+  it("never sends to the settings a problem no setting can fix", () => {
+    const nan = previewErrorText(new ApiError(422, "volume contains NaN or inf"), PARAMS, ["/d/s1.tif"]);
+    expect(nan.message).toBe("The stack holds values that are not numbers (NaN or infinite), so structures cannot be found in it.");
+    expect(nan.fix).not.toMatch(/Change the settings/);
+    const flat = previewErrorText(new ApiError(422, "near-surface reference is 0 (non-positive or NaN); cannot normalise (check background subtraction / surface orientation)"), PARAMS, ["/d/sample 1.tif", "/d/no fluo.tif"]);
+    expect(flat.message).toBe("The first slices of sample 1.tif hold no signal after the blank is subtracted, so the profile cannot be normalised.");
+    expect(flat.fix).toBe("Choose another blank, or none, or set the sample surface to be detected automatically.");
+    const noBlank = previewErrorText(new ApiError(422, "near-surface reference is nan (non-positive or NaN); cannot normalise (check background subtraction / surface orientation)"), PARAMS, ["/d/sample 1.tif", ""]);
+    expect(noBlank.message).toBe("The first slices of sample 1.tif hold no signal, so the profile cannot be normalised.");
+  });
+
   it("says a depth-range problem in words", () => {
     const t = previewErrorText(new ApiError(422, "AUC window [100, 50] must be [z0, z1] with 0 <= z0 < z1 (µm)"), PARAMS);
     expect(t.message).toBe("The depth range 100–50 µm must start at 0 or deeper and end deeper than it starts.");

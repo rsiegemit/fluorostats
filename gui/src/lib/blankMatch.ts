@@ -74,6 +74,19 @@ export function blanksImagedLike<T extends Imaging>(stacks: readonly Imaging[], 
   return like.length && like.length < blanks.length ? like : null;
 }
 
+/**
+ * Of several blanks, those that reach as deep as the deepest of `stacks` (a few slices short counts, `nearSlices`), or,
+ * when none does, the deepest; null when that sets none aside (every blank reaches, one blank, no stack read). Only a
+ * blank's level per slice is subtracted, so its field does not matter, while blanks of different depths are averaged
+ * over the shortest one's: a blank that covers the deepest stack covers the shallower ones too.
+ */
+export function blanksReaching<T extends Imaging>(stacks: readonly Imaging[], blanks: readonly T[]): T[] | null {
+  if (!stacks.length || blanks.length < 2) return null;
+  const target = Math.min(Math.max(...stacks.map((s) => s.slices)), Math.max(...blanks.map((b) => b.slices)));
+  const reach = blanks.filter((b) => b.slices >= target || nearSlices(b.slices, target));
+  return reach.length < blanks.length ? reach : null;
+}
+
 /** The order to offer `blanks` in for the stack at `stack`: the ones naming its material first, then those of its field, then by slice count nearest its own. */
 export function rankBlanks<T extends { path: string; imaging: Imaging | null }>(stack: string, imaging: Imaging | null, blanks: readonly T[]): T[] {
   const score = (b: T): [number, number, number] => {
