@@ -67,6 +67,20 @@ test.describe("a finished domains run", () => {
     await expect(header).toContainText("Bright regions");
   });
 
+  test("a run row's menu opens from the keyboard too (Shift+F10), in every engine", async ({ page }) => {
+    // WebKit sends no contextmenu event for the key, so the row listens for it itself
+    await page.getByRole("button", { name: "All runs" }).click();
+    const row = page.getByRole("list", { name: "Analyses run here" }).getByRole("button", { name: new RegExp(LABEL) }).first();
+    await row.focus();
+    await expect(row).toBeFocused();
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: LABEL });
+    await expect(menu.getByRole("menuitem", { name: "Open", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(row).toBeFocused();
+  });
+
   test("a tab opens at its top, not at the scroll the last tab left", async ({ page }) => {
     const scrollTopOf = () =>
       tabPanel(page).evaluate((el) => {

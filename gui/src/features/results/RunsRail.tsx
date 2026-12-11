@@ -8,6 +8,7 @@ import { fmtWhen, isActive, progress, progressText, runStart, jobStatusLabel, jo
 import { groupRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";
+import { opensMenu } from "@/features/experiment/TileMenu";
 import { RunRowMenu, runRowItems } from "./RunRowMenu";
 import s from "./RunsRail.module.css";
 import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
@@ -121,8 +122,15 @@ function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: b
         aria-current={on ? "true" : undefined}
         title={job.label}
         onClick={open}
+        aria-keyshortcuts="Shift+F10"
         onContextMenu={(ev) => {
           // the run's actions at the row, as a Finder row's are
+          ev.preventDefault();
+          setMenu(true);
+        }}
+        onKeyDown={(ev) => {
+          // the menu key or Shift+F10: WebKit fires no contextmenu event for them
+          if (!opensMenu(ev)) return;
           ev.preventDefault();
           setMenu(true);
         }}
