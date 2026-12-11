@@ -503,11 +503,13 @@ def run_files(folder: Path) -> tuple[list[RunFile], bool]:
 @router.get("/run", response_model=Run)
 def get_run(request: Request, path: str) -> Run:
     """A finished run: its ``run_config.json`` and files. 404 for a folder that is not
-    a run; a record that cannot be read gives ``config: null`` and a ``warning``."""
+    a run; a record that cannot be read gives ``config: null`` and a ``warning``. A
+    folder with no record whose tables say which analysis wrote them (`inferred_tool`:
+    results from before runs kept one) opens from those tables, its settings unknown."""
     folder = confine(path, request.app.state.settings.readable)
     record = folder / RUN_RECORD
     if not record.is_file():
-        raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
+        return _unrecorded_run(folder)
     config, warning = None, None
     try:
         config = json.loads(record.read_text(encoding="utf-8"))
@@ -530,11 +532,33 @@ def get_run(request: Request, path: str) -> Run:
     )
 
 
+def _unrecorded_run(folder: Path) -> Run:
+    """A results folder without its record, read from its tables; 404 when they do not
+    say which analysis wrote them."""
+    tool = inferred_tool(folder)
+    if tool is None:
+        raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
+    files, truncated = run_files(folder)
+    warning = (
+        f"This folder has no {RUN_RECORD}: its analysis was read from its tables, and the "
+        "settings and version that made them are unknown."
+    )
+    return Run(
+        path=str(folder),
+        tool=tool,
+        config={"tool": tool},
+        files=files,
+        truncated=truncated,
+        warning=warning,
+        tool_inferred=True,
+    )
+
+
 @router.get("/run/zip")
 def get_run_zip(request: Request, path: str) -> StreamingResponse:
     """Every file a run folder lists (`run_files`), as one .zip download named after the folder."""
     folder = confine(path, request.app.state.settings.readable)
-    if not (folder / RUN_RECORD).is_file():
+    if not (folder / RUN_RECORD).is_file() and inferred_tool(folder) is None:
         raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
     files, _ = run_files(folder)
     spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
