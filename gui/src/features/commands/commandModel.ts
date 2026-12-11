@@ -192,14 +192,38 @@ const chosenMeasures = (values: SettingValues): string[] =>
 
 /**
  * A figure of measures drawn as the board draws them: the mean as the bar, a share in %,
- * the measure's name and unit as the value axis and "Condition" under the groups. Nothing
- * for another command, or a figure with no measure chosen.
+ * the measure's name and unit as the value axis (the groups' axis is named when it is run,
+ * `groupAxis`). Nothing for another command, or a figure with no measure chosen.
  */
 export function figureLook(cmd: Command, values: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const measures = Array.isArray(values.metric) ? values.metric.filter((m): m is string => typeof m === "string") : [];
   if (cmd.id !== "figure" || measures.length === 0) return {};
   const infos = measures.map((m) => metricInfo(m, tool));
-  return { center: "mean", percent: infos.every((i) => i.format === "percent"), xlabel: "Condition", ylabel: infos.length === 1 ? axisTitle(infos[0]!) : "" };
+  return { center: "mean", percent: infos.every((i) => i.format === "percent"), ylabel: infos.length === 1 ? axisTitle(infos[0]!) : "" };
+}
+
+/**
+ * Every column's name as the dialog shows it, in its pickers, its text and a figure's axis: `labels` (the measures and
+ * the run's own columns in words), else the table's own name with its first letter capital and underscores as spaces
+ * ("formulation" → "Formulation", "gel_type" → "Gel type"), the rest of its case kept ("pH", "DAPI area").
+ */
+export function shownLabels(columns: readonly string[], labels: Record<string, string>): Record<string, string> {
+  const plain = (c: string) => {
+    const spaced = c.replace(/_+/g, " ").trim() || c;
+    // a name whose second letter is a capital ("pH", "mRNA level") is spelt as it is
+    return /^\p{Ll}\p{Lu}/u.test(spaced) ? spaced : `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}`;
+  };
+  return Object.fromEntries(columns.map((c) => [c, labels[c] ?? plain(c)]));
+}
+
+/**
+ * A figure's values as it is run: the groups' axis, left empty, titled with the group column as the dialog names it
+ * (`labels`: "Formulation", a run's "Condition"), never a fixed word; a title the user typed stays. Any other
+ * command's values as given.
+ */
+export function groupAxis(cmd: Pick<Command, "id">, values: SettingValues, labels: Record<string, string>): SettingValues {
+  if (cmd.id !== "figure" || typeof values.group !== "string" || (typeof values.xlabel === "string" && values.xlabel.trim())) return values;
+  return { ...values, xlabel: labels[values.group] ?? values.group };
 }
 
 const filterList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((f): f is string => typeof f === "string") : []);
@@ -377,10 +401,11 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
   const groups = distinct(table, groupColumn === null ? -1 : table.columns.indexOf(groupColumn));
   const text = typed.filter((c) => c.type === "text").map((c) => c.name);
   const values = Object.fromEntries(text.map((c) => [c, distinct(table, table.columns.indexOf(c))]).filter(([, vs]) => vs!.length > 0));
-  // a measure has a number: a column empty in every row (a text note no stack needed, a method not used) is none,
-  // unless the dictionary names it a measure (λ with no accepted fit is still λ, and says why it has no value)
+  // a measure has a number: a column empty in every row (a text note no stack needed, a method not used, a count
+  // not made when every stack was counted whole) is none, unless the dictionary says why a measure it knows may have
+  // no value (λ with no accepted fit is still λ, and says so)
   const finite = (c: { index: number }) => table.rows.filter((r) => typeof r[c.index] === "number" && Number.isFinite(r[c.index])).length;
-  const measured = (c: { index: number; name: string }) => isKnownMeasure(c.name) || finite(c) >= MIN_MEASURED;
+  const measured = (c: { index: number; name: string }) => finite(c) >= MIN_MEASURED || (isKnownMeasure(c.name) && (finite(c) > 0 || !!columnMetric(c.name).info.missingWhy));
   const numbers = typed.filter((c) => c.type === "number");
   const levels = (c: { index: number }) => distinct(table, c.index).length;
   // a measure the dictionary knows never groups; else a grouping has levels shared by several rows (a dose of 0.5 % is one),
@@ -403,17 +428,22 @@ const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason)$/;
 
 /**
  * The columns that can name each sample's group ("Groups come from", "Also within each", a second factor): a text
- * column with two or more values (however many conditions), or whole numbers with 2–12 levels (a day); never a
- * measure, a per-sample note or reason, or a column with no value. The group column chosen always stays.
+ * column with two or more values (however many conditions), or whole numbers with 2–12 levels each shared by
+ * several samples (a day, a batch); never a measure (a count of nuclei differs sample to sample), a per-sample note
+ * or reason, a column naming every row apart (a stack each), or a column with no value. The group column chosen
+ * always stays.
  */
 export function groupingColumns(table: Table, groupColumn: string | null = null): string[] {
   return typeColumns(table)
     .filter((c) => {
       if (c.name === groupColumn) return true;
       if (SAMPLE_NOTE.test(c.name) || isKnownMeasure(c.name)) return false;
-      const levels = distinct(table, c.index).length;
-      if (c.type === "text") return levels >= 2;
-      return c.type === "number" && c.integer && levels >= 2 && levels <= MAX_NUMBER_LEVELS;
+      const values = table.rows.map((r) => r[c.index]).filter(isValue).map(String);
+      const levels = new Set(values).size;
+      if (levels < 2 || (values.length > 2 && levels === values.length)) return false;
+      if (c.type === "text") return true;
+      const shared = [...new Set(values)].every((v) => values.indexOf(v) !== values.lastIndexOf(v));
+      return c.type === "number" && c.integer && levels <= MAX_NUMBER_LEVELS && shared;
     })
     .map((c) => c.name);
 }

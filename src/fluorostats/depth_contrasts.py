@@ -1,6 +1,6 @@
 """Group statistics of a depth-penetration run (`depth_batch`), shared by every driver.
 
-With two or more groups, `contrasts` computes the two-sided Mann-Whitney contrasts of
+With two or more groups, `contrasts` computes the two-sided Mann–Whitney contrasts of
 every pair of groups (primary stacks' normalised AUC per window, BH-corrected across
 the windows, and the accepted λ fits); the console summary prints them and
 `write_contrasts_csv` writes them to ``contrasts.csv``. Two groups are one pair; with
@@ -12,7 +12,7 @@ asks for parametric tests (EXP-2).
 from __future__ import annotations
 
 import csv
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from itertools import combinations
 from pathlib import Path
 
@@ -20,6 +20,7 @@ import numpy as np
 
 from . import depth, stats, stats_omnibus
 from .depth import window_label, window_title
+from .depth_tables import retention_column
 from .manifest import ROLE_PRIMARY
 
 # The contrasted metrics (contrasts.csv ``metric``): the normalised AUC, one row per
@@ -27,6 +28,25 @@ from .manifest import ROLE_PRIMARY
 AUC_METRIC = "auc_normalized"
 LAMBDA_METRIC = "lambda_um"
 CONTRAST_METRICS = (AUC_METRIC, LAMBDA_METRIC)
+# Why a full-depth window is not tested: its stacks differ in depth, so a deeper one sums
+# more and the values do not compare. Depths within `SAME_DEPTH` (a fraction of the
+# deepest) are alike, as the interface's board says (`findings.ts` mixedDepthNote).
+DEPTHS_DIFFER = "depths differ"
+SAME_DEPTH = 0.01
+
+
+def _depths_differ(rows, groups: Sequence[str] | None = None) -> bool:
+    """Whether the primary stacks with a full-depth AUC (of ``groups``, else all) differ
+    in depth by more than `SAME_DEPTH` of the deepest."""
+    lab = window_label(depth.FULL)
+    depths = [
+        r["result"]["auc"][lab]["covered_um"]
+        for r in rows
+        if r["role"] == ROLE_PRIMARY
+        and (groups is None or r["group"] in groups)
+        and r["result"]["auc"][lab]["normalized"] == r["result"]["auc"][lab]["normalized"]
+    ]
+    return bool(depths) and max(depths) - min(depths) > SAME_DEPTH * max(depths)
 
 
 def _auc_by_group(rows, w) -> dict[str, list[float]]:
@@ -68,7 +88,7 @@ def _lambda_by_group(rows) -> dict[str, list[float]]:
 
 
 def _mann_whitney_row(metric: str, window: str, by_group: Mapping[str, Sequence[float]]) -> dict:
-    """Two-sided Mann-Whitney between the two groups of ``by_group``, as a contrasts row."""
+    """Two-sided Mann–Whitney between the two groups of ``by_group``, as a contrasts row."""
     (ga, va), (gb, vb) = by_group.items()
     mw = stats.mann_whitney(va, vb)
     return {
@@ -105,7 +125,9 @@ def family_correction(n_tested: int, across: str) -> str:
 
 
 def mann_whitney_contrasts(
-    entries: Sequence[tuple[str, str, Mapping[str, Sequence[float]]]], across: str | None = None
+    entries: Sequence[tuple[str, str, Mapping[str, Sequence[float]]]],
+    across: str | None = None,
+    refuse: Callable[[dict], str] | None = None,
 ) -> list[dict]:
     """Contrast rows for any driver: one per ``(metric, window, by_group)`` entry and
     pair of its groups (``by_group``: group name -> values; pairs in its order, so
@@ -120,7 +142,9 @@ def mann_whitney_contrasts(
     is 0 here; `contrasts` sets it for depth AUC rows. ``same_as`` names the earlier
     entry (its window, else its metric) whose pair holds exactly the same values: the
     same test (with `stats_omnibus.DROP_SAME_FROM_FAMILY`, its q that one's and not
-    counted in the family). Rows have the `write_contrasts_csv` columns.
+    counted in the family). A row ``refuse`` gives a reason for is listed not tested,
+    for that reason, and left out of the family. Rows have the `write_contrasts_csv`
+    columns.
     """
     rows: list[dict] = []
     first: dict[tuple, str] = {}
@@ -130,6 +154,8 @@ def mann_whitney_contrasts(
             # the same values as an earlier test (a window the stacks fill alike)
             key = tuple((g, tuple(map(repr, v))) for g, v in pair.items())
             row = _mann_whitney_row(metric, window, pair)
+            if refuse is not None and (why := refuse(row)):
+                row = {**row, "U": np.nan, "p": np.nan, "cliffs_delta": np.nan, "reason": why}
             rows.append({**row, "same_as": first.get(key, "")})
             first.setdefault(key, window or metric)
     if across is None:
@@ -161,25 +187,42 @@ def by_group(rows: list[dict], groups: list[str], metric: str) -> dict[str, list
     }
 
 
-def metric_contrasts(rows: list[dict], groups: list[str], metrics: Sequence[str]) -> list[dict]:
+def metric_contrasts(
+    rows: list[dict], groups: list[str], metrics: Sequence[str], secondary: Sequence[str] = ()
+) -> list[dict]:
     """Per-stack ``metrics`` contrasted between every pair of ``groups`` (in order):
-    two-sided Mann-Whitney (`mann_whitney_contrasts`; ``window`` empty) on each
+    two-sided Mann–Whitney (`mann_whitney_contrasts`; ``window`` empty) on each
     metric's non-NaN values, a pair with an empty group skipped, BH-FDR across the
     whole metric × pair grid (two groups: across the metrics). None with fewer than
-    two groups. The domains and viability drivers' contrasts."""
+    two groups. The domains and viability drivers' contrasts. The measures the run
+    switched on (``secondary``, those not in ``metrics``) follow in a family of their
+    own, corrected among themselves, each row naming its ``family``."""
+    main = _metric_family(rows, groups, metrics, "metrics")
+    extra = [m for m in dict.fromkeys(secondary) if m not in metrics]
+    if not extra or not main:
+        return main
+    more = _metric_family(rows, groups, extra, "switched-on measures")
+    return [{**c, "family": "main"} for c in main] + [{**c, "family": "secondary"} for c in more]
+
+
+def _metric_family(
+    rows: list[dict], groups: list[str], metrics: Sequence[str], noun: str
+) -> list[dict]:
+    """`metric_contrasts` of one family, its correction naming its measures ``noun``."""
     entries = []
     for mk in metrics:
         bg = by_group(rows, groups, mk)
         entries += [(mk, "", {a: bg[a], b: bg[b]}) for a, b in combinations(groups, 2)]
     tested = [e for e in entries if all(e[2].values())]
-    return mann_whitney_contrasts(tested, across=across_pairs("metrics", len(groups)))
+    return mann_whitney_contrasts(tested, across=across_pairs(noun, len(groups)))
 
 
 def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
     """The group statistics of a depth run: every pair of groups (none with fewer than two).
 
     One row per AUC window and pair on the primary stacks' normalised AUC, BH-corrected
-    across the windows (more than two groups: across the window × pair grid), and one
+    across the windows (more than two groups: across the window × pair grid; a
+    full-depth pair whose stacks differ in depth not tested, `DEPTHS_DIFFER`), and one
     per pair on accepted λ fits (two groups with a fit: a single test, q = p; more:
     BH across the pairs). Columns: metric,
     window, group_a, group_b, n_a, n_b, U, p, q, cliffs_delta, test, correction, reason,
@@ -193,9 +236,51 @@ def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
     by_label = {window_label(w): w for w in windows}
     auc_rows = [
         {**c, "n_partial": _n_partial(rows, by_label[c["window"]], (c["group_a"], c["group_b"]))}
-        for c in mann_whitney_contrasts(auc, across=across_pairs("windows", n_groups))
+        for c in mann_whitney_contrasts(
+            auc, across=across_pairs("windows", n_groups), refuse=_full_refusal(rows)
+        )
     ]
-    return auc_rows + _lambda_contrasts(rows)
+    main = auc_rows + _lambda_contrasts(rows)
+    switched_on = _retention_contrasts(rows, n_groups)
+    if not switched_on:
+        return main
+    return [{**c, "family": "main"} for c in main] + switched_on
+
+
+def _retention_depths(rows) -> list[float]:
+    """The depths a run measured the retention at (opt-in), in order."""
+    found = {d for r in rows if r["role"] == ROLE_PRIMARY for d in r["result"].get("retention", {})}
+    return sorted(found)
+
+
+def _retention_contrasts(rows, n_groups: int) -> list[dict]:
+    """The switched-on family of `contrasts`: the retention at each depth the run asked
+    for (`depth_tables.retention_column`), every pair, BH-corrected among these alone
+    (the main family's q unchanged), each row's ``family`` "secondary"."""
+    entries = []
+    for d in _retention_depths(rows):
+        values: dict[str, list[float]] = {}
+        for r in rows:
+            if r["role"] == ROLE_PRIMARY:
+                v = r["result"]["retention"].get(d, np.nan)
+                values.setdefault(r["group"], [])
+                if v == v:
+                    values[r["group"]].append(v)
+        entries.append((retention_column(d), "", values))
+    across = across_pairs("switched-on measures", n_groups)
+    return [{**c, "family": "secondary"} for c in mann_whitney_contrasts(entries, across=across)]
+
+
+def _full_refusal(rows) -> Callable[[dict], str]:
+    """`mann_whitney_contrasts`' ``refuse`` of a depth run: a full-depth pair whose
+    stacks differ in depth (`DEPTHS_DIFFER`)."""
+    full = window_label(depth.FULL)
+
+    def refuse(c: dict) -> str:
+        pair = (c["group_a"], c["group_b"])
+        return DEPTHS_DIFFER if c["window"] == full and _depths_differ(rows, pair) else ""
+
+    return refuse
 
 
 def _censored_groups(rows) -> set[str]:
@@ -251,9 +336,10 @@ LAMBDA_CENSORED = (
 
 def write_omnibus_csv(out: Path, rows: list[dict], windows: list[tuple]) -> bool:
     """With three or more groups, ``omnibus.csv`` (`stats_omnibus.write_omnibus_csv`):
-    the Kruskal-Wallis test of the primary stacks' normalised AUC per window (named as
+    the Kruskal–Wallis test of the primary stacks' normalised AUC per window (named as
     ``auc_per_stack.csv`` names it) and of the accepted λ fits, which is listed not
-    tested when any λ is censored (`LAMBDA_CENSORED`). Whether it was written."""
+    tested when any λ is censored (`LAMBDA_CENSORED`), as is the full-depth window when
+    the stacks differ in depth (`DEPTHS_DIFFER`). Whether it was written."""
     labels = [window_label(w) for w in windows]
     per, censored = [], False
     for r in rows:
@@ -263,22 +349,25 @@ def write_omnibus_csv(out: Path, rows: list[dict], windows: list[tuple]) -> bool
         censored = censored or fit.bound_um is not None
         auc = {f"{AUC_METRIC}_{lab}": r["result"]["auc"][lab]["normalized"] for lab in labels}
         lam = fit.lambda_um if fit.fit_ok else np.nan
-        per.append({"group": r["group"], **auc, LAMBDA_METRIC: lam})
+        kept = {retention_column(d): v for d, v in r["result"].get("retention", {}).items()}
+        per.append({"group": r["group"], **auc, LAMBDA_METRIC: lam, **kept})
     metrics = [*(f"{AUC_METRIC}_{lab}" for lab in labels), LAMBDA_METRIC]
-    refused = {LAMBDA_METRIC: LAMBDA_CENSORED} if censored else None
-    return stats_omnibus.write_omnibus_csv(out, per, metrics, refused)
+    secondary = [retention_column(d) for d in _retention_depths(rows)]
+    refused = {LAMBDA_METRIC: LAMBDA_CENSORED} if censored else {}
+    if depth.FULL in windows and _depths_differ(rows):
+        refused[f"{AUC_METRIC}_{window_label(depth.FULL)}"] = DEPTHS_DIFFER
+    return stats_omnibus.write_omnibus_csv(out, per, metrics, refused, secondary)
 
 
 def write_contrasts_csv(out: Path, tests: list[dict]) -> None:
     """One row per contrast (`contrasts` / `mann_whitney_contrasts`); only the header
-    when there is none."""
+    when there is none. A run with switched-on measures adds each row's ``family``."""
+    columns = [*_CONTRAST_COLUMNS, *(["family"] if any("family" in c for c in tests) else [])]
     with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(_CONTRAST_COLUMNS)
+        w.writerow(columns)
         for c in tests:
-            w.writerow(
-                [f"{c[k]:.6g}" if isinstance(c[k], float) else c[k] for k in _CONTRAST_COLUMNS]
-            )
+            w.writerow([f"{c[k]:.6g}" if isinstance(c[k], float) else c[k] for k in columns])
 
 
 def _print_welch(label: str, by_group: dict[str, list[float]]) -> None:
@@ -293,7 +382,7 @@ def _print_welch(label: str, by_group: dict[str, list[float]]) -> None:
 
 
 def _print_mann_whitney(label: str, c: dict, q: str = "") -> None:
-    """Print a `contrasts` row: two-sided Mann-Whitney with Cliff's δ (and BH q when given)."""
+    """Print a `contrasts` row: two-sided Mann–Whitney with Cliff's δ (and BH q when given)."""
     print(
         f"  {label} {c['group_a']} vs {c['group_b']}: U={c['U']:.1f}, p={c['p']:.4f}, "
         f"Cliff's δ={c['cliffs_delta']:+.2f}{q} (n={c['n_a']},{c['n_b']})"
@@ -316,7 +405,7 @@ def _pair(by_group: dict[str, list[float]], c: dict) -> dict[str, list[float]]:
 def print_auc_summary(
     rows: list[dict], windows: list[tuple], parametric: bool, tests: list[dict]
 ) -> None:
-    """Per-window normalised AUC by group; with two or more groups, the Mann-Whitney
+    """Per-window normalised AUC by group; with two or more groups, the Mann–Whitney
     contrasts of ``tests``, one per pair (each preceded by Welch when ``parametric``)."""
     auc = [c for c in tests if c["metric"] == AUC_METRIC]
     for w in windows:
@@ -331,11 +420,16 @@ def print_auc_summary(
         pairs = [c for c in auc if c["window"] == window_label(w)]
         if not pairs:
             _print_skipped(len(by_group))
-        family = f"across {len(auc)} {across_pairs('windows', len(by_group))}"
+        n_tested = sum(c["p"] == c["p"] for c in auc)
+        family = f"across {n_tested} {across_pairs('windows', len(by_group))}"
         for c in pairs:
             if parametric:
                 _print_welch("Welch t-test (parametric, requested)", _pair(by_group, c))
-            _print_mann_whitney("Mann-Whitney", c, f", BH q={c['q']:.4f} {family}")
+            if c["reason"] == DEPTHS_DIFFER:
+                pair = f"{c['group_a']} vs {c['group_b']}"
+                print(f"  Mann-Whitney {pair}: not tested ({DEPTHS_DIFFER})")
+            else:
+                _print_mann_whitney("Mann-Whitney", c, f", BH q={c['q']:.4f} {family}")
             if c["n_partial"]:
                 n = c["n_partial"]
                 if c["window"] == window_label(depth.FULL):  # each stack's own depth
@@ -349,7 +443,7 @@ def print_auc_summary(
 
 
 def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) -> None:
-    """Per-group penetration constant λ and its Mann-Whitney contrasts from ``tests``,
+    """Per-group penetration constant λ and its Mann–Whitney contrasts from ``tests``,
     one per pair of groups with accepted fits (Welch too when ``parametric``)."""
     print("\n=== Penetration constant λ (single-exponential fit, absolute profile) ===")
     for r in rows:

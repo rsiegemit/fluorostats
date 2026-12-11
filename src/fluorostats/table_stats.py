@@ -10,16 +10,16 @@ tables, one row per comparison.
 
 The analyses, by name (:data:`ANALYSES`), and the tables they return:
 
-- ``pairs`` — ``pairwise.csv``: two-sided Mann-Whitney U with Cliff's δ for every
+- ``pairs`` — ``pairwise.csv``: two-sided Mann–Whitney U with Cliff's δ for every
   pair of groups and metric, BH-FDR across that whole grid; with three or more groups
   also ``omnibus.csv``, as ``omnibus``.
-- ``omnibus`` — ``omnibus.csv``: the Kruskal-Wallis test of each metric across every
+- ``omnibus`` — ``omnibus.csv``: the Kruskal–Wallis test of each metric across every
   group (`stats_omnibus.omnibus_table`), whether any differs, BH-FDR across the metrics.
 - ``welch`` — ``welch.csv``: Welch's t-test in the same layout; parametric, so run
   only when asked for (and labelled so in ``test``). Its last columns are the effect
   it tests: the difference of the means (group_a − group_b), its 95% confidence
   interval and the Welch-Satterthwaite df.
-- ``stratified`` — ``stratified.csv``: the Mann-Whitney test within each stratum
+- ``stratified`` — ``stratified.csv``: the Mann–Whitney test within each stratum
   (``strata`` columns), BH-FDR across every stratum, metric and pair; and
   ``stouffer.csv``: each metric and pair's per-stratum p-values pooled by Stouffer's
   Z, BH-FDR across those rows.
@@ -29,7 +29,7 @@ The analyses, by name (:data:`ANALYSES`), and the tables they return:
   median(group_b) / median(group_a) per pair; ``bootstrap_mean.csv``: of each
   group's mean.
 - ``trend`` — ``trend.csv``: a trend across the groups in a given ``order`` (a time
-  course, a dose series), by Spearman's ρ on the order and the Jonckheere-Terpstra
+  course, a dose series), by Spearman's ρ on the order and the Jonckheere–Terpstra
   test (`stats_trend`), each BH-FDR across the metrics; ``trend_means.csv``: each
   group's mean and SEM by its position in the order.
 
@@ -94,7 +94,7 @@ SPEARMAN_TESTS = {
     stats_trend.SPEARMAN_T: f"{SPEARMAN_TREND_TEST} (t approximation)",
 }
 JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
-# A small design's JT p is exact (`stats_trend.jonckheere_terpstra`), as the Mann-Whitney's.
+# A small design's JT p is exact (`stats_trend.jonckheere_terpstra`), as the Mann–Whitney's.
 JT_EXACT_TEST = "Jonckheere-Terpstra, two-sided (exact permutation, ties included)"
 
 OMNIBUS_FILE = report.OMNIBUS_FILE
@@ -260,7 +260,7 @@ def pairwise(d: Design) -> dict[str, pd.DataFrame]:
 
 
 def omnibus(d: Design) -> dict[str, pd.DataFrame]:
-    """``omnibus.csv``: `stats_omnibus.omnibus_table`, the Kruskal-Wallis test of each
+    """``omnibus.csv``: `stats_omnibus.omnibus_table`, the Kruskal–Wallis test of each
     metric across every group, BH-FDR across the metrics."""
     return {OMNIBUS_FILE: stats_omnibus.omnibus_table(d.df, d.metrics, d.group)}
 
@@ -412,7 +412,7 @@ def _trend_tests(metric: str, order: str, samples: list[np.ndarray]) -> list[dic
 
 def trend(d: Design) -> dict[str, pd.DataFrame]:
     """``trend.csv``: per metric, Spearman's ρ on the group order and the
-    Jonckheere-Terpstra test over the groups in ``order`` (`_trend_tests`), each test
+    Jonckheere–Terpstra test over the groups in ``order`` (`_trend_tests`), each test
     BH-FDR across the metrics; ``trend_means.csv``: each group's mean and SEM by its
     position in the order."""
     rows: list[dict] = []

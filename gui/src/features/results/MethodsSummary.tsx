@@ -34,7 +34,7 @@ const IntervalKey = ({ value }: { value: string }) => (
 const AXIS_DIFFERENCE = "Difference (1st − 2nd)";
 const AXIS_MEAN = "Mean of the two methods";
 
-/** The bias and limits of agreement of every row together, as lines across the Bland-Altman plot. */
+/** The bias and limits of agreement of every row together, as lines across the Bland–Altman plot. */
 function limitLines(all: Agreement | undefined): ReferenceLine[] {
   if (!all || all.bias.value === null) return [];
   const lines: ReferenceLine[] = [{ y: all.bias.value, label: `bias ${signed(all.bias.value)}` }];
@@ -116,7 +116,7 @@ function AgreementCharts({ summary, points: rawPoints, tool, conditions }: { sum
       <p className={st.lede}>Bland–Altman bias and {CI_WORDS} limits of agreement, Lin's concordance correlation and the intraclass correlation, each with its {CI_WORDS} confidence interval.</p>
       {points && (
         <ScatterChart
-          title="Bland-Altman plot"
+          title="Bland–Altman plot"
           help={`Each sample's difference between the 1st method (${a}) and the 2nd (${b}), against the mean of the two; the lines are the bias and the ${CI_WORDS} limits of agreement of every sample together.`}
           groups={blandAltmanGroups(points, conditions)}
           x={{ label: pct ? `${AXIS_MEAN} (%)` : AXIS_MEAN, format: "number" }}
@@ -157,7 +157,7 @@ function Ranking({ table, tool }: { table: Table; tool: AnalysisId | null }) {
   );
 }
 
-/** The Summary of an agreement run: the Bland-Altman plot, the numbers, and CCC and ICC as charts; a ranking and ratios when asked for. */
+/** The Summary of an agreement run: the Bland–Altman plot, the numbers, and CCC and ICC as charts; a ranking and ratios when asked for. */
 export function AgreementSummary({ run }: { run: Run }) {
   const tool = tableTool(run.config, useAnalyses().data);
   const [summaryName, pointsName, rankingName, ratioName] = useCommandOutputs("agreement");

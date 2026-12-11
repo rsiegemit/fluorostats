@@ -210,6 +210,72 @@ def test_a_full_depth_window_counts_the_stacks_shallower_than_the_deepest(capsys
     assert "1 stack reaches less deep than the deepest" in capsys.readouterr().out
 
 
+def test_a_full_depth_window_over_stacks_of_different_depths_is_not_tested(tmp_path, capsys):
+    # Regression (fd M1/N6): a deeper stack sums more, so the full-depth AUC does not
+    # compare; it was tested, called clear and counted in the windows' BH family
+    shallow = _row("b", 7, 5.0, 9.0)
+    shallow["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 15.0, "width_um": 15.0}
+    rows = [*ROWS, shallow, _row("c", 0, 7.0, 4.0), _row("c", 1, 8.0, 4.0)]
+    tests = depth_contrasts.contrasts(rows, WINDOWS)
+    full = [c for c in tests if c["window"] == "full"]
+    refused = [(c["group_a"], c["group_b"]) for c in full if c["reason"] == "depths differ"]
+    assert refused == [("a", "b"), ("b", "c")]
+    assert all(np.isnan(c["p"]) and np.isnan(c["q"]) for c in full if c["reason"])
+    # the pair whose stacks are equally deep is still tested
+    (ac,) = [c for c in full if (c["group_a"], c["group_b"]) == ("a", "c")]
+    assert ac["reason"] == "" and ac["p"] == ac["p"]
+    # the family: the 3 fixed-window pairs and the 1 comparable full-window pair
+    assert {c["correction"] for c in tests[:6]} == {
+        "Benjamini-Hochberg FDR across 4 window x group-pair tests"
+    }
+    window = [c for c in tests if c["window"] == "0_10um"]
+    tested = [c["p"] for c in window] + [ac["p"]]
+    assert [c["q"] for c in window] == list(stats.bh_fdr(tested))[:3]
+    depth_contrasts.print_auc_summary(rows, WINDOWS, False, tests)
+    assert "not tested (depths differ)" in capsys.readouterr().out
+    # stacks within 1 % of one depth compare (the interface's rule)
+    alike = _row("b", 8, 5.0, 9.0)
+    alike["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 19.9, "width_um": 19.9}
+    two = depth_contrasts.contrasts([*ROWS, alike], WINDOWS)
+    assert all(c["reason"] == "" for c in two if c["window"] == "full")
+    # the omnibus refuses it too, and keeps it out of the measures' correction
+    assert depth_contrasts.write_omnibus_csv(tmp_path / "o.csv", rows, WINDOWS)
+    import pandas as pd
+
+    o = pd.read_csv(tmp_path / "o.csv", keep_default_na=False)
+    assert list(o.loc[o.metric == "auc_normalized_full", "reason"]) == ["depths differ"]
+    assert set(o["correction"]) == {"Benjamini-Hochberg FDR across 2 measures"}
+
+
+def test_the_retention_switched_on_is_tested_in_its_own_family(tmp_path):
+    # Regression (paper 2): retention switched on for a run was never tested; it is, in a
+    # labelled family of its own, and the windows' and λ's q are unchanged
+    rows = [{**r, "result": dict(r["result"])} for r in ROWS]
+    for k, r in enumerate(rows):
+        r["result"]["retention"] = {240.0: 0.1 * k, 12.5: float("nan") if k == 0 else 0.2 * k}
+    main = depth_contrasts.contrasts(ROWS, WINDOWS)
+    tests = depth_contrasts.contrasts(rows, WINDOWS)
+    assert [{k: v for k, v in c.items() if k != "family"} for c in tests[: len(main)]] == main
+    assert {c["family"] for c in tests[: len(main)]} == {"main"}
+    extra = tests[len(main) :]
+    assert [(c["metric"], c["family"]) for c in extra] == [
+        ("retention_12p5um", "secondary"),
+        ("retention_240um", "secondary"),
+    ]
+    assert (extra[0]["n_a"], extra[1]["n_a"]) == (3, 4)
+    assert extra[0]["correction"] == "Benjamini-Hochberg FDR across 2 switched-on measures"
+    assert [c["q"] for c in extra] == list(stats.bh_fdr([c["p"] for c in extra]))
+    depth_contrasts.write_contrasts_csv(tmp_path / "c.csv", tests)
+    assert (tmp_path / "c.csv").read_text().splitlines()[0].endswith(",same_as,family")
+    # the omnibus, with three groups
+    three = [*rows, *[{**r, "group": "c"} for r in rows[:3]]]
+    assert depth_contrasts.write_omnibus_csv(tmp_path / "o.csv", three, WINDOWS)
+    import pandas as pd
+
+    o = pd.read_csv(tmp_path / "o.csv")
+    assert list(o.loc[o.family == "secondary", "metric"]) == ["retention_12p5um", "retention_240um"]
+
+
 def test_welch_print_says_why_a_pair_is_not_tested(capsys):
     depth_contrasts._print_welch("Welch", {"a": [1.0], "b": [2.0, float("nan"), 3.0]})
     assert "Welch a vs b: not tested (n<2) (n=1,2" in capsys.readouterr().out
@@ -223,6 +289,24 @@ def test_metric_contrasts_drop_nan_and_skip_a_metric_with_an_empty_group():
     assert (c["metric"], c["window"], c["n_a"], c["n_b"]) == ("m", "", 2, 2)
     assert c["correction"] == "none (single test; q = p)"
     assert depth_contrasts.metric_contrasts(rows, ["a"], ["m"]) == []
+
+
+def test_metric_contrasts_test_switched_on_measures_in_their_own_family():
+    rng = np.random.default_rng(2)
+    rows = [
+        {"group": g, "m": rng.normal(), "n": rng.normal(), "x": rng.normal()} for g in "aabbbcc"
+    ]
+    main = depth_contrasts.metric_contrasts(rows, ["a", "b", "c"], ["m", "n"])
+    both = depth_contrasts.metric_contrasts(rows, ["a", "b", "c"], ["m", "n"], secondary=["x", "m"])
+    assert [{k: v for k, v in c.items() if k != "family"} for c in both[:6]] == main
+    extra = both[6:]
+    assert [(c["metric"], c["family"]) for c in extra] == [("x", "secondary")] * 3
+    assert (
+        extra[0]["correction"]
+        == "Benjamini-Hochberg FDR across 3 switched-on measure x group-pair tests"
+    )
+    alone = depth_contrasts.metric_contrasts(rows, ["a", "b", "c"], ["m"])
+    assert depth_contrasts.metric_contrasts(rows, ["a", "b", "c"], ["m"], secondary=["m"]) == alone
 
 
 def test_metric_contrasts_of_three_groups_test_every_pair_with_bh_across_the_grid():

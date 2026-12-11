@@ -9,9 +9,10 @@ import { metricInfo } from "@/lib/metrics";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
-import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formFields, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups } from "./commandModel";
+import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
+import { FolderPicker } from "@/features/library/FolderPicker";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
 import { DataFolderAsk } from "./DataFolderAsk";
@@ -166,7 +167,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const tool = toolOfTable(input, useAnalyses().data);
   // a measure is named alike in a pick list and a switch list ("Manual GT" in Agreement's two methods and in Also rank)
   const measureLabels = table ? Object.fromEntries(tableContext(table, null).numeric.map((c) => [c, metricInfo(c, tool).label])) : {};
-  const columnLabels = { ...measureLabels, ...pickerLabels(columns, tool) };
+  const columnLabels = shownLabels(columns, { ...measureLabels, ...pickerLabels(columns, tool) });
   const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette: usePalette().data ?? [] };
   const groups = context.table?.groups.length ?? 0;
   const { sent, leftOut, censored } = leftOutGroups(cmd, table, values, groups);
@@ -181,10 +182,12 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels, inputName, files),
       input_file: input,
       variant: variantId,
-      params: valuesToSend(params, sent),
+      params: valuesToSend(params, groupAxis(cmd, sent, columnLabels)),
       output_dir: output.trim() || null,
     });
-  const footer = <RunFooter problems={problems} submitting={submitting} onClose={onClose} onRun={run} runLabel={embed?.run} />;
+  // a refusal is said beside Run, where it is seen, never scrolled away under the settings (ud R6)
+  const refusal = error ? errorInWords(error, cmd.params) : null;
+  const footer = <RunFooter problems={problems} refusal={refusal} submitting={submitting} onClose={onClose} onRun={run} runLabel={embed?.run} />;
   const body = (
     <>
       {variant && !embed && <VariantPicker variants={drawableVariants(cmd, columns, variant.id)} value={variant.id} onChange={chooseVariant} />}
@@ -197,13 +200,8 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       {/* a forest plot or heatmap drawn live from the table, as the command will draw it, while it is set up */}
       {cmd.id === "figure" && variant && table && PREVIEWED.has(variant.id) && <FigurePreview kind={variant.id} table={table} values={values} />}
       <SettingsForm params={formFields(params, values).filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
-      <OutputField value={output} onChange={(v) => (setOutput(v), dismiss())} />
+      <OutputField value={output} onChange={(v) => (setOutput(v), dismiss())} data={dirname(input)} />
       {ask && <DataFolderAsk text={ask} folder={basename(output.trim())} busy={submitting} onWrite={() => void confirm()} onKeep={() => (setOutput(""), void withRuns())} />}
-      {error && (
-        <Notice tone="error" title="The run did not start">
-          {errorInWords(error, cmd.params)}
-        </Notice>
-      )}
     </>
   );
   if (embed) return <Embedded body={body} footer={footer} slot={embed.footer} />;
@@ -239,23 +237,45 @@ function FormNotes({ values, notes }: { values: SettingValues; notes: (string | 
 }
 
 /** Where the run's files go: a new folder, or with FluoroStats's other runs. */
-function OutputField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function OutputField({ value, onChange, data }: { value: string; onChange: (v: string) => void; data: string }) {
+  const [picking, setPicking] = useState(false);
   return (
     <div className={s.output}>
       <Field label="Output folder" help={`A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, ${APP_NAME} keeps the files with its other runs, never in a data folder.`} htmlFor="command-output" inline={false}>
-        <TextInput id="command-output" value={value} onChange={onChange} placeholder="With the other runs" />
+        <span className={s.outputRow}>
+          <TextInput id="command-output" value={value} onChange={onChange} placeholder="With the other runs" />
+          <Button size="sm" onClick={() => setPicking(true)}>
+            Choose…
+          </Button>
+        </span>
       </Field>
+      {picking && (
+        <FolderPicker
+          title="Save this run in"
+          // the folder chosen, else where the chooser was last; never opened in the folder the table is read from
+          start={value.trim() || null}
+          mode={{ kind: "folder", action: "Save in", data, onPick: (path) => (setPicking(false), onChange(path)) }}
+          onCancel={() => setPicking(false)}
+        />
+      )}
     </div>
   );
 }
 
 /** Cancel and Run, and beside them what to fix before Run can start. */
-function RunFooter({ problems, submitting, onClose, onRun, runLabel = "Run" }: { problems: string[]; submitting: boolean; onClose: () => void; onRun: () => void; runLabel?: string }) {
+function RunFooter({ problems, refusal, submitting, onClose, onRun, runLabel = "Run" }: { problems: string[]; refusal: string | null; submitting: boolean; onClose: () => void; onRun: () => void; runLabel?: string }) {
   return (
     <>
       {problems.length > 0 && (
         <div className={s.problems}>
           <Notice live>{problems.join(" ")}</Notice>
+        </div>
+      )}
+      {refusal && !problems.length && (
+        <div className={s.problems}>
+          <Notice tone="error" title="The run did not start" live>
+            {refusal}
+          </Notice>
         </div>
       )}
       <Button variant="quiet" onClick={onClose}>

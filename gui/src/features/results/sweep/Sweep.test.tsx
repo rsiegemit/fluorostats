@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import type { Analysis, Job, Param, Sweep } from "@/api/types";
+import type { Analysis, Job, Param, Run, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
+import { finished } from "./RepeatButton";
 import { SweepDialog } from "./SweepDialog";
 import { SweepView } from "./SweepView";
 
@@ -84,6 +85,25 @@ describe("Repeat at other values", () => {
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
   });
 
+  it("offers to choose where a moved folder is now, and repeats the run from there", async () => {
+    // Regression (walk S17): an older results folder whose input folder moved could not be repeated at all
+    api.files.mockResolvedValue({ path: "/data", parent: null, entries: [{ name: "Gels now", path: "/data/Gels now", kind: "folder", size: null, modified: 0, format: null, reader_missing: null }] });
+    const onRelocate = vi.fn();
+    const why = "the input folder /old/Gels is not there: choose where the stacks are now";
+    wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} refused={why} missing="/old/Gels" onRelocate={onRelocate} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
+    expect(screen.getByText(/^The input folder \/old\/Gels is not there: choose where the stacks are now\.$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Choose the folder…" }));
+    expect(await screen.findByText("Where the stacks are now")).toBeInTheDocument();
+  });
+
+  it("offers a run no job ran when its record keeps no status (written once it had finished)", () => {
+    const run = { path: "/r", tool: "quant3d", config: { tool: "quant3d" }, files: [], truncated: false } as unknown as Run;
+    expect(finished(undefined, run)).toBe(true);
+    expect(finished(undefined, { ...run, config: { status: "running" } })).toBe(false);
+    expect(finished(undefined, { ...run, config: { status: "complete" } })).toBe(true);
+  });
+
   it("says when an analysis has nothing to vary", () => {
     wrap(<SweepDialog analysis={undefined} resolved={null} of="this run" runName="Gels" folder={null} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
     expect(screen.getByText("This analysis has no setting to repeat it at.")).toBeInTheDocument();
@@ -97,6 +117,8 @@ describe("Repeat at other values", () => {
     // the run's own choice is not offered again
     const choices = screen.getByRole("group", { name: "Choices" });
     expect(within(choices).queryByLabelText("Li (fainter structures)")).toBeNull();
+    // Regression (walk L7): Start disabled with nothing ticked says why beside it
+    expect(screen.getByText("This run uses Li (fainter structures). Tick at least one value to start.")).toBeInTheDocument();
     fireEvent.click(within(choices).getByLabelText("Otsu (most stacks)"));
     fireEvent.click(within(choices).getByLabelText("triangle"));
     expect(screen.getByText("This run uses Li (fainter structures); this starts 2 linked runs, at Otsu (most stacks) and triangle.")).toBeInTheDocument();
@@ -210,7 +232,7 @@ describe("the Sweep view", () => {
     // no best named while Triangle is still being scored
     expect(screen.getByText("1 of 3 scores is still being computed.")).toBeInTheDocument();
     expect(screen.queryByText(/Highest at/)).toBeNull();
-    expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures) (the original run)")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures), the original run")).toBeInTheDocument();
     expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values \(Otsu \(most stacks\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
     // methods have no order between them: dots with their spread, never a line; the scores with their intervals drawn
     expect(screen.getByRole("img", { name: /^Share of material volume at each signal threshold\. Otsu \(most stacks\), Gel: / })).toBeInTheDocument();

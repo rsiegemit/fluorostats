@@ -129,3 +129,23 @@ def test_compute_pvalues_leaves_out_unlabelled_rows_and_sorts_mixed_labels():
     with pytest.warns(RuntimeWarning, match="left out 1 row\\(s\\) with no condition label"):
         result = stats.compute_pvalues(df, ["metric"])
     assert (result.condition_a[0], result.condition_b[0], result.n_a[0]) == (1, "b", 2)
+
+
+def test_switched_on_measures_are_tested_in_their_own_labelled_family():
+    # Regression (paper 2, huv U-k): measures switched on for a run were never tested;
+    # they are, corrected only among themselves, and the main family's q are unchanged
+    rng = np.random.default_rng(4)
+    df = pd.DataFrame({"condition": np.repeat(["a", "b", "c"], 5)})
+    for m in ("m1", "m2", "extra1", "extra2"):
+        df[m] = rng.normal(np.repeat([0.0, 1.0, 2.0], 5), 0.5)
+    main = stats.compute_pvalues(df, ["m1", "m2"])
+    both = stats.compute_pvalues(df, ["m1", "m2"], secondary=["extra1", "extra2", "m1", "absent"])
+    first = both[both["family"] == "main"].drop(columns="family").reset_index(drop=True)
+    pd.testing.assert_frame_equal(first, main)
+    extra = both[both["family"] == "secondary"]
+    assert list(dict.fromkeys(extra["metric"])) == ["extra1", "extra2"]
+    alone = stats.compute_pvalues(df, ["extra1", "extra2"])
+    assert np.allclose(extra["q_value"], alone["q_value"])
+    assert set(extra["correction"]) == {stats.SECONDARY_PAIRS_CORRECTION}
+    # no switched-on measure: the table as before, without a family column
+    assert "family" not in stats.compute_pvalues(df, ["m1"], secondary=["m1"]).columns

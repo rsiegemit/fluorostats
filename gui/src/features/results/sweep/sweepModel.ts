@@ -3,7 +3,7 @@
 // run's conclusion holds at every value, and which value scores best against a ground truth
 // (`gui/sweeps.py` reads the runs).
 
-import type { Analysis, Param, Run, Sweep, SweepRun, SweepScore } from "@/api/types";
+import type { Analysis, Job, Param, Run, Sweep, SweepRun, SweepScore } from "@/api/types";
 import { isManifestKind } from "@/features/experiment/manifest";
 import { isAnalysisId } from "@/lib/analyses";
 import { isFiniteNumber } from "@/lib/format";
@@ -272,7 +272,15 @@ function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly 
 }
 
 /** The values read, as many as have finished: "the 2 values finished so far" while others run, "all 3 values" once none does. */
-export const finishedText = (n: number, waiting: readonly string[]) => (waiting.length ? `the ${n} values finished so far` : `all ${n} values`);
+export const finishedText = (n: number, waiting: readonly string[]) => (waiting.length ? `the ${n} values finished so far` : n === 2 ? "both values" : `all ${n} values`);
+
+/** A run of the sweep as its list names it: its value, and for the run repeated "the original run", never in a second
+    pair of parentheses ("Otsu (most stacks), the original run"). */
+export function runText(name: string, unit: string, parent: boolean): string {
+  const text = `${name}${unit}`;
+  if (!parent) return text;
+  return text.endsWith(")") ? `${text}, the original run` : `${text} (the original run)`;
+}
 
 /**
  * Whether the conclusion at the run's own value (`parentValue`) holds at every value of the sweep, by the
@@ -297,7 +305,9 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   // no pair clear, yet the conditions differ across all of them (the run's Kruskal–Wallis test): that is the conclusion
   const overall = !difference && isClear(base.overallQ);
   if (!difference && !trend && !overall) {
-    return none(`No pair of conditions differs clearly at this run's own value (the ${top} mean against the lowest, ${qText(base.q)}), so there is no conclusion to test. ${highestAcross(rs, base, waiting, top)}${waitingText(waiting)}`);
+    // the run's own test across all conditions, not clear either, is stated beside the pair's (corr L8)
+    const kw = base.overallQ === null ? "" : `; Kruskal–Wallis ${qText(base.overallQ)}`;
+    return none(`No pair of conditions differs clearly at this run's own value (the ${top} mean against the lowest, ${qText(base.q)}${kw}), so there is no conclusion to test. ${highestAcross(rs, base, waiting, top)}${waitingText(waiting)}`);
   }
   const claim = [
     difference ? `${conditionText(base.highest)} ${top}` : "",
@@ -385,4 +395,19 @@ export function bestScore(sweep: Sweep, measure: string, parentValue: number | n
   const apart = isFiniteNumber(best.ci_low) && isFiniteNumber(own.ci_high) && best.ci_low > own.ci_high;
   const overlap = apart ? `Their ${CI_WORDS} intervals do not overlap.` : `Their ${CI_WORDS} intervals overlap: these images do not tell the two apart.`;
   return `${head}; the run's own ${nameOf(sweep, own.value)}: ${scoreText(own)}. ${overlap}`;
+}
+
+/**
+ * The state of the jobs a sweep is read from (the repeated run, its repeats and their scores), as one key: the Sweep
+ * view reads the sweep again when it changes (a repeat started or finished), never on a timer or for another job.
+ * `path` is the run on screen, the repeated run or one of its repeats.
+ */
+export function sweepJobs(jobs: readonly Job[], path: string): string {
+  const parent = jobs.find((j) => j.output_dir === path && j.sweep)?.sweep?.parent ?? path;
+  const runs = new Set([parent, ...jobs.filter((j) => j.sweep?.parent === parent).map((j) => j.output_dir)]);
+  const mine = jobs.filter((j) => runs.has(j.output_dir) || (j.kind === "validate" && !!j.source && runs.has(j.source)));
+  return mine
+    .map((j) => `${j.id}:${j.status}`)
+    .sort()
+    .join(" ");
 }

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Analysis, Param } from "@/api/types";
 import { Button, Dialog, Field, Notice, Select, Switch, TextInput } from "@/components";
+import { FolderPicker } from "@/features/library/FolderPicker";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { basename, dirname } from "@/lib/format";
 import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
@@ -24,6 +25,9 @@ interface Props {
   folderWhy?: string | null;
   /** Why the run cannot be repeated at all (an input it read is gone), said instead of the form; null when it can. */
   refused?: string | null;
+  /** The folder the run read, when it is gone (moved): the dialog offers to choose where it is now (`onRelocate`). */
+  missing?: string | null;
+  onRelocate?: (folder: string) => void;
   /** The ground truth the run was last scored against (its repeats can be scored the same way); null when it was not scored. */
   truth: string | null;
   onClose: () => void;
@@ -72,7 +76,7 @@ function useStart(onStart: Props["onStart"], onClose: () => void) {
 }
 
 /** Choose one setting (a number, a choice such as the threshold method, or a folder run's folder) and its values: one linked run per value, same everything else. */
-export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, truth, onClose, onStart }: Props) {
+export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, truth, onClose, onStart }: Props) {
   const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
   const [setting, setSetting] = useState(defaultSetting(params));
   const [text, setText] = useState("");
@@ -105,11 +109,13 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
     </>
   );
   const unit = kind === "number" && param?.unit ? ` ${param.unit}` : "";
-  const note = noteText(problem, of, currentName, values.map(named), unit);
+  // nothing to start yet: said beside the disabled Start, never left to guess
+  const none = !count && !problem && kind !== "number" ? "Tick at least one value to start." : "";
+  const note = [noteText(problem, of, currentName, values.map(named), unit), none].filter(Boolean).join(" ");
   return (
     <Dialog title={`Repeat “${runName}” at other values`} subtitle="Each value runs the same analysis again, changing only this setting, so you can see whether the result depends on it." onClose={onClose} footer={footer}>
       {refused || params.length === 0 ? (
-        <NotRepeatable refused={refused} />
+        <NotRepeatable refused={refused} missing={missing} onRelocate={onRelocate} />
       ) : (
         <div className={s.form}>
           <SettingField params={params} setting={setting} onSetting={choose} />
@@ -132,9 +138,33 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
   );
 }
 
-/** Why the dialog offers nothing to start: the run cannot be repeated (`refused`), or has no setting to vary. */
-function NotRepeatable({ refused }: { refused: string | null }) {
-  if (refused) return <Notice title="This run cannot be repeated">{`${refused[0]!.toUpperCase()}${refused.slice(1)}.`}</Notice>;
+/** Why the dialog offers nothing to start: the run cannot be repeated (`refused`), or has no setting to vary. When the
+    folder it read is gone (`missing`), the way to say where it is now. */
+function NotRepeatable({ refused, missing, onRelocate }: { refused: string | null; missing: string | null; onRelocate?: (folder: string) => void }) {
+  const [picking, setPicking] = useState(false);
+  const why = refused && `${refused[0]!.toUpperCase()}${refused.slice(1)}.`;
+  if (refused && missing && onRelocate)
+    return (
+      <>
+        <Notice title="The folder this run read has moved">
+          {why}
+          <span className={s.relocate}>
+            <Button size="sm" onClick={() => setPicking(true)}>
+              Choose the folder…
+            </Button>
+          </span>
+        </Notice>
+        {picking && (
+          <FolderPicker
+            title="Where the stacks are now"
+            start={dirname(missing)}
+            mode={{ kind: "folder", onPick: (path: string) => (setPicking(false), onRelocate(path)) }}
+            onCancel={() => setPicking(false)}
+          />
+        )}
+      </>
+    );
+  if (refused) return <Notice title="This run cannot be repeated">{why}</Notice>;
   return <Notice title="Nothing to vary">This analysis has no setting to repeat it at.</Notice>;
 }
 

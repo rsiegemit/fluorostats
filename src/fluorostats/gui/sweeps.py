@@ -18,6 +18,7 @@ already computed (Cliff's δ and q), Spearman's ρ along the conditions' order
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -302,10 +303,13 @@ def whole_folder(kind: str, held: dict) -> bool:
 
 
 def repeat_folder(out: Path, param: Param, value: Value) -> Path:
-    """The folder a repeat writes, beside the run's own and named after it, without
-    spaces in what it adds: ``run_enrich-1.3``, ``run_threshold-otsu``, ``run_c25``."""
-    added = Path(str(value)).name if param.kind == "folder" else f"{param.name}-{value_name(value)}"
-    return out.with_name(f"{out.name}_" + re.sub(r"\s+", "_", added))
+    """The folder a repeat writes, beside the run's own and named after it with the
+    setting and value in words, as its job is titled: ``run · Brighter than
+    surroundings by 1.3``, ``run · Signal threshold Otsu (most stacks)``, ``run · c25``
+    (a folder sweep's folder). A path separator in a label is never one in the name."""
+    shown = shown_value(param, value)
+    added = shown if param.kind == "folder" else f"{param.label} {shown}"
+    return out.with_name(f"{out.name} · " + re.sub(r"[/:\\]", "-", added))
 
 
 def latest_score(jobs: list[Job], folder: str, done: bool = False) -> Job | None:
@@ -598,6 +602,15 @@ def files_per_condition(per_sample: pd.DataFrame, col: str) -> dict[str, int]:
     return {str(c): int(n) for c, n in counts.items()}
 
 
+@functools.lru_cache(maxsize=4096)
+def _batch_trend(samples: tuple[tuple[float, ...], ...]) -> dict:
+    """A finished run's trend of ``samples`` (each condition's values in order), as the
+    batch run counts it (trend.csv's exact count), counted once: the Sweep view reads a
+    sweep again while its other repeats run, and an exact count can take seconds. Read
+    only: the same dict is returned for the same samples."""
+    return spearman_trend([list(v) for v in samples], max_work=SPEARMAN_BATCH_MAX_WORK)
+
+
 def _read_run(
     folder: Path,
     value: float,
@@ -635,7 +648,7 @@ def _read_run(
                 )  # fmt: skip
             )
         # a finished run's trend: the batch run's exact count, as trend.csv's
-        t = spearman_trend([v.to_numpy() for v in by], max_work=SPEARMAN_BATCH_MAX_WORK)
+        t = _batch_trend(tuple(tuple(v.astype(float)) for v in by))
         trends.append(
             Trend(
                 value=value,

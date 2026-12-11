@@ -109,6 +109,8 @@ describe("statistics tables as rows", () => {
       ["a", [["C", 0, 0.9, 1.1], ["T", 1, 1.8, 2.2]]],
       ["b", [["C", 0, 4, 6]]],
     ]);
+    const small = meanForests({ ...t, rows: [["a", "C", 4, 0.0035, 0.00312, 0.00391]] });
+    expect(small[0]!.rows[0]!.note).toBe("n = 4; 0.00312 to 0.00391");
   });
 
   it("puts the samples needed on the axis, or an open dot at the largest size tried when none reached the target", () => {

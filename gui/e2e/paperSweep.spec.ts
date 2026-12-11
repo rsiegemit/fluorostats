@@ -5,7 +5,7 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { dataRoot, expect, login, runJob, test } from "./fixtures";
+import { apiClient, dataRoot, expect, login, runJob, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 const LABEL = `E2E threshold sweep ${Date.now()}`;
@@ -96,14 +96,28 @@ test.describe("a scored 2D run", () => {
     await expect(choices.getByLabel(/^Otsu/)).toHaveCount(0);
     await choices.getByLabel(/^Li/).check();
     await expect(dialog).toContainText(/This run uses Otsu .*; this starts 1 linked run, at Li/);
+    const started = page.waitForResponse((r) => /\/api\/jobs\/[^/]+\/sweep$/.test(r.url()) && r.request().method() === "POST");
     await dialog.getByRole("button", { name: "Start 1 run" }).click();
+    const [repeat] = (await (await started).json()) as { id: string; sweep: { value: string } }[];
+    // the repeat runs at the threshold asked, from the run's own settings
+    expect(repeat!.sweep.value).toBe("li");
     await expect(dialog).toBeHidden();
 
     await expect(tab(page, "Sweep")).toHaveAttribute("aria-selected", "true");
     const runs = panel(page).getByRole("list", { name: "The runs of this sweep" });
-    await expect(runs.getByRole("listitem").filter({ hasText: "(the original run)" })).toHaveText(/^Otsu .*\(the original run\)$/);
+    // Regression (supp 7): a named value and "the original run" never in two pairs of parentheses
+    await expect(runs.getByRole("listitem").filter({ hasText: "the original run" })).toHaveText(/^Otsu \(.*\), the original run$/);
     await expect(runs.getByRole("listitem").filter({ hasText: /^Li/ })).toHaveCount(1);
-    await expect(panel(page).getByText(/runs? ha(ve|s) finished/)).toBeHidden({ timeout: 2 * JOB_TIMEOUT });
+    // waits on the repeat's own job ending (never a fixed time: WebKit's slower polling once raced it), then on the
+    // Sweep tab reading it back
+    const api = await apiClient();
+    try {
+      await expect.poll(async () => ((await (await api.get(`/api/jobs/${repeat!.id}`)).json()) as { status: string }).status, { timeout: 2 * JOB_TIMEOUT }).toBe("succeeded");
+    } finally {
+      await api.dispose();
+    }
+    await expect(panel(page).getByText(/runs? ha(ve|s) finished/)).toBeHidden({ timeout: JOB_TIMEOUT });
+    await expect(panel(page).getByText(/at both values|holds at no other value|no conclusion to test|not yet tested at another value/).first()).toBeVisible({ timeout: JOB_TIMEOUT });
     // two methods tried, never joined by a line: the conclusion read at both, and nothing said to hold at one value
     await expect(panel(page).getByText(/holds at all 1 values/)).toHaveCount(0);
   });
