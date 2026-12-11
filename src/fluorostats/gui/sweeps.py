@@ -89,6 +89,9 @@ class SweepRun(BaseModel):
     # the setting's value itself (a number, a choice, a folder): a missing one is run again by it
     setting_value: float | str | None = None
     score: str | None = None  # the status of its latest score, when it was scored
+    # why a failed run is not read as a value of the sweep (it stopped before its tables
+    # were whole); None for every run that is read
+    reason: str | None = None
 
 
 class Mean(BaseModel):
@@ -475,6 +478,20 @@ def folder_sweep(request: Request, job_id: str) -> FolderSweep:
     return FolderSweep(folder=str(held.get(FOLDER)))
 
 
+# Why a failed run that said no error of its own is not read.
+STOPPED = "it stopped on an error before its tables were written"
+
+
+def _finished(folder: Path) -> bool:
+    """Whether the run in ``folder`` wrote its full record: a run that stopped on an
+    error leaves the marker of a run under way (`report.mark_output_dir`: its tool and
+    status alone), whatever tables it wrote before."""
+    try:
+        return bool(set(_record(folder)) - {"tool", "status"})
+    except ValueError:
+        return False
+
+
 def _record(folder: Path) -> dict:
     try:
         config = json.loads((folder / report.RUN_RECORD).read_text(encoding="utf-8"))
@@ -788,6 +805,8 @@ def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None)
         return s.status if s else None
 
     runs = [SweepRun(value=place(mine), path=parent, status="succeeded", parent=True, score=scored(parent), setting_value=mine)]  # fmt: skip
+    # a run that skipped a stack it could not measure still wrote its tables for the rest
+    # (its full record); one that stopped on an error is never a result, whatever it wrote
     runs += [
         SweepRun(
             value=place(j.sweep["value"]),  # type: ignore[index]
@@ -796,16 +815,19 @@ def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None)
             status=j.status,
             score=scored(j.output_dir),
             setting_value=j.sweep["value"],  # type: ignore[index]
+            reason=(j.error or STOPPED)
+            if j.status == "failed" and not _finished(Path(j.output_dir))
+            else None,
         )
         for j in children
     ]
     runs.sort(key=lambda r: r.value)
     measures = measures_of(tool, list(per_sample.columns))
-    # a run that skipped a stack it could not measure still wrote its tables for the rest
     read = [
         r
         for r in runs
-        if r.status in ("succeeded", "failed") and (Path(r.path) / report.RUN_RECORD).is_file()
+        if (r.status == "succeeded" or (r.status == "failed" and r.reason is None))
+        and (Path(r.path) / report.RUN_RECORD).is_file()
     ]
     col = _group_column(tool)
     own_conditions = {

@@ -122,6 +122,8 @@ export interface Reading {
   trendQ: number | null;
   /** q of the run's own Kruskal–Wallis test across all conditions (omnibus.csv); null when it wrote none. */
   overallQ: number | null;
+  /** Whether the run at this value ended without finishing (a failed run that still wrote its tables). */
+  failed: boolean;
 }
 
 /** The q of the run's test of conditions `a` and `b` for `measure` at `value`, either way round; null when untested. */
@@ -158,6 +160,7 @@ export function readings(sweep: Sweep, measure: string): Reading[] {
       p: trend?.p ?? null,
       trendQ: trend?.q ?? null,
       overallQ: sweep.omnibus?.find((o) => o.measure === measure && o.value === value)?.q ?? null,
+      failed: sweep.runs.some((r) => r.value === value && ENDED.includes(r.status)),
     };
   });
 }
@@ -249,6 +252,12 @@ function breaks(r: Reading, base: Reading, difference: boolean, trend: boolean, 
   return null;
 }
 
+/** Why a value has no test across all conditions: its run did not finish, or wrote none. Never a "no difference". */
+const untestedWhy = (r: Reading) => (r.failed ? `the run at ${r.name} did not finish` : `the run at ${r.name} wrote no test across all conditions`);
+
+/** " Not tested at 2: the run at 2 did not finish." for the values left out of a conclusion across all conditions. */
+const notTestedText = (rs: readonly Reading[]) => (rs.length ? ` Not tested at ${listNames(rs.map((r) => r.name))}: ${rs.map(untestedWhy).join("; ")}.` : "");
+
 /** " Waiting for Li and Yen." while values are still running. */
 const waitingText = (waiting: readonly string[]) => (waiting.length ? ` Waiting for ${listNames(waiting)}.` : "");
 
@@ -298,20 +307,24 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
     .filter(Boolean)
     .join("; ");
   const note = trend ? ` ${TREND_NOTE}` : "";
-  if (rs.length < 2) {
-    const why = waiting.length ? `waiting for ${listNames(waiting)}` : "no other value finished";
+  // a value with no test across all conditions neither keeps nor breaks that conclusion: it is said apart, never "not clear"
+  const untested = overall ? rs.filter((r) => r !== base && r.overallQ === null) : [];
+  const tested = rs.filter((r) => !untested.includes(r));
+  const notTested = notTestedText(untested);
+  if (tested.length < 2) {
+    const why = [waiting.length ? `waiting for ${listNames(waiting)}` : "", untested.map(untestedWhy).join("; ")].filter(Boolean).join("; ") || "no other value finished";
     return { claim, holds: false, broken: false, sentence: `The conclusion (${claim}) is not yet tested at another value: ${why}.${note}` };
   }
-  const why = rs.map((r) => ({ r, why: breaks(r, base, difference, trend, top, overall) }));
+  const why = tested.map((r) => ({ r, why: breaks(r, base, difference, trend, top, overall) }));
   const kept = why.filter((w) => !w.why).map((w) => w.r.name);
   const lost = why.filter((w) => w.why);
   if (!lost.length) {
-    const where = `at ${finishedText(rs.length, waiting)} (${listNames(kept)})`;
-    const clearOverall = overall ? ` Kruskal–Wallis q < ${SIGNIFICANT} at ${rs.filter((r) => isClear(r.overallQ)).length} of ${rs.length}.` : "";
-    return { claim, holds: !waiting.length, broken: false, sentence: `The conclusion (${claim}) holds ${where}.${clearOverall}${waitingText(waiting)}${note}` };
+    const where = untested.length ? `at ${listNames(kept)}` : `at ${finishedText(rs.length, waiting)} (${listNames(kept)})`;
+    const clearOverall = overall && !untested.length ? ` Kruskal–Wallis q < ${SIGNIFICANT} at ${rs.filter((r) => isClear(r.overallQ)).length} of ${rs.length}.` : "";
+    return { claim, holds: !waiting.length && !untested.length, broken: false, sentence: `The conclusion (${claim}) holds ${where}.${clearOverall}${notTested}${waitingText(waiting)}${note}` };
   }
   const where = kept.length ? `holds at ${listNames(kept)} but not at ${listNames(lost.map((w) => w.r.name))}` : "holds at no other value";
-  return { claim, holds: false, broken: true, sentence: `The conclusion (${claim}) ${where}: ${lost.map((w) => w.why).join("; ")}.${waitingText(waiting)}${note}` };
+  return { claim, holds: false, broken: true, sentence: `The conclusion (${claim}) ${where}: ${lost.map((w) => w.why).join("; ")}.${notTested}${waitingText(waiting)}${note}` };
 }
 
 /** A job's states that end it without its results. */

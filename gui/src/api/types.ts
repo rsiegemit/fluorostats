@@ -391,6 +391,8 @@ export interface SweepRun {
   score?: string | null;
   /** The setting's value itself (a number, a choice, a folder): a value whose run did not finish is run again with it. */
   setting_value?: number | string | null;
+  /** Why a failed run is not read as a value of the sweep (it stopped before its tables were whole); null when it is read. */
+  reason?: string | null;
 }
 
 /** The folder a folder run read, when it can be repeated on the folders beside it, or why it cannot (`sweeps.folder_sweep`). */
