@@ -55,9 +55,14 @@ function rowsPhrase(c: Obj): string {
 function statsAnalysisWords(name: string, c: Obj): string {
   const order = strs(c.order);
   const boots = asFinite(c.n_boot);
+  const groups = strs(c.groups).length;
+  // table_stats.omnibus: Kruskal–Wallis across every group, BH across the measures (pairs writes it too from 3 groups)
+  const omnibus = `a Kruskal–Wallis test of each measure across all ${groups || "the"} groups at once, with Benjamini–Hochberg false-discovery-rate correction across the measures`;
   switch (name) {
     case "pairs":
-      return "two-sided Mann–Whitney U tests between every pair of groups with Cliff's δ as the effect size, Benjamini–Hochberg false-discovery-rate correction across every measure and pair";
+      return `two-sided Mann–Whitney U tests between every pair of groups with Cliff's δ as the effect size, Benjamini–Hochberg false-discovery-rate correction across every measure and pair${groups >= 3 ? `; and, across all ${groups} groups at once, ${omnibus.replace(/ across all .* groups at once/, "")}` : ""}`;
+    case "omnibus":
+      return omnibus;
     case "welch":
       return "Welch's t-tests (parametric) of the difference of the means, with its 95% confidence interval";
     case "stratified":

@@ -5,17 +5,21 @@
 // `methodsParagraph` there joins them.
 
 import type { Analysis } from "@/api/types";
-import { asFinite, basename, fmtNumber } from "./format";
+import { asFinite, basename } from "./format";
 import { inProse, metricInfo } from "./metrics";
-import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type ShortBlank, type SizedBlank, type SkippedFile } from "./record";
+import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
+import { censoredSentence, rejectedPhrase, shortBlankSentence, windowsReachSentence } from "./methodsDepth";
+import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
+
+export { rejectedFits } from "./methodsDepth";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
 
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 /** A count that starts a sentence ("Two", "12"). */
-const countWord = (n: number) => WORDS[n] ?? String(n);
+export const countWord = (n: number) => WORDS[n] ?? String(n);
 
 export const list = (items: string[]) =>
   items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
@@ -156,10 +160,14 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
 }
 
 /** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default. */
-function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null): string {
+function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = ""): string {
   if (conditions.length === 0) return "";
-  // the condition tables give the SEM; the condition charts draw the SD (`GroupSummarySection`)
-  const base = "Values are reported per stack and, per condition, as the mean with its SEM in the tables and ± SD in the condition charts.";
+  // the condition tables give the SEM; the condition-means chart draws the SEM, or the SD worked back from it when
+  // every condition has fewer than SD_BELOW_N samples (`smallSampleSpread`); the board's per-measure charts draw every
+  // sample and no spread; the run's own figures as `figures` says
+  const sd = conditions.every((c) => c.primary > 0 && c.primary < SD_BELOW_N);
+  const chart = sd ? `± SD (the SEM × √n, as every condition has fewer than ${SD_BELOW_N} samples)` : "± SEM";
+  const base = `Values are reported per stack and, per condition, as the mean with its SEM in the tables; the condition-means chart draws each mean ${chart}, the per-measure charts every stack's value${figures ? `, and ${figures}` : ""}.`;
   if (conditions.length < 2) return base;
   const measures = testedMetrics(analysis, tested);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
@@ -253,45 +261,6 @@ function blankWords(r: RecordView): string {
   return `${own} blank (no-fluorophore) ${most > 1 ? "stacks were" : "stack was"} subtracted${replicate}`;
 }
 
-/** "480" or "480–499.2": the span of some depths, one number when they agree. */
-const span = (values: readonly number[]) => {
-  const [lo, hi] = [Math.min(...values), Math.max(...values)];
-  return lo === hi ? fmtNumber(lo, 1) : `${fmtNumber(lo, 1)}–${fmtNumber(hi, 1)}`;
-};
-
-/** Stacks deeper than their blank: past its last slice, that slice's level was subtracted (held), or "". */
-function shortBlankSentence(short: readonly ShortBlank[]): string {
-  if (short.length === 0) return "";
-  const which = short.length === 1 ? `For one stack (${short[0]!.stack})` : `For ${short.length} stacks`;
-  const depths = `${short.length === 1 ? "blank" : "blanks"} to ${span(short.map((b) => b.blankDepth))} µm, ${short.length === 1 ? "stack" : "stacks"} to ${span(short.map((b) => b.stackDepth))} µm`;
-  return `${which}, the blank did not reach the stack's full depth (${depths}); below the blank's last slice, that slice's level was subtracted.`;
-}
-
-/** How right-censored λ was treated, with how many stacks it applied to when the per-stack table was read. */
-function censoredSentence(censored: number | null): string {
-  const rule =
-    "A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): such stacks have no λ value and are left out of the λ means and tests, which therefore rest on the measured stacks alone; the AUC, which is not censored, compares them.";
-  // unknown (a preview, or a run whose table was not read): nothing said about stacks that may not exist
-  if (censored === null) return "";
-  if (censored === 0) return "No stack's λ lay beyond the depths sampled (none was right-censored).";
-  return `${rule} λ was right-censored in ${countWord(censored).toLowerCase()} ${censored === 1 ? "stack" : "stacks"}.`;
-}
-
-/** A per-stack table's count of stacks with no accepted λ fit (`lambda_fit_ok` not 1), λ beyond the stack (`lambda_censored`) aside, of its rows; null without that column. */
-export function rejectedFits(columns: readonly string[], rows: readonly (readonly unknown[])[]): { n: number; of: number } | null {
-  const [ok, beyond] = [columns.indexOf("lambda_fit_ok"), columns.indexOf("lambda_censored")];
-  if (ok < 0) return null;
-  const accepted = (v: unknown) => v === 1 || v === true || (typeof v === "string" && /^(1|true)$/i.test(v));
-  return { n: rows.filter((r) => !accepted(r[ok]) && (beyond < 0 || r[beyond] !== "above")).length, of: rows.length };
-}
-
-/** How many stacks' fits were not accepted, those with λ beyond the stack aside: " (no accepted fit for 3 of 26 stacks)"; "" when not read. */
-function rejectedPhrase(rejected: { n: number; of: number } | null | undefined): string {
-  if (!rejected || rejected.of === 0) return "";
-  if (rejected.n === 0) return ` (every stack's fit was accepted)`;
-  return ` (no accepted fit for ${rejected.n} of ${rejected.of} ${rejected.of === 1 ? "stack" : "stacks"}, λ beyond the stack aside)`;
-}
-
 /** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
 export function leftOutSentence(paths: readonly string[] | undefined): string {
   const n = paths?.length ?? 0;
@@ -348,13 +317,15 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     skippedSentence(r.skipped ?? []),
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
-    `A single-exponential decay${m.fit_offset === true ? " with an additive offset" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected)}.`,
+    windowsReachSentence(r, m.auc_windows_um, analysis),
+    `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected)}.`,
     r.blanked || (r.rejected && r.rejected.n === r.rejected.of) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
     censoredSentence(r.censored ?? null),
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
-    statsSentence(r.conditions, analysis, "across windows", tested),
+    // depth_figures: the profiles' band and each window's whisker are ± SEM (no whisker below 3 stacks)
+    statsSentence(r.conditions, analysis, "across windows", tested, "the run's figures each condition's mean ± SEM (no whisker for fewer than 3 stacks)"),
   ];
 };
 
@@ -395,16 +366,33 @@ function liveDeadChoice(r: RecordView, live: number | null, dead: number | null)
   // a preview of one stack records no conditions: its flag is the whole run
   const total = Math.max(1, r.conditions.reduce((a, c) => a + c.primary + c.aux, 0));
   const state = (role: string) => (flaggedFor(role).length === 0 ? "name" : flaggedFor(role).length >= total ? "position" : "some");
+  // the stacks a role was named in only by a laser line or colour ("488 nm"): a guess, not a dye's name
+  const guessedIn = (role: "live" | "dead") => r.channelGuesses.filter((g) => g.roles[role] !== undefined);
+  const guess = (role: "live" | "dead") => (guessedIn(role).length === 0 ? "none" : guessedIn(role).length >= total ? "all" : "some");
   const phrase = (roles: readonly ("live" | "dead")[]) => {
     const what = roles.length === 2 ? "live and dead channels" : `${roles[0]} channel`;
     const its = roles.length === 2 ? "their channel names" : "its channel name";
     const s = state(roles[0]!);
+    const g = guess(roles[0]!);
+    if (s === "name" && g === "all") return `${what} taken by ${roles.length === 2 ? "their" : "its"} laser line or colour${guessedWord(r, roles)}, as no channel name showed a ${roles.join(" or ")} dye's own name: a guess`;
+    if (s === "name" && g === "some") return `${what} identified by ${its}, in ${countWord(guessedIn(roles[0]!).length).toLowerCase()} of ${total} stacks only by a laser line or colour (a guess)`;
     if (s === "name") return `${what} identified by ${its}`;
     if (s === "some") return `${what} identified by ${its} except in the stacks named below, taken by position`;
     return `${what} taken by position${takenWord(r, roles)}, as no channel name showed a ${roles.join(" or ")} dye`;
   };
-  const same = open.length === 2 && state("live") === state("dead");
+  const same = open.length === 2 && state("live") === state("dead") && guess("live") === guess("dead");
   return `${set}${same ? phrase(open) : open.map((role) => phrase([role])).join(", ")}`;
+}
+
+/** The channel each role was guessed from by its laser line or colour, when every stack names the same: " (“488 nm”)"; "" when not one. */
+function guessedWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
+  const at = (role: "live" | "dead") => {
+    const seen = new Set(r.channelGuesses.map((g) => g.roles[role]));
+    const [only] = seen;
+    return seen.size === 1 && only ? only : null;
+  };
+  const known = roles.flatMap((role) => (at(role) ? [`${roles.length === 2 ? `${role}: ` : ""}“${at(role)}”`] : []));
+  return known.length === roles.length ? ` (${known.join("; ")})` : "";
 }
 
 /** The channel each role was taken from by position, when every flag records the same one: " (channel 1, named “C1”)"; "" when not known. */
@@ -441,12 +429,20 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const count = str(m.count_method);
   const scale = asFinite(seg.threshold_scale);
   const opening = str(seg.opening);
+  // single planes (`n_slices`): nothing projected over depth, no 3D opening across slices
+  const planes = r.slices && r.slices.max === 1 ? "all" : r.slices && r.slices.min === 1 ? "some" : "none";
+  const openingKind = planes === "all" ? "" : ` (${inProse(choiceWord(analysis, "opening", opening ?? ""))})`;
   const segmented = [
     method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
     scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
-    opening && opening !== "none" ? `, cleaned by morphological opening (${inProse(choiceWord(analysis, "opening", opening))})` : "",
+    opening && opening !== "none" ? `, cleaned by morphological opening${openingKind}` : "",
     minSize !== null ? `, removing objects below ${minSize} pixels` : "",
   ].join("");
+  const counting = count ? ` (counting method: ${inProse(choiceWord(analysis, "count_method", count))})` : "";
+  const measured =
+    planes === "all"
+      ? `Each channel of the single-plane images was segmented${segmented}, giving live and dead coverage and area-based viability; cells were counted on the images${counting} and expressed per mm² using each image's pixel calibration.`
+      : `Each channel was maximum-projected over depth${planes === "some" ? " (single-plane images were used as they are)" : ""} and segmented${segmented}, giving live and dead coverage and area-based viability; cells were counted on the projections${counting} and expressed per mm² using each stack's pixel calibration.`;
   const attenuation = str(m.attenuation_correction);
   return [
     `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${liveDeadChoice(r, live, dead)}).`,
@@ -455,12 +451,13 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
     attenuation
       ? `Before any measurement, every z slice of both channels was scaled so that its mean intensity matched a reference slice (${inProse(choiceWord(analysis, "attenuation_correction", attenuation))}), to correct for signal lost with depth.`
       : "",
-    `Each channel was maximum-projected over depth and segmented${segmented}, giving live and dead coverage and area-based viability; cells were counted on the projections${count ? ` (counting method: ${inProse(choiceWord(analysis, "count_method", count))})` : ""} and expressed per mm² using each stack's pixel calibration.`,
+    measured,
     m.depth_profile === true
       ? "Live and dead area fractions and viability were also measured in every z slice of the thresholded stack, and averaged per condition (mean ± SEM) against depth from the first slice."
       : "",
     conditionsSentence(r.conditions),
-    statsSentence(r.conditions, analysis, "across these measures", tested),
+    // plots.boxplot_by_condition: a box (median and quartiles) from 5 stacks, else the stacks and their mean
+    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? "the run's box plots each condition's median and quartiles over its stacks (for fewer than 5 stacks, the stacks and their mean)" : ""),
   ];
 };
 
