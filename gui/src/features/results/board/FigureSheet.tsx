@@ -121,14 +121,14 @@ function OtherKinds({ kinds, onShow }: { kinds: Variant[]; onShow: (() => void) 
   const names = kinds.map((k) => k.label);
   const listed = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return (
+    // the link alone (aes T4 #4): which kinds it leads to is its tooltip, never a sentence on the sheet
     <p className={s.kindNote}>
-      {listed} draw a table of effect sizes, not one of samples.{" "}
       {onShow ? (
-        <button type="button" className={s.link} onClick={onShow}>
+        <button type="button" className={s.link} title={`${listed}: charts of the run’s effect sizes`} onClick={onShow}>
           Effect-size charts →
         </button>
       ) : (
-        "Open a test’s table in Tables and use Chart."
+        <span title={`${listed} draw a table of effect sizes`}>Effect-size charts: open a test’s table in Tables and use Chart.</span>
       )}
     </p>
   );

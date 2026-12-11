@@ -77,6 +77,8 @@ export function SummaryTab({ board }: { board: Board }) {
   return (
     <div className={s.page}>
       <BoardBar board={board} />
+      {/* the spatial statistics, when the run measured spread and clustering, right under the board's header: never behind 14 cards (paper 4) */}
+      <SpreadSection table={board.table} tool={board.tool} spec={board.spec} order={board.order} control={board.control} />
       {board.trend === EVERY_MEASURE && metrics.length > 0 && <TrendSetup board={board} metrics={metrics} />}
       {/* one sample per condition: nothing to test, so the values lead, side by side (r9 paper supp 7) */}
       {n > 0 && oneSampleEach(board.groupsOf(board.spec.labelColumn)) && <OneSampleTable metrics={panels.filter((m) => !same.has(m.column))} groupsOf={board.groupsOf} />}
@@ -101,8 +103,6 @@ function moreViews(board: Board): MoreView[] {
   const { run, tool, spec, table, order, control } = board;
   const all = [...board.shown, ...board.all.filter((m) => !board.shown.some((s) => s.column === m.column))];
   return [
-    // the spatial statistics first when the run measured them: the question a reader of spread and clustering asks next
-    { key: "spread", label: "Spatial statistics", node: <SpreadSection table={table} tool={tool} spec={spec} order={order} control={control} /> },
     { key: "profiles", label: "Depth profiles", node: spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} /> },
     { key: "means", label: "Means", node: <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} /> },
     { key: "fit", label: "Fit quality", node: <FitSection table={table} order={order} config={run.config} /> },
