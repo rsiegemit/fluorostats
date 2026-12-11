@@ -43,7 +43,9 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
     oddChannels: [],
     channelNotes: [],
     out: { leaveOut: vi.fn() },
-    duplicates: [],
+    duplicateQuestion: { open: false, copies: [], links: [], across: [], copiesOpen: false, keep: () => {} },
+    emptyConditions: [],
+    stackProgress: { done: 0, total: 0 },
     leaveOutPaths: vi.fn(),
     ...over,
   }) as unknown as Experiment;

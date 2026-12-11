@@ -44,6 +44,19 @@ describe("describeRun", () => {
     expect(describeRun(empty).blocked).toBe("Add a condition with stacks first.");
   });
 
+  it("never runs conditions with no stack, and names those a run would drop", () => {
+    const none = (id: string, name: string) => ({ id, name, color: 1, blanks: [], stacks: [] });
+    const allEmpty = { ...draft, conditions: [none("c1", "A"), none("c2", "B")] };
+    expect(describeRun(experimentRun({ analysis: analysis("depth", "Dye penetration with depth"), sheetKind: "depth", draft: allEmpty })).blocked).toBe("Add stacks to a condition first.");
+    const some = describeRun(experimentRun({ draft: { ...draft, conditions: [...draft.conditions, none("c2", "B"), none("c3", "C")] } }));
+    expect(some.blocked).toBeNull();
+    expect(some.emptyConditions).toEqual([
+      { id: "c2", name: "B" },
+      { id: "c3", name: "C" },
+    ]);
+    expect(describeRun(experimentRun({})).emptyConditions).toEqual([]);
+  });
+
   it("never starts a run that would stop at a file it cannot read, though the experiment checks out", () => {
     const bad = { text: "a.tif cannot be read: x.", conditionId: "c", conditionIds: ["c"], stackIds: ["s2", "s3"], blank: false, unreadable: true };
     const base = { analysis: analysis("depth", "Dye penetration with depth"), sheetKind: "depth" as const, validation: { state: "ok" as const, problems: [] as [] } };

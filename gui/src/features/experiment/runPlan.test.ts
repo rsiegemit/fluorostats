@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Param } from "@/api/types";
-import { estimateText, rememberRun, runTime } from "./runEstimate";
+import { checkingText, estimateText, rememberRun, runTime } from "./runEstimate";
 import { makePlan, settingValue } from "./runPlan";
 import { emptyDraft, reducer } from "./model";
 
@@ -87,5 +87,11 @@ describe("how long a run will take", () => {
     expect(runTime("domains", 15, storage)).toBe("About 3 minutes on this computer.");
     expect(runTime(null, 15, storage)).toBe("Ready to run.");
     expect(() => rememberRun("depth", 30, 0)).not.toThrow();
+  });
+
+  it("is never said while stacks are still being read: the count read so far is", () => {
+    expect(checkingText({ done: 40, total: 158 })).toBe("Checking the stacks… 40 of 158 read");
+    expect(checkingText({ done: 158, total: 158 })).toBe("Checking the experiment…");
+    expect(checkingText({ done: 0, total: 0 })).toBe("Checking the experiment…");
   });
 });

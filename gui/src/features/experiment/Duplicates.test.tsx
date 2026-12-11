@@ -1,38 +1,78 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { copiesOf, duplicateSentence, DuplicatesQuestion, type DuplicateGroup } from "./Duplicates";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { type Draft, makeStack } from "./model";
+import { DuplicatesQuestion, placeDuplicates, useDuplicateQuestion, type DuplicateGroup } from "./Duplicates";
+
+const draftOf = (conditions: Record<string, string[]>): Draft => ({
+  folder: "/d",
+  control: null,
+  conditions: Object.entries(conditions).map(([name, paths], i) => ({ id: `c${i}`, name, color: i, blanks: [], stacks: paths.map((p) => makeStack(p)) })),
+});
 
 const copy: DuplicateGroup = { paths: ["/d/14D/top3.oib", "/d/14D/top5.oib"], how: "copy" };
-const link: DuplicateGroup = { paths: ["/d/immuno/a.oib", "/d/_linked/a.oib", "/d/_old/a.oib"], how: "link" };
+const link: DuplicateGroup = { paths: ["/d/14D/a.oib", "/d/14D/_linked/a.oib"], how: "link" };
+const across: DuplicateGroup = { paths: ["/d/Gel 1D/x.oib", "/d/Gel 7D/x.oib"], how: "copy" };
+const draft = draftOf({ "Gel 1D": ["/d/Gel 1D/x.oib"], "Gel 7D": ["/d/Gel 7D/x.oib"], "14D": ["/d/14D/top3.oib", "/d/14D/top5.oib", "/d/14D/a.oib", "/d/14D/_linked/a.oib"] });
 
 describe("stacks in an experiment twice", () => {
-  it("are named, how they are one, and how many copies a run would count again", () => {
-    expect(duplicateSentence([copy])).toBe("top3.oib and top5.oib are byte-identical copies: the run would count the copy as further samples.");
-    expect(duplicateSentence([copy, link])).toBe(
-      "2 stacks are here more than once (top3.oib and top5.oib are byte-identical copies; immuno/a.oib, _linked/a.oib and _old/a.oib are one file, reached through a link): the run would count 3 copies as further samples.",
-    );
-    expect(copiesOf([copy, link])).toEqual(["/d/14D/top5.oib", "/d/_linked/a.oib", "/d/_old/a.oib"]);
+  it("are sorted by where they sit: copies across conditions apart, by the conditions they join", () => {
+    const placed = placeDuplicates([copy, link, across], draft);
+    expect(placed.copies).toEqual([copy]);
+    expect(placed.links).toEqual([link]);
+    expect(placed.across).toEqual([{ conditions: ["Gel 1D", "Gel 7D"], how: "copy", groups: [{ group: across, at: [["/d/Gel 1D/x.oib", "Gel 1D"], ["/d/Gel 7D/x.oib", "Gel 7D"]] }] }]);
   });
 
-  it("says a folder found again through a link once, not stack by stack, and counts what it does not name", () => {
-    const linked = Array.from({ length: 30 }, (_, i): DuplicateGroup => ({ paths: [`/d/stain 14D/s${i}.oib`, `/d/_stain/s${i}.oib`], how: "link" }));
-    const copies = Array.from({ length: 4 }, (_, i): DuplicateGroup => ({ paths: [`/d/A/x${i}.oib`, `/d/A/y${i}.oib`], how: "copy" }));
-    const text = duplicateSentence([...linked, ...copies]);
-    expect(text).toBe(
-      "34 stacks are here more than once (30 stacks of stain 14D are in _stain too, as the same files, reached through a link; x0.oib and y0.oib are byte-identical copies; x1.oib and y1.oib are byte-identical copies; and 2 more): the run would count 34 copies as further samples.",
-    );
-  });
-
-  it("are asked about once: the copies left out, or kept as they are", () => {
+  it("names every copy across conditions and lets the user keep each in one: never decided for them", () => {
+    const many = Array.from({ length: 12 }, (_, i): DuplicateGroup => ({ paths: [`/d/A/s${i}.oib`, `/d/B/s${i}.oib`], how: "copy" }));
+    const d = draftOf({ A: many.map((g) => g.paths[0]!), B: many.map((g) => g.paths[1]!) });
     const onLeaveOut = vi.fn();
-    const { rerender } = render(<DuplicatesQuestion groups={[copy]} onLeaveOut={onLeaveOut} />);
-    fireEvent.click(screen.getByRole("button", { name: /Leave the copy out/ }));
+    const { result } = renderHook(() => useDuplicateQuestion(many, d));
+    render(<DuplicatesQuestion question={result.current} onLeaveOut={onLeaveOut} />);
+    expect(screen.getByText("12 stacks are in both A and B, as byte-identical copies: keep each in one condition.")).toBeInTheDocument();
+    // every one named, none counted away
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
+    expect(screen.queryByText(/more/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Keep them/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Keep in B" }));
+    expect(onLeaveOut).toHaveBeenCalledWith(many.map((g) => g.paths[0]));
+    expect(result.current.open).toBe(true);
+  });
+
+  it("offers only what can run for one file reached through a link: leaving the link out", () => {
+    const onLeaveOut = vi.fn();
+    const { result } = renderHook(() => useDuplicateQuestion([link], draft));
+    render(<DuplicatesQuestion question={result.current} onLeaveOut={onLeaveOut} />);
+    expect(screen.getByText("14D/a.oib and _linked/a.oib are one file, reached through a link: a run reads each file once.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Keep/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Leave the link out" }));
+    expect(onLeaveOut).toHaveBeenCalledWith(["/d/14D/_linked/a.oib"]);
+  });
+
+  it("asks once about copies within a condition, which may be kept, and asks again for new ones", () => {
+    const onLeaveOut = vi.fn();
+    const { result, rerender } = renderHook(({ groups }) => useDuplicateQuestion(groups, draft), { initialProps: { groups: [copy] } });
+    expect(result.current.open).toBe(true);
+    const view = render(<DuplicatesQuestion question={result.current} onLeaveOut={onLeaveOut} />);
+    expect(screen.getByText("top3.oib and top5.oib are byte-identical copies: the run would count the copy as a further sample.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Leave the copy out" }));
     expect(onLeaveOut).toHaveBeenCalledWith(["/d/14D/top5.oib"]);
-    fireEvent.click(screen.getByRole("button", { name: /Keep them/ }));
+    act(() => result.current.keep());
+    expect(result.current.open).toBe(false);
+    view.rerender(<DuplicatesQuestion question={result.current} onLeaveOut={onLeaveOut} />);
     expect(screen.queryByText(/byte-identical/)).toBeNull();
-    rerender(<DuplicatesQuestion groups={[copy, link]} onLeaveOut={onLeaveOut} />);
-    expect(screen.getByRole("button", { name: /Leave the copies out/ })).toBeTruthy(); // asked again for new ones
-    rerender(<DuplicatesQuestion groups={[]} onLeaveOut={onLeaveOut} />);
-    expect(screen.queryByRole("button")).toBeNull();
+    rerender({ groups: [copy, { paths: ["/d/14D/top3.oib", "/d/14D/top9.oib"], how: "copy" }] });
+    expect(result.current.open).toBe(true);
+    rerender({ groups: [] });
+    expect(result.current.open).toBe(false);
+  });
+
+  it("leaves the copies of a condition out together, the first of each kept", () => {
+    const two: DuplicateGroup[] = [copy, { paths: ["/d/14D/b1.oib", "/d/14D/b2.oib", "/d/14D/b3.oib"], how: "copy" }];
+    const onLeaveOut = vi.fn();
+    const { result } = renderHook(() => useDuplicateQuestion(two, draft));
+    render(<DuplicatesQuestion question={result.current} onLeaveOut={onLeaveOut} />);
+    expect(screen.getByText("3 stacks are byte-identical copies of others in their condition: the run would count them as further samples.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Leave the 3 copies out" }));
+    expect(onLeaveOut).toHaveBeenCalledWith(["/d/14D/top5.oib", "/d/14D/b2.oib", "/d/14D/b3.oib"]);
   });
 });

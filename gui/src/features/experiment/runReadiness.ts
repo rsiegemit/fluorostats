@@ -1,4 +1,4 @@
-import type { Analysis, AnalysisId } from "@/api/types";
+import { type Analysis, type AnalysisId, ROLE } from "@/api/types";
 import { seriesVar } from "@/lib/color";
 import { basename } from "@/lib/format";
 import { isManifestKind, usesExtras } from "./manifest";
@@ -53,6 +53,7 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
   if (!analysis || !sheetKind) blocked = "Loading the analyses…";
   else {
     if (!counts.conditions) blocked = "Add a condition with stacks first.";
+    else if (!counts.samples && !counts.extras) blocked = "Add stacks to a condition first.";
     else if (!usesExtras(sheetKind) && !counts.samples) blocked = "Every stack is marked extra: mark at least one as a sample to run.";
     // a folder analysis is not checked by the server before it runs: names it cannot tell apart are refused here
     else if (!isManifestKind(sheetKind) && nameProblem(draft)) blocked = nameProblem(draft);
@@ -94,6 +95,8 @@ export function describeRun(state: RunState) {
     warning: warningOf(state),
     checking: !!sheetKind && validation.state === "checking",
     checklist: checklistOf(state),
+    // conditions with no sample: the run drops them, so the footer names them and offers to remove them
+    emptyConditions: draft.conditions.filter((c) => !c.stacks.some((st) => st.role === ROLE.primary)).map((c) => ({ id: c.id, name: c.name.trim() })),
     ignoredExtras: sheetKind && !extras ? counts.extras : 0,
     runCount: counts.samples + (extras ? counts.extras : 0),
     runLabel: "Run the experiment",
