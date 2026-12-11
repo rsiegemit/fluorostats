@@ -304,9 +304,14 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
   );
 }
 
+/** The experiment is of another dataset than the one open and the user has not said which to keep (`DatasetSwitch`):
+    the run waits for the answer, so ⌘R never runs the other dataset's experiment unasked. */
+const switchWaits = (ex: Experiment) => !!ex.switchPending && !!ex.openDataset;
+
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
 function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: number; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
   if (ex.checking) return <span>{checkingText(ex.stackProgress)}</span>;
+  if (switchWaits(ex)) return <span>Choose above which experiment to keep: start from the dataset open now, or keep this one.</span>;
   if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
     // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
     return (
@@ -325,7 +330,7 @@ function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: 
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
   // stacks in it twice wait for an answer that can run, as a question does
-  const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open;
+  const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open || switchWaits(ex);
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const q = useRunQuestions(ex);
