@@ -409,7 +409,7 @@ const MIN_MEASURED = 2;
 /** The most levels a column of whole numbers (a day, a batch) has to be offered as groups. */
 const MAX_NUMBER_LEVELS = 12;
 /** Columns of a run's tables that say something about each sample in words, never a group: a channel's note, why a count was not made. */
-const SAMPLE_NOTE = /^(channel_note|count_reason_.+)$/;
+const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason)$/;
 
 /**
  * The columns that can name each sample's group ("Groups come from", "Also within each", a second factor): a text

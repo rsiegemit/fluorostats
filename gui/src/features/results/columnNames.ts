@@ -66,6 +66,7 @@ const COLUMN_WORDS: Record<string, string> = {
   count_reason_dead: "Why that counting method, dead",
   count_seg_method: "Threshold for counting",
   regime_method: "Counting suited to the images",
+  regime_reason: "Why that counting suits the images",
   surface_mode: "Sample surface found by",
   // statistics (stats, power)
   strata: "Stratified by",
