@@ -34,9 +34,11 @@ export const SCORE = {
 
 /**
  * Subsequence fuzzy match. Every query character (spaces ignored) must appear in
- * order. A substring starting a word ranks first, then initials ("rr" for
- * "Recent runs") and substrings inside words; runs of consecutive characters,
- * word starts and an early first match score higher. Null when the text does not match.
+ * order, and each run of them that is not a substring of the text must start a word
+ * ("plsa" for "Plan sample size"; never "plan" strewn through "Hydrogel permeability").
+ * A substring starting a word ranks first, then initials ("rr" for "Recent runs") and
+ * substrings inside words; runs of consecutive characters, word starts and an early
+ * first match score higher. Null when the text does not match.
  */
 export function fuzzyMatch(query: string, text: string): Match | null {
   const q = query.toLowerCase().replace(/\s+/g, "");
@@ -68,6 +70,8 @@ export function fuzzyMatch(query: string, text: string): Match | null {
           break;
         }
       }
+      // a run that starts mid-word is letters strewn through the text, not what was typed
+      if (!isBoundary(text, i)) return null;
     }
     const last = indices[indices.length - 1];
     score += sc.perChar;
@@ -123,6 +127,8 @@ export function rank<T extends PaletteItem>(items: readonly T[], query: string):
 export interface Group<T extends PaletteItem> {
   name: string;
   entries: Ranked<T>[];
+  /** How many items matched in the group, shown or not ("8 of 12"). */
+  total: number;
 }
 
 /**
@@ -136,7 +142,7 @@ export function groupRanked<T extends PaletteItem>(ranked: Ranked<T>[], query: s
     groups.set(r.item.group, [...g, r]);
   }
   const limit = query.trim() ? 8 : perGroup;
-  return [...groups.entries()].map(([name, entries]) => ({ name, entries: entries.slice(0, limit) }));
+  return [...groups.entries()].map(([name, entries]) => ({ name, entries: entries.slice(0, limit), total: entries.length }));
 }
 
 /** Text split into plain and highlighted runs for the matched indices. */
