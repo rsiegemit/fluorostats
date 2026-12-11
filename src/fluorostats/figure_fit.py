@@ -10,6 +10,7 @@ from __future__ import annotations
 import textwrap
 
 import numpy as np
+from matplotlib import ticker
 from matplotlib.collections import PathCollection
 
 from . import figure_text, pubfig
@@ -44,6 +45,13 @@ def fit_names(fig, ax) -> bool:
 
     if fits():
         return False
+    shown, said = short_names(texts, _NAME_CHARS)
+    if said:  # the words every name starts with go to the axis title, once
+        name_axis(ax.xaxis, said)
+        ax.set_xticks(ticks, shown)
+        texts = shown
+        if fits():
+            return True
     per_char = max(
         t.get_window_extent(renderer).width / max(1, len(t.get_text()))
         for t in ax.get_xticklabels()
@@ -59,9 +67,11 @@ def fit_names(fig, ax) -> bool:
 
 
 def _angle_names(fig, ax, ticks: list, texts: list[str]) -> None:
-    """Angle the names under ``ax``, each cut to `_NAME_CHARS`, and widen the figure
-    until neighbouring names stand a line and a bit apart across their lean."""
-    cut = [t if len(t) <= _NAME_CHARS else t[: _NAME_CHARS - 1].rstrip() + "…" for t in texts]
+    """Angle the names under ``ax``, each cut to `_NAME_CHARS` so they stay apart
+    (`short_names`), and widen the figure until neighbouring names stand a line and a bit
+    apart across their lean."""
+    cut, said = short_names(texts, _NAME_CHARS)
+    name_axis(ax.xaxis, said)
     ax.set_xticks(ticks, cut, rotation=_NAME_ANGLE, ha="right", rotation_mode="anchor")
     line = max(t.get_fontsize() for t in ax.get_xticklabels()) * fig.dpi / 72
     xs = ax.transData.transform([(x, 0) for x in ticks])[:, 0]
@@ -80,12 +90,12 @@ _LEGEND_HEIGHT = 0.8
 _LEGEND_PAD = 0.03
 
 
-def _cut_entry(label: str) -> str:
-    """A legend entry with its first line (the condition's name) cut to `_LEGEND_CHARS`."""
-    first, *rest = label.split("\n")
-    if len(first) > _LEGEND_CHARS:
-        first = first[: _LEGEND_CHARS - 1].rstrip() + "…"
-    return "\n".join([first, *rest])
+def _cut_entries(labels: list[str]) -> list[str]:
+    """Legend entries with their first lines (the conditions' names) cut to `_LEGEND_CHARS`
+    so they stay apart (`distinct_names`)."""
+    split = [label.split("\n") for label in labels]
+    firsts = distinct_names([s[0] for s in split], _LEGEND_CHARS)
+    return ["\n".join([first, *s[1:]]) for first, s in zip(firsts, split)]
 
 
 def _covers_data(legend, ax, renderer) -> bool:
@@ -122,7 +132,7 @@ def fit_legend(fig, ax) -> bool:
     handles, labels = ax.get_legend_handles_labels()
     legend.remove()
     pubfig.tight_layout(fig)  # the plot takes back the room the legend it held squeezed it into
-    entries = [_cut_entry(label) for label in labels]
+    entries = _cut_entries(labels)
     room = _LEGEND_HEIGHT * fig.get_figheight() * fig.dpi
     for ncols in range(1, len(entries) + 1):
         # as few columns as keep the legend within the figure's height
@@ -167,4 +177,145 @@ def _balanced(text: str, lines: int) -> str:
     return "\n".join(next(w for w in wraps if len(w) <= lines))
 
 
-__all__ = ["fit_legend", "fit_names", "fit_ylabel"]
+# ---------------------------------------------------------------------------
+# Names cut so they stay apart (the board's rule, gui/src/lib/distinctNames.ts)
+# ---------------------------------------------------------------------------
+
+# Past this many conditions a figure lists them in rows, one name per row, as the board does
+# (gui/src/features/results/board/labelLayout.ts MOST_COLUMNS).
+ROWS_FROM = 9
+# The longest a name runs at the start of its row before it is cut.
+ROW_CHARS = 32
+# A text added to an axis title (a shared start, a key) is wrapped to the plot's length at
+# about this many ems a character (the board's CHAR_EM), never to fewer than so many characters.
+_CHAR_EM = 0.58
+_SAID_MIN_CHARS = 20
+
+
+def _shared(names: list[str], i: int, head: str, tail: str) -> bool:
+    """Whether ``head…tail`` matches a name of ``names`` other than the one at ``i``."""
+    return any(j != i and n.startswith(head) and n.endswith(tail) for j, n in enumerate(names))
+
+
+def _word_head(name: str, p: int) -> str:
+    """The first ``p`` characters of ``name``, cut back to its last whole word if it has one."""
+    head = name[:p]
+    if p >= len(name) or name[p] == " ":
+        return head.rstrip()
+    space = head.rfind(" ")
+    return head[:space].rstrip() if space > 0 else head
+
+
+def _distinct(names: list[str], i: int, most: int) -> str:
+    """Name ``i`` cut to ``most`` characters with an ellipsis, keeping the shortest tail
+    that tells it from the others (from the start of its word when that still does)."""
+    name = names[i]
+
+    def word_from(k: int) -> int:
+        return len(name) - 1 - name.rfind(" ", 0, len(name) - k)
+
+    for s in range(most - 1):
+        if _shared(names, i, name[: most - 1 - s], name[-s:] if s else ""):
+            continue
+
+        def fits(k: int) -> bool:
+            return s < k <= most - 4 and not _shared(names, i, name[: most - 1 - k], name[-k:])
+
+        word = word_from(s) if s else 0
+        longer = word_from(word + 1) if word and word <= 2 else word
+        t = longer if fits(longer) else word if fits(word) else s
+        tail = name[-t:].lstrip() if t else ""
+        whole = _word_head(name, most - 1 - t)
+        head = name[: most - 1 - t] if _shared(names, i, whole, tail) else whole
+        return f"{head}…{tail}"
+    return f"{_word_head(name, most - 1)}…"
+
+
+def distinct_names(names: list[str], most: int) -> list[str]:
+    """Each of ``names`` within ``most`` characters: whole when it fits, else with a middle
+    ellipsis, no two alike unless the names are."""
+    return [n if len(n) <= most else _distinct(names, i, most) for i, n in enumerate(names)]
+
+
+def _shared_start(names: list[str]) -> str:
+    """The whole words every name of ``names`` starts with, leaving each some words of its
+    own; "" when there are none."""
+    words = [n.split(" ") for n in names]
+    k = 0
+    while all(len(w) > k + 1 for w in words) and len({w[k] for w in words}) == 1:
+        k += 1
+    return " ".join(words[0][:k])
+
+
+def short_names(names: list[str], most: int) -> tuple[list[str], str]:
+    """``names`` within ``most`` characters, still telling the conditions apart, and what
+    the axis title must then add (`name_axis`): names that fit are left as they are; else
+    the whole words they all start with move to the title ("<start> …"), and the rest are
+    cut in the middle (`distinct_names`). Names no cut tells apart become "1", "2", … and the
+    title gives the key."""
+    if all(len(n) <= most for n in names) or len(names) < 2:
+        return list(names), ""
+    start = _shared_start(names)
+    rest = [n[len(start) :].lstrip() for n in names] if start else list(names)
+    shown = distinct_names(rest, most)
+    if len(set(shown)) < len(set(names)):
+        return [str(i) for i in range(1, len(names) + 1)], "; ".join(
+            f"{i} = {n}" for i, n in enumerate(names, 1)
+        )
+    return shown, f"{start} …" if start else ""
+
+
+def name_axis(axis, said: str) -> None:
+    """Add ``said`` (`short_names`) to the title of the axis holding the names, wrapped to
+    the length of the plot along that axis."""
+    if not said:
+        return
+    label = axis.get_label_text()
+    ax = axis.axes
+    box = ax.get_position()
+    across = axis is ax.xaxis
+    length_in = (
+        (box.width * ax.figure.get_figwidth())
+        if across
+        else (box.height * ax.figure.get_figheight())
+    )
+    size = axis.label.get_fontsize()
+    chars = max(_SAID_MIN_CHARS, int(length_in * 72 / (size * _CHAR_EM)))
+    axis.set_label_text(textwrap.fill(f"{label}: {said}" if label else said, chars))
+
+
+# ---------------------------------------------------------------------------
+# Numbers on a value axis
+# ---------------------------------------------------------------------------
+
+
+class _Grouped(ticker.ScalarFormatter):
+    """Tick values from 1,000 up with thousands separators and the decimals the ticks
+    need, as the board writes them; smaller values as matplotlib writes them."""
+
+    def __call__(self, x, pos=None):
+        locs = [abs(v) for v in self.locs]
+        if not locs or max(locs) < 1000:
+            return super().__call__(x, pos)
+        places = next(
+            (d for d in range(7) if all(abs(round(v, d) - v) < 1e-9 for v in self.locs)), 6
+        )
+        return f"{x:,.{places}f}".replace("-", "−")
+
+
+def thousands(axis) -> None:
+    """Write the tick values of ``axis`` (an x or y axis) with thousands separators."""
+    axis.set_major_formatter(_Grouped(useOffset=False))
+
+
+__all__ = [
+    "ROWS_FROM",
+    "ROW_CHARS",
+    "distinct_names",
+    "fit_legend",
+    "fit_names",
+    "fit_ylabel",
+    "name_axis",
+    "short_names",
+    "thousands",
+]

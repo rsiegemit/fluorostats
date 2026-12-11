@@ -1,4 +1,13 @@
-import { crosshair, fittedBox, hitTest, orthoLayout, sliceLayout, toStack } from "./layout";
+import { crosshair, firstPaneCorner, fittedBox, hitTest, orthoLayout, sliceLayout, toStack } from "./layout";
+
+describe("firstPaneCorner", () => {
+  it("is the XY pane's bottom-right on screen, above the XZ strip", () => {
+    const l = orthoLayout([1, 10, 100, 200], [2, 1, 1]);
+    const corner = firstPaneCorner(l, { zoom: 2, tx: 5, ty: 7 });
+    expect(corner).toEqual({ right: 5 + 200 * 2, bottom: 7 + 100 * 2 });
+    expect(corner.bottom).toBeLessThan(7 + l.panes[1]!.y * 2); // the XZ strip starts lower
+  });
+});
 
 describe("fittedBox", () => {
   it("frames the layout at its own aspect in the room given, in whole pixels", () => {

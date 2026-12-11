@@ -352,7 +352,8 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     shortcuts = viab.shortcut_fractions(live, **seg) if cfg.get("shortcuts_2d") else None
     viabilities = viab.shortcut_viability(live, dead, **seg) if shortcuts else {}
     if cfg.get("figure"):
-        _livedead_figure(live, dead, cfg["figure"])
+        calibrated = "x:default" not in str(meta.get("voxel_size_source", ""))
+        _livedead_figure(live, dead, cfg["figure"], px if calibrated else None)
 
     row = {
         "live_channel_name": names[li],
@@ -397,30 +398,63 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
 
 
 def _figure_stem(group: str, stack: dict) -> str:
-    """A stack's live/dead figure file name without extension: ``<group>_<label>_livedead``."""
-    return f"{safe_name(group)}_{safe_name(stack['label'])}_livedead"
+    """A stack's live/dead figure file name without extension: ``<group>_<label>_livedead``,
+    the group left out when the label already starts with it ("Day 1 (1)" in "Day 1"), and
+    µ written u so a dose keeps its unit ("1_uM", not "1_M")."""
+    label = stack["label"]
+    named = label if label.lower().startswith(group.lower()) else f"{group} {label}"
+    return f"{safe_name(named.replace('µ', 'u').replace('μ', 'u'))}_livedead"
 
 
-def _figure_title(group: str, label: str) -> str:
-    """A stack's live/dead figure title: ``<group>: <label>``, or the label alone when it
-    already starts with the group's name ("GelMA 1 day (1)" in "GelMA 1 day")."""
-    return label if label.lower().startswith(group.lower()) else f"{group}: {label}"
+def _figure_stems(jobs: list[tuple[str, dict]]) -> list[str]:
+    """Each job's `_figure_stem`, a stem that came before taking "_2", "_3", …: names in a
+    script a file name cannot hold ("処理群 1", "対照组 1" both "1") never overwrite each other."""
+    seen: dict[str, int] = {}
+    stems = []
+    for group, stack in jobs:
+        stem = _figure_stem(group, stack)
+        seen[stem] = seen.get(stem, 0) + 1
+        stems.append(stem if seen[stem] == 1 else f"{stem}_{seen[stem]}")
+    return stems
 
 
-def _livedead_figure(live: np.ndarray, dead: np.ndarray, figure: tuple[str, str]) -> None:
-    """The stack's live/dead projection (`projections.live_dead_mip`), titled ``figure[0]``,
-    saved at ``figure[1]``."""
+# The live/dead projections are written at this resolution, one image pixel per PNG pixel.
+_STACK_FIGURE_DPI = 300
+# A scale bar is about this share of the image's width, rounded down to 1, 2 or 5 × 10ⁿ µm.
+_BAR_SHARE = 0.2
+
+
+def _bar_um(width_um: float) -> float:
+    """A scale bar's length for an image ``width_um`` wide: the longest 1, 2 or 5 × 10ⁿ µm
+    within `_BAR_SHARE` of the width."""
+    target = width_um * _BAR_SHARE
+    power = 10.0 ** np.floor(np.log10(target))
+    return max(k * power for k in (1, 2, 5) if k * power <= target)
+
+
+def _livedead_figure(live: np.ndarray, dead: np.ndarray, path: str, px_um: float | None) -> None:
+    """The stack's live/dead projection (`projections.live_dead_mip`) saved at ``path``:
+    the image alone at its own pixels, no title (the figures list names it) and no frame,
+    with a scale bar when the file gives the pixel size (``px_um``, µm per pixel)."""
     import matplotlib.pyplot as plt
 
     from .projections import live_dead_mip
-    from .pubfig import save_figure
+    from .pubfig import apply_style, save_figure, scalebar
 
-    fig, ax = plt.subplots(figsize=(4, 4))
-    live_dead_mip(live, dead, ax=ax)
-    ax.set_title(figure[0], fontsize=9)
-    fig.tight_layout()
-    save_figure(fig, {Path(figure[1]): 150})
-    plt.close(fig)
+    apply_style("house")
+    ny, nx = live.shape[-2:]
+    # made at the dpi it is saved at, so its size is whole pixels of the image
+    fig = plt.figure(
+        figsize=(nx / _STACK_FIGURE_DPI, ny / _STACK_FIGURE_DPI), dpi=_STACK_FIGURE_DPI
+    )
+    ax = fig.add_axes((0.0, 0.0, 1.0, 1.0))
+    live_dead_mip(live, dead, ax=ax, border=None)
+    ax.set_axis_off()
+    if px_um:
+        bar = _bar_um(nx * px_um)
+        scalebar(ax, bar / px_um, f"{bar:g} µm")
+    with plt.rc_context({"savefig.bbox": "standard"}):  # the image to its edges, no margin
+        save_figure(fig, {Path(path): _STACK_FIGURE_DPI})
 
 
 def _box_figures(
@@ -479,12 +513,8 @@ def run(
 
     jobs = [(grp["name"], st) for grp in m["groups"] for st in grp["stacks"]]
     n_workers = parallel.resolve_workers(workers, [st["path"] for _, st in jobs])
-    figures = [
-        (_figure_title(g, st["label"]), str(out / FIGURES_DIR / f"{_figure_stem(g, st)}.png"))
-        if m.get("figures")
-        else None
-        for g, st in jobs
-    ]
+    stems = _figure_stems(jobs)
+    figures = [str(out / FIGURES_DIR / f"{s}.png") if m.get("figures") else None for s in stems]
     results = parallel.map_stacks(
         analyse_stack,
         [
@@ -529,7 +559,7 @@ def run(
         ]
         write_depth_tables(out, profiles, groups)
 
-    drawn = [Path(f[1]) for f in figures if f] + (
+    drawn = [Path(f) for f in figures if f] + (
         _box_figures(
             out,
             primary,
@@ -550,7 +580,7 @@ def run(
     if drawn:  # only a run asked for figures records them, so other records are unchanged
         nested["figures"] = [str(p.relative_to(out)) for p in drawn]
         # figures/<stem>.png per stack: the stack label each stem was made from
-        nested["figure_labels"] = {_figure_stem(g, st): st["label"] for g, st in jobs}
+        nested["figure_labels"] = {s: st["label"] for s, (_, st) in zip(stems, jobs)}
     if flags:  # only a run with such stacks records them
         nested["channel_flags"] = flags
     report.write_run_config(

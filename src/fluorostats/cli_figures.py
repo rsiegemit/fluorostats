@@ -132,21 +132,22 @@ def _colors(given: str | None) -> dict[str, str]:
 def _groups(df: pd.DataFrame, o: dict) -> tuple[pd.DataFrame, list[str], dict]:
     """The rows of the groups drawn, their order (``--order``, else the board's,
     `natural_order.run_order`) and their colours (any ``--colors`` given, else the board's
-    in that order, `colors.board_colors`)."""
+    in that order, `colors.board_colors`, the ``--control`` group in grey)."""
     if not o["metric"]:
         raise click.UsageError("--metric is required: the column(s) to plot")
     group = o["group"]
     _need(df, [group], numeric=o["metric"])
     df = df[df[group].notna()].assign(**{group: lambda d: d[group].astype(str)})
     present = natural_sorted(df[group].unique())  # "Day 2" before "Day 14"
-    order = cli_options.split_items(o["order"]) if o["order"] else run_order(present)
-    unknown = [g for g in order if g not in present]
+    control = o["control"]
+    order = cli_options.split_items(o["order"]) if o["order"] else run_order(present, control)
+    unknown = [g for g in [*order, *([control] if control else [])] if g not in present]
     if unknown:
         raise click.UsageError(
-            f"--order: no group {', '.join(unknown)} in column {group}; "
+            f"--order/--control: no group {', '.join(unknown)} in column {group}; "
             f"its groups: {', '.join(present)}"
         )
-    return df[df[group].isin(order)], order, board_colors(order, None, _colors(o["colors"]))
+    return df[df[group].isin(order)], order, board_colors(order, control, _colors(o["colors"]))
 
 
 def _heatmap(df, o, title, figsize):
@@ -232,8 +233,8 @@ def _strip(df, o, title, figsize):
         )
         ax.set_xlabel(o["xlabel"] or measures.label(o["group"]))
         ax.set_ylabel(_ylabel(o, metric))
-        if title:
-            ax.set_title(title)
+        figure_fit.thousands(ax.yaxis)
+        ax.set_title(title or measures.label(metric))  # titled by the measure, as the board
         fig = figure_of(ax)
         pubfig.tight_layout(fig)
         # names that would run into each other are wrapped or angled; names that fit stay as drawn
@@ -258,8 +259,12 @@ def _box(df, o, title, figsize):
             title=title,
             figsize=figsize,
         )
-        if o["xlabel"]:
-            fig.axes[0].set_xlabel(o["xlabel"])
+        # the group axis takes the group column's name, as the strip's does
+        name = o["xlabel"] or measures.label(o["group"])
+        ax = fig.axes[0]
+        axis = ax.yaxis if len(order) >= figure_fit.ROWS_FROM else ax.xaxis
+        said = axis.get_label_text()  # the words every name started with, if cut off
+        axis.set_label_text(f"{name}: {said}" if said else name)
         out.append((f"box_{report.safe_name(metric)}", fig))
     return out
 
@@ -293,6 +298,7 @@ _GROUPED: dict = {
     "metric": None,
     "order": None,
     "colors": None,
+    "control": None,
     "percent": None,
 }
 _AXES = {"xlabel": None, "ylabel": None}
@@ -394,6 +400,7 @@ def _col(name: str, text: str):
     "Group colours, comma-separated GROUP=#RRGGBB (default: the board's, in order)",
     metavar="GROUP=COLOR",
 )
+@_option("control", "The control group, drawn in grey as on the board", metavar="GROUP")
 @_option(
     "percent",
     "Draw the metric(s) ×100, as percentages (for fractions in 0-1)",
@@ -405,7 +412,7 @@ def _col(name: str, text: str):
     "The bar across each group: its median or its mean",
     type=click.Choice(["median", "mean"]),
 )
-@_option("xlabel", "X-axis title (default: strip, the group column's name; box, none)")
+@_option("xlabel", "Group axis title (default: the group column's name)")
 @_option("ylabel", "Y-axis title (default: the metric's name and unit)")
 @cli_options.where_option("Draw")
 @_col("modality", "the staining modality, one panel row each")

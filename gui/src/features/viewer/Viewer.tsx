@@ -5,7 +5,7 @@ import { useApp } from "@/app/store";
 import { Volume3D } from "@/features/volume3d/Volume3D";
 import { basename } from "@/lib/format";
 import { DepthColumn } from "./DepthColumn";
-import { fittedBox, orthoLayout, sliceLayout } from "./layout";
+import { firstPaneCorner, fittedBox, orthoLayout, sliceLayout } from "./layout";
 import { axisLength, uncalibratedAxes } from "./maths";
 import type { PlanesState } from "./planes";
 import { PointerLine } from "./PointerLine";
@@ -114,7 +114,7 @@ function StackView({ meta }: { meta: StackMeta }) {
           ) : (
             ready && view && <Stage meta={meta} layout={layout} view={view} onView={changeView} onFit={fit} mip={mip} ortho={ortho} space={space} onStatus={setStatus} />
           )}
-          {mode !== "3d" && <StackFoot view={view} pixels={uncalibratedAxes(meta.voxel_size_source).has("x")} loading={status.loading && !status.error} zoom={view && Math.round(view.zoom * layout.panes[0]!.geo.umPerCol * 100)} />}
+          {mode !== "3d" && <StackFoot view={view} pixels={uncalibratedAxes(meta.voxel_size_source).has("x")} loading={status.loading && !status.error} zoom={view && Math.round(view.zoom * layout.panes[0]!.geo.umPerCol * 100)} corner={ortho && view ? firstPaneCorner(layout, view) : null} />}
           {mode !== "3d" && <StackAlert channelCount={meta.shape[0]} stageError={status.error} saveError={saveError} />}
         </div>
         {depth && box && <DepthColumn step={step} height={depthHeight ?? box.height} />}
