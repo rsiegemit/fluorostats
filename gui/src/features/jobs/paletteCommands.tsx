@@ -168,7 +168,7 @@ export const actionCommands = (go: Go, onScreen: string | null = null, here = on
   {
     id: "trend",
     group: "Actions",
-    title: "Trend across conditions…",
+    title: `${TOOLS.trend.name}…`,
     keywords: "trend dose ordered order concentration series time course monotonic spearman jonckheere",
     icon: <TrendingUp {...ICON} />,
     // the latest run's board, its trend set up on the first measure it tested
