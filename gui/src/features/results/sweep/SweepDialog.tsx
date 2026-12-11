@@ -112,7 +112,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
         <div className={s.form}>
           <SettingField params={params} setting={setting} onSetting={choose} />
           {folderWhy && <p className={s.note}>Other folders are not offered: {folderWhy}.</p>}
-          {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} invalid={!!parsed.error && text.trim() !== ""} />}
+          {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} error={text.trim() !== "" ? parsed.error : null} />}
           {kind === "choice" && param && <Picks legend="Choices" options={(param.choices ?? []).filter((c) => c !== current)} name={(c) => choiceName(param, c)} ticked={ticked} onTicked={setTicked} />}
           {kind === "folder" && <FolderValues siblings={siblings} ticked={ticked} onTicked={setTicked} />}
           <p className={s.note} aria-live="polite">
@@ -145,12 +145,14 @@ function SettingField({ params, setting, onSetting }: { params: Param[]; setting
   );
 }
 
-function NumberValues({ text, onText, current, invalid }: { text: string; onText: (t: string) => void; current: number | null; invalid: boolean }) {
+/** The values typed; while they cannot run, why is the field's description as well as its hint, so a screen reader ties it to the field. */
+function NumberValues({ text, onText, current, error }: { text: string; onText: (t: string) => void; current: number | null; error: string | null }) {
   const id = useId();
   const example = current !== null ? `e.g. ${valueText(current * 0.8)}, ${valueText(current)}, ${valueText(current * 1.3)}` : "e.g. 1, 2, 3";
+  const hint = "Numbers separated by commas or spaces.";
   return (
-    <Field label="Values" htmlFor={id} help="Numbers separated by commas or spaces.">
-      <TextInput id={id} value={text} onChange={onText} placeholder={example} aria-invalid={invalid} />
+    <Field label="Values" htmlFor={id} help={error ? `${error} ${hint}` : hint}>
+      <TextInput id={id} value={text} onChange={onText} placeholder={example} aria-invalid={!!error} />
     </Field>
   );
 }
