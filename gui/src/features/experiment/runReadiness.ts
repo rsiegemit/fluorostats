@@ -3,6 +3,7 @@ import { seriesVar } from "@/lib/color";
 import { basename, listed } from "@/lib/format";
 import { pyG } from "@/lib/windows";
 import { isManifestKind, usesExtras } from "./manifest";
+import { draftColors } from "./draftColors";
 import { type Counts, countDraft, type Draft } from "./model";
 import type { MappedProblem } from "./problems";
 import { unusable } from "./unreadable";
@@ -109,9 +110,10 @@ function warningOf({ analysis, firstStack, firstPlanes }: RunState): string | nu
 
 /** What to fix before running: each problem, with its condition, then a failed check. */
 function checklistOf({ mapped, draft, validation }: RunState): ChecklistItem[] {
+  const hex = draftColors(draft);
   const problems = mapped.map((p, i) => {
     const c = draft.conditions.find((x) => x.id === p.conditionId);
-    return { key: `${i}-${p.text}`, text: p.text, condition: c ? { id: c.id, name: c.name, color: seriesVar(c.color) } : undefined };
+    return { key: `${i}-${p.text}`, text: p.text, condition: c ? { id: c.id, name: c.name, color: hex.get(c.id) || seriesVar(c.color) } : undefined };
   });
   return validation.state === "error" ? [...problems, { key: "error", text: validation.message }] : problems;
 }
