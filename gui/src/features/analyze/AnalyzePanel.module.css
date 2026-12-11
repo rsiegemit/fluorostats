@@ -37,15 +37,14 @@
 .titleTip {
   min-width: 0;
 }
+/* the analysis's whole name, onto a second line when the inspector is narrow, never cut ("Dye penetration with de…") */
 .title {
   margin: 0;
-  overflow: hidden;
   color: var(--ink);
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
   line-height: var(--leading-lg);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 /* clipped to the word: WebKit sizes the select inside to its longest option whatever its width */
 .change {

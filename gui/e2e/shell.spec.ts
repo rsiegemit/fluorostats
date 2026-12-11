@@ -133,7 +133,7 @@ test.describe("shell", () => {
   });
 
   test('"?" and the top bar\'s button open the keyboard shortcuts; Escape closes them', async ({ page }) => {
-    const sheet = page.getByRole("dialog", { name: "Keyboard" });
+    const sheet = page.getByRole("dialog", { name: "Keyboard Shortcuts" });
     await page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" }).click();
     await expect(sheet).toBeVisible();
     await expect(sheet.getByText("Find a stack or command")).toBeVisible();

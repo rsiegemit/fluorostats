@@ -24,6 +24,16 @@ export function useShortcutsKey(open: () => void) {
   }, [open]);
 }
 
+/** Keys as one comparable text, "?" and Shift with "/" being the same keys. */
+const keysOf = (keys: readonly string[]) => keys.join("+").replace("Shift+/", "?");
+
+/** The keys the sheet's own groups already list: a menu command with the same keys (Settings, Help) is not listed twice. */
+const LISTED = new Set(
+  SHORTCUT_GROUPS.flatMap((g) => g.items.map((id): Shortcut => SHORTCUTS[id]))
+    .flatMap((sc) => [sc.keys, ...(sc.menu ? [sc.menu] : [])])
+    .map(keysOf),
+);
+
 /** One shortcut: what it does, then its keys (and the other key that does the same). */
 function Row({ shortcut }: { shortcut: Shortcut }) {
   return (
@@ -75,7 +85,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
     </span>
   );
   return (
-    <Dialog title="Keyboard" onClose={onClose} wide="three" scrollLabel="Shortcuts" footer={footer}>
+    <Dialog title="Keyboard Shortcuts" onClose={onClose} wide="three" scrollLabel="Shortcuts" footer={footer}>
       <div className={s.groups}>
         {SHORTCUT_GROUPS.map((g, i) => (
           <section key={g.title} aria-labelledby={`keys-group-${i}`}>
@@ -96,7 +106,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
               Menu bar
             </h3>
             <ul className={s.list}>
-              {menuShortcuts(host.platform === "mac").map((m) => (
+              {menuShortcuts(host.platform === "mac").filter((m) => !LISTED.has(keysOf(m.keys))).map((m) => (
                 <Row key={m.label} shortcut={m} />
               ))}
             </ul>

@@ -23,7 +23,7 @@ test.describe("axe", () => {
     await expect(page.getByRole("complementary", { name: "Inspector" }).getByText("Up to date", { exact: true })).toBeVisible({ timeout: 30_000 });
     expect(await violations(page)).toEqual([]);
     await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-    await expect(page.getByRole("dialog", { name: "Keyboard" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toBeVisible();
     expect(await violations(page)).toEqual([]);
   });
 
@@ -69,9 +69,9 @@ test.describe("the keyboard", () => {
     const help = page.getByRole("button", { name: "Keyboard shortcuts" });
     await help.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Keyboard" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "Keyboard" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toHaveCount(0);
     await expect(help).toBeFocused();
   });
 
@@ -136,7 +136,7 @@ test.describe("the keyboard", () => {
     await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
 
     await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-    await page.getByRole("dialog", { name: "Keyboard" }).getByRole("switch", { name: "Single-key shortcuts" }).click();
+    await page.getByRole("dialog", { name: "Keyboard Shortcuts" }).getByRole("switch", { name: "Single-key shortcuts" }).click();
     await page.keyboard.press("Escape");
     await image(page).press("q");
     await expect(mode.getByRole("radio", { name: "Side views" })).toHaveAttribute("aria-checked", "true");
@@ -355,7 +355,7 @@ for (const [zoom, viewport, phoneWide] of [
       await expect(page).toHaveURL(/\/experiment$/);
       await menuButton.click();
       await menu.getByRole("menuitem", { name: /^Keyboard shortcuts/ }).click();
-      await expect(page.getByRole("dialog", { name: "Keyboard" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(menuButton).toBeFocused();
       await menuButton.click();
