@@ -146,6 +146,27 @@ def test_names_that_cannot_be_told_apart_become_numbered_keys():
     assert key == f"1 = {names[0]}; 2 = {names[1]}"
 
 
+@pytest.mark.parametrize("top", [1.2e6, 3.4e7, -2.5e9])
+@pytest.mark.parametrize("which", ["x", "y"])
+def test_values_past_a_million_draw_no_multiplier_over_the_axis(top, which):
+    # r10 HIGH: "1e6" over the title while the ticks read 1,200,000 made the figure 10⁶ too large
+    from fluorostats.figure_fit import thousands
+
+    fig, ax = plt.subplots()
+    ax.plot([0, top], [0, top])
+    axis = ax.xaxis if which == "x" else ax.yaxis
+    thousands(axis)
+    fig.canvas.draw()
+    labels = [
+        t.get_text() for t in (ax.get_xticklabels() if which == "x" else ax.get_yticklabels())
+    ]
+    assert axis.get_offset_text().get_text() == ""
+    assert axis.get_major_formatter().get_offset() == ""
+    assert any(len(t.replace("−", "").replace(",", "")) >= 7 for t in labels), labels
+    assert all("e" not in t for t in labels)
+    plt.close(fig)
+
+
 def test_large_values_take_thousands_separators():
     from fluorostats.figure_fit import thousands
 
