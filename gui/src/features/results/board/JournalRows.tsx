@@ -16,7 +16,7 @@ import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, ellipsis } from "./labelLayout";
 import { DOT_R } from "./meanLabels";
-import { samplesText, valueText, valueWithUnit } from "./words";
+import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
 import type { DotOptions } from "./JournalDots";
 import s from "./JournalDots.module.css";
 
@@ -130,7 +130,7 @@ export function JournalRows(props: Props) {
   const w = props.width ?? chartWidth(measured, MIN_WIDTH.journal);
   const L = rowsLayout(props, w);
   const all = groups.flatMap((g) => g.points);
-  if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
+  if (all.length === 0) return <p className={s.none}>{NO_SAMPLE_VALUE}</p>;
   const x = valueScale(groups, metric.format, L.plot.left, L.plot.right);
   const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
   const starts = groups.map((_, i) => groups.slice(0, i).reduce((a, g) => a + g.points.length, 0));

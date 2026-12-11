@@ -79,7 +79,7 @@ export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
   tool: isAnalysisId(run.config?.tool) ? run.config.tool : null,
 });
 
-/** A stack file as its folder and name: "/d/ALMA 1.5%/dextran 2_2.oib" → "ALMA 1.5%/dextran 2_2". */
+/** A stack file as its folder and name: "/d/Sample B/stack 2_2.oib" → "Sample B/stack 2_2". */
 const shortStack = (path: string) =>
   path
     .split(/[\\/]/)

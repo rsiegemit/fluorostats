@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { SIGNIFICANT, above, deltaText, isClear, qText, runTest, capitalFirst, said, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, deltaText, isClear, qText, runTest, capitalFirst, said, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -127,7 +127,7 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
   const tests = shortTests(fullTests);
   const order = ranked(groups);
   const censored = censoredSentence(metric, groups);
-  if (order.length === 0) return ["No sample has a value for this measure.", censored].filter(Boolean).join(" ");
+  if (order.length === 0) return [NO_SAMPLE_VALUE, censored].filter(Boolean).join(" ");
   const top = order[0]!;
   const v = (g: StripGroup) => valueText(g.mean, metric);
   if (order.length === 1) {
@@ -180,7 +180,7 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   const censored = censoredGroups(groups);
   const at = (g: StripGroup) => `${said(g.name)} (${valueText(g.mean, metric)})`;
   const beyond = censored.length ? `${SEP}${beyondText(metric, censored)}` : "";
-  if (order.length === 0) return censored.length ? capitalFirst(beyondText(metric, censored)) : "No sample has a value for this measure.";
+  if (order.length === 0) return censored.length ? capitalFirst(beyondText(metric, censored)) : NO_SAMPLE_VALUE;
   if (order.length === 1) return censored.length ? `Measurable only in ${at(order[0]!)}${beyond}` : findingSentence(metric, fullGroups, fullTests);
   const [top, bottom] = [order[0]!, order[order.length - 1]!];
   if (valueText(top.mean, metric) === valueText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);

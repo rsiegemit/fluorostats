@@ -1,4 +1,5 @@
 import { setPixelUnits } from "@/lib/metrics";
+import { PLACEHOLDER } from "./chartMargins";
 import { measuredInPixels } from "@/lib/dataNotes";
 import clsx from "clsx";
 import { useEffect, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
@@ -122,8 +123,8 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
 function Loading() {
   return (
     <div className={s.loading}>
-      <Skeleton height={34} width={320} />
-      <Skeleton height={220} />
+      <Skeleton height={PLACEHOLDER.runTitle.h} width={PLACEHOLDER.runTitle.w} />
+      <Skeleton height={PLACEHOLDER.run} />
     </div>
   );
 }

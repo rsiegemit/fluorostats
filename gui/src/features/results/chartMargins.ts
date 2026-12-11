@@ -36,6 +36,9 @@ export const LEGEND = { swatchX: 10, r: 4, textX: 20 } as const;
 /** A key's drawn swatch (px): a short line, a line with a mark on it, a mark in its box, a dot's box. */
 export const SWATCH = { line: { w: 22, h: 10 }, markedLine: { w: 26, h: 12 }, mark: { w: 16, h: 14 }, box: 14, dot: 12 } as const;
 
+/** A loading placeholder's size (px), about the chart or view it stands in for, so the page does not jump when it arrives. */
+export const PLACEHOLDER = { objects: 200, profiles: 300, means: 160, runTitle: { h: 34, w: 320 }, run: 220 } as const;
+
 /** The narrowest each chart is drawn (px): narrower, its labels collide. */
 export const MIN_WIDTH = { chart: 320, dots: 300, plan: 280, journal: 260, strip: 240 } as const;
 
