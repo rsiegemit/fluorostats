@@ -85,8 +85,9 @@ is not a manifest value and stays relative to the working directory.
 A stack that cannot be read or analysed (a damaged file, a profile with no
 signal at its surface) is skipped, not the run: the others are analysed and
 written as usual, ``failures.csv`` (``file``, ``condition``, ``stack``,
-``error``) names each skipped stack and why, and the run then ends with an error
-naming them (exit status 1, as quant3d's). A run where every stack fails, or
+``error``) names each skipped stack and why, as ``run_config.json`` does under
+``failures`` (its ``files_read`` lists every file read, these too), and the run then
+ends with an error naming them (exit status 1, as quant3d's). A run where every stack fails, or
 where none does, is unchanged: the first error, or no ``failures.csv``.
 """
 
@@ -417,6 +418,8 @@ def run(
         "channel_names": rows[0]["result"]["channel_names"] if rows else [],
         "blank_shorter_than_stacks": depth_blanks.short_blanks(rows),
         "blank_size_differs": depth_blanks.size_differs(rows),
+        # the stacks it could not measure (failures.csv): read, never among the results
+        **({"failures": failures} if failures else {}),
     }
     params = {"manifest": Path(manifest_path), "workers": n_workers}
     report.write_run_config(out_dir, params, nested, tool="depth")
