@@ -94,7 +94,7 @@ function StatsSummary({ run }: { run: Run }) {
   const outputs = useCommandCatalog().data?.find((c) => c.id === "stats")?.outputs ?? [];
   const sections = statsSections(outputs, run.files);
   const trendMeans = outputs.filter((o) => o.analysis === "trend")[1];
-  const conditions = useSourceConditions(run.config);
+  const conditions = useSourceConditions(run.config, run.path);
   if (sections.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
   return (
     <div className={st.page}>

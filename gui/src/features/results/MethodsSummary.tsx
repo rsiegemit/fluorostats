@@ -163,7 +163,7 @@ export function AgreementSummary({ run }: { run: Run }) {
   const points = pointsName ? fileNamed(run.files, pointsName) : null;
   const ranking = rankingName ? fileNamed(run.files, rankingName) : null;
   const ratio = ratioName ? fileNamed(run.files, ratioName) : null;
-  const conditions = useSourceConditions(run.config);
+  const conditions = useSourceConditions(run.config, run.path);
   if (!summary) return <EmptyState title="No agreement table here">This run wrote no agreement table.</EmptyState>;
   return (
     <div className={st.page}>
