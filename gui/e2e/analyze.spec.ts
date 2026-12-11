@@ -125,9 +125,18 @@ test("every setting of every analysis shows its whole label in a 1280 px window,
     await picker.selectOption(id);
     const more = panel.getByRole("button", { name: /more settings?,/ });
     if (await more.count()) await more.click();
-    // no label of a row or a slider is cut: a long one wraps under itself
+    // no label of a row or a slider is cut: a long one wraps under itself, inside its box
+    // (an inline label has no scroll box of its own in Firefox: its text must lie inside its parent's)
     const cut = await panel.evaluate((root) =>
-      Array.from(root.querySelectorAll("label, legend")).filter((el) => (el as HTMLElement).offsetParent && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)).map((el) => el.textContent),
+      Array.from(root.querySelectorAll("label, legend"))
+        .filter((el) => {
+          if (!(el as HTMLElement).offsetParent) return false;
+          const own = getComputedStyle(el).display !== "inline" && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+          const r = el.getBoundingClientRect();
+          const box = el.parentElement!.getBoundingClientRect();
+          return own || r.right > box.right + 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1;
+        })
+        .map((el) => el.textContent),
     );
     expect(cut, id).toEqual([]);
   }
