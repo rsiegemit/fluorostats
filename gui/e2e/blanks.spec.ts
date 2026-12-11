@@ -52,7 +52,7 @@ test.describe("a folder run whose files look like blanks", () => {
     await expect(side(page).getByRole("list", { name: "Samples per condition" }).getByRole("listitem")).toHaveText([
       "Treated: 3 samples if kept, 2 samples if used as blanks",
     ]);
-    const keep = side(page).getByRole("button", { name: /^Keep (it|them) as (a )?samples?$/ });
+    const keep = side(page).getByRole("button", { name: /^Keep as (a )?samples?$/ });
     await expect(keep).toBeFocused();
     await page.keyboard.press("Enter");
 
@@ -68,7 +68,7 @@ test.describe("a folder run whose files look like blanks", () => {
 
   test("used as blanks, the run leaves them out of the samples and says so, above every view and in Methods", async ({ page }) => {
     await pressRun(page, `E2E left out ${Date.now()}`);
-    await side(page).getByRole("button", { name: /^Use (it|them) as (a )?blanks? \(left out of the samples\)$/ }).click();
+    await side(page).getByRole("button", { name: /^Use as (a )?blanks?$/ }).click();
 
     const run = await finishOnRecord(page);
     const notice = run.getByRole("note").filter({ hasText: "left out as a blank" });
