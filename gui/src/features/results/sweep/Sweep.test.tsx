@@ -77,6 +77,13 @@ describe("Repeat at other values", () => {
     expect(screen.queryByRole("option", { name: /^Folder/ })).toBeNull();
   });
 
+  it("says why a run opened from its record cannot be repeated, and starts nothing", () => {
+    wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} refused="what it read cannot be read now: a1.tif does not exist" truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
+    expect(screen.getByText("What it read cannot be read now: a1.tif does not exist.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Setting" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
+  });
+
   it("says when an analysis has nothing to vary", () => {
     wrap(<SweepDialog analysis={undefined} resolved={null} of="this run" runName="Gels" folder={null} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
     expect(screen.getByText("This analysis has no setting to repeat it at.")).toBeInTheDocument();

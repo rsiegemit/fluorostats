@@ -264,7 +264,7 @@ describe("RunPanel: files that look like blanks", () => {
     render(<RunPanel ex={ex(false)} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "Use it as a blank (left out of the run)" }));
-    expect(dispatch).toHaveBeenLastCalledWith({ type: "removeStacks", stackIds: ["Control 1"] });
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "removeStacks", stackIds: ["Control 1"], why: { "Control 1": "named like a blank (no-dye) stack, and this analysis takes no blank" } });
     expect(run).toHaveBeenCalledTimes(2);
   });
 
@@ -322,7 +322,7 @@ describe("RunPanel: files that look like blanks", () => {
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Keep in Gel A" })).not.toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Use them as blanks (left out of the run)" }));
-    expect(dispatch).toHaveBeenCalledWith({ type: "removeStacks", stackIds: ["A/blank", "B/blank"] });
+    expect(dispatch).toHaveBeenCalledWith({ type: "removeStacks", stackIds: ["A/blank", "B/blank"], why: { "A/blank": "named like a blank (no-dye) stack, and this analysis takes no blank", "B/blank": "named like a blank (no-dye) stack, and this analysis takes no blank" } });
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -348,7 +348,7 @@ describe("RunPanel: files named like label images or masks", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(screen.getByText(/X 1 mask.tif looks like a label image or mask/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Leave it out" }));
-    expect(dispatch).toHaveBeenCalledWith({ type: "removeStacks", stackIds: ["X 1 mask"] });
+    expect(dispatch).toHaveBeenCalledWith({ type: "removeStacks", stackIds: ["X 1 mask"], why: { "X 1 mask": "a label image or mask, not an image to measure" } });
     // the stacks out, the run goes on
     expect(run).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole("button", { name: "Run" }));

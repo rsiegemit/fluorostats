@@ -384,6 +384,20 @@ def record_windows_fitted(output_dir: Path, depth_um: float | None) -> bool:
     return True
 
 
+def record_left_out_why(output_dir: Path, why: dict[str, str]) -> bool:
+    """Say in the finished run's record in ``output_dir`` why each stack the user's
+    experiment left out was left out (``{path: reason}``, e.g. "left out by you"), under
+    ``left_out_why``; whether a record was there to change. A choice leaves the run
+    complete: `record_skipped` says when it is not."""
+    path = Path(output_dir) / RUN_RECORD
+    record = _read_record(path) if path.is_file() else None
+    if record is None or not why:
+        return False
+    record = {**record, "left_out_why": dict(why)}
+    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return True
+
+
 def write_run_config(
     output_dir: Path, params: dict, nested: dict | None = None, tool: str | None = None
 ) -> Path:

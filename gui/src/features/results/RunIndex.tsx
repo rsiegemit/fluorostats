@@ -27,7 +27,7 @@ import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import { land } from "@/lib/focusRescue";
-import { blankWarnings, channelFlagWarnings, conditionOrder, filesReadOf, stackPaths, stackWarnings } from "./board/runFacts";
+import { blankWarnings, channelFlagWarnings, conditionOrder, filesReadOf, leftOutOfRecord, stackPaths, stackWarnings } from "./board/runFacts";
 import { dataNoteWarnings } from "@/lib/dataNotes";
 import { fileLabel } from "./columnNames";
 import { useFileLabels } from "./hooks";
@@ -143,7 +143,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // a depth run from the first slice of stacks that seem to start above the sample: said with its results, not only before the run
   const profiles = useStackProfiles(run, tool);
   const resolved = run?.config?.resolved as { surface?: unknown } | undefined;
-  const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
+  const notes = [...stackWarnings(job ?? leftOutOfRecord(run?.config ?? null)), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
