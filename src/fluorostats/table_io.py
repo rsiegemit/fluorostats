@@ -20,11 +20,21 @@ from typing import Any
 
 import pandas as pd
 
+from . import notes
+
 # Between values, in the order a tie is settled: a CSV's comma first.
 SEPARATORS = (",", ";", "\t", "|")
-_COMMA_DECIMAL = re.compile(r"^\s*[+-]?\d+,\d+\s*$")
-_POINT_DECIMAL = re.compile(r"^\s*[+-]?\d*\.\d+\s*$")
-_SAMPLE_LINES = 50
+_EXPONENT = r"(?:[eE][+-]?\d+)?"
+# A number written with a decimal comma, its thousands perhaps grouped by points ("1.234,5",
+# "1,5E-3"); one with a decimal point, its thousands perhaps grouped by commas ("1,234.5").
+_COMMA_DECIMAL = re.compile(r"[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+),\d+" + _EXPONENT)
+_POINT_DECIMAL = re.compile(r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d*)\.\d+" + _EXPONENT)
+# Thousands grouped without decimals: "1.234.567" (decimal comma), "1,234,567" (point).
+_POINT_THOUSANDS = re.compile(r"[+-]?\d{1,3}(?:\.\d{3})+" + _EXPONENT)
+_COMMA_THOUSANDS = re.compile(r"[+-]?\d{1,3}(?:,\d{3})+" + _EXPONENT)
+_SAMPLE_LINES = 50  # the lines the separator is found from; decimals are found from every line
+# A column read as text in which at least this share of the cells are numbers: said, not dropped.
+MOSTLY_NUMBERS = 0.5
 
 
 @dataclass(frozen=True)
@@ -70,20 +80,36 @@ def _separator(lines: list[str]) -> str:
 
 
 def _decimal(rows: list[list[str]]) -> str:
-    """A comma when the table's numbers use decimal commas and none a decimal point."""
-    cells = [c for r in rows[1:] for c in r]
-    comma = any(_COMMA_DECIMAL.match(c) for c in cells)
-    point = any(_POINT_DECIMAL.match(c) for c in cells)
-    return "," if comma and not point else "."
+    """A comma when more of the table's numbers, over every row, are written with a
+    decimal comma than with a decimal point (a stray "3.5" among "1,5" decides nothing)."""
+    cells = [c.strip() for r in rows[1:] for c in r]
+    comma = sum(1 for c in cells if _COMMA_DECIMAL.fullmatch(c))
+    point = sum(1 for c in cells if _POINT_DECIMAL.fullmatch(c))
+    return "," if comma > point else "."
+
+
+def number(cell: str, decimal: str = ".") -> float | None:
+    """The number a cell holds as people write one, None if it holds none: a decimal
+    comma or point (``decimal``, the table's; a stray other one is still read), thousands
+    grouped by the other mark, an exponent, a minus sign written U+2212."""
+    s = cell.strip().replace("−", "-")
+    if decimal == "," and (_COMMA_DECIMAL.fullmatch(s) or _POINT_THOUSANDS.fullmatch(s)):
+        s = s.replace(".", "").replace(",", ".")
+    elif _COMMA_THOUSANDS.fullmatch(s) or (decimal == "." and _POINT_DECIMAL.fullmatch(s)):
+        s = s.replace(",", "")
+    try:
+        return float(s)
+    except ValueError:
+        return None
 
 
 def table_format(path: Path) -> TableFormat:
     """How the table at ``path`` is written (module docstring)."""
     text, encoding = _text(path)
-    lines = text.splitlines()[:_SAMPLE_LINES] or [""]
-    sep = _separator(lines)
-    rows = list(csv.reader(lines, delimiter=sep))
-    decimal = _decimal(rows) if sep != "," else "."
+    lines = text.splitlines() or [""]
+    sep = _separator(lines[:_SAMPLE_LINES])
+    # every line: a table's first decimals may come late; quoted "1,5" in a comma table too
+    decimal = _decimal(list(csv.reader(lines, delimiter=sep)))
     return TableFormat("utf-8" if encoding == "utf-8-sig" else encoding, sep, decimal)
 
 
@@ -118,16 +144,42 @@ def read_table(path: Path, **kwargs: Any) -> pd.DataFrame:
     raw = _header(path, fmt)
     names = clean_header(raw)
     if fmt.plain and names == raw:
-        return pd.read_csv(path, **kwargs)
-    return pd.read_csv(
+        return _numbers(pd.read_csv(path, **kwargs), fmt.decimal, path)
+    # a comma table's quoted decimal commas cannot be pandas' decimal: they are read below
+    decimal = {} if fmt.sep == fmt.decimal else {"decimal": fmt.decimal}
+    df = pd.read_csv(
         path,
         sep=fmt.sep,
-        decimal=fmt.decimal,
         encoding=_open_encoding(path, fmt),
         names=names,
         header=0,
+        **decimal,
         **kwargs,
     )
+    return _numbers(df, fmt.decimal, path)
+
+
+def _numbers(df: pd.DataFrame, decimal: str, path: Path) -> pd.DataFrame:
+    """``df`` with each text column whose every cell is a number as people write one
+    (`number`) read as numbers; a text column most of whose cells are numbers is said
+    (`notes.warn`, with a cell that is not), so no measure drops out unsaid."""
+    out = df
+    for col in df.select_dtypes(include=["object", "string"]).columns:
+        cells = df[col].dropna().astype(str)
+        values = cells.map(lambda c: number(c, decimal))
+        bad = cells[values.isna()]
+        if cells.empty:
+            continue
+        if bad.empty:
+            out = out.assign(**{col: pd.to_numeric(values).reindex(df.index)})
+        elif len(bad) <= (1 - MOSTLY_NUMBERS) * len(cells):
+            notes.warn(
+                f"{Path(path).name}: column {col!r} is read as text: {len(bad)} of its "
+                f"{len(cells)} cells are not numbers (e.g. {bad.iloc[0]!r}).",
+                RuntimeWarning,
+                stacklevel=3,
+            )
+    return out
 
 
 def read_rows(path: Path) -> tuple[list[str], list[list[str]], TableFormat]:

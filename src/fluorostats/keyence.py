@@ -23,12 +23,13 @@ from __future__ import annotations
 import glob
 import re
 import struct
-import warnings
 import zipfile
 from pathlib import Path
 
 import numpy as np
 import tifffile
+
+from . import notes
 
 __all__ = ["parse_gci", "load_keyence_stack", "is_keyence_folder"]
 
@@ -80,7 +81,7 @@ def parse_gci(gci_path: str | Path) -> dict:
             if handler is not None:
                 meta = handler(name, z.read(name).decode("utf-8", "ignore"), meta)
     if meta["z_step_um"] is not None:
-        warnings.warn(
+        notes.warn(
             f"{gci_path.name}: Stack/Pitch read as 0.1-µm units (z step "
             f"{meta['z_step_um']} µm); confirm against the acquisition GUI.",
             RuntimeWarning,
@@ -169,7 +170,7 @@ def _warn_z_gaps(indices: list[int], folder: Path) -> None:
         if found
     ]
     if problems:
-        warnings.warn(
+        notes.warn(
             f"{folder.name}: {'; '.join(problems)}. The stack is built from the files "
             "present in z-index order, so z positions after this are shifted.",
             RuntimeWarning,
@@ -182,7 +183,7 @@ def _warn_slice_count(n_listed: int | None, n_found: int, folder: Path) -> None:
     catches missing slices at either end of the stack (`_warn_z_gaps` sees only
     gaps inside it)."""
     if n_listed is not None and n_listed != n_found:
-        warnings.warn(
+        notes.warn(
             f"{folder.name}: the .gci lists {n_listed} z slices but {n_found} were found; "
             "the stack is built from the files present, so check for missing slices.",
             RuntimeWarning,

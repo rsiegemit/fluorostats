@@ -336,6 +336,20 @@ export interface SweepRun {
   parent: boolean;
 }
 
+/** One measure's Kruskal–Wallis test across its conditions (`gui/omnibus.py`); `q` corrected across the measures sent. */
+export interface Omnibus {
+  measure: string;
+  h: number | null;
+  df: number;
+  p: number | null;
+  q: number | null;
+  /** "exact", "permutation" (seeded), "chi-squared approximation"; "" when not tested. */
+  p_method: string;
+  n: number;
+  n_groups: number;
+  reason: string;
+}
+
 /** A sweep read back from its runs' own tables (`gui/sweeps.py`). */
 export interface Sweep {
   tool: string;

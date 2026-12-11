@@ -1,0 +1,13 @@
+{
+  "_about": "Series of condition names in the order both the command line (natural_order.natural_sorted) and the interface (commandModel.trendOrder) must give them, from any starting order: the cross-language check of units.json (tests/test_natural_order.py, gui/src/features/commands/units.test.ts).",
+  "series": [
+    ["30 seconds", "2 min", "90 mins", "2 h", "1 day", "2 weeks"],
+    ["500 ms", "2 s", "1 minute", "3 hours"],
+    ["4 h", "12 h", "1 day", "3 days"],
+    ["10 nM", "1 µM", "50 uM", "1 mM", "1 M"],
+    ["1 pM", "100 pM", "1 nM"],
+    ["2%", "5%", "10%"],
+    ["-20 °C", "4 °C", "37 °C"],
+    ["15 MIN", "1 Hr", "2 HOURS"]
+  ]
+}

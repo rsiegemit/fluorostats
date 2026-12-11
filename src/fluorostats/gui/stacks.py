@@ -30,6 +30,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from .. import io as fio
+from ..notes import collecting
 from ..io_canonical import time_points as time_points_read
 from ..io_vendors import MissingReader
 from ..viability import channel_note
@@ -111,8 +112,7 @@ def user_notes(caught: Iterable[warnings.WarningMessage]) -> list[str]:
 def load_stack(path: Path, time_points: str = "first") -> Stack:
     """A volume (or a 2D image, as one z-slice) with its display ranges and the
     reader's warnings; a time-lapse read by ``time_points`` (`io_canonical.time_points`)."""
-    with warnings.catch_warnings(record=True) as caught, time_points_read(time_points):
-        warnings.simplefilter("always")
+    with collecting() as caught, time_points_read(time_points):
         if path.is_dir() or path.suffix.lower() in fio.VOLUME_SUFFIXES:
             data, meta = fio.load_volume(path)
         else:
