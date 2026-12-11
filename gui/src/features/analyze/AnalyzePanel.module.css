@@ -148,6 +148,15 @@
   font-size: var(--text-md);
   font-weight: var(--weight-regular);
 }
+/* why a value is not measured, under "Not measured", in the small type the units take */
+.liveReason {
+  display: block;
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-sm);
+}
 .liveUnit {
   color: var(--ink-2);
   font-family: var(--font);

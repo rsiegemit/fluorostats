@@ -15,6 +15,8 @@ export interface StatRow {
   value: string;
   unit?: string;
   hint?: string;
+  /** Why a value is not measured, said under it (a preview's λ fit that was not accepted). */
+  reason?: string;
 }
 
 /** A value and its unit as a row or tile shows them: a fold's "×" set as a unit, like "%" and "µm". */
@@ -294,7 +296,10 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
       return { key: column, label: info.label, value: bound != null ? `> ${fmtNumber(bound)}` : "> stack depth", ...(bound != null && info.unit ? { unit: info.unit } : {}), hint: info.help };
     }
     if (!info.perWindow) {
-      return statRow(column, values[column], kind);
+      const row = statRow(column, values[column], kind);
+      // λ not measured says why (huvec U2: a cell stack, a flat profile), from the server's words
+      const reason = column === "lambda_um" && depth && !depth.fit.fit_ok ? depth.fit.reason : undefined;
+      return reason ? { ...row, reason: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.` } : row;
     }
     const value = first ? values[`${column}_${first.label}`] : null;
     return { key: column, label: first ? `${info.label}, ${first.title}` : info.label, ...rowValue(info, value), hint: info.help };
