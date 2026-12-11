@@ -12,11 +12,14 @@ import { basename, dirname, fileStem } from "@/lib/format";
 import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbPending, useThumbs } from "@/lib/thumbs";
 import { looksLikeBlank, rootOf } from "./libraryModel";
 import { folderStacks, shortNames, siblingFolders, stepStack } from "./stackModel";
-import { ellipsis } from "@/features/results/board/labelLayout";
+import { distinctNames } from "@/lib/distinctNames";
 import s from "./StackRail.module.css";
 
-/** The characters a tile's name shows in the rail's width (its small text): a longer one is cut in its middle. */
-const RAIL_LABEL_CHARS = 10;
+/** The characters a tile's name shows on its two lines in the rail's width (small text): a longer one is cut in its middle. */
+const RAIL_LABEL_CHARS = 20;
+
+/** Stack names as the rail shows them: without the start they all share when that leaves words, then each within the tile's two lines and apart from the others. */
+const railNames = (list: readonly Entry[]) => distinctNames(shortNames(list.map((e) => fileStem(e.name))), RAIL_LABEL_CHARS);
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest("input, textarea, select, [contenteditable='true']");
 
@@ -70,6 +73,8 @@ function useThumbWhenSeen(entry: Entry, has: boolean) {
 interface TileProps {
   entry: Entry;
   label: string;
+  /** The name as the tile shows it: cut to the rail's two lines, apart from its neighbours'. */
+  shown: string;
   current: boolean;
   /** Shown side by side with the open stack. */
   compared: boolean;
@@ -77,7 +82,7 @@ interface TileProps {
   onOpen: (ev: MouseEvent) => void;
 }
 
-function StackTile({ entry, label, current, compared, thumb, onOpen }: TileProps) {
+function StackTile({ entry, label, shown, current, compared, thumb, onOpen }: TileProps) {
   const tile = useThumbWhenSeen(entry, !!thumb);
   const loading = useThumbPending(entry.path);
   // a stack the server could not read: marked as Experiment marks it, never an empty square
@@ -103,8 +108,8 @@ function StackTile({ entry, label, current, compared, thumb, onOpen }: TileProps
             </>
           )}
         </span>
-        {/* cut in its middle, so stacks named alike to their ends still read apart; the button says it whole */}
-        <span className={s.label}>{ellipsis(label, RAIL_LABEL_CHARS)}</span>
+        {/* on two lines, cut in its middle when longer, so stacks named alike to their ends still read apart; the button says it whole */}
+        <span className={s.label}>{shown}</span>
       </button>
     </li>
   );
@@ -120,12 +125,16 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
   const open = (path: string) => (ev: MouseEvent) => (ev.metaKey || ev.ctrlKey ? setCompare(toggleCompared(compare, stackPath, path)) : openStack(path));
   const { folder, stacks, siblings, choose } = useRailFolder(stackPath);
   const thumbs = useThumbs();
-  const paths = useMemo(() => stacks.map((e) => e.path), [stacks]);
+  // the samples, then the blanks under their own heading: J and K step in that order too
+  const samples = useMemo(() => stacks.filter((e) => !looksLikeBlank(e.path)), [stacks]);
+  const blanks = useMemo(() => stacks.filter((e) => looksLikeBlank(e.path)), [stacks]);
+  const paths = useMemo(() => [...samples, ...blanks].map((e) => e.path), [samples, blanks]);
   useStepKeys(paths, stackPath, openStack);
 
-  const samples = stacks.filter((e) => !looksLikeBlank(e.path));
-  const short = shortNames(samples.map((e) => fileStem(e.name)));
-  const labelOf = (e: Entry) => (looksLikeBlank(e.path) ? fileStem(e.name) : (short[samples.indexOf(e)] ?? e.name));
+  const tiles = (list: Entry[], short: string[]) =>
+    list.map((e, i) => (
+      <StackTile key={e.path} entry={e} label={fileStem(e.name)} shown={short[i] ?? e.name} current={e.path === stackPath} compared={compare.length > 1 && compare.includes(e.path)} thumb={thumbs[e.path]} onOpen={open(e.path)} />
+    ));
 
   return (
     <nav className={s.rail} aria-label="Stacks">
@@ -140,10 +149,18 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
           {basename(folder)}
         </p>
         <ul className={s.stacks} aria-label={`Stacks in ${basename(folder)}`}>
-          {stacks.map((e) => (
-            <StackTile key={e.path} entry={e} label={labelOf(e)} current={e.path === stackPath} compared={compare.length > 1 && compare.includes(e.path)} thumb={thumbs[e.path]} onOpen={open(e.path)} />
-          ))}
+          {tiles(samples, railNames(samples))}
         </ul>
+        {blanks.length > 0 && (
+          <>
+            <p className={s.subhead} aria-hidden="true">
+              Blanks
+            </p>
+            <ul className={s.stacks} aria-label={`Blanks in ${basename(folder)}`}>
+              {tiles(blanks, railNames(blanks))}
+            </ul>
+          </>
+        )}
         {siblings.length > 0 && (
           <ul className={s.others} aria-label="Folders beside it">
             {siblings.map((f) => (

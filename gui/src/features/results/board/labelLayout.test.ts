@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countCaption, crowded, ellipsis, nameLayout } from "./labelLayout";
+import { countCaption, crowded, ellipsis, nameLayout, shortNames } from "./labelLayout";
 import { startWidth, widerFigure } from "./figure";
 
 const NINE = ["GelMA 1D", "GelMA 7D", "GelMA 14D", "Hybrid 1D", "Hybrid 7D", "Hybrid 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v GelMA at 37 °C on µ-slide"];
@@ -11,6 +11,26 @@ describe("condition names under their columns", () => {
     expect(ellipsis(a, 30)).not.toBe(ellipsis(b, 30));
     expect(ellipsis(a, 30).length).toBeLessThanOrEqual(30);
     expect(ellipsis("short", 30)).toBe("short");
+  });
+  it("drop the start every name shares before cutting, so long sibling names never cut to the same text (11+ conditions)", () => {
+    const names = ["GelMA", "Hybrid", "GelMA 14D immuno middle", "Hybrid 14D immuno middle"].map((n) => `_immuno_14D › ${n}`);
+    const short = shortNames(names, 18);
+    expect(new Set(short).size).toBe(names.length);
+    expect(short[0]).toBe("GelMA");
+    for (const s of short) expect(s.length).toBeLessThanOrEqual(18);
+    expect(short[2]).toMatch(/^GelMA/);
+    expect(short[3]).toMatch(/^Hybrid/);
+    // names that fit are drawn whole, their shared start kept
+    expect(shortNames(["Day 1", "Day 5"], 18)).toEqual(["Day 1", "Day 5"]);
+    // right-to-left and other scripts are cut the same way
+    const rtl = ["تجربة طويلة جدا › عينة أولى من الجل", "تجربة طويلة جدا › عينة ثانية من الجل"];
+    expect(new Set(shortNames(rtl, 16)).size).toBe(2);
+  });
+  it("tell thirty long names apart when angled", () => {
+    const names = Array.from({ length: 30 }, (_, i) => `Experiment series A › Condition number ${i + 1} at 37 °C`);
+    const l = nameLayout(names, 20, 12);
+    expect(l.mode).toBe("angled");
+    expect(new Set(l.lines.map((x) => x[0])).size).toBe(30);
   });
   it("stay on one line when every name fits", () => {
     expect(nameLayout(["GelMA", "Hybrid"], 200, 12)).toEqual({ mode: "flat", lines: [["GelMA"], ["Hybrid"]], cut: false, depth: 0 });
