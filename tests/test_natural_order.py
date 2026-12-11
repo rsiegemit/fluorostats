@@ -32,6 +32,19 @@ def test_reading_order(names, expected):
     assert natural_sorted(names) == expected
 
 
+def test_greek_letters_spelled_out_follow_the_alphabet():
+    # Regression (ood P42): Alpha, Beta, Delta, Epsilon, Gamma (English reading order)
+    names = ["Epsilon", "gamma", "Omega", "Beta", "Alpha", "Delta", "Sigma 2", "Sigma 10", "Rho"]
+    assert natural_sorted(names) == [
+        "Alpha", "Beta", "gamma", "Delta", "Epsilon", "Rho", "Sigma 2", "Sigma 10", "Omega"
+    ]  # fmt: skip
+    assert natural_sorted(["Gamma cells", "Alpha cells"]) == ["Alpha cells", "Gamma cells"]
+    # a word holding a letter's name is not a letter; an all-capital short one is an
+    # abbreviation (PI, propidium iodide), read as written
+    assert natural_sorted(["Alphabet", "Betamax"]) == ["Alphabet", "Betamax"]
+    assert natural_sorted(["PI", "MU", "Calcein"]) == ["Calcein", "MU", "PI"]
+
+
 def test_key_reads_numbers_by_value_and_text_without_case():
     assert natural_key("Day 2") < natural_key("day 14")
     assert natural_key("−3") < natural_key("1")

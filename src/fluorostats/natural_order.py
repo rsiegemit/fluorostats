@@ -49,10 +49,35 @@ def _number(text: str) -> float:
     return float(text.replace("−", "-"))
 
 
+# Greek letters spelled out, in the alphabet's order: "Alpha, Beta, Gamma, Delta" is a
+# series, read as its letters (α < β < γ < δ), not as English words. A short name written
+# all in capitals is an abbreviation ("PI", propidium iodide; "PSI"), left as it is.
+_GREEK = (
+    "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi "
+    "rho sigma tau upsilon phi chi psi omega"
+).split()
+_GREEK_WORD = re.compile(r"(?<![^\W\d_])(" + "|".join(_GREEK) + r")(?![^\W\d_])", re.IGNORECASE)
+
+
+def _greek(text: str) -> str:
+    """``text`` with each Greek letter's name as the letter ("Gamma 2" -> "γ 2")."""
+
+    def letter(m: re.Match[str]) -> str:
+        word = m.group(1)
+        if len(word) <= 3 and word.isupper():
+            return word
+        return _LETTERS[_GREEK.index(word.casefold())]
+
+    return _GREEK_WORD.sub(letter, text)
+
+
+_LETTERS = "αβγδεζηθικλμνξοπρστυφχψω"
+
+
 def natural_key(name: object) -> tuple:
-    """The reading-order key of one name: its text runs (ignoring case) and numbers
-    (by value) in turn."""
-    text = str(name)
+    """The reading-order key of one name: its text runs (ignoring case; a Greek letter's
+    name as the letter, `_greek`) and numbers (by value) in turn."""
+    text = _greek(str(name))
     key: list[tuple[int, object]] = []
     at = 0
     for m in _NUMBER.finditer(text):
