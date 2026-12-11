@@ -210,6 +210,9 @@ function useBlanks(c: Condition, blanks: string[]): Condition {
   return { ...c, blanks: [...blanks], setAside: [...new Set(aside)] };
 }
 
+/** Every blank of the experiment, in condition order, each once (those set aside too): what each condition may choose from. */
+export const experimentBlanks = (d: Draft): string[] => [...new Set(d.conditions.flatMap((c) => [...c.blanks, ...(c.setAside ?? [])]))];
+
 /** The blanks every condition shares (none when they differ, or there are no conditions). */
 function sharedBlanks(d: Draft): string[] {
   const [first, ...rest] = d.conditions;

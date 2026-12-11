@@ -23,6 +23,8 @@ export interface HeaderProps {
   colorable: boolean;
   /** The name as the header shows it while not edited: cut so it stays apart from the other conditions'. */
   shownName: string;
+  /** Every blank of the experiment: the ones this condition may choose from. */
+  blankPool: readonly string[];
   blankOver: boolean;
   blankDrop: object;
   onChooseBlank: () => void;
@@ -69,7 +71,7 @@ export function ConditionHeader(p: HeaderProps) {
       <p className={s.summary}>
         {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras }) : "No stack that can be read"}
       </p>
-      {p.usesBlanks && <BlankLine condition={c} dispatch={dispatch} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
+      {p.usesBlanks && <BlankLine condition={c} pool={p.blankPool} dispatch={dispatch} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
       <Problems {...p} />
     </div>
   );

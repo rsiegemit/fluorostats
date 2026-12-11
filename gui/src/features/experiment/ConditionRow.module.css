@@ -206,25 +206,30 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.blankRemove,
+.blankSet {
+  display: grid;
+  min-width: 0;
+  margin: 0 0 var(--space-1);
+  padding: 0 0 var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.blankLegend {
+  padding: var(--space-1) var(--space-2);
+  color: var(--ink-2);
+}
+.blankItem:hover {
+  background: var(--raise);
+}
 .blankChoose {
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-2);
-}
-.blankRemove {
-  display: grid;
-  place-items: center;
-  width: var(--control-sm);
-  height: var(--control-sm);
-}
-.blankChoose {
   height: var(--row);
   padding: 0 var(--space-2);
   text-align: left;
 }
-.blankRemove:hover,
 .blankChoose:hover {
   background: var(--raise);
   color: var(--ink);
