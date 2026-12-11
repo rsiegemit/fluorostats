@@ -31,7 +31,7 @@ export function useDatasetOf(stack: string | null): string | null {
   return opened ?? datasetOf(stack, roots?.roots ?? [], beside ? folderStacks(beside.entries).map((e) => e.path) : null, roots?.granted);
 }
 
-export function useTreeStacks(): { root: string | null; paths: string[] } {
+export function useTreeStacks(): { root: string | null; paths: string[]; pending: boolean } {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
   // the stack's dataset (`datasetOf`): never a library root's unrelated stacks
@@ -40,8 +40,8 @@ export function useTreeStacks(): { root: string | null; paths: string[] } {
   return useStacksUnder(root);
 }
 
-/** The stacks of one dataset folder: its own, and those of each condition folder in it. */
-export function useStacksUnder(asked: string | null): { root: string | null; paths: string[] } {
+/** The stacks of one dataset folder: its own, and those of each condition folder in it; `pending` while a listing is read. */
+export function useStacksUnder(asked: string | null): { root: string | null; paths: string[]; pending: boolean } {
   // only a folder FluoroStats may read (a recent stack's dataset may lie above every allowed folder)
   const allowed = useRoots().data?.roots ?? [];
   const root = asked && allowed.some((r) => within(asked, r)) ? asked : null;
@@ -52,5 +52,6 @@ export function useStacksUnder(asked: string | null): { root: string | null; pat
     .map((e) => e.path);
   const lists = useQueries({ queries: subs.map((p) => ({ queryKey: keys.files(p), queryFn: () => api.files(p) })) });
   const listings = [top.data?.entries ?? [], ...lists.map((q) => q.data?.entries ?? [])];
-  return { root, paths: listings.flatMap((entries) => folderStacks(entries).map((e) => e.path)) };
+  const pending = top.isLoading || lists.some((q) => q.isLoading);
+  return { root, paths: listings.flatMap((entries) => folderStacks(entries).map((e) => e.path)), pending };
 }
