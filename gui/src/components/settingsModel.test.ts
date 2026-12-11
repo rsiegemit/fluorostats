@@ -1,6 +1,33 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { columnLabel, limitsOf, needsMet, openOf, settingProblem, settingProblems, shownParams, splitFilter, valuesToSend } from "./settingsModel";
+import { columnLabel, columnOptions, limitsOf, needsMet, openOf, settingProblem, settingProblems, shownParams, splitFilter, valuesToSend } from "./settingsModel";
+
+describe("the columns a column setting offers", () => {
+  const table = {
+    columns: ["condition", "stack_index", "day", "volume_fraction", "regime_snr", "manual_count", "px_um", "saturated"],
+    numeric: ["stack_index", "day", "volume_fraction", "regime_snr", "manual_count", "px_um"],
+    groups: [],
+    values: { condition: ["A", "B"], saturated: ["True", "False"] },
+    continuous: ["volume_fraction", "regime_snr", "manual_count", "px_um"],
+    ids: ["stack_index"],
+  };
+  const p = (name: string, kind: "column" | "metric" | "metrics") => ({ name, kind }) as unknown as Param;
+
+  it("offers Agreement's methods only measures of the sample: no image check (signal-to-noise), id or record of the run", () => {
+    expect(columnOptions(p("method_a", "metric"), table)).toEqual(["day", "volume_fraction", "manual_count"]);
+    expect(columnOptions(p("also", "metrics"), table)).toEqual(["day", "volume_fraction", "manual_count"]);
+  });
+
+  it("offers a grouping only columns that can group: never a continuous measure, an id or a yes/no flag", () => {
+    expect(columnOptions(p("by", "column"), table)).toEqual(["condition", "day"]);
+    expect(columnOptions(p("group", "column"), table)).toEqual(["condition", "day"]);
+  });
+
+  it("keeps every measure for a figure or a test, and every column for a figure's value or bound", () => {
+    expect(columnOptions(p("metrics", "metrics"), table)).toEqual(["stack_index", "day", "volume_fraction", "regime_snr", "manual_count"]);
+    expect(columnOptions(p("value", "column"), table)).toEqual(["condition", "stack_index", "day", "volume_fraction", "regime_snr", "manual_count", "saturated"]);
+  });
+});
 
 const param = (name: string, needs: string | null = null): Param => ({
   name,

@@ -9,7 +9,7 @@ import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel, type FileLabels } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
 import { joinItems, splitItems } from "@/lib/listItems";
-import { axisTitle, columnMetric, inProse, isKnownMeasure, measureValidityFilters, metricInfo, validityFilters } from "@/lib/metrics";
+import { axisTitle, columnMetric, inProse, isKnownMeasure, isMeasureAnywhere, measureValidityFilters, metricInfo, validityFilters } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
 import { figureCommandColors } from "@/features/results/board/figure";
@@ -344,8 +344,23 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
   // a measure has a number: a column empty in every row (a text note no stack needed, a method not used) is none,
   // unless the dictionary names it a measure (λ with no accepted fit is still λ, and says why it has no value)
   const measured = (c: { index: number; name: string }) => isKnownMeasure(c.name) || table.rows.some((r) => typeof r[c.index] === "number" && Number.isFinite(r[c.index]));
-  return { columns: table.columns, numeric: typed.filter((c) => c.type === "number" && measured(c)).map((c) => c.name), groups, values };
+  const numbers = typed.filter((c) => c.type === "number");
+  const levels = (c: { index: number }) => distinct(table, c.index).length;
+  // a measure the dictionary knows never groups; else a grouping has levels shared by several rows (a dose of 0.5 % is one),
+  // and a column with a value for nearly every row measures
+  const continuous = numbers.filter((c) => isMeasureAnywhere(c.name) || levels(c) > Math.max(MAX_LEVELS, table.rows.length / 2)).map((c) => c.name);
+  // a column naming each row apart ("stack_index", "sample_id"), or numbering the rows 0, 1, 2… or 1, 2, 3… (a count never does)
+  const counting = (c: { index: number }) => [0, 1].some((from) => table.rows.length > 2 && table.rows.every((r, i) => r[c.index] === i + from));
+  // and a text column naming every row apart (a stack or sample name), never the groups (one sample per condition)
+  const named = (c: { index: number; name: string; type: string }) => c.type === "text" && c.name !== groupColumn && table.rows.length > 2 && levels(c) === table.rows.length;
+  const ids = typed.filter((c) => ID_COLUMN.test(c.name) || (c.integer && counting(c)) || named(c)).map((c) => c.name);
+  return { columns: table.columns, numeric: numbers.filter(measured).map((c) => c.name), groups, values, continuous, ids };
 }
+
+/** Levels a numeric column may always have and still group samples (a day, a dose); more only in a long table. */
+const MAX_LEVELS = 12;
+/** A column named as each row's own number or name. */
+const ID_COLUMN = /(^|[_\s-])(id|index|idx)$/i;
 
 /** The group column a form's values name, or the one the command falls back on. */
 export const groupColumnOf = (cmd: Command, values: SettingValues, columns: readonly string[]): string | null =>

@@ -2,6 +2,7 @@
 // catalog-driven form (SettingsForm), tested on their own.
 
 import type { Param } from "@/api/types";
+import { metricInfo } from "@/lib/metrics";
 
 export type SettingValues = Record<string, unknown>;
 
@@ -95,6 +96,36 @@ export interface TableContext {
   valueLabels?: Record<string, Record<string, string>>;
   /** Put focus on the order list when the form opens (a trend asked for from a panel). */
   focusOrder?: boolean;
+  /** Numeric columns of measured values (decimals, or whole numbers of many values): never a grouping. */
+  continuous?: string[];
+  /** Columns naming each row apart (an index, a sample id): neither a grouping nor a method's measure. */
+  ids?: string[];
+}
+
+/** Settings naming the column whose values group the samples. */
+const GROUPINGS = new Set(["group", "factor", "by", "modality"]);
+/** Agreement's settings naming the measures two methods made of each sample. */
+const METHODS = new Set(["method_a", "method_b", "also"]);
+
+/**
+ * The columns a column or measure setting offers. A measure: the numeric columns but the run's bookkeeping
+ * (pixel size, slice count); Agreement's methods also leave out the image's checks (signal-to-noise, a fit's
+ * R²) and ids. A grouping: no continuous measure, id, yes/no flag or bookkeeping number. Any other column
+ * setting (a figure's value or bound): every column but the bookkeeping.
+ */
+export function columnOptions(p: Pick<Param, "name" | "kind">, table: TableContext | undefined): string[] {
+  if (!table) return [];
+  const has = (list: string[] | undefined, c: string) => !!list?.includes(c);
+  const bookkeeping = (c: string) => table.numeric.includes(c) && !!metricInfo(c).bookkeeping;
+  if (p.kind === "metric" || p.kind === "metrics") {
+    const measures = table.numeric.filter((c) => !metricInfo(c).bookkeeping);
+    return METHODS.has(p.name) ? measures.filter((c) => !metricInfo(c).check && !has(table.ids, c)) : measures;
+  }
+  if (GROUPINGS.has(p.name)) {
+    const flag = (c: string) => !!table.values?.[c]?.length && table.values[c]!.every((v) => /^(true|false)$/i.test(v));
+    return table.columns.filter((c) => !bookkeeping(c) && !flag(c) && !has(table.continuous, c) && !has(table.ids, c));
+  }
+  return table.columns.filter((c) => !metricInfo(c).bookkeeping);
 }
 
 /** A column's name as a person reads it. */

@@ -3,7 +3,7 @@
 // may be left to the command ("Automatic"). Rendered by SettingsForm.
 
 import clsx from "clsx";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { ICON } from "./icon";
 import type { Param, Swatch } from "@/api/types";
@@ -12,7 +12,7 @@ import { Button, IconButton } from "./Button";
 import { Field } from "./Field";
 import { Select, Switch } from "./Form";
 import { NumberInput, Slider } from "./Slider";
-import { limitsOf, openOf, splitFilter, type TableContext } from "./settingsModel";
+import { columnOptions, limitsOf, openOf, splitFilter, type TableContext } from "./settingsModel";
 import { HintedSet } from "./HintedSet";
 import { OrderField } from "./OrderField";
 import s from "./SettingsForm.module.css";
@@ -73,19 +73,9 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
   );
 }
 
-/** The columns that can group samples: none of the run's bookkeeping numbers (pixel size, a fit's 1/0) nor a yes/no column. */
-const groupable = (table: TableContext | undefined) =>
-  (table?.columns ?? []).filter((c) => !(table?.numeric.includes(c) && metricInfo(c).bookkeeping) && !(table?.values?.[c]?.length && table.values[c]!.every((v) => /^(true|false)$/i.test(v))));
-
-/** The table's measures: its numeric columns, without the run's bookkeeping (pixel size, slice count, yes/no flags). */
-const measures = (table: TableContext | undefined) => (table?.numeric ?? []).filter((c) => !metricInfo(c).bookkeeping);
-
-/** The columns a column setting (the groups, a pair's method) offers: every one but the run's bookkeeping (yes/no flags, pixel size, a QC share). */
-const columnChoices = (table: TableContext | undefined) => (table?.columns ?? []).filter((c) => !metricInfo(c).bookkeeping);
-
 function listOptions(p: Param, table: TableContext | undefined) {
   if (p.kind === "choices") return (p.choices ?? []).map((c) => ({ value: c, label: p.choice_labels?.[c] ?? c }));
-  const cols = (p.kind === "metrics" ? measures(table) : table?.columns) ?? [];
+  const cols = (p.kind === "metrics" ? columnOptions(p, table) : table?.columns) ?? [];
   return cols.map((c) => ({ value: c, label: table?.columnLabels?.[c] ?? (p.kind === "metrics" ? metricInfo(c).label : c), title: c }));
 }
 
@@ -224,6 +214,13 @@ function FilterRow({ label, filter, values, labels, valueLabels, onChange, onRem
 function Filters({ param: p, value, onChange, values, labels, valueLabels }: Omit<FieldProps, "context"> & Pick<FilterRowProps, "values" | "labels" | "valueLabels">) {
   const filters = asList(value);
   const first = Object.keys(values)[0];
+  // a filter added pushes the button down: keep it in view, clear of the dialog's edge
+  const add = useRef<HTMLButtonElement>(null);
+  const count = useRef(filters.length);
+  useEffect(() => {
+    if (filters.length > count.current) add.current?.scrollIntoView?.({ block: "nearest" });
+    count.current = filters.length;
+  }, [filters.length]);
   return (
     <HintedSet label={p.label} help={p.help}>
       {filters.map((f, i) => (
@@ -241,7 +238,7 @@ function Filters({ param: p, value, onChange, values, labels, valueLabels }: Omi
       {first === undefined ? (
         <p className={s.none}>The table has no text column to filter by.</p>
       ) : (
-        <Button size="sm" className={s.add} onClick={() => onChange([...filters, `${first}=${values[first]![0]}`])}>
+        <Button ref={add} size="sm" className={s.add} onClick={() => onChange([...filters, `${first}=${values[first]![0]}`])}>
           {filters.length ? "Add another filter" : "Add a filter"}
         </Button>
       )}
@@ -257,8 +254,8 @@ export const isExtra = (p: Param) =>
 export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   const table = context.table;
   if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table)} />;
-  if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={p.name === "group" ? groupable(table) : columnChoices(table)} labels={table?.columnLabels} />;
-  if (p.kind === "metric") return <Pick param={p} value={value} onChange={onChange} options={measures(table)} labels={table?.columnLabels} />;
+  if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={columnOptions(p, table)} labels={table?.columnLabels} />;
+  if (p.kind === "metric") return <Pick param={p} value={value} onChange={onChange} options={columnOptions(p, table)} labels={table?.columnLabels} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;
   if (p.kind === "order") return <OrderField label={p.label} help={p.help} value={value} groups={table?.groups ?? []} onChange={onChange} autoFocus={table?.focusOrder} />;
   if (p.kind === "filters") return <Filters param={p} value={value} onChange={onChange} values={table?.values ?? {}} labels={table?.columnLabels} valueLabels={table?.valueLabels} />;
