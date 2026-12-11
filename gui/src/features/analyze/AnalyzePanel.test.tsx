@@ -202,7 +202,7 @@ describe("AnalyzePanel", () => {
     await waitFor(() => expect(api.files).toHaveBeenCalled());
     await screen.findByRole("option", { name: "control.oib" });
     fireEvent.click(screen.getByRole("button", { name: "Set up the experiment" }));
-    expect(useApp.getState().pendingRun).toEqual({ analysis: "domains", settings: { channel: 0, enrich: 1.3, blank: "/data/Agar/control.oib" }, stackPath: STACK });
+    expect(useApp.getState().pendingRun).toEqual({ analysis: "domains", settings: { channel: 0, enrich: 1.3, blank: "/data/Agar/control.oib" }, stackPath: STACK, changed: false });
     expect(await screen.findByText("Experiment page")).toBeInTheDocument();
   });
 });

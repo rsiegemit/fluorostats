@@ -77,10 +77,19 @@
 
 .name {
   flex: 1;
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+/* a long name is cut in its middle: its start ellipsised, its end (what tells like names apart) kept */
+.nameHead {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.nameTail {
+  flex: none;
+  white-space: pre;
 }
 .badge {
   flex: none;

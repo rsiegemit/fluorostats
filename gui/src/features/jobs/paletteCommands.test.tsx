@@ -21,7 +21,15 @@ describe("the palette's commands", () => {
     expect(found("compare")[0]).toBe("compare");
     expect(found("methods")[0]).toBe("record");
     expect(found("export")[0]).toBe("tables");
-    expect(found("make a figure")[0]).toBe("figures");
+    expect(found("make a figure")[0]).toBe("make-figure");
     expect(found("two factors")).toContain("open-table");
+  });
+
+  it("opens Compare, Plan and a figure on the board of the run on screen, else the latest", () => {
+    const to: string[] = [];
+    const go = (t: string) => () => void to.push(t);
+    for (const id of ["compare", "plan", "make-figure"]) actionCommands(go, "job=7").find((c) => c.id === id)!.run();
+    actionCommands(go).find((c) => c.id === "plan")!.run();
+    expect(to).toEqual(["/results?job=7&tool=compare", "/results?job=7&tool=plan", "/results?job=7&tool=figure", "/results?tool=plan"]);
   });
 });

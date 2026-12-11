@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "@/api/types";
-import { menuDatasets, recentCards } from "./recentModel";
+import { byDataset, menuDatasets, recentCards } from "./recentModel";
 
 const run = (id: string, source: string | null, kind: Job["kind"] = "domains"): Job => ({
   id,
@@ -38,6 +38,26 @@ describe("the Recent screen's cards", () => {
     const jobs = Array.from({ length: 9 }, (_, i) => run(String(i), `/d/set ${i}`));
     expect(recentCards([], jobs)).toHaveLength(6);
     expect(recentCards([], [])).toEqual([]);
+  });
+});
+
+describe("the Recent screen's cards by dataset", () => {
+  it("lists a condition folder as its dataset, once for all its conditions, its stacks opened newest first", () => {
+    const cards = recentCards(["/d/Gels/Treated/t1.oib", "/e/flat/x.tif", "/d/Gels/Control/c1.oib", "/d/Gels/Treated/t2.oib"], [run("1", "/d/Gels")]);
+    const datasets = new Map([
+      ["/d/Gels/Treated", "/d/Gels"],
+      ["/d/Gels/Control", "/d/Gels"],
+      ["/e/flat", "/e/flat"],
+    ]);
+    expect(byDataset(cards, datasets)).toEqual([
+      { path: "/d/Gels", name: "Gels", context: null, opened: ["/d/Gels/Treated/t1.oib", "/d/Gels/Treated/t2.oib", "/d/Gels/Control/c1.oib"] },
+      { path: "/e/flat", name: "flat", context: "e", opened: ["/e/flat/x.tif"] },
+    ]);
+  });
+
+  it("keeps a folder whose dataset is not known yet as it is", () => {
+    const cards = recentCards(["/d/Gels/Treated/t1.oib"], []);
+    expect(byDataset(cards, new Map())).toEqual(cards);
   });
 });
 

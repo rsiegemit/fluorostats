@@ -1,5 +1,5 @@
 import { StopRun } from "@/features/jobs/StopRun";
-import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { Fragment, useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, CircleMinus, Download, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -118,6 +118,18 @@ function ParentLink({ job }: { job: Job | null }) {
 export const folderFact = (title: string, path: string): string | null => (basename(path) && basename(path) !== title ? `Folder ${basename(path)}` : null);
 
 /** The run block: its title and one line of facts (what ran, on what, when, how long); Stop while it runs. */
+/** A run's title cut where it may break: after each underscore and before each dot, so "run.tif" never breaks mid-extension. */
+export const titleParts = (title: string): string[] => title.split(/(?<=_)|(?=\.)/).filter(Boolean);
+
+/** The title with a break opportunity (`<wbr>`) at each of those places. */
+const BreakingTitle = ({ title }: { title: string }) =>
+  titleParts(title).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
   const now = useNow();
   const kindLabel = useKindLabel();
@@ -154,7 +166,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   return (
     <header className={s.header} data-status={job?.status}>
       <h1 ref={heading} className={s.title}>
-        {title}
+        <BreakingTitle title={title} />
       </h1>
       <ParentLink job={job} />
       <p className={s.status}>
