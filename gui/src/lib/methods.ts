@@ -62,6 +62,8 @@ export interface CorrectionFamily {
 export interface Tested {
   test: string;
   families: CorrectionFamily[];
+  /** Per measure, its comparisons the run did not test (no p) and why (each row's `reason`), beside those it did. */
+  untested?: { metric: string; tested: number; untested: number; reasons: string[] }[];
 }
 
 /** A comparisons row, as far as Methods reads it. */
@@ -70,6 +72,7 @@ interface TestRow {
   test: string;
   correction: string;
   p: number | null;
+  reason?: string;
 }
 
 /**
@@ -87,7 +90,13 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
     const f = families.get(key) ?? { metrics: [], n: 0, correction: r.correction };
     families.set(key, { ...f, metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
   }
-  return { test: first.test, families: [...families.values()] };
+  // a measure some of whose comparisons have no p: how many of each, and the reasons the table gives
+  const untested = [...new Set(rows.filter((r) => r.p === null && r.metric).map((r) => r.metric))].map((metric) => {
+    const of = rows.filter((r) => r.metric === metric);
+    const missing = of.filter((r) => r.p === null);
+    return { metric, tested: of.length - missing.length, untested: missing.length, reasons: [...new Set(missing.map((r) => (r.reason ?? "").trim()).filter(Boolean))] };
+  });
+  return { test: first.test, families: [...families.values()], ...(untested.length ? { untested } : {}) };
 }
 
 /** A run's comparisons table read and holding no test (a header alone): its Methods says no test ran, never an assumed one. */
@@ -174,6 +183,20 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   return `${across}${single}`;
 }
 
+/** The measures a run tested only for some of its comparisons, or not at all, each with how many and why (the table's reasons), or "". */
+function untestedPairsSentence(tested: Tested | null | undefined, analysis: Analysis | undefined): string {
+  return (tested?.untested ?? [])
+    .map((u) => {
+      const info = metricInfo(u.metric, analysis?.id);
+      const name = info.label.charAt(0).toUpperCase() + info.label.slice(1);
+      const why = u.reasons.length ? ` (${u.reasons.join("; ")})` : "";
+      if (u.tested === 0) return `${name} was not tested${why}.`;
+      const what = info.perWindow ? "comparisons" : "pairs";
+      return `${name} was tested for ${u.tested} of the ${u.tested + u.untested} ${what}; the other ${u.untested} ${u.untested === 1 ? "was" : "were"} not tested${why}.`;
+    })
+    .join(" ");
+}
+
 /** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default. */
 function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = ""): string {
   if (conditions.length === 0) return "";
@@ -195,8 +218,10 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
   const note = /mann.?whitney/i.test(test) ? exact : "";
-  if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}${note}`;
-  return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}${note}`;
+  const partly = untestedPairsSentence(tested, analysis);
+  const after = `${note}${partly ? ` ${partly}` : ""}`;
+  if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}${after}`;
+  return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}${after}`;
 }
 
 export const versionPhrase = (r: RecordView) =>
@@ -312,6 +337,9 @@ export function blankNamedSentence(r: RecordView): string {
   return `${countWord(n)} ${n === 1 ? "file" : "files"} named like a blank${fileNames(r.blankNamedSamples)} ${n === 1 ? "was" : "were"} measured as ${n === 1 ? "a sample" : "samples"}, not as ${n === 1 ? "a blank" : "blanks"}.`;
 }
 
+/** Whether a depth run's per-stack table, when read, holds no accepted λ: every stack's fit not accepted or beyond the stack. */
+const noAcceptedFit = (r: RecordView) => r.rejected != null && r.rejected.of - r.rejected.n - (r.censored ?? 0) <= 0;
+
 const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
@@ -328,7 +356,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     windowsReachSentence(r, m.auc_windows_um, analysis),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected)}.`,
-    r.blanked || (r.rejected && r.rejected.n === r.rejected.of) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
+    r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
     censoredSentence(r.censored ?? null),
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
@@ -585,7 +613,8 @@ function quantTestSentence(analysis: Analysis | undefined, tested: Tested | null
   const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
   const note = /mann.?whitney/i.test(test) ? " Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to 50 samples per comparison." : "";
-  return `Every pair of conditions was compared with ${fix ? `${test} tests${on} (${fix})` : `a ${test} test${on} (a single test, not corrected)`}; effect sizes are given as Cliff's δ.${note}`;
+  const partly = untestedPairsSentence(tested, analysis);
+  return `Every pair of conditions was compared with ${fix ? `${test} tests${on} (${fix})` : `a ${test} test${on} (a single test, not corrected)`}; effect sizes are given as Cliff's δ.${note}${partly ? ` ${partly}` : ""}`;
 }
 
 export { depthSentences, domainsSentences, quantSentences, viabilitySentences };

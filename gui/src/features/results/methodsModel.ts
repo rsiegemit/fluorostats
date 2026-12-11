@@ -356,14 +356,16 @@ export function trends(t: Table, groups: readonly string[] = []): Trend[] {
 
 /**
  * The order the trends were tested in, first to last, as the run recorded it ("Order tested: Glass → Agar 0.5 →
- * Agar 1.0"); a measure whose tests left a group out (no value) says its own order.
+ * Agar 1.0"); a measure whose tests left a group out (no value) says its own order, one not tested none.
  */
 export function orderTested(found: readonly Trend[], label: (metric: string) => string): string {
   const arrows = (order: string) => order.split(" < ").join(" → ");
-  const orders = [...new Set(found.map((tr) => tr.order).filter(Boolean))];
+  // a measure not tested (a reason and no p) was tested in no order
+  const ran = found.filter((tr) => tr.order && trendTested(tr));
+  const orders = [...new Set(ran.map((tr) => tr.order))];
   if (!orders.length) return "";
   if (orders.length === 1) return `Order tested, first to last: ${arrows(orders[0]!)}.`;
-  return `Orders tested, first to last: ${found.filter((tr) => tr.order).map((tr) => `${label(tr.metric)}: ${arrows(tr.order)}`).join("; ")}.`;
+  return `Orders tested, first to last: ${ran.map((tr) => `${label(tr.metric)}: ${arrows(tr.order)}`).join("; ")}.`;
 }
 
 /** "ρ 0.91, p 0.0001; J 120 (z 3.2), p 0.001; n 20" for a trend. */
