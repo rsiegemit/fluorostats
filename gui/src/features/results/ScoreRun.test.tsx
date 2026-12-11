@@ -11,13 +11,16 @@ const { api, jobs } = vi.hoisted(() => ({
   jobs: { data: [] as { id: string; output_dir: string }[] },
 }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api: { ...(await orig<typeof import("@/api/client")>()).api, ...api } }));
-vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useJobs: () => jobs }));
+vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useJobs: () => jobs, useRoots: () => ({ data: { roots: ["/data"] } }) }));
 
 describe("where the ground-truth chooser opens", () => {
-  it("in the data folder the run read, so taking it as it opens scores against the label images there", () => {
-    expect(truthStart("/data/set/cells2d")).toBe("/data/set/cells2d");
-    expect(truthStart("C:\\data\\set\\cells")).toBe("C:\\data\\set\\cells");
-    expect(truthStart(null)).toBeUndefined();
+  it("beside the data folder, so a truth folder beside it and the data folder both show; in it when nothing above can be browsed", () => {
+    expect(truthStart("/data/cells2d", ["/data"])).toBe("/data");
+    expect(truthStart("/data/set/cells2d", ["/data"])).toBe("/data/set");
+    expect(truthStart("/data", ["/data"])).toBe("/data");
+    expect(truthStart("/elsewhere/BBBC", ["/data"])).toBe("/elsewhere/BBBC");
+    expect(truthStart("C:\\data\\set\\cells", ["C:\\data"])).toBe("C:\\data\\set");
+    expect(truthStart(null, ["/data"])).toBeUndefined();
   });
 });
 

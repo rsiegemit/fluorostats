@@ -247,7 +247,7 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
   if (job.kind === "validate") {
     // `validate_batch`'s refusals when no image found its truth
     if (/no label image in .* (could be paired with|has) a ground truth/i.test(error)) {
-      return "No saved label image matched a ground truth in the folder chosen. Score again and choose the folder that holds the true label images: usually the data folder the run read, which the chooser opens in.";
+      return "No saved label image matched a ground truth in the folder chosen. Score again and choose the folder that holds the true label images: the data folder the run read, or a folder beside it.";
     }
     return "The last lines of the log below usually name the image or folder at fault. Score again from the run and choose another ground-truth folder.";
   }

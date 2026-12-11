@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { keys, useJobs } from "@/api/hooks";
+import { keys, useJobs, useRoots } from "@/api/hooks";
 import type { Run } from "@/api/types";
+import { dirname } from "@/lib/format";
 import { runningHref } from "@/features/experiment/useSubmitRun";
 import { Button, Dialog, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
@@ -36,10 +37,16 @@ function NotScorable({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Where the ground-truth chooser opens: the data folder the run read, where label images saved beside their images
-    are found as it opens (taking it scores against them); a truth folder beside it is one level up. */
-export function truthStart(read: string | null): string | undefined {
-  return read ?? undefined;
+/** Whether `path` is `root` or lies inside it. */
+const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${root.replace(/[\\/]+$/, "")}\\`);
+
+/** Where the ground-truth chooser opens: the folder holding the data folder the run read, so a truth folder beside it and
+    the data folder itself both show, and taking the folder as it opens works too (a run of one condition folder reads its
+    own folder's truths, `validate_batch.own_truths`); the data folder itself when the folder above it cannot be browsed. */
+export function truthStart(read: string | null, roots: readonly string[]): string | undefined {
+  if (!read) return undefined;
+  const up = dirname(read);
+  return roots.some((r) => within(up, r)) ? up : read;
 }
 
 /** Run the job again as it was set up, saving its objects as label images, and show it running. */
@@ -104,6 +111,7 @@ function NotSaved({ path, onClose }: { path: string; onClose: () => void }) {
  */
 export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const [params, setParams] = useSearchParams();
+  const roots = useRoots().data?.roots ?? [];
   // kept in the URL, not in this component: the board's views remount it when the run's tables reload
   const open = params.get("score") === "1";
   const scorable = !!run.tool && SCORABLE.includes(run.tool);
@@ -121,7 +129,7 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const close = () => setOpen(false);
   if (!scorable) return <NotScorable onClose={close} />;
   const saved = run.config?.save_labels === true;
-  // the chooser opens in the data folder the run read (`truthStart`)
+  // the chooser opens beside the data folder the run read (`truthStart`)
   const read = typeof run.config?.input_dir === "string" ? run.config.input_dir : null;
   return (
     <>
@@ -133,7 +141,7 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
           </Button>
         </p>
       )}
-      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true, pair_by: "stem" }} run={parentRunOf(run)} browseFrom={truthStart(read)} onClose={close} />}
+      {open && saved && <CommandDialog command="validate" input={path} given={{ batch: true, pair_by: "stem" }} run={parentRunOf(run)} browseFrom={truthStart(read, roots)} onClose={close} />}
       {open && !saved && <NotSaved path={path} onClose={close} />}
     </>
   );
