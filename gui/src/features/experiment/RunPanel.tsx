@@ -13,6 +13,7 @@ import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { checkingText, runTime } from "./runEstimate";
 import { unreadableIds } from "./runReadiness";
+import { isZStackFor2d } from "./imagingChecks";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
@@ -38,7 +39,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             <h3 id="exp-settings" className={s.h}>
               Settings
             </h3>
-            {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, ex.kind === "depth" && !ex.counts.samples)}</p>}
+            {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, !!ex.analysis?.fits_windows && !ex.counts.samples)}</p>}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.tuned && ex.tuneLine ? { values: ex.tuned, from: "Explore" } : undefined} />
             {/* one condition is read against nothing: no control to choose */}
             {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
@@ -188,11 +189,26 @@ function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (con
   const first = ex.checklist.find((item) => item.condition)?.condition;
   // the stacks leaving out lets the rest run: never a whole condition, nor stacks that fail only for their blank
   const unreadable = unreadableIds(ex.mapped.filter((p) => !p.whole && !p.blankless));
+  // z-stacks under an analysis of single 2D images: the same measures of z-stacks are the other way on
+  const stacked = ex.analysis?.planes === "2d" && [...ex.unreadable.values()].some(isZStackFor2d);
+  const of3d = stacked ? ex.analyses.find((a) => a.planes === "3d" && a.input === ex.analysis?.input) : undefined;
   return (
     <Notice>
       <span id="run-blocked">{ex.blocked}</span>
-      {(unreadable.length > 0 || first) && (
+      {(unreadable.length > 0 || first || of3d) && (
         <NoticeActions>
+          {of3d && (
+            <Button
+              size="sm"
+              aria-describedby="run-blocked"
+              onClick={() => {
+                ex.setAnalysisId(of3d.id);
+                ex.clearSubmitError();
+              }}
+            >
+              {`Use ${of3d.title}`}
+            </Button>
+          )}
           {unreadable.length > 0 && (
             <Button
               size="sm"
