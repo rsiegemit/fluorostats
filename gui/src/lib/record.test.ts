@@ -3,7 +3,37 @@ import { methodsParagraph } from "./analyses";
 import { NO_TESTS, testedOf } from "./methods";
 import { CATALOG } from "@/test/catalog";
 import labelled from "@/test/catalogLabels.json";
-import { RECORD_LABELS, describeSetting, namesMissed, readRecord, recordParams, settingLabel, settingValue } from "./record";
+import { RECORD_LABELS, describeSetting, namesMissed, readRecord, recordParams, settingLabel, settingValue, withChosenChannels } from "./record";
+
+describe("a channel the run chose itself, in the Record's settings", () => {
+  const settings = [
+    { key: "live_channel", label: "Live channel", value: "Chosen automatically" },
+    { key: "dead_channel", label: "Dead channel", value: "Chosen automatically" },
+    { key: "count_method", label: "Counting method", value: "Separate objects" },
+  ];
+
+  it("names the channel each stack's table says it used, and how it was chosen", () => {
+    const shown = withChosenChannels(settings, { live: ["Alexa Fluor 488"], dead: ["PI"] }, []);
+    expect(shown[0]!.value).toBe("Alexa Fluor 488 (chosen by its name)");
+    expect(shown[1]!.value).toBe("PI (chosen by its name)");
+    expect(shown[2]).toBe(settings[2]);
+    const byPlace = withChosenChannels(settings, { live: ["C1"], dead: ["C2"] }, [{ stack: "a", kept: true, roles: ["live"] }]);
+    expect(byPlace[0]!.value).toBe("C1 (taken by position in 1 stack)");
+    expect(byPlace[1]!.value).toBe("C2 (chosen by its name)");
+  });
+
+  it("says a second channel left empty is off, never chosen automatically", () => {
+    const params = new Map([["associate_channel", { name: "associate_channel", label: "Distance to a second channel", kind: "channel" } as Param]]);
+    expect(describeSetting("associate_channel", null, params).value).toBe("Off");
+    expect(describeSetting("associate_channel", null).value).toBe("Off");
+    expect(describeSetting("associate_channel", 1, params, ["DAPI", "CD31"]).value).toBe("CD31");
+  });
+
+  it("lists each name the stacks used, and keeps the setting when the table was not read", () => {
+    expect(withChosenChannels(settings, { live: ["Calcein", "Alexa Fluor 488"], dead: [] }, [])[0]!.value).toBe("Calcein, Alexa Fluor 488 (chosen by their names)");
+    expect(withChosenChannels(settings, null, [])).toBe(settings);
+  });
+});
 
 /** Every analysis and command with its settings' labels, as the server serves them (pinned by tests/test_gui_server.py). */
 const LABELLED = labelled as unknown as { id: string; title: string; params: Param[] }[];

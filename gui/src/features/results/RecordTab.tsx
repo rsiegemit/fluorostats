@@ -14,7 +14,7 @@ import { asFinite, basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
-import { readRecord, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
+import { readRecord, withChosenChannels, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
@@ -74,7 +74,7 @@ function useRecordCatalogs() {
 
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
-function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices"> {
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices"> & { usedChannels?: { live: string[]; dead: string[] } } {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
   const table = useTable(file?.path ?? null).data;
@@ -86,6 +86,12 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
   const group = table.columns.indexOf(spec.groupColumn);
   const counts = new Map<string, number>();
   if (group >= 0) for (const r of rows) counts.set(String(r[group] ?? ""), (counts.get(String(r[group] ?? "")) ?? 0) + 1);
+  // the Live/Dead channels each stack used, by name, in the order first met
+  const named = (column: string) => {
+    const i = table.columns.indexOf(column);
+    return i < 0 ? [] : [...new Set(rows.map((r) => String(r[i] ?? "").trim()).filter(Boolean))];
+  };
+  const usedChannels = { live: named("live_channel_name"), dead: named("dead_channel_name") };
   const slices = table.columns.indexOf("n_slices");
   const counted = slices < 0 ? [] : rows.map((r) => Number(r[slices])).filter((n) => Number.isFinite(n) && n > 0);
   return {
@@ -93,6 +99,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
     rejected: rejectedFits(table.columns, rows),
     conditions: [...counts],
     fewestSlices: counted.length ? Math.min(...counted) : null,
+    ...(usedChannels.live.length || usedChannels.dead.length ? { usedChannels } : {}),
   };
 }
 
@@ -103,7 +110,8 @@ export function RecordTab({ run }: { run: Run }) {
   // files the user left out (one that could not be read) are said as left out (`stackNotes`), never as blanks
   const config = withoutLeftOut(run.config, job?.left_out);
   const record = readRecord(config, labelled);
-  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], ...(job?.left_out_why ? { leftOutWhy: job.left_out_why } : {}), omnibus: useRecordedOmnibus(run), refused: useRefused(run), ...usePerSampleFacts(run) });
+  const { usedChannels, ...perSample } = usePerSampleFacts(run);
+  const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], ...(job?.left_out_why ? { leftOutWhy: job.left_out_why } : {}), omnibus: useRecordedOmnibus(run), refused: useRefused(run), ...perSample });
   const notes = job ? stackNotes(job) : [];
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
   const dataNotes = recordNoteLines(config);
@@ -150,7 +158,7 @@ export function RecordTab({ run }: { run: Run }) {
 
       <div className={s.columns}>
         <RunSection run={run} record={record} job={job} />
-        <SettingsSection settings={record.settings} repeat={<RepeatButton job={job ?? undefined} run={run} />} />
+        <SettingsSection settings={withChosenChannels(record.settings, usedChannels ?? null, record.channelFlags)} repeat={<RepeatButton job={job ?? undefined} run={run} />} />
       </div>
 
       {record.conditions.length > 0 && <ConditionsSection conditions={record.conditions} />}
