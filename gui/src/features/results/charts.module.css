@@ -286,10 +286,10 @@
   stroke: var(--line-soft);
   stroke-width: 1;
 }
+/* a scatter's marker: an open outline in its group's colour (set on the mark or its group), so points that overlap still show */
 .symbol {
-  fill-opacity: 0.8;
-  stroke: var(--paper);
-  stroke-width: 0.75;
+  fill: none;
+  stroke-width: 1.5;
 }
 .keys {
   display: flex;

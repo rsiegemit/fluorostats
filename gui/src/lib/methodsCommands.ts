@@ -82,6 +82,27 @@ function statsAnalyses(c: Obj): string[] {
   return asked.includes("pairs") && !asked.includes("omnibus") && groups >= 3 ? [...asked.slice(0, asked.indexOf("pairs") + 1), "omnibus", ...asked.slice(asked.indexOf("pairs") + 1)] : asked;
 }
 
+/** A measure a stats run asked for but did not test (its results' reason, as trend.csv gives it; "" when none). */
+export interface Refused {
+  metric: string;
+  reason: string;
+}
+
+/**
+ * The measures a run did not test, read from its results: "Penetration constant λ was not tested: <why>." for one;
+ * "Not tested: A (why) and B." for several. "" when it tested every one.
+ */
+export function refusedSentence(refused: readonly Refused[]): string {
+  const name = (m: string) => inProse(metricInfo(m).label);
+  if (!refused.length) return "";
+  if (refused.length === 1) {
+    const [{ metric, reason }] = refused as [Refused];
+    const said = name(metric);
+    return `${said.charAt(0).toUpperCase()}${said.slice(1)} was not tested${reason ? `: ${reason}` : ""}.`;
+  }
+  return `Not tested: ${list(refused.map((r) => `${name(r.metric)}${r.reason ? ` (${r.reason})` : ""}`))}.`;
+}
+
 /**
  * The Methods sentences of a command run on a table or a stack (Compare groups, trend, agreement, scoring a segmentation,
  * sample size, joining tables, a figure, a projection): what its record states, never "images were analysed".

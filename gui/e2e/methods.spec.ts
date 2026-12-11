@@ -47,7 +47,7 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
   const plot = summary(page).getByRole("figure").filter({ hasText: "Bland-Altman plot" });
   await expect(plot.locator("svg[role='img']")).toHaveAttribute("aria-label", /Difference \(1st − 2nd\) against Mean of the two methods/);
   // the answer first, in words: a bias is called clear only when its interval leaves out 0
-  await expect(summary(page).getByText(/^(No clear bias between auto count and manual count|Auto count reads (higher|lower) than Manual count)/)).toBeVisible();
+  await expect(summary(page).getByText(/^(No clear bias between Auto count and Manual count|Auto count reads (higher|lower) than Manual count)/)).toBeVisible();
   await expect(plot.getByText(/^bias /)).toBeVisible();
   const numbers = summary(page).getByRole("table", { name: "Agreement, with 95% confidence intervals" });
   for (const subset of ["All samples", "d1", "d3", "d7"]) await expect(numbers.getByRole("rowheader", { name: subset })).toBeVisible();
@@ -77,7 +77,7 @@ test("Compare groups tests a trend in the groups' order, and charts the means ag
   await expect(trend.getByRole("heading", { name: "Trend across the ordered groups" })).toBeVisible();
   await expect(trend.getByText(/^(Auto count (rises|falls) along the order: a clear trend|No clear trend in auto count along the order) \(/)).toBeVisible();
   const chart = trend.getByRole("figure").filter({ hasText: "means in order" });
-  await expect(chart.locator("svg[role='img']")).toHaveAttribute("aria-label", /1\. d1: .*2\. d3: .*3\. d7: .*Spearman ρ 0\.\d+, p .*Jonckheere-Terpstra J \d+/);
+  await expect(chart.locator("svg[role='img']")).toHaveAttribute("aria-label", /1\. d1: .*2\. d3: .*3\. d7: .*Spearman ρ [+−-]?\d\.\d+, p .*Jonckheere–Terpstra J \d+/);
 });
 
 test("Score against a ground truth runs on the open label image and charts its scores", async ({ page }) => {
