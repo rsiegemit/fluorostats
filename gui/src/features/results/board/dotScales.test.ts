@@ -100,3 +100,12 @@ describe("the journal chart's one layout", () => {
     expect(columnBand(100, 0, fig)).toBeCloseTo(32);
   });
 });
+
+describe("a row's censored samples (tc L18)", () => {
+  it("are one arrow from the shallowest known bound, or the stack's end when none is known", async () => {
+    const { rowArrow } = await import("./JournalRows");
+    expect(rowArrow([])).toBeNull();
+    expect(rowArrow([475, 480, null, 470])).toEqual({ bound: 470 });
+    expect(rowArrow([null, null])).toEqual({ bound: null });
+  });
+});

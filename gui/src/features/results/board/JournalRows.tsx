@@ -11,7 +11,7 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { CensoredArrow, Dot, Key } from "./chartMarks";
-import { JOURNAL, boxOf, chartNumbers, colorOf, countLines, drawnValues, journalSides, meanText, missingValue, shareFloor, spreadAt, tickText, valuePad } from "./dotScales";
+import { JOURNAL, boxOf, chartNumbers, colorOf, countLines, drawnValues, journalSides, meanText, missingValue, shareFloor, tickText, valuePad } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, shortNames } from "./labelLayout";
@@ -63,6 +63,13 @@ interface Props {
   onOpen?: (path: string) => void;
 }
 
+
+/** A row's censored samples as one arrow (tc L18): from the shallowest bound any of them lies beyond, or the stack's end when none is known; null for none. */
+export function rowArrow(bounds: readonly (number | null)[]): { bound: number | null } | null {
+  if (!bounds.length) return null;
+  const known = bounds.filter((b): b is number => b !== null);
+  return { bound: known.length ? Math.min(...known) : null };
+}
 
 /** The chart's frame at width `w`: its text sizes, the name, plot and mean columns, and its height. */
 function rowsLayout({ metric, groups, pair = null, bracket = null, options, figure = null }: Props, w: number) {
@@ -262,6 +269,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
   const counts = countLines(g, g.name === control, metric.missingWhy);
   const summary = `${g.mean === null ? "No mean" : `Mean ${valueWithUnit(g.mean, metric)}`}, ${counts.join(", ")}`;
   const name = shortNames(props.groups.map((o) => o.name), L.nameChars)[i] ?? g.name;
+  const arrow = rowArrow(g.censoredBounds ?? []);
   const offsets = jitter(
     g.points.map((p) => x(p.value)),
     DOT_R,
@@ -290,7 +298,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
             />
           ))}
         {/* its censored samples: arrows from each one's bound to the axis's end, spread across the row as its dots are */}
-        {options.dots && (g.censoredBounds ?? []).map((b, j, all) => <CensoredArrow key={`c${j}`} g={g} bound={b} from={b === null ? null : x(b)} to={x.range()[1]!} at={y + spreadAt(j, all.length, L.row * SPREAD)} along="x" color={color} />)}
+        {options.dots && arrow && <CensoredArrow g={g} bound={arrow.bound} from={arrow.bound === null ? null : x(arrow.bound)} to={x.range()[1]!} at={y} along="x" color={color} count={(g.censoredBounds ?? []).length} />}
         {/* one sample is its own mean: the dot alone, no tick over it */}
         {options.kind === "dots" && g.mean !== null && g.n > 1 && (
           <line className={s.mean} x1={x(g.mean)} x2={x(g.mean)} y1={y - L.row * TICK_REACH} y2={y + L.row * TICK_REACH}>
