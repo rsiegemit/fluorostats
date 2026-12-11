@@ -263,10 +263,17 @@ def test_unreadable_records_and_numbers(tmp_path):
         "auc_normalized_0_100um",
         "lambda_um",
     ]
-    job = Job(
-        id="a", kind="depth", label="", created=0, output_dir="x", sweep={"parent": str(tmp_path)}
-    )
-    assert sweeps._family([job], tmp_path, None) == (str(tmp_path), [job])
+
+    def job(i: str, setting: str, created: float) -> Job:
+        sweep = {"parent": str(tmp_path), "setting": setting, "value": 1}
+        return Job(id=i, kind="depth", label="", created=created, output_dir=i, sweep=sweep)
+
+    a, b, c = job("a", "n_surface", 0), job("b", "surface", 2), job("c", "n_surface", 1)
+    assert sweeps._family([a], tmp_path, None) == (str(tmp_path), [a])
+    # a run repeated at two settings is two sweeps: the parent shows the newest, a repeat its own
+    assert sweeps._family([a, b, c], tmp_path, None) == (str(tmp_path), [b])
+    assert sweeps._family([a, b, c], Path("c"), c.sweep) == (str(tmp_path), [a, c])
+    assert sweeps._family([], tmp_path, None) == (str(tmp_path), [])
 
 
 def test_a_depth_sweep_counts_only_accepted_fits(tmp_path):

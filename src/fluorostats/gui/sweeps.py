@@ -364,9 +364,15 @@ def _record(folder: Path) -> dict:
 
 
 def _family(jobs: list[Job], folder: Path, sweep: dict | None) -> tuple[str, list[Job]]:
-    """The parent folder of the sweep ``folder`` belongs to, and the runs repeating it."""
+    """The parent folder of the sweep ``folder`` belongs to, and the runs repeating it at
+    the same setting: a repeat's own, or for the parent the setting it was last repeated at
+    (a run repeated at two settings is two sweeps)."""
     parent = str(sweep["parent"]) if sweep else str(folder)
-    return parent, [j for j in jobs if j.sweep and str(j.sweep.get("parent")) == parent]
+    family = [j for j in jobs if j.sweep and str(j.sweep.get("parent")) == parent]
+    if not family:
+        return parent, []
+    setting = sweep["setting"] if sweep else max(family, key=lambda j: j.created).sweep["setting"]  # type: ignore[index]
+    return parent, [j for j in family if j.sweep["setting"] == setting]  # type: ignore[index]
 
 
 def _num(v: Any) -> float | None:
