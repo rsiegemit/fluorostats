@@ -100,7 +100,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
-    startFolder: dataFolder(draft) ?? firstRoot,
+    // an experiment of another dataset than the one open: pickers start in the one open
+    startFolder: (setup.switchPending ? openDataset : null) ?? dataFolder(draft) ?? firstRoot,
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
   };
 }
