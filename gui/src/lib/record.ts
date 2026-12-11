@@ -230,7 +230,11 @@ export function settingValue(key: string, v: Json): string {
 /** The analysis form's settings by name (to label a record as the form did). */
 export type ParamsByName = ReadonlyMap<string, Param>;
 
-const channelText = (v: Json, names: readonly string[]): string => {
+/** Channel settings whose empty value switches the measure off, not leaves the channel to the run. */
+const OFF_WHEN_EMPTY = new Set(["associate_channel"]);
+
+const channelText = (v: Json, names: readonly string[], leaf = ""): string => {
+  if (v === null && OFF_WHEN_EMPTY.has(leaf)) return "Off";
   // the quant commands record --channel as typed: "1" is a channel's place, not a name
   if (typeof v === "string" && /^\d+$/.test(v)) return channelText(Number(v), names);
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
@@ -246,16 +250,31 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   const chosen = params?.get(CHOICE_OF[leaf] ?? "")?.choice_labels?.[typeof v === "string" ? v : ""];
   if (!param && chosen) return { key, label: settingLabel(key, params), value: chosen.replace(/\s*\(.*\)$/, "") };
   if (!param) {
-    const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames) : settingValue(key, v);
+    const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames, leaf) : settingValue(key, v);
     return { key, label: settingLabel(key, params), value };
   }
   let value: string;
-  if (param.kind === "channel") value = channelText(v, channelNames);
+  if (param.kind === "channel") value = channelText(v, channelNames, leaf);
   else if (param.kind === "boolean" && typeof v === "boolean") value = (param.invert ? !v : v) ? "Yes" : "No";
   else if (param.kind === "choice" && typeof v === "string") value = param.choice_labels?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
   else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${param.unit}`;
   else value = settingValue(key, v);
   return { key, label: param.label, value };
+}
+
+/** The Live/Dead channel settings a run left to itself ("Chosen automatically"), named by the channels its per-stack table
+    says each stack used (`live_channel_name`, `dead_channel_name`), and how: by name, or by position in the stacks its
+    notes flag (`ChannelFlag`); `settings` itself when the table was not read. */
+export function withChosenChannels(settings: Setting[], used: { live: readonly string[]; dead: readonly string[] } | null, flags: readonly ChannelFlag[]): Setting[] {
+  if (!used) return settings;
+  return settings.map((s) => {
+    const role = s.key === "live_channel" ? "live" : s.key === "dead_channel" ? "dead" : null;
+    const names = role ? used[role] : [];
+    if (!role || s.value !== "Chosen automatically" || names.length === 0) return s;
+    const byPlace = flags.filter((f) => !f.roles.length || f.roles.includes(role)).length;
+    const how = byPlace ? `taken by position in ${byPlace} ${byPlace === 1 ? "stack" : "stacks"}` : `chosen by ${names.length === 1 ? "its name" : "their names"}`;
+    return { ...s, value: `${names.join(", ")} (${how})` };
+  });
 }
 
 export function flatten(obj: Obj, prefix = ""): [string, Json][] {
