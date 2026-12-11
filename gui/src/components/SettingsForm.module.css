@@ -223,3 +223,9 @@
   color: var(--err);
   font-size: var(--text-sm);
 }
+
+/* "Use 0–100, 0–200, full": under the windows field, at its start */
+.standard {
+  justify-self: start;
+  margin-top: var(--space-1);
+}

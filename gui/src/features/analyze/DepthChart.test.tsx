@@ -9,6 +9,16 @@ const points = [
 ];
 
 describe("DepthChart", () => {
+  it("says what 1 is on its axis as Methods and the figures do: the mean of the first slices normalised to", () => {
+    const { rerender } = render(<DepthChart points={points} nSurface={3} />);
+    expect(screen.getByText("Intensity, mean of the first 3 slices = 1")).toBeInTheDocument();
+    expect(screen.getByText(/^Normalised intensity \(1 = mean of the first 3 slices\)/)).toBeInTheDocument();
+    rerender(<DepthChart points={points} nSurface={1} />);
+    expect(screen.getByText("Intensity, first slice = 1")).toBeInTheDocument();
+    rerender(<DepthChart points={points} />);
+    expect(screen.getByText("Intensity, mean of the first slices = 1")).toBeInTheDocument();
+  });
+
   it("is a slider over the slices, whose value says the depth and the values read there", async () => {
     render(<DepthChart points={points} />);
     const chart = screen.getByRole("slider", { name: /Intensity against depth, 3 slices to 4\.8 µm/ });

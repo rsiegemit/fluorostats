@@ -12,14 +12,20 @@ import s from "./Results.module.css";
 const Y_GUTTER = 38;
 const BOX: ChartBox = { width: 316, height: 196, margin: frame(Y_GUTTER) };
 
-/** Normalised intensity against depth below the surface, with the fitted exponential. */
-export function DepthChart({ points }: { points: Point[] }) {
+/** What the profile is normalised to (`n_surface`, the slices at the surface averaged), as Methods says it:
+    "mean of the first 3 slices", "first slice", or "mean of the first slices" when the number is not known. */
+export const normalisedTo = (nSurface: number | null | undefined) =>
+  nSurface === 1 ? "first slice" : `mean of the first ${typeof nSurface === "number" && nSurface > 1 ? `${nSurface} ` : ""}slices`;
+
+/** Normalised intensity against depth below the surface, with the fitted exponential; 1 is the mean of the first
+    `nSurface` slices. */
+export function DepthChart({ points, nSurface }: { points: Point[]; nSurface?: number | null }) {
   const m = useMemo(() => depthChartModel(points, BOX), [points]);
   const { svg, index, point, handlers } = useDepthHover(points, m.x, BOX.width);
 
   return (
     <figure className={s.chart}>
-      <DepthChartLegend hasFit={m.fitPath !== null} />
+      <DepthChartLegend hasFit={m.fitPath !== null} unit={`Intensity, ${normalisedTo(nSurface)} = 1`} />
       <div className={s.plot}>
         <svg
           ref={svg}
@@ -47,7 +53,7 @@ export function DepthChart({ points }: { points: Point[] }) {
           {point ? readoutText(point) : ""}
         </div>
       </div>
-      <figcaption className={s.srOnly}>Normalised intensity (1 = mean of the top slices) against depth below the sample surface.</figcaption>
+      <figcaption className={s.srOnly}>Normalised intensity (1 = {normalisedTo(nSurface)}) against depth below the sample surface.</figcaption>
     </figure>
   );
 }

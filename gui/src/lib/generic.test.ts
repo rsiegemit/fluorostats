@@ -38,7 +38,9 @@ describe("AUC windows fitted to the stacks", () => {
   it("are taken from the depth of a thinner stack, in tidy values", () => {
     expect(windowsForDepth(catalogWindows, 143)).toEqual([[0, 70], [0, 140], "full"]);
     expect(windowsForDepth(catalogWindows, 60)).toEqual([[0, 30], [0, 60], "full"]);
-    expect(windowsForDepth(catalogWindows, 7)).toEqual([[0, 3], [0, 5], "full"]);
+    expect(windowsForDepth(catalogWindows, 7)).toEqual([[0, 4], [0, 5], "full"]);
+    // half the depth to the nearest tidy value, the whole depth down to one (never past the stack)
+    expect(windowsForDepth(catalogWindows, 139.2)).toEqual([[0, 70], [0, 130], "full"]);
     expect(windowsForDepth(catalogWindows, 1.5)).toEqual([[0, 1], "full"]);
     expect(windowsForDepth(catalogWindows, 2.5)).toEqual([[0, 1], [0, 2], "full"]);
   });
