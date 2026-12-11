@@ -189,6 +189,24 @@ def test_numbers_are_read_as_people_write_them(tmp_path, text, values):
     assert [table_io.number(r[1], fmt.decimal) for r in rows] == pytest.approx(values)
 
 
+def test_a_decimal_mark_only_the_separator_decided_is_said(tmp_path):
+    # Regression (corr L6): "1.000" and "12.500" alone could be thousands or decimals
+    from fluorostats import table_io
+
+    p = tmp_path / "t.csv"
+    p.write_text("group;value\nA;1.000\nB;12.500\n", encoding="utf-8")
+    with pytest.warns(RuntimeWarning, match=r"t.csv: numbers such as '1.000' could be read"):
+        assert table_io.read_table(p)["value"].tolist() == [1000.0, 12500.0]
+    # a decimal written plainly decides it: nothing to say
+    plain = tmp_path / "p.csv"
+    plain.write_text("group;value\nA;1.000\nB;2,5\n", encoding="utf-8")
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert table_io.read_table(plain)["value"].tolist() == [1000.0, 2.5]
+
+
 def test_a_mostly_numeric_column_with_a_word_in_it_is_said_never_dropped(tmp_path):
     from fluorostats import table_io
 
@@ -266,7 +284,7 @@ def test_check_options_accepts_a_complete_set():
 def test_pairwise_equals_mann_whitney_and_one_bh_family():
     d = _design()
     out = table_stats.pairwise(d)["pairwise.csv"]
-    assert list(out.columns) == table_stats.TWO_GROUP_COLUMNS
+    assert list(out.columns) == [*table_stats.TWO_GROUP_COLUMNS, "same_as"]
     assert len(out) == 2 * 3
     for r in out.to_dict("records"):
         mw = stats.mann_whitney(
@@ -482,8 +500,28 @@ def test_a_trend_names_its_method_and_a_bound():
     assert rows.loc[0, "p"] == pytest.approx(2 / labellings, rel=1e-9)
 
 
+def test_a_measure_missing_from_some_ordered_groups_is_no_trend_and_out_of_the_family():
+    # Regression (corr M1): a measure measured in 2 of 4 ordered groups (a fit refused
+    # at the late time points) was tested as a trend and counted in the BH family
+    df = _table(groups=("A", "B", "C", "D"))
+    df["m3"] = df["m1"].where(df["group"].isin(["A", "B"]))
+    order = ("A", "B", "C", "D")
+    full = table_stats.trend(Design(df, "group", list(order), ["m1", "m2", "m3"], order=order))
+    alone = table_stats.trend(Design(df, "group", list(order), ["m1", "m2"], order=order))
+    tab, ref = full["trend.csv"], alone["trend.csv"]
+    m3 = tab[tab.metric == "m3"]
+    assert m3.p.isna().all() and m3.q.isna().all() and m3.statistic.isna().all()
+    assert set(m3.reason) == {"values in 2 of the 4 ordered groups: not a trend"}
+    tested = tab[tab.metric != "m3"].reset_index(drop=True)
+    assert list(tested.q) == list(ref.q)
+    assert set(tab.correction) == set(ref.correction) == {"Benjamini-Hochberg FDR across 2 metrics"}
+
+
 def test_summary_line():
     row = {"day": 1, "metric": "m1", "group_a": "A", "group_b": "B", "p": 0.01, "q": float("nan")}
     assert table_stats.summary_line(row, ["day"]) == "day=1 m1 A vs B: p=0.01"
     untested = {"metric": "m1", "group": "A", "mean": float("nan"), "reason": "n<2"}
     assert table_stats.summary_line(untested) == "m1 A: no value (not tested: n<2)"
+    # Regression (corr L10): a p no random arrangement reached prints as a bound
+    bound = {"metric": "m1", "H": 27.0, "p": 1e-5, "q": 2e-5, "p_is_upper_bound": True}
+    assert table_stats.summary_line(bound) == "m1: H=27, p≤1e-05, q≤2e-05"

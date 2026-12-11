@@ -33,7 +33,7 @@ from ..cli_methods import BATCH_TABLES
 from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
 from ..manifest import ROLE_PRIMARY
 from ..natural_order import natural_sorted
-from ..stats_trend import spearman_trend
+from ..stats_trend import SPEARMAN_BATCH_MAX_WORK, spearman_trend
 from ..validate_batch import ALL_IMAGES
 from .catalog import Analysis, catalog
 from .commands import commands
@@ -111,6 +111,18 @@ class SweepContrast(BaseModel):
     q: float | None
 
 
+class SweepOmnibus(BaseModel):
+    """One measure's Kruskal-Wallis test across all conditions at one value, as the run
+    wrote it (omnibus.csv, three or more conditions)."""
+
+    value: float
+    measure: str
+    h: float | None
+    p: float | None
+    q: float | None
+    p_bound: bool = False
+
+
 class Trend(BaseModel):
     value: float
     measure: str
@@ -149,6 +161,8 @@ class Sweep(BaseModel):
     means: list[Mean]
     contrasts: list[SweepContrast]
     trends: list[Trend]
+    # each value's Kruskal-Wallis tests, from its run's omnibus.csv (three or more conditions)
+    omnibus: list[SweepOmnibus] = []
     scores: list[Score] = []
     # why no test or trend of the sweep is read (time points counted as samples), and the
     # independent files behind each condition then
@@ -580,7 +594,8 @@ def _read_run(
                     censored=_censored(per_sample, m, c),
                 )  # fmt: skip
             )
-        t = spearman_trend([v.to_numpy() for v in by])
+        # a finished run's trend: the batch run's exact count, as trend.csv's
+        t = spearman_trend([v.to_numpy() for v in by], max_work=SPEARMAN_BATCH_MAX_WORK)
         trends.append(
             Trend(
                 value=value,
@@ -620,14 +635,46 @@ def _read_run(
     trends = [t if t.measure in tested else t.model_copy(update=none) for t in trends]
     qs = stats.bh_fdr([math.nan if t.p is None else t.p for t in trends])
     trends = [t.model_copy(update={"q": _num(q)}) for t, q in zip(trends, qs)]
+    omnibus = _read_omnibus(folder, outputs.get("omnibus"), value, measures)
     if not pseudo:
-        return {"means": means, "contrasts": contrasts, "trends": trends, "files": {}}
+        return {
+            "means": means,
+            "contrasts": contrasts,
+            "trends": trends,
+            "omnibus": omnibus,
+            "files": {},
+        }
+    untested = {"p": None, "q": None, "p_bound": False}
     return {
         "means": means,
         "contrasts": [c.model_copy(update={"p": None, "q": None}) for c in contrasts],
         "trends": [t.model_copy(update=none) for t in trends],
+        "omnibus": [o.model_copy(update=untested) for o in omnibus],
         "files": files_per_condition(per_sample, col),
     }
+
+
+def _read_omnibus(
+    folder: Path, name: str | None, value: float, measures: list[str]
+) -> list[SweepOmnibus]:
+    """The run's Kruskal-Wallis tests of ``measures`` (its omnibus.csv); none when it
+    wrote none (two conditions, or an analysis without one)."""
+    f = folder / name if name else None
+    if f is None or not f.is_file():
+        return []
+    rows = pd.read_csv(f, keep_default_na=False).to_dict("records")
+    return [
+        SweepOmnibus(
+            value=value,
+            measure=str(r["metric"]),
+            h=_num(r.get("H")),
+            p=_num(r.get("p")),
+            q=_num(r.get("q")),
+            p_bound=str(r.get("p_is_upper_bound")) == "True",
+        )
+        for r in rows
+        if str(r["metric"]) in measures
+    ]
 
 
 def read_scores(folder: Path, value: float) -> list[Score]:
@@ -758,6 +805,7 @@ def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None)
         means=[m for p in parts for m in p["means"]],
         contrasts=[c for p in parts for c in p["contrasts"]],
         trends=[t for p in parts for t in p["trends"]],
+        omnibus=[o for p in parts for o in p["omnibus"]],
         scores=scores,
         untested=PSEUDO_REPLICATED if files else None,
         files=files,

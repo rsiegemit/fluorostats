@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, settingValue, sweepable, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, settingValue, sweepable, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -95,6 +95,25 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(v).toEqual({ claim, holds: true, broken: false, sentence: `The conclusion (${claim}) holds at all 3 values (1.3, 1.5 and 2). ${TREND_NOTE}` });
     // conditions that are not a series claim no trend
     expect(verdict(readings(s, "volume_fraction"), 1.5, false).claim).toBe("High 1.5% highest");
+  });
+  it("takes the run's test across all conditions as the conclusion when no pair is clear", () => {
+    // Regression (corr M2): no pair clear yet Kruskal–Wallis q < 0.05 read as "no conclusion to test"
+    const unclear = { 1.3: 0.2, 1.5: 0.2, 2: 0.2 };
+    const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] }, undefined, unclear);
+    const kw = (q: Record<number, number>) => ({ ...s, omnibus: Object.entries(q).map(([value, qv]) => ({ value: Number(value), measure: "volume_fraction", h: 9, p: qv, q: qv })) });
+    const held = verdict(readings(kw({ 1.3: 0.01, 1.5: 0.002, 2: 0.03 }), "volume_fraction"), 1.5, true);
+    expect(held.claim).toBe("the conditions differ overall");
+    expect(held.sentence).toBe("The conclusion (the conditions differ overall) holds at all 3 values (1.3, 1.5 and 2). Kruskal–Wallis q < 0.05 at 3 of 3.");
+    const lost = verdict(readings(kw({ 1.3: 0.01, 1.5: 0.002, 2: 0.3 }), "volume_fraction"), 1.5, true);
+    expect(lost.sentence).toMatch(/holds at 1\.3 and 1\.5 but not at 2: the conditions do not differ clearly overall at 2 \(Kruskal–Wallis q 0\.30\)/);
+    // no test across all conditions (two conditions, or none written): no conclusion, as before
+    expect(verdict(readings(s, "volume_fraction"), 1.5, true).claim).toBeNull();
+  });
+  it("says higher, not highest, of two conditions, and how many values have finished", () => {
+    const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] });
+    expect(verdict(readings(s, "volume_fraction"), 1.5, false, { conditions: 2 }).claim).toBe("High 1.5% higher");
+    expect(finishedText(2, ["3"])).toBe("the 2 values finished so far");
+    expect(finishedText(3, [])).toBe("all 3 values");
   });
   it("names the value it breaks at, and how", () => {
     const highest = sweep({ 1.3: [1, 2, 5, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [0.31, 0.21] });
@@ -257,18 +276,18 @@ describe("a sweep of choices or folders, and its scores", () => {
     const pending = { ...named, runs: named.runs.map((r, i) => ({ ...r, score: i === 2 ? "queued" : "succeeded" })) };
     expect(bestScore({ ...pending, scores: [score(0, 0.9), score(1, 0.7)] }, "f1", 1)).toBeNull();
     expect(bestScore({ ...named, scores: [score(0, 0.9, 0.85, 0.95), score(1, 0.7, 0.6, 0.8)] }, "f1", 1)).toBe(
-      "Highest at Otsu: 0.90 (95% CI 0.85–0.95); the run's own Li: 0.70 (95% CI 0.60–0.80). Their 95% intervals do not overlap.",
+      "Highest at Otsu: 0.900 (95% CI 0.850–0.950); the run's own Li: 0.700 (95% CI 0.600–0.800). Their 95% intervals do not overlap.",
     );
-    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.85)] }, "f1", 1)).toBe("Highest at Otsu: 0.90; the run's own Li: 0.85. Their 95% intervals overlap: these images do not tell the two apart.");
-    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.9)] }, "f1", 1)).toBe("Highest at Otsu and Li: 0.90.");
-    expect(bestScore({ ...named, scores: [score(1, 0.9), score(2, 0.5)] }, "f1", 1)).toBe("Highest at Li: 0.90, the run's own value.");
-    expect(bestScore({ ...named, scores: [score(0, 0.9), score(2, null)] }, "f1", 1)).toBe("Highest at Otsu: 0.90.");
+    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.85)] }, "f1", 1)).toBe("Highest at Otsu: 0.900; the run's own Li: 0.850. Their 95% intervals overlap: these images do not tell the two apart.");
+    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.9)] }, "f1", 1)).toBe("Highest at Otsu and Li: 0.900.");
+    expect(bestScore({ ...named, scores: [score(1, 0.9), score(2, 0.5)] }, "f1", 1)).toBe("Highest at Li: 0.900, the run's own value.");
+    expect(bestScore({ ...named, scores: [score(0, 0.9), score(2, null)] }, "f1", 1)).toBe("Highest at Otsu: 0.900.");
   });
   it("says while scores are still being computed, and which did not finish", () => {
     const runs = (scores: (string | null)[]) => ({ ...named, runs: named.runs.map((r, i) => ({ ...r, score: scores[i] })) });
     expect(scoringText(runs([null, null, null]))).toBeNull();
     expect(scoringText(runs(["succeeded", "succeeded", "succeeded"]))).toBeNull();
-    expect(scoringText(runs(["succeeded", "queued", "failed"]))).toBe("1 of 3 scores are still being computed; the score at Triangle did not finish.");
+    expect(scoringText(runs(["succeeded", "queued", "failed"]))).toBe("1 of 3 scores is still being computed; the score at Triangle did not finish.");
   });
 });
 

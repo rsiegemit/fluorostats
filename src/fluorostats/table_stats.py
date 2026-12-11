@@ -47,7 +47,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import stats, stats_omnibus, stats_trend
+from . import report, stats, stats_omnibus, stats_trend
 from .items import split_items
 from .depth_contrasts import family_correction, mann_whitney_contrasts
 from .table_io import read_table
@@ -67,9 +67,9 @@ GROUP_COLUMNS = (
     "グループ", "条件", "群", "组", "組", "그룹", "조건",
 )  # fmt: skip
 # Bootstrap intervals are central 95% intervals (the `stats` default).
-CI = 0.95
+CI = stats.CI
 
-MANN_WHITNEY_TEST = "Mann-Whitney U, two-sided"
+MANN_WHITNEY_TEST = stats.MANN_WHITNEY_TEST
 WELCH_TEST = "Welch t-test, two-sided (parametric, requested)"
 STOUFFER_TEST = (
     "Stouffer Z of the per-stratum two-sided Mann-Whitney p-values "
@@ -97,7 +97,7 @@ JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
 # A small design's JT p is exact (`stats_trend.jonckheere_terpstra`), as the Mann-Whitney's.
 JT_EXACT_TEST = "Jonckheere-Terpstra, two-sided (exact permutation, ties included)"
 
-OMNIBUS_FILE = "omnibus.csv"
+OMNIBUS_FILE = report.OMNIBUS_FILE
 
 TWO_GROUP_COLUMNS = (
     "metric group_a group_b n_a n_b statistic p q cliffs_delta test correction reason".split()
@@ -252,7 +252,8 @@ def pairwise(d: Design) -> dict[str, pd.DataFrame]:
         for m, (a, b) in product(d.metrics, d.pairs())
     ]
     rows = mann_whitney_contrasts(entries, across="metric x group-pair tests")
-    pairs = pd.DataFrame([{**r, "statistic": r["U"]} for r in rows])[TWO_GROUP_COLUMNS]
+    tests = pd.DataFrame([{**r, "statistic": r["U"]} for r in rows])
+    pairs = tests[[*TWO_GROUP_COLUMNS, "same_as"]]
     # with three or more groups, whether any differs at all, beside every pair
     many = len(d.groups) >= stats_omnibus.MIN_GROUPS
     return {"pairwise.csv": pairs, **(omnibus(d) if many else {})}
@@ -420,7 +421,15 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
         samples = [d.values(g, m) for g in d.order]
         # the order the test ran on: a group with no value of this metric is not in it
         tested_order = " < ".join(g for g, v in zip(d.order, samples) if v.size)
-        rows += _trend_tests(m, tested_order, samples)
+        tests = _trend_tests(m, tested_order, samples)
+        k = sum(v.size > 0 for v in samples)
+        if k < len(d.order):
+            # values in only some of the ordered groups: no trend over the order, and
+            # not counted in the metrics' BH family (a refused fit, a filtered measure)
+            gap = f"values in {k} of the {len(d.order)} ordered groups: not a trend"
+            no_test = {"statistic": np.nan, "z": np.nan, "p": np.nan}
+            tests = [{**r, **no_test, "reason": r["reason"] or gap} for r in tests]
+        rows += tests
         for i, (g, v) in enumerate(zip(d.order, samples), start=1):
             mean = float(v.mean()) if v.size else np.nan
             sem = float(v.std(ddof=1) / np.sqrt(v.size)) if v.size > 1 else np.nan
@@ -506,6 +515,12 @@ def summary_line(row: dict, keys: Sequence[str] = ()) -> str:
         what.append(f"{row['group_a']} vs {row['group_b']}")
     what += [str(row[k]) for k in ("group", "source") if k in row]
     nums = "statistic H z p q cliffs_delta fold_change_median mean ci_low ci_high".split()
-    shown = [f"{k}={row[k]:.4g}" for k in nums if k in row and row[k] == row[k]]
+    # a p no random arrangement reached is only an upper bound, and so is its q
+    bound = {"p", "q"} if row.get("p_is_upper_bound") else set()
+    shown = [
+        f"{k}{'≤' if k in bound else '='}{row[k]:.4g}"
+        for k in nums
+        if k in row and row[k] == row[k]
+    ]
     note = f" (not tested: {row['reason']})" if row.get("reason") else ""
     return f"{' '.join(what)}: {', '.join(shown) or 'no value'}{note}"

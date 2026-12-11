@@ -84,6 +84,7 @@ def test_run_writes_the_printed_contrasts_to_contrasts_csv(tmp_path, capsys):
         "correction",
         "reason",
         "n_partial",
+        "same_as",
     ]
     assert (c["reason"] == "").all() and (c["n_partial"] == 0).all()
     assert c[["metric", "window"]].values.tolist() == [
@@ -115,7 +116,7 @@ def test_contrasts_csv_has_only_a_header_without_two_groups(tmp_path):
     mpath.write_text(json.dumps(m))
     out = depth_batch.run(mpath)
     assert (out / "contrasts.csv").read_text().splitlines() == [
-        "metric,window,group_a,group_b,n_a,n_b,U,p,q,cliffs_delta,test,correction,reason,n_partial"
+        "metric,window,group_a,group_b,n_a,n_b,U,p,q,cliffs_delta,test,correction,reason,n_partial,same_as"
     ]
 
 

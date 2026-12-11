@@ -101,7 +101,7 @@ def test_write_contrasts_csv_formats_floats_and_keeps_text(tmp_path):
     lines = out.read_text().splitlines()
     assert (
         lines[0]
-        == "metric,window,group_a,group_b,n_a,n_b,U,p,q,cliffs_delta,test,correction,reason,n_partial"
+        == "metric,window,group_a,group_b,n_a,n_b,U,p,q,cliffs_delta,test,correction,reason,n_partial,same_as"
     )
     assert lines[1].startswith("auc_normalized,0_10um,a,b,4,3,0,")
     assert lines[3].startswith("lambda_um,,a,b,3,3,")
@@ -266,6 +266,62 @@ def test_lambda_summary_says_which_side_a_rejected_lambda_fell(capsys):
     assert "[λ > 92 µm, the stack's depth: right-censored]" in text
     assert "[λ < 2 µm, the z-step: not resolved]" in text
     assert "WARNING λ is longer than the stack in some stacks of a:" in text  # not aux c
+
+
+@pytest.mark.parametrize("drop", [False, True])
+def test_a_window_identical_to_an_earlier_one_is_named(monkeypatch, drop):
+    # Regression (ood L4): every stack fills "full" as it fills 0-10 µm: the same test,
+    # named in same_as; counted once only when the owner switches that on
+    from fluorostats import stats_omnibus
+
+    monkeypatch.setattr(stats_omnibus, "DROP_SAME_FROM_FAMILY", drop)
+    rows = [
+        _row(g, i, v, 5.0 + i)
+        for g, vals in (("a", (1, 2, 3)), ("b", (4, 5, 7)))
+        for i, v in enumerate(vals)
+    ]
+    for r in rows:
+        r["result"]["auc"]["full"] = dict(r["result"]["auc"]["0_10um"])
+    tests = [c for c in depth_contrasts.contrasts(rows, WINDOWS) if c["metric"] == "auc_normalized"]
+    first, full = tests
+    assert (first["same_as"], full["same_as"]) == ("", "0_10um")
+    assert full["p"] == first["p"] and full["q"] == first["q"]
+    single, two = "none (single test; q = p)", "Benjamini-Hochberg FDR across 2 windows"
+    assert {c["correction"] for c in tests} == {single if drop else two}
+    # the table command's pairs follow the same rule
+    import pandas as pd
+
+    from fluorostats import table_stats
+
+    df = pd.DataFrame({"group": list("aaabbb"), "m1": [1, 2, 3, 4, 5, 7.0]})
+    df["m2"] = df["m1"]
+    pairs = table_stats.pairwise(table_stats.Design(df, "group", ["a", "b"], ["m1", "m2"]))
+    tab = pairs["pairwise.csv"]
+    assert list(tab.same_as) == ["", "m1"] and tab.q[0] == tab.q[1]
+
+
+def test_a_lambda_pair_with_a_censored_group_is_refused_and_out_of_the_family():
+    # Regression (corr L5): a group with a λ beyond its stack was still compared on its
+    # accepted fits, as the omnibus refuses to (LAMBDA_CENSORED)
+    import dataclasses
+
+    rows = [_row(g, i, 1.0 + i, 5.0 + 4 * gi + i) for gi, g in enumerate("abc") for i in range(3)]
+    beyond = _row("c", 5, 1.0, np.nan, fit_ok=False)
+    beyond["result"]["fit"] = dataclasses.replace(
+        beyond["result"]["fit"], censored="above", bound_um=40.0
+    )
+    lam = [
+        c for c in depth_contrasts.contrasts([*rows, beyond], WINDOWS) if c["metric"] == "lambda_um"
+    ]
+    pairs = {(c["group_a"], c["group_b"]): c for c in lam}
+    for pair in (("a", "c"), ("b", "c")):
+        c = pairs[pair]
+        assert np.isnan(c["p"]) and np.isnan(c["q"]) and np.isnan(c["U"])
+        assert c["reason"] == depth_contrasts.LAMBDA_CENSORED
+    ab = pairs[("a", "b")]
+    ref = stats.mann_whitney([5.0, 6.0, 7.0], [9.0, 10.0, 11.0])
+    assert ab["p"] == pytest.approx(ref["p"]) and ab["q"] == ab["p"]
+    assert {c["correction"] for c in lam} == {"none (single test; q = p)"}
 
 
 def test_three_groups_write_the_omnibus_of_each_window_and_of_lambda(tmp_path):
