@@ -155,9 +155,9 @@ def test_auto_crop_leaves_borderless_image_untouched():
 # Regression (release hardening): the borderless fix must still trim a real flat border.
 def test_auto_crop_trims_a_real_border():
     img = np.zeros((50, 60), np.uint8)
-    img[10:40, 12:48] = 200  # active interior, flat border
-    out, _ = preprocess.auto_crop(img, margin=0)
-    assert out.shape[0] < 50 and out.shape[1] < 60
+    img[10:40, 12:48] = np.random.default_rng(2).integers(150, 250, (30, 36))  # a noisy sample
+    out, box = preprocess.auto_crop(img, margin=0)
+    assert box == (10, 40, 12, 48) and out.shape == (30, 36)
 
 
 def test_auto_crop_says_how_much_it_cropped():
@@ -176,6 +176,64 @@ def test_auto_crop_is_silent_when_nothing_is_cropped():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         preprocess.auto_crop(img, margin=5)
+
+
+def _clusters_in_one_corner(background_sd: float) -> np.ndarray:
+    """A 256 × 256 field: dense objects only in its top-left 60 %, empty sample elsewhere."""
+    rng = np.random.default_rng(3)
+    img = rng.normal(100.0, background_sd, (256, 256)) if background_sd else np.zeros((256, 256))
+    for cy, cx in rng.integers(4, 150, (60, 2)):
+        img[cy - 3 : cy + 4, cx - 3 : cx + 4] = 1000.0
+    return img
+
+
+@pytest.mark.parametrize("background_sd", [20.0, 0.0])
+def test_auto_crop_never_crops_empty_sample_around_clustered_objects(background_sd):
+    """Background between and around clustered objects is sample, not a microscope border:
+    neither a noisy one nor a perfectly dark (noise-free) one is cropped."""
+    img = _clusters_in_one_corner(background_sd)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no "cropped" note either
+        out, box = preprocess.auto_crop(img)
+    assert box == (0, 256, 0, 256) and out.shape == img.shape
+
+
+@pytest.mark.parametrize("pad", [0.0, 128.0])
+def test_auto_crop_crops_exactly_the_constant_padding_of_a_noisy_image(pad):
+    img = _clusters_in_one_corner(20.0)
+    img[200:, :] = pad  # bottom padding
+    img[:, 230:] = pad  # right padding
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        out, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 200, 0, 230) and out.shape == (200, 230)
+
+
+def test_auto_crop_crops_near_constant_padding():
+    """Padding that a compressor left a one-level jitter in is still a uniform border."""
+    img = _clusters_in_one_corner(20.0)
+    jitter = np.random.default_rng(4).integers(0, 2, (256, 20))
+    img[:, :20] = 50.0 + jitter
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        _, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 256, 20, 256)
+
+
+def test_auto_crop_keeps_a_flat_strip_that_is_the_sample_background():
+    """A noise-free image whose empty sample has the same value as an edge strip: the strip
+    cannot be told from the sample, so nothing is cropped."""
+    img = np.zeros((60, 60))
+    img[5:15, 5:15] = 200.0  # one object near a corner; the rest is empty sample at 0
+    out, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 60, 0, 60) and out.shape == img.shape
+
+
+def test_auto_crop_keeps_an_image_whose_sample_is_one_column_wide():
+    img = np.zeros((20, 20))
+    img[:, 10] = np.arange(20)  # the only varying column: nothing to measure noise across
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 20, 0, 20) and out.shape == img.shape
 
 
 def test_select_green_channel():
