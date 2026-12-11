@@ -6,6 +6,7 @@
 #
 #   desktop/scripts/build-sidecar.sh            # builds the interface first
 #   SKIP_UI=1 desktop/scripts/build-sidecar.sh  # reuse src/fluorostats/gui/static
+#   SKIP_ENGINE_TESTS=1 …                       # skip the suite on the engine's versions
 #
 # A folder, not one self-extracting file (Tauri's externalBin): a one-file engine
 # unpacks ~400 MB to a new temporary folder on every launch, which macOS scans afresh
@@ -19,6 +20,8 @@ repo="$(dirname "$desktop")"
 work="$desktop/sidecar"
 # ENGINE_DIR and ENGINE_NAME, shared with engine.rs and tauri.conf.json
 source "$desktop/shell.env"
+# build_env, the environment the engine is frozen in
+source "$desktop/scripts/engine-env.sh"
 
 if [[ -z "${SKIP_UI:-}" ]]; then
   (cd "$repo/gui" && npm ci && npm run build)
@@ -28,13 +31,18 @@ fi
   exit 1
 }
 
-# This checkout (editable: a cached wheel could hold an older interface build) with
-# every optional file reader, frozen with its dependencies. Analyses start this same
+# the suite must pass on the library versions the engine is frozen with, which can be
+# newer than a development install's (test-engine-deps.sh)
+if [[ -z "${SKIP_ENGINE_TESTS:-}" ]]; then
+  "$desktop/scripts/test-engine-deps.sh"
+fi
+
+# This checkout with every optional file reader (engine-env.sh), frozen with its
+# dependencies. Analyses start this same
 # executable (as `-c …`), so the whole package and its readers are collected, not only
 # what the server imports. What libraries load by name at run time is named here, as
 # the freezer cannot see it: imagecodecs' compiled codecs (LZW, JPEG, zstd… in TIFF and
 # Olympus files), the readers' submodules, and matplotlib's PDF/SVG/PS writers.
-build_env=(--python 3.13 --with-editable "$repo[gui,all]")
 uvx "${build_env[@]}" pyinstaller \
   --noconfirm --clean --onedir --log-level WARN \
   --name "$ENGINE_NAME" \
