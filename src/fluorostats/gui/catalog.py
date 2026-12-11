@@ -137,7 +137,10 @@ QUANT_TEXT: dict[str, Text] = {
     ),
     **SEGMENTATION_TEXT,
     "auto_crop": Text(
-        "Crop microscope borders", "Removes black frame borders before measuring.", True
+        "Crop microscope borders",
+        "Removes constant padding the microscope software added at an image's edges; "
+        "empty sample, dark or not, is never cropped.",
+        True,
     ),
     "no_overlays": Text(
         "Save overlay images", "Writes a QC image of each segmentation.", True, invert=True

@@ -14,10 +14,11 @@ from skimage.morphology import disk, white_tophat
 from . import notes
 
 
-# `auto_crop`: a row or column whose intensity variance is below this fraction of
-# the median row/column variance is a blank border. Hand-set; no benchmark table
-# chose it.
-AUTO_CROP_VAR_FRACTION = 0.05
+# `auto_crop`: an edge row or column is padding only when its intensity SD is below this
+# fraction of the image's pixel noise (the median, over rows and columns, of the noise
+# measured from neighbouring-pixel differences), i.e. flatter than any real sample
+# background. Hand-set; no benchmark table chose it.
+AUTO_CROP_FLAT_FRACTION = 0.1
 
 # A denoised stack larger than this many bytes is kept in an unnamed temporary file
 # that the system pages in and out (`scratch_array`), not in memory: a real-size
@@ -178,12 +179,20 @@ def _note_crop(box: tuple[int, int, int, int], h: int, w: int) -> None:
     )
 
 
-def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, int, int, int]]:
-    """Crop away dark/gray borders added by microscope software.
+def _leading(flat: np.ndarray) -> int:
+    """How many lines from the start of ``flat`` are flat, without a break."""
+    return int(np.argmin(flat)) if not flat.all() else len(flat)
 
-    Detects uniform/low-variance border strips (gray padding) by checking
-    if edge rows/columns have very low variance compared to the image
-    interior.
+
+def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, int, int, int]]:
+    """Crop away constant padding that microscope software added around an image.
+
+    A side is cropped only when the strip along it reaches the edge and is one value
+    throughout: its SD is below `AUTO_CROP_FLAT_FRACTION` of the pixel noise of the
+    sample inside the crop (robust: the median neighbouring-pixel difference). Empty
+    sample between sparse or clustered objects carries that noise, so it is never taken
+    for a border; and a noise-free image, whose empty sample is as flat as any padding,
+    is never cropped.
 
     Parameters
     ----------
@@ -198,37 +207,35 @@ def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, 
         Cropped array and the crop coordinates applied.
     """
     has_channel = arr.ndim == 3
-    if has_channel:
-        work = arr.mean(axis=0)
-    else:
-        work = arr.copy()
-
+    work = arr.mean(axis=0) if has_channel else arr.astype(np.float64)
     h, w = work.shape
 
-    # Compute per-row and per-column variance
-    row_var = np.var(work, axis=1)
-    col_var = np.var(work, axis=0)
-
-    # rows/columns with variance < AUTO_CROP_VAR_FRACTION of the median are borders
-    median_row_var = np.median(row_var[row_var > 0]) if np.any(row_var > 0) else 1.0
-    median_col_var = np.median(col_var[col_var > 0]) if np.any(col_var > 0) else 1.0
-    row_thresh = median_row_var * AUTO_CROP_VAR_FRACTION
-    col_thresh = median_col_var * AUTO_CROP_VAR_FRACTION
-
-    # Find first/last non-border row and column
-    active_rows = np.where(row_var > row_thresh)[0]
-    active_cols = np.where(col_var > col_thresh)[0]
-
-    if len(active_rows) == 0 or len(active_cols) == 0:
-        # No clear border detected, return unchanged
+    # candidate border: edge lines flatter than the lines' typical noise (from
+    # neighbouring-pixel differences, which objects barely move)
+    row_noise = np.sqrt(np.mean(np.diff(work, axis=1) ** 2, axis=1) / 2)
+    col_noise = np.sqrt(np.mean(np.diff(work, axis=0) ** 2, axis=0) / 2)
+    noise = np.concatenate([row_noise, col_noise])
+    tol = AUTO_CROP_FLAT_FRACTION * float(np.median(noise[noise > 0])) if noise.any() else 0.0
+    top, bottom = _leading(work.std(axis=1) <= tol), _leading(work.std(axis=1)[::-1] <= tol)
+    left, right = _leading(work.std(axis=0) <= tol), _leading(work.std(axis=0)[::-1] <= tol)
+    if top + bottom >= h or left + right >= w:  # flat throughout: nothing to keep apart
         return arr, (0, h, 0, w)
 
-    # apply the inward margin only on edges where a border was actually found,
-    # so a borderless image is not silently trimmed by `margin` on every side
-    y0 = active_rows[0] + margin if active_rows[0] > 0 else 0
-    y1 = active_rows[-1] + 1 - margin if active_rows[-1] < h - 1 else h
-    x0 = active_cols[0] + margin if active_cols[0] > 0 else 0
-    x1 = active_cols[-1] + 1 - margin if active_cols[-1] < w - 1 else w
+    # padding is flatter than the sample's own background noise (robust to its objects)
+    inside = work[top : h - bottom, left : w - right]
+    steps = np.abs(np.diff(inside, axis=1))
+    sample_noise = 1.4826 / math.sqrt(2) * float(np.median(steps)) if steps.size else 0.0
+    tol = AUTO_CROP_FLAT_FRACTION * sample_noise
+
+    def padding(strip: np.ndarray) -> bool:
+        return tol > 0 and strip.size > 0 and float(strip.std()) <= tol
+
+    # the inward margin applies only on sides with padding, so a borderless image is
+    # not trimmed by `margin` on every side
+    y0 = top + margin if padding(work[:top]) else 0
+    y1 = h - bottom - margin if padding(work[h - bottom :]) else h
+    x0 = left + margin if padding(work[:, :left]) else 0
+    x1 = w - right - margin if padding(work[:, w - right :]) else w
 
     if y1 <= y0 or x1 <= x0:
         return arr, (0, h, 0, w)
