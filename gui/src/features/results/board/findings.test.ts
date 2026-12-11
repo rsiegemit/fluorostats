@@ -397,3 +397,12 @@ describe("conditions named by a number", () => {
     expect(verdict(metric, ja, group("ｄ", 2, [250, 309, 368]), [])).toMatch(/^ｄ has the higher mean/);
   });
 });
+
+describe("a panel's sentences with a name written right to left", () => {
+  it("isolate the name, so the value after it stays on its side", () => {
+    const name = "הידרוג'ל 10%";
+    const sentence = findingSentence(share, [group(name, 0, [1, 2, 3]), group("Gel", 1, [5, 6, 7])], []);
+    expect(sentence).toContain(`\u2068${name}\u2069 (`);
+    expect(shortName("Gel 2 mm")).toBe("Gel 2 mm");
+  });
+});
