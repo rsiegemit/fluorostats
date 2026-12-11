@@ -349,14 +349,15 @@ test.describe("a finished domains run", () => {
     await expect(run).toBeDisabled();
     await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("switch").first().check();
     await expect(run).toBeEnabled();
-    // the request is what is checked: it is not sent on, so no figure job runs beside the other tests
-    const submitted = new Promise<Record<string, unknown>>((resolve) =>
-      void page.route("**/api/jobs", (route) => {
-        if (route.request().method() !== "POST") return route.fallback();
-        resolve(route.request().postDataJSON() as Record<string, unknown>);
-        return route.abort();
-      }),
-    );
+    // the request is what is checked: it is not sent on, so no figure job runs beside the other tests; the route is in
+    // place before Run is pressed (under load an unawaited route let the request through, and no body ever came)
+    let resolveBody: (body: Record<string, unknown>) => void = () => {};
+    const submitted = new Promise<Record<string, unknown>>((resolve) => (resolveBody = resolve));
+    await page.route("**/api/jobs", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      resolveBody(route.request().postDataJSON() as Record<string, unknown>);
+      return route.abort();
+    });
     await run.click();
     const body = (await submitted) as { kind: string; params: Record<string, unknown> };
     expect(body.kind).toBe("figure");
