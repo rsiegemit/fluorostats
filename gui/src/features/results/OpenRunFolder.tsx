@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import clsx from "clsx";
 import { api, ApiError } from "@/api/client";
 import type { Run } from "@/api/types";
-import { Button } from "@/components";
+import { Button, Dialog } from "@/components";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import s from "./OpenRunFolder.module.css";
 import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
@@ -12,14 +12,15 @@ import { RUN_RECORD } from "@/lib/analyses";
 const NOT_A_RUN =
   `That folder has no ${RUN_RECORD}, so it is not a ${APP_NAME} results folder. Choose the folder a run wrote its tables into.`;
 
-/** Open a results folder: paste its path, or browse to a folder holding the run record. */
+/** Open a results folder: paste its path, or browse to a folder holding the run record. A dialog of its own,
+    as "Open a table" is: in the runs index it was cut to the index's width, its path field too narrow to use. */
 export function OpenRunFolder({ onOpen, onClose }: { onOpen: (path: string) => void; onClose: () => void }) {
   return (
-    <div className={s.wrap}>
-      <FolderPicker title={OPEN_RESULTS_FOLDER} mode={{ kind: "run", onPick: onOpen }} onCancel={onClose}>
+    <Dialog wide title={OPEN_RESULTS_FOLDER} subtitle={`A folder a ${APP_NAME} run wrote its tables into, holding its ${RUN_RECORD}.`} onClose={onClose}>
+      <FolderPicker title="Results folder" tall mode={{ kind: "run", onPick: onOpen }} onCancel={onClose}>
         <PathForm onOpen={onOpen} />
       </FolderPicker>
-    </div>
+    </Dialog>
   );
 }
 
