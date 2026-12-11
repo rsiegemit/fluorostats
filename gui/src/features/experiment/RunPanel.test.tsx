@@ -414,8 +414,10 @@ describe("RunPanel: an output folder inside the data", () => {
     // first in the footer's notes: never under them, out of view
     const notes = screen.getByRole("region", { name: "Run notes" });
     expect(notes.firstElementChild).toBe(ask);
-    const keep = within(ask).getByRole("button", { name: "Keep with FluoroStats's runs" });
+    // the app's runs folder by its one name, as "Save in" and Settings say it
+    const keep = within(ask).getByRole("button", { name: "Keep in “FluoroStats runs”" });
     expect(keep).toHaveFocus();
+    expect(screen.getByRole("radiogroup", { name: "Save results in" })).toHaveTextContent("FluoroStats runs");
     await userEvent.click(within(ask).getByRole("button", { name: "Write into “Gel set”" }));
     expect(confirmDataFolder).toHaveBeenCalledTimes(1);
     await userEvent.click(keep);

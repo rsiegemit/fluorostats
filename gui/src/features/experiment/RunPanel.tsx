@@ -6,6 +6,7 @@ import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, TextInput } from "@/components";
 import { basename, listed } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
+import { RUNS_FOLDER } from "@/lib/copy";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -138,7 +139,7 @@ function RunNameField({ ex }: { ex: Experiment }) {
   );
 }
 
-/** The run's name, and where results go:FluoroStats' own folder, or one the user picks. */
+/** The run's name, and where results go: the app's runs folder (`RUNS_FOLDER`), or one the user picks. */
 function ResultsLocation({ ex }: { ex: Experiment }) {
   const [pickOut, setPickOut] = useState(false);
   const { outputBase, setOutputBase, outputPreview } = ex;
@@ -157,7 +158,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
             else setPickOut(true);
           }}
           options={[
-            { value: "workspace", label: APP_NAME, title: `The results folder ${APP_NAME} keeps for every run` },
+            { value: "workspace", label: RUNS_FOLDER, title: `The folder ${APP_NAME} keeps every run in` },
             { value: "folder", label: "A folder…" },
           ]}
         />
