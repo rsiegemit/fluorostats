@@ -178,7 +178,7 @@ function MeasureChart({ sweep, measure, values, info, colours }: ChartProps) {
   }
   const series: ProfileSeries[] = sweep.conditions.map((c, i) => {
     const means = sweep.means.filter((mn) => mn.measure === measure && mn.condition === c && mn.mean !== null);
-    return { name: c, series: colours[i]!, n: Math.max(0, ...means.map((mn) => mn.n)), points: means.map((mn) => ({ depth: mn.value, mean: mn.mean!, sem: mn.sem })) };
+    return { name: c, series: colours[i]!, n: Math.max(0, ...means.map((mn) => mn.n)), points: means.map((mn) => ({ depth: mn.value, mean: mn.mean!, sem: mn.sem, n: mn.n })) };
   });
   return <ProfileChart series={series} legend={legendOf(sweep, measure, series)} axis={axisTitle(info)} x={sweepAxis(sweep, values)} format={format} />;
 }

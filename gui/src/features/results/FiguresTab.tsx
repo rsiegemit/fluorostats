@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
+import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, Maximize2, X } from "lucide-react";
 import { ICON_LG, ICON_SM, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
@@ -7,7 +8,7 @@ import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
 import type { RunFile } from "@/api/types";
 import { IconButton } from "@/components";
-import { groupFigures, neighbour, sheetCaption, type Figure } from "./figures";
+import { groupFigures, neighbour, savedName, sheetCaption, type Figure, type FigureGroup, type FigureOrder } from "./figures";
 import s from "./FiguresTab.module.css";
 
 /**
@@ -16,8 +17,8 @@ import s from "./FiguresTab.module.css";
  * the chosen one large on paper beside it, with its files; Enlarge opens the lightbox.
  * ↑ / ↓ step through the list.
  */
-export function FiguresTab({ files, names }: { files: RunFile[]; names?: ReadonlyMap<string, string> }) {
-  const groups = groupFigures(files, names);
+export function FiguresTab({ files, names, order }: { files: RunFile[]; names?: ReadonlyMap<string, string>; order?: FigureOrder }) {
+  const groups = groupFigures(files, names, order);
   const all = groups.flatMap((g) => g.figures);
   const viewable = all.filter((f) => f.image);
   const groupOf = new Map(groups.flatMap((g) => g.figures.map((f) => [f, g] as const)));
@@ -48,19 +49,7 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
         }}
       >
         {groups.map((g) => (
-          <section key={g.id} aria-labelledby={`fig-${g.id}`}>
-            <h2 id={`fig-${g.id}`} className={s.listHead}>
-              {g.title}
-              <span className={s.count}>{g.figures.length}</span>
-            </h2>
-            <ul className={s.rows}>
-              {g.figures.map((f) => (
-                <li key={f.stem}>
-                  <FigureRow figure={f} current={f === current} onPick={() => setAt(all.indexOf(f))} />
-                </li>
-              ))}
-            </ul>
-          </section>
+          <FigureSection key={g.id} group={g} current={current} onPick={(f) => setAt(all.indexOf(f))} />
         ))}
       </nav>
       <FigureView figure={current} group={groupOf.get(current)} onEnlarge={current.image ? () => setEnlarged(true) : undefined} />
@@ -77,20 +66,59 @@ export function FiguresTab({ files, names }: { files: RunFile[]; names?: Readonl
   );
 }
 
-/** A figure's row in the list: a small print and its name; the chosen one marked, as a source list marks it. */
-function FigureRow({ figure, current, onPick }: { figure: Figure; current: boolean; onPick: () => void }) {
+/** The group whose images are drawn on their own dark field, not printed on paper: no paper shows round them. */
+const BARE = "overlay";
+
+/** One group of the list under its quiet head; its per-stack images under their conditions' heads, each by its own name. */
+function FigureSection({ group: g, current, onPick }: { group: FigureGroup; current: Figure; onPick: (f: Figure) => void }) {
+  return (
+    <section aria-labelledby={`fig-${g.id}`}>
+      <h2 id={`fig-${g.id}`} className={s.listHead}>
+        {g.title}
+        <span className={s.count}>{g.figures.length}</span>
+      </h2>
+      {byCondition(g.figures).map(({ condition, figures }) => (
+        <div key={condition ?? ""}>
+          {condition && <h3 className={s.conditionHead}>{condition}</h3>}
+          <ul className={s.rows} aria-label={condition ?? undefined}>
+            {figures.map((f) => (
+              <li key={f.stem}>
+                <FigureRow figure={f} name={condition ? f.short : undefined} bare={g.id === BARE} current={f === current} onPick={() => onPick(f)} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** A group's figures in runs of one condition (its per-stack images, each under its condition's head); one run with no head otherwise. */
+function byCondition(figures: readonly Figure[]): { condition: string | null; figures: Figure[] }[] {
+  const runs: { condition: string | null; figures: Figure[] }[] = [];
+  for (const f of figures) {
+    const last = runs[runs.length - 1];
+    const condition = f.condition ?? null;
+    if (last && last.condition === condition) last.figures.push(f);
+    else runs.push({ condition, figures: [f] });
+  }
+  return runs;
+}
+
+/** A figure's row in the list: a small print and its name (its short name under its condition's head); the chosen one marked, as a source list marks it. */
+function FigureRow({ figure, name, bare, current, onPick }: { figure: Figure; name?: string; bare: boolean; current: boolean; onPick: () => void }) {
   return (
     <button type="button" data-figure className={s.row} aria-current={current || undefined} tabIndex={current ? 0 : -1} title={figure.title} onClick={onPick}>
       <span className={s.rowThumb} aria-hidden="true">
-        {figure.image ? <img src={api.rawUrl(figure.image.path)} alt="" loading="lazy" decoding="async" /> : <FileText {...ICON_LG} />}
+        {figure.image ? <img className={clsx(bare && s.bare)} src={api.rawUrl(figure.image.path)} alt="" loading="lazy" decoding="async" /> : <FileText {...ICON_LG} />}
       </span>
-      <span className={s.rowName}>{sheetCaption(figure.title)}</span>
+      <span className={s.rowName}>{name || sheetCaption(figure.title)}</span>
     </button>
   );
 }
 
 /** The chosen figure large on paper, its name, group and files above it. */
-function FigureView({ figure, group, onEnlarge }: { figure: Figure; group: { title: string; description?: string } | undefined; onEnlarge?: () => void }) {
+function FigureView({ figure, group, onEnlarge }: { figure: Figure; group: { id: string; title: string; description?: string } | undefined; onEnlarge?: () => void }) {
   const [broken, setBroken] = useState<string | null>(null);
   return (
     <section className={s.viewer} aria-label={figure.title}>
@@ -99,8 +127,8 @@ function FigureView({ figure, group, onEnlarge }: { figure: Figure; group: { tit
           {sheetCaption(figure.title)}
         </h2>
         <span className={s.links}>
-          {figure.image && <DownloadLink file={figure.image} label="PNG" />}
-          {figure.pdf && <DownloadLink file={figure.pdf} label="PDF" />}
+          {figure.image && <DownloadLink file={figure.image} title={sheetCaption(figure.title)} label="PNG" />}
+          {figure.pdf && <DownloadLink file={figure.pdf} title={sheetCaption(figure.title)} label="PDF" />}
           {onEnlarge && <IconButton size="sm" label={`Enlarge ${figure.title}`} icon={<Maximize2 {...ICON_LG} />} onClick={onEnlarge} />}
         </span>
       </div>
@@ -113,7 +141,7 @@ function FigureView({ figure, group, onEnlarge }: { figure: Figure; group: { tit
               This figure could not be loaded. Its file may have moved; save it with PNG to check.
             </span>
           ) : (
-            <img key={figure.image.path} className={s.print} src={api.rawUrl(figure.image.path)} alt={figure.title} onDoubleClick={onEnlarge} onError={() => setBroken(figure.image!.path)} />
+            <img key={figure.image.path} className={clsx(s.print, group?.id === BARE && s.bare)} src={api.rawUrl(figure.image.path)} alt={figure.title} onDoubleClick={onEnlarge} onError={() => setBroken(figure.image!.path)} />
           )
         ) : (
           <a className={s.broken} href={api.rawUrl(figure.pdf!.path)} onClick={openPdf(figure.pdf!.path)}>
@@ -154,9 +182,10 @@ const openPdf = (path: string) => (e: MouseEvent) => {
   void host.openFile(path, api.rawUrl(path));
 };
 
-function DownloadLink({ file, label }: { file: RunFile; label: string }) {
+/** A figure's file to save, named by its shown title ("Absolute AUC, 0–40 µm.png", r10 desktop L1). */
+function DownloadLink({ file, title, label }: { file: RunFile; title: string; label: string }) {
   return (
-    <SaveLink className={s.dl} href={api.rawUrl(file.path, true)} filename={file.name.split("/").pop() ?? file.name} title={`${SAVE_VERB} ${file.name}`}>
+    <SaveLink className={s.dl} href={api.rawUrl(file.path, true)} filename={savedName(title, file.name)} title={`${SAVE_VERB} ${file.name}`}>
       <Download {...ICON_SM} aria-hidden="true" />
       {label}
     </SaveLink>
@@ -213,8 +242,8 @@ function Lightbox({ figures, groupOf, index, onIndex, onClose }: { figures: Figu
           {index + 1} of {figures.length}
         </span>
         <span className={s.lbActions}>
-          {figure.image && <DownloadLink file={figure.image} label="PNG" />}
-          {figure.pdf && <DownloadLink file={figure.pdf} label="PDF" />}
+          {figure.image && <DownloadLink file={figure.image} title={sheetCaption(figure.title)} label="PNG" />}
+          {figure.pdf && <DownloadLink file={figure.pdf} title={sheetCaption(figure.title)} label="PDF" />}
           <IconButton data-autofocus label="Close (Esc)" icon={<X {...ICON_LG} />} onClick={() => dialog.current?.close()} />
         </span>
       </div>

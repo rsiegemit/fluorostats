@@ -69,6 +69,11 @@ describe("what a run says about the stacks it counted and left out", () => {
       { summary: "2 possible extra fields counted as samples", detail: "A a1, A a2" },
       { summary: "1 stack left out", detail: "x/a", chosen: true },
     ]);
+    // a stack that could not be read or measured is a warning with its reason; one left out by choice a plain note (r10 aesthetic 16)
+    expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif"], skipped: ["/x/b.tif"] })).toEqual([
+      { summary: "1 stack left out", detail: "x/a", chosen: true },
+      { summary: "1 stack left out (could not be read or measured)", detail: "x/b" },
+    ]);
     expect(stackWarnings({})).toEqual([]);
     expect(stackNotes({})).toEqual([]);
   });

@@ -67,7 +67,7 @@ export function agreementVerdict(all: Agreement | undefined, a: string, b: strin
   const u = unit ? ` ${unit}` : "";
   const ci = low !== null && high !== null ? `, 95% CI ${signed(low)} to ${signed(high)}${u}` : "";
   const clear = low !== null && high !== null && (low > 0 || high < 0);
-  const bias = clear ? `${a} reads ${value > 0 ? "higher" : "lower"} than ${b} on average (bias ${signed(value)}${u}${ci}).` : `No clear bias between ${inProse(a)} and ${inProse(b)} (bias ${signed(value)}${u}${ci}).`;
+  const bias = clear ? `${a} reads ${value > 0 ? "higher" : "lower"} than ${b} on average (bias ${signed(value)}${u}${ci}).` : `No clear bias between ${a} and ${b} (bias ${signed(value)}${u}${ci}).`;
   const limits = all.lower.value !== null && all.upper.value !== null ? ` For about 95% of samples, the two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)}${u} (limits of agreement, n = ${all.n ?? "—"}).` : "";
   return `${bias}${limits}`;
 }
@@ -311,7 +311,7 @@ export function apRows(t: Table): DotRow[] {
   });
 }
 
-/** One measure's trend: Spearman's ρ and the Jonckheere-Terpstra test over the ordered groups. */
+/** One measure's trend: Spearman's ρ and the Jonckheere–Terpstra test over the ordered groups. */
 export interface Trend {
   metric: string;
   order: string;
@@ -365,8 +365,9 @@ export function orderTested(found: readonly Trend[], label: (metric: string) => 
 /** "ρ 0.91, p 0.0001; J 120 (z 3.2), p 0.001; n 20" for a trend. */
 export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
-  const rho = `Spearman ρ ${signed(tr.rho)}, p ${fmtP(tr.rhoP)}`;
-  const jt = `Jonckheere-Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), p ${fmtP(tr.jtP)}`;
+  // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 timecourse L11)
+  const rho = `Spearman ρ ${deltaText(tr.rho)}, p ${fmtP(tr.rhoP)}`;
+  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), p ${fmtP(tr.jtP)}`;
   return `${rho}; ${jt}; n = ${tr.n ?? "—"}`;
 }
 

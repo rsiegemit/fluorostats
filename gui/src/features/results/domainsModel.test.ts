@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { binCounts, binEdges, histogramCount, largeThreshold, leftOut, partitionCompartments, partitionSeries, sizeGroups } from "./domainsModel";
+import { beyondAxis, binCounts, binEdges, binTarget, histogramCount, largeThreshold, leftOut, partitionCompartments, partitionSeries, sizeGroups } from "./domainsModel";
 import { DASHES } from "./summaryModel";
 
 describe("what each structure count counts", () => {
@@ -71,6 +71,22 @@ describe("histogram bins", () => {
     expect(binEdges([{ name: "A", series: 0, values: [1], excluded: 0 }], null, 8, 1)).toEqual([]);
     // a step that skips the start: the first edge is one step below the first tick
     expect(binEdges([{ name: "A", series: 0, values: [3, 19], excluded: 0 }], null, 4, 3)[0]).toBe(0);
+  });
+
+  it("takes as many bins as the values hold (Rice's rule), from 8 to 40 (r10 huvec A-q)", () => {
+    expect([1, 30, 1000, 1e6].map(binTarget)).toEqual([8, 8, 20, 40]);
+  });
+
+  it("clips a long tail's axis at the 99th percentile, the values past it counted in the last bar (r10 huvec A-q)", () => {
+    const values = [...Array.from({ length: 300 }, (_, i) => i / 3), 5000];
+    const g = [{ name: "A", series: 0, values, excluded: 0 }];
+    const edges = binEdges(g, null, 10, 0, true);
+    expect(edges.at(-1)).toBeLessThan(200);
+    expect(beyondAxis(g, edges)).toBe(1);
+    expect(binCounts(values, edges).reduce((a, c) => a + c, 0)).toBe(values.length);
+    // unclipped, and for a few values, the axis reaches the largest
+    expect(binEdges(g, null, 10, 0).at(-1)).toBeGreaterThanOrEqual(5000);
+    expect(binEdges([{ name: "A", series: 0, values: [1, 2, 500], excluded: 0 }], null, 10, 0, true).at(-1)).toBeGreaterThanOrEqual(500);
   });
 
   it("counts values per bin, the top edge in the last bin", () => {

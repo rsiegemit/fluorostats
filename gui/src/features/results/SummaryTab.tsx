@@ -15,6 +15,7 @@ import { primaryRows, ViabilityDepthSection, ViabilitySection } from "./Viabilit
 import { MoreViews, type MoreView } from "./MoreViews";
 import { fileNamed, type Contrast, type MetricSpec, type StripGroup } from "./summaryModel";
 import type { Table } from "@/api/types";
+import { columnMetric } from "@/lib/metrics";
 import { FigureSheet } from "./board/FigureSheet";
 import { OneSampleTable } from "./board/SamplesTable";
 import { oneSampleEach } from "./board/oneSample";
@@ -30,9 +31,10 @@ const THREE_COLUMNS_W = 1320;
 /**
  * The columns panel `i` of `n` spans on a board of `cols`: one; the last takes every column its row leaves only when its
  * chart is drawn in rows (`wide`, many conditions), which fill any width. A chart of a few columns keeps one board
- * column, never a narrow chart in a stretched card (r10 huvec A-d).
+ * column, never a narrow chart in a stretched card (r10 huvec A-d). A measure whose values can lie beyond the stack
+ * (`full`: λ, its bound and censored arrows) takes a whole row wherever it falls; the grid fills the gap it leaves.
  */
-export const lastSpan = (i: number, n: number, cols: number, wide = true) => (i === n - 1 && wide ? cols - (i % cols) : 1);
+export const lastSpan = (i: number, n: number, cols: number, wide = true, full = false) => (full ? cols : i === n - 1 && wide ? cols - (i % cols) : 1);
 
 /** Each measure whose value equals that of a measure before it in every row of `table`, with that measure. */
 export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map<string, MetricSpec> {
@@ -83,7 +85,7 @@ export function SummaryTab({ board }: { board: Board }) {
         <div ref={boardRef} className={s.board} style={{ "--board-cols": cols } as CSSProperties}>
           {/* the last panel takes what its row leaves when its chart is drawn in rows, which fill the width */}
           {panels.map((m, i) => (
-            <ResultPanel key={m.column} board={board} metric={m} index={i} span={lastSpan(i, n, cols, board.groupsOf(m.column).length > MOST_COLUMNS)} sameAs={same.get(m.column)} />
+            <ResultPanel key={m.column} board={board} metric={m} index={i} span={lastSpan(i, n, cols, board.groupsOf(m.column).length > MOST_COLUMNS, !!columnMetric(m.column, board.tool).info.censored)} sameAs={same.get(m.column)} />
           ))}
         </div>
       )}

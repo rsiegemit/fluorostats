@@ -80,13 +80,29 @@ export function sizeGroups(
   });
 }
 
+/** The fewest values whose axis a histogram clips at the 99th percentile: fewer are each worth showing. */
+const CLIP_FROM = 100;
+
+/** The 99th percentile of `values` (the nearest rank). */
+const percentile99 = (values: readonly number[]) => [...values].sort((a, b) => a - b)[Math.max(0, Math.ceil(0.99 * values.length) - 1)]!;
+
+/** How many bins a histogram of `n` values takes: Rice's rule (2 ∛n), from 8 to 40, so a few values are not cut thin nor many lumped. */
+export const binTarget = (n: number) => Math.min(40, Math.max(8, Math.round(2 * Math.cbrt(n))));
+
+/** How many of the groups' values lie past the axis's last edge (a clipped tail), counted in the last bar. */
+export const beyondAxis = (groups: readonly SizeGroup[], edges: readonly number[]) => (edges.length ? groups.reduce((n, g) => n + g.values.filter((v) => v > edges[edges.length - 1]!).length, 0) : 0);
+
 /**
  * Shared histogram bin edges for every group, on round numbers, from `start` (0 for
  * sizes; 1 for elongation, which is never below it; null starts at the smallest value,
  * for measures that can be negative); the threshold widens the range to show its line.
+ * With `clip`, a long tail's axis ends at the 99th percentile (r10 huvec A-q).
  */
-export function binEdges(groups: readonly SizeGroup[], threshold: number | null, target = 16, from: number | null = 0): number[] {
-  const [lo, top] = extent(groups.flatMap((g) => g.values));
+export function binEdges(groups: readonly SizeGroup[], threshold: number | null, target = 16, from: number | null = 0, clip = false): number[] {
+  const values = groups.flatMap((g) => g.values);
+  const [lo, largest] = extent(values);
+  // a long tail clipped at the 99th percentile: its few largest values are counted in the last bar (`binCounts`)
+  const top = clip && values.length >= CLIP_FROM ? Math.min(largest, percentile99(values)) : largest;
   const start = from ?? lo;
   const hi = Math.max(threshold ?? start, top);
   if (!(hi > start)) return [];
@@ -97,7 +113,7 @@ export function binEdges(groups: readonly SizeGroup[], threshold: number | null,
   return [...first, ...(last >= hi ? t : [...t, last + step])];
 }
 
-/** How many values fall in each bin [edge i, edge i+1); the last bin includes its upper edge. */
+/** How many values fall in each bin [edge i, edge i+1); the last bin includes its upper edge, and any value past it (a clipped tail). */
 export function binCounts(values: readonly number[], edges: readonly number[]): number[] {
   const counts = new Array<number>(Math.max(0, edges.length - 1)).fill(0);
   for (const v of values) {

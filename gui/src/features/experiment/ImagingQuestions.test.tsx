@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, vi } from "vitest";
 import { imagingAsks, TimeLapseQuestion } from "./ImagingQuestions";
@@ -71,22 +71,25 @@ describe("what the stacks' thumbnails say a run must ask", () => {
 });
 
 describe("Run's questions about time-lapses and files without a pixel size", () => {
-  it("asks which time to measure, then for the pixel size, and runs with both answers", async () => {
+  // under a full suite's load each step waits for what it acts on, never for a fixed time (it failed under load, passed alone)
+  it("asks which time to measure, then for the pixel size, and runs with both answers", { timeout: 20_000 }, async () => {
+    const user = userEvent.setup();
     const ex = experiment({ imagingAsks: asks });
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    await userEvent.click(screen.getByRole("button", { name: "Run" }));
-    expect(screen.getByText(/2 files are a time-lapse \(up to 5 time points\)/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "The first time point" })).toHaveFocus();
-    await userEvent.click(screen.getByRole("button", { name: "The maximum over time" }));
+    await user.click(screen.getByRole("button", { name: "Run" }));
+    expect(await screen.findByText(/2 files are a time-lapse \(up to 5 time points\)/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "The first time point" })).toHaveFocus());
+    await user.click(screen.getByRole("button", { name: "The maximum over time" }));
     expect(ex.setSetting).toHaveBeenCalledWith("time_points", "max");
     expect(ex.run).not.toHaveBeenCalled();
-    expect(screen.getByText(/1 file is without a pixel size/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 file is without a pixel size/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use this size" })).toBeDisabled();
-    await userEvent.type(screen.getByRole("textbox", { name: "Pixel size (µm)" }), "0,5");
-    await userEvent.type(screen.getByRole("textbox", { name: "Z-step (µm)" }), "2");
-    await userEvent.click(screen.getByRole("button", { name: "Use this size" }));
+    await user.type(screen.getByRole("textbox", { name: "Pixel size (µm)" }), "0,5");
+    await user.type(screen.getByRole("textbox", { name: "Z-step (µm)" }), "2");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Use this size" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Use this size" }));
+    await waitFor(() => expect(ex.run).toHaveBeenCalledWith([], { time_points: "max", pixel_size_um: "0.5", z_step_um: "2" }));
     expect(ex.setSetting).toHaveBeenCalledWith("pixel_size_um", "0.5");
-    expect(ex.run).toHaveBeenCalledWith([], { time_points: "max", pixel_size_um: "0.5", z_step_um: "2" });
   });
 
   it("waits for the checks an answer starts, then asks the question they raise, never running past it", async () => {

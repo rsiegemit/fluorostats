@@ -7,7 +7,8 @@ import { scrollToTop } from "@/lib/scrollWithin";
 import type { MetricSpec } from "../summaryModel";
 import { effectText, gist, strongestMeasures } from "./findings";
 import { withoutSharedPrefix } from "@/lib/distinctNames";
-import { panelId, TestSetup } from "./ResultPanel";
+import { orderedSeries } from "@/features/commands/commandModel";
+import { MeasureName, panelId, TestSetup } from "./ResultPanel";
 import { sameAsEarlier } from "../SummaryTab";
 import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
@@ -107,7 +108,7 @@ function MoreMeasures({ board, rest, onGo: go }: { board: Board; rest: MetricSpe
                   go(m.column);
                 }}
               >
-                <span className={s.name}>{m.label}</span>
+                <MeasureName metric={m} className={s.name} unitClass={s.unit} />
               </button>
               <Plus {...ICON} className={s.plus} aria-hidden="true" />
             </li>
@@ -123,17 +124,28 @@ function MoreMeasures({ board, rest, onGo: go }: { board: Board; rest: MetricSpe
   );
 }
 
-/** One way to test the measures on the board the run did not: a side run of Compare groups on them. */
+/**
+ * One way to test the measures on the board the run did not, as a test of their own after the run: a trend across the
+ * conditions when they may form an ordered series (a dose or time course, as the board's bar offers), else Compare groups.
+ */
 function TestUntested({ board }: { board: Board }) {
   const [testing, setTesting] = useState(false);
   const testable = testableUntested(board);
   if (!testable.length) return null;
+  const trend = orderedSeries(board.groupsOf(board.spec.labelColumn).map((g) => g.name), board.control) !== null;
+  const what = trend ? "a trend in " : "";
+  const these = testable.length === 1 ? testable[0]!.label : `the ${testable.length} untested`;
   return (
     <>
-      <button type="button" className={s.more} title="Compare groups on these measures, as a test of their own after the run: its q is corrected across them only" onClick={() => setTesting(true)}>
-        {testable.length === 1 ? `Test ${testable[0]!.label}` : `Test the ${testable.length} untested`}
+      <button
+        type="button"
+        className={s.more}
+        title={`${trend ? "Test a trend across the ordered conditions in" : "Compare groups on"} these measures, as a test of their own after the run: its q is corrected across them only`}
+        onClick={() => setTesting(true)}
+      >
+        {`Test ${what}${these}`}
       </button>
-      {testing && <TestSetup board={board} metrics={testable.map((m) => m.column)} onClose={() => setTesting(false)} />}
+      {testing && <TestSetup board={board} metrics={testable.map((m) => m.column)} trend={trend} onClose={() => setTesting(false)} />}
     </>
   );
 }
@@ -158,7 +170,7 @@ function ShownItem({ board, metric: m, sameAs, apart = false, onGo }: { board: B
   return (
     <li className={s.item}>
       <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} onClick={onGo}>
-        <span className={s.name}>{m.label}</span>
+        <MeasureName metric={m} className={s.name} unitClass={s.unit} />
         <span className={s.gist} title={more ? `${words}${more}` : undefined}>
           {words}
           {more && <span className="visually-hidden">{more}</span>}

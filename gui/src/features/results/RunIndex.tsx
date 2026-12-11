@@ -111,6 +111,12 @@ function ParentLink({ job }: { job: Job | null }) {
   );
 }
 
+/**
+ * An opened folder's name under its title, when the title its record gives is not that name: two opened runs of one
+ * title are told apart (r10 dextran L9). Null when the title is the folder's name.
+ */
+export const folderFact = (title: string, path: string): string | null => (basename(path) && basename(path) !== title ? `Folder ${basename(path)}` : null);
+
 /** The run block: its title and one line of facts (what ran, on what, when, how long); Stop while it runs. */
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
   const now = useNow();
@@ -130,7 +136,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
-  const facts = [gist, runSize(run?.config ?? null, perSample.table, perSample.group), status, timing].filter((f): f is string => !!f);
+  const facts = [job ? null : folderFact(title, path), gist, runSize(run?.config ?? null, perSample.table, perSample.group), status, timing].filter((f): f is string => !!f);
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);
   const odd = perSample.table && !unnamed.length ? channelTableWarning(perSample.table) : null;

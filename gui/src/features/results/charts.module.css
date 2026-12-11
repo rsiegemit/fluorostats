@@ -94,6 +94,11 @@
   stroke-width: 2;
   paint-order: stroke;
 }
+/* a value of one sample: a ring in its condition's colour over the paper */
+.hollowMark {
+  fill: var(--paper);
+  stroke-width: 1.5;
+}
 .endLabel {
   fill: var(--ink-2);
   font-size: var(--text-xs);
@@ -105,6 +110,12 @@
 .overlay {
   fill: transparent;
   cursor: crosshair;
+}
+/* under a histogram whose axis was clipped: how many values lie past it, in its last bar */
+.clipNote {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 .noData {
   padding: var(--space-6) 0;
@@ -281,10 +292,10 @@
   stroke: var(--line-soft);
   stroke-width: 1;
 }
+/* a scatter's marker: an open outline in its group's colour (set on the mark or its group), so points that overlap still show */
 .symbol {
-  fill-opacity: 0.8;
-  stroke: var(--paper);
-  stroke-width: 0.75;
+  fill: none;
+  stroke-width: 1.5;
 }
 .keys {
   display: flex;

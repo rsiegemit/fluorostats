@@ -172,14 +172,14 @@ export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly
   );
 }
 
-/** A test of measures the run did not test: Compare groups on this run's per-sample table, the measures chosen. */
-export function TestSetup({ board, metrics, onClose }: { board: Board; metrics: readonly string[]; onClose: () => void }) {
+/** A test of measures the run did not test: Compare groups on this run's per-sample table, the measures chosen; their trend across the conditions when `trend`. */
+export function TestSetup({ board, metrics, trend = false, onClose }: { board: Board; metrics: readonly string[]; trend?: boolean; onClose: () => void }) {
   return (
     <CommandDialog
       command="stats"
       input={board.perSamplePath}
       run={parentRunOf(board.run)}
-      given={{ group: board.spec.groupColumn, metrics: [...metrics] }}
+      given={{ group: board.spec.groupColumn, metrics: [...metrics], ...(trend && { analyses: ["trend"] }) }}
       onClose={onClose}
     />
   );
