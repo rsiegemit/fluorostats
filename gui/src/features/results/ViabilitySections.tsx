@@ -6,7 +6,7 @@ import { fmtNumber, fmtPercent } from "@/lib/format";
 import { inProse, metricInfo, metricValue } from "@/lib/metrics";
 import { PROFILE_VIEWS, StackProfiles, type ProfileView } from "./DepthSections";
 import { PairedChart } from "./PairedChart";
-import { ProfileChart, type XAxis } from "./ProfileChart";
+import { PROFILE_H, ProfileChart, type XAxis } from "./ProfileChart";
 import { columnSpec, fileNamed, profileSeries, type SummarySpec } from "./summaryModel";
 import { meanDifference, methodWords, pairedRows, projectionNote, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, SHORTCUTS, VIABILITY_SHORTCUTS, type RegimeRow } from "./viabilityModel";
 import { ChartFrame } from "./ChartFrame";
@@ -141,7 +141,7 @@ export function ViabilityDepthSection({ run, spec, order, control }: { run: Run;
       </p>
       <div className={s.chartCard}>
         {source.isPending ? (
-          <Skeleton height={300} />
+          <Skeleton height={PROFILE_H} />
         ) : source.isError ? (
           <p>{source.error.message}</p>
         ) : view === "mean" ? (

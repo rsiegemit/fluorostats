@@ -8,6 +8,8 @@ import s from "./DepthColumn.module.css";
 
 const NAMES: Record<Axis, string> = { z: "Depth", y: "Y position", x: "X position" };
 const AREA_W = 64;
+/** The area's drawn height in its own units: the SVG stretches it to the column (preserveAspectRatio none). */
+const AREA_H = 1000;
 /** Where the marker's words reach, in px from its rule (above: negative), and half a tick label's height. */
 interface Room {
   plot: number;
@@ -57,7 +59,7 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
   const signal = useApp((st) => (axis === "z" ? st.signal : null));
   const found = counts && counts.length === length ? counts : null;
   const shown = found ?? (signal && signal.length === length ? signal : null);
-  const area = shown ? countsPath(shown, AREA_W, 1000) : null;
+  const area = shown ? countsPath(shown, AREA_W, AREA_H) : null;
   const at = planeFraction(value, length);
   const um = fmtNumber(value * umPerStep, 1);
   const span = (length - 1) * umPerStep || 1;
@@ -93,7 +95,7 @@ export function DepthColumn({ step: { axis, length, umPerStep }, height }: { ste
           if (e.currentTarget.hasPointerCapture(e.pointerId)) fromPointer(e.clientY);
         }}
       >
-        <svg className={s.area} viewBox={`0 0 ${AREA_W} 1000`} preserveAspectRatio="none" aria-hidden="true">
+        <svg className={s.area} viewBox={`0 0 ${AREA_W} ${AREA_H}`} preserveAspectRatio="none" aria-hidden="true">
           {area && <path d={area} />}
         </svg>
         {ticks.map((t) => (
