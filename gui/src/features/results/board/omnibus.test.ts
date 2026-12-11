@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Omnibus } from "@/api/types";
 import type { StripGroup } from "../summaryModel";
-import { omnibusGroups, omnibusHow, omnibusRefusal, omnibusText } from "./omnibus";
+import { omnibusFromTable, omnibusGroups, omnibusHow, omnibusRefusal, omnibusText } from "./omnibus";
 
 const o = (over: Partial<Omnibus>): Omnibus => ({ measure: "m", h: 21.84, df: 6, p: 0.0013, q: 0.0041, p_method: "permutation", p_bound: false, n: 29, n_groups: 7, reason: "", ...over });
 
@@ -57,5 +57,37 @@ describe("the omnibus test beside the pairwise tests", () => {
     const h = (name: string, values: [number, boolean][]): StripGroup =>
       ({ name, series: 0, points: values.map(([value, aux]) => ({ label: `${name} ${value}`, value, aux })), mean: null, n: 0, nPrimary: 0, nAux: 0 }) as unknown as StripGroup;
     expect(omnibusGroups([h("a", [[1, false], [9, true]]), h("b", []), h("c", [[2, false]])])).toEqual([[1], [2]]);
+  });
+});
+
+describe("the omnibus test the run wrote (omnibus.csv)", () => {
+  const columns = ["metric", "n", "n_groups", "H", "df", "p", "q", "p_is_upper_bound", "test", "correction", "reason"];
+  const table = {
+    columns,
+    rows: [
+      ["auc_0_100", 18, 6, 12.53, 5, 0.0004, 0.0008, false, "Kruskal-Wallis H, tie-corrected (exact permutation p)", "Benjamini-Hochberg FDR across 2 measures", ""],
+      ["auc_full", 18, 6, 15.1, 5, 1e-5, 4e-5, "True", "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)", "Benjamini-Hochberg FDR across 2 measures", ""],
+      ["lambda_um", 14, 5, null, 4, null, null, false, "", "Benjamini-Hochberg FDR across 2 measures", "some samples' λ lie beyond what their stack can measure (censored)"],
+    ],
+    truncated: false,
+  };
+
+  it("reads each measure's line as the run recorded it, so the screen equals the file (r9 correctness 3.2)", () => {
+    const read = omnibusFromTable(table);
+    expect(read.get("auc_0_100")).toEqual({ measure: "auc_0_100", h: 12.53, df: 5, p: 0.0004, q: 0.0008, p_method: "exact", p_bound: false, n: 18, n_groups: 6, reason: "" });
+    expect(read.get("auc_full")).toMatchObject({ p_method: "permutation", p_bound: true });
+    expect(omnibusText(read.get("auc_full"))).toBe("Kruskal–Wallis across 6 conditions · p ≤ 1×10⁻⁵ · q ≤ 4×10⁻⁵");
+  });
+
+  it("keeps a measure the run did not test with its reason, never a number", () => {
+    const lam = omnibusFromTable(table).get("lambda_um")!;
+    expect(lam.p).toBeNull();
+    expect(omnibusText(lam)).toBe("Kruskal–Wallis across 5 conditions: not tested (some samples' λ lie beyond what their stack can measure (censored)).");
+  });
+
+  it("reads the χ² approximation, and nothing from a table without a metric column", () => {
+    const chi = { ...table, rows: [["m", 80, 3, 9.2, 2, 0.01, 0.01, false, "Kruskal-Wallis H, tie-corrected (chi-squared approximation)", "", ""]] };
+    expect(omnibusFromTable(chi).get("m")?.p_method).toBe("chi-squared approximation");
+    expect(omnibusFromTable({ columns: ["x"], rows: [[1]] }).size).toBe(0);
   });
 });
