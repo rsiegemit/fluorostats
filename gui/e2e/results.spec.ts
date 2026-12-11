@@ -239,6 +239,22 @@ test.describe("a finished domains run", () => {
     }
   });
 
+  test("the palette's Compare, Plan and Make a figure open that tool on the run on screen", async ({ page }) => {
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    const choose = async (words: string) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await palette.getByRole("combobox").fill(words);
+      await palette.getByRole("listbox", { name: "Commands" }).getByRole("option").first().click();
+      await expect(page).toHaveURL(new RegExp(`job=${jobId}&tool=`));
+    };
+    await choose("compare conditions");
+    await expect(tabPanel(page).getByRole("region", { name: "Compare conditions" })).toBeVisible();
+    await choose("plan sample size");
+    await expect(tabPanel(page).getByRole("region", { name: "Plan sample size" })).toBeVisible();
+    await choose("make a figure");
+    await expect(page.getByRole("dialog", { name: "Make a figure" })).toBeVisible();
+  });
+
   test("Plan sample size runs the power command on the per-sample table and reads its curve in place", async ({ page }) => {
     test.setTimeout(120_000);
     const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });

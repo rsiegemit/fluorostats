@@ -89,7 +89,9 @@
   font-weight: var(--weight-strong);
   line-height: var(--leading-xl);
   letter-spacing: var(--tracking-title);
-  overflow-wrap: anywhere;
+  /* breaks at the <wbr> after an underscore or before a dot, and inside a word only when one alone is too wide */
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 /* Focus is put here only as a landing place (it does nothing), so it draws no ring. */
 .title:focus-visible {
