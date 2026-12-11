@@ -29,7 +29,14 @@ from ..table_io import clean_header, number, read_rows
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
 from .commands import variant_problem
-from .dataguard import SAVE_REMEDY, guard, input_folders, manifest_paths, stack_folders
+from .dataguard import (
+    SAVE_REMEDY,
+    guard,
+    input_folders,
+    manifest_paths,
+    run_data_folders,
+    stack_folders,
+)
 from .jobs import (
     FINAL,
     GROUPED_KINDS,
@@ -316,7 +323,8 @@ def submit_job(request: Request, body: JobIn) -> Job:
     if body.kind in COMMAND_KINDS:
         spec: dict[str, Any] = _command_spec(request, body)
         read = [spec["input"], *(spec["params"].get(n) for n in _path_settings(body.kind))]
-        data = input_folders(r for r in read if isinstance(r, str))
+        files = [r for r in read if isinstance(r, str)]
+        data = input_folders(files) + run_data_folders(files)  # and the run's own data
     elif body.kind in MANIFEST_KINDS:
         if body.manifest is None:
             raise HTTPException(400, f"a {body.kind} job needs a manifest")

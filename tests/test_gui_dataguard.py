@@ -23,6 +23,7 @@ from fluorostats.gui.dataguard import (  # noqa: E402
     inside,
     manifest_paths,
     refusal,
+    run_data_folders,
     stack_folders,
 )
 from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
@@ -178,3 +179,67 @@ def test_runs_and_saved_experiments_ask_before_writing_into_their_data(client):
     assert not (root / "mine.json").exists()
     saved = c.post("/api/manifests/save", json={**save, "confirm_output": str(root)})
     assert saved.status_code == 200 and json.loads((root / "mine.json").read_text())
+
+
+def test_the_data_a_run_read_is_the_data_of_every_table_it_wrote(tmp_path):
+    data = tmp_path / "Sample A"
+    for c in ("A", "B"):
+        (data / c).mkdir(parents=True)
+    d = data.resolve()
+    run = tmp_path / "work" / "viability run"
+    run.mkdir(parents=True)
+    table = run / "per_stack.csv"
+    table.write_text("x\n")
+    config = {
+        "tool": "viability",
+        "resolved": {"groups": [{"stacks": [{"path": str(data / "A" / "s.tif")}]}]},
+        "files_read": {"stacks": [str(data / "B" / "s.tif")], "output_dir": str(run)},
+    }
+    (run / "run_config.json").write_text(json.dumps(config))
+    assert run_data_folders([table]) == [d / "A", d / "B", d]
+    assert run_data_folders([run]) == [d / "A", d / "B", d]  # the run's folder itself
+    # a folder analysed (input_dir), backgrounds and a quantification's files
+    files = {"files": [str(data / "A" / "s.tif")], "backgrounds": [str(data / "b.tif")]}
+    (run / "run_config.json").write_text(
+        json.dumps({"input_dir": str(data), "files_read": {**files, "output_dir": str(run)}})
+    )
+    assert run_data_folders([table]) == [d, d / "A"]
+    # a table of a table: the command's run reads its source run's data too
+    cmp = tmp_path / "work" / "cmp"
+    cmp.mkdir()
+    (cmp / "pairwise.csv").write_text("x\n")
+    (cmp / "run_config.json").write_text(json.dumps({"files_read": {"table": str(table)}}))
+    assert run_data_folders([cmp / "pairwise.csv"]) == [d, d / "A"]
+    # a loop of records ends; no record, an unreadable one or odd values: nothing
+    loop = {"files_read": {"table": str(cmp / "pairwise.csv")}}
+    (run / "run_config.json").write_text(json.dumps(loop))
+    assert run_data_folders([cmp / "pairwise.csv"]) == []
+    (run / "run_config.json").write_text("{not json")
+    assert run_data_folders([table]) == []
+    (run / "run_config.json").write_text(json.dumps({"files_read": ["x"], "input_dir": 3}))
+    assert run_data_folders([table]) == []
+    (run / "run_config.json").write_text(json.dumps([1]))
+    assert run_data_folders([table]) == []
+    assert run_data_folders([tmp_path / "nowhere" / "t.csv"]) == []
+
+
+def test_a_command_on_a_runs_table_never_writes_into_the_runs_data_unasked(client):
+    c, root, p = client
+    run = c.app.state.settings.workdir / "viability run"
+    run.mkdir(parents=True)
+    table = run / "viability_per_stack.csv"
+    pd.DataFrame({"group": ["A", "A", "B", "B"], "dead": [1.0, 1.1, 2.0, 2.1]}).to_csv(table)
+    stacks = [{"path": p["a1"]}, {"path": p["b1"]}]
+    config = {"tool": "viability", "resolved": {"groups": [{"stacks": stacks}]}}
+    (run / "run_config.json").write_text(json.dumps(config))
+    body = {"kind": "stats", "input_file": str(table), "params": {"metrics": ["dead"]}}
+    into = str(root / "cmp")
+    assert "‘cmp’ is inside ‘data’" in _refused(
+        c.post("/api/jobs", json={**body, "output_dir": into})
+    )
+    _refused(c.post("/api/jobs", json={**body, "output_dir": str(root / "A")}))
+    assert not (root / "cmp").exists()
+    work = str(c.app.state.settings.workdir / "cmp")
+    assert c.post("/api/jobs", json={**body, "output_dir": work}).status_code == 201
+    there = c.post("/api/jobs", json={**body, "output_dir": into, "confirm_output": into})
+    assert there.status_code == 201 and there.json()["output_dir"] == into
