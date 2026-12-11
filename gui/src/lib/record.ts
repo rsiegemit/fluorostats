@@ -7,6 +7,14 @@ import { kindLabel } from "./kindLabel";
 import { shownUnits } from "./metrics";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
+/** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
+const MISSED_KEYS = ["failures", "skipped"] as const;
+
+/** Whether a run's record names stacks it finished without: its status "incomplete" then says so (the failures notice,
+    or Methods for those a rerun left out, names them), not that the run stopped with outputs missing. */
+export const namesMissed = (config: Record<string, unknown>): boolean => MISSED_KEYS.some((k) => Array.isArray(config[k]) && config[k].length > 0);
+
+
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = { [k: string]: Json };
 
@@ -379,7 +387,8 @@ export function readRecord(
     tool,
     // an older record that names no analysis says so, never a placeholder name
     toolLabel: tool ? kindLabel(tool, catalog) : "Not recorded",
-    complete: config.status === undefined || config.status === "complete",
+    // finished: "incomplete" with the stacks it left out named is a run that finished without them
+    complete: config.status === undefined || config.status === "complete" || namesMissed(config),
     version: str(packages.fluorostats),
     commit: str(env.fluorostats_commit),
     python: str(env.python),
