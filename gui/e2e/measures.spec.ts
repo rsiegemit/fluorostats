@@ -31,7 +31,8 @@ test.describe("a 3D network run with the per-object and texture measures", () =>
     await list.getByRole("button", { name: /^\d+ more measures$/ }).click();
     const names = ["Nearest-neighbour distance", "Spacing pattern (Clark–Evans R)", "Mesh size", "Signal alignment", "Network length per mm³", "Junctions per mm³"];
     // the opt-in measures the run turned on lead the board (named with their test), the rest are offered to add
-    const named = (name: string) => new RegExp(`^${name.replace(/[()]/g, "\\$&")}(?! \\()`); // not a variant ("… (median)")
+    // not a variant ("… (median)"); the unit the list names it with ("… (µm)") is no variant
+    const named = (name: string) => new RegExp(`^${name.replace(/[()]/g, "\\$&")}(?! \\(\\p{Ll}{4,}\\))`, "u");
     for (const name of names) await expect(list.getByRole("button", { name: named(name) }).first()).toBeAttached();
     // a record of the run is not a measure
     await expect(list.getByRole("button", { name: /^Imaged volume/ })).toHaveCount(0);
