@@ -70,6 +70,11 @@ describe("command forms", () => {
     // a measure the dictionary knows stays offered even with no value (it says why it has none)
     const lam = { ...table, columns: [...table.columns, "lambda_um"], rows: table.rows.map((r) => [...r, null]) };
     expect(tableContext(lam, "group").numeric).toEqual(["area", "count", "lambda_um"]);
+    // a part of a fit the run may not have made (a fitted floor, the share with no surface) only when it was recorded
+    const unfitted = { ...table, columns: [...table.columns, "lambda_offset", "surface_censored_fraction"], rows: table.rows.map((r) => [...r, null, null]) };
+    expect(tableContext(unfitted, "group").numeric).toEqual(["area", "count"]);
+    const fitted = { ...unfitted, rows: unfitted.rows.map((r, i) => [...r.slice(0, -2), i, 0.1]) };
+    expect(tableContext(fitted, "group").numeric).toEqual(["area", "count", "lambda_offset", "surface_censored_fraction"]);
     // row filters keep text columns only (area and count are numbers; a true/false column would be left out too)
     expect(tableContext(table, "group").values).toEqual({ group: ["B", "A"], file: ["b1", "a1", "b2"], flag: ["yes", "no"] });
     expect(tableContext({ ...table, rows: [[...table.rows[0]!.slice(0, 4), "true"]] }, null).values).not.toHaveProperty("flag");
