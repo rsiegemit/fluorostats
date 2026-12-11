@@ -35,6 +35,7 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
     kind: "viability",
     runCount: 4,
     warning: null,
+    shallow: [],
     submitError: [],
     submitting: false,
     runLabel: "Run",

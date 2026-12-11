@@ -74,7 +74,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { outputBase, setOutputBase, outputDir } = useOutputFolder(kind);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
-  const { settings: windowed, deep, fittedTo, pending: windowsPending } = useDepthWindows(choice.settings, draft, !!analysis?.fits_windows, overrides);
+  const { settings: windowed, deep, shallow, fittedTo, pending: windowsPending } = useDepthWindows(choice.settings, draft, !!analysis?.fits_windows, overrides);
   // stacks the server cannot read or the analysis cannot measure: never counted, the run waits until they are left out;
   // each file once: a time-lapse measured time point by time point is one file
   const stackPaths = [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))];
@@ -132,7 +132,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     ...setup, ...choice, ...check, ...plan, ...submit,
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
     checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || channelsPending || stackProgress.done < stackProgress.total,
-    stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
+    shallow, stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     tuneHolds: tuneHolds(kind ? setup.overrides[kind] : undefined, setup.tuned),
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
