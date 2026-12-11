@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pytest
 
-from fluorostats import preprocess
+from fluorostats import notes, preprocess
 
 
 # ---------------------------------------------------------------------------
@@ -156,6 +158,24 @@ def test_auto_crop_trims_a_real_border():
     img[10:40, 12:48] = 200  # active interior, flat border
     out, _ = preprocess.auto_crop(img, margin=0)
     assert out.shape[0] < 50 and out.shape[1] < 60
+
+
+def test_auto_crop_says_how_much_it_cropped():
+    """A crop is never silent: a note of kind "cropped" says how much of the image went."""
+    img = np.zeros((50, 60), np.uint8)
+    img[10:40, 12:48] = np.random.default_rng(1).integers(1, 255, (30, 36))
+    with pytest.warns(
+        notes.DataNote, match=r"cropped 64 % of the image as a uniform border"
+    ) as got:
+        preprocess.auto_crop(img, margin=0)
+    assert [w.message.code for w in got if isinstance(w.message, notes.DataNote)] == ["cropped"]
+
+
+def test_auto_crop_is_silent_when_nothing_is_cropped():
+    img = np.random.default_rng(0).integers(0, 255, (50, 60)).astype(np.uint8)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        preprocess.auto_crop(img, margin=5)
 
 
 def test_select_green_channel():
