@@ -233,7 +233,6 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
     <section id={panelId(metric.column)} className={clsx(s.panel, samples && s.spanning)} style={atStyle(index, span)} aria-labelledby={headId}>
       <div className={s.headRow}>
         <PanelHead id={headId} metric={metric} onTitle={tested ? () => setTool("compare") : undefined} />
-        {!tested && !sameAs && <Untested why={captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control)} />}
         {actions}
       </div>
       {sameAs ? (
@@ -243,25 +242,6 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
       )}
       {shownSamples}
     </section>
-  );
-}
-
-/**
- * "Not tested", said once on the panel beside its actions (the results list says it too): its reason a click away,
- * never a sentence repeated under every chart (r9 aesthetic A1).
- */
-function Untested({ why }: { why: string }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <span className={s.untested}>
-      <button type="button" className={s.untestedChip} aria-expanded={open} aria-controls={id} title={why} onClick={() => setOpen(!open)}>
-        Not tested
-      </button>
-      <span id={id} role="note" className={s.untestedWhy} hidden={!open}>
-        {why}
-      </span>
-    </span>
   );
 }
 
@@ -307,7 +287,8 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       )}
       {/* the statistics as a results sheet lists them, whole on hover; an untested measure says why in its head */}
-      {plotted && tested && !inLead && (
+      {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 dextran IA1) */}
+      {plotted && (tested ? !inLead : true) && (
         <p className={s.caption} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
           {caption}
         </p>

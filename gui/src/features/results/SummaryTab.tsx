@@ -13,7 +13,7 @@ import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
 import { primaryRows, ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { MoreViews, type MoreView } from "./MoreViews";
-import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
+import { fileNamed, type Contrast, type MetricSpec, type StripGroup } from "./summaryModel";
 import type { Table } from "@/api/types";
 import { FigureSheet } from "./board/FigureSheet";
 import { OneSampleTable } from "./board/SamplesTable";
@@ -50,15 +50,19 @@ export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map
   return out;
 }
 
+/** Whether a measure has anything to draw or say on a panel: a value, a value beyond the depths sampled, or a test. */
+export const hasPanel = (groups: readonly StripGroup[], tests: readonly Contrast[]) => tests.length > 0 || groups.some((g) => g.points.length > 0 || (g.censoredAbove ?? 0) > 0);
+
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
   const [boardRef, boardW] = useWidth<HTMLDivElement>();
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
   const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
   const cols = boardW >= THREE_COLUMNS_W ? 3 : 2;
-  const n = board.shown.length;
-  // the panels in the results list's order (strongest first), so the board and its index read alike
-  const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
+  // the panels in the results list's order (strongest first), so the board and its index read alike; a measure no
+  // sample has a value for and no test is no panel (an empty card): its line in the results list says so (r10 ood L1)
+  const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null).filter((m) => hasPanel(board.groupsOf(m.column), board.testsOf(m.column)));
+  const n = panels.length;
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
   const same = sameAsEarlier(primaryRows(board.table), panels);
   // the view open below the board, also opened by the figure sheet's link to the effect-size charts
@@ -74,7 +78,7 @@ export function SummaryTab({ board }: { board: Board }) {
       {/* one sample per condition: nothing to test, so the values lead, side by side (r9 paper supp 7) */}
       {n > 0 && oneSampleEach(board.groupsOf(board.spec.labelColumn)) && <OneSampleTable metrics={panels.filter((m) => !same.has(m.column))} groupsOf={board.groupsOf} />}
       {n === 0 ? (
-        <p className={s.empty}>No measure is on the board; add one from the list on the left.</p>
+        <p className={s.empty}>{board.shown.length ? "No sample has a value for the measures on the board; add another from the list on the left." : "No measure is on the board; add one from the list on the left."}</p>
       ) : (
         <div ref={boardRef} className={s.board} style={{ "--board-cols": cols } as CSSProperties}>
           {/* the last panel takes what its row leaves when its chart is drawn in rows, which fill the width */}

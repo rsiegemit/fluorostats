@@ -170,7 +170,8 @@ function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overall
   if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
   // the pair is not resolved, but the test across all conditions is clear: the lead says so, as the rail does
-  if (isClear(overallQ)) return ["differ overall, this pair not resolved", q];
+  // (the header says "differ overall" when no pair in the run is clear: then only the pair's part is the lead's)
+  if (isClear(overallQ)) return [noneSaid ? "" : "differ overall", `this pair not resolved, ${q}`];
   if (noneSaid) return [every ? "no overlap" : "samples overlap", q];
   // samples that do not overlap yet no clear q: too few samples, said as their number when no test of that size can be clear
   const few = minimumP(hi.n, lo.n) >= SIGNIFICANT ? ` (${nText(hi, lo)})` : "";

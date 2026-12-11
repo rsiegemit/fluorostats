@@ -120,7 +120,8 @@ describe("a lead beside a clear test across all conditions (round-10 FENG MED)",
   it("never says 'not clear' while the conditions differ overall", () => {
     const groups = [group("A", [1, 2, 3]), group("B", [4, 5, 6]), group("C", [9, 10, 11])];
     const t: Contrast = { metric: "m", window: "", a: "C", b: "A", nA: 3, nB: 3, p: 0.1, q: 0.12, delta: 1, test: "", correction: "", reason: "" };
-    expect(plain(findingLead(metric, groups, [t], 0.0004))).toBe("Highest in C, lowest in A · differ overall, this pair not resolved · q 0.12");
+    expect(plain(findingLead(metric, groups, [t], 0.0004))).toBe("Highest in C, lowest in A · differ overall · this pair not resolved, q 0.12");
+    expect(plain(findingLead(metric, groups, [t], 0.0004, true))).toBe("Highest in C, lowest in A · this pair not resolved, q 0.12");
     expect(plain(findingLead(metric, groups, [t], 0.3))).toBe("Highest in C, lowest in A · not clear (n = 3) · q 0.12");
     expect(plain(findingLead(metric, groups, [t]))).toBe("Highest in C, lowest in A · not clear (n = 3) · q 0.12");
   });
