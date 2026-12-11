@@ -4,7 +4,7 @@ import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
 import type { AnalysisId, Run, Table } from "@/api/types";
-import { boardMetrics, chartableMetrics, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
+import { boardMetrics, chartableMetrics, optInColumns, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { defaultPair, type Pair } from "./compare";
@@ -37,6 +37,8 @@ export interface Board {
   tests: Contrast[];
   /** The tests a measure's q values were corrected across (its correction family). */
   familyOf: (column: string) => TestFamily;
+  /** The columns of the measures the run's settings switched on (opt-in measures). */
+  optedIn: Set<string>;
   /** The names of the measures the run tested, for a panel that has no test. */
   testedNames: string[];
   /** The unit each tested measure's name was tested in ("Mean cluster area" → "px"), for a measure shown in another. */
@@ -61,11 +63,14 @@ export interface Board {
 export const EVERY_MEASURE = "*";
 
 /**
- * The measures a trend of the whole board tests: every one on it, those the run tested first. A measure the
- * user put on the board (an opt-in one such as the signal left at a depth) is in the trend, never left out.
+ * The measures a trend of the whole board tests: those on it the run tested, then those on it the user switched on
+ * for the run (`optedIn`, such as the signal left at a depth), which are never left out; every one on it when the
+ * run tested none.
  */
-export function trendMetrics(shown: readonly MetricSpec[], tested: (column: string) => boolean): string[] {
-  return [...shown.filter((m) => tested(m.column)), ...shown.filter((m) => !tested(m.column))].map((m) => m.column);
+export function trendMetrics(shown: readonly MetricSpec[], tested: (column: string) => boolean, optedIn: ReadonlySet<string> = new Set()): string[] {
+  const own = shown.filter((m) => tested(m.column));
+  if (!own.length) return shown.map((m) => m.column);
+  return [...own, ...shown.filter((m) => !tested(m.column) && optedIn.has(m.column))].map((m) => m.column);
 }
 
 export type BoardState = { status: "none" } | { status: "loading" } | { status: "error"; message: string; file: string } | { status: "ready"; args: BoardTables };
@@ -125,6 +130,7 @@ export function useBoardState(args: BoardTables): Board {
     toggle,
     resetMeasures: () => choose(null),
     familyOf: (column) => familyOf(tests, column),
+    optedIn: new Set(optInColumns(table.columns, run.config, optional)),
     testedNames: [...new Set(tests.filter((t) => t.p !== null).map((t) => contrastLabel(t, all)))],
     testedUnits: new Map(tests.filter((t) => t.p !== null).flatMap((t) => {
       const unit = all.find((m) => m.column === t.metric)?.unit ?? metricInfo(t.metric).unit;
