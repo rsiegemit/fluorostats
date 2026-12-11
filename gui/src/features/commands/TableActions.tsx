@@ -6,6 +6,7 @@ import type { CommandId, Table } from "@/api/types";
 import { Button, Dialog, Notice, Skeleton, type SettingValues } from "@/components";
 import { basename } from "@/lib/format";
 import { formatCell, typeColumns } from "@/features/results/tableModel";
+import { columnLabel } from "@/features/results/columnNames";
 import { TOOLS } from "@/features/results/board/tools";
 import { CommandDialog } from "./CommandDialog";
 import s from "./Commands.module.css";
@@ -38,8 +39,9 @@ function TablePreview({ table }: { table: Table }) {
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c.index} scope="col">
-                  {c.name}
+                <th key={c.index} scope="col" title={c.name}>
+                  {/* the heading in words, padded apart from the next (the file's own name on hover) */}
+                  <span className={s.previewHead}>{columnLabel(c.name, null)}</span>
                 </th>
               ))}
             </tr>

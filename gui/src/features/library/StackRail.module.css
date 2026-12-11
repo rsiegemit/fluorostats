@@ -43,8 +43,12 @@
   font-weight: var(--weight-strong);
   line-height: var(--leading-sm);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* a folder name takes two lines before it is cut: "GelMA H…" told nothing */
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 .stacks,
 .others {
@@ -70,8 +74,8 @@
 }
 .thumb {
   display: block;
-  width: 56px;
-  height: 56px;
+  width: var(--thumb-sm);
+  height: var(--thumb-sm);
   overflow: hidden;
   border-radius: var(--radius-xs);
   background: var(--sunk);
@@ -132,11 +136,24 @@
   opacity: 1;
   box-shadow: var(--focus-ring);
 }
+/* up to two centred lines under the picture; the rail cuts a longer name in its middle (railNames) */
 .label {
+  display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.subhead {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  letter-spacing: var(--tracking-title);
+  text-align: center;
 }
 .current {
   color: var(--ink);

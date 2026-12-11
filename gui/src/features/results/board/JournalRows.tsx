@@ -14,7 +14,7 @@ import { Dot, Key } from "./chartMarks";
 import { bareValue, boxOf, colorOf, countLines, journalSides, missingValue, shareFloor, tickText, valuePad } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
-import { CHAR_EM, countCaption, ellipsis } from "./labelLayout";
+import { CHAR_EM, countCaption, shortNames } from "./labelLayout";
 import { DOT_R } from "./meanLabels";
 import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
 import type { DotOptions } from "./JournalDots";
@@ -222,7 +222,7 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
   const color = colorOf(g);
   const counts = countLines(g, g.name === control, metric.missingWhy);
   const summary = `${g.mean === null ? "No mean" : `Mean ${valueWithUnit(g.mean, metric)}`}, ${counts.join(", ")}`;
-  const name = ellipsis(g.name, L.nameChars);
+  const name = shortNames(props.groups.map((o) => o.name), L.nameChars)[i] ?? g.name;
   const offsets = jitter(
     g.points.map((p) => x(p.value)),
     DOT_R,

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { Dialog, Keys, Switch, Tooltip } from "@/components";
+import { CircleHelp } from "lucide-react";
+import { Dialog, Keys, Switch, Tooltip, useOneSheet } from "@/components";
+import { ICON_LG } from "@/components/icon";
 import { host } from "@/lib/host";
 import { menuShortcuts } from "@/lib/host/appMenu";
 import { SHORTCUTS, SHORTCUT_GROUPS, setSingleKeys, singleKeysOn, type Shortcut } from "@/lib/shortcuts";
 import s from "./ShortcutsSheet.module.css";
+import { SINGLE_KEYS } from "@/lib/copy";
 
 const typing = (el: Element | null) =>
   !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
@@ -56,7 +59,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
       <Switch
         checked={single}
         showLabel
-        label="Single-key shortcuts"
+        label={SINGLE_KEYS}
         onChange={(on) => {
           setSingleKeys(on);
           setSingle(on);
@@ -102,15 +105,17 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
 export function ShortcutsButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const show = useCallback(() => setOpen(true), []);
+  const hide = useCallback(() => setOpen(false), []);
+  useOneSheet(open, hide);
   useShortcutsKey(show);
   return (
     <>
       <Tooltip content="Keyboard shortcuts" shortcut="shortcuts" className={className}>
         <button type="button" className={s.help} aria-label="Keyboard shortcuts" aria-keyshortcuts="?" onClick={show}>
-          ?
+          <CircleHelp {...ICON_LG} aria-hidden="true" />
         </button>
       </Tooltip>
-      {open && <ShortcutsSheet onClose={() => setOpen(false)} />}
+      {open && <ShortcutsSheet onClose={hide} />}
     </>
   );
 }

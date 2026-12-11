@@ -5,7 +5,7 @@
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { dataRoot, expect, image, login, openStack, runExperimentJob, test } from "./fixtures";
+import { dataRoot, expect, fileRow, image, libraryList, login, openStack, runExperimentJob, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 
@@ -89,10 +89,47 @@ test.describe("the keyboard", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Conditions" })).toBeFocused();
   });
 
+  test("focus never falls to the page: a stack opened from the Library or the palette lands on its image", async ({ page }) => {
+    await login(page);
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(page.getByRole("dialog", { name: "Library" })).toBeVisible();
+    await fileRow(libraryList(page, "data"), "B").dblclick();
+    await fileRow(libraryList(page, "B"), "b1.tif").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Library" })).toHaveCount(0);
+    const image = page.locator("[aria-roledescription='image']");
+    await expect(image).toHaveAccessibleName(/^b1\.tif\./);
+    await expect(image).toBeFocused();
+    // the palette's stacks do the same
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.getByRole("combobox").fill("b2");
+    await palette.getByRole("option", { name: /b2\.tif/ }).first().click();
+    await expect(image).toHaveAccessibleName(/^b2\.tif\./);
+    await expect(image).toBeFocused();
+  });
+
+  test("plain Tab, without Option, reaches Home's controls in every engine (WebKit, the desktop app's, included)", async ({ page }) => {
+    await login(page);
+    const open = page.getByRole("button", { name: "Open a folder…" });
+    await expect(open).toBeVisible();
+    const reached = new Set<string>();
+    for (let i = 0; i < 30 && !(await open.evaluate((el) => el === document.activeElement)); i++) {
+      await page.keyboard.press("Tab");
+      reached.add(await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim() ?? ""));
+    }
+    await expect(open).toBeFocused();
+    // the top bar's tools are on the way: Search and the keyboard shortcuts
+    expect([...reached].some((n) => /Search/.test(n))).toBe(true);
+  });
+
   test("letters act only in the viewer, and can be turned off", async ({ page }) => {
     await login(page);
     await openStack(page, ["B"], "b1.tif");
     const mode = page.getByRole("region", { name: "Viewer" }).getByRole("radiogroup", { name: "View mode" });
+    // the opened stack's image has focus: leave it, so the letter is typed outside the viewer
+    await expect(image(page)).toBeFocused();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.locator("body").press("w");
     await expect(mode.getByRole("radio", { name: "Slice" })).toHaveAttribute("aria-checked", "true");
     await image(page).press("w");
@@ -249,6 +286,40 @@ const unreachable = (page: Page) =>
     }
     return [...new Set(out)];
   });
+
+/** Pairs of the Tables toolbar's controls whose boxes overlap, as "a ⨯ b" lines. */
+async function toolbarOverlaps(page: Page): Promise<string[]> {
+  return page.getByRole("group", { name: "Table", exact: true }).evaluate((bar) => {
+    const els = Array.from(bar.querySelectorAll<HTMLElement>("button, a, select, [role=radio]")).filter((e) => e.getBoundingClientRect().width > 0);
+    const out: string[] = [];
+    els.forEach((a, i) =>
+      els.slice(i + 1).forEach((b) => {
+        if (a.contains(b) || b.contains(a)) return;
+        const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+        const x = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+        const y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+        if (x > 1 && y > 1) out.push(`${a.textContent?.trim()} ⨯ ${b.textContent?.trim()}`);
+      }),
+    );
+    return out;
+  });
+}
+
+// The Tables toolbar at 200 % and 400 % zoom of a 1280 × 512 window: its controls wrap, never overlap (WCAG 1.4.10).
+for (const viewport of [
+  { width: 640, height: 400 },
+  { width: 320, height: 256 },
+]) {
+  test(`the Tables toolbar keeps its controls apart at ${viewport.width} px`, async ({ page }) => {
+    test.setTimeout(JOB_TIMEOUT + 60_000);
+    await page.setViewportSize(viewport);
+    const id = await runExperimentJob(`E2E tables zoom ${viewport.width} ${Date.now()}`, JOB_TIMEOUT);
+    await login(page, `/results?job=${id}`);
+    await page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name: /^Tables/ }).click();
+    await expect(page.getByRole("group", { name: "Table", exact: true }).getByRole("button", { name: /^Columns/ })).toBeVisible();
+    expect(await toolbarOverlaps(page)).toEqual([]);
+  });
+}
 
 // A 1280 × 800 window at 300 % and at 400 % (427 × 267 and 320 × 200 CSS px): nothing is lost.
 for (const [zoom, viewport] of [

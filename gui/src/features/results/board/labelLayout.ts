@@ -5,6 +5,8 @@
 // arithmetic on an estimate of the text's width, so the board and the exported figure
 // lay out the same way. Where each mean's value goes is meanLabels.
 
+import { distinctNames, withoutSharedPrefix } from "@/lib/distinctNames";
+
 /** Above this many conditions a dot chart turns on its side (JournalRows): names on rows read whole, never angled. */
 export const MOST_COLUMNS = 8;
 
@@ -47,6 +49,20 @@ export function ellipsis(text: string, chars: number): string {
   return `${text.slice(0, keep - tail).trimEnd()}…${tail ? text.slice(-tail).trimStart() : ""}`;
 }
 
+/**
+ * Sibling names (a chart's conditions, a folder's stacks) each within `chars` characters:
+ * whole when every one fits; else without the start they all share ("_immuno_14D › "),
+ * then cut in the middle (`ellipsis`); two that would still read alike keep instead the
+ * shortest tail that tells them apart (`distinctNames`).
+ */
+export function shortNames(names: readonly string[], chars: number): string[] {
+  if (names.every((n) => n.length <= chars)) return [...names];
+  const rests = withoutSharedPrefix(names);
+  const cut = rests.map((n) => ellipsis(n, chars));
+  const apart = distinctNames(rests, chars);
+  return cut.map((c, i) => (cut.some((o, j) => j !== i && o === c && rests[j] !== rests[i]) ? apart[i]! : c));
+}
+
 /** `name` on at most two lines of `chars` characters, broken between words; the rest cut in its middle (`ellipsis`). */
 function wrap(name: string, chars: number): string[] {
   const words = name.split(/\s+/).filter(Boolean);
@@ -75,7 +91,7 @@ export function nameLayout(names: readonly string[], band: number, px: number, c
     // a cut word in a wrapped name reads worse than an angled whole name
     if (!cut || chars >= 10) return { mode: "wrap", lines, cut, depth: Math.max(...lines.map((l) => l.length)) - 1 };
   }
-  const lines = names.map((n) => [ellipsis(n, ANGLED_CHARS)]);
+  const lines = shortNames(names, ANGLED_CHARS).map((n) => [n]);
   const longest = Math.max(...lines.map((l) => l[0]!.length));
   return { mode: "angled", lines, cut: lines.some((l, i) => l[0] !== names[i]), depth: longest * CHAR_EM * Math.sin((ANGLE * Math.PI) / 180) };
 }

@@ -24,6 +24,20 @@ function FileList({ label, paths, why }: { label: string; paths: string[]; why: 
   );
 }
 
+/** The analyses that record an experiment's extra fields without measuring them (`cli_paths`: role "aux" in a --conditions file). */
+const EXTRAS_UNMEASURED = new Set(["quant3d", "quant2d"]);
+
+const isRecord = (o: unknown): o is Record<string, unknown> => typeof o === "object" && o !== null && !Array.isArray(o);
+
+/** The extra fields a 3D or 2D run recorded and did not measure (resolved.groups[].stacks with role "aux"), by path. */
+export function extrasNotMeasured(run: Pick<Run, "tool" | "config">): string[] {
+  const tool = isRecord(run.config) && typeof run.config.tool === "string" ? run.config.tool : run.tool;
+  if (!tool || !EXTRAS_UNMEASURED.has(tool)) return [];
+  const resolved = isRecord(run.config) ? run.config.resolved : null;
+  const groups = isRecord(resolved) && Array.isArray(resolved.groups) ? resolved.groups.filter(isRecord) : [];
+  return groups.flatMap((g) => (Array.isArray(g.stacks) ? g.stacks.filter(isRecord) : [])).flatMap((st) => (st.role === "aux" && typeof st.path === "string" ? [st.path] : []));
+}
+
 /** A notice folded to its one-line title; its reasons and list open beneath on request, so it never pushes the results
     off a laptop screen. */
 function Folded({ tone, title, children }: { tone: "info" | "warn"; title: string; children: ReactNode }) {
@@ -92,7 +106,8 @@ function ShortNote({ short }: { short: ShortBlank[] }) {
 export function BlankNotices({ run, leftOut, className }: { run: Run; leftOut?: readonly string[]; className?: string }) {
   const record = readRecord(withoutLeftOut(run.config, leftOut));
   const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short, sizedBlanks: sized, labelsLeftOut: labels } = record ?? { blanksLeftOut: [], blankNamedSamples: [], shortBlanks: [], sizedBlanks: [], labelsLeftOut: [] };
-  if (left.length + kept.length + short.length + sized.length + labels.length === 0) return null;
+  const extras = extrasNotMeasured(run);
+  if (left.length + kept.length + short.length + sized.length + labels.length + extras.length === 0) return null;
   const shortList = (
     <ul className={x.failures} aria-label="Stacks deeper than their blank">
       {short.map((b) => (
@@ -109,6 +124,12 @@ export function BlankNotices({ run, leftOut, className }: { run: Run; leftOut?: 
         <Folded tone="info" title={`${plural(labels.length, "file", "files")} left out as ${labels.length === 1 ? "a label image or mask" : "label images or masks"}`}>
           <p>Named like ground truth for scoring a segmentation, so not measured as samples. If one is a sample, run the analysis again and measure it.</p>
           <FileList label="Files left out as label images" paths={labels} why="left out as a label image" />
+        </Folded>
+      )}
+      {extras.length > 0 && (
+        <Folded tone="info" title={`${plural(extras.length, "extra field", "extra fields")} not measured`}>
+          <p>Marked as extra fields in Experiment: recorded with their condition, never measured or counted as samples by this analysis.</p>
+          <FileList label="Extra fields not measured" paths={extras} why="recorded as an extra field" />
         </Folded>
       )}
       {left.length > 0 && (

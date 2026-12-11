@@ -5,6 +5,7 @@ import type { Run } from "@/api/types";
 import { Button } from "@/components";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import s from "./OpenRunFolder.module.css";
+import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
 import { APP_NAME } from "@/lib/appName";
 import { RUN_RECORD } from "@/lib/analyses";
 
@@ -15,7 +16,7 @@ const NOT_A_RUN =
 export function OpenRunFolder({ onOpen, onClose }: { onOpen: (path: string) => void; onClose: () => void }) {
   return (
     <div className={s.wrap}>
-      <FolderPicker title="Open a results folder" mode={{ kind: "run", onPick: onOpen }} onCancel={onClose}>
+      <FolderPicker title={OPEN_RESULTS_FOLDER} mode={{ kind: "run", onPick: onOpen }} onCancel={onClose}>
         <PathForm onOpen={onOpen} />
       </FolderPicker>
     </div>

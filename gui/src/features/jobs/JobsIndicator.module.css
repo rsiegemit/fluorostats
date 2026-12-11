@@ -51,7 +51,8 @@
   z-index: var(--z-indicator);
   display: flex;
   flex-direction: column;
-  width: 384px;
+  /* never wider than the window less its gutters: at 1280 and at 400 % zoom the status column stays in view */
+  width: min(384px, calc(100vw - 2 * var(--space-4)));
   max-height: min(560px, calc(100vh - var(--topbar-h) - var(--space-6)));
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -140,6 +141,7 @@
 .item {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long title or error never widens the row past the popover */
   gap: var(--space-1);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   border-radius: var(--radius-md);

@@ -8,6 +8,7 @@ import { Viewer } from "@/features/viewer/Viewer";
 import { AnalyzePanel } from "@/features/analyze/AnalyzePanel";
 import { dirname } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
+import { useOneSheet } from "@/components";
 import { host } from "@/lib/host";
 import { usePickers } from "@/lib/host/openPaths";
 import { useApp } from "./store";
@@ -20,6 +21,7 @@ export function ExploreWorkspace() {
   // the folder the library opens on, or false while it is away
   const [library, setLibrary] = useState<string | null | false>(false);
   const close = useCallback(() => setLibrary(false), []);
+  useOneSheet(library !== false, close);
   const { pickFolder } = usePickers();
   // "Open a folder": the system's chooser in the desktop app, the library in a browser
   const browse = useCallback(() => (host.desktop ? void pickFolder() : setLibrary(stackPath ? dirname(stackPath) : null)), [stackPath, pickFolder]);

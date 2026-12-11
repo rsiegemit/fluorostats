@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from "react";
 import { create } from "zustand";
 import { useHealth } from "@/api/hooks";
-import { Button, Dialog } from "@/components";
+import { Button, Dialog, useOneSheet } from "@/components";
 import { APP_NAME } from "@/lib/appName";
 import { host } from "@/lib/host";
 import { pressShortcut } from "@/lib/host/appMenu";
@@ -101,5 +101,6 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
 export function HelpHost() {
   const open = useHelpSheet((st) => st.open);
   const close = useCallback(() => useHelpSheet.setState({ open: false }), []);
+  useOneSheet(open, close);
   return open ? <HelpSheet onClose={close} /> : null;
 }

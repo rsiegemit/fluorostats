@@ -6,25 +6,57 @@ import { landOnView } from "@/lib/focusRescue";
 import { isActive } from "@/features/jobs/jobModel";
 import { useCancelJob } from "@/features/jobs/useCancelJob";
 import { leftReadout, partialRun } from "./runProgress";
+import { countSentence, speakNow } from "@/lib/progressSpeech";
+import { fmtClock } from "@/lib/dates";
 import type { RunningJob } from "./useRunningJob";
 import s from "./RunPanel.module.css";
 
 const clock = (seconds: number | null | undefined) =>
-  seconds ? new Date(seconds * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "Not yet";
+  seconds ? fmtClock(new Date(seconds * 1000)) : "Not yet";
 
-/** Progress is spoken every few stacks, or after a quiet while, never on every stack. */
-const ANNOUNCE_EVERY_STACKS = 5;
-const ANNOUNCE_EVERY_S = 15;
-
-/** Says "7 of 15 stacks measured, about 25 s left" to screen readers, throttled. */
+/** Says "7 of 15 stacks measured, about 25 s left" to screen readers: the count the readout shows, at most every few seconds (`speakNow`). */
 function useProgressAnnouncements(done: number, total: number | null, left: number | null, now: number, active: boolean) {
   const said = useRef({ done: 0, at: now });
   useEffect(() => {
-    if (!active || done === said.current.done) return;
-    if (done - said.current.done < ANNOUNCE_EVERY_STACKS && now - said.current.at < ANNOUNCE_EVERY_S) return;
+    if (!active || !speakNow(said.current, done, now)) return;
     said.current = { done, at: now };
-    announce(`${done}${total !== null ? ` of ${total}` : ""} stacks measured${left !== null ? `, ${fmtRemaining(left)}` : ""}.`);
+    announce(`${countSentence(done, total)}${left !== null ? `, ${fmtRemaining(left)}` : ""}.`);
   }, [done, total, left, now, active]);
+}
+
+/** The two big numbers: stacks measured, read as the sentence the live region says ("8 of 29 stacks measured"), and the time left; "Starting…" alone before there is a time. */
+function Readout({ measured, total, time, starting }: { measured: number; total: number | null; time: { value: string; unit: string } | null; starting: boolean }) {
+  return (
+    <div className={s.readout}>
+      <div role="group" aria-label={countSentence(measured, total)}>
+        <span className={s.number} aria-hidden="true">
+          {measured}
+          {total !== null && <span className={s.unit}>of {total}</span>}
+        </span>
+        <span className={s.label} aria-hidden="true">
+          stacks measured
+        </span>
+      </div>
+      {time ? (
+        <div>
+          <span className={s.number}>
+            {time.value} <span className={s.unit}>{time.unit}</span>
+          </span>
+          <span className={s.label} title="Estimated from the stacks measured so far, or from earlier runs on this computer">
+            left
+          </span>
+        </div>
+      ) : (
+        starting && (
+          <div>
+            <span className={s.number}>
+              <span className={s.unit}>Starting…</span>
+            </span>
+          </div>
+        )
+      )}
+    </div>
+  );
 }
 
 /** The notebook while a run goes: how far it is, its settings, and Stop. */
@@ -39,33 +71,13 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
   const time = leftReadout(left);
   // before the first stack is done the stacks are all under way at once: say it is starting, and keep the line moving
   const starting = active && p.done === 0;
-  useProgressAnnouncements(p.done, total, left, run.now, active);
+  useProgressAnnouncements(measured, total, left, run.now, active);
   return (
     <div className={s.panel}>
       <div className={s.scroll} tabIndex={0} role="region" aria-label="This run">
         <section className={s.head} aria-label="Progress">
           <h2 className={s.title}>{analysisTitle}</h2>
-          <div className={s.readout}>
-            <div>
-              <span className={s.number}>
-                {measured}
-                {total !== null && <span className={s.unit}>of {total}</span>}
-              </span>
-              <span className={s.label}>stacks measured</span>
-            </div>
-            {active && (
-              <div>
-                <span className={s.number}>
-                  {time ? time.value : <span className={s.unit}>{starting ? "Starting" : "—"}</span>}
-                  {time && <span className={s.unit}>{time.unit}</span>}
-                </span>
-                {/* "left" only under a time: never dangling under "Starting" */}
-                <span className={s.label} title={time ? "Estimated from the stacks measured so far, or from earlier runs on this computer" : "Estimated once two stacks are measured, or from an earlier run of this analysis here"}>
-                  {time ? "left" : "time left"}
-                </span>
-              </div>
-            )}
-          </div>
+          <Readout measured={measured} total={total} time={active ? time : null} starting={starting} />
           <ProgressLine fraction={starting ? null : p.fraction} active={active} label="Stacks measured" className={s.bar} />
         </section>
         <section className={s.section} aria-labelledby="run-settings">

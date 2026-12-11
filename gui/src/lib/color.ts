@@ -49,8 +49,11 @@ export const SERIES_COUNT = SERIES_TOKENS.length;
 /** The slot of the control's neutral grey: only ever the control's. */
 export const CONTROL_SERIES = SERIES_TOKENS.indexOf("--c-ctrl");
 
-/** How many colours a condition other than the control can have; past them a condition's marks change shape. */
+/** How many colours the conditions other than the control can have; with more conditions than this they share one (MANY_SERIES). */
 export const CONDITION_COLOURS = SERIES_COUNT - 1;
+
+/** The one series every condition but the control takes when a run has more conditions than colours: the first colour, as a circle. */
+export const MANY_SERIES = 0;
 
 /** The `rank`-th condition that is not the control (0-based) as a series index, never the grey's slot; past the colours it keeps counting, so its shape can tell it apart. */
 export const seriesOf = (rank: number) => (rank < CONTROL_SERIES ? rank : rank + 1);
@@ -80,14 +83,19 @@ export const seriesShape = (i: number): Shape => (i === CONTROL_SERIES ? "circle
  * folder run's natural order; names it lacks follow in turn), so a condition keeps its
  * colour on every chart, even one that lacks some conditions or lists them in another
  * order: the control, when one is named, in the neutral grey, and the others in turn from
- * the first colour, never the grey. Past the colours they repeat with another shape.
+ * the first colour, never the grey. With more conditions than colours, every one but the
+ * control is MANY_SERIES: colours that repeat, or shapes cycled to tell them apart, decorate
+ * without telling a reader anything the names on the axis do not (the CLI's figures follow
+ * the same rule, colors.py).
  */
 export function conditionSeries(names: readonly string[], control: string | null = null, order: readonly string[] = []): number[] {
   const all = [...order, ...names.filter((n) => !order.includes(n))];
   const at = control === null ? -1 : all.indexOf(control);
+  const many = all.length - (at >= 0 ? 1 : 0) > CONDITION_COLOURS;
   return names.map((name) => {
     const i = all.indexOf(name);
-    return i === at ? CONTROL_SERIES : seriesOf(at >= 0 && i > at ? i - 1 : i);
+    if (i === at) return CONTROL_SERIES;
+    return many ? MANY_SERIES : seriesOf(at >= 0 && i > at ? i - 1 : i);
   });
 }
 

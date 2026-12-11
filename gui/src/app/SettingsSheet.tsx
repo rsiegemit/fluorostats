@@ -1,11 +1,12 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { useRoots } from "@/api/hooks";
-import { Button, Dialog, Switch } from "@/components";
+import { Button, Dialog, Switch, useOneSheet } from "@/components";
 import { host } from "@/lib/host";
 import { setSingleKeys, singleKeysOn } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import s from "./SettingsSheet.module.css";
+import { SINGLE_KEYS } from "@/lib/copy";
 import { APP_NAME } from "@/lib/appName";
 
 /** Whether the settings sheet is open (FluoroStats › Settings…, ⌘,). */
@@ -78,11 +79,11 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       <div className={s.groups}>
         <Group title="Keyboard">
           <Row
-            label="Single-key shortcuts"
+            label={SINGLE_KEYS}
             control={
               <Switch
                 checked={single}
-                label="Single-key shortcuts"
+                label={SINGLE_KEYS}
                 onChange={(on) => {
                   setSingleKeys(on);
                   setSingle(on);
@@ -114,5 +115,6 @@ export function SettingsHost() {
   const open = useSettingsSheet((st) => st.open);
   const close = useCallback(() => useSettingsSheet.setState({ open: false }), []);
   useModKey(",", openSettings);
+  useOneSheet(open, close);
   return open ? <SettingsSheet onClose={close} /> : null;
 }

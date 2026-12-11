@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { floatHome } from "./landmarks";
 import clsx from "clsx";
 import { Check, ChevronDown } from "lucide-react";
 import { ICON, ICON_STRONG } from "./icon";
@@ -20,16 +21,13 @@ interface PopoverProps {
   className?: string;
 }
 
-/** The landmarks (and dialogs) a menu stays inside, so its items are never content outside every landmark. */
-const MENU_HOME = "main, aside, nav, header, footer, section[aria-label], section[aria-labelledby], [role='region'], [role='complementary'], dialog, [role='dialog']";
-
 /** A floating panel under its anchor (right edges aligned; above it, or shifted, to stay in the window): takes focus, closes on Escape or a press outside.
     A menu is placed in its trigger's landmark (it is drawn fixed, so no scroller clips it); a dialog is a region of its own. */
 export function Popover({ anchor, onClose, label, role = "dialog", children, className }: PopoverProps) {
   const panel = useRef<HTMLDivElement>(null);
   const pos = usePopoverPosition(anchor, panel);
   usePopoverDismissal(panel, anchor, onClose);
-  const home = (role === "menu" && anchor.current?.closest<HTMLElement>(MENU_HOME)) || document.body;
+  const home = role === "menu" ? floatHome(anchor.current) : document.body;
   return createPortal(
     <div
       ref={panel}

@@ -172,7 +172,7 @@ function DotLine({ row: r, y, x, maxChars, noteX, noteChars }: { row: DotRow; y:
         <text className={s.rowNote} x={noteX} y={y - (lines.length - 1) * ROW.labelRise}>
           {lines.map((l, i) => (
             <tspan key={i} x={noteX} dy={i === 0 ? "0.32em" : "1.15em"}>
-              {l}
+              {i < lines.length - 1 ? `${l} ` : l}
             </tspan>
           ))}
         </text>

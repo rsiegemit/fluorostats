@@ -8,6 +8,24 @@ const unfold = () => screen.getAllByRole("button", { name: "Show" }).forEach((b)
 const run = (config: Record<string, unknown> | null): Run => ({ path: "/out", tool: "quant3d", config, files: [] });
 
 describe("BlankNotices", () => {
+  it("names the extra fields a 3D or 2D run recorded but did not measure, beside the blanks", () => {
+    const groups = [
+      { name: "A", stacks: [{ path: "/d/A/s1.tif" }, { path: "/d/A/field 2.tif", role: "aux" }] },
+      { name: "B", stacks: [{ path: "/d/B/s1.tif" }, { path: "/d/B/extra.tif", role: "aux" }] },
+    ];
+    render(<BlankNotices run={run({ tool: "quant3d", resolved: { groups } })} />);
+    unfold();
+    expect(screen.getByText("2 extra fields not measured.")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Extra fields not measured" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["A/field 2.tifrecorded as an extra field", "B/extra.tifrecorded as an extra field"]);
+  });
+
+  it("says nothing of extra fields an analysis measures (Live/Dead, depth): they are on the board", () => {
+    const groups = [{ name: "A", stacks: [{ path: "/d/A/s1.tif" }, { path: "/d/A/f.tif", role: "aux" }] }];
+    const { container } = render(<BlankNotices run={{ ...run({ tool: "viability", resolved: { groups } }), tool: "viability" }} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("names each file a folder run left out, chosen as a blank", () => {
     render(<BlankNotices run={run({ tool: "quant3d", blanks_left_out: ["/d/A/blank.tif", "/d/B/no fluo.tif"] })} />);
     unfold();

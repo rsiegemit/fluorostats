@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { apiClient, chooseTable, dataRoot, expect, login, panelAction, runExperimentJob, test } from "./fixtures";
+import { apiClient, chooseTable, dataRoot, expect, login, panelAction, runExperimentJob, showView, test } from "./fixtures";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = /^version = "(.+)"$/m.exec(readFileSync(path.resolve(here, "..", "..", "pyproject.toml"), "utf8"))![1]!;
@@ -74,6 +74,7 @@ test.describe("a finished domains run", () => {
         return 0;
       });
     // the board and the views below it drawn first, so the page is long enough to scroll
+    await showView(page, "Tests");
     await expect(tabPanel(page).getByRole("heading", { name: "Every test in this run" })).toBeVisible();
     const scrollDown = () =>
       tabPanel(page).evaluate((el) => {
@@ -110,18 +111,22 @@ test.describe("a finished domains run", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("navigation", { name: "Results" }).getByRole("button", { name: /^Share of material volume/ })).toBeVisible();
     // The analysis's own views: every structure's size, and inside vs surrounding material by depth; then every test.
+    await showView(page, "Structures");
     await expect(panel.getByRole("heading", { name: "Structures", exact: true })).toBeVisible();
     await expect(panel.getByRole("img", { name: /^Structure diameters\. Control: 0 structures.*; Treated: \d+ structures/ })).toBeVisible();
     await expect(panel.getByText(/^Large: ≥ 50 µm$/)).toBeVisible();
+    await showView(page, "Inside vs around");
     await expect(panel.getByRole("heading", { name: "Inside structures and surrounding material, by depth" })).toBeVisible();
     // small multiples: one depth profile per condition, on one shared scale
     await expect(panel.getByRole("img", { name: /^Mean intensity against depth for / })).toHaveCount(2);
+    await showView(page, "Tests");
     await expect(panel.getByRole("heading", { name: "Every test in this run" })).toBeVisible();
     // every test charted as well as listed: Cliff's δ per measure and pair
     await expect(panel.getByRole("region", { name: "Every test in this run" }).getByRole("img", { name: /^Cliff's δ per measure\. / })).toBeVisible();
   });
 
   test("the depth profiles save as one set, each panel named by its condition", async ({ page }) => {
+    await showView(page, "Inside vs around");
     const section = tabPanel(page).getByRole("region", { name: "Inside structures and surrounding material, by depth" });
     await section.scrollIntoViewIfNeeded();
     // one save for the set, none on each panel
@@ -260,7 +265,7 @@ test.describe("a finished domains run", () => {
     await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Make a figure…" }).click();
     const dialog = page.getByRole("dialog", { name: "Make a figure" });
     const run = dialog.getByRole("button", { name: "Run" });
-    await expect(dialog.getByText("Choose Measures to plot.")).toBeVisible();
+    await expect(dialog.getByText("Choose measures to plot.")).toBeVisible();
     await expect(run).toBeDisabled();
     await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("switch").first().check();
     await expect(run).toBeEnabled();
@@ -385,7 +390,8 @@ test.describe("a finished domains run", () => {
 
     // a column widens by dragging its heading's right edge, as in Numbers, and double-click gives its own width back
     const before = (await header.boundingBox())!;
-    const edge = header.getByRole("separator", { name: "Width of Stack" });
+    // the edge is the pointer's (the keyboard resizes from the heading, with Option or Alt)
+    const edge = header.locator("[title^='Drag to resize']");
     const grip = (await edge.boundingBox())!;
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
@@ -474,6 +480,7 @@ test.describe("a folder run that skipped a file", () => {
 
   test("compares every pair of conditions in the comparison table", async ({ page }) => {
     const panel = tabPanel(page);
+    await showView(page, "Tests");
     await expect(panel.getByRole("heading", { name: "Every test in this run" })).toBeVisible();
     const tests = panel.getByRole("table").filter({ has: page.getByRole("columnheader", { name: "Conditions" }) });
     await expect(tests.getByRole("columnheader", { name: "Cliff's δ" })).toBeVisible();
