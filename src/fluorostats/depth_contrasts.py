@@ -1,6 +1,6 @@
 """Group statistics of a depth-penetration run (`depth_batch`), shared by every driver.
 
-With two or more groups, `contrasts` computes the two-sided Mann-Whitney contrasts of
+With two or more groups, `contrasts` computes the two-sided Mann–Whitney contrasts of
 every pair of groups (primary stacks' normalised AUC per window, BH-corrected across
 the windows, and the accepted λ fits); the console summary prints them and
 `write_contrasts_csv` writes them to ``contrasts.csv``. Two groups are one pair; with
@@ -68,7 +68,7 @@ def _lambda_by_group(rows) -> dict[str, list[float]]:
 
 
 def _mann_whitney_row(metric: str, window: str, by_group: Mapping[str, Sequence[float]]) -> dict:
-    """Two-sided Mann-Whitney between the two groups of ``by_group``, as a contrasts row."""
+    """Two-sided Mann–Whitney between the two groups of ``by_group``, as a contrasts row."""
     (ga, va), (gb, vb) = by_group.items()
     mw = stats.mann_whitney(va, vb)
     return {
@@ -163,7 +163,7 @@ def by_group(rows: list[dict], groups: list[str], metric: str) -> dict[str, list
 
 def metric_contrasts(rows: list[dict], groups: list[str], metrics: Sequence[str]) -> list[dict]:
     """Per-stack ``metrics`` contrasted between every pair of ``groups`` (in order):
-    two-sided Mann-Whitney (`mann_whitney_contrasts`; ``window`` empty) on each
+    two-sided Mann–Whitney (`mann_whitney_contrasts`; ``window`` empty) on each
     metric's non-NaN values, a pair with an empty group skipped, BH-FDR across the
     whole metric × pair grid (two groups: across the metrics). None with fewer than
     two groups. The domains and viability drivers' contrasts."""
@@ -251,7 +251,7 @@ LAMBDA_CENSORED = (
 
 def write_omnibus_csv(out: Path, rows: list[dict], windows: list[tuple]) -> bool:
     """With three or more groups, ``omnibus.csv`` (`stats_omnibus.write_omnibus_csv`):
-    the Kruskal-Wallis test of the primary stacks' normalised AUC per window (named as
+    the Kruskal–Wallis test of the primary stacks' normalised AUC per window (named as
     ``auc_per_stack.csv`` names it) and of the accepted λ fits, which is listed not
     tested when any λ is censored (`LAMBDA_CENSORED`). Whether it was written."""
     labels = [window_label(w) for w in windows]
@@ -293,7 +293,7 @@ def _print_welch(label: str, by_group: dict[str, list[float]]) -> None:
 
 
 def _print_mann_whitney(label: str, c: dict, q: str = "") -> None:
-    """Print a `contrasts` row: two-sided Mann-Whitney with Cliff's δ (and BH q when given)."""
+    """Print a `contrasts` row: two-sided Mann–Whitney with Cliff's δ (and BH q when given)."""
     print(
         f"  {label} {c['group_a']} vs {c['group_b']}: U={c['U']:.1f}, p={c['p']:.4f}, "
         f"Cliff's δ={c['cliffs_delta']:+.2f}{q} (n={c['n_a']},{c['n_b']})"
@@ -316,7 +316,7 @@ def _pair(by_group: dict[str, list[float]], c: dict) -> dict[str, list[float]]:
 def print_auc_summary(
     rows: list[dict], windows: list[tuple], parametric: bool, tests: list[dict]
 ) -> None:
-    """Per-window normalised AUC by group; with two or more groups, the Mann-Whitney
+    """Per-window normalised AUC by group; with two or more groups, the Mann–Whitney
     contrasts of ``tests``, one per pair (each preceded by Welch when ``parametric``)."""
     auc = [c for c in tests if c["metric"] == AUC_METRIC]
     for w in windows:
@@ -349,7 +349,7 @@ def print_auc_summary(
 
 
 def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) -> None:
-    """Per-group penetration constant λ and its Mann-Whitney contrasts from ``tests``,
+    """Per-group penetration constant λ and its Mann–Whitney contrasts from ``tests``,
     one per pair of groups with accepted fits (Welch too when ``parametric``)."""
     print("\n=== Penetration constant λ (single-exponential fit, absolute profile) ===")
     for r in rows:
