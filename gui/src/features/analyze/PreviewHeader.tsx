@@ -21,7 +21,7 @@ export function PreviewHeader({ id, preview, error, paused, change }: PreviewHea
   const caveat = positionCaveat(preview.result?.out.warnings);
   return (
     <>
-      <PreviewStatus startedAt={preview.startedAt} expected={preview.expected} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
+      <PreviewStatus startedAt={preview.startedAt} expected={preview.expected} timed={preview.timed} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
       <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing || (!preview.result && !error && !paused)} />
       {caveat && <p className={s.changeSentence}>{caveat}</p>}
       {change && (
