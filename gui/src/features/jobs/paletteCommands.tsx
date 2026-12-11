@@ -197,12 +197,15 @@ export const actionCommands = (go: Go, onScreen: string | null = null): Command[
   })),
 ];
 
-/** Words people type for what an analysis reports that its catalog names otherwise (λ, AUC, a censored fit). */
-const SYNONYMS: Partial<Record<string, string>> = {
-  depth: "lambda λ penetration constant decay length auc area under the curve censored beyond the stack",
-  viability: "live dead viability cells survival",
-  domains: "domains regions bright structures enrichment",
-};
+/** Words people type for what an analysis reports that its catalog names otherwise (λ, AUC, a censored fit), by
+    what the catalog says it does, never by its id: its id itself is a word too. */
+const synonyms = (a: Analysis): string =>
+  [
+    a.id,
+    a.fits_windows ? "lambda λ penetration constant decay length auc area under the curve censored beyond the stack" : "",
+    a.found_classes?.includes("live") && a.found_classes.includes("dead") ? "live dead viability cells survival" : "",
+    a.planes === "2d" ? "2d image plane" : a.planes === "3d" ? "3d z-stack volume" : "",
+  ].join(" ");
 
 /**
  * Each analysis, found by its name, what it does, its settings and the measures it reports ("lambda",
@@ -211,7 +214,7 @@ const SYNONYMS: Partial<Record<string, string>> = {
 const analysisCommands = (analyses: readonly Analysis[], go: Go): Command[] =>
   analyses.map((a) => {
     const measures = [...a.tested_metrics, ...Object.values(a.optional_metrics ?? {}).flat()];
-    const words = [a.summary, SYNONYMS[a.id] ?? "", ...a.params.map((p) => p.label), ...measures.map((m) => `${metricInfo(m, a.id).label} ${m.replace(/_/g, " ")}`)];
+    const words = [a.summary, synonyms(a), ...a.params.map((p) => p.label), ...measures.map((m) => `${metricInfo(m, a.id).label} ${m.replace(/_/g, " ")}`)];
     return {
       id: `analysis:${a.id}`,
       group: "Analyses",

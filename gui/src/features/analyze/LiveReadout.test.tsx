@@ -38,4 +38,16 @@ describe("LiveReadout", () => {
     expect(container.querySelector("[data-none]")!.textContent).toBe("—");
     expect(screen.getByText("Not measured on this stack.")).toBeVisible();
   });
+
+  it("says a reason every unmeasured number shares once, under them all, not under each", () => {
+    const why = "No structure lies inside the usable depth.";
+    const none = ["a", "b", "c"].map((key) => ({ key, label: key, value: "—", reason: why }));
+    const { container } = render(<LiveReadout rows={[...none, rows[1]!]} computing={false} />);
+    expect(screen.getAllByText(why)).toHaveLength(1);
+    expect(container.querySelector("dl")!.textContent).not.toContain(why);
+    // different reasons stay with their own rows
+    render(<LiveReadout rows={[{ ...none[0]!, reason: "One." }, { ...none[1]!, reason: "Two." }]} computing={false} />);
+    expect(screen.getByText("One.")).toBeInTheDocument();
+    expect(screen.getByText("Two.")).toBeInTheDocument();
+  });
 });

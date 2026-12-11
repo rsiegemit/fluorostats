@@ -158,6 +158,14 @@
   font-weight: var(--weight-regular);
   line-height: var(--leading-sm);
 }
+/* the one reason every unmeasured number shares, once under the readout */
+.liveReasonAll {
+  margin: var(--space-2) 0 0;
+  text-wrap: pretty;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
 .liveUnit {
   color: var(--ink-2);
   font-family: var(--font);

@@ -11,7 +11,7 @@ import { useViewSettings } from "./useViewSettings";
 import { useViewShortcuts } from "./useViewShortcuts";
 import { useVolumeRenderer } from "./useVolumeRenderer";
 import { useFoundMesh, useFoundStatus, useVolumes } from "./useVolumes";
-import { foundClasses, type FoundClass } from "@/features/viewer/overlayDisplay";
+import { foundClasses, useFoundClassNames, type FoundClass } from "@/features/viewer/overlayDisplay";
 
 const NO_CLASSES: FoundClass[] = [];
 import s from "./Volume3D.module.css";
@@ -109,7 +109,8 @@ export function View3D({ meta, channels, drawn, overlay, adaptive = true }: Prop
 
   const { volumes, pending, fraction, error, retry } = useVolumes(meta.path, drawn, QUALITY_SPEC[settings.quality].maxDim);
   const showFound = !!overlay && overlay.visible;
-  const classes = overlay ? foundClasses(overlay) : NO_CLASSES;
+  const names = useFoundClassNames(overlay ?? null);
+  const classes = overlay ? foundClasses(names) : NO_CLASSES;
   const mesh = useFoundMesh(showFound ? overlay.previewId : null, classes);
   const found = useFoundStatus(showFound, mesh);
   const meshTokens = useMemo(() => classes.map((c) => c.token), [classes]);

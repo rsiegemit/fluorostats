@@ -63,6 +63,9 @@ const looksLikePenetration = (planes: number | null, channels: readonly string[]
  */
 export function defaultAnalysis(analyses: readonly Analysis[], planes: number | null = null, channels: readonly string[] = [], blanksBeside = false): Analysis | undefined {
   const byId = (id: string | null) => (id ? analyses.find((a) => a.id === id) : undefined);
-  const suited = namesLiveDead(channels) ? byId("viability") : looksLikePenetration(planes, channels, blanksBeside) ? byId("depth") : undefined;
+  // by what the catalog says each does, not by its id: one that counts live and dead apart; one that fits windows over depth
+  const countsLiveDead = analyses.find((a) => a.found_classes?.includes("live") && a.found_classes.includes("dead"));
+  const fitsDepth = analyses.find((a) => a.fits_windows);
+  const suited = namesLiveDead(channels) ? countsLiveDead : looksLikePenetration(planes, channels, blanksBeside) ? fitsDepth : undefined;
   return byId(lastAnalysis()) ?? suited ?? byId(planes === 1 ? GENERAL_2D : GENERAL_3D) ?? byId(GENERAL_3D) ?? analyses[0];
 }
