@@ -260,7 +260,9 @@ def print_auc_summary(
                 _print_welch("Welch t-test (parametric, requested)", _pair(by_group, c))
             _print_mann_whitney("Mann-Whitney", c, f", BH q={c['q']:.4f} {family}")
             if c["n_partial"]:
-                print(f"  ({c['n_partial']} stack(s) cover only part of it; see window_covered_um)")
+                n = c["n_partial"]
+                which = "1 stack covers" if n == 1 else f"{n} stacks cover"
+                print(f"  ({which} only part of the window: its area is over the depth reached)")
 
 
 def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) -> None:

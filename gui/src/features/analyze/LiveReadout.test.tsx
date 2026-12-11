@@ -1,0 +1,24 @@
+import { render, screen } from "@testing-library/react";
+import { LiveReadout, unbroken } from "./LiveReadout";
+
+const rows = [
+  { key: "a", label: "Penetration constant", value: "—", unit: "µm" },
+  { key: "b", label: "Area", value: "22.4", unit: "%" },
+];
+
+describe("LiveReadout", () => {
+  it("keeps a label's range and unit on one line", () => {
+    expect(unbroken("Normalised AUC, 0–100 µm")).toBe("Normalised AUC, 0⁠–⁠100 µm");
+    expect(unbroken("Signal left at 240 px")).toBe("Signal left at 240 px");
+    expect(unbroken("Structures found")).toBe("Structures found");
+  });
+
+  it("shows a placeholder, not a verdict, for a value the computing preview has not given yet", () => {
+    const { rerender } = render(<LiveReadout rows={rows} computing />);
+    expect(screen.queryByText("Not measured")).toBeNull();
+    expect(screen.getByText("Computing")).toBeInTheDocument();
+    rerender(<LiveReadout rows={rows} computing={false} />);
+    expect(screen.getByText("Not measured")).toBeInTheDocument();
+    expect(screen.getByText("22.4")).toBeInTheDocument();
+  });
+});
