@@ -329,6 +329,18 @@ export function trends(t: Table, groups: readonly string[] = []): Trend[] {
   return [...out.values()];
 }
 
+/**
+ * The order the trends were tested in, first to last, as the run recorded it ("Order tested: GelMA → ALMA 0.5 →
+ * ALMA 1.0"); a measure whose tests left a group out (no value) says its own order.
+ */
+export function orderTested(found: readonly Trend[], label: (metric: string) => string): string {
+  const arrows = (order: string) => order.split(" < ").join(" → ");
+  const orders = [...new Set(found.map((tr) => tr.order).filter(Boolean))];
+  if (!orders.length) return "";
+  if (orders.length === 1) return `Order tested, first to last: ${arrows(orders[0]!)}.`;
+  return `Orders tested, first to last: ${found.filter((tr) => tr.order).map((tr) => `${label(tr.metric)}: ${arrows(tr.order)}`).join("; ")}.`;
+}
+
 /** "ρ 0.91, p 0.0001; J 120 (z 3.2), p 0.001; n 20" for a trend. */
 export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";

@@ -1,0 +1,55 @@
+{
+  "_about": "The units a condition name's number may carry, by kind, each as its size in the kind's base unit (time: hours; concentration: mol/L; percent; temperature: degrees C). Read by fluorostats.natural_order (the command line's group order) and by the interface's quantities.ts, so both order a series alike. A kind whose 'case' is false matches its spellings ignoring case.",
+  "time": {
+    "case": false,
+    "units": {
+      "ms": 2.7777777777777776e-07,
+      "s": 0.0002777777777777778,
+      "sec": 0.0002777777777777778,
+      "secs": 0.0002777777777777778,
+      "second": 0.0002777777777777778,
+      "seconds": 0.0002777777777777778,
+      "min": 0.016666666666666666,
+      "mins": 0.016666666666666666,
+      "minute": 0.016666666666666666,
+      "minutes": 0.016666666666666666,
+      "h": 1.0,
+      "hr": 1.0,
+      "hrs": 1.0,
+      "hour": 1.0,
+      "hours": 1.0,
+      "d": 24.0,
+      "day": 24.0,
+      "days": 24.0,
+      "wk": 168.0,
+      "wks": 168.0,
+      "week": 168.0,
+      "weeks": 168.0
+    }
+  },
+  "concentration": {
+    "case": true,
+    "units": {
+      "pM": 1e-12,
+      "nM": 1e-09,
+      "µM": 1e-06,
+      "μM": 1e-06,
+      "uM": 1e-06,
+      "mM": 0.001,
+      "M": 1.0
+    }
+  },
+  "percent": {
+    "case": true,
+    "units": {
+      "%": 1.0
+    }
+  },
+  "temperature": {
+    "case": true,
+    "units": {
+      "°C": 1.0,
+      "C": 1.0
+    }
+  }
+}
