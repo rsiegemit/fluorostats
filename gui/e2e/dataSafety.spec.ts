@@ -130,8 +130,10 @@ test("an opened results folder no job ran is repeated at other values among Fluo
     await login(page, `/results?path=${encodeURIComponent(moved)}`);
     await runRegion.getByRole("button", { name: "Repeat at other values…" }).last().click();
     const refused = page.getByRole("dialog", { name: "Repeat “moved run” at other values" });
-    await expect(refused).toContainText("This run cannot be repeated");
-    await expect(refused).toContainText("The folder it read, no such folder, is not there.");
+    // it says the folder moved and offers to choose where the stacks are now; nothing starts until the user has
+    await expect(refused).toContainText("The folder this run read has moved");
+    await expect(refused).toContainText(/The input folder .*no such folder is not there: choose where the stacks are now\./);
+    await expect(refused.getByRole("button", { name: "Choose the folder…" })).toBeVisible();
     await expect(refused.getByRole("button", { name: "Start" })).toBeDisabled();
   } finally {
     rmSync(path.dirname(results), { recursive: true, force: true });
