@@ -3,6 +3,7 @@ import type { AnalysisId, Manifest } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { useApp, type PendingRun } from "@/app/store";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { setHasRunnable } from "@/lib/host/menuState";
 import { recallExperiment, rememberExperiment } from "@/lib/host/session";
 import { safeLocalStorage } from "@/lib/storage";
 import type { ManifestKind } from "./manifest";
@@ -49,8 +50,12 @@ function readKept(): Kept | null {
   }
 }
 
+/** The draft has a stack a run would measure: the menu's Run Experiment is offered (`setHasRunnable`). */
+const runnable = (k: Kept | null) => !!k && k.draft.conditions.some((c) => c.stacks.length > 0);
+
 function writeKept(next: Kept | null) {
   kept = next;
+  setHasRunnable(runnable(next));
   try {
     if (next) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
     else window.sessionStorage.removeItem(SESSION_KEY);
@@ -60,6 +65,7 @@ function writeKept(next: Kept | null) {
 }
 
 let kept: Kept | null = typeof window === "undefined" ? null : readKept();
+setHasRunnable(runnable(kept));
 /** Whether the desktop app's kept experiment (from the last launch) has been read. */
 let recalled = false;
 

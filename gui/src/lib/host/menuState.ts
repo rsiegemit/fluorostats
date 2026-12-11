@@ -16,7 +16,11 @@ export interface MenuState {
 
 const DEFAULTS: MenuState = { runBlocked: false, canSave: false, canExport: false };
 
-export const useMenuState = create<MenuState>(() => DEFAULTS);
+export const useMenuState = create<MenuState & { hasRunnable: boolean }>(() => ({ ...DEFAULTS, hasRunnable: false }));
+
+/** Whether the experiment being set up has a stack to run, wherever the window is: the menu's Run Experiment is dimmed
+    without one (it would only show Experiment). Kept until the experiment changes, not while a view is shown. */
+export const setHasRunnable = (hasRunnable: boolean): void => useMenuState.setState({ hasRunnable });
 
 /** Publish `key` = `value` while the calling view is shown. */
 export function useMenuFlag(key: keyof MenuState, value: boolean): void {
