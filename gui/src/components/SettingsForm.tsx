@@ -32,12 +32,39 @@ function WindowsInput({ id, value, onChange }: { id: string; value: unknown; onC
 
 export type { SettingValues };
 
-/** "8 more settings, all at their defaults" or "8 more settings, 2 changed". */
-export function moreText(advanced: Param[], values: SettingValues): string {
-  const changed = advanced.filter((p) => p.name in values && JSON.stringify(values[p.name]) !== JSON.stringify(p.default)).length;
+/** Values the app filled in rather than the person (from the stack's channels, or carried from Explore), and from where. */
+export interface GivenValues {
+  values: SettingValues;
+  /** "the stack", "Explore": said as "Set from …". */
+  from: string;
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Whether the person changed the setting: it differs from what the app gave it, else from its default. */
+export const isChanged = (p: Param, values: SettingValues, given?: GivenValues) =>
+  p.name in values && !same(values[p.name], given && p.name in given.values ? given.values[p.name] : p.default);
+
+/** Whether the app set the setting away from its default, and the person left it so. */
+export const isGiven = (p: Param, values: SettingValues, given?: GivenValues) =>
+  !!given && p.name in given.values && p.name in values && same(values[p.name], given.values[p.name]) && !same(values[p.name], p.default);
+
+/** The most changed settings named before "and N more". */
+const NAMED = 2;
+
+/** "8 more settings, all at their defaults", "8 more settings, 1 changed: Stacks at once", "…, 1 set from Explore". */
+export function moreText(advanced: Param[], values: SettingValues, given?: GivenValues): string {
+  const changed = advanced.filter((p) => isChanged(p, values, given));
+  const set = advanced.filter((p) => isGiven(p, values, given)).length;
   const n = `${advanced.length} more ${advanced.length === 1 ? "setting" : "settings"}`;
-  if (changed === 0) return advanced.length === 1 ? `${n}, at its default` : `${n}, all at their defaults`;
-  return `${n}, ${changed} changed`;
+  if (changed.length === 0 && set === 0) return advanced.length === 1 ? `${n}, at its default` : `${n}, all at their defaults`;
+  const names = changed.slice(0, NAMED).map((p) => p.label);
+  const rest = changed.length - names.length;
+  const parts = [
+    ...(changed.length ? [`${changed.length} changed: ${rest > 0 ? `${names.join(", ")} and ${rest} more` : names.join(", ")}`] : []),
+    ...(set ? [`${set} set from ${given!.from}`] : []),
+  ];
+  return `${n}, ${parts.join(", ")}`;
 }
 
 /** Each parameter's default, as the server's catalog states it. */
@@ -60,17 +87,16 @@ interface SettingsFormProps {
   channels?: ChannelInfo[];
   /** The input table and the palette, for column and colour settings. */
   context?: FieldContext;
-  /** Put every setting back to its default; offered while any differs from it. */
+  /** Put every setting back to its default; offered while the person has changed any. */
   onReset?: () => void;
+  /** Values the app filled in: not changes, and their rows say where they came from. */
+  given?: GivenValues;
 }
-
-/** Whether any setting holds a value other than its default. */
-const anyChanged = (params: Param[], values: SettingValues) => params.some((p) => p.name in values && JSON.stringify(values[p.name]) !== JSON.stringify(p.default));
 
 /** A settings form generated from an analysis's or command's catalog entry: common
     settings first, advanced ones folded under "More settings"; a setting that needs
     another's value shows only with it. */
-export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset }: SettingsFormProps) {
+export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset, given }: SettingsFormProps) {
   const [more, setMore] = useState(false);
   const shown = shownParams(params, values);
   const basic = shown.filter((p) => !p.advanced);
@@ -79,7 +105,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     isExtra(p) ? (
       <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
-      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} />
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} note={isGiven(p, values, given) ? `Set from ${given!.from}` : undefined} />
     );
   return (
     <div className={s.form}>
@@ -87,13 +113,13 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
       {advanced.length > 0 && (
         <>
           <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
-            <span>{more ? "Fewer settings" : moreText(advanced, values)}</span>
+            <span>{more ? "Fewer settings" : moreText(advanced, values, given)}</span>
             <ChevronRight {...ICON} className={more ? s.moreOpen : undefined} aria-hidden="true" />
           </button>
           {more && advanced.map(row)}
         </>
       )}
-      {onReset && anyChanged(params, values) && (
+      {onReset && params.some((p) => isChanged(p, values, given)) && (
         <button type="button" className={s.more} onClick={onReset}>
           <RotateCcw {...ICON} aria-hidden="true" />
           <span>Reset to defaults</span>
@@ -104,10 +130,10 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
 }
 
 /** One of the choices, or none when the setting has no default. */
-function ChoiceRow({ param: p, value, onChange }: { param: Param; value: unknown; onChange: (v: unknown) => void }) {
+function ChoiceRow({ param: p, value, onChange, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; note?: string }) {
   const id = `setting-${p.name}`;
   return (
-    <Field label={p.label} help={p.help} htmlFor={id}>
+    <Field label={p.label} help={p.help} htmlFor={id} note={note}>
       <Select quiet id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
         {p.default === null && <option value="">{p.choice_labels?.[""] ?? "None"}</option>}
         {(p.choices ?? []).map((c) => (
@@ -122,7 +148,7 @@ function ChoiceRow({ param: p, value, onChange }: { param: Param; value: unknown
 
 /** The stack's channels by name; a value they do not hold (a channel carried from another
     stack, or one named) is listed as itself, so the form never shows another channel than the one sent. */
-function ChannelRow({ param: p, value, onChange, channels }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] }) {
+function ChannelRow({ param: p, value, onChange, channels, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string }) {
   const id = `setting-${p.name}`;
   const listed = channels.length ? channels.map((c) => ({ value: String(c.index), name: c.name })) : [{ value: "0", name: "Channel 1" }];
   const current = value === null || value === undefined || value === "" ? "" : String(value);
@@ -130,7 +156,7 @@ function ChannelRow({ param: p, value, onChange, channels }: { param: Param; val
   // a carried channel number takes its place among the others; a name comes last
   const options = !extra ? listed : typeof value === "number" ? [...listed, extra].sort((a, b) => Number(a.value) - Number(b.value)) : [...listed, extra];
   return (
-    <Field label={p.label} help={p.help} htmlFor={id}>
+    <Field label={p.label} help={p.help} htmlFor={id} note={note}>
       <Select
         quiet
         id={id}
@@ -151,7 +177,7 @@ function ChannelRow({ param: p, value, onChange, channels }: { param: Param; val
   );
 }
 
-function SettingRow({ param: p, value, onChange, channels }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] }) {
+function SettingRow({ param: p, value, onChange, channels, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string }) {
   const id = `setting-${p.name}`;
   if (p.kind === "number" || p.kind === "integer") {
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
@@ -162,17 +188,17 @@ function SettingRow({ param: p, value, onChange, channels }: { param: Param; val
   }
   if (p.kind === "boolean") {
     return (
-      <Field label={p.label} help={p.help} htmlFor={id}>
+      <Field label={p.label} help={p.help} htmlFor={id} note={note}>
         <Switch id={id} label={p.label} checked={Boolean(value)} onChange={onChange} />
       </Field>
     );
   }
-  if (p.kind === "choice") return <ChoiceRow param={p} value={value} onChange={onChange} />;
-  if (p.kind === "channel") return <ChannelRow param={p} value={value} onChange={onChange} channels={channels} />;
+  if (p.kind === "choice") return <ChoiceRow param={p} value={value} onChange={onChange} note={note} />;
+  if (p.kind === "channel") return <ChannelRow param={p} value={value} onChange={onChange} channels={channels} note={note} />;
   const problem = settingProblem(p, value);
   return (
     <div>
-      <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id}>
+      <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id} note={note}>
         {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
       </Field>
       {problem && (

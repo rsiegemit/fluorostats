@@ -83,6 +83,16 @@ describe("SettingsForm reset", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
     expect(onReset).toHaveBeenCalledOnce();
   });
+  it("hides Reset and marks the row when a value only differs because the app filled it in", () => {
+    const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: false } as unknown as Param;
+    const given = { values: { dye: "GFP" }, from: "the stack" };
+    const { rerender } = render(<SettingsForm params={[DYE]} values={{ dye: "GFP" }} onChange={() => {}} onReset={() => {}} given={given} />);
+    expect(screen.queryByRole("button", { name: "Reset to defaults" })).toBeNull();
+    expect(screen.getByText("Set from the stack")).toBeInTheDocument();
+    rerender(<SettingsForm params={[DYE]} values={{ dye: "RFP" }} onChange={() => {}} onReset={() => {}} given={given} />);
+    expect(screen.getByRole("button", { name: "Reset to defaults" })).toBeInTheDocument();
+    expect(screen.queryByText("Set from the stack")).toBeNull();
+  });
 });
 
 const WHERE = { name: "where", label: "Only rows where", help: "", kind: "filters", default: [], advanced: false } as unknown as Param;

@@ -49,11 +49,13 @@ interface FieldProps {
   children: ReactNode;
   /** A row: label on the left, the control on the right. Otherwise the control sits under its label. */
   inline?: boolean;
+  /** A word under the label on where the value came from ("Set from the stack"). */
+  note?: string;
 }
 
 /** A labelled setting. Its help is a hint on the label, not a line under the control; a long
     label wraps to a second line, never cut. */
-export function Field({ label, help, htmlFor, children, inline = true }: FieldProps) {
+export function Field({ label, help, htmlFor, children, inline = true, note }: FieldProps) {
   const labelRef = useRef<HTMLDivElement>(null);
   return (
     <Hint help={help} anchor={labelRef}>
@@ -63,6 +65,7 @@ export function Field({ label, help, htmlFor, children, inline = true }: FieldPr
             <label className={s.label} htmlFor={htmlFor}>
               {label}
             </label>
+            {note && <span className={s.note}>{note}</span>}
           </div>
           <div className={s.control}>{children}</div>
         </div>

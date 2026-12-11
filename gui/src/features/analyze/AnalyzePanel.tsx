@@ -169,7 +169,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm))} />
+      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack" }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm))} />
       {windowsNote && <p className={s.comparing}>{windowsNote}</p>}
       {id === "depth" && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />

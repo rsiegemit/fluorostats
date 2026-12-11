@@ -90,10 +90,17 @@ describe("focus handed back", () => {
 });
 
 describe("the folded settings' line", () => {
-  const p = (name: string, def: unknown) => ({ name, default: def }) as Param;
-  it("says how many there are and how many changed", () => {
+  const p = (name: string, def: unknown, label = name.toUpperCase()) => ({ name, default: def, label }) as Param;
+  it("says how many there are and names those changed", () => {
     expect(moreText([p("a", 1), p("b", 2)], { a: 1, b: 2 })).toBe("2 more settings, all at their defaults");
-    expect(moreText([p("a", 1), p("b", 2)], { a: 3, b: 2 })).toBe("2 more settings, 1 changed");
+    expect(moreText([p("a", 1, "Stacks at once"), p("b", 2)], { a: 3, b: 2 })).toBe("2 more settings, 1 changed: Stacks at once");
+    expect(moreText([p("a", 1), p("b", 2), p("c", 3)], { a: 0, b: 0, c: 0 })).toBe("3 more settings, 3 changed: A, B and 1 more");
     expect(moreText([p("a", [1, 2])], { a: [1, 2] })).toBe("1 more setting, at its default");
+  });
+  it("counts a value the app filled in (from the stack's channels, or from Explore) as set, not changed", () => {
+    const given = { values: { a: "GFP" }, from: "Explore" };
+    expect(moreText([p("a", null, "Dye name on figures"), p("b", 2)], { a: "GFP", b: 2 }, given)).toBe("2 more settings, 1 set from Explore");
+    expect(moreText([p("a", null), p("b", 2)], { a: "RFP", b: 2 }, given)).toBe("2 more settings, 1 changed: A");
+    expect(moreText([p("a", null), p("b", 2)], { a: "GFP", b: 5 }, given)).toBe("2 more settings, 1 changed: B, 1 set from Explore");
   });
 });

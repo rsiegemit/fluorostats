@@ -7,7 +7,7 @@ export { Field, Hint, useFieldDescription } from "./Field";
 export { focusOnPress, NumberInput, Slider } from "./Slider";
 export { Select, Switch, Segmented, TextInput, type SegmentOption } from "./Form";
 export { PanelHeader, Disclosure, Section, Tabs, tabPanelProps, Stat } from "./Layout";
-export { SettingsForm, defaultValues, moreText, type SettingValues } from "./SettingsForm";
+export { SettingsForm, defaultValues, moreText, type GivenValues, type SettingValues } from "./SettingsForm";
 export { SwatchPicker, type FieldContext } from "./ExtraFields";
 export { columnLabel, needsMet, settingProblems, shownParams, valuesToSend, type TableContext } from "./settingsModel";
 export { Dialog } from "./Dialog";
