@@ -1,0 +1,100 @@
+// The Methods sentences of a command run on a table or a stack (Compare groups, a trend, agreement, scoring a
+// segmentation, sample size, joining tables, a figure, a projection): what its record (run_config.json) states.
+
+import { asFinite, basename } from "./format";
+import { fallbackSentence, list, versionPhrase } from "./methods";
+import { inProse, metricInfo } from "./metrics";
+import { str, type Obj, type RecordView } from "./record";
+import { pyG } from "./windows";
+
+/** The most groups a sentence names one by one. */
+const MAX_NAMED = 8;
+
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const measureWords = (v: unknown) => list(strs(v).map((c) => inProse(metricInfo(c).label)));
+const fileWord = (v: unknown) => (str(v) ? `“${basename(str(v)!)}”` : "a table");
+
+/** The rows a table command kept: how many, by which column's groups, and the filters it applied. */
+function rowsPhrase(c: Obj): string {
+  const n = asFinite(c.rows_used);
+  const groups = strs(c.groups);
+  const where = [...strs(c.where), ...strs(c.measure_where)];
+  return [
+    n !== null ? `${n} ${n === 1 ? "row" : "rows"}` : "",
+    // a long list of groups is counted: each named would bury the sentence
+    str(c.group) && groups.length ? `groups from the column “${str(c.group)}”${groups.length > MAX_NAMED ? ` (${groups.length} groups)` : `: ${list(groups)}`}` : "",
+    where.length ? `rows kept where ${list(where)}` : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
+
+/** The analyses of `fluorostats stats` (`table_stats.ANALYSES`) in Methods' words. */
+function statsAnalysisWords(name: string, c: Obj): string {
+  const order = strs(c.order);
+  const boots = asFinite(c.n_boot);
+  switch (name) {
+    case "pairs":
+      return "two-sided Mann–Whitney U tests between every pair of groups with Cliff's δ as the effect size, Benjamini–Hochberg false-discovery-rate correction across every measure and pair";
+    case "welch":
+      return "Welch's t-tests (parametric) of the difference of the means, with its 95% confidence interval";
+    case "stratified":
+      return `Mann–Whitney U tests within each stratum of ${list(strs(c.strata).map((s) => `“${s}”`)) || "the strata"}, corrected across strata, measures and pairs, and pooled across strata by Stouffer's Z`;
+    case "srh":
+      return `a Scheirer–Ray–Hare two-way analysis of variance on ranks of the groups and ${str(c.factor) ? `“${str(c.factor)}”` : "a second factor"}`;
+    case "bootstrap":
+      return `percentile-bootstrap 95% intervals${boots !== null ? ` (${boots} resamples${asFinite(c.seed) !== null ? `, seed ${asFinite(c.seed)}` : ""})` : ""} of the ratio of the groups' medians and of each group's mean`;
+    case "trend":
+      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(" < ") : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test, each corrected across the measures (Benjamini–Hochberg)`;
+    default:
+      return name;
+  }
+}
+
+/**
+ * The Methods sentences of a command run on a table or a stack (Compare groups, trend, agreement, scoring a segmentation,
+ * sample size, joining tables, a figure, a projection): what its record states, never "images were analysed".
+ */
+export function commandSentences(r: RecordView, c: Obj): string[] {
+  const v = versionPhrase(r);
+  const rows = rowsPhrase(c);
+  const from = `${fileWord(c.table)}${rows ? ` (${rows})` : ""}`;
+  switch (r.tool) {
+    case "stats":
+      return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${list(strs(c.analyses).map((a) => statsAnalysisWords(a, c)))}.`];
+    case "agreement": {
+      const ci = asFinite(c.ci);
+      const level = ci !== null ? `${pyG(ci * 100)}%` : "";
+      return [
+        `Agreement between ${str(c.a) ? `“${str(c.a)}”` : "two methods"} and ${str(c.b) ? `“${str(c.b)}”` : "a second"} was measured with ${v} on the table ${from}: the Bland–Altman bias and limits of agreement, Lin's concordance correlation coefficient, the intraclass correlation and Pearson's and Spearman's correlations${level ? `, each with its ${level} confidence interval` : ""}${str(c.by) ? `, over all rows and within each “${str(c.by)}”` : ""}.`,
+      ];
+    }
+    case "validate": {
+      const iou = asFinite(c.iou);
+      return [
+        `The segmentation ${fileWord(c.pred)} was scored against the ground truth ${fileWord(c.truth)} with ${v}: the overlap of the foreground (Dice) and, with objects matched${iou !== null ? ` at an intersection over union of at least ${pyG(iou)}` : ""}, precision, recall and F1, and the mean average precision over intersection-over-union thresholds from 0.5 to 0.9.`,
+      ];
+    }
+    case "power": {
+      const ns = str(c.ns);
+      const alpha = asFinite(c.alpha);
+      const target = asFinite(c.target);
+      const boots = asFinite(c.n_boot);
+      return [
+        `Sample size was estimated with ${v} by resampling the table ${from}${str(c.reference) ? `, against the reference group “${str(c.reference)}”` : ""}${strs(c.metrics).length ? `, for ${measureWords(c.metrics)}` : ""}: the power (the share of resampled experiments in which a two-sided Mann–Whitney U test gave p below ${alpha !== null ? String(Number(alpha.toPrecision(3))) : "α"}${c.fdr === true ? " after Benjamini–Hochberg correction across the measures" : ""}) at ${ns ? `n = ${ns.split(",").join(", ")}` : "each n"} per group${boots !== null ? `, from ${boots} resamples` : ""}${target !== null ? `, read against a target of ${pyG(target * 100)}%` : ""}.`,
+      ];
+    }
+    case "join": {
+      const matched = asFinite(c.rows_matched);
+      const unmatched = asFinite(c.rows_unmatched);
+      return [`The table ${fileWord(c.table)} was joined row by row with ${fileWord(c.other)} with ${v}${matched !== null ? ` (${matched} rows matched${unmatched !== null ? `, ${unmatched} not` : ""})` : ""}.`];
+    }
+    case "figure":
+      return [`The figure${str(c.kind) ? ` (${str(c.kind)})` : ""} was drawn with ${v} from the table ${fileWord(c.table)}.`];
+    case "project":
+    case "render":
+      return [`The ${r.tool === "render" ? "3D rendering" : "projection"} of the stack ${fileWord(c.stack)} was drawn with ${v}.`];
+    default:
+      return [fallbackSentence(r)];
+  }
+}

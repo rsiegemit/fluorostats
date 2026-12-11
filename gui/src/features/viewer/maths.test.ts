@@ -62,6 +62,12 @@ describe("niceScaleBar", () => {
     expect(niceScaleBar(2.5, 120).um).toBe(200);
     expect(niceScaleBar(0.31, 120).um).toBe(20);
   });
+
+  it("is in pixels for a file that records no pixel size, never in placeholder µm", () => {
+    expect(niceScaleBar(1, 120, true).label).toBe("100 px");
+    expect(niceScaleBar(100, 120, true).label).toBe("10,000 px");
+    expect(niceScaleBar(1, 120).label).toBe("100 µm");
+  });
   it("reports the bar length in screen pixels", () => {
     const b = niceScaleBar(0.5, 120);
     expect(b.px).toBe(100);
