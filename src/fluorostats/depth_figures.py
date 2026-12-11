@@ -125,8 +125,22 @@ def plot_depth_curves(
     ax.set_title(title)
     if ax.get_legend_handles_labels()[1]:  # no legend for a plot with no named curve
         ax.legend()
-    ax.margins(x=0)
-    _save(fig, out_base, legend_on=ax)
+    _depth_axis(ax, rows)
+    _save(fig, out_base, legend_on=ax, ylabel_on=ax)
+
+
+def _depth_axis(ax, rows: list[dict]) -> None:
+    """The depth axis from the shallowest slice to the first tick at or past the deepest
+    stack's last slice, so every curve ends inside the plot, on a labelled depth."""
+    depths = [np.asarray(r["result"]["depth_um"], dtype=float) for r in rows]
+    depths = [d[np.isfinite(d)] for d in depths if np.isfinite(d).any()]
+    if not depths:
+        return
+    lo, hi = min(float(d.min()) for d in depths), max(float(d.max()) for d in depths)
+    if hi <= lo:  # a single slice: no depth range to fit
+        return
+    ticks = ax.xaxis.get_major_locator().tick_values(lo, hi)
+    ax.set_xlim(lo, float(ticks[ticks >= hi][0]))
 
 
 def _group_floor(rows: list[dict], group: str) -> float:
@@ -277,14 +291,16 @@ def _retained(auc: dict) -> float:
     return auc["normalized"] / auc["covered_um"] if auc["covered_um"] > 0 else float("nan")
 
 
-def _save(fig, out_base: Path, names_on=None, legend_on=None) -> None:
+def _save(fig, out_base: Path, names_on=None, legend_on=None, ylabel_on=None) -> None:
     # Append, not with_suffix: a fractional window label ("0.5_100um") has a dot.
     tight_layout(fig)
     # names that run into each other are wrapped or angled, a legend that would cover the
-    # plot goes beside it; only then is the figure laid out again (one that fits is untouched)
+    # plot goes beside it, a y title taller than the plot is wrapped; only then is the
+    # figure laid out again (one that fits is untouched)
     names = names_on is not None and figure_fit.fit_names(fig, names_on)
     legend = legend_on is not None and figure_fit.fit_legend(fig, legend_on)
-    if names or legend:
+    ylabel = ylabel_on is not None and figure_fit.fit_ylabel(fig, ylabel_on)
+    if names or legend or ylabel:
         tight_layout(fig)
     save_figure(
         fig,
