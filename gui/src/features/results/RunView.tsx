@@ -219,7 +219,10 @@ interface LayoutArgs extends FinishedProps {
   list?: (showSummary: () => void) => ReactNode;
 }
 
-function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMenu }: LayoutArgs) {
+/** The runs whose figures are the app's own charts of their tables (a score, a test or a trend): no image files of their own. */
+const CHARTED: readonly CommandId[] = ["validate", "stats", "agreement"];
+
+function FinishedLayout({ run, path, runs, header, tool, command, summary, list, exportMenu }: LayoutArgs) {
   const own = useState(false);
   const [asked, setTab] = useResultTab();
   // a run repeated at other values of a setting, or one of its repeats: its Sweep tab
@@ -231,6 +234,8 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
   // a figure counts once, written as a PNG, a PDF or both, as the Figures tab shows it
   const shown = groupFigures(figures).reduce((n, g) => n + g.figures.length, 0);
+  // a score, test or trend writes tables only: its figures are its charts, each saved as SVG or PNG
+  const charted = shown === 0 && !!command && CHARTED.includes(command);
   const footer = (
     <>
       <ExportMenu run={run} path={path} state={exportMenu ?? own} />
@@ -253,7 +258,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
         tabs={[
           { value: "summary", label: "Summary" },
           { value: "tables", label: <TabLabel text="Tables" count={tables.length} /> },
-          { value: "figures", label: <TabLabel text="Figures" count={shown} /> },
+          { value: "figures", label: <TabLabel text="Figures" count={charted ? null : shown} /> },
           { value: "record", label: "Record" },
           ...(swept ? [{ value: "sweep" as const, label: "Sweep" }] : []),
         ]}
@@ -265,7 +270,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
           <>
             {tab === "summary" && summary()}
             {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
-            {tab === "figures" && <FiguresTab files={figures} names={sampleNames(run.config)} />}
+            {tab === "figures" && (charted ? <ChartedFigures run={run} command={command} /> : <FiguresTab files={figures} names={sampleNames(run.config)} />)}
             {tab === "record" && <RecordTab run={run} />}
             {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}
           </>
@@ -296,11 +301,21 @@ function RunNotices({ run }: { run: Run }) {
   );
 }
 
-function TabLabel({ text, count }: { text: string; count: number }) {
+function TabLabel({ text, count }: { text: string; count: number | null }) {
   return (
     <span className={s.tabLabel}>
       {text}
-      <span className={s.count}>{count}</span>
+      {count !== null && <span className={s.count}>{count}</span>}
     </span>
+  );
+}
+
+/** The figures of a run that writes tables only: its charts, drawn as on its Summary, each with SVG and PNG to save. */
+function ChartedFigures({ run, command }: { run: Run; command: CommandId }) {
+  return (
+    <>
+      <p className={s.oneLine}>This run writes tables only; its figures are these charts of them. Save each as SVG or PNG from its corner.</p>
+      <CommandSummary run={run} tool={command} />
+    </>
   );
 }
