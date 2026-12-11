@@ -365,6 +365,8 @@ export interface Job {
   left_out?: string[];
   /** Those of `left_out` left out because they could not be read or measured. */
   skipped?: string[];
+  /** Why each stack of `left_out` was left out, by path ("left out by you", "could not be read: …"); absent on an older job. */
+  left_out_why?: Record<string, string>;
   /** A run repeated at another value of one setting: which, the value, and the repeated run's output folder. */
   sweep?: SweepNote | null;
   /** The job this one waits for (a repeat's score waits for the repeat). */
@@ -395,6 +397,16 @@ export interface SweepRun {
 export interface FolderSweep {
   folder: string | null;
   why: string | null;
+}
+
+/** Whether a results folder no job ran can be repeated from its record (`repeats.record_repeat`). */
+export interface RecordRepeat {
+  /** Why it cannot be repeated (an input gone, no record); null when it can. */
+  why: string | null;
+  /** The folder a folder analysis read whole: it can be repeated on the folders beside it. */
+  folder: string | null;
+  /** Why a folder analysis cannot be repeated on other folders. */
+  folder_why: string | null;
 }
 
 /** One run's score over all its images, with its bootstrap 95% interval (validation_summary.csv). */
@@ -471,6 +483,8 @@ export interface JobIn {
   left_out?: string[];
   /** Those of `left_out` left out because they cannot be read or measured: the run's record says it is incomplete. */
   skipped?: string[];
+  /** Why each stack of `left_out` was left out, by path: the run's record keeps it. */
+  left_out_why?: Record<string, string>;
   /** A depth run's AUC windows were fitted to its shallowest counted stack, this deep (µm): its record keeps it. */
   windows_fitted_um?: number;
   /** A folder analysis run on an experiment's conditions (quant --conditions): its groups, as a manifest's. */

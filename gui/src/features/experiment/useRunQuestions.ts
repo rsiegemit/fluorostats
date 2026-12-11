@@ -35,12 +35,19 @@ function stackIdsAt(draft: Draft, paths: readonly string[]): string[] {
   return flatStacks(draft).flatMap(({ stack }) => (set.has(stack.path) ? [stack.id] : []));
 }
 
+/** Why Run's questions left stacks out, for the run's record: a label image or mask, a blank for an analysis that takes none. */
+const LABELS_WHY = "a label image or mask, not an image to measure";
+const BLANK_WHY = "named like a blank (no-dye) stack, and this analysis takes no blank";
+
+/** `why` for each of the draft's stacks at `paths`, by id. */
+const reasons = (draft: Draft, paths: readonly string[], why: string) => Object.fromEntries(stackIdsAt(draft, paths).map((id) => [id, why]));
+
 /** Run's answer about the label images. Left out: they leave the experiment (recorded as left out, so the question has
     none left to ask). Measured: they count as samples in this run only. */
 function labelAnswerer(ex: Experiment, labels: readonly string[], next: (from: Step) => void, goOn: (from: Step) => void) {
   return (out: boolean) => {
     if (!out) return next("labels");
-    ex.dispatch({ type: "removeStacks", stackIds: stackIdsAt(ex.draft, labels) });
+    ex.dispatch({ type: "removeStacks", stackIds: stackIdsAt(ex.draft, labels), why: reasons(ex.draft, labels, LABELS_WHY) });
     return goOn("labels");
   };
 }
@@ -166,7 +173,7 @@ export function useRunQuestions(ex: Experiment) {
     if (!ex.manifestKind) return pressed ? go(choice) : undefined;
     if (choice === "samples") return pressed ? next("blanks") : undefined;
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left
-    ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files) });
+    ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files), why: reasons(ex.draft, blanks.files, BLANK_WHY) });
     if (pressed) goOn("blanks");
   };
   const answerLabels = labelAnswerer(ex, labels, next, goOn);

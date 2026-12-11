@@ -195,6 +195,17 @@ def test_a_run_records_the_depth_its_windows_were_fitted_to(tmp_path):
     assert not report.record_windows_fitted(tmp_path / "none", 182)
 
 
+def test_a_run_records_why_each_stack_was_left_out(tmp_path):
+    report.write_run_config(tmp_path, {}, tool="viability")
+    why = {"/d/b.tif": "no live or dead dye", "/d/c.tif": "left out by you"}
+    assert report.record_left_out_why(tmp_path, why)
+    cfg = json.loads((tmp_path / "run_config.json").read_text())
+    assert cfg["left_out_why"] == why and cfg["tool"] == "viability"
+    assert cfg["status"] == "complete"  # a choice, not a stack it could not measure
+    assert not report.record_left_out_why(tmp_path, {})
+    assert not report.record_left_out_why(tmp_path / "none", why)
+
+
 def _record(folder, **cfg):
     (folder / "run_config.json").write_text(json.dumps(cfg))
 
