@@ -91,10 +91,10 @@
      aqua, blue, rose, set in the gaps between the first six (CIELAB hue ≥ 18° from every other
      slot, so no two read as one family). Each is ≥ 4.5:1 on --paper and CIELAB ΔE ≥ 10 from every
      other slot, the grey included, as seen and under simulated deuteranopia, protanopia and
-     tritanopia (Machado 2009). Past 12 the colours repeat and the marks change shape (lib/color.ts). */
+     tritanopia (Machado 2009), and 20 or more apart as seen. Past 12 conditions every one but the control takes --c-1: the names tell them apart (lib/color.ts MANY_SERIES). */
   --c-7: #f7635e;
   --c-8: #dea138;
-  --c-9: #61b569;
+  --c-9: #009c34;
   --c-10: #3ad8d8;
   --c-11: #4d97fd;
   --c-12: #f63075;
