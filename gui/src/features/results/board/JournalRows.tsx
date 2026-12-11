@@ -11,12 +11,12 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { Dot, Key } from "./chartMarks";
-import { bareValue, boxOf, colorOf, countLines, journalSides, missingValue, tickText } from "./dotScales";
+import { bareValue, boxOf, colorOf, countLines, journalSides, missingValue, shareFloor, tickText, valuePad } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, ellipsis } from "./labelLayout";
 import { DOT_R } from "./meanLabels";
-import { samplesText, valueText, valueWithUnit } from "./words";
+import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
 import type { DotOptions } from "./JournalDots";
 import s from "./JournalDots.module.css";
 
@@ -43,8 +43,6 @@ const TICK_REACH = 0.34;
 const SPREAD = 0.26;
 /** On screen, room under the last line so it does not sit on the panel's edge (px, the 8-pt grid's step). */
 const FOOT_PAD = 8;
-/** On screen, the widest the rows grow (px): a panel across a wide board keeps its chart at a graph's size, the dots not spread a window apart. */
-const MOST_WIDTH = 720;
 /** In ems: the edge kept between the text and the chart's sides. */
 const EDGE_EM = 0.5;
 
@@ -109,10 +107,11 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
 function valueScale(groups: readonly StripGroup[], format: MetricSpec["format"], from: number, to: number) {
   const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
   const [lo, hi] = [Math.min(...all), Math.max(...all)];
-  const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
+  const pad = valuePad(lo, hi) * 0.08;
   const x = scaleLinear()
-    .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])
-    .range([from, to])
+    .domain([shareFloor(format, lo, pad), hi + pad])
+    // one dot's radius kept clear of the mean column: a dot at the largest value never runs into its numbers
+    .range([from, to - DOT_R])
     .nice(4);
   // a share never passes 100 %: its axis stops there (as the columns' does, dotScales)
   const [d0, d1] = x.domain() as [number, number];
@@ -127,10 +126,11 @@ export function JournalRows(props: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
-  const w = props.width ?? Math.min(MOST_WIDTH, chartWidth(measured, MIN_WIDTH.journal));
+  // the panel's whole width: a chart narrower than its panel leaves a strip of paper beside it
+  const w = props.width ?? chartWidth(measured, MIN_WIDTH.journal);
   const L = rowsLayout(props, w);
   const all = groups.flatMap((g) => g.points);
-  if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
+  if (all.length === 0) return <p className={s.none}>{NO_SAMPLE_VALUE}</p>;
   const x = valueScale(groups, metric.format, L.plot.left, L.plot.right);
   const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
   const starts = groups.map((_, i) => groups.slice(0, i).reduce((a, g) => a + g.points.length, 0));
@@ -140,7 +140,8 @@ export function JournalRows(props: Props) {
     svg.current?.querySelector<SVGElement>(`[data-dot="${next}"]`)?.focus();
   };
   const yOf = (i: number) => L.top + (i + 0.5) * L.row;
-  const faded = (name: string) => !!pair && name !== pair.a && name !== pair.b;
+  // an exported figure keeps every condition at full strength (the bracket marks the pair)
+  const faded = (name: string) => !figure && !!pair && name !== pair.a && name !== pair.b;
   return (
     <div ref={ref} className={clsx(s.wrap, figure && s.figure)} style={figure ? { fontSize: figure.fontPx } : undefined} onMouseLeave={() => setTip((t) => (t?.pinned ? t : null))}>
       <svg
@@ -162,7 +163,7 @@ export function JournalRows(props: Props) {
           <Row key={g.name} g={g} i={i} y={yOf(i)} x={x} L={L} props={props} faded={faded(g.name)} focus={focus} move={move} start={starts[i]!} onTip={setTip} />
         ))}
         {L.caption && (
-          <text className={s.count} x={Math.max(0, L.markW - CAPTION_INSET_EM * L.em)} y={L.base + (TICKS_EM + TITLE_EM) * L.em + (figure ? LINE_EM * L.em : 0)}>
+          <text className={s.count} x={figure ? L.markW : Math.max(0, L.markW - CAPTION_INSET_EM * L.em)} y={L.base + (TICKS_EM + TITLE_EM) * L.em + (figure ? LINE_EM * L.em : 0)}>
             {L.caption}
           </text>
         )}

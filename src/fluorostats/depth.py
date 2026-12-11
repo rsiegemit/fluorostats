@@ -28,7 +28,6 @@ The volume may be 3D ``(Z, Y, X)`` or 4D ``(C, Z, Y, X)``; pass
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-import warnings
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -127,11 +126,13 @@ def intensity_depth_profile(
     reduce = stats.reducer(reducer)
     if flat.dtype.kind == "f" and np.isnan(flat).any():
         # voxels that are not a number (a masked or registered field) are left out of
-        # every slice's statistic; a slice with none left is NaN
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)  # an all-NaN slice
-            per_slice = NAN_REDUCERS[reducer](flat, axis=1)
-            std = np.nanstd(flat, axis=1, ddof=0)
+        # every slice's statistic; a slice with none left is NaN (left out of the reduction,
+        # so it warns of nothing: no warning filter is touched, as requests run in threads)
+        some = ~np.isnan(flat).all(axis=1)
+        per_slice = np.full(n_slices, np.nan)
+        std = np.full(n_slices, np.nan)
+        per_slice[some] = NAN_REDUCERS[reducer](flat[some], axis=1)
+        std[some] = np.nanstd(flat[some], axis=1, ddof=0)
         sem = std / np.sqrt(np.maximum(np.count_nonzero(~np.isnan(flat), axis=1), 1))
     else:
         per_slice = reduce(flat, axis=1)

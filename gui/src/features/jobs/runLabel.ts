@@ -9,7 +9,7 @@ import { runStart, runsToday, stacksText } from "./jobModel";
 
 export interface RunLabel {
   title: string;
-  /** "Rounded structures · 15 stacks" for a run, what was planned for a side run; may be "". */
+  /** "Bright regions · 15 stacks" for a run, what was planned for a side run; may be "". */
   detail: string;
 }
 

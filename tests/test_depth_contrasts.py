@@ -189,7 +189,7 @@ def test_contrasts_count_the_stacks_that_cover_a_window_only_partly(capsys):
     assert [c["n_partial"] for c in depth_contrasts.contrasts(ROWS, WINDOWS)] == [0, 0, 0]
     depth_contrasts.print_auc_summary(rows, WINDOWS, False, tests)
     out = capsys.readouterr().out
-    assert out.count("1 stack(s) cover only part of it; see window_covered_um") == 1
+    assert out.count("1 stack covers only part of the window: its area is over the depth") == 1
 
 
 def test_n_partial_counts_only_the_tested_groups():
@@ -207,7 +207,7 @@ def test_a_full_depth_window_counts_the_stacks_shallower_than_the_deepest(capsys
     assert depth_contrasts._n_partial(ROWS, ("full",), ("a", "b")) == 0
     tests = depth_contrasts.contrasts([*ROWS, shallow], WINDOWS)
     depth_contrasts.print_auc_summary([*ROWS, shallow], WINDOWS, False, tests)
-    assert "1 stack(s) reach less deep than the deepest" in capsys.readouterr().out
+    assert "1 stack reaches less deep than the deepest" in capsys.readouterr().out
 
 
 def test_welch_print_says_why_a_pair_is_not_tested(capsys):

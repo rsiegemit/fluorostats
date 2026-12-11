@@ -6,7 +6,9 @@ import { IconButton } from "@/components";
 import { scrollToTop } from "@/lib/scrollWithin";
 import type { MetricSpec } from "../summaryModel";
 import { effectText, gist, strongestMeasures } from "./findings";
-import { panelId } from "./ResultPanel";
+import { panelId, TestSetup } from "./ResultPanel";
+import { sameAsEarlier } from "../SummaryTab";
+import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
 import s from "./ResultList.module.css";
 
@@ -20,9 +22,28 @@ const reveal = (column: string) =>
     if (panel) scrollToTop(panel, !matchMedia("(prefers-reduced-motion: reduce)").matches);
   });
 
+/**
+ * The list's title: strongest first when the run tested something; else plain "Measures", with why nothing is
+ * tested when the design itself rules it out (one condition, one sample in each).
+ */
+export function listTitle(board: Pick<Board, "shown" | "testsOf" | "groupsOf" | "spec">): { title: string; note: string | null } {
+  if (board.shown.some((m) => board.testsOf(m.column).some((t) => t.q !== null))) return { title: "Strongest first", note: null };
+  const sampled = board.groupsOf(board.spec.labelColumn).filter((g) => g.nPrimary > 0);
+  const note = sampled.length < 2 ? "One condition: no tests" : sampled.every((g) => g.nPrimary === 1) ? "One sample per condition: no tests" : null;
+  return { title: "Measures", note };
+}
+
+/** The measures on the board the run did not test that a side test can compare (two or more conditions with two samples). */
+export const testableUntested = (board: Pick<Board, "shown" | "testsOf" | "testedNames" | "groupsOf">) =>
+  board.shown.filter((m) => board.testsOf(m.column).length === 0 && !board.testedNames.includes(m.label) && board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2);
+
 /** The results on the board, each with its gist; the measures recorded but not on it fold below. */
 export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
   const [more, setMore] = useState(false);
+  const { title, note } = listTitle(board);
+  const ordered = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
+  // a measure with the very value of one above it in every sample (objects counted = separate pieces) takes that one's verdict
+  const same = sameAsEarlier(primaryRows(board.table), ordered);
   // by column: the board's usual measures are other objects than the same measures in `all`
   const rest = board.all.filter((m) => !board.shown.some((x) => x.column === m.column));
   const go = (column: string) => {
@@ -31,12 +52,14 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   };
   return (
     <nav className={s.nav} aria-label="Results">
-      <p className={s.order}>Strongest first</p>
+      <p className={s.order}>{title}</p>
+      {note && <p className={s.note}>{note}</p>}
       <ul className={s.list}>
-        {strongestMeasures(board.shown, board.testsOf).map((m) => (
-          <ShownItem key={m.column} board={board} metric={m} onGo={() => go(m.column)} />
+        {ordered.map((m) => (
+          <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} onGo={() => go(m.column)} />
         ))}
       </ul>
+      <TestUntested board={board} />
       {rest.length > 0 && (
         <button type="button" className={s.more} aria-expanded={more} onClick={() => setMore(!more)}>
           {more ? "Fewer measures" : `${rest.length} more measure${rest.length === 1 ? "" : "s"}`}
@@ -72,13 +95,28 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   );
 }
 
-function ShownItem({ board, metric: m, onGo }: { board: Board; metric: MetricSpec; onGo: () => void }) {
+/** One way to test the measures on the board the run did not: a side run of Compare groups on them. */
+function TestUntested({ board }: { board: Board }) {
+  const [testing, setTesting] = useState(false);
+  const testable = testableUntested(board);
+  if (!testable.length) return null;
+  return (
+    <>
+      <button type="button" className={s.more} title="Compare groups on these measures, as a test of their own after the run: its q is corrected across them only" onClick={() => setTesting(true)}>
+        {testable.length === 1 ? `Test ${testable[0]!.label}` : `Test the ${testable.length} untested`}
+      </button>
+      {testing && <TestSetup board={board} metrics={testable.map((m) => m.column)} onClose={() => setTesting(false)} />}
+    </>
+  );
+}
+
+function ShownItem({ board, metric: m, sameAs, onGo }: { board: Board; metric: MetricSpec; sameAs?: MetricSpec; onGo: () => void }) {
   // One tool is in progress at a time in the index: the figure sheet, while it is up, over a tool opened on a panel.
   const making = board.figure === m.column;
   const open = !board.figure && board.open?.column === m.column ? board.open.tool : null;
   const tests = board.testsOf(m.column);
   const effect = effectText(tests, board.groupsOf(m.column));
-  const words = open ? OPEN_GIST[open] : making ? "Making a figure" : gist(board.groupsOf(m.column), tests);
+  const words = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : gist(board.groupsOf(m.column), tests, board.omnibusOf(m.column)?.q ?? null);
   // one line each: the effect in words is the row's tooltip (and read out), not a second line
   const more = !open && !making && effect ? ` · ${effect}` : "";
   return (

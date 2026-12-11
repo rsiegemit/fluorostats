@@ -10,9 +10,11 @@ export interface MenuState {
   runBlocked: boolean;
   /** Experiment's "Save experiment…" can be used (conditions are set up). */
   canSave: boolean;
+  /** A run is shown whose tables Export (⌘E) saves. */
+  canExport: boolean;
 }
 
-const DEFAULTS: MenuState = { runBlocked: false, canSave: false };
+const DEFAULTS: MenuState = { runBlocked: false, canSave: false, canExport: false };
 
 export const useMenuState = create<MenuState>(() => DEFAULTS);
 

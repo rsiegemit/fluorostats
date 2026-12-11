@@ -35,7 +35,7 @@ async function runAndWait(page: Page, dialog: Locator) {
 
 test("Agreement of two methods draws the Bland-Altman plot and lists bias, limits, CCC and ICC with their intervals", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
-  const dialog = await openCountsCommand(page, "Agreement of two methods…", "Agreement of two methods");
+  const dialog = await openCountsCommand(page, "Agree with another measure…", "Agree with another measure");
   await dialog.getByRole("combobox", { name: "First method" }).selectOption("auto_count");
   await dialog.getByRole("combobox", { name: "Second method" }).selectOption("manual_count");
   await dialog.getByRole("combobox", { name: "Also within each" }).selectOption("day");

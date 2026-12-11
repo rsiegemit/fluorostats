@@ -41,6 +41,20 @@ export function withDepthWindows(values: SettingValues, depthUm: number | null):
   return windows === values[WINDOWS] ? values : { ...values, [WINDOWS]: windows };
 }
 
+/**
+ * Explore's line on windows fitted to a folder's shallowest stack (`depthUm`): which windows, that depth, and that
+ * Experiment fits them to its own stacks; null when `values` hold the catalog's windows (`catalog`) or windows that
+ * are not the fit (the user's own), or the depth is unknown.
+ */
+export function fittedWindowsNote(catalog: unknown, values: SettingValues, depthUm: number | null): string | null {
+  const windows = values[WINDOWS];
+  const fit = windowsForDepth(catalog, depthUm);
+  if (depthUm === null || fit === catalog || JSON.stringify(windows) !== JSON.stringify(fit) || !Array.isArray(fit)) return null;
+  const ranges = fit.filter((w): w is number[] => Array.isArray(w)).map((w) => `${pyG(w[0]!)}–${pyG(w[1]!)}`);
+  const said = ranges.length > 1 ? `${ranges.slice(0, -1).join(", ")} and ${ranges.at(-1)}` : ranges.join("");
+  return `The AUC windows (${said} µm) fit the shallowest stack in this folder, ${pyG(depthUm)} µm deep; Experiment fits them to the shallowest stack it runs on.`;
+}
+
 /** Whether the user set the windows themselves (`overrides`): kept as set, and said when they reach past stacks. */
 export const windowsSet = (overrides: SettingValues | undefined) => overrides?.[WINDOWS] !== undefined;
 
@@ -55,14 +69,32 @@ const NAMED = 3;
 
 const listed = (stacks: readonly string[]) => (stacks.length > NAMED ? `${stacks.slice(0, NAMED).join(", ")} and ${stacks.length - NAMED} more` : stacks.join(", "));
 
+/** Depths more than this share apart (a few slices more or less are the same protocol) make full-depth areas incomparable. */
+const SPREAD = 0.05;
+
+/** The range of `depths` ("139–475.2") when they differ by more than `SPREAD`, else null. */
+function depthSpread(depths: readonly number[]): string | null {
+  const finite = depths.filter(Number.isFinite);
+  if (!finite.length) return null;
+  const [lo, hi] = [Math.min(...finite), Math.max(...finite)];
+  return hi - lo > SPREAD * hi ? `${pyG(lo)}–${pyG(hi)}` : null;
+}
+
+/** The sentence on a full-depth window over stacks of different depths, or none. */
+function fullNote(windows: readonly unknown[], depths: readonly number[]): string[] {
+  const spread = windows.includes("full") ? depthSpread(depths) : null;
+  return spread ? [`The full-depth area spans ${spread} µm across stacks: each covers its own depth, so it is not comparable between stacks; compare a fixed window instead.`] : [];
+}
+
 /**
  * A sentence per window in `values` that reaches past stacks: "The 0–200 µm window reaches past 3 stacks (a, b, c):
- * their area covers only their own depth, so it is not comparable with deeper stacks." Empty when every window fits.
+ * their area covers only their own depth, so it is not comparable with deeper stacks."; and, for a full-depth window
+ * over stacks of different depths, that its areas are not comparable. Empty when every window fits.
  */
 export function deepWindowNotes(values: SettingValues, stacks: readonly StackDepth[]): string[] {
   const windows = values[WINDOWS];
   if (!Array.isArray(windows)) return [];
-  return windows.flatMap((w) => {
+  const fixed = windows.flatMap((w) => {
     if (!Array.isArray(w) || typeof w[0] !== "number" || typeof w[1] !== "number") return [];
     const short = stacks.filter((s) => s.depthUm < w[1]).map((s) => s.name);
     if (!short.length) return [];
@@ -70,13 +102,22 @@ export function deepWindowNotes(values: SettingValues, stacks: readonly StackDep
     const own = one ? "its" : "their";
     return [`The ${pyG(w[0])}–${pyG(w[1])} µm window reaches past ${one ? "1 stack" : `${short.length} stacks`} (${listed(short)}): ${own} area covers only ${own} own depth, so it is not comparable with deeper stacks.`];
   });
+  return [...fixed, ...fullNote(windows, stacks.map((st) => st.depthUm))];
 }
 
-/** From a depth run's per-stack table, each window some stacks did not reach (`window_complete_<window>` 0), with those stacks. */
+/** From a depth run's per-stack table, the full-depth window's warning when its stacks reach different depths. */
+function fullSpreadWarning(table: Table): { summary: string; detail: string }[] {
+  const at = table.columns.indexOf("window_covered_um_full");
+  const spread = at < 0 ? null : depthSpread(table.rows.map((r) => (r[at] === null ? NaN : Number(r[at]))));
+  return spread ? [{ summary: `The full-depth area spans ${spread} µm across stacks`, detail: "Each stack's full-depth area covers its own depth, so it is not comparable between stacks; compare a fixed window instead." }] : [];
+}
+
+/** From a depth run's per-stack table, each window some stacks did not reach (`window_complete_<window>` 0), with those
+    stacks, and the full-depth window when its stacks reach different depths. */
 export function windowReachWarnings(table: Table): { summary: string; detail: string }[] {
   const col = (name: string) => table.columns.indexOf(name);
   const [group, stack] = [col("group"), col("stack")];
-  return table.columns.flatMap((c) => {
+  const fixed = table.columns.flatMap((c) => {
     const label = /^window_complete_(.+)$/.exec(c)?.[1];
     if (!label || label === "full") return [];
     const at = col(c);
@@ -93,4 +134,5 @@ export function windowReachWarnings(table: Table): { summary: string; detail: st
       },
     ];
   });
+  return [...fixed, ...fullSpreadWarning(table)];
 }

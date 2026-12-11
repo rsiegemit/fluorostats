@@ -20,9 +20,15 @@ describe("the control condition", () => {
     expect(controlOf(["WT", "DMSO", "Drug"])).toBeNull(); // two say so: never guessed
   });
 
+  it("is read from the last part of a condition of nested folders", () => {
+    expect(controlOf(["batch A › Drug X", "batch A › Control"])).toBe("batch A › Control");
+    // the folder above saying so names no condition
+    expect(controlOf(["Control set › Drug X", "Control set › Drug Y"])).toBeNull();
+  });
+
   it("is asked for when no condition says it is", () => {
     expect(controlQuestion(withControl(["Day 1", "Day 5"].map(cond), "/d"))).toBe(
-      "No condition says it is the control (such as Control, WT, vehicle or 0 nM): choose it under Control condition, or leave none.",
+      "No condition is named as the control (such as Control, WT, vehicle or 0 nM): choose one under Control condition to read the others against it and draw it in grey, or leave none.",
     );
     expect(controlQuestion(withControl(["Control", "Drug"].map(cond), "/d"))).toBeNull();
     expect(controlQuestion(withControl(["Alone"].map(cond), "/d"))).toBeNull();

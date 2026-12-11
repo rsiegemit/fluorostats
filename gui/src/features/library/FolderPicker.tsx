@@ -12,6 +12,8 @@ import { NativePicker } from "@/lib/host/NativePicker";
 import { FileList } from "./FileList";
 import { breadcrumbs, FOLDER_UNLISTED, formatsText, isTableName, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 import s from "./FolderPicker.module.css";
+import { APP_NAME } from "@/lib/appName";
+import { RUN_RECORD } from "@/lib/analyses";
 
 export type PickerMode = Mode;
 
@@ -104,7 +106,7 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"]) {
   const pending = atRoots ? roots.isPending : files.isPending;
 
   // the folder browsed is itself a results folder (a root that is one, or one opened): it can be opened from inside
-  const isRun = !atRoots && !!files.data?.entries.some((e) => e.name === "run_config.json");
+  const isRun = !atRoots && !!files.data?.entries.some((e) => e.name === RUN_RECORD);
   return { folder, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs, isRun };
 }
 
@@ -158,7 +160,7 @@ function PickerPath({ browse: { atRoots, canUp, up, go, crumbs } }: { browse: Br
     <div className={s.path}>
       <IconButton size="sm" label="Up one folder" icon={<CornerLeftUp {...ICON} />} disabled={!canUp} onClick={up} />
       <span className={s.crumbs}>
-        {atRoots && <span className={s.here}>Folders FluoroStats may read</span>}
+        {atRoots && <span className={s.here}>Folders {APP_NAME} may read</span>}
         {crumbs.map((c, i) => (
           <span key={c.path}>
             {i > 0 && <span className={s.sep}>/</span>}
@@ -183,7 +185,7 @@ const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]
   stack: noStacks,
   file: noStacks,
   table: { title: "No tables here", body: () => "Open a folder holding a CSV file." },
-  run: { title: "No results folders here", body: () => "A results folder is one a FluoroStats run wrote, with its run record. Tables a script wrote open one at a time with Open a table…" },
+  run: { title: "No results folders here", body: () => `A results folder is one a ${APP_NAME} run wrote, with its run record. Tables a script wrote open one at a time with Open a table…` },
 };
 
 const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", file: "Folders and images", table: "Folders and tables", run: "Folders and results" };
@@ -208,7 +210,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
         ))}
       </div>
     );
-  if (entries.length === 0 && mode.kind === "run" && browse.isRun) return <EmptyState title="This is a results folder">It holds the run_config.json a run wrote: open it below.</EmptyState>;
+  if (entries.length === 0 && mode.kind === "run" && browse.isRun) return <EmptyState title="This is a results folder">It holds the {RUN_RECORD} a run wrote: open it below.</EmptyState>;
   if (entries.length === 0) return <EmptyState title={EMPTY[mode.kind].title}>{EMPTY[mode.kind].body(formats)}</EmptyState>;
   return (
     <FileList
@@ -216,7 +218,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
       dense
       singleClickFolders={mode.kind !== "folder"}
       entries={entries}
-      label={atRoots ? "Folders FluoroStats may read" : `${LIST_WHAT[mode.kind]} in ${folder ? basename(folder) : ""}`}
+      label={atRoots ? `Folders ${APP_NAME} may read` : `${LIST_WHAT[mode.kind]} in ${folder ? basename(folder) : ""}`}
       isSelected={(e) => ticked.includes(e.path)}
       onOpen={onOpen}
       onBack={canUp ? up : undefined}
@@ -239,7 +241,7 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
       {mode.kind === "run" && !isRun && !scriptTables && <span className={s.hint}>Click a results folder to open it.</span>}
       {scriptTables && (
         <span className={s.hint} role="note">
-          This folder holds tables but no FluoroStats run record, so it does not open as a run. Open each table with “Open a table…” from Search in the top bar.
+          This folder holds tables but no {APP_NAME} run record, so it does not open as a run. Open each table with “Open a table…” from Search in the top bar.
         </span>
       )}
       {mode.kind === "folder" && folder && mode.summary && <span className={s.hint}>{mode.summary(folder)}</span>}

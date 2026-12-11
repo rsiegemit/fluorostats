@@ -58,7 +58,7 @@ def blank_reach_um(
     reach, deepest = float(np.max(blank.depth_um)), float(raw.depth_um[-1])
     if reach < deepest:
         notes.warn(
-            f"{name}: its blank covers 0-{reach:g} µm of its {deepest:g} µm; deeper, "
+            f"{name}: its blank covers 0–{reach:g} µm of its {deepest:g} µm; deeper, "
             "the blank's last level is subtracted (held constant).",
             RuntimeWarning,
             stacklevel=3,

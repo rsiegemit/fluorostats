@@ -4,7 +4,7 @@
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { shownUnits } from "@/lib/metrics";
-import { sigText } from "./words";
+import { sigText, boundSpan } from "./words";
 import { tickDecimals, type StripGroup, type ValueFormat } from "../summaryModel";
 import { DOMAIN_PAD, TICKS } from "../chartMargins";
 
@@ -25,6 +25,11 @@ export const JOURNAL = {
   hit: 9,
   keyGap: 6,
   bracketRise: 7,
+  /** A column's centre as a share of its band: left of the middle, leaving room right for the mean's value. */
+  columnAt: 0.45,
+  /** The bracket's bar above the plot, and how far its ends drop toward the columns. */
+  bracketTop: 12,
+  bracketDrop: 10,
 } as const;
 
 /** The journal chart's text sizes and side gutters: on screen (`fontPx` null), or on a figure with text `fontPx` px tall. One layout for the chart and the figure's width chooser (figure.ts). */
@@ -52,13 +57,22 @@ export interface DotScales {
 }
 
 /** Value (y) and condition (x) scales over every drawn value; zero is kept when nothing is negative. */
+/** The least share of a value's size an axis spans: samples that agree to the third digit (59.001, 59.009) read as one level, never as ticks of 58.995…59.010. */
+const LEAST_SPAN = 0.1;
+
+/** The span a value axis pads from: the values' range, never less than `LEAST_SPAN` of their size (1 when every value is 0). */
+export const valuePad = (lo: number, hi: number) => Math.max(hi - lo, LEAST_SPAN * Math.max(Math.abs(lo), Math.abs(hi))) || 1;
+
+/** A value axis's lower end: 0 for a share (a share's axis starts at none), else just below the smallest value, never below 0 when none is negative. */
+export const shareFloor = (format: ValueFormat, lo: number, pad: number) => (lo >= 0 ? (format === "percent" ? 0 : Math.max(0, lo - pad)) : lo - pad);
+
 export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w: number, h: number, m: Margins): DotScales {
   const all = groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean])]);
   const lo = Math.min(...all);
   const hi = Math.max(...all);
-  const pad = (hi - lo || Math.abs(hi) || 1) * DOMAIN_PAD.journal;
+  const pad = valuePad(lo, hi) * DOMAIN_PAD.journal;
   const y = scaleLinear()
-    .domain([lo >= 0 ? Math.max(0, lo - pad) : lo - pad, hi + pad])
+    .domain([shareFloor(format, lo, pad), hi + pad])
     .range([h - m.bottom, m.top])
     .nice(TICKS.journal);
   // a share never passes 100 %: its axis stops there rather than at 120 %
@@ -127,7 +141,8 @@ export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun
 }
 
 /** The bound a censored value lies beyond: "> 475 µm" (λ's, in µm), or "> the stack" when the run did not record it. */
-const boundText = (g: Pick<StripGroup, "censorBound">) => `> ${g.censorBound != null ? `${Number(g.censorBound.toPrecision(3))} ${shownUnits("µm")}` : "the stack"}`;
+const boundText = (g: Pick<StripGroup, "censorBound" | "censorBoundTop">) =>
+  `> ${g.censorBound != null ? `${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(Number(v.toPrecision(3))))} ${shownUnits("µm")}` : "the stack"}`;
 
 /**
  * What a condition with samples but no mean shows in place of its mean: the bound its values lie

@@ -55,6 +55,48 @@ test.describe("a scored 2D run", () => {
     await expect(scores.getByRole("table").getByRole("row")).toHaveCount(4);
   });
 
+  test("an experiment run at a threshold other than the default is repeated from the threshold it used", async ({ page }) => {
+    test.setTimeout(4 * JOB_TIMEOUT);
+    const label = `E2E experiment otsu ${Date.now()}`;
+    await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "cells2d"))}`);
+    await page.getByRole("button", { name: /^Analysis: / }).click();
+    await page.getByRole("menuitemradio", { name: "2D coverage" }).click();
+    const side = page.getByRole("complementary", { name: "Analysis and run" });
+    await side.getByRole("combobox", { name: "Signal threshold" }).selectOption("otsu");
+    await side.getByRole("textbox", { name: "Run name" }).fill(label);
+    const sent = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+    const start = side.getByRole("button", { name: "Run the experiment" });
+    await expect(start).toBeEnabled({ timeout: 15_000 });
+    await start.click();
+    // an experiment's run: its conditions sent with it, its threshold not the default
+    const body = (await sent).postDataJSON() as { kind: string; groups: unknown[]; params: { threshold?: string } };
+    expect(body).toMatchObject({ kind: "quant2d", params: { threshold: "otsu" } });
+    expect(body.groups.length).toBeGreaterThan(1);
+    await expect(page).toHaveURL(/\/results\?job=/, { timeout: JOB_TIMEOUT });
+    await expect(page.getByRole("region", { name: "Run" }).locator("header")).toHaveAttribute("data-status", "succeeded", { timeout: JOB_TIMEOUT });
+
+    await page.getByRole("region", { name: "Run" }).getByRole("button", { name: "Repeat at other values…" }).last().click();
+    const dialog = page.getByRole("dialog", { name: `Repeat “${label}” at other values` });
+    const setting = dialog.getByRole("combobox", { name: "Setting" });
+    // its conditions are its folder's own subfolders: it can be repeated on the folders beside it too
+    await expect(setting.locator("option", { hasText: "Folder (the same analysis on other folders)" })).toHaveCount(1);
+    await setting.selectOption({ label: "Signal threshold" });
+    const choices = dialog.getByRole("group", { name: "Choices" });
+    await expect(choices.getByLabel(/^Otsu/)).toHaveCount(0);
+    await choices.getByLabel(/^Li/).check();
+    await expect(dialog).toContainText(/This run uses Otsu .*; this starts 1 linked run, at Li/);
+    await dialog.getByRole("button", { name: "Start 1 run" }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect(tab(page, "Sweep")).toHaveAttribute("aria-selected", "true");
+    const runs = panel(page).getByRole("list", { name: "The runs of this sweep" });
+    await expect(runs.getByRole("listitem").filter({ hasText: "(the original run)" })).toHaveText(/^Otsu .*\(the original run\)$/);
+    await expect(runs.getByRole("listitem").filter({ hasText: /^Li/ })).toHaveCount(1);
+    await expect(panel(page).getByText(/runs? ha(ve|s) finished/)).toBeHidden({ timeout: 2 * JOB_TIMEOUT });
+    // two methods tried, never joined by a line: the conclusion read at both, and nothing said to hold at one value
+    await expect(panel(page).getByText(/holds at all 1 values/)).toHaveCount(0);
+  });
+
   test("has its score's figures as charts to save", async ({ page }) => {
     await login(page, `/results?job=${score.id}&tab=figures`);
     await expect(panel(page).getByText(/its figures are these charts of them/)).toBeVisible();

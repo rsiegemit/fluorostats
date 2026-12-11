@@ -27,14 +27,17 @@ const UNITS = new Map<string, [QuantityKind, number]>(
   }),
 );
 
-/** Words before a number that make it a time ("Day 3", "week 2"). */
-const TIME_WORDS: Record<string, number> = { day: 24, days: 24, week: 168, weeks: 168, hour: 1, hours: 1 };
+/** Words before a number that make it a time ("Day 3", "week 2"), each its size in hours (`units.json` time.leading). */
+const TIME_WORDS: Record<string, number> = Object.fromEntries(unitTable.time.leading.map((w) => [w, (unitTable.time.units as Record<string, number>)[w]!]));
 
-/** Words before a bare number that make it an amount: time ("t=24"), dose, concentration, pH, temperature, passage. */
-const QUANTITY_WORDS = /^(?:t|time|dose|conc|concentration|ph|temp|temperature|passage|p|level|ratio|percent|pct)$/i;
+/** A whole word of `words`, ignoring case. */
+const wholeWord = (words: readonly string[]) => new RegExp(`^(?:${words.join("|")})$`, "i");
 
-/** Words before a number that make it a label, not an amount: a clone, line, batch, replicate or sample. */
-const LABEL_WORDS = /^(?:clone|line|batch|lot|rep|replicate|well|plate|donor|mouse|animal|patient|sample|field|fov|pos|position|run|exp|experiment|ko|kd|sh|sg|guide|mutant|isolate|strain)$/i;
+/** Words before a bare number that make it an amount: time ("t=24"), dose, concentration, pH, temperature, passage (`units.json` words). */
+const QUANTITY_WORDS = wholeWord(unitTable.words.quantity);
+
+/** Words before a number that make it a label, not an amount: a clone, line, batch, replicate or sample (`units.json` words). */
+const LABEL_WORDS = wholeWord(unitTable.words.label);
 
 // a sign only where it cannot be a separator ("-20C", "t=-5"; not the hyphen of "1-2"); an exponent ("1e-3");
 // then an optional unit that ends the word ("4C", "10 nM", "37 °C"; not the "C" of "18C1")

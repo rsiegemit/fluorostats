@@ -2,7 +2,7 @@
 // "Share of material volume" for volume_fraction, "Cliff's δ" for cliffs_delta. The raw names
 // stay in the files and show on hover; only what the screen prints changes.
 
-import { type AnalysisId, ROLE, type Scalar } from "@/api/types";
+import { type Analysis, type AnalysisId, type CommandOutput, ROLE, type Scalar } from "@/api/types";
 import { RUN_RECORD } from "@/lib/analyses";
 import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
@@ -276,21 +276,20 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
 export const emptyColumns = (columns: readonly Column[], rows: readonly Scalar[][]): Set<number> =>
   new Set(columns.filter((c) => rows.every((r) => r[c.index] === null || r[c.index] === undefined || r[c.index] === "")).map((c) => c.index));
 
-/** A run file in words: "Per stack", "Run settings"; the file name when it is none of these. */
-export function fileLabel(name: string): string {
+/** The tables this app's runs write, in words, by file name as a run folder lists it ("plots/omnibus.csv"). */
+export type FileLabels = Readonly<Record<string, string>>;
+
+/** Every table the catalog names: an analysis's by its `output_labels` (by role), a command's by its outputs' titles;
+    where both name one file, the analysis's words. */
+export function fileLabels(catalog: readonly Pick<Analysis, "outputs" | "output_labels">[] | undefined, commands: readonly { outputs: readonly Pick<CommandOutput, "file" | "title">[] }[] = []): FileLabels {
+  const ofCommands = commands.flatMap((c) => c.outputs.map((o) => [o.file, o.title] as const));
+  const ofAnalyses = (catalog ?? []).flatMap((a) => Object.entries(a.outputs).flatMap(([role, file]) => (a.output_labels?.[role] ? [[file, a.output_labels[role]] as const] : [])));
+  return Object.fromEntries([...ofCommands, ...ofAnalyses]);
+}
+
+/** A run file in words: "Per stack", "Run settings" (`labels`, from `fileLabels`); any other file by its own name, without its folder. */
+export function fileLabel(name: string, labels: FileLabels = {}): string {
   if (name === RUN_RECORD) return "Run settings";
-  const rules: [RegExp, string][] = [
-    [/^depth_profiles_long\.csv$/, "Depth profile per stack"],
-    [/^group_depth_summary\.csv$/, "Depth profile per condition"],
-    [/_per_domain\.csv$/, "Per structure"],
-    [/^objects\.csv$/, "Per object"],
-    [/(_per_stack|^per_file|_per_sample)\.csv$/, "Per stack"],
-    [/(_group_summary|^per_condition)\.csv$/, "Per condition"],
-    [/(depth_partition|_profiles?|_depth_profile)\.csv$/, "Depth profile"],
-    [/^(contrasts|pvalues)\.csv$/, "Comparisons"],
-    [/^failures\.csv$/, "Stacks not measured"],
-  ];
-  // a run's own table in a sub-folder ("plots/pvalues.csv") is named as the same table at the top
   const base = name.split("/").pop() ?? name;
-  return rules.find(([re]) => re.test(base))?.[1] ?? name;
+  return labels[name] ?? labels[base] ?? base;
 }

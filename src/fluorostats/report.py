@@ -103,6 +103,8 @@ RUN_RECORD = "run_config.json"
 OVERLAYS_DIR = "overlays"
 PLOTS_DIR = "plots"
 LABELS_DIR = "labels"
+# The quant runs' one-figure summary of every measure, in PLOTS_DIR.
+SUMMARY_PANEL = "summary_panel.png"
 
 # The per-file columns of the opt-in quant analyses, by option (`cli_objects`,
 # `cli_field`). Only runs that ask for an analysis write its columns, after the object

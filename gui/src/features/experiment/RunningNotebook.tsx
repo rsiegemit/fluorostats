@@ -42,7 +42,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
   useProgressAnnouncements(p.done, total, left, run.now, active);
   return (
     <div className={s.panel}>
-      <div className={s.scroll}>
+      <div className={s.scroll} tabIndex={0} role="region" aria-label="This run">
         <section className={s.head} aria-label="Progress">
           <h2 className={s.title}>{analysisTitle}</h2>
           <div className={s.readout}>
@@ -56,11 +56,12 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
             {active && (
               <div>
                 <span className={s.number}>
-                  {time ? time.value : starting ? <span className={s.unit}>Starting…</span> : "—"}
+                  {time ? time.value : <span className={s.unit}>{starting ? "Starting" : "—"}</span>}
                   {time && <span className={s.unit}>{time.unit}</span>}
                 </span>
+                {/* "left" only under a time: never dangling under "Starting" */}
                 <span className={s.label} title={time ? "Estimated from the stacks measured so far, or from earlier runs on this computer" : "Estimated once two stacks are measured, or from an earlier run of this analysis here"}>
-                  left
+                  {time ? "left" : "time left"}
                 </span>
               </div>
             )}

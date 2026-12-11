@@ -51,8 +51,10 @@ export interface Draft {
 
 export interface LeftOutStack {
   stack: DraftStack;
-  /** The id of the condition it was in. */
-  from: string;
+  /** The id of the condition it was in; null for a file set aside by the fill, which was in none. */
+  from: string | null;
+  /** That condition's name, to find it again when its id changed (a draft restored after a restart). */
+  fromName?: string;
 }
 
 export const emptyDraft = (): Draft => ({ conditions: [], folder: null, control: null });
@@ -139,7 +141,7 @@ export const makeStack = (path: string, suggestion: string | null = null): Draft
 type DraftAction =
   | { type: "load"; draft: Draft }
   /** Put a left-out stack back in the condition it came from (the first condition when that one is gone). */
-  | { type: "restoreStack"; path: string }
+  | { type: "restoreStack"; path: string; into?: string }
   | { type: "addCondition"; name?: string }
   | { type: "renameCondition"; id: string; name: string }
   | { type: "setColor"; id: string; color: number }
@@ -230,10 +232,18 @@ export function afterMarking(d: Draft): { left: string[]; thin: boolean } {
   return { left: affected.map((c, i) => `${c.name} with ${count(kept[i]!, "sample")}`), thin: kept.some((n) => n < 3) };
 }
 
-/** A left-out stack back where it was (`restoreStack`), no longer recorded as left out. */
-function restoreStack(d: Draft, path: string): Draft {
+/** The condition a left-out stack came from: by its id, else by its name; null when neither is there (or it was in none). */
+export function leftOutHome(d: Draft, kept: LeftOutStack): Condition | null {
+  if (kept.from === null) return null;
+  const name = kept.fromName?.trim();
+  return d.conditions.find((c) => c.id === kept.from) ?? (name ? d.conditions.find((c) => c.name.trim() === name) : undefined) ?? null;
+}
+
+/** A left-out stack back where it was, or in the condition `intoId` names (`restoreStack`), no longer recorded as left
+    out; nothing moves when it has no condition to go to. */
+function restoreStack(d: Draft, path: string, intoId?: string): Draft {
   const kept = (d.leftOutStacks ?? []).find((x) => x.stack.path === path);
-  const into = d.conditions.find((c) => c.id === kept?.from) ?? d.conditions[0];
+  const into = kept && (intoId ? d.conditions.find((c) => c.id === intoId) : leftOutHome(d, kept));
   if (!kept || !into) return d;
   const rest = { leftOut: (d.leftOut ?? []).filter((p) => p !== path), leftOutStacks: (d.leftOutStacks ?? []).filter((x) => x !== kept) };
   return { ...mapCondition(d, into.id, (c) => ({ ...c, stacks: [...c.stacks, kept.stack] })), ...rest };
@@ -244,7 +254,7 @@ function conditionEdit(d: Draft, a: DraftAction): Draft {
     case "load":
       return a.draft;
     case "restoreStack":
-      return restoreStack(d, a.path);
+      return restoreStack(d, a.path, a.into);
     case "addCondition": {
       const c = { id: newId("c"), name: a.name ?? freshName(d.conditions), color: nextColor(d.conditions), blanks: sharedBlanks(d), stacks: [] };
       return { ...d, conditions: [...d.conditions, c] };

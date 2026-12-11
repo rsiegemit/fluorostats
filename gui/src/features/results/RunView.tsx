@@ -1,7 +1,8 @@
 import { setPixelUnits } from "@/lib/metrics";
+import { PLACEHOLDER } from "./chartMargins";
 import { measuredInPixels } from "@/lib/dataNotes";
 import clsx from "clsx";
-import { useEffect, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { useSearchParams } from "react-router-dom";
@@ -33,6 +34,8 @@ import { SweepView } from "./sweep/SweepView";
 import { RepeatButton } from "./sweep/RepeatButton";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
 import s from "./RunView.module.css";
+import { APP_NAME } from "@/lib/appName";
+import { RUN_RECORD } from "@/lib/analyses";
 
 type Tab = "summary" | "tables" | "figures" | "record" | "sweep";
 const TABS: Tab[] = ["summary", "tables", "figures", "record", "sweep"];
@@ -122,8 +125,8 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
 function Loading() {
   return (
     <div className={s.loading}>
-      <Skeleton height={34} width={320} />
-      <Skeleton height={220} />
+      <Skeleton height={PLACEHOLDER.runTitle.h} width={PLACEHOLDER.runTitle.w} />
+      <Skeleton height={PLACEHOLDER.run} />
     </div>
   );
 }
@@ -132,8 +135,8 @@ function RunError({ error }: { error: Error }) {
   return (
     <div className={s.pad}>
       {error instanceof ApiError && error.status === 404 ? (
-        <Notice tone="error" title="No FluoroStats results here">
-          This folder has no run record (run_config.json), so a FluoroStats run did not write it, or stopped first. Open the folder a run wrote its tables into; tables a script wrote open one at a time with “Open a table…” from Search in the top bar.
+        <Notice tone="error" title={`No ${APP_NAME} results here`}>
+          This folder has no run record ({RUN_RECORD}), so a {APP_NAME} run did not write it, or stopped first. Open the folder a run wrote its tables into; tables a script wrote open one at a time with “Open a table…” from Search in the top bar.
         </Notice>
       ) : (
         <Notice tone="error" title="These results could not be read">
@@ -209,7 +212,7 @@ function WithBoard({ tables, ...props }: FinishedProps & { tables: BoardTables }
 function NoSummary({ tool }: { tool: AnalysisId | null }) {
   return (
     <p className={s.oneLine}>
-      {tool ? "This run has no per-sample table to chart; its other tables and figures are in the tabs above." : "FluoroStats has no summary for this folder; its tables and figures are in the tabs above."}
+      {tool ? "This run has no per-sample table to chart; its other tables and figures are in the tabs above." : `${APP_NAME} has no summary for this folder; its tables and figures are in the tabs above.`}
     </p>
   );
 }
@@ -230,6 +233,9 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
   const swept = jobs.some((j) => (j.output_dir === path && !!j.sweep) || j.sweep?.parent === path);
   const job = jobs.find((j) => j.output_dir === path);
   const tab = asked === "sweep" && !swept ? "summary" : asked;
+  // each tab opens at its top: never at the scroll the previous tab was left at
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => body.current?.scrollTo({ top: 0 }), [tab]);
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
   // a figure counts once, written as a PNG, a PDF or both, as the Figures tab shows it
@@ -263,7 +269,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
           ...(swept ? [{ value: "sweep" as const, label: "Sweep" }] : []),
         ]}
       />
-      <div className={s.tabBody} {...tabPanelProps("Result views", tab)}>
+      <div ref={body} className={s.tabBody} {...tabPanelProps("Result views", tab)}>
         {run.files.length === 0 ? (
           <EmptyState title="This folder is empty">The run wrote no files here; it may have stopped before writing them.</EmptyState>
         ) : (
@@ -285,7 +291,7 @@ function RunNotices({ run }: { run: Run }) {
   const warning = run.warning || null;
   const unfinished = run.config && run.config.status !== undefined && run.config.status !== "complete";
   const notes = [
-    run.truncated === true && `This folder holds more files than FluoroStats lists at once, so the first ${run.files.length} are shown.`,
+    run.truncated === true && `This folder holds more files than ${APP_NAME} lists at once, so the first ${run.files.length} are shown.`,
     warning && `${warning}${run.config ? "" : " The settings that made these tables are unknown."}`,
     unfinished && `This run's record is marked “${String(run.config!.status)}”, so some outputs may be missing.`,
   ].filter((n): n is string => typeof n === "string");

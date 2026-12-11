@@ -60,7 +60,9 @@ smoke="$work/smoke"
 rm -rf "$smoke"
 # (the freezer's own environment, so the same versions of every library)
 uvx "${build_env[@]}" --from pyinstaller python "$desktop/scripts/smoke-engine.py" expect "$smoke"
-"$work/dist/$ENGINE_NAME/$ENGINE_NAME" -c "$(cat "$desktop/scripts/smoke-engine.py")" check "$smoke"
+# (with the app's lasting cache named, as the shell names it, so a worker's is checked)
+env "$CACHE_ENV=$smoke/cache" \
+  "$work/dist/$ENGINE_NAME/$ENGINE_NAME" -c "$(cat "$desktop/scripts/smoke-engine.py")" check "$smoke"
 rm -rf "$desktop/src-tauri/$ENGINE_DIR"
 cp -R "$work/dist/$ENGINE_NAME" "$desktop/src-tauri/$ENGINE_DIR"
 echo "built $desktop/src-tauri/$ENGINE_DIR"

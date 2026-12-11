@@ -439,9 +439,7 @@ def imaging(st: Stack) -> dict:
     names, the single value every voxel of every channel holds in an all-zero or
     flat stack (no analysis can measure one), else None (voxels that are not a number
     left out), and the time points of a time-lapse file (1 for any other)."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)  # a stack of NaN only
-        lo, hi = float(np.nanmin(st.data)), float(np.nanmax(st.data))
+    lo, hi = fio.value_range(st.data)  # NaN left out, warning of nothing
     vz, vy, vx = (float(v) for v in st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
     return {
         "shape": list(st.data.shape),

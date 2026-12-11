@@ -43,7 +43,7 @@ const DOMAIN_STATS = [
   "nn_distance_um",
 ] as const;
 
-/** The summary rows of a "Find rounded structures" preview. */
+/** The summary rows of a "Bright regions in a material" preview. */
 export function domainStats(summary: Record<string, Scalar>): StatRow[] {
   const whole = asFinite(summary.n_domains_untruncated);
   const large = asFinite(summary.large_diameter_um);
@@ -137,6 +137,18 @@ export interface Quant3DView {
   channel: string | null;
 }
 
+/** A volume fraction above this, cut into more pieces than `DIFFUSE_PIECES`, is diffuse signal, not a network. */
+const DIFFUSE_FRACTION = 0.25;
+const DIFFUSE_PIECES = 1000;
+
+/** The caution for a 3D preview that measured diffuse signal as a network (most voxels signal, in thousands of pieces), or null. */
+export function diffuseCaution(summary: Record<string, Scalar>): string | null {
+  const fraction = Number(summary.volume_fraction);
+  const pieces = Number(summary.n_components);
+  if (!(fraction > DIFFUSE_FRACTION && pieces > DIFFUSE_PIECES)) return null;
+  return "This looks like diffuse signal, not a network: most of the stack is signal, in thousands of pieces. If a dye fills the sample, try Dye penetration with depth.";
+}
+
 /** Labelled quant3d metrics; skeleton rows only when the skeleton was measured. */
 export function quant3dView(summary: Record<string, Scalar>): Quant3DView {
   const known = new Set(QUANT3D.map((q) => q.key));
@@ -217,7 +229,7 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
   }
   return {
     value: null,
-    explanation: "The signal does not fall with depth, so no exponential can be fitted. This is usual when the dye has filled the whole sample; use the AUC values instead.",
+    explanation: "The signal does not fall with depth, so no exponential can be fitted. This is usual when the signal is even through the depth imaged; use the AUC values instead.",
   };
 }
 
@@ -299,6 +311,14 @@ const BY_POSITION = /^no channel name identifies the (live|dead) channel among \
 export function byPositionOf(w: string): { role: "live" | "dead"; index: number } | null {
   const m = BY_POSITION.exec(w);
   return m ? { role: m[1] as "live" | "dead", index: Number(m[3]) } : null;
+}
+
+/** The caveat beside the readout when the preview took its live or dead channel by position (no name said which), or null. */
+export function positionCaveat(warnings: readonly string[] | undefined): string | null {
+  const roles = [...new Set((warnings ?? []).flatMap((w) => byPositionOf(w)?.role ?? []))];
+  if (!roles.length) return null;
+  const which = roles.length > 1 ? "live and dead channels were" : `${roles[0]} channel was`;
+  return `These numbers assume the ${which} taken by position: no channel name said which. Check them under Settings.`;
 }
 
 /** A library warning in the app's words: a Live/Dead channel taken by position names the dye it took and the setting
