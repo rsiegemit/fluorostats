@@ -35,7 +35,7 @@ describe("the settings sheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     act(() => openSettings());
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
-    expect(await screen.findByText("/home/me/.fluorostats/gui")).toBeInTheDocument();
+    expect(await screen.findByTitle("/home/me/.fluorostats/gui")).toHaveTextContent("/home/me/.fluorostats/gui");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.keyDown(window, { key: ",", metaKey: true, ctrlKey: true });

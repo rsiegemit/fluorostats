@@ -8,11 +8,21 @@
   max-width: 100%;
 }
 .text {
+  display: inline-flex;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* a folder's path: the part before its last folder gives way first */
+.head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tail {
+  flex: none;
 }
 .actions {
   display: inline-flex;

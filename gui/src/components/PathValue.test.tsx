@@ -34,6 +34,8 @@ describe("a path as a value", () => {
 
   it("can show a folder's path cut in its middle instead of its name alone", () => {
     render(<PathValue path="/home/me/.fluorostats/gui" show="path" />);
-    expect(screen.getByText("/home/me/.fluorostats/gui")).toBeInTheDocument();
+    // whole on one line, its last folder in a part of its own that never gives way
+    expect(screen.getByTitle("/home/me/.fluorostats/gui")).toHaveTextContent(/^\/home\/me\/.fluorostats\/gui$/);
+    expect(screen.getByText("/gui")).toBeInTheDocument();
   });
 });
