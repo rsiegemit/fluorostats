@@ -12,7 +12,7 @@ import { rampHex, rampStops } from "@/lib/color";
 import { defaultPair, type Pair } from "./compare";
 import { omnibusFromTable, useOmnibus } from "./omnibus";
 import { familyOf, testsOf, type TestFamily } from "./words";
-import { filesPerCondition, findingPair, pseudoReplicated } from "./findings";
+import { filesPerCondition, findingPair, pseudoReplicated, strongestMeasures } from "./findings";
 
 /** A tool opened in place on one result's panel. */
 export type PanelTool = "compare" | "plan";
@@ -79,11 +79,17 @@ export function trendMetrics(shown: readonly MetricSpec[], tested: (column: stri
 }
 
 /**
- * The tool the board's address asks for (`?tool=compare|plan|figure`, from the palette), open on the first measure
- * shown that the run tested (else the first shown); nothing for another word or a board with no measure.
+ * The tool the board's address asks for (`?tool=compare|plan|figure`, from the palette), open on the board's strongest
+ * measure, first in its results list (`strongestMeasures`: by the pairs' tests and the test across all conditions,
+ * `overallQ`), else the first shown; nothing for another word or a board with no measure.
  */
-export function toolFromAddress(tool: string | null, shown: readonly MetricSpec[], tested: (column: string) => boolean): { open: OpenTool | null; figure: string | null } {
-  const column = (shown.find((m) => tested(m.column)) ?? shown[0])?.column;
+export function toolFromAddress(
+  tool: string | null,
+  shown: readonly MetricSpec[],
+  testsOf: (column: string) => Contrast[],
+  overallQ: (column: string) => number | null = () => null,
+): { open: OpenTool | null; figure: string | null } {
+  const column = (strongestMeasures(shown, testsOf, overallQ)[0] ?? shown[0])?.column;
   if (!column) return { open: null, figure: null };
   if (tool === "compare" || tool === "plan") return { open: { column, tool }, figure: null };
   return { open: null, figure: tool === "figure" ? column : null };
@@ -161,10 +167,10 @@ function boardGroups({ run, spec, table }: BoardTables, order: string[], control
 
 /** The tool open on the board and the measure a figure is made of: at first those the address asks for (`?tool=`, from
     the palette: `toolFromAddress`), and again when the palette asks while the board is shown. */
-function useAskedTool(shown: readonly MetricSpec[], tested: (column: string) => boolean) {
+function useAskedTool(shown: readonly MetricSpec[], tests: (column: string) => Contrast[], overallQ: (column: string) => number | null) {
   const [params] = useSearchParams();
   const toolAsked = params.get("tool");
-  const ask = () => toolFromAddress(toolAsked, shown, tested);
+  const ask = () => toolFromAddress(toolAsked, shown, tests, overallQ);
   const [open, setOpen] = useState<OpenTool | null>(() => ask().open);
   const [figure, setFigure] = useState<string | null>(() => ask().figure);
   const [toolSeen, setToolSeen] = useState(toolAsked);
@@ -194,7 +200,6 @@ export function useBoardState(args: BoardTables): Board {
   const labelGroups = groupsOf(spec.labelColumn);
   // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)
   const worth = (m: MetricSpec) => testsOf(tests, m.column).length > 0 || groupsOf(m.column).some((g) => g.n > 0 || (g.censoredAbove ?? 0) > 0);
-  const { open, setOpen, figure, setFigure } = useAskedTool(shown.filter(worth), (c) => testsOf(tests, c).length > 0);
   const [pairs, setPairs] = useState<ReadonlyMap<string, Pair | null>>(new Map());
   // ?trend=1 (the palette's "Trend across conditions") opens it on every measure the run tested
   const [params] = useSearchParams();
@@ -204,6 +209,7 @@ export function useBoardState(args: BoardTables): Board {
   const tested = pseudo ? [] : all.filter((m) => testsOf(tests, m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
   const recorded = args.omnibusTable && !pseudo ? omnibusFromTable(args.omnibusTable) : null;
   const omnibus = useOmnibus(args.perSamplePath, tested, recorded);
+  const { open, setOpen, figure, setFigure } = useAskedTool(shown.filter(worth), (c) => testsOf(tests, c), (c) => omnibus.get(c)?.q ?? null);
   return {
     ...args,
     tests,

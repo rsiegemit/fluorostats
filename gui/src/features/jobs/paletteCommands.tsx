@@ -70,13 +70,13 @@ export function runOnScreen(pathname: string, search: string): string | null {
   return job ? `job=${encodeURIComponent(job)}` : path ? `path=${encodeURIComponent(path)}` : null;
 }
 
-/** A board's tools on the latest run (or the run on screen, `onScreen`), open on its first tested measure (`?tool=`). */
+/** A board's tools on the latest run (or the run on screen, `onScreen`), open on its strongest measure (`?tool=`). */
 const boardToolCommands = (go: Go, onScreen: string | null): Command[] => [
   {
     id: "compare",
     group: "Actions",
     title: `${TOOLS.compare.name}…`,
-    detail: "On the latest run's board, its first tested measure",
+    detail: "On the latest run's board, its strongest measure",
     keywords: "compare conditions pairs groups test difference significant mann whitney cliff delta effect size",
     icon: <GitCompareArrows {...ICON} />,
     run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=compare`),
@@ -85,7 +85,7 @@ const boardToolCommands = (go: Go, onScreen: string | null): Command[] => [
     id: "plan",
     group: "Actions",
     title: `${TOOLS.plan.name}…`,
-    detail: "On the latest run's board, its first tested measure",
+    detail: "On the latest run's board, its strongest measure",
     keywords: "plan power sample size how many samples replicates n per group",
     icon: <Calculator {...ICON} />,
     run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=plan`),
@@ -94,7 +94,7 @@ const boardToolCommands = (go: Go, onScreen: string | null): Command[] => [
     id: "make-figure",
     group: "Actions",
     title: `${TOOLS.figure.name}…`,
-    detail: "Of the latest run's first tested measure, for a paper",
+    detail: "Of the latest run's strongest measure, for a paper",
     keywords: "make a figure plot graph chart publication journal panel",
     icon: <Image {...ICON} />,
     run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=figure`),
