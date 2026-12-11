@@ -424,7 +424,33 @@ _PVALUE_COLUMNS = (
 ).split()
 
 
+# How the pairwise table's switched-on family (`compute_pvalues` ``secondary``) is corrected.
+SECONDARY_PAIRS_CORRECTION = (
+    f"{BENJAMINI_HOCHBERG} FDR across the switched-on measures' tested rows"
+)
+
+
 def compute_pvalues(
+    df: pd.DataFrame,
+    metrics: list[str],
+    secondary: Sequence[str] = (),
+) -> pd.DataFrame:
+    """`_pair_table` of ``metrics`` and, when the run switched on measures of its own
+    (``secondary``: those of them in ``df`` and not in ``metrics``), theirs after it,
+    corrected only among themselves, each row naming its ``family`` ("main" or
+    "secondary"): the main family's q are those without them. Without switched-on
+    measures, the main table alone, with no ``family`` column."""
+    extra = [m for m in dict.fromkeys(secondary) if m in df.columns and m not in metrics]
+    main = _pair_table(df, metrics)
+    if not extra or main.empty:
+        return main
+    more = _pair_table(df, extra).assign(correction=SECONDARY_PAIRS_CORRECTION)
+    return pd.concat(
+        [main.assign(family="main"), more.assign(family="secondary")], ignore_index=True
+    )
+
+
+def _pair_table(
     df: pd.DataFrame,
     metrics: list[str],
 ) -> pd.DataFrame:
@@ -448,7 +474,7 @@ def compute_pvalues(
 
     if unlabelled := int(df["condition"].isna().sum()):
         msg = f"compute_pvalues: left out {unlabelled} row(s) with no condition label"
-        notes.warn(msg, RuntimeWarning, stacklevel=2)
+        notes.warn(msg, RuntimeWarning, stacklevel=3)
     labels = df["condition"].dropna().unique()
     conditions = sorted(labels, key=lambda c: (isinstance(c, str), c))
     rows = []
