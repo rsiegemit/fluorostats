@@ -38,6 +38,28 @@ if (typeof window !== "undefined") {
   window.addEventListener("pointerdown", () => (navigating = false), true);
 }
 
+/** While a tooltip is open: Escape and a scroll take it away, and so does focus gone elsewhere (a sheet or the palette
+    opened by its shortcut, another page shown): the pointer never left the anchor, but the tooltip no longer belongs
+    to anything in view. */
+function useTipDismissal(open: boolean, hide: () => void, anchor: RefObject<HTMLElement>, tip: RefObject<HTMLElement>) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
+    const onFocus = (e: FocusEvent) => {
+      const t = e.target as Node | null;
+      if (t && !anchor.current?.contains(t) && !tip.current?.contains(t)) hide();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", hide, true);
+    document.addEventListener("focusin", onFocus);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", hide, true);
+      document.removeEventListener("focusin", onFocus);
+    };
+  }, [open, hide, anchor, tip]);
+}
+
 /**
  * A tooltip's state, for any anchor: `hover()` shows it after a rest, `focus(el)` at once
  * when the keyboard moved the focus there (Tab, arrows), `hide()` or Escape take it away, and
@@ -76,17 +98,7 @@ export function useTooltip(anchor: RefObject<HTMLElement>, content: ReactNode, p
     setPos((p) => (p && p.top === next.top && p.left === next.left ? p : next));
   }, [open, anchor, placement, content]); // content: a new text may change its size
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", hide, true);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", hide, true);
-    };
-  }, [open, hide]);
-
+  useTipDismissal(open, hide, anchor, tip);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const node =
