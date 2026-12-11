@@ -5,6 +5,7 @@ import { useApp } from "@/app/store";
 import { useRoots } from "@/api/hooks";
 import { rootOf } from "@/features/library/libraryModel";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
+import type { Roots } from "@/api/types";
 import type { Draft } from "./model";
 
 const within = (path: string, folder: string) => path === folder || path.startsWith(`${folder.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${folder.replace(/[\\/]+$/, "")}\\`);
@@ -29,6 +30,14 @@ const HOME_OR_CHILD = /^(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:[\\/]Users[\\/]
 export function libraryFolder(path: string, roots: readonly string[]): boolean {
   const trim = (p: string) => p.replace(/[\\/]+$/, "");
   return HOME_OR_CHILD.test(path) || roots.some((r) => trim(r) === trim(path));
+}
+
+/** The roots that are libraries of datasets: every root but the folders the user opened as datasets (`granted`, in the
+    desktop app), which are each one dataset. */
+export function libraryRoots(roots: Roots | undefined): string[] {
+  const trim = (p: string) => p.replace(/[\\/]+$/, "");
+  const opened = new Set((roots?.granted ?? []).map(trim));
+  return (roots?.roots ?? []).filter((r) => !opened.has(trim(r)));
 }
 
 /** `path` when it can be a dataset (`libraryFolder`), else null. */
