@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Analysis } from "@/api/types";
 import { datasetChannels, defaultAnalysis, holdsBlanks, rememberAnalysis } from "./defaultAnalysis";
 
-const analyses = ["quant3d", "quant2d", "depth", "viability"].map((id) => ({ id, title: id }) as Analysis);
+// as the catalog serves them: what each does is in its flags, which the rule reads (never the ids of the suited ones)
+const flags: Record<string, Partial<Analysis>> = { depth: { fits_windows: true }, viability: { found_classes: ["live", "dead"] } };
+const analyses = ["quant3d", "quant2d", "depth", "viability"].map((id) => ({ id, title: id, ...flags[id] }) as Analysis);
 
 describe("the analysis Explore and Experiment open on", () => {
   beforeEach(() => window.localStorage.clear());

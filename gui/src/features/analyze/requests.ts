@@ -19,31 +19,38 @@ export function buildPreviewRequest(analysis: Analysis, values: SettingValues, p
   return { kind: analysis.id, body: { path, ...(analysis.uses_blank && { blank }), ...several, ...previewBody(analysis, values) } };
 }
 
-/** The analyses that measure through depth: one 2D image has none. */
-const NEEDS_Z: readonly string[] = ["quant3d", "depth", "domains"];
+type Shape = Pick<Analysis, "title" | "planes" | "found_classes">;
+
+/** Whether an analysis counts live and dead apart, each from its own channel (the catalog's `found_classes`). */
+const countsLiveDead = (a: Pick<Analysis, "found_classes">) => !!a.found_classes?.includes("live") && !!a.found_classes.includes("dead");
+
+/** The shape of stack an analysis measures (the catalog's `planes`), null when it takes either. A live/dead count
+    takes either (it counts in 2D or 3D) whatever the catalog's default of "3d" says. */
+const planesOf = (a: Shape): "2d" | "3d" | null => (countsLiveDead(a) ? null : (a.planes ?? null));
 
 /**
  * Why `analysis` cannot preview a stack of `slices` z slices, said before asking the server (which would refuse it):
- * a single 2D image for an analysis of depth, a z-stack for 2D coverage. Null when it can; undefined while the
+ * a single 2D image for an analysis of z-stacks, a z-stack for one of 2D images. Null when it can; undefined while the
  * stack's slices are not known yet (nothing is asked for until they are). `slices` null: its metadata could not be read.
  */
-export function sliceMismatch(analysis: Pick<Analysis, "id" | "title">, name: string, slices: number | null | undefined): { message: string; fix: string } | null | undefined {
-  if (analysis.id !== "quant2d" && !NEEDS_Z.includes(analysis.id)) return null;
+export function sliceMismatch(analysis: Shape, name: string, slices: number | null | undefined): { message: string; fix: string } | null | undefined {
+  const planes = planesOf(analysis);
+  if (!planes) return null;
   if (slices === undefined) return undefined;
   if (slices === null) return null;
-  if (analysis.id === "quant2d" && slices > 1) return { message: `${name} is a z-stack of ${slices} slices, and 2D coverage measures 2D images.`, fix: "Choose 3D network and coverage for z-stacks." };
-  if (analysis.id !== "quant2d" && slices === 1) return { message: `${name} is a single 2D image, and ${analysis.title} measures z-stacks.`, fix: "Choose 2D coverage for 2D images." };
+  if (planes === "2d" && slices > 1) return { message: `${name} is a z-stack of ${slices} slices, and ${analysis.title} measures 2D images.`, fix: "Choose an analysis of z-stacks." };
+  if (planes === "3d" && slices === 1) return { message: `${name} is a single 2D image, and ${analysis.title} measures z-stacks.`, fix: "Choose an analysis of 2D images." };
   return null;
 }
 
-/** Why Live/Dead cannot count a stack of one channel (`channels`, once read), with what to choose instead; null when it can or it is not Live/Dead. */
-export function channelMismatch(analysis: Pick<Analysis, "id" | "title">, name: string, channels: number | null | undefined): { message: string; fix: string } | null {
-  if (analysis.id !== "viability" || channels !== 1) return null;
-  return { message: `${name} has one channel, so it has no live and dead channels to count.`, fix: "Choose an analysis of one stain, such as 3D network and coverage." };
+/** Why a live/dead count cannot count a stack of one channel (`channels`, once read), with what to choose instead; null when it can or counts no live and dead. */
+export function channelMismatch(analysis: Shape, name: string, channels: number | null | undefined): { message: string; fix: string } | null {
+  if (!countsLiveDead(analysis) || channels !== 1) return null;
+  return { message: `${name} has one channel, so it has no live and dead channels to count.`, fix: "Choose an analysis of one stain." };
 }
 
 /** Why `analysis` cannot measure the stack (its slices, else its channels), undefined until its slices are known. */
-export function stackMismatch(analysis: Pick<Analysis, "id" | "title">, name: string, slices: number | null | undefined, channels: number | null | undefined) {
+export function stackMismatch(analysis: Shape, name: string, slices: number | null | undefined, channels: number | null | undefined) {
   const slice = sliceMismatch(analysis, name, slices);
   return slice === null ? channelMismatch(analysis, name, channels) : slice;
 }
