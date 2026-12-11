@@ -71,7 +71,12 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const unfitPaths = useMemo(() => new Set(unfit.keys()), [unfit]);
   // of the stacks to measure (read, and fit for the analysis): how many have said how they were imaged so far
   const total = new Set(stackPaths.filter((p) => !reads.unreadable.has(p) && !unfit.has(p))).size;
-  const notes = useMemo(() => imagingNotes(new Map([...imaging].filter(([p]) => !unfit.has(p))), total), [imaging, unfit, total]);
+  const conditionKey = JSON.stringify(draft?.conditions.map((c) => [c.name, c.stacks.map((st) => st.path)]) ?? []);
+  const notes = useMemo(
+    () => imagingNotes(new Map([...imaging].filter(([p]) => !unfit.has(p))), total, analysis, new Map(draft?.conditions.flatMap((c) => c.stacks.map((st) => [st.path, c.name.trim()] as const)) ?? [])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft's conditions by name and path are the key
+    [imaging, unfit, total, analysis, conditionKey],
+  );
   // stacks in the run twice (a linked folder, a copied file): Run asks before counting them again
   const duplicates = useDuplicates(stackPaths);
   // time-lapses and files without a pixel size: Run asks what to measure, never assumes it
