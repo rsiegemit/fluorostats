@@ -312,6 +312,9 @@ export const panelId = (column: string) => `result-${column}`;
  * its own under the panel's row, across the board. No other panel changes column; the
  * rows below move down by the tool's height.
  */
+/** How long after a tool opens a closing palette may still hand focus back to the page. */
+const FOCUS_SETTLE_MS = 150;
+
 export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ctx: PanelContext; tool: string; left: ReactNode; onCopy: () => void; copyState: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const head = useRef<HTMLSpanElement>(null);
@@ -319,8 +322,15 @@ export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ct
   // run's title that arrival gave it), focus moves to the tool's head, never away from a control the user is on (a11y R6)
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "nearest" });
-    const at = document.activeElement;
-    if (!at || at === document.body || at.tagName === "H1") head.current?.focus({ preventScroll: true });
+    const lost = () => {
+      const at = document.activeElement;
+      return !at || at === document.body || at.tagName === "H1";
+    };
+    const land = () => lost() && head.current?.focus({ preventScroll: true });
+    land();
+    // a palette that closed as the tool opened hands focus back a moment later (Firefox): landed again then, once
+    const later = window.setTimeout(land, FOCUS_SETTLE_MS);
+    return () => window.clearTimeout(later);
   }, []);
   const { onClose } = ctx;
   const onKeyDown = (e: KeyboardEvent) => {
