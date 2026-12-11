@@ -243,6 +243,7 @@
   --topbar-h: 44px;
   --traffic-lights-w: 84px; /* the desktop app on macOS: the top bar's start past the window's three buttons (main.rs TRAFFIC_LIGHTS) */
   --dock-left-w: 320px; /* the library */
+  --home-card-min: 340px; /* a Home folder row's narrowest: two side by side from about 1000 px, three on a wide window */
   --dock-right-w: 320px; /* the inspector */
   --rail-w: 88px; /* Explore's stack rail, the Running table's thumbnail column */
   --index-w: 264px; /* the run index beside a Results board */
