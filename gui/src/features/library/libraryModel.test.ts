@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, FileFormat } from "@/api/types";
-import { breadcrumbs, filterEntries, formatsText, isBlankName, isLoneControl, isWorkFile, looksLikeBlank, namesControl, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, filterEntries, formatsText, isBlankName, isLoneControl, isWorkFile, looksLikeBlank, namesControl, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, showsTables, sortEntries } from "./libraryModel";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,
@@ -16,6 +16,20 @@ describe("sortEntries", () => {
   it("puts folders and runs first, then natural order", () => {
     const out = sortEntries([entry("dextran 10.oib"), entry("b", "folder"), entry("dextran 1_2.oib"), entry("dextran 2.oib"), entry("dextran 1.oib"), entry("run", "run"), entry("A", "folder")]);
     expect(out.map((e) => e.name)).toEqual(["A", "b", "run", "dextran 1.oib", "dextran 1_2.oib", "dextran 2.oib", "dextran 10.oib"]);
+  });
+  it("lists a folder's tables above its figures, which are drawn from them", () => {
+    const out = sortEntries([entry("a_plot.png", "image"), entry("z_results.csv", "other"), entry("figs", "folder"), entry("b.tsv", "other")]);
+    expect(out.map((e) => e.name)).toEqual(["figs", "b.tsv", "z_results.csv", "a_plot.png"]);
+  });
+});
+
+describe("showsTables", () => {
+  it("lists the tables of a folder of results, with its figures, notes and vector figures beside them", () => {
+    const files = [entry("r.csv", "other"), entry("r.png", "image"), entry("r.pdf", "other"), entry("r.svg", "other"), entry("README.md", "other")];
+    expect(showsTables(files, false)).toBe(true);
+    // a downloads folder of archives and stacks keeps its CSVs back
+    expect(showsTables([entry("r.csv", "other"), entry("setup.zip", "other")], false)).toBe(false);
+    expect(showsTables([entry("r.csv", "other"), entry("s.oib")], false)).toBe(false);
   });
 });
 

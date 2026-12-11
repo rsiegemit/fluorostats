@@ -49,6 +49,20 @@
   flex: none;
   color: var(--ink-2);
 }
+/* a stack's own picture as its mark; empty until one has been made (the rail, Home) */
+.thumb {
+  flex: none;
+  width: var(--thumb-xs);
+  height: var(--thumb-xs);
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .k_folder,
 .k_run {
   color: var(--ink-2);
