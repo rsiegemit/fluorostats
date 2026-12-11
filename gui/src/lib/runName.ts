@@ -15,6 +15,9 @@ export const isAnalysisKind = (kind: string) => isAnalysisId(kind);
 
 const capital =(s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** `s` matched literally in a regular expression. */
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** What may be a date at the end of a folder name: day, month and year ("19.11.2026", "11-19-2026", "19.11.26"), or the year first ("2026-11-19", "20261119"). */
 const TRAILING_DATE = /[\s_-]+(?:(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})|(\d{4})-?(\d{2})-?(\d{2}))$/;
 
@@ -61,6 +64,9 @@ const LEGACY = /^(.*), \d{4}-\d{2}-\d{2}$/;
 /** A run's name: its label, or (for a run named by the old default) its dataset and analysis. */
 export function runTitle(job: Pick<Job, "kind" | "label" | "source" | "parent">, kindTitle: string): string {
   const legacy = LEGACY.exec(job.label)?.[1] === kindTitle;
+  // a run named only by its analysis ("3D network and coverage 2", a folder's default): named by its dataset as well
+  const bare = new RegExp(`^(?:${escaped(kindTitle)}|${escaped(capital(analysisGist(job.kind, kindTitle)))})( \\d+)?$`).exec(job.label);
+  if (bare && job.source && isAnalysisKind(job.kind)) return `${defaultRunTitle(job.kind, kindTitle, job.source)}${bare[1] ?? ""}`;
   if (job.label && job.label !== job.kind && !legacy) return job.label;
   return job.source && isAnalysisKind(job.kind) ? defaultRunTitle(job.kind, kindTitle, job.source) : kindTitle;
 }

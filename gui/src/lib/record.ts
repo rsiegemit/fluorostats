@@ -65,6 +65,8 @@ export interface RecordView {
   leftOut?: readonly string[];
   /** How many of a depth run's measured stacks had λ beyond the depths sampled (right-censored); null when not read. Not in run_config.json. */
   censored?: number | null;
+  /** How many of a depth run's measured stacks had no accepted λ fit (λ beyond the stack aside), of how many; null when not read. Not in run_config.json. */
+  rejected?: { n: number; of: number } | null;
   /** Each condition's n as the run's per-sample table counts it (primary rows); a folder run's record does not say. Not in run_config.json. */
   counted?: readonly (readonly [string, number])[];
 }
@@ -106,9 +108,15 @@ export const RECORD_LABELS: Record<string, string> = {
   plot_percent: "Plots: fractions in %",
   pruning: "Pruning",
   ch_override: "Channel override",
-  count_seg_method: "Counting threshold method",
+  count_seg_method: "Counting threshold",
   input_dir: "Input folder",
 };
+
+/** Driver-recorded keys whose value is a choice of a catalog setting: said in that setting's words ("otsu" → "Otsu"). */
+const CHOICE_OF: Record<string, string> = { count_seg_method: "method" };
+
+/** Driver-recorded keys that repeat a catalog setting: hidden when the catalog shows that setting. */
+const TWIN_OF: Record<string, string> = { pruning: "prune", ch_override: "channel" };
 
 const UNITS: Record<string, string> = {
   large_diameter_um: "µm",
@@ -202,6 +210,8 @@ const channelText = (v: Json, names: readonly string[]): string => {
 export function describeSetting(key: string, v: Json, params?: ParamsByName, channelNames: readonly string[] = []): Setting {
   const leaf = key.split(".").pop() ?? key;
   const param = params?.get(leaf);
+  const chosen = params?.get(CHOICE_OF[leaf] ?? "")?.choice_labels?.[typeof v === "string" ? v : ""];
+  if (!param && chosen) return { key, label: settingLabel(key, params), value: chosen.replace(/\s*\(.*\)$/, "") };
   if (!param) {
     const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames) : settingValue(key, v);
     return { key, label: settingLabel(key, params), value };
@@ -339,15 +349,17 @@ export function readRecord(
   const names = resolved?.channel_names ?? config.channel_names;
   const channelNames = Array.isArray(names) ? names.map((n) => (typeof n === "string" ? n : "")) : [];
   const describe = (key: string, v: Json) => describeSetting(key, v, params, channelNames);
+  // a driver's copy of a setting the catalog shows is said once, by the catalog's name
+  const twin = (key: string) => !!TWIN_OF[key] && params.has(TWIN_OF[key]!);
 
   const source: Obj = resolved ?? config;
   const settings = flatten(source)
-    .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_"))
+    .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k))
     .map(([key, v]) => describe(key, v));
   if (resolved) {
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
     for (const [key, v] of Object.entries(config)) {
-      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v)) continue;
+      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key)) continue;
       settings.push(describe(key, v));
     }
   }

@@ -260,6 +260,11 @@ describe("trend", () => {
     const head = trendHeadline([clear, lam!], (m) => (m === "auc" ? "AUC" : "Penetration constant λ"));
     expect(head).toContain("Penetration constant λ is not read as a trend: its tests covered only 2 of the 4 groups.");
     expect(head).not.toContain("not clear in");
+    // an older trend table (no n_groups) read without its means: two groups in its order are no trend either
+    const old = table("metric order n statistic z p q test correction reason".split(" "), t.rows.map((r) => [r[0]!, r[1]!, r[2]!, r[4]!, r[5]!, r[6]!, r[7]!, r[8]!, r[9]!, r[10]!]));
+    const [bare] = trends(old);
+    expect(trendVerdict(bare!, "Penetration constant λ")).toMatch(/^Penetration constant λ: no trend along the whole order can be read\. The tests covered 2 of the 2 groups/);
+    expect(trendVerdict(bare!, "Penetration constant λ")).not.toMatch(/No clear trend/);
     // a measure named by a preposition takes no second "in"
     expect(trendVerdict({ ...clear, jtQ: 0.5, rhoQ: 0.5 }, "In the largest piece")).toMatch(/^No clear trend in the largest piece along the order/);
     const [three] = trends(table(t.columns, [["auc", "a < b < c", 9, 3, 0.9, null, 0.001, 0.001, "Spearman", "BH", null]]), ["a", "b", "c", "d"]);

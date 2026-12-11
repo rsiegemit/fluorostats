@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataNoteSentences, dataNoteWarnings, runDataNotes } from "./dataNotes";
+import { dataNoteSentences, dataNoteWarnings, recordNoteLines, runDataNotes } from "./dataNotes";
 
 const config = {
   notes: [
@@ -22,6 +22,16 @@ describe("time points counted as samples, or time as the condition", () => {
     const byTime = { notes: [{ code: "time_points_as_conditions", text: "A/s1.tif: measured at a time point in each of 3 conditions." }, { code: "time_points_as_conditions", text: "A/s2.tif: measured at a time point in each of 3 conditions." }] };
     expect(dataNoteWarnings(byTime)[0]!.summary).toBe("2 files in every time-point condition: the comparisons do not pair them");
     expect(dataNoteSentences(byTime)).toEqual(["Two files were measured at each time point, time being the condition; the same samples were in every condition, and the comparisons between time points did not pair them."]);
+  });
+});
+
+describe("the Record's notes on the data", () => {
+  it("says each kind once with the files it names, never one sentence per file", () => {
+    const lines = recordNoteLines(config);
+    expect(lines[0]).toBe("2 files with no pixel size: lengths, areas and densities are in pixels (A/s1.tif and B/s1.tif).");
+    expect(lines.join(" ").match(/no z\/y\/x calibration/g)).toBeNull();
+    // a note that names no file is said as written
+    expect(recordNoteLines({ notes: [{ code: "odd", text: "Something odd." }] })).toEqual(["Something odd."]);
   });
 });
 

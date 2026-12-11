@@ -99,6 +99,18 @@ export function trendOrder(groups: readonly string[], control: string | null): s
     .map(({ g }) => g);
 }
 
+/**
+ * Why a group starts the order (`trendOrder`) when it alone has no number in its name and no control was chosen: the
+ * dialog says so, so the base is never put first silently. Null otherwise.
+ */
+export function baseFirstNote(values: SettingValues, control: string | null): string | null {
+  const order = typeof values.order === "string" ? splitItems(values.order) : [];
+  if (control !== null || order.length < SERIES_MIN) return null;
+  const numbers = seriesQuantities(order);
+  if (numbers[0] !== null || numbers.slice(1).some((q) => q === null)) return null;
+  return `“${order[0]}” has no number in its name, so the order starts with it, as the base the numbered groups build on. Move it if it is not.`;
+}
+
 /** The fewest conditions an ordered series has (two are a comparison, not a trend). */
 const SERIES_MIN = 3;
 

@@ -195,6 +195,9 @@ const MINUS = "−";
 /** A stack's role in a run's tables, in words: a sample the tests count, or an extra field drawn beside them. */
 export const ROLE_WORDS: Record<string, string> = { [ROLE.primary]: "Sample", [ROLE.aux]: "Extra field" };
 
+/** How a score paired an image with its ground truth (validation.csv's `paired_by`), in words. */
+const PAIRED_WORDS: Record<string, string> = { name: "By name", stem: "By the shared part of their names", position: "By order in the folder" };
+
 /** The settings a run writes as their machine values, in the words the settings show them. */
 const VALUE_WORDS: Record<string, string> = { first_slice: "First slice", auto: "Detected automatically", otsu: "Otsu", triangle: "Triangle", li: "Li" };
 
@@ -253,6 +256,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "test" && typeof v === "string") return testText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
   if (column.name === "voxel_size_source" && typeof v === "string") return voxelSourceText(v);
+  if (column.name === "paired_by" && typeof v === "string") return PAIRED_WORDS[v] ?? v;
   if (typeof v === "string" && Object.hasOwn(VALUE_WORDS, v) && column.type === "text") return VALUE_WORDS[v]!;
   // a condition summary's statistic of a share, in % as the board shows it (its count stays a count)
   const summary = n !== null ? summaryColumn(column.name, tool) : null;

@@ -24,6 +24,11 @@ describe("run names", () => {
     expect(runTitle(job({ label: "Find rounded structures, 2026-12-08" }), t)).toBe(t);
     expect(runTitle(job({ label: "domains" }), t)).toBe(t);
     expect(runTitle(job({ label: "My gels" }), t)).toBe("My gels");
+    // a run named only by its analysis (and a number to tell it apart) is named by its dataset too
+    expect(runTitle(job({ label: "Rounded structures 3", source: "/d/Lab 19.11.2026" }), t)).toBe("Lab — rounded structures 3");
+    expect(runTitle(job({ label: "Find rounded structures", source: "/d/Lab" }), t)).toBe("Lab — rounded structures");
+    expect(runTitle(job({ label: "Rounded structures 3" }), t)).toBe("Rounded structures 3");
+    expect(runTitle(job({ label: "Rounded structures of gel 3", source: "/d/Lab" }), t)).toBe("Rounded structures of gel 3");
     expect(runTitle({ kind: "power", label: "", source: "/d/x.csv", parent: null }, "Plan sample size")).toBe("Plan sample size");
   });
 
