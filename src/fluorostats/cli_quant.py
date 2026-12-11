@@ -72,11 +72,13 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
 
 def plot_look(config: dict, groups: list[dict] | None = None) -> dict:
     """The --plot-order, --plot-colors and --plot-percent of a quant run; the groups of
-    --conditions give the order and colours those options leave unset."""
+    --conditions give the order and colours those options leave unset, and the control
+    (drawn in the board's grey when it has no colour)."""
     look = {k: config[k] for k in ("plot_order", "plot_colors", "plot_percent")}
     if groups:
         look["plot_order"] = look["plot_order"] or [g["name"] for g in groups]
         look["group_colors"] = {g["name"]: g["color"] for g in groups if "color" in g}
+        look["control"] = next((g["name"] for g in groups if g.get("control") is True), None)
     return look
 
 
@@ -144,16 +146,13 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
     given = cli_options.parse_colors(look["plot_colors"], "--plot-colors")
     palette = {**look.get("group_colors", {}), **given} or None
     shown, labels = plots.as_percent(df, metrics) if look["plot_percent"] else (df, {})
+    look_of = {"order": order, "palette": palette, "control": look.get("control")}
     for metric in metrics:
         label = labels.get(metric)
         if has_replicates:
-            plots.bar_mean_sem(
-                shown, metric, plot_dir / f"{metric}_bar.png", label, order=order, palette=palette
-            )
+            plots.bar_mean_sem(shown, metric, plot_dir / f"{metric}_bar.png", label, **look_of)
         box = plot_dir / f"{metric}_box.png"
-        plots.boxplot_by_condition(
-            shown, metric, box, label, angled=order is not None, order=order, palette=palette
-        )
+        plots.boxplot_by_condition(shown, metric, box, label, angled=order is not None, **look_of)
 
     # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv
     pvals = stats.compute_pvalues(df, metrics) if has_replicates else None
@@ -165,8 +164,7 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
         show_pvalues=has_replicates,
         pvalues=pvals,
         labels=labels,
-        order=order,
-        palette=palette,
+        **look_of,
     )
 
     if pvals is not None:

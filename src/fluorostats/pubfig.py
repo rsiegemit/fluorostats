@@ -123,13 +123,13 @@ def _compact_rc(font_scale: float) -> dict:
 
 # The "house" theme's settings other than font sizes.
 _HOUSE_RC = {
-    # Figure
-    "figure.facecolor": PALETTE["paper"],
-    "figure.edgecolor": PALETTE["paper"],
+    # Figure: white paper behind the white plot, as the board's exported figures print
+    "figure.facecolor": PALETTE["panel"],
+    "figure.edgecolor": PALETTE["panel"],
     "figure.dpi": 110,
     "savefig.dpi": 220,
     "savefig.bbox": "tight",
-    "savefig.facecolor": PALETTE["paper"],
+    "savefig.facecolor": PALETTE["panel"],
     "savefig.edgecolor": "none",
     # Axes
     "axes.facecolor": PALETTE["panel"],

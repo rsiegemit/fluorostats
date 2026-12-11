@@ -15,7 +15,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
-__all__ = ["natural_key", "natural_sorted"]
+__all__ = ["natural_key", "natural_sorted", "run_order"]
 
 # A number: its sign only where it cannot be a hyphen inside a word ("KO-1" is not -1),
 # an exponent only where no letter follows ("1e-3", not the "e" of "1exp").
@@ -85,3 +85,47 @@ def natural_sorted(names: Iterable[object]) -> list:
     if items and None not in quantities and len(families) == 1:
         return sorted(items, key=lambda n: (_quantity(str(n))[1], natural_key(n)))  # type: ignore[index]
     return sorted(items, key=natural_key)
+
+
+# The fewest conditions a dose or time series has (two are a comparison, not a series).
+_SERIES_MIN = 3
+# A number written with decimals, standing alone ("ALMA 0.5", "ALMA 1,0"): an amount, as
+# no label is numbered 0.5 (the interface's quantities.ts reads it so too).
+_DECIMAL = re.compile(r"(?<![\w.,])\d+[.,]\d+(?![\w.,])")
+
+
+def _series_quantity(name: str) -> tuple[str, float] | None:
+    """(family, value) of a name in a series: its quantity with a unit (`_quantity`), else
+    its one number with decimals as a plain amount."""
+    found = _quantity(name)
+    if found is not None:
+        return found
+    decimals = _DECIMAL.findall(name)
+    return ("plain", _number(decimals[0].replace(",", "."))) if len(decimals) == 1 else None
+
+
+def run_order(names: Iterable[object], control: object = None) -> list:
+    """``names`` in the order the interface draws a run's conditions when none is given:
+    reading order (`natural_sorted`), except that a dose or time series with one base
+    (three or more names, all but at most one a quantity of one unit family, no two the
+    same) starts with the ``control``, then the name without a number (a base gel, at
+    zero), then by quantity."""
+    ordered = natural_sorted(names)
+    quantities = [_series_quantity(str(n)) for n in ordered]
+    numbered = [q for q in quantities if q is not None]
+    values = [q[1] for q in numbered]
+    families = {q[0] for q in numbered} - {""}
+    if (
+        len(ordered) < _SERIES_MIN
+        or len(ordered) - len(numbered) > 1
+        or len(numbered) < _SERIES_MIN - 1
+        or len(set(values)) < len(values)
+        or len(families) > 1
+    ):
+        return ordered
+
+    def rank(i: int) -> tuple[int, float]:
+        q = quantities[i]
+        return (0, 0.0) if ordered[i] == control else (1, 0.0) if q is None else (2, q[1])
+
+    return [ordered[i] for i in sorted(range(len(ordered)), key=lambda i: (rank(i), i))]
