@@ -67,6 +67,26 @@ test("the comparisons of twelve conditions are a dense table: one line a row, no
   await page.getByRole("tab", { name: /^Tables/ }).click();
   const table = page.getByRole("region", { name: "Run" }).getByRole("table").first();
   await expect(table.locator("tbody tr").first()).toBeVisible({ timeout: 30_000 });
+  // measured once the layout has settled: the same rows, at the same sizes, over two frames (WebKit lays out the
+  // column widths a frame or more after the rows arrive)
+  await expect
+    .poll(
+      () =>
+        table.evaluate(async (t) => {
+          const shape = () => {
+            const rows = Array.from(t.querySelectorAll("tbody tr"));
+            const cells = Array.from(t.querySelectorAll("tbody tr:first-child td"));
+            return [rows.length, ...rows.slice(0, 40).map((r) => Math.round(r.getBoundingClientRect().height)), ...cells.map((c) => Math.round(c.getBoundingClientRect().width))].join(",");
+          };
+          const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+          const a = shape();
+          await frame();
+          await frame();
+          return a === shape();
+        }),
+      { message: "the table's layout settles", timeout: 15_000 },
+    )
+    .toBe(true);
   const sizes = await table.evaluate((t) => ({
     rows: Array.from(t.querySelectorAll("tbody tr")).slice(0, 40).map((r) => r.getBoundingClientRect().height),
     cells: Array.from(t.querySelectorAll("tbody tr:first-child td")).map((c) => ({ width: c.getBoundingClientRect().width, text: c.textContent ?? "" })),
