@@ -242,7 +242,7 @@ function EmptyConditions({ ex }: { ex: Experiment }) {
   return (
     <Notice>
       <span id="run-empty">{text}</span>{" "}
-      <Button variant="quiet" size="sm" onClick={() => empty.forEach((c) => ex.out.removeCondition(c.id))} aria-describedby="run-empty">
+      <Button variant="quiet" size="sm" onClick={() => ex.out.removeConditions(empty.map((c) => c.id))} aria-describedby="run-empty">
         {empty.length === 1 ? "Remove it" : "Remove them"}
       </Button>
     </Notice>

@@ -88,12 +88,12 @@ describe("RunPanel before the run can start", () => {
   });
 
   it("names the conditions left with no stacks and removes them on request", async () => {
-    const removeCondition = vi.fn();
-    const ex = { ...experiment(vi.fn()), emptyConditions: [{ id: "c2", name: "B" }, { id: "c3", name: "C" }], out: { leaveOut: () => {}, removeCondition } } as unknown as Experiment;
+    const removeConditions = vi.fn();
+    const ex = { ...experiment(vi.fn()), emptyConditions: [{ id: "c2", name: "B" }, { id: "c3", name: "C" }], out: { leaveOut: () => {}, removeConditions } } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByText("2 conditions have no stacks and are not run: B and C.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Remove them" }));
-    expect(removeCondition.mock.calls).toEqual([["c2"], ["c3"]]);
+    expect(removeConditions.mock.calls).toEqual([[["c2", "c3"]]]);
   });
 });
 
