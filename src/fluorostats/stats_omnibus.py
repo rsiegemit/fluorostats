@@ -217,7 +217,7 @@ def omnibus_table(
     k = int(tested.sum())
     # every correction names its method first: "Benjamini-Hochberg …" or "none (…)"
     table["correction"] = (
-        f"Benjamini-Hochberg FDR across {k} measure{'' if k == 1 else 's'}"
+        f"{stats.BENJAMINI_HOCHBERG} FDR across {k} measure{'' if k == 1 else 's'}"
         if k
         else "none (no test had a p-value)"
     )

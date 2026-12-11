@@ -214,6 +214,10 @@ MIN_N = 2
 # The significance level every verdict and test uses (a q below it is significant;
 # ``sig_q05`` keeps its name) and the coverage of every confidence interval.
 ALPHA = 0.05
+# The names the tables write, spelled once. ASCII hyphens: the CSV text stays as it
+# has been; the interface renders the en dash (Mann–Whitney).
+MANN_WHITNEY_TEST = "Mann-Whitney U, two-sided"
+BENJAMINI_HOCHBERG = "Benjamini-Hochberg"
 CI = 0.95
 _ALTERNATIVES = ("two-sided", "less", "greater")
 
@@ -473,8 +477,8 @@ def compute_pvalues(
         out["significance"] = [
             significance_stars(q) if not np.isnan(q) else "" for q in out["q_value"]
         ]
-        out["test"] = "Mann-Whitney U, two-sided"
-        out["correction"] = "Benjamini-Hochberg FDR across all tested rows"
+        out["test"] = MANN_WHITNEY_TEST
+        out["correction"] = f"{BENJAMINI_HOCHBERG} FDR across all tested rows"
         # existing columns first, in their earlier order; the added ones last
         out = out[_PVALUE_COLUMNS]
     return out

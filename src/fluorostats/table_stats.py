@@ -69,7 +69,7 @@ GROUP_COLUMNS = (
 # Bootstrap intervals are central 95% intervals (the `stats` default).
 CI = stats.CI
 
-MANN_WHITNEY_TEST = "Mann-Whitney U, two-sided"
+MANN_WHITNEY_TEST = stats.MANN_WHITNEY_TEST
 WELCH_TEST = "Welch t-test, two-sided (parametric, requested)"
 STOUFFER_TEST = (
     "Stouffer Z of the per-stratum two-sided Mann-Whitney p-values "
@@ -515,6 +515,10 @@ def summary_line(row: dict, keys: Sequence[str] = ()) -> str:
         what.append(f"{row['group_a']} vs {row['group_b']}")
     what += [str(row[k]) for k in ("group", "source") if k in row]
     nums = "statistic H z p q cliffs_delta fold_change_median mean ci_low ci_high".split()
-    shown = [f"{k}={row[k]:.4g}" for k in nums if k in row and row[k] == row[k]]
+    # a p no random arrangement reached is only an upper bound, and so is its q
+    bound = {"p", "q"} if row.get("p_is_upper_bound") else set()
+    shown = [
+        f"{k}{'≤' if k in bound else '='}{row[k]:.4g}" for k in nums if k in row and row[k] == row[k]
+    ]
     note = f" (not tested: {row['reason']})" if row.get("reason") else ""
     return f"{' '.join(what)}: {', '.join(shown) or 'no value'}{note}"

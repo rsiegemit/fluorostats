@@ -189,6 +189,24 @@ def test_numbers_are_read_as_people_write_them(tmp_path, text, values):
     assert [table_io.number(r[1], fmt.decimal) for r in rows] == pytest.approx(values)
 
 
+def test_a_decimal_mark_only_the_separator_decided_is_said(tmp_path):
+    # Regression (corr L6): "1.000" and "12.500" alone could be thousands or decimals
+    from fluorostats import table_io
+
+    p = tmp_path / "t.csv"
+    p.write_text("group;value\nA;1.000\nB;12.500\n", encoding="utf-8")
+    with pytest.warns(RuntimeWarning, match=r"t.csv: numbers such as '1.000' could be read"):
+        assert table_io.read_table(p)["value"].tolist() == [1000.0, 12500.0]
+    # a decimal written plainly decides it: nothing to say
+    plain = tmp_path / "p.csv"
+    plain.write_text("group;value\nA;1.000\nB;2,5\n", encoding="utf-8")
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert table_io.read_table(plain)["value"].tolist() == [1000.0, 2.5]
+
+
 def test_a_mostly_numeric_column_with_a_word_in_it_is_said_never_dropped(tmp_path):
     from fluorostats import table_io
 
@@ -504,3 +522,6 @@ def test_summary_line():
     assert table_stats.summary_line(row, ["day"]) == "day=1 m1 A vs B: p=0.01"
     untested = {"metric": "m1", "group": "A", "mean": float("nan"), "reason": "n<2"}
     assert table_stats.summary_line(untested) == "m1 A: no value (not tested: n<2)"
+    # Regression (corr L10): a p no random arrangement reached prints as a bound
+    bound = {"metric": "m1", "H": 27.0, "p": 1e-5, "q": 2e-5, "p_is_upper_bound": True}
+    assert table_stats.summary_line(bound) == "m1: H=27, p≤1e-05, q≤2e-05"
