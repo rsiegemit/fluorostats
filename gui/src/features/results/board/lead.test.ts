@@ -82,6 +82,9 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     const lead = findingLead(lambda, [group("4 h", [80, 90]), group("12 h", [150, 160]), beyond("24 h"), beyond("72 h")], []);
     expect(plain(lead)).toBe("Highest measurable in 12 h (155 µm) · 24 h and 72 h beyond 475 µm (censored)");
     expect(plain(findingLead(lambda, [group("4 h", [80, 90]), beyond("24 h")], []))).toBe("Measurable only in 4 h (85.0 µm) · 24 h beyond 475 µm (censored)");
+    // only some of a condition's samples beyond: said by their count (r10 correctness L1)
+    const some = group("24 h", [300], { nPrimary: 3, censoredAbove: 2, censorBound: 475 });
+    expect(plain(findingLead(lambda, [group("4 h", [80, 90]), some], []))).toBe("Highest measurable in 24 h (300 µm) · 2 of 3 24 h samples beyond 475 µm (censored)");
   });
 
   it("gives the bound as a range when the censored stacks reach different depths (r9 FC2)", () => {

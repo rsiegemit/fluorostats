@@ -125,6 +125,7 @@ export function countCaption(groups: readonly CountOf[], why = "no value", head 
   const short = groups.reduce((a, g) => a + (g.short ?? 0), 0);
   const samples = (n: number) => (n === 1 ? "sample" : "samples");
   // without its head, only what each row's own count leaves out (its rows say how many samples each has)
-  const counted = !head ? "" : lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo} to ${hi} samples per condition`;
-  return [counted, censored ? `${censored} beyond the stack` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(", ");
+  const counted = !head ? "" : lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo}–${hi} samples per condition`;
+  // one short line, its parts apart as the board's other lines keep them (r10 aesthetic 31)
+  return [counted, censored ? `${censored} beyond the stack` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(" · ");
 }

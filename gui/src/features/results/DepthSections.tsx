@@ -5,8 +5,8 @@ import type { Run, Table } from "@/api/types";
 import { Notice, Segmented, Skeleton } from "@/components";
 import { conditionSeries } from "@/lib/color";
 import { asFinite, fmtNumber } from "@/lib/format";
-import { metricInfo, metricValue } from "@/lib/metrics";
-import { fitRows, fitVerdict, fitVerdictHelp, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
+import { metricInfo, metricValue, shownUnits } from "@/lib/metrics";
+import { depthDrops, fitRows, fitVerdict, fitVerdictHelp, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
 import { PROFILE_H, ProfileChart } from "./ProfileChart";
 import { dashFor, fileNamed, groupOrder, PROFILE_AXES, profileSeries, type ProfileMeasure, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
@@ -27,7 +27,8 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
   const [view, setView] = useState<ProfileView>("mean");
   const means = useTable(fileNamed(run.files, spec.profiles ?? "")?.path ?? null);
   const stacksFile = spec.stackProfiles ? fileNamed(run.files, spec.stackProfiles) : null;
-  const stacks = useTable(view === "stacks" ? (stacksFile?.path ?? null) : null);
+  // the stacks' own curves, also behind the means: where a condition's count drops with depth (r10 extrusion FA3)
+  const stacks = useTable(stacksFile?.path ?? null);
   const source = view === "mean" ? means : stacks;
   return (
     <section className={s.section} aria-labelledby="profiles-title">
@@ -68,16 +69,20 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
         ) : source.isError ? (
           <p>{source.error.message}</p>
         ) : (
-          <Profiles table={source.data} view={view} measure={measure} order={order} control={control} />
+          <Profiles table={source.data} stacks={stacks.data ?? null} view={view} measure={measure} order={order} control={control} />
         )}
       </div>
     </section>
   );
 }
 
-function Profiles({ table, view, measure, order, control }: { table: Table; view: ProfileView; measure: ProfileMeasure; order: string[]; control: string | null }) {
+function Profiles({ table, stacks, view, measure, order, control }: { table: Table; stacks: Table | null; view: ProfileView; measure: ProfileMeasure; order: string[]; control: string | null }) {
   const axis = PROFILE_AXES[measure];
-  if (view === "mean") return <ProfileChart series={profileSeries(table, measure, order, control)} axis={axis} />;
+  if (view === "mean") {
+    const series = profileSeries(table, measure, order, control);
+    const drops = stacks ? depthDrops(stackCurves(stacks, measure, order, control), series.map((sr) => sr.name), series.map((sr) => sr.series), shownUnits("µm")) : undefined;
+    return <ProfileChart series={series} axis={axis} drops={drops} />;
+  }
   return <StackProfiles table={table} measure={measure} order={order} control={control} axis={axis} />;
 }
 

@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import type { Omnibus, Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
 import type { StripGroup } from "../summaryModel";
-import { primaryValues, said, statCeil, statText } from "./words";
+import { censoredWho, primaryValues, statCeil, statText } from "./words";
 
 /** The fewest conditions an omnibus test is for: two are the pairwise test itself. */
 export const OMNIBUS_MIN = 3;
@@ -29,7 +29,7 @@ export function omnibusRefusal(groups: readonly StripGroup[]): string | null {
   const censored = groups.filter((g) => (g.censoredAbove ?? 0) > 0);
   const sized = omnibusGroups(groups);
   if (sized.length + censored.filter((g) => g.n === 0).length < OMNIBUS_MIN) return null;
-  if (censored.length) return `${NOT_TESTED}: the values of ${listText(censored.map((g) => said(g.name)))} lie beyond the depths sampled (censored), so they cannot be ranked.`;
+  if (censored.length) return `${NOT_TESTED}: the values of ${listText(censoredWho(censored, "samples"))} lie beyond the depths sampled (censored), so they cannot be ranked.`;
   if (sized.every((v) => v.length === 1)) return `${NOT_TESTED}: every condition has one sample.`;
   if (sized.filter((v) => v.length >= 2).length < 2) return `${NOT_TESTED}: fewer than two conditions have two samples.`;
   return null;
