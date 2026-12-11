@@ -37,10 +37,27 @@ export interface BlankQuestion {
 export const runStacks = (draft: Draft): RunStack[] =>
   draft.conditions.flatMap((c) => c.stacks.filter((s) => s.role === ROLE.primary).map((s) => ({ path: s.path, condition: c.name })));
 
-/** Why the files are suggested as blanks: alone in a folder named like a blank. A name saying "control" is asked about
-    and never suggested: a control may as well be a sample (an untreated condition) as a no-dye image. */
-function suggestion(stacks: readonly RunStack[], flagged: ReadonlySet<string>): string | null {
+/** The blank Explore subtracted where the experiment was tuned: the file chosen (`path`), or, left to Explore's default
+    (`path` undefined), a file named like a blank in the tuned stack's `folder`; a blank set to none is no use. */
+export interface UsedBlank {
+  folder: string;
+  path?: string | null;
+}
+
+/** Of the files, the one Explore was seen using as its blank (`used`), by its path or its name, else null. */
+function usedInExplore(files: readonly string[], used: UsedBlank | null): string | null {
+  if (!used || used.path === null) return null;
+  const chosen = used.path;
+  return files.find((f) => (chosen === undefined ? dirname(f) === used.folder : f === chosen || basename(f) === basename(chosen))) ?? null;
+}
+
+/** Why the files are suggested as blanks: one was the blank in Explore (`used`), or they are alone in a folder named like
+    a blank. A name saying "control" is otherwise asked about and never suggested: a control may as well be a sample (an
+    untreated condition) as a no-dye image. */
+function suggestion(stacks: readonly RunStack[], flagged: ReadonlySet<string>, used: UsedBlank | null = null): string | null {
   const files = [...flagged];
+  const explore = usedInExplore(files, used);
+  if (explore) return `you used ${basename(explore)} as the blank in Explore`;
   const othersIn = (folder: string) => stacks.some((s) => !flagged.has(s.path) && dirname(s.path) === folder);
   const folders = [...new Set(files.map(dirname))];
   const they = files.length === 1 ? "it is" : "they are";
@@ -64,7 +81,7 @@ function namedAsControl(s: RunStack, stacks: readonly RunStack[], blanksUsed: bo
 /** The question to ask before a run of `stacks`, or null when no file looks like a blank: named as one (blank, no
     fluo, unstained, …), or by "control" where that may mean no dye (`namedAsControl`; `control`: the experiment's
     control condition). A label image or mask is ground truth, never a blank (Run asks about it apart). */
-export function blankQuestion(stacks: readonly RunStack[], blanksUsed = true, control: string | null = null): BlankQuestion | null {
+export function blankQuestion(stacks: readonly RunStack[], blanksUsed = true, control: string | null = null, used: UsedBlank | null = null): BlankQuestion | null {
   const files = stacks
     .filter((s) => !isLabelName(s.path) && (isBlankName(s.path) || mayBeBlankName(s.path) || namedAsControl(s, stacks, blanksUsed, control)))
     .map((s) => s.path);
@@ -75,7 +92,7 @@ export function blankQuestion(stacks: readonly RunStack[], blanksUsed = true, co
     const own = stacks.filter((s) => s.condition === condition);
     return { condition, kept: own.length, asBlanks: own.filter((s) => !flagged.has(s.path)).length };
   });
-  return { files, key: files.join("\n"), conditions, suggestBlanks: suggestion(stacks, flagged) };
+  return { files, key: files.join("\n"), conditions, suggestBlanks: suggestion(stacks, flagged, blanksUsed ? used : null) };
 }
 
 const samples = (n: number) => (n === 0 ? "no samples" : n === 1 ? "1 sample" : `${n} samples`);

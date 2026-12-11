@@ -4,6 +4,8 @@ import { useApp } from "@/app/store";
 import { type Analysis, ROLE } from "@/api/types";
 import { settingProblems } from "@/components";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
+import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { dirname } from "@/lib/format";
 import { dataFolder, joinPath, outputFolderName } from "./naming";
 import { describeRun, windowInReference } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
@@ -97,7 +99,11 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // several blanks short of their stacks, or of another size: one note per kind, each blank on request
   const blankNotes = useBlankCheck(onlyRead(draft, readable), manifestKind, blanksUsed);
   // files the run would measure as samples whose names look like blanks: Run asks about them first
-  const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft));
+  // the blank Explore subtracted where the experiment was tuned: a file used so is suggested as a blank, never asked cold
+  const exploreBlanks = useAnalyze((st) => st.blanks);
+  const tunedFolder = setup.tunedOn ? dirname(setup.tunedOn) : null;
+  const used = tunedFolder === null ? null : { folder: tunedFolder, path: exploreBlanks[tunedFolder] };
+  const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft), used);
   // the conditions being filled again for another analysis: Run waits for them, and says so
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
   // stacks left out because they cannot be read or measured: the run's record says so (incomplete), never a choice
