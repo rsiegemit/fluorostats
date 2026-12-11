@@ -122,7 +122,8 @@ def mann_whitney_contrasts(
     same test (with `stats_omnibus.DROP_SAME_FROM_FAMILY`, its q that one's and not
     counted in the family). Rows have the `write_contrasts_csv` columns.
     """
-    rows, first = [], {}
+    rows: list[dict] = []
+    first: dict[tuple, str] = {}
     for metric, window, bg in entries:
         for a, b in combinations(bg, 2):
             pair = {a: bg[a], b: bg[b]}
