@@ -146,7 +146,7 @@ describe("the Sweep view", () => {
       kind: "choice",
       names,
       runs: [0, 1, 2].map((value) => ({ value, path: `/runs/${value}`, job: `j${value}`, status: "succeeded", parent: value === 1, score: value === 2 ? "running" : "succeeded" })),
-      means: [0, 1, 2].flatMap((value) => order.map((condition, i) => ({ value, measure: "volume_fraction", condition, mean: (i + 1) / 10, sem: 0.01, n: 3 }))),
+      means: [0, 1, 2].flatMap((value) => order.map((condition, i) => ({ value, measure: "volume_fraction", condition, mean: (i + 1) / (10 * (value + 1)), sem: 0.01, n: 3 }))),
       contrasts: [0, 1, 2].map((value) => ({ value, measure: "volume_fraction", group_a: "High 1.5%", group_b: "Gel", cliffs_delta: 1, p: 0.002, q: 0.004 })),
       trends: [0, 1, 2].map((value) => ({ value, measure: "volume_fraction", rho: 0.86, p: 0.0003, q: 0.0006, n: 12 })),
       scores: [
@@ -159,7 +159,7 @@ describe("the Sweep view", () => {
     expect(await screen.findByRole("heading", { name: "Scored against the ground truth" })).toBeInTheDocument();
     expect(screen.getByText(/Highest at Otsu \(most stacks\): 0\.95 \(95% CI 0\.93–0\.97\); the run's own Li \(fainter structures\): 0\.80 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
     expect(screen.getByText("1 of 3 scores are still being computed.")).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures) (the run repeated)")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures) (the original run)")).toBeInTheDocument();
     expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend ρ > 0\) holds at all 3 values \(Otsu \(most stacks\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
   });
 
