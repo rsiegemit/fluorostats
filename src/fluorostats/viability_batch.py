@@ -772,7 +772,7 @@ def _describe(rows: list[dict], group: str, metrics: list[str]) -> dict:
 
 def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
     """The group statistics of a run, as `depth_contrasts.mann_whitney_contrasts`
-    rows (the contrasts.csv columns; ``window`` empty): two-sided Mann-Whitney with
+    rows (the contrasts.csv columns; ``window`` empty): two-sided Mann–Whitney with
     Cliff's delta on each of `CONTRAST_METRICS` for every pair of groups (NaN stacks
     dropped; a pair with an empty group is skipped), BH-FDR across the metric × pair
     grid (two groups: across the metrics). None with fewer than two groups
