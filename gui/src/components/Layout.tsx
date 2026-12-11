@@ -116,7 +116,10 @@ export function Tabs<T extends string>({ value, onChange, tabs, label }: { value
     e.preventDefault();
     const next = tabs[(to + tabs.length) % tabs.length]!.value;
     onChange(next);
-    document.getElementById(tabIds(label, next).tab)?.focus();
+    const tab = document.getElementById(tabIds(label, next).tab);
+    tab?.focus();
+    // a narrow window scrolls the strip: the focused tab is brought into view, never left off-screen (WCAG 2.4.7)
+    tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   };
   return (
     <div className={s.tabs} role="tablist" aria-label={label} onKeyDown={onKeyDown}>

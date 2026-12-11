@@ -121,9 +121,56 @@ export function composeSvg(parts: { svg: SVGSVGElement; label: string }[]): Char
   return { markup, width, height };
 }
 
-/** Save the chart (or a composed set) as an SVG file. */
-export function saveSvg(src: SVGSVGElement | ChartSource, title: string): Promise<void> {
-  return downloadBlob(new Blob([asSource(src).markup], { type: "image/svg+xml" }), `${chartFileName(title)}.svg`);
+/**
+ * An SVG drawing at its printed size: its width and height in millimetres (`mmPerPx` of each px), its
+ * drawing kept in px by a viewBox, so Illustrator or Inkscape opens it at the size chosen, not at 96 dpi.
+ */
+export function physicalSvg(markup: string, width: number, height: number, mmPerPx: number): string {
+  const mm = (px: number) => `${Number((px * mmPerPx).toFixed(2))}mm`;
+  return markup.replace(/<svg\b([^>]*)>/, (_, attrs: string) => {
+    const kept = attrs.replace(/\s(width|height|viewBox)="[^"]*"/g, "");
+    return `<svg${kept} width="${mm(width)}" height="${mm(height)}" viewBox="0 0 ${width} ${height}">`;
+  });
+}
+
+/** Save the chart (or a composed set) as an SVG file; with `mmPerPx`, at its printed size (`physicalSvg`). */
+export function saveSvg(src: SVGSVGElement | ChartSource, title: string, mmPerPx?: number): Promise<void> {
+  const { markup, width, height } = asSource(src);
+  const out = mmPerPx ? physicalSvg(markup, width, height, mmPerPx) : markup;
+  return downloadBlob(new Blob([out], { type: "image/svg+xml" }), `${chartFileName(title)}.svg`);
+}
+
+/** The CRC-32 a PNG chunk ends with (over its type and data). */
+function crc32(bytes: Uint8Array): number {
+  let c = ~0;
+  for (const b of bytes) {
+    c ^= b;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return ~c >>> 0;
+}
+
+/**
+ * A PNG with its resolution written in (a pHYs chunk after the header), so a word processor or layout app
+ * places it at its printed size: a canvas writes none, and it would be read as 72 dpi.
+ */
+export function withDpi(png: Uint8Array, dpi: number): Uint8Array {
+  const ppm = Math.round(dpi / 0.0254);
+  const chunk = new Uint8Array(21);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, 9);
+  chunk.set([0x70, 0x48, 0x59, 0x73], 4); // "pHYs"
+  view.setUint32(8, ppm);
+  view.setUint32(12, ppm);
+  chunk[16] = 1; // the unit is the metre
+  view.setUint32(17, crc32(chunk.subarray(4, 17)));
+  // the signature (8 bytes) and the IHDR chunk (25 bytes) come first
+  const at = 8 + 25;
+  const out = new Uint8Array(png.length + chunk.length);
+  out.set(png.subarray(0, at));
+  out.set(chunk, at);
+  out.set(png.subarray(at), at + chunk.length);
+  return out;
 }
 
 /** Save a drawn figure as a vector PDF, `ptScale` points to its px (a page of its printed size), its text in Helvetica. */
@@ -133,7 +180,7 @@ export function savePdf(svg: SVGSVGElement, title: string, ptScale: number): Pro
 }
 
 /** Download the chart (or a composed set) as a PNG at `scale` times its on-screen size (sharp when printed or zoomed). */
-export async function savePng(src: SVGSVGElement | ChartSource, title: string, scale = 2): Promise<void> {
+export async function savePng(src: SVGSVGElement | ChartSource, title: string, scale = 2, dpi?: number): Promise<void> {
   const { markup, width, height } = asSource(src);
   const image = new Image();
   const loaded = new Promise<void>((resolve, reject) => {
@@ -151,5 +198,7 @@ export async function savePng(src: SVGSVGElement | ChartSource, title: string, s
   ctx.drawImage(image, 0, 0, width, height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("the image could not be made");
-  await downloadBlob(blob, `${chartFileName(title)}.png`);
+  // a figure saved at a resolution says so in the file, else it is placed at 72 dpi
+  const out = dpi ? new Blob([withDpi(new Uint8Array(await blob.arrayBuffer()), dpi)], { type: "image/png" }) : blob;
+  await downloadBlob(out, `${chartFileName(title)}.png`);
 }

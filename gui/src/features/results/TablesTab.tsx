@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, Columns3, Download } from "lucide-react";
 import { ICON, ICON_SM_STRONG } from "@/components/icon";
@@ -179,6 +179,8 @@ interface GridProps {
 
 /** The narrowest a column is dragged to (px): its heading's first letters and the sort arrow still show. */
 const MIN_COL_W = 48;
+/** The widest a column is resized to (px). */
+const MAX_COL_W = 1200;
 /** One arrow-key press on a column's edge (px), the 8-pt grid's step. */
 const COL_STEP = 8;
 
@@ -253,8 +255,9 @@ function TableHead({ visible, tool, sort, onSort, widths, onResize }: HeadProps)
               className={clsx(s.headCell, c.type === "number" && s.num)}
               aria-sort={on ? (sort!.dir === "asc" ? "ascending" : "descending") : "none"}
             >
-              <ResizeEdge label={columnLabel(c.name, tool)} width={widths.get(c.name)} onResize={(w) => onResize(c.name, w)} />
+              {/* the heading first, then its width: Tab reads "Condition", then "Width of Condition" */}
               <SortButton c={c} tool={tool} on={on} sort={sort} onSort={onSort} />
+              <ResizeEdge label={columnLabel(c.name, tool)} width={widths.get(c.name)} onResize={(w) => onResize(c.name, w)} />
             </th>
           );
         })}
@@ -270,6 +273,10 @@ function TableHead({ visible, tool, sort, onSort, widths, onResize }: HeadProps)
  */
 function ResizeEdge({ label, width, onResize }: { label: string; width: number | undefined; onResize: (w: number | null) => void }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const hint = useId();
+  // the column's width as drawn until it is resized, so the separator always states its value
+  const [drawn, setDrawn] = useState<number | null>(null);
+  useLayoutEffect(() => setDrawn(ref.current?.parentElement?.getBoundingClientRect().width ?? null), [width]);
   const current = () => width ?? ref.current?.parentElement?.getBoundingClientRect().width ?? MIN_COL_W;
   const onPointerDown = (e: ReactPointerEvent<HTMLSpanElement>) => {
     e.preventDefault();
@@ -287,26 +294,34 @@ function ResizeEdge({ label, width, onResize }: { label: string; width: number |
   };
   const onKeyDown = (e: ReactKeyboardEvent<HTMLSpanElement>) => {
     const step = e.key === "ArrowRight" ? COL_STEP : e.key === "ArrowLeft" ? -COL_STEP : 0;
-    if (step) onResize(current() + step);
+    if (step) onResize(Math.min(MAX_COL_W, Math.max(MIN_COL_W, current() + step)));
     else if (e.key === "Home") onResize(null);
     else return;
     e.preventDefault();
   };
+  const now = Math.round(width ?? drawn ?? MIN_COL_W);
   return (
-    <span
-      ref={ref}
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={`Width of ${label}`}
-      aria-valuenow={width === undefined ? undefined : Math.round(width)}
-      aria-valuemin={MIN_COL_W}
-      tabIndex={0}
-      className={s.resize}
-      title="Drag to resize; double-click for the column's own width"
-      onPointerDown={onPointerDown}
-      onDoubleClick={() => onResize(null)}
-      onKeyDown={onKeyDown}
-    />
+    <>
+      <span
+        ref={ref}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={`Width of ${label}`}
+        aria-valuenow={Math.min(MAX_COL_W, Math.max(MIN_COL_W, now))}
+        aria-valuemin={MIN_COL_W}
+        aria-valuemax={MAX_COL_W}
+        aria-describedby={hint}
+        tabIndex={0}
+        className={s.resize}
+        title="Drag to resize; double-click for the column's own width"
+        onPointerDown={onPointerDown}
+        onDoubleClick={() => onResize(null)}
+        onKeyDown={onKeyDown}
+      />
+      <span id={hint} className="visually-hidden">
+        Left and right arrows narrow or widen the column; Home gives it its own width.
+      </span>
+    </>
   );
 }
 
