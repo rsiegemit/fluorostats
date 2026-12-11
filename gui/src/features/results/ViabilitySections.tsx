@@ -8,7 +8,7 @@ import { PROFILE_VIEWS, StackProfiles, type ProfileView } from "./DepthSections"
 import { PairedChart } from "./PairedChart";
 import { PROFILE_H, ProfileChart, type XAxis } from "./ProfileChart";
 import { columnSpec, fileNamed, profileSeries, type SummarySpec } from "./summaryModel";
-import { meanDifference, methodWords, pairedRows, projectionNote, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, SHORTCUTS, stacksOnly, VIABILITY_SHORTCUTS, type RegimeRow } from "./viabilityModel";
+import { meanDifference, meanDifferences, methodWords, pairedRows, projectionNote, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, SHORTCUTS, stacksOnly, VIABILITY_SHORTCUTS, type RegimeRow } from "./viabilityModel";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart } from "./DotChart";
 import s from "./SummaryTab.module.css";
@@ -22,13 +22,15 @@ function Pair({ table, tool, columns, title, order, control }: { table: Table; t
   if (!rows.some((r) => r.a !== null || r.b !== null)) return null;
   const [a, b] = columns.map((c) => columnSpec(tool, c)) as [ReturnType<typeof columnSpec>, ReturnType<typeof columnSpec>];
   const diff = meanDifference(rows);
+  const each = meanDifferences(rows);
   return (
     <div className={x.pair}>
       <PairedChart rows={rows} a={a} b={b} title={title} />
       {diff !== null && (
         <p className={x.note}>
           On average {inProse(b.label)} is {fmtNumber(Math.abs(diff) * 100, 1)} percentage points {diff >= 0 ? "higher" : "lower"} than{" "}
-          {inProse(a.label)}.
+          {inProse(a.label)}
+          {each.length > 1 ? ` (${each.map((e) => `${e.diff >= 0 ? "+" : "−"}${fmtNumber(Math.abs(e.diff) * 100, 1)} in ${e.group}`).join(", ")})` : ""}.
         </p>
       )}
     </div>
