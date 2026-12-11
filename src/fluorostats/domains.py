@@ -33,7 +33,6 @@ sensitivity sweep of ``enrich`` with any result.
 
 from __future__ import annotations
 
-import warnings
 from dataclasses import dataclass
 
 import numpy as np
@@ -265,9 +264,10 @@ def _half_level_boundary(
     half = int(np.ceil(reach_um / vs[0]))
     padded = np.pad(per, ((0, 0), (half, half)), constant_values=np.nan)
     windows = np.lib.stride_tricks.sliding_window_view(padded, 2 * half + 1, axis=1)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN windows
-        per = np.nanmedian(windows, axis=-1)
+    # all-NaN windows stay NaN without being reduced (no warning, no filter touched)
+    some = ~np.isnan(windows).all(axis=-1)
+    per = np.full(windows.shape[:-1], np.nan)
+    per[some] = np.nanmedian(windows[some], axis=-1)
     per = np.where(np.isfinite(per), per, whole[:, None])
     level = np.vstack([np.full((1, nz), np.inf), 1.0 + 0.5 * (per - 1.0)])
     dist, idx = distance_transform(~detected, vs, return_indices=True)

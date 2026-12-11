@@ -31,8 +31,8 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import math
 import os
-import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -179,6 +179,20 @@ def check_values(arr: np.ndarray, path: Path) -> None:
         _check_channel(channel, f"{path.name}: channel {c + 1}" if len(arr) > 1 else path.name)
 
 
+def value_range(arr: np.ndarray) -> tuple[float, float]:
+    """The lowest and highest value of ``arr``, voxels that are not a number left out
+    ((nan, nan) when every one is NaN). Read plane by plane, so it warns of nothing and
+    touches no warning filter (not thread-safe, and requests run in threads), and it
+    never holds a mask of the whole array."""
+    if arr.dtype.kind != "f":
+        return float(arr.min()), float(arr.max())
+    lo, hi = math.inf, -math.inf
+    for plane in arr.reshape(-1, *arr.shape[-2:]) if arr.ndim > 1 else [arr]:
+        if not np.isnan(plane).all():
+            lo, hi = min(lo, float(np.nanmin(plane))), max(hi, float(np.nanmax(plane)))
+    return (lo, hi) if lo <= hi else (math.nan, math.nan)
+
+
 def _check_channel(channel: np.ndarray, which: str) -> None:
     if channel.dtype.kind in "ui":
         top = np.iinfo(channel.dtype).max
@@ -199,9 +213,7 @@ def _check_channel(channel: np.ndarray, which: str) -> None:
             "nan",
             stacklevel=4,
         )
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)  # an all-NaN channel
-        lo, hi = float(np.nanmin(channel)), float(np.nanmax(channel))
+    lo, hi = value_range(channel)
     if lo < 0:
         notes.note(f"{which}: values go down to {lo:g}, below zero.", "negative", stacklevel=4)
     if lo == hi:
@@ -242,9 +254,9 @@ def _frame(path: str, frame: int) -> Frame:
 
 def time_point_count(path: str | Path) -> int:
     """How many time points a file holds (1 for any file that is not a time-lapse): it
-    is read once, its notes kept quiet (each of its time points says its own)."""
-    with warnings.catch_warnings(), notes.quiet():
-        warnings.simplefilter("ignore")
+    is read once, its notes kept quiet (each of its time points says its own); the
+    process's warning filters are left alone, as requests run in threads."""
+    with notes.quiet():
         return int(load_auto(path)[1].get("time_points", 1))
 
 

@@ -1,5 +1,5 @@
 import { Notice } from "@/components";
-import { liveReadout } from "./labels";
+import { liveReadout, positionCaveat } from "./labels";
 import { LiveReadout } from "./LiveReadout";
 import { PreviewStatus } from "./PreviewStatus";
 import type { AnalysisId } from "@/api/types";
@@ -17,10 +17,13 @@ interface PreviewHeaderProps {
 
 /** Under the analysis's name: the preview's state, its key numbers, what the last change did, and why it failed if it did. */
 export function PreviewHeader({ id, preview, error, paused, change }: PreviewHeaderProps) {
+  // numbers from a channel guessed by position are marked as such where they are read, not only in the warnings below
+  const caveat = positionCaveat(preview.result?.out.warnings);
   return (
     <>
       <PreviewStatus startedAt={preview.startedAt} expected={preview.expected} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
       <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing} />
+      {caveat && <p className={s.changeSentence}>{caveat}</p>}
       {change && (
         <p className={s.changeSentence} aria-live="polite">
           {change}

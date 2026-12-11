@@ -3,6 +3,7 @@ JPEG copies): read, measured or refused with a reason, and said in the run's rec
 
 from __future__ import annotations
 
+import contextlib
 import json
 import pickle
 import warnings
@@ -320,3 +321,52 @@ def test_domains_refuses_nan_with_a_reason():
     cfg = {"channel": 0, "downsample_xy": 1}
     with pytest.raises(ValueError, match=r"s.tif: 0.1% of its voxels are not a number"):
         domains_batch.analyse_volume(vol[None], meta, 0.0, cfg, "s.tif")
+
+
+@contextlib.contextmanager
+def _no_global_filters():
+    """While the block runs, any use of the process-wide `warnings.catch_warnings`
+    fails: it is not thread-safe, and requests run in threads."""
+    kept = warnings.catch_warnings
+
+    def refused(*a, **k):
+        raise AssertionError("warnings.catch_warnings changes every thread's filters")
+
+    warnings.catch_warnings = refused  # type: ignore[assignment,misc]
+    try:
+        yield
+    finally:
+        warnings.catch_warnings = kept  # type: ignore[misc]
+
+
+def test_notes_of_concurrent_calls_stay_with_their_call_and_leave_the_filters_alone():
+    """Requests run in threads: each call's notes reach only its own sink, and silencing
+    NaN warnings in one never changes the process's warning filters for another."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fluorostats.gui.stacks import Stack, imaging
+
+    filters = list(warnings.filters)
+    nan = np.full((1, 2, 4, 4), np.nan, np.float32)
+    stack = Stack(Path("n.tif"), nan, {"voxel_size_um": (1.0, 1.0, 1.0)}, [(0.0, 1.0)], [])
+
+    def call(i: int) -> list[str]:
+        with notes.collecting() as caught:
+            for _ in range(50):
+                notes.note(f"file {i}: a note", "nan")
+                assert imaging(stack)["constant"] is None
+                assert depth.intensity_depth_profile(nan[0], 1.0).mean.size == 2
+        return sorted({str(w.message) for w in caught})
+
+    with _no_global_filters(), ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(call, range(16)))
+    assert got == [[f"file {i}: a note"] for i in range(16)]
+    assert list(warnings.filters) == filters
+
+
+def test_counting_time_points_leaves_the_warning_filters_alone(tmp_path):
+    tifffile.imwrite(tmp_path / "s.tif", np.zeros((3, 4, 4), np.uint16))
+    filters = list(warnings.filters)
+    with _no_global_filters():
+        assert io.time_point_count(tmp_path / "s.tif") == 1
+    assert list(warnings.filters) == filters
