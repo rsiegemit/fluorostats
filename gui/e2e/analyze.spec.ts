@@ -119,6 +119,8 @@ test("every setting of every analysis shows its whole label in a 1280 px window,
   const panel = inspector(page);
   // the word it shows is in its name (WCAG 2.5.3), so "click Change" reaches it
   const picker = panel.getByRole("combobox", { name: "Change analysis" });
+  // the inspector loads after the stack: its options are read once it shows
+  await expect(picker).toBeVisible();
   const ids = await picker.locator("option:not([disabled])").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   expect(ids.length).toBeGreaterThan(1);
   for (const id of ids) {
