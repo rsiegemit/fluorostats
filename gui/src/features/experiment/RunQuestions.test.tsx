@@ -52,13 +52,13 @@ const experiment = (over: Partial<Record<string, unknown>>) =>
   }) as unknown as Experiment;
 
 describe("Run's question about stacks on other channels", () => {
-  it("offers keeping them out of the statistics first, and counts them only when asked", async () => {
+  it("offers leaving them out of the run first, with why, and counts them only when asked", async () => {
     const ex = experiment({ oddChannels: [ODD], channelNotes: [ODD.sentence] });
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(ex.run).not.toHaveBeenCalled();
     // one sentence with the channels, never restated in a list under it
-    expect(screen.getByText("Day 5 (1) (channels: DAPI, Alexa Fluor 647) may be measured on the wrong channels: keep it out of the statistics, count it anyway, or choose the live and dead channels in the settings.")).toBeInTheDocument();
+    expect(screen.getByText("Day 5 (1) (channels: DAPI, Alexa Fluor 647) may be measured on the wrong channels: leave it out of the run, count it anyway, or choose the live and dead channels in the settings.")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Stacks with other channels" })).toBeNull();
     expect(screen.getByRole("button", { name: "Keep out" })).toHaveFocus();
     // Run again does not skip the question
@@ -67,9 +67,24 @@ describe("Run's question about stacks on other channels", () => {
     // each answer carries its question for a screen reader
     expect(screen.getByRole("button", { name: "Keep out" })).toHaveAccessibleDescription(/may be measured on the wrong channels/);
     await userEvent.click(screen.getByRole("button", { name: "Keep out" }));
-    expect(ex.dispatch).toHaveBeenCalledWith({ type: "setRoles", stackIds: ["d5"], role: "aux" });
+    // left out of the run with why, never measured as an extra field: it has no live and dead channel to measure
+    expect(ex.dispatch).toHaveBeenCalledWith({ type: "removeStacks", stackIds: ["d5"], why: { d5: "no live or dead dye in its channel names" } });
+    expect(ex.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setRoles" }));
     // answered, the run goes on: one Run, however many questions
     expect(ex.run).toHaveBeenCalledOnce();
+  });
+
+  it("says a stack the run will refuse has no live and dead channel, and that counted anyway it is skipped", async () => {
+    const note = "no channel name shows a live or dead dye (channels: DAPI, Alexa Fluor 647), and the channel left for dead is a nuclear stain or transmitted light, so it cannot be measured until its dead channel is chosen";
+    const ex = experiment({ oddChannels: [{ ...ODD, note, sentence: `Day 5 (1): ${note}.` }] });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(
+      screen.getByText(
+        "Day 5 (1) (channels: DAPI, Alexa Fluor 647) has no live and dead channel to measure (a nuclear stain or transmitted light is all that is left for one): leave it out of the run, count it anyway (the run then skips it and says why), or choose the live and dead channels in the settings.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/may be measured on the wrong channels/)).toBeNull();
   });
 
   it("runs counting them on Count anyway", async () => {

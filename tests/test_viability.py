@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -521,6 +523,42 @@ def test_channel_note_says_which_stain_no_name_shows(names, live, dead, missing)
     else:
         assert note.startswith(f"no channel name shows a {missing} dye")
         assert (", ".join(names) or "none") in note
+
+
+@pytest.mark.parametrize(
+    "names, refused",
+    [
+        (["DAPI", "Alexa Fluor 647"], "dead"),  # the nuclear stain is left for dead
+        (["Alexa Fluor 647", "DAPI"], "dead"),
+        (["Brightfield", "Hoechst 33342"], "live"),  # nothing but stains no role takes
+        (["Ch1", "Ch2"], None),  # taken by position: measured, with a warning
+    ],
+)
+def test_channel_note_says_what_the_run_will_do(names, refused):
+    # the note before a run matches the run: a stack refused for its channels is said
+    # not to be measurable, never "taken by position"
+    note = viability.channel_note(names)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            viability.live_dead_channels(names)
+            measured = True
+        except ValueError:
+            measured = False
+    assert measured == (refused is None)
+    if refused:
+        assert f"the channel left for {refused} is a nuclear stain" in note
+        assert "cannot be measured" in note and "taken by position" not in note
+    else:
+        assert note.endswith("taken by position, so it may be the wrong stain")
+
+
+def test_channel_note_of_a_one_channel_stack_is_unchanged():
+    # refused for having one channel, not for a nuclear stain: the note is as before
+    # (the run says it has one channel)
+    assert viability.channel_note(["Ch1"]).endswith(
+        "taken by position, so it may be the wrong stain"
+    )
 
 
 def test_dye_names_read_as_the_shared_cases_say():

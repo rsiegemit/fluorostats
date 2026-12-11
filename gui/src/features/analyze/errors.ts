@@ -55,10 +55,10 @@ const FIXES: Record<number, string> = {
 const GONE = /^(.+) does not exist$/;
 
 /** The channel names of a Python list in a server message ("['Alexa Fluor 488', 'PI']"). */
-const listedNames = (list: string) => [...list.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? m[2] ?? "");
+export const listedNames = (list: string) => [...list.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? m[2] ?? "");
 
 /** Live/Dead's channel refusals (`viability.resolve_live_dead`) in words; null for any other message. */
-function liveDeadText(message: string): string | null {
+export function liveDeadText(message: string): string | null {
   const left = /no channel name identifies the (live|dead) channel among .*the channel left by position \((.*)\) is a nuclear stain/.exec(message);
   if (left) return `No channel name shows a ${left[1]} dye, and the channel left, ${left[2]}, is a nuclear stain or transmitted light, which marks every cell or none: choose the ${left[1]} channel`;
   const same = /live and dead are both channel (\d+) of \[(.*)\]/.exec(message);

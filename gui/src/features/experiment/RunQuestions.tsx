@@ -15,11 +15,27 @@ function useFirstAnswer() {
 /** " (channels: DAPI, Alexa Fluor 647)", or nothing when the file names none. */
 const channelsOf = (o: OddChannels) => (o.channels.length ? ` (channels: ${o.channels.join(", ")})` : "");
 
+/** What the server's channel note says of a stack the run will refuse for its channels (`viability.channel_note`). */
+const CANNOT_MEASURE = "cannot be measured";
+
+/** The channel question, saying what the run will do: refuse the stacks (a nuclear stain or transmitted light is all
+    that is left for live or dead: counted anyway, the run skips them and says why), or take their channels by position. */
+function channelsSentence(odd: readonly OddChannels[]): string {
+  const one = odd.length === 1;
+  const them = one ? "it" : "them";
+  const refused = odd.every((o) => o.note.includes(CANNOT_MEASURE));
+  const what = refused
+    ? `${one ? "has" : "have"} no live and dead channel to measure (a nuclear stain or transmitted light is all that is left for one)`
+    : "may be measured on the wrong channels";
+  const anyway = refused ? ` (the run then skips ${them} and says why)` : "";
+  return `${one ? `${odd[0]!.label}${channelsOf(odd[0]!)}` : `${odd.length} stacks`} ${what}: leave ${them} out of the run, count ${them} anyway${anyway}, or choose the live and dead channels in the settings.`;
+}
+
 /**
  * Run's question about stacks whose channel names show no live or dead dye and differ from the
- * others' (a DAPI stack among Live/Dead stacks): keeping them out of the statistics is offered
- * first (they are still measured and listed, as extra fields), unless that would keep out every
- * counted stack (`all`): counting them comes first then. Nothing counts them without a click.
+ * others' (a DAPI stack among Live/Dead stacks): leaving them out of the run is offered first
+ * (listed as left out, with why: they have no live and dead channel to measure), unless that would
+ * leave out every counted stack (`all`): counting them comes first then. Nothing counts them without a click.
  */
 export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: readonly OddChannels[]; all?: boolean; onKeepOut: () => void; onRun: () => void }) {
   const first = useFirstAnswer();
@@ -36,7 +52,7 @@ export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: 
   );
   return (
     <Notice>
-      <span id="run-channels">{`${one ? `${odd[0]!.label}${channelsOf(odd[0]!)}` : `${odd.length} stacks`} may be measured on the wrong channels: keep ${one ? "it" : "them"} out of the statistics, count ${one ? "it" : "them"} anyway, or choose the live and dead channels in the settings.`}</span>
+      <span id="run-channels">{channelsSentence(odd)}</span>
       {!one && (
         <ul className={s.askList} aria-label="Stacks with other channels">
           {odd.map((o) => (
