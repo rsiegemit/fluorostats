@@ -21,10 +21,14 @@ export function announced(log: string): { tag: string; label: string }[] {
 }
 
 /** A warning Python's multiprocessing writes as its worker processes are torn down (a stopped run's leaked semaphores, say). */
-const TEARDOWN_WARNING = /[\\/]multiprocessing[\\/][\w.]+\.py:\d+: \w*Warning: /;
+const TEARDOWN_WARNING = /[\\/]multiprocessing[\\/][\w.]+\.py:\d+: [A-Z]\w*: /;
 
-/** A Python warning as the interpreter prints it: "/…/cli_methods.py:211: RuntimeWarning: <message>". */
-const PY_WARNING = /^\S*\.py:\d+: \w*Warning: (.*)$/;
+/**
+ * A Python warning as the interpreter prints it, of any category ("RuntimeWarning", the
+ * library's "DataNote", another library's own) and from a path that may hold spaces:
+ * "/…/cli_methods.py:211: DataNote: <message>".
+ */
+const PY_WARNING = /^.*?\.py:\d+: [A-Z]\w*: (.*)$/;
 
 /**
  * The lines written for people: a teardown warning dropped, every other Python warning as its

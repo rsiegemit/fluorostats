@@ -15,7 +15,8 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from fluorostats import domains_batch, manifest, report, stats, viability_batch  # noqa: E402
+from fluorostats import domains_batch, manifest, report, stats, stats_trend  # noqa: E402
+from fluorostats import viability_batch  # noqa: E402
 from fluorostats.gui import create_app, sweeps  # noqa: E402
 from fluorostats.gui.forms import Param  # noqa: E402
 from fluorostats.gui.jobs import Job  # noqa: E402
@@ -286,3 +287,37 @@ def test_a_depth_sweep_counts_only_accepted_fits(tmp_path):
     assert sweeps._censored(rows, "lambda_um", "A") == 1
     assert sweeps._censored(rows, "auc", "A") == 0
     assert sweeps._censored(rows.drop(columns="lambda_censored"), "lambda_um", "A") == 0
+
+
+def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch):
+    import types
+
+    import pandas as pd
+
+    outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
+    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "quant3d"})
+    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    # six conditions of one sample each: a perfect order (exact p 2/720), yet no pairwise test
+    groups = [f"d{i}" for i in range(6)]
+    found = [0, 2, 1, 4, 3, 5]
+    table = pd.DataFrame({"condition": groups, "vf": range(6), "n_obj": found})
+    table.to_csv(tmp_path / "per_sample.csv", index=False)
+    nan = float("nan")
+    tests = [
+        {"metric": "vf", "group_a": "d0", "group_b": "d1", "cliffs_delta": nan, "p": nan, "q": nan},
+        {
+            "metric": "n_obj",
+            "group_a": "d0",
+            "group_b": "d5",
+            "cliffs_delta": -1,
+            "p": 0.5,
+            "q": 0.5,
+        },
+    ]
+    pd.DataFrame(tests).to_csv(tmp_path / "tests.csv", index=False)
+    read = sweeps._read_run(tmp_path, 1.0, groups, ["vf", "n_obj"])
+    trends = {t.measure: t for t in read["trends"]}
+    assert trends["vf"].rho == pytest.approx(1.0)
+    assert trends["vf"].p is None and trends["vf"].q is None
+    exact = stats_trend.spearman_trend([[v] for v in found])["p"]
+    assert trends["n_obj"].p == pytest.approx(exact)
