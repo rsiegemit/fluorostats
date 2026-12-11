@@ -375,7 +375,7 @@ def _trend_tests(metric: str, order: str, samples: list[np.ndarray]) -> list[dic
         }
         for test, r, stat, z in (
             (
-                SPEARMAN_TESTS.get(rho.get("p_method"), SPEARMAN_TREND_TEST),
+                SPEARMAN_TESTS.get(str(rho.get("p_method")), SPEARMAN_TREND_TEST),
                 rho,
                 rho["rho"],
                 np.nan,

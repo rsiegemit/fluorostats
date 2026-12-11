@@ -137,9 +137,7 @@ def test_the_exact_spearman_p_counts_every_arrangement_ties_included():
     pooled = np.concatenate(groups)
     position = np.repeat([1, 2, 3], 2)
     observed = sps.spearmanr(position, pooled).statistic
-    rhos = [
-        sps.spearmanr(position, pooled[list(p)]).statistic for p in permutations(range(6))
-    ]
+    rhos = [sps.spearmanr(position, pooled[list(p)]).statistic for p in permutations(range(6))]
     greater = np.mean([r >= observed - 1e-12 for r in rhos])
     less = np.mean([r <= observed + 1e-12 for r in rhos])
     assert stats_trend._exact_spearman_p(groups) == pytest.approx(min(1.0, 2 * min(greater, less)))

@@ -49,7 +49,7 @@ def post_omnibus(body: OmnibusIn) -> list[Omnibus]:
     for m in body.measures:
         groups = [[math.nan if v is None else v for v in g] for g in m.groups]
         tests.append((m.measure, kruskal_wallis(groups)))
-    qs = stats.bh_fdr([r["p"] for _, r in tests]) if tests else []
+    qs = list(stats.bh_fdr([r["p"] for _, r in tests])) if tests else []
     return [
         Omnibus(
             measure=name,
