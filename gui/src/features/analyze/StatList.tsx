@@ -8,7 +8,7 @@ export function StatList({ rows, label }: { rows: StatRow[]; label?: string }) {
   return (
     <div className={s.stats} role="group" aria-label={label}>
       {rows.map((r) => (
-        <Stat key={r.key} label={r.label} value={r.value} unit={r.value === "—" ? undefined : r.unit} hint={r.hint} />
+        <Stat key={r.key} label={r.label} value={r.value} unit={r.value === "—" ? undefined : r.unit} hint={r.why ? `Not measured: ${r.why}.` : r.hint} />
       ))}
     </div>
   );

@@ -148,6 +148,13 @@
   font-size: var(--text-md);
   font-weight: var(--weight-regular);
 }
+/* why a value is not measured, on its own line under the words */
+.liveWhy {
+  display: block;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: normal;
+}
 .liveUnit {
   color: var(--ink-2);
   font-family: var(--font);

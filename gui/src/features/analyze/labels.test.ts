@@ -49,6 +49,16 @@ describe("domainStats", () => {
     expect(rows.find((r) => r.key === "n_domains_large")!.label).toBe("Large structures");
     expect(rows.find((r) => r.key === "median_enrichment")!.value).toBe("—");
   });
+
+  it("says why sizes and shapes are not measured when every structure touches an edge (a narrow field)", () => {
+    const rows = domainStats({ n_domains: 2, n_domains_untruncated: 0, median_eq_diameter_um: null, median_sphericity: null, volume_fraction: 0.04 });
+    const why = "every structure touches an edge";
+    expect(rows.find((r) => r.key === "median_eq_diameter_um")).toMatchObject({ value: "—", why });
+    expect(rows.find((r) => r.key === "median_sphericity")).toMatchObject({ value: "—", why });
+    expect(rows.find((r) => r.key === "volume_fraction")!.why).toBeUndefined();
+    // none found: nothing to say beyond the count
+    expect(domainStats({ n_domains: 0, n_domains_untruncated: 0, median_eq_diameter_um: null }).find((r) => r.key === "median_eq_diameter_um")!.why).toBeUndefined();
+  });
 });
 
 describe("structures", () => {
@@ -218,6 +228,11 @@ describe("liveReadout", () => {
       ["Typical diameter", "58.0", "µm"],
       ["Brightness inside vs outside", "2.46", "×"],
     ]);
+  });
+
+  it("says under the typical diameter why it is not measured when every structure touches an edge", () => {
+    const rows = liveReadout("domains", found({ n_domains: 2, n_domains_untruncated: 0, median_eq_diameter_um: null, volume_fraction: 0.04 }));
+    expect(rows.find((r) => r.key === "median_eq_diameter_um")!.why).toBe("every structure touches an edge");
   });
 
   it("keeps the same rows with dashes before the first result", () => {
