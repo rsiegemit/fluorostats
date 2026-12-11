@@ -70,7 +70,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
         <Part title="Open your data">
           <p>
             {host.desktop
-              ? `File › Open Folder… (${mod("O")}) opens a dataset: a folder holding one sub-folder per condition, each with its stacks. File › Open Stack… opens one stack. A folder or a stack dropped on the window or on the Dock icon opens too.`
+              ? `File › Open Folder… (${mod("O")}) opens a dataset: a folder holding one sub-folder per condition, each with its stacks, or one folder of stacks named by condition (A_1, A_2, B_1). File › Open Stack… opens one stack. A folder or a stack dropped on the window or on the Dock icon opens too.`
               : `The library on the left lists the folders ${APP_NAME} may read: choose a dataset folder, then a stack in it.`}
           </p>
         </Part>

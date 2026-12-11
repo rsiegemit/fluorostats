@@ -1,0 +1,143 @@
+"""Never write into a folder the user opened as data, unasked.
+
+A run, a side run or a saved experiment writes where it is told. The server refuses a
+folder that is, or lies inside, a folder the request reads its data from: a stack's folder
+and the folder holding every stack of an experiment, a folder analysed, the folder of a
+table, stack or run a command reads and the folder that one sits in (an opened results
+folder's own folder). Two ways through: the app's own work folder (its runs), and a folder
+the user agreed to in a dialog that named it (``confirmed``: that very folder, sent back).
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterable
+from pathlib import Path, PurePath
+from typing import Any
+
+from fastapi import HTTPException
+
+# The refusal's reason, for the interface to ask the user rather than only say no.
+DATA_FOLDER = "data_folder"
+
+
+def inside(path: PurePath, folder: PurePath) -> bool:
+    """Whether ``path`` is ``folder`` or lies within it (by whole names: "exp2" is not in
+    "exp"; Windows paths compare as Windows does, in any case)."""
+    return path == folder or folder in path.parents
+
+
+def real(path: str | os.PathLike[str]) -> Path:
+    """``path`` with ``~`` expanded and every link resolved (realpath never raises on a loop)."""
+    return Path(os.path.realpath(Path(path).expanduser()))
+
+
+def _broad(folder: Path) -> bool:
+    """A folder too wide to call data: a drive, the home folder or one above it (every folder
+    in it would ask)."""
+    return folder == Path(folder.anchor) or inside(real(Path.home()), folder)
+
+
+def stack_folders(paths: Iterable[str | os.PathLike[str]]) -> list[Path]:
+    """The data folders of an experiment's stacks and blanks: each one's folder, and the folder
+    holding them all (the dataset, when its conditions are folders of their own)."""
+    folders = list(dict.fromkeys(real(p).parent for p in paths))
+    if len(folders) > 1:
+        folders.append(Path(os.path.commonpath(folders)))
+    return [f for f in dict.fromkeys(folders) if not _broad(f)]
+
+
+def input_folders(paths: Iterable[str | os.PathLike[str]]) -> list[Path]:
+    """The data folders around what a command reads (a table, a stack, a run's folder): the
+    folder it is (a folder) or is in, and the folder holding that one."""
+    out = []
+    for p in paths:
+        r = real(p)
+        base = r if r.is_dir() else r.parent
+        out += [base, base.parent]
+    return [f for f in dict.fromkeys(out) if not _broad(f)]
+
+
+def manifest_paths(manifest: dict[str, Any]) -> list[str]:
+    """Every stack and blank path an experiment names, however incomplete it is."""
+    paths: list[str] = []
+    groups = manifest.get("groups")
+    for g in groups if isinstance(groups, list) else []:
+        if not isinstance(g, dict):
+            continue
+        stacks = g.get("stacks")
+        for st in stacks if isinstance(stacks, list) else []:
+            if isinstance(st, dict) and isinstance(st.get("path"), str):
+                paths.append(st["path"])
+        background = g.get("background")
+        blanks = [background] if isinstance(background, str) else background
+        paths += [b for b in blanks if isinstance(b, str)] if isinstance(blanks, list) else []
+    return paths
+
+
+def data_folder_of(out: PurePath, data: Iterable[PurePath], workdir: PurePath) -> PurePath | None:
+    """The data folder ``out`` is or lies in, unless ``out`` lies in the app's ``workdir``."""
+    if inside(out, workdir):
+        return None
+    return next((f for f in data if inside(out, f)), None)
+
+
+# Who reads the folder, and what to do instead: for a run's output folder, and for a
+# saved experiment's file.
+RUN_REMEDY = (
+    "this run",
+    "Leave the output folder empty to keep the files with FluoroStats's runs, choose a "
+    "folder outside your data, or confirm that you want them there.",
+)
+SAVE_REMEDY = (
+    "this experiment",
+    "Choose another place for the file, or confirm that you want it there.",
+)
+
+
+def refusal(out: PurePath, folder: PurePath, remedy: tuple[str, str] = RUN_REMEDY) -> str:
+    """Why ``out`` is not written, and what to do instead, in plain words (names, not paths)."""
+    where = (
+        f"‘{out.name or out}’ is"
+        if out == folder
+        else f"‘{out.name or out}’ is inside ‘{folder.name or folder}’,"
+    )
+    reader, instead = remedy
+    return (
+        f"{where} a folder {reader} reads its data from, and FluoroStats never writes into "
+        f"your data without asking. {instead}"
+    )
+
+
+def guard(
+    out: Path | None,
+    data: Iterable[Path],
+    workdir: Path,
+    confirmed: str | None = None,
+    remedy: tuple[str, str] = RUN_REMEDY,
+) -> None:
+    """HTTP 409 (reason `DATA_FOLDER`) when ``out`` is, or lies in, one of the ``data``
+    folders, unless it is in ``workdir`` or is the folder the user ``confirmed``."""
+    if out is None:
+        return
+    target = real(out)
+    folder = data_folder_of(target, [real(f) for f in data], real(workdir))
+    if folder is None or (confirmed and real(confirmed) == target):
+        return
+    message = refusal(target, folder, remedy)
+    raise HTTPException(409, {"reason": DATA_FOLDER, "message": message, "folder": str(folder)})
+
+
+__all__ = [
+    "DATA_FOLDER",
+    "RUN_REMEDY",
+    "SAVE_REMEDY",
+    "data_folder_of",
+    "guard",
+    "input_folders",
+    "inside",
+    "manifest_paths",
+    "real",
+    "refusal",
+    "stack_folders",
+]

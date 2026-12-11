@@ -18,7 +18,7 @@ import { useMemoryNote } from "./useMemoryNote";
 import { blankQuestion, controlName, runStacks, type UsedBlank } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
-import { useOpenDataset } from "./openDataset";
+import { fillStart, useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { withSavedObjects } from "./savedObjects";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
@@ -34,14 +34,6 @@ import { useFieldScale } from "./useFieldScale";
 function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null) {
   const openStack = useApp((st) => st.stackPath);
   return useMeta(firstStack ?? setup.tunedOn ?? openStack);
-}
-
-/** Where pickers start: the dataset open in the window (or the stack tuned in Explore) while the experiment is of another
-    dataset or holds no stack yet, never an emptied experiment's old folder; else the experiment's own; else the first root. */
-export function pickerStart(setup: ExperimentSetup, openDataset: string | null, firstRoot: string | null): string | null {
-  const empty = !setup.draft.conditions.some((c) => c.stacks.length > 0);
-  const here = openDataset ?? (empty && setup.tunedOn ? dirname(setup.tunedOn) : null);
-  return (setup.switchPending || empty ? here : null) ?? (empty ? null : dataFolder(setup.draft)) ?? firstRoot;
 }
 
 /** The stacks' problems, without those that fail only for a blank the check already names (`checked`): said once, by the blank's own problem. */
@@ -135,8 +127,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, kind ? setup.overrides[kind] : undefined),
     outputPreview: outputBase && kind ? joinPath(outputBase, outputFolderName(kind, check.today, check.previewSuffix)) : null,
-    // an experiment of another dataset than the one open: pickers start in the one open
-    startFolder: pickerStart(setup, openDataset, firstRoot),
+    // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
+    startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
   };
 }

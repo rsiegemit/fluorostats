@@ -42,6 +42,9 @@ export class ApiError extends Error {
   }
 }
 
+/** The server's refusal to write into a folder the request reads its data from (dataguard.py): asked about, never forced. */
+export const isDataFolderRefusal = (e: unknown): e is ApiError => e instanceof ApiError && e.reason === "data_folder";
+
 const q = (params: Record<string, string | number | boolean | undefined | null>) => {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) sp.set(k, String(v));
@@ -130,6 +133,8 @@ export const api = {
   /** The desktop app: make the folders the user chose (its Open dialog, a drop) readable; the roots after. */
   grantRoots: (paths: string[]) => post<Roots>("/roots/grant", { paths }),
   files: (path: string) => get<Listing>("/files", { path }),
+  /** The dataset folder of the stack at `path`, by the engine's one rule (gui/datasets.py). */
+  dataset: (path: string) => get<{ path: string }>("/dataset", { path }),
   formats: () => get<FileFormat[]>("/formats"),
 
   meta: (path: string) => get<StackMeta>("/stack/meta", { path }),
@@ -177,8 +182,9 @@ export const api = {
   },
 
   validateManifest: (kind: JobKind, manifest: Manifest) => post<Problems>("/manifests/validate", { kind, manifest }),
-  saveManifest: (kind: JobKind, manifest: Manifest, path: string) =>
-    post<{ path: string }>("/manifests/save", { kind, manifest, path }),
+  /** `confirm_output`: the folder the user agreed to save into although the experiment reads its stacks from there. */
+  saveManifest: (kind: JobKind, manifest: Manifest, path: string, confirm_output: string | null = null) =>
+    post<{ path: string }>("/manifests/save", { kind, manifest, path, confirm_output }),
   loadManifest: (path: string) => get<{ path: string; manifest: Manifest }>("/manifests/load", { path }),
 
   /** The groups of `paths` that are one stack: links to one file, or byte-identical copies. */

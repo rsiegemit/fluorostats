@@ -321,10 +321,12 @@ for (const viewport of [
   });
 }
 
-// A 1280 × 800 window at 300 % and at 400 % (427 × 267 and 320 × 200 CSS px): nothing is lost.
-for (const [zoom, viewport] of [
-  ["300 %", { width: 427, height: 267 }],
-  ["400 %", { width: 320, height: 200 }],
+// A 1280 × 800 window at 300 % and at 400 % (427 × 267 and 320 × 200 CSS px), and the desktop app's smallest
+// window (1024 × 640, at 100 %): nothing is lost.
+for (const [zoom, viewport, phoneWide] of [
+  ["300 %", { width: 427, height: 267 }, true],
+  ["400 %", { width: 320, height: 200 }, true],
+  ["100 % in the smallest window", { width: 1024, height: 640 }, false],
 ] as const) {
   test.describe(`reflow at ${zoom} zoom (WCAG 1.4.10)`, () => {
     test.use({ viewport });
@@ -341,7 +343,7 @@ for (const [zoom, viewport] of [
       expect(await unreachable(page), "Experiment").toEqual([]);
     });
 
-    test("the top bar's menu holds the workspaces, Search and the shortcuts", async ({ page }) => {
+    if (phoneWide) test("the top bar's menu holds the workspaces, Search and the shortcuts", async ({ page }) => {
       await login(page);
       const bar = page.getByRole("banner");
       await expect(bar.getByRole("navigation", { name: "Workspaces" })).toBeHidden();

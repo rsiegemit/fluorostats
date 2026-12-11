@@ -1,6 +1,6 @@
 import type { Analysis, Param } from "@/api/types";
 import { methodsParagraph } from "./analyses";
-import { testedOf } from "./methods";
+import { NO_TESTS, testedOf } from "./methods";
 import { CATALOG } from "@/test/catalog";
 import labelled from "@/test/catalogLabels.json";
 import { RECORD_LABELS, describeSetting, namesMissed, readRecord, recordParams, settingLabel, settingValue } from "./record";
@@ -426,6 +426,23 @@ describe("methodsParagraph", () => {
     expect(both).toContain("(Benjamini–Hochberg false-discovery-rate correction across the 18 tests of normalised AUC; penetration constant λ was a single test, not corrected)");
     expect(both).not.toContain("19");
     expect(testedOf([])).toBeNull();
+  });
+
+  it("says no test ran, and why, when the run's comparisons table holds none", () => {
+    const three = { ...depth, resolved: { ...depth.resolved, groups: [...depth.resolved.groups, { name: "C", stacks: [] }] } };
+    // a header-only contrasts.csv (read: NO_TESTS), or rows whose every p is empty: nothing was compared
+    for (const none of [NO_TESTS, testedOf([{ metric: "auc_normalized", test: "Mann-Whitney U, two-sided", correction: "", p: null }])]) {
+      const text = methodsParagraph(three, undefined, none);
+      expect(text).not.toContain("Mann–Whitney");
+      expect(text).not.toContain("compared with");
+      expect(text).toContain("No pair of conditions was tested");
+    }
+    // the conditions' sizes give the reason when they are why (a test needs two samples on each side)
+    const sized = (n: number) => ({ ...three, resolved: { ...three.resolved, groups: three.resolved.groups.map((g) => ({ ...g, stacks: Array.from({ length: n }, (_, i) => ({ path: `/d/${g.name}/${i}`, label: `${i}` })) })) } });
+    expect(methodsParagraph(sized(2), undefined, NO_TESTS)).toContain("No pair of conditions was tested: the run saved no tests (its table of comparisons is empty), so no p-value is reported.");
+    expect(methodsParagraph(sized(1), undefined, NO_TESTS)).toContain("No pair of conditions was tested: a test needs at least two samples in each condition compared, and no two conditions had them.");
+    // not yet read, or no table at all: what the analysis runs by default, as before
+    expect(methodsParagraph(three, undefined, null)).toContain("Mann–Whitney U tests");
   });
 
   it("states only the domain settings that were changed", () => {

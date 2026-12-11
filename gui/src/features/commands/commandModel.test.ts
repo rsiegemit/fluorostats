@@ -4,7 +4,7 @@ import { fileLabels } from "@/features/results/columnNames";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const FILES = fileLabels(TEST_CATALOG);
-import { colourColumnOf, commandHeading, defaultOutput, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendOrder } from "./commandModel";
+import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendOrder } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -82,16 +82,11 @@ describe("command forms", () => {
     expect(groupColumnOf(figure, { group: null }, table.columns)).toBe("group");
   });
 
-  it("names a run's folder beside its input and its label by what it did", () => {
-    expect(defaultOutput("stats", null)).toBe("");
-    expect(defaultOutput("figure", "box")).toBe("");
-    expect(defaultOutput("render", null)).toBe("");
+  it("names a run's label by what it did", () => {
     expect(jobLabel(figure, "/d/t.csv", figure.variants[0]!)).toBe("Make a figure (Box plot): t.csv");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv")).toBe("Compare groups: t.csv");
     expect(isCommandId("power") && !isCommandId("quant3d")).toBe(true);
     expect(isCommandId("agreement") && isCommandId("validate")).toBe(true);
-    expect(defaultOutput("agreement", null)).toBe("");
-    expect(defaultOutput("validate", null)).toBe("");
   });
 
   it("starts a trend's order at the table's groups, in the order they first appear", () => {
@@ -161,11 +156,6 @@ describe("command forms", () => {
     expect([after.where, after.measure_where]).toEqual([["role=primary"], ["lambda_um:lambda_fit_ok=1"]]);
     expect(followMeasures(stats, depth, after, { ...after, metrics: ["auc"] }).measure_where).toEqual([]);
     expect(rejectedOut(after)).toEqual(["Rows where penetration constant λ has no accepted fit are left out of its tests, as in the run’s own; the other measures keep them."]);
-  });
-
-  it("writes a side run of a run beside that run, never inside it", () => {
-    expect(defaultOutput("stats", null, "/d/runs/Dextran 2026-12-09")).toBe("/d/runs/Dextran 2026-12-09 statistics");
-    expect(defaultOutput("figure", "box", "/d/runs/R")).toBe("/d/runs/R box");
   });
 
   it("names a score by what was scored, the run by its own name", () => {

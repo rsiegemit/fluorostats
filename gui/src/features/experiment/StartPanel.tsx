@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Button, Tooltip } from "@/components";
 import { basename } from "@/lib/format";
-import { useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { NEST_LEVELS } from "./fill";
-import { libraryFolder, usableDataset, useOpenDataset } from "./openDataset";
+import { libraryFolder, usableDataset, useLibraryRoots, useOpenDataset } from "./openDataset";
 import { FillCount } from "./FillCount";
 import { useConditionsAbove } from "./useConditionsAbove";
 import type { Draft } from "./model";
@@ -41,7 +40,7 @@ export function openedDataset(opened: string | null, folder: string | null, root
     `folder` a few levels down, else (for a folder found from a tuned stack, not the one the window opened) the folder
     above when its sub-folders look like conditions; never a library of datasets (`libraryFolder`). */
 function useWholeExperiment(folder: string | null, opened: boolean, usesBlanks: boolean): string | null {
-  const roots = useRoots().data?.roots ?? [];
+  const roots = useLibraryRoots();
   const shown = usableDataset(useApp((st) => st.folderPath), roots);
   const holding = openedDataset(shown, folder, roots);
   const conditionsAbove = useConditionsAbove(holding || opened ? null : folder, usesBlanks);
@@ -51,7 +50,7 @@ function useWholeExperiment(folder: string | null, opened: boolean, usesBlanks: 
 /** The experiment's own folder: the dataset the window has open (its title's), else the tuned stack's; never a library
     of datasets. `opened`: it is the window's. */
 function useExperimentFolder(tunedOn: string | null): { folder: string | null; opened: boolean } {
-  const roots = useRoots().data?.roots ?? [];
+  const roots = useLibraryRoots();
   const open = usableDataset(useOpenDataset(), roots);
   const tuned = usableDataset(useDatasetOf(tunedOn), roots);
   return { folder: open ?? tuned, opened: !!open };
@@ -59,7 +58,7 @@ function useExperimentFolder(tunedOn: string | null): { folder: string | null; o
 
 /** The saved draft to offer for `folder`: the dataset at hand's only, never another dataset's nor one of a library of them. */
 function useDraftOffer(folder: string | null, wanted: boolean) {
-  const roots = useRoots().data?.roots ?? [];
+  const roots = useLibraryRoots();
   const saved = useSavedDrafts().data;
   return saved && wanted ? draftToOffer(saved, usableDataset(folder, roots), (f) => libraryFolder(f, roots)) : null;
 }
@@ -94,7 +93,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
             Fill from {basename(above)}
           </Button>
         )}
-        {experimentFolder && (
+        {experimentFolder && !above && (
           <Button onClick={() => onFill(experimentFolder)}>
             {`Fill from ${basename(experimentFolder)}`}
           </Button>
@@ -106,7 +105,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
       {picking && (
         <div className={s.picker}>
           <FolderPicker
-            title="Folder with one sub-folder per condition, or stacks named by condition (A_1, A_2, B_1)"
+            title="Folder holding the conditions"
             tall
             start={experimentFolder ?? startFolder}
             mode={{

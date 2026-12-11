@@ -104,16 +104,20 @@ export function fitVerdict(row: FitRow, threshold: number | null): string {
   const bound = (sign: string, fallback: string) => (row.lambdaBeyond?.bound != null ? `${sign} ${fmtNumber(row.lambdaBeyond.bound)} ${shownUnits("µm")}` : fallback);
   if (row.lambdaBeyond?.side === "above") return `No: λ ${bound(">", "> the stack")} (right-censored)`;
   if (row.lambdaBeyond?.side === "below") return `No: λ ${bound("<", "< a z-step")} (not resolved)`;
-  if (row.lambdaOutOfRange) return "No: λ outside the depths sampled";
+  // a fit below the R² threshold is rejected for that, wherever its λ fell: a poor fit does not show λ lies outside
+  if (!poorFit(row, threshold) && row.lambdaOutOfRange) return "No: λ outside the depths sampled";
   return threshold === null ? "No: R² too low" : `No: R² ${fmtNumber(row.r2)} below ${fmtNumber(threshold)}`;
 }
 
+/** Whether a rejected fit's R² is known to lie below `threshold` (`depth.fit_penetration`: rejected, never censored). */
+const poorFit = (row: FitRow, threshold: number | null) => threshold !== null && row.r2 !== null && row.r2 < threshold;
+
 /** The full reason behind a short `fitVerdict` of a λ out of range, for its cell's tooltip; undefined for the others. */
-export function fitVerdictHelp(row: FitRow): string | undefined {
+export function fitVerdictHelp(row: FitRow, threshold: number | null = null): string | undefined {
   if (row.ok !== false) return undefined;
   if (row.lambdaBeyond?.side === "above") return "λ is longer than the stack is deep: the signal falls too little over the stack to measure λ. Right-censored, not missing; compare the AUC.";
   if (row.lambdaBeyond?.side === "below") return "λ is shorter than one z-step, so the slices cannot resolve it.";
-  if (row.lambdaOutOfRange) return "λ is longer than the stack, or shorter than a step.";
+  if (!poorFit(row, threshold) && row.lambdaOutOfRange) return "λ is longer than the stack, or shorter than a step.";
   return undefined;
 }
 

@@ -23,6 +23,7 @@ import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
+import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
 import s from "./RunPanel.module.css";
 import { shownConditionNames } from "./naming";
 
@@ -315,6 +316,10 @@ export const questionCount = (of: { at: number; total: number }) => (of.total > 
 export const dueText = (topics: readonly string[]) =>
   `Ready to run; Run asks ${topics.length === 1 ? "one question" : `${topics.length} questions`} first (${listed(topics)}).`;
 
+/** The experiment is of another dataset than the one open and the user has not said which to keep (`DatasetSwitch`):
+    the run waits for the answer, so ⌘R never runs the other dataset's experiment unasked. */
+const switchWaits = (ex: Experiment) => !!ex.switchPending && !!ex.openDataset;
+
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
 interface RunStatusProps {
   ex: Experiment;
@@ -327,6 +332,7 @@ interface RunStatusProps {
 
 function RunStatus({ ex, of, topics = [], onJump, onLeftOut }: RunStatusProps) {
   if (ex.checking) return <span>{checkingText(ex.stackProgress)}</span>;
+  if (switchWaits(ex)) return <span>Choose above which experiment to keep: start from the dataset open now, or keep this one.</span>;
   if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
     // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
     return (
@@ -350,7 +356,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
   // files the run leaves out as blanks are no copies to ask about
   const ex = { ...experiment, duplicateQuestion: setAside(experiment.duplicateQuestion, q.aside) };
   // stacks in it twice wait for an answer that can run, as a question does
-  const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open;
+  const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open || switchWaits(ex);
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked, q.shown);
@@ -378,6 +384,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
             <div className={s.foldedNotes}>{notes}</div>
           </details>
         )}
+        {ex.dataAsk && <DataFolderAsk text={ex.dataAsk} folder={basename(ex.outputBase ?? "")} busy={ex.submitting} onWrite={ex.confirmDataFolder} onKeep={() => (ex.setOutputBase(null), ex.clearSubmitError())} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}

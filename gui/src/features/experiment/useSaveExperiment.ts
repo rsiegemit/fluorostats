@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, isDataFolderRefusal } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Manifest } from "@/api/types";
 import { dirname } from "@/lib/format";
@@ -8,23 +8,26 @@ import type { ManifestKind } from "./manifest";
 import type { Draft } from "./model";
 import { defaultSavePath } from "./naming";
 
-export type SaveState = { open: false } | { open: true; path: string; busy: boolean; done: string | null; error: string | null };
+/** `ask`: the server's question, naming the folder, when the path lies in the folders the stacks are read from. */
+export type SaveState = { open: false } | { open: true; path: string; busy: boolean; done: string | null; error: string | null; ask?: string | null };
 
 /** The "Save experiment" row: its state, and writing the manifest to the chosen path.
-    `fallbackFolder` is where the path starts when the stacks give no folder. */
+    `fallbackFolder` is where the path starts when the stacks give no folder. A folder the
+    stacks are read from is written only once the user agrees (`doSave(true)`). */
 export function useSaveExperiment(manifestKind: ManifestKind | null, manifest: Manifest | null, draft: Draft, fallbackFolder: string | null) {
   const queryClient = useQueryClient();
   const [save, setSave] = useState<SaveState>({ open: false });
 
-  const doSave = async () => {
+  const doSave = async (agreed = false) => {
     if (!save.open || !manifestKind || !manifest) return;
-    setSave({ ...save, busy: true, error: null, done: null });
+    setSave({ ...save, busy: true, error: null, done: null, ask: null });
     try {
-      const out = await api.saveManifest(manifestKind, manifest, save.path);
-      setSave({ ...save, busy: false, done: out.path, error: null });
+      const out = await api.saveManifest(manifestKind, manifest, save.path, agreed ? dirname(save.path) : null);
+      setSave({ ...save, busy: false, done: out.path, error: null, ask: null });
       void queryClient.invalidateQueries({ queryKey: keys.files(dirname(out.path)) });
     } catch (e) {
-      setSave({ ...save, busy: false, done: null, error: (e as Error).message });
+      const refused = isDataFolderRefusal(e);
+      setSave({ ...save, busy: false, done: null, error: refused ? null : (e as Error).message, ask: refused ? e.message : null });
     }
   };
 

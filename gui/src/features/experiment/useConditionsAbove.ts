@@ -25,16 +25,22 @@ export function conditionsAbove(folder: string, tree: { root: Listing; subs: Lis
   return names.length >= 2 && names.length <= MAX_CONDITIONS && names.includes(basename(folder).trim());
 }
 
+/** The folder above `folder` to read for conditions: one FluoroStats may read, a root included (a browser launched on the
+    dataset itself; a root that is a library of datasets is refused by its own listing, `conditionsAbove`), never a home
+    folder or a folder directly in it (Downloads), which hold datasets, not conditions. */
+export function aboveToRead(folder: string | null, roots: readonly string[]): string | null {
+  const parent = folder ? dirname(folder) : null;
+  return parent && parent !== folder && roots.some((r) => within(parent, r)) && !libraryFolder(parent, []) ? parent : null;
+}
+
 /**
  * The folder above `folder` when its sub-folders look like the experiment's conditions (`conditionsAbove`), so a
  * stack opened inside one condition still offers to fill the whole experiment; null otherwise or while it is read.
  * Only a folder FluoroStats may read is listed.
  */
 export function useConditionsAbove(folder: string | null, usesBlanks: boolean): string | null {
-  const roots = useRoots().data?.roots ?? [];
-  const parent = folder ? dirname(folder) : null;
-  // never a library root, a home folder or a folder directly in it (Downloads): those hold datasets, not conditions
-  const readable = !!parent && parent !== folder && roots.some((r) => within(parent, r)) && !libraryFolder(parent, roots);
+  const parent = aboveToRead(folder, useRoots().data?.roots ?? []);
+  const readable = parent !== null;
   const tree = useQuery({ queryKey: keys.fillTree(parent ?? ""), queryFn: () => listTree(parent!), enabled: readable });
   return readable && folder && tree.data && conditionsAbove(folder, tree.data, usesBlanks) ? parent : null;
 }

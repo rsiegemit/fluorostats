@@ -17,11 +17,19 @@ export interface FromRun {
 }
 
 interface AnalyzeState {
+  /** The analysis shown, for the dataset `owner`. */
   analysis: AnalysisId | null;
+  /** The dataset folder the shown analysis (and `values`) belong to; null before one is settled. */
+  owner: string | null;
+  /** The analysis was taken from a run: the next dataset settled keeps it, and its settings, as chosen for it. */
+  claim: boolean;
+  /** The analysis the user chose, per dataset folder: opening that dataset again shows it. */
+  chosenFor: Record<string, AnalysisId>;
   setAnalysis: (id: AnalysisId) => void;
-  /** Open on `id` when no analysis is shown yet (the default for the data at hand): not remembered as a choice, and
-      never replacing one already shown, so opening another stack keeps the analysis. */
-  settleAnalysis: (id: AnalysisId) => void;
+  /** Show `dataset`'s analysis, settled once per dataset: kept while `dataset` owns it (another stack of the same dataset
+      never swaps it), else the one chosen for `dataset`, else `id` (the data's default, not remembered as a choice). A new
+      dataset drops the settings tuned on the last one. */
+  settleAnalysis: (dataset: string, id: AnalysisId | null) => void;
   /** Settings per analysis, so switching back returns to what was set. */
   values: Partial<Record<AnalysisId, SettingValues>>;
   setValues: (id: AnalysisId, v: SettingValues) => void;
@@ -36,11 +44,21 @@ interface AnalyzeState {
 
 export const useAnalyze = create<AnalyzeState>((set) => ({
   analysis: null,
+  owner: null,
+  claim: false,
+  chosenFor: {},
   setAnalysis: (analysis) => {
     rememberAnalysis(analysis);
-    set({ analysis, fromRun: null });
+    set((s) => ({ analysis, fromRun: null, ...(s.owner !== null ? { chosenFor: { ...s.chosenFor, [s.owner]: analysis } } : {}) }));
   },
-  settleAnalysis: (id) => set((s) => (s.analysis ? s : { analysis: id })),
+  settleAnalysis: (dataset, id) =>
+    set((s) => {
+      if (s.analysis && s.owner === dataset) return s;
+      if (s.analysis && s.claim) return { owner: dataset, claim: false, chosenFor: { ...s.chosenFor, [dataset]: s.analysis } };
+      const analysis = s.chosenFor[dataset] ?? id;
+      if (!analysis) return s;
+      return { analysis, owner: dataset, ...(s.owner !== null ? { values: {}, fromRun: null } : {}) };
+    }),
   values: {},
   setValues: (id, v) => set((s) => ({ values: { ...s.values, [id]: v }, fromRun: null })),
   blanks: {},
@@ -49,6 +67,8 @@ export const useAnalyze = create<AnalyzeState>((set) => ({
   applyRun: (run, v, blank) =>
     set((s) => ({
       analysis: run.analysis,
+      owner: null,
+      claim: true,
       values: { ...s.values, [run.analysis]: v },
       blanks: blank ? { ...s.blanks, [blank.folder]: blank.path } : s.blanks,
       fromRun: run,
