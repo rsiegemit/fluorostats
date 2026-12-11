@@ -1,5 +1,5 @@
 import type { Table } from "@/api/types";
-import { meanDifference, methodWords, pairedRows, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, VIABILITY_SHORTCUTS } from "./viabilityModel";
+import { meanDifference, methodWords, pairedRows, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, stacksOnly, VIABILITY_SHORTCUTS } from "./viabilityModel";
 
 const perStack: Table = {
   columns: ["group", "stack", "viability_area", "viability_count_consensus", "regime_snr", "regime_crowding", "regime_method", "viability_count_spread"],
@@ -107,5 +107,16 @@ describe("2D shortcuts against 3D", () => {
   it("gives each reduction's bias against 3D in points, over the stacks with both", () => {
     expect(shortcutBias(viab, VIABILITY_SHORTCUTS)).toBe("Against 3D viability (55.0 %, 2 stacks): 3D masks projected +5.0 points, middle slice 0.0 points, brightest slice +5.0 points (1 stack), mean of slices +1.0 points.");
     expect(shortcutBias({ ...viab, rows: [] }, VIABILITY_SHORTCUTS)).toBe("");
+  });
+
+  it("gives each condition's 3D value beside the pooled one (carry-over huvec M3)", () => {
+    const two = { ...viab, rows: [...viab.rows, ["Day 5", "c", 0.9, 0.9, 0.9, 0.9, 0.9]] };
+    expect(shortcutBias(two, VIABILITY_SHORTCUTS, ["Day 1", "Day 5"])).toMatch(/^Against 3D viability \(66\.7 %, 3 stacks; 55\.0 % in Day 1, 90\.0 % in Day 5\): /);
+  });
+
+  it("leaves single-plane images out of the 3D comparisons (carry-over feng M4)", () => {
+    const t: Table = { columns: ["group", "n_z", "live_frac_3d"], rows: [["A", 1, 0.5], ["A", 12, 0.4]], truncated: false };
+    expect(stacksOnly(t).rows).toEqual([["A", 12, 0.4]]);
+    expect(stacksOnly({ ...t, columns: ["group", "x", "live_frac_3d"] }).rows).toHaveLength(2);
   });
 });
