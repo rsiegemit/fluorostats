@@ -54,12 +54,20 @@ describe("blanks in a fill", () => {
     ]);
   });
 
-  it("are never taken for an analysis without blanks: the stack is a sample (its own condition), and Run asks about it", () => {
+  it("are never taken for an analysis without blanks: one of no group is set aside, left out until put back, and said", () => {
     expect(split(files, false)).toEqual([
       ["A", ["A_1.tif", "A_2.tif"], []],
       ["B", ["B_1.tif", "B_2.tif"], []],
-      ["no dye", ["no dye.tif"], []],
     ]);
+    const flatRoot: Listing = { path: "/d", parent: null, entries: files.map((f) => e("/d", f, "volume")) };
+    const out = conditionsFromFolders(flatRoot, [], "auto", false, false);
+    expect(out.draft.leftOut).toEqual(["/d/no dye.tif"]);
+    expect(out.draft.leftOutStacks?.map((x) => [x.stack.path, x.from])).toEqual([["/d/no dye.tif", out.draft.conditions[0]!.id]]);
+    expect(out.notes).toContain(
+      "no dye.tif is named like a blank and belongs to no condition, so it is left out of the run: put it back to measure it as a sample, or choose an analysis that takes blanks to use it as one.",
+    );
+    // with blanks taken, it is every condition's blank, never left out
+    expect(conditionsFromFolders(flatRoot, []).draft.leftOut).toBeUndefined();
     const r: Listing = { path: "/d", parent: null, entries: [e("/d", "A", "folder")] };
     const one = conditionsFromFolders(r, [listing("/d/A", ["s1.tif", "blank.tif"])], "split", false, false).draft.conditions[0]!;
     expect([names(one.stacks.map((s) => s.path)), one.blanks]).toEqual([["blank.tif", "s1.tif"], []]);

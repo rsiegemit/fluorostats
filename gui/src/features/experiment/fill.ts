@@ -347,8 +347,11 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   // files that may be blanks yet are samples here ("control", or "blank" for an analysis without blanks) never stop a split: each name is its own condition
   const aside = topVolumes.filter((p) => !sharedBlanks.includes(p) && (isLoneControl(p) || isBlankName(p) || mayBeBlankName(p)));
   const split = conditions.length ? null : splitByName(topVolumes.filter((p) => !sharedBlanks.includes(p) && !aside.includes(p)));
+  // a file named as a blank (an analysis without blanks) that names no group ("blank.tif" beside "Control 1", "Treated 1")
+  // is no condition of its own: set aside, and asked about; a lone "control", or a word that may mean blank, stays a condition
+  const unplaced = split ? aside.filter((p) => isBlankName(p) && !split.some(([n]) => wordBag(n) === wordBag(groupOfStem(nameOf(p))))) : [];
   if (split) {
-    const groups = withAside(split, aside);
+    const groups = withAside(split, aside.filter((p) => !unplaced.includes(p)));
     for (const [name, paths] of groups) conditions.push(conditionFrom(name, conditions.length, paths, sharedBlanks, blanksOf));
     notes.push(`${SPLIT_NOTE}${groups.map(([n]) => n).join(", ")}.`);
   } else if (!conditions.length && topVolumes.length) {
@@ -362,7 +365,25 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   }
   const marked = markLabels(conditions, [root, ...subs]);
   notes.push(...labelNotes(marked));
-  return { draft: withControl(marked.conditions, root.path), notes, ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
+  const draft = withAsideFiles(withControl(marked.conditions, root.path), unplaced);
+  if (unplaced.length) notes.push(asideNote(unplaced, usesBlanks));
+  return { draft, notes, ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
+}
+
+/** `draft` with the files that may be blanks yet belong to no condition listed as left out, each ready to be put back
+    into the first condition: nothing measures them, or makes them a condition, without the user's say. */
+function withAsideFiles(draft: Draft, paths: readonly string[]): Draft {
+  const first = draft.conditions[0];
+  if (!paths.length || !first) return draft;
+  return { ...draft, leftOut: [...paths], leftOutStacks: paths.map((p) => ({ stack: makeStack(p), from: first.id })) };
+}
+
+/** The question the fill leaves about files named like blanks that belong to no condition. */
+function asideNote(paths: readonly string[], usesBlanks: boolean): string {
+  const one = paths.length === 1;
+  const who = one ? basename(paths[0]!) : `${paths.length} files (${listed(paths.map(basename))})`;
+  const use = usesBlanks ? "" : `, or choose an analysis that takes blanks to use ${one ? "it" : "them"} as one`;
+  return `${who} ${one ? "is" : "are"} named like a blank and ${one ? "belongs" : "belong"} to no condition, so ${one ? "it is" : "they are"} left out of the run: put ${one ? "it" : "them"} back to measure ${one ? "it" : "them"} as a sample${use}.`;
 }
 
 /** The stacks the server names as label images or masks (`Entry.labels`), marked so Run asks about them, and how many. */
