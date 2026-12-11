@@ -10,7 +10,7 @@ import { fileLabel, type FileLabels } from "@/features/results/columnNames";
 import { basename } from "@/lib/format";
 import { joinItems, splitItems } from "@/lib/listItems";
 import { axisTitle, columnMetric, inProse, isKnownMeasure, isMeasureAnywhere, measureValidityFilters, metricInfo, validityFilters } from "@/lib/metrics";
-import { conditionSeries } from "@/lib/color";
+import { conditionSeries, figureRampStops, rampHex } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
 import { figureCommandColors } from "@/features/results/board/figure";
 import type { ParentRun } from "./CommandDialog";
@@ -129,6 +129,15 @@ export function orderedSeries(groups: readonly string[], control: string | null)
   return new Set(numbered.filter((q) => !(q.kind === "plain" && q.value === 0)).map((q) => q.kind)).size <= 1 ? trendOrder(groups, control) : null;
 }
 
+/**
+ * Each step of an ordered series among `names` (a dose or time course, `orderedSeries`): its place and the number of
+ * steps, the control not one. Empty when the names form no series. colors.py `board_colors` steps the same names.
+ */
+export function seriesSteps(names: readonly string[], control: string | null): Map<string, readonly [number, number]> {
+  const steps = (orderedSeries(names, control) ?? []).filter((n) => n !== control);
+  return new Map(steps.map((n, i) => [n, [i, steps.length] as const]));
+}
+
 /** The column whose values a figure's colours name: a kind that labels rows and takes no groups (a lollipop) colours its labels; any other, its groups. */
 export function colourColumnOf(cmd: Command, variant: Variant | null, values: SettingValues, columns: readonly string[]): string | null {
   if (!variant || variant.takes.includes("group") || !variant.takes.includes("label")) return groupColumnOf(cmd, values, columns);
@@ -147,18 +156,25 @@ export const orderStart = (cmd: Command, groups: readonly string[], control: str
  * of the run's conditions, the colours alone: each group in the board's colour for its name,
  * so the library's own palette never draws a figure the GUI starts. None for another command.
  */
-export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "recolour"> | undefined, paper?: readonly string[]): SettingValues {
+export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "recolour"> | undefined, paper?: readonly string[], paperRamp: readonly string[] = figureRampStops()): SettingValues {
   const order = run?.order ?? [];
   if (cmd.id !== "figure" || groups.length === 0) return {};
+  // a step of an ordered series takes its ramp colour, as on the board (`seriesSteps`)
+  const stepColor = (steps: ReadonlyMap<string, readonly [number, number]>, name: string) => {
+    const step = steps.get(name);
+    return (step && rampHex(paperRamp, step[0], step[1])) || undefined;
+  };
   if (!run || !groups.some((g) => order.includes(g))) {
     const own = conditionSeries(groups);
-    return { colors: figureCommandColors(groups.map((name, i) => ({ name, series: own[i]! })), paper).colors };
+    const steps = seriesSteps(groups, null);
+    return { colors: figureCommandColors(groups.map((name, i) => ({ name, series: own[i]!, color: stepColor(steps, name) })), paper).colors };
   }
   const names = groupOrder(groups, order);
   const series = conditionSeries(names, run.control, order);
-  const recoloured = (name: string) => (run.recolour && name === run.control ? run.recolour : undefined);
+  const steps = seriesSteps(order, run.control);
+  const colorOf = (name: string) => (run.recolour && name === run.control ? run.recolour : stepColor(steps, name));
   return figureCommandColors(
-    names.map((name, i) => ({ name, series: series[i]!, color: recoloured(name) })),
+    names.map((name, i) => ({ name, series: series[i]!, color: colorOf(name) })),
     paper,
   );
 }
