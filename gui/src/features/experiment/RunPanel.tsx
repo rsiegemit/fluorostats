@@ -13,6 +13,7 @@ import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { checkingText, runTime } from "./runEstimate";
 import { unreadableIds } from "./runReadiness";
+import { isZStackFor2d } from "./imagingChecks";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
@@ -22,6 +23,7 @@ import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestion
 import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
+import { shallowWhy, type ShallowStacks } from "./useDepthWindows";
 import { BlankNoteList } from "./BlankNoteList";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
 import s from "./RunPanel.module.css";
@@ -38,7 +40,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             <h3 id="exp-settings" className={s.h}>
               Settings
             </h3>
-            {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, ex.kind === "depth" && !ex.counts.samples)}</p>}
+            {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, !!ex.analysis?.fits_windows && !ex.counts.samples)}</p>}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.tuned && ex.tuneLine ? { values: ex.tuned, from: "Explore" } : undefined} />
             {/* one condition is read against nothing: no control to choose */}
             {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
@@ -99,7 +101,44 @@ function ControlRow({ ex }: { ex: Experiment }) {
   );
 }
 
-/** The run's name, and where results go: FluoroStats' own folder, or one the user picks. */
+/** The run's name; one typed for another analysis is said so, with the way back to this analysis's own name. */
+function RunNameField({ ex }: { ex: Experiment }) {
+  const [typedFor, setTypedFor] = useState<string | null>(null);
+  const shownFor = ex.analysis?.title ?? null;
+  const carried = ex.titleEdit !== null && typedFor !== null && typedFor !== shownFor;
+  return (
+    <>
+      <Field label="Run name" htmlFor="exp-title" inline={false}>
+        <TextInput
+          id="exp-title"
+          value={ex.title}
+          aria-describedby={carried ? "exp-title-carried" : undefined}
+          onChange={(v) => {
+            setTypedFor(shownFor);
+            ex.setTitleEdit(v);
+          }}
+        />
+      </Field>
+      {carried && (
+        <p className={s.context} id="exp-title-carried">
+          {`Typed for ${typedFor}.`}{" "}
+          <Button
+            variant="quiet"
+            size="sm"
+            onClick={() => {
+              setTypedFor(null);
+              ex.setTitleEdit(null);
+            }}
+          >
+            Name it for this analysis
+          </Button>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The run's name, and where results go:FluoroStats' own folder, or one the user picks. */
 function ResultsLocation({ ex }: { ex: Experiment }) {
   const [pickOut, setPickOut] = useState(false);
   const { outputBase, setOutputBase, outputPreview } = ex;
@@ -108,9 +147,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
       <h3 id="exp-output" className={s.h}>
         Output
       </h3>
-      <Field label="Run name" htmlFor="exp-title" inline={false}>
-        <TextInput id="exp-title" value={ex.title} onChange={ex.setTitleEdit} />
-      </Field>
+      <RunNameField ex={ex} />
       <Field label="Save in">
         <Segmented
           label="Save results in"
@@ -188,11 +225,26 @@ function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (con
   const first = ex.checklist.find((item) => item.condition)?.condition;
   // the stacks leaving out lets the rest run: never a whole condition, nor stacks that fail only for their blank
   const unreadable = unreadableIds(ex.mapped.filter((p) => !p.whole && !p.blankless));
+  // z-stacks under an analysis of single 2D images: the same measures of z-stacks are the other way on
+  const stacked = ex.analysis?.planes === "2d" && [...ex.unreadable.values()].some(isZStackFor2d);
+  const of3d = stacked ? ex.analyses.find((a) => a.planes === "3d" && a.input === ex.analysis?.input) : undefined;
   return (
     <Notice>
       <span id="run-blocked">{ex.blocked}</span>
-      {(unreadable.length > 0 || first) && (
+      {(unreadable.length > 0 || first || of3d) && (
         <NoticeActions>
+          {of3d && (
+            <Button
+              size="sm"
+              aria-describedby="run-blocked"
+              onClick={() => {
+                ex.setAnalysisId(of3d.id);
+                ex.clearSubmitError();
+              }}
+            >
+              {`Use ${of3d.title}`}
+            </Button>
+          )}
           {unreadable.length > 0 && (
             <Button
               size="sm"
@@ -225,7 +277,7 @@ function EmptyConditions({ ex }: { ex: Experiment }) {
   return (
     <Notice>
       <span id="run-empty">{text}</span>{" "}
-      <Button variant="quiet" size="sm" onClick={() => empty.forEach((c) => ex.out.removeCondition(c.id))} aria-describedby="run-empty">
+      <Button variant="quiet" size="sm" onClick={() => ex.out.removeConditions(empty.map((c) => c.id))} aria-describedby="run-empty">
         {empty.length === 1 ? "Remove it" : "Remove them"}
       </Button>
     </Notice>
@@ -242,7 +294,14 @@ function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }
       {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
       {lines.map((line) => (
-        <ChannelNote key={line} line={line} stacks={notedStacks(ex.oddChannels ?? [], line)} onLeaveOut={(ids) => ex.out.leaveOut(ids, NO_DYE_WHY)} />
+        <ChannelNote
+          key={line}
+          line={line}
+          stacks={notedStacks(ex.oddChannels ?? [], line)}
+          shallow={ex.shallow.find((sh) => sh.text === line)}
+          onLeaveOut={(ids) => ex.out.leaveOut(ids, NO_DYE_WHY)}
+          onLeaveShallow={(sh) => ex.out.leaveOut(sh.ids, shallowWhy(sh.window))}
+        />
       ))}
     </>
   );
@@ -288,10 +347,18 @@ export function notedStacks(odd: readonly OddChannels[], line: string): OddChann
 }
 
 /** One channel sentence; the stacks it names can be left out right here (Undo and Put back stay on the sheet). */
-function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddChannels[]; onLeaveOut: (ids: string[]) => void }) {
+function ChannelNote({ line, stacks, shallow, onLeaveOut, onLeaveShallow }: { line: string; stacks: OddChannels[]; shallow?: ShallowStacks; onLeaveOut: (ids: string[]) => void; onLeaveShallow: (s: ShallowStacks) => void }) {
   return (
     <Notice>
       {line}
+      {shallow && (
+        <>
+          {" "}
+          <Button variant="quiet" size="sm" onClick={() => onLeaveShallow(shallow)}>
+            {shallow.ids.length === 1 ? `Leave out the stack shallower than the ${shallow.window} µm window` : `Leave out the ${shallow.ids.length} stacks shallower than the ${shallow.window} µm window`}
+          </Button>
+        </>
+      )}
       {stacks.length > 0 && (
         <>
           {" "}
@@ -311,8 +378,9 @@ export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean):
   return unfitted ? `${line}; the depth ranges are fitted to the stacks once they are added.` : line;
 }
 
-/** "Question 2 of 3 before the run:"; "Before the run:" when Run asks one. */
-export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run:` : "Before the run:");
+/** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run, below.", or
+    "One question before the run, below." when Run asks one. */
+export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run, below.` : "One question before the run, below.");
 
 /** "Ready to run; Run asks one question first (stacks above the sample)." */
 export const dueText = (topics: readonly string[]) =>

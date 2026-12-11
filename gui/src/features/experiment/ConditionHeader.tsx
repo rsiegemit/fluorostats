@@ -21,6 +21,8 @@ export interface HeaderProps {
   /** No condition has a blank, which the sheet says once: the row does not say it again. */
   noBlankSaid?: boolean;
   usesExtras: boolean;
+  /** Its colour as the board and the figures draw it (`draftColors`). */
+  hex?: string;
   /** The analysis draws each condition in its colour (the manifest group's `color`), so it can be chosen. */
   colorable: boolean;
   /** The name as the header shows it while not edited: cut so it stays apart from the other conditions'. */
@@ -48,7 +50,7 @@ export function ConditionHeader(p: HeaderProps) {
   return (
     <div className={s.header}>
       <div className={s.nameLine}>
-        <ColorDot condition={c} dispatch={dispatch} colorable={p.colorable} />
+        <ColorDot condition={c} dispatch={dispatch} colorable={p.colorable} hex={p.hex} />
         <input
           className={clsx(s.name, !c.name.trim() && s.invalid)}
           value={editing ? c.name : p.shownName}

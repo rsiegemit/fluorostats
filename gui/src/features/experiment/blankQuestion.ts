@@ -29,7 +29,7 @@ export interface BlankQuestion {
   /** The question's identity: answered once for these files. */
   key: string;
   conditions: ConditionN[];
-  /** Why "Use them as blanks" is suggested, or null: "Keep them as samples" is then the choice offered first. */
+  /** Why "Use as blanks" is suggested, or null: "Keep as samples" is then the choice offered first. */
   suggestBlanks: string | null;
 }
 

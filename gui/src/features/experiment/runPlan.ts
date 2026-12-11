@@ -6,6 +6,7 @@ import { create } from "zustand";
 import type { Analysis, ChannelInfo, Param } from "@/api/types";
 import { formatWindows } from "@/lib/windows";
 import { type Draft, sharedStems, stackLabel, stackName } from "./model";
+import { draftColors } from "./draftColors";
 
 export interface PlannedStack {
   /** The manifest group (condition) name and stack label, as the run's log names them. */
@@ -15,6 +16,8 @@ export interface PlannedStack {
   name: string;
   path: string;
   color: number;
+  /** Its condition's colour as the board draws it (`draftColors`); "" until the palette is read. */
+  hex?: string;
 }
 
 export interface SettingRow {
@@ -77,7 +80,8 @@ interface PlanInput {
 
 export function makePlan({ jobId, analysis, title, draft, settings, channels, grouped = false }: PlanInput): RunPlan {
   const shared = sharedStems(draft);
-  const stacks = analysis.input === "manifest" ? draft.conditions.flatMap((c) => c.stacks.map((st) => ({ group: c.name, label: stackLabel(c, st, shared), name: stackName(st), path: st.path, color: c.color }))) : [];
+  const hex = draftColors(draft);
+  const stacks = analysis.input === "manifest" ? draft.conditions.flatMap((c) => c.stacks.map((st) => ({ group: c.name, label: stackLabel(c, st, shared), name: stackName(st), path: st.path, color: c.color, hex: hex.get(c.id) ?? "" }))) : [];
   return {
     jobId,
     kind: analysis.id,

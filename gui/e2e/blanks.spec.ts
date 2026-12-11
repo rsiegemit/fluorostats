@@ -44,7 +44,7 @@ test.describe("a folder run whose files look like blanks", () => {
   test("asks first, keeping them as samples is offered first, and the run measures them and says so", async ({ page }) => {
     await pressRun(page, `E2E kept ${Date.now()}`);
     await expect(page).toHaveURL(/\/experiment\?folder=/); // nothing runs before the answer
-    await expect(side(page).getByText("Before the run:")).toBeVisible();
+    await expect(side(page).getByText("One question before the run, below.")).toBeVisible();
     await expect(side(page).getByText("1 file looks like a blank (blank.tif).")).toBeVisible();
     await expect(side(page).getByText("Blanks or samples? Nothing is assumed from a name.")).toBeVisible();
     // 3D network and coverage takes no blanks: the Control group's stacks are samples, never asked about
@@ -52,7 +52,7 @@ test.describe("a folder run whose files look like blanks", () => {
     await expect(side(page).getByRole("list", { name: "Samples per condition" }).getByRole("listitem")).toHaveText([
       "Treated: 3 samples if kept, 2 samples if used as blanks",
     ]);
-    const keep = side(page).getByRole("button", { name: /^Keep (it|them) as (a )?samples?$/ });
+    const keep = side(page).getByRole("button", { name: /^Keep as (a )?samples?$/ });
     await expect(keep).toBeFocused();
     await page.keyboard.press("Enter");
 
@@ -68,7 +68,7 @@ test.describe("a folder run whose files look like blanks", () => {
 
   test("used as blanks, the run leaves them out of the samples and says so, above every view and in Methods", async ({ page }) => {
     await pressRun(page, `E2E left out ${Date.now()}`);
-    await side(page).getByRole("button", { name: /^Use (it|them) as (a )?blanks? \(left out of the samples\)$/ }).click();
+    await side(page).getByRole("button", { name: /^Use as (a )?blanks?$/ }).click();
 
     const run = await finishOnRecord(page);
     const notice = run.getByRole("note").filter({ hasText: "left out as a blank" });
@@ -92,6 +92,6 @@ test("filling an experiment keeps the numbered Control stacks as samples, and Ru
   await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
   // the run starts, or asks about something else: a control condition's own samples are never offered as blanks
-  await expect(async () => expect(page.url().includes("job=") || (await side(page).getByText("Before the run:").isVisible())).toBe(true)).toPass({ timeout: 15_000 });
+  await expect(async () => expect(page.url().includes("job=") || (await side(page).getByText("One question before the run, below.").isVisible())).toBe(true)).toPass({ timeout: 15_000 });
   await expect(side(page).getByText(/Control [12]\.tif/)).toHaveCount(0);
 });

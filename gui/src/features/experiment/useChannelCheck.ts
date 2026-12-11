@@ -179,8 +179,8 @@ function blankChoices(draft: Draft, meta: Metas) {
  * kind; the first note offers the blanks set aside at the fill that reach as deep as the stacks (`deeperBlanks`), e.g.
  * after the short stacks were left out.
  */
-export function useBlankCheck(draft: Draft, kind: ManifestKind | null, blanksUsed: boolean): BlankNote[] {
-  const blanks = blanksUsed && kind === "depth";
+export function useBlankCheck(draft: Draft, checked: boolean): BlankNote[] {
+  const blanks = checked;
   const meta = useMetas(blanks ? [...new Set(draft.conditions.flatMap((c) => [...c.stacks.map((st) => st.path), ...c.blanks, ...(c.setAside ?? [])]))] : []);
   if (!blanks) return [];
   const swap = deeperBlanks(blankChoices(draft, meta));
