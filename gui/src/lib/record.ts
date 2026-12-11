@@ -139,7 +139,11 @@ export const RECORD_LABELS: Record<string, string> = {
   ch_override: "Channel override",
   count_seg_method: "Counting threshold",
   input_dir: "Input folder",
+  pred: "Segmentation",
 };
+
+/** Settings whose empty value means none was used: "None", never "Automatic". */
+const NONE_WHEN_EMPTY = new Set(["against"]);
 
 /** Driver-recorded keys whose value is a choice of a catalog setting: said in that setting's words ("otsu" → "Otsu"). */
 const CHOICE_OF: Record<string, string> = { count_seg_method: "method" };
@@ -163,6 +167,7 @@ const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smo
 
 /** Keys that are not settings: identity, inputs, outputs, bookkeeping. */
 const NOT_SETTINGS = new Set([
+  "unmatched", // a scoring run's images with no partner: said with its scores (`pairingNote`), never as a setting
   "tool",
   "status",
   "manifest",
@@ -214,7 +219,7 @@ export function settingValue(key: string, v: Json): string {
   const unit = UNITS[leaf] ?? (leaf.endsWith("_um") ? "µm" : "");
   // in pixels while a run of uncalibrated files shows (`shownUnits`)
   const withUnit = (s: string) => (unit ? `${s} ${shownUnits(unit)}` : s);
-  if (v === null) return "Automatic";
+  if (v === null) return NONE_WHEN_EMPTY.has(leaf) ? "None" : "Automatic";
   if (v === 0 && ZERO_IS_OFF.has(leaf)) return "Off";
   if (typeof v === "boolean") {
     const phrase = SWITCH_PHRASES[leaf];

@@ -32,6 +32,15 @@ describe("a channel the run chose itself, in the Record's settings", () => {
     expect(settingValue("min_diameter_um", 0)).toBe("0 µm");
   });
 
+  it("names a scoring run's settings in words: its segmentation, no comparison as None, and no empty unmatched lists", () => {
+    const config = { tool: "validate", status: "complete", pred: "/runs/a/output", truth: "/d/truth.tif", iou: 0.5, against: null, unmatched: { pred: [], truth: [] } };
+    const r = readRecord(config, LABELLED as unknown as Analysis[])!;
+    const shown = new Map(r.settings.map((s) => [s.label, s.value]));
+    expect(shown.get("Segmentation")).toBe("/runs/a/output");
+    expect(shown.get("Compare with another segmentation")).toBe("None");
+    expect([...shown.keys()].some((k) => /unmatched|^Pred/i.test(k))).toBe(false);
+  });
+
   it("says a second channel left empty is off, never chosen automatically", () => {
     const params = new Map([["associate_channel", { name: "associate_channel", label: "Distance to a second channel", kind: "channel" } as Param]]);
     expect(describeSetting("associate_channel", null, params).value).toBe("Off");
