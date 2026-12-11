@@ -74,7 +74,7 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
           />
         ))}
       </div>
-      <LeftOutList draft={draft} dispatch={dispatch} />
+      <LeftOutList draft={draft} onPutBack={out.putBack} />
       <p className="visually-hidden" aria-live="polite">
         {said}
       </p>

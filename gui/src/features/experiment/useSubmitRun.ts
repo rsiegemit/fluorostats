@@ -11,6 +11,7 @@ import { runNotes, type Draft } from "./model";
 import { commonFolder, joinPath, outputFolderName } from "./naming";
 import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
+import { runErrorWords } from "./runErrors";
 import { makePlan, useRunPlans } from "./runPlan";
 import { forgetDraft } from "./savedDrafts";
 import { figureSeriesHex } from "@/lib/color";
@@ -56,8 +57,9 @@ export const withLeftOut = (options: SettingValues, leaveOut: readonly string[])
 
 /** A folder analysis run on the experiment's conditions: the folder holding every stack, and the
     conditions as groups in run order, each in its paper colour, the control marked (`--conditions`),
-    so its plots draw them as Experiment and Results do. Extra fields and the files chosen as blanks
-    (`leaveOut`) are not measured; the left-out stacks are recorded as for any experiment. */
+    so its plots draw them as Experiment and Results do. Extra fields go with their condition, recorded
+    and not measured; the files chosen as blanks (`leaveOut`) are not measured; the left-out stacks are
+    recorded as for any experiment. */
 export function groupedJob(kind: AnalysisId, title: string, draft: Draft, options: SettingValues, leaveOut: readonly string[], output_dir: string | null, paper: string[] = figureSeriesHex()): JobIn {
   const groups = folderGroups(draft, paper, leaveOut);
   // the folder holds the files left out as blanks too: --leave-out names files under it
@@ -97,7 +99,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
       viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {
-      setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [(e as Error).message]);
+      setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords((e as Error).message)]);
     } finally {
       setSubmitting(false);
     }

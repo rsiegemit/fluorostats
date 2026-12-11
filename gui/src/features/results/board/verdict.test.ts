@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import type { Contrast, StripGroup } from "../summaryModel";
+import { gist, runCaveatParts, strongestMeasures } from "./findings";
+import { sigText, uText } from "./words";
+
+const test = (a: string, b: string, q: number | null, delta: number | null, n = 3, metric = "m"): Contrast => ({
+  metric,
+  window: "",
+  a,
+  b,
+  nA: n,
+  nB: n,
+  p: q,
+  q,
+  delta,
+  test: "Mann-Whitney U, two-sided",
+  correction: "BH",
+  reason: q === null ? "n<2" : "",
+});
+
+const group = (name: string, values: number[]): StripGroup => ({
+  name,
+  series: 0,
+  points: values.map((value, i) => ({ label: `${name} ${i + 1}`, value, aux: false })),
+  mean: values.length ? values.reduce((a, v) => a + v, 0) / values.length : null,
+  n: values.length,
+  nPrimary: values.length,
+  nAux: 0,
+  missing: 0,
+});
+
+describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4)", () => {
+  // 3 against 3 samples: no pair can reach p below 0.1, yet Kruskal–Wallis across 4 conditions can be clear
+  const pairs = [test("A", "B", 0.3, 1), test("A", "C", 0.3, 1), test("C", "D", 0.6, 0.3)];
+
+  it("says the conditions differ overall, and that no single pair can be resolved at this sample size", () => {
+    const parts = runCaveatParts(pairs, [{ label: "Volume fraction", q: 0.0034 }]);
+    expect(parts).toEqual({
+      head: "The conditions differ overall in Volume fraction (Kruskal–Wallis q = 0.0034), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
+      why: "The tests compare 3 samples per condition, so the smallest p any pair can reach before correction is 0.100.",
+    });
+  });
+
+  it("counts the measures that differ overall, giving the largest of their q", () => {
+    const overall = [
+      { label: "Volume fraction", q: 0.0034 },
+      { label: "Euler number", q: 0.02 },
+      { label: "Length", q: 0.4 },
+      { label: "Untested", q: null },
+    ];
+    expect(runCaveatParts(pairs, overall)?.head).toBe(
+      "The conditions differ overall in 2 measures (Kruskal–Wallis q ≤ 0.02), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
+    );
+  });
+
+  it("keeps the plain caveat when nothing is clear across conditions either, and none when a pair is clear", () => {
+    expect(runCaveatParts(pairs, [{ label: "Volume fraction", q: 0.2 }])?.head).toBe("No difference in this run is clear (every q ≥ 0.05).");
+    expect(runCaveatParts([...pairs, test("B", "D", 0.01, 1)], [{ label: "Volume fraction", q: 0.001 }])).toBeNull();
+  });
+
+  it("gives the results list 'Differ overall', never 'No clear difference', for such a measure", () => {
+    const groups = [group("A", [1, 2, 3]), group("B", [4, 5, 6]), group("C", [7, 8, 9]), group("D", [10, 11, 12])];
+    expect(gist(groups, pairs, 0.0034)).toBe("Differ overall");
+    expect(gist(groups, pairs, 0.2)).toBe("No clear difference");
+    expect(gist(groups, pairs)).toBe("No clear difference");
+  });
+
+  it("ranks a measure by the stronger of its pairwise and its overall test", () => {
+    const metrics = [{ column: "x" }, { column: "y" }, { column: "z" }];
+    const tests: Record<string, Contrast[]> = { x: [test("A", "B", 0.04, 1, 3, "x")], y: [test("A", "B", 0.3, 1, 3, "y")], z: [] };
+    const overall: Record<string, number | null> = { x: 0.04, y: 0.001, z: null };
+    expect(strongestMeasures(metrics, (c) => tests[c]!, (c) => overall[c] ?? null).map((m) => m.column)).toEqual(["y", "x", "z"]);
+    // without the overall test, as before
+    expect(strongestMeasures(metrics, (c) => tests[c]!).map((m) => m.column)).toEqual(["x", "y", "z"]);
+  });
+});
+
+describe("numbers in sentences group thousands as the axes do (r9 OOD P30)", () => {
+  it("writes 3,581 and a U of 1,250, never 3581", () => {
+    expect(sigText(3581)).toBe("3,581");
+    expect(sigText(999)).toBe("999");
+    expect(uText(1250)).toBe("1,250");
+  });
+});
+
+describe("the board's last panel (r9 timecourse P30, huvec A8)", () => {
+  it("takes what its row leaves, so no row ends half empty", async () => {
+    const { lastSpan } = await import("../SummaryTab");
+    expect([0, 1, 2, 3, 4, 5, 6].map((i) => lastSpan(i, 7, 2))).toEqual([1, 1, 1, 1, 1, 1, 2]);
+    expect(lastSpan(4, 5, 3)).toBe(2);
+    expect(lastSpan(5, 6, 3)).toBe(1);
+  });
+});
+
+describe("the results list for two conditions (r9 huvec I8)", () => {
+  it("says 'Higher in', keeping 'Highest' for three or more", () => {
+    expect(gist([group("Day 1", [1, 2]), group("Day 5", [5, 6])], [test("Day 1", "Day 5", 0.01, -1)])).toBe("Higher in Day 5");
+    expect(gist([group("A", [1, 2]), group("B", [3, 4]), group("C", [5, 6])], [test("A", "C", 0.01, -1)])).toBe("Highest in C");
+  });
+});

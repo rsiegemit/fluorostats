@@ -13,7 +13,7 @@ import { DOT_R, placeMeans, type MeanLabel } from "./meanLabels";
 import { seriesGlyph } from "../SeriesMark";
 import { Dot, Key, type Roving } from "./chartMarks";
 import { JournalRows } from "./JournalRows";
-import { samplesText, valueText, valueWithUnit } from "./words";
+import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
 import s from "./JournalDots.module.css";
 
 export interface DotOptions {
@@ -68,7 +68,8 @@ interface Props {
 function chartLayout({ metric, groups, control, pair = null, options = SCREEN, figure = null, height: plot }: Props, w: number) {
   // label spacing follows the text size
   const { em, namePx, left, right } = journalSides(figure ? figure.fontPx : null);
-  const counts = options.counts ? groups.map((g) => countLines(g, g.name === control, metric.missingWhy)) : [];
+  // an exported figure says no "control" under a name: its grey says it, and every column's counts share one baseline
+  const counts = options.counts ? groups.map((g) => countLines(g, g.name === control && !figure, metric.missingWhy)) : [];
   // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
   const keyed = !!figure && groups.some((g) => g.nAux > 0);
   // the value axis holds its widest tick ("4,000,000"), never cuts it at the chart's edge
@@ -92,7 +93,7 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const bottom = (2.6 + LINE * lines + (keyed ? KEY : 0)) * em + nameDepth + (figure ? 0 : FOOT_PAD);
   // an angled first name leans left past its column: the plot moves right to keep it in the figure
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
-  const m: Margins = { top: pair ? 3 * em : 14, ...side, left: side.left + Math.max(0, lean - side.left - band * 0.45), bottom };
+  const m: Margins = { top: pair ? 3 * em : 14, ...side, left: side.left + Math.max(0, lean - side.left - band * JOURNAL.columnAt), bottom };
   return { em, keyed, names, namePx, nameDepth, caption, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
 }
 
@@ -109,6 +110,15 @@ function pitched(props: Props, room: number): number {
   return Math.min(room, Math.ceil(m.left + m.right + Math.max(1, props.groups.length) * MOST_PITCH));
 }
 
+/** The columns of the highest and the lowest mean: the panel's lead names them, so their values are always written. */
+function extremes(groups: readonly StripGroup[]): number[] {
+  const with_ = groups.map((g, i) => ({ m: g.mean, i })).filter((x): x is { m: number; i: number } => x.m !== null);
+  if (!with_.length) return [];
+  const top = with_.reduce((a, b) => (b.m > a.m ? b : a));
+  const low = with_.reduce((a, b) => (b.m < a.m ? b : a));
+  return [top.i, low.i];
+}
+
 /** The mean bar's half width in a column `band` px wide. */
 const barHalf = (band: number) => Math.min(20, band * 0.3);
 
@@ -119,7 +129,7 @@ const barHalf = (band: number) => Math.min(20, band * 0.3);
 function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, sc: ReturnType<typeof dotScales>, m: Margins, w: number, h: number, em: number) {
   const band = sc.x.bandwidth();
   const cols = groups.map((g) => {
-    const cx = (sc.x(g.name) ?? 0) + band * 0.45;
+    const cx = (sc.x(g.name) ?? 0) + band * JOURNAL.columnAt;
     const offsets = jitter(
       g.points.map((p) => sc.y(p.value)),
       R,
@@ -139,6 +149,7 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
         })),
         em,
         { left: m.left, right: w, top: pair ? m.top : 2, bottom: h - m.bottom },
+        extremes(groups),
       )
     : groups.map(() => null);
   return cols.map((c, i) => ({ ...c, label: labels[i] ?? null }));
@@ -166,11 +177,12 @@ function JournalColumns(props: Props) {
   const w = props.width ?? pitched(props, chartWidth(measured, MIN_WIDTH.journal));
   const { em, keyed, names, namePx, nameDepth, caption, height, m } = chartLayout(props, w);
   const all = groups.flatMap((g) => g.points);
-  if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
+  if (all.length === 0) return <p className={s.none}>{NO_SAMPLE_VALUE}</p>;
   const sc = dotScales(groups, metric.format, w, height, m);
   const places = columnPlaces(props, sc, m, w, height, em);
   const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
-  const faded = (name: string) => !!pair && name !== pair.a && name !== pair.b;
+  // on screen the pair stands out; an exported figure keeps every condition at full strength (the bracket marks the pair)
+  const faded = (name: string) => !figure && !!pair && name !== pair.a && name !== pair.b;
   const starts = groups.map((_, i) => groups.slice(0, i).reduce((a, g) => a + g.points.length, 0));
   // one tab stop per chart: the arrows, Home and End move between its samples
   const move = (to: number) => {
@@ -193,7 +205,7 @@ function JournalColumns(props: Props) {
             h={height}
             metric={metric}
             options={options}
-            control={g.name === props.control}
+            control={g.name === props.control && !figure}
             faded={faded(g.name)}
             pointer={!figure}
             onTip={setTip}
@@ -288,6 +300,8 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
   const band = sc.x.bandwidth();
   const { cx, offsets } = place;
   const color = colorOf(g);
+  // in a box plot the dots sit beside the box, never over its whiskers
+  const beside = options.kind === "box" ? JOURNAL.boxW / 2 + R + 1 : 0;
   const counts = countLines(g, control, metric.missingWhy);
   const summary = `${g.mean === null ? "No mean" : `Mean ${valueWithUnit(g.mean, metric)}`}, ${counts.join(", ")}`;
   return (
@@ -296,9 +310,10 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
         {options.kind === "box" && <Box g={g} cx={cx} y={sc.y} color={color} />}
         {options.dots &&
           g.points.map((p, i) => (
-            <Dot key={`${p.label}-${i}`} p={p} x={cx + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} summary={summary} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
+            <Dot key={`${p.label}-${i}`} p={p} x={cx + beside + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} summary={summary} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
           ))}
-        {options.kind === "dots" && g.mean !== null && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} half={barHalf(band)} label={place.label} />}
+        {/* one sample is its own mean: the dot alone, no bar over it */}
+        {options.kind === "dots" && g.mean !== null && g.n > 1 && <MeanBar mean={g.mean} cx={cx} y={sc.y} format={metric.format} half={barHalf(band)} label={place.label} />}
       </g>
       <g className={clsx(faded && s.fadedLabel)}>
         {/* the name in ink, on screen with its colour as a dot before it (coloured text is harder to read);
@@ -396,12 +411,13 @@ function Box({ g, cx, y, color }: { g: StripGroup; cx: number; y: ScaleLinear<nu
 
 /** The bracket joining the compared pair, its label above. */
 function Bracket({ pair, sc, label }: { pair: Pair; sc: ReturnType<typeof dotScales>; label: string }) {
-  const at = (name: string) => (sc.x(name) ?? 0) + sc.x.bandwidth() * 0.45;
+  const at = (name: string) => (sc.x(name) ?? 0) + sc.x.bandwidth() * JOURNAL.columnAt;
   const [x1, x2] = [at(pair.a), at(pair.b)].sort((a, b) => a - b) as [number, number];
-  const top = sc.y.range()[1]! - 12;
+  const top = sc.y.range()[1]! - JOURNAL.bracketTop;
+  const drop = top + JOURNAL.bracketDrop;
   return (
     <g className={s.bracket}>
-      <path d={`M${x1} ${top + 10}V${top}H${x2}V${top + 10}`} />
+      <path d={`M${x1} ${drop}V${top}H${x2}V${drop}`} />
       <text x={(x1 + x2) / 2} y={top - JOURNAL.bracketRise} textAnchor="middle">
         {label}
       </text>

@@ -80,7 +80,7 @@ export interface AnalysisUi {
   overlay?: (body: Settings, params: readonly Param[]) => string;
   /** The manifest's stacks take a role, so extra fields can be kept out of the means. */
   extras: boolean;
-  /** The analysis as a lower-case noun in a run's name ("rounded structures"); absent: its catalog title, lower-cased. */
+  /** The analysis as a lower-case noun in a run's name ("bright regions"); absent: its catalog title, lower-cased. */
   noun?: string;
   /** The Methods sentences, from a run record (lib/methods.ts). */
   methods: SentenceFn;
@@ -98,7 +98,7 @@ function domainsOverlay(body: Settings): string {
   const enrich = asFinite(params.enrich);
   const minDiameter = asFinite(params.min_diameter_um);
   const parts = [enrich !== null ? `${fmtNumber(enrich)}×` : null, minDiameter !== null ? `≥ ${fmtNumber(minDiameter)} µm` : null].filter(Boolean);
-  return parts.length ? `Rounded structures (${parts.join(", ")})` : "Rounded structures";
+  return parts.length ? `Bright regions (${parts.join(", ")})` : "Bright regions";
 }
 
 function signalOverlay(body: Settings, params: readonly Param[]): string {
@@ -126,7 +126,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     readout: ["n_domains", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
     overlay: domainsOverlay,
     extras: true,
-    noun: "rounded structures",
+    noun: "bright regions",
     methods: domainsSentences,
   },
   depth: {

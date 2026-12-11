@@ -22,15 +22,18 @@ const GROUPED_KINDS: readonly AnalysisId[] = ["quant3d", "quant2d"];
 export const isGroupedKind = (k: AnalysisId) => GROUPED_KINDS.includes(k);
 
 /** A folder analysis's conditions from the experiment (`--conditions`): each condition with its
-    measured stacks (not its extra fields, nor the files `leaveOut` names), its paper colour and
-    whether it is the control; a condition left with no stack is dropped. */
+    measured stacks (not the files `leaveOut` names), then its extra fields as `role: "aux"` (the run
+    records them and does not measure them, `cli_paths.condition_groups`), its paper colour and
+    whether it is the control; a condition left with no sample is dropped. */
 export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly string[] = []): ManifestGroup[] {
   const gone = new Set(leaveOut);
   return draft.conditions.flatMap((c) => {
-    const stacks = c.stacks.filter((st) => st.role === ROLE.primary && !gone.has(st.path)).map((st) => ({ label: stackLabel(c, st), path: st.path, ...timePointOf(st) }));
-    if (!stacks.length) return [];
+    const kept = c.stacks.filter((st) => !gone.has(st.path));
+    const samples = kept.filter((st) => st.role === ROLE.primary).map((st) => ({ label: stackLabel(c, st), path: st.path, ...timePointOf(st) }));
+    if (!samples.length) return [];
+    const extras = kept.filter((st) => st.role === ROLE.aux).map((st) => ({ label: stackLabel(c, st), path: st.path, role: ROLE.aux, ...timePointOf(st) }));
     const color = figureHexOf(colors, c.color) || colors[CONTROL_SERIES]!;
-    return [{ name: c.name.trim(), color, ...(c.id === draft.control ? { control: true } : {}), stacks }];
+    return [{ name: c.name.trim(), color, ...(c.id === draft.control ? { control: true } : {}), stacks: [...samples, ...extras] }];
   });
 }
 

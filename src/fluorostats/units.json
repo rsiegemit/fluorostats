@@ -1,6 +1,8 @@
 {
   "_about": "The units a condition name's number may carry, by kind, each as its size in the kind's base unit (time: hours; concentration: mol/L; percent; temperature: degrees C). Read by fluorostats.natural_order (the command line's group order) and by the interface's quantities.ts, so both order a series alike. A kind whose 'case' is false matches its spellings ignoring case.",
   "time": {
+    "_leading": "Words before a number that make it a time (\"Day 3\", \"week_2\"), each sized by its own entry in units.",
+    "leading": ["day", "days", "week", "weeks", "hour", "hours"],
     "case": false,
     "units": {
       "ms": 2.7777777777777776e-07,
@@ -51,5 +53,10 @@
       "°C": 1.0,
       "C": 1.0
     }
+  },
+  "words": {
+    "_about": "Words before a bare number, matched whole and ignoring case: a quantity word makes it an amount (\"pH 7\", \"t=24\"); a label word makes it a label's number, never an amount (\"clone 2\", \"batch 3\").",
+    "quantity": ["t", "time", "dose", "conc", "concentration", "ph", "temp", "temperature", "passage", "p", "level", "ratio", "percent", "pct"],
+    "label": ["clone", "line", "batch", "lot", "rep", "replicate", "well", "plate", "donor", "mouse", "animal", "patient", "sample", "field", "fov", "pos", "position", "run", "exp", "experiment", "ko", "kd", "sh", "sg", "guide", "mutant", "isolate", "strain"]
   }
 }

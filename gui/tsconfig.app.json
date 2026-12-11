@@ -20,5 +20,5 @@
     "noEmit": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "../src/fluorostats/units.json"]
+  "include": ["src", "../src/fluorostats/units.json", "../src/fluorostats/dyes.json"]
 }

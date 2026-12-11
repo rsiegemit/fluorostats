@@ -337,3 +337,15 @@ def test_a_folder_listing_marks_label_images(tmp_path):
         "image-labels_1.tif": True,
         "labels 1.tif": False,
     }
+
+
+def test_label_image_names_read_as_the_interface_reads_them():
+    # gui features/library/labelNames.test.ts checks the interface against the same cases
+    import json
+    from pathlib import Path
+
+    from fluorostats.ground_truth import named_as_labels
+
+    cases = json.loads((Path(__file__).parent / "label_names_cases.json").read_text("utf-8"))
+    for case in cases["names"]:
+        assert named_as_labels(Path(case["name"])) == case["label"], case["name"]

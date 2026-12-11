@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { dropIndex } from "./useConditionDrag";
 import { forgetKeptExperiment, tuneHolds, useExperimentSetup } from "./useExperimentSetup";
+import { useApp } from "@/app/store";
 
 afterEach(forgetKeptExperiment);
 
@@ -31,6 +32,51 @@ describe("the experiment being set up", () => {
     const fresh = renderHook(() => useExperimentSetup());
     expect(fresh.result.current.draft.conditions).toEqual([]);
     expect(fresh.result.current.started).toBe(false);
+  });
+});
+
+describe("an experiment from another dataset than the one open", () => {
+  const fromA = { conditions: [{ id: "c1", name: "A", color: 0, blanks: [], stacks: [{ id: "s1", path: "/d/Set A/x/a1.tif", label: null, role: "primary" as const, suggestion: null }] }], folder: "/d/Set A", control: null };
+  const tuneOnB = { analysis: "depth" as const, settings: { channel: 1 }, stackPath: "/d/Set B/y/b1.tif" };
+
+  const setUp = (open: string | null) => {
+    const hook = renderHook(({ o }) => useExperimentSetup(o), { initialProps: { o: open } });
+    act(() => {
+      hook.result.current.dispatch({ type: "load", draft: fromA });
+      hook.result.current.setAnalysisId("quant3d");
+    });
+    act(() => useApp.getState().setPendingRun(tuneOnB));
+    return hook;
+  };
+  afterEach(() => useApp.getState().setPendingRun(null));
+
+  it("changes nothing while it asks which to keep", () => {
+    const { result } = setUp("/d/Set B");
+    expect(result.current.switchPending).toBe(true);
+    expect(result.current.analysisId).toBe("quant3d");
+    expect(useApp.getState().pendingRun).toEqual(tuneOnB);
+  });
+
+  it("drops the open dataset's tune when the experiment is kept, and asks no more", () => {
+    const { result } = setUp("/d/Set B");
+    act(() => result.current.keepThisOne());
+    expect(result.current.switchPending).toBe(false);
+    expect(result.current.analysisId).toBe("quant3d");
+    expect(useApp.getState().pendingRun).toBeNull();
+  });
+
+  it("takes the tune once the experiment is started from the open dataset", () => {
+    const { result } = setUp("/d/Set B");
+    act(() => result.current.dispatch({ type: "load", draft: { ...fromA, folder: "/d/Set B", conditions: [{ ...fromA.conditions[0]!, stacks: [{ ...fromA.conditions[0]!.stacks[0]!, path: "/d/Set B/y/b1.tif" }] }] } }));
+    expect(result.current.switchPending).toBe(false);
+    expect(result.current.analysisId).toBe("depth");
+    expect(result.current.tunedOn).toBe("/d/Set B/y/b1.tif");
+  });
+
+  it("takes a tune at once when the experiment is of the open dataset", () => {
+    const { result } = setUp("/d/Set A");
+    expect(result.current.switchPending).toBe(false);
+    expect(result.current.analysisId).toBe("depth");
   });
 });
 

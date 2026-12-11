@@ -22,6 +22,7 @@ vi.mock("@/features/commands/CommandDialog", () => ({
 vi.mock("@/api/hooks", () => ({
   useTable: (path: string) => ({ data: TABLES[path], isPending: false, isError: false, error: null }),
   useAnalyses: () => ({ data: TEST_CATALOG, isPending: false }),
+  useCommandCatalog: () => ({ data: [], isPending: false }),
 }));
 
 const file = (name: string): RunFile => ({ name, path: `/run/${name}`, kind: "table", size: 100 });
@@ -72,7 +73,7 @@ describe("TablesTab", () => {
     render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
     await analyse();
     const items = [...screen.getByRole("menu", { name: "Analyse" }).querySelectorAll("[role^='menuitem']")].map((i) => i.textContent);
-    expect(items).toEqual(["Compare groups…", "Trend across groups…", "Make a figure…", "Plan sample size…", "Agreement of two methods…", "Add another table's columns…", "Chart this table"]);
+    expect(items).toEqual(["Compare groups…", "Trend across groups…", "Make a figure…", "Plan sample size…", "Agree with another measure…", "Add another table's columns…", "Chart this table"]);
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Chart this table" }));
     expect(screen.getByRole("region", { name: "Chart of domains_per_stack.csv" })).toBeInTheDocument();
     await analyse();

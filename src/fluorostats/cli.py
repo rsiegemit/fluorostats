@@ -15,7 +15,7 @@ from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_q
 from . import io as iq_io
 from . import notes, parallel, report, segment, skeleton
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
-from .gui_defaults import DEFAULT_MAX_JOBS, WORKDIR_IN_HOME
+from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
 # open item): quant3d --threshold-scale 0.9, quant2d --threshold li and --bg-radius 15
@@ -203,7 +203,15 @@ def domains_cmd(manifest, output_dir, overwrite, workers):
     show_default=True,
     help="Analyses that run at once; the others wait in the queue",
 )
-def gui_cmd(roots, port, no_browser, workdir, max_jobs):
+@click.option(
+    "--previews",
+    type=click.IntRange(min=1),
+    default=DEFAULT_PREVIEWS,
+    show_default=True,
+    help="Live previews kept in memory for their overlays and 3D views (more for a server "
+    "that several browsers share)",
+)
+def gui_cmd(roots, port, no_browser, workdir, max_jobs, previews):
     """Open the FluoroStats interface in your browser (runs locally only)."""
     try:
         # exception MOD-3: the gui extra (fastapi, uvicorn) is optional, so the interface
@@ -216,7 +224,9 @@ def gui_cmd(roots, port, no_browser, workdir, max_jobs):
             f"the interface needs the gui extra ({e.name} is missing): "
             'pip install "fluorostats[gui]"'
         ) from e
-    settings = GuiSettings.create(list(roots) or None, workdir, max_jobs=max_jobs)
+    settings = GuiSettings.create(
+        list(roots) or None, workdir, max_jobs=max_jobs, previews=previews
+    )
     serve(settings, port=port, open_browser=not no_browser)
 
 

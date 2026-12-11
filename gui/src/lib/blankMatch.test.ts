@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blanksImagedLike, blanksNamedFor, imagedLike, materialWords, rankBlanks, usualImaging } from "./blankMatch";
+import { blanksImagedLike, blanksNamedFor, blanksReaching, imagedLike, materialWords, rankBlanks, usualImaging } from "./blankMatch";
 
 const im = (slices: number, side: number) => ({ slices, yx: [side, side] as const });
 
@@ -37,6 +37,23 @@ describe("matching blanks to stacks", () => {
     expect(blanksImagedLike([im(12, 800)], blanks)).toBeNull();
     expect(blanksImagedLike([im(30, 1024)], [blanks[0]!])).toBeNull();
     expect(blanksImagedLike([im(100, 512)], [{ path: "x", ...im(100, 512) }, { path: "y", ...im(101, 512) }])).toBeNull();
+  });
+
+  it("keeps the blanks that reach the deepest stack, else the deepest blanks, whatever their field", () => {
+    const blanks = [
+      { path: "short", ...im(30, 1024) },
+      { path: "deep", ...im(100, 512) },
+      { path: "deep2", ...im(98, 1024) },
+    ];
+    // a 100-slice stack among 30-slice ones: the blanks that cover it, not the usual 30-slice one
+    expect(blanksReaching([im(30, 1024), im(30, 1024), im(100, 1024)], blanks)?.map((b) => b.path)).toEqual(["deep", "deep2"]);
+    // stacks deeper than every blank: the deepest blanks, the others' average would be cut to the shortest
+    expect(blanksReaching([im(200, 1024)], blanks)?.map((b) => b.path)).toEqual(["deep", "deep2"]);
+    expect(blanksReaching([im(200, 1024)], [blanks[0]!, { path: "mid", ...im(60, 1024) }])?.map((b) => b.path)).toEqual(["mid"]);
+    // every blank reaches: all kept (null), as when there is one blank or no stack read
+    expect(blanksReaching([im(20, 1024)], blanks)).toBeNull();
+    expect(blanksReaching([im(200, 1024)], [blanks[0]!])).toBeNull();
+    expect(blanksReaching([], blanks)).toBeNull();
   });
 
   it("ranks blanks for a stack: its material, then its field, then its slice count", () => {

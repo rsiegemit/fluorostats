@@ -163,6 +163,21 @@ def background_subtract(arr: np.ndarray, radius: int = 15) -> np.ndarray:
     return out
 
 
+def _note_crop(box: tuple[int, int, int, int], h: int, w: int) -> None:
+    """Say how much of an ``h`` × ``w`` image `auto_crop` cut away as a border (none: silent)."""
+    y0, y1, x0, x1 = box
+    kept = (y1 - y0) * (x1 - x0)
+    if kept == h * w:
+        return
+    notes.note(
+        f"cropped {round(100 * (1 - kept / (h * w)))} % of the image as a uniform border "
+        f"(kept rows {y0}–{y1}, columns {x0}–{x1} of {h} × {w}); turn off cropping "
+        "if that was the sample.",
+        "cropped",
+        stacklevel=3,
+    )
+
+
 def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, int, int, int]]:
     """Crop away dark/gray borders added by microscope software.
 
@@ -218,6 +233,7 @@ def auto_crop(arr: np.ndarray, margin: int = 5) -> tuple[np.ndarray, tuple[int, 
     if y1 <= y0 or x1 <= x0:
         return arr, (0, h, 0, w)
 
+    _note_crop((y0, y1, x0, x1), h, w)
     if has_channel:
         return arr[:, y0:y1, x0:x1], (y0, y1, x0, x1)
     return arr[y0:y1, x0:x1], (y0, y1, x0, x1)

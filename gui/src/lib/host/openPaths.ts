@@ -17,6 +17,7 @@ import { safeLocalStorage } from "../storage";
 import { basename, dirname } from "../format";
 import { host } from "./index";
 import type { Platform } from "./types";
+import { APP_NAME } from "@/lib/appName";
 
 export type OpenTarget =
   | { kind: "stack" | "folder" | "run"; path: string }
@@ -94,14 +95,14 @@ const ASKED_FOLDER = /^\/Users\/[^/]+\/(Desktop|Documents|Downloads)(?:\/|$)/;
     System Settings pane to open (the Mac app), else null. */
 export function deniedHelp(path: string, platform: Platform, desktop: boolean): { title: string; message: string; settings: string | null } {
   const name = basename(path);
-  const title = `Allow FluoroStats to read ${name}`;
+  const title = `Allow ${APP_NAME} to read ${name}`;
   if (platform !== "mac") {
-    return { title, message: `The system did not let FluoroStats read ‘${name}’. Check that your account may open it, then open it again.`, settings: null };
+    return { title, message: `The system did not let ${APP_NAME} read ‘${name}’. Check that your account may open it, then open it again.`, settings: null };
   }
   if (!desktop) {
     return {
       title,
-      message: `macOS did not let FluoroStats read ‘${name}’. In System Settings › Privacy & Security › Files and Folders, allow the app you started FluoroStats from (Terminal, say), then open it again.`,
+      message: `macOS did not let ${APP_NAME} read ‘${name}’. In System Settings › Privacy & Security › Files and Folders, allow the app you started ${APP_NAME} from (Terminal, say), then open it again.`,
       settings: null,
     };
   }
@@ -109,14 +110,14 @@ export function deniedHelp(path: string, platform: Platform, desktop: boolean): 
   if (folder || path.startsWith("/Volumes/")) {
     const item = folder ? `${folder} Folder` : "Removable Volumes (Network Volumes for a shared drive)";
     return {
-      title: folder ? `Allow FluoroStats to read ${folder}` : title,
-      message: `macOS hasn't let FluoroStats read ${folder ? `your ${folder} folder` : `‘${name}’`}. In System Settings › Privacy & Security › Files and Folders, turn on ${item} under FluoroStats, then open ‘${name}’ again.`,
+      title: folder ? `Allow ${APP_NAME} to read ${folder}` : title,
+      message: `macOS hasn't let ${APP_NAME} read ${folder ? `your ${folder} folder` : `‘${name}’`}. In System Settings › Privacy & Security › Files and Folders, turn on ${item} under ${APP_NAME}, then open ‘${name}’ again.`,
       settings: FILES_AND_FOLDERS,
     };
   }
   return {
     title,
-    message: `macOS hasn't let FluoroStats read ‘${name}’. In System Settings › Privacy & Security › Full Disk Access, turn on FluoroStats, then open ‘${name}’ again.`,
+    message: `macOS hasn't let ${APP_NAME} read ‘${name}’. In System Settings › Privacy & Security › Full Disk Access, turn on ${APP_NAME}, then open ‘${name}’ again.`,
     settings: FULL_DISK_ACCESS,
   };
 }
@@ -146,9 +147,9 @@ export function refusal(target: OpenTarget, roots: string[]): string | null {
   if (target.kind === "outside") {
     const names = roots.map(rootWords);
     const where = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("");
-    return `‘${basename(target.path)}’ is outside ${where}; FluoroStats can open files and folders only inside ${roots.length === 1 ? "it" : "those"}.`;
+    return `‘${basename(target.path)}’ is outside ${where}; ${APP_NAME} can open files and folders only inside ${roots.length === 1 ? "it" : "those"}.`;
   }
-  if (target.kind === "unsupported") return `${basename(target.path)} is not a stack or a folder FluoroStats can open.`;
+  if (target.kind === "unsupported") return `${basename(target.path)} is not a stack or a folder ${APP_NAME} can open.`;
   if (target.kind === "unreadable") return `‘${basename(target.path)}’ could not be read. Check that it is still there, then open it again.`;
   if (target.kind === "denied") return deniedHelp(target.path, host.platform, host.desktop).message;
   return null;

@@ -68,22 +68,30 @@ function candidates(c: MeanColumn & { y: number }, px: number): MeanLabel[] {
 
 /**
  * Each column's value placed clear of every dot, every mean bar and the values placed
- * before it, inside `bounds`; null where no place near its bar is clear.
+ * before it, inside `bounds`; null where no place near its bar is clear. The `first`
+ * columns (the highest and lowest means the panel's lead names) choose first, and are
+ * always written: with no clear place they take the nearest that keeps clear of the other
+ * values, over a dot if it must.
  */
-export function placeMeans(cols: readonly MeanColumn[], px: number, bounds: Box): (MeanLabel | null)[] {
+export function placeMeans(cols: readonly MeanColumn[], px: number, bounds: Box, first: readonly number[] = []): (MeanLabel | null)[] {
   const marks: Box[] = cols.flatMap((c) => [
     ...(c.y === null ? [] : [{ left: c.cx - c.half, right: c.cx + c.half, top: c.y - 1, bottom: c.y + 1 }]),
     ...c.dots.map((d) => ({ left: d.x - DOT_R, right: d.x + DOT_R, top: d.y - DOT_R, bottom: d.y + DOT_R })),
   ]);
   const placed: Box[] = [];
-  return cols.map(({ y, text, ...c }) => {
-    if (y === null || text === null) return null;
-    for (const p of candidates({ ...c, y, text }, px)) {
-      const box = labelBox(p, text, px);
-      if (!inside(box, bounds) || marks.some((m) => meets(box, m)) || placed.some((m) => meets(box, m))) continue;
-      placed.push(box);
-      return p;
-    }
-    return null;
-  });
+  const out: (MeanLabel | null)[] = cols.map(() => null);
+  const place = (i: number, must: boolean) => {
+    const { y, text, ...c } = cols[i]!;
+    if (y === null || text === null) return;
+    const tried = candidates({ ...c, y, text }, px).map((p) => ({ p, box: labelBox(p, text, px) }));
+    const ok = (b: Box, dots: boolean) => inside(b, bounds) && !placed.some((m) => meets(b, m)) && (!dots || !marks.some((m) => meets(b, m)));
+    const hit = tried.find((t) => ok(t.box, true)) ?? (must ? tried.find((t) => ok(t.box, false)) : undefined);
+    if (!hit) return;
+    placed.push(hit.box);
+    out[i] = hit.p;
+  };
+  const firsts = [...new Set(first)].filter((i) => i >= 0 && i < cols.length);
+  firsts.forEach((i) => place(i, true));
+  cols.forEach((_, i) => !firsts.includes(i) && place(i, false));
+  return out;
 }

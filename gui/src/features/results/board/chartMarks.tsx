@@ -89,7 +89,7 @@ export function Key({ x, y }: { x: number; y: number }) {
     <g>
       <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} />
       <text className={s.key} x={x + KEY_TEXT} y={y}>
-        extra field, not in means or tests
+        extra field: drawn, not in the means or tests
       </text>
     </g>
   );

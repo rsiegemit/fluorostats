@@ -184,7 +184,7 @@ describe("settings as the analysis form labels them", () => {
     {
       id: "domains",
       outputs: {},
-      title: "Find rounded structures",
+      title: "Bright regions in a material",
       summary: "",
       input: "manifest",
       needs: "",
@@ -265,7 +265,7 @@ describe("settings as the analysis form labels them", () => {
   });
 
   it("names the analysis by the catalog title", () => {
-    expect(readRecord(domains, catalog)!.toolLabel).toBe("Find rounded structures");
+    expect(readRecord(domains, catalog)!.toolLabel).toBe("Bright regions in a material");
     expect(readRecord(domains)!.toolLabel).toBe("domains");
   });
 });

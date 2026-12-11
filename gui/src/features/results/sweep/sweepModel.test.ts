@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, listValues, nameOf, parseValues, partialTrend, unchangedBySetting, progressText, readings, scoringText, settingValue, sweepable, SWEEP_CAVEAT, valueText, verdict } from "./sweepModel";
+import { bestScore, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, scoringText, settingValue, sweepable, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -24,7 +24,7 @@ function sweep(
     parent: "/runs/a",
     conditions: order,
     measures: ["volume_fraction"],
-    runs: values.map((value, i) => ({ value, path: `/runs/${value}`, job: null, status: statuses[i]!, parent: value === 1.5 })),
+    runs: values.map((value, i) => ({ value, path: `/runs/${value}`, job: null, status: statuses[i]!, parent: value === 1.5, setting_value: value })),
     means: values.flatMap((value) => means[value]!.map((mean, i) => ({ value, measure: "volume_fraction", condition: order[i]!, mean, sem: null, n: 3, censored: censored[value]?.[i] ?? 0 }))),
     contrasts: values.flatMap((value) => pairs.map(([a, b]) => ({ value, measure: "volume_fraction", group_a: a, group_b: b, cliffs_delta: 1, p: 0.01, q: q[value] ?? 0.01 }))),
     trends: values.map((value) => ({ value, measure: "volume_fraction", rho: rho[value]![0], p: rho[value]![1], q: rho[value]![1], n: 12 })),
@@ -60,23 +60,49 @@ describe("a sweep's values and settings", () => {
     expect(settingValue(null, { name: "n_surface", group: null, default: "x" } as Param)).toBeNull();
     expect(settingValue({ n_surface: 3 }, { name: "n_surface", group: null, default: 5 } as Param)).toBe(3);
   });
+  it("reads a folder analysis's settings from its record, never from the conditions an experiment resolved", () => {
+    const threshold = { name: "threshold", kind: "choice", group: null, default: "li" } as Param;
+    const experiment = { tool: "quant2d", config: { threshold: "otsu", resolved: { groups: [{ name: "A" }] } } };
+    expect(settingValue(runSettings(experiment), threshold)).toBe("otsu");
+    expect(settingValue(runSettings({ tool: "quant2d", config: { threshold: "yen" } }), threshold)).toBe("yen");
+    const enrich = { name: "enrich", group: "params", default: 1.5 } as Param;
+    expect(settingValue(runSettings({ tool: "domains", config: { resolved: { params: { enrich: 2 } } } }), enrich)).toBe(2);
+    expect(settingValue(runSettings({ tool: "domains", config: { params: { enrich: 3 } } }), enrich)).toBe(3);
+    expect(runSettings({ tool: "quant3d", config: null })).toEqual({});
+  });
+  it("names a setting inside a sentence, keeping an acronym or symbol's case", () => {
+    expect(inSentence("Brighter than surroundings by")).toBe("brighter than surroundings by");
+    expect(inSentence("Accept a fit from R²")).toBe("accept a fit from R²");
+    expect(inSentence("DAPI threshold")).toBe("DAPI threshold");
+    expect(inSentence("σ of the blur")).toBe("σ of the blur");
+  });
+  it("writes a p or q to the digit that decides it against 0.05", () => {
+    expect(pText(0.0502)).toBe("p 0.0502");
+    expect(pText(0.0498)).toBe("p 0.0498");
+    expect(pText(0.05)).toBe("p 0.05");
+    expect(pText(0.2)).toBe("p 0.20");
+    expect(pText(0.005)).toBe("p 0.005");
+    expect(pText(0.0004)).toBe("p < 0.001");
+    expect(pText(null)).toBe("no p");
+  });
 });
 
 describe("whether a conclusion holds across the sweep", () => {
   it("holds when the same condition is highest and the trend stays clear and of the same sign", () => {
     const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [0.7, 0.01] });
     const v = verdict(readings(s, "volume_fraction"), 1.5, true);
-    expect(v).toEqual({ claim: "High 1.5% highest; trend ρ > 0", holds: true, sentence: "The conclusion (High 1.5% highest; trend ρ > 0) holds at all 3 values (1.3, 1.5 and 2)." });
+    const claim = "High 1.5% highest; trend along the conditions' order ρ > 0";
+    expect(v).toEqual({ claim, holds: true, broken: false, sentence: `The conclusion (${claim}) holds at all 3 values (1.3, 1.5 and 2). ${TREND_NOTE}` });
     // conditions that are not a series claim no trend
     expect(verdict(readings(s, "volume_fraction"), 1.5, false).claim).toBe("High 1.5% highest");
   });
   it("names the value it breaks at, and how", () => {
     const highest = sweep({ 1.3: [1, 2, 5, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [0.31, 0.21] });
     expect(verdict(readings(highest, "volume_fraction"), 1.5, true).sentence).toBe(
-      "The conclusion (High 1.5% highest; trend ρ > 0) holds at 1.5 but not at 1.3 and 2: Mid 1% is highest at 1.3; the trend is not clear at 2 (ρ +0.31, q 0.21).",
+      `The conclusion (High 1.5% highest; trend along the conditions' order ρ > 0) holds at 1.5 but not at 1.3 and 2: Mid 1% is highest at 1.3; the trend is not clear at 2 (ρ +0.31, q 0.21). ${TREND_NOTE}`,
     );
     const reversed = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [5, 2, 1, 6] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [-0.6, 0.02] });
-    expect(verdict(readings(reversed, "volume_fraction"), 1.5, true).sentence).toMatch(/the trend reverses at 2 \(ρ −0.60\)$|reverses at 2 \(ρ −0\.60\)\.$/);
+    expect(verdict(readings(reversed, "volume_fraction"), 1.5, true).sentence).toMatch(/the trend reverses at 2 \(ρ −0\.60\)\. The trend is/);
     const alone = sweep({ 1.3: [4, 2, 3, 1], 1.5: [1, 2, 3, 5], 2: [5, 1, 1, 1] }, { 1.3: [-0.1, 0.5], 1.5: [0.2, 0.4], 2: [Number.NaN, Number.NaN] });
     expect(verdict(readings(alone, "volume_fraction"), 1.5, true).sentence).toBe(
       "The conclusion (High 1.5% highest) holds at 1.5 but not at 1.3 and 2: Gel is highest at 1.3; Gel is highest at 2.",
@@ -96,7 +122,8 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(unclear, "volume_fraction"), 1.5, true)).toEqual({
       claim: null,
       holds: false,
-      sentence: "No difference is clear at this run's own value (q 0.20), so there is no conclusion to test. The highest mean is High 1.5% at 1.3 and 1.5; Mid 1% at 2.",
+      broken: false,
+      sentence: "No pair of conditions differs clearly at this run's own value (the highest mean against the lowest, q 0.20), so there is no conclusion to test. The highest mean is High 1.5% at 1.3 and 1.5; Mid 1% at 2.",
     });
     const same = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 6] }, flat, undefined, { 1.3: 0.2, 1.5: 0.2, 2: 0.2 });
     expect(verdict(readings(same, "volume_fraction"), 1.5, false).sentence).toMatch(/The highest mean stays High 1\.5% at all 3 values\.$/);
@@ -117,6 +144,7 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(s, "volume_fraction"), 0.95, false)).toEqual({
       claim: null,
       holds: false,
+      broken: false,
       sentence: "There is no conclusion to test at this run's own value: which condition is highest is not known at 0.95 (2 values lie beyond the depths sampled). Compare the AUC, which is not censored.",
     });
     expect(SWEEP_CAVEAT).toMatch(/not independent tests/);
@@ -128,6 +156,76 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(progressText(sweep(means, rho, ["running", "succeeded", "queued"]))).toBe("1 of 3 runs has finished; the rest appear as they finish.");
     expect(progressText(sweep(means, rho, ["failed", "succeeded", "succeeded"]))).toBe("2 of 3 runs have finished; the run at 1.3 did not finish, so that value is missing.");
     expect(readings({ ...sweep(means, rho), trends: [] }, "volume_fraction")[0]).toMatchObject({ rho: null, p: null });
+    expect(progressText(sweep(means, rho, ["failed", "succeeded", "cancelled"]))).toBe("1 of 3 runs has finished; the runs at 1.3 and 2 did not finish, so those values are missing.");
+  });
+  it("says nothing holds before a second value has finished, nor everywhere while values still run", () => {
+    const means = { 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] };
+    const rho: Record<number, [number, number]> = { 1.3: [0.8, 0.001], 1.5: [0.8, 0.001], 2: [0.8, 0.001] };
+    const running = sweep(means, rho, ["running", "succeeded", "queued"]);
+    const own = { ...running, means: running.means.filter((m) => m.value === 1.5) };
+    expect(waitingFor(own)).toEqual(["1.3", "2"]);
+    expect(verdict(readings(own, "volume_fraction"), 1.5, false, { waiting: waitingFor(own) })).toEqual({
+      claim: "High 1.5% highest",
+      holds: false,
+      broken: false,
+      sentence: "The conclusion (High 1.5% highest) is not yet tested at another value: waiting for 1.3 and 2.",
+    });
+    expect(verdict(readings(own, "volume_fraction"), 1.5, false).sentence).toBe("The conclusion (High 1.5% highest) is not yet tested at another value: no other value finished.");
+    const two = { ...running, means: running.means.filter((m) => m.value !== 2) };
+    expect(verdict(readings(two, "volume_fraction"), 1.5, false, { waiting: ["2"] })).toMatchObject({
+      holds: false,
+      broken: false,
+      sentence: "The conclusion (High 1.5% highest) holds at the 2 values finished so far (1.3 and 1.5). Waiting for 2.",
+    });
+    const flat = sweep(means, rho, undefined, { 1.3: 0.2, 1.5: 0.2, 2: 0.2 });
+    expect(verdict(readings(flat, "volume_fraction"), 1.5, false, { waiting: ["4"] }).sentence).toMatch(/The highest mean stays High 1\.5% at the 3 values finished so far\. Waiting for 4\.$/);
+  });
+  it("tests nothing when the runs counted time points as samples, and names the files", () => {
+    const means = { 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5] };
+    const s = { ...sweep(means, { 1.3: [0.8, 0.001], 1.5: [0.8, 0.001] }), untested: "its time points were counted as samples", files: { Gel: 2, "Low 0.5%": 2, "Mid 1%": 1, "High 1.5%": 3 } };
+    const why = untestedText(s);
+    expect(why).toBe("No test is possible: its time points were counted as samples (2, 2, 1 and 3 files).");
+    expect(verdict(readings(s, "volume_fraction"), 1.5, true, { untested: why })).toEqual({ claim: null, holds: false, broken: false, sentence: why });
+    expect(untestedText({ ...s, files: {} })).toBe("No test is possible: its time points were counted as samples.");
+    expect(untestedText({ ...s, untested: null })).toBeNull();
+  });
+  it("finds the repeats that ended without results, to run again", () => {
+    const means = { 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] };
+    const rho: Record<number, [number, number]> = { 1.3: [0.8, 0.001], 1.5: [0.8, 0.001], 2: [0.8, 0.001] };
+    const s = sweep(means, rho, ["cancelled", "succeeded", "failed"]);
+    // the failed run at 2 still wrote its tables: only 1.3 is missing
+    const gone = { ...s, means: s.means.filter((m) => m.value !== 1.3) };
+    expect(missingRuns(gone).map((r) => r.setting_value)).toEqual([1.3]);
+    expect(missingRuns(s)).toEqual([]);
+  });
+  it("names long and numeric conditions as the board does", () => {
+    const long = "A condition with a very long name that goes on and on, day 14";
+    const names = [long, "2", "Mid 1%", "High 1.5%"];
+    const s = sweep({ 1.3: [5, 2, 3, 4], 1.5: [1, 9, 3, 5] }, { 1.3: [0.1, 0.5], 1.5: [0.1, 0.5] });
+    const rename = (c: string) => names[order.indexOf(c)]!;
+    const both = {
+      ...s,
+      conditions: names,
+      means: s.means.map((m) => ({ ...m, condition: rename(m.condition) })),
+      contrasts: s.contrasts.map((c) => ({ ...c, group_a: rename(c.group_a), group_b: rename(c.group_b) })),
+    };
+    const v = verdict(readings(both, "volume_fraction"), 1.5, false);
+    expect(v.claim).toBe("condition 2 highest");
+    expect(v.sentence).toMatch(/: A condition with a very….*day 14 is highest at 1\.3\.$/);
+    expect(v.sentence).not.toContain("goes on and on");
+    expect(v.broken).toBe(true);
+  });
+  it("reads no trend over right-censored values, as the trend run refuses one", () => {
+    const means = { 1: [1, 2, 3, 4], 1.5: [1, 2, 3, 4] };
+    const rho: Record<number, [number, number]> = { 1: [0.9, 0.0001], 1.5: [0.9, 0.0001] };
+    const s = sweep(means, rho, undefined, { 1: 0.2, 1.5: 0.2 }, { 1: [0, 2, 0, 0] });
+    expect(readings(s, "volume_fraction")[0]).toMatchObject({ rho: null, trendQ: null, censored: 2 });
+    expect(verdict(readings(s, "volume_fraction"), 1.5, true).sentence).toMatch(/at 1 2 values lie beyond the depths sampled, so no trend is read there\./);
+  });
+  it("says where a trend leaves a condition out, rather than an uncomputed ρ", () => {
+    const sw = sweep({ 1: [NaN, 2, 3, 4], 1.5: [1, 2, 3, 4] }, { 1: [0.87, 0.0001], 1.5: [0.9, 0.0001] }, undefined, { 1: 0.2, 1.5: 0.2 });
+    const nan = { ...sw, means: sw.means.map((m) => (Number.isNaN(m.mean) ? { ...m, mean: null } : m)) };
+    expect(verdict(readings(nan, "volume_fraction"), 1.5, true).sentence).toMatch(/at 1 Gel has no value, so no trend runs over every condition\./);
   });
 });
 
@@ -155,6 +253,9 @@ describe("a sweep of choices or folders, and its scores", () => {
   });
   it("says where a score is highest against the run's own value, plainly", () => {
     expect(bestScore({ ...named, scores: [] }, "f1", 1)).toBeNull();
+    // never while a score is still to come: the value not yet scored may score higher
+    const pending = { ...named, runs: named.runs.map((r, i) => ({ ...r, score: i === 2 ? "queued" : "succeeded" })) };
+    expect(bestScore({ ...pending, scores: [score(0, 0.9), score(1, 0.7)] }, "f1", 1)).toBeNull();
     expect(bestScore({ ...named, scores: [score(0, 0.9, 0.85, 0.95), score(1, 0.7, 0.6, 0.8)] }, "f1", 1)).toBe(
       "Highest at Otsu: 0.90 (95% CI 0.85–0.95); the run's own Li: 0.70 (95% CI 0.60–0.80). Their 95% intervals do not overlap.",
     );

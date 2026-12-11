@@ -1,0 +1,37 @@
+{
+  "_about": "Channel names read as dyes, in one place: viability.py takes a stack's live and dead channels by them, and the interface (gui lib/dyes.ts) chooses the Live/Dead analysis and a channel's display colour by them. Every entry is a case-insensitive regular expression read alike by Python and JavaScript; a digit never touches a matched number ('1488' is no 488). tests/dyes_cases.json holds both sides to the same answers.",
+  "live": {
+    "dyes": ["calcein", "fitc", "fluorescein", "alexa.*488", "af\\s*488", "cf\\s*488"],
+    "words": ["\\blive\\b"],
+    "imaged_as": ["(?<!\\d)488(?!\\d)", "\\bgreen\\b"]
+  },
+  "dead": {
+    "dyes": ["propidium", "\\bpi\\b", "ethd", "ethidium", "sytox", "7-?aad", "draq\\s*7", "to-?pro"],
+    "filter_sets": ["tritc"],
+    "words": ["\\bdead\\b"],
+    "imaged_as": ["(?<!\\d)(?:561|594|640)(?!\\d)", "\\bred\\b"]
+  },
+  "imaged_as": "A laser line or colour is how a microscope names a channel, not its dye: a match there is the likely role, never proof, and a dye's own name outranks it ('SYTOX Green' is dead).",
+  "chooses_analysis": {
+    "sections": ["dyes"],
+    "why": "Only a viability dye's own name chooses the Live/Dead analysis in the interface: a laser line, a colour, a filter set or the words live/dead say how a channel was imaged or named, and a reporter (GFP, mCherry) marks cells whatever their state, so none of them says the experiment is Live/Dead. A run still takes its channels by every section."
+  },
+  "not_live_dead": [
+    "dapi", "hoechst", "draq\\s*5", "nucblue",
+    "bright[\\s_-]?field", "\\bbf\\b", "\\bdic\\b", "\\bphase\\b", "\\btl\\b", "transmitted", "\\btrans\\b"
+  ],
+  "not_live_dead_why": "Nuclear stains mark every cell and transmitted light is no stain, so neither is taken as live or dead by position.",
+  "display": {
+    "_about": "The colour a channel is shown in, by its name, first match wins: transmitted light grey, then far red before red (so 'Cy5' or '640 nm' is never red), and a dye's name before a colour word.",
+    "colors": [
+      ["gray", ["bright\\s*-?field", "\\bbf\\b", "\\bdic\\b", "\\bphase\\b", "\\btl\\b", "transmitted", "\\btrans\\b", "\\bpmt\\b"]],
+      ["violet", ["cy\\s*5", "cy\\s*7", "alexa ?fluor ?(6[3-9]\\d|7\\d\\d)", "af ?(6[3-9]\\d|7\\d\\d)", "draq\\s*[57]", "to-?pro-?3", "\\bsir\\b", "sir-", "\\bapc\\b", "far[- ]?red", "(?<!\\d)(6[3-9]\\d|7\\d\\d)(?!\\d)"]],
+      ["blue", ["dapi", "hoechst", "nucblue", "\\bbfp", "sytox ?blue", "(?<!\\d)40[05](?!\\d)"]],
+      ["cyan", ["\\bcfp", "cerulean", "(?<!\\d)4[45]\\d(?!\\d)"]],
+      ["yellow", ["\\byfp", "venus", "citrine"]],
+      ["green", ["gfp", "fitc", "calcein", "sytox ?green", "alexa ?fluor ?488", "af ?488", "(?<!\\d)488(?!\\d)", "\\bgreen\\b"]],
+      ["red", ["rfp", "mcherry", "tritc", "cy\\s*3", "tdtomato", "propidium", "\\bpi\\b", "ethd", "ethidium", "texas red", "(?<!\\d)(5[5-9]\\d|6[0-2]\\d)(?!\\d)", "\\bred\\b"]],
+      ["orange", ["orange"]]
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { fmtNumber } from "@/lib/format";
+import { frame } from "@/features/results/chartMargins";
 import { DepthChartAxes } from "./DepthChartAxes";
 import { DepthChartLegend } from "./DepthChartLegend";
 import { DepthChartCrosshair, DepthChartTip, readoutText } from "./DepthChartReadout";
@@ -7,7 +8,9 @@ import { depthChartModel, type ChartBox, type Point } from "./depthGeometry";
 import { useDepthHover } from "./useDepthHover";
 import s from "./Results.module.css";
 
-const BOX: ChartBox = { width: 316, height: 196, margin: { top: 10, right: 10, bottom: 34, left: 38 } };
+/** The y tick labels' gutter (px): "1.0" and "0.25" at the small tick size. */
+const Y_GUTTER = 38;
+const BOX: ChartBox = { width: 316, height: 196, margin: frame(Y_GUTTER) };
 
 /** Normalised intensity against depth below the surface, with the fitted exponential. */
 export function DepthChart({ points }: { points: Point[] }) {

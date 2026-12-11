@@ -107,9 +107,21 @@ def confine(path: str | Path, allowed: tuple[Path, ...]) -> Path:
     except (OSError, ValueError) as e:  # e.g. a NUL byte in the path
         raise HTTPException(400, f"invalid path: {e}") from e
     if not any(p == root or root in p.parents for root in allowed):
-        # the name, not the whole path: the message reaches the user as it is
-        raise HTTPException(403, f"‘{p.name or p}’ is outside the folders FluoroStats may read.")
+        # names, not whole paths: the message reaches the user as it is
+        raise HTTPException(403, refusal(p, allowed))
     return p
+
+
+def refusal(path: Path, allowed: tuple[Path, ...]) -> str:
+    """Why ``path`` is not read, and how to let it be: the folders that may be read, by name."""
+    # the app's own hidden work folder is no folder the user chose
+    shown = [r for r in allowed if not any(part.startswith(".") for part in r.parts)]
+    folders = ", ".join(f"‘{root.name or root}’" for root in shown)
+    return (
+        f"‘{path.name or path}’ is outside the folders FluoroStats may read ({folders or 'none'}). "
+        "To read it, open its folder with File ▸ Open Folder… in the app, or start "
+        "fluorostats gui with --root and that folder."
+    )
 
 
 __all__ = [

@@ -64,7 +64,7 @@ test.describe("a finished domains run", () => {
     const header = page.getByRole("region", { name: "Run" }).locator("header");
     await expect(header.getByRole("heading", { level: 1 })).toHaveText(LABEL);
     await expect(header).toHaveAttribute("data-status", "succeeded");
-    await expect(header).toContainText("Rounded structures");
+    await expect(header).toContainText("Bright regions");
   });
 
   test("a tab opens at its top, not at the scroll the last tab left", async ({ page }) => {
@@ -90,8 +90,8 @@ test.describe("a finished domains run", () => {
     const panel = tabPanel(page);
     const share = panel.getByRole("region", { name: /Share of material volume/ });
     await expect(share.getByRole("group", { name: /^Share of material volume\. Control: mean .*, 2 samples; Treated: mean .*, 2 samples$/ })).toBeVisible();
-    // The finding reads the run's own numbers; with two samples each no q can be below 0.05, so it never claims a difference.
-    const finding = share.getByText(/^Higher mean in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)\./);
+    // The lead reads the run's own numbers in one line; with two samples each no q can be below 0.05, so it never claims a difference.
+    const finding = share.getByText(/^Higher in (Control|Treated) \(.*\) than in (Control|Treated) \(.*\)( · (samples overlap|no overlap, not clear))?$/);
     await expect(finding).toBeVisible();
     await expect(finding).not.toContainText(/significan|differs|;/i);
     // the statistics on one results-sheet line under the chart
@@ -232,7 +232,7 @@ test.describe("a finished domains run", () => {
     await expect(tool.getByRole("slider", { name: "Chance of a clear result" })).toHaveValue(String(Math.round(PLAN_TARGET * 100)));
   });
 
-  test("Make a figure opens a sheet with the exported figure live, and exports it with its caption", async ({ page }) => {
+  test("Make a figure opens a sheet with the exported figure live, exports it, and copies its caption", async ({ page }) => {
     const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
     await panelAction(share, "Make a figure…");
     const sheet = page.getByRole("dialog", { name: "Make a figure" });
@@ -246,7 +246,9 @@ test.describe("a finished domains run", () => {
     const downloads: string[] = [];
     page.on("download", (d) => downloads.push(d.suggestedFilename()));
     await sheet.getByRole("button", { name: "Export figure" }).click();
-    await expect.poll(() => downloads.sort()).toEqual(["Share of material volume caption.txt", "Share of material volume.svg"]);
+    await expect.poll(() => downloads.sort()).toEqual(["Share of material volume.svg"]);
+    // the caption is copied, never a second download a browser may drop (r7 #27)
+    await expect(sheet.getByRole("button", { name: "Copy caption" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   });
