@@ -118,7 +118,7 @@ test("2D coverage is greyed for a folder of z-stacks, warns when it was the one 
   // two are byte-identical copies: whether they are blanks is asked first, before which copy to keep
   const run = page.getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeDisabled();
-  await page.getByRole("button", { name: "Use them as blanks (left out of the samples)" }).click();
+  await page.getByRole("button", { name: "Use as blanks" }).click();
   // left out as blanks, they are no copies to ask about; the notes the question folded show again
   await expect(page.getByText(/The same image is filed under Control and Treated/)).toHaveCount(0);
   await expect(page.getByText(/\w+\.tif is a z-stack of \d+ slices, and 2D coverage reads single-slice images: choose 3D network and coverage for z-stacks\.$/)).toBeVisible();

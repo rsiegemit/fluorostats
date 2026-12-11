@@ -15,7 +15,7 @@ export function blanksMeaning(experiment: boolean, blanksUsed: boolean): string 
 
 interface Props {
   question: BlankQuestion;
-  /** The words after "Use them as blanks" (`blanksMeaning`). */
+  /** What using them as blanks does (`blanksMeaning`), said in the question. */
   meaning: string;
   onAnswer: (choice: BlankAnswer) => void;
 }
@@ -23,7 +23,7 @@ interface Props {
 /**
  * Run's question about files that look like blanks (no-dye controls): blanks, or samples?
  * It lists the files and each condition's samples either way. Nothing is chosen for the
- * user: focus goes to "Keep them as samples", unless the files are alone in a folder named
+ * user: focus goes to "Keep as samples", unless the files are alone in a folder named
  * like a blank or are named just "control" beside other stacks, which the question says.
  */
 export function BlanksQuestion({ question, meaning, onAnswer }: Props) {
@@ -33,18 +33,18 @@ export function BlanksQuestion({ question, meaning, onAnswer }: Props) {
   const suggested = question.suggestBlanks !== null;
   const blanks = (
     <Button key="blanks" size="sm" ref={suggested ? first : undefined} onClick={() => onAnswer("blanks")} aria-describedby={QUESTION}>
-      {`${one ? "Use it as a blank" : "Use them as blanks"} (${meaning})`}
+      {one ? "Use as a blank" : "Use as blanks"}
     </Button>
   );
   const samples = (
     <Button key="samples" size="sm" ref={suggested ? undefined : first} onClick={() => onAnswer("samples")} aria-describedby={QUESTION}>
-      {one ? "Keep it as a sample" : "Keep them as samples"}
+      {one ? "Keep as a sample" : "Keep as samples"}
     </Button>
   );
   return (
     <Notice>
       <span id="run-blanks">{questionLine(question.files, question.conditions.length)}</span>{" "}
-      <span id="run-blanks-hint">{suggested ? `Suggested: use ${one ? "it as a blank" : "them as blanks"}, as ${question.suggestBlanks}.` : "Blanks or samples? Nothing is assumed from a name."}</span>
+      <span id="run-blanks-hint">{suggested ? `Suggested: use ${one ? "it as a blank" : "them as blanks"}, as ${question.suggestBlanks}.` : "Blanks or samples? Nothing is assumed from a name."} {`As ${one ? "a blank, it is" : "blanks, they are"} ${meaning}.`}</span>
       <ul className={s.askList} aria-label="Files that look like blanks">
         {question.files.map((p) => (
           <li key={p}>{`${basename(dirname(p))}/${basename(p)}`}</li>
