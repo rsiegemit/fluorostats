@@ -131,7 +131,7 @@ describe("the answer of a table's tests, first, in words", () => {
 
   it("names each clear difference, the condition that is higher, its δ and q; and how many are not clear", () => {
     const tests = [c("area", "1", "3", 0.043, -1), c("area", "1", "5", 0.043, -1), c("area", "3", "5", 0.3, -0.33), c("count", "1", "3", 0.6, 0.1)];
-    expect(testsVerdict(tests, metrics)).toBe("Clear: Area, 3 higher than 1 (Cliff's δ −1.00, q = 0.043); Area, 5 higher than 1 (Cliff's δ −1.00, q = 0.043). Not clear: 2 other comparisons (q ≥ 0.05).");
+    expect(testsVerdict(tests, metrics)).toBe("Clear: Area, 3 higher than 1 (Cliff's δ +1.00, q = 0.043); Area, 5 higher than 1 (Cliff's δ +1.00, q = 0.043). Not clear: 2 other comparisons (q ≥ 0.05).");
   });
 
   it("says plainly when nothing is clear, with the closest test, and names a stratum", () => {
@@ -154,7 +154,7 @@ describe("the answer of a table's tests, first, in words", () => {
 
   it("adds the test across all groups after the clear pairs", () => {
     const tests = [c("area", "1", "3", 0.043, -1)];
-    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 3 higher than 1 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Area (q = 0.01).");
+    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 3 higher than 1 (Cliff's δ +1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Area (q = 0.01).");
   });
 });
 

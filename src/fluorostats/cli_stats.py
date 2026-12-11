@@ -14,7 +14,7 @@ from pathlib import Path
 import click
 import pandas as pd
 
-from . import cli_options, plots, pubfig, report, table_power, table_stats
+from . import cli_options, plots, pubfig, report, stats, table_power, table_stats
 from .table_io import read_table
 
 STATS_OUTPUTS = tuple(dict.fromkeys(f for _, fs in table_stats.ANALYSES.values() for f in fs)) + (
@@ -231,7 +231,7 @@ def stats_cmd(
 @click.option(
     "--alpha",
     type=click.FloatRange(0, 1, min_open=True, max_open=True),
-    default=0.05,
+    default=stats.ALPHA,
     show_default=True,
     help="Level a simulated test must reach (a q-value with --fdr; changes results)",
 )

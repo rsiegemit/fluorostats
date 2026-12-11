@@ -1,19 +1,23 @@
 import type { Sweep } from "@/api/types";
 import { DotChart, type DotRow } from "../DotChart";
 import { SCORES } from "../methodsModel";
-import { bestScore, nameOf, scoreMeasures, scoreText, scoringText } from "./sweepModel";
+import { bestScore, nameOf, SCORE_DECIMALS, scoreMeasures, scoreText, scoringText } from "./sweepModel";
 import s from "./Sweep.module.css";
 
 /** A score's name as the score run's own summary says it. */
 const scoreName = (m: string) => SCORES.find((x) => x.column === m)?.label ?? m;
 
-/** Each scored value's score as a dot with its bootstrap 95% interval, a row per value and score: values tried are compared, never joined by a line. */
+/**
+ * Each scored value's score as a dot with its bootstrap 95% interval, a row per score and value, the rows of one
+ * score together (every value's F1, then every value's precision): values tried are compared, never joined by a line,
+ * and drawn in the text colour, as a score is no condition.
+ */
 function scoreRows(sweep: Sweep, measures: readonly string[], values: readonly number[]): DotRow[] {
-  return values.flatMap((value) =>
-    measures.flatMap((m, i) => {
+  return measures.flatMap((m) =>
+    values.flatMap((value) => {
       const sc = sweep.scores?.find((x) => x.value === value && x.measure === m);
       if (!sc || sc.mean === null) return [];
-      return [{ key: `${value}-${m}`, label: nameOf(sweep, value), sub: measures.length > 1 ? scoreName(m) : undefined, series: i, value: sc.mean, low: sc.ci_low, high: sc.ci_high, note: scoreText(sc) }];
+      return [{ key: `${m}-${value}`, label: nameOf(sweep, value), sub: measures.length > 1 ? scoreName(m) : undefined, value: sc.mean, low: sc.ci_low, high: sc.ci_high, note: scoreText(sc) }];
     }),
   );
 }
@@ -25,7 +29,7 @@ export function ScoresSweep({ sweep, parentValue }: { sweep: Sweep; parentValue:
   const waiting = scoringText(sweep);
   const rows = scoreRows(sweep, measures, values);
   return (
-    <section className={s.measure} aria-labelledby="sweep-scores">
+    <section className={s.measure} aria-labelledby="sweep-scores" data-actions-shown="">
       <h3 id="sweep-scores" className={s.measureTitle}>
         Scored against the ground truth
       </h3>
@@ -61,7 +65,7 @@ export function ScoresSweep({ sweep, parentValue }: { sweep: Sweep; parentValue:
                 const sc = sweep.scores?.find((x) => x.value === value && x.measure === m);
                 return (
                   <td key={m} className={s.r}>
-                    {sc && sc.mean !== null ? `${sc.mean.toFixed(3)}${sc.ci_low !== null && sc.ci_high !== null ? ` (${sc.ci_low.toFixed(3)}–${sc.ci_high.toFixed(3)})` : ""}` : "—"}
+                    {sc && sc.mean !== null ? `${sc.mean.toFixed(SCORE_DECIMALS)}${sc.ci_low !== null && sc.ci_high !== null ? ` (${sc.ci_low.toFixed(SCORE_DECIMALS)}–${sc.ci_high.toFixed(SCORE_DECIMALS)})` : ""}` : "—"}
                   </td>
                 );
               })}

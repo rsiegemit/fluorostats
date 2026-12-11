@@ -81,7 +81,7 @@ def _mann_whitney_row(metric: str, window: str, by_group: Mapping[str, Sequence[
         "U": mw["u"],
         "p": mw["p"],
         "cliffs_delta": mw["cliffs_delta"],
-        "test": "Mann-Whitney U, two-sided",
+        "test": stats.MANN_WHITNEY_TEST,
         "reason": mw["reason"],
         "n_partial": 0,
     }
@@ -101,7 +101,7 @@ def family_correction(n_tested: int, across: str) -> str:
         return "none (no test had a p-value)"
     if n_tested == 1:
         return "none (single test; q = p)"
-    return f"Benjamini-Hochberg FDR across {n_tested} {across}"
+    return f"{stats.BENJAMINI_HOCHBERG} FDR across {n_tested} {across}"
 
 
 def mann_whitney_contrasts(
@@ -117,20 +117,41 @@ def mann_whitney_contrasts(
     (empty when it does not apply). ``reason`` is `stats.mann_whitney`'s: empty when
     tested, else why p is NaN (e.g. "n<2": a group below `stats.MIN_N`, left out of
     the BH family). ``n_partial`` (values measured over only part of their window)
-    is 0 here; `contrasts` sets it for depth AUC rows. Rows have the
-    `write_contrasts_csv` columns.
+    is 0 here; `contrasts` sets it for depth AUC rows. ``same_as`` names the earlier
+    entry (its window, else its metric) whose pair holds exactly the same values: the
+    same test (with `stats_omnibus.DROP_SAME_FROM_FAMILY`, its q that one's and not
+    counted in the family). Rows have the `write_contrasts_csv` columns.
     """
-    rows = [
-        _mann_whitney_row(metric, window, {a: bg[a], b: bg[b]})
-        for metric, window, bg in entries
-        for a, b in combinations(bg, 2)
-    ]
+    rows: list[dict] = []
+    first: dict[tuple, str] = {}
+    for metric, window, bg in entries:
+        for a, b in combinations(bg, 2):
+            pair = {a: bg[a], b: bg[b]}
+            # the same values as an earlier test (a window the stacks fill alike)
+            key = tuple((g, tuple(map(repr, v))) for g, v in pair.items())
+            row = _mann_whitney_row(metric, window, pair)
+            rows.append({**row, "same_as": first.get(key, "")})
+            first.setdefault(key, window or metric)
     if across is None:
         return [{**c, "q": c["p"], "correction": "none (single test; q = p)"} for c in rows]
-    qs = stats.bh_fdr([c["p"] for c in rows])
-    n_tested = sum(c["p"] == c["p"] for c in rows)  # bh_fdr leaves NaN p out
+    drop = stats_omnibus.DROP_SAME_FROM_FAMILY
+    own = [np.nan if drop and c["same_as"] else c["p"] for c in rows]
+    qs = [float(q) for q in stats.bh_fdr(own)]
+    n_tested = sum(p == p for p in own)  # bh_fdr leaves NaN p out
     correction = family_correction(n_tested, across)
-    return [{**c, "q": float(q), "correction": correction} for c, q in zip(rows, qs)]
+    q_of = {
+        (c["window"] or c["metric"], c["group_a"], c["group_b"]): q
+        for c, q in zip(rows, qs)
+        if not c["same_as"]
+    }
+    return [
+        {
+            **c,
+            "q": q_of[(c["same_as"], c["group_a"], c["group_b"])] if drop and c["same_as"] else q,
+            "correction": correction,
+        }
+        for c, q in zip(rows, qs)
+    ]
 
 
 def by_group(rows: list[dict], groups: list[str], metric: str) -> dict[str, list[float]]:
@@ -174,9 +195,33 @@ def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
         {**c, "n_partial": _n_partial(rows, by_label[c["window"]], (c["group_a"], c["group_b"]))}
         for c in mann_whitney_contrasts(auc, across=across_pairs("windows", n_groups))
     ]
+    return auc_rows + _lambda_contrasts(rows)
+
+
+def _censored_groups(rows) -> set[str]:
+    """Groups with a primary stack whose λ lies beyond what it can measure (`write_omnibus_csv`'s rule)."""
+    return {
+        r["group"]
+        for r in rows
+        if r["role"] == ROLE_PRIMARY and r["result"]["fit"].bound_um is not None
+    }
+
+
+def _lambda_contrasts(rows) -> list[dict]:
+    """The λ rows of `contrasts`: a pair with a censored group is listed not tested
+    (`LAMBDA_CENSORED`, as the omnibus) and left out of the BH family across the pairs
+    (two groups: a single test, q = p)."""
     lam = _lambda_by_group(rows)
-    lam_across = None if len(lam) <= 2 else "group pairs"
-    return auc_rows + mann_whitney_contrasts([(LAMBDA_METRIC, "", lam)], across=lam_across)
+    censored = _censored_groups(rows)
+    untested = {"U": np.nan, "p": np.nan, "cliffs_delta": np.nan, "reason": LAMBDA_CENSORED}
+    tests = [
+        {**c, **untested} if {c["group_a"], c["group_b"]} & censored else c
+        for c in mann_whitney_contrasts([(LAMBDA_METRIC, "", lam)])
+    ]
+    qs = stats.bh_fdr([c["p"] for c in tests])
+    n_tested = sum(c["p"] == c["p"] for c in tests)
+    correction = family_correction(n_tested, "group pairs")
+    return [{**c, "q": float(q), "correction": correction} for c, q in zip(tests, qs)]
 
 
 _CONTRAST_COLUMNS = [
@@ -194,6 +239,7 @@ _CONTRAST_COLUMNS = [
     "correction",
     "reason",
     "n_partial",
+    "same_as",
 ]
 
 

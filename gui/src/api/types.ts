@@ -424,6 +424,8 @@ export interface Sweep {
   contrasts: { value: number; measure: string; group_a: string; group_b: string; cliffs_delta: number | null; p: number | null; q: number | null }[];
   /** `q`: the trend's p corrected over the run's measures at that value (Benjamini–Hochberg). */
   trends: { value: number; measure: string; rho: number | null; p: number | null; q?: number | null; n: number; method?: string | null }[];
+  /** Each value's Kruskal–Wallis test of a measure across all conditions, from its run's omnibus.csv (three or more conditions). */
+  omnibus?: { value: number; measure: string; h: number | null; p: number | null; q: number | null; p_bound?: boolean }[];
   /** Each scored run's scores against its ground truth. */
   scores?: SweepScore[];
   /** Why no test or trend of the sweep is read (time points counted as samples), and the independent files behind each condition then. */
