@@ -22,6 +22,16 @@ describe("a channel the run chose itself, in the Record's settings", () => {
     expect(byPlace[1]!.value).toBe("C2 (chosen by its name)");
   });
 
+  it("says a smoothing, background or split step set to 0 is off, never 0 µm or 0 px", () => {
+    expect(settingValue("sigma", 0)).toBe("Off");
+    expect(settingValue("bg_radius", 0)).toBe("Off");
+    expect(settingValue("split_min_distance_um", 0)).toBe("Off");
+    const params = new Map([["split_min_distance_um", { name: "split_min_distance_um", label: "Split distance", kind: "number", unit: "µm" } as Param]]);
+    expect(describeSetting("split_min_distance_um", 0, params).value).toBe("Off");
+    expect(describeSetting("split_min_distance_um", 4, params).value).toBe("4 µm");
+    expect(settingValue("min_diameter_um", 0)).toBe("0 µm");
+  });
+
   it("says a second channel left empty is off, never chosen automatically", () => {
     const params = new Map([["associate_channel", { name: "associate_channel", label: "Distance to a second channel", kind: "channel" } as Param]]);
     expect(describeSetting("associate_channel", null, params).value).toBe("Off");

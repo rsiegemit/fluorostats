@@ -158,6 +158,9 @@ const UNITS: Record<string, string> = {
   bg_radius: "px",
 };
 
+/** Steps a 0 switches off (no smoothing, no background subtraction, no splitting, no pruning): said "Off", never "0 µm". */
+const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smooth_sigma_um", "min_branch_length"]);
+
 /** Keys that are not settings: identity, inputs, outputs, bookkeeping. */
 const NOT_SETTINGS = new Set([
   "tool",
@@ -212,6 +215,7 @@ export function settingValue(key: string, v: Json): string {
   // in pixels while a run of uncalibrated files shows (`shownUnits`)
   const withUnit = (s: string) => (unit ? `${s} ${shownUnits(unit)}` : s);
   if (v === null) return "Automatic";
+  if (v === 0 && ZERO_IS_OFF.has(leaf)) return "Off";
   if (typeof v === "boolean") {
     const phrase = SWITCH_PHRASES[leaf];
     return phrase ? phrase[v ? 0 : 1] : v ? "Yes" : "No";
@@ -257,6 +261,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   if (param.kind === "channel") value = channelText(v, channelNames, leaf);
   else if (param.kind === "boolean" && typeof v === "boolean") value = (param.invert ? !v : v) ? "Yes" : "No";
   else if (param.kind === "choice" && typeof v === "string") value = param.choice_labels?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
+  else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
   else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${param.unit}`;
   else value = settingValue(key, v);
   return { key, label: param.label, value };
