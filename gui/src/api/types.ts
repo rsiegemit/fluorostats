@@ -86,6 +86,9 @@ export interface Imaging {
   constant: number | null;
   /** The time points of a time-lapse file (1, or absent from an older server: not a time-lapse). */
   time_points?: number;
+  /** Each channel's signal-to-noise (`stacks.snr`: brightest voxels above the median, in noise units; noise alone
+      stands about 3 above); null where it cannot be measured, absent or null for a stack known by its header alone. */
+  snr?: (number | null)[] | null;
 }
 
 /** What a stack's file header says before its pixels are read (`POST /api/stack/headers`): read, with how it was
