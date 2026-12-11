@@ -56,3 +56,30 @@ def test_the_interfaces_run_record_is_reports():
         if ".test." not in p.name and p.name != "analyses.ts" and quoted.search(p.read_text())
     ]
     assert found == []
+
+
+# A hex colour inside a string: "#3584c9", "#333", or one in a longer string.
+_HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+
+
+def test_figure_colours_have_one_home():
+    # every colour a figure draws in is named in colors.py (the board's palette, the house
+    # palette and the figures' greys), so none drifts from the screen's on its own (the
+    # interface's server, gui/, draws no figure)
+    found = [
+        f"{p.relative_to(SRC)}:{line}  {s}"
+        for p in sorted(SRC.glob("*.py"))
+        if p.name != "colors.py"
+        for line, s in _strings(p)
+        if _HEX.search(s)
+    ]
+    assert found == []
+
+
+def test_the_found_colour_is_the_screens():
+    from fluorostats import colors, qc
+
+    tokens = (REPO / "gui" / "src" / "styles" / "tokens.css").read_text(encoding="utf-8")
+    found = re.search(r"--found:\s*(#[0-9a-fA-F]{6})", tokens)
+    assert found is not None and found[1].lower() == colors.FOUND_COLOR
+    assert qc.MASK_OVERLAY_RGB == colors.FOUND_RGB

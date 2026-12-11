@@ -36,8 +36,9 @@ from numpy.typing import ArrayLike
 
 from . import agreement, figure_text
 from .colors import (  # noqa: F401  (re-exported: pubfig is the figure API)
+    CHROME,
+    HOUSE_CYCLE_MORE,
     DARK_PALETTE,
-    GROUP_CYCLE,
     OKABE,
     PALETTE,
     darken,
@@ -98,7 +99,7 @@ def _compact_rc(font_scale: float) -> dict:
         "lines.linewidth": 1.2,
         "lines.markersize": 4,
         "axes.linewidth": 0.6,
-        "axes.edgecolor": "#333333",
+        "axes.edgecolor": CHROME["annotation"],
         "axes.titlepad": 4.0,
         "axes.titlelocation": "left",
         "axes.titleweight": "regular",
@@ -151,8 +152,7 @@ _HOUSE_RC = {
             PALETTE["accent"],
             PALETTE["highlight"],
             PALETTE["muted"],
-            "#6BAA75",
-            "#9A6FB0",
+            *HOUSE_CYCLE_MORE,
         ]
     ),
     # Grid
@@ -257,7 +257,7 @@ def panel(
                 textcoords="offset points",
                 fontsize=FS["label"],
                 fontweight="regular",
-                color="#222",
+                color=CHROME["panel_letter"],
                 va="baseline",
                 ha="left",
             )
@@ -285,7 +285,7 @@ def panel(
             textcoords="offset points",
             fontsize=FS["label"],
             fontweight="regular",
-            color="#222",
+            color=CHROME["panel_letter"],
             va="baseline",
             ha="left",
         )
@@ -301,7 +301,7 @@ def imnorm(a: ArrayLike, lo: float = 1, hi: float = 99.5) -> np.ndarray:
     return np.clip((a - p0) / (p1 - p0 + 1e-9), 0, 1)
 
 
-def image_axes(ax: plt.Axes, spine: str = "#999999", lw: float = 0.5) -> None:
+def image_axes(ax: plt.Axes, spine: str = CHROME["image_frame"], lw: float = 0.5) -> None:
     """Strip ticks and apply the standard light-grey frame to an image axis."""
     ax.set_xticks([])
     ax.set_yticks([])
@@ -504,7 +504,7 @@ def lollipop(
             va="center",
             ha="left",
             fontsize=value_fs,
-            color="#333",
+            color=CHROME["annotation"],
         )
     ax.set_yticks(range(len(order)))
     ax.set_yticklabels(order, fontsize=label_fs)
@@ -537,8 +537,8 @@ def bland_altman(
         ba["mean_vals"], ba["diff_vals"], s=20, color=color, edgecolor="none", alpha=0.75, zorder=3
     )
     ax.axhline(bias, color=OKABE["vermillion"], lw=1.1, zorder=2)
-    ax.axhline(bias + loa, color="#888", ls="--", lw=0.8)
-    ax.axhline(bias - loa, color="#888", ls="--", lw=0.8)
+    ax.axhline(bias + loa, color=CHROME["limit"], ls="--", lw=0.8)
+    ax.axhline(bias - loa, color=CHROME["limit"], ls="--", lw=0.8)
     ax.axhline(0, color="black", lw=0.5, alpha=0.4)
     if annotate:
         ax.text(
@@ -548,7 +548,7 @@ def bland_altman(
             transform=ax.transAxes,
             va="top",
             fontsize=FS["value"],
-            color="#333",
+            color=CHROME["annotation"],
         )
     return bias, loa
 

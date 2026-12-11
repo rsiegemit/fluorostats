@@ -41,12 +41,16 @@ def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
     grey = colors.FIGURE_SERIES[colors.CONTROL_SLOT]
     got = colors.board_colors(["a", "ctrl", "b"], "ctrl")
     assert got == {"a": colors.FIGURE_SERIES[0], "ctrl": grey, "b": colors.FIGURE_SERIES[1]}
+    twelve = colors.board_colors([f"c{i}" for i in range(12)] + ["ctrl"], "ctrl")
+    assert len(set(twelve.values())) == 13  # twelve conditions and a control: all distinct
+    assert twelve["c6"] == colors.FIGURE_SERIES[7]  # the grey is only ever the control's
+    # past the colours every condition other than the control takes the first colour
+    # (gui/src/lib/color.ts does the same): no repeats that read as one condition, no hatches
     names = [f"c{i}" for i in range(30)]
-    many = colors.board_colors(names)
-    assert grey not in many.values()  # the grey is only ever the control's
-    assert many["c12"] == many["c0"] and many["c6"] == colors.FIGURE_SERIES[7]
-    rounds = colors.board_round(names)
-    assert (rounds["c11"], rounds["c12"], rounds["c29"]) == (0, 1, 2)
+    many = colors.board_colors([*names, "ctrl"], "ctrl")
+    assert {many[n] for n in names} == {colors.FIGURE_SERIES[0]}
+    assert many["ctrl"] == grey
+    assert colors.board_colors(names, None, {"c3": "#abcdef"})["c3"] == "#abcdef"
     assert colors.board_colors(["a"], None, {"a": "#123456"}) == {"a": "#123456"}
 
 
@@ -110,20 +114,22 @@ def test_box_plots_title_the_measure_in_words_with_a_dark_median():
     ax = fig.axes[0]
     assert ax.get_title() == "Live coverage" and ax.get_ylabel() == "Live coverage (%)"
     assert [t.get_text() for t in ax.get_xticklabels()] == ["GelMA", "ALMA 1%", "ALMA 2%"]
-    assert to_hex(ax.patches[0].get_facecolor()) == colors.FIGURE_SERIES[0]
-    medians = [line for line in ax.get_lines() if line.get_color() == pubfig.PALETTE["ink"]]
-    assert len(medians) == 3
+    # two values each: dots in the condition's colour and an ink mean, as on the board
+    assert to_hex(ax.collections[0].get_facecolor()[0]) == colors.FIGURE_SERIES[0]
+    means = [line for line in ax.get_lines() if line.get_color() == pubfig.PALETTE["ink"]]
+    assert len(means) == 3 and not ax.patches
     assert fig.get_facecolor()[:3] == (1.0, 1.0, 1.0)  # white paper, no tint
 
 
-def test_conditions_past_the_colours_are_hatched_and_the_control_is_grey(tmp_path):
+def test_conditions_past_the_colours_share_the_first_and_the_control_is_grey(tmp_path):
     names = [f"Cond {i}" for i in range(1, 15)]
-    df = pd.DataFrame({"condition": np.repeat(names, 2), "volume_fraction": np.arange(28.0)})
+    df = pd.DataFrame({"condition": np.repeat(names, 5), "volume_fraction": np.arange(70.0)})
     plots.bar_mean_sem(df, "volume_fraction", tmp_path / "bar.png", control="Cond 1")
     fig = plots.boxplot_by_condition(df, "volume_fraction", control="Cond 1")
     boxes = fig.axes[0].patches
     assert to_hex(boxes[0].get_facecolor()) == colors.FIGURE_SERIES[colors.CONTROL_SLOT]
-    assert [b.get_hatch() for b in boxes[:13]] == [None] * 13 and boxes[13].get_hatch() == "//"
+    assert {to_hex(b.get_facecolor()) for b in boxes[1:]} == {colors.FIGURE_SERIES[0]}
+    assert {b.get_hatch() for b in boxes} == {None}
     plots.summary_panel(df, ["volume_fraction"], tmp_path / "s.png", control="Cond 1")
     assert (tmp_path / "bar.png").is_file() and (tmp_path / "s.png").is_file()
 

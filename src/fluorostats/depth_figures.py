@@ -1,41 +1,33 @@
 """Figures for the depth-penetration batch driver (`depth_batch`).
 
 Depth-vs-intensity curves (group mean ± SEM over faint individual stacks, with
-the group λ overlay), per-window AUC dot/bar plots, and the multi-window
-retention summary. Each writes ``<out_base>.png`` (300 dpi) and ``.pdf``.
+the group's fitted λ curve), per-window AUC dot plots (every stack and its group's
+mean, as the board draws them), and the multi-window retention summary. Each writes
+``<out_base>.png`` (300 dpi) and ``.pdf``. Depths are in µm, or in px (slices) when no
+stack's file gave a z-step (`depth_unit`).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from . import figure_fit, stats
+from . import figure_fit, measures, stats
 from .colors import board_colors
 from .depth import window_label, window_title
 from .manifest import ROLE_PRIMARY
 from .pubfig import PALETTE, lighten, save_figure, tight_layout
 
-# Past the board's colours a group's colour repeats one before it, so each further round
-# of a colour also takes a marker on its curve and a hatch on its bars (the board changes
-# the mark's shape); a group in a colour of its own draws plain.
-_MARKERS = ("o", "s", "^", "D", "v", "P", "X")
-_HATCHES = ("//", "..", "xx", "\\\\", "++", "--", "oo")
-
-
-def _rounds(colors: dict[str, str]) -> dict[str, int | None]:
-    """Each group's round of its colour: None for the first group in it, else the index
-    of its marker and hatch (how many groups before it share the colour, less one)."""
-    seen: dict[str, int] = {}
-    out: dict[str, int | None] = {}
-    for g, c in colors.items():
-        k = seen.get(c.lower(), 0)
-        seen[c.lower()] = k + 1
-        out[g] = None if k == 0 else (k - 1) % len(_MARKERS)
-    return out
+# A whisker needs this many stacks; with fewer the spread is not worth one (as `plots`).
+_SEM_MIN_N = 3
+# How far a group's dots spread either side of its place, in group spacings.
+_SPREAD = 0.2
+# Half the width of the line marking a group's mean, in group spacings.
+_MEAN_HALF = 0.28
+# Headroom above the highest point of the retention figure, as a share of it.
+_HEADROOM = 1.08
 
 
 def group_colours(groups: list[dict]) -> dict[str, str]:
@@ -47,6 +39,20 @@ def group_colours(groups: list[dict]) -> dict[str, str]:
     return board_colors(names, control, {g["name"]: g.get("color") for g in groups})
 
 
+def depth_unit(rows: list[dict]) -> str:
+    """The unit of the run's depths: "px" when no stack's file gave a z-step (each slice
+    was taken as 1 µm, so a depth is a slice count), else "µm"."""
+    sources = [str(r["result"].get("voxel_size_source", "")) for r in rows]
+    if sources and all("z:default" in s.split(",") for s in sources):
+        return "px"
+    return "µm"
+
+
+def in_unit(text: str, unit: str) -> str:
+    """``text`` with its depths in ``unit`` (written in µm)."""
+    return text if unit == "µm" else text.replace("µm", unit)
+
+
 def plot_depth_curves(
     rows: list[dict],
     aggregates: dict[str, dict | None],
@@ -56,14 +62,13 @@ def plot_depth_curves(
     title: str,
     out_base: Path,
     auc_window: tuple[float, float] | None = None,
-    n_surface: int = 3,
-    fit_offset: bool = False,
+    unit: str = "µm",
 ) -> None:
     """One line per group (mean ± SEM band) + faint individual stacks.
 
-    On the absolute curves each group's λ model is overlaid, anchored at the mean of
-    its first ``n_surface`` slices; with ``fit_offset`` it is the fitted model with the
-    group's mean floor (from its accepted primary fits).
+    On the absolute curves each group's fitted λ curve is drawn (the mean of its
+    accepted fits, I0·exp(−z/λ) + floor), and its legend entry says how many fits were
+    accepted and how many λ lie beyond the stack.
     """
     fig, ax = plt.subplots(figsize=(4.6, 3.6))
     if auc_window is not None:
@@ -74,13 +79,10 @@ def plot_depth_curves(
         ax.axvspan(auc_window[0], end, color=PALETTE["highlight"], alpha=0.08, lw=0, zorder=0)
         if auc_window[1] <= deepest:
             ax.axvline(auc_window[1], color=PALETTE["muted"], lw=0.8, ls=":", zorder=0)
-    rounds = _rounds(colors)
     for g, agg in aggregates.items():
         c = colors[g]
-        # individual stacks
-        for r in rows:
-            if r["group"] != g:
-                continue
+        mine = [r for r in rows if r["group"] == g]
+        for r in mine:  # individual stacks
             res = r["result"]
             faint = r["role"] != ROLE_PRIMARY
             ax.plot(
@@ -106,18 +108,18 @@ def plot_depth_curves(
             zorder=2,
         )
         lab = f"{g} (n={agg['n']})"
-        if ykey == "bg_subtracted" and np.isfinite(agg.get("lambda_mean_um", float("nan"))):
-            floor = _group_floor(rows, g) if fit_offset else 0.0
-            lab += _plot_lambda_model(ax, agg, mean, c, n_surface, floor)
-        k = rounds[g]
-        marks: dict[str, Any] = (
-            {}
-            if k is None
-            else {"marker": _MARKERS[k], "markevery": max(1, len(mean) // 6), "ms": 4}
-        )
-        ax.plot(agg["depth_um"], mean, color=c, lw=2.2, zorder=3, label=lab, **marks)
-    ax.set_xlabel("Depth (µm)")
+        if ykey == "bg_subtracted":
+            fits = [
+                r["result"]["fit"]
+                for r in mine
+                if r["role"] == ROLE_PRIMARY and "fit" in r["result"]
+            ]
+            _plot_lambda_model(ax, agg, fits, c)
+            lab += _lambda_note(agg, fits, unit)
+        ax.plot(agg["depth_um"], mean, color=c, lw=2.2, zorder=3, label=lab)
+    ax.set_xlabel(f"Depth ({unit})")
     ax.set_ylabel(ylabel)
+    figure_fit.thousands(ax.yaxis)
     ax.set_title(title)
     if ax.get_legend_handles_labels()[1]:  # no legend for a plot with no named curve
         ax.legend()
@@ -139,40 +141,74 @@ def _depth_axis(ax, rows: list[dict]) -> None:
     ax.set_xlim(lo, float(ticks[ticks >= hi][0]))
 
 
-def _group_floor(rows: list[dict], group: str) -> float:
-    """Mean fitted floor of a group's accepted primary fits (the fits behind its λ)."""
-    offs = [
-        r["result"]["fit"].offset
-        for r in rows
-        if r["group"] == group and r["role"] == ROLE_PRIMARY and r["result"]["fit"].fit_ok
-    ]
-    return float(np.mean(offs))
+def _plot_lambda_model(ax, agg: dict, fits: list, c: str) -> None:
+    """Draw the group's fitted curve: the mean over its accepted fits of
+    I0·exp(−z/λ) + floor (no floor when none was fitted), on the group's depths."""
+    ok = [f for f in fits if f.fit_ok]
+    if not ok:
+        return
+    z = np.asarray(agg["depth_um"], dtype=float)
+    curves = [f.I0 * np.exp(-z / f.lambda_um) + (f.offset or 0.0) for f in ok]
+    ax.plot(z, np.mean(curves, axis=0), color=c, lw=1.1, ls=(0, (4, 2)), alpha=0.9, zorder=4)
 
 
-def _plot_lambda_model(
-    ax, agg: dict, mean: np.ndarray, c: str, n_surface: int, floor: float
-) -> str:
-    """Overlay the group-λ single exponential; return the legend suffix."""
-    # Anchored at the near-surface group mean: floor + (surface - floor)·exp(-z/λ).
-    lam = agg["lambda_mean_um"]
-    surface = float(np.mean(mean[:n_surface]))
-    z = agg["depth_um"]
+def _lambda_note(agg: dict, fits: list, unit: str) -> str:
+    """The group's λ for its legend entry: the mean of its accepted fits and how many of
+    its stacks those are, so a one-stack λ is never read as a confident group value; the
+    stacks whose λ lies beyond the stack (right-censored) with the depth it exceeds."""
+    n, k = agg["n"], agg.get("n_lambda_ok", 0)
+    beyond = [f.bound_um for f in fits if f.censored == "above" and f.bound_um is not None]
+    if k:
+        lam, lam_sem = agg["lambda_mean_um"], agg.get("lambda_sem_um", float("nan"))
+        spread = "" if np.isnan(lam_sem) else f"±{lam_sem:.0f}"  # no SEM from one fit
+        more = f", {len(beyond)} beyond the stack" if beyond else ""
+        r2 = agg.get("r_squared_mean", float("nan"))
+        return f"\n  λ={lam:.0f}{spread} {unit}, R²={r2:.2f} ({k}/{n} fits accepted{more})"
+    if beyond:
+        return f"\n  λ > {min(beyond):.0f} {unit} ({len(beyond)}/{n} beyond the stack)"
+    return f"\n  no λ fit accepted (0/{n})" if fits else ""
+
+
+def _spread(values: list[float]) -> np.ndarray:
+    """Offsets that spread a group's dots across ±`_SPREAD`, in the order of their values,
+    so dots of near values stand apart."""
+    if len(values) < 2:
+        return np.zeros(len(values))
+    out = np.empty(len(values))
+    out[np.argsort(values, kind="stable")] = np.linspace(-_SPREAD, _SPREAD, len(values))
+    return out
+
+
+def _dots_and_mean(ax, at: float, vals: list[float], c: str, rows: bool, half: float) -> None:
+    """A group's values as dots around ``at``, its mean as an ink line ``half`` wide either
+    side, and its SEM as a whisker from `_SEM_MIN_N` values."""
+    d = stats.describe(vals)  # NaN values (a window past the stack) are dropped
+    kept = [v for v in vals if np.isfinite(v)]
+    if not kept:
+        return
+    pos = at + _spread(kept) * (half / _MEAN_HALF)
+
+    def put(a, b):
+        return (b, a) if rows else (a, b)
+
+    ax.scatter(*put(pos, kept), color=c, edgecolors="white", s=36, lw=0.7, zorder=3)
     ax.plot(
-        z,
-        floor + (surface - floor) * np.exp(-z / lam),
-        color=c,
-        lw=1.1,
-        ls=(0, (4, 2)),
-        alpha=0.9,
+        *put([at - half, at + half], [d["mean"]] * 2),
+        color=PALETTE["ink"],
+        lw=2,
         zorder=4,
+        gid="mean",
     )
-    # Show how many stacks yielded an in-range λ, so a single-stack or
-    # partly-degenerate group λ is never read as a confident group value.
-    lam_sem = agg.get("lambda_sem_um", float("nan"))
-    r2 = agg.get("r_squared_mean", float("nan"))
-    n_ok = agg.get("n_lambda_ok", 0)
-    spread = "" if np.isnan(lam_sem) else f"±{lam_sem:.0f}"  # no SEM from one fit
-    return f"\n  λ={lam:.0f}{spread} µm, R²={r2:.2f} ({n_ok}/{agg['n']} in range)"
+    if len(kept) >= _SEM_MIN_N:
+        err = {"xerr" if rows else "yerr": d["sem"]}
+        ax.errorbar(
+            *put(at, d["mean"]), fmt="none", ecolor=PALETTE["ink"], capsize=3, lw=1, zorder=4, **err
+        )
+
+
+def _primary_values(rows: list[dict], group: str, value) -> list[float]:
+    """``value(result)`` of each primary stack of ``group``."""
+    return [value(r["result"]) for r in rows if r["group"] == group and r["role"] == ROLE_PRIMARY]
 
 
 def plot_auc(
@@ -181,41 +217,35 @@ def plot_auc(
     window: tuple,
     out_base: Path,
     use_normalized: bool = True,
+    unit: str = "µm",
 ) -> None:
-    """Dot + mean/SEM bar of AUC per group for one window (primary stacks)."""
+    """Every primary stack's AUC over one window and its group's mean (± SEM from three
+    stacks), named as the board names the measure; past eight groups, one row each."""
     metric = "normalized" if use_normalized else "absolute"
     lab = window_label(window)
     groups = list(colors.keys())
-    fig, ax = plt.subplots(figsize=(3.6, 3.8))
-    xpos = {g: i for i, g in enumerate(groups)}
-    for g in groups:
-        vals = [
-            r["result"]["auc"][lab][metric]
-            for r in rows
-            if r["group"] == g and r["role"] == ROLE_PRIMARY
-        ]
-        if not vals:
-            continue
-        c = colors[g]
-        x = xpos[g]
-        d = stats.describe(vals)  # NaN AUCs (window past the stack) are dropped
-        m, sem = d["mean"], d["sem"]
-        ax.bar(x, m, width=0.55, color=lighten(c, 0.28), edgecolor=c, lw=1.4, zorder=1)
-        if sem > 0:  # no whisker for an undefined (n < 2) or zero spread
-            ax.errorbar(x, m, yerr=sem, color=c, capsize=4, lw=1.4, zorder=2)
-        jitter = np.linspace(-0.12, 0.12, len(vals))
-        ax.scatter(
-            np.full(len(vals), x) + jitter, vals, color=c, edgecolor="white", s=42, lw=0.8, zorder=3
-        )
-    ax.set_xticks(list(xpos.values()))
-    ax.set_xticklabels(groups)
-    unit = "normalised" if use_normalized else "absolute"
-    ax.set_ylabel(f"AUC {window_title(window)} ({unit})")
-    # retained is the normalised AUC's reading (a share of the surface signal); the absolute AUC is the signal itself
-    what = "Signal retained" if use_normalized else "Total signal"
-    ax.set_title(f"{what} over {window_title(window)}")
-    ax.margins(x=0.25)
-    _save(fig, out_base, names_on=ax)
+    rows_layout = len(groups) >= figure_fit.ROWS_FROM
+    size = (4.6, 1.4 + 0.24 * len(groups)) if rows_layout else (3.6, 3.8)
+    fig, ax = plt.subplots(figsize=size)
+    for i, g in enumerate(groups):
+        vals = _primary_values(rows, g, lambda res: res["auc"][lab][metric])
+        _dots_and_mean(ax, i, vals, colors[g], rows_layout, _MEAN_HALF)
+    measure = f"auc_{metric}"
+    value_title = in_unit(measures.axis_title(measure), unit)
+    if rows_layout:
+        shown, said = figure_fit.short_names(groups, figure_fit.ROW_CHARS)
+        ax.set_yticks(range(len(groups)), shown)
+        ax.set_ylim(len(groups) - 0.5, -0.5)
+        figure_fit.name_axis(ax.yaxis, said)
+        ax.set_xlabel(value_title)
+        figure_fit.thousands(ax.xaxis)
+    else:
+        ax.set_xticks(range(len(groups)), groups)
+        ax.set_ylabel(value_title)
+        figure_fit.thousands(ax.yaxis)
+        ax.set_xlim(-0.6, len(groups) - 0.4)
+    ax.set_title(in_unit(measures.label(f"{measure}_{lab}"), unit))
+    _save(fig, out_base, names_on=None if rows_layout else ax, ylabel_on=ax)
 
 
 def plot_retention_multiwindow(
@@ -223,64 +253,75 @@ def plot_retention_multiwindow(
     colors: dict[str, str],
     windows: list[tuple],
     out_base: Path,
-    title: str = "Signal retained vs depth window",
+    title: str = "Fraction retained (normalised AUC ÷ window)",
+    ylabel: str = "Fraction retained",
+    unit: str = "µm",
 ) -> None:
-    """Grouped bars: mean retained fraction (AUC_norm / covered width) per window.
+    """Each group's mean retained fraction (AUC_norm / covered width) per window, with
+    every stack's.
 
     Dividing normalised AUC by the depth it was integrated over gives the average
     fraction of surface signal retained across that depth window (0-1), so windows
     of different sizes sit on one comparable axis and a gap between groups that
     widens with depth is visible at a glance. The divisor is the part of the window
     the stack covers (``covered_um``): a stack shorter than the window has only that
-    much area, so dividing by the full width would read as lost signal.
+    much area, so dividing by the full width would read as lost signal. Past eight
+    groups each window is a panel of its own, one row per group.
     """
     groups = list(colors.keys())
     labels = [window_label(w) for w in windows]
-    titles = [window_title(w) for w in windows]
-    nW = len(windows)
-    x = np.arange(nW)
+    if len(groups) >= figure_fit.ROWS_FROM:
+        _retention_rows(rows, colors, windows, out_base, title, ylabel, unit)
+        return
+    x = np.arange(len(windows))
     width = 0.8 / max(len(groups), 1)
-    fig, ax = plt.subplots(figsize=(1.6 + 1.3 * nW, 3.8))
-    rounds = _rounds(colors)
+    fig, ax = plt.subplots(figsize=(1.6 + 1.3 * len(windows), 3.8))
+    top = 1.0
     for gi, g in enumerate(groups):
-        c = colors[g]
-        means, sems, ptsx, ptsy = [], [], [], []
+        offset = (gi - (len(groups) - 1) / 2) * width
         for wi, lab in enumerate(labels):
-            fr = [
-                _retained(r["result"]["auc"][lab])
-                for r in rows
-                if r["group"] == g and r["role"] == ROLE_PRIMARY
-            ]
-            xc = x[wi] + (gi - (len(groups) - 1) / 2) * width
-            d = stats.describe(fr)  # SEM NaN (no whisker) for a single stack
-            means.append(d["mean"])
-            sems.append(d["sem"])
-            ptsx += list(np.full(len(fr), xc) + np.linspace(-0.06, 0.06, len(fr)))
-            ptsy += list(fr)
-        xcs = x + (gi - (len(groups) - 1) / 2) * width
-        k = rounds[g]
-        hatch: dict[str, Any] = {} if k is None else {"hatch": _HATCHES[k]}
-        ax.bar(
-            xcs,
-            means,
-            width=width,
-            color=lighten(c, 0.28),
-            edgecolor=c,
-            lw=1.3,
-            label=g,
-            zorder=1,
-            **hatch,
-        )
-        ax.errorbar(xcs, means, yerr=sems, fmt="none", ecolor=c, capsize=3, lw=1.2, zorder=2)
-        ax.scatter(ptsx, ptsy, color=c, edgecolor="white", s=30, lw=0.7, zorder=3)
-    ax.set_xticks(x)
-    ax.set_xticklabels(titles)
-    ax.set_ylabel("Mean retained fraction (surface = 1)")
+            fr = _primary_values(rows, g, lambda res, lab=lab: _retained(res["auc"][lab]))
+            _dots_and_mean(ax, x[wi] + offset, fr, colors[g], False, width * 0.4)
+            d = stats.describe(fr)
+            top = np.nanmax([top, *fr, d["mean"] + np.nan_to_num(d["sem"])])
+        ax.scatter([], [], color=colors[g], edgecolors="white", s=36, label=g)  # legend key
+    ax.set_xticks(x, [in_unit(window_title(w), unit) for w in windows])
+    ax.set_ylabel(ylabel)
     ax.set_title(title)
-    ax.set_ylim(0, 1.05)
+    ax.set_ylim(0, top * _HEADROOM)
     if ax.get_legend_handles_labels()[1]:  # no legend for a plot with no named curve
         ax.legend()
-    _save(fig, out_base, legend_on=ax)
+    _save(fig, out_base, legend_on=ax, ylabel_on=ax)
+
+
+def _retention_rows(rows, colors, windows, out_base: Path, title: str, xlabel: str, unit: str):
+    """`plot_retention_multiwindow` for many groups: a panel per window, a row per group
+    (named once, at the left), the retained fraction across."""
+    groups = list(colors.keys())
+    fig, axes = plt.subplots(
+        1,
+        len(windows),
+        sharey=True,
+        squeeze=False,
+        figsize=(1.6 + 2.0 * len(windows), 1.6 + 0.24 * len(groups)),
+    )
+    for ax, w in zip(axes[0], windows):
+        lab = window_label(w)
+        top = 1.0
+        for gi, g in enumerate(groups):
+            fr = _primary_values(rows, g, lambda res, lab=lab: _retained(res["auc"][lab]))
+            _dots_and_mean(ax, gi, fr, colors[g], True, _MEAN_HALF)
+            top = np.nanmax([top, *fr])
+        ax.set_xlim(0, top * _HEADROOM)
+        ax.set_title(in_unit(window_title(w), unit))
+    first = axes[0][0]
+    shown, said = figure_fit.short_names(groups, figure_fit.ROW_CHARS)
+    first.set_yticks(range(len(groups)), shown)
+    first.set_ylim(len(groups) - 0.5, -0.5)
+    figure_fit.name_axis(first.yaxis, said)
+    fig.supxlabel(xlabel)
+    fig.suptitle(title)
+    _save(fig, out_base)
 
 
 def _retained(auc: dict) -> float:

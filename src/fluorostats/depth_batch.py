@@ -410,7 +410,7 @@ def run(
     tests = contrasts(rows, windows)
     write_contrasts_csv(out_dir / OUTPUT_FILES["comparisons"], tests)
     write_omnibus_csv(out_dir / OUTPUT_FILES["omnibus"], rows, windows)
-    _write_figures(rows, aggregates, colors, cfg, m["signal_label"], out_dir)
+    _write_figures(rows, aggregates, colors, cfg, m["signal_label"], out_dir, m["groups"])
 
     print_auc_summary(rows, windows, m["parametric"], tests)
     print_lambda_summary(rows, m["parametric"], tests)
@@ -613,37 +613,55 @@ def _note_common_depth(profs: list[depth.DepthProfile], names: list[str], n: int
     )
 
 
-def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path) -> None:
-    """Depth-vs curves (absolute + normalised), per-window AUC plots, retention summary."""
+def _blank_words(groups: list[dict]) -> str:
+    """How the absolute intensity axis says what was subtracted: "a.u." when no group had
+    a blank, "blank-subtracted" when every one did, else where one was given."""
+    blanked = [bool(g.get("background")) for g in groups]
+    if not any(blanked):
+        return "a.u."
+    return "a.u., blank-subtracted" + ("" if all(blanked) else " where a blank was given")
+
+
+def _surface_words(n_surface: int) -> str:
+    """What a normalised intensity of 1 is: the mean of the first ``n_surface`` slices."""
+    return "first slice = 1" if n_surface == 1 else f"mean of the first {n_surface} slices = 1"
+
+
+def _write_figures(
+    rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path, groups: list[dict]
+) -> None:
+    """Depth-vs curves (absolute + normalised), per-window AUC plots, retention summary,
+    in the run's depth unit (`depth_figures.depth_unit`)."""
     windows = cfg["windows"]
+    unit = depth_figures.depth_unit(rows)
     # The narrowest fixed window is shaded on the depth-vs curves.
     fixed = [w for w in windows if w != depth.FULL]
     shade_window = min(fixed, key=lambda w: w[1]) if fixed else None
-    model = {"n_surface": cfg["n_surface"], "fit_offset": cfg["fit_offset"]}
     # the default name is a common noun: "Mean signal intensity", never "Mean Signal intensity";
     # a dye's own name ("FITC-dextran") keeps its case
     mid = sig.lower() if sig == DEFAULTS["signal_label"] else sig
+    surface = _surface_words(cfg["n_surface"])
     depth_figures.plot_depth_curves(
         rows,
         aggregates,
         colors,
         "bg_subtracted",
-        f"Mean {mid} intensity (a.u., blank-subtracted)",
-        f"{sig} intensity vs depth",
+        f"Mean {mid} intensity ({_blank_words(groups)})",
+        f"{sig} intensity against depth",
         out_dir / "fig_depth_absolute",
         auc_window=shade_window,
-        **model,
+        unit=unit,
     )
     depth_figures.plot_depth_curves(
         rows,
         aggregates,
         colors,
         "normalized",
-        "Normalised intensity (surface = 1)",
-        f"Normalised {mid} intensity vs depth",
+        f"Normalised intensity ({surface})",
+        f"Normalised {mid} intensity against depth",
         out_dir / "fig_depth_normalized",
         auc_window=shade_window,
-        **model,
+        unit=unit,
     )
     for w in windows:
         lab = depth.window_label(w)
@@ -651,13 +669,15 @@ def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path)
             out_dir / f"fig_auc_normalized_{lab}",
             out_dir / f"fig_auc_absolute_{lab}",
         )
-        depth_figures.plot_auc(rows, colors, w, out_norm, use_normalized=True)
-        depth_figures.plot_auc(rows, colors, w, out_abs, use_normalized=False)
+        depth_figures.plot_auc(rows, colors, w, out_norm, use_normalized=True, unit=unit)
+        depth_figures.plot_auc(rows, colors, w, out_abs, use_normalized=False, unit=unit)
     if len(windows) > 1:
         depth_figures.plot_retention_multiwindow(
             rows,
             colors,
             windows,
             out_dir / "fig_auc_retention_multiwindow",
-            title=f"{sig} retained vs depth window",
+            title=f"{sig}: fraction retained (normalised AUC ÷ window)",
+            ylabel=f"Fraction retained ({surface})",
+            unit=unit,
         )

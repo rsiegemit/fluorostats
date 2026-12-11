@@ -24,6 +24,7 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from mpl_toolkits.mplot3d import Axes3D
 from skimage.measure import marching_cubes
 
+from .colors import CHROME
 from .pubfig import DARK_PALETTE, PALETTE, save_figure, tight_layout
 
 
@@ -57,7 +58,7 @@ def render_isosurface(
     mask: np.ndarray,
     voxel_size_um: tuple[float, float, float] = (1.0, 1.0, 1.0),
     ax: Axes3D | None = None,
-    color: str = "#d62728",
+    color: str = CHROME["mask_3d"],
     alpha: float = 0.95,
     downsample: tuple[int, int, int] = (1, 4, 4),
     scalebar_um: float | None = 100.0,
@@ -144,7 +145,7 @@ def render_isosurface(
 THEMES = {
     "light": {
         "background": "white",
-        "grid": "#cccccc",
+        "grid": CHROME["grid_3d"],
         "text": PALETTE["ink"],
         "scalebar": PALETTE["ink"],
         "bare_axes": False,
@@ -312,7 +313,7 @@ def render_voxel_cloud(
     mask: np.ndarray,
     voxel_size_um: tuple[float, float, float] = (1.0, 1.0, 1.0),
     ax: Axes3D | None = None,
-    color: str = "#d62728",
+    color: str = CHROME["mask_3d"],
     alpha: float = 0.4,
     downsample: tuple[int, int, int] = (1, 8, 8),
     elev: float = 22.0,
