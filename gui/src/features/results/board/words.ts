@@ -109,7 +109,11 @@ export function statCeil(v: number | null): string {
   if (!isFiniteNumber(v) || v <= 0) return statText(v);
   const step = 10 ** (Math.floor(Math.log10(v)) - 1);
   // a tiny margin keeps a value already on two figures (0.012) where it is
-  return statText(Math.ceil(v / step - 1e-9) * step);
+  const up = (s: number) => Math.ceil(v / s - 1e-9) * s;
+  // a bound rounded up to the clear level or past it while every value is below it takes one more digit
+  // ("q ≤ 0.0492", never "q ≤ 0.05" for values that are all clear)
+  if (v < ALPHA && up(step) >= ALPHA) return String(Number(up(step / 10).toPrecision(3)));
+  return statText(up(step));
 }
 
 /** "q = 0.094", "q = 7.6×10⁻¹¹" or "q < 10⁻¹⁵". */
