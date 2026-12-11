@@ -5,6 +5,7 @@ import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
+import { metricInfo } from "@/lib/metrics";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
@@ -161,7 +162,10 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const files = useFileLabels();
   const shared = useJoinColumns(cmd, table, values, change);
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
-  const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
+  const tool = toolOfTable(input, useAnalyses().data);
+  // a measure is named alike in a pick list and a switch list ("Manual GT" in Agreement's two methods and in Also rank)
+  const measureLabels = table ? Object.fromEntries(tableContext(table, null).numeric.map((c) => [c, metricInfo(c, tool).label])) : {};
+  const columnLabels = { ...measureLabels, ...pickerLabels(columns, tool) };
   const context = { table: table ? { ...tableContext(table, groupColumnOf(cmd, values, columns)), columnLabels, valueLabels: { role: ROLE_WORDS }, ...(shared && { columns: shared }) } : undefined, palette: usePalette().data ?? [] };
   const groups = context.table?.groups.length ?? 0;
   const { sent, leftOut, censored } = leftOutGroups(cmd, table, values, groups);
@@ -238,7 +242,7 @@ function OutputField({ value, onChange }: { value: string; onChange: (v: string)
   return (
     <div className={s.output}>
       <Field label="Output folder" help={`A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, ${APP_NAME} keeps the files with its other runs, never in a data folder.`} htmlFor="command-output" inline={false}>
-        <TextInput id="command-output" value={value} onChange={onChange} placeholder={`With ${APP_NAME}'s runs`} />
+        <TextInput id="command-output" value={value} onChange={onChange} placeholder="With the other runs" />
       </Field>
     </div>
   );
