@@ -12,6 +12,7 @@ import { SampleScatter } from "./SampleCharts";
 import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
 import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
+import { MoreViews, type MoreView } from "./MoreViews";
 import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
 import type { Table } from "@/api/types";
 import { FigureSheet } from "./board/FigureSheet";
@@ -41,7 +42,6 @@ export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map
 
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
-  const { run, tool, spec, table, order, control } = board;
   const [boardRef, boardW] = useWidth<HTMLDivElement>();
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
   const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
@@ -65,25 +65,39 @@ export function SummaryTab({ board }: { board: Board }) {
           ))}
         </div>
       )}
-      {spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} />}
-      <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} />
-      <FitSection table={table} order={order} config={run.config} />
-      <SizesSection run={run} tool={tool} spec={spec} order={order} control={control} />
-      <PartitionSection run={run} spec={spec} order={order} control={control} />
-      <ViabilitySection table={table} tool={tool} order={order} control={control} />
-      <ViabilityDepthSection run={run} spec={spec} order={order} control={control} />
-      <ObjectsSection run={run} tool={tool} spec={spec} order={order} control={control} />
-      <RingsSection table={table} spec={spec} order={order} control={control} />
-      <SpreadSection table={table} tool={tool} spec={spec} order={order} control={control} />
-      {board.all.length >= 2 && (
-        <section className={s.section} aria-label="Two measures per sample">
-          <SampleScatter table={table} spec={spec} metrics={[...board.shown, ...board.all.filter((m) => !board.shown.some((s) => s.column === m.column))]} order={order} control={control} />
-        </section>
-      )}
-      <EveryTest board={board} />
+      <MoreViews views={moreViews(board)} />
       {figure && <FigureSheet board={board} metric={figure} onClose={() => board.setFigure(null)} />}
     </div>
   );
+}
+
+/** The run's views beyond the board, each offered when it draws something for this analysis: one at a time behind a switch (MoreViews). */
+function moreViews(board: Board): MoreView[] {
+  const { run, tool, spec, table, order, control } = board;
+  const all = [...board.shown, ...board.all.filter((m) => !board.shown.some((s) => s.column === m.column))];
+  return [
+    // the spatial statistics first when the run measured them: the question a reader of spread and clustering asks next
+    { key: "spread", label: "Spatial statistics", node: <SpreadSection table={table} tool={tool} spec={spec} order={order} control={control} /> },
+    { key: "profiles", label: "Depth profiles", node: spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} /> },
+    { key: "means", label: "Means", node: <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} /> },
+    { key: "fit", label: "Fit quality", node: <FitSection table={table} order={order} config={run.config} /> },
+    { key: "sizes", label: "Structures", node: <SizesSection run={run} tool={tool} spec={spec} order={order} control={control} /> },
+    { key: "partition", label: "Inside vs around", node: <PartitionSection run={run} spec={spec} order={order} control={control} /> },
+    { key: "checks", label: "Checks", node: <ViabilitySection table={table} tool={tool} order={order} control={control} /> },
+    { key: "depth", label: "By depth", node: <ViabilityDepthSection run={run} spec={spec} order={order} control={control} /> },
+    { key: "objects", label: "Objects", node: <ObjectsSection run={run} tool={tool} spec={spec} order={order} control={control} /> },
+    { key: "rings", label: "Rings", node: <RingsSection table={table} spec={spec} order={order} control={control} /> },
+    {
+      key: "pairs",
+      label: "Two measures",
+      node: board.all.length >= 2 && (
+        <section className={s.section} aria-label="Two measures per sample">
+          <SampleScatter table={table} spec={spec} metrics={all} order={order} control={control} />
+        </section>
+      ),
+    },
+    { key: "tests", label: "Tests", node: <EveryTest board={board} /> },
+  ];
 }
 
 /** Why there are no test rows (every pair of conditions is tested when it can be). */
