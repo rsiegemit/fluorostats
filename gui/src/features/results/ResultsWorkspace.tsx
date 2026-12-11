@@ -19,7 +19,7 @@ import v from "./RunView.module.css";
 const RECENT_FOLDERS = "fluorostats.recentRunFolders";
 
 /** What the palette may ask of the newest run: set up a trend, a score or a table (or show one opened), open a tab, repeat it at other values. */
-const CARRIED = ["trend", "score", "table", "tablePath", "tab", "sweep"] as const;
+const CARRIED = ["trend", "score", "table", "tablePath", "tab", "sweep", "tool"] as const;
 
 /** The palette's requests in `params`, to carry on to the run opened. */
 const carried = (params: URLSearchParams): Record<string, string> => Object.fromEntries(CARRIED.flatMap((k) => (params.get(k) ? [[k, params.get(k)!]] : [])));

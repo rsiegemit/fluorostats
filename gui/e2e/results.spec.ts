@@ -250,6 +250,8 @@ test.describe("a finished domains run", () => {
     await choose("compare conditions");
     const compare = tabPanel(page).getByRole("region", { name: "Compare conditions" });
     await expect(compare).toBeVisible();
+    // focus lands in the tool it asked for, never on the run's title (a11y R6)
+    await expect.poll(() => compare.evaluate((el) => el.contains(document.activeElement)), { message: "focus inside Compare" }).toBe(true);
     // on the board's strongest measure: the first of its results list ("Strongest first")
     const on = await tabPanel(page).getByRole("button", { name: /^Compare conditions on /, pressed: true }).getAttribute("aria-label");
     const strongest = page.getByRole("navigation", { name: "Results" }).getByRole("listitem").first();

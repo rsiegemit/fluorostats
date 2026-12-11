@@ -314,8 +314,14 @@ export const panelId = (column: string) => `result-${column}`;
  */
 export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ctx: PanelContext; tool: string; left: ReactNode; onCopy: () => void; copyState: string; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
-  // the tool opens under the row: keep it in view
-  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
+  const head = useRef<HTMLSpanElement>(null);
+  // the tool opens under the row: keep it in view; opened from the palette or an address (focus on nothing, or on the
+  // run's title that arrival gave it), focus moves to the tool's head, never away from a control the user is on (a11y R6)
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+    const at = document.activeElement;
+    if (!at || at === document.body || at.tagName === "H1") head.current?.focus({ preventScroll: true });
+  }, []);
   const { onClose } = ctx;
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && e.target instanceof HTMLElement && e.target.tagName !== "SELECT") onClose();
@@ -332,7 +338,9 @@ export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ct
       </section>
       <section ref={ref} className={s.expansion} style={{ ...atStyle(ctx.index), "--row-end": ctx.index | 1 } as CSSProperties} aria-label={tool} onKeyDown={onKeyDown}>
         <div className={s.toolHead}>
-          <span className={s.toolName}>{tool}</span>
+          <span ref={head} className={s.toolName} tabIndex={-1}>
+            {tool}
+          </span>
           <button type="button" className={s.quiet} onClick={onCopy}>
             {copyState}
           </button>
