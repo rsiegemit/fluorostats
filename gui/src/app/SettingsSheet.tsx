@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { useRoots } from "@/api/hooks";
-import { Button, Dialog, Switch } from "@/components";
+import { Button, Dialog, Switch, useOneSheet } from "@/components";
 import { host } from "@/lib/host";
 import { setSingleKeys, singleKeysOn } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
@@ -113,5 +113,6 @@ export function SettingsHost() {
   const open = useSettingsSheet((st) => st.open);
   const close = useCallback(() => useSettingsSheet.setState({ open: false }), []);
   useModKey(",", openSettings);
+  useOneSheet(open, close);
   return open ? <SettingsSheet onClose={close} /> : null;
 }
