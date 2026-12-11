@@ -198,7 +198,7 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
       )}
       <span className={s.meta}>{e.size != null ? fmtBytes(e.size) : <span className="visually-hidden">{KIND_LABEL[e.kind]}</span>}</span>
       {mark}
-      {action && <ActionIcon id={id} action={action} away={!(isCursor || selected)} />}
+      {action && <ActionIcon id={id} action={action} away={!isCursor} />}
       {menu && <RowMenu anchor={rowRef} entry={e} action={action} onOpen={onOpen} onClose={() => setMenu(false)} />}
     </div>
   );

@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { useRef, useState } from "react";
 import { FolderOpen, FolderSearch, X } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import type { Job } from "@/api/types";
@@ -7,6 +8,7 @@ import { fmtWhen, isActive, progress, progressText, runStart, jobStatusLabel, jo
 import { groupRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";
+import { RunRowMenu, runRowItems } from "./RunRowMenu";
 import s from "./RunsRail.module.css";
 
 interface Props {
@@ -105,17 +107,35 @@ function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: b
   const { title, detail } = label(job);
   const active = isActive(job.status);
   const meta = [detail, active ? progressText(job) : null].filter(Boolean).join(" · ");
+  const row = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState(false);
+  const open = () => onSelect({ job: job.id });
   return (
-    <button type="button" className={clsx(s.run, on && s.on)} aria-current={on ? "true" : undefined} title={job.label} onClick={() => onSelect({ job: job.id })}>
-      <span className={s.row}>
-        <span className={s.name}>{title}</span>
-        {job.status !== "succeeded" && <Badge tone={jobStatusTone(job)}>{jobStatusLabel(job)}</Badge>}
-        {/* on the title line, so two runs of one name are told apart even when the detail is cut */}
-        {!active && <span className={s.when}>{fmtWhen(runStart(job))}</span>}
-      </span>
-      <span className={s.meta}>{meta}</span>
-      {job.status === "running" && <ProgressLine fraction={p.fraction} className={s.bar} />}
-    </button>
+    <>
+      <button
+        ref={row}
+        type="button"
+        className={clsx(s.run, on && s.on)}
+        aria-current={on ? "true" : undefined}
+        title={job.label}
+        onClick={open}
+        onContextMenu={(ev) => {
+          // the run's actions at the row, as a Finder row's are
+          ev.preventDefault();
+          setMenu(true);
+        }}
+      >
+        <span className={s.row}>
+          <span className={s.name}>{title}</span>
+          {job.status !== "succeeded" && <Badge tone={jobStatusTone(job)}>{jobStatusLabel(job)}</Badge>}
+          {/* on the title line, so two runs of one name are told apart even when the detail is cut */}
+          {!active && <span className={s.when}>{fmtWhen(runStart(job))}</span>}
+        </span>
+        <span className={s.meta}>{meta}</span>
+        {job.status === "running" && <ProgressLine fraction={p.fraction} className={s.bar} />}
+      </button>
+      {menu && <RunRowMenu anchor={row} label={title} items={runRowItems(job, open)} onClose={() => setMenu(false)} />}
+    </>
   );
 }
 
