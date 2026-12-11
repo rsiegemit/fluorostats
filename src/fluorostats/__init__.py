@@ -32,7 +32,7 @@ Public API surface, grouped by module:
   - ``objects`` — per-object volumes, equivalent diameters, centroids, shape
     descriptors (elongation/orientation/solidity), object density, centroid /
     angular / radial spatial distribution, nearest-neighbour clustering
-    (Clark-Evans), object-to-mask association (e.g. nuclei on a network),
+    (Clark–Evans), object-to-mask association (e.g. nuclei on a network),
     watershed splitting, border clearing.
   - ``ring`` — annular cross-section morphometry: lumen area/circularity,
     wall thickness + coverage, inner/outer diameter, concentricity.
@@ -46,7 +46,7 @@ Public API surface, grouped by module:
   - ``validate`` — instance-segmentation metrics: instance F1 / precision /
     recall at a single IoU threshold (match_instances), plus average precision
     (AP, Kaggle DSB2018 formula) averaged over a range of IoU thresholds.
-  - ``stats`` — Mann-Whitney, stratified Mann-Whitney (BH-FDR across strata),
+  - ``stats`` — Mann–Whitney, stratified Mann–Whitney (BH-FDR across strata),
     BH-FDR, Cliff's delta, bootstrap fold-change CIs, Stouffer pooling,
     Scheirer-Ray-Hare 2-way non-parametric ANOVA.
   - ``power`` — bootstrap power and power curves.

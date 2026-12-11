@@ -185,14 +185,20 @@ _DASH_MODULES = (
     "colors",
     "cli_figures",
     "cli_methods",
+    "depth_batch",
     "depth_figures",
     "domains_figures",
     "figure_fit",
     "figure_text",
     "plots",
+    "point_patterns",
     "projections",
     "pubfig",
+    "stats",
+    "table_power",
+    "table_stats",
     "viability_batch",
+    "__init__",
 )
 
 
