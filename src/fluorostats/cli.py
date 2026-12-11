@@ -401,7 +401,12 @@ def quant3d(
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_of, "Processing volumes", measure, workers
+        files,
+        condition_of,
+        "Processing volumes",
+        measure,
+        workers,
+        _paths_from(input_path, conditions),
     )
 
     report.mark_output_dir(output_path, "quant3d")  # before the first table
@@ -571,7 +576,12 @@ def quant2d(
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_of, "Processing images", measure, workers
+        files,
+        condition_of,
+        "Processing images",
+        measure,
+        workers,
+        _paths_from(input_path, conditions),
     )
     report.mark_output_dir(output_path, "quant2d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (_finish)
@@ -617,6 +627,12 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, 
     """
     if not no_plots and len(df["condition"].unique()) > 1:
         _draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title, look)
+
+
+def _paths_from(input_path: Path, conditions: Path | None) -> Path | None:
+    """Where per_file.csv's ``path`` column starts: with --conditions, whose groups may hold
+    files of one name from different folders, the input folder; else no such column."""
+    return None if conditions is None else Path(input_path)
 
 
 def _grouped(files: list[Path], conditions: Path | None, condition_from: str):
