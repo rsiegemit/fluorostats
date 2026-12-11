@@ -7,10 +7,10 @@ from pathlib import Path
 import imageio.v3 as iio
 import numpy as np
 
-# What an analysis found: the overlay ink of the GUI previews and the domains figures
-# (`--found` in gui/src/styles/tokens.css), as hex and as 0-255 RGB.
-FOUND_COLOR = "#ff4fc4"
-FOUND_RGB = tuple(int(FOUND_COLOR[i : i + 2], 16) for i in (1, 3, 5))
+from .colors import FOUND_COLOR, FOUND_RGB  # noqa: F401  (FOUND_COLOR: domains figures)
+
+# The colour a mask is drawn in over its image: what an analysis found, as on screen.
+MASK_OVERLAY_RGB: tuple[int, int, int] = (FOUND_RGB[0], FOUND_RGB[1], FOUND_RGB[2])
 
 
 def overlay_3d(
@@ -64,7 +64,7 @@ def overlay_2d(
 def overlay_rgb(
     intensity: np.ndarray,
     mask: np.ndarray,
-    color: tuple[int, int, int] = (255, 0, 255),
+    color: tuple[int, int, int] = MASK_OVERLAY_RGB,
     alpha: float = 0.5,
 ) -> np.ndarray:
     """A 2D image stretched min-max to grey, with ``mask`` blended in ``color``.
@@ -103,7 +103,7 @@ def _save_overlay(
     out_path: Path,
     alpha: float,
 ) -> None:
-    """Write `overlay_rgb` (magenta mask) to ``out_path``, a small image enlarged (`legible`)."""
+    """Write `overlay_rgb` (the mask in `MASK_OVERLAY_RGB`) to ``out_path``, a small image enlarged (`legible`)."""
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    iio.imwrite(str(out_path), legible(overlay_rgb(intensity, mask, (255, 0, 255), alpha)))
+    iio.imwrite(str(out_path), legible(overlay_rgb(intensity, mask, alpha=alpha)))
