@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CONDITION_COLOURS, CONTROL_SERIES, MANY_SERIES, SERIES, SERIES_NAMES, conditionSeries, cssVar, figureHexOf, figureRampStops, figureSeriesHex, hexToRgb, rampHex, rampStops, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
+import { CONDITION_COLOURS, CONTROL_SERIES, MANY_SERIES, SERIES, SERIES_NAMES, conditionColors, conditionFigureColors, conditionSeries, cssVar, figureHexOf, figureRampStops, figureSeriesHex, hexToRgb, pickConditionColors, rampHex, rampStops, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
 
 const SLOTS = ["1", "2", "3", "4", "5", "6", "ctrl", "7", "8", "9", "10", "11", "12"];
 
@@ -231,5 +231,51 @@ describe("the ordered-series ramp", () => {
       const step = rampHex(rampStops(), i, 12);
       expect((luminance(step) + 0.05) / (paperLum + 0.05), step).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("conditionColors: one colour source for Experiment, the board, Sweep, Trend and the saved figures", () => {
+  const cases = JSON.parse(readFileSync(join(process.cwd(), "../tests/condition_colors_cases.json"), "utf8")) as {
+    cases: { names: string[]; ordered: boolean; control: string | null; colors: string[] }[];
+  };
+  const named = (n: number) => Array.from({ length: n }, (_, i) => `Cond ${i + 1}`);
+
+  it("draws the categorical slots in turn, the control in the grey and the grey for no one else", () => {
+    const [paper, screen] = [figureSeriesHex(), seriesHex()];
+    expect(conditionFigureColors(["A", "B", "C"], false)).toEqual(paper.slice(0, 3));
+    expect(conditionColors(["A", "Glass", "B"], false, "Glass")).toEqual([screen[0], screen[CONTROL_SERIES], screen[1]]);
+    expect(conditionFigureColors(named(12), false)).toEqual(paper.filter((_, i) => i !== CONTROL_SERIES));
+    expect(conditionFigureColors(["A", "B"], false, "missing")).toEqual(paper.slice(0, 2));
+  });
+
+  it("draws an ordered series as the ramp's steps in the given order, the control grey and no step", () => {
+    expect(conditionFigureColors(["4 h", "12 h", "24 h", "72 h"], true)).toEqual(figureRampStops());
+    const got = conditionColors(["Ctrl", "1 %", "2 %", "4 %"], true, "Ctrl");
+    expect(got).toEqual([seriesHex()[CONTROL_SERIES], ...[0, 1, 2].map((i) => rampHex(rampStops(), i, 3))]);
+  });
+
+  it("never gives two conditions one colour, on screen or on paper, ordered or not, past twelve too", () => {
+    for (const n of [4, 12, 13, 30, 60])
+      for (const ordered of [false, true])
+        for (const control of [null, "Cond 3"])
+          for (const got of [conditionColors(named(n), ordered, control), conditionFigureColors(named(n), ordered, control)]) {
+            expect(got.every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true);
+            expect(new Set(got).size, `${n} conditions, ordered ${ordered}, control ${control}`).toBe(n);
+          }
+  });
+
+  it("is empty strings when the stylesheet is unread, never a wrong colour", () => {
+    expect(conditionColors(["A", "B"], false, null, null)).toEqual(["", ""]);
+    expect(conditionFigureColors(named(20), true, null, null)).toEqual(Array(20).fill(""));
+  });
+
+  it("takes a palette given by hand, as a test or a manifest writer does", () => {
+    const series = SLOTS.map((_, i) => `#0000${i.toString(16).padStart(2, "0")}`);
+    expect(pickConditionColors(["A", "Ctrl"], false, "Ctrl", series, figureRampStops())).toEqual(["#000000", "#000006"]);
+  });
+
+  it("computes on paper the colours colors.py board_colors draws in the run's figures (4, 12, 13 and 30 names)", () => {
+    expect(cases.cases.map((c) => c.names.length)).toEqual(expect.arrayContaining([4, 12, 13, 30]));
+    for (const c of cases.cases) expect(conditionFigureColors(c.names, c.ordered, c.control), `${c.names.length}, ordered ${c.ordered}`).toEqual(c.colors);
   });
 });
