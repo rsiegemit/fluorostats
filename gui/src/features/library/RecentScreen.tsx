@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ChartColumn, Folder, FolderOpen } from "lucide-react";
 import { ICON_LG, ICON_XL } from "@/components/icon";
 import { api } from "@/api/client";
-import { useFiles, useJobs, useRoots } from "@/api/hooks";
+import { useQueries } from "@tanstack/react-query";
+import { keys, useFiles, useJobs, useRoots } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
@@ -15,7 +16,7 @@ import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbPending, useThumbs } 
 import { datasetName } from "@/lib/runName";
 import { looksLikeBlank } from "./libraryModel";
 import { contentsText, folderStacks, isResultsFolder } from "./stackModel";
-import { recentCards, type RecentCard } from "./recentModel";
+import { byDataset, recentCards, type RecentCard } from "./recentModel";
 import { RecentRuns } from "@/features/results/RecentRuns";
 import { host } from "@/lib/host";
 import s from "./RecentScreen.module.css";
@@ -84,7 +85,11 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   const subStacks = inSub ? folderStacks(inSub.entries) : [];
   const deeper = inSub && !subStacks.length ? firstFolder(inSub.entries) : null;
   const inDeeper = useFiles(deeper).data;
-  const found = own.length ? own : subStacks.length ? subStacks : inDeeper ? folderStacks(inDeeper.entries) : [];
+  const deeperStacks = inDeeper ? folderStacks(inDeeper.entries) : [];
+  // a place that groups its datasets (by dye, by format) holds its first stacks one folder further down
+  const deepest = inDeeper && !deeperStacks.length ? firstFolder(inDeeper.entries) : null;
+  const inDeepest = useFiles(deepest).data;
+  const found = own.length ? own : subStacks.length ? subStacks : deeperStacks.length ? deeperStacks : inDeepest ? folderStacks(inDeepest.entries) : [];
   const stacks = own.length ? own : found.filter((e) => !looksLikeBlank(e.path));
   // a dataset folder holds condition folders: its pictures are those of any stack inside it
   const inside = Object.keys(thumbs).filter((p) => p.startsWith(`${card.path}/`));
@@ -92,7 +97,7 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   useThumbsOf(first);
   const shown = [...card.opened, ...first, ...inside];
   // breathing until the folders it looks into are read and its first pictures drawn, never a blank tile
-  const waiting = useAnyPending(shown) || (peek && !data) || (!!sub && !inSub) || (!!deeper && !inDeeper);
+  const waiting = useAnyPending(shown) || (peek && !data) || (!!sub && !inSub) || (!!deeper && !inDeeper) || (!!deepest && !inDeepest);
   const opened = card.opened.length ? `, ${card.opened.length} opened before` : "";
   const open = () => {
     const last = card.opened[0];
@@ -132,11 +137,19 @@ function RootCards({ onBrowse }: { onBrowse: (path: string) => void }) {
   );
 }
 
-/** Explore with nothing open: the datasets and stacks worked on last, newest first, and a way to open another. */
+/** The dataset of each folder of stacks opened before, by the engine's rule (`GET /api/dataset`, of its last stack), as
+    far as it has answered. */
+function useDatasetsOf(cards: readonly RecentCard[]): ReadonlyMap<string, string> {
+  const asked = cards.filter((c) => c.opened.length);
+  const answers = useQueries({ queries: asked.map((c) => ({ queryKey: keys.dataset(c.opened[0]!), queryFn: () => api.dataset(c.opened[0]!), staleTime: Infinity, retry: false })) });
+  return new Map(asked.flatMap((c, i) => (answers[i]?.data ? [[c.path, answers[i]!.data!.path] as const] : [])));
+}
+
+/** Explore with nothing open:the datasets and stacks worked on last, newest first, and a way to open another. */
 export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => void }) {
   const [recent] = useState(() => readRecent(safeLocalStorage()));
   const { data: jobs } = useJobs();
-  const cards = recentCards(recent, jobs ?? []);
+  const cards = byDataset(recentCards(recent, jobs ?? []), useDatasetsOf(recentCards(recent, [])));
   const thumbs = useThumbs();
   const openStack = useApp((st) => st.openStack);
   const stacks = recent.slice(0, STACKS_SHOWN);

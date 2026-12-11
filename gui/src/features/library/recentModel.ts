@@ -35,6 +35,23 @@ export function recentCards(recent: readonly string[], jobs: readonly Job[]): Re
 }
 
 /**
+ * The cards with each folder of opened stacks shown as its dataset (`datasets`, by folder: the engine's rule, as the
+ * window's title names it), never a dataset's condition folders one by one: one card per dataset, its stacks opened
+ * newest first. A folder whose dataset is not known yet stays as it is.
+ */
+export function byDataset(cards: readonly RecentCard[], datasets: ReadonlyMap<string, string>): RecentCard[] {
+  const out: RecentCard[] = [];
+  for (const card of cards) {
+    const dataset = datasets.get(card.path);
+    const shown = dataset && dataset !== card.path ? { path: dataset, name: datasetName(dataset), context: null, opened: card.opened } : card;
+    const at = out.findIndex((c) => c.path === shown.path);
+    if (at < 0) out.push(shown);
+    else out[at] = { ...out[at]!, opened: [...out[at]!.opened, ...shown.opened] };
+  }
+  return out;
+}
+
+/**
  * Open Recent's datasets: those `opened` as such first, by their own name; then the other
  * `cards` not inside one. A card inside a dataset an analysis ran on is listed as that
  * dataset (older builds recorded its condition folders), and each path once.

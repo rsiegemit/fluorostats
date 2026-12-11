@@ -6,7 +6,7 @@ import { RECENT_KEY } from "@/features/jobs/paletteModel";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { RecentScreen } from "./RecentScreen";
 
-const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), jobs: vi.fn(), thumbUrl: vi.fn(() => "/thumb"), pictureUrl: vi.fn(() => "/thumb") } }));
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), jobs: vi.fn(), dataset: vi.fn<(path: string) => Promise<{ path: string }>>(() => Promise.reject(new Error("unknown"))), thumbUrl: vi.fn(() => "/thumb"), pictureUrl: vi.fn(() => "/thumb") } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const entry = (dir: string, name: string, kind: EntryKind = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
@@ -77,6 +77,28 @@ describe("RecentScreen", () => {
     await vi.waitFor(() => expect(api.pictureUrl).toHaveBeenCalledWith("/lab/depth/A/s1.tif", expect.any(Number)));
     expect(api.pictureUrl).toHaveBeenCalledWith("/lab/depth/A/s2.tif", expect.any(Number));
     expect(api.pictureUrl).not.toHaveBeenCalledWith("/lab/depth/A/blank.tif", expect.any(Number));
+  });
+
+  it("pictures a place of grouped datasets with a stack three folders down", async () => {
+    const deep: Record<string, Listing> = {
+      "/place": { path: "/place", parent: null, entries: [entry("/place", "dyes", "folder")] },
+      "/place/dyes": { path: "/place/dyes", parent: "/place", entries: [entry("/place/dyes", "two dyes", "folder")] },
+      "/place/dyes/two dyes": { path: "/place/dyes/two dyes", parent: "/place/dyes", entries: [entry("/place/dyes/two dyes", "X", "folder")] },
+      "/place/dyes/two dyes/X": { path: "/place/dyes/two dyes/X", parent: "/place/dyes/two dyes", entries: [entry("/place/dyes/two dyes/X", "x1.tif")] },
+    };
+    api.roots.mockResolvedValue({ roots: ["/place"], workdir: "/work" });
+    api.files.mockImplementation((p: string) => Promise.resolve(deep[p] ?? { path: p, parent: null, entries: [] }));
+    wrap(<RecentScreen onBrowse={() => {}} />);
+    await vi.waitFor(() => expect(api.pictureUrl).toHaveBeenCalledWith("/place/dyes/two dyes/X/x1.tif", expect.any(Number)));
+  });
+
+  it("lists stacks opened in two conditions as their one dataset", async () => {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(["/data/Set/A/a1.tif", "/data/Set/B/b1.tif"]));
+    api.dataset.mockResolvedValue({ path: "/data/Set" });
+    wrap(<RecentScreen onBrowse={() => {}} />);
+    const folders = screen.getByRole("list", { name: "Recent" });
+    await vi.waitFor(() => expect(within(folders).getAllByRole("button")).toHaveLength(1));
+    expect(within(folders).getByRole("button", { name: /^Set/ })).toBeInTheDocument();
   });
 
   it("lists the dataset a run read, and opens the library there", async () => {
