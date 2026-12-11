@@ -48,7 +48,7 @@ _MODEL_SHARE = 0.5
 # whisker under `_SEM_MIN_N` stacks).
 _CAPTION_DOTS = f"Line: mean ± SEM (whisker from {_SEM_MIN_N} stacks)"
 _CAPTION_CURVES = "Line and band: mean ± SEM of the stacks; faint: each stack"
-_CAPTION_EXTRA = "○ extra field, not in the mean"
+_CAPTION_EXTRA = "open circles: extra fields, not in the mean"
 
 
 def group_colours(groups: list[dict]) -> dict[str, str]:
