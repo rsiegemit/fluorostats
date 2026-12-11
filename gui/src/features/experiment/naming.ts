@@ -66,6 +66,18 @@ export function withoutCondition(name: string, condition: string): string {
   return shown || name;
 }
 
+/** `names` without the leading words they all share ("dextran 1", "dextran 3 better" read "1", "3 better"), so captions
+    too narrow for the whole name keep what tells them apart; unchanged for fewer than two names, or when a name would be
+    left empty. A word ends at a space, "_", "-" or ".". */
+export function withoutSharedWords(names: readonly string[]): string[] {
+  if (names.length < 2) return [...names];
+  let shared = names[0]!;
+  for (const n of names) while (!n.startsWith(shared)) shared = shared.slice(0, -1);
+  const cut = Math.max(...[" ", "_", "-", "."].map((sep) => shared.lastIndexOf(sep))) + 1;
+  const rest = names.map((n) => n.slice(cut).trimStart());
+  return cut > 0 && rest.every(Boolean) ? rest : [...names];
+}
+
 /** A stack named with its condition, the condition once: "GelMA dextran 1" for "dextran 1" and for "GelMA dextran 1" in GelMA. */
 export const inCondition = (name: string, condition: string): string =>
   !condition.trim() || withoutCondition(name, condition) !== name ? name : `${condition.trim()} ${name}`;
