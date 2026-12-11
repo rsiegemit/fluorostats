@@ -338,3 +338,26 @@ test("a folder analysis chosen in Experiment runs on its conditions: its control
   await page.getByRole("button", { name: "Stop the run" }).click();
   await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
 });
+
+// a tile shows a short caption ("1" for "Control 1" in Control) over its label field: the field's own text stays hidden,
+// in the compact layout of a short window as in the full one, or both are drawn over each other
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 1680, height: 1050 },
+]) {
+  test(`each tile's label is drawn once at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "named"))}`);
+    const field = condition(page, "Control").getByRole("textbox", { name: "Label for Control 1.tif" });
+    await expect(field).toHaveValue("Control 1");
+    // the caption is the field's sibling, drawn over it
+    const caption = field.locator("xpath=following-sibling::span[1]");
+    await expect(caption).toHaveText("1");
+    await expect(caption).toBeVisible();
+    await expect(field).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+    // while edited, the whole label shows and the caption is gone
+    await field.focus();
+    await expect(caption).toHaveCount(0);
+    await expect(field).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  });
+}
