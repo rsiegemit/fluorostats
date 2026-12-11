@@ -57,6 +57,14 @@ describe("RunPanel before the run can start", () => {
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
   });
 
+  it("waits while the experiment is of another dataset than the one open and the user has not said which to keep", () => {
+    const ex = { ...experiment(vi.fn()), switchPending: true, openDataset: "/d/Other" } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+    expect(screen.getByText(/^Choose above which experiment to keep/)).toBeInTheDocument();
+    expect(screen.queryByText("Ready to run.")).toBeNull();
+  });
+
   it("waits for stacks in it twice to be answered, never ready before", () => {
     const question = { open: true, copies: [], links: [{ paths: ["/d/a.tif", "/d/l/a.tif"], how: "link" }], across: [], copiesOpen: false, keep: () => {} };
     const ex = { ...experiment(vi.fn()), duplicateQuestion: question } as unknown as Experiment;

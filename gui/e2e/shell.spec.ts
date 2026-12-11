@@ -136,7 +136,7 @@ test.describe("shell", () => {
     const sheet = page.getByRole("dialog", { name: "Keyboard" });
     await page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" }).click();
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByText("Open a stack, run an analysis")).toBeVisible();
+    await expect(sheet.getByText("Find a stack or command")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
     await page.locator("body").press("?");

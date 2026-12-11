@@ -58,6 +58,8 @@ const listedNames = (list: string) => [...list.matchAll(/'((?:[^'\\]|\\.)*)'|"((
 
 /** Live/Dead's channel refusals (`viability.resolve_live_dead`) in words; null for any other message. */
 function liveDeadText(message: string): string | null {
+  const left = /no channel name identifies the (live|dead) channel among .*the channel left by position \((.*)\) is a nuclear stain/.exec(message);
+  if (left) return `No channel name shows a ${left[1]} dye, and the channel left, ${left[2]}, is a nuclear stain or transmitted light, which marks every cell or none: choose the ${left[1]} channel`;
   const same = /live and dead are both channel (\d+) of \[(.*)\]/.exec(message);
   if (same) return sameChannelProblem({ live_channel: Number(same[1]), dead_channel: Number(same[1]) }, listedNames(same[2]!));
   const short = /channel (\d+) requested but the file has (\d+) channels \[(.*)\]/.exec(message);
@@ -75,8 +77,13 @@ const NO_SURFACE_SIGNAL = /^near-surface reference is \S+ \(non-positive or NaN\
 
 const fileName = (path: string | undefined) => path?.split(/[\\/]/).pop() ?? "";
 
+/** A stack the reader could not read (gui/stacks.py `request_stack`): "cannot read <name>: <why>". */
+const UNREADABLE = /^cannot read ([^:]+): (.*)$/s;
+
 /** The server's messages that are about the data, not the settings, in words; null for any other. */
 function dataProblem(message: string, paths: readonly string[]): string | null {
+  const unreadable = UNREADABLE.exec(message.trim());
+  if (unreadable) return sentence(`${unreadable[1]} cannot be read: ${unreadable[2]!.replace(`${unreadable[1]}: `, "")}`, [unreadable[1]!]);
   if (NOT_NUMBERS.test(message)) return "The stack holds values that are not numbers (NaN or infinite), so structures cannot be found in it.";
   if (NO_SURFACE_SIGNAL.test(message.trim())) return `The first slices of ${fileName(paths[0]) || "the stack"} hold no signal${paths[1] ? " after the blank is subtracted" : ""}, so the profile cannot be normalised.`;
   return null;
@@ -87,6 +94,7 @@ function dataProblem(message: string, paths: readonly string[]): string | null {
 function fixFor(err: ApiError, paths: readonly string[]): string {
   if (Z_STACK_FOR_2D.test(err.message)) return "Choose 3D network and coverage for a z-stack, or open a single-slice image, such as a projection saved as a 2D file.";
   if (NOT_NUMBERS.test(err.message)) return "No setting changes this: export the stack again without masked or empty values, or open another stack.";
+  if (UNREADABLE.test(err.message.trim())) return "No setting changes this: open another stack.";
   if (NO_SURFACE_SIGNAL.test(err.message.trim())) return `Choose ${paths[1] ? "another blank, or none" : "a blank only if it is dimmer than the sample"}, or set the sample surface to be detected automatically.`;
   if (err.status === 422 && paths.filter(Boolean).length < 2) return "Change the settings, then update the preview.";
   return FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more.";

@@ -22,8 +22,9 @@ pub const MAIN_WINDOW: &str = "main";
 pub const APP_TITLE: &str = env!("APP_NAME");
 /// The window's first size, in logical pixels.
 const DEFAULT_WINDOW: (f64, f64) = (1440.0, 900.0);
-/// The smallest window the interface is laid out for (the quality bar's 1280 × 800).
-const MIN_WINDOW: (f64, f64) = (1280.0, 800.0);
+/// The smallest window the interface is laid out for: small enough to fit a 1280 × 800 or
+/// 1366 × 768 screen with its menu bar, title bar and Dock (gui/e2e/laptop.spec.ts).
+const MIN_WINDOW: (f64, f64) = (1024.0, 640.0);
 /// Where macOS draws the window's three buttons in the top bar; the interface pads its
 /// header past them (--traffic-lights-w in gui/src/styles/tokens.css).
 #[cfg(target_os = "macos")]

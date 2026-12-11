@@ -6,6 +6,7 @@ import { useRoots } from "@/api/hooks";
 import { rootOf } from "@/features/library/libraryModel";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { browsedElsewhere } from "@/lib/dataset";
+import type { Roots } from "@/api/types";
 import type { Draft } from "./model";
 
 const within = (path: string, folder: string) => path === folder || path.startsWith(`${folder.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${folder.replace(/[\\/]+$/, "")}\\`);
@@ -34,8 +35,25 @@ export function libraryFolder(path: string, roots: readonly string[]): boolean {
   return HOME_OR_CHILD.test(path) || roots.some((r) => trim(r) === trim(path));
 }
 
+/** The roots that are libraries of datasets: every root but the folders the user opened as datasets (`granted`, in the
+    desktop app) and the dataset open now (`open`: a browser launched on the dataset itself), which are each one dataset. */
+export function libraryRoots(roots: Roots | undefined, open: string | null = null): string[] {
+  const trim = (p: string) => p.replace(/[\\/]+$/, "");
+  const datasets = new Set([...(roots?.granted ?? []), ...(open ? [open] : [])].map(trim));
+  return (roots?.roots ?? []).filter((r) => !datasets.has(trim(r)));
+}
+
+/** The roots that are libraries of datasets now (`libraryRoots`, the dataset open now aside). */
+export function useLibraryRoots(): string[] {
+  return libraryRoots(useRoots().data, useOpenDataset());
+}
+
 /** `path` when it can be a dataset (`libraryFolder`), else null. */
 export const usableDataset = (path: string | null, roots: readonly string[]) => (path && !libraryFolder(path, roots) ? path : null);
+
+/** Where "Fill from a folder…" and the experiment's other folder pickers open: the dataset open now, else the folder of
+    the experiment being set up, else the first root; never the previous experiment's dataset while another is open. */
+export const fillStart = (open: string | null, experiment: string | null, firstRoot: string | null) => open ?? experiment ?? firstRoot;
 
 /** Every stack path of a draft. */
 export const draftPaths = (draft: Draft) => draft.conditions.flatMap((c) => c.stacks.map((st) => st.path));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { methodsParagraph } from "./analyses";
-import { testedOf } from "./methods";
+import { NO_TESTS, testedOf } from "./methods";
 
 const files = ["/d/A/1.oib", "/d/A/2.oib", "/d/B/3.oib", "/d/B/bad.oib"];
 const run = { tool: "quant3d", status: "complete", condition_from: "parent", no_skeleton: true, files_read: { files } };
@@ -32,6 +32,11 @@ describe("a folder run's Methods paragraph", () => {
     expect(text).toContain("Cliff's δ");
     expect(methodsParagraph(run, undefined, testedOf([row("volume_fraction")]))).toContain("(a single test, not corrected)");
     expect(methodsParagraph(run)).not.toContain("compared with");
+    // a comparisons table read and empty: no test ran, and why, once its conditions are counted
+    const none = methodsParagraph(run, undefined, NO_TESTS, [], { conditions: [["A", 2], ["B", 2]] });
+    expect(none).toContain("No pair of conditions was tested: the run saved no tests");
+    expect(none).not.toContain("compared with");
+    expect(methodsParagraph(run, undefined, NO_TESTS)).not.toContain("No pair");
   });
 
   it("says plainly when an older record names no analysis", () => {

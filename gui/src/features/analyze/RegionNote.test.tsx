@@ -8,7 +8,7 @@ import { useAnalyze } from "./analyzeStore";
 import { memoryText, poolingText, regionSize } from "./budgetText";
 
 const { api } = vi.hoisted(() => ({
-  api: { analyses: vi.fn(), meta: vi.fn(), files: vi.fn(), health: vi.fn(), preview: vi.fn(), previewEstimate: vi.fn() },
+  api: { analyses: vi.fn(), meta: vi.fn(), files: vi.fn(), health: vi.fn(), preview: vi.fn(), previewEstimate: vi.fn(), roots: vi.fn(), dataset: vi.fn() },
 }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
@@ -38,8 +38,10 @@ beforeEach(() => {
   api.files.mockResolvedValue(LISTING);
   api.health.mockResolvedValue({ status: "ok", version: "0.9.1" });
   api.preview.mockResolvedValue(OUT);
+  api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
+  api.dataset.mockResolvedValue({ path: "/data/Tubes" });
   useApp.setState({ stackPath: STACK, overlay: null, pendingRun: null });
-  useAnalyze.setState({ analysis: null, values: {}, blanks: {} });
+  useAnalyze.setState({ analysis: null, owner: null, claim: false, chosenFor: {}, values: {}, blanks: {}, fromRun: null });
 });
 afterEach(() => vi.clearAllMocks());
 

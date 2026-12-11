@@ -1,6 +1,6 @@
 // Experiment settings and offers fitted to the stacks at hand rather than to one dataset.
 import type { Entry, Listing } from "@/api/types";
-import { conditionsAbove } from "./useConditionsAbove";
+import { aboveToRead, conditionsAbove } from "./useConditionsAbove";
 import { positionNote } from "./useChannelCheck";
 import { withSignalLabel } from "./useDepthWindows";
 
@@ -57,5 +57,17 @@ describe("the folder above a condition folder", () => {
     const library: Listing = { ...root, entries: names.map((n) => e("/d/Study", n, "folder")) };
     const listed = [...subs.slice(0, 2), ...["Papers", "Photos", "Code"].map((f) => listing(`/d/Study/${f}`, ["notes.txt"], "other"))];
     expect(conditionsAbove("/d/Study/Gel B", { root: library, subs: listed, truncated: false }, true)).toBe(false);
+  });
+
+  it("is read even when it is a root (a browser's root that is the dataset), never a home folder or above every root", () => {
+    // the browser launched on the dataset itself: its condition folder's folder is the root
+    expect(aboveToRead("/d/Study/Gel B", ["/d/Study"])).toBe("/d/Study");
+    // a library root is read too: its own listing then says it is no experiment (`conditionsAbove`)
+    expect(aboveToRead("/d/Study", ["/d"])).toBe("/d");
+    // the desktop app, the dataset granted as a root: the folder above it may not be read
+    expect(aboveToRead("/Volumes/lab/Study", ["/Users/me", "/Volumes/lab/Study"])).toBeNull();
+    expect(aboveToRead("/Users/me/Downloads/Set", ["/Users/me"])).toBeNull();
+    expect(aboveToRead("/Users/me/Set", ["/Users/me"])).toBeNull();
+    expect(aboveToRead(null, ["/d"])).toBeNull();
   });
 });

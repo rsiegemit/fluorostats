@@ -8,7 +8,7 @@ import { PROFILE_VIEWS, StackProfiles, type ProfileView } from "./DepthSections"
 import { PairedChart } from "./PairedChart";
 import { PROFILE_H, ProfileChart, type XAxis } from "./ProfileChart";
 import { columnSpec, fileNamed, profileSeries, type SummarySpec } from "./summaryModel";
-import { meanDifference, methodWords, pairedRows, projectionNote, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, SHORTCUTS, stacksOnly, VIABILITY_SHORTCUTS, type RegimeRow } from "./viabilityModel";
+import { groupDifferences, meanDifference, methodWords, pairedRows, projectionNote, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, SHORTCUTS, stacksOnly, VIABILITY_SHORTCUTS, type RegimeRow } from "./viabilityModel";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart } from "./DotChart";
 import s from "./SummaryTab.module.css";
@@ -22,13 +22,16 @@ function Pair({ table, tool, columns, title, order, control }: { table: Table; t
   if (!rows.some((r) => r.a !== null || r.b !== null)) return null;
   const [a, b] = columns.map((c) => columnSpec(tool, c)) as [ReturnType<typeof columnSpec>, ReturnType<typeof columnSpec>];
   const diff = meanDifference(rows);
+  // the gap per condition, as a paper reports it (the pooled mean hides that it grows with the condition)
+  const each = groupDifferences(rows);
   return (
     <div className={x.pair}>
       <PairedChart rows={rows} a={a} b={b} title={title} />
       {diff !== null && (
         <p className={x.note}>
           On average {inProse(b.label)} is {fmtNumber(Math.abs(diff) * 100, 1)} percentage points {diff >= 0 ? "higher" : "lower"} than{" "}
-          {inProse(a.label)}.
+          {inProse(a.label)}
+          {each.length > 1 ? `: ${each.map((g) => `${fmtNumber(g.diff * 100, 1)} points in ${g.group}`).join(", ")}` : ""}.
         </p>
       )}
     </div>
@@ -67,9 +70,11 @@ export function ViabilitySection({ table: all, tool, order, control }: { table: 
 }
 
 type ShortcutView = "viability" | "coverage";
+/** A measure's name from the dictionary without its qualifier: "Viability (3D, voxelwise)" → "Viability". */
+const bare = (column: string) => metricInfo(column).label.replace(/\s*\(.*\)$/, "");
 const SHORTCUT_VIEWS: { value: ShortcutView; label: string }[] = [
-  { value: "viability", label: "Viability" },
-  { value: "coverage", label: "Live coverage" },
+  { value: "viability", label: bare("viability_3d") },
+  { value: "coverage", label: bare("live_cov_frac") },
 ];
 
 /**
@@ -83,7 +88,7 @@ function Shortcuts({ table, order, control }: { table: Table; order: string[]; c
   const readouts = shown === "viability" ? VIABILITY_SHORTCUTS : SHORTCUTS;
   const rows = shown === "viability" ? viability : shortcutRows(table, order, control);
   if (rows.length === 0) return null;
-  const what = shown === "viability" ? "Viability" : "Live fraction";
+  const what = bare(shown === "viability" ? "viability_3d" : "live_frac_3d");
   const title = `2D shortcuts against 3D: ${what.toLowerCase()}`;
   const help =
     shown === "viability"

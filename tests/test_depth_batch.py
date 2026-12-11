@@ -260,6 +260,23 @@ def test_window_covered_um_is_clamped_at_zero(tmp_path):
     assert np.isnan(res["auc"]["50_60um"]["normalized"])
 
 
+def test_the_record_says_how_deep_the_primary_stacks_reach(tmp_path):
+    # FC4: Methods says how the AUC windows met the stacks, from the depths recorded here
+    for name, n_z in (("a", 16), ("b", 8), ("c", 30)):
+        decay_stack(tmp_path / f"{name}.tif", n_z=n_z)
+    out = tmp_path / "out"
+    stacks = [{"label": n, "path": str(tmp_path / f"{n}.tif")} for n in ("a", "b")]
+    aux = {"label": "c", "path": str(tmp_path / "c.tif"), "role": "aux"}
+    m = {"auc_windows_um": [[0, 4]], "output_dir": str(out)}
+    m["groups"] = [{"name": "A", "stacks": [*stacks, aux]}]
+    mpath = tmp_path / "m.json"
+    mpath.write_text(json.dumps(m))
+    depth_batch.run(mpath)
+    cfg = json.loads((out / "run_config.json").read_text())
+    assert cfg["stack_depth_um"] == {"shallowest": 7.0, "deepest": 15.0}  # aux c aside
+    assert depth_batch.stack_depths([]) == {}
+
+
 def test_rerun_removes_stale_figures_and_writes_run_config_last(tmp_path, capsys, monkeypatch):
     # Regression: figures of windows dropped from the manifest survived a rerun, and
     # run_config.json was written before analysis, so a failed run left the new

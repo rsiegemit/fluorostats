@@ -33,7 +33,7 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
       <div className={s.scroller}>
         <SheetHeader ex={ex} libraryToggle={libraryToggle} refill={refill} onToggleRefill={() => setRefill(!refill)} saveOpen={save.open} onToggleSave={toggle} />
         <DatasetSwitch ex={ex} />
-        {save.open && <SaveForm save={save} onChange={setSave} onSave={() => void doSave()} />}
+        {save.open && <SaveForm save={save} onChange={setSave} onSave={(agreed) => void doSave(agreed)} />}
         <SheetBody ex={ex} refill={refill} onRefill={setRefill} />
       </div>
     </section>

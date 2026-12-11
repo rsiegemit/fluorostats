@@ -50,12 +50,12 @@ export function liveDeadProblems(draft: Draft, channels: ReadonlyMap<string, num
 // a stain or laser line named for the role, and the channels it never takes by position.
 const LIVE_NAME = /calcein|fitc|fluorescein|alexa.*488|af\s*488|cf\s*488|(?<!\d)488(?!\d)|\blive\b|\bgreen\b/i;
 const DEAD_NAME = /propidium|\bpi\b|ethd|ethidium|sytox|7-?aad|draq\s*7|to-?pro|tritc|(?<!\d)(?:561|594|640)(?!\d)|\bdead\b|\bred\b/i;
-const NOT_LIVE_DEAD = /dapi|hoechst|draq\s*5|nucblue|bright[\s_-]?field|\bbf\b|\bdic\b|\bphase\b|\btl\b|transmitted|\btrans\b/i;
+const NOT_LIVE_DEAD = /dapi|hoechst|draq\s*5|nucblue|phalloidin|ki-?67|\banti-|bright[\s_-]?field|\bbf\b|\bdic\b|\bphase\b|\btl\b|transmitted|\btrans\b/i;
 const IMAGED_AS = /(?<!\d)(?:488|561|594|640)(?!\d)|\bgreen\b|\bred\b/gi;
 
-/** Whether `name` names `role`'s dye, a dye's own name outranking a laser line or colour ("SYTOX Green" is dead). */
+/** Whether `name` names `role`'s dye, a dye's own name outranking a laser line or colour ("SYTOX Green" is dead); a nuclear or fixed-cell stain never does ("Phalloidin-488"). */
 function namesRole(name: string, role: RegExp, other: RegExp): boolean {
-  if (!role.test(name)) return false;
+  if (!role.test(name) || NOT_LIVE_DEAD.test(name)) return false;
   const dye = name.replace(IMAGED_AS, " ");
   return role.test(dye) || !other.test(dye);
 }

@@ -573,3 +573,55 @@ def test_a_failed_run_leaves_no_new_output_folder(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="unreadable stack"):
         viability_batch.run(_one_stack_manifest(tmp_path))
     assert not (tmp_path / "o").exists()
+
+
+def test_a_channel_named_only_by_its_laser_line_is_recorded_as_a_guess(tmp_path, monkeypatch):
+    # P9: "488 nm" is how the microscope names the channel, not a live dye: the record says
+    # the live channel was a guess by that line, and nothing else is flagged
+    vol = _blob_stack(3, 3)
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "file"}
+    names = {"a": ["488 nm", "PI"], "b": ["Calcein", "PI"]}
+    monkeypatch.setattr(
+        viability_batch,
+        "load_volume",
+        lambda p: (vol, {**meta, "channel_names": names[Path(str(p)).stem]}),
+    )
+    for stem in names:
+        np.save(tmp_path / f"{stem}.npy", vol)
+    man = {
+        "count_method": "cc",
+        "output_dir": str(tmp_path / "o"),
+        "groups": [
+            {
+                "name": "g",
+                "stacks": [{"label": s, "path": str(tmp_path / f"{s}.npy")} for s in names],
+            }
+        ],
+    }
+    mp = tmp_path / "m.json"
+    mp.write_text(json.dumps(man))
+    cfg = json.loads((viability_batch.run(mp) / "run_config.json").read_text())
+    assert cfg["channel_guesses"] == [
+        {"group": "g", "stack": "a", "role": "primary", "guessed": {"live": "488 nm"}}
+    ]
+    assert "channel_flags" not in cfg
+    assert cfg["n_slices"] == {"min": 4, "max": 4}
+    per = pd.read_csv(tmp_path / "o" / "viability_per_stack.csv")
+    assert "imaged_as_only" not in per.columns
+
+
+def test_counting_every_way_writes_no_empty_single_count_rows(tmp_path):
+    # carry-over: count_method "all" has no single count, so the group summary has no
+    # n_live / n_dead rows of n = 0 and NaN means; each method's counts are summarised
+    out = viability_batch.run(_one_stack_manifest(tmp_path, count_method="all"))
+    summary = pd.read_csv(out / "viability_group_summary.csv")
+    assert not {"n_live", "n_dead"} & set(summary["metric"])
+    assert {"n_live_cc", "n_dead_watershed"} <= set(summary["metric"])
+    assert (summary["n"] > 0).all()
+
+
+def test_the_record_names_the_folder_the_run_wrote(tmp_path):
+    # carry-over: an output folder given at the command line is the one recorded
+    out = viability_batch.run(_one_stack_manifest(tmp_path), str(tmp_path / "elsewhere"))
+    cfg = json.loads((out / "run_config.json").read_text())
+    assert cfg["resolved"]["output_dir"] == str((tmp_path / "elsewhere").resolve())

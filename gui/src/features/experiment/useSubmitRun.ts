@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "@/api/client";
+import { api, ApiError, isDataFolderRefusal } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Analysis, AnalysisId, ChannelInfo, Job, JobIn, Manifest, Param } from "@/api/types";
 import { distinctTitle } from "@/lib/runName";
@@ -88,20 +88,24 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
   const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string[]>([]);
+  // an output folder inside the experiment's data, asked about in the server's words naming it; its retry writes there (`agreed`)
+  const [dataAsk, setDataAsk] = useState<{ text: string; retry: () => Promise<void> } | null>(null);
 
-  const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}) => {
+  const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}, agreed: string | null = null) => {
     // settings a question before the run just set (a time-lapse, a pixel size): this render has not seen them yet
     const settings = { ...given, ...answered };
     if (!kind || blocked) return;
     setSubmitting(true);
     setSubmitError([]);
-    const output_dir = outputBase ? joinPath(outputBase, outputFolderName(kind, new Date())) : null;
+    setDataAsk(null);
+    const output_dir = agreed ?? (outputBase ? joinPath(outputBase, outputFolderName(kind, new Date())) : null);
+    const confirm_output = agreed;
     // never two runs of one name in Runs: a run of a name already used is told apart by what it is, else "… 2"
     const label = distinctTitle(title, (queryClient.getQueryData<Job[]>(keys.jobs) ?? []).map((j) => j.label), runTraits(draft));
     try {
       const job = manifestKind
-        ? await api.submitJob({ kind, label, manifest, output_dir, params: jobOptions(settings), ...runNotes(draft, skipped), ...(windowsFittedUm === null ? {} : { windows_fitted_um: windowsFittedUm }) })
-        : await api.submitJob(groupedJob(kind, label, draft, folderOptions(analysis?.params ?? [], settings), leaveOut, output_dir, undefined, skipped));
+        ? await api.submitJob({ kind, label, manifest, output_dir, confirm_output, params: jobOptions(settings), ...runNotes(draft, skipped), ...(windowsFittedUm === null ? {} : { windows_fitted_um: windowsFittedUm }) })
+        : await api.submitJob({ ...groupedJob(kind, label, draft, folderOptions(analysis?.params ?? [], settings), leaveOut, output_dir, undefined, skipped), confirm_output });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       // run: no window offers to continue it as an experiment still being set up
       forgetDraft(draft);
@@ -110,11 +114,13 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
       viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {
-      setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords((e as Error).message)]);
+      if (isDataFolderRefusal(e) && output_dir) setDataAsk({ text: e.message, retry: () => run(leaveOut, answered, output_dir) });
+      else setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords((e as Error).message)]);
     } finally {
       setSubmitting(false);
     }
   };
+  const clearSubmitError = () => (setSubmitError([]), setDataAsk(null));
 
-  return { run, submitting, submitError, clearSubmitError: () => setSubmitError([]) };
+  return { run, submitting, submitError, clearSubmitError, dataAsk: dataAsk?.text ?? null, confirmDataFolder: () => void dataAsk?.retry() };
 }

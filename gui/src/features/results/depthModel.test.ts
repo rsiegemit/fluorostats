@@ -84,6 +84,12 @@ describe("why a fit was not accepted", () => {
     expect(fitVerdict(row(null, 0.815, false), null)).toBe("No: R² too low");
     expect(fitVerdict(row(null, null, false), 0.85)).toBe("No: the fit did not converge");
     expect(fitVerdict(row(null, null, null), 0.85)).toBe("—");
+    // a poor fit is rejected for its R², whatever λ it reached: never "λ outside the depths sampled", which
+    // the Methods ("no stack's λ lay beyond the depths sampled") would contradict
+    const poor = row(null, 0.151, false, true);
+    expect(fitVerdict(poor, 0.85)).toBe("No: R² 0.151 below 0.85");
+    expect(fitVerdictHelp(poor, 0.85)).toBeUndefined();
+    expect(fitVerdict(poor, null)).toBe("No: λ outside the depths sampled"); // threshold unknown: the reason the table gives
   });
 });
 

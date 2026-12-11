@@ -59,6 +59,7 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
             "label": "Gels",
             "manifest": two_by_two(env["paths"]),
             "output_dir": str(out),
+            "confirm_output": str(out),
         },
     )
     parent = jobs.wait(r.json()["id"], timeout=300)

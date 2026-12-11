@@ -67,6 +67,14 @@ export interface RecordView {
   sizedBlanks: SizedBlank[];
   /** Live/Dead stacks whose live or dead channel no dye name identified (`channel_flags`): taken by position. */
   channelFlags: ChannelFlag[];
+  /** Live/Dead stacks whose live or dead channel only a laser line or colour named (`channel_guesses`): a guess. */
+  channelGuesses: ChannelGuess[];
+  /** The fewest and most z slices of a run's stacks (`n_slices`; 1: single planes); null when not recorded. */
+  slices: { min: number; max: number } | null;
+  /** The shallowest and deepest measured stack of a depth run, in µm (`stack_depth_um`); null when not recorded. */
+  stackDepths: { shallowest: number; deepest: number } | null;
+  /** The depth (µm) a depth run's AUC windows were fitted to, its shallowest counted stack (`auc_windows_fitted_to_um`); null when not fitted or not recorded. */
+  windowsFittedTo: number | null;
   /** Files a folder run left out of its samples as label images or masks (`label_images_left_out`; their paths). */
   labelsLeftOut: string[];
   /** Stacks the user left out of the experiment before it ran (the job's `left_out`; paths). Not in run_config.json: the caller gives them. */
@@ -87,6 +95,17 @@ export interface ChannelFlag {
   roles: string[];
   /** The channel each role was taken from (index), when known (a preview's warning says it). */
   taken?: Partial<Record<"live" | "dead", number>>;
+}
+
+/** A Live/Dead stack whose live or dead channel only a laser line or colour named ("488 nm"): each such role and its channel's name. */
+export interface ChannelGuess {
+  stack: string;
+  roles: Partial<Record<"live" | "dead", string>>;
+}
+
+/** Two recorded numbers under `a` and `b` of an object, or null. */
+function pairOf<A extends string, B extends string>(v: unknown, a: A, b: B): Record<A | B, number> | null {
+  return isObj(v) && typeof v[a] === "number" && typeof v[b] === "number" ? ({ [a]: v[a], [b]: v[b] } as Record<A | B, number>) : null;
 }
 
 /** The roles a Live/Dead channel note (`viability.channel_note`) says were taken by position: "no channel name shows a live or dead dye". */
@@ -154,6 +173,10 @@ const NOT_SETTINGS = new Set([
   "channel_names",
   "windows", // the depth driver's normalised copy of auc_windows_um
   "channel_flags",
+  "channel_guesses", // facts about the stacks, said in Methods
+  "n_slices",
+  "stack_depth_um",
+  "auc_windows_fitted_to_um",
   "label_images_left_out",
   "label_images", // which of them a folder run left out: said with the files left out
   "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
@@ -272,6 +295,13 @@ const blankChoices = (config: Obj, filesRead: Obj, usesBlank: boolean) => ({
     roles: rolesOfNote(str(f.note) ?? ""),
     ...(isObj(f.taken) ? { taken: Object.fromEntries(Object.entries(f.taken).filter(([, v]) => typeof v === "number")) } : {}),
   })),
+  channelGuesses: (Array.isArray(config.channel_guesses) ? config.channel_guesses.filter(isObj) : []).map((g) => ({
+    stack: str(g.stack) ?? "",
+    roles: isObj(g.guessed) ? Object.fromEntries(Object.entries(g.guessed).filter(([k, v]) => (k === "live" || k === "dead") && typeof v === "string")) : {},
+  })),
+  slices: pairOf(config.n_slices, "min", "max"),
+  stackDepths: pairOf(config.stack_depth_um, "shallowest", "deepest"),
+  windowsFittedTo: typeof config.auc_windows_fitted_to_um === "number" ? config.auc_windows_fitted_to_um : null,
   labelsLeftOut: strings(config.label_images_left_out),
 });
 

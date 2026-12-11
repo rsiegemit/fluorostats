@@ -422,6 +422,8 @@ def run(
         "channel_names": rows[0]["result"]["channel_names"] if rows else [],
         "blank_shorter_than_stacks": depth_blanks.short_blanks(rows),
         "blank_size_differs": depth_blanks.size_differs(rows),
+        # how deep the measured stacks reach, so Methods can say how the windows met them
+        **stack_depths(rows),
         # the stacks it could not measure (failures.csv): read, never among the results
         **({"failures": failures} if failures else {}),
     }
@@ -438,6 +440,16 @@ def run(
             f"({OUTPUT_FILES['failures']}):{listed}"
         )
     return out_dir
+
+
+def stack_depths(rows: list[dict]) -> dict:
+    """``{"stack_depth_um": {"shallowest", "deepest"}}``: the depth (µm below the surface)
+    the shallowest and the deepest primary stack reach, which the AUC windows integrate
+    to; empty when no primary stack was measured."""
+    reach = [r["result"]["max_depth_um"] for r in rows if r["role"] == ROLE_PRIMARY]
+    if not reach:
+        return {}
+    return {"stack_depth_um": {"shallowest": min(reach), "deepest": max(reach)}}
 
 
 def _write_failures(path: Path, failures: list[dict]) -> None:
