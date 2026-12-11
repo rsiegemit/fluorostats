@@ -172,7 +172,7 @@ export interface TestFamily {
 export function familyOf(tests: readonly Contrast[], column: string): TestFamily {
   const first = testsOf(tests, column)[0];
   const ran = tests.filter((t) => t.p !== null);
-  const n = first ? ran.filter((t) => t.test === first.test && t.correction === first.correction).length : 0;
+  const n = first ? ran.filter((t) => t.test === first.test && t.correction === first.correction && (t.family ?? "") === (first.family ?? "")).length : 0;
   return { n, ofRun: n > 0 && n === ran.length };
 }
 
@@ -181,6 +181,12 @@ export function familyOf(tests: readonly Contrast[], column: string): TestFamily
 export const familyText = (f: TestFamily): string => (f.ofRun ? `this run's ${f.n} tests` : `the ${f.n} tests of the run that tested it`);
 
 export const correctionPhrase = (f: TestFamily): string => (f.n > 1 ? `Benjamini–Hochberg FDR across ${f.n} tests` : "a single test, not corrected");
+
+/** The family name the run gives a measure switched on for it and tested apart from its main measures (A1: main-family q unchanged). */
+export const SECONDARY = "secondary";
+
+/** Whether a test is in the run's secondary family: tested apart, with its own correction. */
+export const isSecondary = (t: Pick<Contrast, "family">) => t.family === SECONDARY;
 
 /** The tests that ran, strongest first: smallest q, then largest |δ|. */
 export function strongestFirst(tests: readonly Contrast[]): Contrast[] {

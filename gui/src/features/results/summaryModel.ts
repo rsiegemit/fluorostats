@@ -347,6 +347,8 @@ export interface Contrast {
   reason: string;
   /** The stratum a stratified test ran within, in words ("day 14"). */
   stratum?: string;
+  /** The correction family the run put the test in: "secondary" for a measure switched on for the run, tested apart from the main ones ("" or absent: the main family). */
+  family?: string;
 }
 
 /**
@@ -374,6 +376,7 @@ export function parseContrasts(table: Table): Contrast[] {
     test: str(at(r, "test")),
     correction: str(at(r, "correction")),
     reason: str(at(r, "reason")),
+    family: str(at(r, "family")),
   }));
 }
 
