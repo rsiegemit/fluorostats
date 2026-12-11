@@ -32,12 +32,21 @@ describe("fuzzyMatch", () => {
 
   it("still matches when the word-start choice would strand later letters", () => {
     expect(fuzzyMatch("ab", "xa ab")).not.toBeNull();
-    expect(fuzzyMatch("aab", "a xab")?.indices).toEqual([0, 3, 4]);
+    expect(fuzzyMatch("aab", "a abx")?.indices).toEqual([0, 2, 3]);
+  });
+
+  it("starts each scattered run of letters at a word, never mid-word, so a word typed is not found strewn through a title", () => {
+    expect(fuzzyMatch("gel", "Go to Explore")).toBeNull();
+    expect(fuzzyMatch("plan", "Hydrogel permeability day 3")).toBeNull();
+    expect(fuzzyMatch("dark", "Gel A day 3 region left")).toBeNull();
+    expect(fuzzyMatch("plsa", "Plan sample size")?.indices).toEqual([0, 1, 5, 6]);
+    // a run that carries on inside a word is still a match
+    expect(fuzzyMatch("gtres", "Go to Results")).not.toBeNull();
   });
 
   it("scores substrings, word starts and early matches higher", () => {
     const score = (q: string, t: string) => fuzzyMatch(q, t)!.score;
-    expect(score("res", "Go to Results")).toBeGreaterThan(score("res", "Go to Experiment and see")); // e-s inside words
+    expect(fuzzyMatch("res", "Go to Experiment and see")).toBeNull(); // r, e, s strewn inside words
     expect(score("exp", "Explore")).toBeGreaterThan(score("exp", "Go to Experiment"));
     expect(score("rr", "Recent runs")).toBeGreaterThan(score("rr", "Error"));
   });
@@ -75,6 +84,8 @@ describe("rank and group", () => {
     const many: PaletteItem[] = Array.from({ length: 9 }, (_, i) => ({ id: String(i), group: "Recent stacks", title: `stack ${i}` }));
     expect(groupRanked(rank(many, ""), "", 5)[0]!.entries).toHaveLength(5);
     expect(groupRanked(rank(many, "stack"), "stack", 5)[0]!.entries).toHaveLength(8);
+    // how many the group holds in all, so the list can say "8 of 9"
+    expect(groupRanked(rank(many, "stack"), "stack", 5)[0]!.total).toBe(9);
     const groups = groupRanked(rank(items, "res"), "res");
     expect(groups.map((g) => g.name)).toEqual(["Go to"]);
   });

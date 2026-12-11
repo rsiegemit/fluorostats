@@ -38,6 +38,9 @@ describe("the help sheet", () => {
     for (const part of ["Open your data", "Explore a stack", "Set up and run an experiment", "Read the results", "Keys"]) {
       expect(screen.getByRole("region", { name: part })).toBeInTheDocument();
     }
+    // a dataset is either layout, wherever the help speaks of one: sub-folders per condition, or stacks named by condition
+    expect(screen.getByRole("region", { name: "Open your data" })).toHaveTextContent("named by condition (A_1, A_2, B_1)");
+    expect(screen.getByRole("region", { name: "Set up and run an experiment" })).toHaveTextContent("or one per name for stacks named by condition");
     expect(await screen.findByText("Version 0.9.1")).toBeInTheDocument();
     expect(sheet).not.toHaveTextContent("github");
     expect(external).not.toHaveBeenCalled();

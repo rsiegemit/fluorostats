@@ -28,10 +28,13 @@ export function useOpenDefaults(meta: StackMeta) {
   }, [meta, nc, setChannels, setIndex]);
 }
 
-/** Once a stack's first preview lands, show the plane where it found the most structures
-    (the middle plane until then), unless the user has moved off the middle since. */
+/** Once a stack's first preview lands, show the plane where it found the most structures, or a depth preview's
+    brightest slice (the middle plane until then, which may be dark below a dye's reach), unless the user has moved
+    off the middle since. */
 export function usePeakSlice(meta: StackMeta) {
-  const perSlice = useApp((st) => st.overlay?.perSlice ?? null);
+  const found = useApp((st) => st.overlay?.perSlice ?? null);
+  const signal = useApp((st) => st.signal);
+  const perSlice = found ?? signal;
   const setIndex = useApp((st) => st.setIndex);
   const settled = useRef<string | null>(null);
   useEffect(() => {

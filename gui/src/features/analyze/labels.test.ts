@@ -32,7 +32,6 @@ describe("domainStats", () => {
       "Typical diameter",
       "Roundness",
       "Brightness inside vs outside",
-      "Brightness inside vs outside, all structures pooled",
       "Usable depth",
       "Nearest-neighbour spacing",
     ]);
@@ -90,6 +89,20 @@ describe("structures", () => {
 });
 
 describe("measuredRows", () => {
+  it("flags bright-peak counts and viability where peaks far outnumber the cells found as blobs, or the signal is near the noise", () => {
+    const crowdedDead = { n_live_cc: 77, n_dead_cc: 106, n_live_maxima: 78, n_dead_maxima: 2116, viability_maxima: 0.036, viability_cc: 0.42, regime_snr: 14.3 };
+    const rows = Object.fromEntries(measuredRows(crowdedDead, "viability").map((r) => [r.key, r]));
+    expect(rows.n_dead_maxima!.caution).toBe("Unreliable here: 20× more peaks than dead cells found as blobs, so noise is likely counted.");
+    expect(rows.viability_maxima!.caution).toBe(rows.n_dead_maxima!.caution);
+    expect(rows.n_live_maxima!.caution).toBeUndefined();
+    expect(rows.n_dead_cc!.caution).toBeUndefined();
+    const noisy = Object.fromEntries(measuredRows({ n_live_cc: 434, n_live_maxima: 500, viability_maxima: 0.4, regime_snr: 2.21 }, "viability").map((r) => [r.key, r]));
+    expect(noisy.n_live_maxima!.caution).toBe("Unreliable here: the signal stands only 2.2 above the noise.");
+    expect(noisy.viability_maxima!.caution).toBe(noisy.n_live_maxima!.caution);
+    // other analyses never carry it
+    expect(measuredRows({ n_live_maxima: 9, n_live_cc: 1 }, "quant2d").every((r) => !r.caution)).toBe(true);
+  });
+
   it("lists the numbers the dictionary names, in the run's order, leaving out text and unknown columns", () => {
     const rows = measuredRows({ live_cov_frac: 0.4, live_channel_name: "Calcein", made_up_column: 3, viability_area: 0.9 }, "viability");
     expect(rows.map((r) => [r.key, r.label, r.value, r.unit])).toEqual([

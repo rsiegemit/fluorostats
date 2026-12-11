@@ -20,7 +20,12 @@ describe("PreviewStatus", () => {
   it("says it is slower than last time only once it has run past the time expected, on one short line", () => {
     const { rerender } = render(<PreviewStatus {...props} expected={0} startedAt={Date.now()} seconds={null} hasResult={false} />);
     expect(screen.getByText(/^Computing… 0 s$/)).toBeInTheDocument();
-    rerender(<PreviewStatus {...props} expected={2} startedAt={Date.now() - 6500} seconds={null} hasResult={false} />);
+    rerender(<PreviewStatus {...props} expected={2} timed startedAt={Date.now() - 6500} seconds={null} hasResult={false} />);
     expect(screen.getByText(/^Computing… 6 s \(slower than last\)$/)).toBeInTheDocument();
+  });
+
+  it("never says slower than last when no preview of the analysis was timed here, only guessed from the stack's size", () => {
+    render(<PreviewStatus {...props} expected={2} timed={false} startedAt={Date.now() - 9500} seconds={null} hasResult={false} />);
+    expect(screen.getByText(/^Computing… 9 s$/)).toBeInTheDocument();
   });
 });

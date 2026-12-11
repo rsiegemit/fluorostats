@@ -2,7 +2,7 @@ import { useFiles } from "@/api/hooks";
 import { Field, Select, Skeleton } from "@/components";
 import { dirname } from "@/lib/format";
 import { FOLDER_UNLISTED } from "@/features/library/libraryModel";
-import { blankCandidates } from "./blank";
+import { blankGroups } from "./blank";
 import s from "./AnalyzePanel.module.css";
 
 const NONE = "__none__";
@@ -18,7 +18,12 @@ export function blankHelp(chosen: boolean, dye: boolean): string {
 /** The blank from the open stack's folder; "None" analyses without one. `dye`: the analysis measures a dye. */
 export function BlankPicker({ stackPath, value, onChange, dye = false }: { stackPath: string; value: string | null; onChange: (path: string | null) => void; dye?: boolean }) {
   const files = useFiles(dirname(stackPath));
-  const candidates = files.data ? blankCandidates(files.data.entries, stackPath) : [];
+  const { blanks, others } = files.data ? blankGroups(files.data.entries, stackPath) : { blanks: [], others: [] };
+  const option = (c: { path: string; name: string }) => (
+    <option key={c.path} value={c.path}>
+      {c.name}
+    </option>
+  );
   const help = blankHelp(!!value, dye);
   return (
     <Field label="Blank" help={files.isError ? `${FOLDER_UNLISTED}, so no blank can be chosen. Check that it is still there.` : help} htmlFor="analyze-blank">
@@ -27,11 +32,9 @@ export function BlankPicker({ stackPath, value, onChange, dye = false }: { stack
       ) : (
         <Select quiet id="analyze-blank" className={s.blankSelect} value={value ?? NONE} onChange={(e) => onChange(e.target.value === NONE ? null : e.target.value)} disabled={files.isError}>
           <option value={NONE}>None</option>
-          {candidates.map((c) => (
-            <option key={c.path} value={c.path}>
-              {c.name}
-            </option>
-          ))}
+          {/* the stacks named as blanks first; the dye stacks after them, under their own heading */}
+          {blanks.map(option)}
+          {others.length > 0 && (blanks.length > 0 ? <optgroup label="Other stacks">{others.map(option)}</optgroup> : others.map(option))}
         </Select>
       )}
     </Field>

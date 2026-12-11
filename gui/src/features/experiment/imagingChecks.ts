@@ -1,7 +1,7 @@
 // Checks across an experiment's stacks from how each was imaged (its thumbnail's
 // X-Imaging): a stack no analysis of depth can measure (one 2D image, an all-zero or flat
-// stack), and stacks imaged at different pixel sizes or with different channels, which
-// the run would compare without a word.
+// stack), stacks imaged at different pixel sizes or with different channels, which
+// the run would compare without a word, and a channel that stands near its noise.
 
 import { basename, listed } from "@/lib/format";
 import { isBlankName } from "@/features/library/libraryModel";
@@ -61,6 +61,29 @@ export function imagingNotes(imaging: ReadonlyMap<string, Imaging>, total = imag
   return imaging.size < total ? notes.map((n) => `${n.slice(0, -1)} (${imaging.size} of ${total} stacks checked so far).`) : notes;
 }
 
+/** Signal-to-noise (`Imaging.snr`) below which a channel is said to stand near the noise: noise alone reads about 3. */
+export const NEAR_NOISE = 4;
+
+/** "PI stands near the noise in 2 stacks (a.oib and b.oib: signal-to-noise 2.9 to 3.2, …)": one sentence per channel
+    (by name, else by position) that some stacks hold at or barely above their noise. */
+function noiseSentences(imaging: ReadonlyMap<string, Imaging>): string[] {
+  const low = new Map<string, { names: string[]; snrs: number[] }>();
+  for (const [path, im] of imaging)
+    (im.snr ?? []).forEach((v, i) => {
+      if (v === null || v >= NEAR_NOISE) return;
+      const name = im.channels[i] || `Channel ${i + 1}`;
+      const at = low.get(name) ?? { names: [], snrs: [] };
+      low.set(name, { names: [...at.names, basename(path)], snrs: [...at.snrs, v] });
+    });
+  return [...low].map(([name, { names, snrs }]) => {
+    const lo = Math.min(...snrs).toFixed(1);
+    const hi = Math.max(...snrs).toFixed(1);
+    const range = lo === hi ? lo : `${lo} to ${hi}`;
+    const where = names.length === 1 ? `in ${names[0]} (signal-to-noise ${range}` : `in ${names.length} stacks (${listed(names)}: signal-to-noise ${range}`;
+    return `${name} stands near the noise ${where}, where noise alone reads about 3). A measure of that channel there may count noise; check ${names.length === 1 ? "that stack" : "those stacks"} in Explore.`;
+  });
+}
+
 function imagingSentences(imaging: ReadonlyMap<string, Imaging>, analysis: string | null | undefined, conditionOf: ReadonlyMap<string, string>): string[] {
   const notes: string[] = [];
   const said = consequences(analysis);
@@ -84,5 +107,5 @@ function imagingSentences(imaging: ReadonlyMap<string, Imaging>, analysis: strin
     const of = (set: string) => (where.get(set)?.size ? ` (${listed([...where.get(set)!])})` : "");
     notes.push(`The stacks carry different channels: ${listed(sets.map(([set, n]) => `${set} in ${n.length === 1 ? n[0] : `${n.length} stacks`}${of(set)}`))}. Check that the measured channel is the same dye in every one.`);
   }
-  return notes;
+  return [...notes, ...noiseSentences(imaging)];
 }

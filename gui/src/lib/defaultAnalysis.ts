@@ -36,6 +36,22 @@ function lastAnalysis(): string | null {
     named "control" does not say so (a control group is a condition). */
 export const holdsBlanks = (entries: readonly Pick<Entry, "kind" | "path">[]) => entries.some((e) => e.kind === "volume" && isBlankName(e.path));
 
+/**
+ * The channels a dataset's stacks most often carry (`others`, each stack's channel names as its header gives them;
+ * a stack whose header names none counts for nothing), so the default follows the dataset, not whichever stack opened
+ * first; `open` (the open stack's) on a tie or with nothing read beside it.
+ */
+export function datasetChannels(open: readonly string[], others: readonly (readonly string[])[]): readonly string[] {
+  const counts = new Map<string, { channels: readonly string[]; n: number }>();
+  for (const channels of others.filter((c) => c.some(Boolean))) {
+    const key = channels.join("\n");
+    counts.set(key, { channels, n: (counts.get(key)?.n ?? 0) + 1 });
+  }
+  const ranked = [...counts.values()].sort((a, b) => b.n - a.n);
+  const [top, next] = ranked;
+  return top && (!next || top.n > next.n) ? top.channels : open;
+}
+
 /** Whether the data looks like a dye's penetration: one channel, several planes, and no-dye stacks beside it. */
 const looksLikePenetration = (planes: number | null, channels: readonly string[], blanksBeside: boolean) => blanksBeside && channels.length === 1 && planes !== null && planes > 1;
 

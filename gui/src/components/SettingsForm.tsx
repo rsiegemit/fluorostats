@@ -7,11 +7,12 @@ import { ExtraField, isExtra, type FieldContext } from "./ExtraFields";
 import { Field, useFieldDescription } from "./Field";
 import { Select, Switch, TextInput } from "./Form";
 import { Slider } from "./Slider";
+import { Button } from "./Button";
 import { limitsOf, openOf, settingProblem, shownParams, type SettingValues } from "./settingsModel";
 import s from "./SettingsForm.module.css";
 
 /** Depth windows typed as "0-100, 0-200, full"; the text is kept while it reads as the value. */
-function WindowsInput({ id, value, onChange }: { id: string; value: unknown; onChange: (v: unknown) => void }) {
+function WindowsText({ id, value, onChange }: { id: string; value: unknown; onChange: (v: unknown) => void }) {
   const [text, setText] = useState(() => formatWindows(value));
   const describedBy = useFieldDescription();
   const shown = JSON.stringify(parseWindows(text)) === JSON.stringify(value) ? text : formatWindows(value);
@@ -27,6 +28,22 @@ function WindowsInput({ id, value, onChange }: { id: string; value: unknown; onC
         onChange(parseWindows(e.target.value));
       }}
     />
+  );
+}
+
+/** The windows field, and one click back to the standard windows (`standard`, the catalog's) when others are set
+    (fitted to a shallower stack, or typed): a window past a stack's depth is then said where the run is set up. */
+function WindowsInput({ id, value, onChange, standard }: { id: string; value: unknown; onChange: (v: unknown) => void; standard: unknown }) {
+  const offered = Array.isArray(standard) && standard.length > 0 && !same(value, standard);
+  return (
+    <>
+      <WindowsText id={id} value={value} onChange={onChange} />
+      {offered && (
+        <Button variant="quiet" size="sm" className={s.standard} onClick={() => onChange(standard)}>
+          Use {formatWindows(standard)}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -130,10 +147,16 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
 }
 
 /** One of the choices, or none when the setting has no default. */
+/** Characters a label and its choice share one inspector row with (its width at body size, less the chevron): a longer
+    pair puts the choice under its label, whole, rather than cutting it ("Folder the file is in", "All methods, with…"). */
+const ROW_CHARS = 32;
+
 function ChoiceRow({ param: p, value, onChange, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; note?: string }) {
   const id = `setting-${p.name}`;
+  const key = String(value ?? "");
+  const shown = p.choice_labels?.[key] ?? (key || (p.choice_labels?.[""] ?? "None"));
   return (
-    <Field label={p.label} help={p.help} htmlFor={id} note={note}>
+    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={p.label.length + shown.length <= ROW_CHARS}>
       <Select quiet id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
         {p.default === null && <option value="">{p.choice_labels?.[""] ?? "None"}</option>}
         {(p.choices ?? []).map((c) => (
@@ -199,7 +222,7 @@ function SettingRow({ param: p, value, onChange, channels, note }: { param: Para
   return (
     <div>
       <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id} note={note}>
-        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
+        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={p.default} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
       </Field>
       {problem && (
         <p className={s.problem} role="alert">

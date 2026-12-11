@@ -31,6 +31,13 @@ export function PaletteResults({ groups, query, listId, activeIndex, onHover, on
           <div key={g.name} role="group" aria-labelledby={`${listId}-g${gi}`} className={s.group}>
             <div className={s.groupName} id={`${listId}-g${gi}`}>
               {g.name}
+              {/* a group cut short says so, with what to do: never a list that silently stops */}
+              {g.total > g.entries.length && (
+                <span className={s.groupMore}>
+                  {" "}
+                  · {g.entries.length} of {g.total}, type more to narrow
+                </span>
+              )}
             </div>
             {g.entries.map(({ item, match }, ei) => {
               const i = firstIndex(gi) + ei;

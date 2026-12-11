@@ -145,9 +145,9 @@ export function Tabs<T extends string>({ value, onChange, tabs, label }: { value
 }
 
 /** A label–value row for read-only results: label left, value right in tabular figures, unit secondary. */
-export function Stat({ label, value, unit, hint, emphasis }: { label: ReactNode; value: ReactNode; unit?: string; hint?: string; emphasis?: boolean }) {
+export function Stat({ label, value, unit, hint, emphasis, note }: { label: ReactNode; value: ReactNode; unit?: string; hint?: string; emphasis?: boolean; note?: string }) {
   return (
-    <div className={clsx(s.stat, emphasis && s.statEm)} title={hint}>
+    <div className={clsx(s.stat, emphasis && s.statEm, note && s.statNoted)} title={hint}>
       <span className={s.statLabel}>{label}</span>
       <span className={s.statValue}>
         {value}
@@ -159,6 +159,8 @@ export function Stat({ label, value, unit, hint, emphasis }: { label: ReactNode;
           </>
         )}
       </span>
+      {/* why this value should not be trusted here, in words under it (a tooltip alone is never read) */}
+      {note && <span className={s.statNote}>{note}</span>}
     </div>
   );
 }

@@ -17,6 +17,8 @@ export interface StatRow {
   hint?: string;
   /** Why a value is not measured, as a sentence said under it (a λ fit that was not accepted, structures all cut by an edge). */
   reason?: string;
+  /** Why a measured value should not be trusted on this stack, said under it (bright peaks counted in noise). */
+  caution?: string;
 }
 
 /** The summaries taken over the structures fully inside the stack only (their size and shape). */
@@ -49,8 +51,8 @@ const DOMAIN_STATS = [
   "volume_fraction",
   "median_eq_diameter_um",
   "median_sphericity",
+  // the pooled ratio (domain_matrix_ratio) is left to the run's tables: two "Brightness inside vs outside" here read as one
   "median_enrichment",
-  "domain_matrix_ratio",
   "usable_depth_um",
   "nn_distance_um",
 ] as const;
@@ -271,14 +273,40 @@ export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
 
 // ---------------------------------------------------------------- 2D coverage, viability
 
-/** A preview's measurements the metric dictionary names, in the order the run writes them (records and text left out). */
+/** The live-channel signal-to-noise below which the run counts blobs, not peaks (`viability.LOW_SNR`): noise alone reads about 3. */
+const PEAKS_LOW_SNR = 3;
+/** Bright peaks per blob above which a peak count is taken to be counting noise, not cells. */
+const PEAKS_PER_BLOB = 5;
+
+/** Why a Live/Dead stack's bright-peak count of `role` ("live", "dead") cannot be trusted: the live channel near its
+    noise, or many times more peaks than blobs; null when neither. */
+function peakCaution(summary: Record<string, Scalar>, role: "live" | "dead"): string | null {
+  const snr = asFinite(summary.regime_snr);
+  if (snr !== null && snr < PEAKS_LOW_SNR) return `Unreliable here: the signal stands only ${fmtNumber(snr, 1)} above the noise.`;
+  const peaks = asFinite(summary[`n_${role}_maxima`]);
+  const blobs = asFinite(summary[`n_${role}_cc`]);
+  if (peaks === null || blobs === null || blobs <= 0 || peaks <= PEAKS_PER_BLOB * blobs) return null;
+  return `Unreliable here: ${fmtNumber(peaks / blobs, 0)}× more peaks than ${role} cells found as blobs, so noise is likely counted.`;
+}
+
+/** The caution each bright-peak readout of a Live/Dead preview carries (viability from peaks: either channel's). */
+function peakCautions(summary: Record<string, Scalar>): Record<string, string> {
+  const live = peakCaution(summary, "live");
+  const dead = peakCaution(summary, "dead");
+  const either = dead ?? live;
+  return { ...(live ? { n_live_maxima: live } : {}), ...(dead ? { n_dead_maxima: dead } : {}), ...(either ? { viability_maxima: either } : {}) };
+}
+
+/** A preview's measurements the metric dictionary names, in the order the run writes them (records and text left out);
+    a Live/Dead stack's bright-peak counts carry a caution where peaks are counting noise. */
 export function measuredRows(summary: Record<string, Scalar>, analysis: AnalysisId): StatRow[] {
+  const cautions = analysis === "viability" ? peakCautions(summary) : {};
   return Object.entries(summary)
     .filter(([k, v]) => {
       const info = metricInfo(k, analysis);
       return typeof v === "number" && !info.bookkeeping && info.help !== ""; // an unknown column has no help
     })
-    .map(([k, v]) => statRow(k, v, analysis));
+    .map(([k, v]) => (cautions[k] ? { ...statRow(k, v, analysis), caution: cautions[k] } : statRow(k, v, analysis)));
 }
 
 // ---------------------------------------------------------------- live readout

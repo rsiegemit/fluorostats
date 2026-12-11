@@ -140,6 +140,8 @@ function dragImage(ev: DragEvent<HTMLElement>, e: Entry) {
 interface FileRowProps {
   entry: Entry;
   id: string;
+  /** The list's one keyboard hint, which describes the current row. */
+  keysHintId: string;
   index: number;
   selected: boolean;
   isCursor: boolean;
@@ -151,7 +153,7 @@ interface FileRowProps {
   draggable?: boolean;
 }
 
-function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, action, mark, singleClickFolders, draggable }: FileRowProps) {
+function FileRow({ entry: e, id, keysHintId, index, selected, isCursor, onOpen, onCursor, action, mark, singleClickFolders, draggable }: FileRowProps) {
   const folderish = e.kind === "folder";
   const rowRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
@@ -165,9 +167,9 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
       data-index={index}
       role="option"
       aria-selected={selected}
-      aria-describedby={action ? `${id}-action` : undefined}
+      aria-describedby={action && isCursor ? keysHintId : undefined}
       className={clsx(s.row, isCursor && s.cursor, selected && s.selected)}
-      title={action ? `${hint}\nShift+Enter: ${action.label}` : hint}
+      title={hint}
       draggable={draggable && isStack(e)}
       onDragStart={(ev) => {
         ev.dataTransfer.setData(DRAG_TYPE, e.path);
@@ -198,19 +200,17 @@ function FileRow({ entry: e, id, index, selected, isCursor, onOpen, onCursor, ac
       )}
       <span className={s.meta}>{e.size != null ? fmtBytes(e.size) : <span className="visually-hidden">{KIND_LABEL[e.kind]}</span>}</span>
       {mark}
-      {action && <ActionIcon id={id} action={action} away={!isCursor} />}
+      {action && <ActionIcon action={action} away={!isCursor} />}
       {menu && <RowMenu anchor={rowRef} entry={e} action={action} onOpen={onOpen} onClose={() => setMenu(false)} />}
     </div>
   );
 }
 
-/** A row's action for the pointer: an icon on the current row (the keyboard's way is Shift+Enter, which the row's description says). */
-function ActionIcon({ id, action, away }: { id: string; action: RowAction; away: boolean }) {
+/** A row's action for the pointer: an icon on the current row (the keyboard's way is Shift+Enter, which the list's
+    one hint says of the current row). */
+function ActionIcon({ action, away }: { action: RowAction; away: boolean }) {
   return (
     <>
-      <span id={`${id}-action`} className="visually-hidden">
-        Shift+Enter: {action.label}
-      </span>
       <span
         className={clsx(s.action, away && s.actionAway)}
         aria-hidden="true"
@@ -276,32 +276,47 @@ export function FileList({ entries, label, isSelected, onOpen, onBack, onType, a
     listRef.current?.querySelector<HTMLElement>(`[data-index="${at}"]`)?.scrollIntoView({ block: "nearest" });
   }, [at]);
 
+  const current = entries[at] ? (action?.(entries[at]!) ?? null) : null;
   return (
-    <div
-      ref={listRef}
-      className={clsx(s.list, dense && s.dense)}
-      role="listbox"
-      aria-label={label}
-      tabIndex={entries.length ? 0 : -1}
-      aria-activedescendant={entries.length ? `${base}-${at}` : undefined}
-      onKeyDown={listKeyHandler({ entries, at, setCursor, onOpen, onBack, onType: onType ?? typeahead, action })}
-    >
-      {entries.map((e, i) => (
-        <FileRow
-          key={e.path}
-          entry={e}
-          id={`${base}-${i}`}
-          index={i}
-          selected={isSelected?.(e) ?? false}
-          isCursor={i === at}
-          onOpen={onOpen}
-          onCursor={setCursor}
-          action={action?.(e) ?? null}
-          mark={mark?.(e)}
-          singleClickFolders={singleClickFolders}
-          draggable={draggable}
-        />
-      ))}
-    </div>
+    <>
+      <div
+        ref={listRef}
+        className={clsx(s.list, dense && s.dense)}
+        role="listbox"
+        aria-label={label}
+        tabIndex={entries.length ? 0 : -1}
+        aria-activedescendant={entries.length ? `${base}-${at}` : undefined}
+        onKeyDown={listKeyHandler({ entries, at, setCursor, onOpen, onBack, onType: onType ?? typeahead, action })}
+      >
+        {entries.map((e, i) => (
+          <FileRow
+            key={e.path}
+            entry={e}
+            id={`${base}-${i}`}
+            keysHintId={`${base}-keys`}
+            index={i}
+            selected={isSelected?.(e) ?? false}
+            isCursor={i === at}
+            onOpen={onOpen}
+            onCursor={setCursor}
+            action={action?.(e) ?? null}
+            mark={mark?.(e)}
+            singleClickFolders={singleClickFolders}
+            draggable={draggable}
+          />
+        ))}
+      </div>
+      <KeysHint id={`${base}-keys`} action={current} />
+    </>
+  );
+}
+
+/** The current row's keyboard action, said once under the list (shown while the list has the keyboard). */
+function KeysHint({ id, action }: { id: string; action: RowAction | null }) {
+  if (!action) return null;
+  return (
+    <p id={id} className={s.keysHint}>
+      Shift+Enter: {action.label}
+    </p>
   );
 }

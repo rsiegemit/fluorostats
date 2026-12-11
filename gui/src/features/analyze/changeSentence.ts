@@ -12,6 +12,8 @@ import type { PreviewRequest } from "./requests";
 export interface Snapshot {
   request: PreviewRequest;
   rows: StatRow[];
+  /** How many results the preview listed in all (the readout's and those below it), when known. */
+  results?: number;
 }
 
 const NNBSP = "\u202f";
@@ -90,8 +92,12 @@ export function changeSentence(prev: Snapshot, next: Snapshot, params: Param[]):
     const said = added.slice(0, 2).map((r) => `${lower(r.label)} ${withUnit(r.value, r.unit)}`);
     return `${lead} added ${added.length === 1 ? "1 result" : `${added.length} results`}: ${said.join(" and ")}${added.length > 2 ? " and more" : ""}.`;
   }
-  if (!lead && !moved.length) return null;
-  if (!moved.length) return `${lead}, the readout did not change.`;
+  // results that came or went below the readout (a switch that measures more): counted, never "did not change"
+  const more = next.results !== undefined && prev.results !== undefined ? next.results - prev.results : 0;
+  const listed = more ? `${more > 0 ? "added" : "removed"} ${Math.abs(more) === 1 ? "1 result" : `${Math.abs(more)} results`}` : null;
+  if (!lead && !moved.length) return listed ? `Since the last preview, the preview ${listed}.` : null;
+  if (!moved.length) return listed ? `${lead} ${listed}.` : `${lead}, the readout did not change.`;
   const effect = moved.join(" and ");
+  if (listed) return lead ? `${lead}, ${effect}, and ${listed}.` : `Since the last preview, ${effect}, and the preview ${listed}.`;
   return lead ? `${lead}, ${effect}.` : `Since the last preview, ${effect}.`;
 }
