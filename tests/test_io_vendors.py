@@ -99,6 +99,31 @@ def _load_olympus(monkeypatch, tmp_path, mainfile, files=None):
     return io.load_volume(path)
 
 
+@pytest.mark.parametrize(
+    "why, said",
+    [
+        (
+            "OIF storage path not found: sample.oib.files",
+            "data folder “sample.oib.files” is missing",
+        ),
+        ("disk on fire", "disk on fire"),  # any other failure as the reader says it
+    ],
+)
+def test_an_oif_copied_without_its_data_folder_says_so(monkeypatch, tmp_path, why, said):
+    # S17: the reader's "storage path not found" in words that say what to copy
+    fake = _make_fake_oiffile({})
+
+    def refuse(self, path):
+        raise OSError(why)
+
+    monkeypatch.setattr(fake.OifFile, "__init__", refuse)
+    monkeypatch.setitem(sys.modules, "oiffile", fake)
+    path = tmp_path / "sample.oib"
+    path.write_bytes(b"")
+    with pytest.raises(OSError, match=said):
+        io.load_volume(path)
+
+
 def test_load_olympus_volume(monkeypatch, tmp_path):
     mainfile = {
         "Channel 1 Parameters": {"DyeName": "FITC"},

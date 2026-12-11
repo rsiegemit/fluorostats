@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -478,6 +480,26 @@ def test_normalize_refuses_a_nan_surface_reference():
     prof = intensity_depth_profile(_ramp([np.nan, 5.0, 5.0, 4.0]), 1.0)
     with pytest.raises(ValueError, match="near-surface reference is nan"):
         normalize_to_surface(prof, n_surface=2)
+
+
+def test_every_fit_without_an_accepted_lambda_says_why():
+    # huvec U2: "Not measured" for λ comes with its reason and what to do
+    from fluorostats.depth import lambda_reason
+
+    z = np.arange(20.0)
+    good = fit_penetration_depth(z, 100 * np.exp(-z / 5))
+    assert good.fit_ok and lambda_reason(good) == ""
+    few = fit_penetration_depth(z[:3], [3.0, 2.0, 1.0])
+    assert "has 3 slices; a decay needs 4 or more" in lambda_reason(few)
+    flat = fit_penetration_depth(z, 100 * np.exp(-z / 5000))
+    assert flat.censored == "above" and "beyond the stack" in lambda_reason(flat)
+    steep = fit_penetration_depth(z, np.r_[100.0, np.zeros(19)])
+    assert steep.censored == "below" and "finer z-steps" in lambda_reason(steep)
+    noisy = fit_penetration_depth(z, np.random.default_rng(0).random(20))
+    assert not noisy.fit_ok and not noisy.censored
+    assert "below the 0.85 required" in lambda_reason(noisy)
+    failed = dataclasses.replace(noisy, r_squared=float("nan"))
+    assert "no single exponential could be fitted" in lambda_reason(failed)
 
 
 def test_the_full_window_keyword_is_one_constant():
