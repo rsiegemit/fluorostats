@@ -63,5 +63,24 @@ describe("blankQuestion", () => {
     expect(questionLine(["/d/A/control.oib"])).toBe("1 file looks like a blank (control.oib).");
     expect(questionLine(["/a/x 1.tif", "/a/x 2.tif"])).toBe("2 files look like blanks (x 1.tif, x 2.tif).");
     expect(questionLine(["/a/control.oib", "/a/blank.tif", "/b/no fluo.tif"])).toBe("3 files look like blanks (control.oib, blank.tif, …).");
+    // one name in every condition: said once, never "control.oib, control.oib, …"
+    const four = ["A", "B", "C", "D"].map((c) => `/d/${c}/control.oib`);
+    expect(questionLine(four, 4)).toBe("4 files named control.oib, one in each condition, look like blanks.");
+    expect(questionLine(four, 2)).toBe("4 files named control.oib look like blanks.");
+  });
+});
+
+describe("a file Explore used as the blank", () => {
+  const files = ["A", "B", "C", "D"].flatMap((c) => [at(`/d/${c}/control.oib`), at(`/d/${c}/dextran 1.oib`), at(`/d/${c}/dextran 2.oib`)]);
+  it("is suggested as a blank, named, whether chosen in Explore or left to its default", () => {
+    expect(blankQuestion(files, true, null, { folder: "/d/B" })!.suggestBlanks).toBe("you used control.oib as the blank in Explore");
+    expect(blankQuestion(files, true, null, { folder: "/d/B", path: "/elsewhere/control.oib" })!.suggestBlanks).toBe("you used control.oib as the blank in Explore");
+  });
+
+  it("is asked cold when Explore used none, another file, or the analysis takes no blanks", () => {
+    expect(blankQuestion(files, true, null, { folder: "/d/B", path: null })!.suggestBlanks).toBeNull();
+    expect(blankQuestion(files, true, null, { folder: "/d/B", path: "/d/B/other.oib" })!.suggestBlanks).toBeNull();
+    expect(blankQuestion(files, true, null, { folder: "/d/E" })!.suggestBlanks).toBeNull();
+    expect(blankQuestion(files, false, null, { folder: "/d/B" })!.suggestBlanks).toBeNull();
   });
 });

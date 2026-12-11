@@ -4,7 +4,7 @@ import { useWidth } from "./hooks";
 import { ChartFrame } from "./ChartFrame";
 import { circularBins, type RoundBin } from "./chartModel";
 import s from "./charts.module.css";
-import { LEGEND, TICKS, GRID } from "./chartMargins";
+import { LEGEND, TICKS, GRID, frame } from "./chartMargins";
 
 /** Angles of one group (a condition): its name, colour index and values in degrees. */
 export interface AngleGroup {
@@ -16,7 +16,7 @@ export interface AngleGroup {
 }
 
 const R = 84;
-const PAD = { x: 12 * GRID, top: 13 * GRID, bottom: 6 * GRID };
+const PAD = frame(12 * GRID, { top: 13 * GRID, right: 12 * GRID, bottom: 6 * GRID });
 const BIN = 15;
 /** A rose's key above it, left of its centre (px); its degree and ring labels' distance out from the rim or below the centre. */
 const KEY_X = 40;
@@ -65,8 +65,8 @@ export function RoseChart({ groups, period, title, help, things }: { groups: Ang
 
 function RosePlot({ groups, period, label, things }: { groups: (AngleGroup & { bins: RoundBin[] })[]; period: 180 | 360; label: string; things: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const w = Math.max(width, 2 * R + 2 * PAD.x);
-  const cellW = 2 * R + 2 * PAD.x;
+  const w = Math.max(width, 2 * R + PAD.left + PAD.right);
+  const cellW = 2 * R + PAD.left + PAD.right;
   const cellH = PAD.top + (period === 180 ? R : 2 * R) + PAD.bottom;
   const cols = Math.max(1, Math.floor(w / cellW));
   const h = Math.ceil(groups.length / cols) * cellH;

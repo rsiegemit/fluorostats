@@ -72,6 +72,15 @@ describe("counting regime", () => {
     ]);
     expect(regimeRows({ ...perStack, columns: ["group", "stack"] })).toEqual([]);
   });
+
+  it("gives the library's reason for each stack's counting, once when live and dead agree (r10 huvec I-g)", () => {
+    const table: Table = { ...perStack, columns: ["group", "stack", "role", "regime_method", "count_reason_live", "count_reason_dead"], rows: [
+      ["A", "s1", "primary", "cc", "low noise, few touching cells", "low noise, few touching cells"],
+      ["A", "s2", "primary", "watershed", "crowded", "sparse"],
+      ["A", "s3", "primary", "cc", null, null],
+    ] };
+    expect(regimeRows(table).map((r) => r.reason)).toEqual(["low noise, few touching cells", "live: crowded; dead: sparse", ""]);
+  });
 });
 
 describe("2D shortcuts against 3D", () => {
@@ -104,8 +113,8 @@ describe("2D shortcuts against 3D", () => {
 
   it("says how far the flattened readout overstates the 3D one", () => {
     // and in each condition, in the run's order: Day 5 (4×, 2×) and Day 1 (2×)
-    expect(shortcutVerdict(table, ["Day 1", "Day 5"])).toBe("Flattening overstates live coverage: the projection reads 2.67× the 3D live fraction on average (3 stacks): 2× in Day 1, 3× in Day 5.");
-    expect(shortcutVerdict({ ...table, rows: table.rows.slice(0, 2) })).toBe("Flattening overstates live coverage: the projection reads 3× the 3D live fraction on average (2 stacks).");
+    expect(shortcutVerdict(table, ["Day 1", "Day 5"])).toBe("Flattening overstates live coverage: the projection reads 2.67× the 3D live fraction on average (3 stacks): 2.00× in Day 1, 3.00× in Day 5.");
+    expect(shortcutVerdict({ ...table, rows: table.rows.slice(0, 2) })).toBe("Flattening overstates live coverage: the projection reads 3.00× the 3D live fraction on average (2 stacks).");
     expect(shortcutVerdict({ ...table, rows: [] })).toBe("");
   });
 

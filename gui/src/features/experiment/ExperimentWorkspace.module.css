@@ -27,10 +27,37 @@
   background: var(--bg);
 }
 .scroller {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-6) var(--space-8) var(--space-8);
+  padding: var(--space-6) var(--space-8) 0;
+}
+/* the foot's space, as an item: padding at the end of a scrolling column is not kept in every browser */
+.scroller::after {
+  content: "";
+  flex: none;
+  height: var(--space-8);
+}
+/* its parts keep their own height; the conditions take the room left, down to the sheet's edge, so the bar after a
+   change (BulkBar.module.css, last by its order) sits at the sheet's foot, the foot's space above it */
+.scroller > * {
+  flex: none;
+}
+.body {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  margin-bottom: calc(-1 * var(--space-8));
+}
+.body > * {
+  flex: none;
+}
+.body::after {
+  content: "";
+  flex: none;
+  height: var(--space-8);
 }
 .side {
   display: flex;
@@ -245,4 +272,12 @@
   .saveMsg {
     grid-column: auto;
   }
+}
+
+/* a dimmed header action inside its tooltip: the pointer reaches the tooltip, which says why */
+.why {
+  display: inline-flex;
+}
+.why button:disabled {
+  pointer-events: none;
 }

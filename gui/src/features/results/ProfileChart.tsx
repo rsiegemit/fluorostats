@@ -48,6 +48,8 @@ export interface LegendItem {
   series: number;
   dash?: string;
   n?: number;
+  /** Where the count drops with depth, after the count: "2 below 139 µm". */
+  drop?: string;
 }
 
 interface ProfileGeometry {
@@ -68,11 +70,14 @@ interface ProfileGeometry {
 /** `[lo, hi]` with HEADROOM of its span (or of `hi` when flat) above `hi`. */
 const withHeadroom = (lo: number, hi: number): [number, number] => [lo, hi + (hi - lo || Math.abs(hi) || 1) * HEADROOM];
 
-/** The value and depth ranges of `series` (the value range from 0, each value ± its SEM). */
-export function profileDomains(series: readonly ProfileSeries[]): Domains {
+/** The lowest a band reaches: a share never below 0 (r10 extrusion N7); any other measure its mean − SEM. */
+const bandLow = (p: Pt, format: ValueFormat) => (format === "percent" ? Math.max(0, p.mean - (p.sem ?? 0)) : p.mean - (p.sem ?? 0));
+
+/** The value and depth ranges of `series` (the value range from 0, each value ± its SEM, a share's band from 0). */
+export function profileDomains(series: readonly ProfileSeries[], format: ValueFormat = "number"): Domains {
   const pts = series.flatMap((sr) => sr.points);
   return {
-    y: withHeadroom(Math.min(0, ...pts.map((p) => p.mean - (p.sem ?? 0))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))),
+    y: withHeadroom(Math.min(0, ...pts.map((p) => bandLow(p, format))), Math.max(...pts.map((p) => p.mean + (p.sem ?? 0)))),
     x: [0, Math.max(...pts.map((p) => p.depth))],
   };
 }
@@ -109,7 +114,7 @@ function profileGeometry(series: ProfileSeries[], w: number, format: ValueFormat
     .y((p) => y(p.mean));
   const band = area<Pt>()
     .x((p) => x(p.depth))
-    .y0((p) => y(p.mean - (p.sem ?? 0)))
+    .y0((p) => y(bandLow(p, format)))
     .y1((p) => y(p.mean + (p.sem ?? 0)));
   return { x, y, right, yTicks, yDecimals, ends, labelsFit, path, band, format };
 }
@@ -135,7 +140,7 @@ const readValue = (v: number, format: ValueFormat) => (format === "percent" ? fm
  * Lines against depth, or another ordered axis (a condition's mean ± SEM, or one stack
  * each), with a crosshair read-out.
  */
-export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, format = "number", domains }: ProfileChartProps) {
+export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, format = "number", domains, drops }: ProfileChartProps & { drops?: ReadonlyMap<string, string> }) {
   // a run of files with no pixel size: depth in px, as every unit of its view
   const xAxis: XAxis = { ...given, title: shownUnits(given.title), read: (d) => shownUnits(given.read(d)) };
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -144,7 +149,7 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
   const pts = series.flatMap((sr) => sr.points);
   if (pts.length === 0) return <p className={s.noData}>The profiles have no values to draw.</p>;
 
-  const own = domains ?? profileDomains(series);
+  const own = domains ?? profileDomains(series, format);
   const geo = profileGeometry(series, w, format, xAxis.domain ? { ...own, x: xAxis.domain } : own);
   const { x, right } = geo;
   const onMove = (e: PointerEvent<SVGRectElement>) => {
@@ -155,7 +160,7 @@ export function ProfileChart({ series, axis, legend, x: given = DEPTH_AXIS, form
   const at = read.find((r) => r.point)?.point?.depth ?? null;
   // a small multiple leaves "± SEM" to its section, which says it once
   const banded = !domains && pts.some((p) => p.sem !== null);
-  const items = legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n }));
+  const items = legend ?? series.map((sr) => ({ name: sr.name, series: sr.series, dash: sr.dash, n: sr.n, drop: drops?.get(sr.name) }));
   // a small multiple is saved with its set (its section's SVG / PNG), named by its legend
   const multiple = domains ? items.map((it) => (it.n === undefined ? it.name : `${it.name}, ${samplesText(it.n)}`)).join("; ") : undefined;
 
@@ -204,7 +209,7 @@ function ProfileLegend({ items, banded }: { items: LegendItem[]; banded: boolean
         <li key={it.name}>
           <LegendKey series={it.series} dash={it.dash} />
           {it.name}
-          {it.n !== undefined && <span className={s.legendN}>{samplesText(it.n)}</span>}
+          {it.n !== undefined && <span className={s.legendN}>{it.drop ? `${samplesText(it.n)} → ${it.drop}` : samplesText(it.n)}</span>}
         </li>
       ))}
       {banded && <li className={s.legendNote}>Shaded: ± SEM</li>}

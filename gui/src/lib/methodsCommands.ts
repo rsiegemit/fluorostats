@@ -59,7 +59,7 @@ function statsAnalysisWords(name: string, c: Obj): string {
     case "pairs":
       return "two-sided Mann–Whitney U tests between every pair of groups with Cliff's δ as the effect size, Benjamini–Hochberg false-discovery-rate correction across every measure and pair";
     case "omnibus":
-      return "a Kruskal–Wallis test of each measure across all the groups at once (exact or seeded permutation p, the χ² approximation above 50 values), Benjamini–Hochberg-corrected across the measures";
+      return "a Kruskal–Wallis test of each measure across all the groups at once (exact or seeded permutation p; the χ² approximation only above 50 values with at least 5 in every group), Benjamini–Hochberg-corrected across the measures";
     case "welch":
       return "Welch's t-tests (parametric) of the difference of the means, with its 95% confidence interval";
     case "stratified":

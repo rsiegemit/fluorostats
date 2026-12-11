@@ -60,14 +60,14 @@ describe("the settings a run measured a stack with, for Open in Explore", () => 
 
 describe("what a run says about the stacks it counted and left out", () => {
   it("names the possible extra fields counted as samples, and the stacks left out", () => {
-    expect(stackNotes({ flagged: ["ALMA 1% dextran 3 better", "ALMA 1.5% dextran 1_2"], left_out: ["/d/ALMA 1.5%/dextran 2_2.oib"] })).toEqual([
-      "2 samples looked like extra fields but were counted as samples: ALMA 1% dextran 3 better, ALMA 1.5% dextran 1_2.",
-      "1 stack was left out: ALMA 1.5%/dextran 2_2.",
+    expect(stackNotes({ flagged: ["Gel B 1% dextran 3 better", "Gel B 1.5% dextran 1_2"], left_out: ["/d/Gel B 1.5%/dextran 2_2.oib"] })).toEqual([
+      "2 samples looked like extra fields but were counted as samples: Gel B 1% dextran 3 better, Gel B 1.5% dextran 1_2.",
+      "1 stack was left out: Gel B 1.5%/dextran 2_2.",
     ]);
     expect(stackNotes({ flagged: ["A a1"], left_out: ["/x/a.tif", "/x/b.tif"] })).toEqual(["1 sample looked like an extra field but was counted as a sample: A a1.", "2 stacks were left out: x/a, x/b."]);
     expect(stackWarnings({ flagged: ["A a1", "A a2"], left_out: ["/x/a.tif"] })).toEqual([
       { summary: "2 possible extra fields counted as samples", detail: "A a1, A a2" },
-      { summary: "1 stack left out", detail: "x/a" },
+      { summary: "1 stack left out", detail: "x/a", chosen: true },
     ]);
     expect(stackWarnings({})).toEqual([]);
     expect(stackNotes({})).toEqual([]);
@@ -78,20 +78,20 @@ const stack = (label: string) => ({ label, path: `/d/${label}.tif`, role: "prima
 const record = (control: Record<string, unknown> = {}) => ({
   resolved: {
     groups: [
-      { name: "ALMA 1%", color: "#62b6e8", stacks: [stack("a1")] },
-      { name: "GelMA", ...control, stacks: [stack("g1")] },
+      { name: "Gel B 1%", color: "#62b6e8", stacks: [stack("a1")] },
+      { name: "Gel A", ...control, stacks: [stack("g1")] },
     ],
   },
 });
 
 describe("the run's conditions", () => {
   it("finds the control the run record marks, and none in a folder run", () => {
-    expect(controlOf(record({ control: true }))).toBe("GelMA");
+    expect(controlOf(record({ control: true }))).toBe("Gel A");
     expect(controlOf(record())).toBeNull();
     expect(controlOf({ tool: "quant3d" })).toBeNull();
     expect(controlOf(null)).toBeNull();
-    expect(conditionOrder(record())).toEqual(["ALMA 1%", "GelMA"]);
-    expect(stackPaths(record()).get(stackKey("GelMA", "g1"))).toBe("/d/g1.tif");
+    expect(conditionOrder(record())).toEqual(["Gel B 1%", "Gel A"]);
+    expect(stackPaths(record()).get(stackKey("Gel A", "g1"))).toBe("/d/g1.tif");
     // one label in two conditions is two stacks (r8 correctness M2): never the other condition's file
     const twice = { resolved: { groups: [{ name: "Cond 1", stacks: [{ label: "s1", path: "/d/1/s1.tif" }] }, { name: "Cond 4", stacks: [{ label: "s1", path: "/d/4/s1.tif" }] }] } };
     expect(stackPaths(twice).size).toBe(2);
@@ -100,7 +100,7 @@ describe("the run's conditions", () => {
 
   it("keeps a folder run's dose series in its natural order, the base gel first, on every chart", () => {
     const folder = { tool: "quant3d", condition_from: "parent" };
-    expect(conditionOrder(folder, ["ALMA 1.5%", "ALMA 0.5%", "GelMA", "ALMA 1%"])).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
+    expect(conditionOrder(folder, ["Gel B 1.5%", "Gel B 0.5%", "Gel A", "Gel B 1%"])).toEqual(["Gel A", "Gel B 0.5%", "Gel B 1%", "Gel B 1.5%"]);
     // not a series: names sorted
     expect(conditionOrder(folder, ["Treated", "Control"])).toEqual(["Control", "Treated"]);
   });
@@ -112,8 +112,8 @@ describe("the run's conditions", () => {
     expect(controlColor(record({ control: true, color: "#5e5a54" }))).toBeNull(); // the paper grey runs now write (--fig-c-ctrl)
     expect(controlColor(record({ control: true, color: "#E3743C" }))).toBe("#E3743C");
     expect(controlColor(record({ color: "#e3743c" }))).toBeNull();
-    const table = { columns: ["group", "stack", "x"], rows: [["GelMA", "g1", 1], ["ALMA 1%", "a1", 2]], truncated: false };
-    const groups = stripGroups(table, { groupColumn: "group", labelColumn: "stack" }, "x", ["GelMA", "ALMA 1%"], "GelMA");
+    const table = { columns: ["group", "stack", "x"], rows: [["Gel A", "g1", 1], ["Gel B 1%", "a1", 2]], truncated: false };
+    const groups = stripGroups(table, { groupColumn: "group", labelColumn: "stack" }, "x", ["Gel A", "Gel B 1%"], "Gel A");
     expect(groups.map((g) => g.series)).toEqual([CONTROL_SERIES, 0]);
   });
 });
@@ -122,8 +122,8 @@ describe("every command started from a run's table", () => {
   it("carries the run's folder, control, condition order, recoloured control and analysis", () => {
     expect(parentRunOf({ path: "/runs/r1", config: { ...record({ control: true, color: "#e3743c" }), tool: "domains" } })).toEqual({
       path: "/runs/r1",
-      control: "GelMA",
-      order: ["ALMA 1%", "GelMA"],
+      control: "Gel A",
+      order: ["Gel B 1%", "Gel A"],
       recolour: "#e3743c",
       tool: "domains",
     });

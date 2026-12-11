@@ -139,6 +139,34 @@ def test_a_thumbnail_says_how_its_stack_was_imaged(env):
     flat = write_stack(root / "zeros.tif", np.zeros((4, 16, 16)))
     zero = c.get("/api/stack/thumb", params={"path": flat})
     assert json.loads(unquote(zero.headers["X-Imaging"]))["constant"] == 0.0
+    assert json.loads(unquote(zero.headers["X-Imaging"]))["snr"] == [None]  # no noise: unknown
+
+
+def test_a_thumbnail_says_each_channels_signal_to_noise(env):
+    """X-Imaging's ``snr``, per channel: a channel with structure stands far above its
+    noise; one of noise alone does not (Experiment flags a channel that holds nothing)."""
+    import json
+    from urllib.parse import unquote
+
+    from gui_data import write_stack
+
+    rng = np.random.default_rng(7)
+    noise = rng.normal(100, 10, (6, 40, 40))
+    blobs = noise.copy()
+    blobs[:, 10:20, 10:20] += 500
+    blobs[:, 25:35, 5:15] += 500
+    said = {}
+    for name, vol in (("blobs", blobs), ("noise", noise)):
+        path = write_stack(env["root"] / f"snr_{name}.tif", vol)
+        r = env["client"].get("/api/stack/thumb", params={"path": path})
+        said[name] = json.loads(unquote(r.headers["X-Imaging"]))["snr"]
+    assert len(said["blobs"]) == 1 and said["blobs"][0] > 20
+    assert said["noise"][0] < 4
+    from fluorostats.gui.stacks import snr
+
+    dark = (rng.random((6, 40, 40)) < 0.2).astype(float)  # quantised: most steps are 0
+    dark[:, 10:20, 10:20] = 300
+    assert snr(dark) > 20
 
 
 def test_two_d_image_is_one_slice_and_errors_are_clear(env):
@@ -406,7 +434,7 @@ def test_headers_say_which_stacks_can_be_read_and_how_without_reading_them(env, 
     monkeypatch.setattr(tifffile.TiffPageSeries, "asarray", no_pixels)
     said = c.post("/api/stack/headers", json={"paths": asked}).json()
     assert [h["state"] for h in said] == ["read", "unreadable", "unreadable", "unknown", "unknown"]
-    assert said[0]["imaging"] == {**pictured, "constant": None}
+    assert said[0]["imaging"] == {**pictured, "constant": None, "snr": None}  # no pixel read
     assert said[1]["reason"] == "not a TIFF file (it has no TIFF header)"
     assert said[2]["reason"] == "it is no longer there"
 

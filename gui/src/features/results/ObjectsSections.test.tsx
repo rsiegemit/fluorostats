@@ -31,8 +31,8 @@ describe("ObjectsSection", () => {
       </QueryClientProvider>,
     );
     const table = await screen.findByRole("table");
-    expect(within(table).getByRole("row", { name: /First/ })).toHaveTextContent(/^First4000/);
-    expect(within(table).getByRole("row", { name: /Second/ })).toHaveTextContent(/^Second3000/);
+    expect(within(table).getByRole("row", { name: /First/ })).toHaveTextContent(/^First4,000/);
+    expect(within(table).getByRole("row", { name: /Second/ })).toHaveTextContent(/^Second3,000/);
     expect(api.table).toHaveBeenCalledWith("/runs/r/objects.csv", 0);
   });
 });

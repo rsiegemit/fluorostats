@@ -80,7 +80,7 @@ export function withoutSharedWords(names: readonly string[]): string[] {
   return cut > 0 && rest.every(Boolean) ? rest : [...names];
 }
 
-/** A stack named with its condition, the condition once: "GelMA dextran 1" for "dextran 1" and for "GelMA dextran 1" in GelMA. */
+/** A stack named with its condition, the condition once: "Gelatin dextran 1" for "dextran 1" and for "Gelatin dextran 1" in Gelatin. */
 export const inCondition = (name: string, condition: string): string =>
   !condition.trim() || withoutCondition(name, condition) !== name ? name : `${condition.trim()} ${name}`;
 

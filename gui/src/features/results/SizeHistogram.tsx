@@ -1,6 +1,6 @@
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
-import { fmtMeasure, fmtNumber } from "@/lib/format";
+import { fmtMeasure, fmtNumber, fmtValue } from "@/lib/format";
 import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { binCounts, binEdges, histogramCount, type SizeGroup } from "./domainsModel";
@@ -99,7 +99,8 @@ export function SizeHistogram({ groups, threshold, unit, words = DOMAIN_WORDS, s
     .domain([edges[0]!, edges[edges.length - 1]!])
     .range([M.left, w - M.right]);
   const withUnit = (v: number | null) => (unit ? `${fmtMeasure(v)} ${unit}` : fmtMeasure(v));
-  const describe = groups.map((g) => `${g.name}: ${g.values.length} ${words.things}, median ${withUnit(median(g.values))}`).join("; ");
+  // the median of every object pooled, said so: the board's typical size is the mean of each stack's median (r10 huvec C-b)
+  const describe = groups.map((g) => `${g.name}: ${g.values.length} ${words.things}, median of all ${words.things} ${withUnit(median(g.values))}`).join("; ");
   return (
     <div ref={ref} className={s.plot} data-chart="">
       <div className={s.toolbar}>
@@ -148,7 +149,7 @@ function SizeTable({ groups, threshold, unit, words }: { groups: SizeGroup[]; th
             <th>Condition</th>
             <th>{things}</th>
             <th>
-              Median {words.measure.toLowerCase()}
+              Median {words.measure.toLowerCase()} of all {words.things}
               {unit ? ` (${unit})` : ""}
             </th>
             {threshold !== null && <th>Large (≥ {fmtNumber(threshold)} {unit})</th>}
@@ -158,9 +159,9 @@ function SizeTable({ groups, threshold, unit, words }: { groups: SizeGroup[]; th
           {groups.map((g) => (
             <tr key={g.name}>
               <td>{g.name}</td>
-              <td>{g.values.length}</td>
+              <td>{fmtValue(g.values.length)}</td>
               <td>{fmtMeasure(median(g.values))}</td>
-              {threshold !== null && <td>{large(g, threshold)}</td>}
+              {threshold !== null && <td>{fmtValue(large(g, threshold))}</td>}
             </tr>
           ))}
         </tbody>

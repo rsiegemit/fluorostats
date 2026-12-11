@@ -13,20 +13,20 @@ describe("groupFigures", () => {
     f("fig_depth_normalized.png"),
     f("fig_depth_normalized.pdf"),
     f("fig_auc_normalized_0_100um.pdf"),
-    f("figures/GelMA_10_qc.png"),
-    f("figures/GelMA_2_qc.png"),
-    f("figures/GelMA_2_3d.png"),
+    f("figures/Gel A_10_qc.png"),
+    f("figures/Gel A_2_qc.png"),
+    f("figures/Gel A_2_3d.png"),
     f("overlays/b1_overlay.png"),
-    f("render3d/GelMA 1.png"),
-    f("qc/GelMA 1 slices.png"),
+    f("render3d/Gel A 1.png"),
+    f("qc/Gel A 1 slices.png"),
     f("table.csv", "table"),
   ];
   const groups = groupFigures(files);
 
   it("groups by what the figure shows, in a fixed order", () => {
     expect(groups.map((g) => g.id)).toEqual(["qc", "3d", "overlay", "figures"]);
-    expect(groups[0]!.figures.map((x) => x.stem)).toEqual(["figures/GelMA_2_qc", "figures/GelMA_10_qc", "qc/GelMA 1 slices"]);
-    expect(groups[1]!.figures.map((x) => x.stem)).toEqual(["figures/GelMA_2_3d", "render3d/GelMA 1"]);
+    expect(groups[0]!.figures.map((x) => x.stem)).toEqual(["figures/Gel A_2_qc", "figures/Gel A_10_qc", "qc/Gel A 1 slices"]);
+    expect(groups[1]!.figures.map((x) => x.stem)).toEqual(["figures/Gel A_2_3d", "render3d/Gel A 1"]);
   });
 
   it("pairs a PNG with its PDF and keeps PDF-only figures", () => {
@@ -49,30 +49,30 @@ describe("captions from sample names", () => {
     tool: "domains",
     resolved: {
       groups: [
-        { name: "GelMA", stacks: [{ label: "S1", path: "/a" }] },
-        { name: "ALMA", stacks: [{ label: "ALMA 1.5 % dextran 2", path: "/b" }, { label: 7 }, null] },
+        { name: "Gel A", stacks: [{ label: "S1", path: "/a" }] },
+        { name: "Gel B", stacks: [{ label: "Gel B 1.5 % dextran 2", path: "/b" }, { label: 7 }, null] },
       ],
     },
-    figure_labels: { S1: "S1", ALMA_1_5_dextran_2: "ALMA 1.5 % dextran 2", odd: 3 },
+    figure_labels: { S1: "S1", "Gel B_1_5_dextran_2": "Gel B 1.5 % dextran 2", odd: 3 },
   };
   const names = sampleNames(config);
 
   it("maps the run's figure stems to sample names, naming the condition once", () => {
     expect([...names]).toEqual([
-      ["S1", "GelMA S1"],
-      ["ALMA_1_5_dextran_2", "ALMA 1.5 % dextran 2"],
+      ["S1", "Gel A S1"],
+      ["Gel B_1_5_dextran_2", "Gel B 1.5 % dextran 2"],
     ]);
   });
 
   it("captions per-stack figures with the sample and what they show", () => {
-    expect(figureCaption("figures/ALMA_1_5_dextran_2_qc", "qc", names)).toBe("ALMA 1.5 % dextran 2, quality check");
-    expect(figureCaption("figures/S1_3d", "3d", names)).toBe("GelMA S1, 3D");
+    expect(figureCaption("figures/Gel B_1_5_dextran_2_qc", "qc", names)).toBe("Gel B 1.5 % dextran 2, quality check");
+    expect(figureCaption("figures/S1_3d", "3d", names)).toBe("Gel A S1, 3D");
     // on the contact sheet, under its group's title, the caption is the sample alone
-    expect(sheetCaption("GelMA S1, 3D")).toBe("GelMA S1");
-    expect(sheetCaption("ALMA 1.5 % dextran 2, quality check")).toBe("ALMA 1.5 % dextran 2");
+    expect(sheetCaption("Gel A S1, 3D")).toBe("Gel A S1");
+    expect(sheetCaption("Gel B 1.5 % dextran 2, quality check")).toBe("Gel B 1.5 % dextran 2");
     expect(figureCaption("figures/S9_qc", "qc", names)).toBe("S9 qc");
     const groups = groupFigures([f("figures/S1_qc.png"), f("figures/S1_3d.png"), f("fig_depth.png")], names);
-    expect(groups.map((g) => g.figures.map((x) => x.title))).toEqual([["GelMA S1, quality check"], ["GelMA S1, 3D"], ["Depth"]]);
+    expect(groups.map((g) => g.figures.map((x) => x.title))).toEqual([["Gel A S1, quality check"], ["Gel A S1, 3D"], ["Depth"]]);
   });
 
   it("returns no names for records without figure labels, so figures keep their stems", () => {
@@ -88,25 +88,25 @@ describe("figure titles and navigation", () => {
     expect(figureTitle("fig_auc_normalized_0_100um")).toBe("Normalised AUC, 0–100 µm");
     expect(figureTitle("figures/auc_absolute_0_200um")).toBe("Absolute AUC, 0–200 µm");
     expect(figureTitle("fig_lambda_um")).toBe("Penetration constant λ");
-    expect(figureTitle("figures/GelMA-ALMA_1_2_qc")).toBe("GelMA-ALMA 1 2 qc");
+    expect(figureTitle("figures/Gel A-Gel B_1_2_qc")).toBe("Gel A-Gel B 1 2 qc");
   });
 
   it("captions a segmentation overlay with its condition and sample, each once", () => {
     expect(figureCaption("overlays/Tube A/1_overlay", "overlay", new Map())).toBe("Tube A · 1");
     expect(figureCaption("overlays/P001/P001_biopsy1.ome_overlay", "overlay", new Map())).toBe("P001 biopsy1");
-    expect(figureCaption("overlays/GelMA/GelMA_2_overlay", "overlay", new Map())).toBe("GelMA 2");
+    expect(figureCaption("overlays/Gel A/Gel A_2_overlay", "overlay", new Map())).toBe("Gel A 2");
     expect(figureCaption("overlays/b1_overlay", "overlay", new Map())).toBe("b1");
   });
 
   it("names a per-stack live/dead figure by condition and sample once", () => {
     // the run names it <condition>_<label>_livedead, and the label may start with the condition again
-    expect(figureTitle("figures/Day_1_Day_1_GelMA_1_day_1_livedead")).toBe("Day 1 GelMA 1 day 1, live/dead");
-    expect(figureTitle("figures/GelMA_1_day_GelMA_1_day_1_livedead")).toBe("GelMA 1 day 1, live/dead");
-    expect(figureTitle("figures/GelMA_1_day_GelMA_1_day_GelMA_1_day_1_livedead")).toBe("GelMA 1 day 1, live/dead");
+    expect(figureTitle("figures/Day_1_Day_1_Gel A_1_day_1_livedead")).toBe("Day 1 Gel A 1 day 1, live/dead");
+    expect(figureTitle("figures/Gel A_1_day_Gel A_1_day_1_livedead")).toBe("Gel A 1 day 1, live/dead");
+    expect(figureTitle("figures/Gel A_1_day_Gel A_1_day_Gel A_1_day_1_livedead")).toBe("Gel A 1 day 1, live/dead");
     expect(figureTitle("figures/dense_dense_4_livedead")).toBe("Dense 4, live/dead");
     // a viability run records each stem's label: the caption is the label, the condition once
-    const config = { figure_labels: { "GelMA_1_day_GelMA_1_day_1_livedead": "GelMA 1 day (1)" }, resolved: { groups: [{ name: "GelMA 1 day", stacks: [{ label: "GelMA 1 day (1)" }] }] } };
-    expect(figureCaption("figures/GelMA_1_day_GelMA_1_day_1_livedead", "stack", sampleNames(config))).toBe("GelMA 1 day (1)");
+    const config = { figure_labels: { "Gel A_1_day_Gel A_1_day_1_livedead": "Gel A 1 day (1)" }, resolved: { groups: [{ name: "Gel A 1 day", stacks: [{ label: "Gel A 1 day (1)" }] }] } };
+    expect(figureCaption("figures/Gel A_1_day_Gel A_1_day_1_livedead", "stack", sampleNames(config))).toBe("Gel A 1 day (1)");
   });
 
   it("titles a box, bar or strip plot of one measure by the measure and its kind, so a bar and a box never share a name", () => {

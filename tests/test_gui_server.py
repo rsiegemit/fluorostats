@@ -186,6 +186,8 @@ def test_files_lists_and_classifies(env, monkeypatch):
     (root / "s.oif.files").mkdir()
     (root / "__pycache__").mkdir()
     (root / "__MACOSX").mkdir()
+    (root / "Viewer.app" / "Contents").mkdir(parents=True)  # an application, not data
+    (root / "Plugin.bundle").mkdir()
     os.symlink(root / "missing", root / "dangling")
     listing = c.get("/api/files", params={"path": str(root)}).json()
     kinds = {e["name"]: e["kind"] for e in listing["entries"]}
@@ -200,6 +202,7 @@ def test_files_lists_and_classifies(env, monkeypatch):
     assert ".hidden" not in kinds and "s.oif.files" not in kinds and "dangling" not in kinds
     # folders a tool or a system leaves (a Python cache, an unzipped archive's resource forks) hold no data
     assert "__pycache__" not in kinds and "__MACOSX" not in kinds
+    assert "Viewer.app" not in kinds and "Plugin.bundle" not in kinds
     names = [e["name"] for e in listing["entries"]]
     assert names.index("run1") < names.index("blank.tif")  # folders first
     sub = c.get("/api/files", params={"path": str(root / "A")}).json()

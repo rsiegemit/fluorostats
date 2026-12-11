@@ -15,25 +15,35 @@ import c from "./charts.module.css";
 /** The section's name, which the depth profiles' view of the same means takes too. */
 export const CONDITION_MEANS = "Condition means";
 
-/** What the spread is, in one line; an SD worked back from the run's SEM says so. */
-const spreadHelp = (spread: GroupSummary["spread"], derived: boolean, median: boolean) =>
-  `Mean ± ${spread}${median ? " and median" : ""} per condition${derived ? ", SD worked out as the run's SEM × √n" : ""}.`;
+/** What the chart draws, in a few words ("Mean ± SD"); how an SD worked back from the run's SEM was found is its tooltip (r10 aesthetic 18). */
+function SpreadHelp({ spread, derived, median }: { spread: GroupSummary["spread"]; derived: boolean; median: boolean }) {
+  const text = `Mean ± ${spread}${median ? " and median" : ""}`;
+  return derived ? <span title="SD worked out as the run's SEM × √n">{text}</span> : <>{text}</>;
+}
 
 /** A spread in its measure's style, without a unit for a share (it follows the mean's). */
 const spreadText = (v: number | null, m: MetricSpec) => (v === null ? null : m.format === "percent" ? sigText(v * 100) : sigText(v));
 
-/** A condition's mean as a dot, ± its spread as a line, its median as a tick (when the table has one). */
-function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
-  return summary.points.map((p) => ({
-    key: p.group,
-    label: p.group,
-    series: p.series,
-    value: p.mean,
-    low: p.mean !== null && p.spread !== null ? p.mean - p.spread : null,
-    high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
-    median: p.median,
-    note: meanNote(valueText(p.mean, m), spreadText(p.spread, m), summary.spread, p.n === null ? "samples unknown" : samplesText(p.n)),
-  }));
+/** A measure that cannot go below 0 (a share, a fold change): its mean − spread is cut there, never a negative share drawn (r10 extrusion N7). */
+const FLOORED: readonly MetricSpec["format"][] = ["percent", "fold"];
+
+/** A condition's mean as a dot, ± its spread as a line (cut at 0 with a cap for a share), its median as a tick (when the table has one). */
+export function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
+  return summary.points.map((p) => {
+    const low = p.mean !== null && p.spread !== null ? p.mean - p.spread : null;
+    const clipped = low !== null && low < 0 && FLOORED.includes(m.format);
+    return {
+      key: p.group,
+      label: p.group,
+      series: p.series,
+      value: p.mean,
+      low: clipped ? 0 : low,
+      lowClipped: clipped,
+      high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
+      median: p.median,
+      note: meanNote(valueText(p.mean, m), spreadText(p.spread, m), summary.spread, p.n === null ? "samples unknown" : samplesText(p.n)),
+    };
+  });
 }
 
 /** Each condition's mean ± spread of one measure, from the run's own condition summary table, the measure picked from a menu. */
@@ -77,7 +87,8 @@ function SummaryChart({ summary: written, all, tool, onChoose }: { summary: Grou
   return (
     <ChartFrame
       title={m.label}
-      help={spreadHelp(summary.spread, summary !== written, median)}
+      titleShown={false}
+      help={<SpreadHelp spread={summary.spread} derived={summary !== written} median={median} />}
       data={data}
       controls={
         <Field label="Measure">

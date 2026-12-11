@@ -6,7 +6,11 @@ import { dirname } from "@/lib/format";
 import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
 import { Button } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
-import { comparesAcross, headlineTests, runCaveatParts } from "./board/findings";
+import { comparesAcross, headlineTests, mixedDepthNote, runCaveatParts } from "./board/findings";
+import { EXTRA_KEY } from "./board/chartMarks";
+
+/** A key's words as they open a line. */
+const capitalFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 
@@ -20,16 +24,27 @@ export function seriesText(series: readonly string[]): string {
 }
 
 /**
- * The board's one header line, over its panels: the run's caveat (its reason on request),
- * the ordered series with its trend test, and the key to the hollow dot every chart below
- * may draw. Said once here, never under each chart.
+ * The run's caveat over its panels, or null: no difference in the run is clear (each panel's lead then leaves
+ * "not clear" to it), and why few samples keep q up.
  */
-export function BoardBar({ board }: { board: Board }) {
-  const [why, setWhy] = useState(false);
+export function boardCaveat(board: Pick<Board, "all" | "shown" | "table" | "tests" | "omnibusOf">) {
   // the test across all conditions of each measure the run tested: the caveat never says "every q ≥ 0.05" beside a clear one
   // a full-depth window over stacks of different depths does not compare between them: never the run's headline
   const overall = board.all.filter((m) => comparesAcross(board.table, m.column)).map((m) => ({ label: m.label, q: board.omnibusOf(m.column)?.q ?? null }));
-  const caveat = board.shown.length > 0 ? runCaveatParts(headlineTests(board.tests, board.table), overall) : null;
+  return board.shown.length > 0 ? runCaveatParts(headlineTests(board.tests, board.table), overall) : null;
+}
+
+/**
+ * The board's one header line, over its panels: the run's caveat (its reason on request),
+ * the ordered series with its trend test, the key to the hollow dot every chart below
+ * may draw, and the note that a full-depth window spans stacks of different depths.
+ * Said once here, never under each chart.
+ */
+export function BoardBar({ board }: { board: Board }) {
+  const [why, setWhy] = useState(false);
+  const caveat = boardCaveat(board);
+  // the full-depth windows' note, once for every panel of one (r10 aesthetic N25)
+  const depth = board.shown.map((m) => mixedDepthNote(board.table, m.column)).find(Boolean) ?? null;
   const series = orderedSeries(
     board.groupsOf(board.spec.labelColumn).map((g) => g.name),
     board.control,
@@ -38,10 +53,10 @@ export function BoardBar({ board }: { board: Board }) {
   const last = useLastTrend(board.run.path);
   const trend = series && metrics.length > 0 && !board.trend;
   const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
-  if (!caveat && !trend && !keyed) return null;
+  if (!caveat && !trend && !keyed && !depth) return null;
   return (
     <div className={s.bar}>
-      {(caveat || trend || keyed) && (
+      {(caveat || trend || keyed || depth) && (
         <div className={s.barLine}>
           {caveat && (
             <span className={s.barItem}>
@@ -63,12 +78,13 @@ export function BoardBar({ board }: { board: Board }) {
               </Button>
             </span>
           )}
+          {depth && <span className={s.barItem}>{depth}</span>}
           {keyed && (
             <span className={s.barKey}>
               <span className={s.hollow} aria-hidden="true">
                 ○
               </span>
-              Extra field: drawn, not in the means or tests
+              {capitalFirst(EXTRA_KEY)}
             </span>
           )}
         </div>
