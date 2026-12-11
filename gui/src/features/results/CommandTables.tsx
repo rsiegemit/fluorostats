@@ -6,7 +6,7 @@ import { bootstrapPhrase, cellText, columnLabel } from "./columnNames";
 /** The bootstrap settings a table repeats on every row, said once as a phrase (`bootstrapPhrase`). */
 const BOOTSTRAP = ["method", "agg", "ci", "seed", "n_boot"];
 import { Notice, Skeleton } from "@/components";
-import { formatCell, typeColumns } from "./tableModel";
+import { formatCell, numeratorFirst, typeColumns } from "./tableModel";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
 import { PLACEHOLDER } from "./chartMargins";
@@ -35,7 +35,7 @@ export function WithTable({ file, children }: { file: RunFile; children: (t: Tab
 export function PlainTable({ table, tool = null }: { table: Table; tool?: AnalysisId | null }) {
   const same = (c: string) => new Set(table.rows.map((r) => r[table.columns.indexOf(c)])).size === 1;
   const repeated = ["test", "correction", "method", "agg", "ci", "seed", "n_boot"].filter((c) => table.columns.includes(c) && same(c));
-  const cols = typeColumns(table).filter((c) => !repeated.includes(c.name));
+  const cols = numeratorFirst(typeColumns(table)).filter((c) => !repeated.includes(c.name));
   const first = (c: string) => table.rows[0]?.[table.columns.indexOf(c)];
   const boot = bootstrapPhrase(Object.fromEntries(repeated.filter((c) => BOOTSTRAP.includes(c)).map((c) => [c, first(c)])));
   const each = boot ? repeated.filter((c) => !BOOTSTRAP.includes(c)) : repeated;
@@ -48,7 +48,7 @@ export function PlainTable({ table, tool = null }: { table: Table; tool?: Analys
             <tr>
               {cols.map((c) => (
                 <th key={c.name} scope="col" className={c.type === "number" ? ct.r : undefined}>
-                  {columnLabel(c.name, tool)}
+                  {c.label ?? columnLabel(c.name, tool)}
                 </th>
               ))}
             </tr>

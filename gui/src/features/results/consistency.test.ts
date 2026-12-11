@@ -5,7 +5,7 @@ import { plainWarning, uniqueWarnings } from "@/features/analyze/labels";
 import { uniqueTitle } from "@/lib/runName";
 import { metricInfo } from "@/lib/metrics";
 import { blankUse } from "./board/runFacts";
-import { formatCell, orientTable } from "./tableModel";
+import { formatCell, numeratorFirst, orientTable, typeColumns } from "./tableModel";
 import { projectionNote } from "./viabilityModel";
 
 const table = (columns: string[], rows: Table["rows"]): Table => ({ columns, rows, truncated: false });
@@ -33,6 +33,21 @@ describe("a table of tests reads as the board reads it", () => {
     expect(orientTable(quant, ["Day 1", "Day 5"], null).table.rows[0]).toEqual(["volume_fraction", "Day 5", "Day 1", 6, 7, 1]);
     const perStack = table(["group", "stack"], [["Day 1", "a"]]);
     expect(orientTable(perStack, [], null)).toEqual({ table: perStack, swapped: 0 });
+  });
+
+  it("reads a fold-change table as its fold divides, numerator first, never swapped (r11 paper 9)", () => {
+    // median(b) ÷ median(a): 3 ÷ 1 = 2.25 sat beside "First condition 1, Second condition 3"
+    const fold = table(["metric", "group_a", "group_b", "n_a", "n_b", "fold_change_median"], [["sprouts", "1", "3", 4, 4, 2.25]]);
+    expect(orientTable(fold, ["1", "3"], "1")).toEqual({ table: fold, swapped: 0 });
+    expect(numeratorFirst(typeColumns(fold)).map((c) => [c.name, c.label])).toEqual([
+      ["metric", undefined],
+      ["group_b", "Numerator"],
+      ["group_a", "Denominator"],
+      ["n_b", "n (numerator)"],
+      ["n_a", "n (denominator)"],
+      ["fold_change_median", undefined],
+    ]);
+    expect(numeratorFirst(typeColumns(contrasts)).map((c) => c.name)).toEqual(contrasts.columns);
   });
 
   it("groups a count from 10,000 up, as every other number", () => {
