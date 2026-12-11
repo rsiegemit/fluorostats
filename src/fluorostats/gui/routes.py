@@ -260,7 +260,9 @@ def _in_folder(path: Path, folder: Path, given: str | None) -> bool:
     return any(sits.is_relative_to(f) for f in folders) or path.resolve().is_relative_to(folder)
 
 
-def _folder_groups(body: JobIn, folder: Path, readable: tuple[Path, ...] | None = None) -> list[dict[str, Any]]:
+def _folder_groups(
+    body: JobIn, folder: Path, readable: tuple[Path, ...] | None = None
+) -> list[dict[str, Any]]:
     """An experiment's groups for a folder analysis that takes them (``--conditions``):
     each a name and its stacks, every stack a file in the analysed ``folder`` (a link there
     included, when the file it reaches may be read: `confine`)."""

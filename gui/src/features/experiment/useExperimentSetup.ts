@@ -127,11 +127,41 @@ function inShownAnalysis(back: Kept, shown: AnalysisId | null, overrides: Kept["
   return { ...back, started: true, analysisId: shown, overrides: { ...back.overrides, [shown]: overrides[shown] ?? back.overrides[shown] ?? {} } };
 }
 
+interface TuneSetters {
+  setAnalysisId: (id: AnalysisId) => void;
+  setOverrides: (f: (o: Kept["overrides"]) => Kept["overrides"]) => void;
+  setTunedOn: (path: string | null) => void;
+  setTuned: (values: SettingValues) => void;
+  setTuneSeen: (key: string | null) => void;
+}
+
+/** Take Explore's tune: on arriving from Analyze, once; shown by the tab, what Explore has tuned since the last tune taken
+    (as its button would), or a tune of another dataset than the experiment's. Never while `held` (the experiment is of
+    another dataset and the user has not said which to keep: Start from the open one takes it, Keep this one drops it). */
+function useTakeTune(held: boolean, set: TuneSetters) {
+  const pendingRun = useApp((st) => st.pendingRun);
+  const setPendingRun = useApp((st) => st.setPendingRun);
+  useEffect(() => {
+    const tune = exploreTune(useApp.getState().stackPath);
+    if (!useApp.getState().pendingRun && tune && (tuneKey(tune) !== kept?.tuneSeen || held)) setPendingRun(tune);
+  }, [setPendingRun, held]);
+  useEffect(() => {
+    if (!pendingRun || held) return;
+    set.setAnalysisId(pendingRun.analysis);
+    set.setOverrides((o) => ({ ...o, [pendingRun.analysis]: { ...pendingRun.settings } }));
+    set.setTunedOn(pendingRun.stackPath);
+    set.setTuned({ ...pendingRun.settings });
+    set.setTuneSeen(tuneKey(exploreTune(pendingRun.stackPath)));
+    setPendingRun(null);
+    // the setters are React's own, stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingRun, setPendingRun, held]);
+}
+
 /** The experiment being set up: its conditions and everything chosen or loaded so far, kept when Explore or Results is shown.
     `open`: the dataset the window has open (`useOpenDataset`); while the experiment comes from another one and the
     user has not said which to keep (`switchPending`), Explore's tune waits, so nothing changes before the answer. */
 export function useExperimentSetup(open: string | null = null) {
-  const pendingRun = useApp((st) => st.pendingRun);
   const setPendingRun = useApp((st) => st.setPendingRun);
   if (!recalled) {
     recalled = true;
@@ -161,25 +191,7 @@ export function useExperimentSetup(open: string | null = null) {
   const [kindChoice, setKindChoice] = useState<KindChoice | null>(null);
   // the experiment comes from another dataset than the one open, and the user has not said which to keep
   const switchPending = !!open && keptOn !== open && fromElsewhere(draftPaths(draft), open);
-
-  // Shown by the tab: take what Explore has tuned since the last tune taken, as its button would, and a tune of another
-  // dataset than the experiment's (held until the user says which to keep).
-  useEffect(() => {
-    const tune = exploreTune(useApp.getState().stackPath);
-    if (!useApp.getState().pendingRun && tune && (tuneKey(tune) !== kept?.tuneSeen || switchPending)) setPendingRun(tune);
-  }, [setPendingRun, switchPending]);
-
-  // Arriving from Analyze: take its analysis and the settings tuned there, once; never while the experiment is of
-  // another dataset and the user has not answered (Start from the open one takes it, Keep this one drops it).
-  useEffect(() => {
-    if (!pendingRun || switchPending) return;
-    setAnalysisId(pendingRun.analysis);
-    setOverrides((o) => ({ ...o, [pendingRun.analysis]: { ...pendingRun.settings } }));
-    setTunedOn(pendingRun.stackPath);
-    setTuned({ ...pendingRun.settings });
-    setTuneSeen(tuneKey(exploreTune(pendingRun.stackPath)));
-    setPendingRun(null);
-  }, [pendingRun, setPendingRun, switchPending]);
+  useTakeTune(switchPending, { setAnalysisId, setOverrides, setTunedOn, setTuned, setTuneSeen });
 
   /** Keep the experiment as it is beside the open dataset: its tune is passed over, and the question not asked again. */
   const keepThisOne = () => {

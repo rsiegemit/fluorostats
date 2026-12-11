@@ -329,7 +329,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const q = useRunQuestions(ex);
-  const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked);
+  const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked, q.shown);
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);
   const noted = !ex.blocked && (!!ex.warning || !!ex.designNote || !!ex.memoryNote || ex.duplicateQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);

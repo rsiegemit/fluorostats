@@ -59,17 +59,21 @@ function useExperimentFolder(tunedOn: string | null): { folder: string | null; o
   return { folder: open ?? tuned, opened: !!open };
 }
 
+/** The saved draft to offer for `folder`: the dataset at hand's only, never another dataset's nor one of a library of them. */
+function useDraftOffer(folder: string | null, wanted: boolean) {
+  const roots = useRoots().data?.roots ?? [];
+  const saved = useSavedDrafts().data;
+  return saved && wanted ? draftToOffer(saved, usableDataset(folder, roots), (f) => libraryFolder(f, roots)) : null;
+}
+
 /** The ways into an empty experiment: one line and the buttons. */
 export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, usesBlanks }: StartPanelProps) {
   const [picking, setPicking] = useState(false);
-  const roots = useRoots().data?.roots ?? [];
   const { folder: experimentFolder, opened } = useExperimentFolder(tunedOn);
   // a stack inside one condition's folder: the folder above holds the whole experiment when its folders look like conditions
   const whole = useWholeExperiment(experimentFolder, opened, usesBlanks);
   const above = whole === experimentFolder ? null : whole;
-  const saved = useSavedDrafts().data;
-  // the draft of the dataset at hand only: never another dataset's, nor one of a library of them
-  const offer = saved && onContinue ? draftToOffer(saved, experimentFolder ?? usableDataset(startFolder, roots), (f) => libraryFolder(f, roots)) : null;
+  const offer = useDraftOffer(experimentFolder ?? startFolder, !!onContinue);
   return (
     <div className={s.start}>
       {offer && onContinue && (
