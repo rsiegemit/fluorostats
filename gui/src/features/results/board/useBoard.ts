@@ -8,7 +8,7 @@ import { boardMetrics, chartableMetrics, optInColumns, contrastLabel, fileNamed,
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
 import { defaultPair, type Pair } from "./compare";
-import { useOmnibus } from "./omnibus";
+import { omnibusFromTable, useOmnibus } from "./omnibus";
 import { familyOf, testsOf, type TestFamily } from "./words";
 import { filesPerCondition, findingPair, pseudoReplicated } from "./findings";
 
@@ -86,16 +86,19 @@ export function useBoard(run: Run, tool: AnalysisId | null): BoardState {
   const contrastsFile = spec ? fileNamed(run.files, spec.comparisons) : null;
   const table = useTable(perSample?.path ?? null);
   const contrasts = useTable(contrastsFile?.path ?? null);
+  // the Kruskal–Wallis tests the run wrote (omnibus.csv, three or more conditions): the board says the file's numbers
+  const omnibusFile = spec?.omnibus ? fileNamed(run.files, spec.omnibus) : null;
+  const omnibus = useTable(omnibusFile?.path ?? null);
   if (tool && catalog.isPending) return { status: "loading" };
   if (!tool || !spec || !perSample) return { status: "none" };
-  if (table.isPending || (contrastsFile && contrasts.isPending)) return { status: "loading" };
+  if (table.isPending || (contrastsFile && contrasts.isPending) || (omnibusFile && omnibus.isPending)) return { status: "loading" };
   if (table.isError) return { status: "error", message: table.error.message, file: spec.perSample };
   const tests = contrasts.data ? parseContrasts(contrasts.data) : [];
-  return { status: "ready", args: { run, tool, spec, table: table.data, perSamplePath: perSample.path, tests } };
+  return { status: "ready", args: { run, tool, spec, table: table.data, perSamplePath: perSample.path, tests, omnibusTable: omnibus.data ?? null } };
 }
 
-/** The loaded tables a board is built over. */
-export type BoardTables = Pick<Board, "run" | "tool" | "spec" | "table" | "perSamplePath" | "tests">;
+/** The loaded tables a board is built over: with the run's omnibus.csv when it wrote one (null: an older run, tested here). */
+export type BoardTables = Pick<Board, "run" | "tool" | "spec" | "table" | "perSamplePath" | "tests"> & { omnibusTable?: Table | null };
 
 /** Whether a run counted a time-lapse's time points as samples (its notes say so). */
 const countsTimePoints = (run: Run) => Array.isArray(run.config?.notes) && run.config.notes.some((n) => (n as { code?: unknown } | null)?.code === "time_points_as_samples");
@@ -145,7 +148,8 @@ export function useBoardState(args: BoardTables): Board {
   // the measures the run tested pairwise, each over the samples the board draws
   // (none when time points were counted as samples: the omnibus test would treat them as independent too)
   const tested = pseudo ? [] : all.filter((m) => testsOf(tests, m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
-  const omnibus = useOmnibus(args.perSamplePath, tested);
+  const recorded = args.omnibusTable && !pseudo ? omnibusFromTable(args.omnibusTable) : null;
+  const omnibus = useOmnibus(args.perSamplePath, tested, recorded);
   return {
     ...args,
     tests,

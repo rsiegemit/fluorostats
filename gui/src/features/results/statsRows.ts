@@ -7,7 +7,7 @@ import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
-import { SIGNIFICANT, deltaText, qText, sigText } from "./board/words";
+import { SIGNIFICANT, deltaText, qText, sigText, statText } from "./board/words";
 import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 
@@ -57,7 +57,7 @@ function testWords(t: Contrast, metrics: readonly MetricSpec[]): string {
  * A table's tests answered first, in words: each clear difference (q < 0.05) with the condition
  * that is higher, its Cliff's δ and q; how many are not clear; or, when none is, the closest test.
  */
-export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false): string {
+export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false, overall: readonly OverallQ[] = []): string {
   const ran = tests.filter((t) => t.q !== null).sort((x, y) => x.q! - y.q!);
   if (ran.length === 0) return "No comparison could be tested.";
   // a test chosen after seeing a run's results is not one of its tests: its q is corrected across this run's tests only
@@ -65,12 +65,35 @@ export function testsVerdict(tests: readonly Contrast[], metrics: readonly Metri
     ? ` ${ran.length === 1 ? "This is a single test" : `These ${ran.length} tests were`} chosen after the run, outside its own tests, so ${ran.length === 1 ? "its q is its p" : `q is corrected across these ${ran.length} only`}: read ${ran.length === 1 ? "it" : "them"} as a lead to confirm, not as a finding.`
     : "";
   const clear = ran.filter((t) => significant(t.q));
-  if (clear.length === 0) return `No clear difference (every q ≥ ${SIGNIFICANT}; the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}).${after}`;
+  const across = overall.filter((o) => o.q !== null);
+  const differ = across.filter((o) => significant(o.q));
+  const label = (metric: string) => metrics.find((m) => m.column === metric)?.label ?? metricInfo(metric).label;
+  const closest = `the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}`;
+  // no pair resolved, yet the groups differ across all of them: the headline says so first, as the board's does (r9 S3)
+  if (clear.length === 0 && differ.length) return `The groups differ overall in ${overallWords(differ, label)}, but no single pair can be resolved (every pairwise q ≥ ${SIGNIFICANT}; ${closest}).${after}`;
+  const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear in ${differ.map((o) => `${label(o.metric)} (${qText(o.q)})`).join(", ")}` : "none clear"}.` : "";
+  if (clear.length === 0) return `No clear difference (every q ≥ ${SIGNIFICANT}; ${closest}).${kw}${after}`;
   const shown = clear.slice(0, VERDICT_TESTS).map((t) => `${testWords(t, metrics)} (Cliff's δ ${deltaText(t.delta)}, ${qText(t.q)})`);
   const more = clear.length > VERDICT_TESTS ? `; and ${clear.length - VERDICT_TESTS} more` : "";
   const rest = ran.length - clear.length;
   const unclear = rest ? ` Not clear: ${rest} other comparison${rest === 1 ? "" : "s"} (q ≥ ${SIGNIFICANT}).` : "";
-  return `${afterRun ? `Below q ${SIGNIFICANT}` : "Clear"}: ${shown.join("; ")}${more}.${unclear}${after}`;
+  return `${afterRun ? `Below q ${SIGNIFICANT}` : "Clear"}: ${shown.join("; ")}${more}.${unclear}${kw}${after}`;
+}
+
+/** A measure's test across all groups (Kruskal–Wallis, the run's omnibus.csv): its column and q. */
+export interface OverallQ {
+  metric: string;
+  q: number | null;
+}
+
+/** "Area (Kruskal–Wallis q = 0.004)", "2 measures (Kruskal–Wallis q ≤ 0.02)". */
+const overallWords = (differ: readonly OverallQ[], label: (metric: string) => string) =>
+  differ.length === 1 ? `${label(differ[0]!.metric)} (Kruskal–Wallis ${qText(differ[0]!.q)})` : `${differ.length} measures (Kruskal–Wallis q ≤ ${statText(Math.max(...differ.map((o) => o.q!)))})`;
+
+/** The measures and q of an omnibus.csv (`stats_omnibus.omnibus_table`): empty for any other table. */
+export function overallQs(t: Table | null | undefined): OverallQ[] {
+  if (!t || col(t, "metric") < 0 || col(t, "q") < 0) return [];
+  return t.rows.map((r) => ({ metric: str(t, r, "metric"), q: at(t, r, "q") }));
 }
 
 /**

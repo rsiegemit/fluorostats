@@ -3,7 +3,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import type { Omnibus } from "@/api/types";
+import type { Omnibus, Scalar, Table } from "@/api/types";
+import { asFinite } from "@/lib/format";
 import type { StripGroup } from "../summaryModel";
 import { primaryValues, said, statText } from "./words";
 
@@ -56,17 +57,56 @@ export function omnibusHow(o: Omnibus): string {
   return `Kruskal–Wallis H = ${o.h === null ? "—" : Number(o.h.toPrecision(3))} (df ${o.df}), ${how}${bound}; q corrected across the measures (Benjamini–Hochberg).`;
 }
 
-/** Each measure's omnibus test, by column: measures with three or more conditions it can rank only, q corrected across them. */
-export function useOmnibus(key: string, measures: readonly { column: string; groups: readonly StripGroup[] }[]): Map<string, Omnibus> {
-  const sent = measures
-    .filter((m) => !omnibusRefusal(m.groups))
-    .map((m) => ({ measure: m.column, groups: omnibusGroups(m.groups) }))
-    .filter((m) => m.groups.length >= OMNIBUS_MIN);
+/** How p was found, from the `test` the run wrote (`stats_omnibus.TESTS`): "" when the measure was not tested. */
+const methodOf = (test: string) => (/chi-squared/i.test(test) ? "chi-squared approximation" : /exact/i.test(test) ? "exact" : /permutation/i.test(test) ? "permutation" : "");
+
+/**
+ * The omnibus tests a run wrote (its omnibus.csv: one row per measure, `stats_omnibus.omnibus_table`), by measure:
+ * what the board says of them is the file's own numbers, never a second computation.
+ */
+export function omnibusFromTable(table: Pick<Table, "columns" | "rows">): Map<string, Omnibus> {
+  const c = (name: string) => table.columns.indexOf(name);
+  if (c("metric") < 0) return new Map();
+  const num = (r: Scalar[], name: string) => (c(name) < 0 ? null : asFinite(r[c(name)]));
+  const text = (r: Scalar[], name: string) => (c(name) < 0 ? "" : String(r[c(name)] ?? ""));
+  return new Map(
+    table.rows.map((r) => {
+      const measure = text(r, "metric");
+      const p = num(r, "p");
+      const read: Omnibus = {
+        measure,
+        h: num(r, "H"),
+        df: num(r, "df") ?? 0,
+        p,
+        q: num(r, "q"),
+        p_method: p === null ? "" : methodOf(text(r, "test")),
+        p_bound: /^true$/i.test(text(r, "p_is_upper_bound")),
+        n: num(r, "n") ?? 0,
+        n_groups: num(r, "n_groups") ?? 0,
+        reason: text(r, "reason"),
+      };
+      return [measure, read] as const;
+    }),
+  );
+}
+
+/**
+ * Each measure's omnibus test, by column: the run's own (`recorded`, its omnibus.csv) when it wrote one; else, for a
+ * run that predates it, computed here for the measures with three or more conditions it can rank, q corrected across them.
+ */
+export function useOmnibus(key: string, measures: readonly { column: string; groups: readonly StripGroup[] }[], recorded: Map<string, Omnibus> | null = null): Map<string, Omnibus> {
+  const sent = recorded
+    ? []
+    : measures
+        .filter((m) => !omnibusRefusal(m.groups))
+        .map((m) => ({ measure: m.column, groups: omnibusGroups(m.groups) }))
+        .filter((m) => m.groups.length >= OMNIBUS_MIN);
   const query = useQuery({
     queryKey: ["omnibus", key, sent],
     queryFn: () => api.omnibus(sent),
     enabled: sent.length > 0,
     staleTime: Infinity,
   });
+  if (recorded) return recorded;
   return new Map((query.data ?? []).map((o) => [o.measure, o]));
 }
