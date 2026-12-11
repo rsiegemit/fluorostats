@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PLACEHOLDER } from "./chartMargins";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
 import { Notice, Skeleton, Switch } from "@/components";
@@ -38,7 +39,7 @@ export function SizesSection({ run, tool, spec, order, control }: { run: Run; to
       </h2>
       <LeftOutNote groups={groups} />
       {table.isPending ? (
-        <Skeleton height={200} />
+        <Skeleton height={PLACEHOLDER.objects} />
       ) : table.isError ? (
         <p>{table.error.message}</p>
       ) : (
@@ -99,7 +100,7 @@ export function PartitionSection({ run, spec, order, control }: { run: Run; spec
       </div>
       <p className={s.lede}>{INTENSITY_WORDS[blankUse(run.config)]} inside structures (solid) and in the material around them (dashed), shaded ± SEM.</p>
       {table.isPending ? (
-        <Skeleton height={300} />
+        <Skeleton height={PLACEHOLDER.profiles} />
       ) : table.isError ? (
         <p>{table.error.message}</p>
       ) : (

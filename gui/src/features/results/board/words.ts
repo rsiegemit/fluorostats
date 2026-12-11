@@ -61,6 +61,9 @@ export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit
   return metric.format === "number" && Number.isInteger(v) ? text.replace(/^(−?[\d,]+)\.0+(?=\D|$)/, "$1") : text;
 }
 
+/** What a measure no sample has a value for says, once, wherever its chart would be. */
+export const NO_SAMPLE_VALUE = "No sample has a value for this measure.";
+
 /** Below this a p or q is written in scientific notation. */
 const SCI_BELOW = 0.001;
 /** A p of 0 is below what the test's arithmetic can tell from 0. */

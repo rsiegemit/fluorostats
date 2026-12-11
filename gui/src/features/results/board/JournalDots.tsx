@@ -13,7 +13,7 @@ import { DOT_R, placeMeans, type MeanLabel } from "./meanLabels";
 import { seriesGlyph } from "../SeriesMark";
 import { Dot, Key, type Roving } from "./chartMarks";
 import { JournalRows } from "./JournalRows";
-import { samplesText, valueText, valueWithUnit } from "./words";
+import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
 import s from "./JournalDots.module.css";
 
 export interface DotOptions {
@@ -177,7 +177,7 @@ function JournalColumns(props: Props) {
   const w = props.width ?? pitched(props, chartWidth(measured, MIN_WIDTH.journal));
   const { em, keyed, names, namePx, nameDepth, caption, height, m } = chartLayout(props, w);
   const all = groups.flatMap((g) => g.points);
-  if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;
+  if (all.length === 0) return <p className={s.none}>{NO_SAMPLE_VALUE}</p>;
   const sc = dotScales(groups, metric.format, w, height, m);
   const places = columnPlaces(props, sc, m, w, height, em);
   const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
