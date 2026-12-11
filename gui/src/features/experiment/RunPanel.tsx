@@ -343,8 +343,9 @@ export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean):
   return unfitted ? `${line}; the depth ranges are fitted to the stacks once they are added.` : line;
 }
 
-/** "Question 2 of 3 before the run:"; "Before the run:" when Run asks one. */
-export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run:` : "Before the run:");
+/** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run, below.", or
+    "One question before the run, below." when Run asks one. */
+export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run, below.` : "One question before the run, below.");
 
 /** "Ready to run; Run asks one question first (stacks above the sample)." */
 export const dueText = (topics: readonly string[]) =>
