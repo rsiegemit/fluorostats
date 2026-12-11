@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { dropIndex } from "./useConditionDrag";
-import { forgetKeptExperiment, tuneHolds, useExperimentSetup } from "./useExperimentSetup";
+import { forgetKeptExperiment, tuneHolds, tuneShown, useExperimentSetup } from "./useExperimentSetup";
+import { tuneContext } from "./RunPanel";
 import { useApp } from "@/app/store";
 
 afterEach(forgetKeptExperiment);
@@ -108,6 +109,22 @@ describe("whether settings are still a tune", () => {
     expect(tuneHolds({ enrich: 1.6 }, { enrich: 1.5 })).toBe(false);
     expect(tuneHolds({ enrich: 1.5, n_sigma: 3 }, { enrich: 1.5 })).toBe(false);
     expect(tuneHolds({ enrich: 1.5 }, null)).toBe(false);
+  });
+});
+
+describe("the line naming Explore's tune", () => {
+  it("names it for the analysis tuned alone, and not once its settings are reset", () => {
+    expect(tuneShown("/d/a.tif", "depth", "depth", { channel: 1 })).toBe("/d/a.tif");
+    expect(tuneShown("/d/a.tif", "depth", "viability", { live_channel: 0 })).toBeNull();
+    expect(tuneShown("/d/a.tif", "depth", "depth", {})).toBeNull();
+    expect(tuneShown(null, "depth", "depth", { channel: 1 })).toBeNull();
+    // kept before the tune's analysis was recorded: as before
+    expect(tuneShown("/d/a.tif", undefined, "quant3d", { channel: 1 })).toBe("/d/a.tif");
+  });
+
+  it("says an analysis of depth fits its ranges once stacks are added", () => {
+    expect(tuneContext("/d/sample 1.tif", true, true)).toBe("As tuned on sample 1.tif in Explore; the depth ranges are fitted to the stacks once they are added.");
+    expect(tuneContext("/d/sample 1.tif", false, false)).toBe("Tuned on sample 1.tif in Explore, then changed here");
   });
 });
 

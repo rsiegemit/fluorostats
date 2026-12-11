@@ -37,11 +37,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             <h3 id="exp-settings" className={s.h}>
               Settings
             </h3>
-            {ex.tunedOn && (
-              <p className={s.context}>
-                {ex.tuneHolds ? `As tuned on ${basename(ex.tunedOn)} in Explore` : `Tuned on ${basename(ex.tunedOn)} in Explore, then changed here`}
-              </p>
-            )}
+            {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, ex.kind === "depth" && !ex.counts.samples)}</p>}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} />
             {/* one condition is read against nothing: no control to choose */}
             {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
@@ -302,6 +298,13 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
       )}
     </Notice>
   );
+}
+
+/** Where the settings came from: "As tuned on a.tif in Explore", or "…, then changed here"; an analysis of depth fits its
+    ranges to the experiment's stacks, so before any is added it says so (`unfitted`). */
+export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean): string {
+  const line = holds ? `As tuned on ${basename(tunedOn)} in Explore` : `Tuned on ${basename(tunedOn)} in Explore, then changed here`;
+  return unfitted ? `${line}; the depth ranges are fitted to the stacks once they are added.` : line;
 }
 
 /** "Question 2 of 3 before the run:"; "Before the run:" when Run asks one. */
