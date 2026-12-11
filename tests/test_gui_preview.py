@@ -31,6 +31,16 @@ def env(tmp_path_factory):
     return served(tmp_path_factory.mktemp("gui"))
 
 
+def test_depth_preview_says_a_stack_of_one_value_has_no_signal(env):
+    """A stack whose every voxel holds one value has no signal to measure: the preview
+    says the value, so the readout says so instead of an AUC of a flat line."""
+    c, p = env["client"], env["paths"]
+    flat = c.post("/api/preview/depth", json={"path": p["blank"]})
+    assert flat.status_code == 200, flat.text
+    assert flat.json()["constant"] == 100.0
+    assert c.post("/api/preview/depth", json={"path": p["b1"]}).json()["constant"] is None
+
+
 def test_quant3d_preview_matches_overlay_and_mesh(env):
     c, b1 = env["client"], env["paths"]["b1"]
     r = c.post("/api/preview/quant3d", json={"path": b1, "channel": 0, "measure_skeleton": True})

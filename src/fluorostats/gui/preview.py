@@ -34,7 +34,7 @@ from . import budget
 from .. import viability as viab
 from .. import viability_batch
 from ..depth import lambda_reason, parse_window, window_label, window_title
-from ..io import READ_ERRORS, given_size
+from ..io import READ_ERRORS, given_size, value_range
 from ..io_vendors import MissingReader
 from ..notes import collecting
 from ..manifest import DEPTH_BOUNDS, Bound, depth_reducer_problems, window_problems
@@ -527,6 +527,8 @@ class DepthOut(BaseModel):
     r2_threshold: float  # the fit is accepted (``fit_ok``) at this R² or above
     windows: list[Window]  # the AUC windows computed, in request order
     warnings: list[str] = []
+    # the one value every voxel of the channel holds (no signal to measure), else None
+    constant: float | None = None
 
 
 @router.post("/depth", response_model=DepthOut)
@@ -560,6 +562,7 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         notes += blank_notes
     r = _run(depth_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes)
     fit = r["fit"]
+    lo, hi = value_range(st.data[body.channel])
     return DepthOut(
         seconds=time.perf_counter() - t0,
         profile=clean({k: r[k] for k in ("depth_um", "raw_mean", "bg_subtracted", "normalized")}),
@@ -583,6 +586,7 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         r2_threshold=cfg["fit_r2_threshold"],
         windows=[Window(label=window_label(w), title=window_title(w)) for w in windows],
         warnings=notes,
+        constant=lo if lo == hi else None,
     )
 
 
