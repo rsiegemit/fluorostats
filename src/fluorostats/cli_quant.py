@@ -154,14 +154,16 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
         box = plot_dir / f"{metric}_box.png"
         plots.boxplot_by_condition(shown, metric, box, label, angled=order is not None, **look_of)
 
-    # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv
+    # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv;
+    # none drawn on time points counted as samples, whose tests are flagged instead
     pvals = stats.compute_pvalues(df, metrics) if has_replicates else None
+    pvals = None if pvals is None else stats.flag_pseudo_replication(pvals)
     plots.summary_panel(
         shown,
         metrics,
         plot_dir / "summary_panel.png",
         title=summary_title,
-        show_pvalues=has_replicates,
+        show_pvalues=has_replicates and not stats.pseudo_replicated(),
         pvalues=pvals,
         labels=labels,
         **look_of,

@@ -79,6 +79,29 @@ def test_quant3d_measures_each_time_point_as_a_sample(tmp_path):
     )
 
 
+def test_time_points_counted_as_samples_draw_no_stars_and_flag_every_test(tmp_path, monkeypatch):
+    from fluorostats import plots, stats
+
+    root = tmp_path / "in"
+    for i, cond in enumerate(("A", "B", "C")):
+        (root / cond).mkdir(parents=True)
+        data = np.stack([_blobs((4, 24, 24), seed=t + 3 * i) for t in range(3)])
+        tifffile.imwrite(root / cond / "s0.tif", data, imagej=True, metadata={"axes": "TZYX"})
+    drawn = []
+    real = plots.summary_panel
+    monkeypatch.setattr(plots, "summary_panel", lambda *a, **k: drawn.append(k) or real(*a, **k))
+    out = tmp_path / "out"
+    args = ["quant3d", "--input", str(root), "--output", str(out), "--no-overlays"]
+    r = CliRunner().invoke(cli, [*args, "--workers", "1", "--time-points", "each"])
+    assert r.exit_code == 0, r.output
+    assert drawn and drawn[0]["show_pvalues"] is False
+    for name in ("pvalues.csv", "omnibus.csv"):
+        table = pd.read_csv(out / "plots" / name)
+        assert table["pseudo_replicated"].all(), name
+        assert table["reason"].str.contains(stats.PSEUDO_REPLICATION_REASON, regex=False).all()
+    assert pd.read_csv(out / "plots" / "pvalues.csv")["significance"].isna().all()
+
+
 def test_a_manifest_names_its_time_point_and_each_is_for_folders(tmp_path):
     _timelapse(tmp_path / "t.tif")
     stacks = [

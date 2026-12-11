@@ -11,7 +11,10 @@ tables, one row per comparison.
 The analyses, by name (:data:`ANALYSES`), and the tables they return:
 
 - ``pairs`` — ``pairwise.csv``: two-sided Mann-Whitney U with Cliff's δ for every
-  pair of groups and metric, BH-FDR across that whole grid.
+  pair of groups and metric, BH-FDR across that whole grid; with three or more groups
+  also ``omnibus.csv``, as ``omnibus``.
+- ``omnibus`` — ``omnibus.csv``: the Kruskal-Wallis test of each metric across every
+  group (`stats_omnibus.omnibus_table`), whether any differs, BH-FDR across the metrics.
 - ``welch`` — ``welch.csv``: Welch's t-test in the same layout; parametric, so run
   only when asked for (and labelled so in ``test``). Its last columns are the effect
   it tests: the difference of the means (group_a − group_b), its 95% confidence
@@ -44,7 +47,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import stats, stats_trend
+from . import stats, stats_omnibus, stats_trend
 from .items import split_items
 from .depth_contrasts import family_correction, mann_whitney_contrasts
 from .table_io import read_table
@@ -78,10 +81,25 @@ SPEARMAN_TREND_TEST = "Spearman rank correlation with the group order, two-sided
 SPEARMAN_EXACT_TEST = (
     "Spearman rank correlation with the group order, two-sided (exact permutation, ties included)"
 )
-SPEARMAN_TESTS = {stats_trend.SPEARMAN_EXACT: SPEARMAN_EXACT_TEST}
+# A small design too wide to count exactly has a seeded permutation p, a larger one the
+# t approximation: `test` always names which.
+SPEARMAN_PERMUTATION_TEST = (
+    "Spearman rank correlation with the group order, two-sided (permutation p: "
+    f"{stats_trend.RESAMPLES:,} random arrangements, seed {stats_trend.SEED})"
+)
+SPEARMAN_BOUND_TEST = (
+    f"{SPEARMAN_PERMUTATION_TEST[:-1]}; none as extreme, so p is an upper bound)"
+)
+SPEARMAN_TESTS = {
+    stats_trend.SPEARMAN_EXACT: SPEARMAN_EXACT_TEST,
+    stats_trend.SPEARMAN_PERMUTATION: SPEARMAN_PERMUTATION_TEST,
+    stats_trend.SPEARMAN_T: f"{SPEARMAN_TREND_TEST} (t approximation)",
+}
 JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
 # A small design's JT p is exact (`stats_trend.jonckheere_terpstra`), as the Mann-Whitney's.
 JT_EXACT_TEST = "Jonckheere-Terpstra, two-sided (exact permutation, ties included)"
+
+OMNIBUS_FILE = "omnibus.csv"
 
 TWO_GROUP_COLUMNS = (
     "metric group_a group_b n_a n_b statistic p q cliffs_delta test correction reason".split()
@@ -236,9 +254,16 @@ def pairwise(d: Design) -> dict[str, pd.DataFrame]:
         for m, (a, b) in product(d.metrics, d.pairs())
     ]
     rows = mann_whitney_contrasts(entries, across="metric x group-pair tests")
-    return {
-        "pairwise.csv": pd.DataFrame([{**r, "statistic": r["U"]} for r in rows])[TWO_GROUP_COLUMNS]
-    }
+    pairs = pd.DataFrame([{**r, "statistic": r["U"]} for r in rows])[TWO_GROUP_COLUMNS]
+    # with three or more groups, whether any differs at all, beside every pair
+    many = len(d.groups) >= stats_omnibus.MIN_GROUPS
+    return {"pairwise.csv": pairs, **(omnibus(d) if many else {})}
+
+
+def omnibus(d: Design) -> dict[str, pd.DataFrame]:
+    """``omnibus.csv``: `stats_omnibus.omnibus_table`, the Kruskal-Wallis test of each
+    metric across every group, BH-FDR across the metrics."""
+    return {OMNIBUS_FILE: stats_omnibus.omnibus_table(d.df, d.metrics, d.group)}
 
 
 def welch(d: Design) -> dict[str, pd.DataFrame]:
@@ -368,7 +393,9 @@ def _trend_tests(metric: str, order: str, samples: list[np.ndarray]) -> list[dic
         }
         for test, r, stat, z in (
             (
-                SPEARMAN_TESTS.get(str(rho.get("p_method")), SPEARMAN_TREND_TEST),
+                SPEARMAN_BOUND_TEST
+                if rho.get("p_bound")
+                else SPEARMAN_TESTS.get(str(rho.get("p_method")), SPEARMAN_TREND_TEST),
                 rho,
                 rho["rho"],
                 np.nan,
@@ -410,7 +437,9 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
 
 # The analyses by name (`fluorostats stats --analysis`), each with the files it writes.
 ANALYSES: dict[str, tuple[Callable[[Design], dict[str, pd.DataFrame]], tuple[str, ...]]] = {
-    "pairs": (pairwise, ("pairwise.csv",)),
+    # pairs writes omnibus.csv too with three or more groups
+    "pairs": (pairwise, ("pairwise.csv", OMNIBUS_FILE)),
+    "omnibus": (omnibus, (OMNIBUS_FILE,)),
     "welch": (welch, ("welch.csv",)),
     "stratified": (stratified, ("stratified.csv", "stouffer.csv")),
     "srh": (scheirer_ray_hare, ("scheirer_ray_hare.csv",)),
@@ -444,10 +473,20 @@ def resolve_order(
 
 
 def check_options(
-    df: pd.DataFrame, analyses: Sequence[str], strata: Sequence[str], factor: str | None
+    df: pd.DataFrame,
+    analyses: Sequence[str],
+    strata: Sequence[str],
+    factor: str | None,
+    n_groups: int | None = None,
 ) -> None:
-    """ValueError unless each analysis has the columns it needs and no column option
-    is given that no chosen analysis uses."""
+    """ValueError unless each analysis has the columns (and omnibus the ``n_groups``)
+    it needs and no column option is given that no chosen analysis uses."""
+    few = n_groups is not None and n_groups < stats_omnibus.MIN_GROUPS
+    if "omnibus" in analyses and few:
+        raise ValueError(
+            f"--analysis omnibus needs {stats_omnibus.MIN_GROUPS} or more groups; "
+            "with two, the pairs test is the whole comparison"
+        )
     if "stratified" in analyses and not strata:
         raise ValueError("--analysis stratified needs --stratum COLUMN (one or more)")
     if strata and "stratified" not in analyses:
