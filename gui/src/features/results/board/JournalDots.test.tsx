@@ -46,7 +46,8 @@ describe("the journal dot chart by keyboard and screen reader", () => {
     expect(getByRole("group", { name: /^Structures per mm³\. GelMA: mean 12\.0, 3 samples/ })).toBeTruthy();
     const dots = [...container.querySelectorAll<SVGElement>("[data-dot]")];
     expect(dots.map((d) => d.getAttribute("tabindex"))).toEqual(["0", "-1", "-1", "-1", "-1", "-1"]);
-    expect(dots[0]!.getAttribute("aria-label")).toBe("1, GelMA: 10.0 per mm³");
+    // a whole number as one, never "10.0" (r10 extrusion L7)
+    expect(dots[0]!.getAttribute("aria-label")).toBe("1, GelMA: 10 per mm³");
     dots[0]!.focus();
     fireEvent.keyDown(dots[0]!, { key: "ArrowRight" });
     expect(dots[1]!.getAttribute("tabindex")).toBe("0");
