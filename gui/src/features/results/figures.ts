@@ -12,6 +12,10 @@ export interface Figure {
   image: RunFile | null;
   /** A PDF of the same figure (vector, for the manuscript). */
   pdf: RunFile | null;
+  /** The condition a per-stack figure is of (its folder, or the run's condition its name starts with), else null. */
+  condition?: string | null;
+  /** Its name under its condition's head in the list: the caption without the condition (an overlay's file name). */
+  short?: string;
 }
 
 export interface FigureGroup {
@@ -136,20 +140,77 @@ export function figureCaption(stem: string, groupId: string, names: ReadonlyMap<
 /** A segmentation overlay (`overlays/<condition>/<file>_overlay`, the run's input folders mirrored) by its condition and
     sample, the condition once: "Tube A · 1", "Gel A 2"; an overlay outside a condition folder by its sample. */
 function overlayCaption(stem: string): string {
+  const { condition, file } = overlayParts(stem);
+  if (!condition || file.toLowerCase().startsWith(condition.toLowerCase())) return file;
+  return `${condition} · ${file}`;
+}
+
+/** An overlay's condition folder (null outside one) and its sample's file name as written, without "_overlay" and its format (".ome" too). */
+function overlayParts(stem: string): { condition: string | null; file: string } {
   const parts = stem.split("/");
-  // "s1.ome_overlay": the sample is the file without its format, ".ome" too
-  const sample = (parts.pop() ?? stem).replace(/[_-]overlay$/i, "").replace(/\.ome$/i, "").replace(/_/g, " ");
-  const condition = parts.length > 1 ? parts[parts.length - 1]! : null;
-  if (!condition || sample.toLowerCase().startsWith(condition.toLowerCase())) return sample;
-  return `${condition} · ${sample}`;
+  const file = (parts.pop() ?? stem).replace(/[_-]overlay$/i, "").replace(/\.ome$/i, "");
+  return { condition: parts.length > 1 ? parts[parts.length - 1]! : null, file };
 }
 
 /** A caption on the contact sheet, under its group's title: without the ", quality check" the title already says. */
 export const sheetCaption = (title: string) => title.replace(/, (quality check|3D)$/, "");
 
-/** PNGs and PDFs paired by name, sorted naturally, grouped; empty groups dropped.
- * `names` (from `sampleNames`) captions per-stack figures with the sample's name. */
-export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<string, string> = new Map()): FigureGroup[] {
+/** Characters a file name cannot hold on some system (a folder's slash, Windows' reserved ones). */
+const UNSAFE_IN_NAME = /[\\/:*?"<>|]/g;
+
+/** The name to save a figure's file as: its shown title with the file's own extension ("Absolute AUC, 0–40 µm.png"); the file's name when it has no title. */
+export function savedName(title: string, file: string): string {
+  const name = file.split("/").pop() ?? file;
+  const dot = name.lastIndexOf(".");
+  const shown = title.replace(UNSAFE_IN_NAME, "-").trim();
+  return shown && dot > 0 ? `${shown}${name.slice(dot)}` : name;
+}
+
+/** The list's order: the summary figures first, as the board reads, then each kind of per-stack image. */
+const LIST_ORDER = ["figures", "qc", "3d", "overlay"];
+
+/** What orders the list: the board's measures (columns, in its order) and the run's conditions, in its order. */
+export interface FigureOrder {
+  measures?: readonly string[];
+  conditions?: readonly string[];
+}
+
+const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+
+/** The measure a summary figure draws, by its file name ("fig_auc_normalized_0_100um" → "auc_normalized_0_100um"). */
+const drawnMeasure = (stem: string) =>
+  (stem.split("/").pop() ?? stem)
+    .replace(/^fig_/, "")
+    .replace(/_(box|bar|strip)$/, "")
+    .replace(/^(box|bar|strip)_/, "");
+
+/** The run's condition a caption starts with (the longest that does), and the caption after it. */
+function conditionOf(caption: string, conditions: readonly string[]): { condition: string | null; short: string } {
+  const lower = caption.toLowerCase();
+  const found = [...conditions]
+    .sort((a, b) => b.length - a.length)
+    .find((c) => c && lower.startsWith(c.toLowerCase()) && !/[\p{L}\p{N}]/u.test(caption.charAt(c.length)));
+  const short = found ? caption.slice(found.length).replace(/^[\s·_-]+/, "") : "";
+  return found && short ? { condition: found, short } : { condition: null, short: caption };
+}
+
+/** A figure's condition and its name under it. */
+function placed(f: Figure, groupId: string, conditions: readonly string[]): Figure {
+  if (groupId === "overlay") {
+    const { condition, file } = overlayParts(f.stem);
+    return { ...f, condition, short: file };
+  }
+  if (groupId === "figures") return { ...f, condition: null, short: sheetCaption(f.title) };
+  return { ...f, ...conditionOf(sheetCaption(f.title), conditions) };
+}
+
+/**
+ * PNGs and PDFs paired by name and grouped; empty groups dropped. `names` (from `sampleNames`) captions per-stack
+ * figures with the sample's name. The summary figures lead, in the board's order (`order.measures`), any other after;
+ * the per-stack images follow, by the run's condition order (`order.conditions`), then naturally by name ("s 1" before
+ * "s 1_2", "3" before "3 better").
+ */
+export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<string, string> = new Map(), order: FigureOrder = {}): FigureGroup[] {
   const byStem = new Map<string, Figure>();
   for (const f of files) {
     if (f.kind !== "image" && f.kind !== "pdf") continue;
@@ -157,15 +218,25 @@ export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<strin
     const fig = byStem.get(stem) ?? { stem, title: figureTitle(stem), image: null, pdf: null };
     byStem.set(stem, f.kind === "pdf" ? { ...fig, pdf: f } : { ...fig, image: fig.image ?? f });
   }
-  const all = [...byStem.values()].sort((a, b) => a.stem.localeCompare(b.stem, undefined, { numeric: true }));
+  const all = [...byStem.values()].sort((a, b) => natural(a.stem, b.stem));
+  const conditions = order.conditions ?? [];
+  const measures = order.measures ?? [];
+  const rank = (index: number) => (index < 0 ? Infinity : index);
+  const measureRank = (f: Figure) => rank(measures.indexOf(drawnMeasure(f.stem)));
+  const conditionRank = (f: Figure) => rank(f.condition ? conditions.indexOf(f.condition) : -1);
   const taken = new Set<string>();
-  return GROUPS.map((g) => {
+  const groups = GROUPS.map((g) => {
     const figures = all
       .filter((f) => !taken.has(f.stem) && g.test(f.stem))
-      .map((f) => ({ ...f, title: figureCaption(f.stem, g.id, names) }));
+      .map((f) => placed({ ...f, title: figureCaption(f.stem, g.id, names) }, g.id, conditions));
     figures.forEach((f) => taken.add(f.stem));
-    return { id: g.id, title: g.title, description: g.description, figures };
+    const sorted =
+      g.id === "figures"
+        ? figures.map((f, i) => ({ f, i })).sort((a, b) => measureRank(a.f) - measureRank(b.f) || a.i - b.i).map(({ f }) => f)
+        : [...figures].sort((a, b) => conditionRank(a) - conditionRank(b) || natural(a.condition ?? "", b.condition ?? "") || natural(a.short ?? a.title, b.short ?? b.title));
+    return { id: g.id, title: g.title, description: g.description, figures: sorted };
   }).filter((g) => g.figures.length > 0);
+  return [...groups].sort((a, b) => LIST_ORDER.indexOf(a.id) - LIST_ORDER.indexOf(b.id));
 }
 
 /** Lightbox navigation over the figures that have an image, wrapping. */

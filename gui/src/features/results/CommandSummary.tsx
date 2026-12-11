@@ -14,6 +14,7 @@ import { FoldChart, MeanForests, NeededChart, StatisticChart, WelchChart } from 
 import { overallQs, testsVerdict, type OverallQ } from "./statsRows";
 import { figureGroups, formatName, neededText, powerSeries, powerVerdict, samplesNeeded, smallestTried, stratifiedContrasts, type SamplesNeeded } from "./commandModel";
 import { pilotCaveat } from "./board/plan";
+import { figureTitle, savedName } from "./figures";
 import { PowerChart, seriesName } from "./PowerChart";
 import { columnSpec, fileNamed, orientContrasts, parseContrasts } from "./summaryModel";
 import { tableTool } from "@/lib/analyses";
@@ -187,11 +188,12 @@ function PowerSummary({ run }: { run: Run }) {
   );
 }
 
-function DownloadLinks({ files }: { files: RunFile[] }) {
+/** Each file to save, as a button; a figure's file named by the figure's shown title (`savedName`). */
+function DownloadLinks({ files, title = "" }: { files: RunFile[]; title?: string }) {
   return (
     <span className={s.links}>
       {files.map((f) => (
-        <SaveLink key={f.path} className={s.link} href={api.rawUrl(f.path, true)} filename={f.name}>
+        <SaveLink key={f.path} className={s.link} href={api.rawUrl(f.path, true)} filename={savedName(title, f.name)}>
           <Download {...ICON} aria-hidden="true" />
           {formatName(f)}
         </SaveLink>
@@ -210,10 +212,10 @@ function FigureSummary({ run }: { run: Run }) {
       <div className={s.figures}>
         {groups.map((g) => (
           <figure key={g.stem} className={s.figure}>
-            {g.preview && <img className={s.image} src={api.rawUrl(g.preview.path)} alt={g.stem} />}
+            {g.preview && <img className={s.image} src={api.rawUrl(g.preview.path)} alt={figureTitle(g.stem)} />}
             <figcaption className={s.caption}>
-              <span className={s.stem}>{g.stem}</span>
-              <DownloadLinks files={g.formats} />
+              <span className={s.stem}>{figureTitle(g.stem)}</span>
+              <DownloadLinks files={g.formats} title={figureTitle(g.stem)} />
             </figcaption>
           </figure>
         ))}
