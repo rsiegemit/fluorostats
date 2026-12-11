@@ -22,12 +22,12 @@ export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: 
   const first = useFirstAnswer();
   const one = odd.length === 1;
   const keepOut = (
-    <Button key="out" size="sm" ref={all ? undefined : first} onClick={onKeepOut}>
+    <Button key="out" size="sm" ref={all ? undefined : first} onClick={onKeepOut} aria-describedby="run-channels">
       {one ? "Keep it out of the statistics" : "Keep them out of the statistics"}
     </Button>
   );
   const count = (
-    <Button key="count" size="sm" ref={all ? first : undefined} onClick={onRun}>
+    <Button key="count" size="sm" ref={all ? first : undefined} onClick={onRun} aria-describedby="run-channels">
       {one ? "Count it anyway" : "Count them anyway"}
     </Button>
   );
@@ -66,10 +66,10 @@ export function LabelsQuestion({ files, onLeaveOut, onMeasure }: { files: readon
         </ul>
       )}
       <NoticeActions>
-        <Button size="sm" ref={first} onClick={onLeaveOut}>
+        <Button size="sm" ref={first} onClick={onLeaveOut} aria-describedby="run-labels">
           {one ? "Leave it out" : "Leave them out"}
         </Button>
-        <Button size="sm" onClick={onMeasure}>
+        <Button size="sm" onClick={onMeasure} aria-describedby="run-labels">
           {one ? "Measure it as a sample" : "Measure them as samples"}
         </Button>
       </NoticeActions>
@@ -91,10 +91,10 @@ export function NoBlankQuestion({ conditions, onShow, onRun }: { conditions: rea
         {`${names} ${one ? "has" : "have"} no blank, while the other conditions have one: ${one ? "its" : "their"} background would not be subtracted, so comparing ${one ? "it" : "them"} with the others mixes two treatments.`}
       </span>{" "}
       <NoticeActions alert>
-        <Button size="sm" ref={first} onClick={() => onShow(conditions[0]!.id)}>
+        <Button size="sm" ref={first} onClick={() => onShow(conditions[0]!.id)} aria-describedby="run-noBlank">
           {one ? `Choose a blank for ${conditions[0]!.name}` : `Show ${conditions[0]!.name}`}
         </Button>
-        <Button size="sm" onClick={onRun}>
+        <Button size="sm" onClick={onRun} aria-describedby="run-noBlank">
           Run anyway
         </Button>
       </NoticeActions>

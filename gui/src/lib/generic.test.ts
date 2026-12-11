@@ -79,8 +79,12 @@ describe("the files Run asks about as maybe blanks", () => {
   const at = (path: string) => ({ path, condition: path.split("/")[2]! });
   const stacks = [at("/d/Control/Control 1.tif"), at("/d/Control/Control 2.tif"), at("/d/Treated/t1.tif"), at("/d/Treated/no dye.tif")];
 
-  it("are those named like blanks, and a control's only for an analysis that takes blanks", () => {
-    expect(blankQuestion(stacks, true)!.files).toEqual(["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/Treated/no dye.tif"]);
+  it("are those named like blanks, and one named control outside a control condition only for an analysis that takes blanks", () => {
+    // a Control condition's "Control 1", "Control 2" are its samples
+    expect(blankQuestion(stacks, true)!.files).toEqual(["/d/Treated/no dye.tif"]);
+    const elsewhere = [at("/d/Treated/control 1.tif"), at("/d/Treated/t1.tif")];
+    expect(blankQuestion(elsewhere, true)!.files).toEqual(["/d/Treated/control 1.tif"]);
+    expect(blankQuestion(elsewhere, false)).toBeNull();
     expect(blankQuestion(stacks, false)!.files).toEqual(["/d/Treated/no dye.tif"]);
     expect(blankQuestion([at("/d/A/uncontrolled 1.tif"), at("/d/A/s1.tif")], true)).toBeNull();
   });

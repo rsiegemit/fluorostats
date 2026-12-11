@@ -66,6 +66,10 @@ export function withoutCondition(name: string, condition: string): string {
   return shown || name;
 }
 
+/** A stack named with its condition, the condition once: "GelMA dextran 1" for "dextran 1" and for "GelMA dextran 1" in GelMA. */
+export const inCondition = (name: string, condition: string): string =>
+  !condition.trim() || withoutCondition(name, condition) !== name ? name : `${condition.trim()} ${name}`;
+
 /** About as many characters of a condition's name as its header shows beside its dot and remove button (15 px strong). */
 const CONDITION_NAME_CHARS = 16;
 

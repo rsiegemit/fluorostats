@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyDraft, reducer } from "./model";
-import { commonFolder, dataFolder, defaultSavePath, isoDate, outputFolderName, shortSuffix, shownConditionNames, withoutCondition } from "./naming";
+import { commonFolder, dataFolder, defaultSavePath, inCondition, isoDate, outputFolderName, shortSuffix, shownConditionNames, withoutCondition } from "./naming";
 
 const day = new Date(2026, 11, 8, 9, 5);
 
@@ -66,5 +66,12 @@ describe("shownConditionNames", () => {
     for (const name of shown.slice(0, 2)) expect(name.length).toBeLessThanOrEqual(16);
     expect(shown[2]).toBe("Gel A");
     expect(shownConditionNames(["对照组", "处理群", "مجموعة المعالجة"])).toEqual(["对照组", "处理群", "مجموعة المعالجة"]);
+  });
+
+  it("names a stack with its condition once, never twice", () => {
+    expect(inCondition("GelMA Dextran 1", "GelMA")).toBe("GelMA Dextran 1");
+    expect(inCondition("1_2", "1")).toBe("1_2");
+    expect(inCondition("dextran 1", "ALMA 1%")).toBe("ALMA 1% dextran 1");
+    expect(inCondition("s1", "  ")).toBe("s1");
   });
 });
