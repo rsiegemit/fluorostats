@@ -39,6 +39,18 @@ describe("FolderPicker", () => {
     expect(onPick).toHaveBeenCalledWith("/counts/manual.csv");
   });
 
+  it("names the folder its runs are written to for what it is, not by its folder's own name", async () => {
+    const work = "/home/x/.local/share/fluorostats/data";
+    api.roots.mockResolvedValue({ roots: ["/lab"], workdir: work });
+    api.files.mockImplementation((p: string) => Promise.resolve({ path: p, parent: null, entries: p === work ? [entry(work, "Run 1", "run")] : [] }));
+    wrap(<FolderPicker title="Open a results folder" mode={{ kind: "run", onPick: () => {} }} onCancel={() => {}} />);
+    const roots = await screen.findByRole("listbox", { name: "Folders FluoroStats may read" });
+    expect(within(roots).getAllByRole("option")).toHaveLength(2);
+    expect(within(roots).queryByRole("option", { name: /^data .*Folder$/ })).toBeNull();
+    fireEvent.click(within(roots).getByRole("option", { name: "FluoroStats runs Folder" }));
+    expect(await screen.findByRole("listbox", { name: "Folders and results in FluoroStats runs" })).toBeInTheDocument();
+  });
+
   it("keeps up disabled at the only allowed folder", async () => {
     api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
     wrap(<FolderPicker title="Other table" start="/data" mode={{ kind: "table", onPick: () => {} }} onCancel={() => {}} />);
