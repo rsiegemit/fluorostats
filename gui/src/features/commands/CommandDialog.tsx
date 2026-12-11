@@ -15,6 +15,7 @@ import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
 import { FigurePreview, PREVIEWED } from "./FigurePreview";
 import s from "./Commands.module.css";
+import { APP_NAME } from "@/lib/appName";
 
 /** The run a table belongs to: its folder, its control condition and its conditions in order (each keeps its colour). */
 export interface ParentRun {
@@ -231,8 +232,8 @@ function FormNotes({ values, notes }: { values: SettingValues; notes: (string | 
 function OutputField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className={s.output}>
-      <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, FluoroStats keeps the files with its other runs, never in a data folder." htmlFor="command-output" inline={false}>
-        <TextInput id="command-output" value={value} onChange={onChange} placeholder="With FluoroStats's runs" />
+      <Field label="Output folder" help={`A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, ${APP_NAME} keeps the files with its other runs, never in a data folder.`} htmlFor="command-output" inline={false}>
+        <TextInput id="command-output" value={value} onChange={onChange} placeholder={`With ${APP_NAME}'s runs`} />
       </Field>
     </div>
   );

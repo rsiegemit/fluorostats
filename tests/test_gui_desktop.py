@@ -365,3 +365,15 @@ def test_debug_builds_have_their_own_identity():
     assert "tauri.dev.conf.json" in scripts["dev"] and "--debug" in scripts["build:debug"]
     engine = (shell / "src-tauri" / "src" / "engine.rs").read_text()
     assert 'env!("DATA_DIR_ENV")' in engine and "cfg!(debug_assertions)" in engine
+
+
+def test_engine_workers_keep_the_lasting_font_cache():
+    # The freezer's start-up hook points matplotlib at a new temporary folder in every
+    # process, worker processes too, and freeze_support runs a worker and exits: the
+    # lasting cache must be named before it, or 7 workers each re-index the fonts.
+    sidecar = (REPO / "desktop" / "sidecar" / "fluorostats_server.py").read_text()
+    assert sidecar.index('"MPLCONFIGDIR"') < sidecar.index("freeze_support()")
+    smoke = (REPO / "desktop" / "scripts" / "smoke-engine.py").read_text()
+    assert "def worker_cache" in smoke and "worker_cache(" in smoke.split("def check")[1]
+    build = (REPO / "desktop" / "scripts" / "build-sidecar.sh").read_text()
+    assert 'env "$CACHE_ENV=$smoke/cache"' in build

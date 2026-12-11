@@ -13,6 +13,7 @@ import { FileList, type RowAction } from "./FileList";
 import { FOLDER_UNLISTED, formatsText, isStack, isTableName, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
+import { APP_NAME } from "@/lib/appName";
 
 /** A results table (CSV): statistics, sample-size planning and figures run on it. */
 const isTable = (e: Entry) => e.kind !== "folder" && isTableName(e.name);
@@ -170,7 +171,7 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: Libra
           </EmptyState>
         ) : (
           <EmptyState title="No stacks in this folder">
-            FluoroStats opens {formatsText(formats)}
+            {APP_NAME} opens {formatsText(formats)}
           </EmptyState>
         )
       ) : (

@@ -910,3 +910,22 @@ def test_a_job_waits_for_the_one_it_follows(env):
     assert jobs.wait(behind.id, timeout=60).status == "cancelled"
     (jobs.dir(behind.id) / "spec.json").unlink()
     assert jobs._count(jobs.get(behind.id)) is None
+
+
+def test_the_font_cache_notice_stays_out_of_the_run_log(tmp_path):
+    # matplotlib's first-start notice is about the app, not the run: the log a user
+    # reads keeps only what the analysis printed
+    import subprocess
+
+    from fluorostats.gui.jobs import FONT_CACHE_NOTICE
+
+    jm = JobManager(tmp_path / "w", max_jobs=0)
+    job = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "x")
+    script = f"print({FONT_CACHE_NOTICE!r} + '; this may take a moment.'); print('measured')"
+    proc = subprocess.Popen(
+        [sys.executable, "-c", script], stdout=subprocess.PIPE, start_new_session=True
+    )
+    jm._procs[job.id] = proc
+    jm._save(job.model_copy(update={"status": "running"}))
+    jm._pump(job.id, proc, open(jm.dir(job.id) / "log.txt", "wb"))
+    assert (jm.dir(job.id) / "log.txt").read_text() == "measured\n"

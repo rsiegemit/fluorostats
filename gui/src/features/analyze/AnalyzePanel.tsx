@@ -31,6 +31,7 @@ import { usePreviewBudget, withRegion } from "./usePreviewBudget";
 import { usePreviewKey } from "./usePreviewKey";
 import "./devHooks";
 import s from "./AnalyzePanel.module.css";
+import { APP_NAME } from "@/lib/appName";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {
@@ -56,7 +57,7 @@ export function AnalyzePanel() {
     return (
       <div className={s.pad}>
         <Notice tone="error" title="The list of analyses could not be loaded">
-          {analyses.error instanceof Error ? `${analyses.error.message}. ` : ""}Check that FluoroStats is still running, then reload the page.
+          {analyses.error instanceof Error ? `${analyses.error.message}. ` : ""}Check that {APP_NAME} is still running, then reload the page.
         </Notice>
       </div>
     );

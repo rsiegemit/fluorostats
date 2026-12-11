@@ -26,6 +26,7 @@ from .. import io as fio
 from ..cli_paths import LOSSY_SUFFIXES, holds_raw_stack, is_companion_folder, same_picture
 from ..ground_truth import is_label_image, label_partners
 from ..io_vendors import install_hint
+from ..report import RUN_RECORD  # what makes a folder a run
 from . import prefs
 from .prefs import PREFS_FILE, read_prefs, write_prefs
 from .security import confine
@@ -34,7 +35,6 @@ from .settings import GuiSettings
 Kind = Literal["folder", "volume", "image", "manifest", "run", "other"]
 router = APIRouter(prefix="/api", tags=["files"])
 
-RUN_RECORD = "run_config.json"  # what makes a folder a run
 RUN_DEPTH = 3  # folder levels below a run whose tables still belong to it
 # File systems served over the network (the mount table's names on Linux and macOS)
 NETWORK_FS = frozenset(
