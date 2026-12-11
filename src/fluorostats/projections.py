@@ -55,7 +55,7 @@ def live_dead_mip(
     z_axis: int = 0,
     *,
     live_color: tuple[int, int, int] = (40, 220, 60),
-    dead_color: tuple[int, int, int] = (240, 30, 40),
+    dead_color: tuple[int, int, int] = (255, 0, 255),
     percentile_clip: tuple[float, float] = (1, 99.5),
     gamma: float = 0.75,
     background: tuple[int, int, int] = (0, 0, 0),
@@ -67,8 +67,9 @@ def live_dead_mip(
     ``live`` is the live-cell channel (typically Alexa-488 / Calcein /
     GFP), ``dead`` is the dead-cell channel (typically PI / Alexa-568).
     Each channel's MIP is independently percentile-clipped, gamma-corrected,
-    then composited additively into an RGB image on ``background``
-    (`pubfig.composite2ch`, the one live/dead composite).
+    then composited additively into an RGB image on ``background`` (`pubfig.composite2ch`,
+    the one live/dead composite): the dead in magenta, as green and red read alike to most
+    colour-blind readers.
 
     Returns the matplotlib axis. The signature mirrors :func:`mip_overlay`
     so the two helpers can be swapped inside grid layouts.
@@ -155,7 +156,7 @@ def mip_grid(
             else:
                 render_func(ax=ax, **cell, **cell_kwargs)
     if title:
-        fig.suptitle(title, fontsize=15, fontweight="semibold", color=label_color)
+        fig.suptitle(title, color=label_color)  # in the theme's type, as every figure
     return fig
 
 
@@ -169,8 +170,7 @@ def _grid_labels(fig: Figure, gs, col_labels: list[str], row_labels: list[str], 
             lab,
             ha="center",
             va="center",
-            fontsize=13,
-            fontweight="semibold",
+            fontsize=plt.rcParams["axes.titlesize"],
             color=color,
         )
         ax.axis("off")
@@ -182,8 +182,7 @@ def _grid_labels(fig: Figure, gs, col_labels: list[str], row_labels: list[str], 
             lab,
             ha="center",
             va="center",
-            fontsize=13,
-            fontweight="semibold",
+            fontsize=plt.rcParams["axes.titlesize"],
             color=color,
             rotation=0,
         )

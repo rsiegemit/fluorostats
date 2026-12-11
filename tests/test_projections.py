@@ -189,7 +189,7 @@ def test_live_dead_mip_is_the_pubfig_composite_of_the_projections():
         live.max(0),
         dead.max(0),
         live_rgb=np.array([40, 220, 60]) / 255,
-        dead_rgb=np.array([240, 30, 40]) / 255,
+        dead_rgb=np.array([255, 0, 255]) / 255,
         gamma=0.75,
     )
     np.testing.assert_array_equal(ax.images[0].get_array(), expected)
@@ -204,4 +204,15 @@ def test_depth_coded_mip_normalises_with_pubfig_imnorm(monkeypatch):
     fig, ax = plt.subplots()
     projections.depth_coded_mip(np.ones((3, 4, 4)), ax=ax)
     assert seen == [(1, 99.5)]
+    plt.close(fig)
+
+
+def test_live_dead_mip_draws_the_dead_in_magenta():
+    # gen-r6-b: green and red read alike to most colour-blind readers
+    dead = np.random.RandomState(1).rand(4, 16, 16).astype(np.float32)
+    fig, ax = plt.subplots()
+    live_dead_mip(np.zeros_like(dead), dead=dead, ax=ax)
+    rgb = ax.images[0].get_array()
+    np.testing.assert_allclose(rgb[..., 0], rgb[..., 2], atol=1e-6)
+    assert rgb[..., 1].max() == 0 and rgb[..., 0].max() == pytest.approx(1.0)
     plt.close(fig)

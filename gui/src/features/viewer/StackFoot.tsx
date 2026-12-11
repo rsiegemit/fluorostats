@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+import clsx from "clsx";
 import { Notice, Spinner } from "@/components";
 import { ICON } from "@/components/icon";
 import type { Axis } from "@/api/types";
@@ -14,12 +16,14 @@ export interface Step {
   umPerStep: number;
 }
 
-/** On the image, bottom right: the zoom (screen pixels per image pixel, as a percentage), the scale bar, and a spinner while planes load. */
-export function StackFoot({ view, loading, zoom = null, pixels = false }: { view: View | null; loading: boolean; zoom?: number | null; pixels?: boolean }) {
+/** On the image, bottom right: the zoom (screen pixels per image pixel, as a percentage), the scale bar, and a spinner while planes load. `corner`: the
+    first pane's bottom-right on screen (side views), which the foot keeps to so it stands on the XY image, not over the XZ strip. */
+export function StackFoot({ view, loading, zoom = null, pixels = false, corner = null }: { view: View | null; loading: boolean; zoom?: number | null; pixels?: boolean; corner?: { right: number; bottom: number } | null }) {
   // a file that records no pixel size is laid out at 1 µm per pixel: its bar is in pixels, never in placeholder µm
   const bar = view ? niceScaleBar(1 / view.zoom, 120, pixels) : null;
+  const place = corner ? ({ "--pane-right": corner.right, "--pane-bottom": corner.bottom } as CSSProperties) : undefined;
   return (
-    <div className={s.foot}>
+    <div className={clsx(s.foot, corner && s.footOnPane)} style={place}>
       {loading && <Spinner size={ICON.size} className={s.footSpin} />}
       {zoom !== null && (
         <span className={s.zoom} aria-label={`Zoom ${zoom} %`}>

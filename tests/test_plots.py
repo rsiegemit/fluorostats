@@ -384,7 +384,7 @@ def test_plots_many_conditions_get_distinct_colors(tmp_path, monkeypatch):
         [
             {"condition": f"C{c:02d}", "volume_fraction": float(rng.random())}
             for c in range(10)
-            for _ in range(3)
+            for _ in range(5)
         ]
     )
     plots.bar_mean_sem(df, "volume_fraction", tmp_path / "bar.png")
@@ -540,3 +540,156 @@ def test_group_order_and_palette_set_the_strip_and_box_levels_and_colours():
     fig = modality_panel(df.assign(modality="m"), ["volume_fraction"], order=["ctrl"])
     assert [t.get_text() for t in fig.axes[0].get_xticklabels()] == ["ctrl"]
     plt.close("all")
+
+
+# ---- many conditions, small n, floors and numbers (W46, aesthetic-r9 6/9/10, A9/A10) ----
+
+
+def _many(n_conditions, per=2, scale=1.0, names=None):
+    names = names or [f"Cond {i}" for i in range(1, n_conditions + 1)]
+    rng = np.random.default_rng(1)
+    return pd.DataFrame(
+        {
+            "condition": np.repeat(names, per),
+            "volume_fraction": rng.uniform(0.1, 0.5, len(names) * per) * scale,
+            "n_components": rng.integers(0, 8, len(names) * per).astype(float),
+        }
+    )
+
+
+def _tick_texts(labels):
+    return [t.get_text() for t in labels]
+
+
+@pytest.mark.parametrize("n", [9, 30, 40])
+def test_past_eight_conditions_the_box_plot_lists_them_in_rows(n):
+    fig = boxplot_by_condition(_many(n), "volume_fraction")
+    ax = fig.axes[0]
+    assert _tick_texts(ax.get_yticklabels())[:2] == ["Cond 1", "Cond 2"]
+    assert ax.get_ylim()[0] > ax.get_ylim()[1]  # the first condition on top
+    assert ax.get_xlabel() == "Volume fraction"
+    width, height = fig.get_size_inches()
+    assert width <= 180 / 25.4 + 1e-9 and height < 0.3 * n + 2
+    plt.close(fig)
+
+
+def test_up_to_eight_conditions_stay_in_columns_within_a_journal_width():
+    fig = boxplot_by_condition(_many(8), "volume_fraction")
+    assert _tick_texts(fig.axes[0].get_xticklabels())[0] == "Cond 1"
+    assert fig.get_figwidth() <= 180 / 25.4 + 1e-9
+    plt.close(fig)
+
+
+def test_a_condition_of_fewer_than_five_values_is_dots_and_its_mean_not_a_box():
+    from matplotlib.colors import to_hex
+
+    from fluorostats.colors import FIGURE_SERIES
+
+    df = pd.DataFrame(
+        {"condition": ["a"] * 3 + ["b"] * 6, "volume_fraction": [1, 2, 3, 1, 2, 3, 4, 5, 6.0]}
+    )
+    ax = boxplot_by_condition(df, "volume_fraction").axes[0]
+    assert len(ax.patches) == 1  # only b, with six values, is a box
+    means = [line for line in ax.get_lines() if line.get_gid() == "mean"]
+    assert len(means) == 1 and means[0].get_ydata()[0] == pytest.approx(2.0)
+    dots = ax.collections[-1]  # a's, after b's black dots on its box
+    assert to_hex(dots.get_facecolor()[0]) == FIGURE_SERIES[0]
+    plt.close("all")
+
+
+def test_bars_draw_no_error_bar_below_three_values_and_none_below_the_floor(tmp_path, kept_figure):
+    df = pd.DataFrame(
+        {
+            "condition": ["a"] * 2 + ["b"] * 3,
+            "n_components": [1.0, 9.0, 0.0, 0.0, 6.0],
+        }
+    )
+    bar_mean_sem(df, "n_components", tmp_path / "b.png")
+    ax = kept_figure().axes[0]
+    err = next(c for c in ax.containers if hasattr(c, "has_yerr"))
+    segs = [s for s in err.lines[2][0].get_segments() if len(s) and np.isfinite(s).all()]
+    # a: n = 2, no bar; b: mean 2, SEM 2, the lower end held at 0 (counts cannot go below)
+    assert len(segs) == 1
+    (x0, lo), (x1, hi) = segs[0]
+    assert x0 == x1 == 1 and lo == pytest.approx(0.0) and hi == pytest.approx(4.0)
+
+
+def test_past_the_colours_conditions_share_the_first_and_draw_no_hatches(tmp_path, kept_figure):
+    from matplotlib.colors import to_hex
+
+    from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES
+
+    df = _many(14, per=6)
+    fig = boxplot_by_condition(df, "volume_fraction", control="Cond 1")
+    boxes = fig.axes[0].patches
+    assert to_hex(boxes[0].get_facecolor()) == FIGURE_SERIES[CONTROL_SLOT]
+    assert {to_hex(b.get_facecolor()) for b in boxes[1:]} == {FIGURE_SERIES[0]}
+    assert {b.get_hatch() for b in boxes} == {None}
+    plt.close(fig)
+
+
+def test_summary_panel_of_thirty_conditions_names_each_row_once(tmp_path, kept_figure):
+    df = _many(30)
+    summary_panel(df, ["volume_fraction", "n_components"], tmp_path / "s.png", ncols=2)
+    fig = kept_figure()
+    first, second = fig.axes[:2]
+    assert _tick_texts(first.get_yticklabels())[0] == "Cond 1"
+    assert not any(t.get_visible() and t.get_text() for t in second.get_yticklabels())
+    assert first.get_xlabel() == "Volume fraction"
+    assert all(t.get_rotation() == 0 for t in first.get_yticklabels())
+
+
+def test_large_values_are_written_with_thousands_separators(tmp_path, kept_figure):
+    df = _many(3, per=3, scale=1e6)
+    bar_mean_sem(df, "volume_fraction", tmp_path / "b.png")
+    fig = kept_figure()
+    fig.canvas.draw()
+    labels = [t.get_text() for t in fig.axes[0].get_yticklabels() if t.get_text()]
+    assert any("," in t for t in labels) and not any("e" in t for t in labels)
+
+
+def test_long_names_in_rows_stay_apart():
+    stem = "Primary human dermal fibroblasts passage 4 seeded on GelMA then treated with "
+    names = [f"{stem}dose {i} ng per mL" for i in range(1, 11)]
+    ax = boxplot_by_condition(_many(10, names=names), "volume_fraction").axes[0]
+    shown = _tick_texts(ax.get_yticklabels())
+    assert len(set(shown)) == 10 and all(len(t) <= 32 for t in shown)
+    assert shown[0] == "1 ng per mL"  # every name starts with the same words...
+    assert "Primary human dermal" in ax.get_ylabel() and "dose" in ax.get_ylabel()  # ...said once
+    plt.close("all")
+
+
+def test_strip_levels_follow_the_runs_natural_order():
+    # ood-r8 H1: a plain sort drew "1, 10, 100, 2"
+    df = pd.DataFrame({"c": ["100", "2", "10", "1"] * 2, "h": ["B 10", "B 2"] * 4, "v": range(8)})
+    ax = condition_strip(df, "c", "v", hue_col="h")
+    assert _tick_texts(ax.get_xticklabels()) == ["1", "2", "10", "100"]
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == ["B 2", "B 10"]
+    plt.close("all")
+
+
+def test_rows_box_plot_before_matplotlib_3_10_lies_on_its_side(monkeypatch):
+    monkeypatch.setattr(plots, "_MPL_ORIENTATION", False)
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        ax = boxplot_by_condition(_many(10, per=6), "volume_fraction").axes[0]
+    assert ax.get_ylim()[0] > ax.get_ylim()[1] and len(ax.patches) == 10
+    plt.close("all")
+
+
+def test_rows_brackets_stand_beside_the_rows(tmp_path, kept_figure):
+    rng = np.random.default_rng(0)
+    names = [f"C{i}" for i in range(10)]
+    df = pd.DataFrame(
+        {
+            "condition": np.repeat(names, 6),
+            "volume_fraction": np.concatenate([rng.normal(i * 10, 0.01, 6) for i in range(10)]),
+        }
+    )
+    bar_mean_sem(df, "volume_fraction", tmp_path / "b.png", show_pvalues=True)
+    ax = kept_figure().axes[0]
+    stars = [t for t in ax.texts if "*" in t.get_text()]
+    assert stars and all(t.get_ha() == "left" for t in stars)
+    assert ax.get_xlim()[1] > df["volume_fraction"].max()

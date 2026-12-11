@@ -37,7 +37,6 @@ from numpy.typing import ArrayLike
 from . import agreement, figure_text
 from .colors import (  # noqa: F401  (re-exported: pubfig is the figure API)
     DARK_PALETTE,
-    GROUP_CYCLE,
     OKABE,
     PALETTE,
     darken,

@@ -10,14 +10,35 @@ from __future__ import annotations
 from itertools import combinations
 from pathlib import Path
 
+import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from . import measures, stats
-from .colors import board_colors, board_round
-from .natural_order import run_order
+from . import figure_fit, measures, stats
+from .colors import board_colors
+from .natural_order import natural_sorted, run_order
 from .pubfig import PALETTE, save_figure, tight_layout
+
+# A box needs this many values to say more than its dots; a condition with fewer is drawn
+# as its dots and its mean, as the board draws every condition.
+_BOX_MIN_N = 5
+# An error bar needs this many values; with fewer the spread is not worth a whisker.
+_SEM_MIN_N = 3
+# The widest a one-measure figure runs: a journal's two-column width, 180 mm.
+_MAX_WIDTH_IN = 180 / 25.4
+# Each condition's height when the conditions are listed in rows, in inches.
+_ROW_IN = 0.24
+# The room a rows figure keeps for its title and value axis, in inches.
+_ROWS_FRAME_IN = 1.4
+# A rows figure's width, and a rows summary panel's, in inches.
+_ROWS_WIDTH_IN, _PANEL_ROWS_WIDTH_IN = 6.0, 3.6
+# matplotlib 3.10 lays a box plot on its side by ``orientation`` (``vert`` before it).
+_MPL_ORIENTATION = tuple(int(p) for p in matplotlib.__version__.split(".")[:2]) >= (3, 10)
+# Half the width of the line marking a condition's mean, in condition spacings.
+_MEAN_HALF = 0.25
+# The gap between a summary panel's title and its panels, in inches.
+_TITLE_GAP_IN = 0.15
 
 
 # ---------------------------------------------------------------------------
@@ -43,48 +64,82 @@ def _group_stats(df: pd.DataFrame, metric: str, conditions: list[str]):
     return data, means, sems
 
 
+def _in_rows(conditions: list) -> bool:
+    """Whether the conditions are listed in rows (past eight, as the board does)."""
+    return len(conditions) >= figure_fit.ROWS_FROM
+
+
+def _put(rows: bool, at, values):
+    """``(x, y)`` of marks at category positions ``at`` with ``values``: the categories
+    across the x axis, or down the y axis when they are listed in rows."""
+    return (values, at) if rows else (at, values)
+
+
 def _jitter(rng: np.random.Generator, n: int) -> np.ndarray:
-    """``n`` horizontal offsets in ±0.05, the one jitter of every strip of points."""
+    """``n`` offsets in ±0.05, the one jitter of every strip of points."""
     return rng.uniform(-0.05, 0.05, n)
 
 
-def _jittered_points(ax, x, data) -> None:
-    """Each condition's values as black dots spread ±0.05 around its ``x`` (seeded, so
-    a rerun draws the same figure)."""
+def _jittered_points(ax, x, data, rows: bool = False, colors=None) -> None:
+    """Each condition's values as dots spread ±0.05 around its ``x`` (seeded, so a rerun
+    draws the same figure): black, or in ``colors`` (one per condition) edged in ink."""
     rng = np.random.default_rng(42)
-    for xi, d in zip(x, data):
+    for i, (xi, d) in enumerate(zip(x, data)):
+        look = (
+            {"color": "k", "alpha": 0.7}
+            if colors is None
+            else {"color": colors[i], "edgecolors": PALETTE["ink"], "linewidths": 0.4}
+        )
         ax.scatter(
-            np.full(len(d), xi) + _jitter(rng, len(d)), d, color="k", s=20, alpha=0.7, zorder=3
+            *_put(rows, np.full(len(d), xi) + _jitter(rng, len(d)), d), s=20, zorder=3, **look
         )
 
 
-# Past the board's colours a condition's colour repeats; its box or bar then takes a hatch
-# per round, so two conditions never look alike (the board changes the mark's shape).
-_HATCHES = ("//", "..", "xx", "\\\\", "++", "--", "oo")
+def _mean_line(ax, at: float, mean: float, rows: bool) -> None:
+    """A condition's mean as a short ink line across its dots."""
+    ax.plot(
+        *_put(rows, [at - _MEAN_HALF, at + _MEAN_HALF], [mean, mean]),
+        color=PALETTE["ink"],
+        lw=2,
+        zorder=4,
+        gid="mean",
+    )
 
 
-def _hatch(rounds: int) -> str | None:
-    """The hatch of a condition whose colour came round ``rounds`` times before (None: first)."""
-    return None if rounds == 0 else _HATCHES[(rounds - 1) % len(_HATCHES)]
+def _floor(data) -> float:
+    """The lowest an error bar may reach: 0 for a measure with no value below 0 (a count,
+    a share, a length), else no floor."""
+    values = [v for d in data for v in d]
+    return 0.0 if values and min(values) >= 0 else -np.inf
 
 
-def _bars_with_points(ax, x, data, means, sems, colors, hatches=None) -> None:
+def _whiskers(data, means, sems) -> np.ndarray:
+    """Each condition's (below, above) error-bar lengths: its SEM, none (NaN) under
+    `_SEM_MIN_N` values, the lower one held at the measure's floor (`_floor`)."""
+    floor = _floor(data)
+    sem = np.array([s if len(d) >= _SEM_MIN_N else np.nan for d, s in zip(data, sems)])
+    below = np.minimum(sem, np.asarray(means, dtype=float) - floor)
+    return np.vstack([below, sem])
+
+
+def _bars_with_points(ax, x, data, means, sems, colors, rows: bool = False) -> None:
     """Mean ± SEM bars with every replicate value on top: the one bar style of
-    `bar_mean_sem` and `summary_panel`."""
-    bars = ax.bar(
+    `bar_mean_sem` and `summary_panel` (no whisker under three values, none below the
+    measure's floor)."""
+    draw = ax.barh if rows else ax.bar
+    err = {"xerr" if rows else "yerr": _whiskers(data, means, sems)}
+    draw(
         x,
         means,
-        yerr=sems,
-        width=0.6,
+        0.6,
         color=colors,
         edgecolor="black",
         linewidth=0.8,
         capsize=4,
         error_kw={"linewidth": 1.2},
+        **err,
     )
-    for bar, hatch in zip(bars, hatches or []):
-        bar.set_hatch(hatch)
-    _jittered_points(ax, x, data)
+    _jittered_points(ax, x, data, rows)
 
 
 def _colors_for(conditions: list, palette: dict | None, control: str | None = None) -> list:
@@ -93,14 +148,48 @@ def _colors_for(conditions: list, palette: dict | None, control: str | None = No
     return list(board_colors(conditions, control, palette).values())
 
 
-def _hatches_for(conditions: list, control: str | None = None) -> list:
-    """Each condition's hatch: none until the board's colours repeat (`_hatch`)."""
-    return [_hatch(r) for r in board_round(conditions, control).values()]
-
-
 def _order(df: pd.DataFrame, col: str, order: list | None, control: str | None) -> list:
     """The groups drawn, left to right: ``order``, else the run's order (`run_order`)."""
     return list(order) if order is not None else run_order(df[col].dropna().unique(), control)
+
+
+def _size(conditions: list, per_condition_in: float) -> tuple[float, float]:
+    """A one-measure figure's size: up to eight conditions across, each ``per_condition_in``
+    wide, within a journal's two-column width; past eight, one row each."""
+    n = len(conditions)
+    if _in_rows(conditions):
+        return _ROWS_WIDTH_IN, _ROWS_FRAME_IN + n * _ROW_IN
+    return min(_MAX_WIDTH_IN, max(4.0, n * per_condition_in)), 5.0
+
+
+def _category_axis(ax, conditions: list, rows: bool, first: int = 0) -> None:
+    """Name the conditions at positions ``first``, ``first + 1``, …: across the x axis, or
+    one per row down the y axis (the first on top), cut so they stay apart."""
+    at = range(first, first + len(conditions))
+    names = [str(c) for c in conditions]
+    if not rows:
+        ax.set_xticks(at, names)
+        return
+    shown, said = figure_fit.short_names(names, figure_fit.ROW_CHARS)
+    ax.set_yticks(at, shown)
+    ax.set_ylim(first + len(conditions) - 0.5, first - 0.5)
+    figure_fit.name_axis(ax.yaxis, said)
+
+
+def _value_axis(ax, rows: bool, label: str) -> None:
+    """Title the value axis (the y axis, or x when the conditions are in rows) and write
+    its numbers with thousands separators."""
+    axis = ax.xaxis if rows else ax.yaxis
+    axis.set_label_text(label)
+    figure_fit.thousands(axis)
+
+
+def _fit(fig, axes) -> None:
+    """Lay the figure out, then wrap or angle names under the plots that run into each
+    other (`figure_fit.fit_names`) and lay it out again."""
+    tight_layout(fig)
+    if any([figure_fit.fit_names(fig, ax) for ax in axes]):
+        tight_layout(fig)
 
 
 def as_percent(df: pd.DataFrame, metrics: list[str]) -> tuple[pd.DataFrame, dict[str, str]]:
@@ -113,6 +202,36 @@ def as_percent(df: pd.DataFrame, metrics: list[str]) -> tuple[pd.DataFrame, dict
 # ---------------------------------------------------------------------------
 # Single-metric plots
 # ---------------------------------------------------------------------------
+
+
+def _boxes(ax, data, colors, rows: bool) -> None:
+    """A box for each condition of `_BOX_MIN_N` values or more (black dots on it), and the
+    dots and mean of each other one, in its colour (positions 1, 2, …)."""
+    big = [i for i, d in enumerate(data) if len(d) >= _BOX_MIN_N]
+    if big:
+        median = {"color": PALETTE["ink"], "linewidth": 1.5}
+        side = (
+            ({"orientation": "horizontal"} if _MPL_ORIENTATION else {"vert": False}) if rows else {}
+        )
+        bp = ax.boxplot(
+            [data[i] for i in big],
+            positions=[i + 1 for i in big],
+            patch_artist=True,
+            widths=0.5,
+            showfliers=False,
+            medianprops=median,
+            **side,
+        )
+        for patch, i in zip(bp["boxes"], big):
+            patch.set_facecolor(colors[i])
+            patch.set_alpha(0.6)
+        _jittered_points(ax, [i + 1 for i in big], [data[i] for i in big], rows)
+    small = [i for i, d in enumerate(data) if 0 < len(d) < _BOX_MIN_N]
+    _jittered_points(
+        ax, [i + 1 for i in small], [data[i] for i in small], rows, [colors[i] for i in small]
+    )
+    for i in small:
+        _mean_line(ax, i + 1, float(np.mean(data[i])), rows)
 
 
 def boxplot_by_condition(
@@ -135,32 +254,24 @@ def boxplot_by_condition(
     order, `natural_order.run_order`: 2 before 10, 10 nM before 1 µM, a base gel before
     its doses); ``palette`` maps groups to their colours (any other group: the board's,
     `colors.board_colors`, the ``control`` in grey). ``angled`` leans the group names, so
-    long ones do not run into each other. Titled with the measure's name, as the board
-    names it (`measures`). Saved to ``out_path`` when given; returns the figure.
+    long ones do not run into each other. A group of fewer than five values is drawn as
+    its dots and its mean (a box of three says nothing more); past eight groups they are
+    listed in rows. Titled with the measure's name, as the board names it (`measures`).
+    Saved to ``out_path`` when given; returns the figure.
     """
     conditions = _order(df, group_col, order, control)
     data = [df.loc[df[group_col] == c, metric].dropna().values for c in conditions]
+    rows = _in_rows(conditions)
 
-    fig, ax = plt.subplots(figsize=figsize or (max(4, len(conditions) * 1.5), 5))
-
-    median = {"color": PALETTE["ink"], "linewidth": 1.5}
-    bp = ax.boxplot(data, patch_artist=True, widths=0.5, showfliers=False, medianprops=median)
-    ax.set_xticks(range(1, len(conditions) + 1))
-    # set_xticklabels avoids the deprecated boxplot(labels=) kwarg
-    ax.set_xticklabels(conditions, rotation=30 if angled else 0, ha="right" if angled else "center")
-
-    colors = _colors_for(conditions, palette, control)
-    for patch, color, hatch in zip(bp["boxes"], colors, _hatches_for(conditions, control)):
-        patch.set_facecolor(color)
-        patch.set_alpha(0.6)
-        patch.set_hatch(hatch)
-
-    _jittered_points(ax, range(1, len(conditions) + 1), data)
-
-    ax.set_ylabel(ylabel or _label_for(metric))
+    fig, ax = plt.subplots(figsize=figsize or _size(conditions, 1.5))
+    _boxes(ax, data, _colors_for(conditions, palette, control), rows)
+    _category_axis(ax, conditions, rows, first=1)
+    if angled and not rows:
+        ax.set_xticks(ax.get_xticks(), conditions, rotation=30, ha="right")
+    _value_axis(ax, rows, ylabel or _label_for(metric))
     ax.set_title(title or measures.label(metric))
 
-    tight_layout(fig)
+    _fit(fig, [] if angled or rows else [ax])
     if out_path is not None:
         save_figure(fig, {out_path: 150})
     return fig
@@ -180,39 +291,50 @@ def bar_mean_sem(
 ) -> None:
     """Bar chart with mean +/- SEM and individual replicate points.
 
-    Publication-standard format for n=3-5 replicates.
+    Publication-standard format for n=3-5 replicates (no whisker under three values).
     P-value brackets are off by default; set show_pvalues=True to draw them.
     Their stars use Benjamini-Hochberg q-values: from ``pvalues`` (the table
     `compute_pvalues` returns, so the figure matches it) when given, else
     corrected across the pairs drawn in this panel. ``order``, ``palette`` and ``control``
-    as in `boxplot_by_condition`.
+    as in `boxplot_by_condition`; past eight conditions they are listed in rows.
     """
     conditions = _order(df, "condition", order, control)
     data, means, sems = _group_stats(df, metric, conditions)
+    rows = _in_rows(conditions)
 
     x = np.arange(len(conditions))
-    colors = _colors_for(conditions, palette, control)
+    fig, ax = plt.subplots(figsize=_size(conditions, 1.8))
+    _bars_with_points(ax, x, data, means, sems, _colors_for(conditions, palette, control), rows)
 
-    fig, ax = plt.subplots(figsize=(max(4, len(conditions) * 1.8), 5))
-
-    _bars_with_points(ax, x, data, means, sems, colors, _hatches_for(conditions, control))
-
-    # P-value annotations
     if show_pvalues and len(conditions) > 1:
-        _add_pvalue_annotations(ax, data, x, conditions, q_lookup=_q_lookup(pvalues, metric))
+        _add_pvalue_annotations(
+            ax, data, x, conditions, q_lookup=_q_lookup(pvalues, metric), rows=rows
+        )
 
-    ax.set_xticks(x)
-    ax.set_xticklabels(conditions, rotation=20 if len(conditions) > 3 else 0)
-    ax.set_ylabel(ylabel or _label_for(metric))
+    _category_axis(ax, conditions, rows)
+    _value_axis(ax, rows, ylabel or _label_for(metric))
     ax.set_title(measures.label(metric))
 
-    tight_layout(fig)
+    _fit(fig, [] if rows else [ax])
     save_figure(fig, {out_path: 200})
 
 
 # ---------------------------------------------------------------------------
 # Multi-metric summary figure
 # ---------------------------------------------------------------------------
+
+
+def _panel_grid(n: int, ncols: int, conditions: list):
+    """The summary panel's figure and its axes, flat: each panel 4.5 in square, or past
+    eight conditions a row per condition, the rows of a panel row shared (named once)."""
+    nrows = (n + ncols - 1) // ncols
+    if _in_rows(conditions):
+        height = _ROWS_FRAME_IN + len(conditions) * _ROW_IN
+        size = (ncols * _PANEL_ROWS_WIDTH_IN, nrows * height)
+        fig, axes = plt.subplots(nrows, ncols, figsize=size, sharey="row", squeeze=False)
+    else:
+        fig, axes = plt.subplots(nrows, ncols, figsize=(ncols * 4.5, nrows * 4.5), squeeze=False)
+    return fig, list(axes.flat)
 
 
 def summary_panel(
@@ -235,43 +357,45 @@ def summary_panel(
     P-value brackets are off by default; set show_pvalues=True to draw them.
     Stars use BH q-values, from ``pvalues`` when given (see `bar_mean_sem`).
     ``order``, ``palette`` and ``control`` as in `boxplot_by_condition`; ``labels`` names
-    a metric's axis in place of its default label.
+    a metric's axis in place of its default label. Past eight conditions each panel
+    lists them in rows, named once at the start of each row of panels.
     """
     available = [m for m in metrics if m in df.columns and df[m].notna().any()]
     n = len(available)
     if n == 0:
         return
 
-    nrows = (n + ncols - 1) // ncols
-    fig, axes = plt.subplots(nrows, ncols, figsize=(ncols * 4.5, nrows * 4.5))
-    if n == 1:
-        axes = np.array([axes])
-    axes = axes.flat
-
     conditions = _order(df, "condition", order, control)
+    rows = _in_rows(conditions)
+    fig, axes = _panel_grid(n, ncols, conditions)
     colors = _colors_for(conditions, palette, control)
-    hatches = _hatches_for(conditions, control)
     x = np.arange(len(conditions))
 
     for idx, metric in enumerate(available):
         ax = axes[idx]
         data, means, sems = _group_stats(df, metric, conditions)
 
-        _bars_with_points(ax, x, data, means, sems, colors, hatches)
+        _bars_with_points(ax, x, data, means, sems, colors, rows)
 
         if show_pvalues and len(conditions) > 1:
-            _add_pvalue_annotations(ax, data, x, conditions, q_lookup=_q_lookup(pvalues, metric))
+            _add_pvalue_annotations(
+                ax, data, x, conditions, q_lookup=_q_lookup(pvalues, metric), rows=rows
+            )
 
-        ax.set_xticks(x)
-        ax.set_xticklabels(conditions, rotation=20 if len(conditions) > 3 else 0)
-        ax.set_ylabel((labels or {}).get(metric) or _label_for(metric))
+        _category_axis(ax, conditions, rows)
+        if rows and idx % ncols:
+            ax.tick_params(labelleft=False)  # the names stand once, at the row's start
+            ax.set_ylabel("")
+        _value_axis(ax, rows, (labels or {}).get(metric) or _label_for(metric))
 
     # Hide unused axes
-    for idx in range(n, nrows * ncols):
+    for idx in range(n, len(axes)):
         axes[idx].set_visible(False)
 
-    fig.suptitle(title)
-    tight_layout(fig)
+    _fit(fig, [] if rows else axes[:n])
+    # the title just above the panels, however tall the figure (the saved page takes it in)
+    top = fig.subplotpars.top + _TITLE_GAP_IN / fig.get_figheight()
+    fig.suptitle(title, y=top, va="bottom")
     save_figure(fig, {out_path: 200}, bbox_inches="tight")
 
 
@@ -291,14 +415,16 @@ def _q_lookup(pvalues: pd.DataFrame | None, metric: str) -> dict | None:
     }
 
 
-def _add_pvalue_annotations(ax, data, x, conditions, max_brackets: int = 6, q_lookup=None):
+def _add_pvalue_annotations(
+    ax, data, x, conditions, max_brackets: int = 6, q_lookup=None, rows: bool = False
+):
     """Add significance brackets — only the most meaningful comparisons.
 
     For <= 4 conditions: show all significant pairs.
     For > 4 conditions: show only adjacent pairs (dose-response neighbors).
     Stars come from Benjamini-Hochberg q-values: looked up in ``q_lookup`` when
     given, else corrected across the pairs tested here. Limits total brackets to
-    max_brackets to keep plots clean.
+    max_brackets to keep plots clean. ``rows``: the conditions are listed down the y axis.
     """
 
     n = len(conditions)
@@ -336,23 +462,24 @@ def _add_pvalue_annotations(ax, data, x, conditions, max_brackets: int = 6, q_lo
     if not sig_pairs:
         return
 
-    y_max = ax.get_ylim()[1]
+    limits = ax.get_xlim if rows else ax.get_ylim
+    y_max = limits()[1]
     step = y_max * 0.07
     offset = y_max * 0.05
 
     for drawn_idx, (i, j, stars, _) in enumerate(sig_pairs):
         y = y_max + offset + drawn_idx * step
         ax.plot(
-            [x[i], x[i], x[j], x[j]],
-            [y - step * 0.2, y, y, y - step * 0.2],
+            *_put(rows, [x[i], x[i], x[j], x[j]], [y - step * 0.2, y, y, y - step * 0.2]),
             color="black",
             linewidth=0.8,
         )
-        ax.text((x[i] + x[j]) / 2, y, stars, ha="center", va="bottom")
+        place = {"ha": "left", "va": "center"} if rows else {"ha": "center", "va": "bottom"}
+        ax.text(*_put(rows, (x[i] + x[j]) / 2, y), stars, **place)
 
-    # Extend y-axis just enough for drawn brackets
+    # Extend the value axis just enough for drawn brackets
     new_max = y_max + offset + len(sig_pairs) * step + step * 0.5
-    ax.set_ylim(ax.get_ylim()[0], new_max)
+    (ax.set_xlim if rows else ax.set_ylim)(limits()[0], new_max)
 
 
 # ---------------------------------------------------------------------------
@@ -494,16 +621,17 @@ def condition_strip(
 
     `marker_col` is handy to distinguish e.g. "original" vs "new" batches
     in the same condition strip (▲/○) without duplicating the x ticks.
-    ``order`` lists the x levels drawn, left to right (default: all, sorted).
+    ``order`` lists the x levels drawn, left to right (default: all, in the run's order,
+    `natural_order.run_order`: "2" before "10").
     Without ``hue_col``, a ``palette`` keyed by x level colours each level. The bar
     across each strip (``show_median``) is its ``center``: "median" or "mean".
     """
     if ax is None:
         fig, ax = plt.subplots(figsize=(max(4, df[x_col].nunique() * 0.8), 4))
     rng = np.random.default_rng(0)
-    x_levels = list(order) if order is not None else sorted(df[x_col].dropna().unique())
-    hue_levels = sorted(df[hue_col].dropna().unique()) if hue_col else [None]
-    marker_levels = sorted(df[marker_col].dropna().unique()) if marker_col else [None]
+    x_levels = list(order) if order is not None else run_order(df[x_col].dropna().unique())
+    hue_levels = run_order(df[hue_col].dropna().unique()) if hue_col else [None]
+    marker_levels = natural_sorted(df[marker_col].dropna().unique()) if marker_col else [None]
     palette = palette or board_colors(hue_levels)
     markers = markers or {m: ("^" if i % 2 else "o") for i, m in enumerate(marker_levels)}
     n_hue = max(1, len(hue_levels))
@@ -583,7 +711,7 @@ def modality_panel(
     a condition strip with median markers (``order`` and ``palette`` as in
     `condition_strip`).
     """
-    modalities = sorted(df[modality_col].dropna().unique())
+    modalities = natural_sorted(df[modality_col].dropna().unique())
     nrows, ncols = len(modalities), len(metrics)
     figsize = figsize or (ncols * 3.5, nrows * 3.0)
     fig, axes = plt.subplots(nrows, ncols, figsize=figsize, squeeze=False)

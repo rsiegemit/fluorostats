@@ -32,7 +32,7 @@ def test_figures_draw_each_stack_and_each_compared_measure(tmp_path):
     out = viability_batch.run(_with(tmp_path, figures=True))
     names = sorted(p.name for p in (out / "figures").iterdir())
     stacks = [
-        f"{g}_{g}_{s}_livedead.png"
+        f"{g}_{s}_livedead.png"
         for g, seeds in (("dense", (4, 5, 6)), ("sparse", (1, 2, 3)))
         for s in seeds
     ]
@@ -41,7 +41,7 @@ def test_figures_draw_each_stack_and_each_compared_measure(tmp_path):
     config = json.loads((out / "run_config.json").read_text())
     assert len(config["figures"]) == len(names)
     # each stack figure's stem names the label it was drawn from, for the figures' captions
-    assert config["figure_labels"]["dense_dense_4_livedead"] == "dense #4"
+    assert config["figure_labels"]["dense_4_livedead"] == "dense #4"
     assert len(config["figure_labels"]) == len(stacks)
     # a rerun without figures removes them: an earlier run's figures never sit beside new tables
     viability_batch.run(_with(tmp_path))
@@ -137,6 +137,37 @@ def test_the_options_must_be_true_or_false(tmp_path, key):
         viability_batch.run(_with(tmp_path, **{key: "yes"}))
 
 
-def test_a_stack_figure_title_names_the_group_once():
-    assert viability_batch._figure_title("GelMA 1 day", "GelMA 1 day (1)") == "GelMA 1 day (1)"
-    assert viability_batch._figure_title("Day 1", "Day1 #1") == "Day 1: Day1 #1"
+def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
+    # aesthetic 11 / huvec A6: no title, no frame, native pixels at 300 dpi, a scale bar
+    import imageio.v3 as iio
+    from PIL import Image
+
+    rng = np.random.default_rng(0)
+    live, dead = rng.random((3, 64, 96)), rng.random((3, 64, 96))
+    path = tmp_path / "s.png"
+    viability_batch._livedead_figure(live, dead, str(path), 0.65)
+    assert iio.imread(path).shape[:2] == (64, 96)
+    assert round(Image.open(path).info["dpi"][0]) == 300
+    assert viability_batch._bar_um(96 * 0.65) == 10.0
+    assert viability_batch._bar_um(1024 * 1.24) == 200.0
+    assert viability_batch._bar_um(800.0) == 100.0
+    viability_batch._livedead_figure(live, dead, str(tmp_path / "u.png"), None)  # uncalibrated
+    assert (tmp_path / "u.png").is_file()
+
+
+def test_stack_figure_names_say_the_condition_once_and_never_collide():
+    # P45: "Staurosporine_1_M_Staurosporine_1_M_1"; names in other scripts became one stem
+    stems = viability_batch._figure_stems(
+        [
+            ("Staurosporine 1 µM", {"label": "Staurosporine 1 µM 1"}),
+            ("Day 1", {"label": "S1"}),
+            ("処理群", {"label": "処理群 1"}),
+            ("対照组", {"label": "対照组 1"}),
+        ]
+    )
+    assert stems == [
+        "Staurosporine_1_uM_1_livedead",
+        "Day_1_S1_livedead",
+        "1_livedead",
+        "1_livedead_2",
+    ]

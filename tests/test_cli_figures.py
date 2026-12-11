@@ -334,3 +334,49 @@ def test_a_strip_figure_names_crowded_conditions_apart_and_leaves_room_alone(tmp
     res = run("figure", "strip", tmp_path / "u.csv", "--output", tmp_path / "g", "--metric", "w")
     assert res.exit_code == 0, res.output
     assert shown["w"] == [("A", 0.0), ("B", 0.0)]
+
+
+def test_table_figures_look_like_the_board_titled_by_the_measure(tmp_path, tables, monkeypatch):
+    # S14: the table figure is titled by its measure, names its group axis after the group
+    # column and draws a --control group grey, as the board does
+    from matplotlib.colors import to_hex
+
+    from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES
+
+    kept = []
+    monkeypatch.setattr(cli_figures, "write_figure", lambda fig, out, stem: kept.append(fig))
+    base = ["--metric", "length_um", "--group", "condition"]
+    res = run("figure", "strip", tables / "per_file.csv", "--output", tmp_path / "s", *base)
+    assert res.exit_code == 0, res.output
+    ax = kept[-1].axes[0]
+    assert ax.get_title() == "Length (µm)" and ax.get_xlabel() == "Condition"
+    res = run(
+        "figure", "box", tables / "per_file.csv", "--output", tmp_path / "b", *base,
+        "--control", "Control",
+    )  # fmt: skip
+    assert res.exit_code == 0, res.output
+    ax = kept[-1].axes[0]
+    assert ax.get_xlabel() == "Condition"
+    assert [t.get_text() for t in ax.get_xticklabels()][0] == "Control"
+    dots = ax.collections[0]  # four values each: dots and a mean
+    assert to_hex(dots.get_facecolor()[0]) == FIGURE_SERIES[CONTROL_SLOT]
+    res = run(
+        "figure", "box", tables / "per_file.csv", "--output", tmp_path / "x", *base,
+        "--control", "Nope",
+    )  # fmt: skip
+    assert res.exit_code != 0 and "no group Nope" in res.output
+
+
+def test_table_box_of_many_groups_names_the_rows(tmp_path, monkeypatch):
+    kept = []
+    monkeypatch.setattr(cli_figures, "write_figure", lambda fig, out, stem: kept.append(fig))
+    names = [f"Formulation {i} with a long shared description, batch {i}" for i in range(12)]
+    pd.DataFrame({"Formulation": np.repeat(names, 2), "v": np.arange(24.0)}).to_csv(
+        tmp_path / "t.csv", index=False
+    )
+    res = run("figure", "box", tmp_path / "t.csv", "--output", tmp_path / "o",
+              "--metric", "v", "--group", "Formulation")  # fmt: skip
+    assert res.exit_code == 0, res.output
+    ax = kept[-1].axes[0]
+    assert ax.get_ylabel().startswith("Formulation: Formulation")  # name, then the shared words
+    assert len({t.get_text() for t in ax.get_yticklabels()}) == 12
