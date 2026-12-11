@@ -9,7 +9,7 @@ import { metricInfo } from "@/lib/metrics";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
-import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups } from "./commandModel";
+import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formFields, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
@@ -196,7 +196,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       <FormNotes values={values} notes={[guessed && values.group === guessed ? guessedNote(guessed) : null, baseFirstNote(values, parent?.control ?? null), leftOut.note, censored, unticked]} />
       {/* a forest plot or heatmap drawn live from the table, as the command will draw it, while it is set up */}
       {cmd.id === "figure" && variant && table && PREVIEWED.has(variant.id) && <FigurePreview kind={variant.id} table={table} values={values} />}
-      <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
+      <SettingsForm params={formFields(params, values).filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
       <OutputField value={output} onChange={(v) => (setOutput(v), dismiss())} />
       {ask && <DataFolderAsk text={ask} folder={basename(output.trim())} busy={submitting} onWrite={() => void confirm()} onKeep={() => (setOutput(""), void withRuns())} />}
       {error && (

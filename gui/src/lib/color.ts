@@ -136,3 +136,30 @@ export function rampHex(stops: readonly string[], i: number, n: number): string 
   const f = at - k;
   return `#${rgb[k]!.map((a, j) => hex2(a * (1 - f) + rgb[k + 1]![j]! * f)).join("")}`;
 }
+
+/**
+ * Each condition's colour from a palette: `series` its slots (the control's grey at CONTROL_SERIES), `ramp` its
+ * ordered-series stops. `names` are every condition of the run in the run's order; a chart of fewer picks by name.
+ * The control, when named, in the grey, which no other condition takes. When the others are an ordered series (a dose
+ * or a time course, `orderedSeries`; the caller decides), each its `rampHex` step in the given order. Else the
+ * categorical slots in turn, and past CONDITION_COLOURS such conditions steps along those slots, so no two conditions
+ * ever share a swatch. colors.py `board_colors` draws the same colours in the run's figures. "" when the palette is unread.
+ */
+export function pickConditionColors(names: readonly string[], ordered: boolean, control: string | null, series: readonly string[], ramp: readonly string[]): string[] {
+  const others = names.filter((n) => n !== control);
+  const categorical = series.filter((_, i) => i !== CONTROL_SERIES);
+  return names.map((name) => {
+    if (name === control) return series[CONTROL_SERIES] ?? "";
+    const k = others.indexOf(name);
+    if (ordered) return rampHex(ramp, k, others.length);
+    return others.length <= CONDITION_COLOURS ? (categorical[k] ?? "") : rampHex(categorical, k, others.length);
+  });
+}
+
+/** Each condition's colour on screen (`pickConditionColors` over the live tokens): the board, Experiment, Sweep and Trend. */
+export const conditionColors = (names: readonly string[], ordered: boolean, control: string | null = null, root: Element | null = documentRoot()): string[] =>
+  pickConditionColors(names, ordered, control, seriesHex(root), rampStops(root));
+
+/** Each condition's colour on white paper (`pickConditionColors` over the --fig-* tokens): what a manifest or a figure command gives matplotlib. */
+export const conditionFigureColors = (names: readonly string[], ordered: boolean, control: string | null = null, root: Element | null = documentRoot()): string[] =>
+  pickConditionColors(names, ordered, control, figureSeriesHex(root), figureRampStops(root));

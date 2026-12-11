@@ -13,8 +13,10 @@ import { axisTitle, columnMetric, inProse, isKnownMeasure, isMeasureAnywhere, me
 import { conditionSeries, figureRampStops, rampHex } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
 import { figureCommandColors } from "@/features/results/board/figure";
+import { TOOLS } from "@/features/results/board/tools";
 import type { ParentRun } from "./CommandDialog";
 import { type Quantity, quantitiesIn } from "./quantities";
+import { censoredRows, trendDefaults } from "./trendDefaults";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -322,17 +324,6 @@ export function censoredNote(table: Table, values: SettingValues): string | null
   return `In ${rows.length} ${rows.length === 1 ? "sample" : "samples"}${where} the ${label} lies beyond the depths sampled: right-censored, not missing. Left out here, they bias their groups low, so a test or trend of it is not reliable; the AUC is not censored.`;
 }
 
-/** Each of `measures` with right-censored samples among the table's counted rows, with those rows. */
-function censoredRows(table: Table, measures: readonly string[]): { m: string; rows: Table["rows"] }[] {
-  const ri = table.columns.indexOf("role");
-  return measures.flatMap((m) => {
-    const c = columnMetric(m).info.censored;
-    const ci = c ? table.columns.indexOf(c.above) : -1;
-    const rows = ci < 0 ? [] : table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== ROLE.aux));
-    return rows.length ? [{ m, rows }] : [];
-  });
-}
-
 /**
  * The values a trend starts from, without the measures the dialog would call unreliable: a measure with
  * right-censored samples (λ beyond the stack) is never ticked for the user; they can still tick it, and are told why.
@@ -340,10 +331,9 @@ function censoredRows(table: Table, measures: readonly string[]): { m: string; r
  */
 export function trendGiven(table: Table | null, given: SettingValues = {}): SettingValues {
   if (!table || !trendOnly(given) || !Array.isArray(given.metrics)) return given;
-  const censored = new Set(censoredRows(table, given.metrics.filter((m): m is string => typeof m === "string")).map((h) => h.m));
-  const kept = given.metrics.filter((m) => !censored.has(String(m)));
+  const asked = given.metrics.filter((m): m is string => typeof m === "string");
   // every measure censored: kept as asked (no measure ticked would test every column), and the note says why
-  return kept.length ? { ...given, metrics: kept } : given;
+  return { ...given, metrics: trendDefaults(asked, table) };
 }
 
 /** What the dialog says of the measures `trendGiven` left unticked, one sentence; null when none was. */
@@ -475,18 +465,21 @@ export const leavesExtraOut = (values: SettingValues): boolean => Object.values(
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
 
-/** What a trend run is, wherever its kind is named (the table action's words). */
-const TREND_KIND = "Trend across groups";
+/** What a trend run is, wherever its kind is named: the trend tool's one name (`TOOLS`), as the table action and the dialog say it. */
+const TREND_KIND = TOOLS.trend.name;
+
+/** The settings a form shows: a trend's dialog never shows the Tests it runs (the trend alone), which it was opened to run. */
+export const formFields = (params: readonly Param[], values: SettingValues): Param[] => params.filter((p) => !(p.name === "analyses" && trendOnly(values)));
 
 /** A side run's kind in words: a Compare groups run of the trend alone (its record's `analyses`) is a trend; any other by `label`, the catalog's title. */
 export function sideRunKind(kind: string, config: Record<string, unknown> | null | undefined, label: (kind: string) => string): string {
   return kind === "stats" && trendOnly(config ?? {}) ? TREND_KIND : label(kind);
 }
 
-/** A command's dialog heading: a Compare groups set to the trend alone is titled as the action it runs ("Test a trend"), not as Compare groups. */
+/** A command's dialog heading: a Compare groups set to the trend alone is titled as the action it runs (the trend tool's name), not as Compare groups. */
 export function commandHeading(cmd: Pick<Command, "id" | "title" | "summary">, values: SettingValues): { title: string; summary: string } {
   if (cmd.id === "stats" && trendOnly(values)) {
-    return { title: "Test a trend", summary: "Spearman’s ρ and the Jonckheere–Terpstra test along the conditions’ order." };
+    return { title: TREND_KIND, summary: "Spearman’s ρ and the Jonckheere–Terpstra test along the conditions’ order." };
   }
   return { title: cmd.title, summary: cmd.summary };
 }

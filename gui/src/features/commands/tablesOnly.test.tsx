@@ -5,6 +5,7 @@ import type { Entry, Table } from "@/api/types";
 import { firstPresent, guessGroupColumn } from "./commandModel";
 import { isWorkFile, showsTables } from "@/features/library/libraryModel";
 import { TableDialog, TablePage } from "./TableActions";
+import { TOOLS } from "@/features/results/board/tools";
 
 const de: Table = {
   columns: ["Probe", "Gruppe", "Fläche [µm²]", "Zellzahl"],
@@ -66,7 +67,7 @@ describe("a table written elsewhere", () => {
     expect(screen.getByText("4 rows and 4 columns:")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Fläche [µm²]" })).toBeTruthy();
     expect(screen.getAllByRole("row")).toHaveLength(5);
-    await userEvent.click(screen.getByRole("button", { name: "Trend across groups…" }));
+    await userEvent.click(screen.getByRole("button", { name: `${TOOLS.trend.name}…` }));
     expect(screen.getByTestId("command").textContent).toBe('stats {"analyses":["trend"]}');
   });
 
@@ -80,7 +81,7 @@ describe("a table written elsewhere", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByText("x.csv could not be read.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Compare groups…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: `${TOOLS.compare.name}…` })).toBeDisabled();
   });
 });
 
@@ -99,7 +100,7 @@ describe("a table opened on its own page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "measurements_de.csv" })).toBeTruthy();
     expect(screen.getByText("20 rows and 4 columns")).toBeTruthy();
     expect(screen.getAllByRole("row")).toHaveLength(21);
-    await userEvent.click(screen.getByRole("button", { name: "Compare groups…" }));
+    await userEvent.click(screen.getByRole("button", { name: `${TOOLS.compare.name}…` }));
     expect(screen.getByTestId("command").textContent).toBe("stats null");
     // the page stays under the command's dialog
     expect(screen.getByRole("heading", { level: 1, name: "measurements_de.csv" })).toBeTruthy();

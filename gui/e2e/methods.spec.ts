@@ -59,7 +59,7 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
 
 test("Compare groups tests a trend in the groups' order, and charts the means against it", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
-  const dialog = await openCountsCommand(page, "Compare groups…", "Compare groups");
+  const dialog = await openCountsCommand(page, "Compare conditions…", "Compare groups");
   await dialog.getByRole("combobox", { name: "Groups come from" }).selectOption("day");
   await dialog.getByRole("switch", { name: /Trend across ordered groups/ }).check();
   // the order starts at the groups as they first appear in the table, and its rows move
