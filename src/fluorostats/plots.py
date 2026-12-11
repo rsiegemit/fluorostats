@@ -328,7 +328,7 @@ def bar_mean_sem(
 
     Publication-standard format for n=3-5 replicates (no whisker under three values).
     P-value brackets are off by default; set show_pvalues=True to draw them.
-    Their stars use Benjamini-Hochberg q-values: from ``pvalues`` (the table
+    Their stars use Benjamini–Hochberg q-values: from ``pvalues`` (the table
     `compute_pvalues` returns, so the figure matches it) when given, else
     corrected across the pairs drawn in this panel. ``order``, ``palette`` and ``control``
     as in `boxplot_by_condition`; past eight conditions they are listed in rows.
@@ -459,7 +459,7 @@ def _add_pvalue_annotations(
 
     For <= 4 conditions: show all significant pairs.
     For > 4 conditions: show only adjacent pairs (dose-response neighbors).
-    Stars come from Benjamini-Hochberg q-values: looked up in ``q_lookup`` when
+    Stars come from Benjamini–Hochberg q-values: looked up in ``q_lookup`` when
     given, else corrected across the pairs tested here. Limits total brackets to
     max_brackets to keep plots clean. ``rows``: the conditions are listed down the y axis.
     """
