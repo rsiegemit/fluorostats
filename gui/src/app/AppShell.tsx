@@ -13,7 +13,8 @@ import { Menu as MenuIcon, Search, Settings } from "lucide-react";
 import { host } from "@/lib/host";
 import { ICON_LG } from "@/components/icon";
 import { basename, dirname } from "@/lib/format";
-import { datasetName, fmtDate } from "@/lib/runName";
+import { datasetName, fmtDate, isAnalysisKind } from "@/lib/runName";
+import { setDataFolders } from "@/lib/host/dataFolders";
 import { installChromeMenuGuard } from "@/lib/chromeMenu";
 import { installFocusRescue, landOnView, takeOwnMove } from "@/lib/focusRescue";
 import { SavedNotice } from "@/lib/host/SavedNotice";
@@ -74,6 +75,16 @@ function useDocumentName(stack: string | null, folder: string | null): { name: s
   const run = onResults ? resultsDocumentName(params, jobs, runDataset?.path ?? null) : null;
   if (run) return { name: run, run: true };
   return { name: dataset && !browsedElsewhere(dataset, folder) ? datasetName(dataset) : documentName(null, folder), run: false };
+}
+
+/** Keep the desktop Save dialog told of the folders of data in hand (`setDataFolders`): the open stack's dataset and
+    folder, the folder the library shows, and the data every listed analysis run read. */
+function useKnownDataFolders(stack: string | null, folder: string | null) {
+  const dataset = useDatasetOf(stack);
+  const { data: jobs } = useJobs();
+  const read = (jobs ?? []).flatMap((j) => (isAnalysisKind(j.kind) && j.source ? [j.source] : []));
+  const key = [dataset, stack ? dirname(stack) : null, folder, ...read].join("\n");
+  useEffect(() => setDataFolders(key.split("\n")), [key]);
 }
 
 /** The left of the top bar: the mark, the document's name and its date. */
@@ -147,6 +158,7 @@ export function AppShell() {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
   useHostShell(useDocumentName(stack, folder).name);
+  useKnownDataFolders(stack, folder);
   const { pathname } = useLocation();
   return (
     <div className={s.shell}>
