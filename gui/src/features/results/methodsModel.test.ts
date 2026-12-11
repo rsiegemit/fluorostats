@@ -15,6 +15,12 @@ describe("censoredSamples", () => {
     expect(censoredNote(1)).toMatch(/^λ lies beyond the depths sampled in 1 sample of the table \(right-censored\): it has no λ/);
     expect(censoredNote(3)).toContain("3 samples of the table (right-censored): they have no λ");
   });
+  it("says λ was not tested as a trend when its row says why, never that its tests rest on the measured samples", () => {
+    const note = censoredNote(15, "values in 2 of the 4 ordered groups: not a trend");
+    expect(note).toBe(
+      "λ lies beyond the depths sampled in 15 samples of the table (right-censored), and λ was not tested as a trend (values in 2 of the 4 ordered groups: not a trend). Compare the AUC, which is not censored.",
+    );
+  });
 });
 
 describe("pairingNote", () => {
