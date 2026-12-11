@@ -118,8 +118,10 @@ function ShownItem({ board, metric: m, sameAs, onGo }: { board: Board; metric: M
   const tests = board.testsOf(m.column);
   const groups = board.groupsOf(m.column);
   const effect = effectText(tests, groups);
-  // the conditions by what tells them apart: a start every name shares ("_immuno_14D › ") is left out of the gist
-  const short = withoutSharedPrefix(groups.map((g) => g.name));
+  // the conditions by what tells them apart: a start every name shares ("_stain_14D › ") is left out of the gist,
+  // unless that leaves bare numbers ("Day 1", "Day 5" → "1", "5"), which would read as other names than the panels'
+  const cut = withoutSharedPrefix(groups.map((g) => g.name));
+  const short = cut.every((n) => /\p{L}/u.test(n)) ? cut : groups.map((g) => g.name);
   const named = groups.map((g, i) => ({ ...g, name: short[i]! }));
   const words = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : gist(named, tests, board.omnibusOf(m.column)?.q ?? null);
   // one line each: the effect in words is the row's tooltip (and read out), not a second line
