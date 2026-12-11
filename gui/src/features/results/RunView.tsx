@@ -37,6 +37,7 @@ import { ChartTally, useChartTally } from "./chartTally";
 import s from "./RunView.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { RUN_RECORD } from "@/lib/analyses";
+import { namesMissed } from "@/lib/record";
 
 type Tab = "summary" | "tables" | "figures" | "record" | "sweep";
 const TABS: Tab[] = ["summary", "tables", "figures", "record", "sweep"];
@@ -292,7 +293,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
 /** Warnings above the tabs: a cut-short file list, an unreadable record, a run that did not finish. */
 function RunNotices({ run }: { run: Run }) {
   const warning = run.warning || null;
-  const unfinished = run.config && run.config.status !== undefined && run.config.status !== "complete";
+  const unfinished = run.config && run.config.status !== undefined && run.config.status !== "complete" && !namesMissed(run.config);
   const notes = [
     run.truncated === true && `This folder holds more files than ${APP_NAME} lists at once, so the first ${run.files.length} are shown.`,
     warning && `${warning}${run.config ? "" : " The settings that made these tables are unknown."}`,
