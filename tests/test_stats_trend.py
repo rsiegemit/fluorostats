@@ -143,17 +143,16 @@ def test_the_exact_spearman_p_counts_every_arrangement_ties_included():
     assert stats_trend._exact_spearman_p(groups) == pytest.approx(min(1.0, 2 * min(greater, less)))
 
 
-def test_a_larger_small_design_has_a_seeded_permutation_spearman_p():
+def test_a_design_too_large_to_walk_quickly_has_the_t_approximation():
     rng = np.random.default_rng(5)
-    groups = [rng.normal(0.3 * i, 1, 4) for i in range(6)]  # (5 ** 6) x 24 states: sampled
-    r = stats_trend.spearman_trend(groups)
-    assert r["p_method"] == stats_trend.SPEARMAN_PERMUTATION
-    assert r["p"] == stats_trend.spearman_trend(groups)["p"]  # seeded: the same every run
-    # it agrees with the exact p where both can be had
-    small = [rng.normal(0.3 * i, 1, 5) for i in range(4)]
-    exact = stats_trend._exact_spearman_p(small)
-    sampled = stats_trend._permutation_spearman_p(small, 100_000, 0)
-    assert sampled == pytest.approx(exact, abs=0.005)
-    # beyond the exact policy's size, the t approximation
+    walked = [rng.normal(0.3 * i, 1, 6) for i in range(4)]
+    assert stats_trend.spearman_trend(walked)["p_method"] == stats_trend.SPEARMAN_EXACT
+    wide = [rng.normal(0.3 * i, 1, 4) for i in range(7)]  # more states than SPEARMAN_MAX_STATES
+    assert stats_trend._exact_spearman_p(wide, stats_trend.SPEARMAN_MAX_STATES) is None
+    r = stats_trend.spearman_trend(wide)
+    position = np.repeat(np.arange(7), 4)
+    assert r["p_method"] == stats_trend.SPEARMAN_T
+    assert r["p"] == pytest.approx(sps.spearmanr(position, np.concatenate(wide)).pvalue)
+    # beyond the exact policy's size, the t approximation too
     big = [rng.normal(0.1 * i, 1, 20) for i in range(3)]
     assert stats_trend.spearman_trend(big)["p_method"] == stats_trend.SPEARMAN_T

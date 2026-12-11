@@ -77,15 +77,7 @@ SPEARMAN_TREND_TEST = "Spearman rank correlation with the group order, two-sided
 SPEARMAN_EXACT_TEST = (
     "Spearman rank correlation with the group order, two-sided (exact permutation, ties included)"
 )
-SPEARMAN_PERMUTATION_TEST = (
-    "Spearman rank correlation with the group order, two-sided "
-    f"(permutation: {stats_trend.SPEARMAN_RESAMPLES:,} random arrangements, "
-    f"seed {stats_trend.SPEARMAN_SEED})"
-)
-SPEARMAN_TESTS = {
-    stats_trend.SPEARMAN_EXACT: SPEARMAN_EXACT_TEST,
-    stats_trend.SPEARMAN_PERMUTATION: SPEARMAN_PERMUTATION_TEST,
-}
+SPEARMAN_TESTS = {stats_trend.SPEARMAN_EXACT: SPEARMAN_EXACT_TEST}
 JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
 # A small design's JT p is exact (`stats_trend.jonckheere_terpstra`), as the Mann-Whitney's.
 JT_EXACT_TEST = "Jonckheere-Terpstra, two-sided (exact permutation, ties included)"
