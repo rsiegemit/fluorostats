@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, comparesAcross, findingLead, findingPair, findingSentence, headlineTests, leadHasQ, mixedDepthNote, runCaveat, whyUntested } from "./findings";
+import { captionLine, comparesAcross, depthsAlike, findingLead, findingPair, findingSentence, headlineTests, leadHasQ, mixedDepthNote, runCaveat, whyUntested } from "./findings";
 import { statCeil } from "./words";
 import { defaultPair } from "./compare";
 
@@ -106,6 +108,16 @@ describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () 
     expect(plain(mixedDepthNote(table, "auc_normalized_full") ?? "")).toBe("The full depth spans 139–475 µm across the samples, so a deeper stack sums more: full-depth values do not compare between stacks.");
     expect(mixedDepthNote(table, "auc_normalized_0_100um")).toBeNull();
     expect(mixedDepthNote({ columns: ["window_covered_um_full"], rows: [[475], [475.2]] }, "auc_normalized_full")).toBeNull();
+  });
+
+  it("counts stacks one z-step apart as one depth, deciding as the engine does (shared cases)", () => {
+    // Regression: 475.2 and 480.0 µm (one 4.8 µm step) differ by 1.0000000000000022 % by float rounding
+    const cases = (JSON.parse(readFileSync(resolve(__dirname, "../../../../../tests/same_depth_cases.json"), "utf8")) as { cases: { stacks: [number, number | null][]; alike: boolean; why: string }[] }).cases;
+    for (const c of cases) expect(depthsAlike(c.stacks.map(([d, s]) => [d, s ?? Number.NaN] as const)), c.why).toBe(c.alike);
+    const oneStep = { columns: ["role", "voxel_z_um", "window_covered_um_full"], rows: [["primary", 4.8, 475.2], ["primary", 4.8, 480]] };
+    expect(mixedDepthNote(oneStep, "auc_normalized_full")).toBeNull();
+    const fiveSteps = { columns: ["role", "voxel_z_um", "window_covered_um_full"], rows: [["primary", 4.8, 475.2], ["primary", 4.8, 499.2]] };
+    expect(mixedDepthNote(fiveSteps, "auc_normalized_full")).not.toBeNull();
   });
 
   it("leaves that window out of the run's headline, which only tests that compare can lead (r9 FC1, W45)", () => {
