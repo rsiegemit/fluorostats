@@ -68,3 +68,37 @@ def test_a_legend_taller_than_the_plot_takes_columns(axes):
     renderer = fig.canvas.get_renderer()
     assert legend._ncols > 1
     assert legend.get_window_extent(renderer).height <= ax.get_window_extent(renderer).height
+
+
+def test_a_legend_over_bars_or_scattered_points_goes_beside_the_plot(axes):
+    # W38b: the retention chart's legend sat over its bars (only lines were checked)
+    fig, ax = axes
+    for i, name in enumerate(["GelMA deep", "Hybrid deep", "GelMA short", "Hybrid short"]):
+        ax.bar([i], [0.9], label=name)
+    ax.legend(loc="lower left")
+    fig.canvas.draw()
+    assert fit_legend(fig, ax) is True
+    renderer = fig.canvas.get_renderer()
+    assert ax.get_legend().get_window_extent(renderer).x0 >= ax.get_window_extent(renderer).x1
+    fig2, ax2 = plt.subplots(figsize=(4.6, 3.6))
+    grid = np.mgrid[0:2:21j, 0:0.3:16j].reshape(2, -1)  # points over the whole lower band
+    ax2.scatter(grid[0], grid[1], label="points")
+    ax2.set_ylim(0, 1)
+    ax2.legend(loc="lower center")
+    fig2.canvas.draw()
+    assert fit_legend(fig2, ax2) is True
+    plt.close(fig2)
+
+
+def test_a_legend_clear_of_short_bars_band_and_points_stays(axes):
+    fig, ax = axes
+    ax.bar([0, 1], [0.2, 0.3], label="bars")
+    ax.scatter([0, 1], [0.2, 0.3], label="points")
+    ax.fill_between([0, 1], [0.1, 0.1], [0.3, 0.3], label="band")
+    ax.errorbar([0, 1], [0.2, 0.3], yerr=0.05, fmt="none")
+    ax.set_ylim(0, 1)
+    ax.legend(loc="upper right")
+    fig.canvas.draw()
+    before = ax.get_legend().get_window_extent(fig.canvas.get_renderer()).bounds
+    assert fit_legend(fig, ax) is False
+    assert ax.get_legend().get_window_extent(fig.canvas.get_renderer()).bounds == before

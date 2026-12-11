@@ -10,6 +10,7 @@ from __future__ import annotations
 import textwrap
 
 import numpy as np
+from matplotlib.collections import PathCollection
 
 from . import figure_text, pubfig
 
@@ -88,10 +89,14 @@ def _cut_entry(label: str) -> str:
 
 
 def _covers_data(legend, ax, renderer) -> bool:
-    """Whether the legend's box holds any point of a line drawn on ``ax``."""
+    """Whether the legend's box holds any point of a line or of scattered points drawn on
+    ``ax``, or overlaps any of its bars."""
     box = legend.get_window_extent(renderer)
-    for line in ax.get_lines():
-        xy = ax.transData.transform(np.asarray(line.get_xydata(), dtype=float))
+    points = [line.get_xydata() for line in ax.get_lines()]
+    # scattered points only: a line or band collection's offsets are no data
+    points += [c.get_offsets() for c in ax.collections if isinstance(c, PathCollection)]
+    for pts in points:
+        xy = ax.transData.transform(np.asarray(pts, dtype=float).reshape(-1, 2))
         xy = xy[np.isfinite(xy).all(axis=1)]
         inside = (
             (xy[:, 0] >= box.x0)
@@ -101,7 +106,7 @@ def _covers_data(legend, ax, renderer) -> bool:
         )
         if inside.any():
             return True
-    return False
+    return any(box.overlaps(bar.get_window_extent(renderer)) for bar in ax.patches)
 
 
 def fit_legend(fig, ax) -> bool:
