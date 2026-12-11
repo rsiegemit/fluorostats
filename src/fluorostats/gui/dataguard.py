@@ -19,8 +19,10 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from .. import io as fio
 from ..gui_defaults import APP_NAME
 from ..report import RUN_RECORD
+from .datasets import TABLE_SUFFIXES
 
 # The refusal's reason, for the interface to ask the user rather than only say no.
 DATA_FOLDER = "data_folder"
@@ -121,6 +123,33 @@ def manifest_paths(manifest: dict[str, Any]) -> list[str]:
     return paths
 
 
+def _count(n: int, thing: str) -> str:
+    return f"{n} {thing}{'' if n == 1 else 's'}"
+
+
+def holdings(folder: Path) -> str | None:
+    """What makes ``folder`` data whoever reads it, in words ("12 image stacks and 1 table"):
+    the image stacks and tables directly in it; a run's tables (beside its run record) are
+    its results, not data. None when it holds neither, or cannot be listed."""
+    try:
+        files = [p.suffix.lower() for p in folder.iterdir() if p.is_file()]
+    except OSError:
+        return None
+    stacks = sum(s in fio.VOLUME_SUFFIXES for s in files)
+    run = (folder / RUN_RECORD).is_file()
+    tables = 0 if run else sum(s in TABLE_SUFFIXES for s in files)
+    held = [_count(n, t) for n, t in ((stacks, "image stack"), (tables, "table")) if n]
+    return " and ".join(held) or None
+
+
+def data_holder(out: Path, roots: Iterable[Path]) -> tuple[Path, str] | None:
+    """The nearest folder that is ``out`` or holds it, within the ``roots`` (a root included,
+    unless it is too wide), that `holdings` calls data, with what it holds; else None."""
+    tops = [real(r) for r in roots]
+    near = (f for f in (out, *out.parents) if any(inside(f, t) for t in tops) and not _broad(f))
+    return next(((f, held) for f in near if (held := holdings(f))), None)
+
+
 def data_folder_of(out: PurePath, data: Iterable[PurePath], workdir: PurePath) -> PurePath | None:
     """The data folder ``out`` is or lies in, unless ``out`` lies in the app's ``workdir``."""
     if inside(out, workdir):
@@ -141,18 +170,23 @@ SAVE_REMEDY = (
 )
 
 
-def refusal(out: PurePath, folder: PurePath, remedy: tuple[str, str] = RUN_REMEDY) -> str:
-    """Why ``out`` is not written, and what to do instead, in plain words (names, not paths)."""
-    where = (
-        f"‘{out.name or out}’ is"
-        if out == folder
-        else f"‘{out.name or out}’ is inside ‘{folder.name or folder}’,"
-    )
+def refusal(
+    out: PurePath, folder: PurePath, remedy: tuple[str, str] = RUN_REMEDY, held: str | None = None
+) -> str:
+    """Why ``out`` is not written, and what to do instead, in plain words (names, not paths):
+    ``folder`` is one the request reads, or one that ``held`` (`holdings`) makes data."""
+    name, other = out.name or str(out), folder.name or str(folder)
     reader, instead = remedy
-    return (
-        f"{where} a folder {reader} reads its data from, and {APP_NAME} never writes into "
-        f"your data without asking. {instead}"
-    )
+    if held:
+        why = (
+            f"‘{name}’ holds {held},"
+            if out == folder
+            else f"‘{name}’ is inside ‘{other}’, which holds {held},"
+        )
+    else:
+        where = f"‘{name}’ is" if out == folder else f"‘{name}’ is inside ‘{other}’,"
+        why = f"{where} a folder {reader} reads its data from,"
+    return f"{why} and {APP_NAME} never writes into your data without asking. {instead}"
 
 
 def guard(
@@ -161,16 +195,23 @@ def guard(
     workdir: Path,
     confirmed: str | None = None,
     remedy: tuple[str, str] = RUN_REMEDY,
+    roots: Iterable[Path] = (),
 ) -> None:
     """HTTP 409 (reason `DATA_FOLDER`) when ``out`` is, or lies in, one of the ``data``
-    folders, unless it is in ``workdir`` or is the folder the user ``confirmed``."""
+    folders, or a folder within the ``roots`` that holds stacks or tables (`data_holder`:
+    another dataset is data too), unless it is in ``workdir`` or is the folder the user
+    ``confirmed``. The refusal names the folder that is data, and why."""
     if out is None:
         return
-    target = real(out)
-    folder = data_folder_of(target, [real(f) for f in data], real(workdir))
-    if folder is None or (confirmed and real(confirmed) == target):
+    target, work = real(out), real(workdir)
+    if inside(target, work) or (confirmed and real(confirmed) == target):
         return
-    message = refusal(target, folder, remedy)
+    folder = data_folder_of(target, [real(f) for f in data], work)
+    holder = None if folder else data_holder(target, roots)
+    if folder is None and holder is None:
+        return
+    folder, held = (folder, None) if folder else holder
+    message = refusal(target, folder, remedy, held)
     raise HTTPException(409, {"reason": DATA_FOLDER, "message": message, "folder": str(folder)})
 
 
@@ -179,7 +220,9 @@ __all__ = [
     "RUN_REMEDY",
     "SAVE_REMEDY",
     "data_folder_of",
+    "data_holder",
     "guard",
+    "holdings",
     "input_folders",
     "inside",
     "manifest_paths",

@@ -77,6 +77,55 @@ def test_guard_refuses_inside_or_equal_with_a_plain_remedy(tmp_path):
         guard(data / "results" / "other", [data], work, confirmed=str(data / "results" / "mine"))
 
 
+def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
+    """Another dataset is data too: the output's folder and those above it, up to the roots,
+    are refused when they hold image stacks or tables, naming that folder and what it holds."""
+    other, work = tmp_path / "Sample B", tmp_path / "work"
+    (other / "deeper").mkdir(parents=True)
+    work.mkdir()
+    for i in range(12):
+        (other / f"s{i}.tif").write_bytes(b"")
+    (other / "samples.csv").write_text("x\n")
+    (other / "notes.txt").write_text("")
+    for out in (other, other / "results", other / "deeper" / "run"):
+        with pytest.raises(HTTPException) as e:
+            guard(out, [], work, roots=[tmp_path])
+        detail = e.value.detail
+        assert detail["reason"] == DATA_FOLDER and detail["folder"] == str(other.resolve())
+        held = "holds 12 image stacks and 1 table, and FluoroStats never writes into your data"
+        assert "‘Sample B’" in detail["message"] and held in detail["message"]
+        assert "reads its data from" not in detail["message"]
+        if out != other:
+            assert f"‘{out.name}’ is inside ‘Sample B’, which holds" in detail["message"]
+        assert str(tmp_path) not in detail["message"]
+    one = tmp_path / "Sample C"
+    one.mkdir()
+    (one / "plate.xlsx").write_bytes(b"")
+    with pytest.raises(HTTPException) as e:
+        guard(one, [], work, roots=[tmp_path])
+    assert e.value.detail["message"].startswith("‘Sample C’ holds 1 table,")
+    # a results folder's tables are a run's, not data; its stacks (if any) would be
+    run = tmp_path / "results" / "run1"
+    run.mkdir(parents=True)
+    (run / "run_config.json").write_text("{}")
+    (run / "per_stack.csv").write_text("x\n")
+    guard(run, [], work, roots=[tmp_path])
+    (run / "mask.tif").write_bytes(b"")
+    with pytest.raises(HTTPException):
+        guard(run / "again", [], work, roots=[tmp_path])
+    # outside the roots nothing is looked at; the work folder and a confirmed folder pass
+    guard(other / "out", [], work, roots=[tmp_path / "elsewhere"])
+    guard(work / "jobs" / "1", [], work, roots=[tmp_path])
+    (work / "s.tif").write_bytes(b"")
+    guard(work / "jobs" / "1", [], work, roots=[tmp_path])
+    guard(other / "out", [], work, confirmed=str(other / "out"), roots=[tmp_path])
+    # the folder the run reads keeps its own words, before any folder it does not read
+    with pytest.raises(HTTPException) as e:
+        guard(other / "out", [other], work, roots=[tmp_path])
+    assert "a folder this run reads its data from" in e.value.detail["message"]
+    guard(tmp_path / "empty" / "out", [], work, roots=[tmp_path])  # nothing there yet
+
+
 def test_guard_sees_through_links(tmp_path):
     data, work = tmp_path / "data", tmp_path / "work"
     data.mkdir()
@@ -172,6 +221,14 @@ def test_runs_and_saved_experiments_ask_before_writing_into_their_data(client):
             json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "B")},
         )
     )
+    # another dataset's folder, which this run does not read, is data all the same
+    other = _refused(
+        c.post(
+            "/api/jobs",
+            json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "A")},
+        )
+    )
+    assert other.startswith("‘A’ holds 1 image stack,") and not (root / "A" / "out").exists()
     save = {"kind": "domains", "manifest": manifest, "path": str(root / "mine.json")}
     said = _refused(c.post("/api/manifests/save", json=save))
     assert "a folder this experiment reads its data from" in said

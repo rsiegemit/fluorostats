@@ -288,7 +288,12 @@ def test_manifest_validate_save_load(env):
     )
     saved = c.post(
         "/api/manifests/save",
-        json={"kind": "domains", "manifest": {"groups": []}, "path": str(root / "m" / "new.json")},
+        json={
+            "kind": "domains",
+            "manifest": {"groups": []},
+            "path": str(root / "m" / "new.json"),
+            "confirm_output": str(root / "m"),  # beside the stacks: asked, and agreed
+        },
     )
     assert saved.status_code == 200 and json.loads((root / "m" / "new.json").read_text()) == {
         "groups": []
@@ -681,7 +686,13 @@ def test_a_cli_refusal_is_the_jobs_error(env):
     jobs.max_jobs = 0  # hold it queued while someone else's file lands in the folder
     out = root / "late"
     job = c.post(
-        "/api/jobs", json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(out)}
+        "/api/jobs",
+        json={
+            "kind": "quant3d",
+            "input_dir": str(root / "B"),
+            "output_dir": str(out),
+            "confirm_output": str(out),  # inside the dataset: asked, and agreed
+        },
     ).json()
     assert job["output_dir"] == str(out)
     out.mkdir()
