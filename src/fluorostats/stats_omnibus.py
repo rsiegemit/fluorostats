@@ -214,7 +214,8 @@ def omnibus_table(
     table["q"] = np.nan
     table.loc[tested, "q"] = stats.bh_fdr(table.loc[tested, "p"].to_numpy())
     q_of = dict(zip(table["metric"], table["q"]))
-    table.loc[copies, "q"] = table.loc[copies, "same_as"].map(q_of)
+    if copies.any():  # an empty .loc assignment of a mapped Series fails on pandas >= 3.1
+        table.loc[copies, "q"] = table.loc[copies, "same_as"].map(q_of).astype(float)
     k = int(tested.sum())
     # every correction names its method first: "Benjamini-Hochberg …" or "none (…)"
     table["correction"] = (
