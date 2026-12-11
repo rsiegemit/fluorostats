@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAnalyses, useFiles, useHealth, useMeta, useRoots } from "@/api/hooks";
+import { useAnalyses, useDataset, useFiles, useHealth, useMeta, useRoots } from "@/api/hooks";
 import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/components";
@@ -73,11 +73,12 @@ function Loading({ label }: { label: string }) {
     data's default (`useDefaultAnalysis`) when the stack and its folder have been read; then kept, so another stack of
     the same dataset never swaps it, while another dataset opens on its own. */
 function Opening({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
-  // the dataset once the roots and the stack's folder are read: before, it may name a folder above it
+  // the dataset once the engine has said it (or could not) and the roots and the stack's folder are read: before, it may name another folder
   const roots = useRoots();
   const beside = useFiles(dirname(stackPath));
+  const engine = useDataset(stackPath);
   const datasetOf = useDatasetOf(stackPath);
-  const dataset = roots.isPending || beside.isPending ? null : datasetOf;
+  const dataset = roots.isPending || beside.isPending || engine.isPending ? null : datasetOf;
   const { analysis: shown, owner, claim, chosenFor, settleAnalysis } = useAnalyze();
   const settling = !!dataset && !(shown && (owner === dataset || claim)) && !chosenFor[dataset];
   const opening = useDefaultAnalysis(analyses, settling ? stackPath : null).analysis;
