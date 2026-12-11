@@ -23,6 +23,7 @@ from fluorostats.gui.dataguard import (  # noqa: E402
     inside,
     manifest_paths,
     refusal,
+    run_data_folders,
     stack_folders,
 )
 from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
@@ -74,6 +75,96 @@ def test_guard_refuses_inside_or_equal_with_a_plain_remedy(tmp_path):
     guard(data / "results" / "mine", [data], work, confirmed=str(data / "results" / "mine"))
     with pytest.raises(HTTPException):  # a confirmation is for the folder it named only
         guard(data / "results" / "other", [data], work, confirmed=str(data / "results" / "mine"))
+
+
+def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
+    """Another dataset is data too: the output's folder and those above it, up to the roots,
+    are refused when they hold image stacks or tables, naming that folder and what it holds."""
+    other, work = tmp_path / "Sample B", tmp_path / "work"
+    (other / "deeper").mkdir(parents=True)
+    work.mkdir()
+    for i in range(12):
+        (other / f"s{i}.tif").write_bytes(b"")
+    (other / "samples.csv").write_text("x\n")
+    (other / "notes.txt").write_text("")
+    for out in (other, other / "results", other / "deeper" / "run"):
+        with pytest.raises(HTTPException) as e:
+            guard(out, [], work, roots=[tmp_path])
+        detail = e.value.detail
+        assert detail["reason"] == DATA_FOLDER and detail["folder"] == str(other.resolve())
+        held = "holds 12 image stacks and 1 table, and FluoroStats never writes into your data"
+        assert "‘Sample B’" in detail["message"] and held in detail["message"]
+        assert "reads its data from" not in detail["message"]
+        if out != other:
+            assert f"‘{out.name}’ is inside ‘Sample B’, which holds" in detail["message"]
+        assert str(tmp_path) not in detail["message"]
+    one = tmp_path / "Sample C"
+    one.mkdir()
+    (one / "plate.xlsx").write_bytes(b"")
+    with pytest.raises(HTTPException) as e:
+        guard(one, [], work, roots=[tmp_path])
+    assert e.value.detail["message"].startswith("‘Sample C’ holds 1 table,")
+    # a results folder's tables are a run's, not data; its stacks (if any) would be
+    run = tmp_path / "results" / "run1"
+    run.mkdir(parents=True)
+    (run / "run_config.json").write_text("{}")
+    (run / "per_stack.csv").write_text("x\n")
+    guard(run, [], work, roots=[tmp_path])
+    (run / "mask.tif").write_bytes(b"")
+    with pytest.raises(HTTPException):
+        guard(run / "again", [], work, roots=[tmp_path])
+    # outside the roots nothing is looked at; the work folder and a confirmed folder pass
+    guard(other / "out", [], work, roots=[tmp_path / "elsewhere"])
+    guard(work / "jobs" / "1", [], work, roots=[tmp_path])
+    (work / "s.tif").write_bytes(b"")
+    guard(work / "jobs" / "1", [], work, roots=[tmp_path])
+    guard(other / "out", [], work, confirmed=str(other / "out"), roots=[tmp_path])
+    # the folder the run reads keeps its own words, before any folder it does not read
+    with pytest.raises(HTTPException) as e:
+        guard(other / "out", [other], work, roots=[tmp_path])
+    assert "a folder this run reads its data from" in e.value.detail["message"]
+    guard(tmp_path / "empty" / "out", [], work, roots=[tmp_path])  # nothing there yet
+
+
+def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client, tmp_path):
+    """edge/conditions_1: the stacks lie in the one condition's folder, the folder above it is
+    their dataset (as the interface names it) and holds no stack itself: saving there asks."""
+    _, _, p = client
+    lib = tmp_path / "library"
+    dataset = lib / "edge" / "conditions_1"
+    cond = dataset / "Only condition"
+    cond.mkdir(parents=True)
+    settings = GuiSettings.create([lib], tmp_path / "work2")
+    c = TestClient(create_app(settings), base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+    for name in ("s1.tif", "s2.tif"):
+        (cond / name).write_bytes(Path(p["a1"]).read_bytes())
+    manifest = domains_manifest(p)
+    manifest["groups"] = [
+        {"name": "Only condition", "stacks": [{"label": "s1", "path": str(cond / "s1.tif")}]}
+    ]
+    out = str(dataset)
+    run = {"kind": "domains", "manifest": manifest, "output_dir": out}
+    assert "a folder this run reads its data from" in _refused(c.post("/api/jobs", json=run))
+    folder = {"kind": "quant3d", "input_dir": str(cond), "output_dir": str(dataset / "results")}
+    _refused(c.post("/api/jobs", json=folder))
+    assert sorted(x.name for x in dataset.iterdir()) == ["Only condition"]
+    ok = c.post("/api/jobs", json={**run, "confirm_output": out})
+    assert ok.status_code == 201
+
+
+def test_a_catch_all_folder_in_home_is_not_a_dataset(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    downloads, work = home / "Downloads", tmp_path / "work"
+    (downloads / "Projects").mkdir(parents=True)
+    work.mkdir()
+    (downloads / "stray.csv").write_text("x\n")
+    monkeypatch.setattr(Path, "home", lambda: home)
+    guard(downloads / "Projects" / "results", [], work, roots=[home])
+    (downloads / "Projects" / "s.tif").write_bytes(b"")
+    with pytest.raises(HTTPException) as e:
+        guard(downloads / "Projects" / "results", [], work, roots=[home])
+    assert e.value.detail["folder"] == str((downloads / "Projects").resolve())
 
 
 def test_guard_sees_through_links(tmp_path):
@@ -171,6 +262,14 @@ def test_runs_and_saved_experiments_ask_before_writing_into_their_data(client):
             json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "B")},
         )
     )
+    # a condition beside the one analysed lies in the same dataset, which the run reads
+    other = _refused(
+        c.post(
+            "/api/jobs",
+            json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "A")},
+        )
+    )
+    assert other.startswith("‘A’ is inside ‘data’, a folder this run reads its data from")
     save = {"kind": "domains", "manifest": manifest, "path": str(root / "mine.json")}
     said = _refused(c.post("/api/manifests/save", json=save))
     assert "a folder this experiment reads its data from" in said
@@ -178,3 +277,67 @@ def test_runs_and_saved_experiments_ask_before_writing_into_their_data(client):
     assert not (root / "mine.json").exists()
     saved = c.post("/api/manifests/save", json={**save, "confirm_output": str(root)})
     assert saved.status_code == 200 and json.loads((root / "mine.json").read_text())
+
+
+def test_the_data_a_run_read_is_the_data_of_every_table_it_wrote(tmp_path):
+    data = tmp_path / "Sample A"
+    for c in ("A", "B"):
+        (data / c).mkdir(parents=True)
+    d = data.resolve()
+    run = tmp_path / "work" / "viability run"
+    run.mkdir(parents=True)
+    table = run / "per_stack.csv"
+    table.write_text("x\n")
+    config = {
+        "tool": "viability",
+        "resolved": {"groups": [{"stacks": [{"path": str(data / "A" / "s.tif")}]}]},
+        "files_read": {"stacks": [str(data / "B" / "s.tif")], "output_dir": str(run)},
+    }
+    (run / "run_config.json").write_text(json.dumps(config))
+    assert run_data_folders([table]) == [d / "A", d / "B", d]
+    assert run_data_folders([run]) == [d / "A", d / "B", d]  # the run's folder itself
+    # a folder analysed (input_dir), backgrounds and a quantification's files
+    files = {"files": [str(data / "A" / "s.tif")], "backgrounds": [str(data / "b.tif")]}
+    (run / "run_config.json").write_text(
+        json.dumps({"input_dir": str(data), "files_read": {**files, "output_dir": str(run)}})
+    )
+    assert run_data_folders([table]) == [d, d / "A"]
+    # a table of a table: the command's run reads its source run's data too
+    cmp = tmp_path / "work" / "cmp"
+    cmp.mkdir()
+    (cmp / "pairwise.csv").write_text("x\n")
+    (cmp / "run_config.json").write_text(json.dumps({"files_read": {"table": str(table)}}))
+    assert run_data_folders([cmp / "pairwise.csv"]) == [d, d / "A"]
+    # a loop of records ends; no record, an unreadable one or odd values: nothing
+    loop = {"files_read": {"table": str(cmp / "pairwise.csv")}}
+    (run / "run_config.json").write_text(json.dumps(loop))
+    assert run_data_folders([cmp / "pairwise.csv"]) == []
+    (run / "run_config.json").write_text("{not json")
+    assert run_data_folders([table]) == []
+    (run / "run_config.json").write_text(json.dumps({"files_read": ["x"], "input_dir": 3}))
+    assert run_data_folders([table]) == []
+    (run / "run_config.json").write_text(json.dumps([1]))
+    assert run_data_folders([table]) == []
+    assert run_data_folders([tmp_path / "nowhere" / "t.csv"]) == []
+
+
+def test_a_command_on_a_runs_table_never_writes_into_the_runs_data_unasked(client):
+    c, root, p = client
+    run = c.app.state.settings.workdir / "viability run"
+    run.mkdir(parents=True)
+    table = run / "viability_per_stack.csv"
+    pd.DataFrame({"group": ["A", "A", "B", "B"], "dead": [1.0, 1.1, 2.0, 2.1]}).to_csv(table)
+    stacks = [{"path": p["a1"]}, {"path": p["b1"]}]
+    config = {"tool": "viability", "resolved": {"groups": [{"stacks": stacks}]}}
+    (run / "run_config.json").write_text(json.dumps(config))
+    body = {"kind": "stats", "input_file": str(table), "params": {"metrics": ["dead"]}}
+    into = str(root / "cmp")
+    assert "‘cmp’ is inside ‘data’" in _refused(
+        c.post("/api/jobs", json={**body, "output_dir": into})
+    )
+    _refused(c.post("/api/jobs", json={**body, "output_dir": str(root / "A")}))
+    assert not (root / "cmp").exists()
+    work = str(c.app.state.settings.workdir / "cmp")
+    assert c.post("/api/jobs", json={**body, "output_dir": work}).status_code == 201
+    there = c.post("/api/jobs", json={**body, "output_dir": into, "confirm_output": into})
+    assert there.status_code == 201 and there.json()["output_dir"] == into

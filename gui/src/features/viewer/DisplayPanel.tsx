@@ -9,7 +9,7 @@ import { stackFailure } from "./StackError";
 import { failureText, isMissing } from "@/lib/missing";
 import { describeCalibration } from "./maths";
 import { useKindLabel } from "@/lib/kindLabel";
-import { foundClasses, overlayName, overlayOpacity } from "./overlayDisplay";
+import { foundClasses, overlayKey, overlayName, overlayOpacity } from "./overlayDisplay";
 import s from "./DisplayPanel.module.css";
 import { plainMessage } from "@/lib/plainMessage";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
@@ -107,6 +107,7 @@ function OverlaySection() {
   if (!overlay) return null;
   const set = (patch: Partial<typeof overlay>) => setOverlay({ ...overlay, ...patch });
   const classes = foundClasses(overlay);
+  const key = overlayKey(overlay);
   return (
     <Section title="Analysis overlay">
       <div className={s.channelHead}>
@@ -116,11 +117,11 @@ function OverlaySection() {
           {label}
         </label>
       </div>
-      {classes.length > 1 && (
+      {key.length > 0 && (
         <ul className={s.classKey} aria-label="Overlay colours">
-          {classes.map((c) => (
-            <li key={c.token}>
-              <span className={s.dot} style={{ background: `var(${c.token})` }} aria-hidden="true" />
+          {key.map((c) => (
+            <li key={c.name}>
+              <span className={s.dot} style={{ background: c.swatch }} aria-hidden="true" />
               {c.name}
             </li>
           ))}
