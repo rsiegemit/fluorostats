@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PLACEHOLDER } from "./chartMargins";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
 import { Field, Select, Skeleton } from "@/components";
@@ -10,6 +11,9 @@ import { samplesText, sigText, valueText } from "./board/words";
 import { columnSpec, fileNamed, type MetricSpec, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import c from "./charts.module.css";
+
+/** The section's name, which the depth profiles' view of the same means takes too. */
+export const CONDITION_MEANS = "Condition means";
 
 /** What the spread is, in one line; an SD worked back from the run's SEM says so. */
 const spreadHelp = (spread: GroupSummary["spread"], derived: boolean, median: boolean) =>
@@ -43,10 +47,10 @@ export function GroupSummarySection({ run, tool, spec, order, control }: { run: 
   return (
     <section className={s.section} aria-labelledby="condition-means-title">
       <h2 id="condition-means-title" className={s.h2}>
-        Condition means
+        {CONDITION_MEANS}
       </h2>
       {table.isPending ? (
-        <Skeleton height={160} />
+        <Skeleton height={PLACEHOLDER.means} />
       ) : table.isError ? (
         <p className={s.lede}>
           {file.name} could not be read: {table.error.message}.

@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Omnibus } from "@/api/types";
 import type { StripGroup } from "../summaryModel";
-import { primaryValues, qText, statText } from "./words";
+import { primaryValues, said, statText } from "./words";
 
 /** The fewest conditions an omnibus test is for: two are the pairwise test itself. */
 export const OMNIBUS_MIN = 3;
@@ -15,23 +15,53 @@ export const omnibusGroups = (groups: readonly StripGroup[]): number[][] => grou
 
 const HOW: Record<string, string> = { exact: "exact permutation p", permutation: "permutation p, seeded", "chi-squared approximation": "χ² approximation" };
 
+const NOT_TESTED = "Kruskal–Wallis not tested";
+
+/** "A, B and C". */
+const listText = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
 /**
- * "Across all 7 conditions: Kruskal–Wallis H = 21.8 (df 6), p = 0.0013, q = 0.004 (permutation p, seeded)." Null
- * when the measure has fewer than three conditions with a value; why it was not tested when it was not.
+ * Why a measure of three or more conditions is not tested across them, or null when it can be: values beyond the
+ * depths sampled (right-censored) have no rank to give, and groups of one sample are no test of the conditions.
  */
-export function omnibusText(o: Omnibus | undefined): string | null {
-  if (!o || o.n_groups < OMNIBUS_MIN) return null;
-  const across = `Across all ${o.n_groups} conditions`;
-  if (o.p === null || o.h === null) return `${across}: Kruskal–Wallis not tested${o.reason ? ` (${o.reason})` : ""}.`;
-  const p = statText(o.p);
-  // no random arrangement reached H: p lies below 1 / (arrangements + 1), and its q below its value too
-  const ps = o.p_bound ? `p < ${p}, q ≤ ${statText(o.q)}` : `p ${p.startsWith("<") ? p : `= ${p}`}, ${qText(o.q)}`;
-  return `${across}: Kruskal–Wallis H = ${Number(o.h.toPrecision(3))} (df ${o.df}), ${ps} (${HOW[o.p_method] ?? o.p_method}).`;
+export function omnibusRefusal(groups: readonly StripGroup[]): string | null {
+  const censored = groups.filter((g) => (g.censoredAbove ?? 0) > 0);
+  const sized = omnibusGroups(groups);
+  if (sized.length + censored.filter((g) => g.n === 0).length < OMNIBUS_MIN) return null;
+  if (censored.length) return `${NOT_TESTED}: the values of ${listText(censored.map((g) => said(g.name)))} lie beyond the depths sampled (censored), so they cannot be ranked.`;
+  if (sized.every((v) => v.length === 1)) return `${NOT_TESTED}: every condition has one sample.`;
+  if (sized.filter((v) => v.length >= 2).length < 2) return `${NOT_TESTED}: fewer than two conditions have two samples.`;
+  return null;
 }
 
-/** Each measure's omnibus test, by column: measures with three or more conditions only, q corrected across them. */
+/**
+ * "Kruskal–Wallis across 7 conditions · p 0.0013 · q 0.0041": one line, as the caption gives a pair's test (its H and
+ * how p was found in `omnibusHow`). Why it was not tested when it was not; null with fewer than three conditions.
+ */
+export function omnibusText(o: Omnibus | undefined, groups: readonly StripGroup[] = []): string | null {
+  const refused = omnibusRefusal(groups);
+  if (refused) return refused;
+  if (!o || o.n_groups < OMNIBUS_MIN) return null;
+  const across = `Kruskal–Wallis across ${o.n_groups} conditions`;
+  if (o.p === null || o.h === null) return `${across}: not tested${o.reason ? ` (${o.reason})` : ""}.`;
+  // no random arrangement reached H: p is at most 1 / (arrangements + 1), its q at most its value too
+  const at = o.p_bound ? " ≤ " : " ";
+  return [across, `p${at}${statText(o.p)}`, `q${at}${statText(o.q)}`].join(" · ");
+}
+
+/** The test behind the line, for its tooltip: H, its degrees of freedom, how p was found and the correction. */
+export function omnibusHow(o: Omnibus): string {
+  const how = HOW[o.p_method] ?? o.p_method;
+  const bound = o.p_bound && o.p ? ` (no one of ${(Math.round(1 / o.p) - 1).toLocaleString("en-US")} random arrangements reached H)` : "";
+  return `Kruskal–Wallis H = ${o.h === null ? "—" : Number(o.h.toPrecision(3))} (df ${o.df}), ${how}${bound}; q corrected across the measures (Benjamini–Hochberg).`;
+}
+
+/** Each measure's omnibus test, by column: measures with three or more conditions it can rank only, q corrected across them. */
 export function useOmnibus(key: string, measures: readonly { column: string; groups: readonly StripGroup[] }[]): Map<string, Omnibus> {
-  const sent = measures.map((m) => ({ measure: m.column, groups: omnibusGroups(m.groups) })).filter((m) => m.groups.length >= OMNIBUS_MIN);
+  const sent = measures
+    .filter((m) => !omnibusRefusal(m.groups))
+    .map((m) => ({ measure: m.column, groups: omnibusGroups(m.groups) }))
+    .filter((m) => m.groups.length >= OMNIBUS_MIN);
   const query = useQuery({
     queryKey: ["omnibus", key, sent],
     queryFn: () => api.omnibus(sent),

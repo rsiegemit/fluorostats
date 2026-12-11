@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StackTile } from "./StackTile";
 
@@ -41,5 +41,28 @@ describe("a stack tile the run cannot use", () => {
     expect(button.textContent).toContain("Not measurable");
     expect(button.textContent).not.toContain("Unreadable");
     expect(button.getAttribute("title")).toBe("flat.tif cannot be measured: it is a single 2D image, and this analysis measures z-stacks");
+  });
+});
+
+describe("a stack tile's context menu", () => {
+  it("opens on right-click and from the keyboard, with the tile's own actions", () => {
+    const onLeaveOut = vi.fn();
+    const onExtra = vi.fn();
+    tile({ usesExtras: true, onLeaveOut, onExtra });
+    fireEvent.contextMenu(screen.getByRole("button", { name: "flat" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Open in Explore", "Mark as an extra field", "Leave flat out"]);
+    expect(screen.getByRole("menuitem", { name: "Open in Explore" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mark as an extra field" }));
+    expect(onExtra).toHaveBeenCalledWith(true);
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "flat" }), { key: "F10", shiftKey: true });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Leave flat out" }));
+    expect(onLeaveOut).toHaveBeenCalledOnce();
+  });
+
+  it("never offers to open a file that cannot be read", () => {
+    tile({ unreadable: "the file is truncated" });
+    fireEvent.contextMenu(screen.getByRole("button", { name: "flat, unreadable" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Leave flat out"]);
   });
 });

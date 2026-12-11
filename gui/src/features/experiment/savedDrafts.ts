@@ -48,10 +48,13 @@ export function withDraft(saved: SavedDrafts, kept: { draft: Draft }, now: numbe
   return Object.fromEntries([...next].sort(([, a], [, b]) => b.savedAt - a.savedAt).slice(0, MAX_SAVED_DRAFTS));
 }
 
-/** The draft to offer: the one saved for `folder` (the dataset at hand), else the newest; null when none is saved. */
-export function draftToOffer(saved: SavedDrafts, folder: string | null): (SavedDraft & { folder: string }) | null {
-  const entries = Object.entries(saved).sort(([, a], [, b]) => b.savedAt - a.savedAt);
-  const [found, d] = entries.find(([f]) => folder !== null && (f === folder || folder.startsWith(`${f}/`) || f.startsWith(`${folder}/`))) ?? entries[0] ?? [];
+/** The draft to offer: the one saved for `folder` (the dataset at hand) only; with no dataset at hand, the newest. Never
+    one whose folder `isLibrary` says is a library of datasets (Downloads, say); null when none fits. */
+export function draftToOffer(saved: SavedDrafts, folder: string | null, isLibrary: (f: string) => boolean = () => false): (SavedDraft & { folder: string }) | null {
+  const entries = Object.entries(saved)
+    .filter(([f]) => !isLibrary(f))
+    .sort(([, a], [, b]) => b.savedAt - a.savedAt);
+  const [found, d] = (folder === null ? entries[0] : entries.find(([f]) => f === folder || folder.startsWith(`${f}/`) || f.startsWith(`${folder}/`))) ?? [];
   return found && d ? { ...d, folder: found } : null;
 }
 

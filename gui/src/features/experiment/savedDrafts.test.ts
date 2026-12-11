@@ -25,12 +25,17 @@ describe("experiments saved per dataset", () => {
     expect(Object.keys(saved)[0]).toBe(`/d/set ${MAX_SAVED_DRAFTS + 2}`);
   });
 
-  it("offers the dataset at hand's draft, else the newest, with what it holds", () => {
+  it("offers the dataset at hand's draft only, else (no dataset at hand) the newest, with what it holds", () => {
     const saved = withDraft(withDraft({}, { draft: draft("/d/a") }, 1), { draft: draft("/d/b", 3) }, 2);
     expect(draftToOffer(saved, "/d/a")?.folder).toBe("/d/a");
     expect(draftToOffer(saved, "/d/a/4 h")?.folder).toBe("/d/a");
-    expect(draftToOffer(saved, "/elsewhere")?.folder).toBe("/d/b");
+    // another dataset's draft is never offered for the one at hand
+    expect(draftToOffer(saved, "/elsewhere")).toBeNull();
     expect(draftToOffer(saved, null)?.folder).toBe("/d/b");
+    // nor one that spans a library location
+    const library = withDraft(saved, { draft: draft("/Users/me/Downloads") }, 3);
+    expect(draftToOffer(library, null, (f) => f === "/Users/me/Downloads")?.folder).toBe("/d/b");
+    expect(draftToOffer(library, "/Users/me/Downloads/a", (f) => f === "/Users/me/Downloads")).toBeNull();
     expect(draftToOffer({}, "/d/a")).toBeNull();
     expect(draftSummary(draft("/d/b", 3))).toBe("1 condition, 3 stacks");
   });

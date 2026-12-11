@@ -1,7 +1,8 @@
 import { setPixelUnits } from "@/lib/metrics";
+import { PLACEHOLDER } from "./chartMargins";
 import { measuredInPixels } from "@/lib/dataNotes";
 import clsx from "clsx";
-import { useEffect, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { useSearchParams } from "react-router-dom";
@@ -123,8 +124,8 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
 function Loading() {
   return (
     <div className={s.loading}>
-      <Skeleton height={34} width={320} />
-      <Skeleton height={220} />
+      <Skeleton height={PLACEHOLDER.runTitle.h} width={PLACEHOLDER.runTitle.w} />
+      <Skeleton height={PLACEHOLDER.run} />
     </div>
   );
 }
@@ -231,6 +232,9 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
   const swept = jobs.some((j) => (j.output_dir === path && !!j.sweep) || j.sweep?.parent === path);
   const job = jobs.find((j) => j.output_dir === path);
   const tab = asked === "sweep" && !swept ? "summary" : asked;
+  // each tab opens at its top: never at the scroll the previous tab was left at
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => body.current?.scrollTo({ top: 0 }), [tab]);
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
   // a figure counts once, written as a PNG, a PDF or both, as the Figures tab shows it
@@ -266,7 +270,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
           ...(swept ? [{ value: "sweep" as const, label: "Sweep" }] : []),
         ]}
       />
-      <div className={s.tabBody} {...tabPanelProps("Result views", tab)}>
+      <div ref={body} className={s.tabBody} {...tabPanelProps("Result views", tab)}>
         {run.files.length === 0 ? (
           <EmptyState title="This folder is empty">The run wrote no files here; it may have stopped before writing them.</EmptyState>
         ) : (

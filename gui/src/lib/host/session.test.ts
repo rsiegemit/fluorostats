@@ -41,6 +41,12 @@ describe("the session", () => {
     expect(freshIds({ ...draft, control: null }).control).toBeNull();
   });
 
+  it("keeps each left-out stack pointing at its condition under the new ids", () => {
+    const out = { ...draft, leftOutStacks: [{ stack: draft.conditions[0]!.stacks[0]!, from: "c2" }, { stack: draft.conditions[0]!.stacks[0]!, from: null }] };
+    const fresh = freshIds(out);
+    expect(fresh.leftOutStacks!.map((x) => x.from)).toEqual([fresh.conditions[1]!.id, null]);
+  });
+
   it("keeps the experiment being set up across launches", () => {
     const store = memory();
     expect(recallExperiment(store)).toBeNull();

@@ -1,6 +1,6 @@
-import type { Analysis, AnalysisId } from "@/api/types";
+import { type Analysis, type AnalysisId, ROLE } from "@/api/types";
 import { seriesVar } from "@/lib/color";
-import { basename } from "@/lib/format";
+import { basename, listed } from "@/lib/format";
 import { isManifestKind, usesExtras } from "./manifest";
 import { type Counts, countDraft, type Draft } from "./model";
 import type { MappedProblem } from "./problems";
@@ -53,6 +53,7 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
   if (!analysis || !sheetKind) blocked = "Loading the analyses…";
   else {
     if (!counts.conditions) blocked = "Add a condition with stacks first.";
+    else if (!counts.samples && !counts.extras) blocked = "Add stacks to a condition first.";
     else if (!usesExtras(sheetKind) && !counts.samples) blocked = "Every stack is marked extra: mark at least one as a sample to run.";
     // a folder analysis is not checked by the server before it runs: names it cannot tell apart are refused here
     else if (!isManifestKind(sheetKind) && nameProblem(draft)) blocked = nameProblem(draft);
@@ -82,6 +83,17 @@ function checklistOf({ mapped, draft, validation }: RunState): ChecklistItem[] {
   return validation.state === "error" ? [...problems, { key: "error", text: validation.message }] : problems;
 }
 
+/** Before the run: the conditions a test needs a second sample for (none with two: nothing is tested), else null. One
+    condition alone is never compared, so it says nothing. */
+function designNoteOf(draft: Draft): string | null {
+  const measured = draft.conditions.map((c) => ({ name: c.name.trim(), n: c.stacks.filter((st) => st.role === ROLE.primary).length })).filter((c) => c.n > 0);
+  if (measured.length < 2) return null;
+  const single = measured.filter((c) => c.n === 1).map((c) => c.name);
+  if (single.length === measured.length) return "No condition has two samples, so nothing can be tested: the run reports values only.";
+  if (!single.length) return null;
+  return single.length === 1 ? `${single[0]} has one sample, so it will not be tested.` : `${listed(single)} have one sample each, so they will not be tested.`;
+}
+
 /** Everything the run column and the sheet say about whether, and on what, the experiment can run. */
 export function describeRun(state: RunState) {
   const { sheetKind, draft, validation } = state;
@@ -92,8 +104,11 @@ export function describeRun(state: RunState) {
     counts,
     ...readinessOf(state, counts),
     warning: warningOf(state),
+    designNote: designNoteOf(draft),
     checking: !!sheetKind && validation.state === "checking",
     checklist: checklistOf(state),
+    // conditions with no sample: the run drops them, so the footer names them and offers to remove them
+    emptyConditions: draft.conditions.filter((c) => !c.stacks.some((st) => st.role === ROLE.primary)).map((c) => ({ id: c.id, name: c.name.trim() })),
     ignoredExtras: sheetKind && !extras ? counts.extras : 0,
     runCount: counts.samples + (extras ? counts.extras : 0),
     runLabel: "Run the experiment",

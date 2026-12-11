@@ -54,10 +54,15 @@ export function settingValue(p: Param, given: unknown, channels: readonly Channe
 /** Whether the user changed `p` from its default: a value given that is not the default. */
 const changed = (p: Param, v: unknown) => v !== undefined && v !== null && v !== "" && JSON.stringify(v) !== JSON.stringify(p.default);
 
-/** The settings shown without "more settings": the ones a run is usually read by, and any other the user changed
-    (a switch under "more settings" turned on, such as Live and dead by depth, is part of this run). */
+/** A switch that is on in this run (at its default or set), as the form shows it. */
+const switchedOn = (p: Param, v: unknown) => settingValue(p, v, []) === "On";
+
+/** The settings shown without "more settings": the ones a run is usually read by, any other the user changed, and every
+    switch that is on (a switch under "more settings", such as Live and dead by depth, is part of this run). */
 export const settingRows = (params: readonly Param[], values: Record<string, unknown>, channels: readonly ChannelInfo[]): SettingRow[] =>
-  params.filter((p) => (!p.advanced && !p.needs) || changed(p, values[p.name])).map((p) => ({ label: p.label, value: settingValue(p, values[p.name], channels) }));
+  params
+    .filter((p) => (!p.advanced && !p.needs) || changed(p, values[p.name]) || switchedOn(p, values[p.name]))
+    .map((p) => ({ label: p.label, value: settingValue(p, values[p.name], channels) }));
 
 interface PlanInput {
   jobId: string;

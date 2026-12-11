@@ -269,10 +269,13 @@ def job_source(kind: Kind, spec: dict[str, Any]) -> str | None:
 
 def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
     """The stacks a run analyses: a manifest's, or the files a folder analysis reads
-    (`cli.quant_inputs`); None for a command or a folder that cannot be read."""
-    if kind in MANIFEST_KINDS or spec.get("groups"):
-        groups = spec["manifest"].get("groups", []) if kind in MANIFEST_KINDS else spec["groups"]
-        return sum(len(g.get("stacks", [])) for g in groups)
+    (`cli.quant_inputs`; an experiment's extra fields there are recorded, not measured);
+    None for a command or a folder that cannot be read."""
+    if kind in MANIFEST_KINDS:
+        return sum(len(g.get("stacks", [])) for g in spec["manifest"].get("groups", []))
+    if spec.get("groups"):
+        stacks = [st for g in spec["groups"] for st in g.get("stacks", [])]
+        return sum(1 for st in stacks if st.get("role") != "aux")
     if kind == "validate" and spec.get("params", {}).get("batch"):
         from ..validate_batch import label_files, prediction_root
 

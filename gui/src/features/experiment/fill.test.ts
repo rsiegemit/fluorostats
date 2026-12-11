@@ -187,7 +187,7 @@ describe("conditionsFromFolders", () => {
     expect(out.draft.conditions.map((c) => [c.name, names(c.stacks)])).toEqual([["Series c75", [...finals, ...labels]]]);
     expect(out.draft.conditions[0]!.stacks.map((st) => !!st.labels)).toEqual([false, false, false, true, true, true]);
     expect(out.notes).toContain("3 stacks are named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave them out.");
-    expect(out.notes).toContain("image-labels_0009: label image of a file that is not a stack here, so left out.");
+    expect(out.notes).toContain("image-labels_0009: label image of a file that is not a stack here: nothing to score against it, so it is left out without asking.");
   });
 
   it("keeps a lone mask as a marked sample, and never takes a numbered control for a blank once the masks are counted", () => {
@@ -314,5 +314,15 @@ describe("the fill's notes, while they still hold", () => {
     expect(noteHolds(ask, draft)).toBe(true);
     expect(noteHolds(ask, { ...draft, control: "a" })).toBe(false);
     expect(noteHolds("2 folders have no stacks, so they were left out.", { ...draft, control: "a" })).toBe(true);
+  });
+
+  it("drop the note on folders read through their sub-folders once none of their conditions is left", () => {
+    const nested = "Gel A and Gel B hold their stacks in sub-folders, so each sub-folder is a condition.";
+    const of = (...names: string[]) => ({ ...draft, conditions: names.map((n, i) => cond(`c${i}`, n)) });
+    expect(noteHolds(nested, of("Gel A › day 1", "Gel B › day 1"))).toBe(true);
+    expect(noteHolds(nested, of("Gel B › day 1"))).toBe(true);
+    expect(noteHolds(nested, of("Other"))).toBe(false);
+    expect(noteHolds("Gel A holds its stacks in sub-folders: it takes the stacks of all its sub-folders.", of("Gel A"))).toBe(true);
+    expect(noteHolds("Gel A holds its stacks in sub-folders: it takes the stacks of all its sub-folders.", of())).toBe(false);
   });
 });

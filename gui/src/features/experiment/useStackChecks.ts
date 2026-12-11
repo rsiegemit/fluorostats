@@ -53,7 +53,9 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const duplicates = useDuplicates(stackPaths);
   // time-lapses and files without a pixel size: Run asks what to measure, never assumes it
   const asks = useMemo(() => imagingAsks(new Map([...imaging].filter(([p]) => !unfit.has(p)))), [imaging, unfit]);
-  return { readable: reads.readable, unreadable, unfitPaths, notes, duplicates, asks };
+  // how many stacks the server has read (or said it cannot): Run waits for all, never "ready" before
+  const progress = { done: reads.readable.size + reads.unreadable.size, total: new Set(stackPaths).size };
+  return { readable: reads.readable, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, asks, progress };
 }
 
 /** Leaving the experiment's stacks out of the run, each with an Undo (`leaveOutStacks`): by id, or by path (`leaveOutPaths`). */

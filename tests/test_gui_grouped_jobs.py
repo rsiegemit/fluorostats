@@ -93,3 +93,41 @@ def test_cli_args_write_the_conditions_beside_the_job(tmp_path):
     assert args[-2:] == ["--conditions", str(tmp_path / "conditions.json")]
     assert json.loads((tmp_path / "conditions.json").read_text()) == {"groups": groups}
     assert count_stacks("quant2d", spec) == 1
+    # an extra field is recorded, not measured: never a stack the progress waits for
+    extra = [{"name": "A", "stacks": [{"path": "/d/a.tif"}, {"path": "/d/b.tif", "role": "aux"}]}]
+    assert count_stacks("quant2d", {**spec, "groups": extra}) == 1
+
+
+def test_a_linked_stack_in_the_folder_is_a_stack_of_it(env, tmp_path):
+    # a link inside the analysed folder to a file elsewhere FluoroStats may read: the run reads it through the link
+    c, p, root = env["client"], env["paths"], env["root"]
+    elsewhere = root.parent / "elsewhere"
+    elsewhere.mkdir()
+    target = elsewhere / "a1 copy.tif"
+    target.write_bytes(open(p["a1"], "rb").read())
+    folder = root / "linked"
+    folder.mkdir()
+    (folder / "x.tif").symlink_to(target)
+    os.symlink(p["b1"], folder / "y.tif")
+    groups = [
+        {"name": "A", "stacks": [{"path": str(folder / "x.tif")}, {"path": str(folder / "y.tif")}]}
+    ]
+    settings = GuiSettings.create([root, elsewhere], tmp_path / "work2")
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    from fluorostats.gui.routes import JobIn, _folder_groups
+
+    assert _folder_groups(JobIn(kind="quant2d", groups=groups), folder) == groups
+    # a link to a file FluoroStats may not read is refused in words, by name
+    hidden = tmp_path / "hidden"
+    hidden.mkdir()
+    (hidden / "z.tif").write_bytes(b"0")
+    (folder / "z.tif").symlink_to(hidden / "z.tif")
+    body = {
+        "kind": "quant2d",
+        "input_dir": str(folder),
+        "groups": [{"name": "A", "stacks": [{"path": str(folder / "z.tif")}]}],
+    }
+    r = client.post("/api/jobs", json=body)
+    assert r.status_code == 403 and "z.tif" in r.text and str(hidden) not in r.text
+    assert c.get("/api/jobs").json() == []

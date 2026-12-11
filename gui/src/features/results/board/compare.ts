@@ -18,9 +18,14 @@ export interface Pair {
   b: string;
 }
 
-/** The pair Compare opens on: the strongest test involving the control, else the strongest test, else the first two conditions. */
-export function defaultPair(tests: readonly Contrast[], names: readonly string[], control: string | null): Pair | null {
+/**
+ * The pair Compare opens on: the strongest test involving the control; else the pair the panel's finding names
+ * (`finding`, highest against lowest) when the run tested it, so the card and Compare speak of one pair; else the
+ * strongest test, else the first two conditions.
+ */
+export function defaultPair(tests: readonly Contrast[], names: readonly string[], control: string | null, finding: Pair | null = null): Pair | null {
   const ran = strongestFirst(tests);
+  if (!control && finding && ran.some((t) => runTest([t], finding.a, finding.b))) return finding;
   const best = (control ? ran.find((t) => t.a === control || t.b === control) : undefined) ?? ran[0];
   if (best) return best.b === control ? { a: best.a, b: best.b } : best.a === control ? { a: best.b, b: best.a } : { a: best.a, b: best.b };
   return names.length >= 2 ? { a: names[0]!, b: names[1]! } : null;
