@@ -98,6 +98,12 @@ CHROME = {
     "grid_3d": "#cccccc",  # the 3D render's panes
     "mask_3d": "#d62728",  # a 3D render's surface
 }
+# The plain inks of a figure: black lines and edges (bars, brackets, dot rims, a mean's mark),
+# the white page (a dot's rim on a coloured ground, text on a dark heatmap cell), and a
+# reference line (zero, a reference ratio, a target power).
+INK = "#000000"
+PAPER = "#ffffff"
+REFERENCE_LINE = "#000000"
 # The house theme's colour cycle past `PALETTE`'s four: a sage and a plum.
 HOUSE_CYCLE_MORE = ("#6BAA75", "#9A6FB0")
 
