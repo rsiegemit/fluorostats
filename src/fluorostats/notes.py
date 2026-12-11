@@ -25,6 +25,8 @@ __all__ = [
     "about",
     "collecting",
     "note",
+    "plain",
+    "plain_warnings",
     "quiet",
     "recorded",
     "recording",
@@ -143,6 +145,23 @@ def about(path: str | Path) -> Iterator[None]:
         yield
     finally:
         _files.reset(token)
+
+
+def plain(message, category, filename, lineno, line=None) -> str:
+    """A warning as one plain line ("note: …" for a `DataNote`, else "warning: …"), not
+    Python's "file.py:123: RuntimeWarning: …" with its source line."""
+    return f"{'note' if issubclass(category, DataNote) else 'warning'}: {message}\n"
+
+
+@contextlib.contextmanager
+def plain_warnings() -> Iterator[None]:
+    """Warnings shown while the block runs print as `plain` lines."""
+    previous = warnings.formatwarning
+    warnings.formatwarning = plain
+    try:
+        yield
+    finally:
+        warnings.formatwarning = previous
 
 
 _recorded: list[dict[str, str]] | None = None

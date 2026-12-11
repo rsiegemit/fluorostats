@@ -80,6 +80,7 @@ def cli(ctx):
     matplotlib.use("Agg")  # every command writes figures to files; none opens a window
     # what a run must disclose about its data, recorded in its run_config.json
     ctx.with_resource(notes.recording())
+    ctx.with_resource(notes.plain_warnings())  # a log line says the note, not our source
 
 
 @cli.command()
