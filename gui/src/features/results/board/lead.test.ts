@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingLead, findingPair, findingSentence, whyUntested } from "./findings";
+import { captionLine, findingLead, findingPair, findingSentence, mixedDepthNote, whyUntested } from "./findings";
 import { defaultPair } from "./compare";
 
 const metric: MetricSpec = { column: "m", label: "Network length", format: "number", unit: "µm", help: "" };
@@ -55,11 +55,25 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     expect(plain(findingLead(lambda, [group("4 h", [80, 90]), beyond("24 h")], []))).toBe("Measurable only in 4 h (85.0 µm) · 24 h beyond 475 µm (censored)");
   });
 
+  it("gives the bound as a range when the censored stacks reach different depths (r9 FC2)", () => {
+    const mixed = group("24 h", [], { nPrimary: 3, censoredAbove: 3, censorBound: 139, censorBoundTop: 475 });
+    expect(plain(findingLead(lambda, [group("4 h", [80, 90]), group("12 h", [100, 120]), mixed], []))).toBe("Highest measurable in 12 h (110 µm) · 24 h beyond 139–475 µm (censored)");
+  });
+
   it("never says the means are biased low when the censored condition has no measured sample (r9 FI6)", () => {
     const allBeyond = group("24 h", [], { nPrimary: 3, censoredAbove: 3, censorBound: 475 });
     expect(findingSentence(lambda, [group("4 h", [80, 90]), group("12 h", [100, 120]), allBeyond], [])).not.toContain("biased low");
     const someBeyond = group("24 h", [300], { nPrimary: 3, censoredAbove: 2, censorBound: 475 });
     expect(findingSentence(lambda, [group("4 h", [80, 90]), group("12 h", [100, 120]), someBeyond], [])).toContain("biased low");
+  });
+});
+
+describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () => {
+  it("says the window spans different depths, so its values do not compare", () => {
+    const table = { columns: ["role", "window_covered_um_full"], rows: [["primary", 139.2], ["primary", 475.2], ["aux", 50]] };
+    expect(plain(mixedDepthNote(table, "auc_normalized_full") ?? "")).toBe("The full depth spans 139–475 µm across the samples, so a deeper stack sums more: these values do not compare between stacks.");
+    expect(mixedDepthNote(table, "auc_normalized_0_100um")).toBeNull();
+    expect(mixedDepthNote({ columns: ["window_covered_um_full"], rows: [[475], [475.2]] }, "auc_normalized_full")).toBeNull();
   });
 });
 

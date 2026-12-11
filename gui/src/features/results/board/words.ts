@@ -61,6 +61,11 @@ export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit
   return metric.format === "number" && Number.isInteger(v) ? text.replace(/^(−?[\d,]+)\.0+(?=\D|$)/, "$1") : text;
 }
 
+/** A censoring bound as said: "475", or "139–475" when the censored samples' stacks reach different depths (never only the shallowest). */
+export function boundSpan(lo: number, hi: number | null | undefined, text: (v: number) => string): string {
+  return hi === null || hi === undefined || text(hi) === text(lo) ? text(lo) : `${text(lo).replace(/\s*\D+$/, "")}–${text(hi)}`;
+}
+
 /** What a measure no sample has a value for says, once, wherever its chart would be. */
 export const NO_SAMPLE_VALUE = "No sample has a value for this measure.";
 

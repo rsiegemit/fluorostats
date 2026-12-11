@@ -9,7 +9,7 @@ import { crowded, MOST_COLUMNS } from "./labelLayout";
 import { columnBand, journalSides } from "./dotScales";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
-import { correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
+import { boundSpan, correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
 
 /** A journal's column widths (mm), and how many conditions each starts holding (`startWidth`). */
 const COLUMN_MM = { one: 85, wide: 114, two: 174 } as const;
@@ -87,7 +87,7 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
     const lacking = g.nPrimary - g.n;
     // a value beyond the depths sampled is right-censored, not missing: said apart, with its bound
     const censored = Math.min(lacking, g.censoredAbove ?? 0);
-    const why = [censored ? `${censored} beyond the stack${g.censorBound != null ? `, λ > ${Number(g.censorBound.toPrecision(3))} µm` : ""}` : "", lacking - censored ? `${lacking - censored} without a value` : ""].filter(Boolean).join("; ");
+    const why = [censored ? `${censored} beyond the stack${g.censorBound != null ? `, λ > ${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(Number(v.toPrecision(3))))} µm` : ""}` : "", lacking - censored ? `${lacking - censored} without a value` : ""].filter(Boolean).join("; ");
     const counted = lacking > 0 ? `${g.n} of ${samplesText(g.nPrimary)} (${why})` : samplesText(g.n);
     return `${g.name}, ${counted}${g.nAux ? `, and ${g.nAux} extra field${g.nAux === 1 ? "" : "s"}` : ""}`;
   };
