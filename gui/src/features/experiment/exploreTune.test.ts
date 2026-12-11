@@ -8,6 +8,14 @@ describe("exploreTune", () => {
     expect(exploreTune("/data/Set A/cond 1/s1.tif")).toEqual({ analysis: "depth", settings: { channel: 0 }, stackPath: "/data/Set A/cond 1/s1.tif", changed: true });
   });
 
+  it("never carries saving the objects switched off, which Explore never chose, so label images still turn it on", () => {
+    useAnalyze.getState().setValues("quant3d", { threshold: "otsu", save_labels: false });
+    useAnalyze.setState({ analysis: "quant3d" });
+    expect(exploreTune("/data/Set A/s1.tif")?.settings).toEqual({ threshold: "otsu" });
+    useAnalyze.getState().setValues("quant3d", { threshold: "otsu", save_labels: true });
+    expect(exploreTune("/data/Set A/s1.tif")?.settings).toEqual({ threshold: "otsu", save_labels: true });
+  });
+
   it("says the settings are unchanged once they were put back to the stack's", () => {
     useAnalyze.getState().setValues("depth", { channel: 0 }, false);
     expect(exploreTune("/data/Set A/cond 1/s1.tif")?.changed).toBe(false);
