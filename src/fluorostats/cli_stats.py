@@ -116,13 +116,14 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     type=click.Choice(list(table_stats.ANALYSES)),
     default=("pairs",),
     show_default=True,
-    help="Analysis to run (repeatable): pairs (Mann-Whitney U + Cliff's delta, every "
+    help="Analysis to run (repeatable): pairs (Mann–Whitney U + Cliff's delta, every "
     "pair of groups, BH-FDR across the grid; with 3 or more groups also omnibus), omnibus "
-    "(Kruskal-Wallis across every group, whether any differs, BH-FDR across the metrics), welch (Welch t-test, parametric), "
-    "stratified (Mann-Whitney within each --stratum, plus Stouffer pooling across "
-    "strata), srh (Scheirer-Ray-Hare two-way on ranks with --factor), bootstrap "
+    "(Kruskal–Wallis across every group, whether any differs, BH-FDR across the "
+    "metrics), welch (Welch t-test, parametric), "
+    "stratified (Mann–Whitney within each --stratum, plus Stouffer pooling across "
+    "strata), srh (Scheirer–Ray–Hare two-way on ranks with --factor), bootstrap "
     "(fold-change and mean 95% intervals), trend (Spearman's rho on the --order and "
-    "Jonckheere-Terpstra, a trend across ordered groups such as a time course)",
+    "Jonckheere–Terpstra, a trend across ordered groups such as a time course)",
 )
 @click.option(
     "--stratum",
@@ -272,7 +273,7 @@ def power_cmd(
     overwrite,
 ):
     """Bootstrap power from a pilot results table: how many replicates per group a
-    two-sided Mann-Whitney test needs to detect the pilot's difference.
+    two-sided Mann–Whitney test needs to detect the pilot's difference.
 
     Writes power_curve.csv (power per comparison, metric and n), power_summary.csv
     (the smallest n reaching --target), power_curve.png and run_config.json.

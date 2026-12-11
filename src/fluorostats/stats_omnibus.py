@@ -190,7 +190,12 @@ def omnibus_table(
     table["q"] = np.nan
     table.loc[tested, "q"] = stats.bh_fdr(table.loc[tested, "p"].to_numpy())
     k = int(tested.sum())
-    table["correction"] = f"Benjamini-Hochberg FDR across {k} measure{'' if k == 1 else 's'}"
+    # every correction names its method first: "Benjamini-Hochberg …" or "none (…)"
+    table["correction"] = (
+        f"Benjamini-Hochberg FDR across {k} measure{'' if k == 1 else 's'}"
+        if k
+        else "none (no test had a p-value)"
+    )
     # a p that is only an upper bound gives a q that is only one too (BH rises with p)
     cols = ["metric", "n", "n_groups", "H", "df", "p", "q", "p_is_upper_bound", "test"]
     return stats.flag_pseudo_replication(table[[*cols, "correction", "reason"]])

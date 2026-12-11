@@ -66,11 +66,13 @@ const COLUMN_WORDS: Record<string, string> = {
   regime_method: "Counting suited to the images",
   surface_mode: "Sample surface found by",
   // statistics (stats, power)
-  strata: "Strata",
-  n_strata: "Strata",
+  strata: "Stratified by",
+  n_strata: "Strata pooled",
   // the word a two-factor test (its source of variation) and a user's own column (where a sample came from) share
   source: "Source",
-  H: "H (Scheirer–Ray–Hare)",
+  // a rank test's H: Kruskal–Wallis across all conditions, or Scheirer–Ray–Hare (the test column names it)
+  H: "H",
+  p_is_upper_bound: "p only an upper bound",
   df: "Degrees of freedom",
   z: "z",
   median_a: "Median (first)",
@@ -235,8 +237,10 @@ export function bootstrapPhrase(facts: Record<string, Scalar | undefined>): stri
 export const correctionText = (v: string) =>
   v
     .replace("Benjamini-Hochberg", "Benjamini–Hochberg")
+    .replace(/across (\d+) stratum x metric x group-pair tests/, (_, n: string) => `across ${n} tests (stratum × measure × condition pair)`)
     .replace(/across (\d+) metric x group-pair tests/, (_, n: string) => `across ${n} tests (measure × condition pair)`)
-    .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`);
+    .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`)
+    .replace(/across 1 (test|window|measure|source|pair)s\b/, "across 1 $1");
 
 /** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
 export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");

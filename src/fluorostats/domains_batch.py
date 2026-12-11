@@ -63,7 +63,7 @@ from typing import Any
 
 import numpy as np
 
-from . import domains, notes, objects, parallel, report, surface
+from . import domains, notes, objects, parallel, report, stats_omnibus, surface
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import frame_of, load_volume
 from .manifest import (
@@ -124,6 +124,8 @@ OUTPUT_FILES = {
     "partition": "domains_depth_partition.csv",
     "group_summary": "domains_group_summary.csv",
     "comparisons": "contrasts.csv",
+    # written only with three or more groups (`stats_omnibus.write_omnibus_csv`)
+    "omnibus": "omnibus.csv",
 }
 _OUTPUTS = (*OUTPUT_FILES.values(), report.RUN_RECORD)
 
@@ -330,6 +332,8 @@ def run(
         out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
     )
     write_contrasts_csv(out / OUTPUT_FILES["comparisons"], contrasts(primary, groups))
+    # with three or more groups, whether any differs at all (the board's omnibus line)
+    stats_omnibus.write_omnibus_csv(out / OUTPUT_FILES["omnibus"], primary, CONTRAST_METRICS)
     report.write_run_config(
         out,
         {"manifest": Path(manifest_path), "workers": n_workers},

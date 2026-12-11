@@ -93,7 +93,9 @@ def test_stats_tests_three_groups_across_all_of_them_and_refuses_two(table, tmp_
     only = _run("stats", table, "--output", tmp_path / "k", "--analysis", "omnibus")
     assert only.exit_code == 0 and (tmp_path / "k" / "omnibus.csv").is_file()
     assert not (tmp_path / "k" / "pairwise.csv").exists()
-    two = _run("stats", table, "--output", tmp_path / "t", "--analysis", "omnibus", "--where", "group!=C")
+    two = _run(
+        "stats", table, "--output", tmp_path / "t", "--analysis", "omnibus", "--where", "group!=C"
+    )
     assert two.exit_code != 0 and "--analysis omnibus needs 3 or more groups" in two.output
 
 

@@ -284,6 +284,14 @@ def test_three_groups_contrast_every_pair(tmp_path, capsys):
     assert set(con["correction"]) == {"Benjamini-Hochberg FDR across 9 metric x group-pair tests"}
     text = capsys.readouterr().out
     assert "Contrasts of every pair of groups" in text and text.count("dense vs mid:") == 3
+    # and whether any group differs at all, as the board shows it
+    from fluorostats import stats_omnibus
+
+    omni = pd.read_csv(out / viability_batch.OUTPUT_FILES["omnibus"])
+    primary = [r for r in per if r["role"] == "primary"]
+    ref = stats_omnibus.omnibus_table(pd.DataFrame(primary), list(metrics), "group")
+    assert list(omni["metric"]) == list(metrics)
+    assert omni["p"].tolist() == pytest.approx(ref["p"].tolist(), nan_ok=True)
 
 
 def test_contrast_skipped_notice_for_one_group(tmp_path, capsys):

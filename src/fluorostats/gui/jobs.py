@@ -32,7 +32,7 @@ import click
 from pydantic import BaseModel
 
 from .. import parallel
-from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE
+from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_skipped
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 
 Kind = Literal[
@@ -88,6 +88,9 @@ class Job(BaseModel):
     # counted as samples (by label), and the stacks the user left out (by path)
     flagged: list[str] = []
     left_out: list[str] = []
+    # the stacks left out because they could not be measured (by path, among
+    # ``left_out``): the run's record then says it is incomplete
+    skipped: list[str] = []
     # a run repeated at another value of one setting (its manifest's ``sweep``:
     # setting, value, and the output folder of the run it repeats)
     sweep: dict[str, Any] | None = None
@@ -352,8 +355,11 @@ class JobManager:
         job_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         job_dir = self.dir(job_id)
         job_dir.mkdir(parents=True)
-        # what it ran, so it can be run again without some of its stacks (`rerun_spec`)
-        (job_dir / SPEC_FILE).write_text(json.dumps(spec, indent=2), encoding="utf-8")
+        # what it ran, so it can be run again without some of its stacks (`rerun_spec`);
+        # ``args``: its settings as the command takes them, as its run_config.json says
+        # them (a switch the interface shows inverted, e.g. no_skeleton, flipped back)
+        kept = {**spec, "args": option_args(kind, spec.get("params", {}))}
+        (job_dir / SPEC_FILE).write_text(json.dumps(kept, indent=2), encoding="utf-8")
         with self._lock:
             if output_dir is None:
                 out = job_dir / "output"
@@ -375,6 +381,7 @@ class JobManager:
                 key=key,
                 flagged=(notes or {}).get("flagged", []),
                 left_out=(notes or {}).get("left_out", []),
+                skipped=(notes or {}).get("skipped", []),
                 sweep=(spec.get("manifest", {}) if kind in MANIFEST_KINDS else spec).get("sweep"),
                 after=after,
             )
@@ -554,6 +561,8 @@ class JobManager:
             )
             error = None if status != "failed" else (error or f"exited with status {code}")
             out = Path(job.output_dir)
+            if status == "succeeded" and job.skipped:  # the record says what it left out
+                record_skipped(out, job.skipped)
             self._save(
                 job.model_copy(
                     update={

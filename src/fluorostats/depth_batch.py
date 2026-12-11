@@ -108,6 +108,7 @@ from .manifest import ROLE_PRIMARY, check_depth, note_repeated_samples, require_
 from .manifest import resolve_paths, retention_depths
 from . import pubfig, report
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
+from .depth_contrasts import write_omnibus_csv
 from .depth_tables import (
     aggregate_group,
     write_auc_csv,
@@ -139,6 +140,8 @@ OUTPUT_FILES = {
     "per_sample": "auc_per_stack.csv",
     "profiles": "group_depth_summary.csv",
     "comparisons": "contrasts.csv",
+    # written only with three or more groups (`depth_contrasts.write_omnibus_csv`)
+    "omnibus": "omnibus.csv",
     # written only when a stack was skipped (module docstring)
     "failures": "failures.csv",
 }
@@ -405,6 +408,7 @@ def run(
     write_group_summary_csv(out_dir / OUTPUT_FILES["profiles"], aggregates)
     tests = contrasts(rows, windows)
     write_contrasts_csv(out_dir / OUTPUT_FILES["comparisons"], tests)
+    write_omnibus_csv(out_dir / OUTPUT_FILES["omnibus"], rows, windows)
     _write_figures(rows, aggregates, colors, cfg, m["signal_label"], out_dir)
 
     print_auc_summary(rows, windows, m["parametric"], tests)

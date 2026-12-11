@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import depth, stats
+from . import depth, stats, stats_omnibus
 from .depth import window_label, window_title
 from .manifest import ROLE_PRIMARY
 
@@ -41,12 +41,17 @@ def _auc_by_group(rows, w) -> dict[str, list[float]]:
 
 def _n_partial(rows, w, groups: tuple[str, str]) -> int:
     """Primary stacks of the tested ``groups`` with an AUC over window ``w`` that
-    covers only part of it."""
+    covers only part of it; for the full-depth window, which each stack takes over its
+    own depth, those shallower than the deepest tested one (they compare less depth)."""
     lab = window_label(w)
     aucs = [
         r["result"]["auc"][lab] for r in rows if r["role"] == ROLE_PRIMARY and r["group"] in groups
     ]
-    return sum(a["normalized"] == a["normalized"] and a["covered_um"] < a["width_um"] for a in aucs)
+    valued = [a for a in aucs if a["normalized"] == a["normalized"]]
+    if w == depth.FULL:
+        deepest = max((a["covered_um"] for a in valued), default=0.0)
+        return sum(a["covered_um"] < deepest * (1 - 1e-9) for a in valued)
+    return sum(a["covered_um"] < a["width_um"] for a in valued)
 
 
 def _lambda_by_group(rows) -> dict[str, list[float]]:
@@ -192,6 +197,32 @@ _CONTRAST_COLUMNS = [
 ]
 
 
+LAMBDA_CENSORED = (
+    "some samples' λ lie beyond what their stack can measure (censored), "
+    "so their order is not known"
+)
+
+
+def write_omnibus_csv(out: Path, rows: list[dict], windows: list[tuple]) -> bool:
+    """With three or more groups, ``omnibus.csv`` (`stats_omnibus.write_omnibus_csv`):
+    the Kruskal-Wallis test of the primary stacks' normalised AUC per window (named as
+    ``auc_per_stack.csv`` names it) and of the accepted λ fits, which is listed not
+    tested when any λ is censored (`LAMBDA_CENSORED`). Whether it was written."""
+    labels = [window_label(w) for w in windows]
+    per, censored = [], False
+    for r in rows:
+        if r["role"] != ROLE_PRIMARY:
+            continue
+        fit = r["result"]["fit"]
+        censored = censored or fit.bound_um is not None
+        auc = {f"{AUC_METRIC}_{lab}": r["result"]["auc"][lab]["normalized"] for lab in labels}
+        lam = fit.lambda_um if fit.fit_ok else np.nan
+        per.append({"group": r["group"], **auc, LAMBDA_METRIC: lam})
+    metrics = [*(f"{AUC_METRIC}_{lab}" for lab in labels), LAMBDA_METRIC]
+    refused = {LAMBDA_METRIC: LAMBDA_CENSORED} if censored else None
+    return stats_omnibus.write_omnibus_csv(out, per, metrics, refused)
+
+
 def write_contrasts_csv(out: Path, tests: list[dict]) -> None:
     """One row per contrast (`contrasts` / `mann_whitney_contrasts`); only the header
     when there is none."""
@@ -259,7 +290,12 @@ def print_auc_summary(
             if parametric:
                 _print_welch("Welch t-test (parametric, requested)", _pair(by_group, c))
             _print_mann_whitney("Mann-Whitney", c, f", BH q={c['q']:.4f} {family}")
-            if c["n_partial"]:
+            if c["n_partial"] and c["window"] == window_label(depth.FULL):
+                print(
+                    f"  ({c['n_partial']} stack(s) reach less deep than the deepest, so their "
+                    "full-depth AUC is over less depth; see window_covered_um)"
+                )
+            elif c["n_partial"]:
                 print(f"  ({c['n_partial']} stack(s) cover only part of it; see window_covered_um)")
 
 

@@ -171,6 +171,21 @@ def test_write_run_config_records_the_tool_first(tmp_path):
     assert next(iter(cfg)) == "tool" and cfg["tool"] == "depth"
 
 
+def test_a_run_that_left_a_stack_out_records_itself_incomplete(tmp_path):
+    done = json.loads(report.write_run_config(tmp_path, {}, {"failures": []}, "depth").read_text())
+    assert done["status"] == "complete"
+    failed = {"failures": [{"file": "a.tif", "error": "x"}]}
+    cfg = json.loads(report.write_run_config(tmp_path, {}, failed, "depth").read_text())
+    assert cfg["status"] == "incomplete" and cfg["failures"] == failed["failures"]
+    # a run without the stacks an earlier one could not measure: said after it ran
+    assert report.record_skipped(tmp_path, ["/d/b.tif"])
+    cfg = json.loads((tmp_path / "run_config.json").read_text())
+    assert cfg["status"] == "incomplete" and cfg["skipped"] == ["/d/b.tif"]
+    assert cfg["tool"] == "depth"  # everything else kept
+    assert not report.record_skipped(tmp_path / "none", ["/d/b.tif"])
+    assert not report.record_skipped(tmp_path, [])
+
+
 def _record(folder, **cfg):
     (folder / "run_config.json").write_text(json.dumps(cfg))
 

@@ -161,6 +161,9 @@ def test_a_measure_refused_is_listed_untested_and_kept_out_of_the_correction():
     assert list(t.metric) == ["m1", "m2"] and np.isnan(t.loc[1, "p"])
     assert t.loc[1, "reason"] == why["m2"] and t.loc[1, "n_groups"] == 3
     assert set(t.correction) == {"Benjamini-Hochberg FDR across 1 measure"}
+    # nothing tested: no correction, said as such (never "across 0 measures")
+    none = stats_omnibus.omnibus_table(df, ["m1"], "condition", refused={"m1": "x"})
+    assert set(none.correction) == {"none (no test had a p-value)"}
 
 
 def test_the_omnibus_file_is_written_only_with_three_conditions(tmp_path):

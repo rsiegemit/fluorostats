@@ -87,9 +87,7 @@ SPEARMAN_PERMUTATION_TEST = (
     "Spearman rank correlation with the group order, two-sided (permutation p: "
     f"{stats_trend.RESAMPLES:,} random arrangements, seed {stats_trend.SEED})"
 )
-SPEARMAN_BOUND_TEST = (
-    f"{SPEARMAN_PERMUTATION_TEST[:-1]}; none as extreme, so p is an upper bound)"
-)
+SPEARMAN_BOUND_TEST = f"{SPEARMAN_PERMUTATION_TEST[:-1]}; none as extreme, so p is an upper bound)"
 SPEARMAN_TESTS = {
     stats_trend.SPEARMAN_EXACT: SPEARMAN_EXACT_TEST,
     stats_trend.SPEARMAN_PERMUTATION: SPEARMAN_PERMUTATION_TEST,
