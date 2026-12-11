@@ -163,22 +163,27 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
             </ul>
           </>
         )}
-        {/* the folders beside it, behind one counted line: a parent folder may hold dozens of unrelated ones */}
-        {siblings.length > 0 && (
-          <details className={s.othersBox}>
-            <summary className={s.othersHead}>Other folders ({siblings.length})</summary>
-            <ul className={s.others} aria-label="Folders beside it">
-              {siblings.map((f) => (
-                <li key={f.path}>
-                  <button type="button" className={s.other} title={f.path} onClick={() => choose(f.path)}>
-                    {f.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        <OtherFolders folders={siblings} onChoose={choose} />
       </div>
     </nav>
+  );
+}
+
+/** The folders beside the one shown, behind one counted line: a parent folder may hold dozens of unrelated ones. */
+function OtherFolders({ folders, onChoose }: { folders: Entry[]; onChoose: (path: string) => void }) {
+  if (folders.length === 0) return null;
+  return (
+    <details className={s.othersBox}>
+      <summary className={s.othersHead}>Other folders ({folders.length})</summary>
+      <ul className={s.others} aria-label="Folders beside it">
+        {folders.map((f) => (
+          <li key={f.path}>
+            <button type="button" className={s.other} title={f.path} onClick={() => onChoose(f.path)}>
+              {f.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
