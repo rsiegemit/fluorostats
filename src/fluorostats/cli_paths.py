@@ -16,14 +16,16 @@ from pathlib import Path
 import click
 
 from . import ground_truth, report
-from .manifest import ROLE_AUX, ROLE_PRIMARY, STACK_ROLES
 from .io import (
     DIRECTORY_FORMATS,
     IMAGE_ONLY_SUFFIXES,
     IMAGE_SUFFIXES,
     VOLUME_SUFFIXES,
     DirectoryFormat,
+    frame_of,
+    time_point_count,
 )
+from .manifest import ROLE_AUX, ROLE_PRIMARY, STACK_ROLES
 
 
 def _stem(path: Path) -> str:
@@ -55,19 +57,32 @@ def is_companion_folder(d: Path) -> bool:
 def get_condition(fpath: Path, mode: str | Mapping[Path, str]) -> str:
     """Derive the experimental condition label from the file path (:data:`CONDITION_FROM`),
     or look it up in the groups of ``--conditions`` (`condition_groups`)."""
-    return mode[fpath] if isinstance(mode, Mapping) else CONDITION_FROM[mode](fpath)
+    if not isinstance(mode, Mapping):
+        return CONDITION_FROM[mode](fpath)
+    # a time point named in --conditions has a condition of its own; every other time
+    # point of a file (--time-points each) takes the file's
+    return mode.get(_at(fpath)) or mode[(str(fpath), None)]
+
+
+def _at(f: Path) -> tuple[str, int | None]:
+    """A file, or one time point of it (`io.Frame`), as a key: a `Frame` equals its file."""
+    return str(f), getattr(f, "frame", None)
 
 
 def condition_groups(
     source: Path, files: list[Path]
-) -> tuple[list[Path], dict[Path, str], list[dict]]:
-    """``--conditions``: a JSON file ``{"groups": [{"name", "stacks": [{"path", "role"?}],
+) -> tuple[list[Path], dict[tuple[str, int | None], str], list[dict]]:
+    """``--conditions``: a JSON file ``{"groups": [{"name", "stacks": [{"path", "role"?,
+    "time_point"?}],
     "control"?, "color"?}]}`` (a manifest's groups) naming each condition's files, a relative
     path from the file's own folder. Returns the files to measure in the groups' order, each
     file's condition, and the groups as recorded (name, control, colour, absolute paths, and
     ``role: "aux"`` for an extra field, which is recorded and named on the console, never
-    measured). A file named that is not one of ``files``, or named twice, is a usage error;
-    the files the groups do not name are not measured, and are named on the console."""
+    measured). A stack's ``time_point`` (counted from 0) measures that time point of a
+    time-lapse (`io.Frame`), so one file's time points may be the conditions. A file named
+    that is not one of ``files``, a time point it does not have, or one named twice, is a
+    usage error; the files the groups do not name are not measured, and are named on the
+    console. The conditions are keyed by file and time point (`get_condition`)."""
 
     def refuse(why: str) -> click.UsageError:
         return click.UsageError(f"--conditions {source}: {why}")
@@ -77,8 +92,9 @@ def condition_groups(
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise refuse(f"not a JSON object with a list of groups ({e})") from e
     found = {f.resolve(): f for f in files}
-    of: dict[Path, str] = {}
-    extras: dict[Path, str] = {}  # extra fields (role aux): recorded with their group, not measured
+    # each file or time point by its condition (a list: an `io.Frame` equals its file)
+    of: list[tuple[Path, str]] = []
+    extras: list[tuple[Path, str]] = []  # extra fields (role aux): recorded, not measured
     recorded: list[dict] = []
     for g in groups if isinstance(groups, list) else [None]:
         if not isinstance(g, dict):
@@ -99,14 +115,26 @@ def condition_groups(
             f = found.get((source.parent / raw).resolve())
             if f is None:
                 raise refuse(f"{raw} is not one of the files found to measure")
-            if f in of or f in extras:
-                raise refuse(f"{raw} is in both {of.get(f) or extras[f]} and {name}")
+            t = st.get("time_point")
+            if t is not None:
+                if isinstance(t, bool) or not isinstance(t, int) or t < 0:
+                    raise refuse(f"time_point {t} of {raw} is not a time point counted from 0")
+                if t >= (n := time_point_count(f)):
+                    raise refuse(
+                        f"{raw} has {n} time points; time_point {t} is not one (counted from 0)"
+                    )
+                f = frame_of(f, t)
+            said = raw if t is None else f"{raw} (time point {t})"
+            taken = [c for k, c in (*of, *extras) if _at(k) == _at(f)]
+            if taken:
+                raise refuse(f"{said} is in both {taken[0]} and {name}")
+            at = {} if t is None else {"time_point": t}
             if role == ROLE_AUX:
-                extras[f] = name
-                recorded_stacks.append({"path": str(f.resolve()), "role": ROLE_AUX})
+                extras.append((f, name))
+                recorded_stacks.append({"path": str(f.resolve()), "role": ROLE_AUX, **at})
             else:
-                of[f] = name
-                recorded_stacks.append({"path": str(f.resolve())})
+                of.append((f, name))
+                recorded_stacks.append({"path": str(f.resolve()), **at})
         kept = {k: g[k] for k in ("control", "color") if k in g}
         recorded.append({"name": name, **kept, "stacks": recorded_stacks})
 
@@ -117,11 +145,12 @@ def condition_groups(
         return ", ".join(f.relative_to(root).as_posix() for f in paths)
 
     if extras:
-        click.echo(f"Extra fields, recorded and not measured: {listed(list(extras))}")
-    unnamed = [f for f in files if f not in of and f not in extras]
+        click.echo(f"Extra fields, recorded and not measured: {listed([f for f, _ in extras])}")
+    named = {str(f) for f, _ in (*of, *extras)}
+    unnamed = [f for f in files if str(f) not in named]
     if unnamed:
         click.echo(f"Not in --conditions, not measured: {listed(unnamed)}")
-    return list(of), of, recorded
+    return [f for f, _ in of], {_at(f): c for f, c in of}, recorded
 
 
 def leave_out(
