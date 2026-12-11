@@ -7,6 +7,7 @@ import { countdown, fmtRemaining, leftAt, recall, type EtaAnchor } from "@/lib/e
 import type { Tone } from "@/components";
 import { fmtDuration } from "@/lib/format";
 import { fmtWhen, isAnalysisKind } from "@/lib/runName";
+import { APP_NAME } from "@/lib/appName";
 
 export const FINAL_STATUSES: readonly JobStatus[] = ["succeeded", "failed", "cancelled", "interrupted"];
 
@@ -235,7 +236,7 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
   const side = SIDE_RUNS.includes(job.kind ?? "");
   const again = side ? "Run it again from where you set it up." : "Run it again from Experiment.";
   if (job.status === "cancelled") return `You stopped this run. ${again}`;
-  if (job.status === "interrupted") return `FluoroStats was closed while this ran, so it stopped part-way. ${again}`;
+  if (job.status === "interrupted") return `${APP_NAME} was closed while this ran, so it stopped part-way. ${again}`;
   const error = job.error ?? "";
   if (!side && /no (volume|image) files found/i.test(error)) {
     return "Choose a folder that holds the stacks themselves (one subfolder per condition), and check that their file type is supported.";

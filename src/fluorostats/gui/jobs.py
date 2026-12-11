@@ -53,6 +53,9 @@ INTERNAL_ERROR = (
     "FluoroStats stopped on an error of its own, not one in your data or settings. "
     "Run it again; if it fails again, report it with the log"
 )
+# matplotlib's notice when it indexes the system's fonts (once per cache folder): about
+# the app's start, not the run, so it is kept out of the run's log
+FONT_CACHE_NOTICE = "Matplotlib is building the font cache"
 _SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows has no SIGKILL
 
 
@@ -524,9 +527,11 @@ class JobManager:
         last_error = None
         crashed = False
         for raw in iter(proc.stdout.readline, b""):
+            line = raw.decode("utf-8", errors="replace")
+            if line.startswith(FONT_CACHE_NOTICE):
+                continue
             log.write(raw)
             log.flush()
-            line = raw.decode("utf-8", errors="replace")
             crashed = crashed or line.startswith(TRACEBACK_LINE)
             if line.startswith("Error:"):
                 last_error = line[len("Error:") :].strip()

@@ -330,16 +330,10 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
         for m in {*report.METRICS_2D, *report.METRICS_3D}
         for kind in ("bar", "box")
     ]
-    owned += [
-        output_path / "per_file.csv",
-        output_path / "per_condition.csv",
-        output_path / "failures.csv",
-        output_path / "objects.csv",
-        plot_dir / "summary_panel.png",
-        plot_dir / "pvalues.csv",
-        plot_dir / "omnibus.csv",
-        output_path / "run_config.json",
-    ]
+    from .cli_quant import QUANT_OUTPUTS  # the tables it writes (cli_quant imports this module)
+
+    owned += [output_path / f for f in QUANT_OUTPUTS.values()]
+    owned += [plot_dir / report.SUMMARY_PANEL, output_path / report.RUN_RECORD]
     owned += (output_path / report.OVERLAYS_DIR).rglob("*_overlay.png")
     owned += (output_path / report.LABELS_DIR).rglob("*.tif")
     removed = claim_folder(output_path, tool, owned, overwrite)
