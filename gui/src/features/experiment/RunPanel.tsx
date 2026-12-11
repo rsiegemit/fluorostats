@@ -11,7 +11,7 @@ import { FolderPicker } from "@/features/library/FolderPicker";
 import { SurfaceHint } from "@/features/analyze/SurfaceHint";
 import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
-import { runEstimate, runTime } from "./runEstimate";
+import { runTime } from "./runEstimate";
 import { unreadableIds } from "./runReadiness";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
@@ -299,7 +299,7 @@ function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: 
   // never "Ready to run." above the question that holds the run back
   if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "One question before the run:"}</span>;
   // with conditions, the sheet's header already says what runs: the footer gives only the time
-  return <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>;
+  return <span>{runTime(ex.kind, ex.runCount)}</span>;
 }
 
 /** One sentence on what will run (or why it cannot yet), and Run. */
