@@ -503,7 +503,9 @@
     width: var(--tile-compact);
     height: var(--tile-compact);
   }
+  /* the field keeps a full pointer target; its plate is only as tall as its line, so the picture shows above it */
   .tileName {
+    --plate: calc(var(--leading-xs) + 2 * var(--space-half));
     position: absolute;
     right: 0;
     bottom: 0;
@@ -511,12 +513,12 @@
     width: 100%;
     height: var(--hit-min);
     margin: 0;
-    padding: 0 var(--space-1);
+    padding: calc(var(--hit-min) - var(--plate) + var(--space-half)) var(--space-1) var(--space-half);
     border-radius: 0 0 var(--radius-xs) var(--radius-xs);
-    background: var(--tile-scrim-strong);
+    background: linear-gradient(to top, var(--tile-scrim-strong) var(--plate), transparent var(--plate));
     color: var(--ink);
     font-size: var(--text-xs);
-    line-height: var(--hit-min);
+    line-height: var(--leading-xs);
   }
   .tileName:focus {
     background: var(--sunk);
@@ -527,10 +529,11 @@
   }
   .tileCaption {
     inset: auto 0 0;
-    height: var(--hit-min);
-    padding: 0 var(--space-1);
+    height: calc(var(--leading-xs) + 2 * var(--space-half));
+    padding: var(--space-half) var(--space-1);
     color: var(--ink);
     font-size: var(--text-xs);
+    line-height: var(--leading-xs);
   }
   .addText {
     position: absolute;

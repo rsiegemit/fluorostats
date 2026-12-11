@@ -11,6 +11,10 @@
   overflow-y: auto;
   /* the last field (Save in) scrolls clear of the footer's hairline at 1280 × 800 */
   padding-bottom: var(--space-6);
+  /* more below the footer (Output, Save in): a shade at the foot says so, covered once scrolled to the end */
+  background:
+    linear-gradient(var(--paper), var(--paper)) bottom / 100% var(--space-4) no-repeat local,
+    linear-gradient(to top, var(--tile-scrim), transparent) bottom / 100% var(--space-3) no-repeat scroll;
 }
 .head {
   display: grid;
