@@ -55,6 +55,12 @@ export function valueWithUnit(v: number | null, metric: Pick<MetricSpec, "format
   return per && !metric.unit && metric.format === "number" && isFiniteNumber(v) ? `${valueText(v, metric)} ${per}` : valueText(v, metric);
 }
 
+/** One sample's value: a whole number as one ("72 pieces", never "72.0", r9 C6), any other in `valueWithUnit`'s style. */
+export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit" | "label">): string {
+  const text = valueWithUnit(v, metric);
+  return metric.format === "number" && Number.isInteger(v) ? text.replace(/^(−?[\d,]+)\.0+(?=\D|$)/, "$1") : text;
+}
+
 /** Below this a p or q is written in scientific notation. */
 const SCI_BELOW = 0.001;
 /** A p of 0 is below what the test's arithmetic can tell from 0. */
