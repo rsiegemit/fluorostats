@@ -4,7 +4,7 @@
 import { useApp } from "@/app/store";
 import { useRoots } from "@/api/hooks";
 import { rootOf } from "@/features/library/libraryModel";
-import { useDatasetOf } from "@/features/jobs/useTreeStacks";
+import { useDatasetOf, useStacksUnder } from "@/features/jobs/useTreeStacks";
 import { browsedElsewhere } from "@/lib/dataset";
 import type { Roots } from "@/api/types";
 import type { Draft } from "./model";
@@ -13,10 +13,11 @@ const within = (path: string, folder: string) => path === folder || path.startsW
 
 /** The dataset open now, the one the window's title names: the open stack's dataset (`useDatasetOf`), else the folder
     the library shows, which is also the one open once the library has gone to another dataset (`browsedElsewhere`);
-    null when that folder may not be read. */
-export function openDataset(stackDataset: string | null, folderPath: string | null, roots: readonly string[]): string | null {
-  const browsed = browsedElsewhere(stackDataset, folderPath) && !!rootOf(folderPath, [...roots]);
-  const open = browsed ? folderPath : (stackDataset ?? folderPath);
+    null when that folder may not be read. The library's folder is a dataset only while it holds stacks
+    (`folderHoldsStacks`): a folder of tables is never one. */
+export function openDataset(stackDataset: string | null, folderPath: string | null, roots: readonly string[], folderHoldsStacks = true): string | null {
+  const browsed = browsedElsewhere(stackDataset, folderPath) && !!rootOf(folderPath, [...roots]) && folderHoldsStacks;
+  const open = browsed ? folderPath : (stackDataset ?? (folderHoldsStacks ? folderPath : null));
   return open && rootOf(open, [...roots]) ? open : null;
 }
 
@@ -58,8 +59,12 @@ export const fillStart = (open: string | null, experiment: string | null, firstR
 /** Every stack path of a draft. */
 export const draftPaths = (draft: Draft) => draft.conditions.flatMap((c) => c.stacks.map((st) => st.path));
 
-/** The dataset open now (`openDataset`), from the window's state. */
+/** The dataset open now (`openDataset`), from the window's state: the library's folder counts once its listing shows it
+    holds stacks (its own, a condition folder's, or folders deeper still). */
 export function useOpenDataset(): string | null {
   const stackDataset = useDatasetOf(useApp((st) => st.stackPath));
-  return openDataset(stackDataset, useApp((st) => st.folderPath), useRoots().data?.roots ?? []);
+  const folder = useApp((st) => st.folderPath);
+  const asked = stackDataset && !browsedElsewhere(stackDataset, folder) ? null : folder;
+  const under = useStacksUnder(asked);
+  return openDataset(stackDataset, folder, useRoots().data?.roots ?? [], under.paths.length > 0 || under.deeper);
 }

@@ -109,6 +109,36 @@ describe("whether a conclusion holds across the sweep", () => {
     // no test across all conditions (two conditions, or none written): no conclusion, as before
     expect(verdict(readings(s, "volume_fraction"), 1.5, true).claim).toBeNull();
   });
+  it("never reads a value with no test across all conditions as one where they do not differ", () => {
+    // Regression (r11 R5b): a repeat that crashed wrote no Kruskal–Wallis test, and the verdict said the conditions
+    // "do not differ clearly overall" there, with no p
+    const unclear = { 1.3: 0.2, 1.5: 0.2, 2: 0.2 };
+    const crashed = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] }, ["succeeded", "succeeded", "failed"], unclear);
+    const kw = { ...crashed, omnibus: [1.3, 1.5].map((value) => ({ value, measure: "volume_fraction", h: 9, p: 0.01, q: 0.01 })) };
+    const v = verdict(readings(kw, "volume_fraction"), 1.5, true);
+    expect(v.sentence).not.toMatch(/do not differ|not clear/);
+    expect(v).toEqual({
+      claim: "the conditions differ overall",
+      holds: false,
+      broken: false,
+      sentence: "The conclusion (the conditions differ overall) holds at 1.3 and 1.5. Not tested at 2: the run at 2 did not finish.",
+    });
+    // a run that finished yet wrote no such test says so, never that it failed
+    const finished = { ...kw, runs: kw.runs.map((r) => ({ ...r, status: "succeeded" })) };
+    expect(verdict(readings(finished, "volume_fraction"), 1.5, true).sentence).toBe(
+      "The conclusion (the conditions differ overall) holds at 1.3 and 1.5. Not tested at 2: the run at 2 wrote no test across all conditions.",
+    );
+    // with no other value tested, the conclusion is not yet tested elsewhere
+    const alone = { ...kw, omnibus: kw.omnibus.filter((o) => o.value === 1.5) };
+    expect(verdict(readings(alone, "volume_fraction"), 1.5, true).sentence).toBe(
+      "The conclusion (the conditions differ overall) is not yet tested at another value: the run at 1.3 wrote no test across all conditions; the run at 2 did not finish.",
+    );
+    // and where another value breaks it, the untested one is still said apart
+    const broken = { ...kw, omnibus: [...kw.omnibus.filter((o) => o.value === 1.5), { value: 1.3, measure: "volume_fraction", h: 1, p: 0.4, q: 0.4 }] };
+    expect(verdict(readings(broken, "volume_fraction"), 1.5, true).sentence).toBe(
+      "The conclusion (the conditions differ overall) holds at 1.5 but not at 1.3: the conditions do not differ clearly overall at 1.3 (Kruskal–Wallis q 0.40). Not tested at 2: the run at 2 did not finish.",
+    );
+  });
   it("says higher, not highest, of two conditions, and how many values have finished", () => {
     const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] });
     expect(verdict(readings(s, "volume_fraction"), 1.5, false, { conditions: 2 }).claim).toBe("High 1.5% higher");

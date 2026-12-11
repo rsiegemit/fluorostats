@@ -560,6 +560,33 @@ def test_a_value_repeated_again_is_read_once_from_its_newest_run(tmp_path):
     assert [(r.value, r.status) for r in body.runs] == [(0.8, "succeeded"), (1.0, "succeeded")]
 
 
+def test_a_repeat_that_stopped_on_an_error_is_never_read_as_a_result(tmp_path):
+    """Regression (r11 R5b): a repeat that crashed after writing its per-sample table
+    (its record still the marker of a run under way) was read as a value of the sweep,
+    and its missing tests as "no difference". It is failed, with why, and not read; a
+    failed run that finished its tables (it left a stack out) is still read."""
+    parent = write_run(tmp_path / "run", ROWS, {"threshold_scale": 1.0})
+    crashed = write_run(tmp_path / "crashed", ROWS, {"threshold_scale": 0.8})
+    report.mark_output_dir(crashed, "quant2d")  # stopped before its record was written
+    job = repeat_of(parent, crashed, "threshold_scale", 0.8)
+    job = job.model_copy(update={"status": "failed", "error": "TypeError: Invalid value"})
+    partial = write_run(tmp_path / "partial", ROWS, {"threshold_scale": 1.2})
+    left = repeat_of(parent, partial, "threshold_scale", 1.2).model_copy(
+        update={"status": "failed"}
+    )
+    body = sweeps.sweep_summary(parent, [job, left])
+    assert sorted({m.value for m in body.means}) == [1.0, 1.2]
+    assert all(c.value != 0.8 for c in body.contrasts)
+    failed = {r.value: r for r in body.runs if r.status == "failed"}
+    assert failed[0.8].reason == "TypeError: Invalid value"
+    assert failed[1.2].reason is None  # read: its tables are whole
+    # a failed run that said no error still says why it is not read, one that wrote no record too
+    never = repeat_of(parent, tmp_path / "never", "threshold_scale", 0.6)
+    quiet = [j.model_copy(update={"status": "failed", "error": None}) for j in (job, never)]
+    body = sweeps.sweep_summary(parent, quiet)
+    assert [r.reason for r in body.runs if r.status == "failed"] == [sweeps.STOPPED] * 2
+
+
 def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, monkeypatch):
     """A run that counted a time-lapse's time points as samples: its tests and trends are
     pseudo-replicated, so the sweep reads none of them, and says why with the files."""
