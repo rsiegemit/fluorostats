@@ -425,6 +425,7 @@
    "per_sample": "Per stack",
    "group_summary": "Per condition",
    "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
    "stack_depth_profiles": "Depth profile per stack",
    "depth_profiles": "Depth profile per condition"
   },
@@ -564,6 +565,7 @@
    "per_sample": "Per stack",
    "profiles": "Depth profile per condition",
    "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
    "failures": "Stacks not measured"
   },
   "preview_fields": [
@@ -692,7 +694,8 @@
    "per_object": "Per structure",
    "partition": "Depth profile",
    "group_summary": "Per condition",
-   "comparisons": "Comparisons"
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions"
   },
   "preview_fields": [
    "time_points",
