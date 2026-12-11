@@ -656,9 +656,49 @@ def test_figure_labels_say_the_default_signal_in_lower_case(
     )
     monkeypatch.setattr(depth_batch.depth_figures, "plot_auc", lambda *a, **k: None)
     cfg = {"windows": [(0.0, 10.0)], "n_surface": 3, "fit_offset": False}
-    depth_batch._write_figures([], {}, {}, cfg, sig, tmp_path)
-    assert seen[0][0].startswith(mean) and seen[0][1] == f"{sig} intensity vs depth"
-    assert seen[1][1] == f"{normalised} vs depth"
+    depth_batch._write_figures([], {}, {}, cfg, sig, tmp_path, [{"name": "A"}])
+    assert seen[0][0].startswith(mean) and seen[0][1] == f"{sig} intensity against depth"
+    assert seen[1][1] == f"{normalised} against depth"
+
+
+@pytest.mark.parametrize(
+    "groups, words",
+    [
+        ([{"name": "A"}, {"name": "B"}], "(a.u.)"),  # P2: no blank, nothing subtracted
+        ([{"name": "A", "background": "b.tif"}], "(a.u., blank-subtracted)"),
+        (
+            [{"name": "A", "background": ["b.tif"]}, {"name": "B"}],
+            "(a.u., blank-subtracted where a blank was given)",
+        ),
+    ],
+)
+def test_the_intensity_axis_says_blank_subtracted_only_where_a_blank_was_given(
+    monkeypatch, tmp_path, groups, words
+):
+    seen = []
+    monkeypatch.setattr(
+        depth_batch.depth_figures, "plot_depth_curves", lambda *a, **k: seen.append((a[4], k))
+    )
+    monkeypatch.setattr(depth_batch.depth_figures, "plot_auc", lambda *a, **k: None)
+    cfg = {"windows": [(0.0, 10.0)], "n_surface": 1, "fit_offset": False}
+    depth_batch._write_figures([], {}, {}, cfg, "Signal", tmp_path, groups)
+    assert seen[0][0] == f"Mean signal intensity {words}"
+    assert seen[1][0] == "Normalised intensity (first slice = 1)"  # P13
+    assert seen[0][1]["unit"] == "µm"
+
+
+def test_figures_of_stacks_without_a_z_step_measure_depth_in_pixels(monkeypatch, tmp_path):
+    seen = []
+    for name in ("plot_depth_curves", "plot_auc", "plot_retention_multiwindow"):
+        monkeypatch.setattr(
+            depth_batch.depth_figures, name, lambda *a, name=name, **k: seen.append((name, a, k))
+        )
+    rows = [{"result": {"voxel_size_source": "z:default,y:default,x:default"}}]
+    cfg = {"windows": [(0.0, 10.0), ("full",)], "n_surface": 3, "fit_offset": False}
+    depth_batch._write_figures(rows, {}, {}, cfg, "Signal", tmp_path, [{"name": "A"}])
+    assert {k["unit"] for _, _, k in seen} == {"px"}
+    retention = next(k for name, _, k in seen if name == "plot_retention_multiwindow")
+    assert retention["ylabel"] == "Fraction retained (mean of the first 3 slices = 1)"
 
 
 @pytest.mark.parametrize("workers", [1, 2])

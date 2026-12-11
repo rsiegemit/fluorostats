@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
+from fluorostats.colors import board_colors  # noqa: E402
 from fluorostats import agreement, pubfig  # noqa: E402
 
 
@@ -188,31 +189,18 @@ def test_palette_keys():
     assert {"mesh", "background"} <= set(pubfig.DARK_PALETTE)
 
 
-def test_group_colors_go_by_order_whatever_the_names():
+def test_group_colors_are_the_boards_whatever_the_names():
+    # H4: one condition palette for every figure path (scripts included)
     names = ["Sample A", "Control", "Gel 2", "Alginate", "Hybrid", "Collagen"]
     colors = pubfig.group_colors(names)
     assert list(colors) == names
-    assert list(colors.values()) == list(pubfig.GROUP_CYCLE[: len(names)])  # no name is special
-    renamed = pubfig.group_colors(["Hybrid", "GelMA"]).values()
-    assert list(pubfig.group_colors(["x", "y"]).values()) == list(renamed)
-
-
-def test_group_colors_grey_the_control_only():
-    colors = pubfig.group_colors(["Day 1", "Day 3", "Day 7"], control="Day 3")
-    assert colors["Day 3"] == pubfig.PALETTE["muted"]
-    assert [colors["Day 1"], colors["Day 7"]] == list(pubfig.GROUP_CYCLE[:2])
+    assert colors == board_colors(names)
+    assert list(pubfig.group_colors(["x", "y"]).values()) == list(
+        pubfig.group_colors(["Hybrid", "GelMA"]).values()
+    )  # no name is special
+    grey = pubfig.group_colors(["Day 1", "Day 3", "Day 7"], control="Day 3")
+    assert grey == board_colors(["Day 1", "Day 3", "Day 7"], "Day 3")
     assert pubfig.group_colors(["A"], {"A": "#123456"}, control="A") == {"A": "#123456"}
-
-
-def test_group_colors_overrides_win_and_are_not_reused():
-    colors = pubfig.group_colors(["A", "B"], {"A": pubfig.GROUP_CYCLE[0], "B": None})
-    assert colors["A"] == pubfig.GROUP_CYCLE[0]
-    assert colors["B"] != colors["A"]
-
-
-def test_group_colors_beyond_the_cycle_stay_distinct():
-    names = [f"g{i}" for i in range(len(pubfig.GROUP_CYCLE) + 5)]
-    assert len(set(pubfig.group_colors(names).values())) == len(names)
 
 
 def test_darken_and_lighten_move_away_from_the_colour():

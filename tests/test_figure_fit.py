@@ -6,6 +6,7 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
 from fluorostats.figure_fit import fit_legend  # noqa: E402
@@ -55,7 +56,7 @@ def test_a_legend_over_the_lines_goes_beside_the_plot_and_the_figure_widens(axes
     texts = [t.get_text() for t in legend.get_texts()]
     assert texts[:6] == [f"Cond {i}" for i in range(1, 7)]
     first, second = texts[6].split("\n")
-    assert first.endswith("…") and len(first) == 40 and second == "λ=21 µm"
+    assert first == "A very long condition name that keeps…" and second == "λ=21 µm"
 
 
 def test_a_legend_taller_than_the_plot_takes_columns(axes):
@@ -102,3 +103,91 @@ def test_a_legend_clear_of_short_bars_band_and_points_stays(axes):
     before = ax.get_legend().get_window_extent(fig.canvas.get_renderer()).bounds
     assert fit_legend(fig, ax) is False
     assert ax.get_legend().get_window_extent(fig.canvas.get_renderer()).bounds == before
+
+
+# ---- names cut so they stay apart (P8), shared prefixes, thousands (W46) ----
+
+_LONG = (
+    "Primary human dermal fibroblasts passage 4 seeded at 20000 cells per cm2 on 5 percent "
+    "GelMA cured 30 s at 405 nm then treated with "
+)
+
+
+def test_long_names_cut_in_the_middle_stay_apart():
+    from fluorostats.figure_fit import distinct_names
+
+    names = [_LONG + "TGF-beta1 10 ng per mL", _LONG + "vehicle", "Short"]
+    cut = distinct_names(names, 28)
+    assert cut[2] == "Short"  # a name that fits is left whole
+    assert all(len(c) <= 28 and "…" in c for c in cut[:2])
+    assert len(set(cut)) == 3
+    assert cut[1].endswith("vehicle") and cut[0].startswith("Primary")
+
+
+def test_names_sharing_their_first_words_lose_them_to_the_axis_title():
+    from fluorostats.figure_fit import short_names
+
+    names = [_LONG + "TGF-beta1 10 ng per mL", _LONG + "vehicle"]
+    shown, prefix = short_names(names, 28)
+    assert prefix == _LONG.rstrip() + " …"
+    assert shown == ["TGF-beta1 10 ng per mL", "vehicle"]
+    # names that fit, or share no whole word, keep everything
+    assert short_names(["Cond 1", "Cond 2"], 28) == (["Cond 1", "Cond 2"], "")
+    rtl = ["مجموعة المعالجة", "קבוצת טיפול", "12", "1e-3"]
+    assert short_names(rtl, 28) == (rtl, "")
+
+
+def test_names_that_cannot_be_told_apart_become_numbered_keys():
+    from fluorostats.figure_fit import short_names
+
+    names = ["x" * 40 + "a" + "y" * 40, "x" * 40 + "b" + "y" * 40]
+    shown, key = short_names(names, 10)
+    assert shown == ["1", "2"]
+    assert key == f"1 = {names[0]}; 2 = {names[1]}"
+
+
+def test_large_values_take_thousands_separators():
+    from fluorostats.figure_fit import thousands
+
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0, 250000])
+    thousands(ax.yaxis)
+    fig.canvas.draw()
+    labels = [t.get_text() for t in ax.get_yticklabels() if t.get_text()]
+    assert "250,000" in labels or "200,000" in labels
+    assert all("e" not in t for t in labels)
+    ax.set_ylim(0, 0.5)  # small values keep the plain format
+    fig.canvas.draw()
+    assert "0.5" in [t.get_text() for t in ax.get_yticklabels()]
+    ax.set_ylim(-2500.5, 2500.5)
+    ax.set_yticks([-2000.5, 0, 2000.5])
+    fig.canvas.draw()
+    assert [t.get_text() for t in ax.get_yticklabels()] == ["−2,000.5", "0.0", "2,000.5"]
+    plt.close(fig)
+
+
+def test_names_sharing_their_start_say_it_once_under_the_plot(tmp_path, monkeypatch):
+    from fluorostats import plots
+
+    kept = []
+    monkeypatch.setattr(plt, "close", lambda fig=None: kept.append(fig))
+    names = [
+        f"Long shared description of a condition and its treatment, dose {i}" for i in range(1, 7)
+    ]
+    df = pd.DataFrame({"condition": np.repeat(names, 3), "volume_fraction": np.arange(18.0)})
+    plots.bar_mean_sem(df, "volume_fraction", tmp_path / "b.png")
+    ax = kept[-1].axes[0]
+    assert [t.get_text() for t in ax.get_xticklabels()] == [str(i) for i in range(1, 7)]
+    assert ax.get_xlabel().replace("\n", " ") == (
+        "Long shared description of a condition and its treatment, dose …"
+    )
+
+
+def test_angled_names_too_close_widen_the_figure():
+    from fluorostats.figure_fit import fit_names
+
+    fig, ax = plt.subplots(figsize=(1.5, 2))
+    ax.set_xticks(range(10), [f"Supercalifragilistic{i}" for i in range(10)])
+    fig.canvas.draw()
+    assert fit_names(fig, ax) and fig.get_figwidth() > 1.5
+    plt.close(fig)

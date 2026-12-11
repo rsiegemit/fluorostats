@@ -97,3 +97,10 @@ export function fittedBox(layout: Pick<Layout, "width" | "height">, width: numbe
   const k = Math.max(0, Math.min(width / Math.max(layout.width, 1e-9), height / Math.max(layout.height, 1e-9)));
   return { width: Math.floor(layout.width * k), height: Math.floor(layout.height * k) };
 }
+
+/** Where the first pane's bottom-right corner is on screen, in px from the stage's top left:
+    in the side views the scale bar sits there, on the XY image, never over the XZ strip below it. */
+export function firstPaneCorner(layout: Layout, view: { zoom: number; tx: number; ty: number }): { right: number; bottom: number } {
+  const p = layout.panes[0]!;
+  return { right: view.tx + (p.x + p.w) * view.zoom, bottom: view.ty + (p.y + p.h) * view.zoom };
+}

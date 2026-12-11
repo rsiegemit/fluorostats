@@ -119,16 +119,54 @@ def test_plot_auc_group_no_primary_vals(tmp_path, last_axes):
     assert [t.get_text() for t in ax.get_xticklabels()] == ["A"]
 
 
+def _means(ax):
+    return [line.get_ydata()[0] for line in ax.get_lines() if line.get_gid() == "mean"]
+
+
 def test_plot_auc_sem_errorbar(tmp_path, last_axes):
-    """Three primary stacks: the bar is their mean and an SEM error bar is drawn."""
+    """Three primary stacks: dots, their mean as a line (no bar) and an SEM whisker."""
     window = parse_window([0, 10])
     rows = [_auc_row("A", i, [window], v) for i, v in enumerate((1.0, 1.2, 1.1))]
     out_base = tmp_path / "auc_sem"
     plot_auc(rows, {"A": "#3F6AB3"}, window, out_base, use_normalized=True)
     ax = last_axes()
     assert _saved(out_base) == [True, True]
-    assert ax.patches[0].get_height() == pytest.approx(11.0)
-    assert len(ax.containers) == 2  # the bar and its error bar
+    assert not ax.patches and _means(ax) == [pytest.approx(11.0)]
+    assert len(ax.containers) == 1  # the SEM whisker
+    # A9/P24/P38: named as the board names the measure, with its unit
+    assert ax.get_title() == "Normalised AUC, 0–10 µm"
+    assert ax.get_ylabel() == "Normalised AUC (µm)"
+
+
+def test_auc_figure_of_an_uncalibrated_run_says_px(tmp_path, last_axes):
+    window = parse_window([0, 10])
+    rows = [_auc_row("A", i, [window], v) for i, v in enumerate((1.0, 1.2))]
+    plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "px", use_normalized=False, unit="px")
+    ax = last_axes()
+    assert ax.get_title() == "Absolute AUC, 0–10 px"
+    assert ax.get_ylabel() == "Absolute AUC (a.u. × px)"
+    assert len(ax.containers) == 0  # two stacks: no whisker
+
+
+def test_auc_dots_of_near_values_spread_apart(tmp_path, last_axes):
+    window = parse_window([0, 10])
+    rows = [_auc_row("A", i, [window], v) for i, v in enumerate((1.0, 1.0001, 1.0002, 5.0))]
+    plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "s")
+    xs = sorted(last_axes().collections[0].get_offsets()[:, 0])
+    assert xs[0] == pytest.approx(-0.2) and xs[-1] == pytest.approx(0.2)
+    assert min(np.diff(xs)) > 0.1
+
+
+def test_many_auc_groups_are_listed_in_rows(tmp_path, last_axes):
+    window = parse_window([0, 10])
+    names = [f"Cond {i}" for i in range(1, 31)]
+    rows = [_auc_row(n, i, [window], 1000.0) for n in names for i in range(2)]
+    plot_auc(rows, dict.fromkeys(names, "#3584c9"), window, tmp_path / "rows", use_normalized=False)
+    ax = last_axes()
+    assert [t.get_text() for t in ax.get_yticklabels()][:2] == ["Cond 1", "Cond 2"]
+    assert ax.get_xlabel() == "Absolute AUC (a.u. × µm)"
+    ax.figure.canvas.draw()
+    assert any("," in t.get_text() for t in ax.get_xticklabels())  # 20,000 not 20000
 
 
 def test_plot_retention_multiwindow_bars_are_mean_retained_fraction(tmp_path, last_axes):
@@ -141,7 +179,7 @@ def test_plot_retention_multiwindow_bars_are_mean_retained_fraction(tmp_path, la
     out_base = tmp_path / "retention"
     plot_retention_multiwindow(rows, {"A": "#3F6AB3", "B": "#B33F3F"}, windows, out_base, title="t")
     ax = last_axes()
-    assert [round(p.get_height(), 6) for p in ax.patches] == [0.5, 0.5, 0.5, 0.9, 0.9, 0.9]
+    assert [round(m, 6) for m in _means(ax)] == [0.5, 0.5, 0.5, 0.9, 0.9, 0.9]
     assert [t.get_text() for t in ax.get_xticklabels()] == ["0–10 µm", "0–20 µm", "full depth"]
     assert ax.get_title() == "t"
     assert _saved(out_base) == [True, True]
@@ -149,30 +187,30 @@ def test_plot_retention_multiwindow_bars_are_mean_retained_fraction(tmp_path, la
 
 def test_plot_auc_drops_a_nan_auc_instead_of_drawing_a_nan_bar(tmp_path, last_axes):
     # Regression: a stack whose window lies past its depth has AUC NaN, and the inline
-    # np.mean made the whole group's bar and error bar NaN (the printed summary, which
-    # uses stats.describe, said n=2, mean 5).
+    # np.mean made the whole group's mean NaN (the printed summary, which uses
+    # stats.describe, said n=2, mean 5).
     window = parse_window([0, 10])
-    rows = [_auc_row("A", i, [window], v) for i, v in enumerate((0.4, 0.6, np.nan))]
+    rows = [_auc_row("A", i, [window], v) for i, v in enumerate((0.4, 0.6, 0.5, np.nan))]
     plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "auc_nan", use_normalized=True)
     ax = last_axes()
-    assert ax.patches[0].get_height() == pytest.approx(5.0)
-    (seg,) = ax.containers[1].lines[2][0].get_segments()  # the SEM whisker
-    np.testing.assert_allclose(seg[:, 1], [4.0, 6.0])  # SEM of (4, 6) = 1
+    assert _means(ax) == [pytest.approx(5.0)]
+    (seg,) = ax.containers[0].lines[2][0].get_segments()  # the SEM whisker
+    np.testing.assert_allclose(seg[:, 1], [5.0 - 1 / np.sqrt(3), 5.0 + 1 / np.sqrt(3)])
 
 
-def test_retention_draws_no_whisker_for_a_single_stack(tmp_path, last_axes):
+def test_retention_draws_no_whisker_under_three_stacks_and_holds_every_point(tmp_path, last_axes):
     # Regression: a group with one primary stack got an SEM of 0.0 (a drawn zero-length
-    # whisker with caps), claiming a precision nobody measured; it is undefined (NaN).
+    # whisker with caps), claiming a precision nobody measured. P14: the axis was cut at
+    # 1.05, clipping points above it.
     windows = [parse_window([0, 10]), parse_window([0, 20])]
-    rows = [_auc_row("A", i, windows, v) for i, v in enumerate((0.4, 0.6))]
-    rows += [_auc_row("B", 0, windows, 0.9)]
+    rows = [_auc_row("A", i, windows, v) for i, v in enumerate((0.4, 0.6, 0.5))]
+    rows += [_auc_row("B", 0, windows, 1.6)]
     plot_retention_multiwindow(
         rows, {"A": "#3F6AB3", "B": "#B33F3F"}, windows, tmp_path / "ret", title="t"
     )
     ax = last_axes()
-    a_err, b_err = (c for c in ax.containers if hasattr(c, "has_yerr"))
-    assert np.isfinite(a_err.lines[2][0].get_segments()).all()
-    assert np.isnan(b_err.lines[2][0].get_segments()).all()
+    assert len(ax.containers) == 2  # A's whisker in each window; none for B
+    assert ax.get_ylim()[1] == pytest.approx(1.6 * 1.08)
 
 
 def test_fractional_window_names_keep_their_suffix(tmp_path):
@@ -238,51 +276,46 @@ def _overlay_case(floor, fit_offset):
     return rows, {"A": agg}, curve
 
 
-@pytest.mark.parametrize(
-    "floor, fit_offset, n_surface", [(0.0, False, 1), (50.0, True, 1), (50.0, True, 3)]
-)
-def test_lambda_overlay_follows_n_surface_and_fit_offset(
-    tmp_path, last_axes, floor, fit_offset, n_surface
-):
-    """The λ overlay is anchored on the manifest's n_surface slices and, when the floor
-    was fitted, draws floor + (surface - floor)·exp(-z/λ)."""
+@pytest.mark.parametrize("floor, fit_offset", [(0.0, False), (50.0, True)])
+def test_lambda_overlay_is_the_fitted_curve(tmp_path, last_axes, floor, fit_offset):
+    """P12: the λ overlay is the fitted curve itself, I0·exp(-z/λ) + floor, so an exact
+    fit lies on the data (it was anchored at the first slices, and drew below them)."""
     rows, aggs, curve = _overlay_case(floor, fit_offset)
-    plot_depth_curves(
-        rows,
-        aggs,
-        {"A": "#3F6AB3"},
-        "bg_subtracted",
-        "y",
-        "t",
-        tmp_path / "curves",
-        n_surface=n_surface,
-        fit_offset=fit_offset,
-    )
+    plot_depth_curves(rows, aggs, {"A": "#3F6AB3"}, "bg_subtracted", "y", "t", tmp_path / "c")
     overlay = [ln for ln in last_axes().get_lines() if ln.get_zorder() == 4]
     assert len(overlay) == 1
-    z = overlay[0].get_xdata()
-    surface = curve[:n_surface].mean()
-    expected = floor + (surface - floor) * np.exp(-z / 10.0)
-    np.testing.assert_allclose(overlay[0].get_ydata(), expected)
-    if n_surface == 1:
-        np.testing.assert_allclose(overlay[0].get_ydata(), curve)  # exact model, exact anchor
+    np.testing.assert_allclose(overlay[0].get_ydata(), curve)
+    legend = last_axes().get_legend().get_texts()[0].get_text()
+    assert "(2/2 fits accepted)" in legend  # C3/P11: never "in range"
+
+
+def _note(agg, fits, unit="µm"):
+    from fluorostats.depth_figures import _lambda_note
+
+    return _lambda_note(agg, fits, unit)
 
 
 @pytest.mark.parametrize("sem, expected", [(1.6, "λ=10±2 µm"), (float("nan"), "λ=10 µm")])
 def test_lambda_label_omits_the_sem_when_it_is_undefined(sem, expected):
-    from fluorostats.depth_figures import _plot_lambda_model
+    agg = {"lambda_mean_um": 10.0, "lambda_sem_um": sem, "n_lambda_ok": 1, "n": 1}
+    assert expected in _note({**agg, "r_squared_mean": 0.9}, [])
 
-    z = np.arange(0.0, 41.0, 2.0)
-    agg = {
-        "depth_um": z,
-        "lambda_mean_um": 10.0,
-        "lambda_sem_um": sem,
-        "n_lambda_ok": 1,
-        "n": 1,
-        "r_squared_mean": 0.9,
-    }
-    fig, ax = plt.subplots()
-    assert expected in _plot_lambda_model(ax, agg, 100 * np.exp(-z / 10), "#000", 1, 0.0)
+
+def _fit(ok=False, censored="", bound=None):
+    nan = float("nan")
+    return PenetrationFit(nan, nan, None, 0.9, 1.0, 10, ok, censored, bound)
+
+
+def test_lambda_beyond_the_stack_is_said_with_its_bound():
+    # P11: fully censored groups drew no λ at all, partly censored ones hid it
+    agg = {"lambda_mean_um": float("nan"), "n_lambda_ok": 0, "n": 3}
+    beyond = [_fit(censored="above", bound=475.2), _fit(censored="above", bound=480.0)]
+    assert _note(agg, [*beyond, _fit()]) == "\n  λ > 475 µm (2/3 beyond the stack)"
+    assert _note(agg, [_fit()]) == "\n  no λ fit accepted (0/3)"
+    assert _note(agg, []) == ""
+    some = {"lambda_mean_um": 80.0, "lambda_sem_um": 2.0, "n_lambda_ok": 1, "n": 2}
+    text = _note({**some, "r_squared_mean": 0.95}, [beyond[0]], "px")
+    assert text == "\n  λ=80±2 px, R²=0.95 (1/2 fits accepted, 1 beyond the stack)"
 
 
 def test_retention_divides_by_the_covered_width_not_the_window(tmp_path, last_axes):
@@ -292,7 +325,7 @@ def test_retention_divides_by_the_covered_width_not_the_window(tmp_path, last_ax
     row = _auc_row("A", 0, windows, 1.0)
     row["result"]["auc"]["0_100um"].update(normalized=50.0, covered_um=50.0)
     plot_retention_multiwindow([row], {"A": "#3F6AB3"}, windows, tmp_path / "r", title="t")
-    assert [p.get_height() for p in last_axes().patches] == [1.0, 1.0]
+    assert _means(last_axes()) == [1.0, 1.0]
 
 
 def test_depth_groups_get_distinct_colours_unless_the_manifest_sets_them():
@@ -329,7 +362,7 @@ def test_auc_names_that_fit_are_left_as_they_are(tmp_path, last_axes):
 
 
 def test_auc_names_that_run_into_each_other_wrap_between_words(tmp_path, last_axes):
-    names = ["Has blank", "No blank", "Short blank", "Wrong-size blank"]
+    names = ["Has a blank, deep", "Wrong-size blank", "No blank at all"]
     ax, texts, width = _auc_names(tmp_path, last_axes, names, "wrap")
     assert [t.replace("-\n", "-").replace("\n", " ") for t in texts] == names
     assert any("\n" in t for t in texts)
@@ -338,11 +371,11 @@ def test_auc_names_that_run_into_each_other_wrap_between_words(tmp_path, last_ax
 
 
 def test_many_auc_names_are_angled_cut_and_given_room(tmp_path, last_axes):
-    names = [f"Group {i:02d}" for i in range(1, 13)]
+    names = [f"Group {i:02d}" for i in range(1, 9)]
     ax, texts, width = _auc_names(tmp_path, last_axes, names, "angled")
     assert texts == names
     assert {t.get_rotation() for t in ax.get_xticklabels()} == {40.0}
-    assert width > 3.6  # widened until neighbours stand apart
+    assert width >= 3.6  # widened when neighbours would not stand apart
 
 
 def test_an_auc_name_too_long_to_wrap_is_angled_and_cut(tmp_path, last_axes):
@@ -399,21 +432,14 @@ def test_a_plot_without_labels_draws_no_legend(tmp_path, last_axes):
     assert last_axes().figure.get_figwidth() == pytest.approx(4.6)
 
 
-def test_groups_past_the_palette_take_a_marker_and_a_hatch_as_well(tmp_path, last_axes):
+def test_groups_past_the_palette_share_the_first_colour_and_no_marks(tmp_path, last_axes):
     windows = [parse_window([0, 10]), parse_window("full")]
     names = [f"G{i}" for i in range(22)]
     rows = [_auc_row(n, 0, windows, 0.5) for n in names]
-    colors = group_colours([{"name": n} for n in names])  # 12 colours, then they repeat
+    colors = group_colours([{"name": n} for n in names])
+    assert set(colors.values()) == {FIGURE_SERIES[0]}
     plot_retention_multiwindow(rows, colors, windows, tmp_path / "ret", title="t")
-    bars = last_axes().containers[::2]  # each group's bars, then its error bars
-    hatches = [b.patches[0].get_hatch() for b in bars if hasattr(b, "patches")]
-    assert hatches[:12] == [None] * 12  # a colour of its own draws as always
-    assert hatches[12:] == ["//"] * 10
-    # one colour given to many: each repeat takes the next round's mark
-    same = dict.fromkeys(names[:3], "#3F6AB3")
-    plot_retention_multiwindow(rows[:3], same, windows, tmp_path / "same", title="t")
-    bars = last_axes().containers[::2]
-    assert [b.patches[0].get_hatch() for b in bars if hasattr(b, "patches")] == [None, "//", ".."]
+    assert not last_axes().patches  # no hatched bars
     z = np.linspace(0, 10, 8)
     aggs = {
         n: {"depth_um": z, "norm_mean": np.exp(-z / 5), "norm_sem": np.zeros(8), "n": 1}
@@ -423,16 +449,28 @@ def test_groups_past_the_palette_take_a_marker_and_a_hatch_as_well(tmp_path, las
         {
             "group": n,
             "stack": "s",
-            "role": "primary",
+            "role": "aux",
             "result": {"depth_um": z, "normalized": np.exp(-z / 5)},
         }
         for n in names
     ]
-    plot_depth_curves(curves, aggs, colors, "normalized", "y", "t", tmp_path / "curves")
-    means = [
-        line
-        for line in last_axes().get_lines()
-        if line.get_label() and not line.get_label().startswith("_")
-    ]
-    assert [m.get_marker() for m in means[:12]] == ["None"] * 12
-    assert {m.get_marker() for m in means[12:]} == {"o"}
+    plot_depth_curves(curves, aggs, colors, "normalized", "y", "t", tmp_path / "c")
+    assert {ln.get_marker() for ln in last_axes().get_lines()} == {"None"}
+
+
+def test_retention_of_many_groups_is_a_panel_per_window_and_a_row_per_group(tmp_path, monkeypatch):
+    kept = []
+    monkeypatch.setattr(plt, "close", lambda fig=None: kept.append(fig))
+    windows = [parse_window([0, 10]), parse_window("full")]
+    names = [f"Cond {i}" for i in range(1, 31)]
+    rows = [_auc_row(n, i, windows, 0.5 + 0.01 * i) for n in names for i in range(3)]
+    plot_retention_multiwindow(
+        rows, dict.fromkeys(names, FIGURE_SERIES[0]), windows, tmp_path / "r", ylabel="Kept"
+    )
+    fig = kept[-1]
+    first, second = fig.axes[:2]
+    assert [t.get_text() for t in first.get_yticklabels()][:2] == ["Cond 1", "Cond 2"]
+    assert (first.get_title(), second.get_title()) == ("0–10 µm", "full depth")
+    assert fig.get_supxlabel() == "Kept" and first.get_legend() is None
+    assert len(_means(first)) == 30
+    plt.close("all")
