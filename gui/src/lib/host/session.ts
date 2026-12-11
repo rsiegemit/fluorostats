@@ -44,8 +44,8 @@ export function freshIds(draft: Draft): Draft {
     ...draft,
     control: draft.control ? (ids.get(draft.control) ?? null) : null,
     conditions: draft.conditions.map((c) => ({ ...c, id: ids.get(c.id)!, stacks: c.stacks.map((st) => ({ ...st, id: newId("s") })) })),
-    // each left-out stack still names the condition it came from, by that condition's new id
-    ...(draft.leftOutStacks ? { leftOutStacks: draft.leftOutStacks.map((x) => ({ ...x, from: x.from === null ? null : (ids.get(x.from) ?? x.from) })) } : {}),
+    // each left-out stack takes a fresh id and still names the condition it came from, by that condition's new id
+    ...(draft.leftOutStacks ? { leftOutStacks: draft.leftOutStacks.map((x) => ({ ...x, stack: { ...x.stack, id: newId("s") }, from: x.from === null ? null : (ids.get(x.from) ?? x.from) })) } : {}),
   };
 }
 

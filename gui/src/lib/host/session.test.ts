@@ -47,6 +47,16 @@ describe("the session", () => {
     expect(fresh.leftOutStacks!.map((x) => x.from)).toEqual([fresh.conditions[1]!.id, null]);
   });
 
+  it("gives each left-out stack a fresh id too, so one put back never shares an id with a stack in a condition", () => {
+    const out = { ...draft, leftOutStacks: [{ stack: draft.conditions[0]!.stacks[0]!, from: "c2" }] };
+    const fresh = freshIds(out);
+    const kept = new Set(fresh.conditions.flatMap((c) => c.stacks.map((st) => st.id)));
+    const id = fresh.leftOutStacks![0]!.stack.id;
+    expect(id).not.toBe(draft.conditions[0]!.stacks[0]!.id);
+    expect(kept.has(id)).toBe(false);
+    expect(fresh.leftOutStacks![0]!.stack.path).toBe(draft.conditions[0]!.stacks[0]!.path);
+  });
+
   it("keeps the experiment being set up across launches", () => {
     const store = memory();
     expect(recallExperiment(store)).toBeNull();
