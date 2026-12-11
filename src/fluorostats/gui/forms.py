@@ -120,7 +120,9 @@ OPENING_LABELS = {
 # The segmentation options quant3d, project and render share (`cli_options`).
 SEGMENTATION_TEXT: dict[str, Text] = {
     "channel": Text(
-        "Channel to measure", "Leave empty to use the green or F-actin channel.", kind="channel"
+        "Channel to measure",
+        "Leave empty to use the channel named green or 488 nm, else the only or second channel.",
+        kind="channel",
     ),
     "threshold": Text("Signal threshold", "How bright counts as signal.", labels=THRESHOLD_LABELS),
     "threshold_scale": Text(

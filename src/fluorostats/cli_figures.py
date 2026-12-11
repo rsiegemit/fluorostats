@@ -24,6 +24,7 @@ from matplotlib.figure import Figure
 
 from . import cli_options, cli_paths, plots, preprocess, pubfig, report, table_stats
 from . import io as iq_io
+from .table_io import read_table
 
 # The formats every figure command writes, each at the theme's savefig.dpi.
 FORMATS = ("png", "pdf", "svg")
@@ -311,7 +312,7 @@ def _resolve(kind: str, given: dict) -> dict:
 def _read_table(table: Path, where: tuple[str, ...] = ()) -> pd.DataFrame:
     """The table, only its rows matching every ``--where`` (`table_stats.load_table`)."""
     try:
-        df = pd.read_csv(table)
+        df = read_table(table)
     except ValueError as e:  # pandas' parser and decoding errors are ValueErrors
         raise click.ClickException(f"cannot read {table} as a CSV table: {e}") from e
     if not where:

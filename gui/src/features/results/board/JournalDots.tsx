@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import clsx from "clsx";
 import type { ScaleLinear } from "d3-scale";
 
-import { useWidth } from "../hooks";
+import { chartWidth, useWidth } from "../hooks";
 import { jitter, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { JOURNAL, bareValue, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, tickText, type Margins } from "./dotScales";
@@ -137,7 +137,7 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
 export function JournalDots(props: Props) {
   // its place's width, measured here (the columns' own measure is gone while rows are drawn)
   const [ref, measured] = useWidth<HTMLDivElement>();
-  const rows = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? Math.max(measured, MIN_WIDTH.journal)) === "angled";
+  const rows = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? chartWidth(measured, MIN_WIDTH.journal)) === "angled";
   // names that would have to lean (long, or many for the width) read level in rows instead: never angled
   return <div ref={ref}>{rows ? <JournalRows {...props} options={props.options ?? SCREEN} /> : <JournalColumns {...props} />}</div>;
 }
@@ -152,7 +152,7 @@ function JournalColumns(props: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
-  const w = props.width ?? pitched(props, Math.max(measured, MIN_WIDTH.journal));
+  const w = props.width ?? pitched(props, chartWidth(measured, MIN_WIDTH.journal));
   const { em, keyed, names, namePx, nameDepth, caption, height, m } = chartLayout(props, w);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>No sample has a value for this measure.</p>;

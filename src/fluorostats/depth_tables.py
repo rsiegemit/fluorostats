@@ -150,7 +150,7 @@ def write_auc_csv(
                     for k in ("surface_offset_um", "surface_censored_fraction")
                 ),
             ]
-            censor = [fit.censored, "" if not fit.censored else f"{fit.bound_um:.4g}"]
+            censor = [fit.censored, "" if fit.bound_um is None else f"{fit.bound_um:.4g}"]
             kept = [f"{res['retention'][d]:.6g}" for d in retention]
             w.writerow(row + [res["voxel_size_source"], *complete, *surf, *censor, *kept])
 

@@ -4,6 +4,7 @@ import { Notice, Section, Skeleton } from "@/components";
 import { PreviewResults } from "./Results";
 import type { usePreview } from "./usePreview";
 import s from "./AnalyzePanel.module.css";
+import { plainMessage } from "@/lib/plainMessage";
 
 interface ResultsSectionProps {
   analysis: Analysis;
@@ -28,7 +29,7 @@ export function ResultsSection({ analysis, preview, warnings, failed, requested,
         <div className={clsx(s.results, preview.computing && preview.result && s.stale)} aria-busy={preview.computing}>
           {warnings.map((w) => (
             <Notice key={w} tone="warn" live>
-              {w}
+              {plainMessage(w)}
             </Notice>
           ))}
           {preview.result && <PreviewResults result={preview.result} meta={meta} />}

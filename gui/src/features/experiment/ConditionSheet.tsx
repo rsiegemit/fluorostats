@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import { Notice } from "@/components";
 import { BulkBar } from "./BulkBar";
+import { FillChoices } from "./FillChoices";
 import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
 import type { AnalysisId } from "@/api/types";
 import { usesExtras } from "./manifest";
 import { useSelection } from "./selection";
 import type { Experiment } from "./useExperiment";
-import { thumbChannel } from "./thumbs";
 import { useConditionDrag } from "./useConditionDrag";
 import { useTileDrag } from "./useTileDrag";
-import row from "./ConditionRow.module.css";
 import s from "./ExperimentWorkspace.module.css";
 
 /** Bring a condition into view and focus its name: the footer's link to a problem. */
@@ -32,6 +31,8 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
   const [said, announce] = useState("");
   const { clear } = selection;
   const { out } = ex;
+  // no condition has a blank: one sentence over the sheet, not the same one under every row
+  const noBlank = blanksUsed && draft.conditions.length > 1 && draft.conditions.every((c) => c.stacks.length > 0 && !c.blanks.length);
   const leaveOut = (ids: string[]) => {
     out.leaveOut(ids);
     clear();
@@ -45,7 +46,7 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
 
   return (
     <>
-      <SheetNotices ex={ex} />
+      <SheetNotices ex={ex} noBlank={noBlank} />
       <div className={s.rows}>
         {draft.conditions.map((c, i) => (
           <ConditionRow
@@ -56,10 +57,10 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
             dispatch={dispatch}
             problems={mapped.filter((p) => p.conditionIds.includes(c.id))}
             usesBlanks={blanksUsed}
+            noBlankSaid={noBlank}
             usesExtras={extras}
             // the others take their colour by run order, as Results and the run's figures draw them; the control's grey can change
             colorable={!!analysis?.group_fields.includes("color") && c.id === draft.control}
-            channel={thumbChannel(ex.settings)}
             selection={selection}
             drag={drag}
             move={move}
@@ -83,24 +84,22 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
 }
 
 /** What the fill left to say: the folder's notes, and extra fields this analysis does not have. */
-function SheetNotices({ ex }: { ex: Experiment }) {
+function SheetNotices({ ex, noBlank }: { ex: Experiment; noBlank: boolean }) {
   const { notes, ignoredExtras, analysis, nesting } = ex;
-  if (!notes.length && !(ignoredExtras > 0 && analysis)) return null;
-  // stacks in sub-folders of the condition folders: the other way to read them, one click away
-  const other = nesting && nesting.folder === ex.draft.folder ? (nesting.mode === "split" ? "group" : "split") : null;
+  if (!notes.length && !(ignoredExtras > 0 && analysis) && !noBlank) return null;
+  // stacks in sub-folders of the condition folders, or a sample sheet: the other ways to read them, one click away
+  const current = nesting && nesting.folder === ex.draft.folder ? nesting : null;
   return (
     <div className={s.notes}>
       {notes.length > 0 && (
         <Notice tone="info">
           {notes.join(" ")}
-          {other && nesting && (
-            <>
-              {" "}
-              <button type="button" className={row.link} onClick={() => void ex.fill(nesting.folder, other)}>
-                {other === "group" ? "Make one condition of each first folder instead" : "Make each sub-folder a condition instead"}
-              </button>
-            </>
-          )}
+          {current && <FillChoices nesting={current} onFill={(mode) => void ex.fill(current.folder, mode)} />}
+        </Notice>
+      )}
+      {noBlank && (
+        <Notice>
+          No condition has a blank, so no background is subtracted. Choose one under a condition&rsquo;s name; its menu can give it to every condition.
         </Notice>
       )}
       {ignoredExtras > 0 && analysis && (

@@ -3,7 +3,7 @@
   display: grid;
 }
 .form > * {
-  padding: var(--space-1) 0;
+  padding: 0;
   border-top: 1px solid var(--line-soft);
 }
 .form > :first-child {

@@ -70,7 +70,8 @@ export function Notice({ tone = "warn", title, live = false, children }: NoticeP
     <div className={s.notice} role={tone === "error" ? "alert" : live ? "status" : "note"}>
       {tone === "warn" ? <WarnMark className={s.warnMark} /> : <DotMark tone={tone} />}
       <div className={s.noticeBody}>
-        {title && <strong className={s.noticeTitle}>{title}</strong>} {children}
+        {/* the lead is a sentence of its own: it ends in a full stop, so it never runs into the body */}
+        {title && <strong className={s.noticeTitle}>{/[.?!:…]$/.test(title) ? title : `${title}.`}</strong>} {children}
       </div>
     </div>
   );
@@ -78,8 +79,8 @@ export function Notice({ tone = "warn", title, live = false, children }: NoticeP
 
 /** A notice's answers: small buttons on a line of their own under its sentence, reading from the left, as
     an alert's are (never links underlined in the sentence: this is an app, not a page). */
-export function NoticeActions({ children }: { children: ReactNode }) {
-  return <span className={s.noticeActions}>{children}</span>;
+export function NoticeActions({ children, alert = false }: { children: ReactNode; alert?: boolean }) {
+  return <span className={clsx(s.noticeActions, alert && s.alertActions)}>{children}</span>;
 }
 
 /** Where content will be: one line saying what goes here, and the action that fills it. */

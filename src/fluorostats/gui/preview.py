@@ -20,13 +20,14 @@ import time
 import uuid
 import warnings
 from collections import OrderedDict
+import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from scipy import ndimage as ndi
 
 from .. import cli_measure, cli_options, depth_batch, domains_batch, preprocess, segment
@@ -34,7 +35,7 @@ from . import budget
 from .. import viability as viab
 from .. import viability_batch
 from ..depth import parse_window, window_label, window_title
-from ..io import READ_ERRORS
+from ..io import READ_ERRORS, given_size
 from ..manifest import DEPTH_BOUNDS, Bound, depth_reducer_problems, window_problems
 from ..qc import FOUND_RGB
 from ..report import OBJECT_DIAMETERS
@@ -224,8 +225,32 @@ _Q3 = click_defaults("quant3d")  # the preview's defaults and bounds are the com
 _Q3B = click_bounds("quant3d")
 
 
-class Quant3DIn(BaseModel):
+class Reading(BaseModel):
+    """How a preview reads its stack, as the run will (`cli_measure.reading_options`):
+    a time-lapse by ``time_points``, and the pixel size and z-step given for the axes
+    the file does not calibrate."""
+
     path: str
+    time_points: Literal["first", "max"] = "first"
+    pixel_size_um: float | None = Field(None, gt=0)
+    z_step_um: float | None = Field(None, gt=0)
+
+    @field_validator("pixel_size_um", "z_step_um", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, v: Any) -> Any:
+        """The settings form's empty field: no size given."""
+        return None if isinstance(v, str) and not v.strip() else v
+
+
+def read_stack(request: Request, body: Reading) -> Stack:
+    """The stack a preview measures (`Reading`): from the cache, its voxel size taking
+    the size given for the axes its file does not calibrate, as the run takes it."""
+    st = request_stack(request, body.path, body.time_points)
+    meta, note = given_size(st.meta, body.pixel_size_um, body.z_step_um)
+    return st if note is None else dataclasses.replace(st, meta=meta, warnings=[*st.warnings, note])
+
+
+class Quant3DIn(Reading):
     channel: int | str | None = _Q3["channel"]
     threshold: str = _Q3["threshold"]
     threshold_scale: float = bounded(_Q3["threshold_scale"], _Q3B["threshold_scale"])
@@ -281,7 +306,7 @@ def _grid(data: np.ndarray, factor: int) -> tuple[int, int, int]:
 
 @router.post("/quant3d", response_model=PreviewOut)
 def preview_quant3d(request: Request, body: Quant3DIn) -> PreviewOut:
-    st = request_stack(request, body.path)
+    st = read_stack(request, body)
     t0 = time.perf_counter()
     notes = list(st.warnings)
     f = body.downsample_xy
@@ -325,8 +350,7 @@ _Q2 = click_defaults("quant2d")
 _Q2B = click_bounds("quant2d")
 
 
-class Quant2DIn(BaseModel):
-    path: str
+class Quant2DIn(Reading):
     channel: int | str | None = _Q2["channel"]
     threshold: str = _Q2["threshold"]
     threshold_scale: float = bounded(_Q2["threshold_scale"], _Q2B["threshold_scale"])
@@ -355,7 +379,7 @@ def _quant2d_mask(data: np.ndarray, meta: dict, body: Quant2DIn, seg: dict) -> n
 
 @router.post("/quant2d", response_model=PreviewOut)
 def preview_quant2d(request: Request, body: Quant2DIn) -> PreviewOut:
-    st = request_stack(request, body.path)
+    st = read_stack(request, body)
     if st.data.shape[1] != 1:
         n = st.data.shape[1]
         raise HTTPException(422, f"{st.path.name} has {n} slices; 2D coverage measures 2D images")
@@ -387,8 +411,7 @@ _DOM = domains_batch.DEFAULTS
 _DOM_BOUNDS = domains_batch.BOUNDS
 
 
-class DomainsIn(BaseModel):
-    path: str
+class DomainsIn(Reading):
     blank: str | None = None
     channel: int = bounded(_DOM["channel"], _DOM_BOUNDS["channel"])
     surface: Literal["detect", "first_slice"] = _DOM["surface"]
@@ -403,7 +426,7 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     problems = domains_batch.param_problems(body.params)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = _z_stack(request_stack(request, body.path), "rounded structures in 3D")
+    st = _z_stack(read_stack(request, body), "rounded structures in 3D")
     notes = list(st.warnings)
     blank_path = _path(request, body.blank)
     blank = 0.0
@@ -442,9 +465,8 @@ def preview_domains(request: Request, body: DomainsIn) -> PreviewOut:
     )
 
 
-class EstimateIn(BaseModel):
+class EstimateIn(Reading):
     kind: str
-    path: str
     # the pooling the preview will use; None: the analysis's own default
     downsample_xy: int | None = Field(None, ge=1, le=budget.MAX_DOWNSAMPLE)
 
@@ -456,7 +478,7 @@ def preview_estimate(request: Request, body: EstimateIn) -> budget.Estimate | No
     model = PREVIEW_MODELS.get(body.kind)
     if model is None or "downsample_xy" not in model.model_fields:
         return None
-    st = request_stack(request, body.path)
+    st = read_stack(request, body)
     factor = body.downsample_xy or model.model_fields["downsample_xy"].default
     c, z, y, x = st.data.shape
     return budget.estimate(body.kind, (c, z, y, x), st.data.itemsize, factor)
@@ -465,8 +487,7 @@ def preview_estimate(request: Request, body: EstimateIn) -> budget.Estimate | No
 _DEPTH = depth_batch.DEFAULTS
 
 
-class DepthIn(BaseModel):
-    path: str
+class DepthIn(Reading):
     blank: str | None = None
     # a run's replicate blanks (one condition's), averaged slice by slice as the run does;
     # given, they replace ``blank``, so a stack opened from a run previews as it was measured
@@ -501,7 +522,7 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     problems = depth_reducer_problems(body.surface, body.reducer) + window_problems(body.windows)
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = _z_stack(request_stack(request, body.path), "dye penetration with depth")
+    st = _z_stack(read_stack(request, body), "dye penetration with depth")
     windows = [parse_window(w) for w in body.windows]
     cfg = {
         **body.model_dump(
@@ -551,12 +572,31 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
     )
 
 
+class CheckOut(BaseModel):
+    # why a run with these settings could not analyse the stack (a profile with no signal
+    # at its surface once its blank is subtracted), without its file's name; None when it can
+    problem: str | None
+
+
+@router.post("/depth/check", response_model=CheckOut)
+def check_depth(request: Request, body: DepthIn) -> CheckOut:
+    """Whether a depth run would analyse this stack with its blanks and settings: the
+    preview it would compute, kept to the answer. A stack the run would skip is said
+    before the run, never as a refused request (HTTP 200 either way)."""
+    try:
+        preview_depth(request, body)
+    except HTTPException as e:
+        if e.status_code != 422:
+            raise
+        return CheckOut(problem=str(e.detail).removeprefix(f"{Path(body.path).name}: "))
+    return CheckOut(problem=None)
+
+
 _BIN = inspect.signature(segment.binarize).parameters
 _VIAB_BOUNDS = viability_batch.BOUNDS
 
 
-class ViabilityIn(BaseModel):
-    path: str
+class ViabilityIn(Reading):
     live_channel: int | None = bounded(None, _VIAB_BOUNDS["live_channel"])
     dead_channel: int | None = bounded(None, _VIAB_BOUNDS["dead_channel"])
     method: str = viab.DEFAULT_SEG_METHOD
@@ -605,7 +645,7 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
     ]
     if problems:
         raise HTTPException(422, "; ".join(problems))
-    st = request_stack(request, body.path)
+    st = read_stack(request, body)
     seg = body.model_dump(include={"method", "min_size", "threshold_scale", "opening"})
     top = {"live_channel", "dead_channel", "count_method", "attenuation_correction"}
     cfg = {**body.model_dump(include=top), "seg": seg}

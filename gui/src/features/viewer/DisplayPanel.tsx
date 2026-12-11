@@ -7,6 +7,7 @@ import { describeCalibration } from "./maths";
 import { useKindLabel } from "@/lib/kindLabel";
 import { overlayName, overlayOpacity } from "./overlayDisplay";
 import s from "./DisplayPanel.module.css";
+import { plainMessage } from "@/lib/plainMessage";
 
 /** The inspector's Display tab: facts about the open stack and how each channel is shown. */
 export function DisplayPanel() {
@@ -42,7 +43,7 @@ export function DisplayPanel() {
 function Loaded({ meta }: { meta: StackMeta }) {
   const channels = useApp((st) => st.channels);
   const update = useApp((st) => st.updateChannel);
-  const cal = describeCalibration(meta.voxel_size_source);
+  const cal = describeCalibration(meta.voxel_size_source, meta.shape[1]);
   const ready = channels.length === meta.channels.length;
   const safe = ready && channels.length === 2 && channels[0]!.color === "cyan" && channels[1]!.color === "yellow";
 
@@ -54,7 +55,7 @@ function Loaded({ meta }: { meta: StackMeta }) {
           {!cal.calibrated && <Stat label="Calibration" value={<span className={s.uncal}>{cal.text}</span>} />}
           {meta.warnings.map((w) => (
             <Notice key={w} tone="warn" live>
-              {w}
+              {plainMessage(w)}
             </Notice>
           ))}
         </Section>

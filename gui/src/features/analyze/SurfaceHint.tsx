@@ -6,8 +6,8 @@ import { startsAboveGel } from "@/lib/depthSurface";
 import { basename, dirname, fileStem } from "@/lib/format";
 
 /**
- * Depth measured from the first slice of a stack that seems to start above the gel: say so,
- * and switch the gel surface to "Detect automatically" in one click.
+ * Depth measured from the first slice of a stack that seems to start above the sample: say so,
+ * and switch the sample surface to "Detect automatically" in one click.
  */
 export function SurfaceHint({
   stacks,
@@ -17,21 +17,22 @@ export function SurfaceHint({
   onDetect: () => void;
 }) {
   const one = stacks.length === 1;
+  // the stacks by condition and name, never a path; one stack is the one open, named already
   const names = stacks
-    .map((p) => `${basename(dirname(p))}/${fileStem(basename(p))}`)
+    .map((p) => `${basename(dirname(p))} › ${fileStem(basename(p))}`)
     .join(", ");
   return (
     <Notice
       tone="warn"
       title={
         one
-          ? "This stack seems to start above the gel"
-          : `${stacks.length} stacks seem to start above the gel`
+          ? "This stack seems to start above the sample"
+          : `${stacks.length} stacks seem to start above the sample`
       }
     >
       {one ? "Its" : "Their"} brightest slice lies well below the first, so
-      taking the first slice as the surface also measures what is above the gel
-      and inflates the area under the curve ({names}).{" "}
+      taking the first slice as the surface also measures what is above the sample
+      and inflates the area under the curve{one ? "" : ` (${names})`}.{" "}
       <Button size="sm" onClick={onDetect}>
         Detect automatically
       </Button>
@@ -57,7 +58,7 @@ export function PreviewSurfaceHint({
   return <SurfaceHint stacks={[stack]} onDetect={onDetect} />;
 }
 
-/** The stacks of a depth run that, measured from their first slice, seem to start above the gel (each checked once, by its live preview). */
+/** The stacks of a depth run that, measured from their first slice, seem to start above the sample (each checked once, by its live preview). */
 export function useStartsAboveGel(
   stacks: readonly string[],
   settings: Record<string, unknown>,

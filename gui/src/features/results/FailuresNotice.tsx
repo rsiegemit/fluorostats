@@ -1,27 +1,59 @@
-import { useTable } from "@/api/hooks";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
+import { keys, useJobs, useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
-import { Notice } from "@/components";
-import { fileNamed, parseFailures } from "./summaryModel";
+import { Button, Notice, NoticeActions } from "@/components";
+import { runningHref } from "@/features/experiment/useSubmitRun";
+import { fileNamed, parseFailures, type Failure } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import x from "./extras.module.css";
 
-/** A run that skipped files says so above every view, naming each file and why (failures.csv). */
+/** Run the job again without the files it could not measure (its spec, less those), and show it running. */
+function useRerun(jobId: string | null) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rerun = async (failures: readonly Failure[]) => {
+    if (!jobId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const job = await api.rerunJob(jobId, failures.map((f) => ({ condition: f.condition, file: f.file })));
+      void queryClient.invalidateQueries({ queryKey: keys.jobs });
+      navigate(runningHref(job.id));
+    } catch (e) {
+      setError(`The run did not start again: ${(e as Error).message}.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { rerun, error, busy };
+}
+
+/** A run that skipped files says so above every view, naming each file and why (failures.csv), with
+    the one way on: leave them out and run the analysis again, as it was set up (when this app ran it). */
 export function FailuresNotice({ run, tool, className }: { run: Run; tool: AnalysisId | null; className?: string }) {
   const name = useSummarySpec(tool)?.failures;
   const file = name ? fileNamed(run.files, name) : null;
   const table = useTable(file?.path ?? null);
+  const job = useJobs().data?.find((j) => j.output_dir === run.path) ?? null;
+  const { rerun, error, busy } = useRerun(job?.id ?? null);
   if (!file) return null;
   const failures = table.data ? parseFailures(table.data) : [];
   const n = failures.length;
   const title = n
     ? `Incomplete: ${n === 1 ? "1 file" : `${n} files`} could not be measured`
     : "Incomplete: some files could not be measured";
+  const them = n === 1 ? "it" : "them";
   return (
     <div className={className}>
       <Notice tone="warn" title={title}>
         <p>
-          Every table, chart and test here leaves {n === 1 ? "this file" : "these files"} out. Fix or remove{" "}
-          {n === 1 ? "it" : "them"} and run the analysis again to include {n === 1 ? "it" : "them"}.
+          Every table, chart and test here leaves {n === 1 ? "this file" : "these files"} out. Fix {them} and run the analysis again to include {them}
+          {job ? `, or leave ${them} out of a new run with the same settings.` : "."}
         </p>
         {table.isError && <p>The list of files ({name}) could not be read: {table.error.message}.</p>}
         {n > 0 && (
@@ -34,6 +66,14 @@ export function FailuresNotice({ run, tool, className }: { run: Run; tool: Analy
             ))}
           </ul>
         )}
+        {job && n > 0 && (
+          <NoticeActions>
+            <Button size="sm" loading={busy} onClick={() => void rerun(failures)}>
+              {n === 1 ? "Leave it out and run again" : "Leave them out and run again"}
+            </Button>
+          </NoticeActions>
+        )}
+        {error && <p role="alert">{error}</p>}
       </Notice>
     </div>
   );

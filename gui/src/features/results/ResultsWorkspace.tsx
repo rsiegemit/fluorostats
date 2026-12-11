@@ -17,6 +17,12 @@ import v from "./RunView.module.css";
 
 const RECENT_FOLDERS = "fluorostats.recentRunFolders";
 
+/** What the palette may ask of the newest run: set up a trend, a score or a table, open a tab, repeat it at other values. */
+const CARRIED = ["trend", "score", "table", "tab", "sweep"] as const;
+
+/** The palette's requests in `params`, to carry on to the run opened. */
+const carried = (params: URLSearchParams): Record<string, string> => Object.fromEntries(CARRIED.flatMap((k) => (params.get(k) ? [[k, params.get(k)!]] : [])));
+
 /** Results: the runs on the left, the chosen run's summary, tables, figures and record. */
 export function ResultsWorkspace() {
   const [params, setParams] = useSearchParams();
@@ -36,9 +42,9 @@ export function ResultsWorkspace() {
   const scoring = params.get("score") === "1";
   const fallback = !jobId && !path ? defaultRun(sorted, scoring ? SCORABLE : undefined) : undefined;
   useEffect(() => {
-    // a request to set up a trend or a score (the palette's) carries on to the run opened
-    if (fallback) setParams({ job: fallback.id, ...(params.get("trend") && { trend: "1" }), ...(scoring && { score: "1" }), ...(params.get("table") && { table: "1" }) }, { replace: true });
-  }, [fallback, setParams, params, scoring]);
+    // a request to set up a trend or a score, or a tab asked for (the palette's) carries on to the run opened
+    if (fallback) setParams({ job: fallback.id, ...carried(params) }, { replace: true });
+  }, [fallback, setParams, params]);
 
   const { folders, forgetFolder } = useRecentFolders(path, jobId);
 

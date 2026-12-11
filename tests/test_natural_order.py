@@ -1,0 +1,34 @@
+"""The default reading order of condition names in figures (`natural_order`)."""
+
+import pytest
+
+from fluorostats.natural_order import natural_key, natural_sorted
+
+
+@pytest.mark.parametrize(
+    "names, expected",
+    [
+        (["1", "10", "100", "2"], ["1", "2", "10", "100"]),
+        (["Cond 1", "Cond 10", "Cond 2"], ["Cond 1", "Cond 2", "Cond 10"]),
+        (["0 nM", "1 µM", "10 nM", "10 µM"], ["0 nM", "10 nM", "1 µM", "10 µM"]),
+        (["t=0", "t=1d", "t=2h", "t=30min"], ["t=0", "t=30min", "t=2h", "t=1d"]),
+        (["4°C", "-20°C", "37°C"], ["-20°C", "4°C", "37°C"]),
+        (["1e-1", "1e-3", "1e-2"], ["1e-3", "1e-2", "1e-1"]),
+        # a hyphen inside a name is not a sign; case is ignored
+        (["wt", "KO-1", "KO1", "KO2"], ["KO1", "KO2", "KO-1", "wt"]),
+        # names of no common unit keep their reading order
+        (["Sample B", "12h", "Sample A", "4h"], ["4h", "12h", "Sample A", "Sample B"]),
+        (["1 mM", "5 M", "100 µM"], ["100 µM", "1 mM", "5 M"]),
+        # a metre is not a molar unit: reading order
+        (["2 mm", "10 m"], ["2 mm", "10 m"]),
+        (["0", "1", "2"], ["0", "1", "2"]),
+        ([], []),
+    ],
+)
+def test_reading_order(names, expected):
+    assert natural_sorted(names) == expected
+
+
+def test_key_reads_numbers_by_value_and_text_without_case():
+    assert natural_key("Day 2") < natural_key("day 14")
+    assert natural_key("−3") < natural_key("1")

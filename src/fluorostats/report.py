@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import stats
+from . import notes, stats
 from .io import OPTIONAL_READERS
 
 
@@ -333,7 +333,8 @@ def write_run_config(
 
     ``tool`` (the command that ran, e.g. ``"depth"``) is the first key, then
     ``"status": "complete"`` (replacing `mark_output_dir`'s marker); the tool is how
-    `claim_output_dir` knows which tool's outputs a folder holds. From ``params``
+    `claim_output_dir` knows which tool's outputs a folder holds. The notes on its
+    data the run raised (`notes.recorded`) are written under ``notes``. From ``params``
     only paths (as strings) and plain scalars are kept. ``nested`` adds structured
     values verbatim (e.g. a batch driver's resolved manifest); anything not
     JSON-native in it is written as its string form. A resolved manifest's ``sweep``
@@ -350,6 +351,8 @@ def write_run_config(
         resolved = config.get("resolved")
         if isinstance(resolved, dict) and "sweep" in resolved:  # a repeat at another value
             config["sweep"] = resolved["sweep"]
+    if noted := notes.recorded():  # what the run says of its data (`notes.DataNote`)
+        config["notes"] = noted
     config["_environment"] = environment()
 
     config_path = output_dir / RUN_RECORD

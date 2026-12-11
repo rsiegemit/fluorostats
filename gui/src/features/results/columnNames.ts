@@ -1,12 +1,12 @@
 // The run's files and table columns in words: "Per stack" for domains_per_stack.csv,
-// "Share of gel volume" for volume_fraction, "Cliff's δ" for cliffs_delta. The raw names
+// "Share of material volume" for volume_fraction, "Cliff's δ" for cliffs_delta. The raw names
 // stay in the files and show on hover; only what the screen prints changes.
 
 import { type AnalysisId, ROLE, type Scalar } from "@/api/types";
 import { RUN_RECORD } from "@/lib/analyses";
-import { metricInfo, labelWithUnit } from "@/lib/metrics";
+import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
-import { deltaText, statText } from "./board/words";
+import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
 
 /** Power's pilot samples, each group's (n_pilot_a, n_pilot_b), and as one heading over both. */
@@ -64,7 +64,7 @@ const COLUMN_WORDS: Record<string, string> = {
   count_reason_dead: "Why that counting method, dead",
   count_seg_method: "Threshold for counting",
   regime_method: "Counting suited to the images",
-  surface_mode: "Gel surface found by",
+  surface_mode: "Sample surface found by",
   // statistics (stats, power)
   strata: "Strata",
   n_strata: "Strata",
@@ -160,7 +160,8 @@ export const knownColumn = (name: string, tool: AnalysisId | null = null) => Obj
 /** A column's name in words, with its unit: "Typical diameter (µm)", "Condition"; a share's "(%)" only
     where its cells are shown in % (`percent`, the tables), not where a measure is chosen. */
 export function columnLabel(name: string, tool: AnalysisId | null, percent = true): string {
-  if (Object.hasOwn(COLUMN_WORDS, name)) return COLUMN_WORDS[name]!;
+  // "Depth (µm)" of a run of files with no pixel size reads "Depth (px)"; the table itself keeps its column
+  if (Object.hasOwn(COLUMN_WORDS, name)) return shownUnits(COLUMN_WORDS[name]!);
   const info = metricInfo(name, tool);
   if (info.format === "percent") return percent ? `${info.label} (%)` : info.label;
   return info.format === "number" ? labelWithUnit(info.label, info.unit) : info.label;
@@ -208,6 +209,8 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   const n = typeof v === "number" && Number.isFinite(v) ? v : null;
   if (n !== null && ["p", "q", "p_value", "q_value"].includes(column.name)) return statText(n);
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
+  // Mann–Whitney U counts pairs: a whole number or a half, never "2.00" beside "0"
+  if (n !== null && (column.name === "U" || column.name === "u")) return uText(n);
   if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
   if (column.name === "test" && typeof v === "string") return testText(v);

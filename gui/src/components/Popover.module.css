@@ -28,6 +28,20 @@
   font-size: var(--text-md);
   white-space: nowrap;
 }
+/* a long choice ("Primary human dermal fibroblasts passage 4…") is cut with an ellipsis inside its row,
+   never run over the label beside it; the menu shows it whole */
+.trigger {
+  max-width: 100%;
+  min-width: 0;
+}
+.trigger > svg {
+  flex: none;
+}
+.trigger > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .trigger:hover,
 .trigger[aria-expanded="true"] {
   background: var(--raise);

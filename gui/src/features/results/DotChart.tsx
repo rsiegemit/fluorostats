@@ -1,6 +1,6 @@
 import { scaleLinear, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
-import { useWidth } from "./hooks";
+import { chartWidth, useWidth } from "./hooks";
 import { paddedDomain } from "./chartModel";
 import { formatTick, tickDecimals, withUnit, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
@@ -64,7 +64,7 @@ function valueScale(rows: readonly DotRow[], axis: DotAxis, x0: number, x1: numb
  */
 export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]; axis: DotAxis; zones?: Zone[]; ariaLabel: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
-  const w = Math.max(width, MIN_WIDTH.dots);
+  const w = chartWidth(width, MIN_WIDTH.dots);
   const rowH = rows.some((r) => r.sub) ? 34 : 26;
   const left = Math.min(220, Math.max(80, Math.max(...rows.map((r) => Math.max(r.label.length, (r.sub ?? "").length))) * CHAR_W + 16));
   const notes = w >= 600 && rows.some((r) => r.note);

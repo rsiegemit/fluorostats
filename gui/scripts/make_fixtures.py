@@ -293,8 +293,16 @@ def make_many(root: Path) -> dict[str, str]:
         for j, stem in enumerate(("a", "b")):
             img = rng.normal(20.0, 2.0, (64, 64))
             side = 12 + 3 * i + 2 * j
-            img[8 : 8 + side, 8 : 8 + side] = 400.0
-            tifffile.imwrite(folder / f"{stem}.tif", img.astype(np.float32))
+            # a bright square with camera noise: cropped to its borders it still has contrast
+            img[8 : 8 + side, 8 : 8 + side] = 400.0 + rng.normal(0.0, 2.0, (side, side))
+            # calibrated at 1 µm per pixel: these lay out many conditions, and a run asks for a size a file lacks
+            tifffile.imwrite(
+                folder / f"{stem}.tif",
+                img.astype(np.float32),
+                imagej=True,
+                resolution=(1.0, 1.0),
+                metadata={"unit": "um"},
+            )
         iio.imwrite(folder / "a.png", (img / 400 * 255).clip(0, 255).astype(np.uint8))
         paths[f"many/{i}"] = str(folder)
     return paths
@@ -384,7 +392,9 @@ def make_named_like_blanks(root: Path) -> dict[str, str]:
             paths[f"named/{condition}/{label}"] = write_stack(
                 root / "named" / condition / f"{label}.tif", vol
             )
-    blank = write_stack(root / "named" / "Treated" / "blank.tif", np.full(SHAPE, 100.0))
+    # a no-dye stack as a camera gives one: dim noise, so measured as a sample it has contrast
+    noise = np.random.default_rng(119).normal(100.0, 2.0, SHAPE)
+    blank = write_stack(root / "named" / "Treated" / "blank.tif", noise)
     paths["named/Treated/blank"] = blank
     return paths
 
@@ -437,8 +447,16 @@ def make_layouts(root: Path) -> dict[str, str]:
         for j, stem in enumerate(("a", "b")):
             img = rng.normal(20.0, 2.0, (64, 64))
             side = 10 + 3 * i + 2 * j
-            img[4 : 4 + side, 4 : 4 + side] = 400.0
-            tifffile.imwrite(folder / f"{stem}.tif", img.astype(np.float32))
+            # a bright square with camera noise: cropped to its borders it still has contrast
+            img[4 : 4 + side, 4 : 4 + side] = 400.0 + rng.normal(0.0, 2.0, (side, side))
+            # calibrated at 1 µm per pixel: these lay out many conditions, and a run asks for a size a file lacks
+            tifffile.imwrite(
+                folder / f"{stem}.tif",
+                img.astype(np.float32),
+                imagej=True,
+                resolution=(1.0, 1.0),
+                metadata={"unit": "um"},
+            )
     paths["twelve"] = str(root / "twelve")
     return paths
 

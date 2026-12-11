@@ -14,6 +14,7 @@ import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
 import { figureCommandColors } from "@/features/results/board/figure";
 import type { ParentRun } from "./CommandDialog";
+import { type Quantity, quantitiesIn } from "./quantities";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -21,18 +22,31 @@ export const isCommandId = (t: unknown): t is CommandId => typeof t === "string"
 
 /**
  * The first of `candidates` that `columns` has, spelt as the table spells it: an exact match
- * first, else one that differs only in case ("Condition" for "condition"), as a table written
- * by hand or another program may name it.
+ * first, else one that differs only in case or in spaces around it ("Condition", " GROUP "),
+ * as a table written by hand or another program may name it.
  */
 export function firstPresent(candidates: readonly unknown[], columns: readonly string[]): string | null {
   const names = candidates.filter((c): c is string => typeof c === "string");
   const exact = names.find((c) => columns.includes(c));
   if (exact !== undefined) return exact;
+  const fold = (s: string) => s.trim().toLocaleLowerCase();
   for (const c of names) {
-    const found = columns.find((col) => col.toLowerCase() === c.toLowerCase());
+    const found = columns.find((col) => fold(col) === fold(c));
     if (found !== undefined) return found;
   }
   return null;
+}
+
+/**
+ * The column a table's groups most likely come from when none is named like one: a text column
+ * whose values repeat (more than one group, fewer groups than rows), the one with the fewest
+ * groups; null when no column looks like it, and the user is asked.
+ */
+export function guessGroupColumn(table: Table): string | null {
+  const text = typeColumns(table).filter((c) => c.type === "text");
+  const counted = text.map((c) => ({ name: c.name, n: distinct(table, c.index).length })).filter(({ n }) => n >= 2 && n < table.rows.length);
+  counted.sort((a, b) => a.n - b.n);
+  return counted[0]?.name ?? null;
 }
 
 /** The settings a command (or one of its figure kinds) shows. */
@@ -44,21 +58,32 @@ function columnStart(cmd: Command, variant: Variant | null, name: string, column
   return firstPresent([variant?.defaults[name], ...(cmd.column_defaults[name] ?? [])], columns);
 }
 
-/** The numbers in a group's name, in order ("ALMA 1.5%" → [1.5], "Run024_c25" → [24, 25]). */
-const numbersIn = (name: string): number[] => (name.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+/**
+ * The kinds of figure offered for a table of `columns`: a kind is left out when the table lacks a column the
+ * server says it is offered with (`offered_with`: a stain column for Measures by stain, which a depth run's
+ * tables have none of). Every kind with no table (`columns` empty), and the chosen one (`keep`), always stays.
+ */
+export function drawableVariants(cmd: Command, columns: readonly string[], keep: string | null = null): Variant[] {
+  if (!columns.length) return cmd.variants;
+  return cmd.variants.filter((v) => v.id === keep || (v.offered_with ?? []).every((c) => columns.includes(c)));
+}
 
 /**
- * Each group's number in the series: the first place in their names where the numbers
- * differ ("ALMA 1.5%" → 1.5; "Run024", "Run024_c25" → none, 25, where every name shares
- * 024); none for a name without one there (a base gel, a blank).
+ * Each group's quantity in the series (`quantitiesIn`, units converted: "4 h" and "1 day" are 4 and 24 hours):
+ * the first place in their names where the quantities differ ("ALMA 1.5%" → 1.5 %; "Run024", "Run024_c25" →
+ * none, 25); none for a name without one there (a base material, a blank).
  */
-export function seriesNumbers(groups: readonly string[]): (number | null)[] {
-  const all = groups.map(numbersIn);
-  const at = (i: number) => all.map((ns) => ns[i] ?? null);
-  const longest = Math.max(0, ...all.map((ns) => ns.length));
-  const place = Array.from({ length: longest }, (_, i) => i).find((i) => new Set(at(i)).size > 1);
-  return place === undefined ? at(0) : at(place);
+function seriesQuantities(groups: readonly string[]): (Quantity | null)[] {
+  const all = groups.map(quantitiesIn);
+  const at = (i: number) => all.map((qs) => qs[i] ?? null);
+  const longest = Math.max(0, ...all.map((qs) => qs.length));
+  const differ = (i: number) => new Set(at(i).map((q) => (q ? `${q.kind} ${q.value}` : null))).size > 1;
+  const place = Array.from({ length: longest }, (_, i) => i).find(differ);
+  return at(place ?? 0);
 }
+
+/** Each group's number in the series, in its kind's base unit (hours, mol/L, %, °C); none for a name without one. */
+export const seriesNumbers = (groups: readonly string[]): (number | null)[] => seriesQuantities(groups).map((q) => q?.value ?? null);
 
 /**
  * The order a trend starts in, for the user to check: the control first, then the groups
@@ -78,15 +103,18 @@ export function trendOrder(groups: readonly string[], control: string | null): s
 const SERIES_MIN = 3;
 
 /**
- * The conditions in order when they form a dose or time series (`trendOrder`): three or more,
- * at most one (a base gel, or the control) without a number, the rest numbered apart. Null otherwise.
+ * The conditions in order when they may form a dose or time series (`trendOrder`): three or more, at most
+ * one (a base material, or the control) without a number, the rest numbered apart in one kind of unit
+ * ("4 h", "1 day"; never "4 h" beside "10 nM"; a clone or batch number is no dose: `quantitiesIn`).
+ * Null otherwise. It is a suggestion: the user checks the order.
  */
 export function orderedSeries(groups: readonly string[], control: string | null): string[] | null {
-  const numbers = seriesNumbers(groups);
-  const unnumbered = numbers.filter((n) => n === null).length;
-  const numbered = numbers.filter((n): n is number => n !== null);
-  if (groups.length < SERIES_MIN || unnumbered > 1 || numbered.length < SERIES_MIN - 1 || new Set(numbered).size < numbered.length) return null;
-  return trendOrder(groups, control);
+  const numbered = seriesQuantities(groups).filter((q): q is Quantity => q !== null);
+  const values = numbered.map((q) => q.value);
+  const unnumbered = groups.length - numbered.length;
+  if (groups.length < SERIES_MIN || unnumbered > 1 || numbered.length < SERIES_MIN - 1 || new Set(values).size < values.length) return null;
+  // a bare 0 ("t=0" beside "t=30min") is zero in any unit
+  return new Set(numbered.filter((q) => !(q.kind === "plain" && q.value === 0)).map((q) => q.kind)).size <= 1 ? trendOrder(groups, control) : null;
 }
 
 /** The column whose values a figure's colours name: a kind that labels rows and takes no groups (a lollipop) colours its labels; any other, its groups. */

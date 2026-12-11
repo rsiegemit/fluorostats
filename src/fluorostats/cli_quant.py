@@ -9,7 +9,7 @@ from pathlib import Path
 import click
 import pandas as pd
 
-from . import cli_options, cli_paths, plots, pubfig, report, stats
+from . import cli_options, cli_paths, natural_order, plots, pubfig, report, stats
 
 # The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
 QUANT_OUTPUTS = {
@@ -74,10 +74,11 @@ def plot_look(config: dict, groups: list[dict] | None = None) -> dict:
 
 def _plot_order(df: pd.DataFrame, given: str | list[str] | None) -> list[str] | None:
     """The conditions in --plot-order's order (or the groups' list, names as written),
-    any it does not name after them, sorted; None (sorted) when it is unset."""
+    any it does not name after them in reading order (`natural_order.natural_sorted`);
+    None (the plots' own reading order) when it is unset."""
     if not given:
         return None
-    present = sorted(df["condition"].unique())
+    present = natural_order.natural_sorted(df["condition"].unique())
     names = cli_options.split_items(given) if isinstance(given, str) else given
     named = [c for c in dict.fromkeys(names) if c in present]
     return named + [c for c in present if c not in named]

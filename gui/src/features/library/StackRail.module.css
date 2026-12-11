@@ -83,6 +83,24 @@
   height: 100%;
   object-fit: cover;
 }
+/* a stack that cannot be read: the file's mark and the word, on a dashed edge, as in Experiment */
+.unreadable {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-half);
+  overflow: visible; /* the word is the tile's width: it may touch the dashed edge, never be cut */
+  border: 1px dashed var(--line);
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+.unreadableWord {
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  letter-spacing: var(--tracking-title);
+  white-space: nowrap;
+}
 /* A picture on its way: the tile breathes, quietly */
 .loading {
   animation: breathe var(--dur-pulse) ease-in-out infinite;

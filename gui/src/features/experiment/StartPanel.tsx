@@ -6,6 +6,7 @@ import { basename } from "@/lib/format";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { FillCount } from "./FillCount";
+import { useConditionsAbove } from "./useConditionsAbove";
 import type { Draft } from "./model";
 import { draftSummary, draftToOffer, restorable, useSavedDrafts } from "./savedDrafts";
 import s from "./StartPanel.module.css";
@@ -18,18 +19,22 @@ interface StartPanelProps {
   onEmpty: () => void;
   /** Continue an experiment saved earlier (savedDrafts.ts), as it was kept. */
   onContinue?: (kept: { draft: Draft }) => void;
+  /** The analysis takes a blank (no-dye) stack per condition. */
+  usesBlanks: boolean;
 }
 
-/** How a folder fills the conditions, behind the button that does it. */
-const FILL_RULES =
-  "Each sub-folder becomes a condition; a folder without sub-folders is split by name (“Sample A (1)”, “Sample B (1)”). Stacks named control, blank or no fluo become its blank; second fields such as “sample 1_2” are suggested as extra fields.";
+/** How a folder fills the conditions, behind the button that does it: the blank sentence only for an analysis that takes blanks. */
+const fillRules = (usesBlanks: boolean) =>
+  `Each sub-folder becomes a condition; a folder without sub-folders is split by name (“A_1”, “A_2”, “B_1”).${usesBlanks ? " Stacks named blank, no fluo, no dye or unstained become its blank." : ""} Second fields such as “sample 1_2” are suggested as extra fields.`;
 
 /** The ways into an empty experiment: one line and the buttons. */
-export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue }: StartPanelProps) {
+export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, usesBlanks }: StartPanelProps) {
   const [picking, setPicking] = useState(false);
   // A tuned stack sits in its condition's folder inside the experiment folder, or in a flat
   // experiment folder: never fill from a library root's unrelated stacks.
   const experimentFolder = useDatasetOf(tunedOn);
+  // a stack inside one condition's folder: the folder above holds the whole experiment when its folders look like conditions
+  const above = useConditionsAbove(experimentFolder, usesBlanks);
   const saved = useSavedDrafts().data;
   const offer = saved && onContinue ? draftToOffer(saved, experimentFolder ?? startFolder) : null;
   return (
@@ -44,14 +49,19 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue }
       )}
       <p className={s.lead}>Choose a folder that holds one sub-folder per condition, or stacks named by condition.</p>
       <div className={s.actions}>
-        <Tooltip content={FILL_RULES}>
+        <Tooltip content={fillRules(usesBlanks)}>
           <Button icon={<FolderInput {...ICON_LG} />} onClick={() => setPicking(!picking)} aria-expanded={picking}>
             Fill from a folder
           </Button>
         </Tooltip>
+        {above && (
+          <Button onClick={() => onFill(above)}>
+            Fill from {basename(above)}
+          </Button>
+        )}
         {experimentFolder && (
           <Button onClick={() => onFill(experimentFolder)}>
-            Fill from {basename(experimentFolder)}
+            {`Fill from ${basename(experimentFolder)}${above ? " only" : ""}`}
           </Button>
         )}
         <Button variant="quiet" icon={<Plus {...ICON_LG} />} onClick={onEmpty}>
@@ -67,7 +77,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue }
             mode={{
               kind: "folder",
               action: "Fill from",
-              summary: (f) => <FillCount folder={f} />,
+              summary: (f) => <FillCount folder={f} usesBlanks={usesBlanks} />,
               onPick: (p) => {
                 setPicking(false);
                 onFill(p);

@@ -19,7 +19,7 @@ const STACK = "/data/Tubes/tube 1.tif";
 const META: StackMeta = { path: STACK, name: "tube 1.tif", shape: [2, 106, 2748, 3664], dtype: "uint16", voxel_size_um: [2.5, 0.4, 0.4], voxel_size_source: "file", channels: [{ index: 0, name: "DAPI", display_min: 0, display_max: 1 }], warnings: [] };
 const LISTING: Listing = { path: "/data/Tubes", parent: "/data", entries: [] };
 const OUT: PreviewOut = { id: "p1", seconds: 30, scale: 1, summary: { volume_fraction: 0.2 }, table: [], warnings: [] };
-const TOO_BIG: PreviewEstimate = { peak_bytes: 34 * GB, limit_bytes: 24 * GB, seconds: 128, fits: false, downsample_xy: 2, region: [400, 2348, 532, 3132], region_seconds: 60 };
+const TOO_BIG: PreviewEstimate = { peak_bytes: 34 * GB, analysis_bytes: 34 * GB, limit_bytes: 24 * GB, seconds: 128, fits: false, downsample_xy: 2, region: [400, 2348, 532, 3132], region_seconds: 60 };
 
 function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -50,14 +50,16 @@ describe("a stack too large to preview whole", () => {
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(1), { timeout: 2000 });
     expect(api.previewEstimate).toHaveBeenCalledWith("quant3d", STACK, 1);
     expect(api.preview.mock.calls[0]![1]).toMatchObject({ path: STACK, region: [400, 2348, 532, 3132] });
-    expect(screen.getByText("Previewing the central 2,600 × 1,948 pixels")).toBeInTheDocument();
+    expect(screen.getByText("Previewing the central 2,600 × 1,948 pixels.")).toBeInTheDocument();
     expect(screen.getByText(/^The whole stack would need about 34 GB of memory, more than the 24 GB this computer allows\. Set Pool pixels across to 2 or more/)).toBeInTheDocument();
-    expect(screen.getByText(/^This stack needs about 34 GB of memory/)).toBeInTheDocument();
+    // the run line, beside its button: the memory per stack, the whole sentence its description
+    expect(screen.getByText("34 GB per stack, too much here")).toBeInTheDocument();
+    expect(screen.getAllByText(/^This stack needs about 34 GB of memory/)[0]).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Preview the whole stack" }));
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(2), { timeout: 2000 });
     expect(api.preview.mock.calls[1]![1]).not.toHaveProperty("region");
-    expect(screen.getByText("The whole stack may not fit in memory")).toBeInTheDocument();
+    expect(screen.getByText("The whole stack may not fit in memory.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Preview the central region" }));
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(3), { timeout: 2000 });
     expect(api.preview.mock.calls[2]![1]).toMatchObject({ region: [400, 2348, 532, 3132] });
@@ -69,7 +71,7 @@ describe("a stack too large to preview whole", () => {
     renderPanel();
     expect(await screen.findByText("Checking the size of the stack")).toBeInTheDocument();
     expect(api.preview).not.toHaveBeenCalled();
-    answer({ ...TOO_BIG, peak_bytes: 2 * GB, fits: true, region: null, region_seconds: null, downsample_xy: 1 });
+    answer({ ...TOO_BIG, peak_bytes: 2 * GB, analysis_bytes: 2 * GB, fits: true, region: null, region_seconds: null, downsample_xy: 1 });
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(1), { timeout: 2000 });
     expect(api.preview.mock.calls[0]![1]).not.toHaveProperty("region");
     expect(screen.queryByText(/Previewing the central/)).toBeNull();

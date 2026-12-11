@@ -62,6 +62,8 @@ export class VolumeRenderer {
   private clipPlanes = [new THREE.Plane(), new THREE.Plane()];
   private extent: Vec3 = [1, 1, 1];
   private origin: Vec3 = [0, 0, 0];
+  /** Depth drawn this many times its true length (a thin field over a deep stack is a needle at 1); axes stay in µm. */
+  private zStretch = 1;
   private clip: [number, number] = [0, 1];
   private steps = { full: 288, preview: 115 };
   private meshStyle: SurfaceStyle = "surface";
@@ -156,13 +158,14 @@ export class VolumeRenderer {
   private layout() {
     const [lx, ly, lz] = this.extent;
     const [ox, oy, oz] = this.origin;
-    const k = worldScale(this.extent);
-    // image y runs down and slices run into the sample: flip both (a proper rotation)
-    this.group.scale.set(k, -k, -k);
-    this.group.position.set(-(ox + lx / 2) * k, (oy + ly / 2) * k, (oz + lz / 2) * k);
+    const s = this.zStretch;
+    const k = worldScale(this.drawnExtent());
+    // image y runs down and slices run into the sample: flip both (a proper rotation); depth drawn s times
+    this.group.scale.set(k, -k, -k * s);
+    this.group.position.set(-(ox + lx / 2) * k, (oy + ly / 2) * k, (oz + lz / 2) * k * s);
     this.box.scale.set(lx, ly, lz);
     this.box.position.set(ox + lx / 2, oy + ly / 2, oz + lz / 2);
-    (this.uniforms.uSize!.value as THREE.Vector3).set(lx * k, ly * k, lz * k);
+    (this.uniforms.uSize!.value as THREE.Vector3).set(lx * k, ly * k, lz * k * s);
     if (this.axes) {
       this.group.remove(this.axes.object);
       this.axes.dispose();
@@ -272,10 +275,24 @@ export class VolumeRenderer {
     return () => this.controls.removeEventListener("change", listener);
   }
 
+  /** The box as drawn (µm, x y z): its depth stretched `zStretch` times. */
+  private drawnExtent(): Vec3 {
+    return [this.extent[0], this.extent[1], this.extent[2] * this.zStretch];
+  }
+
+  /** Draw the depth `factor` times its true length (1: true proportions), framing the box again. */
+  setZStretch(factor: number) {
+    if (factor === this.zStretch) return;
+    this.zStretch = factor;
+    this.layout();
+    this.view("oblique");
+  }
+
   /** Look at the box from a preset direction, framed to fit. */
   view(preset: ViewPreset) {
-    const k = worldScale(this.extent);
-    const size: Vec3 = [this.extent[0] * k, this.extent[1] * k, this.extent[2] * k];
+    const drawn = this.drawnExtent();
+    const k = worldScale(drawn);
+    const size: Vec3 = [drawn[0] * k, drawn[1] * k, drawn[2] * k];
     const d = fitDistance(size, FOV, this.camera.aspect);
     const [x, y, z] = presetDirection(preset);
     this.controls.target.set(0, 0, 0);

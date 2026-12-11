@@ -1,329 +1,5 @@
 [
  {
-  "id": "domains",
-  "input": "manifest",
-  "uses_blank": true,
-  "previewable": true,
-  "manifest_fields": [
-   "title",
-   "channel",
-   "surface",
-   "downsample_xy",
-   "params",
-   "large_diameter_um",
-   "figures",
-   "output_dir",
-   "groups",
-   "sweep"
-  ],
-  "group_fields": [
-   "name",
-   "color",
-   "background",
-   "control",
-   "stacks"
-  ],
-  "roles": [
-   "primary",
-   "aux"
-  ],
-  "outputs": {
-   "per_sample": "domains_per_stack.csv",
-   "per_object": "domains_per_domain.csv",
-   "partition": "domains_depth_partition.csv",
-   "group_summary": "domains_group_summary.csv",
-   "comparisons": "contrasts.csv"
-  },
-  "preview_fields": [
-   "channel",
-   "surface",
-   "downsample_xy",
-   "large_diameter_um",
-   "params"
-  ],
-  "params": [
-   {
-    "name": "channel",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "surface",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "enrich",
-    "group": "params",
-    "invert": false
-   },
-   {
-    "name": "n_sigma",
-    "group": "params",
-    "invert": false
-   },
-   {
-    "name": "min_signal_fraction",
-    "group": "params",
-    "invert": false
-   },
-   {
-    "name": "min_diameter_um",
-    "group": "params",
-    "invert": false
-   },
-   {
-    "name": "background_sigma_um",
-    "group": "params",
-    "invert": false
-   },
-   {
-    "name": "split_min_distance_um",
-    "group": "params",
-    "invert": false
-   },
-   {
-    "name": "large_diameter_um",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "downsample_xy",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "smooth_sigma_um",
-    "group": "params",
-    "invert": false
-   },
-   {
-    "name": "figures",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "workers",
-    "group": null,
-    "invert": false
-   }
-  ]
- },
- {
-  "id": "depth",
-  "input": "manifest",
-  "uses_blank": true,
-  "previewable": true,
-  "manifest_fields": [
-   "title",
-   "signal_label",
-   "channel",
-   "reducer",
-   "n_surface",
-   "surface",
-   "fit_offset",
-   "fit_r2_threshold",
-   "parametric",
-   "auc_windows_um",
-   "retention_depths_um",
-   "output_dir",
-   "groups",
-   "sweep"
-  ],
-  "group_fields": [
-   "name",
-   "color",
-   "background",
-   "control",
-   "stacks"
-  ],
-  "roles": [
-   "primary",
-   "aux"
-  ],
-  "outputs": {
-   "stack_profiles": "depth_profiles_long.csv",
-   "per_sample": "auc_per_stack.csv",
-   "profiles": "group_depth_summary.csv",
-   "comparisons": "contrasts.csv"
-  },
-  "preview_fields": [
-   "channel",
-   "surface",
-   "n_surface",
-   "reducer",
-   "windows",
-   "fit_offset",
-   "fit_r2_threshold"
-  ],
-  "params": [
-   {
-    "name": "channel",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "surface",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "auc_windows_um",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "retention_depths_um",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "n_surface",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "reducer",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "signal_label",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "fit_offset",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "fit_r2_threshold",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "parametric",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "workers",
-    "group": null,
-    "invert": false
-   }
-  ]
- },
- {
-  "id": "viability",
-  "input": "manifest",
-  "uses_blank": false,
-  "previewable": true,
-  "manifest_fields": [
-   "title",
-   "live_channel",
-   "dead_channel",
-   "seg",
-   "count_method",
-   "depth_profile",
-   "attenuation_correction",
-   "figures",
-   "shortcuts_2d",
-   "output_dir",
-   "groups",
-   "sweep"
-  ],
-  "group_fields": [
-   "name",
-   "color",
-   "control",
-   "stacks"
-  ],
-  "roles": [
-   "primary",
-   "aux"
-  ],
-  "outputs": {
-   "per_sample": "viability_per_stack.csv",
-   "group_summary": "viability_group_summary.csv",
-   "comparisons": "contrasts.csv",
-   "stack_depth_profiles": "viability_depth_per_stack.csv",
-   "depth_profiles": "viability_depth_group.csv"
-  },
-  "preview_fields": [
-   "live_channel",
-   "dead_channel",
-   "method",
-   "count_method",
-   "min_size",
-   "threshold_scale",
-   "opening",
-   "attenuation_correction"
-  ],
-  "params": [
-   {
-    "name": "live_channel",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "dead_channel",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "method",
-    "group": "seg",
-    "invert": false
-   },
-   {
-    "name": "count_method",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "min_size",
-    "group": "seg",
-    "invert": false
-   },
-   {
-    "name": "threshold_scale",
-    "group": "seg",
-    "invert": false
-   },
-   {
-    "name": "opening",
-    "group": "seg",
-    "invert": false
-   },
-   {
-    "name": "depth_profile",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "attenuation_correction",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "shortcuts_2d",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "figures",
-    "group": null,
-    "invert": false
-   },
-   {
-    "name": "workers",
-    "group": null,
-    "invert": false
-   }
-  ]
- },
- {
   "id": "quant3d",
   "input": "folder",
   "uses_blank": false,
@@ -339,6 +15,9 @@
    "objects": "objects.csv"
   },
   "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
    "channel",
    "threshold",
    "threshold_scale",
@@ -499,6 +178,21 @@
     "invert": false
    },
    {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
     "name": "workers",
     "group": null,
     "invert": false
@@ -521,6 +215,9 @@
    "objects": "objects.csv"
   },
   "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
    "channel",
    "threshold",
    "threshold_scale",
@@ -649,6 +346,395 @@
    },
    {
     "name": "tile_reducer",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "viability",
+  "input": "manifest",
+  "uses_blank": false,
+  "previewable": true,
+  "manifest_fields": [
+   "title",
+   "live_channel",
+   "dead_channel",
+   "seg",
+   "count_method",
+   "depth_profile",
+   "attenuation_correction",
+   "figures",
+   "shortcuts_2d",
+   "output_dir",
+   "groups",
+   "sweep"
+  ],
+  "group_fields": [
+   "name",
+   "color",
+   "control",
+   "stacks"
+  ],
+  "roles": [
+   "primary",
+   "aux"
+  ],
+  "outputs": {
+   "per_sample": "viability_per_stack.csv",
+   "group_summary": "viability_group_summary.csv",
+   "comparisons": "contrasts.csv",
+   "stack_depth_profiles": "viability_depth_per_stack.csv",
+   "depth_profiles": "viability_depth_group.csv"
+  },
+  "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
+   "live_channel",
+   "dead_channel",
+   "method",
+   "count_method",
+   "min_size",
+   "threshold_scale",
+   "opening",
+   "attenuation_correction"
+  ],
+  "params": [
+   {
+    "name": "live_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "dead_channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "method",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "count_method",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "min_size",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "threshold_scale",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "opening",
+    "group": "seg",
+    "invert": false
+   },
+   {
+    "name": "depth_profile",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "attenuation_correction",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "shortcuts_2d",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "figures",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "depth",
+  "input": "manifest",
+  "uses_blank": true,
+  "previewable": true,
+  "manifest_fields": [
+   "title",
+   "signal_label",
+   "channel",
+   "reducer",
+   "n_surface",
+   "surface",
+   "fit_offset",
+   "fit_r2_threshold",
+   "parametric",
+   "auc_windows_um",
+   "retention_depths_um",
+   "output_dir",
+   "groups",
+   "sweep"
+  ],
+  "group_fields": [
+   "name",
+   "color",
+   "background",
+   "control",
+   "stacks"
+  ],
+  "roles": [
+   "primary",
+   "aux"
+  ],
+  "outputs": {
+   "stack_profiles": "depth_profiles_long.csv",
+   "per_sample": "auc_per_stack.csv",
+   "profiles": "group_depth_summary.csv",
+   "comparisons": "contrasts.csv",
+   "failures": "failures.csv"
+  },
+  "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
+   "channel",
+   "surface",
+   "n_surface",
+   "reducer",
+   "windows",
+   "fit_offset",
+   "fit_r2_threshold"
+  ],
+  "params": [
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "auc_windows_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "retention_depths_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "n_surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "reducer",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "signal_label",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "fit_offset",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "fit_r2_threshold",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "parametric",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "workers",
+    "group": null,
+    "invert": false
+   }
+  ]
+ },
+ {
+  "id": "domains",
+  "input": "manifest",
+  "uses_blank": true,
+  "previewable": true,
+  "manifest_fields": [
+   "title",
+   "channel",
+   "surface",
+   "downsample_xy",
+   "params",
+   "large_diameter_um",
+   "figures",
+   "output_dir",
+   "groups",
+   "sweep"
+  ],
+  "group_fields": [
+   "name",
+   "color",
+   "background",
+   "control",
+   "stacks"
+  ],
+  "roles": [
+   "primary",
+   "aux"
+  ],
+  "outputs": {
+   "per_sample": "domains_per_stack.csv",
+   "per_object": "domains_per_domain.csv",
+   "partition": "domains_depth_partition.csv",
+   "group_summary": "domains_group_summary.csv",
+   "comparisons": "contrasts.csv"
+  },
+  "preview_fields": [
+   "time_points",
+   "pixel_size_um",
+   "z_step_um",
+   "channel",
+   "surface",
+   "downsample_xy",
+   "large_diameter_um",
+   "params"
+  ],
+  "params": [
+   {
+    "name": "channel",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "surface",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "enrich",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "n_sigma",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "min_signal_fraction",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "min_diameter_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "background_sigma_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "split_min_distance_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "large_diameter_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "downsample_xy",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "smooth_sigma_um",
+    "group": "params",
+    "invert": false
+   },
+   {
+    "name": "figures",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "time_points",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "pixel_size_um",
+    "group": null,
+    "invert": false
+   },
+   {
+    "name": "z_step_um",
     "group": null,
     "invert": false
    },

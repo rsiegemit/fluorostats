@@ -26,7 +26,7 @@ test("a first launch is not called Recent, and Open a folder… opens the librar
   await expect(page.getByRole("heading", { level: 1, name: /^(Datasets|Folders)$/ })).toBeVisible();
   await expect(page.getByRole("list", { name: "Stacks opened recently" })).toHaveCount(0);
   // no folders it was never asked about, no paragraph of guidance, no status bar
-  await expect(page.getByRole("list", { name: "Folders" }).getByRole("button", { name: /^B\b/ })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Recent" }).getByRole("button", { name: /^B\b/ })).toHaveCount(0);
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Open a folder…" }).click();
@@ -181,7 +181,7 @@ test("after a reload, Recent lists the folder of the stacks opened and opens the
   await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Datasets" })).toBeVisible();
-  const card = page.getByRole("list", { name: "Folders" }).getByRole("button", { name: /^B\b/ });
+  const card = page.getByRole("list", { name: "Recent" }).getByRole("button", { name: /^B\b/ });
   await expect(card).toContainText("2 stacks, 1 opened before");
   await card.click();
   await expect(title(page)).toHaveText("b1");

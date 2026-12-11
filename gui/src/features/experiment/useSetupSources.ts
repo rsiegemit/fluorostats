@@ -7,32 +7,40 @@ import type { Analysis, Manifest } from "@/api/types";
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
 import { type NestMode, nothingFound } from "./fill";
+import type { Draft } from "./model";
 import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
 import { exploreTune, tuneKey, type ExperimentSetup } from "./useExperimentSetup";
 
-/** How the last fill read folders that hold their stacks in sub-folders, so the sheet can offer the other way. */
+/** How the last fill read folders that hold their stacks in sub-folders, or a sample sheet, so the sheet can offer the other ways:
+    the folder names at each level (`levels`) and a sample sheet that names the conditions (`sheet`). */
 export interface Nesting {
   folder: string;
   mode: NestMode;
+  levels?: string[][];
+  sheet?: string;
 }
 
-/** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read). */
-export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup) {
+/** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read),
+    blanks taken by name only when the analysis `usesBlanks`. Choosing an analysis that does the other before the filled
+    conditions are changed fills them again, so blanks come and go with the analysis. */
+export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup, usesBlanks: boolean) {
   const setFolderPath = useApp((st) => st.setFolderPath);
   const [nesting, setNesting] = useState<Nesting | null>(null);
+  const [last, setLast] = useState<{ folder: string; mode: NestMode; usesBlanks: boolean; draft: Draft } | null>(null);
   const fill = useCallback(
-    async (folder: string, mode: NestMode = "split") => {
+    async (folder: string, mode: NestMode = "auto") => {
       setLoading(`Reading ${basename(folder)}…`);
       setStartError(null);
       try {
-        const out = await fillFromFolder(folder, mode);
+        const out = await fillFromFolder(folder, mode, usesBlanks);
+        setLast({ folder, mode, usesBlanks, draft: out.draft });
         dispatch({ type: "load", draft: out.draft });
         // a double-click that opened the folder must not leave the new rows selected
         window.getSelection()?.removeAllRanges();
         setExtras({});
         setNotes(out.notes);
-        setNesting(out.nested ? { folder, mode: out.nested } : null);
+        setNesting(out.nested || out.sheet ? { folder, mode: out.nested ?? "split", ...(out.levels ? { levels: out.levels } : {}), ...(out.sheet ? { sheet: out.sheet } : {}) } : null);
         setInputDir(folder);
         setFolderPath(folder);
         setStarted(true);
@@ -43,9 +51,15 @@ export function useFillFromFolder({ dispatch, setExtras, setNotes, setInputDir, 
         setLoading(null);
       }
     },
-    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError],
+    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, usesBlanks],
   );
-  return { fill, nesting };
+  // the conditions were filled for an analysis that does the other with blanks, and are unchanged since: filled again,
+  // and `updating` until then, so Run waits for them
+  const stale = !!last && last.usesBlanks !== usesBlanks && last.draft === draft;
+  useEffect(() => {
+    if (stale && last) void fill(last.folder, last.mode);
+  }, [stale, last, fill]);
+  return { fill, nesting, updating: stale };
 }
 
 /** Open a saved experiment (`open`); one that would run as several analyses waits for a pick, which `apply` takes. */

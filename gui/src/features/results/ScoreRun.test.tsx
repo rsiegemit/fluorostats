@@ -37,7 +37,7 @@ beforeAll(() => {
 describe("Score against ground truth on a run", () => {
   it("says an analysis that saves no label images cannot be scored, never to turn on a setting it lacks", () => {
     at("domains", "/results?score=1");
-    expect(screen.getByText("Scoring is not available for this analysis")).toBeInTheDocument();
+    expect(screen.getByText("Scoring is not available for this analysis.")).toBeInTheDocument();
     expect(screen.getByText(/Only 3D network and coverage and 2D coverage can save their objects that way/)).toBeInTheDocument();
   });
 
@@ -48,6 +48,6 @@ describe("Score against ground truth on a run", () => {
 
   it("tells a 2D or 3D run that saved none how to make one that does", () => {
     at("quant3d", "/results?score=1");
-    expect(screen.getByText("This run did not save its objects")).toBeInTheDocument();
+    expect(screen.getByText("This run did not save its objects.")).toBeInTheDocument();
   });
 });

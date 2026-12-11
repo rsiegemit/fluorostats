@@ -44,7 +44,7 @@ export function DepthChart({ points }: { points: Point[] }) {
           {point ? readoutText(point) : ""}
         </div>
       </div>
-      <figcaption className={s.srOnly}>Normalised intensity (1 = mean of the top slices) against depth below the gel surface.</figcaption>
+      <figcaption className={s.srOnly}>Normalised intensity (1 = mean of the top slices) against depth below the sample surface.</figcaption>
     </figure>
   );
 }

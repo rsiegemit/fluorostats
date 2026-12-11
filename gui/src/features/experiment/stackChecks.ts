@@ -2,7 +2,7 @@
 // above some of its condition's stacks, or that was imaged at another (Y, X) size. Each is
 // what the depth run itself warns about; neither holds the run back.
 
-import { ROLE } from "@/api/types";
+import { ROLE, type Role } from "@/api/types";
 import { fmtNumber } from "@/lib/format";
 
 /** What the metadata says of one stack or blank. */
@@ -18,7 +18,7 @@ export interface Imaged {
 export interface ConditionStacks {
   name: string;
   /** Each of its stacks read so far; extra fields are `aux`. */
-  stacks: readonly (Imaged & { role: "primary" | "aux" })[];
+  stacks: readonly (Imaged & { role: Role })[];
   blanks: readonly Imaged[];
 }
 
