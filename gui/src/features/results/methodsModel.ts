@@ -143,7 +143,7 @@ export function concordanceRows(rows: readonly Agreement[], which: "ccc" | "icc"
 }
 
 /** The scores of validation.csv, each a share from 0 to 1, in reading order. */
-const SCORES: { column: string; label: string }[] = [
+export const SCORES: { column: string; label: string }[] = [
   { column: "dice", label: "Dice (foreground overlap)" },
   { column: "f1", label: "F1 (objects found)" },
   { column: "precision", label: "Precision" },

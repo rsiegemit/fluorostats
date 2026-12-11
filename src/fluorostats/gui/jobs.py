@@ -85,6 +85,9 @@ class Job(BaseModel):
     # a run repeated at another value of one setting (its manifest's ``sweep``:
     # setting, value, and the output folder of the run it repeats)
     sweep: dict[str, Any] | None = None
+    # the job this one waits for (a repeat's score waits for the repeat): it starts once
+    # that one has ended, and is cancelled with it when that one did not finish
+    after: str | None = None
 
 
 def job_key(kind: str, spec: dict[str, Any], output_dir: Path | None) -> str:
@@ -327,12 +330,13 @@ class JobManager:
         label: str,
         reuse: bool = False,
         notes: dict[str, list[str]] | None = None,
+        after: str | None = None,
     ) -> Job:
         """Queue a job writing to ``output_dir`` (or a free sibling of it; default
         ``<job dir>/output``). With ``reuse``, an earlier job with the same kind, spec
         and output folder that is queued, running or finished with its output still on
         disk is given back instead. ``notes``: the ``flagged`` and ``left_out`` stacks an
-        experiment records."""
+        experiment records. ``after``: the job it waits for (`Job.after`)."""
         key = job_key(kind, spec, output_dir)
         if reuse:
             with self._lock:
@@ -357,7 +361,8 @@ class JobManager:
                 label=label,
                 created=time.time(),
                 output_dir=str(out),
-                total=count_stacks(kind, spec),
+                # what a waiting job reads is not written yet: counted when it starts
+                total=None if after else count_stacks(kind, spec),
                 workers=count_workers(kind, spec),
                 source=source,
                 parent=self._parent_of(source) if kind in COMMAND_KINDS else None,
@@ -365,6 +370,7 @@ class JobManager:
                 flagged=(notes or {}).get("flagged", []),
                 left_out=(notes or {}).get("left_out", []),
                 sweep=(spec.get("manifest", {}) if kind in MANIFEST_KINDS else spec).get("sweep"),
+                after=after,
             )
             self._args[job_id] = cli_args(kind, job_dir, out, spec)
             self._save(job)
@@ -432,12 +438,25 @@ class JobManager:
 
     def _schedule(self) -> None:
         """Start queued jobs, oldest first, while a slot is free. Every job with a
-        process (a cancelled one too, until it has exited) occupies a slot."""
+        process (a cancelled one too, until it has exited) occupies a slot. A job
+        waiting for another (`Job.after`) starts once that one has ended, and is
+        cancelled when that one was cancelled or interrupted (or is gone)."""
         with self._lock:
             queued = sorted(
                 (j for j in self._jobs.values() if j.status == "queued"), key=lambda j: j.created
             )
             for job in queued:
+                first = self._jobs.get(job.after) if job.after else None
+                if job.after and (first is None or first.status in ("cancelled", "interrupted")):
+                    error = "the run it waited for did not finish"
+                    self._save(
+                        job.model_copy(
+                            update={"status": "cancelled", "finished": time.time(), "error": error}
+                        )
+                    )
+                    continue
+                if first is not None and (first.status not in FINAL or first.id in self._procs):
+                    continue
                 if len(self._procs) >= self.max_jobs:
                     break
                 self._start(job)
@@ -464,8 +483,19 @@ class JobManager:
             return
         log = open(self.dir(job.id) / "log.txt", "wb")
         self._procs[job.id] = proc
-        self._save(job.model_copy(update={"status": "running", "started": time.time()}))
+        total = job.total if job.total is not None or not job.after else self._count(job)
+        self._save(
+            job.model_copy(update={"status": "running", "started": time.time(), "total": total})
+        )
         threading.Thread(target=self._pump, args=(job.id, proc, log), daemon=True).start()
+
+    def _count(self, job: Job) -> int | None:
+        """The stacks a waiting job reads, now that the job it waited for wrote them."""
+        try:
+            spec = json.loads((self.dir(job.id) / SPEC_FILE).read_text(encoding="utf-8"))
+            return count_stacks(job.kind, spec)
+        except (OSError, ValueError):  # the command itself says what is wrong
+            return None
 
     def _pump(self, job_id: str, proc: subprocess.Popen, log) -> None:
         """Follow a job to its end: whatever goes wrong here, its final state is

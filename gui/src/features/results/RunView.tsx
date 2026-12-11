@@ -30,6 +30,7 @@ import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
 import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
 import { SweepView } from "./sweep/SweepView";
+import { RepeatButton } from "./sweep/RepeatButton";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
 import s from "./RunView.module.css";
 
@@ -224,6 +225,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
   // a run repeated at other values of a setting, or one of its repeats: its Sweep tab
   const jobs = useJobs().data ?? [];
   const swept = jobs.some((j) => (j.output_dir === path && !!j.sweep) || j.sweep?.parent === path);
+  const job = jobs.find((j) => j.output_dir === path);
   const tab = asked === "sweep" && !swept ? "summary" : asked;
   const tables = run.files.filter((f) => f.kind === "table");
   const figures = run.files.filter((f) => f.kind === "image" || f.kind === "pdf");
@@ -235,6 +237,7 @@ function FinishedLayout({ run, path, runs, header, tool, summary, list, exportMe
       <Button variant="quiet" onClick={() => setTab("record")}>
         Run record
       </Button>
+      {job && <RepeatButton job={job} run={run} variant="quiet" autoOpen />}
     </>
   );
   return (

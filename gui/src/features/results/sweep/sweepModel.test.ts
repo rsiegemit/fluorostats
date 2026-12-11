@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { listValues, parseValues, progressText, readings, settingValue, sweepable, SWEEP_CAVEAT, valueText, verdict } from "./sweepModel";
+import { bestScore, listValues, nameOf, parseValues, progressText, readings, scoringText, settingValue, sweepable, SWEEP_CAVEAT, valueText, verdict } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -128,5 +128,45 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(progressText(sweep(means, rho, ["running", "succeeded", "queued"]))).toBe("1 of 3 runs have finished; the rest appear as they finish.");
     expect(progressText(sweep(means, rho, ["failed", "succeeded", "succeeded"]))).toBe("2 of 3 runs have finished; the run at 1.3 did not finish, so that value is missing.");
     expect(readings({ ...sweep(means, rho), trends: [] }, "volume_fraction")[0]).toMatchObject({ rho: null, p: null });
+  });
+});
+
+describe("a sweep of choices or folders, and its scores", () => {
+  const means = { 0: [1, 2, 3, 4], 1: [1, 2, 3, 5], 2: [0, 1, 2, 3] };
+  const rho: Record<number, [number, number]> = { 0: [0.8, 0.001], 1: [0.8, 0.001], 2: [0.8, 0.001] };
+  const named = { ...sweep(means, rho), kind: "choice" as const, names: ["Otsu", "Li", "Triangle"] };
+  const score = (value: number, mean: number | null, low: number | null = null, high: number | null = null) => ({ value, measure: "f1", mean, ci_low: low, ci_high: high, n: 4 });
+
+  it("offers a choice setting, never the one that regroups the samples, and reads its value", () => {
+    const threshold = { name: "threshold", kind: "choice", default: "li" } as Param;
+    const names = sweepable({ params: [threshold, { name: "condition_from", kind: "choice" } as Param] } as Analysis).map((p) => p.name);
+    expect(names).toEqual(["threshold"]);
+    expect(settingValue({ threshold: "otsu" }, threshold)).toBe("otsu");
+    expect(settingValue({ threshold: 3 }, threshold)).toBeNull();
+  });
+  it("names each place by its choice or folder", () => {
+    expect(nameOf(named, 1)).toBe("Li");
+    expect(nameOf(named, 7)).toBe("7");
+    expect(nameOf({ names: [] }, 1.5)).toBe("1.5");
+    expect(readings(named, "volume_fraction").map((r) => r.name)).toEqual(["Otsu", "Li", "Triangle"]);
+    expect(progressText({ ...named, runs: named.runs.map((r, i) => ({ ...r, status: i === 2 ? "cancelled" : r.status })) })).toBe(
+      "2 of 3 runs have finished; the run at Triangle did not finish, so that value is missing.",
+    );
+  });
+  it("says where a score is highest against the run's own value, plainly", () => {
+    expect(bestScore({ ...named, scores: [] }, "f1", 1)).toBeNull();
+    expect(bestScore({ ...named, scores: [score(0, 0.9, 0.85, 0.95), score(1, 0.7, 0.6, 0.8)] }, "f1", 1)).toBe(
+      "Highest at Otsu: 0.90 (95% CI 0.85–0.95); the run's own Li: 0.70 (95% CI 0.60–0.80). Their 95% intervals do not overlap.",
+    );
+    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.85)] }, "f1", 1)).toBe("Highest at Otsu: 0.90; the run's own Li: 0.85. Their 95% intervals overlap: these images do not tell the two apart.");
+    expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.9)] }, "f1", 1)).toBe("Highest at Otsu and Li: 0.90.");
+    expect(bestScore({ ...named, scores: [score(1, 0.9), score(2, 0.5)] }, "f1", 1)).toBe("Highest at Li: 0.90, the run's own value.");
+    expect(bestScore({ ...named, scores: [score(0, 0.9), score(2, null)] }, "f1", 1)).toBe("Highest at Otsu: 0.90.");
+  });
+  it("says while scores are still being computed, and which did not finish", () => {
+    const runs = (scores: (string | null)[]) => ({ ...named, runs: named.runs.map((r, i) => ({ ...r, score: scores[i] })) });
+    expect(scoringText(runs([null, null, null]))).toBeNull();
+    expect(scoringText(runs(["succeeded", "succeeded", "succeeded"]))).toBeNull();
+    expect(scoringText(runs(["succeeded", "queued", "failed"]))).toBe("1 of 3 scores are still being computed; the score at Triangle did not finish.");
   });
 });
