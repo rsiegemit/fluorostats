@@ -42,7 +42,7 @@ async function imagingOf(paths: readonly string[]): Promise<Map<string, Imaging>
 
 /** The first sample sheet in the folder that names the conditions of its stacks (`readSheet`), with those stacks; null when none does or none can be read. */
 async function sheetFor(root: Listing, subs: readonly Listing[]): Promise<{ name: string; stacks: string[]; reading: SheetReading } | null> {
-  const stacks = [root, ...subs].flatMap((l) => l.entries.filter((e) => e.kind === "volume" && !e.labels).map((e) => e.path));
+  const stacks = [root, ...subs].flatMap((l) => l.entries.filter((e) => e.kind === "volume" && !e.labels && !e.derived).map((e) => e.path));
   for (const path of sheetsIn(root)) {
     const table = await api.table(path, 0).catch(() => null);
     const reading = table ? readSheet(table, stacks) : null;

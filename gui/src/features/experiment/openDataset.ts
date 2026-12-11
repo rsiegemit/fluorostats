@@ -26,14 +26,28 @@ export function fromElsewhere(stacks: readonly string[], open: string | null): b
   return !!open && stacks.length > 0 && !stacks.some((p) => within(p, open));
 }
 
-/** A home folder ("/Users/me", "/home/me", "C:\Users\me") or a folder directly in it ("Downloads", "Documents", "Projects"). */
-const HOME_OR_CHILD = /^(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?:[\\/][^\\/]+)?[\\/]?$/;
+/** A home folder ("/Users/me", "/home/me", "C:\Users\me"), and the folder directly in it, if any. */
+const IN_HOME = /^(?:\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)(?:[\\/]([^\\/]+))?[\\/]?$/;
 
-/** Whether `path` is a place that holds datasets rather than one: a library root, the home folder or a folder directly in
-    it. Never filled, offered as an experiment, or offered a draft for, on its own. */
+/** The places the system (or a sync app) makes in a home folder, in the languages it names them in: each holds datasets,
+    never is one. Any other folder there ("Gel study") is a dataset kept at home. */
+const SYSTEM_PLACES = new Set(
+  [
+    ...["desktop", "documents", "downloads", "pictures", "movies", "music", "videos", "public", "library"],
+    ...["onedrive", "dropbox", "google drive", "icloud drive"],
+    ...["escritorio", "documentos", "descargas", "imágenes", "bureau", "téléchargements", "images"],
+    ...["schreibtisch", "dokumente", "bilder", "scrivania", "documenti", "scaricati", "immagini"],
+    ...["área de trabalho", "transferências", "imagens"],
+  ].map((n) => n.normalize("NFC")),
+);
+
+/** Whether `path` is a place that holds datasets rather than one: a library root, the home folder or a system place in
+    it (`SYSTEM_PLACES`). Never filled, offered as an experiment, or offered a draft for, on its own. */
 export function libraryFolder(path: string, roots: readonly string[]): boolean {
   const trim = (p: string) => p.replace(/[\\/]+$/, "");
-  return HOME_OR_CHILD.test(path) || roots.some((r) => trim(r) === trim(path));
+  const home = IN_HOME.exec(path);
+  const place = home && (home[1] === undefined || SYSTEM_PLACES.has(home[1].normalize("NFC").toLowerCase()));
+  return !!place || roots.some((r) => trim(r) === trim(path));
 }
 
 /** The roots that are libraries of datasets: every root but the folders the user opened as datasets (`granted`, in the

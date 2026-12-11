@@ -81,7 +81,7 @@ export function LeftOutList({ draft, onPutBack }: { draft: Draft; onPutBack: (pa
               <span className={l.leftOutName} title={stack.path}>
                 {stackName(stack)}
               </span>
-              <span className={l.leftOutFrom}>{home ? `from ${home}` : "not in any condition"}</span>
+              <span className={l.leftOutFrom}>{[home ? `from ${home}` : "not in any condition", draft.leftOutWhy?.[stack.path]].filter(Boolean).join(" · ")}</span>
               {home ? (
                 <Button variant="quiet" size="sm" onClick={() => onPutBack(stack.path)} aria-label={`Put ${stackName(stack)} back in ${home}`}>
                   Put back
