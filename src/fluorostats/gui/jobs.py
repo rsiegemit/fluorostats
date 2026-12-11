@@ -377,7 +377,7 @@ class JobManager:
         output_dir: Path | None,
         label: str,
         reuse: bool = False,
-        notes: dict[str, list[str]] | None = None,
+        notes: dict[str, Any] | None = None,
         after: str | None = None,
     ) -> Job:
         """Queue a job writing to ``output_dir`` (or a free sibling of it; default
