@@ -1,0 +1,180 @@
+"""The guard that keeps every GUI write out of the folders the user opened as data."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+import pandas as pd
+import pytest
+
+pytest.importorskip("fastapi")
+
+from fastapi import HTTPException  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from fluorostats.gui import create_app  # noqa: E402
+from fluorostats.gui.dataguard import (  # noqa: E402
+    DATA_FOLDER,
+    data_folder_of,
+    guard,
+    input_folders,
+    inside,
+    manifest_paths,
+    refusal,
+    stack_folders,
+)
+from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
+from fluorostats.gui.settings import GuiSettings  # noqa: E402
+from gui_data import domains_manifest, make_tree  # noqa: E402
+
+SRC = os.path.join(os.path.dirname(__file__), os.pardir, "src")
+
+
+def test_inside_is_by_whole_names_and_includes_the_folder_itself():
+    data = PurePosixPath("/lab/Sample A")
+    assert inside(PurePosixPath("/lab/Sample A"), data)  # equal
+    assert inside(PurePosixPath("/lab/Sample A/results/run 2"), data)  # inside
+    assert not inside(PurePosixPath("/lab/Sample A 2"), data)  # a sibling sharing a prefix
+    assert not inside(PurePosixPath("/lab"), data)  # above it
+    assert not inside(PurePosixPath("/lab/Sample B/x"), data)  # a sibling's folder
+
+
+def test_windows_paths_compare_as_windows_does():
+    data = PureWindowsPath(r"C:\Lab\Gel Data")
+    work = PureWindowsPath(r"C:\Users\me\.fluorostats")
+    assert data_folder_of(PureWindowsPath(r"c:\lab\gel data\results"), [data], work) == data
+    assert data_folder_of(PureWindowsPath("C:/Lab/Gel Data"), [data], work) == data
+    assert data_folder_of(PureWindowsPath(r"C:\Lab\Gel Data 2"), [data], work) is None
+    assert data_folder_of(PureWindowsPath(r"D:\Lab\Gel Data\x"), [data], work) is None
+    # the app's own runs are always written, even inside a folder that holds data
+    assert data_folder_of(work / "jobs" / "1", [PureWindowsPath(r"C:\Users\me")], work) is None
+
+
+def test_guard_refuses_inside_or_equal_with_a_plain_remedy(tmp_path):
+    data, work = tmp_path / "Lab Gel Dextran", tmp_path / "work"
+    (data / "results").mkdir(parents=True)
+    work.mkdir()
+    for out in (data, data / "results" / "run statistics"):
+        with pytest.raises(HTTPException) as e:
+            guard(out, [data], work)
+        assert e.value.status_code == 409
+        detail = e.value.detail
+        assert detail["reason"] == DATA_FOLDER and detail["folder"] == str(data.resolve())
+        assert "never writes into your data without asking" in detail["message"]
+        assert "Leave the output folder empty" in detail["message"]
+        assert str(tmp_path) not in detail["message"]  # names, never whole paths
+    assert refusal(PurePosixPath("/d/x"), PurePosixPath("/d/x")).startswith("‘x’ is a folder")
+    assert refusal(PurePosixPath("/d/x/y"), PurePosixPath("/d/x")).startswith("‘y’ is inside ‘x’,")
+    # a sibling, the app's own folder, no output at all, and a folder the user confirmed pass
+    guard(tmp_path / "Lab Gel Dextran results", [data], work)
+    guard(work / "jobs" / "1" / "output", [data, tmp_path], work)
+    guard(None, [data], work)
+    guard(data / "results" / "mine", [data], work, confirmed=str(data / "results" / "mine"))
+    with pytest.raises(HTTPException):  # a confirmation is for the folder it named only
+        guard(data / "results" / "other", [data], work, confirmed=str(data / "results" / "mine"))
+
+
+def test_guard_sees_through_links(tmp_path):
+    data, work = tmp_path / "data", tmp_path / "work"
+    data.mkdir()
+    work.mkdir()
+    link = tmp_path / "shortcut"
+    link.symlink_to(data, target_is_directory=True)
+    with pytest.raises(HTTPException):
+        guard(link / "out", [data], work)  # through a link into the data
+    with pytest.raises(HTTPException):
+        guard(data / "out", [link], work)  # the data named by a link
+    guard(link / "out", [data], work, confirmed=str(data / "out"))  # one folder, two names
+
+
+def test_the_data_folders_of_an_experiment_and_of_a_command(tmp_path):
+    root = tmp_path / "Lab Gel Dextran"
+    for c in ("A", "B"):
+        (root / c).mkdir(parents=True)
+        (root / c / "s.tif").write_bytes(b"")
+    stacks = [root / "A" / "s.tif", root / "B" / "s.tif"]
+    r = root.resolve()
+    assert stack_folders(stacks) == [r / "A", r / "B", r]
+    assert stack_folders(stacks[:1]) == [r / "A"]
+    # a table in an opened results folder: its run's folder and the results folder around it
+    run = root / "results" / "depth run"
+    run.mkdir(parents=True)
+    (run / "per_stack.csv").write_text("x\n")
+    assert input_folders([run / "per_stack.csv"]) == [r / "results" / "depth run", r / "results"]
+    assert input_folders([run]) == [r / "results" / "depth run", r / "results"]  # a run folder
+    # never the whole home folder or drive, which would ask for every folder in it
+    home = Path.home().resolve()
+    assert input_folders([home / "x.csv"]) == []
+    assert stack_folders([Path("/a.tif"), home / "b.tif"]) == []
+    m = {"groups": [{"stacks": [{"path": "/a"}, "junk", {"path": 3}], "background": "/b"},
+                    {"stacks": None, "background": ["/c", 4]}, "junk"]}  # fmt: skip
+    assert manifest_paths(m) == ["/a", "/b", "/c"]
+    assert manifest_paths({"groups": "x"}) == [] and manifest_paths({}) == []
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", os.path.abspath(SRC))
+    root = tmp_path / "data"
+    root.mkdir()
+    paths = make_tree(root)
+    settings = GuiSettings.create([root], tmp_path / "work")
+    c = TestClient(create_app(settings), base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+    return c, root, paths
+
+
+def _refused(r) -> str:
+    assert r.status_code == 409, r.text
+    assert r.json()["detail"]["reason"] == DATA_FOLDER
+    return r.json()["detail"]["message"]
+
+
+def test_a_side_run_on_an_opened_results_folder_never_writes_beside_it_unasked(client):
+    c, root, _ = client
+    run = root / "analysis" / "results" / "depth run"
+    run.mkdir(parents=True)
+    table = run / "per_stack.csv"
+    pd.DataFrame({"condition": ["A", "A", "B", "B"], "auc": [1.0, 1.1, 2.0, 2.1]}).to_csv(table)
+    body = {"kind": "stats", "input_file": str(table), "params": {"metrics": ["auc"]}}
+    beside = str(run.parent / "depth run statistics")
+    assert "‘depth run statistics’ is inside ‘results’" in _refused(
+        c.post("/api/jobs", json={**body, "output_dir": beside})
+    )
+    _refused(c.post("/api/jobs", json={**body, "output_dir": str(run / "stats")}))
+    assert not Path(beside).exists() and sorted(p.name for p in run.parent.iterdir()) == [
+        "depth run"
+    ]
+    # left empty: with the app's runs; confirmed in a dialog that named it: there
+    own = c.post("/api/jobs", json=body)
+    assert own.status_code == 201 and Path(own.json()["output_dir"]).is_relative_to(
+        c.app.state.settings.workdir
+    )
+    there = c.post("/api/jobs", json={**body, "output_dir": beside, "confirm_output": beside})
+    assert there.status_code == 201 and there.json()["output_dir"] == beside
+
+
+def test_runs_and_saved_experiments_ask_before_writing_into_their_data(client):
+    c, root, p = client
+    manifest = domains_manifest(p)
+    _refused(
+        c.post(
+            "/api/jobs",
+            json={"kind": "domains", "manifest": manifest, "output_dir": str(root / "out")},
+        )
+    )
+    _refused(
+        c.post(
+            "/api/jobs",
+            json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "B")},
+        )
+    )
+    save = {"kind": "domains", "manifest": manifest, "path": str(root / "mine.json")}
+    said = _refused(c.post("/api/manifests/save", json=save))
+    assert "a folder this experiment reads its data from" in said
+    assert said.endswith("Choose another place for the file, or confirm that you want it there.")
+    assert not (root / "mine.json").exists()
+    saved = c.post("/api/manifests/save", json={**save, "confirm_output": str(root)})
+    assert saved.status_code == 200 and json.loads((root / "mine.json").read_text())

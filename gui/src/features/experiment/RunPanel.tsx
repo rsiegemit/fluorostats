@@ -23,6 +23,7 @@ import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { BlankNoteList } from "./BlankNoteList";
+import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
 import s from "./RunPanel.module.css";
 import { shownConditionNames } from "./naming";
 
@@ -357,6 +358,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
             <div className={s.foldedNotes}>{notes}</div>
           </details>
         )}
+        {ex.dataAsk && <DataFolderAsk text={ex.dataAsk} folder={basename(ex.outputBase ?? "")} busy={ex.submitting} onWrite={ex.confirmDataFolder} onKeep={() => (ex.setOutputBase(null), ex.clearSubmitError())} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}

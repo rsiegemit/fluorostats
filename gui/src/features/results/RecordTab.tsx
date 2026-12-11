@@ -13,7 +13,7 @@ import { useRunLabel } from "@/features/jobs/runLabel";
 import { asFinite, basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
-import { omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
+import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
 import { readRecord, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
@@ -22,11 +22,16 @@ import { RepeatButton } from "./sweep/RepeatButton";
 import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
 
-/** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without one. */
+/** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without
+    one; `NO_TESTS` for a table that holds none (a header alone), so that Methods never claims a test the run did not save. */
 function useRecordedTest(run: Run): Tested | null {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec ? fileNamed(run.files, spec.comparisons) : null;
-  return testedOf(parseContrasts(useTable(file?.path ?? null).data ?? { columns: [], rows: [], truncated: false }));
+  const table = useTable(file?.path ?? null).data;
+  if (!table) return null;
+  const rows = parseContrasts(table);
+  // a table that names no test but holds p values (an older format) is not "no tests": what the analysis runs by default
+  return testedOf(rows) ?? (rows.some((r) => r.p !== null) ? null : NO_TESTS);
 }
 
 /** The omnibus test across all conditions the run recorded (its omnibus.csv), for its Methods; null for a run without one. */
