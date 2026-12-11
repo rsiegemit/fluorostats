@@ -22,18 +22,26 @@ const spreadHelp = (spread: GroupSummary["spread"], derived: boolean, median: bo
 /** A spread in its measure's style, without a unit for a share (it follows the mean's). */
 const spreadText = (v: number | null, m: MetricSpec) => (v === null ? null : m.format === "percent" ? sigText(v * 100) : sigText(v));
 
-/** A condition's mean as a dot, ± its spread as a line, its median as a tick (when the table has one). */
-function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
-  return summary.points.map((p) => ({
-    key: p.group,
-    label: p.group,
-    series: p.series,
-    value: p.mean,
-    low: p.mean !== null && p.spread !== null ? p.mean - p.spread : null,
-    high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
-    median: p.median,
-    note: meanNote(valueText(p.mean, m), spreadText(p.spread, m), summary.spread, p.n === null ? "samples unknown" : samplesText(p.n)),
-  }));
+/** A measure that cannot go below 0 (a share, a fold change): its mean − spread is cut there, never a negative share drawn (r10 extrusion N7). */
+const FLOORED: readonly MetricSpec["format"][] = ["percent", "fold"];
+
+/** A condition's mean as a dot, ± its spread as a line (cut at 0 with a cap for a share), its median as a tick (when the table has one). */
+export function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
+  return summary.points.map((p) => {
+    const low = p.mean !== null && p.spread !== null ? p.mean - p.spread : null;
+    const clipped = low !== null && low < 0 && FLOORED.includes(m.format);
+    return {
+      key: p.group,
+      label: p.group,
+      series: p.series,
+      value: p.mean,
+      low: clipped ? 0 : low,
+      lowClipped: clipped,
+      high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
+      median: p.median,
+      note: meanNote(valueText(p.mean, m), spreadText(p.spread, m), summary.spread, p.n === null ? "samples unknown" : samplesText(p.n)),
+    };
+  });
 }
 
 /** Each condition's mean ± spread of one measure, from the run's own condition summary table, the measure picked from a menu. */
