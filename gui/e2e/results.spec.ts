@@ -538,6 +538,30 @@ test.describe("a finished domains run", () => {
   });
 });
 
+test.describe("a run whose labels repeat in every condition (corr L9.2)", () => {
+  let jobId = "";
+  test.beforeAll(async () => {
+    test.setTimeout(150_000);
+    // the fixture experiment with each condition's stacks labelled alike: "sample 1", "sample 2"
+    const manifest = experimentManifest() as { groups: { stacks: { label: string }[] }[] };
+    const groups = manifest.groups.map((g) => ({ ...g, stacks: g.stacks.map((st, i) => ({ ...st, label: `sample ${i + 1}` })) }));
+    const job = await runJob({ kind: "domains", label: `E2E repeated labels ${Date.now()}`, manifest: { ...manifest, groups } }, 150_000);
+    expect(job.status).toBe("succeeded");
+    jobId = job.id;
+  });
+
+  test("a dot opens its own condition's stack in Explore, never another's of the same label", async ({ page }) => {
+    await login(page, `/results?job=${jobId}`);
+    const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
+    await share.getByRole("button", { name: /^sample 1, Treated: / }).click();
+    await share.getByRole("dialog", { name: "sample 1" }).getByRole("button", { name: "Open in Explore" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    // Treated's first stack (t1.tif), placed in its folder: never Control's "sample 1" (c1.tif)
+    await expect(page.getByRole("heading", { level: 1, name: "t1", exact: true })).toBeVisible();
+    await expect(page.getByText(/^Treated · \d+ of \d+$/)).toBeVisible();
+  });
+});
+
 test.describe("a folder run that skipped a file", () => {
   let outputDir = "";
   test.beforeAll(async () => {
