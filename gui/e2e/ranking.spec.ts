@@ -30,7 +30,7 @@ test("the ranking leads the agreement result, fits the window, and names each me
   const ranking = summary.getByRole("region", { name: "Methods ranked against the reference" });
   await expect(ranking.getByRole("heading", { name: "Methods ranked against Manual GT" })).toBeVisible({ timeout: JOB_TIMEOUT });
   // first on the page, above the pairwise agreement
-  const [rankTop, pairTop] = await Promise.all([ranking.boundingBox(), summary.getByRole("region", { name: "Agreement of two methods" }).boundingBox()]);
+  const [rankTop, pairTop] = await Promise.all([ranking.boundingBox(), summary.getByRole("region", { name: "Agree with another measure" }).boundingBox()]);
   expect(rankTop!.y).toBeLessThan(pairTop!.y);
   await expect(ranking.getByText(/^Closest to manual GT: Tool a \(mean absolute error 0\.\d+\)/)).toBeVisible();
   const table = ranking.getByRole("table");

@@ -9,6 +9,7 @@ import { formatCell, typeColumns } from "@/features/results/tableModel";
 import { CommandDialog } from "./CommandDialog";
 import s from "./Commands.module.css";
 import t from "@/features/results/TablesTab.module.css";
+import { TOOLS } from "@/features/results/board/tools";
 
 /** What can be run on a table: statistics (and a trend across ordered groups), sample-size planning, a figure,
     the agreement of two methods, a join; `given` starts the command's settings. */
@@ -17,8 +18,8 @@ export const TABLE_COMMANDS: { id: CommandId; key: string; text: string; icon: R
   { id: "stats", key: "trend", text: "Trend across groups…", icon: <TrendingUp {...ICON} />, given: { analyses: ["trend"] } },
   { id: "figure", key: "figure", text: "Make a figure…", icon: <ChartColumn {...ICON} /> },
   { id: "power", key: "power", text: "Plan sample size…", icon: <Users {...ICON} /> },
-  { id: "agreement", key: "agreement", text: "Agreement of two methods…", icon: <Scale {...ICON} /> },
-  // e.g. manual counts beside a run's table, which Agreement of two methods then compares
+  { id: "agreement", key: "agreement", text: `${TOOLS.agreement.name}…`, icon: <Scale {...ICON} /> },
+  // e.g. manual counts beside a run's table, which the agreement then compares
   { id: "join", key: "join", text: "Add another table's columns…", icon: <Columns3 {...ICON} /> },
 ];
 

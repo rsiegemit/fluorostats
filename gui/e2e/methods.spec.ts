@@ -35,7 +35,7 @@ async function runAndWait(page: Page, dialog: Locator) {
 
 test("Agreement of two methods draws the Bland-Altman plot and lists bias, limits, CCC and ICC with their intervals", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
-  const dialog = await openCountsCommand(page, "Agreement of two methods…", "Agreement of two methods");
+  const dialog = await openCountsCommand(page, "Agree with another measure…", "Agreement of two methods");
   await dialog.getByRole("combobox", { name: "First method" }).selectOption("auto_count");
   await dialog.getByRole("combobox", { name: "Second method" }).selectOption("manual_count");
   await dialog.getByRole("combobox", { name: "Also within each" }).selectOption("day");
@@ -43,7 +43,7 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
   const body = await runAndWait(page, dialog);
   expect(body).toMatchObject({ kind: "agreement", params: { method_a: "auto_count", method_b: "manual_count", by: "day" } });
 
-  await expect(summary(page).getByRole("heading", { name: "Agreement of two methods" })).toBeVisible();
+  await expect(summary(page).getByRole("heading", { name: "Agree with another measure" })).toBeVisible();
   const plot = summary(page).getByRole("figure").filter({ hasText: "Bland-Altman plot" });
   await expect(plot.locator("svg[role='img']")).toHaveAttribute("aria-label", /Difference \(1st − 2nd\) against Mean of the two methods/);
   // the answer first, in words: a bias is called clear only when its interval leaves out 0

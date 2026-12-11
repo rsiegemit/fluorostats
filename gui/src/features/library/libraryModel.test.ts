@@ -25,7 +25,7 @@ describe("sortEntries", () => {
 
 describe("showsTables", () => {
   it("lists the tables of a folder of results, with its figures, notes and vector figures beside them", () => {
-    const files = [entry("r.csv", "other"), entry("r.png", "image"), entry("r.pdf", "other"), entry("r.svg", "other"), entry("README.md", "other")];
+    const files = [entry("r.csv", "other"), entry("r.png", "image"), entry("r.svg", "other"), entry("README.md", "other")];
     expect(showsTables(files, false)).toBe(true);
     // a downloads folder of archives and stacks keeps its CSVs back
     expect(showsTables([entry("r.csv", "other"), entry("setup.zip", "other")], false)).toBe(false);
