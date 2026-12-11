@@ -17,7 +17,7 @@ import { blankQuestion, controlName, runStacks } from "./blankQuestion";
 import { useLeaveOut } from "./LeaveOut";
 import { useDuplicateQuestion } from "./Duplicates";
 import { useOpenDataset } from "./openDataset";
-import { useLeaveOutFiles, useStackChecks } from "./useStackChecks";
+import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
@@ -90,7 +90,9 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const blankAsk = blankQuestion(runStacks(draft), blanksUsed, controlName(draft));
   // the conditions being filled again for another analysis: Run waits for them, and says so
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
-  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, settings, draft, analysis, channels: meta.data?.channels ?? [] });
+  // stacks left out because they cannot be read or measured: the run's record says so (incomplete), never a choice
+  const skipped = useSkipped(draft.leftOut ?? [], analysis?.id);
+  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputBase, settings, draft, analysis, channels: meta.data?.channels ?? [], skipped });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
