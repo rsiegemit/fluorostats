@@ -2,6 +2,8 @@
   display: grid;
   grid-template-rows: var(--topbar-h) minmax(0, 1fr);
   height: 100vh;
+  /* the window never scrolls: a screen-reader-only table placed past a panel's edge stays inside */
+  overflow: clip;
 }
 
 /* Top bar: the document on the left, the mode switch centred, jobs and "?" on the right */
