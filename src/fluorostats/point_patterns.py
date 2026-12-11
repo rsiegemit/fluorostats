@@ -11,7 +11,7 @@ the tile Gini (`objects.centroid_homogeneity`) against.
   occupied pixels in every box of side shape/``quadrats`` (reflected at the edges);
 - ``ripley_l_minus_r_um``: Ripley's L(r) − r at r = ``ripley_fraction`` of the shorter
   side (µm; no edge correction): above 0 clustered at that scale, below 0 regular;
-- ``clark_evans_field``: the Clark-Evans ratio with the field's own area (unlike
+- ``clark_evans_field``: the Clark–Evans ratio with the field's own area (unlike
   `objects.nearest_neighbor_stats`, which uses the points' bounding box).
 
 Fewer than `MIN_POINTS` points give NaN throughout: with a handful of centres every
