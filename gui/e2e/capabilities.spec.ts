@@ -66,8 +66,8 @@ test("Make a figure draws a box plot from the table and offers it as PNG, SVG an
   await dialog.getByRole("radio", { name: "Box", exact: true }).click();
   await dialog.getByRole("switch", { name: "Area fraction" }).check();
   await runAndWait(page, dialog);
-  const figure = summary(page).getByRole("figure").filter({ hasText: "box_area_fraction" });
-  await expect(figure.getByRole("img", { name: "box_area_fraction" })).toBeVisible();
+  const figure = summary(page).getByRole("figure").filter({ hasText: "Area fraction, box plot" });
+  await expect(figure.getByRole("img", { name: "Area fraction, box plot" })).toBeVisible();
   for (const format of ["PNG", "SVG", "PDF"]) await expect(figure.getByRole("link", { name: format })).toHaveAttribute("href", /download=true/);
 });
 
