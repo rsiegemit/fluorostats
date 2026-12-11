@@ -334,3 +334,21 @@ describe("the fill's notes, while they still hold", () => {
     expect(noteHolds("Gel A holds its stacks in sub-folders: it takes the stacks of all its sub-folders.", of())).toBe(false);
   });
 });
+
+describe("a copy of a stack beside it", () => {
+  it("is never measured as a sample: it is left out, saying which stack is measured instead", () => {
+    const dir = `${ROOT}/Gel A`;
+    const copy: Entry = { ...e(dir, "sample 1.tiff"), derived: true };
+    const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "Gel A", "folder"), e(ROOT, "Gel B", "folder")] };
+    const gelA: Listing = { path: dir, parent: ROOT, entries: [e(dir, "sample 1.tif"), copy, e(dir, "sample 2.tif")] };
+    const gelB = listing(`${ROOT}/Gel B`, ["sample 1.tif", "sample 2.tif"]);
+    const { draft } = conditionsFromFolders(top, [gelA, gelB]);
+    expect(draft.conditions.flatMap((c) => names(c.stacks))).not.toContain("sample 1.tiff");
+    expect(draft.leftOut).toEqual([copy.path]);
+    expect(draft.leftOutWhy?.[copy.path]).toBe("a copy of sample 1.tif, which is measured instead");
+    // a preview picture beside a raw stack is no stack at all: never listed as left out
+    const preview: Entry = { ...e(dir, "sample 2.png", "image"), derived: true };
+    const withPreview = conditionsFromFolders(top, [{ ...gelA, entries: [...gelA.entries, preview] }, gelB]);
+    expect(withPreview.draft.leftOut).toEqual([copy.path]);
+  });
+});
