@@ -56,4 +56,13 @@ describe("the plane a stack opens on", () => {
     act(() => useApp.setState({ overlay: overlay([0, 0, 0, 0, 0]) }));
     expect(useApp.getState().index.z).toBe(2);
   });
+
+  it("moves to a dye's brightest slice when an analysis that found nothing was switched for Dye penetration", () => {
+    act(() => useApp.getState().openStack("/e.tif"));
+    open(meta("/e.tif"));
+    act(() => useApp.setState({ overlay: overlay([0, 0, 0, 0, 0]) }));
+    expect(useApp.getState().index.z).toBe(2);
+    act(() => useApp.setState({ overlay: null, signal: [70, 40, 10, 2, 0] }));
+    expect(useApp.getState().index.z).toBe(0);
+  });
 });
