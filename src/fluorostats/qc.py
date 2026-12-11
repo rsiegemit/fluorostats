@@ -84,13 +84,26 @@ def overlay_rgb(
     return rgb.astype(np.uint8)
 
 
+# The fewest pixels an overlay's longer side is written at: a smaller image is enlarged by a
+# whole factor, each pixel a block of equal ones (nearest neighbour, nothing smoothed or
+# invented), so a tiny field is still legible where the overlay is shown.
+OVERLAY_MIN_PX = 512
+
+
+def legible(rgb: np.ndarray, min_px: int = OVERLAY_MIN_PX) -> np.ndarray:
+    """``rgb`` enlarged by the smallest whole factor that brings its longer side to
+    ``min_px`` (each pixel repeated); unchanged when it is that big already."""
+    factor = -(-min_px // max(1, max(rgb.shape[:2])))
+    return rgb if factor <= 1 else np.repeat(np.repeat(rgb, factor, axis=0), factor, axis=1)
+
+
 def _save_overlay(
     intensity: np.ndarray,
     mask: np.ndarray,
     out_path: Path,
     alpha: float,
 ) -> None:
-    """Write `overlay_rgb` (magenta mask) to ``out_path``."""
+    """Write `overlay_rgb` (magenta mask) to ``out_path``, a small image enlarged (`legible`)."""
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    iio.imwrite(str(out_path), overlay_rgb(intensity, mask, (255, 0, 255), alpha))
+    iio.imwrite(str(out_path), legible(overlay_rgb(intensity, mask, (255, 0, 255), alpha)))
