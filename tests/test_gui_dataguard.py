@@ -126,6 +126,33 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
     guard(tmp_path / "empty" / "out", [], work, roots=[tmp_path])  # nothing there yet
 
 
+def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client, tmp_path):
+    """edge/conditions_1: the stacks lie in the one condition's folder, the folder above it is
+    their dataset (as the interface names it) and holds no stack itself: saving there asks."""
+    _, _, p = client
+    lib = tmp_path / "library"
+    dataset = lib / "edge" / "conditions_1"
+    cond = dataset / "Only condition"
+    cond.mkdir(parents=True)
+    settings = GuiSettings.create([lib], tmp_path / "work2")
+    c = TestClient(create_app(settings), base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+    for name in ("s1.tif", "s2.tif"):
+        (cond / name).write_bytes(Path(p["a1"]).read_bytes())
+    manifest = domains_manifest(p)
+    manifest["groups"] = [
+        {"name": "Only condition", "stacks": [{"label": "s1", "path": str(cond / "s1.tif")}]}
+    ]
+    out = str(dataset)
+    run = {"kind": "domains", "manifest": manifest, "output_dir": out}
+    assert "a folder this run reads its data from" in _refused(c.post("/api/jobs", json=run))
+    folder = {"kind": "quant3d", "input_dir": str(cond), "output_dir": str(dataset / "results")}
+    _refused(c.post("/api/jobs", json=folder))
+    assert sorted(x.name for x in dataset.iterdir()) == ["Only condition"]
+    ok = c.post("/api/jobs", json={**run, "confirm_output": out})
+    assert ok.status_code == 201
+
+
 def test_a_catch_all_folder_in_home_is_not_a_dataset(tmp_path, monkeypatch):
     home = tmp_path / "home"
     downloads, work = home / "Downloads", tmp_path / "work"
@@ -235,14 +262,14 @@ def test_runs_and_saved_experiments_ask_before_writing_into_their_data(client):
             json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "B")},
         )
     )
-    # another dataset's folder, which this run does not read, is data all the same
+    # a condition beside the one analysed lies in the same dataset, which the run reads
     other = _refused(
         c.post(
             "/api/jobs",
             json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "A")},
         )
     )
-    assert other.startswith("‘A’ holds 1 image stack,") and not (root / "A" / "out").exists()
+    assert other.startswith("‘A’ is inside ‘data’, a folder this run reads its data from")
     save = {"kind": "domains", "manifest": manifest, "path": str(root / "mine.json")}
     said = _refused(c.post("/api/manifests/save", json=save))
     assert "a folder this experiment reads its data from" in said
