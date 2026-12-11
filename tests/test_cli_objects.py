@@ -93,7 +93,8 @@ def test_without_counting_no_object_columns_and_a_stale_objects_csv_is_removed(t
     (tmp_path / "in" / "A").mkdir(parents=True)
     tifffile.imwrite(tmp_path / "in" / "A" / "s.tif", _balls((48, 64), [(24, 20)], 8))
     args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "out")]
-    assert CliRunner().invoke(cli, [*args, "--count-objects"]).exit_code == 0
+    r0 = CliRunner().invoke(cli, [*args, "--count-objects"])
+    assert r0.exit_code == 0, r0.output
     assert (tmp_path / "out" / "objects.csv").exists()
     res = CliRunner().invoke(cli, args)
     assert res.exit_code == 0, res.output
