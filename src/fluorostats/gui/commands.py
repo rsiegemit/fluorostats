@@ -89,9 +89,9 @@ ANALYSIS_LABELS = {
     "omnibus": "Only whether any group differs (Kruskal–Wallis, 3 or more groups)",
     "welch": "Welch t-test (parametric)",
     "stratified": "Within each stratum, pooled (Stouffer)",
-    "srh": "Two factors (Scheirer-Ray-Hare)",
+    "srh": "Two factors (Scheirer–Ray–Hare)",
     "bootstrap": f"Bootstrap {table_stats.CI:.0%} intervals (fold change and means)",
-    "trend": "Trend across ordered groups (Spearman ρ and Jonckheere-Terpstra)",
+    "trend": "Trend across ordered groups (Spearman ρ and Jonckheere–Terpstra)",
 }
 
 _CI = f"{table_stats.CI:.0%}"
@@ -259,7 +259,7 @@ AGREEMENT_TEXT = {
     ),
     "ratio": Text(
         "Also compare as ratios",
-        "Bland-Altman on the log scale, for a proportional offset (one method reading, say, "
+        "Bland–Altman on the log scale, for a proportional offset (one method reading, say, "
         "1.7 times the other): the ratio of the two methods with its interval.",
     ),
     "by": Text(
