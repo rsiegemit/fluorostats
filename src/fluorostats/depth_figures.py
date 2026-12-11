@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from . import figure_fit, measures, stats
-from .colors import board_colors
+from .colors import board_colors, manifest_colors
 from .depth import window_label, window_title
 from .manifest import ROLE_PRIMARY
 from .pubfig import PALETTE, lighten, save_figure, tight_layout
@@ -32,11 +32,11 @@ _HEADROOM = 1.08
 
 def group_colours(groups: list[dict]) -> dict[str, str]:
     """Each manifest group's plot colour as the board draws it (`colors.board_colors`):
-    its own ``color`` when the manifest gives one, else the control's grey for the group
-    marked ``control``, the others the board's colours in manifest order."""
+    a ``color`` chosen by hand (`colors.manifest_colors`), else the control's grey for the
+    group marked ``control``, the others the board's colours in manifest order."""
     names = [g["name"] for g in groups]
     control = next((g["name"] for g in groups if g.get("control") is True), None)
-    return board_colors(names, control, {g["name"]: g.get("color") for g in groups})
+    return board_colors(names, control, manifest_colors(groups))
 
 
 def depth_unit(rows: list[dict]) -> str:

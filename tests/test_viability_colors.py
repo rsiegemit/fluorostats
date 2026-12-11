@@ -21,11 +21,12 @@ def test_box_plots_draw_each_condition_in_its_group_colour(tmp_path, monkeypatch
     mp = _manifest(tmp_path)
     man = json.loads(mp.read_text())
     man["figures"] = True
-    man["groups"][0]["color"] = "#5e5a54"
+    man["groups"][0]["color"] = "#123456"
     man["groups"][0]["control"] = True
+    man["groups"][1]["color"] = "#5e5a54"  # a colour Experiment wrote by default: the board's
     mp.write_text(json.dumps(man))
     viability_batch.run(mp)
-    assert calls and all(k["palette"] == {"sparse": "#5e5a54"} for k in calls)
+    assert calls and all(k["palette"] == {"sparse": "#123456"} for k in calls)
     assert all(k["order"] == ["sparse", "dense"] for k in calls)
 
 

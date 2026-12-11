@@ -49,8 +49,8 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
     )
     root = tmp_path / "in"
     groups = [
-        {"name": "Late", "color": "#3584c9", "stacks": [{"path": "in/Hybrid/s0.tif"}, {"path": str(root / "GelMA" / "s2.tif")}]},
-        {"name": "Early", "control": True, "color": "#5e5a54", "stacks": [{"path": "in/GelMA/s0.tif"}, {"path": "in/GelMA/s1.tif"}]},
+        {"name": "Late", "color": "#123456", "stacks": [{"path": "in/Hybrid/s0.tif"}, {"path": str(root / "GelMA" / "s2.tif")}]},
+        {"name": "Early", "control": True, "color": "#654321", "stacks": [{"path": "in/GelMA/s0.tif"}, {"path": "in/GelMA/s1.tif"}]},
     ]  # fmt: skip
     cond = _conditions(tmp_path / "conditions.json", groups)
     args = ["quant2d", "--input", str(root), "--no-overlays", "--workers", "1"]
@@ -75,7 +75,7 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
         "GelMA/s1.tif",
     ]
     assert calls[0]["order"] == ["Late", "Early"]
-    assert calls[0]["palette"] == {"Late": "#3584c9", "Early": "#5e5a54"}
+    assert calls[0]["palette"] == {"Late": "#123456", "Early": "#654321"}
     config = json.loads((tmp_path / "o" / "run_config.json").read_text())
     assert config["conditions"] == str(cond)
     resolved = config["resolved"]["groups"]
@@ -91,7 +91,7 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
     res = CliRunner().invoke(cli, [*args, *look, *out])
     assert res.exit_code == 0, res.output
     assert calls[0]["order"] == ["Early", "Late"]
-    assert calls[0]["palette"] == {"Late": "#000000", "Early": "#5e5a54"}
+    assert calls[0]["palette"] == {"Late": "#000000", "Early": "#654321"}
 
 
 def test_conditions_record_extra_fields_without_measuring_them(tmp_path):
