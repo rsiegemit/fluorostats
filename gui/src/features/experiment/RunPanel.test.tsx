@@ -128,8 +128,8 @@ describe("RunPanel: files that cannot be read", () => {
 
 describe("RunPanel: files that look like blanks", () => {
   const folderStacks = [
-    { path: "/d/Control/Control 1.tif", condition: "Control" },
-    { path: "/d/Control/Control 2.tif", condition: "Control" },
+    { path: "/d/Vehicle/Control 1.tif", condition: "Vehicle" },
+    { path: "/d/Vehicle/Control 2.tif", condition: "Vehicle" },
     { path: "/d/Treated/t1.tif", condition: "Treated" },
     { path: "/d/Treated/blank.tif", condition: "Treated" },
   ];
@@ -146,9 +146,9 @@ describe("RunPanel: files that look like blanks", () => {
     expect(screen.getByText("3 files look like blanks (Control 1.tif, Control 2.tif, …).")).toBeInTheDocument();
     expect(screen.getByText("Blanks or samples? Nothing is assumed from a name.")).toBeInTheDocument();
     const files = within(screen.getByRole("list", { name: "Files that look like blanks" })).getAllByRole("listitem");
-    expect(files.map((li) => li.textContent)).toEqual(["Control/Control 1.tif", "Control/Control 2.tif", "Treated/blank.tif"]);
+    expect(files.map((li) => li.textContent)).toEqual(["Vehicle/Control 1.tif", "Vehicle/Control 2.tif", "Treated/blank.tif"]);
     const ns = within(screen.getByRole("list", { name: "Samples per condition" })).getAllByRole("listitem");
-    expect(ns.map((li) => li.textContent)).toEqual(["Control: 2 samples if kept, no samples if used as blanks", "Treated: 2 samples if kept, 1 sample if used as blanks"]);
+    expect(ns.map((li) => li.textContent)).toEqual(["Vehicle: 2 samples if kept, no samples if used as blanks", "Treated: 2 samples if kept, 1 sample if used as blanks"]);
     expect(screen.getByRole("button", { name: "Keep them as samples" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Run" })).toHaveAttribute("aria-describedby", "run-blanks");
     // each answer carries the question, so a screen reader reads it with the button
@@ -170,7 +170,7 @@ describe("RunPanel: files that look like blanks", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Use them as blanks (left out of the samples)" }));
-    expect(run).toHaveBeenCalledWith(["/d/Control/Control 1.tif", "/d/Control/Control 2.tif", "/d/Treated/blank.tif"], null, {});
+    expect(run).toHaveBeenCalledWith(["/d/Vehicle/Control 1.tif", "/d/Vehicle/Control 2.tif", "/d/Treated/blank.tif"], null, {});
   });
 
   it("suggests blanks for a file named just control beside other stacks, says why, and the menu's Run asks too", async () => {
@@ -185,8 +185,8 @@ describe("RunPanel: files that look like blanks", () => {
   it("in an experiment, makes the files their condition's blanks (or leaves them out) and runs only when pressed again", async () => {
     const run = vi.fn(() => Promise.resolve());
     const dispatch = vi.fn();
-    const draft = { conditions: [{ id: "c1", name: "Control", color: 0, blanks: [], stacks: [stack("Control 1"), stack("s2")] }], folder: null, control: null };
-    const stacks = [{ path: "/d/Control 1.tif", condition: "Control" }, { path: "/d/s2.tif", condition: "Control" }];
+    const draft = { conditions: [{ id: "c1", name: "Vehicle", color: 0, blanks: [], stacks: [stack("Control 1"), stack("s2")] }], folder: null, control: null };
+    const stacks = [{ path: "/d/Control 1.tif", condition: "Vehicle" }, { path: "/d/s2.tif", condition: "Vehicle" }];
     const ex = (blanksUsed: boolean) => ({ ...experiment(run, draft), counts: { conditions: 1, suggestions: 0 }, blanksUsed, dispatch, blankAsk: blankQuestion(stacks) }) as unknown as Experiment;
     const { unmount } = render(<RunPanel ex={ex(true)} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));

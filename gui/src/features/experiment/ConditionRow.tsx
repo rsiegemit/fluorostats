@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
 import { GripVertical, Plus } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import { useNavigate } from "react-router-dom";
@@ -19,8 +19,20 @@ import s from "./ConditionRow.module.css";
 import { shownConditionNames, withoutCondition } from "./naming";
 import { distinctNames } from "@/lib/distinctNames";
 
-/** About as many characters of a caption as a tile shows. */
+/** About as many characters of a caption as a tile shows: on its 96 px tile, and on the 56 px tile of a short window. */
 const TILE_CHARS = 14;
+const COMPACT_TILE_CHARS = 8;
+/** The tallest window whose tiles are compact, in CSS px, and its media query (ConditionRow.module.css, kept in step). */
+const COMPACT_MAX_HEIGHT = 899;
+const COMPACT = `(max-height: ${COMPACT_MAX_HEIGHT}px)`;
+
+const subscribeCompact = (on: () => void) => {
+  const query = window.matchMedia?.(COMPACT);
+  query?.addEventListener("change", on);
+  return () => query?.removeEventListener("change", on);
+};
+/** Whether the tiles are compact, so their captions are cut apart at the width they have. */
+const useCompactTiles = () => useSyncExternalStore(subscribeCompact, () => !!window.matchMedia?.(COMPACT).matches);
 
 export interface ConditionRowProps {
   draft: Draft;
@@ -122,7 +134,8 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
   // each caption without the condition's name (the row's header says it), then cut apart from its neighbours'
-  const captions = distinctNames(c.stacks.map((st) => withoutCondition(stackName(st), c.name)), TILE_CHARS);
+  const compact = useCompactTiles();
+  const captions = distinctNames(c.stacks.map((st) => withoutCondition(stackName(st), c.name)), compact ? COMPACT_TILE_CHARS : TILE_CHARS);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {

@@ -88,3 +88,14 @@ def test_a_picture_in_a_lossier_format_is_left_out_and_jpegs_flagged(env):
     by = {e["name"]: e for e in entries}
     assert by["p.jpg"]["derived"] and not by["p.png"]["derived"] and not by["q.jpg"]["derived"]
     assert by["q.jpg"]["lossy"] and not by["p.png"]["lossy"]
+
+
+def test_a_calibrated_picture_needs_no_z_step_to_count_as_calibrated(env):
+    c, root = env["client"], env["root"]
+    plane = (np.indices((24, 24)).sum(0) * 9).astype(np.uint16)
+    tifffile.imwrite(root / "flat_um.tif", plane, imagej=True, resolution=(2.0, 2.0), metadata={"unit": "um", "axes": "YX"})
+    calibrated = _imaging(c.get("/api/stack/thumb", params={"path": str(root / "flat_um.tif")}))
+    assert calibrated["voxel_um"][1:] == [0.5, 0.5] and calibrated["calibrated"] is True
+    # a z-stack without sizes, and a picture without any, still are not
+    assert _imaging(c.get("/api/stack/thumb", params={"path": str(root / "bare.tif")}))["calibrated"] is False
+    assert _imaging(c.get("/api/stack/thumb", params={"path": str(root / "pics" / "p.png")}))["calibrated"] is False

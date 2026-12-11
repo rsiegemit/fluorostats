@@ -400,6 +400,16 @@ def get_thumb(
 IMAGING_HEADER = "X-Imaging"
 
 
+def _calibrated(st: Stack) -> bool:
+    """Whether the file gives the pixel size of every axis the stack has: y and x for a
+    single plane (a 2D image has no z step to give), z too for a z-stack. The source reads
+    per axis (``"z:default,y:file,x:file"``) or as one word (``"default"``)."""
+    source = str(st.meta.get("voxel_size_source", "default"))
+    axes = dict(part.split(":", 1) for part in source.split(",") if ":" in part)
+    needed = ("y", "x") if st.data.shape[-3] == 1 else ("z", "y", "x")
+    return all("default" not in axes.get(axis, source) for axis in needed)
+
+
 def imaging(st: Stack) -> dict:
     """How a stack was imaged, for checks across an experiment's stacks: its (C, Z, Y, X)
     shape, voxel size (µm, Z Y X) and whether that was read from the file, its channel
@@ -413,7 +423,7 @@ def imaging(st: Stack) -> dict:
     return {
         "shape": list(st.data.shape),
         "voxel_um": [vz, vy, vx],
-        "calibrated": "default" not in str(st.meta.get("voxel_size_source", "default")),
+        "calibrated": _calibrated(st),
         "channels": [str(n) for n in st.meta.get("channel_names") or []],
         "constant": lo if lo == hi else None,
         "time_points": int(st.meta.get("time_points", 1)),

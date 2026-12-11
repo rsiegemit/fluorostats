@@ -82,6 +82,20 @@ export function saveDraft(kept: { draft: Draft }, now: number = Date.now()): voi
   }, SAVE_DELAY_MS);
 }
 
+/** Forget the draft saved for `draft`'s dataset: it has been run, so no window offers to continue it (a change
+    made after the run saves it again). */
+export function forgetDraft(draft: Draft): void {
+  const folder = dataFolder(draft);
+  if (!folder) return;
+  if (timer) clearTimeout(timer);
+  timer = null;
+  void (async () => {
+    latest ??= parseDrafts((await loadPrefs())[DRAFTS_KEY]);
+    latest = Object.fromEntries(Object.entries(latest).filter(([f]) => f !== folder));
+    await sendPrefs({ [DRAFTS_KEY]: JSON.stringify(latest) }).catch(() => undefined);
+  })();
+}
+
 /** The drafts saved with the engine, read once per screen. */
 export function useSavedDrafts() {
   return useQuery({ queryKey: ["savedDrafts"], queryFn: async () => parseDrafts((await loadPrefs())[DRAFTS_KEY]), staleTime: Infinity });

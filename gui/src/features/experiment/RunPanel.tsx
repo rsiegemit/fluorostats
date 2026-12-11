@@ -209,19 +209,22 @@ function BlockedNotice({ ex, onJump }: { ex: Experiment; onJump: (conditionId: s
 }
 
 /** The footer's standing notes: a warning, memory, and channel sentences the channel question doesn't already say. */
-function FooterNotes({ ex, q }: { ex: Experiment; q: ReturnType<typeof useRunQuestions> }) {
+function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }) {
   return (
     <>
       {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
       {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
       {!ex.blocked && <DuplicatesQuestion groups={ex.duplicates} onLeaveOut={ex.leaveOutPaths} />}
-      {/* the question about stacks on other channels says their sentences itself */}
-      {(ex.channelNotes ?? []).filter((line) => q.shown !== "channels" || !groupedNotes(q.channels.odd).includes(line)).map((line) => (
+      {lines.map((line) => (
         <ChannelNote key={line} line={line} stacks={notedStacks(ex.oddChannels ?? [], line)} onLeaveOut={(ids) => ex.out.leaveOut(ids)} />
       ))}
     </>
   );
 }
+
+/** The channel and imaging sentences the footer shows: each once, and none the question about stacks on other channels says itself. */
+const footerLines = (ex: Experiment, q: ReturnType<typeof useRunQuestions>) =>
+  [...new Set(ex.channelNotes ?? [])].filter((line) => q.shown !== "channels" || !groupedNotes(q.channels.odd).includes(line));
 
 /** The stacks on other stains a channel sentence names (`groupedNotes` says one sentence per note), none for any other sentence. */
 export function notedStacks(odd: readonly OddChannels[], line: string): OddChannels[] {
@@ -247,47 +250,99 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
   );
 }
 
+/** Run's button, which takes the focus back after an answer that changed the experiment without running it (`settled`
+    counts them): the focus, lost with the answer's button, returns once Run can be pressed, never taken from where the
+    user has moved it meanwhile. */
+function useRefocusRun(settled: number) {
+  const runButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(0);
+  useEffect(() => {
+    const button = runButton.current;
+    if (settled === refocus.current || !button || button.disabled) return;
+    refocus.current = settled;
+    // still where the lost focus fell: the page, or the heading focus rescue landed it on (lib/focusRescue)
+    const at = document.activeElement;
+    if (!at || at === document.body || at.matches("h1, h2, h3, [data-focus-landing]")) button.focus();
+  });
+  return runButton;
+}
+
+/** The footer's status: checking, why Run waits, that a question comes first, or how long the run takes. */
+function Status({ ex, asking, onJump }: { ex: Experiment; asking: boolean; onJump: (conditionId: string) => void }) {
+  if (ex.checking) return <span>Checking the experiment…</span>;
+  // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
+  if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
+    return (
+      <span id="run-blocked" className={s.blockedQuiet}>
+        {ex.blocked}
+      </span>
+    );
+  if (ex.blocked) return <BlockedNotice ex={ex} onJump={onJump} />;
+  // never "Ready to run." above the question that holds the run back
+  if (asking) return <span>One question before the run:</span>;
+  // with conditions, the sheet's header already says what runs: the footer gives only the time
+  return <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>;
+}
+
+/** The question Run asks now, if any. */
+function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useRunQuestions>; onJump: (conditionId: string) => void }) {
+  const showCondition = (id: string) => {
+    q.noBlank.onClose();
+    onJump(id);
+  };
+  switch (q.shown) {
+    case "labels":
+      return <LabelsQuestion {...q.labels} />;
+    case "extras":
+      return <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />;
+    case "blanks":
+      return q.blanks && <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />;
+    case "channels":
+      return <ChannelsQuestion {...q.channels} />;
+    case "time":
+      return <TimeLapseQuestion n={q.time.n} points={q.time.points} onChoose={q.time.onChoose} asConditions={q.time.asConditions} series={q.time.series} />;
+    case "calibration":
+      return <CalibrationQuestion n={q.calibration.n} z={q.calibration.z} onGive={q.calibration.onGive} onPixels={q.calibration.onPixels} />;
+    case "noBlank":
+      return <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />;
+    case "surface":
+      return <SurfaceQuestion {...q.surface} />;
+    default:
+      return null;
+  }
+}
+
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
   const disabled = !!ex.blocked || ex.checking;
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const q = useRunQuestions(ex);
-  const showCondition = (id: string) => {
-    q.noBlank.onClose();
-    onJump(id);
-  };
+  const runButton = useRefocusRun(q.settled);
+  // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
+  const lines = footerLines(ex, q);
+  const noted = !ex.blocked && (!!ex.warning || !!ex.memoryNote || ex.duplicates.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
+  const notes = (
+    <>
+      <FooterNotes ex={ex} lines={lines} />
+      <BlankNoteList notes={ex.blankNotes ?? []} />
+    </>
+  );
   return (
     <footer className={s.foot}>
-      <div className={s.scope} aria-live="polite">
-        {ex.checking ? (
-          <span>Checking the experiment…</span>
-        ) : ex.blocked && ex.sheetKind && !ex.counts.conditions ? (
-          // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
-          <span id="run-blocked" className={s.blockedQuiet}>
-            {ex.blocked}
-          </span>
-        ) : ex.blocked ? (
-          <BlockedNotice ex={ex} onJump={onJump} />
-        ) : q.shown ? (
-          // never "Ready to run." above the question that holds the run back
-          <span>One question before the run:</span>
-        ) : (
-          // with conditions, the sheet's header already says what runs: the footer gives only the time
-          <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>
+      <div className={s.scope}>
+        {/* only the status line is live: the notes under it are not read again at every change of state */}
+        <div aria-live="polite">
+          <Status ex={ex} asking={!!q.shown} onJump={onJump} />
+        </div>
+        {!q.shown || ex.blocked ? notes : null}
+        {!ex.blocked && <Question ex={ex} q={q} onJump={onJump} />}
+        {q.shown && noted && (
+          <details className={s.noteMore}>
+            <summary>Notes on the stacks</summary>
+            <div className={s.foldedNotes}>{notes}</div>
+          </details>
         )}
-        <FooterNotes ex={ex} q={q} />
-        <BlankNoteList notes={ex.blankNotes ?? []} />
-        {q.shown === "labels" && !ex.blocked && <LabelsQuestion {...q.labels} />}
-        {q.shown === "extras" && !ex.blocked && <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />}
-        {q.shown === "blanks" && q.blanks && !ex.blocked && (
-          <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />
-        )}
-        {q.shown === "channels" && !ex.blocked && <ChannelsQuestion {...q.channels} />}
-        {q.shown === "time" && !ex.blocked && <TimeLapseQuestion n={q.time.n} points={q.time.points} onChoose={q.time.onChoose} asConditions={q.time.asConditions} series={q.time.series} />}
-        {q.shown === "calibration" && !ex.blocked && <CalibrationQuestion n={q.calibration.n} z={q.calibration.z} onGive={q.calibration.onGive} onPixels={q.calibration.onPixels} />}
-        {q.shown === "noBlank" && !ex.blocked && <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />}
-        {q.shown === "surface" && !ex.blocked && <SurfaceQuestion {...q.surface} />}
         {ex.submitError.length > 0 && (
           <Notice tone="error" title="The run did not start.">
             {ex.submitError.join(" ")}
@@ -295,6 +350,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
         )}
       </div>
       <Button
+        ref={runButton}
         variant="primary"
         className={s.run}
         data-command="run"

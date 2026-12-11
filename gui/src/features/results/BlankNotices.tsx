@@ -106,10 +106,10 @@ export function BlankNotices({ run, leftOut, className }: { run: Run; leftOut?: 
   return (
     <div className={className}>
       {labels.length > 0 && (
-        <Notice tone="info" title={`${plural(labels.length, "file", "files")} left out as ${labels.length === 1 ? "a label image or mask" : "label images or masks"}`}>
+        <Folded tone="info" title={`${plural(labels.length, "file", "files")} left out as ${labels.length === 1 ? "a label image or mask" : "label images or masks"}`}>
           <p>Named like ground truth for scoring a segmentation, so not measured as samples. If one is a sample, run the analysis again and measure it.</p>
           <FileList label="Files left out as label images" paths={labels} why="left out as a label image" />
-        </Notice>
+        </Folded>
       )}
       {left.length > 0 && (
         <Folded tone="info" title={`${plural(left.length, "file", "files")} left out as ${left.length === 1 ? "a blank" : "blanks"}`}>

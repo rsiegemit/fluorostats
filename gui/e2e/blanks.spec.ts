@@ -3,7 +3,7 @@
 // blank beside the Treated samples: for an analysis without blanks only the blank is asked
 // about (a Control group's stacks are samples); kept as a sample, the run measures it and
 // says so; used as a blank, the run leaves it out and says so. Filling an experiment for an
-// analysis that takes blanks keeps the numbered Control stacks as samples and asks there.
+// analysis that takes blanks keeps the numbered Control stacks as samples and never asks about them.
 
 import path from "node:path";
 import { dataRoot, expect, login, test } from "./fixtures";
@@ -82,7 +82,7 @@ test.describe("a folder run whose files look like blanks", () => {
   });
 });
 
-test("filling an experiment keeps the numbered Control stacks as samples, and Run asks about them", async ({ page }) => {
+test("filling an experiment keeps the numbered Control stacks as samples, and Run never asks whether they are blanks", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(named())}`);
   const control = page.getByRole("region", { name: /^Condition Control/ });
   for (const name of ["Control 1", "Control 2"]) await expect(control.getByRole("button", { name: new RegExp(`^${name}(, extra field)?$`) })).toBeVisible();
@@ -91,13 +91,7 @@ test("filling an experiment keeps the numbered Control stacks as samples, and Ru
   const run = side(page).getByRole("button", { name: "Run the experiment" });
   await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
-  await expect(side(page).getByText("2 files look like blanks (Control 1.tif, Control 2.tif).")).toBeVisible();
-  await expect(side(page).getByText("Blanks or samples? Nothing is assumed from a name.")).toBeVisible();
-  await expect(side(page).getByRole("button", { name: "Keep them as samples" })).toBeFocused();
-  await expect(page).toHaveURL(/\/experiment\?folder=/); // nothing runs before the answer
-  // used as blanks, they become the Control condition's blanks, and nothing runs until Run is pressed again
-  await side(page).getByRole("button", { name: "Use them as blanks (subtracted as their condition's background)" }).click();
-  await expect(control).toContainText("The control, no stacks yet");
-  await expect(side(page).getByText("One question before the run:")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/experiment\?folder=/);
+  // the run starts, or asks about something else: a control condition's own samples are never offered as blanks
+  await expect(async () => expect(page.url().includes("job=") || (await side(page).getByText("One question before the run:").isVisible())).toBe(true)).toPass({ timeout: 15_000 });
+  await expect(side(page).getByText(/Control [12]\.tif/)).toHaveCount(0);
 });

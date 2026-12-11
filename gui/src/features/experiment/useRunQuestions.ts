@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import type { SettingValues } from "@/components";
 import type { BlankAnswer } from "./blankQuestion";
-import { usesExtras } from "./manifest";
 import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
@@ -23,7 +22,7 @@ import { useFirstSliceAsk } from "./SurfaceQuestion";
 import { useImagingAsk } from "./ImagingQuestions";
 
 /** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
-const openSuggestions = (ex: Experiment) => (ex.manifestKind && usesExtras(ex.manifestKind) ? ex.counts.suggestions : 0);
+const openSuggestions = (ex: Experiment) => (ex.sheetKind ? ex.counts.suggestions : 0);
 
 /** A condition with samples and no blank, among others that have one. */
 export interface Unblanked {
@@ -62,6 +61,18 @@ function labelAnswerer(ex: Experiment, labels: readonly LabelFile[], answer: { c
 type Step = "labels" | "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
 const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
 
+/** The question shown, and `close` for an answer that changes the experiment without running it: such answers are
+    counted (`settled`), so the focus goes back to Run once it can be pressed. */
+function useStep() {
+  const [step, setStep] = useState<Step | null>(null);
+  const [settled, setSettled] = useState(0);
+  const close = () => {
+    setStep(null);
+    setSettled((n) => n + 1);
+  };
+  return { step, setStep, settled, close };
+}
+
 /**
  * The questions Run asks before it starts, one at a time: files named like label images or masks
  * (left out, or measured as samples: asked at every run, never decided silently), possible extra fields, files that
@@ -77,7 +88,7 @@ export function useRunQuestions(ex: Experiment) {
   const blanks = ex.blankAsk;
   const odd = ex.manifestKind ? (ex.oddChannels ?? []) : [];
   const noBlank = ex.manifestKind ? unblanked(ex.draft, ex.blanksUsed) : [];
-  const [step, setStep] = useState<Step | null>(null);
+  const { step, setStep, settled, close } = useStep();
   const [answer, setAnswer] = useState<{ key: string; choice: BlankAnswer } | null>(null);
   const labels = labelFiles(ex);
   // this run's answer about the label images, taken by the run (a folder run's --label-images)
@@ -114,21 +125,22 @@ export function useRunQuestions(ex: Experiment) {
     if (choice === "samples") return next("blanks");
     // an experiment's stacks become their condition's blanks, or leave the run when the analysis takes none; Run then runs what is left
     ex.dispatch(ex.blanksUsed ? { type: "stacksToBlanks", paths: blanks.files } : { type: "removeStacks", stackIds: stackIdsAt(ex.draft, blanks.files) });
-    setStep(null);
+    close();
   };
 
-  const answerLabels = labelAnswerer(ex, labels, labelAnswer, next, () => setStep(null));
-  const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), setStep(null));
+  const answerLabels = labelAnswerer(ex, labels, labelAnswer, next, close);
+  const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), close());
   // kept out of the statistics as extra fields: still measured and listed, so the run says what was set aside
-  const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" }), setStep(null));
+  const keepOutOdd = () => (ex.dispatch({ type: "setRoles", stackIds: odd.map((o) => o.stackId), role: "aux" }), close());
 
   // detecting closes the question (Run then runs with the surface detected); running from the first slice is not asked again
-  const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => setStep(null)), onRun: () => firstSlice.accept(() => next("surface")) };
+  const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(close), onRun: () => firstSlice.accept(() => next("surface")) };
 
   const shown = step && due[step] ? step : null;
   return {
     shown,
     press,
+    settled,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
     extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
@@ -136,7 +148,7 @@ export function useRunQuestions(ex: Experiment) {
     channels: { odd, all: odd.length >= flatStacks(ex.draft).filter(({ stack }) => stack.role === "primary").length, onKeepOut: keepOutOdd, onRun: () => next("channels") },
     noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
     surface,
-    time: imaging.time((set) => next("time", set), () => setStep(null)),
+    time: imaging.time((set) => next("time", set), close),
     calibration: imaging.calibration((set) => next("calibration", set)),
   };
 }
