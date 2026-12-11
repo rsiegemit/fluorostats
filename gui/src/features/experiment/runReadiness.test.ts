@@ -77,6 +77,14 @@ describe("describeRun", () => {
     expect(describeRun(experimentRun({ ...base, mapped: [] })).blocked).toBeNull();
   });
 
+  it("says in the footer when a blank or a whole condition is the way on, not leaving files out", () => {
+    const base = { analysis: analysis("depth", "Dye penetration with depth"), sheetKind: "depth" as const, validation: { state: "ok" as const, problems: [] as [] } };
+    const p = { text: "x", conditionId: draft.conditions[0]!.id, conditionIds: [draft.conditions[0]!.id], stackIds: ["s2"], blank: false, unreadable: true };
+    const name = draft.conditions[0]!.name;
+    expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, blankless: true }] })).blocked).toBe(`The blank of ${name} leaves no signal to normalise to: remove it to run.`);
+    expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, whole: true }] })).blocked).toBe(`Nothing in ${name} can be measured: remove it to run the rest.`);
+  });
+
   it("holds a folder analysis back, naming the file, until a file it cannot read is left out", () => {
     const reasons = new Map([["/data/A/a2.tif", "ValueError: the plane files do not match the image (Z: 0 planes, mainfile 13), so it is not read."]]);
     const mapped = unreadableProblems(draft, reasons);

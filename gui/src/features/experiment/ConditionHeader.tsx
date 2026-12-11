@@ -80,7 +80,7 @@ export function ConditionHeader(p: HeaderProps) {
 }
 
 /** Each problem as one sentence after a warning mark, with its one action. */
-function Problems({ condition: c, problems, usesBlanks, noBlankSaid, usesExtras, onChooseBlank, onLeaveOut }: HeaderProps) {
+function Problems({ condition: c, problems, usesBlanks, noBlankSaid, usesExtras, onChooseBlank, onLeaveOut, onRemove, dispatch }: HeaderProps) {
   const suggested = usesExtras ? c.stacks.filter((st) => st.suggestion) : [];
   return (
     <>
@@ -99,7 +99,15 @@ function Problems({ condition: c, problems, usesBlanks, noBlankSaid, usesExtras,
           <span id={p.unreadable ? unreadableNoteId(c.id) : undefined} title={p.missing?.join("\n")}>
             {p.text}
           </span>
-          {p.unreadable && <UnreadableActions condition={c} stackIds={p.stackIds} onLeaveOut={onLeaveOut} />}
+          {p.unreadable && (
+            <UnreadableActions
+              condition={c}
+              problem={p}
+              onLeaveOut={onLeaveOut}
+              onRemove={onRemove}
+              onRemoveBlank={() => c.blanks.forEach((path) => dispatch({ type: "removeBlank", id: c.id, path }))}
+            />
+          )}
         </Notice>
       ))}
       {suggested.length > 0 && <Notice>{extrasLine(suggested.length)}</Notice>}
@@ -108,13 +116,35 @@ function Problems({ condition: c, problems, usesBlanks, noBlankSaid, usesExtras,
 }
 
 /** What to do about stacks that cannot be read: leave them out (with an Undo), or ask again once fixed in place. */
-function UnreadableActions({ condition: c, stackIds, onLeaveOut }: { condition: Condition; stackIds: string[]; onLeaveOut: (ids: string[]) => void }) {
+interface UnreadableActionsProps {
+  condition: Condition;
+  problem: MappedProblem;
+  onLeaveOut: (ids: string[]) => void;
+  onRemove: () => void;
+  onRemoveBlank: () => void;
+}
+
+function UnreadableActions({ condition: c, problem, onLeaveOut, onRemove, onRemoveBlank }: UnreadableActionsProps) {
+  const { stackIds } = problem;
   const paths = c.stacks.filter((st) => stackIds.includes(st.id)).map((st) => st.path);
+  const described = unreadableNoteId(c.id);
+  // the one answer that leaves something to run: without the blank, without the condition, or without the files
+  const answer = problem.blankless ? (
+    <Button size="sm" onClick={onRemoveBlank} aria-describedby={described}>
+      {c.blanks.length === 1 ? "Remove the blank" : "Remove the blanks"}
+    </Button>
+  ) : problem.whole ? (
+    <Button size="sm" onClick={onRemove} aria-describedby={described}>
+      {`Remove ${c.name.trim() || "this condition"}`}
+    </Button>
+  ) : (
+    <Button size="sm" onClick={() => onLeaveOut(stackIds)} aria-describedby={described}>
+      {stackIds.length === 1 ? "Leave it out" : "Leave them out"}
+    </Button>
+  );
   return (
     <NoticeActions>
-      <Button size="sm" onClick={() => onLeaveOut(stackIds)} aria-describedby={unreadableNoteId(c.id)}>
-        {stackIds.length === 1 ? "Leave it out" : "Leave them out"}
-      </Button>
+      {answer}
       <Button size="sm" onClick={() => recheck(paths)} aria-describedby={unreadableNoteId(c.id)}>
         Check again
       </Button>

@@ -18,12 +18,45 @@ describe("checks across an experiment's stacks", () => {
     expect(q3.get("/d/A/zeros.tif")).toBe("every voxel holds 0, so there is no signal to measure");
     expect([...unmeasurable(imaging, "quant2d").keys()]).toEqual(["/d/A/zeros.tif"]);
     const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
-    const both = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [stack("f", "/d/A/flat.png"), stack("z", "/d/A/zeros.tif")] }] };
+    const both = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [stack("f", "/d/A/flat.png"), stack("z", "/d/A/zeros.tif"), stack("g", "/d/A/good.oib")] }] };
     expect(unreadableProblems(both, q3, new Set(q3.keys()))[0]!.text).toBe(
       "2 files cannot be measured: flat.png (it is a single 2D image, and this analysis measures z-stacks) and zeros.tif (every voxel holds 0, so there is no signal to measure). Leave them out to run the rest.",
     );
-    const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [{ id: "s", path: "/d/A/zeros.tif", label: null, role: "primary" as const, suggestion: null }] }] };
+    const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [stack("s", "/d/A/zeros.tif"), stack("g", "/d/A/good.oib")] }] };
     expect(unreadableProblems(draft, q3, new Set(q3.keys()))[0]!.text).toBe("zeros.tif cannot be measured: every voxel holds 0, so there is no signal to measure. Leave it out to run the rest.");
+  });
+
+  it("offers to remove a condition nothing in which can be measured, never to leave its every file out", () => {
+    const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
+    const reasons = new Map([
+      ["/d/Flat/a.png", "it is a single 2D image, and this analysis measures z-stacks"],
+      ["/d/Flat/b.png", "it is a single 2D image, and this analysis measures z-stacks"],
+    ]);
+    const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "Flat", color: 0, blanks: [], stacks: [stack("a", "/d/Flat/a.png"), stack("b", "/d/Flat/b.png")] }] };
+    const [p] = unreadableProblems(draft, reasons, new Set(reasons.keys()), "Dye penetration with depth");
+    expect(p!.text).toBe(
+      "Nothing in Flat can be measured by Dye penetration with depth: a.png (it is a single 2D image, and this analysis measures z-stacks) and b.png (it is a single 2D image, and this analysis measures z-stacks). Remove the condition.",
+    );
+    expect(p).toMatchObject({ whole: true, unreadable: true });
+    expect(p!.blankless).toBeUndefined();
+  });
+
+  it("blames the blank, not the samples, when the blank alone leaves their first slices without signal", () => {
+    const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
+    const raw = "near-surface reference is 0 (non-positive or NaN); cannot normalise (check background subtraction / surface orientation)";
+    const reasons = new Map([["/d/Z/sample 1.tif", raw], ["/d/Z/sample 2.tif", raw]]);
+    const withBlank = { folder: "/d", control: null, conditions: [{ id: "c", name: "All zero", color: 0, blanks: ["/d/Z/blank.tif"], stacks: [stack("1", "/d/Z/sample 1.tif"), stack("2", "/d/Z/sample 2.tif")] }] };
+    const [p] = unreadableProblems(withBlank, reasons, new Set(reasons.keys()));
+    expect(p!.text).toBe("The first slices of 2 files (sample 1.tif and sample 2.tif) hold no signal after the blank is subtracted, so their profiles cannot be normalised. Remove the blank to measure them without it.");
+    expect(p).toMatchObject({ blankless: true });
+    expect(p!.whole).toBeUndefined();
+    // without a blank the engine's words are still translated, and nothing is left: remove the condition
+    const noBlank = { ...withBlank, conditions: [{ ...withBlank.conditions[0]!, blanks: [] }] };
+    const [q] = unreadableProblems(noBlank, reasons, new Set(reasons.keys()));
+    expect(q!.text).toBe(
+      "Nothing in All zero can be measured: sample 1.tif (its first slices hold no signal, so its profile cannot be normalised) and sample 2.tif (its first slices hold no signal, so its profile cannot be normalised). Remove the condition.",
+    );
+    expect(q!.text).not.toMatch(/near-surface/);
   });
 
   it("says when stacks were imaged at several pixel sizes or with other channels, and nothing when they agree", () => {

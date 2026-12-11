@@ -74,7 +74,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
 
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, manifestKind === "viability");
-  const mapped = useMemo(() => [...check.mapped, ...unreadableProblems(draft, unreadable, unfitPaths), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, liveDead.problems]);
+  const mapped = useMemo(() => [...check.mapped, ...unreadableProblems(draft, unreadable, unfitPaths, analysis?.title), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, analysis?.title, liveDead.problems]);
   const out = useLeaveOut(draft, setup.dispatch);
   const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut);
 
