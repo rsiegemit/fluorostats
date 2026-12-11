@@ -7,7 +7,7 @@ import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { conditionOrder, controlOf } from "./board/runFacts";
-import { censoredNote, censoredSamples, metricAxis, trendHeadline, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
+import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import st from "./SummaryTab.module.css";
 import s from "./charts.module.css";
 
@@ -59,6 +59,7 @@ function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Ta
   const groups = means && gi >= 0 ? [...new Set(means.rows.map((r) => String(r[gi] ?? "")))] : [];
   const found = trends(tests, groups);
   const headline = trendHeadline(found, (m) => metricInfo(m, tool).label);
+  const tested = orderTested(found, (m) => metricInfo(m, tool).label);
   return (
     <>
       {headline && <p className={st.verdict}>{headline}</p>}
@@ -68,6 +69,7 @@ function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Ta
           <li key={tr.metric}>{trendVerdict(tr, metricInfo(tr.metric, tool).label)}</li>
         ))}
       </ul>
+      {tested && <p className={st.lede}>{tested}</p>}
       <p className={st.lede}>
         Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere–Terpstra test of an ordered trend.
         Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).

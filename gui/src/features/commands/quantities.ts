@@ -2,6 +2,8 @@
 // what the numbers mean ("4 h" before "1 day", "1 µM" after "10 nM", "-20 °C" first) and a clone
 // or batch number ("KO1", "batch 3") is never taken for a dose.
 
+import unitTable from "../../../../src/fluorostats/units.json";
+
 /** What a quantity measures; values of one kind compare once converted, values of two kinds never do. */
 export type QuantityKind = "time" | "concentration" | "percent" | "temperature" | "plain";
 
@@ -11,21 +13,19 @@ export interface Quantity {
   kind: QuantityKind;
 }
 
-/** Units after a number, each to its kind and its factor to the kind's base unit. */
-const UNITS: readonly [RegExp, QuantityKind, number][] = [
-  [/^(?:s|sec|secs|seconds?)$/i, "time", 1 / 3600],
-  [/^(?:min|mins|minutes?)$/i, "time", 1 / 60],
-  [/^(?:h|hr|hrs|hours?)$/i, "time", 1],
-  [/^(?:d|days?)$/i, "time", 24],
-  [/^(?:wk|wks|weeks?)$/i, "time", 168],
-  [/^pM$/, "concentration", 1e-12],
-  [/^nM$/, "concentration", 1e-9],
-  [/^(?:µM|μM|uM)$/, "concentration", 1e-6],
-  [/^mM$/, "concentration", 1e-3],
-  [/^M$/, "concentration", 1],
-  [/^%$/, "percent", 1],
-  [/^°?C$/, "temperature", 1],
-];
+const KINDS = ["time", "concentration", "percent", "temperature"] as const satisfies readonly QuantityKind[];
+
+/**
+ * Units after a number, each spelling to its kind and its factor to the kind's base unit: one table with the
+ * command line's natural_order.py (`units.json`), so both order a series alike. A kind that keeps case ("M",
+ * molar, is no "m") is looked up as written, any other lower-cased (marked "~").
+ */
+const UNITS = new Map<string, [QuantityKind, number]>(
+  KINDS.flatMap((kind) => {
+    const { case: keeps, units } = unitTable[kind];
+    return Object.entries(units).map(([spelling, factor]): [string, [QuantityKind, number]] => [keeps ? spelling : `~${spelling.toLowerCase()}`, [kind, factor]]);
+  }),
+);
 
 /** Words before a number that make it a time ("Day 3", "week 2"). */
 const TIME_WORDS: Record<string, number> = { day: 24, days: 24, week: 168, weeks: 168, hour: 1, hours: 1 };
@@ -60,8 +60,7 @@ const toNumber = (s: string) => Number(s.replace(/−/g, "-").replace(",", "."))
 
 /** The unit's kind and factor, or null for none or one not known (then the number is plain). */
 function unitOf(unit: string): [QuantityKind, number] | null {
-  const found = UNITS.find(([re]) => re.test(unit));
-  return found ? [found[1], found[2]] : null;
+  return UNITS.get(unit) ?? UNITS.get(`~${unit.toLowerCase()}`) ?? null;
 }
 
 /** The word right before `at` in `name` and the characters between ("Day 3" → ["Day", " "]). */
@@ -91,8 +90,9 @@ export function quantitiesIn(raw: string): Quantity[] {
     const unit = unitOf(rawUnit.trim());
     const timeWord = TIME_WORDS[word.toLowerCase()];
     const [kind, factor] = unit ?? (timeWord && gap ? ["time" as const, timeWord] : ["plain" as const, 1]);
-    // a bare number after a word is an index of a label ("Cond 3", "Gel B 2") unless the word names a quantity ("pH 7", "t=24")
-    if (kind === "plain" && word && gap && !QUANTITY_WORDS.test(word)) continue;
+    // a bare whole number after a word is an index of a label ("Cond 3", "Gel B 2") unless the word names a quantity
+    // ("pH 7", "t=24"); one with decimals is an amount ("ALMA 0.5", "ALMA 1.0"): no label is numbered 0.5
+    if (kind === "plain" && word && gap && !QUANTITY_WORDS.test(word) && !/[.,]/.test(digits)) continue;
     out.push({ value: number * factor, kind });
   }
   return out;

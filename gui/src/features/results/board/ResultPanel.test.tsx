@@ -16,7 +16,7 @@ const group = (name: string, series: number, values: number[]): StripGroup =>
 const GROUPS = [group("Control", 6, [2, 178, 5]), group("Treated", 0, [88, 92, 95])];
 
 function board(): Board {
-  return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
+  return { open: null, figure: null, control: "Control", stacks: new Map(), all: [{ column: "m" }, { column: "other" }], groupsOf: () => GROUPS, testsOf: () => [], omnibusOf: () => undefined, testedNames: [], setOpen: vi.fn(), setFigure: vi.fn() } as unknown as Board;
 }
 
 /** The items of the panel's "⋯" menu, opened as a click (or Enter on it) would. */
@@ -71,6 +71,12 @@ describe("a board panel", () => {
     render(<ResultPanel board={tested} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("button", { name: "Compare conditions" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Test the conditions on this measure" })).toBeNull();
+  });
+
+  it("says the Kruskal–Wallis test across all its conditions beside the pairwise tests", () => {
+    const omnibus = { measure: "m", h: 21.84, df: 6, p: 0.0013, q: 0.0041, p_method: "permutation", n: 29, n_groups: 7, reason: "" };
+    render(<ResultPanel board={{ ...board(), omnibusOf: () => omnibus } as unknown as Board} metric={metric({})} />, { wrapper: MemoryRouter });
+    expect(screen.getByText("Across all 7 conditions: Kruskal–Wallis H = 21.8 (df 6), p = 0.0013, q = 0.0041 (permutation p, seeded).")).toBeInTheDocument();
   });
 
   it("offers no test where too few samples leave nothing to compare", () => {
