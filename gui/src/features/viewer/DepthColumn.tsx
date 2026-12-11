@@ -105,7 +105,7 @@ export function DepthColumn({ step: { axis, length, umPerStep, pixels = false },
             {fmtNumber(t, 0)} {unit}
           </span>
         ))}
-        <Marker words={words} at={at} depth={here} plane={`slice ${value + 1}`} found={found ? `${found[value]} found` : null} />
+        <Marker words={words} at={at} depth={here} plane={`slice ${value + 1}`} found={found ? `${found[value]} in this slice` : null} />
       </div>
     </div>
   );

@@ -112,8 +112,15 @@
   display: flex;
   align-items: flex-end;
   gap: var(--space-3);
+  /* a quiet plate under the zoom and scale bar, so they read on a bright image as on a dark one */
+  padding: var(--space-1) var(--space-2) 0;
+  border-radius: var(--radius-sm);
+  background: var(--image-scrim);
   pointer-events: none;
   z-index: var(--z-raised);
+}
+.foot:empty {
+  display: none;
 }
 /* Side views: on the XY image's bottom right (never over the XZ strip below it), kept in view */
 .footOnPane {
