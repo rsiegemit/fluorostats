@@ -24,6 +24,7 @@
 }
 .indexFoot {
   display: flex;
+  flex-wrap: wrap; /* Export, Run record and Repeat… on a narrow index: a second line, never cut */
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
