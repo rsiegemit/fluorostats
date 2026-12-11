@@ -16,11 +16,17 @@ export interface Step {
   umPerStep: number;
 }
 
+/** The scale bar's longest length on screen (px), and its longest share of the image's width shown. */
+const BAR_PX = 120;
+const BAR_SHARE = 0.3;
+
 /** On the image, bottom right: the zoom (screen pixels per image pixel, as a percentage), the scale bar, and a spinner while planes load. `corner`: the
     first pane's bottom-right on screen (side views), which the foot keeps to so it stands on the XY image, not over the XZ strip. */
-export function StackFoot({ view, loading, zoom = null, pixels = false, corner = null }: { view: View | null; loading: boolean; zoom?: number | null; pixels?: boolean; corner?: { right: number; bottom: number } | null }) {
-  // a file that records no pixel size is laid out at 1 µm per pixel: its bar is in pixels, never in placeholder µm
-  const bar = view ? niceScaleBar(1 / view.zoom, 120, pixels) : null;
+export function StackFoot({ view, loading, zoom = null, pixels = false, corner = null, paneWidth = null }: { view: View | null; loading: boolean; zoom?: number | null; pixels?: boolean; corner?: { right: number; bottom: number } | null; paneWidth?: number | null }) {
+  // a file that records no pixel size is laid out at 1 µm per pixel: its bar is in pixels, never in placeholder µm;
+  // on a small image (side views at high zoom) it keeps to a share of the image's width, as the saved PNG's does
+  const longest = paneWidth === null ? BAR_PX : Math.min(BAR_PX, paneWidth * BAR_SHARE);
+  const bar = view ? niceScaleBar(1 / view.zoom, longest, pixels) : null;
   const place = corner ? ({ "--pane-right": corner.right, "--pane-bottom": corner.bottom } as CSSProperties) : undefined;
   return (
     <div className={clsx(s.foot, corner && s.footOnPane)} style={place}>
@@ -37,6 +43,19 @@ export function StackFoot({ view, loading, zoom = null, pixels = false, corner =
         </div>
       )}
     </div>
+  );
+}
+
+/** The side views' plane names ("XZ", "YZ"), each in its strip's top-left corner, haloed like the scale bar. */
+export function PaneLabels({ labels }: { labels: { name: string; left: number; top: number }[] }) {
+  return (
+    <>
+      {labels.map((l) => (
+        <span key={l.name} className={s.paneLabel} style={{ left: l.left, top: l.top }} aria-hidden="true">
+          {l.name}
+        </span>
+      ))}
+    </>
   );
 }
 

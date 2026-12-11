@@ -6,12 +6,12 @@ import { Volume3D } from "@/features/volume3d/Volume3D";
 import { basename } from "@/lib/format";
 import { takeStageFocus } from "@/lib/stageFocus";
 import { DepthColumn } from "./DepthColumn";
-import { firstPaneCorner, fittedBox, orthoLayout, sliceLayout } from "./layout";
+import { firstPaneCorner, fittedBox, orthoLayout, paneLabels, sliceLayout } from "./layout";
 import { axisLength, uncalibratedAxes } from "./maths";
 import type { PlanesState } from "./planes";
 import { PointerLine } from "./PointerLine";
 import { Stage } from "./Stage";
-import { StackAlert, StackFoot, type Step } from "./StackFoot";
+import { PaneLabels, StackAlert, StackFoot, type Step } from "./StackFoot";
 import { StageBar } from "./StageBar";
 import { useElementSize } from "./useElementSize";
 import { useFittedView } from "./useFittedView";
@@ -133,7 +133,8 @@ function StackView({ meta }: { meta: StackMeta }) {
           ) : (
             ready && view && <Stage meta={meta} layout={layout} view={view} onView={changeView} onFit={fit} mip={mip} ortho={ortho} space={space} onStatus={setStatus} />
           )}
-          {mode !== "3d" && <StackFoot view={view} pixels={uncalibratedAxes(meta.voxel_size_source).has("x")} loading={status.loading && !status.error} zoom={view && Math.round(view.zoom * layout.panes[0]!.geo.umPerCol * 100)} corner={ortho && view ? firstPaneCorner(layout, view) : null} />}
+          {ortho && view && <PaneLabels labels={paneLabels(layout, view)} />}
+          {mode !== "3d" && <StackFoot view={view} pixels={uncalibratedAxes(meta.voxel_size_source).has("x")} loading={status.loading && !status.error} zoom={view && Math.round(view.zoom * layout.panes[0]!.geo.umPerCol * 100)} corner={ortho && view ? firstPaneCorner(layout, view) : null} paneWidth={view && layout.panes[0]!.w * view.zoom} />}
           {mode !== "3d" && <StackAlert channelCount={meta.shape[0]} stageError={status.error} saveError={saveError} />}
         </div>
         {depth && box && <DepthColumn step={step} height={depthHeight ?? box.height} />}

@@ -128,7 +128,14 @@ test("Display shows the stack's facts, its channel and the contrast controls", a
   await expect(display.getByRole("switch", { name: "Show Channel 1" })).toHaveAttribute("aria-checked", "true");
   await expect(display.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(1);
   // A single channel is shown in grey.
+  // its colour is one swatch, opening the palette
+  const swatch = display.getByRole("button", { name: "Colour of Channel 1: Grey" });
+  await expect(swatch).toHaveAttribute("aria-expanded", "false");
+  await swatch.click();
   await expect(display.getByRole("radiogroup", { name: "Colour of Channel 1" }).getByRole("radio", { name: "Grey" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(display.getByRole("radiogroup", { name: "Colour of Channel 1" })).toHaveCount(0);
+  await expect(swatch).toBeFocused();
   await expect(display.getByRole("button", { name: "Auto" })).toBeEnabled();
   const gamma = display.getByRole("slider", { name: "Gamma of Channel 1" });
   await expect(gamma).toHaveValue("1");
@@ -161,19 +168,24 @@ test("a 2-channel stack shows two channels and offers the colour-blind-safe pair
   const display = await openDisplay(page);
 
   await expect(display.getByRole("switch", { name: /^Show Ch/ })).toHaveCount(2);
-  const colour = (ch: number, name: string) => display.getByRole("radiogroup", { name: `Colour of Channel ${ch + 1}` }).getByRole("radio", { name });
+  const colour = (ch: number, name: string) => display.getByRole("button", { name: `Colour of Channel ${ch + 1}: ${name}` });
   // Two channels open as green + cyan; magenta is reserved for what an analysis finds.
-  await expect(colour(0, "Green")).toHaveAttribute("aria-checked", "true");
-  await expect(colour(1, "Cyan")).toHaveAttribute("aria-checked", "true");
+  await expect(colour(0, "Green")).toBeVisible();
+  await expect(colour(1, "Cyan")).toBeVisible();
+  await colour(0, "Green").click();
+  await expect(display.getByRole("radiogroup", { name: "Colour of Channel 1" }).getByRole("radio")).toHaveCount(8);
   await expect(display.getByRole("radio", { name: "Magenta" })).toHaveCount(0);
-  const safe = display.getByRole("button", { name: "Colour-blind safe (cyan + yellow)" });
-  await expect(safe).toBeVisible();
+  await colour(0, "Green").click();
 
-  // Choosing it sets the pair every common colour-vision difference keeps apart.
+  // The channels' menu sets the pair every common colour-vision difference keeps apart.
+  await display.getByRole("button", { name: "Channel colours" }).click();
+  const safe = display.getByRole("menuitemcheckbox", { name: "Colour-blind safe (cyan + yellow)" });
+  await expect(safe).toHaveAttribute("aria-checked", "false");
   await safe.click();
-  await expect(colour(0, "Cyan")).toHaveAttribute("aria-checked", "true");
-  await expect(colour(1, "Yellow")).toHaveAttribute("aria-checked", "true");
-  await expect(safe).toHaveCount(0);
+  await expect(colour(0, "Cyan")).toBeVisible();
+  await expect(colour(1, "Yellow")).toBeVisible();
+  await display.getByRole("button", { name: "Channel colours" }).click();
+  await expect(safe).toHaveAttribute("aria-checked", "true");
 });
 
 test("after a reload, Recent lists the folder of the stacks opened and opens the last one", async ({ page }) => {

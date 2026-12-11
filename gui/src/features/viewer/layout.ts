@@ -91,6 +91,15 @@ export function crosshair(p: Pane, index: Record<Axis, number>): [number, number
   ];
 }
 
+/** The plane each pane shows, named by the two axes it spans. */
+const PLANE_NAME: Record<Axis, string> = { z: "XY", y: "XZ", x: "YZ" };
+
+/** Where each side strip of the orthogonal view starts on screen (px from the stage's top left), with
+    its plane's name, so a reader knows which strip is which; the XY image is the view itself and goes unnamed. */
+export function paneLabels(layout: Layout, view: { zoom: number; tx: number; ty: number }): { name: string; left: number; top: number }[] {
+  return layout.panes.slice(1).map((p) => ({ name: PLANE_NAME[p.axis], left: view.tx + p.x * view.zoom, top: view.ty + p.y * view.zoom }));
+}
+
 /** The largest box of the layout's aspect that fits `width` × `height` (whole pixels): the image is
     framed at its own shape, so what sits beside it (the depth column) sits right against it. */
 export function fittedBox(layout: Pick<Layout, "width" | "height">, width: number, height: number): { width: number; height: number } {
