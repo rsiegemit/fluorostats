@@ -110,6 +110,17 @@ describe("RunPanel", () => {
     expect(screen.getByText("Each blank (2)")).toBeInTheDocument();
     expect(screen.getByText(items[1]!)).toBeInTheDocument();
   });
+
+  it("swaps short blanks for the deep ones set aside in one click", async () => {
+    const dispatch = vi.fn();
+    const swap = { blanks: { c1: ["/d/1 no fluo2.oib"] }, names: ["1 no fluo2.oib"] };
+    const note = { text: "1 blank ends above 2 stacks of their condition, by up to 336 µm (70 slices).", items: [], tone: "warn" as const, short: true, swap };
+    const ex = { ...experiment(vi.fn(() => Promise.resolve())), dispatch, blankNotes: [note] } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText(/It was found with these conditions and reach as deep as their stacks/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Use 1 no fluo2.oib instead" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "useBlanks", blanks: swap.blanks });
+  });
 });
 
 describe("RunPanel: files that cannot be read", () => {
