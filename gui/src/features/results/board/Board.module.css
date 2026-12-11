@@ -92,6 +92,13 @@
   min-height: var(--leading-md);
   color: var(--ink);
 }
+/* Side by side, every lead keeps two lines' room, so a lead that wraps never drops its chart below its
+   neighbours': the charts of a row start on one line (r10 aesthetic N24). */
+@media (min-width: 1280px) {
+  .finding {
+    min-height: calc(2 * var(--leading-md));
+  }
+}
 /* "Why" after a lead: its full sentence on request */
 .why {
   margin-left: var(--space-2);
