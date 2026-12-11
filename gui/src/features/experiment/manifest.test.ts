@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Analysis, AnalysisId } from "@/api/types";
 import { catalogEntry } from "@/test/catalog";
 import { buildManifest, detectKind, loadManifest, resolveKind } from "./manifest";
-import { CONTROL_SERIES } from "@/lib/color";
+import { CONDITION_COLOURS, CONTROL_SERIES, SERIES_COUNT } from "@/lib/color";
 import { type Draft, emptyDraft, reducer } from "./model";
 
 // The drivers' accepted keys as the catalog serves them (pinned server-side in
@@ -206,5 +206,26 @@ describe("the control", () => {
     expect(back.draft.control).toBe(back.draft.conditions[1]!.id);
     expect(back.draft.conditions.map((c) => c.color)).toEqual([0, CONTROL_SERIES]);
     expect(loadManifest({ groups: [{ name: "A", stacks: [] }] }, null, "domains", analysis("domains")).draft.control).toBeNull();
+  });
+
+  it("past the condition colours, writes every condition but the control in the first colour, as the board draws them", () => {
+    const paper = Array.from({ length: SERIES_COUNT }, (_, i) => `#${String(i).padStart(6, "0")}`);
+    const many = (n: number) => {
+      let d = emptyDraft();
+      for (let i = 0; i < n; i += 1) {
+        d = reducer(d, { type: "addCondition", name: `Day ${i + 1}` });
+        d = reducer(d, { type: "addStacks", id: d.conditions[i]!.id, paths: [`/d/${i}/a.tif`, `/d/${i}/b.tif`] });
+      }
+      return reducer(d, { type: "setControl", id: d.conditions[0]!.id });
+    };
+    const colours = (n: number) => buildManifest({ kind: "domains", analysis: analysis("domains"), draft: many(n), settings: DOMAIN_SETTINGS, title: "T", colors: paper }).groups.map((g) => g.color);
+    // the control, and as many others as there are colours: each its own
+    const few = colours(CONDITION_COLOURS + 1);
+    expect(few[0]).toBe(paper[CONTROL_SERIES]);
+    expect(new Set(few.slice(1)).size).toBe(CONDITION_COLOURS);
+    // one more: the others share the first colour, never cycling
+    const more = colours(CONDITION_COLOURS + 2);
+    expect(more[0]).toBe(paper[CONTROL_SERIES]);
+    expect(new Set(more.slice(1))).toEqual(new Set([paper[0]]));
   });
 });
