@@ -142,6 +142,7 @@ export function AppShell() {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
   useHostShell(useDocumentName(stack, folder).name);
+  const { pathname } = useLocation();
   return (
     <div className={s.shell}>
       {/* the desktop app's window is dragged, and zoomed by a double-click, from anywhere in its top bar but
@@ -178,7 +179,7 @@ export function AppShell() {
         <Outlet />
       </main>
       <CommandPalette />
-      <Announcer />
+      <Announcer location={pathname} />
       <SavedNotice />
       <MissingNotice />
       <SettingsHost />
