@@ -60,7 +60,7 @@ export function ProfilesSection({ run, spec, order, control }: { run: Run; spec:
       </div>
       <p className={s.lede}>
         {view === "mean"
-          ? "Mean of each condition's primary stacks at every depth; the shaded band is ± one standard error."
+          ? "Mean of each condition's stacks at every depth; the shaded band is ± one standard error."
           : "One line per stack, coloured and patterned by condition, so a stack that behaves differently stands out."}
       </p>
       <div className={s.chartCard}>
