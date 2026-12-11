@@ -20,6 +20,7 @@ import { SHORTCUTS } from "@/lib/shortcuts";
 import { datasetName } from "@/lib/runName";
 import { isSideRun, topRuns, useRunLabel, type RunLabel } from "./runLabel";
 import { useStacksUnder, useTreeStacks } from "./useTreeStacks";
+import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
 
 export interface Command extends PaletteItem {
   icon: ReactNode;
@@ -102,7 +103,7 @@ export const actionCommands = (go: Go, onScreen: string | null = null): Command[
   {
     id: "open-folder",
     group: "Actions",
-    title: "Open a results folder…",
+    title: `${OPEN_RESULTS_FOLDER}…`,
     keywords: "results output browse run_config tables figures record earlier",
     icon: <FolderOpen {...ICON} />,
     run: go("/results?browse=1"),

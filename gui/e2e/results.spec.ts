@@ -388,7 +388,8 @@ test.describe("a finished domains run", () => {
 
     // a column widens by dragging its heading's right edge, as in Numbers, and double-click gives its own width back
     const before = (await header.boundingBox())!;
-    const edge = header.getByRole("separator", { name: "Width of Stack" });
+    // the edge is the pointer's (the keyboard resizes from the heading, with Option or Alt)
+    const edge = header.locator("[title^='Drag to resize']");
     const grip = (await edge.boundingBox())!;
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();

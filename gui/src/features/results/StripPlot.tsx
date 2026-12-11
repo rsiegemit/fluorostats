@@ -10,6 +10,7 @@ import { formatTick, jitter, tickDecimals, withUnit, type MetricSpec, type Strip
 import s from "./charts.module.css";
 import { AXIS, DOMAIN_PAD, LEGEND, MARK_R, MIN_WIDTH, TICKS, frame } from "./chartMargins";
 import { SeriesMark } from "./SeriesMark";
+import { NO_VALUES } from "@/lib/copy";
 
 const H = 216;
 const M = frame(56);
@@ -72,7 +73,7 @@ export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: Stri
     return (
       <figure className={s.card}>
         <ChartTitle metric={metric} />
-        <p className={s.noData}>No sample has a value for this measure.</p>
+        <p className={s.noData}>{NO_VALUES}</p>
       </figure>
     );
   }

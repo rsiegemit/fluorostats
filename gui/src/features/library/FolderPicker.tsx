@@ -12,6 +12,7 @@ import { NativePicker } from "@/lib/host/NativePicker";
 import { FileList } from "./FileList";
 import { breadcrumbs, FOLDER_UNLISTED, formatsText, isTableName, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 import s from "./FolderPicker.module.css";
+import { READABLE_FOLDERS } from "@/lib/copy";
 
 export type PickerMode = Mode;
 
@@ -158,7 +159,7 @@ function PickerPath({ browse: { atRoots, canUp, up, go, crumbs } }: { browse: Br
     <div className={s.path}>
       <IconButton size="sm" label="Up one folder" icon={<CornerLeftUp {...ICON} />} disabled={!canUp} onClick={up} />
       <span className={s.crumbs}>
-        {atRoots && <span className={s.here}>Folders FluoroStats may read</span>}
+        {atRoots && <span className={s.here}>{READABLE_FOLDERS}</span>}
         {crumbs.map((c, i) => (
           <span key={c.path}>
             {i > 0 && <span className={s.sep}>/</span>}
@@ -216,7 +217,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
       dense
       singleClickFolders={mode.kind !== "folder"}
       entries={entries}
-      label={atRoots ? "Folders FluoroStats may read" : `${LIST_WHAT[mode.kind]} in ${folder ? basename(folder) : ""}`}
+      label={atRoots ? READABLE_FOLDERS : `${LIST_WHAT[mode.kind]} in ${folder ? basename(folder) : ""}`}
       isSelected={(e) => ticked.includes(e.path)}
       onOpen={onOpen}
       onBack={canUp ? up : undefined}
