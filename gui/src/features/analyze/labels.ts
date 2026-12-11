@@ -311,7 +311,7 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
       const domain = kind === "domains" ? domainReason(column, values) : undefined;
       if (domain) return { ...row, reason: domain };
       // λ not measured says why (huvec U2: a cell stack, a flat profile), from the server's words
-      const reason = column === "lambda_um" && depth && !depth.fit.fit_ok ? depth.fit.reason : undefined;
+      const reason = column === "lambda_um" && depth && (!depth.fit.fit_ok || row.value === "—") ? depth.fit.reason : undefined;
       return reason ? { ...row, reason: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.` } : row;
     }
     const value = first ? values[`${column}_${first.label}`] : null;

@@ -141,16 +141,15 @@
   text-overflow: ellipsis;
   transition: color var(--dur) var(--ease-out);
 }
-/* "Not measured": body text on the number's line, so neighbouring numbers keep their baseline */
+/* a value not measured: a dash in the number's own type, quieter, so the row of numbers keeps one baseline */
 .liveNone {
-  color: var(--ink-2);
-  font-family: var(--font);
-  font-size: var(--text-md);
-  font-weight: var(--weight-regular);
+  color: var(--ink-3);
 }
-/* why a value is not measured, under "Not measured", in the small type the units take */
+/* why a value is not measured (or that it was not), under the dash, in the small type the units take; it wraps */
 .liveReason {
   display: block;
+  white-space: normal;
+  text-wrap: pretty;
   color: var(--ink-2);
   font-family: var(--font);
   font-size: var(--text-sm);
