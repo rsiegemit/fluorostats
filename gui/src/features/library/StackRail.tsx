@@ -12,7 +12,11 @@ import { basename, dirname, fileStem } from "@/lib/format";
 import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbPending, useThumbs } from "@/lib/thumbs";
 import { looksLikeBlank, rootOf } from "./libraryModel";
 import { folderStacks, shortNames, siblingFolders, stepStack } from "./stackModel";
+import { ellipsis } from "@/features/results/board/labelLayout";
 import s from "./StackRail.module.css";
+
+/** The characters a tile's name shows in the rail's width (its small text): a longer one is cut in its middle. */
+const RAIL_LABEL_CHARS = 10;
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest("input, textarea, select, [contenteditable='true']");
 
@@ -87,6 +91,7 @@ function StackTile({ entry, label, current, compared, thumb, onOpen }: TileProps
         aria-current={current || undefined}
         data-compared={compared || undefined}
         title={entry.name}
+        aria-label={label}
         onClick={onOpen}
       >
         <span className={clsx(s.thumb, loading && s.loading, unreadable && s.unreadable)}>
@@ -98,7 +103,8 @@ function StackTile({ entry, label, current, compared, thumb, onOpen }: TileProps
             </>
           )}
         </span>
-        <span className={s.label}>{label}</span>
+        {/* cut in its middle, so stacks named alike to their ends still read apart; the button says it whole */}
+        <span className={s.label}>{ellipsis(label, RAIL_LABEL_CHARS)}</span>
       </button>
     </li>
   );

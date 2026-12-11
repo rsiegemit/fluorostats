@@ -63,7 +63,8 @@ describe("Run's question about stacks on other channels", () => {
     expect(ex.run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Keep it out of the statistics" }));
     expect(ex.dispatch).toHaveBeenCalledWith({ type: "setRoles", stackIds: ["d5"], role: "aux" });
-    expect(ex.run).not.toHaveBeenCalled();
+    // answered, the run goes on: one Run, however many questions
+    expect(ex.run).toHaveBeenCalledOnce();
   });
 
   it("runs counting them on Count it anyway", async () => {
