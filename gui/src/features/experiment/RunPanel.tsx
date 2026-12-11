@@ -271,7 +271,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
           <BlockedNotice ex={ex} onJump={onJump} />
         ) : q.shown ? (
           // never "Ready to run." above the question that holds the run back
-          <span>One question before the run:</span>
+          <span>{q.asked > 1 ? `${q.asked} questions before the run:` : "One question before the run:"}</span>
         ) : (
           // with conditions, the sheet's header already says what runs: the footer gives only the time
           <span>{ex.sheetKind ? runTime(ex.kind, ex.runCount) : runEstimate(ex.summary, ex.kind, ex.runCount)}</span>

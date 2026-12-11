@@ -38,6 +38,8 @@ export interface Listing {
   entries: Entry[];
   /** The folder is a run's, or inside one: its tables are the run's. */
   in_run?: boolean;
+  /** What the folder itself is (a folder, a run's, a stack held as a folder): how a chosen folder opens when its parent may not be read. */
+  kind?: EntryKind;
 }
 
 export interface Roots {
@@ -45,6 +47,8 @@ export interface Roots {
   workdir: string;
   /** Where browsing starts when nothing was opened before (Documents, not the whole home folder). */
   start?: string;
+  /** The folders among `roots` the user chose in the desktop app: each a dataset (or a stack's folder), never a library of them. */
+  granted?: string[];
 }
 
 export type Axis = "z" | "y" | "x";
