@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAnalyses, useDataset, useFiles, useHealth, useMeta, useRoots } from "@/api/hooks";
 import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
-import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/components";
+import { Button, Notice, Section, Skeleton, Tooltip, defaultValues, type SettingValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
 import { fittedWindowsNote, stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes, withFieldScale } from "@/lib/domainScale";
@@ -123,6 +123,9 @@ function useStackUnits(meta: StackMeta | undefined): boolean {
   return uncalibrated;
 }
 
+/** Whether any setting differs from the stack's own. */
+const movedFrom = (values: SettingValues, own: SettingValues) => Object.keys({ ...own, ...values }).some((n) => JSON.stringify(values[n]) !== JSON.stringify(own[n]));
+
 function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyses: Analysis[]; analysis: Analysis }) {
   const navigate = useNavigate();
   const setPendingRun = useApp((st) => st.setPendingRun);
@@ -158,8 +161,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const windowsNote = fitted && shownUnits(fitted);
 
   const runOnExperiment = () => {
-    const own = stackDefaults(analysis, meta.data, folderDepth.depthUm);
-    const changed = Object.keys({ ...own, ...values }).some((n) => JSON.stringify(values[n]) !== JSON.stringify(own[n]));
+    const changed = movedFrom(values, stackDefaults(analysis, meta.data, folderDepth.depthUm));
     setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath, changed });
     navigate("/experiment");
   };

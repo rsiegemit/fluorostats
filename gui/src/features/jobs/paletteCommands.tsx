@@ -70,17 +70,8 @@ export function runOnScreen(pathname: string, search: string): string | null {
   return job ? `job=${encodeURIComponent(job)}` : path ? `path=${encodeURIComponent(path)}` : null;
 }
 
-/** What is done to the latest run from anywhere (or to the run on screen, `onScreen`): its figures, or the run again at other values. */
-const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] => [
-  {
-    id: "figures",
-    group: "Actions",
-    title: "Figures of the latest run",
-    keywords: "figure figures fig plot graph chart make a figure export publication pdf png svg print journal",
-    icon: <Image {...ICON} />,
-    // the latest run's Figures tab, where each figure is saved or made again
-    run: go("/results?tab=figures"),
-  },
+/** A board's tools on the latest run (or the run on screen, `onScreen`), open on its first tested measure (`?tool=`). */
+const boardToolCommands = (go: Go, onScreen: string | null): Command[] => [
   {
     id: "compare",
     group: "Actions",
@@ -108,6 +99,20 @@ const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] =>
     icon: <Image {...ICON} />,
     run: go(`/results?${onScreen ? `${onScreen}&` : ""}tool=figure`),
   },
+];
+
+/** What is done to the latest run from anywhere (or to the run on screen, `onScreen`): its figures, or the run again at other values. */
+const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] => [
+  {
+    id: "figures",
+    group: "Actions",
+    title: "Figures of the latest run",
+    keywords: "figure figures fig plot graph chart make a figure export publication pdf png svg print journal",
+    icon: <Image {...ICON} />,
+    // the latest run's Figures tab, where each figure is saved or made again
+    run: go("/results?tab=figures"),
+  },
+  ...boardToolCommands(go, onScreen),
   {
     id: "record",
     group: "Actions",

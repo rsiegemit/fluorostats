@@ -121,6 +121,15 @@ export const folderFact = (title: string, path: string): string | null => (basen
 /** A run's title cut where it may break: after each underscore and before each dot, so "run.tif" never breaks mid-extension. */
 export const titleParts = (title: string): string[] => title.split(/(?<=_)|(?=\.)/).filter(Boolean);
 
+/** The title with a break opportunity (`<wbr>`) at each of those places. */
+const BreakingTitle = ({ title }: { title: string }) =>
+  titleParts(title).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
   const now = useNow();
   const kindLabel = useKindLabel();
@@ -157,12 +166,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   return (
     <header className={s.header} data-status={job?.status}>
       <h1 ref={heading} className={s.title}>
-        {titleParts(title).map((part, i) => (
-          <Fragment key={i}>
-            {i > 0 && <wbr />}
-            {part}
-          </Fragment>
-        ))}
+        <BreakingTitle title={title} />
       </h1>
       <ParentLink job={job} />
       <p className={s.status}>
