@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, findingLead, findingPair, findingSentence, mixedDepthNote, whyUntested } from "./findings";
+import { captionLine, comparesAcross, findingLead, findingPair, findingSentence, headlineTests, mixedDepthNote, whyUntested } from "./findings";
 import { defaultPair } from "./compare";
 
 const metric: MetricSpec = { column: "m", label: "Network length", format: "number", unit: "µm", help: "" };
@@ -81,6 +81,16 @@ describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () 
     expect(plain(mixedDepthNote(table, "auc_normalized_full") ?? "")).toBe("The full depth spans 139–475 µm across the samples, so a deeper stack sums more: these values do not compare between stacks.");
     expect(mixedDepthNote(table, "auc_normalized_0_100um")).toBeNull();
     expect(mixedDepthNote({ columns: ["window_covered_um_full"], rows: [[475], [475.2]] }, "auc_normalized_full")).toBeNull();
+  });
+
+  it("leaves that window out of the run's headline, which only tests that compare can lead (r9 FC1, W45)", () => {
+    const table = { columns: ["role", "window_covered_um_full"], rows: [["primary", 139.2], ["primary", 475.2]] };
+    const full: Contrast = { metric: "auc_normalized", window: "full", a: "A", b: "B", nA: 3, nB: 3, p: 0.002, q: 0.012, delta: 1, test: "", correction: "", reason: "" };
+    const shallow: Contrast = { ...full, window: "0_100um", q: 0.3 };
+    expect(headlineTests([full, shallow], table)).toEqual([shallow]);
+    expect(headlineTests([full, shallow], { columns: ["window_covered_um_full"], rows: [[475], [475]] })).toEqual([full, shallow]);
+    expect(comparesAcross(table, "auc_normalized_full")).toBe(false);
+    expect(comparesAcross(table, "auc_normalized_0_100um")).toBe(true);
   });
 });
 
