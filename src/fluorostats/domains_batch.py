@@ -125,7 +125,7 @@ OUTPUT_FILES = {
     "group_summary": "domains_group_summary.csv",
     "comparisons": "contrasts.csv",
     # written only with three or more groups (`stats_omnibus.write_omnibus_csv`)
-    "omnibus": "omnibus.csv",
+    "omnibus": report.OMNIBUS_FILE,
 }
 _OUTPUTS = (*OUTPUT_FILES.values(), report.RUN_RECORD)
 

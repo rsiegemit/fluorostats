@@ -56,6 +56,8 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
+  /* a wrapped title breaks in balance, never one word ("λ") alone on its line */
+  text-wrap: balance;
   min-height: var(--leading-lg);
   font-size: var(--text-lg);
   line-height: var(--leading-lg);
@@ -87,10 +89,17 @@
   font-size: var(--text-sm);
   line-height: var(--leading-none);
 }
+/* Side by side, every lead keeps two lines' room, so a lead that wraps never drops its chart below its
+   neighbours': the charts of a row start on one line (r10 aesthetic N24). One column needs no room kept. */
 .finding {
   max-width: 72ch;
-  min-height: var(--leading-md);
+  min-height: calc(2 * var(--leading-md));
   color: var(--ink);
+}
+@media (max-width: 1279px) {
+  .finding {
+    min-height: var(--leading-md);
+  }
 }
 /* "Why" after a lead: its full sentence on request */
 .why {
@@ -128,39 +137,6 @@
 /* A tool's caption under its chart: a sentence that must be read whole, so it wraps. */
 .caption.whole {
   display: block;
-}
-
-/* "Not tested" beside the actions: a quiet chip whose reason opens under the head, on its own line */
-.untested {
-  display: contents;
-}
-.untestedChip {
-  flex: none;
-  margin-left: auto;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--text-xs);
-  line-height: var(--leading-md);
-  cursor: pointer;
-}
-.untestedChip:hover,
-.untestedChip[aria-expanded="true"] {
-  color: var(--ink);
-}
-.untestedChip:focus-visible {
-  box-shadow: var(--focus-ring);
-  outline: var(--focus-outline);
-}
-.untestedWhy {
-  flex-basis: 100%;
-  order: 1;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
 }
 
 /* The head's row: the measure at the left, its actions at the right on the title's line

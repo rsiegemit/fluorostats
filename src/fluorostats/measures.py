@@ -79,7 +79,7 @@ def _info(column: str, analysis: str | None) -> dict:
 
 
 def label(column: str, analysis: str | None = None) -> str:
-    """The measure's name: "Live coverage", "Typical object diameter"."""
+    """The measure's name: "Live coverage", "Object elongation"."""
     return _info(column, analysis)["label"]
 
 

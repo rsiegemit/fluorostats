@@ -3,14 +3,14 @@ import { leftReadout, partialRun, readableLog, runTitle, stackStates } from "./r
 import type { PlannedStack } from "./runPlan";
 
 const stack = (group: string, label: string): PlannedStack => ({ group, label, name: label, path: `/${label}.oib`, color: 0 });
-const stacks = [stack("GelMA", "GelMA d1"), stack("GelMA", "GelMA d2"), stack("ALMA 1%", "ALMA 1% d1"), stack("ALMA 1%", "ALMA 1% d2")];
+const stacks = [stack("Gelatin", "Gelatin d1"), stack("Gelatin", "Gelatin d2"), stack("Alginate 1%", "Alginate 1% d1"), stack("Alginate 1%", "Alginate 1% d2")];
 // report.print_stack_line: two spaces, [group/role] or [group], the label
-const log = "Reading the manifest\n  [GelMA/primary] GelMA d1\nsome warning\n  [GelMA/aux] GelMA d2\n";
+const log = "Reading the manifest\n  [Gelatin/primary] Gelatin d1\nsome warning\n  [Gelatin/aux] Gelatin d2\n";
 
 describe("the log as read on the Running screen", () => {
   it("names each stack by its label and condition, without the [group/role] tag; other lines stay", () => {
-    expect(readableLog(log)).toBe("Reading the manifest\nMeasured GelMA d1 (GelMA)\nsome warning\nMeasured GelMA d2 (GelMA, extra field)\n");
-    expect(readableLog("  [ALMA 1%] ALMA 1% d2\r\n")).toBe("Measured ALMA 1% d2 (ALMA 1%)\n");
+    expect(readableLog(log)).toBe("Reading the manifest\nMeasured Gelatin d1 (Gelatin)\nsome warning\nMeasured Gelatin d2 (Gelatin, extra field)\n");
+    expect(readableLog("  [Alginate 1%] Alginate 1% d2\r\n")).toBe("Measured Alginate 1% d2 (Alginate 1%)\n");
   });
 
   it("leaves out Python's own warnings from tearing its worker processes down, never the analysis's", () => {
@@ -58,7 +58,7 @@ describe("each stack's state", () => {
   });
 
   it("matches a plain group tag, and ignores summary lines that only start like a stack", () => {
-    const viability = "  [ALMA 1%] ALMA 1% d2\r\n  [GelMA] GelMA d1: λ = 80 µm\n";
+    const viability = "  [Alginate 1%] Alginate 1% d2\r\n  [Gelatin] Gelatin d1: λ = 80 µm\n";
     expect(stackStates(stacks, viability, "running")).toEqual(["measuring", "waiting", "waiting", "measured"]);
   });
 
@@ -93,9 +93,9 @@ describe("the readouts", () => {
 
   it("say a run that could not measure one file measured the others, and name the file", () => {
     // Regression (M2): "The run stopped with an error, 0 stacks measured", the reason cut short
-    const error = "1 of 17 file(s) could not be measured (failures.csv):\nGelMA 1D/b.oib: ValueError: bad planes";
+    const error = "1 of 17 file(s) could not be measured (failures.csv):\nGelatin 1D/b.oib: ValueError: bad planes";
     const job = { status: "failed" as const, done: 17, total: 17, error, record: true };
-    expect(partialRun(job)).toEqual({ failed: 1, of: 17, files: ["GelMA 1D/b.oib: ValueError: bad planes"] });
+    expect(partialRun(job)).toEqual({ failed: 1, of: 17, files: ["Gelatin 1D/b.oib: ValueError: bad planes"] });
     expect(runTitle(job, 0)).toBe("Measured 16 of 17 stacks");
     // no tables written, or another error: a failure as before
     expect(partialRun({ ...job, record: false })).toBeNull();

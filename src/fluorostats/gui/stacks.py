@@ -439,7 +439,33 @@ def _calibrated(shape: tuple[int, ...], meta: dict) -> bool:
     return all("default" not in axes.get(axis, source) for axis in needed)
 
 
-def _imaging(shape: tuple[int, ...], meta: dict, constant: float | None) -> dict:
+# How many voxels of a channel `snr` reads at most (whole rows, every few slices and rows).
+SNR_SAMPLE = 2**21
+
+
+def snr(channel: np.ndarray) -> float | None:
+    """A channel's signal-to-noise: how far its brightest voxels (99.9th percentile) stand
+    above its typical level (the median), in units of its noise (a robust SD from the
+    median step between neighbouring voxels along x, which structure barely moves; in dark,
+    quantised data where most steps are 0, from their mean). Noise
+    alone stands about 3 above; a channel with structure, far more. None when the channel
+    has no noise to measure against (flat, or noise-free), or no voxel holds a number."""
+    every = channel.reshape(-1, channel.shape[-1])  # each row along x, of every slice
+    rows = every[:: max(1, every.size // SNR_SAMPLE)].astype(np.float64)
+    steps = np.abs(np.diff(rows, axis=-1))
+    steps = steps[np.isfinite(steps)]
+    noise = 1.4826 / np.sqrt(2) * float(np.median(steps)) if steps.size else 0.0
+    if noise == 0 and steps.size:  # dark, quantised data: most steps 0, so their mean
+        noise = np.sqrt(np.pi / 2) / np.sqrt(2) * float(steps.mean())
+    if noise == 0:
+        return None
+    hi, mid = np.nanpercentile(rows, [99.9, 50])
+    return round(float((hi - mid) / noise), 2)
+
+
+def _imaging(
+    shape: tuple[int, ...], meta: dict, constant: float | None, snrs: list | None = None
+) -> dict:
     vz, vy, vx = (float(v) for v in meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
     return {
         "shape": list(shape),
@@ -448,6 +474,7 @@ def _imaging(shape: tuple[int, ...], meta: dict, constant: float | None) -> dict
         "channels": [str(n) for n in meta.get("channel_names") or []],
         "constant": constant,
         "time_points": int(meta.get("time_points", 1)),
+        "snr": snrs,
     }
 
 
@@ -456,9 +483,12 @@ def imaging(st: Stack) -> dict:
     shape, voxel size (µm, Z Y X) and whether that was read from the file, its channel
     names, the single value every voxel of every channel holds in an all-zero or
     flat stack (no analysis can measure one), else None (voxels that are not a number
-    left out), and the time points of a time-lapse file (1 for any other)."""
+    left out), the time points of a time-lapse file (1 for any other), and each
+    channel's signal-to-noise (`snr`; None where it cannot be measured, and for a stack
+    known by its header alone)."""
     lo, hi = fio.value_range(st.data)  # NaN left out, warning of nothing
-    return _imaging(st.data.shape, st.meta, lo if lo == hi else None)
+    snrs = [snr(ch) for ch in st.data]
+    return _imaging(st.data.shape, st.meta, lo if lo == hi else None, snrs)
 
 
 class HeadersIn(BaseModel):

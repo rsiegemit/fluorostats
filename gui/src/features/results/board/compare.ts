@@ -4,7 +4,7 @@
 
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
 import { eachText, notTestedText, shortGroups, shortTests, whyUntested } from "./findings";
-import { above, deltaOf, deltaText, higherOf, isClear, runTest, qText, said, saidFirst, samplesText, statText, strongestFirst, valueText, type TestFamily } from "./words";
+import { above, deltaOf, deltaText, higherOf, isClear, runTest, qText, said, saidFirst, samplesText, statText, strongestFirst, valueText, type TestFamily, familyText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 
@@ -64,7 +64,7 @@ export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests
   const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${said(a.name)}, against ${valueText(b.mean, metric)} in ${said(b.name)}` }];
   if (!t) return facts;
   facts.push({ value: deltaText(t.delta), label: deltaLabel(t) });
-  const before = family.n > 1 ? `before correcting for the ${family.n} tests ${family.ofRun ? "in this run" : "corrected with it"}` : "from a single test";
+  const before = family.n > 1 ? `before the Benjamini–Hochberg correction over ${familyText(family)}` : "from a single test";
   facts.push({ value: qText(t.q), label: t.p === null ? `not tested${t.reason ? `: ${t.reason}` : ""}` : `${qText(t.p, "p")} ${before}` });
   return facts;
 }
@@ -92,7 +92,9 @@ export function otherPairs(groups: readonly StripGroup[], tests: readonly Contra
       const hiFirst = (t.delta ?? 0) >= 0;
       const [hi, lo] = hiFirst ? [ga, gb] : [gb, ga];
       const name = hiFirst ? t.a : t.b;
-      const phrase = t.delta !== null && deltaSize(t.delta) === "negligible" ? "Little difference" : hi && lo && above(hi, lo) ? `${name} higher in every sample` : `${name} higher on average`;
+      // "higher on average" only when the means agree with δ; Cliff's δ alone says its samples tend higher (r10 extrusion N2)
+      const meansAgree = !!hi && !!lo && hi.mean !== null && lo.mean !== null && hi.mean > lo.mean;
+      const phrase = t.delta !== null && deltaSize(t.delta) === "negligible" ? "Little difference" : hi && lo && above(hi, lo) ? `${name} higher in every sample` : meansAgree ? `${name} higher on average` : `${name} tends higher`;
       return { a: t.a, b: t.b, phrase, q: t.q };
     });
 }

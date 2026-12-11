@@ -178,6 +178,68 @@ def test_auto_crop_is_silent_when_nothing_is_cropped():
         preprocess.auto_crop(img, margin=5)
 
 
+def _clusters_in_one_corner(background_sd: float) -> np.ndarray:
+    """A 256 × 256 field: dense objects only in its top-left 60 %, empty sample elsewhere."""
+    rng = np.random.default_rng(3)
+    img = rng.normal(100.0, background_sd, (256, 256)) if background_sd else np.zeros((256, 256))
+    for cy, cx in rng.integers(4, 150, (60, 2)):
+        img[cy - 3 : cy + 4, cx - 3 : cx + 4] = 1000.0
+    return img
+
+
+def test_auto_crop_never_crops_noisy_empty_sample_around_clustered_objects():
+    """Background around objects clustered in one corner is sample, not a microscope border."""
+    img = _clusters_in_one_corner(20.0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no "cropped" note either
+        out, box = preprocess.auto_crop(img)
+    assert box == (0, 256, 0, 256) and out.shape == img.shape
+
+
+def test_auto_crop_never_crops_a_noise_free_image_with_empty_sample_between_clusters():
+    """Noise-free empty sample between two clusters is as flat as the empty edges: padding
+    cannot be told from it, so nothing is cropped."""
+    img = np.zeros((256, 256))
+    img[30:70, 30:70] = 1000.0
+    img[150:190, 150:190] = 1000.0
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        out, box = preprocess.auto_crop(img)
+    assert box == (0, 256, 0, 256) and out.shape == img.shape
+
+
+@pytest.mark.parametrize("pad", [0.0, 128.0])
+def test_auto_crop_crops_exactly_the_constant_padding_of_a_noisy_image(pad):
+    img = _clusters_in_one_corner(20.0)
+    img[200:, :] = pad  # bottom padding
+    img[:, 230:] = pad  # right padding
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        out, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 200, 0, 230) and out.shape == (200, 230)
+
+
+def test_auto_crop_crops_near_constant_padding():
+    """Padding that a compressor left a one-level jitter in is still a uniform border."""
+    img = _clusters_in_one_corner(20.0)
+    jitter = np.random.default_rng(4).integers(0, 2, (256, 20))
+    img[:, :20] = 50.0 + jitter
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        _, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 256, 20, 256)
+
+
+def test_auto_crop_crops_black_padding_beside_a_dark_8_bit_sample():
+    """A dark 8-bit sample whose background is mostly 0, as its padding is: each sample line
+    still holds some signal, so the all-0 edge columns are padding and are cropped."""
+    rng = np.random.default_rng(5)
+    img = np.zeros((120, 200), np.uint8)
+    img[:, 20:170] = (rng.random((120, 150)) < 0.15) * rng.integers(1, 6, (120, 150))
+    img[40:60, 60:80] = 200
+    with pytest.warns(notes.DataNote, match="uniform border"):
+        _, box = preprocess.auto_crop(img, margin=0)
+    assert box == (0, 120, 20, 170)
+
+
 def test_select_green_channel():
     arr = np.zeros((2, 8, 8), np.float32)
     arr[1] = 5.0

@@ -20,6 +20,8 @@ export interface DotRow {
   value: number | null;
   low?: number | null;
   high?: number | null;
+  /** The interval was cut at the measure's floor (a share below 0): its low end carries a cap there. */
+  lowClipped?: boolean;
   median?: number | null;
   mark?: Mark;
   /** Words at the right of the row; shown in the plot instead when the row has no value. */
@@ -51,6 +53,13 @@ const ROW = { inset: 8, subDrop: 8, labelRise: 6, medianHalf: 7, tall: 44 } as c
 const NOTE_CHAR_W = 5.6;
 const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
+/**
+ * The dot chart's layout, named (r10 hardcoded H3): room past the longest label, the narrowest label column, the
+ * chart width from which notes show beside the rows, the narrowest note column as a share of `NOTE_W`, the gap
+ * before a note, a row's height with one line and with a second line (or a sub line), and a clipped interval's cap.
+ */
+export const DOT_CHART = { labelPad: 16, labelMin: 80, notesFrom: 600, noteMinShare: 0.6, noteGap: 14, rowH: 26, rowH2: 34, capHalf: 5 } as const;
+
 /** The most lines a row's note takes. */
 const NOTE_LINES = 3;
 
@@ -80,8 +89,8 @@ const LABEL_MAX = { px: 220, share: 0.4 } as const;
 
 /** The row labels' column: as wide as the longest label needs, from 80 px up to 220 px, or 40% of a wide chart. */
 export function labelWidth(labels: readonly string[], w: number): number {
-  const need = Math.max(0, ...labels.map((l) => l.length)) * CHAR_W + 16;
-  return Math.min(Math.max(LABEL_MAX.px, w * LABEL_MAX.share), Math.max(80, need));
+  const need = Math.max(0, ...labels.map((l) => l.length)) * CHAR_W + DOT_CHART.labelPad;
+  return Math.min(Math.max(LABEL_MAX.px, w * LABEL_MAX.share), Math.max(DOT_CHART.labelMin, need));
 }
 
 /** The value axis over the plot's width: fixed, or padded round every value, interval end and reference. */
@@ -100,14 +109,14 @@ function valueScale(rows: readonly DotRow[], axis: DotAxis, x0: number, x1: numb
 export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]; axis: DotAxis; zones?: Zone[]; ariaLabel: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const w = chartWidth(width, MIN_WIDTH.dots);
-  const notes = w >= 600 && rows.some((r) => r.note);
+  const notes = w >= DOT_CHART.notesFrom && rows.some((r) => r.note);
   // the notes' column as wide as its longest note needs, up to a third of the chart; a longer note wraps (`noteLines`)
   const longest = Math.max(0, ...rows.map((r) => (r.value === null ? 0 : (r.note ?? "").length)));
-  const noteW = notes ? Math.max(NOTE_W * 0.6, Math.min(longest * NOTE_CHAR_W + 14, Math.max(NOTE_W, w / 3))) : 0;
+  const noteW = notes ? Math.max(NOTE_W * DOT_CHART.noteMinShare, Math.min(longest * NOTE_CHAR_W + DOT_CHART.noteGap, Math.max(NOTE_W, w / 3))) : 0;
   const left = labelWidth(rows.flatMap((r) => [r.label, r.sub ?? ""]), w - noteW);
-  const noteChars = Math.floor((noteW - 14) / NOTE_CHAR_W);
+  const noteChars = Math.floor((noteW - DOT_CHART.noteGap) / NOTE_CHAR_W);
   const lineCount = notes ? Math.max(1, ...rows.map((r) => (r.value === null ? 1 : noteLines(r.note ?? "", noteChars).length))) : 1;
-  const rowH = lineCount > 2 ? ROW.tall : rows.some((r) => r.sub) || lineCount > 1 ? 34 : 26;
+  const rowH = lineCount > 2 ? ROW.tall : rows.some((r) => r.sub) || lineCount > 1 ? DOT_CHART.rowH2 : DOT_CHART.rowH;
   const right = w - M.right - noteW;
   const h = M.top + rows.length * rowH + M.bottom;
   const x = valueScale(rows, axis, left, right);
@@ -134,7 +143,7 @@ export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]
           {withUnit(axis.title, axis.format)}
         </text>
         {rows.map((r, i) => (
-          <DotLine key={r.key} row={r} y={M.top + i * rowH + rowH / 2} x={x} maxChars={maxChars} noteX={notes ? right + 14 : null} noteChars={noteChars} />
+          <DotLine key={r.key} row={r} y={M.top + i * rowH + rowH / 2} x={x} maxChars={maxChars} noteX={notes ? right + DOT_CHART.noteGap : null} noteChars={noteChars} />
         ))}
       </svg>
     </div>
@@ -164,6 +173,7 @@ function DotLine({ row: r, y, x, maxChars, noteX, noteChars }: { row: DotRow; y:
       ) : (
         <>
           {r.low != null && r.high != null && <line className={s.whisker} x1={x(r.low)} x2={x(r.high)} y1={y} y2={y} style={{ stroke: color }} />}
+          {r.low != null && r.lowClipped && <line className={s.whisker} x1={x(r.low)} x2={x(r.low)} y1={y - DOT_CHART.capHalf} y2={y + DOT_CHART.capHalf} style={{ stroke: color }} />}
           {r.median != null && <line className={s.median} x1={x(r.median)} x2={x(r.median)} y1={y - ROW.medianHalf} y2={y + ROW.medianHalf} />}
           <Marker mark={r.mark ?? "filled"} cx={x(r.value)} cy={y} color={color} />
         </>

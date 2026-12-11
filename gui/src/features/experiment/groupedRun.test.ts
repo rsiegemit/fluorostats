@@ -40,16 +40,16 @@ describe("a folder analysis on the experiment's conditions", () => {
         color: PAPER[CONTROL_SERIES],
         control: true,
         stacks: [
-          { label: "Day 1 d1 (1)", path: "/data/Live Dead/d1 (1).oib" },
-          { label: "Day 1 d1 (2)", path: "/data/Live Dead/d1 (2).oib" },
+          { label: "d1 (1)", path: "/data/Live Dead/d1 (1).oib" },
+          { label: "d1 (2)", path: "/data/Live Dead/d1 (2).oib" },
         ],
       },
       {
         name: "Day 5",
         color: PAPER[0],
         stacks: [
-          { label: "Day 5  d5 (2)", path: "/data/Live Dead/d5 (2).oib" },
-          { label: "Day 5  d5 (4)", path: "/data/Live Dead/d5 (4).oib", role: "aux" },
+          { label: "d5 (2)", path: "/data/Live Dead/d5 (2).oib" },
+          { label: "d5 (4)", path: "/data/Live Dead/d5 (4).oib", role: "aux" },
         ],
       },
     ]);

@@ -167,6 +167,20 @@ def test_a_time_lapse_is_read_as_asked_and_said(tmp_path):
         assert io.load_volume(tmp_path / "t.tif")[0][0, 0, 1, 1] == 3
 
 
+def test_the_uncalibrated_note_speaks_of_the_image_it_is_about(tmp_path):
+    """A single plane has no volumes; the note asks for the microscope's pixel size in words,
+    not a setting's key."""
+    tifffile.imwrite(tmp_path / "plane.tif", _blobs((16, 16), dtype=np.uint8))
+    with pytest.warns(DataNote) as got:
+        io.load_image(tmp_path / "plane.tif")
+    said = " ".join(str(w.message) for w in got if "calibration" in str(w.message))
+    assert "lengths, areas and densities" in said and "volumes" not in said
+    assert said.endswith("Check the pixel size the microscope saved with the file.")
+    tifffile.imwrite(tmp_path / "stack.tif", _blobs((3, 16, 16)))
+    with pytest.warns(DataNote, match="lengths, areas, volumes and densities"):
+        io.load_volume(tmp_path / "stack.tif")
+
+
 def test_a_pixel_size_given_is_used_only_where_the_file_has_none(tmp_path, monkeypatch):
     tifffile.imwrite(tmp_path / "bare.tif", _blobs((3, 16, 16)))
     monkeypatch.setenv(io.Z_STEP_ENV, "9")  # restored as it was when the block ends
@@ -217,6 +231,30 @@ def test_one_picture_in_two_formats_is_measured_once_from_its_lossless_copy(tmp_
     noted = json.loads((out / "run_config.json").read_text())["notes"]
     assert {"code": "lossy", "text": next(n["text"] for n in noted if n["code"] == "lossy")}
     assert any(n["code"] == "lossy" and n["text"].startswith("A/a2.jpg: a JPEG") for n in noted)
+
+
+def test_the_command_line_prints_warnings_as_plain_lines(tmp_path):
+    """A run's log says each note as one plain line, not Python's "file.py:123: DataNote:"."""
+    import os
+    import subprocess
+    import sys
+
+    (tmp_path / "in" / "A").mkdir(parents=True)
+    Image.fromarray(_blobs((32, 32), dtype=np.uint8)).save(tmp_path / "in" / "A" / "a.jpg")
+    args = ["--input", str(tmp_path / "in"), "--no-plots", "--no-overlays", "--workers", "1"]
+    env = {**os.environ, "PYTHONPATH": str(Path(notes.__file__).parents[1]), "MPLBACKEND": "Agg"}
+    for out in ("o1", "o2"):  # in a process of its own (the log a user sees), and in this one
+        cmd = ["quant2d", *args, "--output", str(tmp_path / out)]
+        if out == "o1":
+            run = [sys.executable, "-m", "fluorostats", *cmd]
+            r = subprocess.run(run, env=env, capture_output=True, text=True)
+            assert r.returncode == 0, r.stderr[-2000:]
+            assert "note: A/a.jpg: a JPEG, compressed lossily" in r.stderr
+            assert ".py:" not in r.stderr and "DataNote" not in r.stderr
+        else:
+            assert CliRunner().invoke(cli, cmd).exit_code == 0
+            assert warnings.formatwarning is not notes.plain  # put back when it ends
+    assert notes.plain("odd", UserWarning, "x.py", 1) == "warning: odd\n"
 
 
 # --- measuring ----------------------------------------------------------------------

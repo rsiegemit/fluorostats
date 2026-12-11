@@ -295,6 +295,10 @@ def test_live_dead_by_count_has_one_flat_contract(method):
     out = live_dead_by_count(live, dead, method=method)
     assert set(out) == _FLAT_KEYS  # no nested `by_method` (removed), even for "all"
     assert all(isinstance(v, (int, float, str, np.integer, np.floating)) for v in out.values())
+    # every mode says why it counted as it did, so a run's Checks table never shows a blank
+    assert out["reason_live"] and out["reason_dead"]
+    if method in viability.COUNT_METHODS:
+        assert out["reason_live"] == f"{viability.COUNT_METHOD_WORDS[method]}, as the run asked"
     if method in viability.COUNT_METHODS:
         assert (out["method_live"], out["method_dead"]) == (method, method)
         assert out[f"n_live_{method}"] == out["n_live"]

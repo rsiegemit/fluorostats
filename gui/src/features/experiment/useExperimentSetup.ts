@@ -29,6 +29,8 @@ export interface Kept {
   extras: Record<string, unknown>;
   inputDir: string | null;
   tunedOn: string | null;
+  /** The analysis that tune was of: "As tuned on …" is said of it alone (absent in an experiment kept before it was recorded). */
+  tunedFor?: AnalysisId | null;
   /** The Explore tune last taken (or passed over for a saved experiment), so only a newer one is taken. */
   tuneSeen: string | null;
   /** The settings that tune gave, to tell whether they still hold. */
@@ -129,9 +131,18 @@ export function tuneHolds(settings: SettingValues | undefined, tuned: SettingVal
   return [...names].every((n) => JSON.stringify(settings?.[n]) === JSON.stringify(tuned[n]));
 }
 
-/** A saved experiment to continue, started, in the analysis shown (`shown`, with its settings) rather than the one it was saved with. */
+/** The Explore tune the settings line names, or null: one of the analysis shown (an experiment kept before the tune's
+    analysis was recorded counts it so), while its settings are not all back at their defaults. */
+export function tuneShown(tunedOn: string | null, tunedFor: AnalysisId | null | undefined, kind: AnalysisId | null, settings: SettingValues | undefined): string | null {
+  if (!tunedOn || !kind) return null;
+  if (tunedFor !== undefined && tunedFor !== kind) return null;
+  return settings && Object.keys(settings).length > 0 ? tunedOn : null;
+}
+
+/** A saved experiment to continue, started, in the analysis and settings it was saved with; one saved before it had an
+    analysis takes the one shown (`shown`, with its settings). */
 function inShownAnalysis(back: Kept, shown: AnalysisId | null, overrides: Kept["overrides"]): Kept {
-  if (!shown) return { ...back, started: true };
+  if (back.analysisId || !shown) return { ...back, started: true };
   return { ...back, started: true, analysisId: shown, overrides: { ...back.overrides, [shown]: overrides[shown] ?? back.overrides[shown] ?? {} } };
 }
 
@@ -139,6 +150,7 @@ interface TuneSetters {
   setAnalysisId: (id: AnalysisId) => void;
   setOverrides: (f: (o: Kept["overrides"]) => Kept["overrides"]) => void;
   setTunedOn: (path: string | null) => void;
+  setTunedFor: (id: AnalysisId | null) => void;
   setTuned: (values: SettingValues) => void;
   setTuneSeen: (key: string | null) => void;
 }
@@ -158,6 +170,7 @@ function useTakeTune(held: boolean, set: TuneSetters) {
     set.setAnalysisId(pendingRun.analysis);
     set.setOverrides((o) => ({ ...o, [pendingRun.analysis]: { ...pendingRun.settings } }));
     set.setTunedOn(pendingRun.stackPath);
+    set.setTunedFor(pendingRun.analysis);
     set.setTuned({ ...pendingRun.settings });
     set.setTuneSeen(tuneKey(exploreTune(pendingRun.stackPath)));
     setPendingRun(null);
@@ -184,22 +197,23 @@ export function useExperimentSetup(open: string | null = null) {
   const [extras, setExtras] = useState<Record<string, unknown>>(kept?.extras ?? {});
   const [inputDir, setInputDir] = useState<string | null>(kept?.inputDir ?? null);
   const [tunedOn, setTunedOn] = useState<string | null>(kept?.tunedOn ?? null);
+  const [tunedFor, setTunedFor] = useState<AnalysisId | null | undefined>(kept?.tunedFor);
   const [tuneSeen, setTuneSeen] = useState<string | null>(kept?.tuneSeen ?? null);
   const [tuned, setTuned] = useState<SettingValues | null>(kept?.tuned ?? null);
   const [notes, setNotes] = useState<string[]>(kept?.notes ?? []);
   const [keptOn, setKeptOn] = useState<string | null>(kept?.keptOn ?? null);
   useEffect(() => {
-    const next = { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes, keptOn };
+    const next = { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tunedFor, tuneSeen, tuned, notes, keptOn };
     writeKept(next);
     rememberExperiment(next);
     saveDraft(next); // per dataset, with the engine: continued after a restart (savedDrafts.ts)
-  }, [draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes, keptOn]);
+  }, [draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tunedFor, tuneSeen, tuned, notes, keptOn]);
   const [loading, setLoading] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [kindChoice, setKindChoice] = useState<KindChoice | null>(null);
   // the experiment comes from another dataset than the one open, and the user has not said which to keep
   const switchPending = !!open && keptOn !== open && fromElsewhere(draftPaths(draft), open);
-  useTakeTune(switchPending, { setAnalysisId, setOverrides, setTunedOn, setTuned, setTuneSeen });
+  useTakeTune(switchPending, { setAnalysisId, setOverrides, setTunedOn, setTunedFor, setTuned, setTuneSeen });
 
   /** Keep the experiment as it is beside the open dataset: its tune is passed over, and the question not asked again. */
   const keepThisOne = () => {
@@ -212,20 +226,20 @@ export function useExperimentSetup(open: string | null = null) {
   /** Load a kept experiment, every field as it was kept. */
   const load = (back: Kept) => {
     dispatch({ type: "load", draft: back.draft });
-    applyKept({ ...back, keptOn: back.keptOn ?? null }, { started: setStarted, analysisId: setAnalysisId, overrides: setOverrides, titleEdit: setTitleEdit, extras: setExtras, inputDir: setInputDir, tunedOn: setTunedOn, tuneSeen: setTuneSeen, tuned: setTuned, notes: setNotes, keptOn: (v) => setKeptOn(v ?? null) });
+    applyKept({ ...back, keptOn: back.keptOn ?? null }, { started: setStarted, analysisId: setAnalysisId, overrides: setOverrides, titleEdit: setTitleEdit, extras: setExtras, inputDir: setInputDir, tunedOn: setTunedOn, tunedFor: (v) => setTunedFor(v ?? undefined), tuneSeen: setTuneSeen, tuned: setTuned, notes: setNotes, keptOn: (v) => setKeptOn(v ?? null) });
   };
   /** Set the experiment aside under `folder` (its data folder), and bring back the one set aside under `next`: whether there was one. */
   const swap = (folder: string | null, next: string): boolean => {
-    const back = swapParked(folder, next, { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tuneSeen, tuned, notes, keptOn });
+    const back = swapParked(folder, next, { draft, started, analysisId, overrides, titleEdit, extras, inputDir, tunedOn, tunedFor, tuneSeen, tuned, notes, keptOn });
     if (back) load(back);
     return !!back;
   };
   return {
     swap, switchPending, keepThisOne,
-    // continue an experiment saved earlier (savedDrafts.ts): its conditions, in the analysis shown and with its settings
+    // continue an experiment saved earlier (savedDrafts.ts): its conditions, analysis and settings
     restore: (back: Kept) => load(inShownAnalysis(back, analysisId, overrides)),
     draft, dispatch, started, setStarted, analysisId, setAnalysisId, overrides, setOverrides, titleEdit, setTitleEdit,
-    extras, setExtras, inputDir, setInputDir, tunedOn, setTunedOn, setTuneSeen, tuned, setTuned, notes, setNotes, loading, setLoading, startError, setStartError, kindChoice, setKindChoice,
+    extras, setExtras, inputDir, setInputDir, tunedOn, setTunedOn, tunedFor, setTuneSeen, tuned, setTuned, notes, setNotes, loading, setLoading, startError, setStartError, kindChoice, setKindChoice,
   };
 }
 

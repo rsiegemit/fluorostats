@@ -158,3 +158,65 @@ def test_conditions_and_condition_from_are_not_given_together(tmp_path):
     args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "o")]
     res = CliRunner().invoke(cli, [*args, "--conditions", str(cond), "--condition-from", "parent"])
     assert res.exit_code == 2 and "--condition-from and --conditions both name" in res.output
+
+
+def _timelapse(path, seed):
+    """A TZYX time-lapse of 3 time points whose bright cube grows with time."""
+    frames = []
+    for t in range(3):
+        vol = np.random.default_rng(seed + t).integers(0, 40, (6, 32, 32)).astype(np.uint16)
+        vol[1:5, 4 : 10 + 6 * t, 4:20] = 900
+        frames.append(vol)
+    tifffile.imwrite(path, np.stack(frames), imagej=True, metadata={"axes": "TZYX"})
+
+
+@pytest.mark.parametrize("each", [[], ["--time-points", "each"]])
+def test_conditions_take_a_time_point_per_stack_so_time_can_be_the_condition(tmp_path, each):
+    """A stack named at a time point is that time point alone, even with --time-points each."""
+    root = tmp_path / "in"
+    root.mkdir()
+    for i in range(2):
+        _timelapse(root / f"s{i}.tif", 10 * i)
+    groups = [
+        {"name": f"t {t + 1}", "stacks": [{"path": f"in/s{i}.tif", "time_point": t} for i in range(2)]}
+        for t in (0, 2)
+    ]  # fmt: skip
+    cond = _conditions(tmp_path / "conditions.json", groups)
+    args = ["quant3d", "--input", str(root), "--no-overlays", "--no-plots", "--no-skeleton"]
+    out = ["--conditions", str(cond), "--output", str(tmp_path / "o"), "--workers", "1", *each]
+    res = CliRunner().invoke(cli, [*args, *out])
+    assert res.exit_code == 0, res.output
+    df = pd.read_csv(tmp_path / "o" / "per_file.csv")
+    assert sorted(df["condition"]) == ["t 1", "t 1", "t 3", "t 3"]
+    by = df.groupby("condition")["volume_fraction"].mean()
+    assert by["t 3"] > 2 * by["t 1"]  # each stack measured at the time point it names
+    recorded = json.loads((tmp_path / "o" / "run_config.json").read_text())["resolved"]["groups"]
+    assert [st["time_point"] for g in recorded for st in g["stacks"]] == [0, 0, 2, 2]
+
+
+@pytest.mark.parametrize(
+    "time_point, said",
+    [
+        (3, "s0.tif has 3 time points; time_point 3 is not one (counted from 0)"),
+        (-1, "time_point -1 of in/s0.tif is not a time point counted from 0"),
+        (True, "time_point True of in/s0.tif is not a time point counted from 0"),
+    ],
+)
+def test_conditions_refuse_a_time_point_the_file_does_not_have(tmp_path, time_point, said):
+    (tmp_path / "in").mkdir()
+    _timelapse(tmp_path / "in" / "s0.tif", 0)
+    stacks = [{"path": "in/s0.tif", "time_point": time_point}]
+    cond = _conditions(tmp_path / "c.json", [{"name": "A", "stacks": stacks}])
+    args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "o")]
+    res = CliRunner().invoke(cli, [*args, "--conditions", str(cond)])
+    assert res.exit_code == 2 and said in " ".join(res.output.split())
+
+
+def test_conditions_refuse_one_time_point_named_twice(tmp_path):
+    (tmp_path / "in").mkdir()
+    _timelapse(tmp_path / "in" / "s0.tif", 0)
+    groups = [{"name": n, "stacks": [{"path": "in/s0.tif", "time_point": 1}]} for n in "AB"]
+    cond = _conditions(tmp_path / "c.json", groups)
+    args = ["quant3d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "o")]
+    res = CliRunner().invoke(cli, [*args, "--conditions", str(cond)])
+    assert res.exit_code == 2 and "in/s0.tif (time point 1) is in both A and B" in res.output

@@ -43,7 +43,7 @@ export function BlanksQuestion({ question, meaning, onAnswer }: Props) {
   );
   return (
     <Notice>
-      <span id="run-blanks">{questionLine(question.files)}</span>{" "}
+      <span id="run-blanks">{questionLine(question.files, question.conditions.length)}</span>{" "}
       <span id="run-blanks-hint">{suggested ? `Suggested: use ${one ? "it as a blank" : "them as blanks"}, as ${question.suggestBlanks}.` : "Blanks or samples? Nothing is assumed from a name."}</span>
       <ul className={s.askList} aria-label="Files that look like blanks">
         {question.files.map((p) => (

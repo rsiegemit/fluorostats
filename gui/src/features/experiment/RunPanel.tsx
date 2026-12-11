@@ -38,13 +38,10 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             <h3 id="exp-settings" className={s.h}>
               Settings
             </h3>
-            {ex.tunedOn && (
-              <p className={s.context}>
-                {ex.tuneHolds ? `As tuned on ${basename(ex.tunedOn)} in Explore` : `Tuned on ${basename(ex.tunedOn)} in Explore, then changed here`}
-              </p>
-            )}
+            {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, ex.kind === "depth" && !ex.counts.samples)}</p>}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} />
-            {ex.sheetKind && ex.draft.conditions.length > 0 && <ControlRow ex={ex} />}
+            {/* one condition is read against nothing: no control to choose */}
+            {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
           </section>
         )}
         <ResultsLocation ex={ex} />
@@ -187,7 +184,8 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
 /** Why Run waits, with its one-click ways on: leave out the files that cannot be read, or show the first condition to fix. */
 function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
   const first = ex.checklist.find((item) => item.condition)?.condition;
-  const unreadable = unreadableIds(ex.mapped);
+  // the stacks leaving out lets the rest run: never a whole condition, nor stacks that fail only for their blank
+  const unreadable = unreadableIds(ex.mapped.filter((p) => !p.whole && !p.blankless));
   return (
     <Notice>
       <span id="run-blocked">{ex.blocked}</span>
@@ -260,7 +258,7 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
   };
   switch (q.shown) {
     case "labels":
-      return <LabelsQuestion {...q.labels} />;
+      return <LabelsQuestion {...q.labels} conditionOf={new Map(ex.draft.conditions.flatMap((c) => c.stacks.map((st) => [st.path, c.name.trim()] as const)))} />;
     case "extras":
       return <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />;
     case "blanks":
@@ -304,12 +302,35 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
   );
 }
 
+/** Where the settings came from: "As tuned on a.tif in Explore", or "…, then changed here"; an analysis of depth fits its
+    ranges to the experiment's stacks, so before any is added it says so (`unfitted`). */
+export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean): string {
+  const line = holds ? `As tuned on ${basename(tunedOn)} in Explore` : `Tuned on ${basename(tunedOn)} in Explore, then changed here`;
+  return unfitted ? `${line}; the depth ranges are fitted to the stacks once they are added.` : line;
+}
+
+/** "Question 2 of 3 before the run:"; "Before the run:" when Run asks one. */
+export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run:` : "Before the run:");
+
+/** "Ready to run; Run asks one question first (stacks above the sample)." */
+export const dueText = (topics: readonly string[]) =>
+  `Ready to run; Run asks ${topics.length === 1 ? "one question" : `${topics.length} questions`} first (${listed(topics)}).`;
+
 /** The experiment is of another dataset than the one open and the user has not said which to keep (`DatasetSwitch`):
     the run waits for the answer, so ⌘R never runs the other dataset's experiment unasked. */
 const switchWaits = (ex: Experiment) => !!ex.switchPending && !!ex.openDataset;
 
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
-function RunStatus({ ex, asking, due = 0, onJump, onLeftOut }: { ex: Experiment; asking: number; due?: number; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
+interface RunStatusProps {
+  ex: Experiment;
+  /** Which question shows, of how many this Run asks (null: none shows). */
+  of: { at: number; total: number } | null;
+  topics?: readonly string[];
+  onJump: (conditionId: string) => void;
+  onLeftOut: () => void;
+}
+
+function RunStatus({ ex, of, topics = [], onJump, onLeftOut }: RunStatusProps) {
   if (ex.checking) return <span>{checkingText(ex.stackProgress)}</span>;
   if (switchWaits(ex)) return <span>Choose above which experiment to keep: start from the dataset open now, or keep this one.</span>;
   if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
@@ -321,10 +342,10 @@ function RunStatus({ ex, asking, due = 0, onJump, onLeftOut }: { ex: Experiment;
     );
   if (ex.blocked) return <BlockedNotice ex={ex} onJump={onJump} onLeftOut={onLeftOut} />;
   // never "Ready to run." above the question that holds the run back
-  if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "Before the run:"}</span>;
+  if (of) return <span>{questionCount(of)}</span>;
   if (ex.duplicateQuestion.open) return <span>Some stacks are in the experiment more than once: choose below to run.</span>;
-  // a question is still to come: never "Ready to run." above it
-  if (due) return <span>{due > 1 ? `Run asks ${due} questions first.` : "Run asks one question first."}</span>;
+  // a question is still to come: ready, and what Run asks first, never a bare "Ready to run." above it
+  if (topics.length) return <span>{dueText(topics)}</span>;
   // with conditions, the sheet's header already says what runs: the footer gives only the time
   return <span>{runTime(ex.kind, ex.runCount)}</span>;
 }
@@ -353,7 +374,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
       <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
         {/* only the status line is live: the notes under it stay put, never read again on each flip */}
         <div ref={status} tabIndex={-1} aria-live="polite">
-          <RunStatus ex={ex} asking={q.shown ? Math.max(1, q.asked) : 0} due={q.due} onJump={onJump} onLeftOut={onLeftOut} />
+          <RunStatus ex={ex} of={q.of} topics={q.topics} onJump={onJump} onLeftOut={onLeftOut} />
         </div>
         {!q.shown || ex.blocked ? notes : null}
         {!ex.blocked && <Question ex={ex} q={q} onJump={onJump} />}

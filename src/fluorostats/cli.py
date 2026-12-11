@@ -80,6 +80,7 @@ def cli(ctx):
     matplotlib.use("Agg")  # every command writes figures to files; none opens a window
     # what a run must disclose about its data, recorded in its run_config.json
     ctx.with_resource(notes.recording())
+    ctx.with_resource(notes.plain_warnings())  # a log line says the note, not our source
 
 
 @cli.command()
@@ -460,7 +461,8 @@ def quant3d(
     "--auto-crop/--no-auto-crop",
     default=True,
     show_default=True,
-    help="Auto-crop microscope borders before measuring (CAN AFFECT RESULTS)",
+    help="Crop constant padding the microscope software added at image edges; empty "
+    "sample is never cropped (CAN AFFECT RESULTS)",
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")

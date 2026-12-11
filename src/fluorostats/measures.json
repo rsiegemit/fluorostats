@@ -609,16 +609,16 @@
    "help": "Objects counted per square millimetre of the image."
   },
   "quant3d:median_eq_diameter_um": {
-   "label": "Typical object diameter",
+   "label": "Typical object diameter (stack median)",
    "unit": "µm",
    "format": "number",
-   "help": "Median diameter of a sphere with each object's volume."
+   "help": "Each stack's median diameter of a sphere with each object's volume; a condition's value is the mean of its stacks' medians."
   },
   "quant2d:median_eq_diameter_um": {
-   "label": "Typical object diameter",
+   "label": "Typical object diameter (image median)",
    "unit": "µm",
    "format": "number",
-   "help": "Median diameter of a circle with each object's area."
+   "help": "Each image's median diameter of a circle with each object's area; a condition's value is the mean of its images' medians."
   },
   "quant2d:median_elongation": {
    "label": "Object elongation",

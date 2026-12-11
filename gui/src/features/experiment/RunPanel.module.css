@@ -11,6 +11,10 @@
   overflow-y: auto;
   /* the last field (Save in) scrolls clear of the footer's hairline at 1280 × 800 */
   padding-bottom: var(--space-6);
+  /* more below the footer (Output, Save in): a shade at the foot says so, covered once scrolled to the end */
+  background:
+    linear-gradient(var(--paper), var(--paper)) bottom / 100% var(--space-4) no-repeat local,
+    linear-gradient(to top, var(--tile-scrim), transparent) bottom / 100% var(--space-3) no-repeat scroll;
 }
 .head {
   display: grid;
@@ -101,6 +105,27 @@
 }
 .bar {
   height: 4px;
+}
+
+/* A run's settings, each name over its value (Running) */
+.settings {
+  display: grid;
+  margin: 0;
+}
+.setting {
+  display: grid;
+  gap: var(--space-half);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.setting dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.setting dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* What will run (or why it cannot) on its own full-width line, the button under it:

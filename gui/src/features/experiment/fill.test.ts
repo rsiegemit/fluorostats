@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, noteHolds, suggestExtras } from "./fill";
+import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, labelsNote, noteHolds, suggestExtras } from "./fill";
 
 const ROOT = "/data/Dextran";
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({
@@ -21,13 +21,13 @@ const listing = (path: string, names: string[], kind: Entry["kind"] = "volume"):
 const names = (paths: { path: string }[]) => paths.map((s) => s.path.split("/").pop());
 
 // The real collaborator layout: four conditions, a blank each, extra fields in two.
-const folders = ["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"];
+const folders = ["Gelatin", "Alginate 0.5%", "Alginate 1%", "Alginate 1.5%"];
 const root: Listing = { path: ROOT, parent: "/data", entries: folders.map((f) => e(ROOT, f, "folder")) };
 const subs = [
-  listing(`${ROOT}/GelMA`, ["control.oib", "dextran 1.oib", "dextran 2.oib", "dextran 3.oib"]),
-  listing(`${ROOT}/ALMA 0.5%`, ["dextran 3.oib", "dextran 1.oib", "control.oib", "dextran 2.oib"]),
-  listing(`${ROOT}/ALMA 1%`, ["control.oib", "dextran 1.oib", "dextran 2.oib", "dextran 3 better.oib", "dextran 3.oib"]),
-  listing(`${ROOT}/ALMA 1.5%`, ["control.oib", "dextran 1.oib", "dextran 1_2.oib", "dextran 2.oib", "dextran 2_2.oib", "dextran 3.oib"]),
+  listing(`${ROOT}/Gelatin`, ["control.oib", "dextran 1.oib", "dextran 2.oib", "dextran 3.oib"]),
+  listing(`${ROOT}/Alginate 0.5%`, ["dextran 3.oib", "dextran 1.oib", "control.oib", "dextran 2.oib"]),
+  listing(`${ROOT}/Alginate 1%`, ["control.oib", "dextran 1.oib", "dextran 2.oib", "dextran 3 better.oib", "dextran 3.oib"]),
+  listing(`${ROOT}/Alginate 1.5%`, ["control.oib", "dextran 1.oib", "dextran 1_2.oib", "dextran 2.oib", "dextran 2_2.oib", "dextran 3.oib"]),
 ];
 
 describe("suggestExtras", () => {
@@ -69,7 +69,7 @@ describe("conditionsFromFolders", () => {
   const { draft, notes } = conditionsFromFolders(root, subs);
 
   it("makes one condition per sub-folder, a dose series in its order (the base gel first), colours in order", () => {
-    expect(draft.conditions.map((c) => c.name)).toEqual(["GelMA", "ALMA 0.5%", "ALMA 1%", "ALMA 1.5%"]);
+    expect(draft.conditions.map((c) => c.name)).toEqual(["Gelatin", "Alginate 0.5%", "Alginate 1%", "Alginate 1.5%"]);
     expect(draft.conditions.map((c) => c.color)).toEqual([0, 1, 2, 3]);
     expect(draft.folder).toBe(ROOT);
     expect(notes).toEqual([]);
@@ -124,10 +124,10 @@ describe("conditionsFromFolders", () => {
   });
 
   it("gives each material its own blanks when the blank names say which", () => {
-    const flat = listing("/d/Two gels", ["Lab Gel 4h_1.tif", "Lab Gel 4h_2.tif", "Hybrid 4h_1.tif", "Hybrid 4h_2.tif", "Lab Gel blank.tif", "Hybrid blank.tif"]);
+    const flat = listing("/d/Two gels", ["Lab Gel 4h_1.tif", "Lab Gel 4h_2.tif", "Hydrogel 4h_1.tif", "Hydrogel 4h_2.tif", "Lab Gel blank.tif", "Hydrogel blank.tif"]);
     const out = conditionsFromFolders(flat, []);
     expect(out.draft.conditions.map((c) => [c.name, names(c.blanks.map((path) => ({ path })))])).toEqual([
-      ["Hybrid 4h", ["Hybrid blank.tif"]],
+      ["Hydrogel 4h", ["Hydrogel blank.tif"]],
       ["Lab Gel 4h", ["Lab Gel blank.tif"]],
     ]);
   });
@@ -314,6 +314,14 @@ describe("the fill's notes, while they still hold", () => {
     expect(noteHolds(ask, draft)).toBe(true);
     expect(noteHolds(ask, { ...draft, control: "a" })).toBe(false);
     expect(noteHolds("2 folders have no stacks, so they were left out.", { ...draft, control: "a" })).toBe(true);
+  });
+
+  it("drop the note on label images once none is left among the conditions", () => {
+    const note = labelsNote(2);
+    const withLabels = { ...draft, conditions: [{ ...cond("a", "4h"), stacks: [{ id: "s", path: "/d/a_mask.tif", label: null, role: "primary" as const, suggestion: null, labels: true }] }] };
+    expect(noteHolds(note, withLabels)).toBe(true);
+    expect(noteHolds(note, draft)).toBe(false);
+    expect(noteHolds(labelsNote(1), withLabels)).toBe(true);
   });
 
   it("drop the note on folders read through their sub-folders once none of their conditions is left", () => {

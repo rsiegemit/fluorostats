@@ -53,9 +53,13 @@ export function ChannelsQuestion({ odd, all = false, onKeepOut, onRun }: { odd: 
  * Run's question about files named like label images or masks (ground truth for scoring a segmentation, not
  * samples): leaving them out is offered first, and nothing measures or drops them without a click, at every run.
  */
-export function LabelsQuestion({ files, onLeaveOut, onMeasure }: { files: readonly string[]; onLeaveOut: () => void; onMeasure: () => void }) {
+export function LabelsQuestion({ files, onLeaveOut, onMeasure, conditionOf = new Map() }: { files: readonly string[]; onLeaveOut: () => void; onMeasure: () => void; conditionOf?: ReadonlyMap<string, string> }) {
   const first = useFirstAnswer();
   const one = files.length === 1;
+  // by condition when they are in several: "Gel A: a_mask.tif and b_mask.tif"
+  const by = new Map<string, string[]>();
+  for (const f of files) by.set(conditionOf.get(f) ?? "", [...(by.get(conditionOf.get(f) ?? "") ?? []), basename(f)]);
+  const items = by.size > 1 ? [...by].map(([c, names]) => (c ? `${c}: ${listed(names)}` : listed(names))) : files.map((f) => basename(f));
   return (
     <Notice>
       <span id="run-labels">
@@ -63,8 +67,8 @@ export function LabelsQuestion({ files, onLeaveOut, onMeasure }: { files: readon
       </span>
       {!one && (
         <ul className={s.askList} aria-label="Files named like label images">
-          {files.map((f) => (
-            <li key={f}>{basename(f)}</li>
+          {items.map((item) => (
+            <li key={item}>{item}</li>
           ))}
         </ul>
       )}
@@ -87,7 +91,8 @@ export function LabelsQuestion({ files, onLeaveOut, onMeasure }: { files: readon
 export function NoBlankQuestion({ conditions, onShow, onRun }: { conditions: readonly Unblanked[]; onShow: (id: string) => void; onRun: () => void }) {
   const first = useFirstAnswer();
   const one = conditions.length === 1;
-  const names = listed(conditions.map((c) => c.name));
+  // each name quoted: a condition called "No blank" reads as a name, not as the sentence
+  const names = listed(conditions.map((c) => `“${c.name}”`));
   return (
     <Notice>
       <span id="run-noBlank">

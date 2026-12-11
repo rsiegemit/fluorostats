@@ -6,7 +6,7 @@ import { ICON_STRONG } from "@/components/icon";
 import { Button, Disclosure, Notice, ProgressLine } from "@/components";
 import { seriesVar } from "@/lib/color";
 import { failureAdvice } from "@/features/jobs/jobModel";
-import { partialRun, readableLog, runTitle, type PartialRun, type StackState, stackStates } from "./runProgress";
+import { announced, partialRun, readableLog, runTitle, type PartialRun, type StackState, stackStates } from "./runProgress";
 import { useCopy } from "@/lib/useCopy";
 import type { PlannedStack } from "./runPlan";
 import { Thumb } from "./Thumb";
@@ -56,6 +56,8 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
           </div>
         </header>
         <FailureNotes job={job} partial={partial} />
+        {/* a run not set up here (run again from its results) has no plan: the stacks its log has named so far */}
+        {stacks.length === 0 && <LoggedStacks log={log} active={job.status === "running" || job.status === "queued"} />}
         {stacks.length > 0 && (
           <StackTable
             stacks={stacks}
@@ -68,6 +70,49 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
         <RunLog log={log} />
       </div>
     </section>
+  );
+}
+
+/** Each stack the log has named as measured, with its condition, and the next under way while the run goes. */
+function LoggedStacks({ log, active }: { log: string; active: boolean }) {
+  const seen = announced(log);
+  if (!seen.length && !active) return null;
+  return (
+    <table className={s.table} aria-label="Stacks">
+      <colgroup>
+        <col className={s.colStack} />
+        <col className={s.colCondition} />
+        <col />
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Stack</th>
+          <th scope="col">Condition</th>
+          <th scope="col">State</th>
+        </tr>
+      </thead>
+      <tbody>
+        {seen.map((st, i) => (
+          <tr key={`${i}-${st.tag}/${st.label}`}>
+            <td>
+              <span className={s.name}>{st.label}</span>
+            </td>
+            <td>{st.tag.split("/")[0]}</td>
+            <td>
+              <StateCell state="measured" />
+            </td>
+          </tr>
+        ))}
+        {active && (
+          <tr className={s.active}>
+            <td colSpan={2}>{seen.length ? "The next stack" : "The first stack"}</td>
+            <td>
+              <StateCell state="measuring" />
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
   );
 }
 
