@@ -16,12 +16,12 @@ import { StackTile } from "./StackTile";
 import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
-import { shownConditionNames, withoutCondition } from "./naming";
+import { shownConditionNames, withoutCondition, withoutSharedWords } from "./naming";
 import { distinctNames } from "@/lib/distinctNames";
 
 /** About as many characters of a caption as a tile shows: on its 96 px tile, and on the 56 px tile of a short window. */
 const TILE_CHARS = 14;
-const COMPACT_TILE_CHARS = 8;
+const COMPACT_TILE_CHARS = 6;
 /** The tallest window whose tiles are compact, in CSS px, and its media query (ConditionRow.module.css, kept in step). */
 const COMPACT_MAX_HEIGHT = 899;
 const COMPACT = `(max-height: ${COMPACT_MAX_HEIGHT}px)`;
@@ -135,7 +135,9 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
   const alone = useAloneOnRow(addRef);
   // each caption without the condition's name (the row's header says it), then cut apart from its neighbours'
   const compact = useCompactTiles();
-  const captions = distinctNames(c.stacks.map((st) => withoutCondition(stackName(st), c.name)), compact ? COMPACT_TILE_CHARS : TILE_CHARS);
+  const own = c.stacks.map((st) => withoutCondition(stackName(st), c.name));
+  // a compact tile has room for a few characters: the words every stack of the row shares go first
+  const captions = compact ? distinctNames(withoutSharedWords(own), COMPACT_TILE_CHARS) : distinctNames(own, TILE_CHARS);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {

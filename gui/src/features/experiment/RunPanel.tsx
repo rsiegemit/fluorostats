@@ -255,14 +255,21 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
     user has moved it meanwhile. */
 function useRefocusRun(settled: number) {
   const runButton = useRef<HTMLButtonElement>(null);
-  const refocus = useRef(0);
+  const seen = useRef(0);
+  const pending = useRef(false);
   useEffect(() => {
+    if (settled !== seen.current) {
+      seen.current = settled;
+      pending.current = true;
+    }
     const button = runButton.current;
-    if (settled === refocus.current || !button || button.disabled) return;
-    refocus.current = settled;
-    // still where the lost focus fell: the page, or the heading focus rescue landed it on (lib/focusRescue)
+    if (!pending.current || !button) return;
     const at = document.activeElement;
-    if (!at || at === document.body || at.matches("h1, h2, h3, [data-focus-landing]")) button.focus();
+    // still where the lost focus fell: the page, or the heading focus rescue landed it on (lib/focusRescue); Run checking
+    // the changed experiment is disabled a moment and drops it again, so it is taken back once Run is enabled
+    const adrift = !at || at === document.body || at.matches("h1, h2, h3, [data-focus-landing]");
+    if (adrift && !button.disabled) button.focus();
+    else if (!adrift && at !== button) pending.current = false; // the user moved it: theirs
   });
   return runButton;
 }
