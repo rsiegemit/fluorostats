@@ -40,7 +40,8 @@ export function OneSampleTable({ metrics, groupsOf }: { metrics: readonly Metric
             {rows.map((r) => (
               <tr key={r.condition}>
                 <th scope="row">{r.condition}</th>
-                <td title={r.sample}>{sampleName(r.sample, r.condition)}</td>
+                {/* whole: with one sample a condition, a name cut to what tells it apart ("(1)") says nothing */}
+                <td>{r.sample}</td>
                 {r.values.map((v, i) => (
                   <td key={metrics[i]!.column} className={s.num}>
                     {valueText(v, metrics[i]!)}
