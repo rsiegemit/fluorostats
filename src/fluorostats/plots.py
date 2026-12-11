@@ -215,9 +215,12 @@ def _value_axis(ax, rows: bool, label: str) -> None:
 
 def _fit(fig, axes) -> None:
     """Lay the figure out, then wrap or angle names under the plots that run into each
-    other (`figure_fit.fit_names`) and lay it out again."""
+    other (`figure_fit.fit_names`), thin numbers that touch along an x value axis
+    (`figure_fit.fit_value_ticks`), and lay it out again."""
     tight_layout(fig)
-    if any([figure_fit.fit_names(fig, ax) for ax in axes]):
+    names = [figure_fit.fit_names(fig, ax) for ax in axes]
+    numbers = [figure_fit.fit_value_ticks(fig, ax) for ax in fig.axes if ax.get_visible()]
+    if any(names + numbers):
         tight_layout(fig)
 
 

@@ -438,7 +438,8 @@ def _save(
     names = names_on is not None and figure_fit.fit_names(fig, names_on)
     legend = legend_on is not None and figure_fit.fit_legend(fig, legend_on)
     ylabel = ylabel_on is not None and figure_fit.fit_ylabel(fig, ylabel_on)
-    if names or legend or ylabel:
+    numbers = any([figure_fit.fit_value_ticks(fig, ax) for ax in fig.axes])
+    if names or legend or ylabel or numbers:
         tight_layout(fig, **room)
     save_figure(
         fig,
