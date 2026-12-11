@@ -4,6 +4,7 @@ page, a legible overlay and depth axes that hold their labels and their deepest 
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -52,6 +53,83 @@ def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
     assert many["ctrl"] == grey
     assert colors.board_colors(names, None, {"c3": "#abcdef"})["c3"] == "#abcdef"
     assert colors.board_colors(["a"], None, {"a": "#123456"}) == {"a": "#123456"}
+
+
+def test_the_figure_palette_keeps_every_pair_apart_on_white_paper():
+    # ΔE 2000 >= 20 between every two of the twelve colours and the grey on white: no two
+    # olives or ochres in one legend (the CIE 1976 distance passed pairs that read alike)
+    from skimage.color import deltaE_ciede2000, rgb2lab
+
+    lab = rgb2lab(np.array([[to_rgb_255(h) for h in colors.FIGURE_SERIES]]) / 255)[0]
+    pairs = [(a, b) for a in range(len(lab)) for b in range(a + 1, len(lab))]
+    gaps = {(a, b): float(deltaE_ciede2000(lab[a], lab[b])) for a, b in pairs}
+    assert min(gaps.values()) >= 20, min(gaps.items(), key=lambda kv: kv[1])
+
+
+def to_rgb_255(hex_colour: str) -> list[int]:
+    return [int(hex_colour[i : i + 2], 16) for i in (1, 3, 5)]
+
+
+def test_the_ordered_ramp_is_the_boards_and_reads_on_paper():
+    css = TOKENS.read_text(encoding="utf-8")
+    found = [
+        re.search(rf"--fig-ramp-{i}:\s*(#[0-9a-fA-F]{{6}})", css)[1].lower() for i in range(1, 5)
+    ]
+    assert list(colors.FIGURE_RAMP) == found
+    assert colors.ordered_ramp(4) == list(colors.FIGURE_RAMP)
+    assert colors.ordered_ramp(1) == [colors.FIGURE_RAMP[0]] and colors.ordered_ramp(0) == []
+    seven = colors.ordered_ramp(7)
+    assert seven[0] == colors.FIGURE_RAMP[0] and seven[-1] == colors.FIGURE_RAMP[-1]
+    assert seven[2] == colors.FIGURE_RAMP[1] and len(set(seven)) == 7  # through every stop
+
+    def lum(h):
+        c = np.array(to_rgb_255(h)) / 255
+        c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+        return float(c @ [0.2126, 0.7152, 0.0722])
+
+    assert all(1.05 / (lum(h) + 0.05) >= 3 for h in colors.ordered_ramp(30))
+    # the board computes the same steps (gui/src/lib/color.test.ts reads the same cases)
+    cases = json.loads((Path(__file__).parent / "ramp_cases.json").read_text(encoding="utf-8"))
+    for n, steps in cases["steps"].items():
+        assert colors.ordered_ramp(int(n)) == steps
+
+
+def test_an_ordered_series_takes_the_ramp_in_its_order_the_control_grey():
+    grey = colors.FIGURE_SERIES[colors.CONTROL_SLOT]
+    # names given in any order: the ramp follows the series (4 h, 12 h, 24 h, 72 h)
+    got = colors.board_colors(["24 h", "4 h", "72 h", "12 h"])
+    ramp = colors.ordered_ramp(4)
+    assert [got[n] for n in ["4 h", "12 h", "24 h", "72 h"]] == ramp
+    # the control stays grey and takes no step; a base without a number starts the ramp
+    got = colors.board_colors(["Gel B 2 %", "Ctrl", "Gel B 1 %", "Gel B 0.5 %"], "Ctrl")
+    assert got["Ctrl"] == grey
+    assert [got[n] for n in ["Gel B 0.5 %", "Gel B 1 %", "Gel B 2 %"]] == colors.ordered_ramp(3)
+    got = colors.board_colors(["Gel B 2 %", "Gel B", "Gel B 1 %"])
+    assert [got[n] for n in ["Gel B", "Gel B 1 %", "Gel B 2 %"]] == colors.ordered_ramp(3)
+    # thirty time points: thirty steps, none repeated, none the categorical first colour
+    days = [f"Day {i}" for i in range(1, 31)]
+    many = colors.board_colors(days)
+    assert len(set(many.values())) == 30
+    # names that are no series keep the categorical colours; a hand-chosen one wins
+    assert colors.board_colors(["Cond 1", "Cond 2", "Cond 3"])["Cond 3"] == colors.FIGURE_SERIES[2]
+    assert colors.board_colors(["1 h", "2 h", "3 h"], None, {"2 h": "#abcdef"})["2 h"] == "#abcdef"
+
+
+def test_a_manifest_colour_counts_only_when_chosen_by_hand():
+    old_cycle = [colors.FIGURE_SERIES[i % 12 + (i % 12 >= colors.CONTROL_SLOT)] for i in range(30)]
+    groups = [{"name": f"Cond {i + 1}", "color": c} for i, c in enumerate(old_cycle)]
+    groups += [
+        {"name": "Mine", "color": "#123456"},
+        {"name": "Upper", "color": "#9C9900"},  # an earlier default, any case
+        {"name": "None"},
+        "not a group",
+    ]
+    assert colors.manifest_colors(groups) == {"Mine": "#123456"}
+    # thirty conditions an earlier Experiment wrote in a 12-colour cycle: one colour now
+    names = [g["name"] for g in groups[:30]]
+    drawn = colors.board_colors(names, None, colors.manifest_colors(groups))
+    assert set(drawn.values()) == {colors.FIGURE_SERIES[0]}
+    assert set(colors.WRITTEN_BY_DEFAULT) >= set(colors.FIGURE_SERIES)
 
 
 def test_run_order_puts_a_base_before_its_doses_as_the_board_does():
@@ -108,14 +186,16 @@ def _two_groups() -> pd.DataFrame:
     )
 
 
-def test_box_plots_title_the_measure_in_words_with_a_dark_median():
+def test_box_plots_name_the_measure_in_words_with_a_dark_median():
     df, labels = plots.as_percent(_two_groups(), ["live_cov_frac"])
     fig = plots.boxplot_by_condition(df, "live_cov_frac", ylabel=labels["live_cov_frac"])
     ax = fig.axes[0]
-    assert ax.get_title() == "Live coverage" and ax.get_ylabel() == "Live coverage (%)"
+    # the axis names the measure, so no title repeats it (N29)
+    assert ax.get_title() == "" and ax.get_ylabel() == "Live coverage (%)"
     assert [t.get_text() for t in ax.get_xticklabels()] == ["GelMA", "ALMA 1%", "ALMA 2%"]
-    # two values each: dots in the condition's colour and an ink mean, as on the board
-    assert to_hex(ax.collections[0].get_facecolor()[0]) == colors.FIGURE_SERIES[0]
+    # two values each: dots in the condition's colour and an ink mean, as on the board; a
+    # base and its doses are an ordered series, so the base takes the ramp's first step
+    assert to_hex(ax.collections[0].get_facecolor()[0]) == colors.FIGURE_RAMP[0]
     means = [line for line in ax.get_lines() if line.get_color() == pubfig.PALETTE["ink"]]
     assert len(means) == 3 and not ax.patches
     assert fig.get_facecolor()[:3] == (1.0, 1.0, 1.0)  # white paper, no tint

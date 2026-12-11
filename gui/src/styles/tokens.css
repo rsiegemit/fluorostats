@@ -102,9 +102,10 @@
   /* Exported figures: light paper. Dots, then text labels per condition. Each slot keeps its screen
      hue, so a condition is the same colour on the board and in print: Okabe–Ito where it matches,
      a deeper sky blue so it stays apart from the bluish green under tritanopia, a mustard yellow,
-     a sage lime, a wine rose and a deeper orange so every slot is ≥ 3:1 on white. Every pair, the
+     a leaf-green lime, a wine rose and a lighter orange so every slot is ≥ 3:1 on white. Every pair, the
      grey included, is CIELAB ΔE ≥ 12 apart under simulated deuteranopia, protanopia and tritanopia
-     (Machado 2009). */
+     (Machado 2009), and ΔE 2000 ≥ 20 apart as seen on white, so the mustard, the green and the brown
+     of an eight-condition figure never read as three olives (tests/test_run_figures_follow_board.py). */
   --fig-paper: #ffffff;
   --fig-ink: #111111;
   --fig-grid: #e3e1dc;
@@ -112,21 +113,32 @@
   /* an effect-size heatmap's two ends (δ −1 and +1), the command's RdBu_r: blue below 0, red above, white at 0 */
   --fig-div-neg: #2166ac;
   --fig-div-pos: #b2182b;
-  --fig-c-ctrl: #5e5a54;
+  --fig-c-ctrl: #464541;
   --fig-c-1: #3584c9;
   --fig-c-2: #009e73;
   --fig-c-3: #cc79a7;
-  --fig-c-4: #bc4f00;
-  --fig-c-5: #9c9900;
-  --fig-c-6: #809c5e;
+  --fig-c-4: #d96d36;
+  --fig-c-5: #b98f00;
+  --fig-c-6: #5d8000;
   /* conditions 7 to 12 in print: the screen slot's hue, ≥ 3:1 on white, ΔE ≥ 10 from every other
      slot as seen and under the three simulated deficiencies */
-  --fig-c-7: #f54c43;
-  --fig-c-8: #937a37;
-  --fig-c-9: #075e1e;
-  --fig-c-10: #03747b;
+  --fig-c-7: #c63b4b;
+  --fig-c-8: #805c20;
+  --fig-c-9: #04592d;
+  --fig-c-10: #187279;
   --fig-c-11: #1b4995;
-  --fig-c-12: #790531;
+  --fig-c-12: #590019;
+  /* An ordered series of conditions (a dose or time course): a sequential ramp through four stops,
+     gold, green, teal and blue, every step between evenly in sRGB (lib/color.ts rampHex, colors.py
+     ordered_ramp). On screen each step is ≥ 6:1 on --paper; in print ≥ 3:1 on white. */
+  --ramp-1: #e3bc4c;
+  --ramp-2: #86c66f;
+  --ramp-3: #45bcb4;
+  --ramp-4: #6a9ff0;
+  --fig-ramp-1: #b07800;
+  --fig-ramp-2: #3d8a3e;
+  --fig-ramp-3: #137480;
+  --fig-ramp-4: #1d3f80;
 
   /* Channel look-up colours: what each channel of a stack is painted in, on the image ground */
   --lut-green: #3fdc6a;

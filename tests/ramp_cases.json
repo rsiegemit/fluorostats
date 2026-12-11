@@ -1,0 +1,9 @@
+{
+  "_": "Steps of the ordered-series ramp on paper (tokens.css --fig-ramp-*), as colors.py ordered_ramp and lib/color.ts rampHex both compute them: one list per number of steps.",
+  "steps": {
+    "1": ["#b07800"],
+    "2": ["#b07800", "#1d3f80"],
+    "5": ["#b07800", "#5a862f", "#287f5f", "#166780", "#1d3f80"],
+    "7": ["#b07800", "#77811f", "#3d8a3e", "#287f5f", "#137480", "#185a80", "#1d3f80"]
+  }
+}

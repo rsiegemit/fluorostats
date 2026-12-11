@@ -73,7 +73,7 @@ def _angle_names(fig, ax, ticks: list, texts: list[str]) -> None:
     cut, said = short_names(texts, _NAME_CHARS)
     name_axis(ax.xaxis, said)
     ax.set_xticks(ticks, cut, rotation=_NAME_ANGLE, ha="right", rotation_mode="anchor")
-    line = max(t.get_fontsize() for t in ax.get_xticklabels()) * fig.dpi / 72
+    line = max(t.get_fontsize() for t in ax.get_xticklabels()) * fig.dpi / pubfig.PT_PER_INCH
     xs = ax.transData.transform([(x, 0) for x in ticks])[:, 0]
     step = float(np.min(np.diff(np.sort(xs))))
     need = _NAME_LEADING * line / np.sin(np.radians(_NAME_ANGLE))
@@ -280,7 +280,7 @@ def name_axis(axis, said: str) -> None:
         else (box.height * ax.figure.get_figheight())
     )
     size = axis.label.get_fontsize()
-    chars = max(_SAID_MIN_CHARS, int(length_in * 72 / (size * _CHAR_EM)))
+    chars = max(_SAID_MIN_CHARS, int(length_in * pubfig.PT_PER_INCH / (size * _CHAR_EM)))
     axis.set_label_text(textwrap.fill(f"{label}: {said}" if label else said, chars))
 
 
@@ -315,12 +315,40 @@ def thousands(axis) -> None:
     axis.set_major_formatter(_Grouped(useOffset=False))
 
 
+def fit_value_ticks(fig, ax) -> bool:
+    """Thin the numbers along the x axis of ``ax`` when they run into each other (long
+    values, "17,500 20,000 22,500"): fewer ticks, at the round steps matplotlib picks, until
+    they stand apart. Numbers that fit, or names (not numbers) under the plot, are left as
+    they are; whether any tick was dropped."""
+    axis = ax.xaxis
+    if not isinstance(axis.get_major_formatter(), ticker.ScalarFormatter):
+        return False
+    renderer = fig.canvas.get_renderer()
+
+    def touching() -> bool:
+        boxes = sorted(
+            (t.get_window_extent(renderer) for t in axis.get_ticklabels() if t.get_text()),
+            key=lambda b: b.x0,
+        )
+        return any(b.x0 - a.x1 < _NAME_GAP_PX for a, b in zip(boxes, boxes[1:]))
+
+    if not touching():
+        return False
+    for bins in range(len(axis.get_majorticklocs()) - 1, 1, -1):
+        axis.set_major_locator(ticker.MaxNLocator(nbins=bins))
+        fig.canvas.draw()
+        if not touching():
+            break
+    return True
+
+
 __all__ = [
     "ROWS_FROM",
     "ROW_CHARS",
     "distinct_names",
     "fit_legend",
     "fit_names",
+    "fit_value_ticks",
     "fit_ylabel",
     "name_axis",
     "short_names",

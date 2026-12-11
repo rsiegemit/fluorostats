@@ -76,6 +76,41 @@ def test_figure_colours_have_one_home():
     assert found == []
 
 
+# The keywords a matplotlib call takes a colour by.
+_COLOUR_KEYWORDS = {
+    "c",
+    "color",
+    "colors",
+    "edgecolor",
+    "edgecolors",
+    "ecolor",
+    "facecolor",
+    "facecolors",
+    "markerfacecolor",
+    "markeredgecolor",
+    "mfc",
+    "mec",
+}
+
+
+def test_no_figure_colour_is_named_in_place():
+    # a colour given by name ("black", "white", "k") bypasses the hex check above: every
+    # colour keyword of a drawing call takes a constant of colors.py, never a literal
+    found = []
+    for p in sorted(SRC.rglob("*.py")):
+        if p.name == "colors.py":
+            continue
+        for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            for kw in node.keywords:
+                v = kw.value
+                literal = isinstance(v, ast.Constant) and isinstance(v.value, str)
+                if kw.arg in _COLOUR_KEYWORDS and literal and v.value != "none":
+                    found.append(f"{p.relative_to(SRC)}:{v.lineno}  {kw.arg}={v.value!r}")
+    assert found == []
+
+
 def test_the_found_colour_is_the_screens():
     from fluorostats import colors, qc
 
