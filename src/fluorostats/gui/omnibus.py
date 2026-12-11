@@ -31,6 +31,8 @@ class Omnibus(BaseModel):
     df: int
     p: float | None
     q: float | None
+    # p (and the q from it) only an upper bound: no random arrangement reached H
+    p_bound: bool = False
     p_method: str
     n: int
     n_groups: int
@@ -58,6 +60,7 @@ def post_omnibus(body: OmnibusIn) -> list[Omnibus]:
             p=_num(r["p"]),
             q=_num(q),
             p_method=r["p_method"],
+            p_bound=r["p_bound"],
             n=r["n"],
             n_groups=r["n_groups"],
             reason=r["reason"],
