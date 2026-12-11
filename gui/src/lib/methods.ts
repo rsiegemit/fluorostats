@@ -104,12 +104,15 @@ function untestedSentence(conditions: readonly Condition[]): string {
 export interface Omnibus {
   tests: string[];
   n: number;
+  /** The measures it did not test, with why (a row's `reason`). */
+  refused?: { metric: string; reason: string }[];
 }
 
-/** An omnibus.csv's rows as Methods reads them; null for a table that tested no measure (an older run has none at all). */
-export function omnibusOf(rows: readonly { test: string; p: number | null }[]): Omnibus | null {
+/** An omnibus.csv's rows as Methods reads them; null for a table that tested no measure and refused none (an older run has none at all). */
+export function omnibusOf(rows: readonly { test: string; p: number | null; metric?: string; reason?: string }[]): Omnibus | null {
   const ran = rows.filter((r) => r.p !== null && r.test);
-  return ran.length ? { tests: [...new Set(ran.map((r) => r.test))], n: ran.length } : null;
+  const refused = rows.flatMap((r) => (r.p === null && r.metric && r.reason ? [{ metric: r.metric, reason: r.reason }] : []));
+  return ran.length || refused.length ? { tests: [...new Set(ran.map((r) => r.test))], n: ran.length, refused } : null;
 }
 
 /** "Kruskal-Wallis H, tie-corrected (exact permutation p)" as prose: "tie-corrected Kruskal–Wallis H", "exact permutation p". */
@@ -122,13 +125,15 @@ function omnibusTestWords(test: string): { name: string; how: string } {
 /** The omnibus sentence: each measure tested across all conditions at once, and its correction across the measures; "" when none ran. */
 export function omnibusSentence(o: Omnibus | null | undefined): string {
   if (!o) return "";
+  const refused = o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric).label)} (${r.reason})`).join("; ")}.` : "";
+  if (o.n === 0) return refused.trim();
   const words = o.tests.map(omnibusTestWords);
   const hows = [...new Set(words.map((w) => w.how).filter(Boolean))];
   const how = hows.length ? ` (${hows.join(" or ")})` : "";
   // one test named once; several p methods (exact for small samples, permutation or χ² for larger) name the test in the plural
   const test = o.tests.length > 1 ? `${words[0]!.name} tests${how}` : `a ${words[0]!.name} test${how}`;
   const fix = o.n === 1 ? " (a single test, not corrected)" : `, with Benjamini–Hochberg false-discovery-rate correction across the ${o.n} measures`;
-  return `Across all conditions at once, each measure was also tested with ${test}${fix}.`;
+  return `Across all conditions at once, ${o.n === 1 ? "one measure was" : `${countWord(o.n).toLowerCase()} measures were`} also tested with ${test}${fix}.${refused}`;
 }
 
 /** The recorded test in prose: "two-sided Mann–Whitney U" for the commands' "Mann-Whitney U, two-sided"; any other as written. */
@@ -272,13 +277,6 @@ function blankWords(r: RecordView): string {
   return `${own} blank (no-fluorophore) ${most > 1 ? "stacks were" : "stack was"} subtracted${replicate}`;
 }
 
-/** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
-export function leftOutSentence(paths: readonly string[] | undefined): string {
-  const n = paths?.length ?? 0;
-  if (!paths || n === 0) return "";
-  return `${countWord(n)} ${n === 1 ? "stack" : "stacks"}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran.`;
-}
-
 const pixels = ([y, x]: readonly [number, number]) => `${y} × ${x} pixels`;
 
 /** Stacks whose blank was imaged at another (Y, X) size: only its per-slice level was subtracted, or "". */
@@ -291,7 +289,7 @@ function sizedBlankSentence(sized: readonly SizedBlank[]): string {
 }
 
 /** Up to three files by name, in parentheses (" (a.tif and b.tif)"); more are only counted. */
-const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
+export const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
 
 /** Files a folder run left out of its samples, chosen as blanks before the run, or "". */
 function blanksLeftOutSentence(paths: readonly string[]): string {

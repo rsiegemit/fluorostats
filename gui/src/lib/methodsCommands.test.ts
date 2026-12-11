@@ -69,8 +69,19 @@ describe("the omnibus test in Methods", () => {
     const omnibus = omnibusOf([row("a", 0.01, "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)"), row("b", 0.2, "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)")]);
     const text = methodsParagraph(quant, undefined, null, [], { omnibus });
     expect(text).toContain(
-      "Across all conditions at once, each measure was also tested with a tie-corrected Kruskal–Wallis H test (permutation p: 100,000 random arrangements, seed 0), with Benjamini–Hochberg false-discovery-rate correction across the 2 measures.",
+      "Across all conditions at once, two measures were also tested with a tie-corrected Kruskal–Wallis H test (permutation p: 100,000 random arrangements, seed 0), with Benjamini–Hochberg false-discovery-rate correction across the 2 measures.",
     );
+  });
+
+  it("names each measure the run did not test across all conditions, and why", () => {
+    const kw = "Kruskal-Wallis H, tie-corrected (exact permutation p)";
+    const omnibus = omnibusOf([row("a", 0.01, kw), row("b", 0.2, kw), { metric: "lambda_um", p: null, test: "", reason: "values in fewer than 3 conditions" }]);
+    const text = methodsParagraph(quant, undefined, null, [], { omnibus });
+    expect(text).toContain("Across all conditions at once, two measures were also tested");
+    expect(text).toContain("Not tested across all conditions: penetration constant λ (values in fewer than 3 conditions).");
+    const none = omnibusOf([{ metric: "lambda_um", p: null, test: "", reason: "values in fewer than 3 conditions" }]);
+    expect(methodsParagraph(quant, undefined, null, [], { omnibus: none })).toContain("Not tested across all conditions: penetration constant λ (values in fewer than 3 conditions).");
+    expect(methodsParagraph(quant, undefined, null, [], { omnibus: none })).not.toContain("also tested");
   });
 
   it("names each p method when they differ, and says a single test is not corrected", () => {

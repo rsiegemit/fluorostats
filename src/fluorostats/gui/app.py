@@ -7,15 +7,16 @@ import threading
 import webbrowser
 from importlib import metadata
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
 from ..gui_defaults import APP_NAME
 from . import datasets, duplicates, files, omnibus, prefs, preview, repeats, routes, stacks, sweeps
 from .jobs import JobManager
-from .security import LocalOnlyMiddleware
+from .security import LocalOnlyMiddleware, without_cli_remedy
 from .settings import LOOPBACK, GuiSettings
 
 NOT_BUILT = f"""<!doctype html><meta charset="utf-8"><title>{APP_NAME}</title>
@@ -65,6 +66,13 @@ def create_app(settings: GuiSettings) -> FastAPI:
     app.state.blanks = preview.Memo()
     app.state.jobs = JobManager(settings.workdir, settings.max_jobs)
     app.add_middleware(LocalOnlyMiddleware, token=settings.token)
+    if settings.desktop:  # its refusals name the app's menu, never a command-line flag
+
+        @app.exception_handler(HTTPException)
+        async def desktop_words(request: Request, exc: HTTPException) -> Response:
+            words = HTTPException(exc.status_code, without_cli_remedy(exc.detail), exc.headers)
+            return await http_exception_handler(request, words)
+
     for module in (
         files,
         datasets,
