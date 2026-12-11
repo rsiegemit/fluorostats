@@ -41,6 +41,8 @@ from .colors import (  # noqa: F401  (re-exported: pubfig is the figure API)
     DARK_PALETTE,
     OKABE,
     PALETTE,
+    PAPER,
+    REFERENCE_LINE,
     darken,
     group_colors,
     lighten,
@@ -59,6 +61,17 @@ TEXT_WIDTH_IN = 5.147
 # The PNG resolution an exported figure is written at (the interface's figures too:
 # EXPORT_DPI in gui/src/features/results/board/figure.ts, held equal by a test).
 EXPORT_DPI = 600
+# The resolution a compact figure is previewed at on screen.
+SCREEN_DPI = 200
+# Print geometry: millimetres and points per inch, and a journal's column widths in mm,
+# one, one and a half and two columns (gui/src/features/results/board/figure.ts COLUMN_MM,
+# MM_PER_INCH and PT_PER_INCH, held equal by tests/test_pubfig.py).
+MM_PER_INCH = 25.4
+PT_PER_INCH = 72
+COLUMN_MM = {"one": 85, "wide": 114, "two": 174}
+# The height of a condition listed in a row of its own, in inches (past `figure_fit.ROWS_FROM`
+# conditions every figure lists them so).
+ROW_IN = 0.24
 
 # Bundled with matplotlib, so present on every machine.
 BUNDLED_FONT = "DejaVu Sans"
@@ -79,7 +92,7 @@ def _compact_rc(font_scale: float) -> dict:
     fs = {k: v * font_scale for k, v in FS.items()}
     return {
         # dpi: preview at 200, export raster fallback at 600 (safe for small insets)
-        "figure.dpi": 200,
+        "figure.dpi": SCREEN_DPI,
         "savefig.dpi": EXPORT_DPI,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,  # embed TrueType, no Type-3, text stays selectable
@@ -491,7 +504,7 @@ def lollipop(
             zorder=2,
             solid_capstyle="butt",
         )
-        ax.plot(values[i], row, "o", color=c, ms=5, mec="white", mew=0.5, zorder=4)
+        ax.plot(values[i], row, "o", color=c, ms=5, mec=PAPER, mew=0.5, zorder=4)
         if los is not None and his is not None:
             ax.plot([los[i], his[i]], [row, row], color=c, lw=1.4, alpha=0.9, zorder=3)
         # offset the value label a few points off the dot so it never strikes
@@ -539,7 +552,7 @@ def bland_altman(
     ax.axhline(bias, color=OKABE["vermillion"], lw=1.1, zorder=2)
     ax.axhline(bias + loa, color=CHROME["limit"], ls="--", lw=0.8)
     ax.axhline(bias - loa, color=CHROME["limit"], ls="--", lw=0.8)
-    ax.axhline(0, color="black", lw=0.5, alpha=0.4)
+    ax.axhline(0, color=REFERENCE_LINE, lw=0.5, alpha=0.4)
     if annotate:
         ax.text(
             0.02,

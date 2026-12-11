@@ -15,7 +15,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
-__all__ = ["natural_key", "natural_sorted", "run_order"]
+__all__ = ["natural_key", "natural_sorted", "ordered_series", "run_order"]
 
 # A number: its sign only where it cannot be a hyphen inside a word ("KO-1" is not -1),
 # an exponent only where no letter follows ("1e-3", not the "e" of "1exp").
@@ -114,12 +114,11 @@ def _series_quantity(name: str) -> tuple[str, float] | None:
     return ("plain", _number(decimals[0].replace(",", "."))) if len(decimals) == 1 else None
 
 
-def run_order(names: Iterable[object], control: object = None) -> list:
-    """``names`` in the order the interface draws a run's conditions when none is given:
-    reading order (`natural_sorted`), except that a dose or time series with one base
-    (three or more names, all but at most one a quantity of one unit family, no two the
-    same) starts with the ``control``, then the name without a number (a base gel, at
-    zero), then by quantity."""
+def ordered_series(names: Iterable[object], control: object = None) -> list | None:
+    """``names`` in series order when they form a dose or time series with one base (three
+    or more names, all but at most one a quantity of one unit family, no two the same):
+    the ``control`` first, then the name without a number (a base gel, at zero), then by
+    quantity. None when they do not (the interface's `orderedSeries` rule)."""
     ordered = natural_sorted(names)
     quantities = [_series_quantity(str(n)) for n in ordered]
     numbered = [q for q in quantities if q is not None]
@@ -132,10 +131,20 @@ def run_order(names: Iterable[object], control: object = None) -> list:
         or len(set(values)) < len(values)
         or len(families) > 1
     ):
-        return ordered
+        return None
 
     def rank(i: int) -> tuple[int, float]:
         q = quantities[i]
         return (0, 0.0) if ordered[i] == control else (1, 0.0) if q is None else (2, q[1])
 
     return [ordered[i] for i in sorted(range(len(ordered)), key=lambda i: (rank(i), i))]
+
+
+def run_order(names: Iterable[object], control: object = None) -> list:
+    """``names`` in the order the interface draws a run's conditions when none is given:
+    reading order (`natural_sorted`), except that a dose or time series with one base
+    (`ordered_series`) starts with the ``control``, then the name without a number (a base
+    gel, at zero), then by quantity."""
+    names = list(names)
+    series = ordered_series(names, control)
+    return series if series is not None else natural_sorted(names)

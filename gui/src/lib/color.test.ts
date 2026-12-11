@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CONDITION_COLOURS, CONTROL_SERIES, MANY_SERIES, SERIES, SERIES_NAMES, conditionSeries, cssVar, figureHexOf, figureSeriesHex, hexToRgb, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
+import { CONDITION_COLOURS, CONTROL_SERIES, MANY_SERIES, SERIES, SERIES_NAMES, conditionSeries, cssVar, figureHexOf, figureRampStops, figureSeriesHex, hexToRgb, rampHex, rampStops, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
 
 const SLOTS = ["1", "2", "3", "4", "5", "6", "ctrl", "7", "8", "9", "10", "11", "12"];
 
@@ -202,5 +202,34 @@ describe("the series slots", () => {
     for (const { token } of SERIES) expect(tokens).toMatch(new RegExp(`^\\s*${token}:`, "m"));
     expect(new Set(SERIES_NAMES).size).toBe(SERIES.length);
     expect(SERIES_NAMES[CONTROL_SERIES]).toBe("Grey");
+  });
+});
+
+describe("the ordered-series ramp", () => {
+  const cases = JSON.parse(readFileSync(join(process.cwd(), "../tests/ramp_cases.json"), "utf8")) as { steps: Record<string, string[]> };
+
+  it("reads its stops from tokens.css, on screen and on paper", () => {
+    expect(rampStops()).toEqual([1, 2, 3, 4].map((i) => token(`--ramp-${i}`)));
+    expect(figureRampStops()).toEqual([1, 2, 3, 4].map((i) => token(`--fig-ramp-${i}`)));
+    expect(rampStops(null)).toEqual(["", "", "", ""]);
+  });
+
+  it("computes the steps colors.py ordered_ramp draws in the run's figures", () => {
+    const stops = figureRampStops();
+    for (const [n, steps] of Object.entries(cases.steps)) expect(steps.map((_, i) => rampHex(stops, i, Number(n)))).toEqual(steps);
+    expect(rampHex(stops, 3, 4)).toBe(stops[3]);
+  });
+
+  it("is empty when the stops are unread", () => {
+    expect(rampHex(["", ""], 0, 2)).toBe("");
+    expect(rampHex([], 0, 1)).toBe("");
+  });
+
+  it("keeps every screen step readable on the panels", () => {
+    const paperLum = luminance(token("--paper")!);
+    for (let i = 0; i < 12; i++) {
+      const step = rampHex(rampStops(), i, 12);
+      expect((luminance(step) + 0.05) / (paperLum + 0.05), step).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

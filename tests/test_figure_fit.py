@@ -212,3 +212,34 @@ def test_angled_names_too_close_widen_the_figure():
     fig.canvas.draw()
     assert fit_names(fig, ax) and fig.get_figwidth() > 1.5
     plt.close(fig)
+
+
+def test_long_numbers_that_touch_are_thinned_and_numbers_that_fit_stay():
+    from fluorostats import pubfig
+    from fluorostats.figure_fit import fit_value_ticks, thousands
+
+    pubfig.apply_style("house")  # 11 pt numbers, as a run's figures draw them
+
+    def labels(fig, ax):
+        fig.canvas.draw()
+        return [t.get_window_extent() for t in ax.xaxis.get_ticklabels() if t.get_text()]
+
+    fig, ax = plt.subplots(figsize=(3.6, 2))
+    ax.plot([12_500, 27_500], [0, 1])
+    thousands(ax.xaxis)
+    fig.canvas.draw()
+    before = len(ax.xaxis.get_majorticklocs())
+    assert fit_value_ticks(fig, ax)
+    boxes = sorted(labels(fig, ax), key=lambda b: b.x0)
+    assert len(ax.xaxis.get_majorticklocs()) < before
+    assert all(b.x0 - a.x1 >= 0 for a, b in zip(boxes, boxes[1:]))
+    assert not fit_value_ticks(fig, ax)  # now they stand apart
+    plt.close(fig)
+    fig, ax = plt.subplots(figsize=(6, 2))
+    ax.plot([0, 3], [0, 1])
+    fig.canvas.draw()
+    assert not fit_value_ticks(fig, ax)  # short numbers on a wide axis: left alone
+    ax.set_xticks([0, 1], ["a", "b"])
+    assert not fit_value_ticks(fig, ax)  # names, not numbers
+    plt.close(fig)
+    plt.rcdefaults()

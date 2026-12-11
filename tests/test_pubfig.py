@@ -54,6 +54,29 @@ def test_the_export_resolution_is_the_interfaces():
     assert pubfig._compact_rc(1.0)["savefig.dpi"] == pubfig.EXPORT_DPI
 
 
+def test_the_print_geometry_is_the_interfaces():
+    """A journal's column widths and the units per inch are the board's (figure.ts), so a
+    run's own figures and the board's export of the same chart come out one width."""
+    import re
+    from pathlib import Path
+
+    from fluorostats import plots
+
+    ts = (Path(__file__).parents[1] / "gui/src/features/results/board/figure.ts").read_text(
+        encoding="utf-8"
+    )
+    columns = re.search(r"const COLUMN_MM = \{([^}]*)\}", ts)
+    assert columns is not None
+    pairs = dict(re.findall(r"(\w+):\s*(\d+)", columns[1]))
+    assert {k: int(v) for k, v in pairs.items()} == pubfig.COLUMN_MM
+    mm = re.search(r"export const MM_PER_INCH = ([\d.]+);", ts)
+    pt = re.search(r"export const PT_PER_INCH = (\d+);", ts)
+    assert mm is not None and float(mm[1]) == pubfig.MM_PER_INCH
+    assert pt is not None and int(pt[1]) == pubfig.PT_PER_INCH
+    assert plots._MAX_WIDTH_IN * pubfig.MM_PER_INCH == pytest.approx(pubfig.COLUMN_MM["two"])
+    assert pubfig._compact_rc(1.0)["figure.dpi"] == pubfig.SCREEN_DPI
+
+
 def test_unknown_theme_is_refused():
     with pytest.raises(ValueError, match="theme must be one of \\('compact', 'house'\\)"):
         pubfig.apply_style("poster")
