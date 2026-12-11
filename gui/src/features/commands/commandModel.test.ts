@@ -4,7 +4,7 @@ import { fileLabels } from "@/features/results/columnNames";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const FILES = fileLabels(TEST_CATALOG);
-import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendOrder } from "./commandModel";
+import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -104,6 +104,43 @@ describe("command forms", () => {
     expect(tableContext({ ...table, rows: [[...table.rows[0]!.slice(0, 4), "true"]] }, null).values).not.toHaveProperty("flag");
     expect(groupColumnOf(figure, { group: "file" }, table.columns)).toBe("file");
     expect(groupColumnOf(figure, { group: null }, table.columns)).toBe("group");
+  });
+
+  it("offers measures with values to test, and only columns that can name groups to group by", () => {
+    // Regression (huv U-c, tc P40, ood P40): a column with one value was a measure, and measures, notes and
+    // per-sample reasons were offered as "Groups come from"
+    const wide: Table = {
+      columns: ["condition", "stack", "day", "area", "lone", "channel_note", "count_reason_live", "empty", "lambda_um", "n_slices"],
+      rows: Array.from({ length: 14 }, (_, i) => [`C${i % 13}`, `s${i}`, 1 + (i % 3), 0.5 * i, i === 0 ? 1 : null, "no DAPI", "few", null, null, 30 + i]),
+      truncated: false,
+    };
+    const ctx = tableContext(wide, "condition");
+    // a measure needs two values to compare; a known measure stays and says why it has none
+    expect(ctx.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
+    // groups: any text column of two or more values (13 conditions too), whole numbers with 2–12 levels (a day);
+    // never a measure, a note, a per-sample reason or an empty column
+    expect(ctx.groupable).toEqual(["condition", "stack", "day"]);
+  });
+
+  it("never starts a trend ticked on a measure with censored samples, and says so", () => {
+    // Regression (corr M1.2, tc L10): λ beyond the stack was preselected beside the warning that its trend is not reliable
+    const depth: Table = {
+      columns: ["group", "role", "auc_normalized_0_100um", "lambda_um", "lambda_censored"],
+      rows: [
+        ["4h", "primary", 1, 50, ""],
+        ["72h", "primary", 2, null, "above"],
+        ["72h", "aux", 3, null, "above"],
+      ],
+      truncated: false,
+    };
+    const asked = { analyses: ["trend"], metrics: ["auc_normalized_0_100um", "lambda_um"] };
+    const start = trendGiven(depth, asked);
+    expect(start.metrics).toEqual(["auc_normalized_0_100um"]);
+    expect(untickedNote(asked, start)).toMatch(/^Penetration constant λ is not ticked: some samples lie beyond the depths sampled/);
+    // every measure censored: kept (none ticked would test every column); Compare groups and other forms as given
+    expect(trendGiven(depth, { ...asked, metrics: ["lambda_um"] }).metrics).toEqual(["lambda_um"]);
+    expect(trendGiven(depth, { metrics: ["lambda_um"] })).toEqual({ metrics: ["lambda_um"] });
+    expect(untickedNote(asked, asked)).toBeNull();
   });
 
   it("names a run's label by what it did", () => {

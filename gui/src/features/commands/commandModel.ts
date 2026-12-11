@@ -297,18 +297,48 @@ export function emptyGroupsNote(empty: readonly string[], values: SettingValues,
  */
 export function censoredNote(table: Table, values: SettingValues): string | null {
   const gi = typeof values.group === "string" ? table.columns.indexOf(values.group) : -1;
-  const ri = table.columns.indexOf("role");
-  const hit = chosenMeasures(values).flatMap((m) => {
-    const c = columnMetric(m).info.censored;
-    const ci = c ? table.columns.indexOf(c.above) : -1;
-    return ci < 0 ? [] : [{ m, rows: table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== ROLE.aux)) }];
-  });
+  const hit = censoredRows(table, chosenMeasures(values));
   const rows = hit.flatMap((h) => h.rows);
   if (!rows.length) return null;
   const groups = gi < 0 ? [] : [...new Set(rows.map((r) => String(r[gi])))];
   const label = inProse(columnMetric(hit[0]!.m).info.label);
   const where = groups.length ? ` (${andList(groups)})` : "";
   return `In ${rows.length} ${rows.length === 1 ? "sample" : "samples"}${where} the ${label} lies beyond the depths sampled: right-censored, not missing. Left out here, they bias their groups low, so a test or trend of it is not reliable; the AUC is not censored.`;
+}
+
+/** Each of `measures` with right-censored samples among the table's counted rows, with those rows. */
+function censoredRows(table: Table, measures: readonly string[]): { m: string; rows: Table["rows"] }[] {
+  const ri = table.columns.indexOf("role");
+  return measures.flatMap((m) => {
+    const c = columnMetric(m).info.censored;
+    const ci = c ? table.columns.indexOf(c.above) : -1;
+    const rows = ci < 0 ? [] : table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== ROLE.aux));
+    return rows.length ? [{ m, rows }] : [];
+  });
+}
+
+/**
+ * The values a trend starts from, without the measures the dialog would call unreliable: a measure with
+ * right-censored samples (λ beyond the stack) is never ticked for the user; they can still tick it, and are told why.
+ * Any other form's values as given.
+ */
+export function trendGiven(table: Table | null, given: SettingValues = {}): SettingValues {
+  if (!table || !trendOnly(given) || !Array.isArray(given.metrics)) return given;
+  const censored = new Set(censoredRows(table, given.metrics.filter((m): m is string => typeof m === "string")).map((h) => h.m));
+  const kept = given.metrics.filter((m) => !censored.has(String(m)));
+  // every measure censored: kept as asked (no measure ticked would test every column), and the note says why
+  return kept.length ? { ...given, metrics: kept } : given;
+}
+
+/** What the dialog says of the measures `trendGiven` left unticked, one sentence; null when none was. */
+export function untickedNote(given: SettingValues = {}, start: SettingValues = {}): string | null {
+  const asked = Array.isArray(given.metrics) ? given.metrics.map(String) : [];
+  const ticked = Array.isArray(start.metrics) ? start.metrics.map(String) : [];
+  const left = asked.filter((m) => !ticked.includes(m)).map((m) => inProse(columnMetric(m).info.label));
+  if (!left.length) return null;
+  const one = left.length === 1;
+  const names = andList(left);
+  return `${names.charAt(0).toUpperCase()}${names.slice(1)} ${one ? "is" : "are"} not ticked: some samples lie beyond the depths sampled, so a trend of ${one ? "it" : "them"} is not reliable. Tick ${one ? "it" : "them"} to test anyway.`;
 }
 
 /** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups, then `starts` (e.g. `rowFilterStart`) and what the caller gives. */
@@ -336,14 +366,15 @@ function distinct(table: Table, i: number): string[] {
  * the command compares values as pandas writes them, which a number or yes/no read back
  * from the table may not match (1.0 is "1.0" there, true is "True").
  */
-export function tableContext(table: Table, groupColumn: string | null): TableContext {
+export function tableContext(table: Table, groupColumn: string | null): TableContext & { groupable: string[] } {
   const typed = typeColumns(table);
   const groups = distinct(table, groupColumn === null ? -1 : table.columns.indexOf(groupColumn));
   const text = typed.filter((c) => c.type === "text").map((c) => c.name);
   const values = Object.fromEntries(text.map((c) => [c, distinct(table, table.columns.indexOf(c))]).filter(([, vs]) => vs!.length > 0));
   // a measure has a number: a column empty in every row (a text note no stack needed, a method not used) is none,
   // unless the dictionary names it a measure (λ with no accepted fit is still λ, and says why it has no value)
-  const measured = (c: { index: number; name: string }) => isKnownMeasure(c.name) || table.rows.some((r) => typeof r[c.index] === "number" && Number.isFinite(r[c.index]));
+  const finite = (c: { index: number }) => table.rows.filter((r) => typeof r[c.index] === "number" && Number.isFinite(r[c.index])).length;
+  const measured = (c: { index: number; name: string }) => isKnownMeasure(c.name) || finite(c) >= MIN_MEASURED;
   const numbers = typed.filter((c) => c.type === "number");
   const levels = (c: { index: number }) => distinct(table, c.index).length;
   // a measure the dictionary knows never groups; else a grouping has levels shared by several rows (a dose of 0.5 % is one),
@@ -354,7 +385,31 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
   // and a text column naming every row apart (a stack or sample name), never the groups (one sample per condition)
   const named = (c: { index: number; name: string; type: string }) => c.type === "text" && c.name !== groupColumn && table.rows.length > 2 && levels(c) === table.rows.length;
   const ids = typed.filter((c) => ID_COLUMN.test(c.name) || (c.integer && counting(c)) || named(c)).map((c) => c.name);
-  return { columns: table.columns, numeric: numbers.filter(measured).map((c) => c.name), groups, values, continuous, ids };
+  return { columns: table.columns, numeric: numbers.filter(measured).map((c) => c.name), groups, values, continuous, ids, groupable: groupingColumns(table, groupColumn) };
+}
+
+/** The fewest values a measure has to be offered for a test. */
+const MIN_MEASURED = 2;
+/** The most levels a column of whole numbers (a day, a batch) has to be offered as groups. */
+const MAX_NUMBER_LEVELS = 12;
+/** Columns of a run's tables that say something about each sample in words, never a group: a channel's note, why a count was not made. */
+const SAMPLE_NOTE = /^(channel_note|count_reason_.+)$/;
+
+/**
+ * The columns that can name each sample's group ("Groups come from", "Also within each", a second factor): a text
+ * column with two or more values (however many conditions), or whole numbers with 2–12 levels (a day); never a
+ * measure, a per-sample note or reason, or a column with no value. The group column chosen always stays.
+ */
+export function groupingColumns(table: Table, groupColumn: string | null = null): string[] {
+  return typeColumns(table)
+    .filter((c) => {
+      if (c.name === groupColumn) return true;
+      if (SAMPLE_NOTE.test(c.name) || isKnownMeasure(c.name)) return false;
+      const levels = distinct(table, c.index).length;
+      if (c.type === "text") return levels >= 2;
+      return c.type === "number" && c.integer && levels >= 2 && levels <= MAX_NUMBER_LEVELS;
+    })
+    .map((c) => c.name);
 }
 
 /** Levels a numeric column may always have and still group samples (a day, a dose); more only in a long table. */

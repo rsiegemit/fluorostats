@@ -16,7 +16,7 @@ import { ProfileChart, type LegendItem, type XAxis } from "../ProfileChart";
 import type { ProfileSeries } from "../summaryModel";
 import { ScoresSweep } from "./ScoresSweep";
 import { SweepTable } from "./SweepTable";
-import { inSentence, missingRuns, nameOf, progressText, readings, scoreMeasures, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
+import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, scoreMeasures, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
 import s from "./Sweep.module.css";
 
 /** How often a sweep with runs still going is read again. */
@@ -132,7 +132,7 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
   const info = metricInfo(measure, isAnalysisId(sweep.tool) ? sweep.tool : null);
   const rs = readings(sweep, measure);
   const values = rs.map((r) => r.value);
-  const v = parentValue === null ? null : verdict(rs, parentValue, ordered, { waiting: waitingFor(sweep), untested: untestedText(sweep) });
+  const v = parentValue === null ? null : verdict(rs, parentValue, ordered, { waiting: waitingFor(sweep), untested: untestedText(sweep), conditions: sweep.conditions.length });
   const id = `sweep-${measure}`;
   // a measure the setting cannot change: said in one line, never a chart of flat lines and a table of the same rows
   if (unchangedBySetting(sweep, measure))
@@ -141,11 +141,12 @@ function MeasureSweep({ sweep, measure, parentValue, ordered, control, order }: 
         <h3 id={id} className={s.measureTitle}>
           {info.label}
         </h3>
-        <p className={s.note}>Not changed by “{sweep.label}”: the same in every condition at all {values.length} values.</p>
+        <p className={s.note}>Not changed by “{sweep.label}”: the same in every condition at {finishedText(values.length, waitingFor(sweep))}.</p>
       </section>
     );
+  // the chart's SVG and PNG always shown, as on the trend charts (charts.module.css data-actions-shown)
   return (
-    <section className={s.measure} aria-labelledby={id}>
+    <section className={s.measure} aria-labelledby={id} data-actions-shown="">
       <h3 id={id} className={s.measureTitle}>
         {info.label}
       </h3>
@@ -213,7 +214,8 @@ function sweepAxis(sweep: Sweep, values: number[]): XAxis {
   const setting = sweep.unit ? `${sweep.label} (${sweep.unit})` : sweep.label;
   return {
     title: setting,
-    noun: inSentence(sweep.label),
+    // the setting as it is named, in its own case: "against “Accept a fit from R²”"
+    noun: `“${sweep.label}”`,
     read: (v) => `${sweep.label} ${nameOf(sweep, v)}${sweep.unit ? ` ${sweep.unit}` : ""}`,
     ticks: values,
     domain: values.length > 1 ? [values[0]!, values[values.length - 1]!] : undefined,

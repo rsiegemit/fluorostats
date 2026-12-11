@@ -100,7 +100,8 @@
   "p_is_upper_bound",
   "test",
   "correction",
-  "reason"
+  "reason",
+  "same_as"
  ],
  "pairwise.csv": [
   "metric",
@@ -114,7 +115,8 @@
   "cliffs_delta",
   "test",
   "correction",
-  "reason"
+  "reason",
+  "same_as"
  ],
  "power_curve.csv": [
   "group_a",

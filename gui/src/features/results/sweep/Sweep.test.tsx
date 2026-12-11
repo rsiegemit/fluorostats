@@ -58,7 +58,11 @@ describe("Repeat at other values", () => {
     const box = screen.getByRole("textbox", { name: "Values" });
     fireEvent.change(box, { target: { value: "1.3, x" } });
     expect(screen.getByText("“x” is not a number.")).toBeInTheDocument();
+    // Regression (a11y N5): the refusal is the field's description, not only announced
+    expect(box).toHaveAccessibleDescription("“x” is not a number. Numbers separated by commas or spaces.");
+    expect(box).toHaveAttribute("aria-invalid", "true");
     fireEvent.change(box, { target: { value: "1.3, 1.5, 2.0" } });
+    expect(box).toHaveAccessibleDescription("Numbers separated by commas or spaces.");
     expect(screen.getByText(/This run uses 1\.5; this starts 2 linked runs, at 1\.3 and 2\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start 2 runs" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("1000 is above what it accepts");
@@ -146,7 +150,7 @@ describe("the Sweep view", () => {
     expect(within(table).getAllByText(/^6\.67\s%$/)).toHaveLength(1);
     expect(within(table).getByText(/this sweep’s own test, not one of the board’s/)).toBeInTheDocument();
     // a number setting is a line per condition, its name kept in case inside a sentence
-    expect(screen.getByRole("img", { name: /against brighter than surroundings by for Gel/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /against “Brighter than surroundings by” for Gel/ })).toBeInTheDocument();
     expect(screen.getByText(/Settings tried after seeing the data are not independent tests/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Run the missing/ })).toBeNull();
   });
@@ -197,13 +201,13 @@ describe("the Sweep view", () => {
     wrap(<SweepView path="/runs/1" order={order} control={null} jobs={[]} />);
     expect(await screen.findByRole("heading", { name: "Scored against the ground truth" })).toBeInTheDocument();
     // no best named while Triangle is still being scored
-    expect(screen.getByText("1 of 3 scores are still being computed.")).toBeInTheDocument();
+    expect(screen.getByText("1 of 3 scores is still being computed.")).toBeInTheDocument();
     expect(screen.queryByText(/Highest at/)).toBeNull();
     expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures) (the original run)")).toBeInTheDocument();
     expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values \(Otsu \(most stacks\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
     // methods have no order between them: dots with their spread, never a line; the scores with their intervals drawn
     expect(screen.getByRole("img", { name: /^Share of material volume at each signal threshold\. Otsu \(most stacks\), Gel: / })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /^Scores against the ground truth at each Signal threshold\. Otsu \(most stacks\): 0\.95 \(95% CI 0\.93–0\.97\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Scores against the ground truth at each Signal threshold\. Otsu \(most stacks\): 0\.950 \(95% CI 0\.930–0\.970\)/ })).toBeInTheDocument();
   });
 
   it("names the best score once every value is scored", async () => {
@@ -215,7 +219,7 @@ describe("the Sweep view", () => {
     ];
     api.sweep.mockResolvedValue({ ...SWEEP, kind: "choice", names, label: "Signal threshold", runs, means: [], contrasts: [], trends: [], measures: [], scores });
     wrap(<SweepView path="/runs/1" order={order} control={null} jobs={[]} />);
-    expect(await screen.findByText(/Highest at Otsu \(most stacks\): 0\.95 \(95% CI 0\.93–0\.97\); the run's own Li \(fainter structures\): 0\.80 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Highest at Otsu \(most stacks\): 0\.950 \(95% CI 0\.930–0\.970\); the run's own Li \(fainter structures\): 0\.800 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
   });
 
   it("says why it cannot be read", async () => {

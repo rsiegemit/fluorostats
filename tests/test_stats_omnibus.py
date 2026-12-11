@@ -3,7 +3,7 @@ or approximate by the exact Mann-Whitney's policy, and one row per measure."""
 
 from __future__ import annotations
 
-from itertools import permutations
+from itertools import combinations, permutations
 
 import numpy as np
 import pandas as pd
@@ -49,6 +49,47 @@ def test_a_larger_small_design_is_sampled_with_a_seed_and_a_large_one_approximat
     assert approx["p_method"] == stats_omnibus.CHI2
     assert approx["p"] == pytest.approx(sps.kruskal(*big).pvalue)
     assert stats_omnibus.kruskal_wallis(groups, method="scipy")["p_method"] == stats_omnibus.CHI2
+
+
+def test_the_p_method_follows_the_smallest_group_and_the_arrangements():
+    # Regression (corr L12 / feng S19): 3 x 20 + one group of 3 is past 50 values but its
+    # small group makes chi-squared unreliable: a seeded permutation p, not chi-squared
+    rng = np.random.default_rng(5)
+    small_group = [rng.normal(0.2 * i, 1, 20) for i in range(3)] + [rng.normal(1, 1, 3)]
+    r = stats_omnibus.kruskal_wallis(small_group)
+    assert r["p_method"] == stats_omnibus.PERMUTATION
+    assert r["p"] == pytest.approx(sps.kruskal(*small_group).pvalue, abs=0.02)
+    # four groups of 4: 63,063,000 arrangements, past the exact count: permutation
+    four = [rng.normal(0.3 * i, 1, 4) for i in range(4)]
+    assert stats_omnibus.kruskal_wallis(four)["p_method"] == stats_omnibus.PERMUTATION
+    # 4 + 4 + 5 values: 90,090 arrangements, past the old 20,000 but counted exactly now
+    mid = [rng.normal(0.5 * i, 1, s) for i, s in enumerate((4, 4, 5))]
+    r = stats_omnibus.kruskal_wallis(mid)
+    assert r["p_method"] == stats_omnibus.EXACT
+    assert stats_omnibus.EXACT_ARRANGEMENTS == 10**6
+
+
+def test_the_exact_p_is_the_full_count_at_the_largest_exact_design():
+    # 4 + 5 + 5 values: 252,252 arrangements, counted exactly; the count equals the
+    # share of a brute-force walk through every split
+    rng = np.random.default_rng(9)
+    groups = [np.round(rng.normal(0.4 * i, 1, s), 1) for i, s in enumerate((4, 5, 5))]
+    r = stats_omnibus.kruskal_wallis(groups)
+    assert r["p_method"] == stats_omnibus.EXACT
+    pooled = np.concatenate(groups)
+    ranks = sps.rankdata(pooled)
+    observed = sum(ranks[a:b].sum() ** 2 / (b - a) for a, b in ((0, 4), (4, 9), (9, 14)))
+    hits = total = 0
+    every = set(range(14))
+    for g1 in combinations(range(14), 4):
+        rest = sorted(every - set(g1))
+        s1 = ranks[list(g1)].sum() ** 2 / 4
+        for g2 in combinations(rest, 5):
+            g3 = [i for i in rest if i not in g2]
+            spread = s1 + ranks[list(g2)].sum() ** 2 / 5 + ranks[g3].sum() ** 2 / 5
+            hits += spread >= observed - 1e-9 * observed
+            total += 1
+    assert total == 252_252 and r["p"] == pytest.approx(hits / total)
 
 
 def test_a_p_no_random_arrangement_reaches_is_only_an_upper_bound():
@@ -164,6 +205,29 @@ def test_a_measure_refused_is_listed_untested_and_kept_out_of_the_correction():
     # nothing tested: no correction, said as such (never "across 0 measures")
     none = stats_omnibus.omnibus_table(df, ["m1"], "condition", refused={"m1": "x"})
     assert set(none.correction) == {"none (no test had a p-value)"}
+    # Regression (corr L7): a measure the test itself cannot run keeps its own reason
+    # rather than the refusal's (values in two conditions are not a censoring problem)
+    df["m3"] = np.where(df["condition"] == "c", np.nan, 1.0 + df["m1"])
+    t = stats_omnibus.omnibus_table(df, ["m3"], "condition", refused={"m3": "censored"})
+    assert t.loc[0, "reason"] == "values in fewer than 3 conditions"
+
+
+@pytest.mark.parametrize("drop", [False, True])
+def test_a_measure_identical_to_an_earlier_one_is_named(monkeypatch, drop):
+    # Regression (ood L4): a window every stack fills alike ("full" = "0-130 µm") is
+    # named; it leaves the BH family only when the owner switches that on
+    monkeypatch.setattr(stats_omnibus, "DROP_SAME_FROM_FAMILY", drop)
+    rng = np.random.default_rng(3)
+    df = pd.DataFrame({"condition": np.repeat(list("abc"), 4), "m1": rng.normal(size=12)})
+    df["m2"] = rng.normal(size=12) + np.repeat([0.0, 1.0, 2.0], 4)
+    df["copy"] = df["m2"]
+    t = stats_omnibus.omnibus_table(df, ["m1", "m2", "copy"], "condition").set_index("metric")
+    ref = stats_omnibus.omnibus_table(df, ["m1", "m2"], "condition").set_index("metric")
+    assert list(t["same_as"]) == ["", "", "m2"]
+    assert t.loc["copy", "p"] == t.loc["m2", "p"] and t.loc["copy", "q"] == t.loc["m2", "q"]
+    k = 2 if drop else 3
+    assert set(t.correction) == {f"Benjamini-Hochberg FDR across {k} measures"}
+    assert (list(t.loc[["m1", "m2"], "q"]) == list(ref["q"])) == drop
 
 
 def test_the_omnibus_file_is_written_only_with_three_conditions(tmp_path):

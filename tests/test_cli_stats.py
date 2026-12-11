@@ -124,9 +124,11 @@ def test_stats_measure_where_filters_one_measure_only(table, tmp_path):
     assert trend.loc["m2", "n"] == 18 and trend.loc["m2", "n_groups"] == 3
     # each metric's order is the groups its test ran on
     assert (trend.loc["m1", "order"], trend.loc["m2", "order"]) == ("A < B", "A < B < C")
-    kept = df[df.ok == 1]
-    ref = stats_trend.spearman_trend([kept.loc[kept.group == g, "m1"] for g in "AB"])
-    assert trend.loc["m1", "statistic"] == pytest.approx(ref["rho"])
+    # m1 has values in 2 of the 3 ordered groups: not a trend, not tested (corr M1)
+    assert np.isnan(trend.loc["m1", "p"]) and np.isnan(trend.loc["m1", "statistic"])
+    assert trend.loc["m1", "reason"] == "values in 2 of the 3 ordered groups: not a trend"
+    ref = stats_trend.spearman_trend([df.loc[df.group == g, "m2"] for g in "ABC"])
+    assert trend.loc["m2", "statistic"] == pytest.approx(ref["rho"])
     config = json.loads((out / "run_config.json").read_text())
     assert config["measure_where"] == ["m1:ok=1"]
     plain = _run("stats", table, "--output", tmp_path / "p", "--metric", "m1")
