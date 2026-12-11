@@ -95,6 +95,6 @@ def test_plots_draw_a_given_order_palette_and_percent(tmp_path):
     assert [t.get_text() for t in ax.get_xticklabels()] == ["B", "A"]
     assert ax.get_xticklabels()[0].get_rotation() == 0
     angled = plots.boxplot_by_condition(shown, "volume_fraction", angled=True, **look).axes[0]
-    assert angled.get_xticklabels()[0].get_rotation() == 30
+    assert angled.get_xticklabels()[0].get_rotation() == 0  # names that fit never lean (A14)
     assert to_hex(ax.collections[0].get_facecolor()[0]) == "#3584c9"  # two values: dots and a mean
     assert (tmp_path / "b.png").is_file() and (tmp_path / "s.png").is_file()

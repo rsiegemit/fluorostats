@@ -39,8 +39,9 @@ _MPL_ORIENTATION = tuple(int(p) for p in matplotlib.__version__.split(".")[:2]) 
 _MEAN_HALF = 0.25
 # The gap between a summary panel's title and its panels, in inches.
 _TITLE_GAP_IN = 0.15
-# The resolution of a run's box, bar and summary PNGs: one, so their type prints alike.
-PNG_DPI = 200
+# The resolution of a run's box, bar and summary PNGs: the publication one every figure a
+# run writes takes (`pubfig.EXPORT_DPI`), so their type prints alike.
+PNG_DPI = pubfig.EXPORT_DPI
 
 
 # ---------------------------------------------------------------------------
@@ -147,28 +148,26 @@ def _bars_with_points(ax, x, data, means, sems, colors, rows: bool = False) -> N
 
 def _zero_base(ax, rows: bool, data, means) -> None:
     """Stand bars on their 0: a value axis that starts at 0 when no value or mean is below
-    it, else the category axis's spine drawn at 0, so no spine floats below the bars."""
+    it, else an ink line at 0, the condition names staying below the lowest bar."""
     values = [v for d in data for v in d] + [m for m in means if np.isfinite(m)]
     if values and min(values) >= 0:
         (ax.set_xlim if rows else ax.set_ylim)(0, None)
     else:
-        ax.spines["left" if rows else "bottom"].set_position(("data", 0.0))
+        (ax.axvline if rows else ax.axhline)(0.0, color=INK, lw=0.8, zorder=1, gid="zero")
 
 
-def _from_zero_if_counted(ax, rows: bool, data, metric: str) -> None:
-    """Start the value axis at 0, as the board does, for a share or a count (every value a
-    whole number) with no value below 0; any other measure keeps its own range."""
+def _from_zero(ax, rows: bool, data) -> None:
+    """Start the value axis at 0 when no value is below it, as the board's axis does (a
+    share, a count, a density alike); a measure with values below 0 keeps its range."""
     values = np.concatenate([np.asarray(d, dtype=float) for d in data]) if data else np.array([])
-    counted = measures.is_share(metric) or bool(np.all(values == np.round(values)))
-    if values.size and counted and values.min() >= 0:
+    if values.size and values.min() >= 0:
         (ax.set_xlim if rows else ax.set_ylim)(0, None)
 
 
-def _title(ax, metric: str, value_label: str, title: str | None) -> None:
-    """Title the plot with ``title``, else with the measure's name only when the value
-    axis does not already say it (N29)."""
-    name = measures.label(metric)
-    ax.set_title(title or ("" if value_label.startswith(name) else name))
+def _title(ax, title: str | None) -> None:
+    """Title the plot only with a ``title`` asked for: a saved per-measure figure is named
+    by its file and the Figures list, and its value axis names the measure."""
+    ax.set_title(title or "")
 
 
 def _colors_for(conditions: list, palette: dict | None, control: str | None = None) -> list:
@@ -237,9 +236,11 @@ def as_percent(df: pd.DataFrame, metrics: list[str]) -> tuple[pd.DataFrame, dict
 
 
 def _boxes(ax, data, colors, rows: bool) -> None:
-    """A box for each condition of `_BOX_MIN_N` values or more (black dots on it), and the
-    dots and mean of each other one, in its colour (positions 1, 2, …)."""
-    big = [i for i, d in enumerate(data) if len(d) >= _BOX_MIN_N]
+    """A box for each condition (black dots on it) when every one has `_BOX_MIN_N` values
+    or more, else each condition's dots and mean in its colour, as the board draws them:
+    one style for every condition of a figure (positions 1, 2, …)."""
+    every = all(len(d) >= _BOX_MIN_N for d in data if len(d))
+    big = [i for i, d in enumerate(data) if every and len(d) >= _BOX_MIN_N]
     if big:
         median = {"color": PALETTE["ink"], "linewidth": 1.5}
         side = (
@@ -258,7 +259,7 @@ def _boxes(ax, data, colors, rows: bool) -> None:
             patch.set_facecolor(colors[i])
             patch.set_alpha(0.6)
         _jittered_points(ax, [i + 1 for i in big], [data[i] for i in big], rows)
-    small = [i for i, d in enumerate(data) if 0 < len(d) < _BOX_MIN_N]
+    small = [i for i, d in enumerate(data) if len(d) and i not in big]
     _jittered_points(
         ax, [i + 1 for i in small], [data[i] for i in small], rows, [colors[i] for i in small]
     )
@@ -286,12 +287,13 @@ def boxplot_by_condition(
     ``order`` lists the groups drawn, left to right (default: every group in the run's
     order, `natural_order.run_order`: 2 before 10, 10 nM before 1 µM, a base gel before
     its doses); ``palette`` maps groups to their colours (any other group: the board's,
-    `colors.board_colors`, the ``control`` in grey). ``angled`` leans the group names, so
-    long ones do not run into each other. A group of fewer than five values is drawn as
-    its dots and its mean (a box of three says nothing more); past eight groups they are
-    listed in rows. A share or a count starts at 0, as on the board. Titled with ``title``,
-    else with the measure's name, as the board names it (`measures`), unless the value
-    axis says it already. Saved to ``out_path`` at ``dpi`` when given; returns the figure.
+    `colors.board_colors`, the ``control`` in grey). Group names that would run into each
+    other are wrapped or leaned (`figure_fit.fit_names`), names that fit never are;
+    ``angled`` is kept for callers and changes nothing. A group of fewer than five values
+    is drawn as its dots and its mean (a box of three says nothing more); past eight groups
+    they are listed in rows. A measure with no value below 0 starts at 0, as on the board.
+    Titled only with ``title``. Saved to ``out_path`` at ``dpi`` when given; returns the
+    figure.
     """
     conditions = _order(df, group_col, order, control)
     data = [df.loc[df[group_col] == c, metric].dropna().values for c in conditions]
@@ -299,15 +301,12 @@ def boxplot_by_condition(
 
     fig, ax = plt.subplots(figsize=figsize or _size(conditions, 1.5))
     _boxes(ax, data, _colors_for(conditions, palette, control), rows)
-    _from_zero_if_counted(ax, rows, data, metric)
+    _from_zero(ax, rows, data)
     _category_axis(ax, conditions, rows, first=1)
-    if angled and not rows:
-        ax.set_xticks(ax.get_xticks(), conditions, rotation=30, ha="right")
-    value_label = ylabel or _label_for(metric)
-    _value_axis(ax, rows, value_label)
-    _title(ax, metric, value_label, title)
+    _value_axis(ax, rows, ylabel or _label_for(metric))
+    _title(ax, title)
 
-    _fit(fig, [] if angled or rows else [ax])
+    _fit(fig, [] if rows else [ax])
     if out_path is not None:
         save_figure(fig, {out_path: dpi})
     return fig
@@ -348,9 +347,8 @@ def bar_mean_sem(
         )
 
     _category_axis(ax, conditions, rows)
-    value_label = ylabel or _label_for(metric)
-    _value_axis(ax, rows, value_label)
-    _title(ax, metric, value_label, None)
+    _value_axis(ax, rows, ylabel or _label_for(metric))
+    _title(ax, None)
 
     _fit(fig, [] if rows else [ax])
     save_figure(fig, {out_path: PNG_DPI})
@@ -395,15 +393,17 @@ def summary_panel(
     Stars use BH q-values, from ``pvalues`` when given (see `bar_mean_sem`).
     ``order``, ``palette`` and ``control`` as in `boxplot_by_condition`; ``labels`` names
     a metric's axis in place of its default label. Past eight conditions each panel
-    lists them in rows, named once at the start of each row of panels.
+    lists them in rows, named once at the start of each row of panels. A measure that is
+    0 for every sample draws no panel (an empty axis says nothing).
     """
-    available = [m for m in metrics if m in df.columns and df[m].notna().any()]
+    available = [m for m in metrics if m in df.columns and df[m].fillna(0).ne(0).any()]
     n = len(available)
     if n == 0:
         return
 
     conditions = _order(df, "condition", order, control)
     rows = _in_rows(conditions)
+    ncols = min(ncols, n)  # no empty columns to centre the title over
     fig, axes = _panel_grid(n, ncols, conditions)
     colors = _colors_for(conditions, palette, control)
     x = np.arange(len(conditions))
