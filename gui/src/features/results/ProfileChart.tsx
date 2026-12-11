@@ -14,6 +14,8 @@ import { AXIS, LABEL_GAP, MARK_R, MIN_WIDTH, SWATCH, TICKS, frame } from "./char
 const H = 300;
 const LABEL_W = 104;
 const M = frame(60);
+/** How far below the plot's top edge the reading tooltip sits (px). */
+const TOOLTIP_INSET = 8;
 
 type Pt = ProfileSeries["points"][number];
 type Reading = ReturnType<typeof nearestPoints>;
@@ -280,7 +282,7 @@ function ProfileCrosshair({ geo, at, read }: { geo: ProfileGeometry; at: number;
 
 function ProfileTooltip({ left, heading, read, format }: { left: number; heading: string; read: Reading; format: ValueFormat }) {
   return (
-    <div className={s.tooltip} style={{ left, top: M.top + 8 }} role="presentation">
+    <div className={s.tooltip} style={{ left, top: M.top + TOOLTIP_INSET }} role="presentation">
       <strong>{heading}</strong>
       {read.map(
         (r) =>

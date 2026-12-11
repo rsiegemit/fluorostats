@@ -50,7 +50,7 @@ describe("a run's settings in words", () => {
     d = reducer(d, { type: "setControl", id: d.conditions[0]!.id });
     const analysis = {
       id: "domains",
-      title: "Rounded structures",
+      title: "Bright regions",
       input: "manifest",
       params: [param({ name: "enrich", label: "Brighter by" }), param({ name: "deep", label: "Deep", advanced: true })],
     } as Analysis;

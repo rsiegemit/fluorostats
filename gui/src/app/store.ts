@@ -44,7 +44,7 @@ export interface Overlay {
   /** Stack pixels per overlay pixel in Y and X (domains run on a pooled grid). */
   scale: number;
   visible: boolean;
-  /** What the overlay shows, for the canvas legend, e.g. "Rounded structures (1.5×, ≥ 20 µm)". */
+  /** What the overlay shows, for the canvas legend, e.g. "Bright regions (1.5×, ≥ 20 µm)". */
   label?: string;
   /** 0–1; the 2D overlay's opacity (default 1). */
   opacity?: number;

@@ -1,4 +1,4 @@
-// "Find rounded structures" sizes in the GUI, fitted to the stacks at hand. The analysis's defaults are lengths in µm
+// "Bright regions in a material" sizes in the GUI, fitted to the stacks at hand. The analysis's defaults are lengths in µm
 // (smallest structure, surroundings, smoothing, splitting, large size) and a 2× pooling, right for one scale of image
 // only: on a 12.8 µm field a 20 µm smallest structure finds nothing, on a 6 mm field it is one pixel. When the defaults
 // do not fit the stacks' pixels and field, every default length is scaled by one factor, so the smallest structure is

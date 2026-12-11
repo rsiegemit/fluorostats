@@ -70,7 +70,7 @@ export function drawableVariants(cmd: Command, columns: readonly string[], keep:
 
 /**
  * Each group's quantity in the series (`quantitiesIn`, units converted: "4 h" and "1 day" are 4 and 24 hours):
- * the first place in their names where the quantities differ ("ALMA 1.5%" → 1.5 %; "Run024", "Run024_c25" →
+ * the first place in their names where the quantities differ ("Gel B 1.5%" → 1.5 %; "Run024", "Run024_c25" →
  * none, 25); none for a name without one there (a base material, a blank).
  */
 function seriesQuantities(groups: readonly string[]): (Quantity | null)[] {
@@ -422,7 +422,7 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
 
 /**
  * A run's name in Jobs and Results: what it did, and what it asked ("Trend: Structures per mm³
- * across GelMA → ALMA 1.5%", "Agreement of two methods: A and B"), else to what table (a run's
+ * across Gel A → Gel B 1.5%", "Agree with another measure: A and B"), else to what table (a run's
  * by its name in words: "Per stack", from `files`; a run of this app by `inputName`, its own name). `labels` names the columns as the form does.
  */
 export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}, inputName?: string, files: FileLabels = {}): string {
