@@ -228,7 +228,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1 }: { board: Boa
 /** A panel's finding, its chart and the statistics line under it; a measure no sample has a value for says so once, with no empty chart. */
 function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Board; metric: MetricSpec; groups: StripGroup[]; tests: Contrast[]; tested: boolean; onOpen: (path: string) => void }) {
   // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
-  const caption = captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits);
+  const caption = captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control);
   const plotted = groups.some((g) => g.points.length > 0);
   return (
     <>

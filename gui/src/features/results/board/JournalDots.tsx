@@ -62,7 +62,9 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const counts = options.counts ? groups.map((g) => countLines(g, g.name === control, metric.missingWhy)) : [];
   // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
   const keyed = !!figure && groups.some((g) => g.nAux > 0);
-  const side = { left: figure ? 5.2 * em + 4 : 44, right: 12 };
+  // the value axis holds its widest tick ("4,000,000"), never cuts it at the chart's edge
+  const tickChars = widestTick(groups, metric.format);
+  const side = { left: figure ? Math.max(5.2 * em + 4, (tickChars * CHAR_EM + 2.6) * em) : Math.max(44, tickChars * CHAR_EM * em + 14), right: 12 };
   const band = (w - side.left - side.right) / Math.max(1, groups.length);
   const names = nameLayout(
     groups.map((g) => g.name),
@@ -82,6 +84,13 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   const lean = names.mode === "angled" ? (names.lines[0]![0]!.length + 2) * CHAR_EM * namePx * Math.cos((ANGLE * Math.PI) / 180) : 0;
   const m: Margins = { top: pair ? 3 * em : 14, ...side, left: side.left + Math.max(0, lean - side.left - band * 0.45), bottom };
   return { em, keyed, names, namePx, nameDepth, caption, height: plot + Math.max(0, bottom - BASE_BOTTOM * em), m };
+}
+
+/** The characters of the value axis's widest tick label, as the chart will write them. */
+function widestTick(groups: readonly StripGroup[], format: MetricSpec["format"]): number {
+  if (!groups.some((g) => g.points.length > 0 || g.mean !== null)) return 0;
+  const sc = dotScales(groups, format, 100, 100, { top: 0, right: 0, bottom: 0, left: 0 });
+  return Math.max(0, ...sc.ticks.map((t) => tickText(t, format, sc.decimals).length));
 }
 
 /** The width of an on-screen chart in a place `room` px wide: no wider than its columns at their widest pitch (MOST_PITCH) need. */

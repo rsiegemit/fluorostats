@@ -401,16 +401,30 @@ const rhoText = (rho: number | null) => (rho === null ? "—" : rho.toFixed(3).r
  * whose own verdict says it all.
  */
 export function trendHeadline(found: readonly Trend[], labelOf: (metric: string) => string): string | null {
-  const tested = found.filter(trendTested).sort((a, b) => (trendQ(a) ?? 1) - (trendQ(b) ?? 1) || Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0));
+  const ran = found.filter(trendTested);
+  // a measure whose tests covered only part of the order is not read as a trend at all: said apart, never "not clear (q …)"
+  const partial = ran.filter(partialTrend);
+  const tested = ran.filter((tr) => !partialTrend(tr)).sort((a, b) => (trendQ(a) ?? 1) - (trendQ(b) ?? 1) || Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0));
   const best = tested[0];
-  if (!best || found.length < 2) return null;
+  if (found.length < 2 || !ran.length) return null;
+  const unread = partial.length ? ` ${partialText(partial, labelOf)}` : "";
+  if (!best) return unread.trim();
   // each statistic with its own q, never ρ beside the other test's
   const facts = best.jtQ !== null ? `Jonckheere–Terpstra ${qText(best.jtQ)}; ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}` : `ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}`;
-  if (!isClearTrend(best)) return `No clear trend in any of the ${tested.length} measures; the strongest is ${labelOf(best.metric)} (${facts}).`;
+  const measures = tested.length === 1 ? "the 1 measure read as a trend" : `any of the ${tested.length} measures read as a trend`;
+  if (!isClearTrend(best)) return `No clear trend in ${measures}; the strongest is ${labelOf(best.metric)} (${facts}).${unread}`;
   const list = (trs: Trend[]) => trs.map((tr) => `${labelOf(tr.metric)} (${qText(trendQ(tr))})`).join(", ");
   const also = tested.slice(1).filter(isClearTrend);
   const not = tested.filter((tr) => !isClearTrend(tr));
-  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.`;
+  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
+}
+
+/** "Penetration constant λ is not read as a trend: its tests covered 2 of the 4 groups." */
+function partialText(trs: readonly Trend[], labelOf: (metric: string) => string): string {
+  const names = trs.map((tr) => labelOf(tr.metric));
+  const cover = (tr: Trend) => `${tr.order ? tr.order.split(" < ").length : 0} of the ${(tr.order ? tr.order.split(" < ").length : 0) + (tr.missing?.length ?? 0)} groups`;
+  const one = trs.length === 1;
+  return `${one ? names[0] : names.join(", ")} ${one ? "is" : "are"} not read as a trend: ${one ? "its tests" : "their tests"} covered only ${one ? cover(trs[0]!) : "part of the order"}.`;
 }
 
 /**

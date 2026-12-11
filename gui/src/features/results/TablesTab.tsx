@@ -8,7 +8,7 @@ import { SAVE_VERB } from "@/lib/download";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
-import { commandTarget, liftedColumns, nextSort, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { commandTarget, conditionRows, liftedColumns, nextSort, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
@@ -68,7 +68,8 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
   const oriented = useMemo(() => (table.data ? orientTable(table.data, run?.order ?? [], run?.control ?? null) : null), [table.data, run?.order, run?.control]);
   const data = oriented?.table;
   const columns = useMemo(() => (data ? typeColumns(data) : []), [data]);
-  const rows = useMemo(() => (data ? sortRows(data.rows, sort) : []), [data, sort]);
+  // until the user sorts, the conditions in the run's order (natural past it), as the board lists them
+  const rows = useMemo(() => (data ? sortRows(conditionRows(data, run?.order ?? []), sort) : []), [data, sort, run?.order]);
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
   const hidden = useMemo(() => chosenHidden ?? new Set([...emptyColumns(columns, data?.rows ?? []), ...lifted.map((c) => c.index)]), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
