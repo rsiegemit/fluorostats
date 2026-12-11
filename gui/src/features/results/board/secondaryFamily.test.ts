@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { parseContrasts } from "../summaryModel";
-import { captionLine, findingLead } from "./findings";
+import { captionLine, findingLead, gist } from "./findings";
 import { familyOf } from "./words";
 
 const metric: MetricSpec = { column: "dead_coverage", label: "Dead coverage", format: "percent", help: "" };
@@ -38,6 +38,12 @@ describe("a measure switched on for the run, tested in the secondary family (wav
   it("is corrected within its own family, apart from the main measures", () => {
     expect(familyOf(tests, "dead_coverage").n).toBe(1);
     expect(familyOf(tests, "viability").n).toBe(2);
+  });
+
+  it("says a censored measure whose test across conditions was refused is not tested (ud N17)", () => {
+    const censored = { ...group("Sample C", []), nPrimary: 3, censoredAbove: 3, censorBound: 475 };
+    expect(gist([...groups, censored], [row("lambda_um", 0.4, "")])).toBe("Not tested (censored)");
+    expect(gist(groups, [row("lambda_um", 0.4, "")])).toBe("No clear difference");
   });
 
   it("leaves a main-family caption unlabelled", () => {

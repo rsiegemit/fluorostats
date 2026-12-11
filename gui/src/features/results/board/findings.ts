@@ -169,13 +169,14 @@ function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overall
   const q = `q ${statText(t.q)}`;
   if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
-  // the pair is not resolved, but the test across all conditions is clear: the lead says so, as the rail does
-  // (the header says "differ overall" when no pair in the run is clear: then only the pair's part is the lead's)
-  if (isClear(overallQ)) return [noneSaid ? "" : "differ overall", `this pair not resolved, ${q}`];
-  if (noneSaid) return [every ? "no overlap" : "samples overlap", q];
-  // samples that do not overlap yet no clear q: too few samples, said as their number when no test of that size can be clear
+  // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q 0.1", whatever the
+  // test across all conditions says ("differ overall" is the rail's word); the sample size when no test of it can be clear
   const few = minimumP(hi.n, lo.n) >= SIGNIFICANT ? ` (${nText(hi, lo)})` : "";
-  return [every ? "" : "samples overlap", `not clear${few}`, q];
+  if (every) return ["no overlap", `not resolved${noneSaid || isClear(overallQ) ? "" : few}, ${q}`];
+  // the pair is not resolved, but the test across all conditions is clear: never "not clear" beside it
+  if (isClear(overallQ)) return ["samples overlap", `not resolved, ${q}`];
+  if (noneSaid) return ["samples overlap", q];
+  return ["samples overlap", `not clear${few}`, q];
 }
 
 /** "24 h and 72 h beyond 475 µm (censored)": the censored conditions by their bound, the same one for all or else the depths sampled. */
@@ -411,7 +412,8 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
   // nothing tested: why, in two words, when every test gives the same reason
   if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : censoredGroups(groups).length ? "Not tested (censored)" : "Not tested";
   // no pair resolved, yet the conditions differ across all of them: never "No clear difference" beside a clear Kruskal–Wallis
-  if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : "No clear difference";
+  // values beyond the depths sampled: the test across all conditions is refused, so the measure is untested, never "No clear difference"
+  if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : censoredGroups(groups).length ? "Not tested (censored)" : "No clear difference";
   const order = ranked(groups);
   const top = order[0];
   // "Highest" only among three or more: of two, one is higher
