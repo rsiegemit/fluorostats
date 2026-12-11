@@ -18,7 +18,8 @@ test("a run repeated at two other values shows each measure against the setting"
   await expect(tab(page, "Sweep")).toHaveCount(0);
 
   await tabPanel(page).getByRole("button", { name: "Repeat at other values…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Repeat at other values" });
+  // the dialog names the run it repeats: the one on screen
+  const dialog = page.getByRole("dialog", { name: `Repeat “${LABEL}” at other values` });
   await expect(dialog.getByRole("combobox", { name: "Setting" })).toHaveValue("enrich");
   await dialog.getByRole("textbox", { name: "Values" }).fill("1.3, 1.5, 2");
   await expect(dialog).toContainText("This run uses 1.5 ×; this starts 2 linked runs, at 1.3 and 2 ×.");

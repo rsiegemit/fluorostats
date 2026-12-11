@@ -188,7 +188,8 @@ def test_a_sweep_is_refused_with_the_reason(env):
     jobs.cancel(quant.id)
     job = jobs.submit("domains", {"manifest": two_by_two(env["paths"]), "params": {}}, None, "d")
     for body, words in [
-        ({"setting": "surface", "values": [1]}, "not a number setting"),
+        ({"setting": "surface", "values": [1]}, "not a choice of"),
+        ({"setting": "channel", "values": [1]}, "not a setting this analysis"),
         ({"setting": "enrich", "values": []}, "give 1 to"),
         ({"setting": "enrich", "values": [0.0]}, "below what"),
         ({"setting": "enrich", "values": list(np.arange(13) + 2.0)}, "give 1 to"),
@@ -240,11 +241,11 @@ def test_the_sweep_record_is_checked_and_recorded(tmp_path):
     assert manifest.sweep_problems({"sweep": 1}) == [
         "sweep must be an object with setting, value, parent, got 1"
     ]
-    assert manifest.sweep_problems({"sweep": {"setting": 2, "value": "x", "other": 1}}) == [
+    assert manifest.sweep_problems({"sweep": {"setting": 2, "value": [1], "other": 1}}) == [
         "sweep: unknown field 'other' (allowed: setting, value, parent)",
         "sweep.parent is missing",
         "setting must be a string, got 2",
-        "sweep.value must be a number, got 'x'",
+        "sweep.value must be a number or a choice, got [1]",
     ]
     assert "sweep" in domains_batch.FIELDS and "sweep" in viability_batch.FIELDS
     assert "sweep" in manifest.DEPTH_FIELDS
@@ -263,10 +264,17 @@ def test_unreadable_records_and_numbers(tmp_path):
         "auc_normalized_0_100um",
         "lambda_um",
     ]
-    job = Job(
-        id="a", kind="depth", label="", created=0, output_dir="x", sweep={"parent": str(tmp_path)}
-    )
-    assert sweeps._family([job], tmp_path, None) == (str(tmp_path), [job])
+
+    def job(i: str, setting: str, created: float) -> Job:
+        sweep = {"parent": str(tmp_path), "setting": setting, "value": 1}
+        return Job(id=i, kind="depth", label="", created=created, output_dir=i, sweep=sweep)
+
+    a, b, c = job("a", "n_surface", 0), job("b", "surface", 2), job("c", "n_surface", 1)
+    assert sweeps._family([a], tmp_path, None) == (str(tmp_path), [a])
+    # a run repeated at two settings is two sweeps: the parent shows the newest, a repeat its own
+    assert sweeps._family([a, b, c], tmp_path, None) == (str(tmp_path), [b])
+    assert sweeps._family([a, b, c], Path("c"), c.sweep) == (str(tmp_path), [a, c])
+    assert sweeps._family([], tmp_path, None) == (str(tmp_path), [])
 
 
 def test_a_depth_sweep_counts_only_accepted_fits(tmp_path):
@@ -287,6 +295,177 @@ def test_a_depth_sweep_counts_only_accepted_fits(tmp_path):
     assert sweeps._censored(rows, "lambda_um", "A") == 1
     assert sweeps._censored(rows, "auc", "A") == 0
     assert sweeps._censored(rows.drop(columns="lambda_censored"), "lambda_um", "A") == 0
+
+
+def bench(root: Path, names: tuple[str, ...]) -> dict[str, Path]:
+    """Folders of 2D images, each beside its ground truth (``… raw`` / ``… labels``),
+    the objects dimmer in each later folder."""
+    import tifffile
+
+    yy, xx = np.indices((64, 64))
+    out = {}
+    for k, name in enumerate(names):
+        folder = root / "bench" / name
+        folder.mkdir(parents=True)
+        for i in range(2):
+            truth = np.zeros((64, 64), np.uint16)
+            for n, (cy, cx) in enumerate([(16, 16), (16, 46), (46, 30)], start=1):
+                truth[(yy - cy - i) ** 2 + (xx - cx) ** 2 <= 36] = n
+            rng = np.random.default_rng(i + 10 * k)
+            image = 100 + (truth > 0) * (900 / (1 + k)) + rng.normal(0, 20, truth.shape)
+            tifffile.imwrite(folder / f"cell {i} raw.tif", image.astype(np.uint16))
+            tifffile.imwrite(folder / f"cell {i} labels.tif", truth)
+        out[name] = folder
+    return out
+
+
+QUICK = {"no_overlays": True, "no_plots": True, "save_labels": True, "pixel_size_um": "0.5"}
+
+
+def scored_run(c, folder: Path, truth: Path):
+    """A 2D run on ``folder`` that saved its objects, scored against ``truth``."""
+    jobs = c.app.state.jobs
+    spec = {"kind": "quant2d", "label": "Nuclei", "input_dir": str(folder), "params": QUICK}
+    r = c.post("/api/jobs", json=spec)
+    assert r.status_code == 201, r.text
+    run = jobs.wait(r.json()["id"], timeout=300)
+    assert run.status == "succeeded" and run.labels, jobs.log(run.id)[0]
+    params = {"truth": str(truth), "batch": True, "pair_by": "stem"}
+    score = {"kind": "validate", "input_file": run.output_dir, "params": params}
+    r = c.post("/api/jobs", json=score)
+    assert r.status_code == 201, r.text
+    assert jobs.wait(r.json()["id"], timeout=300).status == "succeeded"
+    return run
+
+
+def test_a_run_is_repeated_at_each_threshold_method_and_each_repeat_scored(env):
+    """A choice setting (the threshold method): one repeat per method, each scored
+    against the run's own ground truth once it has finished, read back by place and name."""
+    c = env["client"]
+    jobs = c.app.state.jobs
+    folder = bench(env["root"], ("f00",))["f00"]
+    run = scored_run(c, folder, folder)
+    asked = {"setting": "threshold", "values": ["li", "otsu", "triangle"], "score": True}
+    r = c.post(f"/api/jobs/{run.id}/sweep", json=asked)
+    assert r.status_code == 201, r.text
+    started = r.json()
+    # li (the default) is the run's own; each repeat is followed by its score, which waits for it
+    assert [j["kind"] for j in started] == ["quant2d", "validate", "quant2d", "validate"]
+    assert started[1]["after"] == started[0]["id"] and started[1]["total"] is None
+    assert started[0]["label"] == "Nuclei · Signal threshold Otsu (most stacks)"
+    assert started[1]["label"] == f"Score a segmentation: {started[0]['label']}"
+    assert started[1]["output_dir"] == started[0]["output_dir"] + " scores"
+    assert Path(started[0]["output_dir"]).name == f"{Path(run.output_dir).name} threshold otsu"
+    for j in started:
+        assert jobs.wait(j["id"], timeout=300).status == "succeeded", jobs.log(j["id"])[0]
+    assert jobs.get(started[1]["id"]).total == 2  # counted once the repeat wrote its labels
+    body = c.post("/api/sweep", json={"path": started[2]["output_dir"]}).json()
+    assert body["kind"] == "choice" and body["setting"] == "threshold"
+    # in the setting's own order of its choices: otsu, li, triangle
+    assert [r["value"] for r in body["runs"]] == [0.0, 1.0, 2.0]
+    assert len(body["names"]) == 3 and [r["parent"] for r in body["runs"]] == [False, True, False]
+    assert all(r["score"] == "succeeded" for r in body["runs"])
+    f1 = {s["value"]: s["mean"] for s in body["scores"] if s["measure"] == "f1"}
+    assert set(f1) == {0.0, 1.0, 2.0} and all(0 <= v <= 1 for v in f1.values())
+    assert {s["n"] for s in body["scores"]} == {2}
+
+
+def test_a_folder_run_is_repeated_on_other_folders_against_each_folders_truth(env):
+    c = env["client"]
+    jobs = c.app.state.jobs
+    folders = bench(env["root"], ("f00", "f25", "f50"))
+    run = scored_run(c, folders["f00"], folders["f00"])
+    values = [str(folders["f50"]), str(folders["f25"]), str(folders["f00"])]
+    asked = {"setting": "input_dir", "values": values, "score": True}
+    r = c.post(f"/api/jobs/{run.id}/sweep", json=asked)
+    assert r.status_code == 201, r.text
+    started = r.json()
+    assert [Path(j["output_dir"]).name for j in started[::2]] == [
+        f"{Path(run.output_dir).name} f50",
+        f"{Path(run.output_dir).name} f25",
+    ]
+    assert started[0]["sweep"]["value"] == str(folders["f50"])
+    assert started[0]["label"] == "Nuclei · Folder f50"
+    for j in started:
+        assert jobs.wait(j["id"], timeout=300).status == "succeeded", jobs.log(j["id"])[0]
+    spec = json.loads((jobs.dir(started[1]["id"]) / "spec.json").read_text())
+    assert spec["params"]["truth"] == str(folders["f50"])  # each folder's own ground truth
+    body = c.post("/api/sweep", json={"path": run.output_dir}).json()
+    assert body["kind"] == "folder" and body["names"] == ["f00", "f25", "f50"]
+    # each folder is one condition named after itself: one series
+    assert body["conditions"] == ["All samples"]
+    assert {m["value"] for m in body["means"] if m["condition"] == "All samples"} == {0, 1, 2}
+    assert len({s["value"] for s in body["scores"]}) == 3
+
+
+def test_a_folder_sweep_is_refused_with_the_reason(env, tmp_path):
+    c = env["client"]
+    jobs = c.app.state.jobs
+    folders = bench(env["root"], ("f00", "f25"))
+    spec = {"kind": "quant2d", "input_dir": str(folders["f00"]), "params": QUICK}
+    run = jobs.wait(c.post("/api/jobs", json=spec).json()["id"], timeout=300)
+    sweep = f"/api/jobs/{run.id}/sweep"
+    asked = {"setting": "input_dir", "values": [str(folders["f25"])]}
+    r = c.post(sweep, json={**asked, "score": True})
+    assert r.status_code == 422 and "score this run first" in r.text
+    r = c.post(sweep, json={**asked, "values": [str(folders["f25"] / "cell 0 raw.tif")]})
+    assert r.status_code == 422 and "is not a folder" in r.text
+    assert c.post(sweep, json={**asked, "values": [str(tmp_path)]}).status_code == 403
+    r = c.post(sweep, json={"setting": "threshold", "values": ["nope"]})
+    assert r.status_code == 422 and "not a choice of" in r.text
+    r = c.post(sweep, json={"setting": "threshold_scale", "values": ["x"]})
+    assert r.status_code == 422 and "is not a number" in r.text
+    # a run on an experiment's chosen stacks reads no folder
+    groups = [{"name": "A", "stacks": [{"path": str(folders["f00"] / "cell 0 raw.tif")}]}]
+    held = {"input_dir": str(folders["f00"]), "groups": groups, "params": {}}
+    grouped = jobs.submit("quant2d", held, None, "g")
+    r = c.post(f"/api/jobs/{grouped.id}/sweep", json=asked)
+    assert r.status_code == 422 and "cannot be repeated on other folders" in r.text
+    jobs.cancel(grouped.id)
+    # scored against a truth that says nothing of which goes with another folder
+    params = {"truth": str(folders["f25"]), "batch": True, "pair_by": "stem"}
+    other = jobs.submit("validate", {"input": run.output_dir, "params": params}, None, "o")
+    assert jobs.wait(other.id, timeout=300).status == "succeeded"
+    r = c.post(sweep, json={**asked, "score": True})
+    assert r.status_code == 422 and "which ground truth goes with f25" in r.text
+    # a score whose settings are gone
+    params = {"truth": str(folders["f00"]), "batch": True, "pair_by": "stem"}
+    score = jobs.submit("validate", {"input": run.output_dir, "params": params}, None, "s")
+    jobs.wait(score.id, timeout=300)
+    (jobs.dir(score.id) / "spec.json").unlink()
+    r = c.post(sweep, json={**asked, "score": True})
+    assert r.status_code == 422 and "score settings are gone" in r.text
+
+
+def test_a_repeats_truth_follows_its_folder(tmp_path):
+    held = {"params": {"truth": "/d/truth/c00", "against": "/x", "iou": 0.5}}
+    with pytest.raises(ValueError, match="has no ground truth"):
+        sweeps.score_spec(held, "/out", "/d/images/c00", "/d/images/c25")
+    (tmp_path / "truth" / "c25").mkdir(parents=True)
+    moved = {"params": {"truth": str(tmp_path / "truth" / "c00")}}
+    got = sweeps.score_spec(moved, "/out", "/d/c00", "/d/c25")
+    assert got["params"]["truth"] == str(tmp_path / "truth" / "c25")
+    with pytest.raises(ValueError, match="which ground truth goes with c25 is not known"):
+        sweeps.score_spec({"params": {"truth": "/t/all"}}, "/out", "/d/c00", "/d/c25")
+    same = sweeps.score_spec(held, "/out", None, None)
+    assert same == {
+        "input": "/out",
+        "variant": None,
+        "params": {"truth": "/d/truth/c00", "iou": 0.5},
+    }
+
+
+def test_a_sweep_reads_conditions_of_other_names(tmp_path):
+    assert sweeps._series("folder", {"a": ["X", "Y"], "b": ["Z"]}, ["X", "Y"], None) == (
+        ["X", "Y", "Z"],
+        {},
+    )
+    assert sweeps._series("folder", {"a": ["X"]}, ["X"], ["X"]) == (["X"], {})
+    assert sweeps.read_scores(tmp_path, 0.0) == []
+    assert sweeps.shown_value(sweeps.FOLDER_PARAM, "/a/b") == "b"
+    assert sweeps._places(sweeps.FOLDER_PARAM, ["/d/c10", "/d/c2"])[2] == ["c2", "c10"]
+    choice = Param(name="m", label="M", help="", kind="choice", choices=["a"])
+    assert sweeps._places(choice, ["z", "a"]) == ("choice", ["a", "z"], ["a", "z"])
 
 
 def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch):

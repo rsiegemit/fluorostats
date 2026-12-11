@@ -316,7 +316,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
   const notes = (
     <>
       <FooterNotes ex={ex} lines={lines} />
-      <BlankNoteList notes={ex.blankNotes ?? []} />
+      <BlankNoteList notes={ex.blankNotes ?? []} onSwap={(blanks) => ex.dispatch({ type: "useBlanks", blanks })} />
     </>
   );
   return (

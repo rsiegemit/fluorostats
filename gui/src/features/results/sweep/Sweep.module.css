@@ -102,3 +102,46 @@
 .table .r {
   text-align: right;
 }
+
+/* the choices or folders to repeat a run at, ticked */
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-1) var(--space-4);
+  max-height: calc(var(--space-6) * 6);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.legend {
+  grid-column: 1 / -1;
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.pick {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+
+.pick span {
+  overflow-wrap: anywhere;
+}
+
+/* each score's best value, one line each */
+.best {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}

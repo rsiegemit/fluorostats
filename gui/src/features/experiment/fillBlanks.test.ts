@@ -54,6 +54,8 @@ describe("a flat folder's conditions and their blanks", () => {
       ["2", 2, ["2 no fluoro 30.oib"]],
     ]);
     expect(out.notes.at(-1)).toBe("1 takes 1 no fluo2 30st, imaged like most of its stacks (31 slices of 1024 × 1024); 1 no fluo and 1 no fluo2 were set aside.");
+    // kept with the condition, to offer back once its short stacks are left out
+    expect(out.draft.conditions[0]!.setAside).toEqual([at("1 no fluo"), at("1 no fluo2")]);
     // a file not read leaves the fill as it is
     expect(keepBlanksImagedLike(filled, new Map())).toBe(filled);
   });

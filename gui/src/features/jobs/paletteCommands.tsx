@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { FileStack, FlaskConical, FolderOpen, Image, Keyboard, LayoutGrid, Microscope, Play, Repeat, Settings, Sheet, Table2, Target, TrendingUp } from "lucide-react";
 import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { openSettings } from "@/app/SettingsSheet";
@@ -58,8 +58,17 @@ const APP_COMMANDS: Command[] = [
   },
 ];
 
-/** What is done to the latest run from anywhere: its figures, or the run again at other values. */
-const latestRunCommands = (go: Go): Command[] => [
+/** The run Results shows (`job=` or `path=` in its address), as a query to carry on; null elsewhere or when Results shows the newest run. */
+export function runOnScreen(pathname: string, search: string): string | null {
+  if (pathname !== "/results") return null;
+  const params = new URLSearchParams(search);
+  const job = params.get("job");
+  const path = params.get("path");
+  return job ? `job=${encodeURIComponent(job)}` : path ? `path=${encodeURIComponent(path)}` : null;
+}
+
+/** What is done to the latest run from anywhere (or to the run on screen, `onScreen`): its figures, or the run again at other values. */
+const latestRunCommands = (go: Go, onScreen: string | null = null): Command[] => [
   {
     id: "figures",
     group: "Actions",
@@ -72,15 +81,15 @@ const latestRunCommands = (go: Go): Command[] => [
   {
     id: "sweep",
     group: "Actions",
-    title: "Repeat the latest run at other values…",
-    keywords: "sweep parameter range vary values setting sensitivity robustness repeat",
+    title: onScreen ? "Repeat this run at other values…" : "Repeat the latest run at other values…",
+    keywords: "sweep parameter range vary values setting sensitivity robustness repeat threshold method folders",
     icon: <Repeat {...ICON} />,
-    // the latest run's Record, its "Repeat at other values…" open
-    run: go("/results?tab=record&sweep=1"),
+    // the run on screen (else the latest), its "Repeat at other values…" open
+    run: go(`/results?${onScreen ? `${onScreen}&` : ""}sweep=1`),
   },
 ];
 
-export const actionCommands = (go: Go): Command[] => [
+export const actionCommands = (go: Go, onScreen: string | null = null): Command[] => [
   {
     id: "run",
     group: "Actions",
@@ -123,7 +132,7 @@ export const actionCommands = (go: Go): Command[] => [
     // the latest 2D or 3D run's scoring, against a folder of true label images
     run: go("/results?score=1"),
   },
-  ...latestRunCommands(go),
+  ...latestRunCommands(go, onScreen),
   ...APP_COMMANDS,
   ...GO.map((g) => ({
     id: `go-${g.key}`,
@@ -191,6 +200,8 @@ const runCommands = (jobs: Job[], go: Go, label: (job: Job) => RunLabel): Comman
 /** Everything the palette can do: actions, workspaces, recent stacks and recent runs. */
 export function useCommands(): Command[] {
   const navigate = useNavigate();
+  const location = useLocation();
+  const onScreen = runOnScreen(location.pathname, location.search);
   const recent = useRecentStacks();
   const openStack = useApp((st) => st.openStack);
   const { data: jobs } = useJobs();
@@ -210,7 +221,7 @@ export function useCommands(): Command[] {
   return useMemo<Command[]>(() => {
     const go: Go = (to) => () => navigate(to);
     return [
-      ...actionCommands(go),
+      ...actionCommands(go, onScreen),
       ...analysisCommands(analyses ?? [], go),
       ...stackCommands(recent, "Recent stacks", openStack, navigate),
       ...[tree, second, third].flatMap((t) =>
@@ -218,7 +229,7 @@ export function useCommands(): Command[] {
       ),
       ...runCommands(jobs ?? [], go, label),
     ];
-  }, [recent, tree, second, third, jobs, navigate, openStack, label, analyses]);
+  }, [recent, tree, second, third, jobs, navigate, openStack, label, analyses, onScreen]);
 }
 
 /** Recent stacks, kept in localStorage and updated whenever a stack is opened. */

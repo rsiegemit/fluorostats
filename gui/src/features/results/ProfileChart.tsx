@@ -26,6 +26,8 @@ export interface XAxis {
   read: (x: number) => string;
   /** Tick positions to label (default: about six round numbers). */
   ticks?: number[];
+  /** A tick's label (default: the number): a choice's or folder's name at its place. */
+  tickText?: (x: number) => string;
   /** The axis's range (default: from 0 to the largest position). */
   domain?: [number, number];
 }
@@ -214,7 +216,7 @@ function ProfileAxes({ geo, w, axis, xAxis }: { geo: ProfileGeometry; w: number;
       ))}
       {(xAxis.ticks ?? x.ticks(TICKS.along)).map((t) => (
         <text key={`x${t}`} className={s.tick} x={x(t)} y={H - M.bottom + AXIS.xLabelDrop} textAnchor="middle">
-          {fmtNumber(t)}
+          {xAxis.tickText ? xAxis.tickText(t) : fmtNumber(t)}
         </text>
       ))}
       <line className={s.axis} x1={M.left} x2={w - right} y1={H - M.bottom} y2={H - M.bottom} />
