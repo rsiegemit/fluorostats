@@ -18,7 +18,7 @@ test("Find rounded structures previews on b1: 2 structures, their share of the g
   const preview = waitForApi(page, "/api/preview/domains");
   await openStack(page, ["B"], "b1.tif");
   const panel = inspector(page);
-  await expect(panel.getByRole("combobox", { name: "Analysis" })).toHaveValue("domains");
+  await expect(panel.getByRole("combobox", { name: "Change analysis" })).toHaveValue("domains");
 
   // It runs on its own, without pressing anything.
   const body = (await preview).request().postDataJSON() as { path: string };
@@ -91,7 +91,7 @@ test("Dye penetration with depth on b1 draws the depth profile and reports AUC v
   await openStack(page, ["B"], "b1.tif");
   const panel = inspector(page);
   const preview = waitForApi(page, "/api/preview/depth");
-  await panel.getByRole("combobox", { name: "Analysis" }).selectOption("depth");
+  await panel.getByRole("combobox", { name: "Change analysis" }).selectOption("depth");
   await preview;
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
 
@@ -111,4 +111,24 @@ test("Dye penetration with depth on b1 draws the depth profile and reports AUC v
   }
   await expect(panel.getByText(/The stack covers only/)).toHaveCount(0);
   await expect(panel.getByText(/^Signal intensity against depth was quantified with fluorostats/)).toBeVisible();
+});
+
+test("every setting of every analysis shows its whole label in a 1280 px window, and the picker is named by its word", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openStack(page, ["livedead", "Day1"], "d1_1.tif");
+  const panel = inspector(page);
+  // the word it shows is in its name (WCAG 2.5.3), so "click Change" reaches it
+  const picker = panel.getByRole("combobox", { name: "Change analysis" });
+  const ids = await picker.locator("option:not([disabled])").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  expect(ids.length).toBeGreaterThan(1);
+  for (const id of ids) {
+    await picker.selectOption(id);
+    const more = panel.getByRole("button", { name: /more settings?,/ });
+    if (await more.count()) await more.click();
+    // no label of a row or a slider is cut: a long one wraps under itself
+    const cut = await panel.evaluate((root) =>
+      Array.from(root.querySelectorAll("label, legend")).filter((el) => (el as HTMLElement).offsetParent && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)).map((el) => el.textContent),
+    );
+    expect(cut, id).toEqual([]);
+  }
 });
