@@ -15,6 +15,7 @@ import pandas as pd
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_stats, ground_truth
 from . import io as iq_io
 from . import natural_order, notes, parallel, plots, pubfig, report, segment, skeleton, stats
+from . import stats_omnibus
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
@@ -75,10 +76,12 @@ QUANT_OUTPUTS = {
     "per_sample": "per_file.csv",
     "group_summary": "per_condition.csv",
     "comparisons": "plots/pvalues.csv",
+    "omnibus": "plots/omnibus.csv",
     "failures": "failures.csv",
     "objects": "objects.csv",
 }
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
+_OMNIBUS = Path(QUANT_OUTPUTS["omnibus"])
 _label_images_option = click.option(
     "--label-images",
     "label_images",
@@ -729,6 +732,11 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LO
         if len(pvals) > 0:
             pvals.to_csv(str(plot_dir / _PVALUES.name), index=False)
             click.echo(f"\nStatistical comparisons: {plot_dir / _PVALUES.name}")
+        # with three or more conditions, whether any differs at all (one test per measure)
+        omnibus = stats_omnibus.omnibus_table(df, metrics, "condition")
+        if len(omnibus) > 0:
+            omnibus.to_csv(str(plot_dir / _OMNIBUS.name), index=False)
+            click.echo(f"Kruskal-Wallis across the conditions: {plot_dir / _OMNIBUS.name}")
 
     click.echo(f"Plots saved to {plot_dir}")
 

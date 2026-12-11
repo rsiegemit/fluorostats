@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
-import type { AnalysisId, Run, Table } from "@/api/types";
+import type { AnalysisId, Omnibus, Run, Table } from "@/api/types";
 import { boardMetrics, chartableMetrics, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
+import { useOmnibus } from "./omnibus";
 import { familyOf, testsOf, type TestFamily } from "./words";
 
 /** A tool opened in place on one result's panel. */
@@ -37,6 +38,8 @@ export interface Board {
   /** The names of the measures the run tested, for a panel that has no test. */
   testedNames: string[];
   testsOf: (column: string) => Contrast[];
+  /** A measure's Kruskal–Wallis test across its conditions (three or more), q corrected across the tested measures. */
+  omnibusOf: (column: string) => Omnibus | undefined;
   groupsOf: (column: string) => StripGroup[];
   /** The fewest samples any condition has. */
   minN: number;
@@ -101,6 +104,9 @@ export function useBoardState(args: BoardTables): Board {
   const recolour = controlColor(run.config);
   const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
   const labelGroups = groupsOf(spec.labelColumn);
+  // the measures the run tested pairwise, each over the samples the board draws
+  const tested = all.filter((m) => testsOf(tests, m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
+  const omnibus = useOmnibus(args.perSamplePath, tested);
   return {
     ...args,
     tests,
@@ -114,6 +120,7 @@ export function useBoardState(args: BoardTables): Board {
     familyOf: (column) => familyOf(tests, column),
     testedNames: [...new Set(tests.filter((t) => t.p !== null).map((t) => contrastLabel(t, all)))],
     testsOf: (column) => testsOf(tests, column),
+    omnibusOf: (column) => omnibus.get(column),
     groupsOf,
     minN: labelGroups.length ? smallestN(labelGroups) : Infinity,
     open,

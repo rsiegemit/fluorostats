@@ -337,6 +337,7 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
         output_path / "objects.csv",
         plot_dir / "summary_panel.png",
         plot_dir / "pvalues.csv",
+        plot_dir / "omnibus.csv",
         output_path / "run_config.json",
     ]
     owned += (output_path / "overlays").rglob("*_overlay.png")
