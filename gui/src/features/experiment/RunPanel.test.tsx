@@ -48,6 +48,17 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
     leaveOutPaths: () => {},
   }) as unknown as Experiment;
 
+describe("RunPanel settings carried from Explore", () => {
+  it("says a value Explore set is set from Explore, not changed, and offers no Reset for it", () => {
+    const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true };
+    const ex = { ...experiment(vi.fn()), params: [DYE], settings: { dye: "Dye X" }, tuned: { dye: "Dye X" }, tuneLine: "a.tif", tuneHolds: true, setSetting: () => {}, resetSettings: () => {} } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText("1 more setting, 1 set from Explore")).toBeInTheDocument();
+    expect(screen.queryByText(/changed/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reset to defaults" })).toBeNull();
+  });
+});
+
 describe("RunPanel before the run can start", () => {
   it("counts the stacks read while they are checked, never saying it is ready", () => {
     const ex = { ...experiment(vi.fn()), checking: true, stackProgress: { done: 40, total: 158 } } as Experiment;

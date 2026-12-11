@@ -144,6 +144,15 @@
 .statUnit {
   color: var(--ink-2);
 }
+.statNoted {
+  flex-wrap: wrap;
+}
+.statNote {
+  flex-basis: 100%;
+  color: var(--warn);
+  font-size: var(--text-sm);
+  text-wrap: pretty;
+}
 .statEm .statValue {
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
