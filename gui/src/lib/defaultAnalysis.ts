@@ -5,7 +5,7 @@
 // data that arrives later, and other stacks opened later, never switch what the user already sees.
 
 import type { Analysis, AnalysisId, Entry } from "@/api/types";
-import { isBlankName } from "@/features/library/libraryModel";
+import { looksLikeBlank } from "@/features/library/libraryModel";
 import { namesLiveDead } from "./liveDeadDyes";
 import { safeLocalStorage } from "./storage";
 
@@ -32,9 +32,9 @@ function lastAnalysis(): string | null {
   }
 }
 
-/** Whether a folder listing holds a stack whose name says it has no dye ("no fluo 2", "blank", "unstained"); a file
-    named "control" does not say so (a control group is a condition). */
-export const holdsBlanks = (entries: readonly Pick<Entry, "kind" | "path">[]) => entries.some((e) => e.kind === "volume" && isBlankName(e.path));
+/** Whether a folder listing holds a z-stack the Explore rail lists under Blanks (`looksLikeBlank`, the one rule for
+    both): named as having no dye ("no fluo 2", "blank", "unstained"), or named just "control" beside the samples. */
+export const holdsBlanks = (entries: readonly Pick<Entry, "kind" | "path">[]) => entries.some((e) => e.kind === "volume" && looksLikeBlank(e.path));
 
 /**
  * The channels a dataset's stacks most often carry (`others`, each stack's channel names as its header gives them;
