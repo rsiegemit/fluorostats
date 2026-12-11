@@ -468,7 +468,10 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const opening = str(seg.opening);
   // single planes (`n_slices`): nothing projected over depth, no 3D opening across slices
   const planes = r.slices && r.slices.max === 1 ? "all" : r.slices && r.slices.min === 1 ? "some" : "none";
-  const openingKind = planes === "all" ? "" : ` (${inProse(choiceWord(analysis, "opening", opening ?? ""))})`;
+  // coverage is measured on the projections (or single planes), which every opening opens with a disk of radius 1
+  // (segment.binarize); the choice reaches only the 3D mask the projection's coverage is compared with (viability_2d_vs_3d)
+  const disk = "a disk of radius 1 pixel";
+  const openingKind = planes === "all" ? ` (${disk})` : ` (${disk} on the projections; the 3D mask they are compared with: ${inProse(choiceWord(analysis, "opening", opening ?? ""))})`;
   const segmented = [
     method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
     scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
