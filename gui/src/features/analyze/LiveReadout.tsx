@@ -8,8 +8,10 @@ const NONE = "—";
 /** What a number not measured says when the analysis gave no reason. */
 const NOT_MEASURED = "Not measured on this stack.";
 
-/** A label whose range and unit never break across lines ("0–100 µm" stays whole; the label wraps before it). */
-export const unbroken = (label: string) => label.replace(/(\d)\s*–\s*(\d)/g, "$1⁠–⁠$2").replace(/(\d) (\p{L}+)/gu, "$1 $2");
+/** A label whose range and unit never break across lines ("0–100 µm" stays whole; the label wraps before it), and whose
+    symbol at its end never stands on a line alone ("Penetration constant λ" breaks before "constant", never before "λ"). */
+export const unbroken = (label: string) => keptRanges(label).replace(/ (\S{1,2})$/u, " $1");
+const keptRanges = (label: string) => label.replace(/(\d)\s*–\s*(\d)/g, "$1⁠–⁠$2").replace(/(\d) (\p{L}+)/gu, "$1 $2");
 
 /** The one reason every unmeasured row gives, when two or more are unmeasured for it: said once, under the numbers. */
 export function sharedReason(rows: readonly StatRow[]): string | null {

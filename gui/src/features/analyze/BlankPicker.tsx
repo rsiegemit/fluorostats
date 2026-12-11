@@ -33,9 +33,9 @@ export function BlankPicker({ stackPath, value, onChange, dye = false }: { stack
       ) : (
         <Select quiet id="analyze-blank" className={s.blankSelect} value={value ?? NONE} onChange={(e) => onChange(e.target.value === NONE ? null : e.target.value)} disabled={files.isError}>
           <option value={NONE}>None</option>
-          {/* the stacks named as blanks first; the dye stacks after them, under their own heading */}
-          {blanks.map(option)}
-          {others.length > 0 && (blanks.length > 0 ? <optgroup label="Other stacks">{others.map(option)}</optgroup> : others.map(option))}
+          {/* the stacks named as blanks first, each kind under its own heading, as the Explore rail heads them */}
+          {blanks.length > 0 && <optgroup label="Blanks">{blanks.map(option)}</optgroup>}
+          {others.length > 0 && <optgroup label={blanks.length > 0 ? "Other stacks" : "Stacks in this folder"}>{others.map(option)}</optgroup>}
         </Select>
       )}
     </Field>

@@ -60,6 +60,22 @@ describe("a tooltip (WCAG 1.4.13)", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  it("goes on Escape even when a popover closing on that Escape stops it from going further", () => {
+    vi.useFakeTimers();
+    render(
+      <Tooltip content="Runs so far">
+        <button type="button">Runs</button>
+      </Tooltip>,
+    );
+    const stop = (e: KeyboardEvent) => e.key === "Escape" && e.stopPropagation();
+    document.addEventListener("keydown", stop);
+    fireEvent.pointerEnter(screen.getByRole("button", { name: "Runs" }).parentElement!);
+    act(() => vi.advanceTimersByTime(hintDelayMs()));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    document.removeEventListener("keydown", stop);
+  });
+
   it("is the trigger's description, read by screen readers without hovering: its words and its shortcut", () => {
     render(
       <Segmented

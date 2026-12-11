@@ -380,11 +380,21 @@ export function positionCaveat(warnings: readonly string[] | undefined): string 
   return `These numbers assume the ${which} taken by position: no channel name said which. Check them under Settings.`;
 }
 
+// depth_batch's note on a blank's dark slices: "blank X.oib: left out 1 of its 55 slices whose mean is zero or below (0 mid-stack, 1 at the end)."
+const DARK_BLANK_SLICES = /^blank (.+): left out (\d+) of its (\d+) slices whose mean is zero or below \((\d+) mid-stack, (\d+) at the end\)\.?$/;
+
 /** A library warning in the app's words: a Live/Dead channel taken by position names the dye it took and the setting
     that fixes it, not the manifest key; a depth window past the stack says what the run records, not a column name.
     Any other warning is kept as it is. */
 export function plainWarning(w: string): string {
   const m = BY_POSITION.exec(w);
+  // depth_batch's blank-slice note reads like a log line: a sentence, the blank named as a file
+  const dark = DARK_BLANK_SLICES.exec(w);
+  if (dark) {
+    const [, names, n, of, mid, end] = dark;
+    const where = [Number(mid) ? `${mid} mid-stack` : "", Number(end) ? `${end} at its end` : ""].filter(Boolean).join(", ");
+    return `${n} of the ${of} slices of the blank ${names} ${n === "1" ? "averages" : "average"} zero or below${where ? ` (${where})` : ""}, so ${n === "1" ? "it is" : "they are"} left out of the background subtracted.`;
+  }
   // depth_batch's window warning and the loader's calibration warning point at code names: say what they mean instead
   if (!m)
     return w
