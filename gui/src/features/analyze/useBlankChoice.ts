@@ -16,12 +16,15 @@ import { blankCandidates, namedBlanks, resolveBlank } from "./blank";
 export function useBlankChoice(stackPath: string, usesBlank: boolean, blanks: Record<string, string | null>) {
   const folder = dirname(stackPath);
   const files = useFiles(usesBlank ? folder : null);
-  const candidates = useMemo(() => (files.data ? blankCandidates(files.data.entries, stackPath) : []), [files.data, stackPath]);
-  // only a choice among several blanks needs how each was imaged
-  const named = namedBlanks(candidates);
-  const paths = usesBlank && blanks[folder] === undefined && named.length > 1 ? [stackPath, ...named.map((e) => e.path)] : [];
-  const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity })) });
+  const listed = useMemo(() => (files.data ? blankCandidates(files.data.entries, stackPath) : []), [files.data, stackPath]);
+  // the suggestion reads how each file named like a blank was imaged: to choose among several, and so that one whose
+  // header cannot be read is never suggested (its preview could only fail)
+  const named = namedBlanks(listed);
+  const paths = usesBlank && blanks[folder] === undefined && named.length > 0 ? [stackPath, ...named.map((e) => e.path)] : [];
+  const metas = useQueries({ queries: paths.map((p) => ({ queryKey: keys.meta(p), queryFn: () => api.meta(p), staleTime: Infinity, retry: false })) });
   const imaging = new Map(paths.flatMap((p, i): [string, Imaging][] => (metas[i]?.data ? [[p, { slices: metas[i].data.shape[1], yx: [metas[i].data.shape[2], metas[i].data.shape[3]] }]] : [])));
+  const unreadable = new Set(paths.filter((_, i) => metas[i]?.isError));
+  const candidates = listed.filter((e) => !unreadable.has(e.path));
   const blank = usesBlank ? resolveBlank(blanks[folder], candidates, stackPath, imaging) : null;
   const blankSettled = !usesBlank || ((files.isSuccess || files.isError) && metas.every((m) => m.isSuccess || m.isError));
   return { folder, blank, blankSettled };

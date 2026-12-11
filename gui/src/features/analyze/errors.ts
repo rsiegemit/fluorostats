@@ -73,6 +73,8 @@ export function liveDeadText(message: string): string | null {
 
 /** A volume holding NaN or infinite values (`domains`): no setting fixes that. */
 const NOT_NUMBERS = /contains NaN or inf/;
+/** A volume of one value throughout ("No contrast: every voxel holds 1000"): no setting fixes that either. */
+const ONE_VALUE = /\bevery voxel holds\b/i;
 /** A depth profile whose first slices hold nothing to normalise to (`depth.normalize_to_surface`). */
 const NO_SURFACE_SIGNAL = /^near-surface reference is \S+ \(non-positive or NaN\); cannot normalise/;
 
@@ -95,6 +97,7 @@ function dataProblem(message: string, paths: readonly string[]): string | null {
 function fixFor(err: ApiError, paths: readonly string[]): string {
   if (Z_STACK_FOR_2D.test(err.message)) return "Choose 3D network and coverage for a z-stack, or open a single-slice image, such as a projection saved as a 2D file.";
   if (NOT_NUMBERS.test(err.message)) return "No setting changes this: export the stack again without masked or empty values, or open another stack.";
+  if (ONE_VALUE.test(err.message)) return "No setting changes this: the stack holds one value throughout. Open another stack.";
   if (UNREADABLE.test(err.message.trim())) return "No setting changes this: open another stack.";
   if (NO_SURFACE_SIGNAL.test(err.message.trim())) return `Choose ${paths[1] ? "another blank, or none" : "a blank only if it is dimmer than the sample"}, or set the sample surface to be detected automatically.`;
   if (err.status === 422 && paths.filter(Boolean).length < 2) return "Change the settings, then update the preview.";
