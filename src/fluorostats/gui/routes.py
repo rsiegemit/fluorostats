@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from ..colors import OKABE
 from ..manifest import resolve_paths
+from ..report import RUN_RECORD  # what makes a folder a run
 from ..table_io import clean_header, number, read_rows
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
@@ -183,6 +184,9 @@ class JobIn(BaseModel):
     # an experiment's possible extra fields counted as samples, and its left-out stacks
     flagged: list[str] = []
     left_out: list[str] = []
+    # those of ``left_out`` left out because they cannot be read or measured: the run's
+    # record says it is incomplete
+    skipped: list[str] = []
     # a folder analysis run on an experiment's conditions (quant3d/quant2d --conditions):
     # its groups as a manifest's (name, stacks [{path}], control, color)
     groups: list[dict[str, Any]] | None = None
@@ -251,9 +255,21 @@ def _refuse_intensity(paths: list[Path]) -> None:
             )
 
 
-def _folder_groups(body: JobIn, folder: Path) -> list[dict[str, Any]]:
+def _in_folder(path: Path, folder: Path, given: str | None) -> bool:
+    """Whether ``path`` is a file the run finds under ``folder`` (as confined) or ``given``
+    (the folder as the user named it): by where it sits, so a link inside the folder to a
+    file elsewhere is one of its stacks, as the command finds it."""
+    sits = Path(os.path.abspath(path))
+    folders = [folder, Path(os.path.abspath(given))] if given else [folder]
+    return any(sits.is_relative_to(f) for f in folders) or path.resolve().is_relative_to(folder)
+
+
+def _folder_groups(
+    body: JobIn, folder: Path, readable: tuple[Path, ...] | None = None
+) -> list[dict[str, Any]]:
     """An experiment's groups for a folder analysis that takes them (``--conditions``):
-    each a name and its stacks, every stack a file under the analysed ``folder``."""
+    each a name and its stacks, every stack a file in the analysed ``folder`` (a link there
+    included, when the file it reaches may be read: `confine`)."""
     if body.kind not in GROUPED_KINDS:
         raise HTTPException(422, f"{body.kind} does not take an experiment's conditions")
     groups = body.groups or []
@@ -263,8 +279,10 @@ def _folder_groups(body: JobIn, folder: Path) -> list[dict[str, Any]]:
             raise HTTPException(422, "every condition needs a name and at least one stack")
         for st in stacks:
             path = Path(str(st.get("path", ""))) if isinstance(st, dict) else Path()
-            if not path.resolve().is_relative_to(folder.resolve()) or not path.exists():
-                raise HTTPException(422, f"{path} is not a stack in {folder}")
+            if not _in_folder(path, folder, body.input_dir) or not path.exists():
+                raise HTTPException(422, f"{path.name or path} is not a stack in {folder.name}")
+            if readable is not None:
+                confine(path, readable)  # the file a link reaches, too
     if not groups:
         raise HTTPException(422, "the experiment has no conditions with stacks")
     return groups
@@ -303,9 +321,9 @@ def submit_job(request: Request, body: JobIn) -> Job:
             raise HTTPException(422, str(e)) from e
         spec = {"input_dir": str(folder), "params": body.params}
         if body.groups is not None:
-            spec["groups"] = _folder_groups(body, folder)
+            spec["groups"] = _folder_groups(body, folder, s.readable)
     label = body.label or body.kind
-    notes = {"flagged": body.flagged, "left_out": body.left_out}
+    notes = {"flagged": body.flagged, "left_out": body.left_out, "skipped": body.skipped}
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)
 
 
@@ -333,6 +351,8 @@ class Skipped(BaseModel):
 
 class RerunIn(BaseModel):
     skip: list[Skipped]
+    # settings changed for the new run (a folder run's, e.g. {"save_labels": true})
+    settings: dict[str, Any] = {}
 
 
 @router.post("/jobs/{job_id}/rerun", response_model=Job, status_code=201)
@@ -343,7 +363,8 @@ def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
     jobs = request.app.state.jobs
     try:
         spec = json.loads((jobs.dir(job_id) / SPEC_FILE).read_text(encoding="utf-8"))
-        again, gone = rerun_spec(job.kind, spec, [(s.condition, s.file) for s in body.skip])
+        skipped = [(s.condition, s.file) for s in body.skip]
+        again, gone = rerun_spec(job.kind, spec, skipped, body.settings)
     except OSError as e:
         raise HTTPException(
             422, "this run's settings were not kept, so it cannot be run again"
@@ -354,7 +375,11 @@ def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
     requested = (
         None if out.parent == jobs.dir(job_id) else out
     )  # FluoroStats' own folder: a new one
-    notes = {"flagged": job.flagged, "left_out": [*job.left_out, *gone]}
+    notes = {
+        "flagged": job.flagged,
+        "left_out": [*job.left_out, *gone],
+        "skipped": [*job.skipped, *gone],
+    }
     return jobs.submit(job.kind, again, requested, job.label, notes=notes)
 
 
@@ -468,7 +493,6 @@ def inferred_tool(folder: Path) -> str | None:
     return tools.pop() if len(tools) == 1 else None
 
 
-RECORD = "run_config.json"  # what makes a folder a run
 RUN_MAX_DEPTH = 3  # sub-folder levels listed below a run folder
 RUN_MAX_FILES = 2000
 
@@ -483,7 +507,7 @@ def run_files(folder: Path) -> tuple[list[RunFile], bool]:
         # a sub-folder holding its own record is another run (a side run written inside
         # this one): never part of this run's files
         dirs[:] = sorted(
-            d for d in dirs if not d.startswith(".") and not (Path(here) / d / RECORD).is_file()
+            d for d in dirs if not d.startswith(".") and not (Path(here) / d / RUN_RECORD).is_file()
         )
         if dirs and len(rel.parts) >= RUN_MAX_DEPTH:
             truncated, dirs[:] = True, []
@@ -503,18 +527,20 @@ def run_files(folder: Path) -> tuple[list[RunFile], bool]:
 @router.get("/run", response_model=Run)
 def get_run(request: Request, path: str) -> Run:
     """A finished run: its ``run_config.json`` and files. 404 for a folder that is not
-    a run; a record that cannot be read gives ``config: null`` and a ``warning``."""
+    a run; a record that cannot be read gives ``config: null`` and a ``warning``. A
+    folder with no record whose tables say which analysis wrote them (`inferred_tool`:
+    results from before runs kept one) opens from those tables, its settings unknown."""
     folder = confine(path, request.app.state.settings.readable)
-    record = folder / RECORD
+    record = folder / RUN_RECORD
     if not record.is_file():
-        raise HTTPException(404, f"{folder} is not a run folder (no run_config.json)")
+        return _unrecorded_run(folder)
     config, warning = None, None
     try:
         config = json.loads(record.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        warning = f"run_config.json cannot be read: {e}"
+        warning = f"{RUN_RECORD} cannot be read: {e}"
     if config is not None and not isinstance(config, dict):
-        config, warning = None, "run_config.json does not hold a run record"
+        config, warning = None, f"{RUN_RECORD} does not hold a run record"
     files, truncated = run_files(folder)
     tool = (config or {}).get("tool")
     inferred = config is not None and not tool and (tool := inferred_tool(folder)) is not None
@@ -530,12 +556,34 @@ def get_run(request: Request, path: str) -> Run:
     )
 
 
+def _unrecorded_run(folder: Path) -> Run:
+    """A results folder without its record, read from its tables; 404 when they do not
+    say which analysis wrote them."""
+    tool = inferred_tool(folder)
+    if tool is None:
+        raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
+    files, truncated = run_files(folder)
+    warning = (
+        f"This folder has no {RUN_RECORD}: its analysis was read from its tables, and the "
+        "settings and version that made them are unknown."
+    )
+    return Run(
+        path=str(folder),
+        tool=tool,
+        config={"tool": tool},
+        files=files,
+        truncated=truncated,
+        warning=warning,
+        tool_inferred=True,
+    )
+
+
 @router.get("/run/zip")
 def get_run_zip(request: Request, path: str) -> StreamingResponse:
     """Every file a run folder lists (`run_files`), as one .zip download named after the folder."""
     folder = confine(path, request.app.state.settings.readable)
-    if not (folder / "run_config.json").is_file():
-        raise HTTPException(404, f"{folder} is not a run folder (no run_config.json)")
+    if not (folder / RUN_RECORD).is_file() and inferred_tool(folder) is None:
+        raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
     files, _ = run_files(folder)
     spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
     with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -594,6 +642,14 @@ _LABEL_COLUMNS = re.compile(
 )
 
 
+def _numeric(rows: list[list[str]], i: int, decimal: str) -> bool:
+    """Whether column ``i`` is a measure: every filled cell of it, in every row, a number
+    (`table_io.number`), as `table_io.read_table` decides; a column holding any other
+    text is names, its numeric-looking cells ("007") kept as written."""
+    filled = [r[i] for r in rows if i < len(r) and r[i].strip()]
+    return all(number(v, decimal) is not None for v in filled)
+
+
 def _cell(v: str, decimal: str = ".") -> Any:
     f = number(v, decimal)  # as the table commands read it (`table_io.number`)
     if f is None:
@@ -647,7 +703,10 @@ def _read_table(p: Path, max_rows: int) -> Table:
         columns, raw, fmt = read_rows(p)
         decimal = fmt.decimal
     shown = raw if not max_rows else raw[:max_rows]
-    text = [bool(_LABEL_COLUMNS.fullmatch(c.strip())) for c in columns]
+    text = [
+        bool(_LABEL_COLUMNS.fullmatch(c.strip())) or not _numeric(raw, i, decimal)
+        for i, c in enumerate(columns)
+    ]
     rows = [
         [v if i < len(text) and text[i] else _cell(v, decimal) for i, v in enumerate(r)]
         for r in shown

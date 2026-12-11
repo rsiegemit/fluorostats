@@ -188,6 +188,8 @@ export interface Analysis {
   preview_fields?: string[];
   /** The tables a run writes, by what each holds ("per_sample", "comparisons", …), as its driver names them. */
   outputs: Record<string, string>;
+  /** Each of those tables in words, by the same roles ("Per stack"): how the interface names them. */
+  output_labels?: Record<string, string>;
 }
 
 export type Scalar = number | string | boolean | null;
@@ -341,6 +343,14 @@ export interface SweepRun {
   parent: boolean;
   /** The status of its latest score against a ground truth, when it was scored. */
   score?: string | null;
+  /** The setting's value itself (a number, a choice, a folder): a value whose run did not finish is run again with it. */
+  setting_value?: number | string | null;
+}
+
+/** The folder a folder run read, when it can be repeated on the folders beside it, or why it cannot (`sweeps.folder_sweep`). */
+export interface FolderSweep {
+  folder: string | null;
+  why: string | null;
 }
 
 /** One run's score over all its images, with its bootstrap 95% interval (validation_summary.csv). */
@@ -388,9 +398,12 @@ export interface Sweep {
   means: { value: number; measure: string; condition: string; mean: number | null; sem: number | null; n: number; censored?: number }[];
   contrasts: { value: number; measure: string; group_a: string; group_b: string; cliffs_delta: number | null; p: number | null; q: number | null }[];
   /** `q`: the trend's p corrected over the run's measures at that value (Benjamini–Hochberg). */
-  trends: { value: number; measure: string; rho: number | null; p: number | null; q?: number | null; n: number }[];
+  trends: { value: number; measure: string; rho: number | null; p: number | null; q?: number | null; n: number; method?: string | null }[];
   /** Each scored run's scores against its ground truth. */
   scores?: SweepScore[];
+  /** Why no test or trend of the sweep is read (time points counted as samples), and the independent files behind each condition then. */
+  untested?: string | null;
+  files?: Record<string, number>;
 }
 
 export interface JobIn {

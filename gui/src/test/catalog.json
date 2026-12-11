@@ -15,6 +15,14 @@
    "failures": "failures.csv",
    "objects": "objects.csv"
   },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "failures": "Stacks not measured",
+   "objects": "Per object"
+  },
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -216,6 +224,14 @@
    "failures": "failures.csv",
    "objects": "objects.csv"
   },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "failures": "Stacks not measured",
+   "objects": "Per object"
+  },
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -401,8 +417,17 @@
    "per_sample": "viability_per_stack.csv",
    "group_summary": "viability_group_summary.csv",
    "comparisons": "contrasts.csv",
+   "omnibus": "omnibus.csv",
    "stack_depth_profiles": "viability_depth_per_stack.csv",
    "depth_profiles": "viability_depth_group.csv"
+  },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "stack_depth_profiles": "Depth profile per stack",
+   "depth_profiles": "Depth profile per condition"
   },
   "preview_fields": [
    "time_points",
@@ -532,7 +557,16 @@
    "per_sample": "auc_per_stack.csv",
    "profiles": "group_depth_summary.csv",
    "comparisons": "contrasts.csv",
+   "omnibus": "omnibus.csv",
    "failures": "failures.csv"
+  },
+  "output_labels": {
+   "stack_profiles": "Depth profile per stack",
+   "per_sample": "Per stack",
+   "profiles": "Depth profile per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions",
+   "failures": "Stacks not measured"
   },
   "preview_fields": [
    "time_points",
@@ -652,7 +686,16 @@
    "per_object": "domains_per_domain.csv",
    "partition": "domains_depth_partition.csv",
    "group_summary": "domains_group_summary.csv",
-   "comparisons": "contrasts.csv"
+   "comparisons": "contrasts.csv",
+   "omnibus": "omnibus.csv"
+  },
+  "output_labels": {
+   "per_sample": "Per stack",
+   "per_object": "Per structure",
+   "partition": "Depth profile",
+   "group_summary": "Per condition",
+   "comparisons": "Comparisons",
+   "omnibus": "Across all conditions"
   },
   "preview_fields": [
    "time_points",

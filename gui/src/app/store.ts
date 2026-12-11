@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import type { AnalysisId, Axis } from "@/api/types";
 import { cssVar, hexToRgb } from "@/lib/color";
+import { dyeColor } from "@/lib/dyeColors";
 
 /** Colour maps a channel can be shown in; cyan/yellow is the colour-blind-safe pair.
     Magenta is not offered: it is reserved for what an analysis found (--found). Each names
@@ -43,7 +44,7 @@ export interface Overlay {
   /** Stack pixels per overlay pixel in Y and X (domains run on a pooled grid). */
   scale: number;
   visible: boolean;
-  /** What the overlay shows, for the canvas legend, e.g. "Rounded structures (1.5×, ≥ 20 µm)". */
+  /** What the overlay shows, for the canvas legend, e.g. "Bright regions (1.5×, ≥ 20 µm)". */
   label?: string;
   /** 0–1; the 2D overlay's opacity (default 1). */
   opacity?: number;
@@ -126,25 +127,11 @@ interface AppState {
 /** The colours channels take by place, grey last: it is transmitted light's (and a lone channel's). */
 const DEFAULT_COLORS: ChannelColor[] = ["green", "cyan", "yellow", "blue", "red", "orange", "violet", "gray"];
 
-/** The colour a channel is usually shown in, by the name the file gives it: transmitted light grey, then a dye or
-    laser line by its colour (far red first, so "Cy5" or "640 nm" is never read as red; a dye's name before a colour
-    word, so "SYTOX Green" is green). A digit never touches a matched number ("1488" is no 488). */
-const DYE_COLORS: [RegExp, ChannelColor][] = [
-  [/bright\s*-?field|\bbf\b|\bdic\b|\bphase\b|\btl\b|transmitted|\btrans\b|\bpmt\b/i, "gray"],
-  [/cy\s*5|cy\s*7|alexa ?fluor ?(6[3-9]\d|7\d\d)|af ?(6[3-9]\d|7\d\d)|draq\s*[57]|to-?pro-?3|\bsir\b|sir-|\bapc\b|far[- ]?red|(?<!\d)(6[3-9]\d|7\d\d)(?!\d)/i, "violet"],
-  [/dapi|hoechst|nucblue|\bbfp|sytox ?blue|(?<!\d)40[05](?!\d)/i, "blue"],
-  [/\bcfp|cerulean|(?<!\d)4[45]\d(?!\d)/i, "cyan"],
-  [/\byfp|venus|citrine/i, "yellow"],
-  [/gfp|fitc|calcein|sytox ?green|alexa ?fluor ?488|af ?488|(?<!\d)488(?!\d)|\bgreen\b/i, "green"],
-  [/rfp|mcherry|tritc|cy\s*3|tdtomato|propidium|\bpi\b|ethd|ethidium|texas red|(?<!\d)(5[5-9]\d|6[0-2]\d)(?!\d)|\bred\b/i, "red"],
-  [/orange/i, "orange"],
-];
-
-/** Display settings for a stack's `n` channels: a channel the file names in its usual colour (DAPI blue, GFP green,
-    Cy5 violet, brightfield grey), every other channel the first colour no channel has or wants, so no colour is used
-    twice while one is free; a lone channel grey. */
+/** Display settings for a stack's `n` channels: a channel the file names in its usual colour (`dyeColor`: DAPI blue,
+    GFP green, Cy5 violet, brightfield grey), every other channel the first colour no channel has or wants, so no
+    colour is used twice while one is free; a lone channel grey. */
 export function defaultChannels(n: number, names: readonly string[] = []): ChannelDisplay[] {
-  const dye = names.map((name) => DYE_COLORS.find(([re]) => re.test(name))?.[1] ?? null);
+  const dye = names.map(dyeColor);
   const colors: ChannelColor[] = [];
   for (let i = 0; i < n; i++) {
     const own = dye[i];

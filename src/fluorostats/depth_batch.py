@@ -108,6 +108,7 @@ from .manifest import ROLE_PRIMARY, check_depth, note_repeated_samples, require_
 from .manifest import resolve_paths, retention_depths
 from . import pubfig, report
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
+from .depth_contrasts import write_omnibus_csv
 from .depth_tables import (
     aggregate_group,
     write_auc_csv,
@@ -139,6 +140,8 @@ OUTPUT_FILES = {
     "per_sample": "auc_per_stack.csv",
     "profiles": "group_depth_summary.csv",
     "comparisons": "contrasts.csv",
+    # written only with three or more groups (`depth_contrasts.write_omnibus_csv`)
+    "omnibus": "omnibus.csv",
     # written only when a stack was skipped (module docstring)
     "failures": "failures.csv",
 }
@@ -271,8 +274,9 @@ def _window_aucs(
         if z1 > max_depth:
             notes.warn(
                 f"{name}: AUC window {depth.window_title(w)} reaches past the "
-                f"stack's {max_depth:g} µm; only {covered:g} µm of it "
-                "is covered (see window_covered_um).",
+                f"stack's {max_depth:g} µm; only {covered:g} µm of it is covered, so "
+                "its area is not comparable with deeper stacks (the per-stack table "
+                "records the depth each stack covers).",
                 RuntimeWarning,
                 stacklevel=3,
             )
@@ -405,6 +409,7 @@ def run(
     write_group_summary_csv(out_dir / OUTPUT_FILES["profiles"], aggregates)
     tests = contrasts(rows, windows)
     write_contrasts_csv(out_dir / OUTPUT_FILES["comparisons"], tests)
+    write_omnibus_csv(out_dir / OUTPUT_FILES["omnibus"], rows, windows)
     _write_figures(rows, aggregates, colors, cfg, m["signal_label"], out_dir)
 
     print_auc_summary(rows, windows, m["parametric"], tests)
@@ -550,9 +555,10 @@ def load_blank(bg, cfg: dict) -> depth.DepthProfile:
     """
     bg_paths = [bg] if isinstance(bg, str) else list(bg)
     profs = [_load_profile(Path(bp), cfg)[0] for bp in bg_paths]
-    blank = profs[0] if len(profs) == 1 else _average_blanks(profs)
+    files = [Path(bp).name for bp in bg_paths]
+    blank = profs[0] if len(profs) == 1 else _average_blanks(profs, files)
     valid = blank.mean > 0
-    names = ", ".join(Path(bp).name for bp in bg_paths)
+    names = ", ".join(files)
     if not valid.any():
         raise ValueError(
             f"blank {names}: no slice has a mean > 0 (it is empty or all zero), so there "
@@ -562,9 +568,8 @@ def load_blank(bg, cfg: dict) -> depth.DepthProfile:
         n_drop = int((~valid).sum())
         trailing = int(np.argmax(valid[::-1]))
         notes.warn(
-            f"blank {names}: dropped {n_drop} "
-            f"of {valid.size} slices with mean <= 0 ({n_drop - trailing} mid-stack, "
-            f"{trailing} trailing).",
+            f"blank {names}: left out {n_drop} of its {valid.size} slices whose mean is "
+            f"zero or below ({n_drop - trailing} mid-stack, {trailing} at the end).",
             RuntimeWarning,
             stacklevel=2,
         )
@@ -574,8 +579,9 @@ def load_blank(bg, cfg: dict) -> depth.DepthProfile:
     return blank
 
 
-def _average_blanks(profs: list[depth.DepthProfile]) -> depth.DepthProfile:
-    """Slice-by-slice mean (and SEM) of replicate blanks over the shortest one's slices."""
+def _average_blanks(profs: list[depth.DepthProfile], names: list[str]) -> depth.DepthProfile:
+    """Slice-by-slice mean (and SEM) of replicate blanks over the shortest one's slices
+    (``names``: their file names, for the note saying so)."""
     steps = {float(np.median(np.diff(p.depth_um))) for p in profs if p.depth_um.size > 1}
     if len(steps) > 1:
         notes.warn(
@@ -584,17 +590,27 @@ def _average_blanks(profs: list[depth.DepthProfile]) -> depth.DepthProfile:
             RuntimeWarning,
             stacklevel=3,
         )
-    lengths = sorted({len(p.mean) for p in profs})
-    n = lengths[0]
-    if len(lengths) > 1:
-        notes.warn(
-            f"replicate blanks have {lengths} slices; they are averaged over the "
-            f"first {n} (the shortest).",
-            RuntimeWarning,
-            stacklevel=3,
-        )
+    n = min(len(p.mean) for p in profs)
+    if any(len(p.mean) > n for p in profs):
+        _note_common_depth(profs, names, n)
     d = stats.describe([p.mean[:n] for p in profs], axis=0)
     return replace(profs[0], depth_um=profs[0].depth_um[:n], mean=d["mean"], sem=d["sem"])
+
+
+def _note_common_depth(profs: list[depth.DepthProfile], names: list[str], n: int) -> None:
+    """Say that blanks of different depths are averaged over the first ``n`` slices,
+    their common depth, and which blank alone would cover the deepest."""
+    reach = [float(p.depth_um[-1]) for p in profs]
+    each = [f"{name} (0–{r:g} µm)" for name, r in zip(names, reach, strict=True)]
+    listed = ", ".join(each[:-1]) + f" and {each[-1]}"
+    deepest = int(np.argmax(reach))
+    notes.note(  # recorded with the run, so its Methods says it
+        f"blanks {listed} are averaged over their common depth, "
+        f"0–{float(profs[0].depth_um[n - 1]):g} µm; to cover 0–{reach[deepest]:g} µm, use "
+        f"{names[deepest]} alone.",
+        "blanks_common_depth",
+        stacklevel=3,
+    )
 
 
 def _write_figures(rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path) -> None:

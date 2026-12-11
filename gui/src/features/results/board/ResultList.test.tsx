@@ -9,7 +9,21 @@ const SHARE = metric("volume_fraction", "Share of gel volume");
 const COUNT = metric("n_domains", "Structures found");
 
 function board(over: Partial<Board>): Board {
-  return { shown: [SHARE, COUNT], all: [SHARE, COUNT], open: null, figure: null, groupsOf: () => [], testsOf: () => [], toggle: vi.fn(), resetMeasures: vi.fn(), ...over } as unknown as Board;
+  return {
+    shown: [SHARE, COUNT],
+    all: [SHARE, COUNT],
+    open: null,
+    figure: null,
+    groupsOf: () => [],
+    testsOf: () => [],
+    omnibusOf: () => undefined,
+    testedNames: [],
+    spec: { labelColumn: "label" },
+    table: { columns: [], rows: [] },
+    toggle: vi.fn(),
+    resetMeasures: vi.fn(),
+    ...over,
+  } as unknown as Board;
 }
 
 const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
@@ -37,6 +51,29 @@ describe("the results index", () => {
     const names = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go")).map((b) => b.textContent);
     expect(names).toEqual(["Structures per mm³No clear difference · samples don't overlap", "Share of gel volumeNo clear difference · largest effect medium", "Structures foundNot tested"]);
     expect(screen.getByText("Strongest first")).toBeInTheDocument();
+  });
+
+  it("titles the list 'Measures' when nothing was tested, and says why when the design rules tests out (r9 U8, P32)", () => {
+    const one = [{ name: "Only", n: 3, nPrimary: 3 }];
+    render(<ResultList board={board({ groupsOf: () => one as never })} onShow={vi.fn()} />);
+    expect(screen.queryByText("Strongest first")).toBeNull();
+    expect(screen.getByText("Measures")).toBeInTheDocument();
+    expect(screen.getByText("One condition: no tests")).toBeInTheDocument();
+  });
+
+  it("says a measure differs overall when only its test across all conditions is clear (r9 S1, P4)", () => {
+    const t = { metric: "volume_fraction", window: "", a: "A", b: "B", nA: 3, nB: 3, p: 0.3, q: 0.3, delta: 1, test: "", correction: "", reason: "" };
+    const omnibus = { measure: "volume_fraction", h: 9, df: 3, p: 0.001, q: 0.0034, p_method: "exact", p_bound: false, n: 12, n_groups: 4, reason: "" };
+    render(<ResultList board={board({ testsOf: (c: string) => (c === SHARE.column ? [t] : []), omnibusOf: (c: string) => (c === SHARE.column ? omnibus : undefined) })} onShow={vi.fn()} />);
+    expect(within(row("Share of gel volume")).getByText("Differ overall")).toBeInTheDocument();
+  });
+
+  it("gives a measure equal to one above it in every sample that one's verdict (r9 huvec I7)", () => {
+    const PIECES = metric("n_components", "Separate pieces");
+    const OBJECTS = metric("n_objects", "Objects counted");
+    const table = { columns: ["n_components", "n_objects"], rows: [[3, 3], [5, 5]] };
+    render(<ResultList board={board({ shown: [PIECES, OBJECTS], all: [PIECES, OBJECTS], table } as never)} onShow={vi.fn()} />);
+    expect(within(row("Objects counted")).getByText("Same as Separate pieces")).toBeInTheDocument();
   });
 
   it("marks one tool in progress at a time: the figure sheet, while it is up, not the comparison under it", () => {

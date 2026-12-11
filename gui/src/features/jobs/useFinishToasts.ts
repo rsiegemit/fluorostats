@@ -6,10 +6,11 @@ import { newlyFinished, viewedJob } from "./jobModel";
 import { endWord, useToasts } from "./JobToasts";
 import { isInPlace } from "./inPlaceJobs";
 import { useRunLabel } from "./runLabel";
+import { APP_NAME } from "@/lib/appName";
 
 /** What the desktop app's notification says under "<run> finished": where to look next, or why it failed. */
 export const finishBody = (job: Job) =>
-  job.status === "succeeded" ? "Open FluoroStats to see its results." : job.status === "failed" && job.error ? job.error : "Open FluoroStats to see what it wrote.";
+  job.status === "succeeded" ? `Open ${APP_NAME} to see its results.` : job.status === "failed" && job.error ? job.error : `Open ${APP_NAME} to see what it wrote.`;
 
 /** Toasts for jobs that finished since the last snapshot of `jobs`, except the run on screen (it says so itself);
     and every finished run told to the host, which says so outside the window when the window is not in front. */

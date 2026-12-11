@@ -80,6 +80,25 @@ def test_stats_records_no_order_without_trend(table, tmp_path):
     assert "order" not in json.loads((tmp_path / "o" / "run_config.json").read_text())
 
 
+def test_stats_tests_three_groups_across_all_of_them_and_refuses_two(table, tmp_path):
+    from fluorostats import stats_omnibus
+
+    res = _run("stats", table, "--output", tmp_path / "o")  # the default: pairs
+    assert res.exit_code == 0, res.output
+    got = pd.read_csv(tmp_path / "o" / "omnibus.csv")
+    a = pd.read_csv(table)
+    kw = stats_omnibus.kruskal_wallis([a.loc[a.group == g, "m1"] for g in "ABC"])
+    assert got.set_index("metric").loc["m1", "p"] == pytest.approx(kw["p"])
+    assert "  [omnibus] m1: H=" in res.output
+    only = _run("stats", table, "--output", tmp_path / "k", "--analysis", "omnibus")
+    assert only.exit_code == 0 and (tmp_path / "k" / "omnibus.csv").is_file()
+    assert not (tmp_path / "k" / "pairwise.csv").exists()
+    two = _run(
+        "stats", table, "--output", tmp_path / "t", "--analysis", "omnibus", "--where", "group!=C"
+    )
+    assert two.exit_code != 0 and "--analysis omnibus needs 3 or more groups" in two.output
+
+
 def test_stats_trend_refuses_an_unknown_group(table, tmp_path):
     res = _run("stats", table, "--output", tmp_path / "o", "--analysis", "trend", "--order", "A,Z")
     assert res.exit_code == 1 and "--order Z: no such group" in res.output

@@ -1,4 +1,5 @@
 import { samplesText } from "./board/words";
+import { NO_SAMPLE_VALUE } from "./board/words";
 import { useState } from "react";
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
@@ -10,7 +11,6 @@ import { formatTick, jitter, tickDecimals, withUnit, type MetricSpec, type Strip
 import s from "./charts.module.css";
 import { AXIS, DOMAIN_PAD, LEGEND, MARK_R, MIN_WIDTH, TICKS, frame } from "./chartMargins";
 import { SeriesMark } from "./SeriesMark";
-import { NO_VALUES } from "@/lib/copy";
 
 const H = 216;
 const M = frame(56);
@@ -73,7 +73,7 @@ export function StripPlot({ metric, groups }: { metric: MetricSpec; groups: Stri
     return (
       <figure className={s.card}>
         <ChartTitle metric={metric} />
-        <p className={s.noData}>{NO_VALUES}</p>
+        <p className={s.noData}>{NO_SAMPLE_VALUE}</p>
       </figure>
     );
   }

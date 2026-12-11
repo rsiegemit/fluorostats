@@ -4,7 +4,7 @@ import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
 import type { AnalysisId } from "@/api/types";
 import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, TextInput } from "@/components";
-import { basename } from "@/lib/format";
+import { basename, listed } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
@@ -12,7 +12,7 @@ import { FolderPicker } from "@/features/library/FolderPicker";
 import { SurfaceHint } from "@/features/analyze/SurfaceHint";
 import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
-import { runTime } from "./runEstimate";
+import { checkingText, runTime } from "./runEstimate";
 import { unreadableIds } from "./runReadiness";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
@@ -110,7 +110,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
   return (
     <section className={s.section} aria-labelledby="exp-output">
       <h3 id="exp-output" className={s.h}>
-        Results
+        Output
       </h3>
       <Field label="Run name" htmlFor="exp-title" inline={false}>
         <TextInput id="exp-title" value={ex.title} onChange={ex.setTitleEdit} />
@@ -216,13 +216,31 @@ function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (con
   );
 }
 
+/** Conditions with no sample, which a run drops: named, with one click to remove them (each removal has its Undo). */
+function EmptyConditions({ ex }: { ex: Experiment }) {
+  const empty = ex.emptyConditions;
+  if (!empty.length) return null;
+  const names = listed(empty.map((c) => c.name || "an unnamed condition"));
+  const text = empty.length === 1 ? `${names} has no stacks and is not run.` : `${empty.length} conditions have no stacks and are not run: ${names}.`;
+  return (
+    <Notice>
+      <span id="run-empty">{text}</span>{" "}
+      <Button variant="quiet" size="sm" onClick={() => empty.forEach((c) => ex.out.removeCondition(c.id))} aria-describedby="run-empty">
+        {empty.length === 1 ? "Remove it" : "Remove them"}
+      </Button>
+    </Notice>
+  );
+}
+
 /** The footer's standing notes: a warning, memory, and channel sentences the channel question doesn't already say. */
 function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }) {
   return (
     <>
       {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
+      {ex.designNote && !ex.blocked && <Notice>{ex.designNote}</Notice>}
       {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
-      {!ex.blocked && <DuplicatesQuestion groups={ex.duplicates} onLeaveOut={ex.leaveOutPaths} />}
+      {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
+      {!ex.blocked && <EmptyConditions ex={ex} />}
       {lines.map((line) => (
         <ChannelNote key={line} line={line} stacks={notedStacks(ex.oddChannels ?? [], line)} onLeaveOut={(ids) => ex.out.leaveOut(ids)} />
       ))}
@@ -288,7 +306,7 @@ function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddCh
 
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
 function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: number; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
-  if (ex.checking) return <span>Checking the experiment…</span>;
+  if (ex.checking) return <span>{checkingText(ex.stackProgress)}</span>;
   if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
     // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
     return (
@@ -298,21 +316,23 @@ function RunStatus({ ex, asking, onJump, onLeftOut }: { ex: Experiment; asking: 
     );
   if (ex.blocked) return <BlockedNotice ex={ex} onJump={onJump} onLeftOut={onLeftOut} />;
   // never "Ready to run." above the question that holds the run back
-  if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "One question before the run:"}</span>;
+  if (asking) return <span>{asking > 1 ? `${asking} questions before the run:` : "Before the run:"}</span>;
+  if (ex.duplicateQuestion.open) return <span>Some stacks are in the experiment more than once: choose below to run.</span>;
   // with conditions, the sheet's header already says what runs: the footer gives only the time
   return <span>{runTime(ex.kind, ex.runCount)}</span>;
 }
 
 /** One sentence on what will run (or why it cannot yet), and Run. */
 function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
-  const disabled = !!ex.blocked || ex.checking;
+  // stacks in it twice wait for an answer that can run, as a question does
+  const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open;
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const q = useRunQuestions(ex);
-  const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked);
+  const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked, q.shown);
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);
-  const noted = !ex.blocked && (!!ex.warning || !!ex.memoryNote || ex.duplicates.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
+  const noted = !ex.blocked && (!!ex.warning || !!ex.designNote || !!ex.memoryNote || ex.duplicateQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
   const notes = (
     <>
       <FooterNotes ex={ex} lines={lines} />
@@ -321,7 +341,7 @@ function RunFooter({ ex, onJump }: { ex: Experiment; onJump: (conditionId: strin
   );
   return (
     <footer className={s.foot}>
-      <div className={s.scope}>
+      <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
         {/* only the status line is live: the notes under it stay put, never read again on each flip */}
         <div ref={status} tabIndex={-1} aria-live="polite">
           <RunStatus ex={ex} asking={q.shown ? Math.max(1, q.asked) : 0} onJump={onJump} onLeftOut={onLeftOut} />

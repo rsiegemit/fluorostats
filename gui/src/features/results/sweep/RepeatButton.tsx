@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys, useAnalyses, useJobs, useRun } from "@/api/hooks";
 import type { Job, Run } from "@/api/types";
@@ -8,9 +8,9 @@ import { Button } from "@/components";
 import { isIncomplete } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { SWEEP_TITLE, SweepDialog } from "./SweepDialog";
-import { sweepable } from "./sweepModel";
+import { runSettings, sweepable } from "./sweepModel";
 
-/** The analyses run on a whole folder, which can be repeated on the folders beside it (`sweeps.FOLDER`). */
+/** The analyses run on a folder, which can be repeated on the folders beside it when they read it whole (`sweeps.whole_folder`). */
 const FOLDER_RUNS: readonly string[] = ["quant2d", "quant3d"];
 
 /** The newest score of the run in `path` that finished (a validate run reading it), or null. */
@@ -25,7 +25,8 @@ function truthOf(score: Run | undefined): string | null {
 
 /**
  * "Repeat at other values…" on the run on screen (`job`): its dialog names the run, offers its number
- * settings, its choices (the threshold method) and, for a folder run, the folders beside the one it read;
+ * settings, its choices (the threshold method) and, for a folder run that read its folder whole (on its own, or as
+ * an experiment whose conditions are the folder's subfolders), the folders beside the one it read;
  * a run scored against a ground truth can have each repeat scored too. Then its Sweep tab. Whether it is
  * open is kept in the URL (`?sweep=1`, also the palette's request), not in this component: the run's views
  * remount it when its tables reload. Every button opens it; the one with `autoOpen` (the footer's, on every
@@ -54,10 +55,11 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
   const runName = useRunLabel()(job).title;
   const score = lastScore(jobs, run.path);
   const truth = truthOf(useRun(open && score ? score.output_dir : null).data);
-  const grouped = !!(run.config?.conditions || run.config?.groups);
-  const folder = FOLDER_RUNS.includes(job.kind) && !grouped && job.source ? job.source : null;
+  const folderRun = FOLDER_RUNS.includes(job.kind);
+  // whether it read its folder whole, the server says (an experiment's conditions may be exactly the folder's)
+  const folders = useQuery({ queryKey: ["sweep-folder", job.id], queryFn: () => api.sweepFolder(job.id), enabled: open && folderRun });
   // a run that skipped a stack it could not measure wrote its tables for the rest: it can be repeated too
-  if (job.sweep || (job.status !== "succeeded" && !isIncomplete(job)) || (sweepable(analysis).length === 0 && !folder)) return null;
+  if (job.sweep || (job.status !== "succeeded" && !isIncomplete(job)) || (sweepable(analysis).length === 0 && !folderRun)) return null;
   const close = () => setOpen(false);
   const start = async (setting: string, values: (number | string)[], scored: boolean) => {
     await api.startSweep(job.id, setting, values, scored);
@@ -72,10 +74,11 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
       {open && (
         <SweepDialog
           analysis={analysis}
-          resolved={run.config?.resolved ?? run.config}
+          resolved={runSettings(run)}
           of="this run"
           runName={runName}
-          folder={folder}
+          folder={folders.data?.folder ?? null}
+          folderWhy={folders.data?.why ?? null}
           truth={score ? (truth ?? "the ground truth it was scored against") : null}
           onClose={close}
           onStart={start}

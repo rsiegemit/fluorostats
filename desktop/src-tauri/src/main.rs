@@ -84,6 +84,7 @@ fn main() {
         .manage(opened::Opened::default())
         .manage(zoom::Zoom::default())
         .manage(finished::Unseen::default())
+        .manage(save::LastSaved::default())
         .invoke_handler(tauri::generate_handler![
             save::save_file,
             close::set_busy,

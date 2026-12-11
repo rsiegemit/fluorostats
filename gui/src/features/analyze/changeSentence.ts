@@ -56,6 +56,8 @@ function settingClause(prev: PreviewRequest, next: PreviewRequest, params: Param
   const { name, before, after } = changed[0]!;
   const param = params.find((p) => p.name === name);
   const label = name === "blank" ? "the blank" : lower(param?.label ?? name);
+  // a switch is turned on or off (as the form shows it: an inverted switch the other way), never "at on instead of off"
+  if (typeof after === "boolean") return `Turning ${after !== !!param?.invert ? "on" : "off"} ${label}`;
   // "brighter than surroundings by 3 ×" reads on; "smallest structure at 20 µm" needs the "at"
   const at = /\b(by|to|of|from|in)$/.test(label) ? "" : " at";
   return `With ${label}${at} ${settingText(param, after)} instead of ${settingText(param, before)}`;
@@ -83,6 +85,11 @@ export function changeSentence(prev: Snapshot, next: Snapshot, params: Param[]):
     .filter((m): m is { row: StatRow; before: StatRow } => !!m.before && m.before.value !== m.row.value)
     .slice(0, 2)
     .map((m) => rowClause(m.before, m.row));
+  const added = next.rows.filter((row) => !prev.rows.some((r) => r.key === row.key));
+  if (lead && added.length) {
+    const said = added.slice(0, 2).map((r) => `${lower(r.label)} ${withUnit(r.value, r.unit)}`);
+    return `${lead} added ${added.length === 1 ? "1 result" : `${added.length} results`}: ${said.join(" and ")}${added.length > 2 ? " and more" : ""}.`;
+  }
   if (!lead && !moved.length) return null;
   if (!moved.length) return `${lead}, the readout did not change.`;
   const effect = moved.join(" and ");

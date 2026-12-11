@@ -11,6 +11,7 @@ import { OpenRunFolder } from "./OpenRunFolder";
 import { RunRowMenu, runRowItems } from "./RunRowMenu";
 import s from "./RunsRail.module.css";
 import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
+import { APP_NAME } from "@/lib/appName";
 
 interface Props {
   jobs: Job[];
@@ -77,7 +78,7 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
     );
   }
   if (failed && jobs.length === 0) {
-    return <p className={s.note}>The list of runs could not be loaded. Check that FluoroStats is still running, then reload the page.</p>;
+    return <p className={s.note}>The list of runs could not be loaded. Check that {APP_NAME} is still running, then reload the page.</p>;
   }
   if (jobs.length === 0) {
     // said once, by the page beside the rail (with what to do), never in both places

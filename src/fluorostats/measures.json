@@ -269,7 +269,8 @@
   "lambda_offset": {
    "label": "Fitted floor",
    "format": "number",
-   "help": "The exponential fit's constant floor, when the fit includes one."
+   "help": "The exponential fit's constant floor, when the fit includes one.",
+   "recordedOnly": true
   },
   "lambda_fit_ok": {
    "label": "Fit accepted",
@@ -295,9 +296,10 @@
    "help": "How far below the first slice the detected sample surface lies, on average."
   },
   "surface_censored_fraction": {
-   "label": "Surface not found",
+   "label": "Surface at or above the first slice",
    "format": "percent",
-   "help": "Share of the field where no sample surface was detected; those pixels are left out of the profile."
+   "help": "Share of the sample's area where the stack starts at or below the sample surface, so the surface itself was not imaged there and depth 0 is the first slice. 100 % means the stack starts inside the sample everywhere; blank when the surface was not detected (first-slice mode).",
+   "recordedOnly": true
   },
   "voxel_z_um": {
    "label": "Slice spacing",

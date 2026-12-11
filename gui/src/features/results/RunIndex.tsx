@@ -20,6 +20,7 @@ import { durationText, fmtWhen, isActive, jobStatusLabel, resultsHref, runStart,
 import { useNow } from "@/features/jobs/useNow";
 import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist } from "@/lib/runName";
+import { sideRunKind } from "@/features/commands/commandModel";
 import { runLabel } from "@/features/jobs/runLabel";
 import { basename } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
@@ -29,6 +30,8 @@ import { land } from "@/lib/focusRescue";
 import { blankWarnings, channelFlagWarnings, conditionOrder, stackPaths, stackWarnings } from "./board/runFacts";
 import { dataNoteWarnings } from "@/lib/dataNotes";
 import { fileLabel } from "./columnNames";
+import { useFileLabels } from "./hooks";
+import { useMenuFlag } from "@/lib/host/menuState";
 import s from "./RunView.module.css";
 
 /** Stop a job, keeping the jobs list current with the server's answer. */
@@ -112,7 +115,9 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
   // a side run (a plan, a comparison) is titled with what it ran on, in full; a run by its dataset
   const title = job ? (isAnalysisKind(job.kind) ? runLabel(job, kindLabel(job.kind)).title : job.label || kindLabel(job.kind)) : (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
-  const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : tool && !title.startsWith(kindLabel(tool)) ? kindLabel(tool) : null;
+  const kind = tool ? sideRunKind(tool, run?.config, kindLabel) : null;
+  // a side run whose title already names its kind ("Compare groups: …", "Trend: …") gets no subtitle saying it again
+  const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : kind && !title.startsWith(kind) && !title.startsWith(`${kind.split(" ")[0]}:`) ? kind : null;
   const when = job ? fmtWhen(runStart(job)) : null;
   const took = job && job.started !== null ? durationText(job, now) : null;
   // a run that wrote its tables for the files it could measure is incomplete, as its results say, not failed
@@ -128,7 +133,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // a depth run from the first slice of stacks that seem to start above the sample: said with its results, not only before the run
   const profiles = useStackProfiles(run, tool);
   const resolved = run?.config?.resolved as { surface?: unknown } | undefined;
-  const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
+  const notes = [...(job ? stackWarnings(job) : []), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
@@ -181,6 +186,9 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
   const panel = useRef<HTMLDivElement>(null);
   const { copy, copied } = useCopy();
   const files = (run?.files ?? []).filter((f) => f.kind === "table" || f.kind === "record").slice(0, 8);
+  const labels = useFileLabels();
+  // the menu bar's Export Tables… (⌘E) opens this menu, so it is dimmed while there is none
+  useMenuFlag("canExport", run !== null);
   useModKey("e", () => setOpen((o) => !o));
   // a chosen save or Show in Finder puts the menu away (the save goes on behind it)
   const close = () => setOpen(false);
@@ -195,7 +203,7 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
         <ExportPanel panel={panel} anchor={anchor} onClose={close}>
           {files.map((f) => (
             <SaveLink key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} filename={f.name} title={f.name} onClick={close}>
-              {fileLabel(f.name)}
+              {fileLabel(f.name, labels)}
             </SaveLink>
           ))}
           <span role="separator" className={s.menuRule} />

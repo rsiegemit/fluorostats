@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 from skimage.measure import label as connected_objects
 
-from . import cli_options, pubfig, report, table_agreement, table_join, table_stats
+from . import cli_options, colors, pubfig, report, table_agreement, table_join, table_stats
 from . import ground_truth, validate, validate_batch
 from . import io as iq_io
 from . import notes
@@ -34,6 +34,8 @@ AGREEMENT_FIGURE = "bland_altman"
 VALIDATE_TABLES = ("validation.csv", "validation_ap.csv")
 # The tables --batch writes besides VALIDATE_TABLES (the last with --against only).
 BATCH_TABLES = ("validation_summary.csv", "validation_against.csv", "validation_paired.csv")
+# The figure --batch draws of the scores (`score_figure`).
+VALIDATE_FIGURE = "scores_f1"
 
 
 def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], overwrite: bool):
@@ -94,7 +96,7 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, also, ratio, where,
     mean and difference), the Bland-Altman plot (PNG, PDF, SVG) and run_config.json.
     """
     owned = [output_dir / n for n in (*AGREEMENT_TABLES, *AGREEMENT_EXTRA_TABLES)]
-    owned += [*figure_paths(output_dir, AGREEMENT_FIGURE), output_dir / "run_config.json"]
+    owned += [*figure_paths(output_dir, AGREEMENT_FIGURE), output_dir / report.RUN_RECORD]
     methods = [method_a, *also]
     try:
         df = table_stats.load_table(table, where)
@@ -173,7 +175,7 @@ def join_cmd(table, other, output_dir, keys, overwrite):
     added; one OTHER also has is suffixed with OTHER's file name) and run_config.json.
     A row of TABLE with no match is left out and counted.
     """
-    owned = [output_dir / JOINED_TABLE, output_dir / "run_config.json"]
+    owned = [output_dir / JOINED_TABLE, output_dir / report.RUN_RECORD]
     try:
         joined = table_join.join_tables(
             read_table(table), read_table(other), list(keys), other.stem
@@ -283,7 +285,7 @@ def validate_cmd(pred, truth, output_dir, iou, batch, against, pair_by, overwrit
         return
     if against is not None:
         raise click.UsageError("--against compares two folders of segmentations: add --batch")
-    owned = [output_dir / n for n in (*VALIDATE_TABLES, "run_config.json")]
+    owned = [output_dir / n for n in (*VALIDATE_TABLES, report.RUN_RECORD)]
     try:
         p, t = _pair(pred, truth)
         previous = _claim(output_dir, "validate", owned, [pred, truth], overwrite)
@@ -348,9 +350,32 @@ def _score_folder(pred: Path, truth: Path, iou: float, pair_by: str = "name", ec
     return pd.DataFrame(rows), pd.DataFrame(curves), lone_p, lone_t
 
 
+def score_figure(table: pd.DataFrame, summary: pd.DataFrame) -> plt.Figure:
+    """Each condition's per-image F1 as dots, its mean as a bar mark with its 95%
+    bootstrap interval (none below `validate_batch.MIN_BOOT_N` images), one row per
+    condition in the order the images were scored, each in its own colour."""
+    conditions = list(dict.fromkeys(table["condition"]))
+    colours = colors.group_colors(conditions)
+    f1 = summary[summary["measure"] == "f1"].set_index("condition")
+    fig, ax = plt.subplots(figsize=(5, 0.5 + 0.45 * len(conditions)))
+    for i, c in enumerate(conditions):
+        values = table.loc[table["condition"] == c, "f1"].to_numpy(float)
+        ax.scatter(values, np.full(len(values), i), s=12, color=colours[c], alpha=0.6, lw=0)
+        row = f1.loc[c] if c in f1.index else f1.loc[validate_batch.ALL_IMAGES]
+        if np.isfinite(row["ci_low"]) and np.isfinite(row["ci_high"]):
+            ax.hlines(i, row["ci_low"], row["ci_high"], color=colours[c], lw=1.5)
+        ax.scatter([row["mean"]], [i], s=40, marker="|", color="black", lw=1.5, zorder=3)
+    ax.set_yticks(range(len(conditions)), conditions)
+    ax.invert_yaxis()
+    ax.set_xlim(-0.02, 1.02)
+    ax.set_xlabel("F1 (objects found), per image; bar: mean, line: 95% CI")
+    return fig
+
+
 def _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by="name"):
     """`validate_cmd` --batch: score two folders image by image (`validate_batch`)."""
-    owned = [output_dir / n for n in (*VALIDATE_TABLES, *BATCH_TABLES, "run_config.json")]
+    owned = [output_dir / n for n in (*VALIDATE_TABLES, *BATCH_TABLES, report.RUN_RECORD)]
+    owned += figure_paths(output_dir, VALIDATE_FIGURE)
     try:
         table, curves, lone_p, lone_t = _score_folder(pred, truth, iou, pair_by)
         other = None if against is None else _score_folder(against, truth, iou, pair_by, False)[0]
@@ -364,6 +389,10 @@ def _validate_batch(pred, truth, output_dir, iou, against, overwrite, pair_by="n
     curves.to_csv(output_dir / VALIDATE_TABLES[1], index=False)
     summary = validate_batch.summary(table)
     summary.to_csv(output_dir / BATCH_TABLES[0], index=False)
+    use_style("house", 1.0)
+    fig = score_figure(table, summary)
+    write_figure(fig, output_dir, VALIDATE_FIGURE)
+    plt.close(fig)
     if other is not None and compared is not None:
         other.drop(columns=TRUTH_PATH).to_csv(output_dir / BATCH_TABLES[1], index=False)
         compared.to_csv(output_dir / BATCH_TABLES[2], index=False)

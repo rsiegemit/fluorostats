@@ -6,6 +6,7 @@ import { hasWebGL2 } from "./renderer";
 import { drawnChannels } from "./transfer";
 import { View3D } from "./View3D";
 import s from "./Volume3D.module.css";
+import { APP_NAME } from "@/lib/appName";
 
 /** The open stack as a volume in true µm proportions, with what the analysis found
     drawn inside it. Fills the viewer's canvas region when the 3D tab is on. */
@@ -35,7 +36,7 @@ export function Volume3D({ adaptive = true }: { adaptive?: boolean }) {
     body = (
       <div className={s.center}>
         <Notice tone="warn" title="3D needs WebGL 2, which this browser has turned off">
-          Switch to the Slice view to keep working, or open FluoroStats in a current Chrome, Edge or Firefox with hardware acceleration on.
+          Switch to the Slice view to keep working, or open {APP_NAME} in a current Chrome, Edge or Firefox with hardware acceleration on.
         </Notice>
       </div>
     );

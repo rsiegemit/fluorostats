@@ -81,11 +81,11 @@ def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
     """The GUI reads which files a command writes, and their titles, from the catalog."""
     by_id = {c.id: c for c in commands()}
     stats = by_id["stats"].outputs
-    assert [o.file for o in stats] == [
-        f for _, files in table_stats.ANALYSES.values() for f in files
-    ]
-    assert {o.analysis for o in stats} == set(table_stats.ANALYSES)
+    # each table once, under the first analysis that writes it (pairs writes omnibus.csv too)
+    assert [o.file for o in stats] == list(cli_stats.STATS_OUTPUTS[:-1])
+    assert {o.analysis for o in stats} == set(table_stats.ANALYSES) - {"omnibus"}
     titles = {o.file: o.title for o in stats}
+    assert titles[table_stats.OMNIBUS_FILE] == "Across all groups"
     assert titles["pairwise.csv"] == "Every pair of groups"
     assert titles["bootstrap_mean.csv"] == "Group means, with 95% bootstrap intervals"
     assert [o.file for o in by_id["power"].outputs] == [

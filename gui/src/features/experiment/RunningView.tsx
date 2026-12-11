@@ -10,6 +10,7 @@ import { partialRun, readableLog, runTitle, type PartialRun, type StackState, st
 import { useCopy } from "@/lib/useCopy";
 import type { PlannedStack } from "./runPlan";
 import { Thumb } from "./Thumb";
+import { runErrorWords } from "./runErrors";
 import type { RunningJob } from "./useRunningJob";
 import ws from "./ExperimentWorkspace.module.css";
 import s from "./Running.module.css";
@@ -119,7 +120,8 @@ const partialSentence = (p: PartialRun) =>
 function sentenceOf(status: string, error: string | null): string {
   if (status === "running" || status === "queued") return "You can go back to Explore while this runs; Results opens when it finishes.";
   if (status === "succeeded") return "Every stack was measured and the tables are written.";
-  if (status === "failed") return error ? `It stopped at: ${error}` : "It stopped before every stack was measured.";
+  // the command line's refusal in the app's words: files by name, never an option or a whole path
+  if (status === "failed") return error ? `It stopped: ${runErrorWords(error)}` : "It stopped before every stack was measured.";
   return "It was stopped before every stack was measured, so no tables were written.";
 }
 

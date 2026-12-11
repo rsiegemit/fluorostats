@@ -8,6 +8,7 @@ import type { Tone } from "@/components";
 import { fmtDuration } from "@/lib/format";
 import { fmtWhen, isAnalysisKind } from "@/lib/runName";
 import { sameDay } from "@/lib/dates";
+import { APP_NAME } from "@/lib/appName";
 
 export const FINAL_STATUSES: readonly JobStatus[] = ["succeeded", "failed", "cancelled", "interrupted"];
 
@@ -234,7 +235,7 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
   const side = SIDE_RUNS.includes(job.kind ?? "");
   const again = side ? "Run it again from where you set it up." : "Run it again from Experiment.";
   if (job.status === "cancelled") return `You stopped this run. ${again}`;
-  if (job.status === "interrupted") return `FluoroStats was closed while this ran, so it stopped part-way. ${again}`;
+  if (job.status === "interrupted") return `${APP_NAME} was closed while this ran, so it stopped part-way. ${again}`;
   const error = job.error ?? "";
   if (!side && /no (volume|image) files found/i.test(error)) {
     return "Choose a folder that holds the stacks themselves (one subfolder per condition), and check that their file type is supported.";
@@ -243,6 +244,13 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
     return `A file the run needs was moved, renamed or is on a drive that is not connected. ${side ? "Check the files where you set it up" : "Check the paths in Experiment"} and run again.`;
   }
   if (/memory/i.test(error)) return "The computer ran out of memory. Close other programs, or run fewer stacks at a time.";
+  if (job.kind === "validate") {
+    // `validate_batch`'s refusals when no image found its truth
+    if (/no label image in .* (could be paired with|has) a ground truth/i.test(error)) {
+      return "No saved label image matched a ground truth in the folder chosen. Score again and choose the folder that holds the true label images: the data folder the run read, or a folder beside it.";
+    }
+    return "The last lines of the log below usually name the image or folder at fault. Score again from the run and choose another ground-truth folder.";
+  }
   return side
     ? "The last lines of the log below usually name the column or setting at fault. Change it where you set it up and run again."
     : "The last lines of the log below usually name the file or setting at fault. Fix it in Experiment and run again.";

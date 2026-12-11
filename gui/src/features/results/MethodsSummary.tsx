@@ -1,8 +1,12 @@
-import { useAnalyses, useCommandOutputs } from "@/api/hooks";
-import type { AnalysisId, Run, Table } from "@/api/types";
+import { useState } from "react";
+import { useAnalyses, useCommandOutputs, useJobs, useRun } from "@/api/hooks";
+import type { AnalysisId, Run, RunFile, Table } from "@/api/types";
 import { tableTool } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
-import { EmptyState, Notice } from "@/components";
+import { Button, EmptyState, Notice } from "@/components";
+import { CommandDialog } from "@/features/commands/CommandDialog";
+import { useRunLabel } from "@/features/jobs/runLabel";
+import { basename } from "@/lib/format";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
@@ -11,6 +15,8 @@ import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, p
 import { fileNamed } from "./summaryModel";
 import { columnLabel } from "./columnNames";
 import { useSourceConditions, type Conditions } from "./TrendSection";
+import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
+import { conditionScoreRows, conditionScores, pooledText, seriesVerdict } from "./scoreSeries";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./charts.module.css";
@@ -158,7 +164,7 @@ export function AgreementSummary({ run }: { run: Run }) {
   const points = pointsName ? fileNamed(run.files, pointsName) : null;
   const ranking = rankingName ? fileNamed(run.files, rankingName) : null;
   const ratio = ratioName ? fileNamed(run.files, ratioName) : null;
-  const conditions = useSourceConditions(run.config);
+  const conditions = useSourceConditions(run.config, run.path);
   if (!summary) return <EmptyState title="No agreement table here">This run wrote no agreement table.</EmptyState>;
   return (
     <div className={st.page}>
@@ -217,16 +223,67 @@ function ApByCondition({ table }: { table: Table }) {
   );
 }
 
-/** Two segmentations of the same images: each score's paired difference and its interval. */
-function PairedScores({ table }: { table: Table }) {
+/** Two segmentations of the same images: each score's paired difference and its interval; `other` names the second. */
+function PairedScores({ table, other }: { table: Table; other: string }) {
   const rows = pairedRows(table);
   const title = "Difference from the other segmentation";
   return (
     <>
-      <p className={st.verdict}>{pairedVerdict(table)}</p>
-      <ChartFrame title={title} help="Each score's mean difference, image by image (this segmentation minus the other); the line through it is its 95% bootstrap interval, and 0 is no difference." data={tableData(table)} legend={<IntervalKey value={columnLabel("mean_difference", null)} />}>
+      <p className={st.verdict}>{pairedVerdict(table, other)}</p>
+      <ChartFrame title={title} help={`Each score's mean difference, image by image (this segmentation minus ${other}); the line through it is its 95% bootstrap interval, and 0 is no difference.`} data={tableData(table)} legend={<IntervalKey value={columnLabel("mean_difference", null)} />}>
         <DotChart rows={rows} axis={{ title: "Difference in score", format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
+    </>
+  );
+}
+
+/** The conditions of the run whose label images were scored (its `pred`), in its order; none for any other folder. */
+function useScoredRun(config: Run["config"]): { conditions: Conditions; source: Run["config"] } {
+  const pred = typeof config?.pred === "string" ? config.pred : null;
+  const jobs = useJobs().data;
+  const isRun = !!pred && !!jobs?.some((j) => j.output_dir === pred);
+  const source = useRun(isRun ? pred : null).data?.config ?? null;
+  return { conditions: { order: conditionOrder(source), control: controlOf(source) }, source };
+}
+
+/** The other segmentation a score was compared with (its `against`), by its run's name when it is one of the app's runs. */
+function useOtherName(config: Run["config"]): string {
+  const against = typeof config?.against === "string" ? config.against : null;
+  const job = useJobs().data?.find((j) => j.output_dir === against);
+  const label = useRunLabel();
+  if (job) return label(job).title;
+  return against ? `“${basename(against)}”` : "the other segmentation";
+}
+
+/** The fewest conditions a trend is tested over (a trend of two is their comparison). */
+const TREND_MIN = 3;
+
+/** A folder scored in several conditions: each one's F1 first, in their order, the pooled F1 after it, and a trend one step away. */
+function SeriesScores({ summary, perImage, run, scored, iou }: { summary: Table; perImage: string; run: Run; scored: ReturnType<typeof useScoredRun>; iou: number | null }) {
+  const { conditions } = scored;
+  const [trend, setTrend] = useState(false);
+  const scores = conditionScores(summary, conditions.order);
+  const order = scores.map((c) => c.condition);
+  const [f1, dice] = [conditionScoreRows(scores, "f1", order, conditions.control), conditionScoreRows(scores, "dice", order, conditions.control)];
+  const chart = (title: string, rows: typeof f1, column: string) => (
+    <ChartFrame title={title} help={`Each condition's mean ${columnLabel(column, null)} over its images, in the conditions' order; the line through it is its 95% bootstrap interval, when it has enough images for one.`} data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
+      <DotChart rows={rows} axis={{ title: columnLabel(column, null), format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
+    </ChartFrame>
+  );
+  return (
+    <>
+      <p className={st.verdict}>{seriesVerdict(scores, iou)}</p>
+      <p className={st.lede}>{pooledText(summary, iou)}</p>
+      {chart("F1 by condition", f1, "f1")}
+      {chart("Dice by condition", dice, "dice")}
+      {scores.length >= TREND_MIN && (
+        <p className={st.lede}>
+          <Button size="sm" onClick={() => setTrend(true)}>
+            Test a trend across the conditions…
+          </Button>
+        </p>
+      )}
+      {trend && <CommandDialog command="stats" input={perImage} run={parentRunOf({ path: run.path, config: scored.source })} given={{ group: "condition", metrics: ["f1", "dice"], analyses: ["trend"] }} onClose={() => setTrend(false)} />}
     </>
   );
 }
@@ -238,6 +295,12 @@ export function ValidateSummary({ run }: { run: Run }) {
   const [scores, ap, summary, paired] = [file(scoresName), file(apName), file(summaryName), file(pairedName)];
   if (!scores) return <EmptyState title="No scores here">This run wrote no table of scores.</EmptyState>;
   const iou = typeof run.config?.iou === "number" ? run.config.iou : null;
+  return <ValidateBody run={run} scores={scores} ap={ap} summary={summary} paired={paired} iou={iou} />;
+}
+
+function ValidateBody({ run, scores, ap, summary, paired, iou }: { run: Run; scores: RunFile; ap: RunFile | null; summary: RunFile | null; paired: RunFile | null; iou: number | null }) {
+  const scored = useScoredRun(run.config);
+  const other = useOtherName(run.config);
   return (
     <div className={st.page}>
       <section className={st.section} aria-label="Segmentation against the ground truth">
@@ -246,7 +309,7 @@ export function ValidateSummary({ run }: { run: Run }) {
           <WithTable file={summary}>
             {(t) => (
               <>
-                <p className={st.verdict}>{batchVerdict(t, iou)}</p>
+                {conditionScores(t).length ? <SeriesScores summary={t} perImage={scores.path} run={run} scored={scored} iou={iou} /> : <p className={st.verdict}>{batchVerdict(t, iou)}</p>}
                 <WithTable file={scores}>{(all) => (pairingNote(all, run.config?.unmatched) ? <Notice>{pairingNote(all, run.config?.unmatched)}</Notice> : null)}</WithTable>
                 <MeanScores summary={t} />
               </>
@@ -267,7 +330,7 @@ export function ValidateSummary({ run }: { run: Run }) {
       {paired && (
         <section className={st.section} aria-label="Compared with another segmentation">
           <h2 className={st.h2}>Compared with another segmentation</h2>
-          <WithTable file={paired}>{(t) => <PairedScores table={t} />}</WithTable>
+          <WithTable file={paired}>{(t) => <PairedScores table={t} other={other} />}</WithTable>
         </section>
       )}
       <section className={st.section} aria-label="Scores of each image">

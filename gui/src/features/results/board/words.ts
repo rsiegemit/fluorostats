@@ -17,11 +17,11 @@ export const capitalFirst = (text: string) => text.replace(/^condition /, "Condi
 /** `said` at the start of a sentence. */
 export const saidFirst = (name: string) => capitalFirst(said(name));
 
-/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 10 000. */
+/** The one number style for a measured value: three significant figures below 100, a whole number from 100, grouping from 1,000 as the axes do. */
 export function sigText(v: number): string {
   const a = Math.abs(v);
   const digits = a >= 100 || a === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(a)));
-  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 10000 }).format(v));
+  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: a >= 1000 }).format(v));
 }
 
 /**
@@ -31,7 +31,7 @@ export function sigText(v: number): string {
  */
 export function uText(u: number): string {
   if (!Number.isInteger(2 * u)) return sigText(u);
-  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1, useGrouping: Math.abs(u) >= 10000 }).format(u));
+  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1, useGrouping: Math.abs(u) >= 1000 }).format(u));
 }
 
 /** `sigText`, or "—" for a missing value. */
@@ -54,6 +54,20 @@ export function valueWithUnit(v: number | null, metric: Pick<MetricSpec, "format
   const per = /\b(per \S+)$/.exec(metric.label)?.[1];
   return per && !metric.unit && metric.format === "number" && isFiniteNumber(v) ? `${valueText(v, metric)} ${per}` : valueText(v, metric);
 }
+
+/** One sample's value: a whole number as one ("72 pieces", never "72.0", r9 C6), any other in `valueWithUnit`'s style. */
+export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit" | "label">): string {
+  const text = valueWithUnit(v, metric);
+  return metric.format === "number" && Number.isInteger(v) ? text.replace(/^(−?[\d,]+)\.0+(?=\D|$)/, "$1") : text;
+}
+
+/** A censoring bound as said: "475", or "139–475" when the censored samples' stacks reach different depths (never only the shallowest). */
+export function boundSpan(lo: number, hi: number | null | undefined, text: (v: number) => string): string {
+  return hi === null || hi === undefined || text(hi) === text(lo) ? text(lo) : `${text(lo).replace(/\s*\D+$/, "")}–${text(hi)}`;
+}
+
+/** What a measure no sample has a value for says, once, wherever its chart would be. */
+export const NO_SAMPLE_VALUE = "No sample has a value for this measure.";
 
 /** Below this a p or q is written in scientific notation. */
 const SCI_BELOW = 0.001;

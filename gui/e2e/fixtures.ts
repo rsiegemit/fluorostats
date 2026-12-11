@@ -30,7 +30,7 @@ export const dataRoot = () => realpathSync(path.join(E2E_BASE, "data"));
 
 /** Open the launch URL so the server sets the token cookie, then land on `to`. */
 export async function login(page: Page, to = "/"): Promise<void> {
-  // the fixtures are tracer stacks: these specs start as a user who last chose "Find rounded structures"
+  // the fixtures are tracer stacks: these specs start as a user who last chose "Bright regions in a material"
   // (a fresh profile opens on the general analysis instead: generalize.spec)
   await page.addInitScript((key) => localStorage.getItem(key) ?? localStorage.setItem(key, "domains"), LAST_ANALYSIS_KEY);
   await page.goto(`/?token=${TOKEN}`);
@@ -141,7 +141,7 @@ export async function openStack(page: Page, folders: string[], file: string): Pr
 export const apiClient = (): Promise<APIRequestContext> =>
   request.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { [TOKEN_HEADER]: TOKEN } });
 
-/** The two-condition fixture experiment as a "Find rounded structures" manifest. */
+/** The two-condition fixture experiment as a "Bright regions in a material" manifest. */
 export function experimentManifest(): Record<string, unknown> {
   const dir = path.join(dataRoot(), "experiment");
   const group = (name: string, labels: string[]) => ({

@@ -2,7 +2,7 @@
 // "Share of material volume" for volume_fraction, "Cliff's δ" for cliffs_delta. The raw names
 // stay in the files and show on hover; only what the screen prints changes.
 
-import { type AnalysisId, ROLE, type Scalar } from "@/api/types";
+import { type Analysis, type AnalysisId, type CommandOutput, ROLE, type Scalar } from "@/api/types";
 import { RUN_RECORD } from "@/lib/analyses";
 import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
@@ -66,11 +66,13 @@ const COLUMN_WORDS: Record<string, string> = {
   regime_method: "Counting suited to the images",
   surface_mode: "Sample surface found by",
   // statistics (stats, power)
-  strata: "Strata",
-  n_strata: "Strata",
+  strata: "Stratified by",
+  n_strata: "Strata pooled",
   // the word a two-factor test (its source of variation) and a user's own column (where a sample came from) share
   source: "Source",
-  H: "H (Scheirer–Ray–Hare)",
+  // a rank test's H: Kruskal–Wallis across all conditions, or Scheirer–Ray–Hare (the test column names it)
+  H: "H",
+  p_is_upper_bound: "p only an upper bound",
   df: "Degrees of freedom",
   z: "z",
   median_a: "Median (first)",
@@ -195,6 +197,9 @@ const MINUS = "−";
 /** A stack's role in a run's tables, in words: a sample the tests count, or an extra field drawn beside them. */
 export const ROLE_WORDS: Record<string, string> = { [ROLE.primary]: "Sample", [ROLE.aux]: "Extra field" };
 
+/** How a score paired an image with its ground truth (validation.csv's `paired_by`), in words. */
+const PAIRED_WORDS: Record<string, string> = { name: "By name", stem: "By the shared part of their names", position: "By order in the folder" };
+
 /** The settings a run writes as their machine values, in the words the settings show them. */
 const VALUE_WORDS: Record<string, string> = { first_slice: "First slice", auto: "Detected automatically", otsu: "Otsu", triangle: "Triangle", li: "Li" };
 
@@ -235,8 +240,10 @@ export function bootstrapPhrase(facts: Record<string, Scalar | undefined>): stri
 export const correctionText = (v: string) =>
   v
     .replace("Benjamini-Hochberg", "Benjamini–Hochberg")
+    .replace(/across (\d+) stratum x metric x group-pair tests/, (_, n: string) => `across ${n} tests (stratum × measure × condition pair)`)
     .replace(/across (\d+) metric x group-pair tests/, (_, n: string) => `across ${n} tests (measure × condition pair)`)
-    .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`);
+    .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`)
+    .replace(/across 1 (test|window|measure|source|pair)s\b/, "across 1 $1");
 
 /** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
 export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
@@ -253,6 +260,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "test" && typeof v === "string") return testText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
   if (column.name === "voxel_size_source" && typeof v === "string") return voxelSourceText(v);
+  if (column.name === "paired_by" && typeof v === "string") return PAIRED_WORDS[v] ?? v;
   if (typeof v === "string" && Object.hasOwn(VALUE_WORDS, v) && column.type === "text") return VALUE_WORDS[v]!;
   // a condition summary's statistic of a share, in % as the board shows it (its count stays a count)
   const summary = n !== null ? summaryColumn(column.name, tool) : null;
@@ -272,21 +280,20 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
 export const emptyColumns = (columns: readonly Column[], rows: readonly Scalar[][]): Set<number> =>
   new Set(columns.filter((c) => rows.every((r) => r[c.index] === null || r[c.index] === undefined || r[c.index] === "")).map((c) => c.index));
 
-/** A run file in words: "Per stack", "Run settings"; the file name when it is none of these. */
-export function fileLabel(name: string): string {
+/** The tables this app's runs write, in words, by file name as a run folder lists it ("plots/omnibus.csv"). */
+export type FileLabels = Readonly<Record<string, string>>;
+
+/** Every table the catalog names: an analysis's by its `output_labels` (by role), a command's by its outputs' titles;
+    where both name one file, the analysis's words. */
+export function fileLabels(catalog: readonly Pick<Analysis, "outputs" | "output_labels">[] | undefined, commands: readonly { outputs: readonly Pick<CommandOutput, "file" | "title">[] }[] = []): FileLabels {
+  const ofCommands = commands.flatMap((c) => c.outputs.map((o) => [o.file, o.title] as const));
+  const ofAnalyses = (catalog ?? []).flatMap((a) => Object.entries(a.outputs).flatMap(([role, file]) => (a.output_labels?.[role] ? [[file, a.output_labels[role]] as const] : [])));
+  return Object.fromEntries([...ofCommands, ...ofAnalyses]);
+}
+
+/** A run file in words: "Per stack", "Run settings" (`labels`, from `fileLabels`); any other file by its own name, without its folder. */
+export function fileLabel(name: string, labels: FileLabels = {}): string {
   if (name === RUN_RECORD) return "Run settings";
-  const rules: [RegExp, string][] = [
-    [/^depth_profiles_long\.csv$/, "Depth profile per stack"],
-    [/^group_depth_summary\.csv$/, "Depth profile per condition"],
-    [/_per_domain\.csv$/, "Per structure"],
-    [/^objects\.csv$/, "Per object"],
-    [/(_per_stack|^per_file|_per_sample)\.csv$/, "Per stack"],
-    [/(_group_summary|^per_condition)\.csv$/, "Per condition"],
-    [/(depth_partition|_profiles?|_depth_profile)\.csv$/, "Depth profile"],
-    [/^(contrasts|pvalues)\.csv$/, "Comparisons"],
-    [/^failures\.csv$/, "Stacks not measured"],
-  ];
-  // a run's own table in a sub-folder ("plots/pvalues.csv") is named as the same table at the top
   const base = name.split("/").pop() ?? name;
-  return rules.find(([re]) => re.test(base))?.[1] ?? name;
+  return labels[name] ?? labels[base] ?? base;
 }

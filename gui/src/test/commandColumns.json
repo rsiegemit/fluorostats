@@ -89,6 +89,19 @@
  "joined.csv": [
   "group"
  ],
+ "omnibus.csv": [
+  "metric",
+  "n",
+  "n_groups",
+  "H",
+  "df",
+  "p",
+  "q",
+  "p_is_upper_bound",
+  "test",
+  "correction",
+  "reason"
+ ],
  "pairwise.csv": [
   "metric",
   "group_a",

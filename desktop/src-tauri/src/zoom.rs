@@ -25,23 +25,28 @@ impl Default for Zoom {
     }
 }
 
-/// The level after `step` ("in", "out" or "reset") from `level`: the next level up or
+/// The steps the interface sends (desktop/shell.env).
+const IN: &str = env!("ZOOM_IN");
+const OUT: &str = env!("ZOOM_OUT");
+const RESET: &str = env!("ZOOM_RESET");
+
+/// The level after `step` (IN, OUT or RESET) from `level`: the next level up or
 /// down the ladder (staying at either end), or actual size.
 pub fn stepped(level: f64, step: &str) -> Result<f64, String> {
     match step {
-        "reset" => Ok(1.0),
-        "in" => Ok(LEVELS
+        RESET => Ok(1.0),
+        IN => Ok(LEVELS
             .iter()
             .copied()
             .find(|&l| l > level + 1e-6)
             .unwrap_or(LEVELS[LEVELS.len() - 1])),
-        "out" => Ok(LEVELS
+        OUT => Ok(LEVELS
             .iter()
             .rev()
             .copied()
             .find(|&l| l < level - 1e-6)
             .unwrap_or(LEVELS[0])),
-        other => Err(format!("no zoom step {other:?}: in, out or reset")),
+        other => Err(format!("no zoom step {other:?}: {IN}, {OUT} or {RESET}")),
     }
 }
 
@@ -100,15 +105,15 @@ mod tests {
 
     #[test]
     fn zooming_steps_the_ladder_and_stays_at_its_ends() {
-        assert_eq!(stepped(1.0, "in"), Ok(1.1));
-        assert_eq!(stepped(1.0, "out"), Ok(0.9));
-        assert_eq!(stepped(2.5, "reset"), Ok(1.0));
-        assert_eq!(stepped(3.0, "in"), Ok(3.0));
-        assert_eq!(stepped(0.5, "out"), Ok(0.5));
+        assert_eq!(stepped(1.0, IN), Ok(1.1));
+        assert_eq!(stepped(1.0, OUT), Ok(0.9));
+        assert_eq!(stepped(2.5, RESET), Ok(1.0));
+        assert_eq!(stepped(3.0, IN), Ok(3.0));
+        assert_eq!(stepped(0.5, OUT), Ok(0.5));
         // past 200 %, so the interface's 400 % reflow is reachable from the menu's 300 %
         let mut level = 1.0;
         for _ in 0..20 {
-            level = stepped(level, "in").unwrap();
+            level = stepped(level, IN).unwrap();
         }
         assert_eq!(level, 3.0);
         assert!(stepped(1.0, "sideways").is_err());

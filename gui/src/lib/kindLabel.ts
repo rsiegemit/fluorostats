@@ -5,7 +5,7 @@ import { useAnalyses, useCommandCatalog } from "@/api/hooks";
 
 type Titles = readonly { id: string; title: string }[];
 
-/** "Find rounded structures" for "domains"; the id itself until the catalog has loaded. */
+/** "Bright regions in a material" for "domains"; the id itself until the catalog has loaded. */
 export function kindLabel(kind: string | null | undefined, catalog?: Titles): string {
   if (!kind) return "Analysis";
   return catalog?.find((a) => a.id === kind)?.title ?? kind;

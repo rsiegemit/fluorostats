@@ -6,10 +6,11 @@ import { ELAPSED_TICK_MS, estimate, fmtRemaining } from "@/lib/eta";
 import { fmtDuration } from "@/lib/format";
 import s from "./AnalyzePanel.module.css";
 
-/** "Computing… 4 s, about 5 s left": the time left from how long previews took before, or "" when unknown. */
+/** "Computing… 4 s, about 5 s left": the time left from how long previews took before; "(slower than last)" once it
+    has run past that; nothing more when unknown. */
 function computingText(elapsed: number, expected: number | null): string {
   const left = estimate(elapsed, expected).remaining;
-  const tail = left !== null ? `, ${fmtRemaining(left)}` : expected !== null ? ", taking longer than last time" : "";
+  const tail = left !== null ? `, ${fmtRemaining(left)}` : expected !== null && expected > 0 && elapsed > expected ? " (slower than last)" : "";
   return `Computing… ${Math.floor(elapsed)} s${tail}`;
 }
 

@@ -64,7 +64,7 @@ export function FoldChart({ table, tool = null }: { table: Table; tool?: Analysi
       <p className={st.verdict}>{rowsVerdict(rows, "interval", 1)}</p>
       <ChartFrame
         title={title}
-        help="Median of the second group divided by the first: right of the line at 1× the second is higher. The line through each dot is its bootstrap interval."
+        help="Each row reads as written: the median of the group named first divided by that of the group named after the ÷. Right of the line at 1×, the group named first is higher. The line through each dot is its bootstrap interval."
         data={tableData(table)}
         legend={
           <ul className={s.keys} aria-label="Key">

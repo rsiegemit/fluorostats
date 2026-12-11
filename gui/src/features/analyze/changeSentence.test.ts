@@ -22,6 +22,14 @@ describe("changeSentence", () => {
     );
   });
 
+  it("says a switch as turned on or off, and counts the results it added", () => {
+    const count = [...PARAMS, param("count_objects", "Count objects", null, { kind: "boolean" })];
+    const prev = snap({ count_objects: false }, "7", "4.1");
+    const next = { ...snap({ count_objects: true }, "7", "4.1"), rows: [...prev.rows, { key: "n_objects", label: "Objects", value: "13" }, { key: "mean_area", label: "Mean area", value: "2.5", unit: "µm²" }] };
+    expect(changeSentence(prev, next, count)).toBe("Turning on count objects added 2 results: objects 13 and mean area 2.5 µm².");
+    expect(changeSentence(next, prev, count)).toBe("Turning off count objects, the readout did not change.");
+  });
+
   it("counts several changed settings, and says when the readout held still", () => {
     const prev = snap({ params: { min_diameter_um: 10, enrich: 1.5 } }, "7", "4.1");
     const next = snap({ params: { min_diameter_um: 12, enrich: 1.6 } }, "7", "4.1");

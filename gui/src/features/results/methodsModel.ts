@@ -19,9 +19,9 @@ export function signed(v: number | null | undefined): string {
   return /^-?0(\.0*)?$/.test(t) ? "0" : t.replace(/^-/, "−");
 }
 
-const col = (t: Table, name: string) => t.columns.indexOf(name);
-const num = (t: Table, r: Scalar[], name: string) => (col(t, name) < 0 ? null : asFinite(r[col(t, name)]));
-const str = (t: Table, r: Scalar[], name: string) => {
+export const col = (t: Table, name: string) => t.columns.indexOf(name);
+export const num = (t: Table, r: Scalar[], name: string) => (col(t, name) < 0 ? null : asFinite(r[col(t, name)]));
+export const str = (t: Table, r: Scalar[], name: string) => {
   const v = col(t, name) < 0 ? null : r[col(t, name)];
   return v === null || v === undefined ? "" : String(v);
 };
@@ -231,7 +231,7 @@ export function pairingNote(t: Table, unmatched: unknown): string {
 export const isBatch = (t: Table) => t.columns.includes("condition");
 
 /** The summary's name for every image together (`validate_batch.ALL_IMAGES`). */
-const ALL_IMAGES = "all";
+export const ALL_IMAGES = "all";
 
 const interval = (low: number | null, high: number | null) => (low !== null && high !== null ? `${signed(low)} to ${signed(high)}` : null);
 
@@ -284,16 +284,16 @@ export function pairedRows(t: Table): DotRow[] {
   });
 }
 
-/** The comparison's answer for F1 (else its first score): a difference called clear only when its interval leaves out 0. */
-export function pairedVerdict(t: Table): string {
+/** The comparison's answer for F1 (else its first score), naming the `other` segmentation: a difference called clear only when its interval leaves out 0. */
+export function pairedVerdict(t: Table, other = "the other segmentation"): string {
   const r = t.rows.find((x) => str(t, x, "measure") === "f1") ?? t.rows[0];
   if (!r) return "";
   const name = scoreShort(str(t, r, "measure"));
   const [d, low, high] = [num(t, r, "mean_difference"), num(t, r, "ci_low"), num(t, r, "ci_high")];
   const facts = `Wilcoxon ${qText(num(t, r, "p_value"), "p")}, n = ${num(t, r, "n_images") ?? "—"} images`;
   const clear = d !== null && low !== null && high !== null && (low > 0 || high < 0);
-  if (!clear) return `No clear difference in ${name} from the other segmentation (${signed(d)}, 95% CI ${interval(low, high) ?? "—"}; ${facts}).`;
-  return `${name} is ${d > 0 ? "higher" : "lower"} than the other segmentation's by ${fmtValue(Math.abs(d))} (95% CI ${interval(low, high)}; ${facts}).`;
+  if (!clear) return `No clear difference in ${name} from ${other} (${signed(d)}, 95% CI ${interval(low, high) ?? "—"}; ${facts}).`;
+  return `${name} is ${d > 0 ? "higher" : "lower"} here than in ${other}, by ${fmtValue(Math.abs(d))} (95% CI ${interval(low, high)}; ${facts}).`;
 }
 
 /** validation_ap.csv: average precision at each overlap threshold. */
@@ -383,15 +383,17 @@ export function trendVerdict(tr: Trend, label: string): string {
 }
 
 /** The tests ran over fewer than three groups, or left groups of the order out: what they show is not a trend along the order. */
-const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups != null && tr.nGroups < 3);
+const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? tr.order.split(" < ").length : 3)) < 3;
+/** Why a measure's groups had no value: λ may lie beyond the stack (right-censored) or have no accepted fit. */
+const missingWhy = (tr: Trend) => (tr.metric === "lambda_um" ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "");
+
 /** Which groups a partial trend's tests covered, and which they left out. */
 function coverText(tr: Trend): string {
   const ran = tr.order ? tr.order.split(" < ") : [];
   const missing = tr.missing ?? [];
   const total = ran.length + missing.length;
   const covered = `The tests covered ${ran.length} of the ${total} groups (${ran.join(", ")})`;
-  const why = tr.metric === "lambda_um" ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "";
-  const out = missing.length ? `; ${missing.join(", ")} had no value${why}, so ${missing.length === 1 ? "it was" : "they were"} left out` : "";
+  const out = missing.length ? `; ${missing.join(", ")} had no value${missingWhy(tr)}, so ${missing.length === 1 ? "it was" : "they were"} left out` : "";
   return `${covered}${out}${ran.length < 3 ? ", and over two groups the test compares two groups, not a trend" : ""}`;
 }
 
@@ -426,12 +428,14 @@ export function trendHeadline(found: readonly Trend[], labelOf: (metric: string)
   return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
 }
 
-/** "Penetration constant λ is not read as a trend: its tests covered 2 of the 4 groups." */
+/** "Penetration constant λ is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (…)." */
 function partialText(trs: readonly Trend[], labelOf: (metric: string) => string): string {
   const names = trs.map((tr) => labelOf(tr.metric));
   const cover = (tr: Trend) => `${tr.order ? tr.order.split(" < ").length : 0} of the ${(tr.order ? tr.order.split(" < ").length : 0) + (tr.missing?.length ?? 0)} groups`;
   const one = trs.length === 1;
-  return `${one ? names[0] : names.join(", ")} ${one ? "is" : "are"} not read as a trend: ${one ? "its tests" : "their tests"} covered only ${one ? cover(trs[0]!) : "part of the order"}.`;
+  // the groups left out, and why, said in the headline as in the measure's own line (`coverText`)
+  const lost = (tr: Trend) => (tr.missing?.length ? `, as ${tr.missing.join(", ")} had no value${missingWhy(tr)}` : "");
+  return `${one ? names[0] : names.join(", ")} ${one ? "is" : "are"} not tested as a trend: ${one ? "its tests" : "their tests"} covered only ${one ? `${cover(trs[0]!)}${lost(trs[0]!)}` : "part of the order"}.`;
 }
 
 /**
@@ -460,6 +464,9 @@ export function trendMeans(t: Table, order: readonly string[] = [], control: str
   }
   return [...out].map(([metric, rows]) => ({ metric, rows }));
 }
+
+/** A trend chart's means in words, for its accessible name: each group's mean as the screen formats it, and its n. */
+export const trendMeansText = (rows: readonly DotRow[]): string => rows.map((r) => `${r.label}: ${r.value === null ? (r.note ?? "no value") : `${fmtValue(r.value)} (${r.note})`}`).join("; ");
 
 /** A measure's axis title, with its unit. */
 export const metricAxis = (metric: string, tool: AnalysisId | null = null) => {
@@ -501,9 +508,10 @@ export function rankingRows(t: Table, tool: AnalysisId | null = null): DotRow[] 
     const finding = biasFinding(t, r);
     const p = qText(num(t, r, "bias_p"), "p");
     const [lo, hi] = [num(t, r, "bias_ci_low"), num(t, r, "bias_ci_high")];
-    const ci = lo !== null && hi !== null ? `, 95% CI ${signed(lo)} to ${signed(hi)}` : "";
+    // three significant figures throughout, so an interval end near 0 is never shown as 0
+    const ci = lo !== null && hi !== null ? ` (95% CI ${rankNumber(lo)} to ${rankNumber(hi)})` : "";
     const level = num(t, r, "bonferroni_alpha");
-    const against = level !== null ? ` against the Bonferroni level ${fmtValue(level)}` : "";
+    const against = level !== null ? ` (Bonferroni α ${rankNumber(level)})` : "";
     return {
       key: `rank-${str(t, r, "method")}`,
       label: methodName(str(t, r, "method"), tool),
@@ -511,7 +519,7 @@ export function rankingRows(t: Table, tool: AnalysisId | null = null): DotRow[] 
       low: mae !== null && sd !== null ? mae - sd : null,
       high: mae !== null && sd !== null ? mae + sd : null,
       mark: finding === "none" ? "filled" : "hollow",
-      note: `MAE ${rankNumber(mae)}, bias ${signed(bias)}${ci}: ${BIAS_WORDS[finding]} (${p}${against})`,
+      note: `MAE ${rankNumber(mae)}, bias ${rankNumber(bias)}${ci}: ${BIAS_WORDS[finding]}, ${p}${against}`,
     };
   });
 }

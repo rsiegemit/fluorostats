@@ -5,9 +5,10 @@ import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
 import { toolOfTable } from "@/lib/analyses";
+import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
-import { censoredNote, colourColumnOf, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
@@ -15,6 +16,7 @@ import { useSubmitCommand } from "./useSubmitCommand";
 import { VariantPicker } from "./VariantPicker";
 import { FigurePreview, PREVIEWED } from "./FigurePreview";
 import s from "./Commands.module.css";
+import { APP_NAME } from "@/lib/appName";
 
 /** The run a table belongs to: its folder, its control condition and its conditions in order (each keeps its colour). */
 export interface ParentRun {
@@ -153,6 +155,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const [output, setOutput] = useState(() => defaultOutput(cmd.id, variantId, parentPath));
   const { submit, submitting, error } = useSubmitCommand(onClose);
   const inputName = useRunName(input);
+  const files = useFileLabels();
   const shared = useJoinColumns(cmd, table, values, change);
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
   const columnLabels = pickerLabels(columns, toolOfTable(input, useAnalyses().data));
@@ -168,7 +171,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const run = () =>
     void submit({
       kind: cmd.id,
-      label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels, inputName),
+      label: jobLabel(cmd, input, variant, valuesToSend(params, sent), columnLabels, inputName, files),
       input_file: input,
       variant: variantId,
       params: valuesToSend(params, sent),
@@ -183,7 +186,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
         .map((p) => (
           <FileSetting key={p.name} param={p} folder={p.kind === "folder" || (!!p.folder_when && needsMet({ needs: p.folder_when }, values))} value={values[p.name]} onChange={(v) => change(p.name, v)} start={browseFrom ?? dirname(input)} exclude={input} />
         ))}
-      <FormNotes values={values} notes={[guessed && values.group === guessed ? guessedNote(guessed) : null, leftOut.note, censored]} />
+      <FormNotes values={values} notes={[guessed && values.group === guessed ? guessedNote(guessed) : null, baseFirstNote(values, parent?.control ?? null), leftOut.note, censored]} />
       {/* a forest plot or heatmap drawn live from the table, as the command will draw it, while it is set up */}
       {cmd.id === "figure" && variant && table && PREVIEWED.has(variant.id) && <FigurePreview kind={variant.id} table={table} values={values} />}
       <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
@@ -197,7 +200,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   );
   if (embed) return <Embedded body={body} footer={footer} slot={embed.footer} />;
   return (
-    <Dialog wide {...headingOf(commandHeading(cmd, values), inputName ?? tableName(input))} onClose={onClose} footer={footer}>
+    <Dialog wide {...headingOf(commandHeading(cmd, values), inputName ?? tableName(input, files))} onClose={onClose} footer={footer}>
       {body}
     </Dialog>
   );
@@ -231,8 +234,8 @@ function FormNotes({ values, notes }: { values: SettingValues; notes: (string | 
 function OutputField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className={s.output}>
-      <Field label="Output folder" help="A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, FluoroStats keeps the files with its other runs, never in a data folder." htmlFor="command-output" inline={false}>
-        <TextInput id="command-output" value={value} onChange={onChange} placeholder="With FluoroStats's runs" />
+      <Field label="Output folder" help={`A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, ${APP_NAME} keeps the files with its other runs, never in a data folder.`} htmlFor="command-output" inline={false}>
+        <TextInput id="command-output" value={value} onChange={onChange} placeholder={`With ${APP_NAME}'s runs`} />
       </Field>
     </div>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataNoteSentences, dataNoteWarnings, runDataNotes } from "./dataNotes";
+import { dataNoteSentences, dataNoteWarnings, recordNoteLines, runDataNotes } from "./dataNotes";
 
 const config = {
   notes: [
@@ -14,6 +14,19 @@ const config = {
   ],
 };
 
+describe("borders cropped before measuring", () => {
+  it("says the crop in the header and in Methods, with the largest share cropped", () => {
+    const cropped = {
+      notes: [
+        { code: "cropped", text: "a.tif: cropped 12 % of the image as a uniform border (kept rows 0–90, columns 4–100 of 100 × 104); turn off cropping if that was the sample." },
+        { code: "cropped", text: "b.tif: cropped 40 % of the image as a uniform border (kept rows 10–70, columns 0–100 of 100 × 100); turn off cropping if that was the sample." },
+      ],
+    };
+    expect(dataNoteWarnings(cropped)[0]!.summary).toBe("2 files cropped of a uniform border (up to 40 % of an image)");
+    expect(dataNoteSentences(cropped)).toEqual(["Uniform borders were cropped from 2 files before measuring (up to 40 % of an image)."]);
+  });
+});
+
 describe("time points counted as samples, or time as the condition", () => {
   it("says the repeated measures in the header and in Methods", () => {
     const each = { notes: [{ code: "time_points_as_samples", text: "A/s1.tif: its 5 time points are 5 samples of one condition: pseudo-replication." }] };
@@ -22,6 +35,26 @@ describe("time points counted as samples, or time as the condition", () => {
     const byTime = { notes: [{ code: "time_points_as_conditions", text: "A/s1.tif: measured at a time point in each of 3 conditions." }, { code: "time_points_as_conditions", text: "A/s2.tif: measured at a time point in each of 3 conditions." }] };
     expect(dataNoteWarnings(byTime)[0]!.summary).toBe("2 files in every time-point condition: the comparisons do not pair them");
     expect(dataNoteSentences(byTime)).toEqual(["Two files were measured at each time point, time being the condition; the same samples were in every condition, and the comparisons between time points did not pair them."]);
+  });
+});
+
+describe("blanks averaged over their common depth", () => {
+  it("is said in Methods and on the Record when the run noted it, and not otherwise", () => {
+    const text = "blanks b1.oib (0–139.2 µm) and b2.oib (0–475.2 µm) are averaged over their common depth, 0–139.2 µm; to cover 0–475.2 µm, use b2.oib alone.";
+    const run = { notes: [{ code: "blanks_common_depth", text }] };
+    expect(dataNoteSentences(run)).toEqual(["Blanks of different depths were averaged slice by slice over their common depth, 0–139.2 µm."]);
+    expect(dataNoteWarnings(run)[0]!.summary).toBe("Blanks averaged over their common depth, 0–139.2 µm");
+    expect(dataNoteSentences({ notes: [] })).toEqual([]);
+  });
+});
+
+describe("the Record's notes on the data", () => {
+  it("says each kind once with the files it names, never one sentence per file", () => {
+    const lines = recordNoteLines(config);
+    expect(lines[0]).toBe("2 files with no pixel size: lengths, areas and densities are in pixels (A/s1.tif and B/s1.tif).");
+    expect(lines.join(" ").match(/no z\/y\/x calibration/g)).toBeNull();
+    // a note that names no file is said as written
+    expect(recordNoteLines({ notes: [{ code: "odd", text: "Something odd." }] })).toEqual(["Something odd."]);
   });
 });
 

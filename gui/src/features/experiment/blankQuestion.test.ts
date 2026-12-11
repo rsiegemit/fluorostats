@@ -46,9 +46,9 @@ describe("blankQuestion", () => {
     expect(blankQuestion([at("/d/Vehicle/Control 1.tif"), at("/d/Vehicle/Control 2.tif"), at("/d/A/s1.tif")])!.suggestBlanks).toBeNull();
   });
 
-  it("suggests blanks for a file named just control beside other stacks, not for a lone one", () => {
-    expect(blankQuestion([at("/d/A/control.oib"), at("/d/A/s1.oib")])!.suggestBlanks).toBe("it is named just “control”, beside other stacks");
-    expect(blankQuestion([at("/d/A/Control.ome.tif"), at("/d/A/s1.tif"), at("/d/B/control.tif"), at("/d/B/s1.tif")])!.suggestBlanks).toBe("they are named just “control”, beside other stacks");
+  it("asks about a file named just control, but never takes the name as evidence of a blank: a control may be a sample", () => {
+    expect(blankQuestion([at("/d/A/control.oib"), at("/d/A/s1.oib")])!.suggestBlanks).toBeNull();
+    expect(blankQuestion([at("/d/A/Control.ome.tif"), at("/d/A/s1.tif"), at("/d/B/control.tif"), at("/d/B/s1.tif")])!.suggestBlanks).toBeNull();
     expect(blankQuestion([at("/d/A/control.oib")])!.suggestBlanks).toBeNull();
     expect(blankQuestion([at("/d/A/control 1.oib"), at("/d/A/s1.oib")])!.suggestBlanks).toBeNull();
   });

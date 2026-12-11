@@ -11,11 +11,14 @@ import s from "./Commands.module.css";
 /** The analyses whose runs can save their objects as label images (`ScoreRun.SCORABLE`). */
 const SEGMENTING: readonly string[] = ["quant2d", "quant3d"];
 
-/** The app's finished 2D and 3D runs, but `exclude` (the run being scored), newest first: those on the same images as
-    it first, and among them those that saved their objects as label images (the only ones that can be chosen). */
+/** The app's finished 2D and 3D runs, but `exclude` (the run being scored), newest first: of the same analysis as it (a 3D
+    run is never compared with a 2D one), those on the same images first, and among them those that saved their objects as
+    label images (the only ones that can be chosen). */
 export function segmentationRuns(jobs: readonly Job[], exclude?: string): { same: Job[]; other: Job[] } {
-  const source = jobs.find((j) => j.output_dir === exclude)?.source ?? null;
-  const runs = sortJobs(jobs).filter((j) => SEGMENTING.includes(j.kind) && j.status === "succeeded" && j.output_dir !== exclude);
+  const scored = jobs.find((j) => j.output_dir === exclude) ?? null;
+  const source = scored?.source ?? null;
+  const kinds = scored && SEGMENTING.includes(scored.kind) ? [scored.kind] : SEGMENTING;
+  const runs = sortJobs(jobs).filter((j) => kinds.includes(j.kind) && j.status === "succeeded" && j.output_dir !== exclude);
   const saved = (list: Job[]) => [...list.filter((j) => j.labels), ...list.filter((j) => !j.labels)];
   return { same: saved(runs.filter((j) => source && j.source === source)), other: saved(runs.filter((j) => !source || j.source !== source)) };
 }
@@ -61,18 +64,20 @@ export function FileSetting({ param: p, folder = false, value, onChange, start, 
   );
 }
 
+/** What the run list offers, or why it offers nothing (`count` runs listed, `saved` of them with label images). */
+export function runChoiceHelp(count: number, saved: number): string {
+  if (count === 0) return "No other run of these images saved its objects as label images yet: run the analysis again with “Save the objects as label images” on (under More settings) to compare with it.";
+  if (saved === 0) return "None of these runs saved its objects as label images: run one again with “Save the objects as label images” on (under More settings).";
+  return "Another run of this app that saved its objects as label images, e.g. the same images with other settings, or a repeat at another threshold method.";
+}
+
 /** "Or one of your runs": the app's 2D and 3D runs, those on the same images first; one that saved no label images is listed, not chosen, and says why. */
 function RunChoice({ runs, chosen, onChange }: { runs: ReturnType<typeof segmentationRuns>; chosen: string; onChange: (v: string) => void }) {
   const id = useId();
   const label = useRunLabel();
   const count = runs.same.length + runs.other.length;
   const saved = [...runs.same, ...runs.other].filter((j) => j.labels).length;
-  const help =
-    count === 0
-      ? "None of your runs is a 2D or 3D analysis yet: run one with “Save the objects as label images” on (under More settings) to compare with it."
-      : saved === 0
-        ? "None of these runs saved its objects as label images: run one again with “Save the objects as label images” on (under More settings)."
-        : "A 2D or 3D run of this app that saved its objects as label images, e.g. the same images with other settings, or a repeat at another threshold method.";
+  const help = runChoiceHelp(count, saved);
   const option = (j: Job) => (
     <option key={j.id} value={j.output_dir} disabled={!j.labels}>
       {[label(j).title, label(j).detail, fmtWhen(runStart(j)), j.labels ? "" : "saved no label images"].filter(Boolean).join(" · ")}

@@ -74,7 +74,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
   useProgressAnnouncements(measured, total, left, run.now, active);
   return (
     <div className={s.panel}>
-      <div className={s.scroll}>
+      <div className={s.scroll} tabIndex={0} role="region" aria-label="This run">
         <section className={s.head} aria-label="Progress">
           <h2 className={s.title}>{analysisTitle}</h2>
           <Readout measured={measured} total={total} time={active ? time : null} starting={starting} />

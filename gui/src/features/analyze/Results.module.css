@@ -161,14 +161,17 @@
 }
 .legendRow {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
   color: var(--ink-2);
   font-size: var(--text-xs);
 }
+/* each key and the axis note stay on one line; the row wraps between them */
 .key {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  white-space: nowrap;
 }
 .plot {
   position: relative;
@@ -210,6 +213,7 @@
 .yUnit {
   margin-left: auto;
   color: var(--ink-2);
+  white-space: nowrap;
 }
 .measuredLine {
   fill: none;

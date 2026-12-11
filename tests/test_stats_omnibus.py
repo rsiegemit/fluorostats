@@ -139,3 +139,38 @@ def test_the_interface_tests_the_samples_its_board_draws(tmp_path):
     assert (vf["n"], vf["n_groups"], vf["df"]) == (9, 3, 2)
     assert flat["p"] is None and flat["q"] is None and flat["reason"] == "all values tied"
     assert client.post("/api/stats/omnibus", json={"measures": []}).json() == []
+
+
+def test_too_few_conditions_or_samples_are_not_tested_and_say_why():
+    two = stats_omnibus.kruskal_wallis([[1.0, 2.0], [3.0, 4.0], [np.nan]])
+    assert np.isnan(two["p"]) and two["reason"] == "values in fewer than 3 conditions"
+    ones = stats_omnibus.kruskal_wallis([[1.0], [2.0], [3.0]])
+    assert np.isnan(ones["p"]) and ones["reason"] == "every condition has one sample"
+    lone = stats_omnibus.kruskal_wallis([[1.0, 2.0], [3.0], [4.0]])
+    assert lone["reason"] == "fewer than 2 conditions have 2 or more samples"
+    # a measure measured in only two of three conditions: listed, not tested
+    df = pd.DataFrame({"condition": list("aabbcc"), "m": [1, 2, 3, 4, np.nan, np.nan]})
+    row = stats_omnibus.omnibus_table(df, ["m"], "condition").iloc[0]
+    assert np.isnan(row["p"]) and row["reason"] == "values in fewer than 3 conditions"
+
+
+def test_a_measure_refused_is_listed_untested_and_kept_out_of_the_correction():
+    df = pd.DataFrame({"condition": np.repeat(list("abc"), 3), "m1": range(9), "m2": range(9)})
+    why = {"m2": "some samples' values lie beyond what was measured (censored)"}
+    t = stats_omnibus.omnibus_table(df, ["m1", "m2"], "condition", refused=why)
+    assert list(t.metric) == ["m1", "m2"] and np.isnan(t.loc[1, "p"])
+    assert t.loc[1, "reason"] == why["m2"] and t.loc[1, "n_groups"] == 3
+    assert set(t.correction) == {"Benjamini-Hochberg FDR across 1 measure"}
+    # nothing tested: no correction, said as such (never "across 0 measures")
+    none = stats_omnibus.omnibus_table(df, ["m1"], "condition", refused={"m1": "x"})
+    assert set(none.correction) == {"none (no test had a p-value)"}
+
+
+def test_the_omnibus_file_is_written_only_with_three_conditions(tmp_path):
+    rows = [{"group": g, "role": "primary", "m": float(i)} for i, g in enumerate("aabbcc")]
+    out = tmp_path / "omnibus.csv"
+    assert stats_omnibus.write_omnibus_csv(out, rows, ["m"])
+    t = pd.read_csv(out)
+    assert list(t.metric) == ["m"] and t.loc[0, "n_groups"] == 3
+    assert not stats_omnibus.write_omnibus_csv(tmp_path / "two.csv", rows[:4], ["m"])
+    assert not (tmp_path / "two.csv").exists()
