@@ -33,11 +33,16 @@ export function libraryFolder(path: string, roots: readonly string[]): boolean {
 }
 
 /** The roots that are libraries of datasets: every root but the folders the user opened as datasets (`granted`, in the
-    desktop app), which are each one dataset. */
-export function libraryRoots(roots: Roots | undefined): string[] {
+    desktop app) and the dataset open now (`open`: a browser launched on the dataset itself), which are each one dataset. */
+export function libraryRoots(roots: Roots | undefined, open: string | null = null): string[] {
   const trim = (p: string) => p.replace(/[\\/]+$/, "");
-  const opened = new Set((roots?.granted ?? []).map(trim));
-  return (roots?.roots ?? []).filter((r) => !opened.has(trim(r)));
+  const datasets = new Set([...(roots?.granted ?? []), ...(open ? [open] : [])].map(trim));
+  return (roots?.roots ?? []).filter((r) => !datasets.has(trim(r)));
+}
+
+/** The roots that are libraries of datasets now (`libraryRoots`, the dataset open now aside). */
+export function useLibraryRoots(): string[] {
+  return libraryRoots(useRoots().data, useOpenDataset());
 }
 
 /** `path` when it can be a dataset (`libraryFolder`), else null. */

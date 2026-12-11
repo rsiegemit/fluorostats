@@ -14,6 +14,7 @@ const { api } = vi.hoisted(() => ({
     health: vi.fn(),
     preview: vi.fn(),
     roots: vi.fn(),
+    dataset: vi.fn(),
   },
 }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
@@ -63,6 +64,7 @@ beforeEach(() => {
   api.health.mockResolvedValue({ status: "ok", version: "0.9.1" });
   api.preview.mockResolvedValue(OUT);
   api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
+  api.dataset.mockImplementation(async (p: string) => ({ path: p.replace(/\/[^/]*$/, "") }));
   useApp.setState({ stackPath: null, overlay: null, pendingRun: null, index: { z: 0, y: 0, x: 0 } });
   useAnalyze.setState({ analysis: null, owner: null, claim: false, chosenFor: {}, values: {}, blanks: {}, fromRun: null });
   window.localStorage.clear(); // the analysis chosen last is remembered

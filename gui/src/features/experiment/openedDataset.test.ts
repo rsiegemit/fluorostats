@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openedDataset } from "./StartPanel";
+import { draftToOffer } from "./savedDrafts";
 import { libraryFolder, libraryRoots, usableDataset } from "./openDataset";
 
 describe("a place that holds datasets, never one", () => {
@@ -21,6 +22,21 @@ describe("a place that holds datasets, never one", () => {
     expect(usableDataset("/Users/me", libraryRoots(roots))).toBeNull();
     expect(libraryRoots(undefined)).toEqual([]);
     expect(libraryRoots({ roots: ["/srv/data"], workdir: "/w" })).toEqual(["/srv/data"]);
+  });
+
+  it("is never the root that is the dataset open now (a browser launched on the dataset): it is filled and its draft offered", () => {
+    const roots = { roots: ["/srv/Extrusion"], workdir: "/w" };
+    const lib = libraryRoots(roots, "/srv/Extrusion/");
+    expect(lib).toEqual([]);
+    expect(usableDataset("/srv/Extrusion", lib)).toBe("/srv/Extrusion");
+    const saved = {
+      "/srv/Extrusion": { savedAt: 1, kept: { draft: { conditions: [], folder: null, control: null } } },
+      "/srv/Other": { savedAt: 2, kept: { draft: { conditions: [], folder: null, control: null } } },
+    };
+    // its own draft, never a newer one of another dataset
+    expect(draftToOffer(saved, usableDataset("/srv/Extrusion", lib), (f) => libraryFolder(f, lib))?.folder).toBe("/srv/Extrusion");
+    // with the root a library, as before, its own draft is never offered
+    expect(draftToOffer(saved, usableDataset("/srv/Extrusion", ["/srv/Extrusion"]), (f) => libraryFolder(f, ["/srv/Extrusion"]))?.folder).toBe("/srv/Other");
   });
 });
 
