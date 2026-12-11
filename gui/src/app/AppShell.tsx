@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { useFiles } from "@/api/hooks";
-import { datasetOf } from "@/lib/dataset";
+import { browsedElsewhere, datasetOf } from "@/lib/dataset";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
 import { CommandPalette } from "@/features/jobs/CommandPalette";
@@ -57,10 +57,11 @@ function useStackDate(stackPath: string | null): string | null {
   return entry ? fileDate(entry.modified) : null;
 }
 
-/** The document's name: the open stack's dataset (`useDatasetOf`), else the folder the library shows. */
+/** The document's name: the open stack's dataset (`useDatasetOf`), else the folder the library shows, as once the
+    library has gone to another dataset (`browsedElsewhere`). */
 function useDocumentName(stack: string | null, folder: string | null): string {
   const dataset = useDatasetOf(stack);
-  return dataset ? datasetName(dataset) : documentName(null, folder);
+  return dataset && !browsedElsewhere(dataset, folder) ? datasetName(dataset) : documentName(null, folder);
 }
 
 /** The left of the top bar: the mark, the document's name and its date. */

@@ -13,7 +13,7 @@ import { axisTitle } from "@/lib/metrics";
 import { EXPORT_DPI, figureCaption, FIGURE_WIDTHS, figureSize, foldOn, kindApplies, MM_PER_INCH, PT_PER_INCH, startWidth, widerFigure, type FigureOptions } from "./figure";
 import { parentRunOf } from "./runFacts";
 import { useWidth } from "../hooks";
-import { JournalDots } from "./JournalDots";
+import { JournalDots, namesCut } from "./JournalDots";
 import type { Board } from "./useBoard";
 import { qText, runTest, strongestFirst } from "./words";
 import { TOOLS } from "./tools";
@@ -149,11 +149,13 @@ function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; 
   const [artboard, room] = useWidth<HTMLDivElement>();
   const set: SetOption = (k, v) => setO((x) => ({ ...x, [k]: v }));
   const size = figureSize(o);
-  const wider = widerFigure(
-    groups.map((g) => g.name),
-    o,
-  );
   const marked = o.pair ? runTest(tests, o.pair.a, o.pair.b) : null;
+  // a wider figure is offered only when the chart, laid out as it is drawn at this width, cuts a name short
+  const drawnAt = (width: FigureOptions["width"]) => {
+    const at = figureSize({ ...o, width });
+    return { metric, groups, control: board.control, width: at.w, height: at.h, pair: o.pair, bracket: marked ? qText(marked.q) : null, options: o, figure: { axisTitle: axisTitle(metric), fontPx: at.fontPx, grid: o.grid } };
+  };
+  const wider = widerFigure(o, (width) => namesCut(drawnAt(width)));
   const title = `${metric.label} figure`;
 
   const save = () => {
@@ -171,17 +173,7 @@ function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; 
         {/* the figure keeps its real proportions; the preview shrinks to the sheet so no column is cut off */}
         <Scaled scale={previewZoom(size.w, room)}>
           <div ref={art} className={s.paper} aria-label={title}>
-            <JournalDots
-              metric={metric}
-              groups={groups}
-              control={board.control}
-              width={size.w}
-              height={size.h}
-              pair={o.pair}
-              bracket={marked ? qText(marked.q) : null}
-              options={o}
-              figure={{ axisTitle: axisTitle(metric), fontPx: size.fontPx, grid: o.grid }}
-            />
+            <JournalDots {...drawnAt(o.width)} />
           </div>
         </Scaled>
       </div>
@@ -223,11 +215,11 @@ function FigureFooter({ format, onFormat, onSave, tested, caption }: { format: F
   );
 }
 
-/** The figure's names are angled or cut at this width: the wider figure where they fit, one click away. */
+/** The figure cuts some names short at this width: the wider figure where they fit, one click away. */
 function CrowdedNotice({ label, onWiden }: { label: string; onWiden: () => void }) {
   return (
-    <Notice tone="warn" title="The names are crowded at this width">
-      They are angled or cut short.{" "}
+    <Notice tone="warn" title="Some names are cut short at this width">
+      Their full names are in each name’s tooltip, not in the saved figure.{" "}
       <Button variant="quiet" size="sm" onClick={onWiden}>
         Use {label}
       </Button>

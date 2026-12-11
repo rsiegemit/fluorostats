@@ -223,6 +223,15 @@
   stroke-width: 1;
 }
 
+/* a right-censored sample: a thin line from its bound to the axis's end, its head there */
+.censored line {
+  stroke-width: 1.2;
+  stroke-dasharray: 2 2;
+}
+.censored path {
+  stroke: none;
+}
+
 /* Only the dots take the pointer: a mean bar or its value drawn over a dot never hides it. */
 .mean,
 .meanValue,

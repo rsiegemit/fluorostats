@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countCaption, crowded, ellipsis, nameLayout, shortNames } from "./labelLayout";
+import { countCaption, ellipsis, nameLayout, shortNames } from "./labelLayout";
 import { startWidth, widerFigure } from "./figure";
 
 const NINE = ["GelMA 1D", "GelMA 7D", "GelMA 14D", "Hybrid 1D", "Hybrid 7D", "Hybrid 14D", "Z-stacks µ 14D", "immuno 14D (100%)", "14 Days middle regions – new acquisition, 10 % w/v GelMA at 37 °C on µ-slide"];
@@ -64,14 +64,15 @@ describe("condition names under their columns", () => {
 });
 
 describe("the exported figure's width", () => {
-  it("starts wider for many conditions and suggests a wider one while the names are crowded", () => {
+  it("starts wider for many conditions and suggests a wider one only while the drawn names are cut (r9 S28)", () => {
     expect([startWidth(4), startWidth(7), startWidth(9)]).toEqual(["one", "wide", "two"]);
-    expect(widerFigure(["A", "B"], { width: "one", pt: 7 })).toBeNull();
-    const eight = NINE.slice(1);
-    expect(widerFigure(eight, { width: "one", pt: 7 })).toEqual({ width: "two", label: "Two columns, 174 mm" });
-    expect(widerFigure(eight, { width: "two", pt: 7 })).toBeNull();
-    expect(widerFigure(NINE, { width: "one", pt: 7 })).toBeNull(); // nine are drawn in rows, names whole
-    expect(crowded(NINE, 40, 12)).toBe(true);
+    // whether the names are cut is the laid-out chart's answer at each width, never an estimate of its own
+    expect(widerFigure({ width: "one" }, () => false)).toBeNull();
+    expect(widerFigure({ width: "one" }, (w) => w === "one")).toEqual({ width: "wide", label: "1.5 columns, 114 mm" });
+    expect(widerFigure({ width: "one" }, (w) => w !== "two")).toEqual({ width: "two", label: "Two columns, 174 mm" });
+    // cut at every width: no wider figure would help, so none is offered
+    expect(widerFigure({ width: "wide" }, () => true)).toBeNull();
+    expect(widerFigure({ width: "two" }, () => true)).toBeNull();
   });
 });
 

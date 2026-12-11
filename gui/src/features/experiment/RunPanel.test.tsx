@@ -81,7 +81,8 @@ describe("RunPanel", () => {
   it("asks about possible extra fields before running, says the run waits on it, and moves focus to the answers", async () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
-    expect(screen.getByText("Ready to run.")).toBeInTheDocument();
+    // a question is still to come: never "Ready to run." above it
+    expect(screen.getByText("Run asks one question first.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
@@ -120,9 +121,10 @@ describe("RunPanel", () => {
     render(<RunPanel ex={depth} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
-    expect(screen.getByText(/2 stacks seem to start above the sample/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Detect the surface automatically" })).toHaveFocus();
-    await userEvent.click(screen.getByRole("button", { name: "Detect the surface automatically" }));
+    // said once, in the question: the settings do not say it again
+    expect(screen.getAllByText(/2 stacks seem to start above the sample/)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Detect surface" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Detect surface" }));
     expect(setSetting).toHaveBeenCalledWith("surface", "detect");
     // answered, the run goes on with the surface detected: one Run, however many questions
     expect(run).toHaveBeenCalledOnce();
@@ -283,6 +285,47 @@ describe("RunPanel: files that look like blanks", () => {
     expect(run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Keep it as a sample" }));
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  // W53: a blank copied into each condition, for an analysis that takes none: which are blanks comes before which copy to keep
+  const copiedBlank = () => {
+    const draft = {
+      conditions: [
+        { id: "a", name: "Gel A", color: 0, blanks: [], stacks: [stack("A/blank"), stack("A/s1"), stack("A/s2")] },
+        { id: "b", name: "Gel B", color: 1, blanks: [], stacks: [stack("B/blank"), stack("B/s1"), stack("B/s2")] },
+      ],
+      folder: null,
+      control: null,
+    };
+    const group = { paths: ["/d/A/blank.tif", "/d/B/blank.tif"], how: "copy" as const };
+    const duplicateQuestion = { open: true, copies: [], links: [], across: [{ conditions: ["Gel A", "Gel B"], how: "copy", groups: [{ group, at: [[group.paths[0], "Gel A"], [group.paths[1], "Gel B"]] }] }], copiesOpen: false, keep: () => {} };
+    const runStacksOf = draft.conditions.flatMap((c) => c.stacks.map((s) => ({ path: s.path, condition: c.name })));
+    return { draft, duplicateQuestion, blankAsk: blankQuestion(runStacksOf), counts: { conditions: 2, suggestions: 0 }, blanksUsed: false };
+  };
+
+  it("asks which files are blanks before which copy to keep, and answering it never runs", async () => {
+    const run = vi.fn(() => Promise.resolve());
+    const dispatch = vi.fn();
+    const ex = { ...experiment(run), ...copiedBlank(), dispatch } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    // asked at once, Run waiting; the copies question folded under the notes until it is answered
+    expect(screen.getByRole("button", { name: "Use them as blanks (left out of the run)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Keep in Gel A" })).not.toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Use them as blanks (left out of the run)" }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "removeStacks", stackIds: ["A/blank", "B/blank"] });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("in a folder analysis, the files answered as blanks are no copies to ask about", async () => {
+    const run = vi.fn(() => Promise.resolve());
+    const ex = { ...experiment(run), ...copiedBlank(), manifestKind: null, sheetKind: "quant3d", analysis: { id: "quant3d", title: "3D", summary: "" } } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Use them as blanks (left out of the samples)" }));
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Keep in Gel A" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(run).toHaveBeenCalledWith(["/d/A/blank.tif", "/d/B/blank.tif"], {});
   });
 });
 

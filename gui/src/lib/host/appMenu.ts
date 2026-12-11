@@ -41,7 +41,7 @@ export interface MenuActions {
   run: () => void;
   /** The window's Run button is shown and disabled, so the menu's Run is dimmed too. */
   runBlocked: boolean;
-  /** A dataset is open, so Run has stacks to run; with none it is dimmed rather than only showing Experiment. */
+  /** The experiment being set up has a stack to run; without one Run is dimmed too. */
   hasRunnable: boolean;
   /** Experiment's "Save experiment…" can be used. */
   canSave: boolean;

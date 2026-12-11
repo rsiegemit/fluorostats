@@ -58,5 +58,7 @@ describe("Live/Dead channels, checked before the run", () => {
     // dead named, live by position onto transmitted light
     expect(stainProblem(none, [["DIC", "PI", "mCherry"]])).toBeNull();
     expect(stainProblem(none, [["DIC", "PI"]])).toContain("count DIC as live");
+    // fixed-cell stains are no live or dead dye for their laser line (dyes.json not_live_dead)
+    expect(stainProblem(none, [["Phalloidin-488", "Ki-67 561"]])).toContain("count Ki-67 561 as dead");
   });
 });

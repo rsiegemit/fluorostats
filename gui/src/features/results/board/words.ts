@@ -82,6 +82,17 @@ export function statText(v: number | null): string {
   return String(Number(v.toPrecision(2)));
 }
 
+/**
+ * An upper bound on a p or q, as `statText` writes it but rounded up, never down: "≤ 0.013" for a largest q of 0.0123,
+ * so the bound stays true of every value under it.
+ */
+export function statCeil(v: number | null): string {
+  if (!isFiniteNumber(v) || v <= 0) return statText(v);
+  const step = 10 ** (Math.floor(Math.log10(v)) - 1);
+  // a tiny margin keeps a value already on two figures (0.012) where it is
+  return statText(Math.ceil(v / step - 1e-9) * step);
+}
+
 /** "q = 0.094", "q = 7.6×10⁻¹¹" or "q < 10⁻¹⁵". */
 export const qText = (q: number | null, name = "q") => {
   const t = statText(q);

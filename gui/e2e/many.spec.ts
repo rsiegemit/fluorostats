@@ -116,5 +116,5 @@ test("the figure of nine conditions starts two columns wide, its names readable 
   // one column: the rows still hold every name, so no wider figure is asked for
   await sheet.getByRole("combobox", { name: "Width" }).selectOption({ label: "One column, 85 mm" });
   expectReadable(await layout(figure));
-  await expect(sheet.getByText("The names are crowded at this width")).toHaveCount(0);
+  await expect(sheet.getByText("Some names are cut short at this width")).toHaveCount(0);
 });

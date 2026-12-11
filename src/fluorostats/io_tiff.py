@@ -21,7 +21,7 @@ import numpy as np
 import tifffile
 
 from . import notes
-from .io_canonical import canonicalize_image, canonicalize_volume
+from .io_canonical import canonical_layout, canonicalize_image, canonicalize_volume
 from .io_vendors import positional_names, valid_size, warn_first_only, warn_unread
 
 
@@ -111,6 +111,18 @@ def read_tiff_volume_meta(path: Path) -> dict:
     from the TIFF header and metadata only (no pixel data)."""
     with tifffile.TiffFile(str(path)) as tif:
         return _tiff_volume_meta(tif)
+
+
+def read_tiff_volume_layout(path: Path) -> tuple[tuple[int, ...], dict]:
+    """The (C, Z, Y, X) shape and ``meta`` `load_tiff_volume` gives, from the TIFF's
+    header and metadata only: no pixel is read, and a file that is empty, not a TIFF,
+    or cut short is refused with the same words."""
+    with _complete_tiff(path) as tif:
+        series = tif.series[0]
+        shape, axes, dtype = series.shape, series.axes, series.dtype
+        meta = _tiff_volume_meta(tif)
+    canonical, meta = canonical_layout(shape, meta, axes, _TIFF_INDEX_AXES)
+    return canonical, {**meta, "dtype": str(dtype)}
 
 
 def _tiff_volume_meta(tif: tifffile.TiffFile, axes: str = "zyx") -> dict:

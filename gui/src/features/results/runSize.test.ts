@@ -6,8 +6,15 @@ describe("a run's size in its header", () => {
     // four conditions read through links whose targets all lie in one folder
     const config = { condition_from: "parent", files_read: { files: ["/real/immuno/a.oib", "/real/immuno/b.oib", "/real/immuno/c.oib", "/real/immuno/d.oib", "/real/immuno/e.oib"] } };
     const table = { columns: ["file", "condition"], rows: [["a", "Gel top"], ["b", "Gel middle"], ["c", "Hybrid top"], ["d", "Hybrid middle"], ["e", "Hybrid middle"]], truncated: false };
-    expect(runSize(config)).toBe("one condition");
+    // before its table is read, the files its record lists still give the stack count (carry-over: a folder run's rail had none)
+    expect(runSize(config)).toBe("5 stacks in one condition");
     expect(runSize(config, table, "condition")).toBe("5 stacks in four conditions");
+  });
+
+  it("counts every row of a table too long to read whole, and claims no condition measured nothing from its first rows", () => {
+    const config = { files_read: { files: ["/d/A/1.tif", "/d/B/2.tif", "/d/C/3.tif"] } };
+    const first = { columns: ["file", "condition"], rows: [["1", "A"]], truncated: true, total: 1500 };
+    expect(runSize(config, first, "condition")).toBe("1500 stacks in three conditions");
   });
 
   it("says the stacks measured, not the stacks found, for a run that could not read one", () => {

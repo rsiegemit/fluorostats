@@ -138,6 +138,24 @@ describe("the answer of a table's tests, first, in words", () => {
     expect(testsVerdict([c("area", "A", "B", 0.2, 0.5, "day 14")], metrics)).toBe("No clear difference (every q ≥ 0.05; the closest: Area · day 14, A higher than B, q = 0.2).");
     expect(testsVerdict([c("area", "A", "B", null, null)], metrics)).toBe("No comparison could be tested.");
   });
+
+  it("leads with the test across all groups when no single pair is clear but the groups differ (r9 S3)", () => {
+    const pairs = [c("area", "1", "3", 0.12, -1), c("area", "1", "5", 0.12, -1), c("count", "1", "3", 0.6, 0.1)];
+    const overall = [
+      { metric: "area", q: 0.004 },
+      { metric: "count", q: 0.5 },
+    ];
+    expect(testsVerdict(pairs, metrics, false, overall)).toBe(
+      "The groups differ overall in Area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: Area, 3 higher than 1, q = 0.12).",
+    );
+    // nothing differs overall either: said as before, the across-groups test named once
+    expect(testsVerdict(pairs, metrics, false, [{ metric: "area", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: Area, 3 higher than 1, q = 0.12). Kruskal–Wallis across all groups: none clear.");
+  });
+
+  it("adds the test across all groups after the clear pairs", () => {
+    const tests = [c("area", "1", "3", 0.043, -1)];
+    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 3 higher than 1 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Area (q = 0.01).");
+  });
 });
 
 describe("the answer of a two-factor, pooled or bootstrap table, first", () => {

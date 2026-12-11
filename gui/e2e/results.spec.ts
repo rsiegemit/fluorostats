@@ -361,8 +361,8 @@ test.describe("a finished domains run", () => {
       await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Compare groups…" }).click();
       const dialog = page.getByRole("dialog", { name: "Compare groups" });
       await expect(dialog.getByText(new RegExp(`On ${name}\\.$`))).toBeVisible();
-      // the side run is written beside the run, never into it: the run's tables and .zip stay as they were
-      await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue(/\/output statistics$/);
+      // the side run is written with FluoroStats's runs, never into the run or beside it (a folder the user may have opened as data)
+      await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue("");
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     };

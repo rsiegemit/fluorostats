@@ -16,6 +16,8 @@ import { MoreViews, type MoreView } from "./MoreViews";
 import { fileNamed, type Contrast, type MetricSpec } from "./summaryModel";
 import type { Table } from "@/api/types";
 import { FigureSheet } from "./board/FigureSheet";
+import { OneSampleTable } from "./board/SamplesTable";
+import { oneSampleEach } from "./board/oneSample";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
 import { strongestMeasures } from "./board/findings";
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
@@ -58,6 +60,8 @@ export function SummaryTab({ board }: { board: Board }) {
     <div className={s.page}>
       <BoardBar board={board} />
       {board.trend === EVERY_MEASURE && metrics.length > 0 && <TrendSetup board={board} metrics={metrics} />}
+      {/* one sample per condition: nothing to test, so the values lead, side by side (r9 paper supp 7) */}
+      {n > 0 && oneSampleEach(board.groupsOf(board.spec.labelColumn)) && <OneSampleTable metrics={panels.filter((m) => !same.has(m.column))} groupsOf={board.groupsOf} />}
       {n === 0 ? (
         <p className={s.empty}>No measure is on the board; add one from the list on the left.</p>
       ) : (

@@ -40,7 +40,7 @@ export function SurfaceQuestion({ n, onDetect, onRun }: { n: number; onDetect: (
       </span>{" "}
       <NoticeActions alert>
         <Button size="sm" ref={first} onClick={onDetect} aria-describedby="run-surface">
-          Detect the surface automatically
+          Detect surface
         </Button>
         <Button size="sm" onClick={onRun} aria-describedby="run-surface">
           Run from the first slice

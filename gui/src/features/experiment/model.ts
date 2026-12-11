@@ -59,15 +59,20 @@ export interface LeftOutStack {
 
 export const emptyDraft = (): Draft => ({ conditions: [], folder: null, control: null });
 
-/** What a run records about its stacks beyond the manifest: possible extra fields still counted as samples (by label), and the stacks left out (by path). */
+/** What a run records about its stacks beyond the manifest: possible extra fields still counted as samples (by label), the
+    stacks left out (by path), and those of them left out because they cannot be read or measured (so the run's record
+    says it is incomplete). */
 export interface RunNotes {
   flagged: string[];
   left_out: string[];
+  skipped: string[];
 }
 
-export function runNotes(d: Draft): RunNotes {
+/** `unusable`: the stacks known to be unreadable or unmeasurable (`useSkipped`). */
+export function runNotes(d: Draft, unusable: readonly string[] = []): RunNotes {
   const flagged = d.conditions.flatMap((c) => c.stacks.filter((s) => s.suggestion && s.role === ROLE.primary).map((s) => stackLabel(c, s)));
-  return { flagged, left_out: [...(d.leftOut ?? [])] };
+  const left_out = [...(d.leftOut ?? [])];
+  return { flagged, left_out, skipped: left_out.filter((p) => unusable.includes(p)) };
 }
 
 /** The draft with each time-lapse stack (`points`: its time points, by path) as one stack per time point, each a
@@ -209,6 +214,9 @@ function useBlanks(c: Condition, blanks: string[]): Condition {
   const aside = [...(c.setAside ?? []), ...c.blanks].filter((b) => !blanks.includes(b));
   return { ...c, blanks: [...blanks], setAside: [...new Set(aside)] };
 }
+
+/** Every blank of the experiment, in condition order, each once (those set aside too): what each condition may choose from. */
+export const experimentBlanks = (d: Draft): string[] => [...new Set(d.conditions.flatMap((c) => [...c.blanks, ...(c.setAside ?? [])]))];
 
 /** The blanks every condition shares (none when they differ, or there are no conditions). */
 function sharedBlanks(d: Draft): string[] {

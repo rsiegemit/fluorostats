@@ -15,8 +15,8 @@ export interface StatRow {
   value: string;
   unit?: string;
   hint?: string;
-  /** Why it has no value, said under "Not measured" when the preview knows. */
-  why?: string;
+  /** Why a value is not measured, as a sentence said under it (a λ fit that was not accepted, structures all cut by an edge). */
+  reason?: string;
 }
 
 /** The summaries taken over the structures fully inside the stack only (their size and shape). */
@@ -24,9 +24,9 @@ const WHOLE_ONLY = new Set(["median_eq_diameter_um", "median_sphericity", "media
 
 /** Why a domains summary has no value, when the preview shows it: structures found, but every one cut by an
     edge of a field narrower than they are (an anisotropic or cropped stack), so none has a size to take. */
-function domainWhy(column: string, summary: Record<string, Scalar>): string | undefined {
+function domainReason(column: string, summary: Record<string, Scalar>): string | undefined {
   const cut = WHOLE_ONLY.has(column) && asFinite(summary[column]) === null && (asFinite(summary.n_domains) ?? 0) > 0 && asFinite(summary.n_domains_untruncated) === 0;
-  return cut ? "every structure touches an edge" : undefined;
+  return cut ? "Every structure touches an edge." : undefined;
 }
 
 /** A value and its unit as a row or tile shows them: a fold's "×" set as a unit, like "%" and "µm". */
@@ -308,8 +308,11 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
     }
     if (!info.perWindow) {
       const row = statRow(column, values[column], kind);
-      const why = kind === "domains" ? domainWhy(column, values) : undefined;
-      return why ? { ...row, why } : row;
+      const domain = kind === "domains" ? domainReason(column, values) : undefined;
+      if (domain) return { ...row, reason: domain };
+      // λ not measured says why (huvec U2: a cell stack, a flat profile), from the server's words
+      const reason = column === "lambda_um" && depth && !depth.fit.fit_ok ? depth.fit.reason : undefined;
+      return reason ? { ...row, reason: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.` } : row;
     }
     const value = first ? values[`${column}_${first.label}`] : null;
     return { key: column, label: first ? `${info.label}, ${first.title}` : info.label, ...rowValue(info, value), hint: info.help };

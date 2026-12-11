@@ -73,6 +73,30 @@ export interface StackMeta {
   live_dead_note?: string;
 }
 
+/** How a stack was imaged, as its thumbnail or its header says (`stacks.imaging`). */
+export interface Imaging {
+  /** (C, Z, Y, X). */
+  shape: [number, number, number, number];
+  /** µm, (Z, Y, X). */
+  voxel_um: [number, number, number];
+  /** The voxel size was read from the file on every axis. */
+  calibrated: boolean;
+  channels: string[];
+  /** The one value of the drawn channel when every voxel holds it (an all-zero stack), else null (and null from a header: no pixel read). */
+  constant: number | null;
+  /** The time points of a time-lapse file (1, or absent from an older server: not a time-lapse). */
+  time_points?: number;
+}
+
+/** What a stack's file header says before its pixels are read (`POST /api/stack/headers`): read, with how it was
+    imaged; unreadable, with why; or unknown (a format read only with its pixels: its picture answers). */
+export interface StackHeader {
+  path: string;
+  state: "read" | "unreadable" | "unknown";
+  reason: string;
+  imaging: Imaging | null;
+}
+
 export interface Histogram {
   counts: number[];
   display_min: number;
@@ -235,8 +259,9 @@ export interface DepthOut {
     normalized: (number | null)[];
   };
   auc: Record<string, { absolute: number | null; normalized: number | null; covered_um: number; width_um: number }>;
-  /** `censored`: "above" when λ is longer than the stack is deep (right-censored at `bound_um`), "below" when shorter than a z-step, else "". */
-  fit: { lambda_um: number | null; I0: number | null; r_squared: number | null; fit_ok: boolean; censored?: string; bound_um?: number | null };
+  /** `censored`: "above" when λ is longer than the stack is deep (right-censored at `bound_um`), "below" when shorter than a z-step, else "".
+      `reason`: why no λ is accepted, in words (`depth.lambda_reason`); "" when one is. */
+  fit: { lambda_um: number | null; I0: number | null; r_squared: number | null; fit_ok: boolean; censored?: string; bound_um?: number | null; reason?: string };
   surface: { surface_mode: string; surface_offset_um: number | null; surface_censored_fraction: number | null };
   /** The fit is accepted (`fit_ok`) at this R² or above. */
   r2_threshold: number;
@@ -410,6 +435,8 @@ export interface JobIn {
   kind: JobKind;
   label?: string;
   output_dir?: string | null;
+  /** The output folder the user agreed, in a question that named it, to write although the run reads its data from there. */
+  confirm_output?: string | null;
   manifest?: Manifest | null;
   input_dir?: string | null;
   /** The table or stack of a table or stack command. */
@@ -421,6 +448,10 @@ export interface JobIn {
   /** What an experiment records beyond its manifest (`runNotes`). */
   flagged?: string[];
   left_out?: string[];
+  /** Those of `left_out` left out because they cannot be read or measured: the run's record says it is incomplete. */
+  skipped?: string[];
+  /** A depth run's AUC windows were fitted to its shallowest counted stack, this deep (µm): its record keeps it. */
+  windows_fitted_um?: number;
   /** A folder analysis run on an experiment's conditions (quant --conditions): its groups, as a manifest's. */
   groups?: ManifestGroup[];
   params?: Record<string, unknown>;

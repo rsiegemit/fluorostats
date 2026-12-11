@@ -8,11 +8,12 @@ import { toolOfTable } from "@/lib/analyses";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
-import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, defaultOutput, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
+import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formParams, groupColumnOf, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FileSetting } from "./FileSetting";
 import { useSubmitCommand } from "./useSubmitCommand";
+import { DataFolderAsk } from "./DataFolderAsk";
 import { VariantPicker } from "./VariantPicker";
 import { FigurePreview, PREVIEWED } from "./FigurePreview";
 import s from "./Commands.module.css";
@@ -151,9 +152,9 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const [variantId, setVariantId] = useState<string | null>(cmd.variants.find((v) => v.id === startVariant)?.id ?? cmd.variants[0]?.id ?? null);
   const variant = cmd.variants.find((v) => v.id === variantId) ?? null;
   const { values, change, reset, guessed } = useCommandValues(cmd, table, variant, given, parent);
-  const parentPath = parent?.path ?? null;
-  const [output, setOutput] = useState(() => defaultOutput(cmd.id, variantId, parentPath));
-  const { submit, submitting, error } = useSubmitCommand(onClose);
+  // empty: with the app's runs, never beside the run or table it reads (a folder the user opened)
+  const [output, setOutput] = useState("");
+  const { submit, submitting, error, ask, confirm, withRuns, dismiss } = useSubmitCommand(onClose);
   const inputName = useRunName(input);
   const files = useFileLabels();
   const shared = useJoinColumns(cmd, table, values, change);
@@ -166,7 +167,6 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const chooseVariant = (id: string) => {
     setVariantId(id);
     reset(cmd.variants.find((v) => v.id === id) ?? null);
-    setOutput(defaultOutput(cmd.id, id, parentPath));
   };
   const run = () =>
     void submit({
@@ -190,7 +190,8 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
       {/* a forest plot or heatmap drawn live from the table, as the command will draw it, while it is set up */}
       {cmd.id === "figure" && variant && table && PREVIEWED.has(variant.id) && <FigurePreview kind={variant.id} table={table} values={values} />}
       <SettingsForm params={params.filter((p) => !isPath(p) && !p.fixed)} values={values} onChange={change} channels={channels} context={context} />
-      <OutputField value={output} onChange={setOutput} />
+      <OutputField value={output} onChange={(v) => (setOutput(v), dismiss())} />
+      {ask && <DataFolderAsk text={ask} folder={basename(output.trim())} busy={submitting} onWrite={() => void confirm()} onKeep={() => (setOutput(""), void withRuns())} />}
       {error && (
         <Notice tone="error" title="The run did not start">
           {errorInWords(error, cmd.params)}

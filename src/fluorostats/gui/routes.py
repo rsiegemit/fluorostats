@@ -28,6 +28,7 @@ from ..table_io import clean_header, number, read_rows
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
 from .commands import variant_problem
+from .dataguard import SAVE_REMEDY, guard, input_folders, manifest_paths, stack_folders
 from .jobs import (
     FINAL,
     GROUPED_KINDS,
@@ -142,13 +143,19 @@ def validate_manifest(request: Request, body: ManifestIn) -> Problems:
 
 class SaveIn(ManifestIn):
     path: str
+    # the folder the user agreed, in a dialog that named it, to save into although the
+    # experiment reads its stacks from there (`dataguard`)
+    confirm_output: str | None = None
 
 
 @router.post("/manifests/save")
 def save_manifest(request: Request, body: SaveIn) -> dict[str, str]:
-    p = confine(body.path, request.app.state.settings.readable)
+    s = request.app.state.settings
+    p = confine(body.path, s.readable)
     if p.suffix.lower() != ".json":
         raise HTTPException(400, "a manifest is saved as a .json file")
+    data = stack_folders(manifest_paths(body.manifest))
+    guard(p.parent, data, s.workdir, body.confirm_output, SAVE_REMEDY)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(body.manifest, indent=2), encoding="utf-8")
     return {"path": str(p)}
@@ -173,6 +180,9 @@ class JobIn(BaseModel):
     kind: Kind
     label: str = ""
     output_dir: str | None = None
+    # the output folder the user agreed, in a dialog that named it, to write although the
+    # run reads its data from there (`dataguard`); any other output there is refused
+    confirm_output: str | None = None
     manifest: dict[str, Any] | None = None
     input_dir: str | None = None
     input_file: str | None = None  # the table or stack of a table or stack command
@@ -187,6 +197,8 @@ class JobIn(BaseModel):
     # those of ``left_out`` left out because they cannot be read or measured: the run's
     # record says it is incomplete
     skipped: list[str] = []
+    # a depth run's AUC windows fitted to its shallowest counted stack, this deep (µm)
+    windows_fitted_um: float | None = None
     # a folder analysis run on an experiment's conditions (quant3d/quant2d --conditions):
     # its groups as a manifest's (name, stacks [{path}], control, color)
     groups: list[dict[str, Any]] | None = None
@@ -232,6 +244,11 @@ def _second_inputs(request: Request, body: JobIn) -> dict[str, str]:
                 raise HTTPException(404, f"{path} does not exist")
             out[name] = str(path)
     return out
+
+
+def _path_settings(kind: str) -> tuple[str, ...]:
+    """A command's settings that name a file or folder it reads."""
+    return (*SECOND_INPUTS.get(kind, ()), *PATH_SETTINGS.get(kind, ()))
 
 
 def _refuse_intensity(paths: list[Path]) -> None:
@@ -294,6 +311,8 @@ def submit_job(request: Request, body: JobIn) -> Job:
     out = confine(body.output_dir, s.readable) if body.output_dir else None
     if body.kind in COMMAND_KINDS:
         spec: dict[str, Any] = _command_spec(request, body)
+        read = [spec["input"], *(spec["params"].get(n) for n in _path_settings(body.kind))]
+        data = input_folders(r for r in read if isinstance(r, str))
     elif body.kind in MANIFEST_KINDS:
         if body.manifest is None:
             raise HTTPException(400, f"a {body.kind} job needs a manifest")
@@ -309,6 +328,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         spec = {"manifest": body.manifest, "params": body.params}
+        data = stack_folders(manifest_paths(loaded))
     else:
         if not body.input_dir:
             raise HTTPException(400, f"a {body.kind} job needs an input folder")
@@ -322,8 +342,15 @@ def submit_job(request: Request, body: JobIn) -> Job:
         spec = {"input_dir": str(folder), "params": body.params}
         if body.groups is not None:
             spec["groups"] = _folder_groups(body, folder, s.readable)
+        data = [folder]
+    guard(out, data, s.workdir, body.confirm_output)
     label = body.label or body.kind
-    notes = {"flagged": body.flagged, "left_out": body.left_out, "skipped": body.skipped}
+    notes = {
+        "flagged": body.flagged,
+        "left_out": body.left_out,
+        "skipped": body.skipped,
+        "windows_fitted_um": body.windows_fitted_um,
+    }
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)
 
 

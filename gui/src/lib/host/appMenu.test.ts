@@ -94,11 +94,9 @@ describe("appMenu", () => {
     const file = blocked.file.filter((e): e is MenuCommand => e !== "separator");
     expect(file.find((c) => c.id === "run")!.enabled).toBe(false);
     expect(file.find((c) => c.id === "saveExperiment")!.enabled).toBe(false);
-  });
-
-  it("dims Run Experiment while no dataset is open to run", () => {
-    const none = appMenu({ ...actions, hasRunnable: false }).file.filter((e): e is MenuCommand => e !== "separator");
-    expect(none.find((c) => c.id === "run")!.enabled).toBe(false);
+    // nothing set up to run: Run would only show Experiment, so it is dimmed wherever the window is
+    const empty = appMenu({ ...actions, hasRunnable: false }).file.filter((e): e is MenuCommand => e !== "separator");
+    expect(empty.find((c) => c.id === "run")!.enabled).toBe(false);
   });
 
   it("dims Export Tables… while no run is shown to export", () => {
