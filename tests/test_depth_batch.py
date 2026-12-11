@@ -694,7 +694,13 @@ def test_a_stack_that_fails_is_skipped_named_and_the_rest_written(tmp_path, work
     assert list(failed.columns) == ["file", "condition", "stack", "error"]
     assert list(failed["condition"]) == ["A", "B"] and set(failed["file"]) == {"sample 2.tif"}
     assert len(pd.read_csv(out / "auc_per_stack.csv")) == 4  # the other four, written as usual
-    assert json.loads((out / "run_config.json").read_text())["tool"] == "depth"
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["tool"] == "depth"
+    # the record names the stacks it could not measure, as failures.csv does
+    assert [(f["condition"], f["file"]) for f in record["failures"]] == [
+        ("A", "sample 2.tif"),
+        ("B", "sample 2.tif"),
+    ]
 
     # every stack failing: no tables, the first stack's own error, as before
     bad = {

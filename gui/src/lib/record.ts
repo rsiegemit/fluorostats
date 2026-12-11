@@ -4,6 +4,7 @@
 import type { Analysis, Param } from "@/api/types";
 import { isBlankName, namesControl } from "@/features/library/libraryModel";
 import { kindLabel } from "./kindLabel";
+import { shownUnits } from "./metrics";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -60,13 +61,26 @@ export interface RecordView {
   channelFlags: ChannelFlag[];
   /** Files a folder run left out of its samples as label images or masks (`label_images_left_out`; their paths). */
   labelsLeftOut: string[];
+  /** Stacks the user left out of the experiment before it ran (the job's `left_out`; paths). Not in run_config.json: the caller gives them. */
+  leftOut?: readonly string[];
+  /** How many of a depth run's measured stacks had λ beyond the depths sampled (right-censored); null when not read. Not in run_config.json. */
+  censored?: number | null;
+  /** Each condition's n as the run's per-sample table counts it (primary rows); a folder run's record does not say. Not in run_config.json. */
+  counted?: readonly (readonly [string, number])[];
 }
 
 /** A Live/Dead stack whose channels were taken by position; `kept` when it entered the means and tests (role primary). */
 export interface ChannelFlag {
   stack: string;
   kept: boolean;
+  /** The roles taken by position ("live", "dead"), as its note says; empty when the note does not say. */
+  roles: string[];
+  /** The channel each role was taken from (index), when known (a preview's warning says it). */
+  taken?: Partial<Record<"live" | "dead", number>>;
 }
+
+/** The roles a Live/Dead channel note (`viability.channel_note`) says were taken by position: "no channel name shows a live or dead dye". */
+export const rolesOfNote = (note: string): string[] => ["live", "dead"].filter((role) => new RegExp(`shows an? (?:\\w+ or )?${role}\\b`).test(note));
 
 /** A stack deeper than its blank (depth µm from the surface). */
 export interface ShortBlank {
@@ -163,6 +177,8 @@ const NOT_SETTINGS = new Set([
   "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
   "blank_shorter_than_stacks",
   "blank_size_differs",
+  "notes", // what the run noted on its data: said as notes on the data and in Methods, never as a setting
+  "failures", // the files it could not measure: said as skipped, never as a setting
 ]);
 
 export function settingLabel(key: string): string {
@@ -185,7 +201,8 @@ const SWITCH_PHRASES: Record<string, [string, string]> = {
 export function settingValue(key: string, v: Json): string {
   const leaf = key.split(".").pop() ?? key;
   const unit = UNITS[leaf] ?? (leaf.endsWith("_um") ? "µm" : "");
-  const withUnit = (s: string) => (unit ? `${s} ${unit}` : s);
+  // in pixels while a run of uncalibrated files shows (`shownUnits`)
+  const withUnit = (s: string) => (unit ? `${s} ${shownUnits(unit)}` : s);
   if (v === null) return "Automatic";
   if (typeof v === "boolean") {
     const phrase = SWITCH_PHRASES[leaf];
@@ -196,7 +213,7 @@ export function settingValue(key: string, v: Json): string {
   // an empty list (no retention depths asked for) is none, not a unit alone
   if (Array.isArray(v) && v.length === 0) return "None";
   if (leaf === "auc_windows_um" && Array.isArray(v)) {
-    return v.map((w) => windowTitle(windowLabelOf(w) ?? JSON.stringify(w))).join(", ");
+    return shownUnits(v.map((w) => windowTitle(windowLabelOf(w) ?? JSON.stringify(w))).join(", "));
   }
   if (Array.isArray(v) && v.every((x) => typeof x === "number" || typeof x === "string")) return withUnit(v.join(", "));
   return JSON.stringify(v);
@@ -264,7 +281,12 @@ const blankChoices = (config: Obj, filesRead: Obj, usesBlank: boolean) => ({
   blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter((p) => isBlankName(p) || (usesBlank && namesControl(p))),
   shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
   sizedBlanks: sizedBlanksOf(config.blank_size_differs),
-  channelFlags: (Array.isArray(config.channel_flags) ? config.channel_flags.filter(isObj) : []).map((f) => ({ stack: str(f.stack) ?? "", kept: f.role !== "aux" })),
+  channelFlags: (Array.isArray(config.channel_flags) ? config.channel_flags.filter(isObj) : []).map((f) => ({
+    stack: str(f.stack) ?? "",
+    kept: f.role !== "aux",
+    roles: rolesOfNote(str(f.note) ?? ""),
+    ...(isObj(f.taken) ? { taken: Object.fromEntries(Object.entries(f.taken).filter(([, v]) => typeof v === "number")) } : {}),
+  })),
   labelsLeftOut: strings(config.label_images_left_out),
 });
 
@@ -373,7 +395,8 @@ export function readRecord(
     python: str(env.python),
     manifest: str(config.manifest),
     title: str(resolved?.title),
-    settings: settings.filter((s) => s.key !== "input_dir"),
+    // a folder run on the experiment's conditions (--conditions) took them from its sheet: "Condition comes from" did not apply
+    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions))),
     conditions,
     inputs,
     outputDir: str(filesRead.output_dir) ?? str(resolved?.output_dir) ?? str(config.output_dir) ?? str(config.output_path),
