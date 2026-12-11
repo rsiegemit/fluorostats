@@ -34,6 +34,12 @@ describe("what each condition's count counts", () => {
     expect(countLines({ ...g(0, 0, 3), noVolume: 3 }, false)).toEqual(["0 of 3 samples", "3 no usable volume"]);
     expect(countLines({ ...g(1, 0, 2), noVolume: 1 }, false)).toEqual(["1 of 3 samples", "1 no usable volume", "1 no value"]);
   });
+
+  it("counts a time-lapse's time points counted as samples as time points of their files (r10 correctness L3)", () => {
+    expect(countLines({ ...g(10), files: 2 }, false)).toEqual(["10 time points of 2 files"]);
+    expect(countLines({ ...g(5), files: 1 }, false)).toEqual(["5 time points of 1 file"]);
+    expect(countLines({ ...g(4, 0, 1), files: 1 }, false)).toEqual(["4 of 5 time points of 1 file", "1 no value"]);
+  });
 });
 
 describe("the dot chart's value axis", () => {
