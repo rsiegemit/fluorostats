@@ -58,8 +58,8 @@ FIGURE_SERIES = (
 )
 CONTROL_SLOT = 6
 # How many colours a condition other than the control can have. A run with more such
-# conditions draws every one of them in the first colour (their names tell them apart, as
-# on the board: gui/src/lib/color.ts), never in colours that repeat or in hatches.
+# conditions steps along these colours (`board_colors`, as the board: gui/src/lib/color.ts
+# `conditionColors`), never colours that repeat or hatches; the figures label them directly.
 CONDITION_COLOURS = len(FIGURE_SERIES) - 1
 
 # An ordered series of conditions (a dose or time series, `natural_order.ordered_series`) on
@@ -142,7 +142,12 @@ def group_colors(
 def ordered_ramp(n: int) -> list[str]:
     """``n`` colours along `FIGURE_RAMP`, first stop to last, evenly in sRGB (the board's
     `rampHex`, gui/src/lib/color.ts, draws the same steps); the first stop alone for one."""
-    stops = [[int(h[i : i + 2], 16) for i in (1, 3, 5)] for h in FIGURE_RAMP]
+    return ramp_steps(FIGURE_RAMP, n)
+
+
+def ramp_steps(hexes, n: int) -> list[str]:
+    """``n`` colours along the stops ``hexes``, first to last, evenly in sRGB (`rampHex`)."""
+    stops = [[int(h[i : i + 2], 16) for i in (1, 3, 5)] for h in hexes]
     out = []
     for i in range(n):
         at = i / (n - 1) * (len(stops) - 1) if n > 1 else 0.0
@@ -172,22 +177,23 @@ def board_colors(names, control: str | None = None, overrides: dict | None = Non
     control (when named) in the grey; when the others form an ordered series (a dose or a
     time course, `natural_order.ordered_series`), each its step of `ordered_ramp` in the
     series' order; else the others in turn from the first `FIGURE_SERIES` colour, never the
-    grey, and past `CONDITION_COLOURS` such conditions every one the first colour. A
+    grey, and past `CONDITION_COLOURS` such conditions steps along those colours
+    (`ramp_steps`), so no two conditions share a swatch (the board's `conditionColors`). A
     non-empty ``overrides[name]`` wins."""
     overrides, names = overrides or {}, list(names)
     series = ordered_series(names, control)
-    steps = [n for n in series or [] if n != control]
-    ramp = dict(zip(steps, ordered_ramp(len(steps))))
-    many = sum(1 for n in names if n != control) > CONDITION_COLOURS
-    out, rank = {}, 0
+    others = [n for n in series or names if n != control]
+    categorical = FIGURE_SERIES[:CONTROL_SLOT] + FIGURE_SERIES[CONTROL_SLOT + 1 :]
+    if series is not None:
+        steps = ordered_ramp(len(others))
+    elif len(others) > CONDITION_COLOURS:
+        steps = ramp_steps(categorical, len(others))
+    else:
+        steps = list(categorical[: len(others)])
+    drawn = dict(zip(others, steps))
+    out = {}
     for name in names:
-        if name == control:
-            colour = FIGURE_SERIES[CONTROL_SLOT]
-        elif series is not None:
-            colour = ramp[name]
-        else:
-            slot, rank = (0 if many else rank), rank + 1
-            colour = FIGURE_SERIES[slot + (slot >= CONTROL_SLOT)]
+        colour = FIGURE_SERIES[CONTROL_SLOT] if name == control else drawn[name]
         out[name] = overrides.get(name) or colour
     return out
 
