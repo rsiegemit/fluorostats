@@ -295,24 +295,31 @@ function Row({ g, i, y, x, L, props, faded, focus, move, start, onTip }: RowProp
           </text>
         )}
       </g>
-      <g className={clsx(faded && s.fadedLabel)}>
-        {!figure && (
-          <text className={s.nameMark} x={L.markW - MARK_EM * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
-            <tspan className={s.nameDot} style={{ fill: color }} aria-hidden="true">
-              {seriesGlyph(g.series)}
-            </tspan>
-          </text>
-        )}
-        <text className={s.name} x={L.markW} y={y} dy="0.32em">
-          <title>{`${g.name}: ${summary}`}</title>
-          {name}
+      <RowLabel g={g} y={y} L={L} name={name} count={L.counts[i]} tip={`${g.name}: ${summary}`} color={figure ? null : color} faded={faded} />
+    </g>
+  );
+}
+
+/** A row's label: on screen its colour mark, then its name (whole in the tooltip), then its count when the rows say theirs. */
+function RowLabel({ g, y, L, name, count, tip, color, faded }: { g: StripGroup; y: number; L: ReturnType<typeof rowsLayout>; name: string; count: string | undefined; tip: string; color: string | null; faded: boolean }) {
+  return (
+    <g className={clsx(faded && s.fadedLabel)}>
+      {color && (
+        <text className={s.nameMark} x={L.markW - MARK_EM * L.em} y={y} dy="0.32em" textAnchor="middle" aria-hidden="true">
+          <tspan className={s.nameDot} style={{ fill: color }} aria-hidden="true">
+            {seriesGlyph(g.series)}
+          </tspan>
         </text>
-        {L.counts[i] && (
-          <text className={s.count} x={L.countRight} y={y} dy="0.32em" textAnchor="end">
-            {L.counts[i]}
-          </text>
-        )}
-      </g>
+      )}
+      <text className={s.name} x={L.markW} y={y} dy="0.32em">
+        <title>{tip}</title>
+        {name}
+      </text>
+      {count && (
+        <text className={s.count} x={L.countRight} y={y} dy="0.32em" textAnchor="end">
+          {count}
+        </text>
+      )}
     </g>
   );
 }

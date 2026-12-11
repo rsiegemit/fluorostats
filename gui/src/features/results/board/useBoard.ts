@@ -124,10 +124,7 @@ const testedUnitsOf = (tests: readonly Contrast[], all: readonly MetricSpec[]) =
 export function useBoardState(args: BoardTables): Board {
   const { run, tool, spec, table } = args;
   const gi = table.columns.indexOf(spec.groupColumn);
-  const order = conditionOrder(
-    run.config,
-    gi < 0 ? [] : table.rows.map((r) => String(r[gi] ?? "")),
-  );
+  const order = conditionOrder(run.config, gi < 0 ? [] : table.rows.map((r) => String(r[gi] ?? "")));
   const control = controlOf(run.config);
   const pseudo = countsTimePoints(run);
   const tests = readTests(args, order, control, pseudo);
