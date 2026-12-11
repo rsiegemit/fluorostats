@@ -32,17 +32,9 @@ export interface BlankQuestion {
   suggestBlanks: string | null;
 }
 
-/** How a folder run groups a file into a condition (its "condition comes from" setting). */
-export function conditionOf(path: string, from: string): string {
-  if (from === "filename") return fileStem(basename(path));
-  return basename(from === "grandparent" ? dirname(dirname(path)) : dirname(path));
-}
-
-/** The stacks a run measures as samples: an experiment's (extra fields aside), or the files of a folder run in their conditions. */
-export function runStacks(draft: Draft, manifest: boolean, folderPaths: readonly string[], conditionFrom: string): RunStack[] {
-  if (!manifest) return folderPaths.map((path) => ({ path, condition: conditionOf(path, conditionFrom) }));
-  return draft.conditions.flatMap((c) => c.stacks.filter((s) => s.role === "primary").map((s) => ({ path: s.path, condition: c.name })));
-}
+/** The stacks a run measures as samples: the experiment's, extra fields aside, each in its condition. */
+export const runStacks = (draft: Draft): RunStack[] =>
+  draft.conditions.flatMap((c) => c.stacks.filter((s) => s.role === "primary").map((s) => ({ path: s.path, condition: c.name })));
 
 /** Why the files are suggested as blanks: alone in a folder named like a blank, or just "control" beside other stacks. */
 function suggestion(stacks: readonly RunStack[], flagged: ReadonlySet<string>): string | null {

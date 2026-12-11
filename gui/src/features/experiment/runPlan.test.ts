@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Param } from "@/api/types";
-import { estimateText, rememberRun, runEstimate } from "./runEstimate";
+import { estimateText, rememberRun, runTime } from "./runEstimate";
 import { makePlan, settingValue } from "./runPlan";
 import { emptyDraft, reducer } from "./model";
 
@@ -77,15 +77,15 @@ describe("how long a run will take", () => {
     const store = new Map<string, string>();
     const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } as Storage;
     expect(estimateText("domains", 15, storage)).toBeNull();
-    expect(runEstimate("15 stacks in four conditions", "domains", 15, storage)).toBe("15 stacks in four conditions.");
+    expect(runTime("domains", 15, storage)).toBe("Ready to run.");
     store.set("fluorostats.durations", JSON.stringify({ "run-stack:domains": [12] }));
     expect(estimateText("domains", 15, storage)).toBe("about 3 minutes");
     expect(estimateText("domains", 2, storage)).toBe("under a minute");
     expect(estimateText("domains", 5, storage)).toBe("about 1 minute");
     expect(estimateText("domains", 500, storage)).toBe("about 1.7 hours");
     expect(estimateText("domains", 0, storage)).toBeNull();
-    expect(runEstimate("15 stacks", "domains", 15, storage)).toBe("15 stacks, about 3 minutes on this computer.");
-    expect(runEstimate("15 stacks", null, 15, storage)).toBe("15 stacks.");
+    expect(runTime("domains", 15, storage)).toBe("About 3 minutes on this computer.");
+    expect(runTime(null, 15, storage)).toBe("Ready to run.");
     expect(() => rememberRun("depth", 30, 0)).not.toThrow();
   });
 });

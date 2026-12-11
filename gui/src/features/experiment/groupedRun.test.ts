@@ -88,12 +88,9 @@ describe("a folder analysis on the experiment's conditions", () => {
 const state = (over: Partial<RunState>): RunState => ({
   analysis: { id: "quant3d", title: "3D network and coverage" } as Analysis,
   sheetKind: "quant3d",
-  blanksUsed: false,
   draft: draft(),
   validation: { state: "idle", problems: [] },
   mapped: [],
-  folderInputs: { labelFiles: [], stacks: 0, conditions: 0, pending: false, first: null, names: [], paths: [], leftOut: [], mixed: [] },
-  effectiveInput: null,
   settingProblems: [],
   firstPlanes: null,
   ...over,

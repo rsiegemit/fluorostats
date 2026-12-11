@@ -84,7 +84,7 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     await userEvent.type(screen.getByRole("textbox", { name: "Z-step (µm)" }), "2");
     await userEvent.click(screen.getByRole("button", { name: "Use this size" }));
     expect(ex.setSetting).toHaveBeenCalledWith("pixel_size_um", "0.5");
-    expect(ex.run).toHaveBeenCalledWith([], null, { time_points: "max", pixel_size_um: "0.5", z_step_um: "2" });
+    expect(ex.run).toHaveBeenCalledWith([], { time_points: "max", pixel_size_um: "0.5", z_step_um: "2" });
   });
 
   it("measures in pixels when asked", async () => {
@@ -92,7 +92,7 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "Measure in pixels" }));
-    expect(ex.run).toHaveBeenCalledWith([], null, {});
+    expect(ex.run).toHaveBeenCalledWith([], {});
   });
 
   it("does not ask for a pixel size the settings already give", async () => {
@@ -112,7 +112,7 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     const again = experiment({ imagingAsks: asks });
     const later = render(<RunPanel ex={again} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
-    expect(again.run).toHaveBeenCalledWith([], null, { time_points: "max" });
+    expect(again.run).toHaveBeenCalledWith([], { time_points: "max" });
     later.unmount();
     const changed = experiment({ imagingAsks: { ...asks, timeLapse: { ...asks.timeLapse, byPath: { "/d/a.tif": 5, "/d/c.tif": 4 } } } });
     render(<RunPanel ex={changed} onJump={() => {}} />);
@@ -153,6 +153,6 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     await userEvent.click(screen.getByRole("button", { name: "Each time point, as a sample" }));
-    expect(ex.run).toHaveBeenCalledWith([], null, { time_points: "each" });
+    expect(ex.run).toHaveBeenCalledWith([], { time_points: "each" });
   });
 });
