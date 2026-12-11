@@ -161,6 +161,8 @@ OPTIONAL_METRICS = {
     ],
 }
 _OPTIONAL = [c for columns in OPTIONAL_METRICS.values() for c in columns]
+# per_file.csv's last column with --conditions: each file's path under the input folder.
+SOURCE_PATH = "path"
 # The row key holding a file's extra per-object columns ({column: one value per
 # object}, e.g. --object-shape's), for objects.csv.
 OBJECT_COLUMNS = "object_columns"
@@ -183,7 +185,9 @@ def write_per_file_csv(
     ids, metrics, records = _mode(mode)
     optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode] + _OPTIONAL
     counted = [c for c in optional if any(c in r for r in rows)]
-    df = pd.DataFrame(rows, columns=ids + metrics + records + counted)
+    # last: the file's path, when the run tells files of one name apart by it
+    source = [SOURCE_PATH] if any(SOURCE_PATH in r for r in rows) else []
+    df = pd.DataFrame(rows, columns=ids + metrics + records + counted + source)
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
