@@ -1,6 +1,7 @@
-import { type Analysis, type AnalysisId, ROLE } from "@/api/types";
+import { type Analysis, type AnalysisId, type Imaging, ROLE } from "@/api/types";
 import { seriesVar } from "@/lib/color";
 import { basename, listed } from "@/lib/format";
+import { pyG } from "@/lib/windows";
 import { isManifestKind, usesExtras } from "./manifest";
 import { type Counts, countDraft, type Draft } from "./model";
 import type { MappedProblem } from "./problems";
@@ -34,7 +35,12 @@ export const unreadableIds = (mapped: readonly MappedProblem[]) => mapped.filter
 const fixSentence = (n: number) => `Fix the ${n === 1 ? "problem" : `${n} problems`} marked beside the conditions to run.`;
 
 /** The files that cannot run, in one line: "A file cannot be read…", "2 files cannot be used…" (`unusable`). */
-const unreadableSentence = (mapped: readonly MappedProblem[]) => {
+const unreadableSentence = (mapped: readonly MappedProblem[], draft: Draft) => {
+  const named = (kind: "whole" | "blankless") => mapped.filter((p) => p[kind]).map((p) => draft.conditions.find((c) => c.id === p.conditionId)?.name.trim() || "a condition");
+  const blankless = named("blankless");
+  if (blankless.length) return `The blank of ${listed(blankless)} leaves no signal to normalise to: remove it to run.`;
+  const whole = named("whole");
+  if (whole.length) return `Nothing in ${listed(whole)} can be measured: remove ${whole.length === 1 ? "it" : "them"} to run the rest.`;
   const n = unreadableIds(mapped).length;
   const verb = unusable(n, mapped.reduce((a, p) => a + (p.unfit ?? 0), 0));
   return n === 1 ? `A file ${verb}. Leave it out to run the rest.` : `${n} files ${verb}. Leave them out to run the rest.`;
@@ -63,9 +69,36 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
     else if (validation.state === "error") blocked = `The experiment could not be checked: ${validation.message}`;
     else if (mapped.length)
       // problems found before asking the server (files it cannot read, stacks without the channels asked for)
-      blocked = mapped.every((p) => p.unreadable) ? unreadableSentence(mapped) : fixSentence(mapped.length);
+      blocked = mapped.every((p) => p.unreadable) ? unreadableSentence(mapped, draft) : fixSentence(mapped.length);
   }
   return { blocked: blocked ?? settingProblems[0] ?? null };
+}
+
+/** The slices a depth profile is normalised to: its first 3, at most all but the last (`depth.normalize_to_surface`). */
+const REFERENCE_SLICES = 3;
+
+/**
+ * A depth range that ends inside the slices a profile is normalised to: its AUC is the reference itself, the same for
+ * every sample, so a run would compare nothing. Read from each sample's z-step (`imaging`, by path); null when every
+ * range ends deeper, or no stack's depth is known.
+ */
+export function windowInReference(windows: unknown, imaging: ReadonlyMap<string, Imaging>, samples: readonly string[]): string | null {
+  const ranges = (Array.isArray(windows) ? windows : []).filter((w): w is [number, number] => Array.isArray(w) && w.length === 2 && w.every((x) => typeof x === "number"));
+  // the depth of each sample's last reference slice: slices are 0, dz, 2 dz… deep
+  const reach = samples.flatMap((p) => {
+    const im = imaging.get(p);
+    const slices = im?.shape[1] ?? 0;
+    return im && slices > 1 ? [(Math.max(1, Math.min(REFERENCE_SLICES, slices - 1)) - 1) * im.voxel_um[0]] : [];
+  });
+  if (!reach.length) return null;
+  for (const [from, to] of ranges) {
+    const inside = reach.filter((r) => to <= r);
+    if (!inside.length) continue;
+    const deepest = Math.max(...inside);
+    const where = inside.length === reach.length ? "every stack" : `${inside.length} of ${reach.length} stacks`;
+    return `The depth range ${pyG(from)}–${pyG(to)} µm ends inside the first slices each profile is normalised to (down to ${pyG(deepest)} µm in ${where}), so it would read the same for every sample: end it deeper than ${pyG(deepest)} µm.`;
+  }
+  return null;
 }
 
 /** A warning the run may go ahead despite: 2D coverage on an experiment whose first stack has several planes. */
@@ -83,10 +116,13 @@ function checklistOf({ mapped, draft, validation }: RunState): ChecklistItem[] {
   return validation.state === "error" ? [...problems, { key: "error", text: validation.message }] : problems;
 }
 
-/** Before the run: the conditions a test needs a second sample for (none with two: nothing is tested), else null. One
-    condition alone is never compared, so it says nothing. */
+/** Before the run: one condition alone is summarised and never compared; else the conditions a test needs a second sample
+    for (none with two: nothing is tested), else null. */
+export const ONE_CONDITION = "One condition: each measure is summarised, nothing is compared.";
+
 function designNoteOf(draft: Draft): string | null {
   const measured = draft.conditions.map((c) => ({ name: c.name.trim(), n: c.stacks.filter((st) => st.role === ROLE.primary).length })).filter((c) => c.n > 0);
+  if (measured.length === 1) return ONE_CONDITION;
   if (measured.length < 2) return null;
   const single = measured.filter((c) => c.n === 1).map((c) => c.name);
   if (single.length === measured.length) return "No condition has two samples, so nothing can be tested: the run reports values only.";

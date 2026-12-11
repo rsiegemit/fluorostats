@@ -5,7 +5,7 @@
 import { create } from "zustand";
 import type { Analysis, ChannelInfo, Param } from "@/api/types";
 import { formatWindows } from "@/lib/windows";
-import { type Draft, stackLabel, stackName } from "./model";
+import { type Draft, sharedStems, stackLabel, stackName } from "./model";
 
 export interface PlannedStack {
   /** The manifest group (condition) name and stack label, as the run's log names them. */
@@ -76,7 +76,8 @@ interface PlanInput {
 }
 
 export function makePlan({ jobId, analysis, title, draft, settings, channels, grouped = false }: PlanInput): RunPlan {
-  const stacks = analysis.input === "manifest" ? draft.conditions.flatMap((c) => c.stacks.map((st) => ({ group: c.name, label: stackLabel(c, st), name: stackName(st), path: st.path, color: c.color }))) : [];
+  const shared = sharedStems(draft);
+  const stacks = analysis.input === "manifest" ? draft.conditions.flatMap((c) => c.stacks.map((st) => ({ group: c.name, label: stackLabel(c, st, shared), name: stackName(st), path: st.path, color: c.color }))) : [];
   return {
     jobId,
     kind: analysis.id,

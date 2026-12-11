@@ -5,7 +5,6 @@ import { ICON } from "@/components/icon";
 import { Popover } from "@/components";
 import { basename, dirname } from "@/lib/format";
 import type { Action, Condition } from "./model";
-import { Thumb } from "./Thumb";
 import s from "./ConditionRow.module.css";
 
 interface BlankLineProps {
@@ -40,7 +39,7 @@ export function BlankLine({ condition: c, pool, dispatch, over, drop, onChoose }
   return (
     <div className={clsx(s.blankLine, over && s.blankOver)} {...drop}>
       <span className={s.blankLabel}>Blank</span>
-      {c.blanks.length > 0 && <Thumb path={c.blanks[0]!} size="row" />}
+      {/* no picture of the blank: a no-dye image at row size reads as a dark smudge; its name says which it is */}
       <button ref={trigger} type="button" className={s.blankPick} aria-haspopup="dialog" aria-expanded={!!shown} aria-label={`Blank of ${name}: ${label}`} onClick={() => (shown ? close() : open())}>
         <span>{label}</span>
         <ChevronDown {...ICON} aria-hidden="true" />

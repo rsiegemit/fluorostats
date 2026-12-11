@@ -59,6 +59,13 @@ export function uniqueTitle(title: string, taken: readonly string[]): string {
   return out;
 }
 
+/** `title`, told apart from a run in `taken` of that name by what this run is (`traits`: "4 h as control", "1 left out"):
+    "Gelatin + timepoints — dye penetration, 4 h as control, 1 left out"; numbered ("… 2") only when that is taken too. */
+export function distinctTitle(title: string, taken: readonly string[], traits: readonly string[]): string {
+  if (!taken.includes(title) || !traits.length) return uniqueTitle(title, taken);
+  return uniqueTitle(`${title}, ${traits.join(", ")}`, taken);
+}
+
 /** The default name runs had before 2026-12-09: "<analysis title>, 2026-12-08". */
 const LEGACY = /^(.*), \d{4}-\d{2}-\d{2}$/;
 

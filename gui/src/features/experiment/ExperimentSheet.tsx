@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Plus } from "lucide-react";
 import { ICON } from "@/components/icon";
-import { Button } from "@/components";
+import { Button, Tooltip } from "@/components";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
@@ -41,12 +41,19 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
 }
 
 
-/** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." */
-export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0, unreadable = 0, unfit = 0): string {
-  const counted = stacksSentence(
-    draft.conditions.flatMap((c) => c.stacks),
-    uses,
-  );
+/** Where the conditions came from, in one sentence: "16 stacks from Lab Gel A, in four conditions." Label images and files
+    named like blanks that Run asks about (`blankNamed`) are counted apart: "8 stacks and 8 label images", "9 stacks and 3
+    files named like blanks". */
+export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0, unreadable = 0, unfit = 0, blankNamed: readonly string[] = []): string {
+  const asked = new Set(blankNamed);
+  const all = draft.conditions.flatMap((c) => c.stacks);
+  const labels = all.filter((st) => st.labels).length;
+  const named = new Set(all.filter((st) => !st.labels && asked.has(st.path)).map((st) => st.path)).size;
+  const apart = [
+    ...(labels ? [labels === 1 ? "a label image" : `${labels} label images`] : []),
+    ...(named ? [named === 1 ? "a file named like a blank" : `${named} files named like blanks`] : []),
+  ];
+  const counted = [stacksSentence(all.filter((st) => !st.labels && !asked.has(st.path)), uses), ...apart].join(apart.length > 1 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
   // the files gone are said at once, so the count is not read as what the run will read
   const stacks = missing ? `${counted} (${missing} missing)` : counted;
   // files that cannot be read are never counted as stacks (`draft` is without them): said beside the count; `unfit` of
@@ -55,7 +62,8 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
   const bad = unreadable ? `, and ${unreadable === 1 ? "a file" : `${unreadable} files`} that ${why}` : "";
   const source = draft.folder ? ` from ${datasetName(draft.folder)}` : "";
   const from = bad && source ? `${bad},${source}` : `${bad}${source}`;
-  const control = draft.conditions.find((c) => c.id === draft.control);
+  // a control is a reference for other conditions: one condition alone has none
+  const control = draft.conditions.length > 1 ? draft.conditions.find((c) => c.id === draft.control) : undefined;
   const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
   const gone = draft.leftOutStacks?.length ?? 0;
   const out = gone ? ` ${gone === 1 ? "One stack is" : `${gone} stacks are`} left out, listed below.` : "";
@@ -70,8 +78,15 @@ const unfitCount = (ex: Experiment) => ex.draft.conditions.reduce((n, c) => n + 
 
 const subtitleOf = (ex: Experiment) =>
   ex.sheetKind && ex.showSheet
-    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex))
+    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
     : null;
+
+/** Why "Save experiment…" is dimmed, or null when it is not. */
+export function saveWhyNot(ex: Pick<Experiment, "counts" | "manifestKind" | "analysis">): string | null {
+  if (!ex.counts.conditions) return "Add a condition first: there is nothing to save yet.";
+  if (ex.manifestKind) return null;
+  return `${ex.analysis?.title ?? "This analysis"} is not saved as an experiment file. To run it again, open its run in Results and choose Repeat….`;
+}
 
 interface SheetHeaderProps {
   ex: Experiment;
@@ -95,9 +110,12 @@ function SheetHeader({ ex, libraryToggle, refill, onToggleRefill, saveOpen, onTo
           <Button variant="quiet" onClick={onToggleRefill} aria-expanded={refill}>
             Fill from a folder…
           </Button>
-          <Button variant="quiet" disabled={!ex.counts.conditions || !ex.manifestKind} onClick={onToggleSave} aria-expanded={saveOpen}>
-            Save experiment…
-          </Button>
+          {/* a dimmed Save says why: only an analysis that reads a manifest saves the experiment as one */}
+          <Tooltip content={saveWhyNot(ex)} className={s.why}>
+            <Button variant="quiet" disabled={!ex.counts.conditions || !ex.manifestKind} onClick={onToggleSave} aria-expanded={saveOpen}>
+              Save experiment…
+            </Button>
+          </Tooltip>
           {/* one quiet style for the whole bar: the emphasis is the inspector's Run the experiment */}
           <Button variant="quiet" icon={<Plus {...ICON} />} onClick={() => ex.dispatch({ type: "addCondition" })}>
             New condition

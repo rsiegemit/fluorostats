@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Draft } from "./model";
-import { LeftOutList, useLeaveOut } from "./LeaveOut";
+import { LeftOutList, UndoBar, useLeaveOut } from "./LeaveOut";
 
 const draft = {
   conditions: [{ id: "c", name: "A", stacks: [{ id: "s1", path: "/d/A/a1.tif" }, { id: "s2", path: "/d/A/a2.tif" }], blanks: [] }],
@@ -97,5 +97,14 @@ describe("putting a left-out stack back", () => {
     fireEvent.click(screen.getByRole("button", { name: "Put blank in a condition" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "B" }));
     expect(onPutBack).toHaveBeenCalledWith("/d/blank.tif", "d");
+  });
+});
+
+describe("the bar after stacks were left out", () => {
+  it("is a status of its words alone, its buttons outside it", () => {
+    render(<UndoBar text="3 stacks left out" onUndo={() => {}} onDismiss={() => {}} />);
+    expect(screen.getByRole("status")).toHaveTextContent(/^3 stacks left out$/);
+    expect(screen.getByRole("status").querySelector("button")).toBeNull();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
   });
 });

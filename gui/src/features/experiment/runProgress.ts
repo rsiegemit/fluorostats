@@ -30,6 +30,15 @@ const TEARDOWN_WARNING = /[\\/]multiprocessing[\\/][\w.]+\.py:\d+: [A-Z]\w*: /;
  */
 const PY_WARNING = /^.*?\.py:\d+: [A-Z]\w*: (.*)$/;
 
+/** The reader's guess at an axis the file leaves unnamed (`io_canonical`), in words: the planes read as depth. */
+const AXIS_GUESS = /^the file labels axes '(\w+)'; assuming the unlabelled axis of length (\d+) is z\. If it is not, save the file with all axes named\.?$/;
+
+/** A warning's message in the app's words. */
+const warningWords = (message: string) => {
+  const axis = AXIS_GUESS.exec(message.trim());
+  return axis ? `The file names only some of its axes, so its ${axis[2]} planes are read as depth (z). If they are not, save the file with every axis named.` : plainWarning(message);
+};
+
 /**
  * The lines written for people: a teardown warning dropped, every other Python warning as its
  * message alone in the app's words (`plainWarning`), without the code location and the source
@@ -48,7 +57,7 @@ function forPeople(lines: readonly string[]): string[] {
       out.push(line);
       continue;
     }
-    const text = `Warning: ${plainWarning(warning[1]!)}`;
+    const text = `Warning: ${warningWords(warning[1]!)}`;
     if (!said.has(text)) out.push(text);
     said.add(text);
   }

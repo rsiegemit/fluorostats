@@ -90,7 +90,7 @@ describe("RunPanel", () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
     // a question is still to come: never "Ready to run." above it
-    expect(screen.getByText("Run asks one question first.")).toBeInTheDocument();
+    expect(screen.getByText("Ready to run; Run asks one question first (extra fields).")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
@@ -286,10 +286,11 @@ describe("RunPanel: files that look like blanks", () => {
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     // never "One question" of two
-    expect(screen.getByText("2 questions before the run:")).toBeInTheDocument();
+    expect(screen.getByText("Question 1 of 2 before the run:")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Mark it as an extra field" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "acceptSuggestions" });
-    expect(screen.getByText("Before the run:")).toBeInTheDocument();
+    // counted on, never back to an unnumbered line mid-way
+    expect(screen.getByText("Question 2 of 2 before the run:")).toBeInTheDocument();
     expect(run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Keep it as a sample" }));
     expect(run).toHaveBeenCalledOnce();

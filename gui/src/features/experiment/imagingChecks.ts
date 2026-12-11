@@ -30,32 +30,59 @@ const um = (v: number) => String(Number(v.toPrecision(3)));
 /** "3.98 µm (1 stack: a.oib)", or "0.828 µm (6 stacks)". */
 const sizeGroup = (size: string, names: readonly string[]) => `${size} µm (${names.length === 1 ? `1 stack: ${names[0]}` : `${names.length} stacks`})`;
 
+/** What differing pixel sizes and z-steps mean for `analysis`: an analysis of depth reads along z only. */
+function consequences(analysis: string | null | undefined): { pixel: string; step: string } {
+  if (analysis === "depth")
+    return {
+      pixel: "The AUC and λ are measured along z and do not depend on it.",
+      step: "Depth is read in µm, so the profiles compare; the larger steps resolve depth more coarsely.",
+    };
+  return {
+    pixel: "Fractions compare across them; lengths, counts and areas per field depend on the field imaged.",
+    step: "Fractions compare across them; structures along z are resolved more coarsely at the larger steps.",
+  };
+}
+
+/** The sizes of calibrated stacks on one axis (`axis` of `voxel_um`), each with its stacks' names, smallest first. */
+function sizesOn(imaging: ReadonlyMap<string, Imaging>, axis: 0 | 2): [string, string[]][] {
+  const by = new Map<string, string[]>();
+  for (const [path, im] of imaging) if (im.calibrated) by.set(um(im.voxel_um[axis]), [...(by.get(um(im.voxel_um[axis])) ?? []), basename(path)]);
+  return [...by].sort((a, b) => Number(a[0]) - Number(b[0]));
+}
+
 /**
  * What the run would compare without a word, a sentence each: calibrated stacks imaged at more than one
- * pixel size (absolute lengths, counts and areas per field differ with the field), and stacks whose
- * channels differ (the channel setting may pick another dye in some). While fewer than `total` stacks have been read,
- * each sentence says how many it is of (never a partial count stated as the whole).
+ * pixel size or z-step (what that means for `analysis`), and stacks whose channels differ (the channel setting may pick
+ * another dye in some), each set with the conditions holding it (`conditionOf`, by path). While fewer than `total`
+ * stacks have been read, each sentence says how many it is of (never a partial count stated as the whole).
  */
-export function imagingNotes(imaging: ReadonlyMap<string, Imaging>, total = imaging.size): string[] {
-  const notes = imagingSentences(imaging);
+export function imagingNotes(imaging: ReadonlyMap<string, Imaging>, total = imaging.size, analysis?: string | null, conditionOf: ReadonlyMap<string, string> = new Map()): string[] {
+  const notes = imagingSentences(imaging, analysis, conditionOf);
   return imaging.size < total ? notes.map((n) => `${n.slice(0, -1)} (${imaging.size} of ${total} stacks checked so far).`) : notes;
 }
 
-function imagingSentences(imaging: ReadonlyMap<string, Imaging>): string[] {
+function imagingSentences(imaging: ReadonlyMap<string, Imaging>, analysis: string | null | undefined, conditionOf: ReadonlyMap<string, string>): string[] {
   const notes: string[] = [];
-  const bySize = new Map<string, string[]>();
-  for (const [path, im] of imaging) if (im.calibrated) bySize.set(um(im.voxel_um[2]), [...(bySize.get(um(im.voxel_um[2])) ?? []), basename(path)]);
-  if (bySize.size > 1) {
-    const sizes = [...bySize].sort((a, b) => Number(a[0]) - Number(b[0]));
-    notes.push(`The stacks were imaged at ${bySize.size} pixel sizes: ${listed(sizes.map(([s, n]) => sizeGroup(s, n)))}. Fractions compare across them; lengths, counts and areas per field depend on the field imaged.`);
-  }
+  const said = consequences(analysis);
+  const sizes = sizesOn(imaging, 2);
+  if (sizes.length > 1) notes.push(`The stacks were imaged at ${sizes.length} pixel sizes: ${listed(sizes.map(([s, n]) => sizeGroup(s, n)))}. ${said.pixel}`);
+  // a single plane has no step to speak of
+  const zSteps = sizesOn(new Map([...imaging].filter(([, im]) => im.shape[1] > 1)), 0);
+  if (zSteps.length > 1) notes.push(`The stacks were imaged at ${zSteps.length} z-steps: ${listed(zSteps.map(([s, n]) => sizeGroup(s, n)))}. ${said.step}`);
   const bySet = new Map<string, string[]>();
   // by their names; a stack whose file names no channel by how many it has, so a missing name is never taken for a match
   const setOf = (im: Imaging) => (im.channels.some(Boolean) ? im.channels.join(" / ") : `${im.shape[0]} unnamed ${im.shape[0] === 1 ? "channel" : "channels"}`);
-  for (const [path, im] of imaging) bySet.set(setOf(im), [...(bySet.get(setOf(im)) ?? []), basename(path)]);
+  const where = new Map<string, Set<string>>();
+  for (const [path, im] of imaging) {
+    bySet.set(setOf(im), [...(bySet.get(setOf(im)) ?? []), basename(path)]);
+    const c = conditionOf.get(path);
+    if (c) where.set(setOf(im), (where.get(setOf(im)) ?? new Set()).add(c));
+  }
   if (bySet.size > 1) {
     const sets = [...bySet].sort((a, b) => b[1].length - a[1].length);
-    notes.push(`The stacks carry different channels: ${listed(sets.map(([set, n]) => `${set} in ${n.length === 1 ? n[0] : `${n.length} stacks`}`))}. Check that the measured channel is the same dye in every one.`);
+    // each set with the conditions that hold it, so a stain that differs by condition reads as such
+    const of = (set: string) => (where.get(set)?.size ? ` (${listed([...where.get(set)!])})` : "");
+    notes.push(`The stacks carry different channels: ${listed(sets.map(([set, n]) => `${set} in ${n.length === 1 ? n[0] : `${n.length} stacks`}${of(set)}`))}. Check that the measured channel is the same dye in every one.`);
   }
   return notes;
 }

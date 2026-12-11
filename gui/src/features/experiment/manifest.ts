@@ -4,7 +4,7 @@
 // what the interface writes for each analysis from the registry (lib/analyses).
 
 import { type Analysis, type AnalysisId, type Manifest, type ManifestGroup, ROLE } from "@/api/types";
-import { type Condition, type Draft, type DraftStack, makeStack, newId, stackLabel } from "./model";
+import { type Condition, type Draft, type DraftStack, makeStack, newId, sharedStems, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
 import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
 import { CONDITION_COLOURS, CONTROL_SERIES, figureHexOf } from "@/lib/color";
@@ -27,11 +27,12 @@ export const isGroupedKind = (k: AnalysisId) => GROUPED_KINDS.includes(k);
     whether it is the control; a condition left with no sample is dropped. */
 export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly string[] = []): ManifestGroup[] {
   const gone = new Set(leaveOut);
+  const shared = sharedStems(draft);
   return draft.conditions.flatMap((c) => {
     const kept = c.stacks.filter((st) => !gone.has(st.path));
-    const samples = kept.filter((st) => st.role === ROLE.primary).map((st) => ({ label: stackLabel(c, st), path: st.path, ...timePointOf(st) }));
+    const samples = kept.filter((st) => st.role === ROLE.primary).map((st) => ({ label: stackLabel(c, st, shared), path: st.path, ...timePointOf(st) }));
     if (!samples.length) return [];
-    const extras = kept.filter((st) => st.role === ROLE.aux).map((st) => ({ label: stackLabel(c, st), path: st.path, role: ROLE.aux, ...timePointOf(st) }));
+    const extras = kept.filter((st) => st.role === ROLE.aux).map((st) => ({ label: stackLabel(c, st, shared), path: st.path, role: ROLE.aux, ...timePointOf(st) }));
     const color = groupColor(draft, c, colors);
     return [{ name: c.name.trim(), color, ...(c.id === draft.control ? { control: true } : {}), stacks: [...samples, ...extras] }];
   });
@@ -63,10 +64,11 @@ function settingsPart(analysis: Analysis, s: Settings, extras: Record<string, un
 }
 
 /** One condition as a manifest group, with only the group keys its driver accepts. */
-function group(kind: ManifestKind, fields: readonly string[], c: Condition, colorHex: string, isControl: boolean): ManifestGroup {
-  const stacks = c.stacks.map((st: DraftStack) =>
-    ANALYSES[kind].extras ? { label: stackLabel(c, st), path: st.path, role: st.role, ...timePointOf(st) } : { label: stackLabel(c, st), path: st.path, ...timePointOf(st) },
-  );
+function group(kind: ManifestKind, fields: readonly string[], c: Condition, colorHex: string, isControl: boolean, shared: ReadonlySet<string>): ManifestGroup {
+  const stacks = c.stacks.map((st: DraftStack) => {
+    const label = stackLabel(c, st, shared);
+    return ANALYSES[kind].extras ? { label, path: st.path, role: st.role, ...timePointOf(st) } : { label, path: st.path, ...timePointOf(st) };
+  });
   // spaces around a name (a folder's "   Gel") are not part of it; the stacks' paths keep the folder's own
   const g: ManifestGroup = { name: c.name.trim(), stacks };
   if (fields.includes("color")) g.color = colorHex;
@@ -92,11 +94,12 @@ export interface BuildInput {
 export function buildManifest({ kind, analysis, draft, settings, title, colors, extras = {} }: BuildInput): Manifest {
   const fromSettings = manifestKeys(analysis);
   const keep = Object.fromEntries(Object.entries(extras).filter(([k]) => k !== "groups" && k !== "title" && !fromSettings.includes(k)));
+  const shared = sharedStems(draft);
   return {
     title,
     ...keep,
     ...settingsPart(analysis, settings, extras),
-    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, groupColor(draft, c, colors), c.id === draft.control)),
+    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, groupColor(draft, c, colors), c.id === draft.control, shared)),
   };
 }
 
@@ -151,12 +154,12 @@ export interface Loaded {
 }
 
 /** A saved manifest back into a draft and its settings. Labels equal to the
-    default "<condition> <stem>" stay default so renaming a condition updates them. */
+    default (`stackLabel`) stay default so renaming a condition updates them. */
 export function loadManifest(m: Manifest, folder: string | null, kind: ManifestKind, analysis: Analysis | undefined): Loaded {
   const settings: Settings = analysis ? loadSettings(analysis, m) : {};
   const extras = Object.fromEntries(Object.entries(m).filter(([k]) => k !== "groups" && k !== "title"));
   const others = (m.groups ?? []).map((g) => g.control !== true);
-  const conditions: Condition[] = (m.groups ?? []).map((g, i) => {
+  const read: Condition[] = (m.groups ?? []).map((g, i) => {
     // The control keeps the grey; the others count colours among themselves.
     const rank = others.slice(0, i).filter(Boolean).length;
     const c: Condition = {
@@ -166,12 +169,22 @@ export function loadManifest(m: Manifest, folder: string | null, kind: ManifestK
       blanks: g.background === undefined ? [] : Array.isArray(g.background) ? [...g.background] : [g.background],
       stacks: [],
     };
-    const stacks = (g.stacks ?? []).map((st) => {
-      const s = { ...makeStack(String(st.path)), role: st.role === ROLE.aux ? ROLE.aux : ROLE.primary, ...(typeof st.time_point === "number" ? { timePoint: st.time_point } : {}) };
-      return { ...s, label: st.label === stackLabel(c, s) ? null : String(st.label) };
-    });
+    const stacks = (g.stacks ?? []).map((st) => ({
+      ...makeStack(String(st.path)),
+      role: st.role === ROLE.aux ? ROLE.aux : ROLE.primary,
+      ...(typeof st.time_point === "number" ? { timePoint: st.time_point } : {}),
+    }));
     return { ...c, stacks };
   });
+  // a label equal to the default stays the default, so renaming a condition still updates it
+  const shared = sharedStems({ conditions: read, folder, control: null });
+  const conditions = read.map((c, i) => ({
+    ...c,
+    stacks: c.stacks.map((s, j) => {
+      const label = (m.groups ?? [])[i]!.stacks?.[j]?.label;
+      return { ...s, label: label === stackLabel(c, s, shared) ? null : String(label) };
+    }),
+  }));
   const control = conditions[others.indexOf(false)]?.id ?? null;
   return { kind, draft: { conditions, folder, control }, settings, title: typeof m.title === "string" ? m.title : null, extras };
 }
