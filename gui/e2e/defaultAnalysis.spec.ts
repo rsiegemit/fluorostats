@@ -46,6 +46,14 @@ test("each dataset opens on its own default analysis, never the one the first da
     const names = ["Calcein AM", "Ethidium homodimer"];
     return route.fulfill({ json: { ...meta, channels: meta.channels.map((c: { index: number }) => ({ ...c, name: names[c.index] ?? "" })) } });
   });
+  // and the same names in the stack headers the dataset's usual channels are read from
+  await page.route(/\/api\/stack\/headers/, async (route) => {
+    const headers = (await (await route.fetch()).json()) as { path: string; imaging: { channels: string[] } | null }[];
+    const names = ["Calcein AM", "Ethidium homodimer"];
+    return route.fulfill({
+      json: headers.map((h) => (h.imaging && h.path.includes(`${dataRoot()}/livedead/`) ? { ...h, imaging: { ...h.imaging, channels: h.imaging.channels.map((_, i) => names[i] ?? "") } } : h)),
+    });
+  });
   // a fresh profile: no analysis chosen before
   await page.goto(`/?token=${TOKEN}`);
   await expect(page).toHaveURL(/\/$/);
