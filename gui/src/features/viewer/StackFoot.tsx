@@ -4,6 +4,7 @@ import { Notice, Spinner } from "@/components";
 import { ICON } from "@/components/icon";
 import type { Axis } from "@/api/types";
 import { useApp } from "@/app/store";
+import { firstPaneCorner, paneLabels, type Layout } from "./layout";
 import { niceScaleBar } from "./maths";
 import type { PlanesState } from "./planes";
 import type { View } from "./view";
@@ -46,15 +47,20 @@ export function StackFoot({ view, loading, zoom = null, pixels = false, corner =
   );
 }
 
-/** The side views' plane names ("XZ", "YZ"), each in its strip's top-left corner, haloed like the scale bar. */
-export function PaneLabels({ labels }: { labels: { name: string; left: number; top: number }[] }) {
+/** What the viewer writes over the image: in side views each strip's plane name ("XZ", "YZ") in its top-left
+    corner, haloed like the scale bar; the zoom and scale bar on the XY image's bottom right. */
+export function ImageMarks({ layout, view, ortho, pixels, loading }: { layout: Layout; view: View | null; ortho: boolean; pixels: boolean; loading: boolean }) {
+  const xy = layout.panes[0]!;
   return (
     <>
-      {labels.map((l) => (
-        <span key={l.name} className={s.paneLabel} style={{ left: l.left, top: l.top }} aria-hidden="true">
-          {l.name}
-        </span>
-      ))}
+      {ortho &&
+        view &&
+        paneLabels(layout, view).map((l) => (
+          <span key={l.name} className={s.paneLabel} style={{ left: l.left, top: l.top }} aria-hidden="true">
+            {l.name}
+          </span>
+        ))}
+      <StackFoot view={view} pixels={pixels} loading={loading} zoom={view && Math.round(view.zoom * xy.geo.umPerCol * 100)} corner={ortho && view ? firstPaneCorner(layout, view) : null} paneWidth={view && xy.w * view.zoom} />
     </>
   );
 }

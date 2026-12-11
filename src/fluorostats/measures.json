@@ -251,6 +251,7 @@
    "perWindow": true
   },
   "lambda_r_squared": {
+   "check": true,
    "label": "Fit quality (R²)",
    "format": "number",
    "digits": 3,
@@ -459,17 +460,20 @@
    "help": "Share of the stack's brightest slice segmented as live (in 3D): the 2D shortcut of imaging the plane in focus."
   },
   "overestimate_mip": {
+   "check": true,
    "label": "Projection overstatement",
    "format": "fold",
    "help": "Projected live coverage divided by the 3D live volume fraction: how much a flat projection inflates coverage (1× means not at all)."
   },
   "regime_snr": {
+   "check": true,
    "label": "Signal-to-noise",
    "format": "number",
    "digits": 1,
    "help": "Estimated signal-to-noise of the image; the counting method is picked from this and the crowding."
   },
   "regime_crowding": {
+   "check": true,
    "label": "Crowding",
    "format": "number",
    "digits": 2,

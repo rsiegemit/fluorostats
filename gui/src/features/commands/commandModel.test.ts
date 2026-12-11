@@ -61,6 +61,30 @@ describe("command forms", () => {
     expect(firstPresent(["condition"], ["Stack"])).toBeNull();
   });
 
+  it("knows a table's continuous measures and its ids, which no grouping or method offers", () => {
+    const t = {
+      columns: ["stack_index", "sample_id", "day", "area", "manual_count", "volume_fraction"],
+      rows: [
+        [0, "s1", 1, 2.5, 40, 0.1],
+        [1, "s2", 1, 3.5, 17, 0.2],
+        [2, "s3", 3, 4.25, 52, 0.3],
+      ],
+      truncated: false,
+    };
+    const ctx = tableContext(t, null);
+    expect(ctx.ids).toEqual(["stack_index", "sample_id"]);
+    // a text column naming every row apart is an id, unless it holds the groups (one sample per condition)
+    const named = { columns: ["condition", "stack", "area"], rows: [["A", "a1", 1.5], ["B", "b1", 2.25], ["C", "c1", 3.75]], truncated: false };
+    expect(tableContext(named, "condition").ids).toEqual(["stack"]);
+    // a count of whole numbers is no id, however distinct its values
+    expect(ctx.ids).not.toContain("manual_count");
+    // a short table: a numeric column the dictionary does not know may still group (a dose of 0.5 % or 1.5 %);
+    // one it knows as a measure never does
+    expect(ctx.continuous).toEqual(["volume_fraction"]);
+    const many = { ...t, rows: Array.from({ length: 13 }, (_, i) => [i, `s${i}`, 1 + (i % 3), 2.5 + i * 0.37, i * 3 + 1, i / 20]) };
+    expect(tableContext(many, null).continuous).toEqual(["stack_index", "area", "manual_count", "volume_fraction"]);
+  });
+
   it("offers a table's columns, numeric columns and groups", () => {
     expect(tableContext(table, "group")).toMatchObject({ columns: table.columns, numeric: ["area", "count"], groups: ["B", "A"] });
     expect(tableContext(table, null).groups).toEqual([]);

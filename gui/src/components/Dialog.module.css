@@ -58,6 +58,8 @@
   gap: var(--space-4);
   padding: var(--space-4);
   overflow-y: auto;
+  /* a control scrolled to (focus, a row added) stops clear of the edge and its fade, never cut by it */
+  scroll-padding-block: var(--space-6);
 }
 /* a body of reading that scrolls fades out over its bottom padding, so a row passing under the
    footer reads as "more below", never as a row cut in half (at the end, only the padding fades) */

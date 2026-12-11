@@ -34,6 +34,8 @@ export interface MetricInfo {
   windowJoin?: string;
   /** A record of the run (calibration, a yes/no flag), not a measurement: not offered as a chart. */
   bookkeeping?: boolean;
+  /** A check of the image or the fit (signal-to-noise, a fit's R²), not a measure of the sample: never offered as a method to compare. */
+  check?: boolean;
   /** A part of a fit or step the run may not have made (a fitted floor): offered as a measure only where a row has a value. */
   recordedOnly?: boolean;
   /** An angle that wraps round: 180 for an axis (10° and 190° are the same line), 360 for a direction. Charted round, not on a line. */
@@ -139,6 +141,11 @@ export const shownUnits = (text: string) => (inPixels ? inPixelWords(text) : tex
 function pixelUnits(info: MetricInfo): MetricInfo {
   return { ...info, label: inPixelWords(info.label), ...(info.unit ? { unit: inPixelWords(info.unit) } : {}) };
 }
+
+/** Whether the dictionary names `column` a measure under any analysis ("domains:density_per_mm3" too): a table
+    read without its run still never offers it as a grouping. */
+export const isMeasureAnywhere = (column: string): boolean =>
+  isKnownMeasure(column) || Object.entries(METRICS).some(([key, info]) => key.endsWith(`:${column}`) && !info.bookkeeping && !info.recordedOnly);
 
 /** Whether the dictionary names `column` as a measure (or a measure's window) a run always records, not a record of how it was made nor a part of a fit it may not have made (`recordedOnly`). */
 export const isKnownMeasure = (column: string): boolean => {
