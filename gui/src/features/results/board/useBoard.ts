@@ -7,6 +7,8 @@ import type { AnalysisId, Omnibus, Run, Table } from "@/api/types";
 import { boardMetrics, chartableMetrics, optInColumns, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
+import { seriesSteps } from "@/features/commands/commandModel";
+import { rampHex, rampStops } from "@/lib/color";
 import { defaultPair, type Pair } from "./compare";
 import { omnibusFromTable, useOmnibus } from "./omnibus";
 import { familyOf, testsOf, type TestFamily } from "./words";
@@ -120,6 +122,21 @@ const testedUnitsOf = (tests: readonly Contrast[], all: readonly MetricSpec[]) =
       }),
   );
 
+/**
+ * The board's colour of each condition: a control the user recoloured in that colour; a step of an ordered series
+ * among `order` (`seriesSteps`) along the ramp `stops`, as the run's figures draw it (colors.py `board_colors`);
+ * any other in its condition colour.
+ */
+export function boardColours(groups: readonly StripGroup[], order: readonly string[], control: string | null, recolour: string | null, stops: readonly string[]): StripGroup[] {
+  const steps = seriesSteps(order, control);
+  return groups.map((g) => {
+    if (recolour && g.name === control) return { ...g, color: recolour };
+    const step = steps.get(g.name);
+    const color = step ? rampHex(stops, step[0], step[1]) : "";
+    return color ? { ...g, color } : g;
+  });
+}
+
 /** The board's measures and open tools, over its loaded tables (a hook: call once the tables are in). */
 export function useBoardState(args: BoardTables): Board {
   const { run, tool, spec, table } = args;
@@ -138,7 +155,8 @@ export function useBoardState(args: BoardTables): Board {
   const [params] = useSearchParams();
   const [trend, setTrend] = useState<string | null>(() => (params.get("trend") ? EVERY_MEASURE : null));
   const recolour = controlColor(run.config);
-  const groupsOf = (column: string) => stripGroups(table, spec, column, order, control).map((g) => (recolour && g.name === control ? { ...g, color: recolour } : g));
+  const ramp = rampStops();
+  const groupsOf = (column: string) => boardColours(stripGroups(table, spec, column, order, control), order, control, recolour, ramp);
   const labelGroups = groupsOf(spec.labelColumn);
   // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)
   const worth = (m: MetricSpec) => testsOf(tests, m.column).length > 0 || groupsOf(m.column).some((g) => g.n > 0 || (g.censoredAbove ?? 0) > 0);

@@ -53,7 +53,7 @@ const GROUPS: { id: string; title: string; description: string; test: (stem: str
 const SUMMARY_TITLES: Record<string, string> = {
   depth_absolute: "Intensity against depth",
   depth_normalized: "Normalised intensity against depth",
-  auc_retention_multiwindow: "Signal retained, window by window",
+  auc_retention_multiwindow: "Fraction retained per window",
 };
 
 /**

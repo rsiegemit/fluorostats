@@ -125,7 +125,7 @@ describe("figure titles and navigation", () => {
     expect(figureTitle("fig_auc_absolute_0_100um")).toBe("Absolute AUC, 0–100 µm");
     expect(figureTitle("fig_depth_absolute")).toBe("Intensity against depth");
     expect(figureTitle("fig_depth_normalized")).toBe("Normalised intensity against depth");
-    expect(figureTitle("fig_auc_retention_multiwindow")).toBe("Signal retained, window by window");
+    expect(figureTitle("fig_auc_retention_multiwindow")).toBe("Fraction retained per window");
     // a figure of no known measure keeps its name in words
     expect(figureTitle("fig_overview_panel")).toBe("Overview panel");
   });
