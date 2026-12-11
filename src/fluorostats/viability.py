@@ -394,7 +394,8 @@ def live_dead_by_count(
       (transparent regime heuristic); the chosen method + reasoning are returned.
     - ``method="maxima"`` — intensity peak counting (`objects.count_local_maxima`,
       a height floor at a fraction of the image maximum, not a prominence); best for
-      crowded single-peak cells. Over-counts flat/noisy cells unless ``smooth_sigma``.
+      crowded single-peak cells. Over-counts flat/noisy cells unless ``smooth_sigma``;
+      a channel with nothing segmented counts 0 (its peaks would be noise).
     - ``method="watershed"`` — distance-transform watershed split of the mask.
     - ``method="cc"`` — connected components; exact for separated cells, noise-robust.
     - ``method="all"`` — run every mode (they are cheap) and return each viability
@@ -430,6 +431,9 @@ def live_dead_by_count(
     rseg = {**seg, "method": threshold}  # regime estimate, same segmentation
 
     def _count_one(ch, m, sig):
+        # a channel where counting segments nothing (no blob to count) holds no cell: its peaks are noise
+        if m == "maxima" and not _mask(ch, **cseg).any():
+            return 0
         return _COUNTERS[m].count(ch, sig, cseg, min_distance, threshold_rel)
 
     if method == "all":
