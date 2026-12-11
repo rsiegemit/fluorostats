@@ -33,6 +33,25 @@ function distinct(names: readonly string[], i: number, max: number): string {
   return `${wordHead(name, max - 1)}…`;
 }
 
+/** Where a name may be split after a shared start: after a space, "›", "/", "_" or "-". */
+const BREAK = /[\s›/_-]/;
+
+/**
+ * `names` without the start every one of them shares, cut back to a break so no word is
+ * split: "_immuno_14D › GelMA 1D", "_immuno_14D › Hybrid 1D" → "GelMA 1D", "Hybrid 1D".
+ * Unchanged when there is one name, when nothing is shared, or when a name would be left empty.
+ */
+export function withoutSharedPrefix(names: readonly string[]): string[] {
+  if (names.length < 2) return [...names];
+  const first = names[0]!;
+  let p = 0;
+  while (p < first.length && names.every((n) => n[p] === first[p])) p++;
+  // back to the last break inside the shared start, then past the run of breaks there
+  while (p > 0 && !BREAK.test(first[p - 1]!)) p--;
+  const rests = names.map((n) => n.slice(p).replace(/^[\s›/_-]+/, ""));
+  return p > 0 && rests.every(Boolean) ? rests : [...names];
+}
+
 /** Each of `names` within `max` characters: whole when it fits, else with a middle ellipsis, no two alike unless the names are. */
 export function distinctNames(names: readonly string[], max: number): string[] {
   return names.map((n, i) => (n.length <= max ? n : distinct(names, i, max)));

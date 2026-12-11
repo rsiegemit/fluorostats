@@ -39,13 +39,30 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("StackRail", () => {
-  it("lists the folder's stacks, blank first, by their short names, and marks the open one", async () => {
+  it("lists the folder's samples by their short names, the blanks after them under their own heading, and marks the open one", async () => {
     wrap(<StackRail onLibrary={() => {}} />);
     const list = await screen.findByRole("list", { name: "Stacks in ALMA 1.5%" });
-    await waitFor(() => expect(within(list).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["control", "dextran 1", "dextran 1_2", "dextran 2"]));
-    // a name longer than the rail is cut in its middle: its end, which tells stacks apart, stays
-    expect(within(list).getByRole("button", { name: "dextran 1_2" })).toHaveTextContent("dextra…1_2");
+    await waitFor(() => expect(within(list).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["dextran 1", "dextran 1_2", "dextran 2"]));
+    // a name of two short lines is shown whole, never cut to "dextra…1_2"
+    expect(within(list).getByRole("button", { name: "dextran 1_2" })).toHaveTextContent(/^dextran 1_2$/);
     expect(within(list).getByRole("button", { current: true })).toHaveTextContent("dextran 1");
+    const blanks = screen.getByRole("list", { name: "Blanks in ALMA 1.5%" });
+    expect(within(blanks).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["control"]);
+  });
+
+  it("cuts long names that share their start so each keeps the end that tells it apart", async () => {
+    const dir = "/data/Long";
+    const names = ["Hydrogel permeability day 3 region left 1.oib", "Hydrogel permeability day 3 region left 2.oib"];
+    LISTINGS[dir] = { path: dir, parent: "/data", entries: names.map((n) => entry(dir, n)) };
+    useApp.getState().openStack(`${dir}/${names[0]}`);
+    wrap(<StackRail onLibrary={() => {}} />);
+    const list = await screen.findByRole("list", { name: "Stacks in Long" });
+    await waitFor(() => expect(within(list).getAllByRole("button")).toHaveLength(2));
+    const shown = within(list).getAllByRole("button").map((b) => b.textContent ?? "");
+    expect(new Set(shown).size).toBe(2);
+    expect(shown[0]).toMatch(/1$/);
+    expect(shown[1]).toMatch(/2$/);
+    delete LISTINGS[dir];
   });
 
   it("opens a stack on a click, and the next or previous one with K and J", async () => {
@@ -64,8 +81,10 @@ describe("StackRail", () => {
     expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 1_2.oib`);
     fireEvent.keyDown(two, { key: "k" });
     expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+    fireEvent.keyDown(two, { key: "k" }); // the blanks follow the samples
+    expect(useApp.getState().stackPath).toBe(`${ALMA}/control.oib`);
     fireEvent.keyDown(two, { key: "k" }); // the last: nothing after it
-    expect(useApp.getState().stackPath).toBe(`${ALMA}/dextran 2.oib`);
+    expect(useApp.getState().stackPath).toBe(`${ALMA}/control.oib`);
   });
 
   it("shows another condition's stacks in place, and opens the library from Library", async () => {
