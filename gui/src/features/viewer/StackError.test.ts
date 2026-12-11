@@ -20,7 +20,15 @@ describe("stackFailure", () => {
 
   it("gives the reader's reason, paths by name, for any other failure", () => {
     const other = stackFailure(path, new ApiError(422, `cannot read stack 1.oib: ${path}: not a TIFF file`));
-    expect(other.message).toBe("cannot read stack 1.oib: stack 1.oib: not a TIFF file. Check that it is a supported microscope format and has finished copying.");
+    // the title names the file: the reason is said once, without "cannot read" again
+    expect(other.message).toBe("Not a TIFF file. Check that it is a supported microscope format and has finished copying.");
     expect(other.settings).toBeNull();
+  });
+
+  it("says what to copy for an .oif without its data folder, as the server says it", () => {
+    const said = "cannot read a.oif: its data folder “a.oif.files” is missing beside it; copy the .oif file together with that folder from the microscope";
+    const oif = stackFailure("/d/a.oif", new ApiError(422, said));
+    expect(oif.title).toBe("a.oif could not be read");
+    expect(oif.message).toBe("Its data folder “a.oif.files” is missing beside it; copy the .oif file together with that folder from the microscope.");
   });
 });

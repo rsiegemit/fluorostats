@@ -348,7 +348,7 @@ def test_live_dead_channels_from_dye_names(names, expected):
 def test_live_dead_channels_explicit_and_fallback():
     assert viability.live_dead_channels(["PI", "Calcein"], live=0, dead=1) == (0, 1)
     with pytest.warns(RuntimeWarning, match="no channel name identifies the live"):
-        assert viability.live_dead_channels(["DAPI", "AF647"], dead=1) == (0, 1)
+        assert viability.live_dead_channels(["Ch1", "AF647"], dead=1) == (0, 1)
     with pytest.warns(RuntimeWarning, match="dead channel"):
         assert viability.live_dead_channels(["Ch1", "Ch2"], live=0) == (0, 1)
     with pytest.raises(ValueError, match="both channel 1"):
@@ -357,7 +357,7 @@ def test_live_dead_channels_explicit_and_fallback():
         viability.live_dead_channels(["a", "b"], live=0, dead=2)
 
 
-@pytest.mark.parametrize("names", [["DAPI", "FITC"], ["Ch1", "FITC"], ["PI", "Ch2"]])
+@pytest.mark.parametrize("names", [["Ch1", "FITC"], ["PI", "Ch2"]])
 def test_live_dead_channels_guess_takes_the_channel_left_over(names):
     """One dye recognised: the other role takes the remaining channel (with the
     positional-guess warning) instead of colliding with the recognised one."""
@@ -373,9 +373,7 @@ def test_live_dead_channels_guess_takes_the_channel_left_over(names):
         (["EGFP", "mCherry"], (0, 1)),
         # a nuclear stain or transmitted light is never guessed while a stain is free
         (["DAPI", "Alexa Fluor 488", "Cy3", "Cy5", "SiR-actin", "Brightfield"], (1, 2)),
-        (["Hoechst 33342", "mCherry"], (1, 0)),
         (["Brightfield", "Ch2", "Ch3"], (1, 2)),
-        (["DAPI", "Alexa Fluor 647"], (1, 0)),  # nothing else: the channel left over
     ],
 )
 def test_live_dead_channels_guess_by_role(names, expected):
@@ -395,14 +393,51 @@ def test_live_dead_channels_one_channel_has_no_dead_channel():
         # the dead guess skips the nuclear stain and lands on the next channel
         (["DAPI", "AF488", "Cy3", "Cy5", "SiR-actin", "Brightfield"], (1, 2)),
         (["Hoechst 33342", "Cy3", "GFP"], (1, 2)),  # GFP is a reporter, no live dye
-        # no channel but the nuclear one is left for the dead guess: the old position
-        (["DAPI", "Alexa Fluor 647"], (1, 0)),
         (["BF", "Ch2", "Ch3"], (1, 2)),
     ],
 )
 def test_live_dead_guesses_never_take_a_nuclear_stain_or_transmitted_light(names, expected):
     with pytest.warns(RuntimeWarning, match="by position"):
         assert viability.live_dead_channels(names) == expected
+
+
+@pytest.mark.parametrize(
+    "names, live, dead, role",
+    [
+        # correctness-r9 5.4: only a nuclear stain is left for the dead guess: asked, never taken
+        (["DAPI", "Alexa Fluor 647"], None, None, "dead"),
+        (["Hoechst 33342", "mCherry"], None, None, "dead"),
+        (["DAPI", "FITC"], None, None, "dead"),
+        (["DAPI", "AF647"], None, 1, "live"),
+        (["Brightfield", "PI"], None, None, "live"),
+        (["Phalloidin-488", "Ki-67 (561)"], None, None, "live"),  # fixed-cell stains
+    ],
+)
+def test_live_dead_channels_asks_when_only_a_nuclear_stain_is_left(names, live, dead, role):
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        with pytest.raises(ValueError, match=f"set {role}_channel to choose it"):
+            viability.live_dead_channels(names, live, dead)
+
+
+@pytest.mark.parametrize(
+    "names, live, dead, guessed",
+    [
+        (["488 nm", "561 nm"], None, None, {"live": "488 nm", "dead": "561 nm"}),
+        (["Green", "Red"], None, None, {"live": "Green", "dead": "Red"}),
+        (["Calcein", "561 nm"], None, None, {"dead": "561 nm"}),
+        (["Calcein", "561 nm"], None, 1, {}),  # a given index is the user's word
+        (["SYTOX Green", "Calcein-AM"], None, None, {}),  # dye names
+        (["Alexa Fluor 488", "PI"], None, None, {}),
+        (["DAPI", "Ch2"], None, None, {}),  # no name shows a role: channel_note's
+        # P9: a fixed-cell stain is no live dye for its laser line; the next channel is
+        (["Phalloidin-488", "488 nm", "PI"], None, None, {"live": "488 nm"}),
+    ],
+)
+def test_a_role_named_only_by_a_laser_line_or_colour_is_a_guess(names, live, dead, guessed):
+    assert viability.imaged_as_only(names, live, dead) == guessed
 
 
 def test_live_dead_channels_rejects_negative_indices():

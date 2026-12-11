@@ -15,13 +15,14 @@ export function stackFailure(path: string, error: Error): { title: string; messa
   const reason = error instanceof ApiError ? error.reason : null;
   if (reason === "permission") return deniedHelp(path, host.platform, host.desktop);
   const title = `${basename(path)} could not be read`;
-  const said = withNames(error.message, [path]);
-  if (reason === "missing-part") {
-    // the engine's words after "cannot read <name>: ", which the title already says
-    const why = said.replace(/^cannot read [^:]+: /, "");
-    return { title, message: `${why.charAt(0).toUpperCase()}${why.slice(1)}.`, settings: null };
-  }
-  return { title, message: `${said}. Check that it is a supported microscope format and has finished copying.`, settings: null };
+  // the engine's words after "cannot read <name>: " (and the reader's own "<name>: "), which the title already says
+  const name = basename(path);
+  const after = withNames(error.message, [path]).replace(/^cannot read [^:]+: /, "");
+  const why = after.startsWith(`${name}: `) ? after.slice(name.length + 2) : after;
+  const plain = `${why.charAt(0).toUpperCase()}${why.slice(1)}${/[.!?]$/.test(why) ? "" : "."}`;
+  // a reason that says what to copy is the whole remedy; any other gets the usual checks
+  if (reason === "missing-part" || /\bcopy\b/i.test(why)) return { title, message: plain, settings: null };
+  return { title, message: `${plain} Check that it is a supported microscope format and has finished copying.`, settings: null };
 }
 
 /**

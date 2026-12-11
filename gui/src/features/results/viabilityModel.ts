@@ -53,6 +53,15 @@ export function meanDifference(rows: readonly PairRow[]): number | null {
   return both.length ? both.reduce((s, r) => s + (r.b! - r.a!), 0) / both.length : null;
 }
 
+/** The mean difference b − a in each condition, over its stacks that have both, conditions in the rows' order. */
+export function groupDifferences(rows: readonly PairRow[]): { group: string; diff: number }[] {
+  const groups = [...new Set(rows.map((r) => r.group))];
+  return groups.flatMap((group) => {
+    const diff = meanDifference(rows.filter((r) => r.group === group));
+    return diff === null ? [] : [{ group, diff }];
+  });
+}
+
 /** A counting method in words, from the dictionary's label of its viability column: "cc" → "separate blobs". */
 export function methodWords(method: string): string {
   if (!method) return "—";

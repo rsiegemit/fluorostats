@@ -79,7 +79,11 @@ Channels: a stack whose channel names show no live or dead dye (`viability.chann
 e.g. a DAPI and far-red stack among Live/Dead stacks) has its channels taken by
 position, so it may measure the wrong stains. Its ``channel_note`` column says why,
 the run prints it under "Channels to check" and records it under ``channel_flags`` in
-run_config.json. It stays in the statistics unless its role is ``aux``.
+run_config.json. It stays in the statistics unless its role is ``aux``. A stack whose
+live or dead channel only a laser line or colour names ("488 nm", "Red") has it by that
+guess (`viability.imaged_as_only`), recorded under ``channel_guesses``; a stack with only
+a nuclear stain or transmitted light left for a role is refused, asking for the channel.
+``n_slices`` records the fewest and most z slices of the stacks (1: single planes).
 
 Outputs: ``viability_per_stack.csv`` (``group``, ``stack``, ``role``, then the
 readouts), ``viability_group_summary.csv`` (mean and SEM of the primary stacks
@@ -215,6 +219,11 @@ _OUTPUTS = (*OUTPUT_FILES.values(), report.RUN_RECORD)
 DEPTH_COLUMNS = ("live_by_z", "dead_by_z", "viability_by_z")
 # The key of `analyse_stack`'s result holding the per-depth profile (depth_profile).
 DEPTH_PROFILE = "depth_profile"
+# The key of `analyse_stack`'s result holding the roles taken by a laser line or colour
+# alone (`viability.imaged_as_only`): recorded with the run, never a table column.
+IMAGED_AS_ONLY = "imaged_as_only"
+# `analyse_stack`'s keys that are no per-stack table column.
+_NOT_COLUMNS = (DEPTH_PROFILE, IMAGED_AS_ONLY)
 
 
 def load_manifest(path: Path) -> dict:
@@ -359,6 +368,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         "live_channel_name": names[li],
         "dead_channel_name": names[di],
         "channel_note": viab.channel_note(names, cfg["live_channel"], cfg["dead_channel"]),
+        IMAGED_AS_ONLY: viab.imaged_as_only(names, cfg["live_channel"], cfg["dead_channel"]),
         "px_um": px,
         "voxel_size_source": meta.get("voxel_size_source", ""),
         "n_z": nz,
@@ -529,7 +539,7 @@ def run(
             "group": g,
             "stack": st["label"],
             "role": st.get("role", ROLE_PRIMARY),
-            **{k: v for k, v in r.items() if k != DEPTH_PROFILE},
+            **{k: v for k, v in r.items() if k not in _NOT_COLUMNS},
         }
         for (g, st), r in zip(jobs, results)
     ]
@@ -583,6 +593,12 @@ def run(
         nested["figure_labels"] = {s: st["label"] for s, (_, st) in zip(stems, jobs)}
     if flags:  # only a run with such stacks records them
         nested["channel_flags"] = flags
+    guesses = channel_guesses(jobs, results)
+    if guesses:  # only a run with such stacks records them
+        nested["channel_guesses"] = guesses
+    # how many z slices the stacks had: one is a single plane, measured as it is (Methods)
+    slices = [int(r["n_z"]) for r in rows]
+    nested["n_slices"] = {"min": min(slices), "max": max(slices)}
     report.write_run_config(
         out,
         params,
@@ -638,6 +654,22 @@ def channel_flags(rows: list[dict]) -> list[dict]:
         {"group": r["group"], "stack": r["stack"], "role": r["role"], "note": r["channel_note"]}
         for r in rows
         if r["channel_note"]
+    ]
+
+
+def channel_guesses(jobs: list[tuple[str, dict]], results: list[dict]) -> list[dict]:
+    """The stacks of a run whose live or dead channel only a laser line or colour named
+    (`viability.imaged_as_only`): ``group``, ``stack``, ``role`` and ``guessed`` (each
+    such role and its channel's name) each. Not `channel_flags`: a name did show it."""
+    return [
+        {
+            "group": g,
+            "stack": st["label"],
+            "role": st.get("role", ROLE_PRIMARY),
+            "guessed": r[IMAGED_AS_ONLY],
+        }
+        for (g, st), r in zip(jobs, results)
+        if r[IMAGED_AS_ONLY]
     ]
 
 

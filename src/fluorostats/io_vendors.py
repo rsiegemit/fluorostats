@@ -112,7 +112,17 @@ def load_olympus_volume(path: Path) -> tuple[np.ndarray, dict]:
     """Olympus .oib/.oif -> ((C, Z, Y, X), meta), ordered by the axis letters in
     the plane file names; z step from the axis section (nm or µm)."""
     oiffile = _reader("oiffile")
-    with oiffile.OifFile(str(path)) as oif:
+    try:
+        opened = oiffile.OifFile(str(path))
+    except OSError as e:
+        # an .oif keeps its planes in a folder beside it: copied without it, it has none
+        if "storage path not found" not in str(e):
+            raise
+        raise OSError(
+            f"its data folder “{Path(path).name}.files” is missing beside it; copy the "
+            ".oif file together with that folder from the microscope"
+        ) from e
+    with opened as oif:
         files = list(oif.series[0])
         planes = tifffile.TiffSequence(files, imread=oif.asarray, pattern=_OLYMPUS_PLANE_NAME)
         arr, axes = planes.asarray(), planes.axes.upper()
