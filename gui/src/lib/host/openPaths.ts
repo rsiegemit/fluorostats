@@ -180,6 +180,7 @@ export async function firstStackOf(folder: string, list: (folder: string) => Pro
 export function useOpenPaths() {
   const navigate = useNavigate();
   const openStack = useApp((st) => st.openStack);
+  const setFolderPath = useApp((st) => st.setFolderPath);
   const roots = useRoots().data?.roots;
   const grant = useGrantChosen();
 
@@ -192,7 +193,9 @@ export function useOpenPaths() {
       if (target.kind === "denied") return explainDenied(target.path);
       const refused = refusal(target, rootList);
       if (refused) return void host.notify(refused);
+      // what was opened is the folder open now (the title's, Experiment's, the next launch's), never the one before
       if (target.kind === "stack") {
+        setFolderPath(dirname(target.path));
         openStack(target.path);
         navigate("/");
       } else if (target.kind === "run") navigate(`/results?path=${encodeURIComponent(target.path)}`);
@@ -201,13 +204,14 @@ export function useOpenPaths() {
         const storage = safeLocalStorage();
         writeRecent(storage, withRecent(readRecent(storage, RECENT_DATASETS_KEY), target.path), RECENT_DATASETS_KEY);
         const stack = await firstStackOf(target.path, api.files).catch(() => null);
+        setFolderPath(target.path);
         if (stack) {
           openStack(stack);
           navigate("/");
         } else navigate("/", { state: { library: target.path } });
       }
     },
-    [roots, grant, openStack, navigate],
+    [roots, grant, openStack, setFolderPath, navigate],
   );
 }
 
