@@ -94,7 +94,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
             Fill from {basename(above)}
           </Button>
         )}
-        {experimentFolder && (
+        {experimentFolder && !above && (
           <Button onClick={() => onFill(experimentFolder)}>
             {`Fill from ${basename(experimentFolder)}`}
           </Button>
