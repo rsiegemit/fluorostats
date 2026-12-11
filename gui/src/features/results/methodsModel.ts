@@ -384,14 +384,16 @@ export function trendVerdict(tr: Trend, label: string): string {
 
 /** The tests ran over fewer than three groups, or left groups of the order out: what they show is not a trend along the order. */
 const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? tr.order.split(" < ").length : 3)) < 3;
+/** Why a measure's groups had no value: λ may lie beyond the stack (right-censored) or have no accepted fit. */
+const missingWhy = (tr: Trend) => (tr.metric === "lambda_um" ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "");
+
 /** Which groups a partial trend's tests covered, and which they left out. */
 function coverText(tr: Trend): string {
   const ran = tr.order ? tr.order.split(" < ") : [];
   const missing = tr.missing ?? [];
   const total = ran.length + missing.length;
   const covered = `The tests covered ${ran.length} of the ${total} groups (${ran.join(", ")})`;
-  const why = tr.metric === "lambda_um" ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "";
-  const out = missing.length ? `; ${missing.join(", ")} had no value${why}, so ${missing.length === 1 ? "it was" : "they were"} left out` : "";
+  const out = missing.length ? `; ${missing.join(", ")} had no value${missingWhy(tr)}, so ${missing.length === 1 ? "it was" : "they were"} left out` : "";
   return `${covered}${out}${ran.length < 3 ? ", and over two groups the test compares two groups, not a trend" : ""}`;
 }
 
@@ -426,12 +428,14 @@ export function trendHeadline(found: readonly Trend[], labelOf: (metric: string)
   return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
 }
 
-/** "Penetration constant λ is not read as a trend: its tests covered 2 of the 4 groups." */
+/** "Penetration constant λ is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (…)." */
 function partialText(trs: readonly Trend[], labelOf: (metric: string) => string): string {
   const names = trs.map((tr) => labelOf(tr.metric));
   const cover = (tr: Trend) => `${tr.order ? tr.order.split(" < ").length : 0} of the ${(tr.order ? tr.order.split(" < ").length : 0) + (tr.missing?.length ?? 0)} groups`;
   const one = trs.length === 1;
-  return `${one ? names[0] : names.join(", ")} ${one ? "is" : "are"} not read as a trend: ${one ? "its tests" : "their tests"} covered only ${one ? cover(trs[0]!) : "part of the order"}.`;
+  // the groups left out, and why, said in the headline as in the measure's own line (`coverText`)
+  const lost = (tr: Trend) => (tr.missing?.length ? `, as ${tr.missing.join(", ")} had no value${missingWhy(tr)}` : "");
+  return `${one ? names[0] : names.join(", ")} ${one ? "is" : "are"} not tested as a trend: ${one ? "its tests" : "their tests"} covered only ${one ? `${cover(trs[0]!)}${lost(trs[0]!)}` : "part of the order"}.`;
 }
 
 /**

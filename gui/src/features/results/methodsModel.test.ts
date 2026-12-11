@@ -254,11 +254,11 @@ describe("trend", () => {
     expect(trendVerdict(lam!, "Penetration constant λ")).toBe(
       "Penetration constant λ: no trend along the whole order can be read. The tests covered 2 of the 4 groups (4 h, 12 h); 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit), so they were left out, and over two groups the test compares two groups, not a trend (Jonckheere–Terpstra q = 0.014, Spearman ρ +0.80, q = 0.014, n = 10).",
     );
-    expect(trendHeadline([lam!, { ...lam!, metric: "auc", rho: 0.1, jtQ: 0.5, rhoQ: 0.5, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" }], (m) => m)).toBe("No clear trend in the 1 measure read as a trend; the strongest is auc (Jonckheere–Terpstra q = 0.5; ρ 0.100, q = 0.5). lambda_um is not read as a trend: its tests covered only 2 of the 4 groups.");
+    expect(trendHeadline([lam!, { ...lam!, metric: "auc", rho: 0.1, jtQ: 0.5, rhoQ: 0.5, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" }], (m) => m)).toBe("No clear trend in the 1 measure read as a trend; the strongest is auc (Jonckheere–Terpstra q = 0.5; ρ 0.100, q = 0.5). lambda_um is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit).");
     // a clear trend beside one over too few groups: the latter is unreadable, never "not clear (q = 0.014)"
     const clear = { ...lam!, metric: "auc", rho: 0.9, z: 3, jtQ: 0.001, rhoQ: 0.001, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" };
     const head = trendHeadline([clear, lam!], (m) => (m === "auc" ? "AUC" : "Penetration constant λ"));
-    expect(head).toContain("Penetration constant λ is not read as a trend: its tests covered only 2 of the 4 groups.");
+    expect(head).toContain("Penetration constant λ is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit).");
     expect(head).not.toContain("not clear in");
     // an older trend table (no n_groups) read without its means: two groups in its order are no trend either
     const old = table("metric order n statistic z p q test correction reason".split(" "), t.rows.map((r) => [r[0]!, r[1]!, r[2]!, r[4]!, r[5]!, r[6]!, r[7]!, r[8]!, r[9]!, r[10]!] as (string | number | null)[]));

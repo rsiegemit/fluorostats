@@ -1,4 +1,5 @@
-import type { AnalysisId, Run, RunFile, Table } from "@/api/types";
+import type { AnalysisId, Job, Run, RunFile, Table } from "@/api/types";
+import { isAnalysisKind } from "@/lib/runName";
 import { useJobs, useRun, useTable } from "@/api/hooks";
 import { Notice } from "@/components";
 import { dirname } from "@/lib/format";
@@ -21,13 +22,29 @@ export interface Conditions {
   controlColor?: string | null;
 }
 
+/** The folder of the analysis run a side run (at `path`) descends from, through its parents; null for none. */
+export function originRun(jobs: readonly Job[], path: string | null): string | null {
+  const seen = new Set<string>();
+  let job = jobs.find((j) => j.output_dir === path);
+  while (job?.parent && !seen.has(job.id)) {
+    seen.add(job.id);
+    const parent = jobs.find((j) => j.id === job!.parent);
+    if (parent && isAnalysisKind(parent.kind)) return parent.output_dir;
+    job = parent;
+  }
+  return null;
+}
+
 /** The conditions of the run a stats run read its table from (a run of this app whose folder holds it); none for any other table. */
-export function useSourceConditions(config: Run["config"]): Conditions {
+export function useSourceConditions(config: Run["config"], path: string | null = null): Conditions {
   const table = typeof config?.table === "string" ? config.table : null;
   const folder = table ? dirname(table) : null;
-  const jobs = useJobs().data;
-  const isRun = !!folder && !!jobs?.some((j) => j.output_dir === folder);
-  const source = useRun(isRun ? folder : null).data?.config ?? null;
+  const jobs = useJobs().data ?? [];
+  const isRun = !!folder && jobs.some((j) => j.output_dir === folder);
+  // a table made from a run's (another table's columns added to it) is in no run's folder: the run it came from, through
+  // the side runs' parents, gives the conditions their colours and control (`path`: the run shown)
+  const origin = isRun ? folder : originRun(jobs, path);
+  const source = useRun(origin).data?.config ?? null;
   return { order: conditionOrder(source), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source) };
 }
 
