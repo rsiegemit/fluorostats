@@ -158,6 +158,18 @@ def test_three_groups_contrast_every_pair(data, tmp_path):
     ]
     assert ("volume_fraction", "A", "C") in set(zip(con["metric"], con["group_a"], con["group_b"]))
     assert con["correction"].str.endswith("metric x group-pair tests").all()
+    omni = pd.read_csv(out / domains_batch.OUTPUT_FILES["omnibus"])
+    assert list(omni["metric"]) == list(domains_batch.CONTRAST_METRICS)
+    assert omni["test"].notna().any()
+    # a measure with values in only two groups is listed, not tested
+    two_only = omni[omni["n_groups"] < 3]
+    assert (two_only["reason"] == "values in fewer than 3 conditions").all()
+    # two groups: the pairwise test is the whole comparison, no omnibus file
+    two = tmp_path / "m2.json"
+    two.write_text(
+        json.dumps({**m, "output_dir": str(tmp_path / "out2"), "groups": m["groups"][:2]})
+    )
+    assert not (domains_batch.run(two) / domains_batch.OUTPUT_FILES["omnibus"]).exists()
 
 
 @pytest.mark.parametrize(

@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from .. import cli_figures, cli_methods, table_stats
 from ..cli_stats import POWER_OUTPUTS
 from ..cli import cli as _cli
-from .forms import SEGMENTATION_TEXT, Param, Text, click_params
+from .forms import MANN_WHITNEY, SEGMENTATION_TEXT, Param, Text, click_params
 
 CommandId = Literal[
     "stats", "power", "figure", "project", "render", "agreement", "validate", "join"
@@ -80,7 +80,8 @@ class Command(BaseModel):
 
 
 ANALYSIS_LABELS = {
-    "pairs": "Every pair of groups (Mann-Whitney U with Cliff's δ)",
+    "pairs": f"Every pair of groups ({MANN_WHITNEY} U with Cliff's δ)",
+    "omnibus": "Whether any group differs (Kruskal–Wallis, 3 or more groups)",
     "welch": "Welch t-test (parametric)",
     "stratified": "Within each stratum, pooled (Stouffer)",
     "srh": "Two factors (Scheirer-Ray-Hare)",
@@ -91,7 +92,8 @@ ANALYSIS_LABELS = {
 _CI = f"{table_stats.CI:.0%}"
 # Each stats analysis's tables in words, in the order `table_stats.ANALYSES` writes them.
 STATS_OUTPUT_TITLES: dict[str, tuple[str, ...]] = {
-    "pairs": ("Every pair of groups",),
+    "pairs": ("Every pair of groups", "Across all groups"),
+    "omnibus": ("Across all groups",),
     "welch": (ANALYSIS_LABELS["welch"],),
     "stratified": ("Within each stratum", "Pooled across strata (Stouffer)"),
     "srh": (ANALYSIS_LABELS["srh"],),
@@ -105,11 +107,13 @@ POWER_OUTPUT_TITLES = {"power_curve.csv": "Power curve", "power_summary.csv": "S
 
 
 def _stats_outputs() -> list[Output]:
-    return [
-        Output(file=f, title=t, analysis=a)
-        for a, (_, files) in table_stats.ANALYSES.items()
-        for f, t in zip(files, STATS_OUTPUT_TITLES[a], strict=True)
-    ]
+    """Each table once, under the first analysis that writes it (pairs writes the
+    omnibus table too)."""
+    by_file: dict[str, Output] = {}
+    for a, (_, files) in table_stats.ANALYSES.items():
+        for f, t in zip(files, STATS_OUTPUT_TITLES[a], strict=True):
+            by_file.setdefault(f, Output(file=f, title=t, analysis=a))
+    return list(by_file.values())
 
 
 METHOD_OUTPUT_TITLES = {
@@ -162,7 +166,7 @@ STATS_TEXT = {
     ),
     "analyses": Text(
         "Tests",
-        "Mann-Whitney is the default; Welch's t-test assumes normally distributed values.",
+        f"{MANN_WHITNEY} is the default; Welch's t-test assumes normally distributed values.",
         labels=ANALYSIS_LABELS,
     ),
     "strata": Text(
@@ -530,7 +534,7 @@ def commands() -> list[Command]:
         ),
         Command(
             id="agreement",
-            title="Agreement of two methods",
+            title="Agree with another measure",
             summary="Bland–Altman bias and limits, Lin's CCC and ICC, with 95% intervals.",
             input="table",
             params=_params("agreement", AGREEMENT_TEXT),

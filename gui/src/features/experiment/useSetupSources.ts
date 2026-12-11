@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { RUN_RECORD } from "@/lib/analyses";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Analysis, Manifest } from "@/api/types";
@@ -87,8 +88,14 @@ export function useOpenManifest(setup: ExperimentSetup) {
     [queryClient, dispatch, setAnalysisId, setOverrides, setExtras, setTitleEdit, setNotes, setKindChoice, setStarted, setTunedOn, setTuned, setTuneSeen],
   );
 
+  const navigate = useNavigate();
   const open = useCallback(
     async (path: string) => {
+      // a run's record is a finished run, never an experiment to set up: its results open
+      if (basename(path) === RUN_RECORD) {
+        navigate(`/results?path=${encodeURIComponent(dirname(path))}`, { replace: true });
+        return;
+      }
       setLoading(`Opening ${basename(path)}…`);
       setStartError(null);
       setKindChoice(null);
@@ -104,7 +111,7 @@ export function useOpenManifest(setup: ExperimentSetup) {
         setLoading(null);
       }
     },
-    [apply, queryClient, setLoading, setStartError, setKindChoice],
+    [apply, queryClient, setLoading, setStartError, setKindChoice, navigate],
   );
 
   return { apply, open };

@@ -18,13 +18,12 @@ export function PairPicker({ lead, join, names, pair, onChange }: Props) {
   const choice = (value: string, other: string, label: string, set: (v: string) => Pair) => (
     <span className={s.choice}>
       <select value={value} aria-label={label} onChange={(e) => onChange(set(e.target.value))}>
-        {names
-          .filter((n) => n !== other)
-          .map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
+        {/* every condition in both, the one the other choice holds disabled: the lists read alike (r9 S30) */}
+        {names.map((n) => (
+          <option key={n} value={n} disabled={n === other}>
+            {n}
+          </option>
+        ))}
       </select>
       <ChevronDown {...ICON_STRONG} aria-hidden="true" />
     </span>

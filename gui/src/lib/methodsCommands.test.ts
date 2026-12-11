@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { methodsParagraph } from "./analyses";
+import { omnibusOf, rejectedFits, testedOf } from "./methods";
+
+const env = { python: "3.13.5", packages: { fluorostats: "0.9.1" } };
+
+describe("a command's Methods in words", () => {
+  const stats = {
+    tool: "stats",
+    table: "/runs/r/per_stack.csv",
+    group: "group",
+    metrics: ["lambda_um", "auc_normalized_0_100um"],
+    analyses: ["pairs"],
+    groups: ["A", "B"],
+    rows_used: 12,
+    where: ["role=primary", "group!=Blank"],
+    measure_where: ["lambda_um:lambda_fit_ok=1"],
+    _environment: env,
+  };
+
+  it("writes every filter in words, never as the command line's COLUMN=VALUE", () => {
+    const text = methodsParagraph(stats);
+    expect(text).not.toMatch(/lambda_fit_ok|lambda_um:|role=|!=/);
+    expect(text).toContain("penetration constant λ on its accepted values alone");
+    expect(text).toContain("rows kept where “Sample or extra field” is “primary” and “Condition” is not “Blank”");
+  });
+
+  it("names the group column by its label", () => {
+    const text = methodsParagraph(stats);
+    expect(text).toContain("groups from the column “Condition”: A and B");
+    expect(text).not.toContain("“group”");
+  });
+
+  it("says a yes/no filter as yes or no, and a filter on another column of one measure as such", () => {
+    const text = methodsParagraph({ ...stats, where: ["flagged=0"], measure_where: ["auc_normalized_0_100um:window_fully_imaged_0_100um=1"] });
+    expect(text).toContain("is “no”");
+    expect(text).toMatch(/normalised AUC.* only where .* is “yes”/i);
+  });
+});
+
+describe("the omnibus test in Methods", () => {
+  const quant = {
+    tool: "quant3d",
+    input_dir: "/d",
+    threshold: "otsu",
+    _environment: env,
+  };
+  const row = (metric: string, p: number | null, test: string) => ({ metric, p, test, correction: "Benjamini-Hochberg FDR across 2 measures" });
+
+  it("describes the Kruskal–Wallis test across all conditions when the run recorded one", () => {
+    const omnibus = omnibusOf([row("a", 0.01, "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)"), row("b", 0.2, "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)")]);
+    const text = methodsParagraph(quant, undefined, null, [], { omnibus });
+    expect(text).toContain(
+      "Across all conditions at once, each measure was also tested with a tie-corrected Kruskal–Wallis H test (permutation p: 100,000 random arrangements, seed 0), with Benjamini–Hochberg false-discovery-rate correction across the 2 measures.",
+    );
+  });
+
+  it("names each p method when they differ, and says a single test is not corrected", () => {
+    const mixed = omnibusOf([row("a", 0.01, "Kruskal-Wallis H, tie-corrected (exact permutation p)"), row("b", 0.2, "Kruskal-Wallis H, tie-corrected (chi-squared approximation)")]);
+    expect(methodsParagraph(quant, undefined, null, [], { omnibus: mixed })).toContain("tie-corrected Kruskal–Wallis H tests (exact permutation p or chi-squared approximation)");
+    const one = omnibusOf([row("a", 0.01, "Kruskal-Wallis H, tie-corrected (exact permutation p)"), row("b", null, "")]);
+    expect(methodsParagraph(quant, undefined, null, [], { omnibus: one })).toContain("(a single test, not corrected)");
+  });
+
+  it("says nothing for an older run with no omnibus table, or one that tested nothing", () => {
+    expect(methodsParagraph(quant)).not.toMatch(/Kruskal/);
+    expect(omnibusOf([])).toBeNull();
+    expect(omnibusOf([row("a", null, "")])).toBeNull();
+  });
+});
+
+describe("the correction in Methods", () => {
+  const quant = { tool: "quant3d", input_dir: "/d", condition_from: "parent", _environment: env };
+  const rows = (correction: string, n: number) => Array.from({ length: n }, (_, i) => ({ metric: `m${i % 2}`, test: "Mann-Whitney U, two-sided", correction, p: 0.01 }));
+
+  it("names the correction the run recorded, never assuming Benjamini–Hochberg", () => {
+    expect(methodsParagraph(quant, undefined, testedOf(rows("Benjamini-Hochberg FDR across 4 tests", 4)))).toContain("(Benjamini–Hochberg false-discovery-rate correction across the 4 tests)");
+    const bonferroni = methodsParagraph(quant, undefined, testedOf(rows("Bonferroni across 4 tests", 4)));
+    expect(bonferroni).toContain("(Bonferroni correction across the 4 tests)");
+    expect(bonferroni).not.toContain("Benjamini");
+    expect(methodsParagraph(quant, undefined, testedOf(rows("Holm across 4 tests", 4)))).toContain("(Holm correction across the 4 tests)");
+    expect(methodsParagraph(quant, undefined, testedOf(rows("none (uncorrected)", 4)))).toContain("(not corrected for multiple tests)");
+    // a wording this interface does not know is quoted as the run wrote it
+    expect(methodsParagraph(quant, undefined, testedOf(rows("Storey q-values", 4)))).toContain("(Storey q-values; 4 tests)");
+  });
+});
+
+describe("extra fields in Methods", () => {
+  it("says a 2D or 3D run recorded its extra fields without measuring them", () => {
+    const groups = [{ name: "Day 1", stacks: [{ path: "/d/a.tif" }, { path: "/d/b.tif", role: "aux" }, { path: "/d/c.tif", role: "aux" }] }];
+    const text = methodsParagraph({ tool: "quant3d", input_dir: "/d", condition_from: "parent", resolved: { groups }, _environment: env });
+    expect(text).toContain("Conditions: Day 1 (n = 1). Two additional fields were recorded with their condition but not measured.");
+    expect(text).not.toContain("analysed but excluded");
+  });
+});
+
+describe("the λ fits in Methods", () => {
+  it("counts the stacks with no accepted fit, λ beyond the stack aside", () => {
+    const columns = ["file", "lambda_fit_ok", "lambda_censored"];
+    const rows = [["a", 1, ""], ["b", 0, ""], ["c", 0, "above"], ["d", "True", ""], ["e", false, ""]];
+    expect(rejectedFits(columns, rows)).toEqual({ n: 2, of: 5 });
+    expect(rejectedFits(["file"], rows)).toBeNull();
+    const depth = { tool: "depth", resolved: { fit_r2_threshold: 0.85, groups: [{ name: "A", stacks: [{ path: "/d/a.tif" }] }] }, _environment: env };
+    expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 3, of: 26 } })).toContain("fits with R² below 0.85 were rejected (no accepted fit for 3 of 26 stacks, λ beyond the stack aside).");
+    expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 0, of: 4 } })).toContain("were rejected (every stack's fit was accepted).");
+    expect(methodsParagraph(depth, undefined, null, [], { censored: 13 })).toContain("λ was right-censored in 13 stacks.");
+    expect(methodsParagraph(depth, undefined, null, [], { censored: 1 })).toContain("λ was right-censored in one stack.");
+  });
+});

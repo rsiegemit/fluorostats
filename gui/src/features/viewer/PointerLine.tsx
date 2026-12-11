@@ -12,8 +12,11 @@ export function pointerText(cursor: Cursor, voxel: StackMeta["voxel_size_um"], w
   // a size the file does not record: where the pointer is in pixels and slices, never in placeholder µm
   const unknown = uncalibratedAxes(source);
   const depth = withDepth ? (unknown.has("z") ? `, slice ${cursor.z + 1}` : `, ${um(cursor.z * vz)} µm deep`) : "";
-  const value = cursor.value != null ? `, value ${cursor.value}` : "";
-  const at = unknown.has("x") || unknown.has("y") ? `${cursor.x}, ${cursor.y} px` : `${um(cursor.x * vx)}, ${um(cursor.y * vy)} µm`;
+  const value = cursor.value != null ? `, value ${Number.isInteger(cursor.value) ? cursor.value : fmtNumber(cursor.value, 2)}` : "";
+  // x and y at one precision, the coarser one's, so "9.99, 12.3" never mixes two and one decimals
+  const [x, y] = [cursor.x * vx, cursor.y * vy];
+  const digits = Math.max(x, y) < 10 ? 2 : 1;
+  const at = unknown.has("x") || unknown.has("y") ? `${cursor.x}, ${cursor.y} px` : `${fmtNumber(x, digits)}, ${fmtNumber(y, digits)} µm`;
   return `Pointer at ${at}${depth}${value}`;
 }
 

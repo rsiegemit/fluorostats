@@ -3,6 +3,7 @@
 
 import type { Entry, EntryKind, FileFormat } from "@/api/types";
 import { basename, fileStem } from "@/lib/format";
+import { APP_NAME } from "@/lib/appName";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base" });
 const TOKEN = /(\d+(?:\.\d+)?)|(\D+)/g;
@@ -148,7 +149,7 @@ export function readerHint(entry: Pick<Entry, "format" | "reader_missing">, form
   const pkg = entry.reader_missing ?? "";
   const install = formats?.find((f) => f.reader === pkg)?.install;
   const how = install ? `Install it with "${install}"` : "Install it";
-  return `${entry.format ?? "These"} files need the ${pkg} package. ${how} in the Python that runs FluoroStats, then restart FluoroStats.`;
+  return `${entry.format ?? "These"} files need the ${pkg} package. ${how} in the Python that runs ${APP_NAME}, then restart ${APP_NAME}.`;
 }
 
 /** The file types FluoroStats reads (`/api/formats`), for empty folders: ".tif, .tiff, … or .lif files." */

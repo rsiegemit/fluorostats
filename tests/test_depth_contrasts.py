@@ -189,7 +189,7 @@ def test_contrasts_count_the_stacks_that_cover_a_window_only_partly(capsys):
     assert [c["n_partial"] for c in depth_contrasts.contrasts(ROWS, WINDOWS)] == [0, 0, 0]
     depth_contrasts.print_auc_summary(rows, WINDOWS, False, tests)
     out = capsys.readouterr().out
-    assert out.count("1 stack(s) cover only part of it; see window_covered_um") == 1
+    assert out.count("1 stack covers only part of the window: its area is over the depth") == 1
 
 
 def test_n_partial_counts_only_the_tested_groups():
@@ -197,6 +197,17 @@ def test_n_partial_counts_only_the_tested_groups():
     rows = [_row("a", 0, 1.0, 5.0, covered=4.0), _row("c", 0, 1.0, 5.0, covered=4.0)]
     rows += [_row("b", 0, 1.0, 5.0), _row("b", 1, 1.0, 5.0, covered=4.0, role="aux")]
     assert depth_contrasts._n_partial(rows, (0.0, 10.0), ("a", "b")) == 1
+
+
+def test_a_full_depth_window_counts_the_stacks_shallower_than_the_deepest(capsys):
+    # stacks of different depths: each one's full-depth AUC is over its own depth
+    shallow = _row("b", 7, 5.0, 9.0)
+    shallow["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 15.0, "width_um": 15.0}
+    assert depth_contrasts._n_partial([*ROWS, shallow], ("full",), ("a", "b")) == 1
+    assert depth_contrasts._n_partial(ROWS, ("full",), ("a", "b")) == 0
+    tests = depth_contrasts.contrasts([*ROWS, shallow], WINDOWS)
+    depth_contrasts.print_auc_summary([*ROWS, shallow], WINDOWS, False, tests)
+    assert "1 stack reaches less deep than the deepest" in capsys.readouterr().out
 
 
 def test_welch_print_says_why_a_pair_is_not_tested(capsys):
@@ -255,3 +266,32 @@ def test_lambda_summary_says_which_side_a_rejected_lambda_fell(capsys):
     assert "[λ > 92 µm, the stack's depth: right-censored]" in text
     assert "[λ < 2 µm, the z-step: not resolved]" in text
     assert "WARNING λ is longer than the stack in some stacks of a:" in text  # not aux c
+
+
+def test_three_groups_write_the_omnibus_of_each_window_and_of_lambda(tmp_path):
+    import dataclasses
+
+    import pandas as pd
+
+    from fluorostats import stats_omnibus
+
+    rows = ROWS + [_row("c", i, v, 20.0 + i) for i, v in enumerate((7.0, 8.0, 9.0))]
+    out = tmp_path / "omnibus.csv"
+    assert depth_contrasts.write_omnibus_csv(out, rows, WINDOWS)
+    t = pd.read_csv(out)
+    assert list(t.metric) == ["auc_normalized_0_10um", "auc_normalized_full", "lambda_um"]
+    auc = [[0.5, 1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]  # primary only
+    assert t.loc[0, "p"] == pytest.approx(stats_omnibus.kruskal_wallis(auc)["p"])
+    lam = [[5.0, 6.0, 7.0], [9.0, 10.0, 11.0], [20.0, 21.0, 22.0]]  # accepted fits only
+    assert t.loc[2, "p"] == pytest.approx(stats_omnibus.kruskal_wallis(lam)["p"])
+    # a λ beyond the stack: its order is not known, so λ is listed, not tested
+    beyond = _row("c", 5, 1.0, np.nan, fit_ok=False)
+    beyond["result"]["fit"] = dataclasses.replace(
+        beyond["result"]["fit"], censored="above", bound_um=40.0
+    )
+    assert depth_contrasts.write_omnibus_csv(out, [*rows, beyond], WINDOWS)
+    t = pd.read_csv(out)
+    assert np.isnan(t.loc[2, "p"]) and t.loc[2, "reason"] == depth_contrasts.LAMBDA_CENSORED
+    assert t.loc[0, "correction"] == "Benjamini-Hochberg FDR across 2 measures"
+    # two groups: no file
+    assert not depth_contrasts.write_omnibus_csv(tmp_path / "two.csv", ROWS, WINDOWS)

@@ -13,7 +13,7 @@ import click
 import inspect
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment
 from .. import viability as viab
@@ -33,6 +33,7 @@ from ..manifest import (
 from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS
 from .budget import MAX_DOWNSAMPLE
 from .forms import (
+    MANN_WHITNEY,
     OPENING_LABELS,
     SEGMENTATION_TEXT,
     THRESHOLD_LABELS,
@@ -60,8 +61,34 @@ class Analysis(BaseModel):
     preview_fields: list[str] = []
     # the tables a run writes, by what each holds ("per_sample", "comparisons", ...)
     outputs: dict[str, str] = {}
+    # each of those tables in words, by the same roles (`OUTPUT_LABELS`; filled in)
+    output_labels: dict[str, str] = {}
     # the per-stack columns each opt-in setting adds (`report.OPTIONAL_METRICS`), by setting
     optional_metrics: dict[str, list[str]] = {}
+
+    @model_validator(mode="after")
+    def _name_outputs(self) -> Analysis:
+        """Name every table in words: a role with no words fails here, at import."""
+        self.output_labels = {role: OUTPUT_LABELS[role] for role in self.outputs}
+        return self
+
+
+# What each kind of table a run writes holds, in words (`Analysis.outputs` roles): the
+# interface names a run's tables by these, never by their file names.
+OUTPUT_LABELS = {
+    "per_sample": "Per stack",
+    "group_summary": "Per condition",
+    "comparisons": "Comparisons",
+    "omnibus": "Across all conditions",
+    "failures": "Stacks not measured",
+    "objects": "Per object",
+    "per_object": "Per structure",
+    "partition": "Depth profile",
+    "stack_profiles": "Depth profile per stack",
+    "profiles": "Depth profile per condition",
+    "stack_depth_profiles": "Depth profile per stack",
+    "depth_profiles": "Depth profile per condition",
+}
 
 
 CONDITION_LABELS = {
@@ -422,7 +449,7 @@ def _domains_run_params() -> list[Param]:
 def _domains_analysis() -> Analysis:
     return Analysis(
         id="domains",
-        title="Find rounded structures",
+        title="Bright regions in a material",
         summary="Count and measure regions brighter than the material around them (for example phase-separated domains): size, number, depth, and fluorescence inside versus outside. To count cells or nuclei, use 3D network and coverage with Count objects.",
         input="manifest",
         needs="Stacks grouped by condition, ideally with a blank (no-dye) stack per condition.",
@@ -506,8 +533,8 @@ def _depth_run_params() -> list[Param]:
         Param(
             name="parametric",
             label="Also run Welch t-tests (parametric)",
-            help="Adds Welch t-tests to the log beside the Mann-Whitney tests. These assume "
-            "normally distributed values; the Mann-Whitney tests stay the reported ones.",
+            help=f"Adds Welch t-tests to the log beside the {MANN_WHITNEY} tests. These assume "
+            f"normally distributed values; the {MANN_WHITNEY} tests stay the reported ones.",
             kind="boolean",
             default=_DEPTH["parametric"],
             advanced=True,

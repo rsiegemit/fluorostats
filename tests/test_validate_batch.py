@@ -14,7 +14,9 @@ import pytest
 import tifffile
 from click.testing import CliRunner
 
-from fluorostats import stats, validate, validate_batch
+import matplotlib.pyplot as plt
+
+from fluorostats import cli_methods, stats, validate, validate_batch
 from fluorostats.cli import cli
 
 
@@ -120,6 +122,30 @@ def test_batch_scores_a_quant_run_per_condition_and_compares_two_segmentations(t
     assert paired.loc["f1", "p_value"] == pytest.approx(0.125)  # 4 differences, all positive
     assert np.isnan(paired.loc["recall", "ci_low"])  # 4 images: no interval, and why
     assert paired.loc["recall", "ci_note"] == "no interval: fewer than 5 images"
+    # a figure of the scores: each image's F1 per condition, and each condition's mean with its interval
+    for ext in ("png", "pdf"):
+        assert (out / f"{cli_methods.VALIDATE_FIGURE}.{ext}").is_file()
+    assert f"{cli_methods.VALIDATE_FIGURE}.png" in res.output
+
+
+def test_the_score_figure_draws_every_condition_in_order_with_its_interval():
+    table = pd.DataFrame(
+        {
+            "condition": ["B", "B", "A", "A", "A", "A", "A"],
+            "f1": [0.2, 0.4, 0.9, 0.8, 0.85, 0.95, 0.7],
+        }
+    )
+    summary = validate_batch.summary(
+        table.assign(dice=table.f1, precision=table.f1, recall=table.f1, mAP=table.f1)
+    )
+    fig = cli_methods.score_figure(table, summary)
+    ax = fig.axes[0]
+    assert [t.get_text() for t in ax.get_yticklabels()] == ["B", "A"]  # as the images were scored
+    assert ax.get_xlim()[0] <= 0 and ax.get_xlim()[1] >= 1
+    assert "F1" in ax.get_xlabel()
+    # A has 5 images: an interval is drawn; B has 2: its mean alone
+    assert len(ax.collections) >= 2
+    plt.close(fig)
 
 
 def test_name_key_and_identical_segmentations():
@@ -279,3 +305,21 @@ def test_a_runs_table_that_cannot_say_leaves_the_folder_name(tmp_path):
     (run / "per_file.csv").write_text("no,columns\n")
     pairs, _, _ = validate_batch.match_pairs(run / "labels", tmp_path / "truth")
     assert [c for c, *_ in pairs] == ["labels"]
+
+
+def test_a_one_folder_run_scored_against_the_folder_above_reads_its_own_condition(tmp_path):
+    """A run of one condition folder, scored against the folder holding every condition's
+    folder (each with truths of the same names): its truths are its own folder's."""
+    run = _flat_run(tmp_path, [("image-final_1.tif", "Level 2")])
+    _labels(run / "labels" / "image-final_1.tif")
+    data = tmp_path / "data"
+    for level in ("Level 1", "Level 2", "Level 3"):
+        _labels(data / level / "image-labels_1.tif")
+    pairs, _, lone_t = validate_batch.match_pairs(run / "labels", data, by="stem")
+    assert [(c, t.parent.name) for c, _, t, _ in pairs] == [("Level 2", "Level 2")]
+    assert lone_t == []
+    # a truth folder with no sub-folder of that name is read whole, as before
+    other = tmp_path / "flat"
+    _labels(other / "image-labels_1.tif")
+    pairs, _, _ = validate_batch.match_pairs(run / "labels", other, by="stem")
+    assert [t.parent.name for _, _, t, _ in pairs] == ["flat"]

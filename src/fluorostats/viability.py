@@ -24,8 +24,10 @@ thinner than 3 z-slices, so use ``opening="disk"`` for a monolayer).
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
@@ -104,31 +106,28 @@ COUNT_METHODS = tuple(_COUNTERS)
 
 
 # Well-known Live/Dead dyes, matched in channel names when a run does not give its
-# channel indices. Live: calcein, FITC/fluorescein, 488 nm dyes (Alexa Fluor, CF), the
-# words "live" and "green". Dead: propidium iodide, ethidium homodimer, SYTOX, 7-AAD,
-# DRAQ7, TO-PRO, TRITC-type reds, 561/594/640 nm lines, the words "dead" and "red". A
-# laser line or colour is only how the microscope names a channel: a match is the likely
-# role, never proof, and a dye's own name outranks it ("SYTOX Green" is dead). Reporters
-# (GFP, mCherry) mark cells whatever their state, so they are no Live/Dead dye. A digit
-# or letter never touches a matched number ("1488" is no 488).
-LIVE_DYES = re.compile(
-    r"calcein|fitc|fluorescein|alexa.*488|af\s*488|cf\s*488|(?<!\d)488(?!\d)|\blive\b|\bgreen\b",
-    re.IGNORECASE,
-)
-DEAD_DYES = re.compile(
-    r"propidium|\bpi\b|ethd|ethidium|sytox|7-?aad|draq\s*7|to-?pro|tritc|"
-    r"(?<!\d)(?:561|594|640)(?!\d)|\bdead\b|\bred\b",
-    re.IGNORECASE,
-)
+# channel indices; the vocabulary is dyes.json, which the interface reads too. Live:
+# calcein, FITC/fluorescein, 488 nm dyes, the words "live" and "green". Dead: propidium
+# iodide, ethidium homodimer, SYTOX, 7-AAD, DRAQ7, TO-PRO, TRITC-type reds, 561/594/640
+# nm lines, "dead" and "red". A laser line or colour (``imaged_as``) is only how the
+# microscope names a channel: a match is the likely role, never proof, and a dye's own
+# name outranks it ("SYTOX Green" is dead). Reporters (GFP, mCherry) mark cells whatever
+# their state, so they are no Live/Dead dye.
+_DYES = json.loads(Path(__file__).with_name("dyes.json").read_text(encoding="utf-8"))
+_SECTIONS = ("dyes", "filter_sets", "words", "imaged_as")
+
+
+def _any_of(patterns: list[str]) -> re.Pattern:
+    return re.compile("|".join(patterns), re.IGNORECASE)
+
+
+LIVE_DYES = _any_of([p for s in _SECTIONS for p in _DYES["live"].get(s, [])])
+DEAD_DYES = _any_of([p for s in _SECTIONS for p in _DYES["dead"].get(s, [])])
 # How a microscope names a channel by its laser line or colour, not by its dye.
-_IMAGED_AS = re.compile(r"(?<!\d)(?:488|561|594|640)(?!\d)|\bgreen\b|\bred\b", re.IGNORECASE)
+_IMAGED_AS = _any_of(_DYES["live"]["imaged_as"] + _DYES["dead"]["imaged_as"])
 # Channels never taken as live or dead by position: nuclear stains (DAPI, Hoechst, DRAQ5,
 # NucBlue) mark every cell, and transmitted light (brightfield, DIC, phase) is no stain.
-NOT_LIVE_DEAD = re.compile(
-    r"dapi|hoechst|draq\s*5|nucblue|bright[\s_-]?field|\bbf\b|\bdic\b|\bphase\b|\btl\b|"
-    r"transmitted|\btrans\b",
-    re.IGNORECASE,
-)
+NOT_LIVE_DEAD = _any_of(_DYES["not_live_dead"])
 
 
 def _names_role(name: str, pattern: re.Pattern, other: re.Pattern) -> bool:

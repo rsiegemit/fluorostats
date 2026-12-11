@@ -6,7 +6,7 @@
 import { type AnalysisId, type Command, type CommandId, type Param, ROLE, type Table, type Variant } from "@/api/types";
 import { defaultValues, type SettingValues, type TableContext } from "@/components";
 import { typeColumns } from "@/features/results/tableModel";
-import { fileLabel } from "@/features/results/columnNames";
+import { fileLabel, type FileLabels } from "@/features/results/columnNames";
 import { basename, dirname } from "@/lib/format";
 import { joinItems, splitItems } from "@/lib/listItems";
 import { axisTitle, columnMetric, inProse, isKnownMeasure, measureValidityFilters, metricInfo, validityFilters } from "@/lib/metrics";
@@ -70,7 +70,7 @@ export function drawableVariants(cmd: Command, columns: readonly string[], keep:
 
 /**
  * Each group's quantity in the series (`quantitiesIn`, units converted: "4 h" and "1 day" are 4 and 24 hours):
- * the first place in their names where the quantities differ ("ALMA 1.5%" → 1.5 %; "Run024", "Run024_c25" →
+ * the first place in their names where the quantities differ ("Gel B 1.5%" → 1.5 %; "Run024", "Run024_c25" →
  * none, 25); none for a name without one there (a base material, a blank).
  */
 function seriesQuantities(groups: readonly string[]): (Quantity | null)[] {
@@ -97,6 +97,18 @@ export function trendOrder(groups: readonly string[], control: string | null): s
     .map((g, i) => ({ g, i }))
     .sort((a, b) => rank(a.i) - rank(b.i) || a.i - b.i)
     .map(({ g }) => g);
+}
+
+/**
+ * Why a group starts the order (`trendOrder`) when it alone has no number in its name and no control was chosen: the
+ * dialog says so, so the base is never put first silently. Null otherwise.
+ */
+export function baseFirstNote(values: SettingValues, control: string | null): string | null {
+  const order = typeof values.order === "string" ? splitItems(values.order) : [];
+  if (control !== null || order.length < SERIES_MIN) return null;
+  const numbers = seriesQuantities(order);
+  if (numbers[0] !== null || numbers.slice(1).some((q) => q === null)) return null;
+  return `“${order[0]}” has no number in its name, so the order starts with it, as the base the numbered groups build on. Move it if it is not.`;
 }
 
 /** The fewest conditions an ordered series has (two are a comparison, not a trend). */
@@ -385,10 +397,10 @@ export function joinKeys(shared: readonly string[]): string[] {
   return key ? [key] : [];
 }
 
-/** A table as a sentence names it: "the per stack table" for a run's table, else its file name. */
-export function tableName(path: string): string {
+/** A table as a sentence names it: "the per stack table" for a run's table (`files`: `fileLabels`), else its file name. */
+export function tableName(path: string, files: FileLabels = {}): string {
   const name = basename(path);
-  const words = fileLabel(name);
+  const words = fileLabel(name, files);
   return words === name ? name : `the ${words.toLowerCase()} table`;
 }
 
@@ -397,6 +409,14 @@ export const leavesExtraOut = (values: SettingValues): boolean => Object.values(
 
 /** Whether a stats form runs the trend alone. */
 const trendOnly = (values: SettingValues) => Array.isArray(values.analyses) && values.analyses.length === 1 && values.analyses[0] === "trend";
+
+/** What a trend run is, wherever its kind is named (the table action's words). */
+const TREND_KIND = "Trend across groups";
+
+/** A side run's kind in words: a Compare groups run of the trend alone (its record's `analyses`) is a trend; any other by `label`, the catalog's title. */
+export function sideRunKind(kind: string, config: Record<string, unknown> | null | undefined, label: (kind: string) => string): string {
+  return kind === "stats" && trendOnly(config ?? {}) ? TREND_KIND : label(kind);
+}
 
 /** A command's dialog heading: a Compare groups set to the trend alone is titled as the action it runs ("Test a trend"), not as Compare groups. */
 export function commandHeading(cmd: Pick<Command, "id" | "title" | "summary">, values: SettingValues): { title: string; summary: string } {
@@ -422,12 +442,14 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
 
 /**
  * A run's name in Jobs and Results: what it did, and what it asked ("Trend: Structures per mm³
- * across GelMA → ALMA 1.5%", "Agreement of two methods: A and B"), else to what table (a run's
- * by its name in words: "Per stack"; a run of this app by `inputName`, its own name). `labels` names the columns as the form does.
+ * across Gel A → Gel B 1.5%", "Agree with another measure: A and B"), else to what table (a run's
+ * by its name in words: "Per stack", from `files`; a run of this app by `inputName`, its own name). `labels` names the columns as the form does.
  */
-export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}, inputName?: string): string {
-  const what = inputName ?? fileLabel(basename(input));
+export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}, inputName?: string, files: FileLabels = {}): string {
+  const what = inputName ?? fileLabel(basename(input), files);
   if (cmd.id === "validate") return `${SCORED}: ${what}`;
+  const ranked = cmd.id === "agreement" && Array.isArray(values.also) ? values.also.length : 0;
+  if (ranked > 0 && typeof values.method_b === "string") return `Methods ranked against ${labels[values.method_b] ?? metricInfo(values.method_b).label} (${ranked + 1} methods)`;
   const head = cmd.id === "stats" && trendOnly(values) ? "Trend" : variant ? `${cmd.title} (${variant.label})` : cmd.title;
   return `${head}: ${question(cmd, values, labels) ?? what}`;
 }

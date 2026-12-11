@@ -79,12 +79,20 @@ def _separator(lines: list[str]) -> str:
     return SEPARATORS[best] if counts[best] else ","
 
 
-def _decimal(rows: list[list[str]]) -> str:
+def _decimal(rows: list[list[str]], sep: str = ",") -> str:
     """A comma when more of the table's numbers, over every row, are written with a
-    decimal comma than with a decimal point (a stray "3.5" among "1,5" decides nothing)."""
+    decimal comma than with a decimal point (a stray "3.5" among "1,5" decides nothing).
+    A grouped whole number ("1.000", "1,000") could be either, so it counts for neither;
+    on a tie, a table separated by semicolons or tabs (a European spreadsheet's) has
+    decimal commas, any other decimal points."""
     cells = [c.strip() for r in rows[1:] for c in r]
-    comma = sum(1 for c in cells if _COMMA_DECIMAL.fullmatch(c))
-    point = sum(1 for c in cells if _POINT_DECIMAL.fullmatch(c))
+    plain = [
+        c for c in cells if not (_POINT_THOUSANDS.fullmatch(c) or _COMMA_THOUSANDS.fullmatch(c))
+    ]
+    comma = sum(1 for c in plain if _COMMA_DECIMAL.fullmatch(c))
+    point = sum(1 for c in plain if _POINT_DECIMAL.fullmatch(c))
+    if comma == point:
+        return "," if sep in (";", "\t") else "."
     return "," if comma > point else "."
 
 
@@ -109,7 +117,7 @@ def table_format(path: Path) -> TableFormat:
     lines = text.splitlines() or [""]
     sep = _separator(lines[:_SAMPLE_LINES])
     # every line: a table's first decimals may come late; quoted "1,5" in a comma table too
-    decimal = _decimal(list(csv.reader(lines, delimiter=sep)))
+    decimal = _decimal(list(csv.reader(lines, delimiter=sep)), sep)
     return TableFormat("utf-8" if encoding == "utf-8-sig" else encoding, sep, decimal)
 
 
@@ -164,18 +172,22 @@ def _numbers(df: pd.DataFrame, decimal: str, path: Path) -> pd.DataFrame:
     (`number`) read as numbers; a text column most of whose cells are numbers is said
     (`notes.warn`, with a cell that is not), so no measure drops out unsaid."""
     out = df
+    other = "." if decimal == "," else ","
     for col in df.select_dtypes(include=["object", "string"]).columns:
         cells = df[col].dropna().astype(str)
         values = cells.map(lambda c: number(c, decimal))
         bad = cells[values.isna()]
         if cells.empty:
             continue
+        # numbers under either decimal mark: a column written with the other one is said too
+        either = cells.map(lambda c: number(c, decimal) is not None or number(c, other) is not None)
         if bad.empty:
             out = out.assign(**{col: pd.to_numeric(values).reindex(df.index)})
-        elif len(bad) <= (1 - MOSTLY_NUMBERS) * len(cells):
+        elif either.sum() >= MOSTLY_NUMBERS * len(cells):
+            mark = f" with the table's decimal mark {decimal!r}" if either[bad.index].any() else ""
             notes.warn(
                 f"{Path(path).name}: column {col!r} is read as text: {len(bad)} of its "
-                f"{len(cells)} cells are not numbers (e.g. {bad.iloc[0]!r}).",
+                f"{len(cells)} cells are not numbers{mark} (e.g. {bad.iloc[0]!r}).",
                 RuntimeWarning,
                 stacklevel=3,
             )

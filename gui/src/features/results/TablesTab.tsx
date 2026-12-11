@@ -15,7 +15,7 @@ import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
 import type { ParentRun } from "@/features/commands/CommandDialog";
 import { fileNamed } from "./summaryModel";
-import { useSummarySpec } from "./hooks";
+import { useFileLabels, useSummarySpec } from "./hooks";
 import s from "./TablesTab.module.css";
 
 const PAGE = 300;
@@ -63,17 +63,18 @@ function TablePicker({ files, chosen, onChoose }: { files: RunFile[]; chosen: Ru
   const box = useRef<HTMLSpanElement>(null);
   const few = files.length > 1 && files.length <= TABLE_SEGMENTS;
   const [fits, measure] = useSegmentsFit(box, few);
+  const labels = useFileLabels();
   if (files.length === 1)
     return (
       <span className={s.name} title={chosen.name}>
-        {fileLabel(chosen.name)}
+        {fileLabel(chosen.name, labels)}
       </span>
     );
   if (few && fits)
     return (
       <span ref={box} className={s.picker}>
         <span ref={measure} className={s.segments}>
-          <Segmented size="sm" label="Tables" value={chosen.path} onChange={onChoose} options={files.map((f) => ({ value: f.path, label: fileLabel(f.name), title: f.name }))} />
+          <Segmented size="sm" label="Tables" value={chosen.path} onChange={onChoose} options={files.map((f) => ({ value: f.path, label: fileLabel(f.name, labels), title: f.name }))} />
         </span>
       </span>
     );
@@ -85,11 +86,12 @@ function TablePicker({ files, chosen, onChoose }: { files: RunFile[]; chosen: Ru
 }
 
 function TableSelect({ files, chosen, onChoose }: { files: RunFile[]; chosen: RunFile; onChoose: (path: string) => void }) {
+  const labels = useFileLabels();
   return (
     <Select quiet aria-label="Tables" className={s.tableSelect} value={chosen.path} onChange={(e) => onChoose(e.target.value)}>
       {files.map((f) => (
         <option key={f.path} value={f.path}>
-          {fileLabel(f.name)}
+          {fileLabel(f.name, labels)}
         </option>
       ))}
     </Select>

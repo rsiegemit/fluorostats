@@ -135,9 +135,15 @@ _CFG = {"channel": 0, "reducer": "mean"}
 def test_load_blank_announces_replicates_cut_to_the_shortest(tmp_path):
     flat_stack(tmp_path / "b1.tif", value=5.0, n_z=16)
     flat_stack(tmp_path / "b2.tif", value=7.0, n_z=10)
-    with pytest.warns(RuntimeWarning, match=r"replicate blanks have \[10, 16\] slices.*first 10"):
+    with pytest.warns(
+        RuntimeWarning,
+        match=r"blanks b1.tif \(0–15 µm\) and b2.tif \(0–9 µm\) are averaged over their "
+        r"common depth, 0–9 µm; to cover 0–15 µm, use b1.tif alone\.",
+    ) as caught:
         blank = load_blank([str(tmp_path / "b1.tif"), str(tmp_path / "b2.tif")], _CFG)
     np.testing.assert_allclose(blank.mean, np.full(10, 6.0))
+    # a note the run records, so its Methods says it
+    assert any(getattr(w.message, "code", None) == "blanks_common_depth" for w in caught)
 
 
 def test_load_blank_announces_dropped_mid_stack_slices(tmp_path):
@@ -147,8 +153,8 @@ def test_load_blank_announces_dropped_mid_stack_slices(tmp_path):
     tifffile.imwrite(tmp_path / "b.tif", vol)
     with pytest.warns(
         RuntimeWarning,
-        match="dropped 4 of 12 slices with mean <= 0 "
-        r"\(1 mid-stack, 3 trailing\)",
+        match="left out 4 of its 12 slices whose mean is zero or below "
+        r"\(1 mid-stack, 3 at the end\)",
     ):
         blank = load_blank(str(tmp_path / "b.tif"), _CFG)
     np.testing.assert_array_equal(blank.depth_um, [0, 1, 2, 3, 5, 6, 7, 8])
@@ -184,7 +190,9 @@ def test_run_blank_trailing_zeros_trimmed(tmp_path):
     mpath = tmp_path / "manifest.json"
     mpath.write_text(json.dumps(manifest))
 
-    with pytest.warns(RuntimeWarning, match=r"dropped 8 of 16 slices.*\(0 mid-stack, 8 trailing\)"):
+    with pytest.warns(
+        RuntimeWarning, match=r"left out 8 of its 16 slices.*\(0 mid-stack, 8 at the end\)"
+    ):
         out = depth_batch.run(mpath)
     # The blank is 5 over 0-7 µm and held at 5 beyond, so the stack is exactly its decay.
     s0_curve = 150 * np.exp(-np.arange(16) / 20.0)
@@ -695,7 +703,7 @@ def test_a_stack_that_fails_is_skipped_named_and_the_rest_written(tmp_path, work
     assert list(failed["condition"]) == ["A", "B"] and set(failed["file"]) == {"sample 2.tif"}
     assert len(pd.read_csv(out / "auc_per_stack.csv")) == 4  # the other four, written as usual
     record = json.loads((out / "run_config.json").read_text())
-    assert record["tool"] == "depth"
+    assert record["tool"] == "depth" and record["status"] == "incomplete"
     # the record names the stacks it could not measure, as failures.csv does
     assert [(f["condition"], f["file"]) for f in record["failures"]] == [
         ("A", "sample 2.tif"),

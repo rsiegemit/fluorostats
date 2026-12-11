@@ -5,8 +5,8 @@ const a = (id: string, title: string) => ({ id, title }) as Parameters<typeof sl
 
 describe("a preview of a stack the analysis cannot measure", () => {
   it("is said before the server is asked: one 2D image for an analysis of depth, a z-stack for 2D coverage", () => {
-    expect(sliceMismatch(a("domains", "Find rounded structures"), "flat.png", 1)).toEqual({
-      message: "flat.png is a single 2D image, and Find rounded structures measures z-stacks.",
+    expect(sliceMismatch(a("domains", "Bright regions in a material"), "flat.png", 1)).toEqual({
+      message: "flat.png is a single 2D image, and Bright regions in a material measures z-stacks.",
       fix: "Choose 2D coverage for 2D images.",
     });
     expect(sliceMismatch(a("quant2d", "2D coverage"), "s.oib", 30)?.message).toBe("s.oib is a z-stack of 30 slices, and 2D coverage measures 2D images.");

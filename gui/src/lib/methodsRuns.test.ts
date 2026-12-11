@@ -90,7 +90,7 @@ const CHECKS: [string, (run: (typeof runs)[number], text: string) => string | nu
       const n = run.facts.censored;
       if (n === null || n === undefined) return null;
       if (n === 0) return t.includes("none was right-censored") ? null : "no censoring not said";
-      return t.includes(`${WORDS[n] ?? n} ${n === 1 ? "stack's λ was" : "stacks' λ were"} right-censored`) ? null : `${n} censored not said`;
+      return t.includes(`λ was right-censored in ${(WORDS[n] ?? String(n)).toLowerCase()} ${n === 1 ? "stack" : "stacks"}`) ? null : `${n} censored not said`;
     },
   ],
   [

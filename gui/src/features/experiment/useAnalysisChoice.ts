@@ -1,9 +1,8 @@
 import { useEffect, useMemo } from "react";
 import type { Analysis } from "@/api/types";
-import { useMeta } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import { defaultValues } from "@/components";
-import { defaultAnalysis } from "@/lib/defaultAnalysis";
+import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
 import { isGroupedKind, isManifestKind } from "./manifest";
 import type { ExperimentSetup } from "./useExperimentSetup";
 
@@ -15,9 +14,9 @@ function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnal
   const openStack = useApp((st) => st.stackPath);
   const pending = useApp((st) => !!st.pendingRun);
   const atHand = tunedOn ?? openStack;
-  const meta = useMeta(analysisId ? null : atHand);
-  const settled = !atHand || !!meta.data || meta.isError;
-  const opening = settled && !pending ? defaultAnalysis(analyses, meta.data?.shape[1] ?? null, meta.data?.channels.map((c) => c.name)) : undefined;
+  // Explore's rule and reads, the same hook: planes, channels, and no-dye stacks beside it
+  const found = useDefaultAnalysis(analyses, analysisId ? null : atHand).analysis;
+  const opening = !pending ? found : undefined;
   const id = analysisId ? null : (opening?.id ?? null);
   useEffect(() => {
     // an analysis chosen meanwhile (or carried from Explore) is never replaced

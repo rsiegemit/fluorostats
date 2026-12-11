@@ -6,7 +6,7 @@ import { conditionsFromFolders } from "@/features/experiment/fill";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { asciiDigits } from "@/features/commands/quantities";
 import { isBlankName, looksLikeBlank, mayBeBlankName } from "@/features/library/libraryModel";
-import { deepWindowNotes, windowReachWarnings, windowsSet } from "./aucWindows";
+import { deepWindowNotes, fittedWindowsNote, windowReachWarnings, windowsSet, withDepthWindows } from "./aucWindows";
 
 const e = (dir: string, name: string): Entry => ({ name, path: `${dir}/${name}`, kind: "volume", size: null, modified: 0, format: null, reader_missing: null });
 const flat = (files: string[]): Listing => ({ path: "/d/Flat", parent: null, entries: files.map((n) => e("/d/Flat", n)) });
@@ -71,8 +71,9 @@ describe("AUC windows the user set", () => {
     expect(deepWindowNotes({ auc_windows_um: [[0, 100], [0, 200], "full"] }, stacks)).toEqual([
       "The 0–100 µm window reaches past 1 stack (A s1): its area covers only its own depth, so it is not comparable with deeper stacks.",
       "The 0–200 µm window reaches past 2 stacks (A s1, B s1): their area covers only their own depth, so it is not comparable with deeper stacks.",
+      "The full-depth area spans 92–480 µm across stacks: each covers its own depth, so it is not comparable between stacks; compare a fixed window instead.",
     ]);
-    expect(deepWindowNotes({ auc_windows_um: [[0, 50], "full"] }, stacks)).toEqual([]);
+    expect(deepWindowNotes({ auc_windows_um: [[0, 50]] }, stacks)).toEqual([]);
     const many = Array.from({ length: 5 }, (_, i) => ({ name: `s${i}`, depthUm: 10 }));
     expect(deepWindowNotes({ auc_windows_um: [[0, 20]] }, many)[0]).toContain("5 stacks (s0, s1, s2 and 2 more)");
   });
@@ -91,5 +92,33 @@ describe("AUC windows the user set", () => {
       { summary: "The 0–100 µm window reaches past 1 stack", detail: "Gel A s1: its area covers only part of the window, so it is not comparable with deeper stacks." },
     ]);
     expect(windowReachWarnings({ columns: ["group", "stack"], rows: [] } as unknown as Table)).toEqual([]);
+  });
+
+  it("say in Explore when the windows were fitted to the folder's shallowest stack, and that Experiment refits them", () => {
+    const fitted = withDepthWindows({ auc_windows_um: [[0, 100], [0, 200], "full"] }, 144);
+    expect(fittedWindowsNote([[0, 100], [0, 200], "full"], fitted, 144)).toBe(
+      "The AUC windows (0–70 and 0–140 µm) fit the shallowest stack in this folder, 144 µm deep; Experiment fits them to the shallowest stack it runs on.",
+    );
+    // the catalog's windows as they are, or windows the user set: nothing to say
+    expect(fittedWindowsNote([[0, 100]], { auc_windows_um: [[0, 100]] }, 480)).toBeNull();
+    expect(fittedWindowsNote([[0, 100], [0, 200], "full"], { auc_windows_um: [[0, 50]] }, 144)).toBeNull();
+    expect(fittedWindowsNote([[0, 100]], { auc_windows_um: [[0, 100]] }, null)).toBeNull();
+  });
+
+  it("warn when the full-depth area spans stacks of different depths, before and after the run", () => {
+    const full = (depths: number[]) => ({ columns: ["group", "stack", "window_covered_um_full"], rows: depths.map((d, i) => ["A", `s${i}`, d]) }) as unknown as Table;
+    expect(windowReachWarnings(full([139, 475.2, 470]))).toEqual([
+      { summary: "The full-depth area spans 139–475.2 µm across stacks", detail: "Each stack's full-depth area covers its own depth, so it is not comparable between stacks; compare a fixed window instead." },
+    ]);
+    // depths a few per cent apart (a slice more or less) are the same protocol
+    expect(windowReachWarnings(full([475.2, 470.4]))).toEqual([]);
+    const stacks = [
+      { name: "A s1", depthUm: 139 },
+      { name: "B s1", depthUm: 475.2 },
+    ];
+    expect(deepWindowNotes({ auc_windows_um: [[0, 100], "full"] }, stacks)).toEqual([
+      "The full-depth area spans 139–475.2 µm across stacks: each covers its own depth, so it is not comparable between stacks; compare a fixed window instead.",
+    ]);
+    expect(deepWindowNotes({ auc_windows_um: [[0, 100]] }, stacks)).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@
 import { distinctNames } from "@/lib/distinctNames";
 import { dirname } from "@/lib/format";
 import type { Draft } from "./model";
+import { APP_NAME } from "@/lib/appName";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -20,7 +21,7 @@ export const shortSuffix = (random: () => number = Math.random) =>
  * job's own output_dir is the folder actually used.
  */
 export const outputFolderName = (kind: string, d: Date, suffix: string = shortSuffix()) =>
-  `FluoroStats ${kind} ${isoDate(d)} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())} ${suffix}`;
+  `${APP_NAME} ${kind} ${isoDate(d)} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())} ${suffix}`;
 
 export const joinPath = (folder: string, name: string) => `${folder.replace(/[\\/]+$/, "")}/${name}`;
 

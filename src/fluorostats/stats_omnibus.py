@@ -19,8 +19,9 @@ tests each measure of a per-sample table and corrects the p across the measures
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from itertools import combinations
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -96,23 +97,40 @@ def _permutation_p(ranks: np.ndarray, sizes: Sequence[int]) -> tuple[float, bool
     return float((hits + 1) / (RESAMPLES + 1)), hits == 0
 
 
+def _refusal(kept: list[np.ndarray]) -> str:
+    """Why the conditions with a value (``kept``) cannot be tested ('' when they can):
+    fewer than `MIN_GROUPS` of them (two are the pairwise test), every value the same,
+    or too few repeated samples for the ranks to say anything about a condition."""
+    if len(kept) < 2:
+        return "fewer than 2 groups"
+    if len(kept) < MIN_GROUPS:
+        return f"values in fewer than {MIN_GROUPS} conditions"
+    if np.ptp(np.concatenate(kept)) == 0:
+        return "all values tied"
+    if all(g.size == 1 for g in kept):
+        return "every condition has one sample"
+    if sum(g.size >= 2 for g in kept) < 2:
+        return "fewer than 2 conditions have 2 or more samples"
+    return ""
+
+
 def kruskal_wallis(samples: Sequence[ArrayLike], method: str | None = None) -> dict:
     """The Kruskal-Wallis test of ``samples`` (one array per condition; NaN left out).
 
     Returns ``{"H", "df", "p", "p_bound", "p_method", "n", "n_groups", "reason"}``; H
-    and p are NaN, with the reason, when fewer than two conditions have a value or every
-    value is the same. ``p_bound`` is True when p is only an upper bound (no random
+    and p are NaN, with the reason (`_refusal`), when fewer than `MIN_GROUPS` conditions
+    have a value, every value is the same, every condition has one sample or fewer than
+    two have more. ``p_bound`` is True when p is only an upper bound (no random
     arrangement reached H: the p is below 1 / (`RESAMPLES` + 1)).
     """
     groups = [g[~np.isnan(g)] for g in (np.asarray(s, float).ravel() for s in samples)]
     kept = [g for g in groups if g.size]
     n = int(sum(g.size for g in kept))
     out = {"n": n, "n_groups": len(kept), "df": max(len(kept) - 1, 0), "p_bound": False}
-    if len(kept) < 2:
-        return {**out, "H": np.nan, "p": np.nan, "p_method": "", "reason": "fewer than 2 groups"}
+    reason = _refusal(kept)
+    if reason:
+        return {**out, "H": np.nan, "p": np.nan, "p_method": "", "reason": reason}
     pooled = np.concatenate(kept)
-    if np.ptp(pooled) == 0:
-        return {**out, "H": np.nan, "p": np.nan, "p_method": "", "reason": "all values tied"}
     h = float(_sps.kruskal(*kept).statistic)
     sizes = [g.size for g in kept]
     ranks = _sps.rankdata(pooled)
@@ -126,12 +144,24 @@ def kruskal_wallis(samples: Sequence[ArrayLike], method: str | None = None) -> d
     return {**out, "H": h, "p": p, "p_method": how, "reason": ""}
 
 
+def _refused(result: dict, reason: str) -> dict:
+    """``result`` as not tested, for ``reason``."""
+    return {**result, "H": np.nan, "p": np.nan, "p_bound": False, "p_method": "", "reason": reason}
+
+
 def omnibus_table(
-    df: pd.DataFrame, metrics: Sequence[str], group: str, method: str | None = None
+    df: pd.DataFrame,
+    metrics: Sequence[str],
+    group: str,
+    method: str | None = None,
+    refused: Mapping[str, str] | None = None,
 ) -> pd.DataFrame:
     """Per measure of ``df`` (one row per sample, its condition in ``group``), the
     Kruskal-Wallis test across the conditions, its p corrected across the measures
-    (Benjamini-Hochberg ``q``). Empty with fewer than `MIN_GROUPS` conditions."""
+    (Benjamini-Hochberg ``q``); a measure in ``refused`` is listed not tested, for the
+    reason given (e.g. censored values, whose order is not known). Empty with fewer
+    than `MIN_GROUPS` conditions. The table is flagged when the run counted a file's
+    time points as samples (`stats.flag_pseudo_replication`)."""
     labelled = df[df[group].notna()]
     conditions = list(dict.fromkeys(labelled[group]))
     if len(conditions) < MIN_GROUPS:
@@ -140,6 +170,8 @@ def omnibus_table(
     for m in metrics:
         values = pd.to_numeric(labelled[m], errors="coerce")
         r = kruskal_wallis([values[labelled[group] == c] for c in conditions], method)
+        if refused and m in refused:
+            r = _refused(r, refused[m])
         rows.append(
             {
                 "metric": m,
@@ -158,10 +190,31 @@ def omnibus_table(
     table["q"] = np.nan
     table.loc[tested, "q"] = stats.bh_fdr(table.loc[tested, "p"].to_numpy())
     k = int(tested.sum())
-    table["correction"] = f"Benjamini-Hochberg FDR across {k} measure{'' if k == 1 else 's'}"
+    # every correction names its method first: "Benjamini-Hochberg …" or "none (…)"
+    table["correction"] = (
+        f"Benjamini-Hochberg FDR across {k} measure{'' if k == 1 else 's'}"
+        if k
+        else "none (no test had a p-value)"
+    )
     # a p that is only an upper bound gives a q that is only one too (BH rises with p)
     cols = ["metric", "n", "n_groups", "H", "df", "p", "q", "p_is_upper_bound", "test"]
-    return table[[*cols, "correction", "reason"]]
+    return stats.flag_pseudo_replication(table[[*cols, "correction", "reason"]])
+
+
+def write_omnibus_csv(
+    path: Path,
+    rows: Sequence[Mapping],
+    metrics: Sequence[str],
+    refused: Mapping[str, str] | None = None,
+) -> bool:
+    """Write `omnibus_table` of a manifest run's per-sample ``rows`` (each with its
+    ``group``; primary samples only, as the pairwise contrasts) to ``path``; whether it
+    was written: nothing is with fewer than `MIN_GROUPS` conditions."""
+    table = omnibus_table(pd.DataFrame(list(rows)), metrics, "group", refused=refused)
+    if table.empty:
+        return False
+    table.to_csv(path, index=False)
+    return True
 
 
 __all__ = [
@@ -171,4 +224,5 @@ __all__ = [
     "SEED",
     "kruskal_wallis",
     "omnibus_table",
+    "write_omnibus_csv",
 ]

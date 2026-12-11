@@ -335,6 +335,25 @@ def test_an_older_record_without_its_analysis_is_read_from_its_tables(env, files
         assert c.get("/api/run", params={"path": str(run)}).json()["tool"] is None
 
 
+def test_a_results_folder_without_its_record_opens_from_its_tables(env):
+    """A results folder from before runs kept a record (or whose record was lost) still
+    opens when its tables say which analysis wrote them; a folder whose tables say
+    nothing stays no run."""
+    c, root = env["client"], env["root"]
+    run = root / "unrecorded"
+    run.mkdir()
+    (run / "auc_per_stack.csv").write_text("stack,condition\na,A\n")
+    info = c.get("/api/run", params={"path": str(run)}).json()
+    assert info["tool"] == "depth" and info["tool_inferred"] is True
+    assert info["config"] == {"tool": "depth"} and "run_config.json" in info["warning"]
+    assert [f["name"] for f in info["files"]] == ["auc_per_stack.csv"]
+    assert c.get("/api/run/zip", params={"path": str(run)}).status_code == 200
+    assert not (run / "run_config.json").exists()  # the folder is only read
+    (run / "auc_per_stack.csv").unlink()
+    assert c.get("/api/run", params={"path": str(run)}).status_code == 404
+    assert c.get("/api/run/zip", params={"path": str(run)}).status_code == 404
+
+
 def test_results_tables_and_raw_files(env):
     c, run = env["client"], env["paths"]["run"]
     info = c.get("/api/run", params={"path": run}).json()
@@ -497,6 +516,11 @@ def test_label_columns_stay_text_as_written(env):
     )
     table = c.get("/api/run/table", params={"path": str(root / "named.csv")}).json()
     assert table["rows"] == [["1e-3", "007", "488", 1.5, 2.0]]
+    # a column of names under any heading stays text, its numeric-looking ones too;
+    # a measure column is read as numbers, as the table commands read it
+    (root / "sheet.csv").write_text("Mouse,Weight\n007,1.5\nA12,2\n1e-3,\n")
+    sheet = c.get("/api/run/table", params={"path": str(root / "sheet.csv")}).json()
+    assert sheet["rows"] == [["007", 1.5], ["A12", 2.0], ["1e-3", ""]]
 
 
 def test_bad_input_is_a_client_error_not_a_crash(env):
@@ -851,7 +875,15 @@ def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, slee
     spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
     assert [g["name"] for g in spec["manifest"]["groups"]] == ["A"]
     assert again["left_out"] == [p["b1"]] and again["label"] == "Exp"
+    assert again["skipped"] == [p["b1"]]  # its record will say it is incomplete
     assert again["output_dir"] == str(root / "results 2")  # beside the first run
+    # once it has run, its record says what it left out and that it is incomplete
+    out = Path(again["output_dir"])
+    out.mkdir(exist_ok=True)
+    (out / "run_config.json").write_text(json.dumps({"tool": "domains", "status": "complete"}))
+    jobs._finish(again["id"], 0, None)
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["status"] == "incomplete" and record["skipped"] == [p["b1"]]
 
     grouped = {"input_dir": str(root), "params": {}, "groups": [
         {"name": "A", "stacks": [{"path": p["a1"]}]},
@@ -870,6 +902,24 @@ def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, slee
     again = c.post(f"/api/jobs/{folder.id}/rerun", json=skip).json()
     spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
     assert spec["params"]["leave_out"] == [p["blank"], str(Path(p["b1"]).resolve())]
+    # the kept spec says its settings as the command took them, as run_config.json does
+    shown = {"input_dir": str(root), "params": {"no_skeleton": False}}  # "Measure branches" off
+    kept = json.loads(
+        (jobs.dir(jobs.submit("quant3d", shown, None, "S").id) / "spec.json").read_text()
+    )
+    assert kept["args"] == ["--no-skeleton"] and kept["params"] == {"no_skeleton": False}
+
+    # run again saving its objects: the same stacks and settings, the one setting changed
+    saving = {"skip": [], "settings": {"save_labels": True}}
+    again = c.post(f"/api/jobs/{folder.id}/rerun", json=saving).json()
+    spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
+    assert spec["params"] == {"leave_out": [p["blank"]], "save_labels": True}
+    again = c.post(f"/api/jobs/{g.id}/rerun", json=saving).json()
+    spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())
+    assert spec["params"]["save_labels"] is True and len(spec["groups"]) == 2
+    # a manifest run's settings live in its manifest: none is changed this way
+    r = c.post(f"/api/jobs/{first.id}/rerun", json=saving)
+    assert r.status_code == 422 and "cannot be changed" in r.json()["detail"]
 
     def refused(job_id, skip):
         r = c.post(f"/api/jobs/{job_id}/rerun", json={"skip": skip})
@@ -910,3 +960,40 @@ def test_a_job_waits_for_the_one_it_follows(env):
     assert jobs.wait(behind.id, timeout=60).status == "cancelled"
     (jobs.dir(behind.id) / "spec.json").unlink()
     assert jobs._count(jobs.get(behind.id)) is None
+
+
+def test_the_font_cache_notice_stays_out_of_the_run_log(tmp_path):
+    # matplotlib's first-start notice is about the app, not the run: the log a user
+    # reads keeps only what the analysis printed
+    import subprocess
+
+    from fluorostats.gui.jobs import FONT_CACHE_NOTICE
+
+    jm = JobManager(tmp_path / "w", max_jobs=0)
+    job = jm.submit("quant3d", {"input_dir": str(tmp_path)}, None, "x")
+    script = f"print({FONT_CACHE_NOTICE!r} + '; this may take a moment.'); print('measured')"
+    proc = subprocess.Popen(
+        [sys.executable, "-c", script], stdout=subprocess.PIPE, start_new_session=True
+    )
+    jm._procs[job.id] = proc
+    jm._save(job.model_copy(update={"status": "running"}))
+    jm._pump(job.id, proc, open(jm.dir(job.id) / "log.txt", "wb"))
+    assert (jm.dir(job.id) / "log.txt").read_text() == "measured\n"
+
+
+def test_jobs_import_the_servers_own_fluorostats(monkeypatch):
+    # an analysis runs the checkout the server runs, never another installed copy
+    import os
+
+    import fluorostats
+    from fluorostats.gui.jobs import job_env
+    from pathlib import Path
+
+    own = str(Path(fluorostats.__file__).resolve().parents[1])
+    env = job_env({"PYTHONPATH": "/elsewhere", "HOME": "/h"})
+    assert env["PYTHONPATH"].split(os.pathsep) == [own, "/elsewhere"]
+    assert env["HOME"] == "/h" and env["MPLBACKEND"] == "Agg"
+    assert job_env({})["PYTHONPATH"] == own
+    # the desktop app's frozen engine carries its own package: nothing to point at
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert "PYTHONPATH" not in job_env({})

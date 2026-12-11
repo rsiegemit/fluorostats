@@ -42,6 +42,17 @@ function byKind(config: unknown): { code: string; n: number; texts: string[] }[]
 /** "3 files", "1 time-lapse file". */
 const files = (n: number, kind = "") => `${n} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
 const maxOverTime = (texts: readonly string[]) => texts.some((t) => /maximum over time/.test(t));
+/** The common depth blanks were averaged over, as the run's note says it (", 0–139.2 µm"), or "". */
+const commonDepth = (texts: readonly string[]) => {
+  const depth = /common depth, (0–[\d.]+ µm)/.exec(texts[0] ?? "")?.[1];
+  return depth ? `, ${depth}` : "";
+};
+
+/** The largest share of an image the run's crop notes say was cropped ("up to 40 % of an image"), or "". */
+function mostCropped(texts: readonly string[]): string {
+  const shares = texts.flatMap((t) => /cropped (\d+) %/.exec(t)?.[1] ?? []).map(Number);
+  return shares.length ? ` (up to ${Math.max(...shares)} % of an image)` : "";
+}
 
 const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> = {
   uncalibrated: (n) => `${files(n)} with no pixel size: lengths, areas and densities are in pixels`,
@@ -54,6 +65,8 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> =
   negative: (n) => `${files(n)} with values below zero`,
   no_contrast: (n) => `${files(n)} with no contrast (one value everywhere)`,
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
+  cropped: (n, texts) => `${files(n)} cropped of a uniform border${mostCropped(texts)}`,
+  blanks_common_depth: (_, texts) => `Blanks averaged over their common depth${commonDepth(texts)}`,
   time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample, tested as independent`,
   time_points_as_conditions: (n) => `${files(n)} in every time-point condition: the comparisons do not pair them`,
 };
@@ -61,6 +74,21 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> =
 /** The notes as one warning per kind (how many files, and each note behind it); a kind this interface does not know is said as written. */
 export function dataNoteWarnings(config: unknown): { summary: string; detail: string }[] {
   return byKind(config).map(({ code, n, texts }) => ({ summary: SUMMARY[code]?.(n, texts) ?? texts[0]!, detail: texts.join(" ") }));
+}
+
+/** The most files a Record note names one by one; more are only counted. */
+const MAX_FILES_NAMED = 8;
+
+/** The Record's notes on the data: each kind once, with the files it names ("2 files with no pixel size: … (A/s1.tif and
+    B/s1.tif)."), never the per-file sentence repeated; a kind this interface does not know, as written. */
+export function recordNoteLines(config: unknown): string[] {
+  return byKind(config).map(({ code, n, texts }) => {
+    const summary = SUMMARY[code];
+    if (!summary) return texts.join(" ");
+    const named = [...new Set(texts.map(noteFile))].filter((f) => !texts.includes(f));
+    const said = named.length && named.length <= MAX_FILES_NAMED ? ` (${named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`})` : "";
+    return `${summary(n, texts)}${said}.`;
+  });
 }
 
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -82,6 +110,8 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[]) => string> 
   negative: (n, texts) => (texts.some((t) => /set to 0/.test(t)) ? `In ${files(n)}, values below zero (signed data) were set to 0 before the depth profiles were measured.` : `${Files(n)} held values below zero (signed data).`),
   no_contrast: (n) => `${Files(n)} held one value everywhere (no contrast).`,
   lossy: (n) => `${Files(n, "lossily compressed JPEG")} ${was(n)} measured; JPEG intensities are not those imaged.`,
+  cropped: (n, texts) => `Uniform borders were cropped from ${files(n)} before measuring${mostCropped(texts)}.`,
+  blanks_common_depth: (_, texts) => `Blanks of different depths were averaged slice by slice over their common depth${commonDepth(texts)}.`,
   time_points_as_samples: (n) =>
     `The time points of ${n === 1 ? "one time-lapse file were" : `${n} time-lapse files were each`} counted as samples of one condition; they are repeated measures of the same sample, and the tests treated them as independent samples (pseudo-replication), so their p-values are too small.`,
   time_points_as_conditions: (n) =>

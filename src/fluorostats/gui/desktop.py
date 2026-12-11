@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, TextIO
 
 from .app import create_app
 from .jobs import FINAL, JobManager
+from ..gui_defaults import CACHE_ENV, DATA_DIR_ENV
 from .settings import LOOPBACK, GuiSettings
 
 if TYPE_CHECKING:
@@ -38,7 +39,7 @@ if TYPE_CHECKING:
 
 APP_NAME = "FluoroStats"
 STOP_LINE = "stop"
-DATA_DIR_ENV = "FLUOROSTATS_DATA_DIR"
+# (CACHE_ENV and DATA_DIR_ENV: gui_defaults, which the engine reads before this package)
 # Connections the listening socket queues before the server accepts them: the window
 # opens several at once as it loads (128 is macOS's socket.SOMAXCONN).
 BACKLOG = 128
@@ -161,6 +162,7 @@ def run(argv: list[str]) -> int:
 
 __all__ = [
     "APP_NAME",
+    "CACHE_ENV",
     "DATA_DIR_ENV",
     "SHUTDOWN_GRACE",
     "STOP_LINE",

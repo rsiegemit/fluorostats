@@ -8,7 +8,7 @@ import { PROFILE_VIEWS, StackProfiles, type ProfileView } from "./DepthSections"
 import { PairedChart } from "./PairedChart";
 import { PROFILE_H, ProfileChart, type XAxis } from "./ProfileChart";
 import { columnSpec, fileNamed, profileSeries, type SummarySpec } from "./summaryModel";
-import { meanDifference, methodWords, pairedRows, projectionNote, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, SHORTCUTS, VIABILITY_SHORTCUTS, type RegimeRow } from "./viabilityModel";
+import { meanDifference, methodWords, pairedRows, projectionNote, regimeRows, shortcutBias, shortcutRows, shortcutVerdict, SHORTCUTS, stacksOnly, VIABILITY_SHORTCUTS, type RegimeRow } from "./viabilityModel";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart } from "./DotChart";
 import s from "./SummaryTab.module.css";
@@ -45,9 +45,11 @@ export function primaryRows(table: Table): Table {
 export function ViabilitySection({ table: all, tool, order, control }: { table: Table; tool: AnalysisId; order: string[]; control: string | null }) {
   // the samples the means and tests count: a stack kept out of the statistics (an extra field) never feeds these checks
   const table = primaryRows(all);
+  // the 3D-against-flat checks read stacks only: a single plane has nothing to flatten
+  const stacks = stacksOnly(table);
   const regimes = regimeRows(table, order);
   const has = (c: string) => table.columns.includes(c);
-  if (!(has("viability_count_consensus") || has("live_frac_3d") || regimes.length)) return null;
+  if (!(has("viability_count_consensus") || (has("live_frac_3d") && stacks.rows.length > 0) || regimes.length)) return null;
   return (
     <section className={s.section} aria-labelledby="viability-title">
       <h2 id="viability-title" className={s.h2}>
@@ -56,9 +58,9 @@ export function ViabilitySection({ table: all, tool, order, control }: { table: 
       <p className={s.lede}>The same stacks read two ways: where they sit far apart, say which readout you report.</p>
       <div className={s.grid}>
         <Pair table={table} tool={tool} columns={["viability_area", "viability_count_consensus"]} title="Viability: by area and by count" order={order} control={control} />
-        <Pair table={table} tool={tool} columns={["live_frac_3d", "live_frac_mip"]} title="Live signal: in 3D and flattened" order={order} control={control} />
+        <Pair table={stacks} tool={tool} columns={["live_frac_3d", "live_frac_mip"]} title="Live signal: in 3D and flattened" order={order} control={control} />
       </div>
-      <Shortcuts table={table} order={order} control={control} />
+      <Shortcuts table={stacks} order={order} control={control} />
       {regimes.length > 0 && <RegimeTable rows={regimes} />}
     </section>
   );
@@ -90,7 +92,7 @@ function Shortcuts({ table, order, control }: { table: Table; order: string[]; c
   return (
     <div className={x.pair}>
       {viability.length > 0 && <Segmented label="2D shortcuts compare" size="sm" value={shown} onChange={setView} options={SHORTCUT_VIEWS} />}
-      <p className={s.lede}>{shown === "viability" ? shortcutBias(table, readouts) : shortcutVerdict(table, order)}</p>
+      <p className={s.lede}>{shown === "viability" ? shortcutBias(table, readouts, order) : shortcutVerdict(table, order)}</p>
       {shown === "viability" && projectionNote(table, order) && <p className={s.lede}>{projectionNote(table, order)}</p>}
       <ChartFrame title={title} help={help} data={{ columns: ["Readout", "Condition", "Mean"], rows: rows.map((r) => [r.label, r.sub ?? "", r.note ?? ""]) }}>
         <DotChart rows={rows} axis={{ title: what, format: "percent", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />

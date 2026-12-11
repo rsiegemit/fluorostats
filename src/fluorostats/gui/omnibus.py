@@ -14,15 +14,19 @@ from ..stats_omnibus import kruskal_wallis
 
 router = APIRouter(prefix="/api", tags=["stats"])
 
+# The most a request may send: conditions per measure, and measures.
+MAX_CONDITIONS = 1000
+MAX_MEASURES = 500
+
 
 class MeasureIn(BaseModel):
     measure: str
     # each condition's values, in the board's order; None for a sample with no value
-    groups: list[list[float | None]] = Field(max_length=1000)
+    groups: list[list[float | None]] = Field(max_length=MAX_CONDITIONS)
 
 
 class OmnibusIn(BaseModel):
-    measures: list[MeasureIn] = Field(max_length=500)
+    measures: list[MeasureIn] = Field(max_length=MAX_MEASURES)
 
 
 class Omnibus(BaseModel):

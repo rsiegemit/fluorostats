@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from "react";
+import { CONDITION_MEANS } from "./GroupSummarySection";
 import { useTable } from "@/api/hooks";
 import type { Run, Table } from "@/api/types";
 import { Notice, Segmented, Skeleton } from "@/components";
@@ -16,7 +17,7 @@ export type ProfileView = "mean" | "stacks";
 
 /** Profiles as condition means or each stack's own: the switch every profile chart shares. */
 export const PROFILE_VIEWS: { value: ProfileView; label: string }[] = [
-  { value: "mean", label: "Condition means" },
+  { value: "mean", label: CONDITION_MEANS },
   { value: "stacks", label: "Each stack" },
 ];
 

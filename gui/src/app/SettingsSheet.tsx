@@ -7,6 +7,7 @@ import { setSingleKeys, singleKeysOn } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
 import s from "./SettingsSheet.module.css";
 import { SINGLE_KEYS } from "@/lib/copy";
+import { APP_NAME } from "@/lib/appName";
 
 /** Whether the settings sheet is open (FluoroStats › Settings…, ⌘,). */
 export const useSettingsSheet = create<{ open: boolean }>(() => ({ open: false }));
@@ -97,7 +98,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             <Row
               label="Results folder"
               control={<FolderValue path={workdir} />}
-              hint="Runs saved in “FluoroStats” go here. A run can be saved in any folder instead, from Experiment’s “Save in”."
+              hint={`Runs saved in “${APP_NAME}” go here. A run can be saved in any folder instead, from Experiment’s “Save in”.`}
             />
             {(roots?.roots ?? []).map((root, i) => (
               <Row key={root} label={i === 0 ? "Reads from" : ""} control={<FolderValue path={root} />} />

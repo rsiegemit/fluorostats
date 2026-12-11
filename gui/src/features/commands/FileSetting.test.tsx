@@ -73,7 +73,7 @@ describe("FileSetting", () => {
   it("says how to make a run to compare with when there is none", async () => {
     api.jobs.mockResolvedValue([]);
     wrap(<FileSetting param={AGAINST} folder value={undefined} onChange={() => {}} start="/data" />);
-    expect(await screen.findByText(/None of your runs is a 2D or 3D analysis yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No other run of these images saved its objects as label images yet/)).toBeInTheDocument();
   });
 
   it("names a chosen run by its title, not its output folder", async () => {

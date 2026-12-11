@@ -6,8 +6,11 @@ import { useRunLabel } from "./runLabel";
 import { refusalInWords } from "./refusal";
 import s from "./JobsIndicator.module.css";
 
+/** Opening a finished run, in words: the run list and the library say it alike. */
+export const OPEN_RESULTS = "Open results";
+
 /** What opening a job's row does, in words. */
-export const openWords = (job: Job) => (isActive(job.status) ? "Watch progress" : job.status === "succeeded" ? "Open results" : "See what happened");
+export const openWords = (job: Job) => (isActive(job.status) ? "Watch progress" : job.status === "succeeded" ? OPEN_RESULTS : "See what happened");
 
 /** One job in the popover: the whole row opens it; a running one can also be stopped. */
 export function JobRow({

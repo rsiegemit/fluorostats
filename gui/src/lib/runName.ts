@@ -1,5 +1,5 @@
 // What a run and its data are called, and when things happened, in one style everywhere:
-// a run is named by its dataset ("Dextran study — rounded structures"), dates read
+// a run is named by its dataset ("Dextran study — bright regions"), dates read
 // "19 Nov 2026", and anything in the last week reads "today 00:14", "yesterday 22:58"
 // or "Mon 14:02". ISO dates belong in file names only.
 
@@ -8,13 +8,16 @@ import { ANALYSES, isAnalysisId } from "./analyses";
 import { basename, isFiniteNumber } from "./format";
 import { fmtClock, fmtDate, fmtWeekday, sameDay } from "./dates";
 
-/** The analysis as a lower-case noun ("rounded structures", the registry's), else its title lower-cased ("3D network and coverage"). */
+/** The analysis as a lower-case noun ("bright regions", the registry's), else its title lower-cased ("3D network and coverage"). */
 export const analysisGist = (kind: string, title: string) => (isAnalysisId(kind) ? ANALYSES[kind].noun : undefined) ?? title.charAt(0).toLowerCase() + title.slice(1);
 
 /** An analysis run (of stacks), not a table or stack command: one of the registry's. */
 export const isAnalysisKind = (kind: string) => isAnalysisId(kind);
 
 const capital =(s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** `s` matched literally in a regular expression. */
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** What may be a date at the end of a folder name: day, month and year ("19.11.2026", "11-19-2026", "19.11.26"), or the year first ("2026-11-19", "20261119"). */
 const TRAILING_DATE = /[\s_-]+(?:(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})|(\d{4})-?(\d{2})-?(\d{2}))$/;
@@ -41,7 +44,7 @@ export function datasetName(folder: string): string {
   return stripped || name;
 }
 
-/** A new run's default name: its dataset and analysis, "Dextran study — rounded structures". */
+/** A new run's default name: its dataset and analysis, "Dextran study — bright regions". */
 export function defaultRunTitle(kind: string, title: string, folder: string | null): string {
   const gist = analysisGist(kind, title);
   return folder ? `${datasetName(folder)} — ${gist}` : capital(gist);
@@ -62,6 +65,9 @@ const LEGACY = /^(.*), \d{4}-\d{2}-\d{2}$/;
 /** A run's name: its label, or (for a run named by the old default) its dataset and analysis. */
 export function runTitle(job: Pick<Job, "kind" | "label" | "source" | "parent">, kindTitle: string): string {
   const legacy = LEGACY.exec(job.label)?.[1] === kindTitle;
+  // a run named only by its analysis ("3D network and coverage 2", a folder's default): named by its dataset as well
+  const bare = new RegExp(`^(?:${escaped(kindTitle)}|${escaped(capital(analysisGist(job.kind, kindTitle)))})( \\d+)?$`).exec(job.label);
+  if (bare && job.source && isAnalysisKind(job.kind)) return `${defaultRunTitle(job.kind, kindTitle, job.source)}${bare[1] ?? ""}`;
   if (job.label && job.label !== job.kind && !legacy) return job.label;
   return job.source && isAnalysisKind(job.kind) ? defaultRunTitle(job.kind, kindTitle, job.source) : kindTitle;
 }
@@ -72,7 +78,7 @@ export function sideRunParts(label: string, kindTitle: string): { title: string;
   return at > 0 ? { title: label.slice(0, at), detail: label.slice(at + 2) } : { title: label || kindTitle, detail: "" };
 }
 
-/** The analysis to name beside a run's title, unless the title already says it: "Rounded structures". */
+/** The analysis to name beside a run's title, unless the title already says it: "Bright regions". */
 export function runGist(title: string, kind: string, kindTitle: string): string | null {
   const gist = analysisGist(kind, kindTitle);
   return title.toLowerCase().includes(gist.toLowerCase()) ? null : capital(gist);

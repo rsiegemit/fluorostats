@@ -33,7 +33,7 @@ describe("a folder analysis on the experiment's conditions", () => {
     expect((["quant3d", "quant2d", "viability", "depth", "domains"] as AnalysisId[]).map(isGroupedKind)).toEqual([true, true, false, false, false]);
   });
 
-  it("runs each condition's samples in run order, in its paper colour, the control marked; extra fields and blanks chosen at Run are not measured", () => {
+  it("runs each condition's samples in run order, in its paper colour, the control marked; extra fields go as extra fields (recorded, not measured), blanks chosen at Run not at all", () => {
     expect(folderGroups(draft(), PAPER, ["/data/Live Dead/d5 (3).oib"])).toEqual([
       {
         name: "Day 1",
@@ -44,8 +44,18 @@ describe("a folder analysis on the experiment's conditions", () => {
           { label: "Day 1 d1 (2)", path: "/data/Live Dead/d1 (2).oib" },
         ],
       },
-      { name: "Day 5", color: PAPER[0], stacks: [{ label: "Day 5  d5 (2)", path: "/data/Live Dead/d5 (2).oib" }] },
+      {
+        name: "Day 5",
+        color: PAPER[0],
+        stacks: [
+          { label: "Day 5  d5 (2)", path: "/data/Live Dead/d5 (2).oib" },
+          { label: "Day 5  d5 (4)", path: "/data/Live Dead/d5 (4).oib", role: "aux" },
+        ],
+      },
     ]);
+    // a condition of extra fields alone has no sample: not a group
+    const extrasOnly = { ...draft(), conditions: [...draft().conditions, condition("c4", "Day 7", 2, [], ["/data/Live Dead/d7.oib"])] };
+    expect(folderGroups(extrasOnly, PAPER).map((g) => g.name)).toEqual(["Day 1", "Day 5"]);
     // a condition left with no sample is not a group
     const empty = { ...draft(), conditions: [...draft().conditions, condition("c3", "Day 9", 1, [])] };
     expect(folderGroups(empty, PAPER).map((g) => g.name)).toEqual(["Day 1", "Day 5"]);
@@ -64,7 +74,7 @@ describe("a folder analysis on the experiment's conditions", () => {
     });
     expect(job.groups?.map((g) => [g.name, g.stacks.length])).toEqual([
       ["Day 1", 2],
-      ["Day 5", 2],
+      ["Day 5", 3],
     ]);
     // files chosen as blanks at Run: out of the groups, and left out as blanks so the run records them so
     const blanks = groupedJob("quant3d", "x", draft(), {}, ["/data/Live Dead/d1 (1).oib"], null, PAPER);

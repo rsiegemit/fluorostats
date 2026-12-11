@@ -8,7 +8,7 @@ import { dataNoteSentences, measuredInPixels } from "./dataNotes";
 import { inPixelWords } from "./metrics";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
-import { blankNamedSentence, depthSentences, domainsSentences, leftOutSentence, quantSentences, viabilitySentences, type SentenceFn, type Tested } from "./methods";
+import { blankNamedSentence, depthSentences, domainsSentences, leftOutSentence, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
 import { commandSentences } from "./methodsCommands";
 import { isObj, readRecord, withoutLeftOut, withoutSkipped, type SkippedFile } from "./record";
 
@@ -34,6 +34,8 @@ export interface SummaryFiles {
   comparisons: string;
   /** Each condition's mean and spread per measure, as the run summarised them. */
   groupSummary?: string;
+  /** The Kruskal–Wallis test of each measure across all conditions, when the run wrote one (omnibus.csv). */
+  omnibus?: string;
   /** The files the run could not measure (file, condition, error). */
   failures?: string;
   /** Domains: one row per structure. */
@@ -55,6 +57,7 @@ const FILE_ROLES: Record<keyof SummaryFiles, string> = {
   comparisons: "comparisons",
   groupSummary: "group_summary",
   failures: "failures",
+  omnibus: "omnibus",
   perObject: "per_object",
   partition: "partition",
   objects: "objects",
@@ -80,7 +83,7 @@ export interface AnalysisUi {
   overlay?: (body: Settings, params: readonly Param[]) => string;
   /** The manifest's stacks take a role, so extra fields can be kept out of the means. */
   extras: boolean;
-  /** The analysis as a lower-case noun in a run's name ("rounded structures"); absent: its catalog title, lower-cased. */
+  /** The analysis as a lower-case noun in a run's name ("bright regions"); absent: its catalog title, lower-cased. */
   noun?: string;
   /** The Methods sentences, from a run record (lib/methods.ts). */
   methods: SentenceFn;
@@ -98,7 +101,7 @@ function domainsOverlay(body: Settings): string {
   const enrich = asFinite(params.enrich);
   const minDiameter = asFinite(params.min_diameter_um);
   const parts = [enrich !== null ? `${fmtNumber(enrich)}×` : null, minDiameter !== null ? `≥ ${fmtNumber(minDiameter)} µm` : null].filter(Boolean);
-  return parts.length ? `Rounded structures (${parts.join(", ")})` : "Rounded structures";
+  return parts.length ? `Bright regions (${parts.join(", ")})` : "Bright regions";
 }
 
 function signalOverlay(body: Settings, params: readonly Param[]): string {
@@ -126,7 +129,7 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
     readout: ["n_domains", "volume_fraction", "median_eq_diameter_um", "median_enrichment"],
     overlay: domainsOverlay,
     extras: true,
-    noun: "rounded structures",
+    noun: "bright regions",
     methods: domainsSentences,
   },
   depth: {
@@ -208,14 +211,15 @@ export function methodsParagraph(
   // the stacks left out before the run are said as left out, never as blanks its --leave-out recorded (`withoutLeftOut`)
   const measured = withoutSkipped(withoutLeftOut(config, facts.leftOut), failed);
   const read = readRecord(measured, catalog);
-  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, counted: facts.conditions ?? [] };
+  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, rejected: facts.rejected ?? null, counted: facts.conditions ?? [] };
   if (!r || !isObj(measured)) return "";
   // a manifest run's settings are its resolved manifest; a folder run on an experiment's conditions records its
   // settings at the top level and only its conditions under `resolved` ({groups})
   const m = isObj(measured.resolved) ? { ...measured, ...measured.resolved } : measured;
   const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : commandSentences(r, measured);
   // a run of files that record no pixel size measured every length in pixels: its sentences say so, never µm
-  const analysis = sentences.filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
+  // the omnibus test across every condition, when the run recorded one (an older run has no omnibus table: nothing said)
+  const analysis = [...sentences, omnibusSentence(facts.omnibus)].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
   const notes = [leftOutSentence(r.leftOut), ...dataNoteSentences(config), blankNamedSentence(r)];
   if (r.commit) notes.push(`Library source revision ${r.commit}.`);
   return [...analysis, ...notes].filter(Boolean).join(" ");
@@ -226,8 +230,12 @@ export function methodsParagraph(
 export interface RunFacts {
   leftOut?: readonly string[];
   censored?: number | null;
+  /** How many measured stacks had no accepted λ fit, λ beyond the stack aside, of how many (its per-stack table). */
+  rejected?: { n: number; of: number } | null;
   /** Each condition's n from the per-sample table (primary rows), for a run whose record does not list its conditions. */
   conditions?: readonly (readonly [string, number])[];
+  /** The omnibus test across all conditions the run recorded (its omnibus.csv), for its Methods sentence. */
+  omnibus?: Omnibus | null;
 }
 
 /** The files a run records it could not measure (`failures`, beside its failures.csv). */

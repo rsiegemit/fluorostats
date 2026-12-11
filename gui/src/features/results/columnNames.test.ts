@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { toolOfTable } from "@/lib/analyses";
+import { RUN_RECORD, toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 import commandColumns from "@/test/commandColumns.json";
-import { bootstrapPhrase, cellText, columnLabel, emptyColumns, fileLabel, knownColumn, pickerLabels, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
+import { bootstrapPhrase, cellText, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
 import type { Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
@@ -23,6 +23,10 @@ describe("a run's tables in words", () => {
     expect(cellText("Benjamini-Hochberg FDR across 1 metrics", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 1 measure");
     expect(cellText("Benjamini-Hochberg FDR across 3 metrics", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 3 measures");
     expect(columnLabel("mystery_thing_px", null)).toBe("Mystery thing (px)");
+    // a pooled table's two strata columns say which is which; one test is one, not "1 tests"
+    expect(["strata", "n_strata"].map((c) => columnLabel(c, null))).toEqual(["Stratified by", "Strata pooled"]);
+    expect(cellText("Benjamini-Hochberg FDR across 1 metric x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 1 test (measure × condition pair)");
+    expect(cellText("Benjamini-Hochberg FDR across 6 stratum x metric x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (stratum × measure × condition pair)");
   });
 
   it("names the channel measured as the menus do, counted from 1, whatever the file keeps", () => {
@@ -67,18 +71,38 @@ describe("a run's tables in words", () => {
     expect([...emptyColumns(columns, [["a", null], ["b", ""]])]).toEqual([1]);
   });
 
-  it("names the files by what they hold", () => {
-    expect(fileLabel("run_config.json")).toBe("Run settings");
-    expect(fileLabel("domains_per_domain.csv")).toBe("Per structure");
-    expect(fileLabel("objects.csv")).toBe("Per object");
-    expect(fileLabel("domains_per_stack.csv")).toBe("Per stack");
-    expect(fileLabel("per_file.csv")).toBe("Per stack");
-    expect(fileLabel("domains_group_summary.csv")).toBe("Per condition");
-    expect(fileLabel("domains_depth_partition.csv")).toBe("Depth profile");
-    expect(fileLabel("contrasts.csv")).toBe("Comparisons");
-    expect(fileLabel("depth_profiles_long.csv")).toBe("Depth profile per stack");
-    expect(fileLabel("group_depth_summary.csv")).toBe("Depth profile per condition");
-    expect(fileLabel("other.csv")).toBe("other.csv");
+  it("names the files by what they hold, as the catalog names them", () => {
+    const labels = fileLabels(TEST_CATALOG);
+    expect(fileLabel(RUN_RECORD)).toBe("Run settings");
+    expect(fileLabel("domains_per_domain.csv", labels)).toBe("Per structure");
+    expect(fileLabel("objects.csv", labels)).toBe("Per object");
+    expect(fileLabel("domains_per_stack.csv", labels)).toBe("Per stack");
+    expect(fileLabel("per_file.csv", labels)).toBe("Per stack");
+    expect(fileLabel("domains_group_summary.csv", labels)).toBe("Per condition");
+    expect(fileLabel("domains_depth_partition.csv", labels)).toBe("Depth profile");
+    expect(fileLabel("contrasts.csv", labels)).toBe("Comparisons");
+    expect(fileLabel("depth_profiles_long.csv", labels)).toBe("Depth profile per stack");
+    expect(fileLabel("group_depth_summary.csv", labels)).toBe("Depth profile per condition");
+    // the omnibus test's table, in the plots folder, is named, never shown as its path
+    expect(fileLabel("plots/omnibus.csv", labels)).toBe("Across all conditions");
+    // any other table keeps its own name, without the folder it is in
+    expect(fileLabel("other.csv", labels)).toBe("other.csv");
+    expect(fileLabel("figures/other.csv", labels)).toBe("other.csv");
+  });
+
+  it("names every table an analysis writes in words, never by its file name", () => {
+    const labels = fileLabels(TEST_CATALOG);
+    const files = TEST_CATALOG.flatMap((a) => Object.values(a.outputs));
+    expect(files.length).toBeGreaterThan(10);
+    for (const f of files) expect(fileLabel(f, labels)).not.toBe(f.split("/").pop());
+  });
+
+  it("names a command's tables by its catalog titles, an analysis's words first", () => {
+    const commands = [{ outputs: [{ file: "pairwise.csv", title: "Every pair of groups", analysis: "pairs" }, { file: "contrasts.csv", title: "Other words", analysis: null }] }];
+    const labels = fileLabels(TEST_CATALOG, commands);
+    expect(fileLabel("pairwise.csv", labels)).toBe("Every pair of groups");
+    expect(fileLabel("contrasts.csv", labels)).toBe("Comparisons");
+    expect(fileLabels(undefined, undefined)).toEqual({});
   });
 });
 
@@ -142,8 +166,13 @@ describe("a folder run's tables in the board's words (r8 N5)", () => {
     expect(voxelSourceText("z:default,y:file,x:file")).toBe("z: none in the file (1 µm assumed); y/x: from the file");
     expect(cellText("z:user,y:file,x:file", col("voxel_size_source", "text"), "quant3d")).toBe("z: given by you; y/x: from the file");
     expect(cellText("first_slice", col("surface_mode", "text"), "depth")).toBe("First slice");
-    expect(fileLabel("per_condition.csv")).toBe("Per condition");
-    expect(fileLabel("plots/pvalues.csv")).toBe("Comparisons");
-    expect(fileLabel("final_with_lumen_final.csv")).toBe("final_with_lumen_final.csv");
+    // how a score paired each image with its truth
+    expect(cellText("stem", col("paired_by", "text"), null)).toBe("By the shared part of their names");
+    expect(cellText("position", col("paired_by", "text"), null)).toBe("By order in the folder");
+    expect(cellText("name", col("paired_by", "text"), null)).toBe("By name");
+    const labels = fileLabels(TEST_CATALOG);
+    expect(fileLabel("per_condition.csv", labels)).toBe("Per condition");
+    expect(fileLabel("plots/pvalues.csv", labels)).toBe("Comparisons");
+    expect(fileLabel("final_with_lumen_final.csv", labels)).toBe("final_with_lumen_final.csv");
   });
 });
