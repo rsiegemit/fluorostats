@@ -29,7 +29,7 @@ export function PlanCurve({ points, target, height }: { points: CurvePoint[]; ta
   const answer = neededN(points, target);
   // the answer is marked where the curve is at that size (at or above the target), never on the target line off the curve
   const reached = points.find((p) => p.n === answer)?.power ?? target;
-  const pct = (v: number) => `${Math.round(v * 100)}\u202f%`;
+  const pct = (v: number) => `${Math.round(v * 100)}\u00a0%`;
   const label = `Chance of a clear result against samples per condition: ${points.map((p) => `${p.n}: ${pct(p.power)}`).join(", ")}`;
   return (
     <div ref={ref} className={s.wrap}>
@@ -38,7 +38,7 @@ export function PlanCurve({ points, target, height }: { points: CurvePoint[]; ta
           <g key={t}>
             <line className={s.grid} x1={M.left} x2={w - M.right} y1={y(t)} y2={y(t)} />
             <text className={s.tick} x={M.left - AXIS.yLabelGap} y={y(t)} dy="0.32em" textAnchor="end">
-              {t === 1 ? "100\u202f%" : Math.round(t * 100)}
+              {t === 1 ? "100\u00a0%" : Math.round(t * 100)}
             </text>
           </g>
         ))}

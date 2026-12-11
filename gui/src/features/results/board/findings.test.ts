@@ -280,12 +280,12 @@ describe("Plan sample size", () => {
   const curve = [3, 4, 5, 6, 7, 8].map((n, i) => ({ n, power: [0.05, 0.2, 0.55, 0.82, 0.9, 0.96][i]! }));
 
   it("reads the samples needed off the command's curve", () => {
-    expect(planVerdict(curve, 0.8)).toBe("Six samples per condition would give about an 82\u202f% chance of a clear result, if the difference is as large as the one measured.");
-    expect(planVerdict(curve, 0.99)).toBe("Even 8 samples per condition would give only about a 96\u202f% chance of a clear result, if the difference is as large as the one measured.");
+    expect(planVerdict(curve, 0.8)).toBe("Six samples per condition would give about an 82\u00a0% chance of a clear result, if the difference is as large as the one measured.");
+    expect(planVerdict(curve, 0.99)).toBe("Even 8 samples per condition would give only about a 96\u00a0% chance of a clear result, if the difference is as large as the one measured.");
     expect(planFacts(curve, 0.8, 4, 4)).toEqual([
-      { value: "6", label: "samples per condition for 80\u202f%" },
-      { value: "8", label: "samples per condition for 95\u202f%" },
-      { value: "20\u202f%", label: "chance now, with 4 samples each (± 2.5 points of 1,000 simulated experiments)" },
+      { value: "6", label: "samples per condition for 80\u00a0%" },
+      { value: "8", label: "samples per condition for 95\u00a0%" },
+      { value: "20\u00a0%", label: "chance now, with 4 samples each (± 2.5 points of 1,000 simulated experiments)" },
     ]);
     expect(planFacts(curve, 0.99, 4, 4)[0]!.value).toBe("over 8");
   });
@@ -300,11 +300,11 @@ describe("Plan sample size", () => {
 
   it("gives the chance now only for the sizes there are: none the exact test can't reach, none read at other sizes", () => {
     // 3 against 4: the exact test's smallest p is 0.057, so no clear result is possible now (as Compare says)
-    expect(planFacts(curve, 0.8, 3, 4, 0.05)[2]).toEqual({ value: "0\u202f%", label: "chance now: with 3 and 4 samples no test can reach p < 0.05" });
+    expect(planFacts(curve, 0.8, 3, 4, 0.05)[2]).toEqual({ value: "0\u00a0%", label: "chance now: with 3 and 4 samples no test can reach p < 0.05" });
     // 5 against 6 could reach it, but the curve has no point at unequal sizes: nothing is claimed
     expect(planFacts(curve, 0.8, 5, 6, 0.05)).toHaveLength(2);
     // under this run's correction the bar is lower than any 4-against-4 p
-    expect(planFacts(curve, 0.8, 4, 4, 0.05 / 18)[2]!.value).toBe("0\u202f%");
+    expect(planFacts(curve, 0.8, 4, 4, 0.05 / 18)[2]!.value).toBe("0\u00a0%");
   });
 
   it("starts at the run's own correction, across the run's own tests, and says what each choice corrects for", () => {
@@ -328,9 +328,9 @@ describe("Plan sample size", () => {
 
 describe("number words", () => {
   it("formats values, p, q and δ in one style", () => {
-    expect(valueText(0.15, share)).toBe("15.0\u202f%");
-    expect(valueText(-2.5, { format: "number", unit: "µm" })).toBe("−2.50\u202fµm");
-    expect(valueText(1.68, { format: "fold" })).toBe("1.68\u202f×");
+    expect(valueText(0.15, share)).toBe("15.0\u00a0%");
+    expect(valueText(-2.5, { format: "number", unit: "µm" })).toBe("−2.50\u00a0µm");
+    expect(valueText(1.68, { format: "fold" })).toBe("1.68\u00a0×");
     expect(statText(0.0935065)).toBe("0.094");
     expect(qText(0.0002)).toBe("q = 2×10⁻⁴");
     expect(statText(7.59e-11)).toBe("7.6×10⁻¹¹");

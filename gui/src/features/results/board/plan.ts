@@ -21,7 +21,7 @@ export const neededN = (points: readonly CurvePoint[], target: number): number |
 /** The planned sizes the power command simulates: 3 to 12 per condition. */
 export const PLAN_NS = "3,4,5,6,7,8,9,10,11,12";
 
-const pct = (v: number) => fmtPercent(v, 0).replace(" %", "\u202f%");
+const pct = (v: number) => fmtPercent(v, 0).replace(" %", "\u00a0%");
 
 /** "a 60 % chance", "an 80 % chance". */
 const chance = (v: number) => `${/^(8|11|18)/.test(pct(v)) ? "an" : "a"} ${pct(v)} chance`;

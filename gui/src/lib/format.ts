@@ -49,6 +49,39 @@ const sigDecimals = (v: number) => {
   return a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3;
 };
 
+/** The real minus sign, for a value's text. */
+const realMinus = (text: string) => text.replace(/^-/, "−");
+
+/** From here a value is written in scientific notation ("1.15×10⁹"): a whole number of ten digits or more reads as none. */
+const SIG_SCI = 1e9;
+
+/** The decimals three significant figures of `v` take: none from 100, more below 1 (0.0123 → 4). */
+export const sigFigureDecimals = (v: number): number => {
+  const a = Math.abs(v);
+  return a >= 100 || a === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(a)));
+};
+
+/**
+ * The one style for a measured value everywhere a result is said or drawn: three significant figures ("0.0123", "4.56",
+ * "45.6"), from 100 a whole number rounded to three figures and grouped ("368", "51,200", "368,000", "1,150,000"), never
+ * "1.15 M" beside full numbers; a whole number (a count) exact ("3,581"); from a billion "1.15×10⁹"; the real minus. `decimals` fixes the decimals instead (one
+ * precision for every value of a chart: `chartDecimals`).
+ */
+export function fmtSig(v: number, decimals?: number): string {
+  const a = Math.abs(v);
+  if (a >= SIG_SCI) return sciText(v, 2);
+  const d = decimals ?? sigFigureDecimals(v);
+  // a whole number (a count) stays exact; any other is rounded to its three figures
+  const shown = decimals === undefined && a >= 100 && !Number.isInteger(v) ? Number(v.toPrecision(3)) : v;
+  return realMinus(new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: a >= 1000 }).format(shown)).replace(/^−(0(\.0+)?)$/, "$1");
+}
+
+/** One precision for every value of a chart or column (`fmtSig`'s decimals): the three significant figures of the largest. */
+export function chartDecimals(values: readonly number[]): number {
+  const finite = values.filter(isFiniteNumber);
+  return finite.length ? sigFigureDecimals(Math.max(...finite.map(Math.abs))) : 0;
+}
+
 /** A measurement (never a count), to three significant figures even when it lands on a whole number: 39 → "39.0". */
 export const fmtMeasure = (v: number | null | undefined): string => fmtValue(v, isFiniteNumber(v) ? sigDecimals(v) : undefined);
 
