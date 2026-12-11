@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionSummary, countDraft, type Draft, emptyDraft, reducer, stackLabel } from "./model";
+import { conditionSummary, countDraft, type Draft, emptyDraft, leftOutHome, reducer, stackLabel } from "./model";
 import { missingStacks, sheetSentence } from "./ExperimentSheet";
 
 const withTwo = (): Draft => {
@@ -42,11 +42,29 @@ describe("reducer", () => {
     const gone = d.conditions[1]!.stacks[0]!;
     d = reducer(d, { type: "removeStacks", stackIds: [gone.id] });
     expect(d.leftOut).toEqual(["/x/a.oib"]);
-    expect(d.leftOutStacks).toEqual([{ stack: gone, from: id }]);
+    expect(d.leftOutStacks).toEqual([{ stack: gone, from: id, fromName: "Condition 2" }]);
     d = reducer(d, { type: "restoreStack", path: "/x/a.oib" });
     expect(d.conditions[1]!.stacks.map((s) => s.path)).toEqual(["/x/b.oib", "/x/a.oib"]);
     expect([d.leftOut, d.leftOutStacks]).toEqual([[], []]);
     expect(reducer(d, { type: "restoreStack", path: "/x/none.oib" })).toBe(d);
+  });
+
+  it("puts a stack back by its condition's name when the ids changed (a restored draft), else waits for a condition to be chosen", () => {
+    let d = withTwo();
+    const second = d.conditions[1]!;
+    d = reducer(d, { type: "addStacks", id: second.id, paths: ["/x/a.oib"] });
+    d = reducer(d, { type: "removeStacks", stackIds: [d.conditions[1]!.stacks[0]!.id] });
+    // a restart gives every condition a new id
+    const renamed = { ...d, conditions: d.conditions.map((c, i) => ({ ...c, id: `new${i}` })) };
+    const back = reducer(renamed, { type: "restoreStack", path: "/x/a.oib" });
+    expect(back.conditions.map((c) => c.stacks.map((s) => s.path))).toEqual([[], ["/x/a.oib"]]);
+    // neither id nor name: nothing moves until the user says where
+    const lost = { ...renamed, conditions: renamed.conditions.map((c) => ({ ...c, name: `${c.name} b` })) };
+    expect(leftOutHome(lost, lost.leftOutStacks![0]!)).toBeNull();
+    expect(reducer(lost, { type: "restoreStack", path: "/x/a.oib" })).toBe(lost);
+    const chosen = reducer(lost, { type: "restoreStack", path: "/x/a.oib", into: "new0" });
+    expect(chosen.conditions.map((c) => c.stacks.map((s) => s.path))).toEqual([["/x/a.oib"], []]);
+    expect(chosen.leftOutStacks).toEqual([]);
   });
 
   it("never mutates the previous draft", () => {

@@ -251,9 +251,19 @@ def _refuse_intensity(paths: list[Path]) -> None:
             )
 
 
-def _folder_groups(body: JobIn, folder: Path) -> list[dict[str, Any]]:
+def _in_folder(path: Path, folder: Path, given: str | None) -> bool:
+    """Whether ``path`` is a file the run finds under ``folder`` (as confined) or ``given``
+    (the folder as the user named it): by where it sits, so a link inside the folder to a
+    file elsewhere is one of its stacks, as the command finds it."""
+    sits = Path(os.path.abspath(path))
+    folders = [folder, Path(os.path.abspath(given))] if given else [folder]
+    return any(sits.is_relative_to(f) for f in folders) or path.resolve().is_relative_to(folder)
+
+
+def _folder_groups(body: JobIn, folder: Path, readable: tuple[Path, ...] | None = None) -> list[dict[str, Any]]:
     """An experiment's groups for a folder analysis that takes them (``--conditions``):
-    each a name and its stacks, every stack a file under the analysed ``folder``."""
+    each a name and its stacks, every stack a file in the analysed ``folder`` (a link there
+    included, when the file it reaches may be read: `confine`)."""
     if body.kind not in GROUPED_KINDS:
         raise HTTPException(422, f"{body.kind} does not take an experiment's conditions")
     groups = body.groups or []
@@ -263,8 +273,10 @@ def _folder_groups(body: JobIn, folder: Path) -> list[dict[str, Any]]:
             raise HTTPException(422, "every condition needs a name and at least one stack")
         for st in stacks:
             path = Path(str(st.get("path", ""))) if isinstance(st, dict) else Path()
-            if not path.resolve().is_relative_to(folder.resolve()) or not path.exists():
-                raise HTTPException(422, f"{path} is not a stack in {folder}")
+            if not _in_folder(path, folder, body.input_dir) or not path.exists():
+                raise HTTPException(422, f"{path.name or path} is not a stack in {folder.name}")
+            if readable is not None:
+                confine(path, readable)  # the file a link reaches, too
     if not groups:
         raise HTTPException(422, "the experiment has no conditions with stacks")
     return groups
@@ -303,7 +315,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
             raise HTTPException(422, str(e)) from e
         spec = {"input_dir": str(folder), "params": body.params}
         if body.groups is not None:
-            spec["groups"] = _folder_groups(body, folder)
+            spec["groups"] = _folder_groups(body, folder, s.readable)
     label = body.label or body.kind
     notes = {"flagged": body.flagged, "left_out": body.left_out}
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)

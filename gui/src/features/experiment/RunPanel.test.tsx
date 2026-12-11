@@ -42,9 +42,40 @@ const experiment = (run: () => Promise<void>, draft: unknown = OK_DRAFT) =>
     mapped: [],
     out: { leaveOut: () => {} },
     leaveOutUnreadable: () => {},
-    duplicates: [],
+    duplicateQuestion: { open: false, copies: [], links: [], across: [], copiesOpen: false, keep: () => {} },
+    emptyConditions: [],
+    stackProgress: { done: 0, total: 0 },
     leaveOutPaths: () => {},
   }) as unknown as Experiment;
+
+describe("RunPanel before the run can start", () => {
+  it("counts the stacks read while they are checked, never saying it is ready", () => {
+    const ex = { ...experiment(vi.fn()), checking: true, stackProgress: { done: 40, total: 158 } } as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText("Checking the stacks… 40 of 158 read")).toBeInTheDocument();
+    expect(screen.queryByText("Ready to run.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+  });
+
+  it("waits for stacks in it twice to be answered, never ready before", () => {
+    const question = { open: true, copies: [], links: [{ paths: ["/d/a.tif", "/d/l/a.tif"], how: "link" }], across: [], copiesOpen: false, keep: () => {} };
+    const ex = { ...experiment(vi.fn()), duplicateQuestion: question } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText("Some stacks are in the experiment more than once: choose below to run.")).toBeInTheDocument();
+    expect(screen.queryByText("Ready to run.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Leave the link out" })).toBeInTheDocument();
+  });
+
+  it("names the conditions left with no stacks and removes them on request", async () => {
+    const removeCondition = vi.fn();
+    const ex = { ...experiment(vi.fn()), emptyConditions: [{ id: "c2", name: "B" }, { id: "c3", name: "C" }], out: { leaveOut: () => {}, removeCondition } } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText("2 conditions have no stacks and are not run: B and C.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove them" }));
+    expect(removeCondition.mock.calls).toEqual([["c2"], ["c3"]]);
+  });
+});
 
 describe("RunPanel", () => {
   it("asks about possible extra fields before running, says the run waits on it, and moves focus to the answers", async () => {
