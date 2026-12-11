@@ -36,40 +36,55 @@ export function BoardBar({ board }: { board: Board }) {
   const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0);
   const last = useLastTrend(board.run.path);
   const trend = series && metrics.length > 0 && !board.trend;
-  const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
+  const keyed = board.shown.some((m) =>
+    board.groupsOf(m.column).some((g) => g.nAux > 0),
+  );
   const outside = outsideTests(board);
   if (!caveat && !trend && !keyed && !outside) return null;
   return (
     <div className={s.bar}>
-      <div className={s.barLine}>
-        {caveat && (
-          <span className={s.barItem}>
-            {caveat.head}
-            {caveat.why && (
-              <button type="button" className={s.barLink} aria-expanded={why} onClick={() => setWhy(!why)}>
-                {why ? "Less" : "Why"}
-              </button>
-            )}
-          </span>
-        )}
-        {trend && series && (
-          <span className={s.barItem} title={series.join(" → ")}>
-            <span>May form an ordered series: {seriesText(series)}</span>
-            <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
-              {metrics.length > 1 ? `Test a trend in all ${metrics.length} measures` : "Test a trend"}
-            </Button>
-            {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
-          </span>
-        )}
-        {keyed && (
-          <span className={s.barKey}>
-            <span className={s.hollow} aria-hidden="true">
-              ○
+      {(caveat || trend || keyed) && (
+        <div className={s.barLine}>
+          {caveat && (
+            <span className={s.barItem}>
+              {caveat.head}
+              {caveat.why && (
+                <button
+                  type="button"
+                  className={s.barLink}
+                  aria-expanded={why}
+                  onClick={() => setWhy(!why)}
+                >
+                  {why ? "Less" : "Why"}
+                </button>
+              )}
             </span>
-            Extra field: drawn, not in the means or tests
-          </span>
-        )}
-      </div>
+          )}
+          {trend && series && (
+            <span className={s.barItem} title={series.join(" → ")}>
+              <span>May form an ordered series: {seriesText(series)}</span>
+              <Button size="sm" onClick={() => board.setTrend(EVERY_MEASURE)}>
+                {metrics.length > 1
+                  ? `Test a trend in all ${metrics.length} measures`
+                  : "Test a trend"}
+              </Button>
+              {last && (
+                <Link
+                  to={resultsHref(last.id)}
+                >{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>
+              )}
+            </span>
+          )}
+          {keyed && (
+            <span className={s.barKey}>
+              <span className={s.hollow} aria-hidden="true">
+                ○
+              </span>
+              Extra field: drawn, not in the means or tests
+            </span>
+          )}
+        </div>
+      )}
       {caveat && why && <p className={s.barWhy}>{caveat.why}</p>}
       {outside && <OutsideTests board={board} {...outside} />}
     </div>
@@ -78,24 +93,47 @@ export function BoardBar({ board }: { board: Board }) {
 
 /** The measures on the board the run did not test (switched on, or added), in one line, and those of them a test can compare; null when every one is tested. */
 function outsideTests(board: Board) {
-  const untested = board.shown.filter((m) => !board.testsOf(m.column).some((t) => t.p !== null));
+  const untested = board.shown.filter(
+    (m) => !board.testsOf(m.column).some((t) => t.p !== null),
+  );
   const text = outsideTestsText(
     untested.map((m) => m.label),
     board.testedNames,
   );
-  return text ? { text, testable: untested.filter((m) => board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2) } : null;
+  return text
+    ? {
+        text,
+        testable: untested.filter(
+          (m) => board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2,
+        ),
+      }
+    : null;
 }
 
 /** Said once over the board, never on each panel: the measures outside the run's tests, with one way to test them. */
-function OutsideTests({ board, text, testable }: { board: Board; text: string; testable: MetricSpec[] }) {
+function OutsideTests({
+  board,
+  text,
+  testable,
+}: {
+  board: Board;
+  text: string;
+  testable: MetricSpec[];
+}) {
   const [testing, setTesting] = useState(false);
   return (
     <div className={s.barLine}>
       <span className={s.barItem}>
         <span>{text}</span>
         {testable.length > 0 && (
-          <Button size="sm" onClick={() => setTesting(true)} title="Compare groups on these measures, as a test of their own after the run: its q is corrected across them only">
-            {testable.length === 1 ? `Test ${testable[0]!.label}` : `Test these ${testable.length}`}
+          <Button
+            size="sm"
+            onClick={() => setTesting(true)}
+            title="Compare groups on these measures, as a test of their own after the run: its q is corrected across them only"
+          >
+            {testable.length === 1
+              ? `Test ${testable[0]!.label}`
+              : `Test these ${testable.length}`}
           </Button>
         )}
       </span>
@@ -113,6 +151,16 @@ function OutsideTests({ board, text, testable }: { board: Board; text: string; t
 /** The newest finished trend test run on one of this run's tables (a side run written beside it), or null. */
 function useLastTrend(path: string): Job | null {
   const jobs = useJobs().data ?? [];
-  const trends = jobs.filter((j) => j.kind === "stats" && j.status === "succeeded" && j.label.startsWith("Trend") && !!j.source && dirname(j.source) === path);
-  return trends.reduce<Job | null>((a, j) => (!a || runStart(j) > runStart(a) ? j : a), null);
+  const trends = jobs.filter(
+    (j) =>
+      j.kind === "stats" &&
+      j.status === "succeeded" &&
+      j.label.startsWith("Trend") &&
+      !!j.source &&
+      dirname(j.source) === path,
+  );
+  return trends.reduce<Job | null>(
+    (a, j) => (!a || runStart(j) > runStart(a) ? j : a),
+    null,
+  );
 }

@@ -66,7 +66,7 @@ function ContrastsHead({ pairs }: { pairs: boolean }) {
 
 /** A tested pair in words: which condition tends higher and, when q does not reach 0.05, that the difference is not clear. */
 function inWords(t: Contrast): string {
-  const words = deltaWords(t.delta, t.a, t.b, t.q);
+  const words = deltaWords(t.delta, t.a, t.b, t.q, t.afterRun);
   const unclear = t.q !== null && t.q >= SIGNIFICANT && t.delta !== null && deltaSize(t.delta) !== "negligible";
   return unclear ? `${words}, not clear (q = ${fmtP(t.q)})` : words;
 }

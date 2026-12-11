@@ -93,7 +93,7 @@ export interface CountOf {
  * Every condition's count in one line, in the words a column's count uses, for a chart
  * whose names are angled: "2 samples in each condition", or "1 to 3 samples per condition,
  * 2 no value, +1 extra"; values beyond the depths sampled are counted apart from the missing ones
- * ("13 beyond the stack (right-censored), 3 no accepted fit"). Each name's tooltip has its own count.
+ * ("13 beyond the stack, 3 no accepted fit"). Each name's tooltip has its own count.
  */
 export function countCaption(groups: readonly CountOf[], why = "no value"): string {
   const ns = groups.map((g) => g.n);
@@ -107,7 +107,7 @@ export function countCaption(groups: readonly CountOf[], why = "no value"): stri
   const short = groups.reduce((a, g) => a + (g.short ?? 0), 0);
   const samples = (n: number) => (n === 1 ? "sample" : "samples");
   const head = lo === hi ? `${lo} ${samples(lo)} in each condition` : `${lo} to ${hi} samples per condition`;
-  return [head, censored ? `${censored} beyond the stack (right-censored)` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(", ");
+  return [head, censored ? `${censored} beyond the stack` : "", empty ? `${empty} no usable volume` : "", lacking ? `${lacking} ${why}` : "", extra ? `+${extra} extra` : "", short ? `${short} extra stop short` : ""].filter(Boolean).join(", ");
 }
 
 /** Whether a figure of these names at this column width has to angle or cut them: the figure sheet suggests a wider figure. */

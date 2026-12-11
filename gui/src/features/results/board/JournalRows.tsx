@@ -155,7 +155,7 @@ export function JournalRows(props: Props) {
           <Row key={g.name} g={g} i={i} y={yOf(i)} x={x} L={L} props={props} faded={faded(g.name)} focus={focus} move={move} start={starts[i]!} onTip={setTip} />
         ))}
         {L.caption && (
-          <text className={s.count} x={L.plot.left} y={L.base + (TICKS_EM + 0.9) * L.em + (figure ? LINE_EM * L.em : 0)}>
+          <text className={s.count} x={Math.max(0, L.markW - 1.2 * L.em)} y={L.base + (TICKS_EM + 0.9) * L.em + (figure ? LINE_EM * L.em : 0)}>
             {L.caption}
           </text>
         )}
