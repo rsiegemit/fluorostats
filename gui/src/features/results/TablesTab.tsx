@@ -10,7 +10,7 @@ import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { commandTarget, conditionRows, liftedColumns, nextSort, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
-import { cellText, columnLabel, emptyColumns, fileLabel } from "./columnNames";
+import { cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, shownScale } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
 import type { ParentRun } from "@/features/commands/CommandDialog";
@@ -233,6 +233,11 @@ const widthStyle = (w: number | undefined): CSSProperties | undefined => (w === 
 function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore }: GridProps) {
   // by column name, so a width outlives hiding or sorting; a new file starts at natural widths
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  // each column of measured values at one number of decimals, its largest value's, so a column reads as one
+  const decimals = useMemo(() => {
+    const numbers = visible.filter((c) => c.type === "number" && !c.integer);
+    return new Map(numbers.map((c) => [c.index, columnDecimals(rows.map((r) => r[c.index]).filter((v): v is number => typeof v === "number").map((v) => v * shownScale(c, tool)))]));
+  }, [visible, rows, tool]);
   const resize = (name: string, w: number | null) =>
     setWidths((m) => {
       const next = new Map(m);
@@ -248,7 +253,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore 
           {rows.slice(0, shown).map((row, i) => (
             <tr key={i}>
               {visible.map((c) => {
-                const text = cellText(row[c.index], c, tool);
+                const text = cellText(row[c.index], c, tool, decimals.get(c.index));
                 return (
                   <td key={c.index} style={widthStyle(widths.get(c.name))} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? text : undefined)}>
                     {text}
