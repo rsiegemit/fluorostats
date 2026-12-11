@@ -41,16 +41,19 @@ export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experime
 }
 
 
-/** Where the conditions came from, in one sentence: "16 stacks from Dextran 19.11, in four conditions." Files named like
-    blanks that Run asks about (`blankNamed`) are counted apart: "9 stacks and 3 files named like blanks". */
+/** Where the conditions came from, in one sentence: "16 stacks from Lab Gel A, in four conditions." Label images and files
+    named like blanks that Run asks about (`blankNamed`) are counted apart: "8 stacks and 8 label images", "9 stacks and 3
+    files named like blanks". */
 export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras: false }, missing = 0, unreadable = 0, unfit = 0, blankNamed: readonly string[] = []): string {
   const asked = new Set(blankNamed);
   const all = draft.conditions.flatMap((c) => c.stacks);
-  const named = new Set(all.filter((st) => asked.has(st.path)).map((st) => st.path)).size;
-  const counted = `${stacksSentence(
-    all.filter((st) => !asked.has(st.path)),
-    uses,
-  )}${named ? ` and ${named === 1 ? "a file named like a blank" : `${named} files named like blanks`}` : ""}`;
+  const labels = all.filter((st) => st.labels).length;
+  const named = new Set(all.filter((st) => !st.labels && asked.has(st.path)).map((st) => st.path)).size;
+  const apart = [
+    ...(labels ? [labels === 1 ? "a label image" : `${labels} label images`] : []),
+    ...(named ? [named === 1 ? "a file named like a blank" : `${named} files named like blanks`] : []),
+  ];
+  const counted = [stacksSentence(all.filter((st) => !st.labels && !asked.has(st.path)), uses), ...apart].join(apart.length > 1 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
   // the files gone are said at once, so the count is not read as what the run will read
   const stacks = missing ? `${counted} (${missing} missing)` : counted;
   // files that cannot be read are never counted as stacks (`draft` is without them): said beside the count; `unfit` of

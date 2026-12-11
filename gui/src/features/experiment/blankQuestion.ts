@@ -83,8 +83,11 @@ const samples = (n: number) => (n === 0 ? "no samples" : n === 1 ? "1 sample" : 
 /** One condition's n either way: "Control: 2 samples if kept, no samples if used as blanks". */
 export const conditionLine = (c: ConditionN) => `${c.condition}: ${samples(c.kept)} if kept, ${samples(c.asBlanks)} if used as blanks`;
 
-/** The question's first line: "3 files look like blanks (control.oib, …)." */
-export function questionLine(files: readonly string[]): string {
+/** The question's first line: "3 files look like blanks (control.oib, …)."; files of one name said once, "4 files named
+    control.oib, one in each condition, look like blanks." (`conditions`: how many conditions hold them). */
+export function questionLine(files: readonly string[], conditions = 0): string {
+  const same = new Set(files.map((p) => basename(p)));
+  if (files.length > 1 && same.size === 1) return `${files.length} files named ${[...same][0]}${conditions === files.length ? ", one in each condition," : ""} look like blanks.`;
   const names = files.slice(0, 2).map((p) => basename(p));
   const shown = `${names.join(", ")}${files.length > 2 ? ", …" : ""}`;
   return files.length === 1 ? `1 file looks like a blank (${shown}).` : `${files.length} files look like blanks (${shown}).`;

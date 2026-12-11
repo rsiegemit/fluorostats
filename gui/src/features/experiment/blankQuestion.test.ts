@@ -63,5 +63,9 @@ describe("blankQuestion", () => {
     expect(questionLine(["/d/A/control.oib"])).toBe("1 file looks like a blank (control.oib).");
     expect(questionLine(["/a/x 1.tif", "/a/x 2.tif"])).toBe("2 files look like blanks (x 1.tif, x 2.tif).");
     expect(questionLine(["/a/control.oib", "/a/blank.tif", "/b/no fluo.tif"])).toBe("3 files look like blanks (control.oib, blank.tif, …).");
+    // one name in every condition: said once, never "control.oib, control.oib, …"
+    const four = ["A", "B", "C", "D"].map((c) => `/d/${c}/control.oib`);
+    expect(questionLine(four, 4)).toBe("4 files named control.oib, one in each condition, look like blanks.");
+    expect(questionLine(four, 2)).toBe("4 files named control.oib look like blanks.");
   });
 });
