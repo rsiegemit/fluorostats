@@ -38,7 +38,7 @@ from ..validate_batch import ALL_IMAGES
 from .catalog import Analysis, catalog
 from .commands import commands
 from .forms import Param
-from .jobs import GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job
+from .jobs import GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind
 from .security import confine
 
 router = APIRouter(prefix="/api", tags=["sweeps"])
@@ -353,19 +353,44 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
     parent = jobs.get(job_id)
     if parent is None:
         raise HTTPException(404, f"no job {job_id}")
-    manifests = parent.kind in MANIFEST_KINDS
     try:
-        param = sweep_param(parent.kind, body.setting)
-        kept = "manifest.json" if manifests else SPEC_FILE
+        sweep_param(parent.kind, body.setting)
+        kept = "manifest.json" if parent.kind in MANIFEST_KINDS else SPEC_FILE
         held = json.loads((jobs.dir(job_id) / kept).read_text(encoding="utf-8"))
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except OSError as e:
         raise HTTPException(422, "this run's settings are gone, so it cannot be repeated") from e
     if parent.sweep:
-        raise HTTPException(422, "this run is itself a repeat: repeat the run it repeats")
+        raise HTTPException(422, IS_REPEAT)
+    return repeat_run(request, parent.kind, held, parent.output_dir, parent.label, body)
+
+
+# why a repeat is not repeated itself
+IS_REPEAT = "this run is itself a repeat: repeat the run it repeats"
+
+
+def repeat_run(
+    request: Request,
+    kind: Kind,
+    held: dict,
+    parent_out: str,
+    parent_label: str,
+    body: SweepIn,
+    beside: bool = True,
+) -> list[Job]:
+    """Repeat the run in ``parent_out`` (analysis ``kind``, its manifest or folder spec
+    ``held``) at each of ``body``'s values, as `start_sweep` does. Each repeat writes
+    beside the run, or with ``beside`` False in its own folder among FluoroStats's runs
+    (a folder opened from elsewhere, whose neighbours may be the user's data)."""
+    jobs = request.app.state.jobs
+    manifests = kind in MANIFEST_KINDS
+    try:
+        param = sweep_param(kind, body.setting)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
     folder = param.kind == "folder"
-    if folder and not whole_folder(parent.kind, held):
+    if folder and not whole_folder(kind, held):
         raise HTTPException(422, NOT_WHOLE)
     # a manifest run's settings are its manifest's; a folder analysis's (on a folder or the
     # experiment's conditions, --conditions) are its command options, kept with its job
@@ -382,8 +407,8 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
         raise HTTPException(
             422, problems[0] if problems else f"give 1 to {MAX_VALUES} values the run does not have"
         )
-    out = Path(parent.output_dir)
-    scored = latest_score(jobs.list(), parent.output_dir, done=True) if body.score else None
+    out = Path(parent_out)
+    scored = latest_score(jobs.list(), parent_out, done=True) if body.score else None
     if body.score and scored is None:
         raise HTTPException(422, "score this run first: its repeats are scored as it was")
     try:
@@ -392,31 +417,29 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
             if scored
             else {}
         )
-        targets = [repeat_folder(out, param, v) for v in values]
-        for v, target in zip(values, targets):  # every score checked before any run starts
+        targets = [repeat_folder(out, param, v) if beside else None for v in values]
+        for v in values:  # every score checked before any run starts
             if scored:
-                score_spec(
-                    held_score, str(target), current if folder else None, str(v) if folder else None
-                )
+                score_spec(held_score, "", current if folder else None, str(v) if folder else None)
     except OSError as e:
         raise HTTPException(422, "this run's score settings are gone: score it again") from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     started = []
     for v, target in zip(values, targets):
-        label = f"{parent.label} · {param.label} {shown_value(param, v)}"
-        sweep = {"setting": param.name, "value": v, "parent": parent.output_dir}
+        label = f"{parent_label} · {param.label} {shown_value(param, v)}"
+        sweep = {"setting": param.name, "value": v, "parent": parent_out}
         spec: dict[str, Any]
         if manifests:
-            spec = {"manifest": with_value(held, param, v, parent.output_dir), "params": {}}
+            spec = {"manifest": with_value(held, param, v, parent_out), "params": {}}
         elif folder:  # the folder analysis on that folder: its own subfolders its conditions
             own = {k: x for k, x in held.items() if k != "groups"}
             spec = {**own, "input_dir": v, "sweep": sweep}
         else:
-            again = with_value(held.get("params", {}), param, v, parent.output_dir)
+            again = with_value(held.get("params", {}), param, v, parent_out)
             spec = {**held, "params": {k: x for k, x in again.items() if k != "sweep"}}
             spec["sweep"] = again["sweep"]
-        job = jobs.submit(parent.kind, spec, target, label)
+        job = jobs.submit(kind, spec, target, label)
         started.append(job)
         if scored:
             run_out = Path(job.output_dir)
@@ -821,4 +844,4 @@ def get_sweep(request: Request, body: SummaryIn) -> Sweep:
         raise HTTPException(422, str(e)) from e
 
 
-__all__ = ["router", "start_sweep", "sweep_summary", "with_value"]
+__all__ = ["repeat_run", "router", "start_sweep", "sweep_summary", "with_value"]

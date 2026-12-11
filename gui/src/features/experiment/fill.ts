@@ -396,11 +396,14 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   return { draft, notes, ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
 }
 
+/** Why the fill left out a file named like a blank that belongs to no condition, for the run's record. */
+const ASIDE_WHY = "named like a blank, and in no condition";
+
 /** `draft` with the files that may be blanks yet belong to no condition listed as left out, from no condition (put in
     the one the user chooses): nothing measures them, or makes them a condition, without the user's say. */
 function withAsideFiles(draft: Draft, paths: readonly string[]): Draft {
   if (!paths.length || !draft.conditions.length) return draft;
-  return { ...draft, leftOut: [...paths], leftOutStacks: paths.map((p) => ({ stack: makeStack(p), from: null })) };
+  return { ...draft, leftOut: [...paths], leftOutStacks: paths.map((p) => ({ stack: makeStack(p), from: null })), leftOutWhy: Object.fromEntries(paths.map((p) => [p, ASIDE_WHY])) };
 }
 
 /** The question the fill leaves about files named like blanks that belong to no condition. */

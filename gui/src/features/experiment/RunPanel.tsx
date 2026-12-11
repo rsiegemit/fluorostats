@@ -240,7 +240,7 @@ function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }
       {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
       {lines.map((line) => (
-        <ChannelNote key={line} line={line} stacks={notedStacks(ex.oddChannels ?? [], line)} onLeaveOut={(ids) => ex.out.leaveOut(ids)} />
+        <ChannelNote key={line} line={line} stacks={notedStacks(ex.oddChannels ?? [], line)} onLeaveOut={(ids) => ex.out.leaveOut(ids, NO_DYE_WHY)} />
       ))}
     </>
   );
@@ -286,6 +286,9 @@ export function notedStacks(odd: readonly OddChannels[], line: string): OddChann
 }
 
 /** One channel sentence; the stacks it names can be left out right here (Undo and Put back stay on the sheet). */
+/** Why a stack the channel note named was left out, for the run's record. */
+const NO_DYE_WHY = "no live or dead dye in its channel names";
+
 function ChannelNote({ line, stacks, onLeaveOut }: { line: string; stacks: OddChannels[]; onLeaveOut: (ids: string[]) => void }) {
   return (
     <Notice>

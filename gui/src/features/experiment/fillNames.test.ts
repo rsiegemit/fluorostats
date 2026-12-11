@@ -64,6 +64,7 @@ describe("blanks in a fill", () => {
     const flatRoot: Listing = { path: "/d", parent: null, entries: files.map((f) => e("/d", f, "volume")) };
     const out = conditionsFromFolders(flatRoot, [], "auto", false, false);
     expect(out.draft.leftOut).toEqual(["/d/no dye.tif"]);
+    expect(out.draft.leftOutWhy).toEqual({ "/d/no dye.tif": "named like a blank, and in no condition" });
     // set aside from no condition: never said to come from the first one
     expect(out.draft.leftOutStacks?.map((x) => [x.stack.path, x.from])).toEqual([["/d/no dye.tif", null]]);
     expect(out.notes).toContain(

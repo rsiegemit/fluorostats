@@ -51,13 +51,30 @@ describe("what the run records about its stacks", () => {
     d = reducer(d, { type: "removeStacks", stackIds: [id(d, "b1")] });
     expect(d.leftOut).toEqual(["/a2.oib", "/b1.oib"]);
     const flagged = { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.map((s) => (s.path === "/a3.oib" ? { ...s, suggestion: "second field of a1?" } : s)) })) };
-    expect(runNotes(flagged)).toEqual({ flagged: ["a3"], left_out: ["/a2.oib", "/b1.oib"], skipped: [] });
+    const byYou = { "/a2.oib": "left out by you", "/b1.oib": "left out by you" };
+    expect(runNotes(flagged)).toEqual({ flagged: ["a3"], left_out: ["/a2.oib", "/b1.oib"], skipped: [], left_out_why: byYou });
     // left out because it cannot be read: recorded as skipped too (the run is then incomplete), never a choice
     expect(runNotes(flagged, ["/b1.oib", "/elsewhere.oib"]).skipped).toEqual(["/b1.oib"]);
+    expect(runNotes(flagged, ["/b1.oib"]).left_out_why).toEqual({ ...byYou, "/b1.oib": "could not be read or measured" });
     // a suggestion the user accepted is an extra field, not a flagged sample
     const accepted = reducer(flagged, { type: "setRoles", stackIds: [id(flagged, "a3")], role: "aux" });
     expect(runNotes(accepted).flagged).toEqual([]);
-    expect(runNotes(emptyDraft())).toEqual({ flagged: [], left_out: [], skipped: [] });
+    expect(runNotes(emptyDraft())).toEqual({ flagged: [], left_out: [], skipped: [], left_out_why: {} });
+  });
+
+  it("keeps why each stack was left out, by the step that left it out", () => {
+    let d = draft();
+    d = reducer(d, { type: "removeStacks", stackIds: [id(d, "a2"), id(d, "b1")], why: { [id(d, "a2")]: "could not be read: not a TIFF file", [id(d, "b1")]: "no live or dead dye in its channel names" } });
+    d = reducer(d, { type: "removeStacks", stackIds: [id(d, "a3")] });
+    expect(runNotes(d, ["/a2.oib"]).left_out_why).toEqual({
+      "/a2.oib": "could not be read: not a TIFF file", // its own reason, more than "could not be read or measured"
+      "/b1.oib": "no live or dead dye in its channel names",
+      "/a3.oib": "left out by you",
+    });
+    // put back and left out again by hand: the earlier reason goes
+    d = reducer(d, { type: "restoreStack", path: "/b1.oib" });
+    d = reducer(d, { type: "removeStacks", stackIds: [id(d, "b1")] });
+    expect(runNotes(d).left_out_why["/b1.oib"]).toBe("left out by you");
   });
 });
 

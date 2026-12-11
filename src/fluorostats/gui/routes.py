@@ -197,6 +197,9 @@ class JobIn(BaseModel):
     # those of ``left_out`` left out because they cannot be read or measured: the run's
     # record says it is incomplete
     skipped: list[str] = []
+    # why each stack of ``left_out`` was left out, by path ("left out by you", "could not be
+    # read: …"): the run's record says it
+    left_out_why: dict[str, str] = {}
     # a depth run's AUC windows fitted to its shallowest counted stack, this deep (µm)
     windows_fitted_um: float | None = None
     # a folder analysis run on an experiment's conditions (quant3d/quant2d --conditions):
@@ -349,6 +352,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         "flagged": body.flagged,
         "left_out": body.left_out,
         "skipped": body.skipped,
+        "left_out_why": body.left_out_why,
         "windows_fitted_um": body.windows_fitted_um,
     }
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)
@@ -382,6 +386,10 @@ class RerunIn(BaseModel):
     settings: dict[str, Any] = {}
 
 
+# why a stack the run is repeated without was left out
+RERUN_WHY = "could not be measured in the run it repeats"
+
+
 @router.post("/jobs/{job_id}/rerun", response_model=Job, status_code=201)
 def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
     """Run ``job_id`` again without the stacks it could not measure (``skip``): the same
@@ -406,6 +414,7 @@ def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
         "flagged": job.flagged,
         "left_out": [*job.left_out, *gone],
         "skipped": [*job.skipped, *gone],
+        "left_out_why": {**job.left_out_why, **dict.fromkeys(gone, RERUN_WHY)},
     }
     return jobs.submit(job.kind, again, requested, job.label, notes=notes)
 
