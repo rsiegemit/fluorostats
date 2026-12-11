@@ -83,7 +83,7 @@ test.describe("Experiment's output folder", () => {
     expect((await submitted).postDataJSON()).toMatchObject({ output_dir: shown, confirm_output: null });
     const ask = side.getByRole("alertdialog", { name: "Write into your data?" });
     await expect(ask).toBeInViewport();
-    await expect(ask.getByRole("button", { name: "Keep with FluoroStats's runs" })).toBeFocused();
+    await expect(ask.getByRole("button", { name: "Keep in “FluoroStats runs”" })).toBeFocused();
 
     // another output folder: the question, and its agreement to the old folder, are gone
     await side.getByRole("button", { name: "Change", exact: true }).click();
@@ -91,7 +91,7 @@ test.describe("Experiment's output folder", () => {
     await expect(list).toBeVisible();
     await picker.getByRole("button", { name: "Save in “data”" }).click();
     await expect(ask).toHaveCount(0);
-    await saveIn.getByRole("radio", { name: "FluoroStats" }).click();
+    await saveIn.getByRole("radio", { name: "FluoroStats runs" }).click();
     expect(readdirSync(dataset).sort()).toEqual(before); // nothing written into the data
   });
 });
