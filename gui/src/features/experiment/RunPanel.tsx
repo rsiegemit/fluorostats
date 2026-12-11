@@ -101,7 +101,44 @@ function ControlRow({ ex }: { ex: Experiment }) {
   );
 }
 
-/** The run's name, and where results go: FluoroStats' own folder, or one the user picks. */
+/** The run's name; one typed for another analysis is said so, with the way back to this analysis's own name. */
+function RunNameField({ ex }: { ex: Experiment }) {
+  const [typedFor, setTypedFor] = useState<string | null>(null);
+  const shownFor = ex.analysis?.title ?? null;
+  const carried = ex.titleEdit !== null && typedFor !== null && typedFor !== shownFor;
+  return (
+    <>
+      <Field label="Run name" htmlFor="exp-title" inline={false}>
+        <TextInput
+          id="exp-title"
+          value={ex.title}
+          aria-describedby={carried ? "exp-title-carried" : undefined}
+          onChange={(v) => {
+            setTypedFor(shownFor);
+            ex.setTitleEdit(v);
+          }}
+        />
+      </Field>
+      {carried && (
+        <p className={s.context} id="exp-title-carried">
+          {`Typed for ${typedFor}.`}{" "}
+          <Button
+            variant="quiet"
+            size="sm"
+            onClick={() => {
+              setTypedFor(null);
+              ex.setTitleEdit(null);
+            }}
+          >
+            Name it for this analysis
+          </Button>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The run's name, and where results go:FluoroStats' own folder, or one the user picks. */
 function ResultsLocation({ ex }: { ex: Experiment }) {
   const [pickOut, setPickOut] = useState(false);
   const { outputBase, setOutputBase, outputPreview } = ex;
@@ -110,9 +147,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
       <h3 id="exp-output" className={s.h}>
         Output
       </h3>
-      <Field label="Run name" htmlFor="exp-title" inline={false}>
-        <TextInput id="exp-title" value={ex.title} onChange={ex.setTitleEdit} />
-      </Field>
+      <RunNameField ex={ex} />
       <Field label="Save in">
         <Segmented
           label="Save results in"
