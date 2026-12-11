@@ -180,11 +180,28 @@
   outline: 1px solid var(--accent);
   outline-offset: 3px;
 }
-.others {
-  gap: 0;
+.othersBox {
   margin-top: var(--space-4);
   padding-top: var(--space-2);
   border-top: 1px solid var(--line-soft);
+}
+.othersHead {
+  min-height: var(--row);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: default;
+}
+.othersHead:hover {
+  color: var(--ink);
+}
+.othersHead:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
+.others {
+  gap: 0;
 }
 .other {
   display: block;
