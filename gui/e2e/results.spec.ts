@@ -258,6 +258,37 @@ test.describe("a finished domains run", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("the figure sheet's effect-size link opens the board's Tests view at its charts", async ({ page }) => {
+    const share = tabPanel(page).getByRole("region", { name: /Share of material volume/ });
+    await panelAction(share, "Make a figure…");
+    const sheet = page.getByRole("dialog", { name: "Make a figure" });
+    await sheet.getByRole("button", { name: "Effect-size charts →" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole("radiogroup", { name: "More views" }).getByRole("radio", { name: "Tests", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(tabPanel(page).getByRole("heading", { name: "Every test in this run" })).toBeInViewport();
+  });
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1680, height: 1050 },
+  ]) {
+    test(`at ${viewport.width}×${viewport.height} the window never scrolls, on any tab or view`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const still = () => page.evaluate(() => document.scrollingElement!.scrollHeight === window.innerHeight && document.scrollingElement!.scrollWidth === window.innerWidth);
+      const views = page.getByRole("radiogroup", { name: "More views" }).getByRole("radio");
+      await expect(views.first()).toBeVisible();
+      for (const name of await views.allTextContents()) {
+        await showView(page, name);
+        await expect.poll(still, { message: `the ${name} view` }).toBe(true);
+      }
+      for (const name of [/^Tables/, /^Figures/, /^Record/]) {
+        await tab(page, name).click();
+        await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
+        await expect.poll(still, { message: String(name) }).toBe(true);
+      }
+    });
+  }
+
   test("Tables › Make a figure keeps the run's condition colours and waits for a measure", async ({ page }) => {
     await tab(page, /^Tables/).click();
     await chooseTable(tabPanel(page), "Per stack");

@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useTable } from "@/api/hooks";
 import { Skeleton } from "@/components";
 import { BoardBar } from "./BoardBar";
@@ -56,6 +56,12 @@ export function SummaryTab({ board }: { board: Board }) {
   const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
   const same = sameAsEarlier(primaryRows(board.table), panels);
+  // the view open below the board, also opened by the figure sheet's link to the effect-size charts
+  const [view, setView] = useState<string | null>(null);
+  const showTests = () => {
+    setView("tests");
+    requestAnimationFrame(() => document.getElementById("tests-title")?.scrollIntoView({ block: "start" }));
+  };
   return (
     <div className={s.page}>
       <BoardBar board={board} />
@@ -72,8 +78,8 @@ export function SummaryTab({ board }: { board: Board }) {
           ))}
         </div>
       )}
-      <MoreViews views={moreViews(board)} />
-      {figure && <FigureSheet board={board} metric={figure} onClose={() => board.setFigure(null)} />}
+      <MoreViews views={moreViews(board)} chosen={view} onChoose={setView} />
+      {figure && <FigureSheet board={board} metric={figure} onClose={() => board.setFigure(null)} onShowTests={board.tests.length > 0 ? showTests : null} />}
     </div>
   );
 }
