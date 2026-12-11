@@ -84,6 +84,15 @@ export function pilotCaveat(pilots: readonly number[]): string | null {
   return `Planned from a small pilot (n = ${lo === hi ? lo : `${lo}–${hi}`} per condition): treat this as a rough guide, since a pilot this small tends to overstate power.`;
 }
 
+/**
+ * How far a simulated chance may be off by chance alone: two Monte Carlo standard errors of `PLAN_N_BOOT`
+ * simulated experiments, "± 2.5 points of 1,000 simulated experiments" (r1 C5).
+ */
+export function simulationError(power: number): string {
+  const se = Math.sqrt((power * (1 - power)) / PLAN_N_BOOT);
+  return `± ${(2 * se * 100).toFixed(1)} points of ${PLAN_N_BOOT.toLocaleString("en-US")} simulated experiments`;
+}
+
 /** Whether `n` is the smallest size the curve tried: the target may then be reached with fewer still. */
 const atSmallest = (points: readonly CurvePoint[], n: number) => points.length > 0 && n <= Math.min(...points.map((p) => p.n));
 
@@ -94,7 +103,7 @@ export function planVerdict(points: readonly CurvePoint[], target: number): stri
   if (n !== null) return `${count(n)} samples per condition would give ${chance(target)} of a clear result, if the difference is as large as the one measured.`;
   const last = points[points.length - 1];
   if (!last) return "The simulation gave no estimate.";
-  return `Even ${last.n} samples per condition would give only ${chance(last.power)} of a clear result, if the difference is as large as the one measured.`;
+  return `Even ${last.n} samples per condition would give only about ${chance(last.power)} of a clear result, if the difference is as large as the one measured.`;
 }
 
 /**
@@ -133,5 +142,5 @@ export function planFacts(points: readonly CurvePoint[], target: number, nA: num
 function chanceNow(points: readonly CurvePoint[], nA: number, nB: number, alpha: number): Fact[] {
   if (minimumP(nA, nB) >= alpha) return [{ value: pct(0), label: `chance now: with ${nA} and ${nB} samples no test can reach p < ${statText(alpha)}` }];
   const now = nA === nB ? points.find((p) => p.n === nA) : undefined;
-  return now ? [{ value: pct(now.power), label: `chance now, with ${nA} samples each` }] : [];
+  return now ? [{ value: pct(now.power), label: `chance now, with ${nA} samples each (${simulationError(now.power)})` }] : [];
 }

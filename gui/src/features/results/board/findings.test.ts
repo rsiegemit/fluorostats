@@ -272,11 +272,11 @@ describe("Plan sample size", () => {
 
   it("reads the samples needed off the command's curve", () => {
     expect(planVerdict(curve, 0.8)).toBe("Six samples per condition would give an 80\u202f% chance of a clear result, if the difference is as large as the one measured.");
-    expect(planVerdict(curve, 0.99)).toBe("Even 8 samples per condition would give only a 96\u202f% chance of a clear result, if the difference is as large as the one measured.");
+    expect(planVerdict(curve, 0.99)).toBe("Even 8 samples per condition would give only about a 96\u202f% chance of a clear result, if the difference is as large as the one measured.");
     expect(planFacts(curve, 0.8, 4, 4)).toEqual([
       { value: "6", label: "samples per condition for 80\u202f%" },
       { value: "8", label: "samples per condition for 95\u202f%" },
-      { value: "20\u202f%", label: "chance now, with 4 samples each" },
+      { value: "20\u202f%", label: "chance now, with 4 samples each (± 2.5 points of 1,000 simulated experiments)" },
     ]);
     expect(planFacts(curve, 0.99, 4, 4)[0]!.value).toBe("over 8");
   });
