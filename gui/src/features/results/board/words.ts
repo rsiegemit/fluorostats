@@ -4,6 +4,7 @@
 
 import { ALPHA } from "@/lib/copy";
 import { fmtSig, isFiniteNumber, sciText } from "@/lib/format";
+import { inProse, metricInfo } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
 /** Between a value and its unit: a no-break space (U+00A0), one everywhere. */
@@ -155,6 +156,10 @@ export const deltaOf = (t: Pick<Contrast, "a" | "b">): string => `Cliff's δ of 
 export interface TestFamily {
   n: number;
   ofRun: boolean;
+  /** The one measure every test of the family is of (its windows), in prose: "normalised AUC"; absent for a mixed family. */
+  measure?: string;
+  /** The family is a side run's (a test chosen after the run, on its table). */
+  side?: boolean;
 }
 
 /**
@@ -165,13 +170,17 @@ export interface TestFamily {
 export function familyOf(tests: readonly Contrast[], column: string): TestFamily {
   const first = testsOf(tests, column)[0];
   const ran = tests.filter((t) => t.p !== null);
-  const n = first ? ran.filter((t) => t.test === first.test && t.correction === first.correction && (t.family ?? "") === (first.family ?? "")).length : 0;
-  return { n, ofRun: n > 0 && n === ran.length };
+  const members = first ? ran.filter((t) => t.test === first.test && t.correction === first.correction && (t.family ?? "") === (first.family ?? "")) : [];
+  const n = members.length;
+  const metrics = new Set(members.map((t) => t.metric));
+  const measure = metrics.size === 1 && members.some((t) => t.window) ? inProse(metricInfo(first!.metric).label) : undefined;
+  return { n, ofRun: n > 0 && n === ran.length, ...(measure && { measure }), ...(members.some((t) => t.afterRun) && { side: true }) };
 }
 
 /** A family's correction in words: Benjamini–Hochberg across its tests, or none for a single test. */
 /** The tests a correction ran over, named for what they are: "this run's 18 tests", "the 3 tests of the side run that tested it". */
-export const familyText = (f: TestFamily): string => (f.ofRun ? `this run's ${f.n} tests` : `the ${f.n} tests of the run that tested it`);
+export const familyText = (f: TestFamily): string =>
+  f.side ? `the ${f.n} tests of the run that tested it` : f.ofRun ? `this run's ${f.n} tests` : f.measure ? `this run's ${f.n} ${f.measure} tests` : `${f.n} of this run's tests`;
 
 export const correctionPhrase = (f: TestFamily): string => (f.n > 1 ? `Benjamini–Hochberg FDR across ${f.n} tests` : "a single test, not corrected");
 

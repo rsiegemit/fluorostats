@@ -112,10 +112,11 @@ describe("the journal dot chart with many conditions", () => {
     expect(counts).toEqual(expect.arrayContaining(["2", "3", "0 of 6"]));
     expect(container.textContent).toContain("samples");
     expect(container.textContent).not.toMatch(/n = /);
-    // the six censored samples drawn as arrows at the axis's end, each saying its bound
+    // the six censored samples of a row drawn as one arrow at the axis's end, their count at its start (tc L18)
     const arrows = [...container.querySelectorAll("[data-censored]")];
-    expect(arrows).toHaveLength(6);
-    expect(arrows[0]!.querySelector("title")?.textContent).toBe("Deep: > 475 µm (right-censored)");
+    expect(arrows.length).toBe(1);
+    expect(arrows[0]!.querySelector("title")?.textContent).toBe("6 samples beyond: Deep: > 475 µm (right-censored)");
+    expect(arrows[0]!.textContent).toContain("6 >");
   });
 
   it("draws no mean tick over a row of one sample: the dot is its own mean", () => {
@@ -166,7 +167,8 @@ describe("censored values in columns (r9 FA1)", () => {
     const part: StripGroup = { ...group("12 h", 1, [90, 110]), nPrimary: 4, missing: 2, censoredAbove: 2, censorBound: 139, censorBoundTop: 475, censoredBounds: [139, 475] };
     const { container } = render(<JournalDots metric={lambda} groups={[group("4 h", 0, [40, 50, 60]), part]} control={null} height={300} width={400} />);
     const arrows = [...container.querySelectorAll("[data-censored]")];
-    expect(arrows.map((a) => a.querySelector("title")?.textContent)).toEqual(["12 h: > 139 µm (right-censored)", "12 h: > 475 µm (right-censored)"]);
+    // drawn in rows here: one arrow for the row, from the shallowest bound, with its count (tc L18)
+    expect(arrows.map((a) => a.querySelector("title")?.textContent)).toEqual(["2 samples beyond: 12 h: > 139 µm (right-censored)"]);
   });
 });
 
