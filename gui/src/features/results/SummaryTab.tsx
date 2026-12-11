@@ -35,6 +35,12 @@ const THREE_COLUMNS_W = 1320;
  * column, never a narrow chart in a stretched card (r10 cells A-d). A measure whose values can lie beyond the stack
  * (`full`: λ, its bound and censored arrows) takes a whole row wherever it falls; the grid fills the gap it leaves.
  */
+/** Panels up to this many sit two a row on any width: four in three columns would leave a lone card beside a 2/3-wide hole (aes A18, huv A-d). */
+const TWO_ROWS_UP_TO = 4;
+
+/** The board's columns: three on a wide board of more than `TWO_ROWS_UP_TO` panels, else two. */
+export const boardColumns = (width: number, panels: number) => (width >= THREE_COLUMNS_W && panels > TWO_ROWS_UP_TO ? 3 : 2);
+
 export const lastSpan = (i: number, n: number, cols: number, wide = true, full = false) => (full ? cols : i === n - 1 && wide ? cols - (i % cols) : 1);
 
 /** Each measure whose value equals that of a measure before it in every row of `table`, with that measure. */
@@ -70,11 +76,11 @@ export function SummaryTab({ board }: { board: Board }) {
   const [boardRef, boardW] = useWidth<HTMLDivElement>();
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
   const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
-  const cols = boardW >= THREE_COLUMNS_W ? 3 : 2;
   // the panels in the results list's order (strongest first), so the board and its index read alike; a measure no
   // sample has a value for and no test is no panel (an empty card): its line in the results list says so (r10 ood L1)
   const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null).filter((m) => hasPanel(board.groupsOf(m.column), board.testsOf(m.column)));
   const n = panels.length;
+  const cols = boardColumns(boardW, n);
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
   const same = sameAsEarlier(primaryRows(board.table), panels);
   // the view open below the board, also opened by the figure sheet's link to the effect-size charts

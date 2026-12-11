@@ -93,6 +93,13 @@ describe("the board's last panel (r9 timecourse P30, cells A8)", () => {
     expect(lastSpan(4, 5, 3, false)).toBe(1);
   });
 
+  it("lays up to four panels two a row on a wide board, never a lone card beside a 2/3-wide hole (aes A18, huv A-d)", async () => {
+    const { boardColumns } = await import("../SummaryTab");
+    expect(boardColumns(1680, 4)).toBe(2);
+    expect(boardColumns(1680, 6)).toBe(3);
+    expect(boardColumns(1200, 6)).toBe(2);
+  });
+
   it("gives a measure whose values can lie beyond the stack (λ) a whole row, wherever it falls, for its bound and arrows", async () => {
     const { lastSpan } = await import("../SummaryTab");
     expect(lastSpan(1, 4, 2, false, true)).toBe(2);
