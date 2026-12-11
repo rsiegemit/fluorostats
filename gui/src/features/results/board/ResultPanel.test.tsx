@@ -127,11 +127,11 @@ describe("a board panel", () => {
   it("offers a trend only across three or more conditions that have a value", () => {
     const saturated = [group("4 h", 0, [90]), group("12 h", 1, [200]), group("24 h", 2, []), group("72 h", 3, [])];
     const { unmount } = render(<ResultPanel board={{ ...board(), groupsOf: () => saturated } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
-    expect(moreItems()).not.toContain("Trend across conditions…");
+    expect(moreItems()).not.toContain(`${TOOLS.trend.name}…`);
     unmount();
     const three = [...saturated.slice(0, 2), group("24 h", 2, [300])];
     render(<ResultPanel board={{ ...board(), groupsOf: () => three } as Board} metric={metric({})} />, { wrapper: MemoryRouter });
-    expect(moreItems()).toContain("Trend across conditions…");
+    expect(moreItems()).toContain(`${TOOLS.trend.name}…`);
   });
 
   it("keeps one action as a word and the rest in its ⋯ menu, reachable from the keyboard", () => {

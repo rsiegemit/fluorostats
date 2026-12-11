@@ -10,7 +10,7 @@
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric, shownUnits } from "@/lib/metrics";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -205,8 +205,11 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   if (valueText(top.mean, metric) === valueText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
   if (censored.length) return `Highest measurable in ${at(top)}${beyond}`;
   const where = order.length > 2 ? `Highest in ${said(top.name)}, lowest in ${said(bottom.name)}` : `${saidFirst(top.name)} higher`;
-  const how = leadClarity(top, bottom, runTest(shortTests(fullTests), top.name, bottom.name), overallQ, noneSaid);
-  return [where, ...how].filter(Boolean).join(SEP);
+  const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
+  const how = leadClarity(top, bottom, pairTest, overallQ, noneSaid);
+  // a measure switched on for the run is tested in a family of its own: its q is never read as one of the main measures'
+  const apart = how.length && pairTest && isSecondary(pairTest) ? [SEPARATELY] : [];
+  return [where, ...how, ...apart].filter(Boolean).join(SEP);
 }
 
 /** Whether the lead (`findingLead`) gives its pair's q: the caption's statistics then sit behind it, not on a line of their own. */
@@ -267,6 +270,15 @@ const notInFamily = (tested: readonly string[], label?: string, testedUnits?: Re
  * "" when there is nothing to say that the results list does not.
  */
 export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = [], label?: string, testedUnits?: ReadonlyMap<string, string>, control: string | null = null): string {
+  const line = mainCaption(fullTests, fullGroups, tested, label, testedUnits, control);
+  // the measure's tests are the run's secondary family (switched on for it, corrected apart from the main measures)
+  return fullTests.some((t) => t.q !== null && isSecondary(t)) && !line.startsWith("Not tested") ? `Tested separately${SEP}${line}` : line;
+}
+
+/** How a test of a measure switched on for the run is labelled: in its own correction family, apart from the main measures. */
+const SEPARATELY = "tested separately";
+
+function mainCaption(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[], tested: readonly string[], label: string | undefined, testedUnits: ReadonlyMap<string, string> | undefined, control: string | null): string {
   const tests = shortTests(fullTests);
   const groups = shortGroups(fullGroups);
   // with a control, the others are read against it: the strongest test against the control, named so
