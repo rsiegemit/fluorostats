@@ -2,6 +2,7 @@
 // reducer that edits it. Everything here is immutable and free of React.
 
 import { basename, fileStem } from "@/lib/format";
+import { naturalCompare } from "@/features/library/libraryModel";
 import { colorAt, editStacks, nextColor, STACK_ACTIONS, type StackAction } from "./stackEdits";
 import { ROLE, type Role } from "@/api/types";
 
@@ -246,7 +247,12 @@ function restoreStack(d: Draft, path: string, intoId?: string): Draft {
   const into = kept && (intoId ? d.conditions.find((c) => c.id === intoId) : leftOutHome(d, kept));
   if (!kept || !into) return d;
   const rest = { leftOut: (d.leftOut ?? []).filter((p) => p !== path), leftOutStacks: (d.leftOutStacks ?? []).filter((x) => x !== kept) };
-  return { ...mapCondition(d, into.id, (c) => ({ ...c, stacks: [...c.stacks, kept.stack] })), ...rest };
+  // in its natural place by name ("(1)" before "(2)"), not after the others
+  const at = (stacks: readonly DraftStack[]) => {
+    const i = stacks.findIndex((st) => naturalCompare(basename(st.path), basename(kept.stack.path)) > 0);
+    return i < 0 ? stacks.length : i;
+  };
+  return { ...mapCondition(d, into.id, (c) => ({ ...c, stacks: [...c.stacks.slice(0, at(c.stacks)), kept.stack, ...c.stacks.slice(at(c.stacks))] })), ...rest };
 }
 
 function conditionEdit(d: Draft, a: DraftAction): Draft {
