@@ -38,7 +38,7 @@ from ..io import READ_ERRORS, given_size, value_range
 from ..io_vendors import MissingReader
 from ..notes import collecting
 from ..manifest import DEPTH_BOUNDS, Bound, depth_reducer_problems, window_problems
-from ..colors import FOUND_2_RGB
+from ..colors import DEAD_RGB, LIVE_RGB
 from ..qc import FOUND_RGB
 from ..report import OBJECT_DIAMETERS
 from .catalog import GUI_AUC_WINDOWS, click_bounds, click_defaults
@@ -60,7 +60,8 @@ class Result:
     scale: int
     origin: tuple[int, int] = (0, 0)
     grid: tuple[int, int, int] | None = None
-    # labels are two classes (1 live, 2 dead), each in its own ink, not one per structure
+    # labels are two classes as bits (1 live, 2 dead, 3 both), each in its own ink, not one
+    # per structure
     live_dead: bool = False
     # what the mesh draws when it is not ``found`` (a projection's cells at their depths)
     volume: np.ndarray | None = None
@@ -648,7 +649,8 @@ VIABILITY_3D = frozenset(
 def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarray, int, int]:
     """Live (1) and dead (2) signal of the projections `analyse_stack` measures
     coverage on (attenuation-corrected first when asked), as one (Y, X) plane, with the
-    live and dead channels' indices."""
+    live and dead channels' indices. A pixel in both masks is 3 (both bits): the analysis
+    counts it in both coverages."""
     li, di = viab.live_dead_channels(
         meta["channel_names"], cfg["live_channel"], cfg["dead_channel"]
     )
@@ -659,21 +661,22 @@ def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarra
         return (ch if ref is None else viab.attenuation_correct(ch, reference=ref)).max(0)
 
     live, dead = (segment.binarize(projected(c), **cfg["seg"]) for c in (li, di))
-    labels = np.where(dead, 2, np.where(live, 1, 0)).astype(np.uint8)
+    labels = (live.astype(np.uint8) | (dead.astype(np.uint8) << 1)).astype(np.uint8)
     return labels, li, di
 
 
 def _viability_depths(data: np.ndarray, projected: np.ndarray, live: int, dead: int) -> np.ndarray:
-    """The projection's live (1) and dead (2) pixels at the depths their brightness came
-    from: each voxel of a found column at half its column's maximum or more, in the
-    channel that class was found in. A column of one value throughout keeps every depth
-    (nothing says where along it the signal is)."""
+    """The projection's live (bit 1) and dead (bit 2) pixels at the depths their brightness
+    came from: each voxel of a found column at half its column's maximum or more, in the
+    channel that class was found in (a pixel in both masks takes each class's own depths,
+    3 where they meet). A column of one value throughout keeps every depth (nothing says
+    where along it the signal is)."""
     out = np.zeros(data.shape[1:], np.uint8)
     for label, c in ((1, live), (2, dead)):
         ch = data[c].astype(np.float32)
         top, low = ch.max(0), ch.min(0)
         near = ch >= np.where(top > low, (top + low) / 2, top)
-        out[near & (projected == label)] = label
+        out[near & (projected & label > 0)] |= label
     return out
 
 
@@ -718,8 +721,9 @@ def preview_viability(request: Request, body: ViabilityIn) -> PreviewOut:
 @router.get("/{key}/overlay")
 def get_overlay(request: Request, key: str, axis: Axis = "z", index: int = 0):
     """What the preview found on one plane, as RGBA: a translucent fill and a solid outline
-    in the reserved overlay ink (dead beside live in the second ink), on the preview's grid
-    (``scale`` from the preview)."""
+    in the reserved overlay ink, on the preview's grid (``scale`` from the preview). Live
+    and dead take their own inks (`colors.LIVE_RGB`, `colors.DEAD_RGB`); a pixel in both
+    masks (3) alternates the two, pixel by pixel, as it counts in both."""
     res = request.app.state.previews.get(key)
     plane = res.plane(axis, index)
     labels = plane.astype(np.int64) if plane.dtype != bool else ndi.label(plane)[0]
@@ -728,7 +732,9 @@ def get_overlay(request: Request, key: str, axis: Axis = "z", index: int = 0):
     rgba = np.zeros((*labels.shape, 4), np.uint8)
     rgba[..., :3] = FOUND_RGB
     if res.live_dead:
-        rgba[labels == 2, :3] = FOUND_2_RGB
+        checker = np.indices(labels.shape).sum(0) % 2 == 0
+        rgba[(labels == 1) | ((labels == 3) & checker), :3] = LIVE_RGB
+        rgba[(labels == 2) | ((labels == 3) & ~checker), :3] = DEAD_RGB
     rgba[..., 3] = np.where(edge, 255, np.where(labels > 0, 56, 0))
     return png(rgba)
 
@@ -736,13 +742,13 @@ def get_overlay(request: Request, key: str, axis: Axis = "z", index: int = 0):
 @router.get("/{key}/mesh")
 def get_mesh(request: Request, key: str, max_vertices: int = 400_000, label: int | None = None):
     """An isosurface of everything found (or of one class, ``label``, of a two-class
-    finding), in µm: little-endian ``uint32`` vertex and face counts, then ``float32`` xyz
+    finding, a voxel in both classes in each), in µm: little-endian ``uint32`` vertex and face counts, then ``float32`` xyz
     vertices and ``uint32`` triangle indices."""
     from skimage.measure import marching_cubes
 
     res = request.app.state.previews.get(key)
     vol = res.found if res.volume is None else res.volume
-    found = vol > 0 if label is None else vol == label
+    found = vol > 0 if label is None else (vol & label) > 0 if res.live_dead else vol == label
     if not found.any():
         return Response(struct.pack("<II", 0, 0), media_type="application/octet-stream")
     step = 1

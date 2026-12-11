@@ -11,7 +11,7 @@ import { folderStacks, positionText, stepStack } from "@/features/library/stackM
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { DisplayPanel } from "./DisplayPanel";
-import { foundClasses } from "./overlayDisplay";
+import { overlayKey } from "./overlayDisplay";
 import s from "./StageBar.module.css";
 
 
@@ -149,11 +149,11 @@ export function StageBar(p: StageBarProps) {
         <Tooltip content={outlinesTip(!!overlay, p.mip && p.mode !== "3d")} shortcut="outlines">
           <Switch label="Outlines" showLabel checked={!!overlay?.visible} disabled={!overlay || (p.mip && p.mode !== "3d")} onChange={p.onOutlines} />
         </Tooltip>
-        {overlay?.visible && foundClasses(overlay).length > 1 && (
+        {overlay?.visible && overlayKey(overlay).length > 0 && (
           <ul className={s.key} aria-label="Outline colours">
-            {foundClasses(overlay).map((c) => (
-              <li key={c.token}>
-                <span className={s.swatch} style={{ background: `var(${c.token})` }} aria-hidden="true" />
+            {overlayKey(overlay).map((c) => (
+              <li key={c.name}>
+                <span className={s.swatch} style={{ background: c.swatch }} aria-hidden="true" />
                 {c.name}
               </li>
             ))}
