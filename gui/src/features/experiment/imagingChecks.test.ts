@@ -69,8 +69,18 @@ describe("checks across an experiment's stacks", () => {
     ]);
     expect(imagingNotes(mixed)).toEqual([
       "The stacks were imaged at 3 pixel sizes: 0.828 µm (2 stacks), 0.935 µm (1 stack: x.oib) and 3.98 µm (1 stack: Bottom1.oib). Fractions compare across them; lengths, counts and areas per field depend on the field imaged.",
+      "The stacks were imaged at 2 z-steps: 4.8 µm (3 stacks) and 5 µm (1 stack: x.oib). Fractions compare across them; structures along z are resolved more coarsely at the larger steps.",
       "The stacks carry different channels: Alexa Fluor 488 / PI in 4 stacks and FITC / PI in x.oib. Check that the measured channel is the same dye in every one.",
     ]);
+    // an analysis of depth reads along z only; each channel set names the conditions holding it
+    const conditions = new Map([...mixed.keys()].map((p) => [p, p.split("/")[2]!] as const));
+    expect(imagingNotes(mixed, mixed.size, "depth", conditions)).toEqual([
+      "The stacks were imaged at 3 pixel sizes: 0.828 µm (2 stacks), 0.935 µm (1 stack: x.oib) and 3.98 µm (1 stack: Bottom1.oib). The AUC and λ are measured along z and do not depend on it.",
+      "The stacks were imaged at 2 z-steps: 4.8 µm (3 stacks) and 5 µm (1 stack: x.oib). Depth is read in µm, so the profiles compare; the larger steps resolve depth more coarsely.",
+      "The stacks carry different channels: Alexa Fluor 488 / PI in 4 stacks (A and B) and FITC / PI in x.oib (B). Check that the measured channel is the same dye in every one.",
+    ]);
+    // a single plane has no z-step to differ by
+    expect(imagingNotes(new Map([["/p", im({ shape: [2, 1, 8, 8], voxel_um: [1, 0.828, 0.828] })], ["/q", im()]]))).toEqual([]);
     expect(imagingNotes(new Map([["/a", im()], ["/b", im()]]))).toEqual([]);
     // no channel names: told apart by their count, never matched by a missing name; uncalibrated sizes are not compared
     const unnamed = new Map([
