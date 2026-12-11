@@ -86,7 +86,7 @@ describe("RunPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
     expect(screen.queryByText("Ready to run.")).not.toBeInTheDocument();
-    expect(screen.getByText("One question before the run:")).toBeInTheDocument();
+    expect(screen.getByText("Before the run:")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mark it as an extra field" })).toHaveFocus();
     // the samples each condition keeps are always said
     expect(screen.getByText(/Marking it would leave Gel with 3 samples\./)).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe("RunPanel: files that look like blanks", () => {
     render(<RunPanel ex={groupedRun(run)} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
-    expect(screen.getByText("One question before the run:")).toBeInTheDocument();
+    expect(screen.getByText("Before the run:")).toBeInTheDocument();
     expect(screen.getByText("3 files look like blanks (Control 1.tif, Control 2.tif, …).")).toBeInTheDocument();
     expect(screen.getByText("Blanks or samples? Nothing is assumed from a name.")).toBeInTheDocument();
     const files = within(screen.getByRole("list", { name: "Files that look like blanks" })).getAllByRole("listitem");
@@ -279,7 +279,7 @@ describe("RunPanel: files that look like blanks", () => {
     expect(screen.getByText("2 questions before the run:")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Mark it as an extra field" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "acceptSuggestions" });
-    expect(screen.getByText("One question before the run:")).toBeInTheDocument();
+    expect(screen.getByText("Before the run:")).toBeInTheDocument();
     expect(run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Keep it as a sample" }));
     expect(run).toHaveBeenCalledOnce();

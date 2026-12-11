@@ -81,7 +81,6 @@ def condition_groups(
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise refuse(f"not a JSON object with a list of groups ({e})") from e
     found = {f.resolve(): f for f in files}
-    root = Path(os.path.commonpath([f.parent for f in files])) if files else source.parent
     of: dict[Path, str] = {}
     extras: dict[Path, str] = {}  # extra fields (role aux): recorded with their group, not measured
     recorded: list[dict] = []
@@ -115,7 +114,9 @@ def condition_groups(
         kept = {k: g[k] for k in ("control", "color") if k in g}
         recorded.append({"name": name, **kept, "stacks": recorded_stacks})
     if extras:
-        listed = ", ".join(f.relative_to(root).as_posix() if f.is_relative_to(root) else f.name for f in extras)
+        # each by its path in the folder read (every extra field is one of ``files``)
+        root = Path(os.path.commonpath([f.parent for f in files]))
+        listed = ", ".join(f.relative_to(root).as_posix() for f in extras)
         click.echo(f"Extra fields, recorded and not measured: {listed}")
     unnamed = [f for f in files if f not in of and f not in extras]
     if unnamed:
