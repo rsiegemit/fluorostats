@@ -21,6 +21,7 @@ import type {
   StackMeta,
   Swatch,
   Sweep,
+  Omnibus,
   Table,
   VolumeData,
   Axis,
@@ -188,6 +189,8 @@ export const api = {
   /** Run a job again without the stacks it could not measure (each by condition and file name, as failures.csv names them). */
   rerunJob: (id: string, skip: { condition: string; file: string }[]) => post<Job>(`/jobs/${id}/rerun`, { skip }),
   sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),
+  /** Each measure's Kruskal–Wallis test across its conditions, from the values a board shows. */
+  omnibus: (measures: { measure: string; groups: (number | null)[][] }[]) => post<Omnibus[]>("/stats/omnibus", { measures }),
   jobLog: (id: string, offset = 0) => get<{ text: string; offset: number }>(`/jobs/${id}/log`, { offset }),
   /** Server-sent events for a job: `log` (text) and `job` (state) until it ends. */
   jobEvents: (id: string) => new EventSource(`/api/jobs/${id}/events`, { withCredentials: true }),
