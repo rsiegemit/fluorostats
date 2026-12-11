@@ -510,6 +510,27 @@ def test_viability_preview_surface_is_not_a_column(env):
     assert len(mesh) >= 8
 
 
+def test_a_thin_stacks_surface_is_rounded_not_an_extruded_column(env):
+    """A stack of few slices draws each slice as a thick step: its surface is smoothed, so
+    a structure through every slice is no flat-topped prism; a deep stack's is not."""
+    from fluorostats.gui.preview import THIN_SLICES, Result
+
+    c = env["client"]
+
+    def zs(n_slices):
+        found = np.zeros((n_slices, 16, 16), bool)
+        found[:, 4:12, 4:12] = True  # through every slice, as a projection broadcast down a stack
+        key = c.app.state.previews.put(Result(found, (4.0, 0.5, 0.5), 1))
+        mesh = c.get(f"/api/preview/{key}/mesh").content
+        nv = struct.unpack("<II", mesh[:8])[0]
+        return np.frombuffer(mesh[8 : 8 + nv * 12], "<f4").reshape(-1, 3)[:, 2]
+
+    thin, deep = zs(THIN_SLICES - 8), zs(THIN_SLICES)
+    on_grid = lambda z: np.isclose(np.mod(z + 2.0, 2.0), 0, atol=1e-3)  # noqa: E731  (half-voxel steps)
+    assert not on_grid(thin).all()  # smoothed off the slice staircase
+    assert on_grid(deep).all()  # a deep stack's surface is as found
+
+
 def test_a_region_preview_mesh_is_shifted_to_the_region(env):
     c, b1 = env["client"], env["paths"]["b1"]
     whole = c.post("/api/preview/quant3d", json={"path": b1, "channel": 0}).json()

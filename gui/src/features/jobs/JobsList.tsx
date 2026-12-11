@@ -1,6 +1,7 @@
 import type { Job } from "@/api/types";
 import { EmptyState, Skeleton } from "@/components";
 import { resultsHref } from "./jobModel";
+import { groupRuns } from "./runLabel";
 import { JobRow } from "./JobRow";
 import s from "./JobsIndicator.module.css";
 import { APP_NAME } from "@/lib/appName";
@@ -8,6 +9,8 @@ import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 interface JobsListProps {
   jobs: Job[];
+  /** Every job, for the side analyses listed under their run (`jobs` alone when not given). */
+  all?: Job[];
   loading: boolean;
   failed: boolean;
   /** Seconds since the epoch, for the running jobs' durations. */
@@ -19,7 +22,7 @@ interface JobsListProps {
 }
 
 /** The popover's rows, or why there are none yet, and the last cancel failure. */
-export function JobsList({ jobs, loading, failed, now, cancelling, cancelError, onCancel, onOpen }: JobsListProps) {
+export function JobsList({ jobs, all = jobs, loading, failed, now, cancelling, cancelError, onCancel, onOpen }: JobsListProps) {
   return (
     <div className={s.list}>
       {loading ? (
@@ -38,16 +41,20 @@ export function JobsList({ jobs, loading, failed, now, cancelling, cancelError, 
         </EmptyState>
       ) : (
         <ul className={s.items}>
-          {jobs.map((job) => (
-            <JobRow
-              key={job.id}
-              job={job}
-              now={now}
-              cancelling={!!cancelling[job.id]}
-              onCancel={() => onCancel(job)}
-              onOpen={() => onOpen(resultsHref(job.id))}
-            />
-          ))}
+          {jobs.map((job) => {
+            const row = (j: Job, side = false) => (
+              <JobRow key={j.id} job={j} now={now} side={side} cancelling={!!cancelling[j.id]} onCancel={() => onCancel(j)} onOpen={() => onOpen(resultsHref(j.id))} />
+            );
+            // its side analyses (a trend, a plan) under it, each reachable from here, never only from its board
+            const side = groupRuns(all).find((g) => g.run.id === job.id)?.side ?? [];
+            return side.length ? (
+              <li key={job.id} className={s.group}>
+                <ul className={s.items}>{[row(job), ...side.map((j) => row(j, true))]}</ul>
+              </li>
+            ) : (
+              row(job)
+            );
+          })}
         </ul>
       )}
       {cancelError && (

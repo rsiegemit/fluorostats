@@ -48,6 +48,16 @@ export const testableUntested = (board: Pick<Board, "shown" | "testsOf" | "teste
 /** Whether the run tested a measure: a pair's test or its test across all conditions has a q. */
 const testedHere = (board: Pick<Board, "testsOf" | "omnibusOf">, column: string) => board.testsOf(column).some((t) => t.q !== null) || (board.omnibusOf(column)?.q ?? null) !== null;
 
+/**
+ * "Tested in px": a measure with no test of its own whose name the run tested in other units (a cluster area shown in µm²,
+ * tested in px), listed with the tested ones so that "Test the N untested" counts the rows under "Not tested"; null otherwise.
+ */
+export function testedElsewhere(board: Pick<Board, "testsOf" | "testedNames" | "testedUnits">, m: MetricSpec): string | null {
+  if (board.testsOf(m.column).length > 0 || !board.testedNames.includes(m.label)) return null;
+  const unit = board.testedUnits.get(m.label);
+  return unit ? `Tested in ${unit}` : "Tested in other units";
+}
+
 /** The results on the board, each with its gist; the measures recorded but not on it fold below. */
 export function ResultList({ board, onShow }: { board: Board; onShow: () => void }) {
   const { title, note } = listTitle(board);
@@ -62,7 +72,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   };
   // under "Strongest first" only what was tested; the rest under their own heading, never ranked with them (r10 cells U-h)
   const ranked = title === "Strongest first";
-  const first = ranked ? ordered.filter((m) => testedHere(board, m.column) || same.has(m.column)) : ordered;
+  const first = ranked ? ordered.filter((m) => testedHere(board, m.column) || same.has(m.column) || testedElsewhere(board, m) !== null) : ordered;
   const untested = ranked ? ordered.filter((m) => !first.includes(m)) : [];
   const item = (m: MetricSpec) => <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} apart={untested.includes(m)} onGo={() => go(m.column)} />;
   return (
@@ -162,7 +172,7 @@ function ShownItem({ board, metric: m, sameAs, apart = false, onGo }: { board: B
   const cut = withoutSharedPrefix(groups.map((g) => g.name));
   const short = cut.every((n) => /\p{L}/u.test(n)) ? cut : groups.map((g) => g.name);
   const named = groups.map((g, i) => ({ ...g, name: short[i]! }));
-  const said = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : gist(named, tests, board.omnibusOf(m.column)?.q ?? null);
+  const said = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : (testedElsewhere(board, m) ?? gist(named, tests, board.omnibusOf(m.column)?.q ?? null));
   // under the "Not tested" heading a row says only what the heading does not
   const words = apart && said === "Not tested" ? "" : said;
   // one line each: the effect in words is the row's tooltip (and read out), not a second line

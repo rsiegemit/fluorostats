@@ -37,4 +37,12 @@ describe("a run's size in its header", () => {
     expect(runSize(config, table, "group")).toBe("2 of 3 stacks measured, in three conditions, one with nothing measured");
     expect(runSize(config, { ...table, rows: [...table.rows, ["a", "2D images"]] }, "group")).toBe("3 stacks in three conditions");
   });
+
+  it("counts a time-lapse's files and their time points when the run counted time points as samples (corr L7)", () => {
+    const rows = ["A", "B"].flatMap((c) => [`${c}1.tif`, `${c}2.tif`].flatMap((f) => [1, 2, 3, 4, 5].map((t) => [`${f} [t ${t}]`, c])));
+    const table = { columns: ["file", "condition"], rows, truncated: false };
+    const config = { notes: [{ code: "time_points_as_samples" }] };
+    expect(runSize(config, table, "condition", "file")).toBe("4 files (20 time points) in two conditions");
+    expect(runSize({}, table, "condition", "file")).toBe("20 stacks in two conditions");
+  });
 });

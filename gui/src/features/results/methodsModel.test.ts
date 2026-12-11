@@ -298,6 +298,15 @@ describe("trend", () => {
     expect(trendHeadline([{ ...t("a200", -0.913, 0.001), jtQ: null, jtP: null }, t("x", 0.1, 0.5)], label)).toContain("(ρ −0.91, q = 0.001)");
   });
 
+  it("leads with a fixed window, never the full depth, when both trend clearly", () => {
+    const t = (metric: string, rho: number, jtQ: number) => ({ metric, order: "", n: 26, rho, rhoP: jtQ, rhoQ: jtQ, j: 1, z: Math.sign(rho), jtP: jtQ, jtQ, reason: "" });
+    const label = (m: string) => ({ auc_normalized_0_200: "AUC 0–200", auc_normalized_full: "AUC, full depth" })[m] ?? m;
+    const found = [t("auc_normalized_full", 0.968, 6.5e-14), t("auc_normalized_0_200", 0.913, 1e-9)];
+    expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (Jonckheere–Terpstra q = 1×10⁻⁹; ρ +0.91, q = 1×10⁻⁹); also clear in AUC, full depth (q = 6.5×10⁻¹⁴).");
+    // the full depth alone clear: it leads
+    expect(trendHeadline([t("auc_normalized_full", 0.968, 6.5e-14), t("auc_normalized_0_200", 0.2, 0.4)], label)).toMatch(/^Clear rising trend in AUC, full depth/);
+  });
+
   it("charts each measure's means in their order, ± SEM", () => {
     const t = table(["metric", "group", "position", "n", "mean", "sem"], [
       ["auc", "12h", 2, 5, 2, 0.5],

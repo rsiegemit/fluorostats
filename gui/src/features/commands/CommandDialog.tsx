@@ -244,7 +244,7 @@ function OutputField({ value, onChange, data }: { value: string; onChange: (v: s
       <Field label="Output folder" help={`A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, ${APP_NAME} keeps the files with its other runs, never in a data folder.`} htmlFor="command-output" inline={false}>
         <span className={s.outputRow}>
           <TextInput id="command-output" value={value} onChange={onChange} placeholder="With the other runs" />
-          <Button size="sm" onClick={() => setPicking(true)}>
+          <Button size="sm" onClick={() => setPicking(true)} aria-label="Choose… Output folder">
             Choose…
           </Button>
         </span>

@@ -4,7 +4,8 @@
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { shownUnits } from "@/lib/metrics";
-import { sigText, boundSpan } from "./words";
+import { chartDecimals, fmtSig } from "@/lib/format";
+import { boundSpan } from "./words";
 import { tickDecimals, type StripGroup, type ValueFormat } from "../summaryModel";
 import { DOMAIN_PAD, TICKS } from "../chartMargins";
 
@@ -58,7 +59,52 @@ export interface DotScales {
   y: ScaleLinear<number, number>;
   ticks: number[];
   decimals: number;
+  /** The one notation of the chart's ticks and mean labels. */
+  numbers: ChartNumbers;
 }
+
+/**
+ * One notation for every number a chart writes, its ticks and its mean labels alike: from a largest value of 100,000 in
+ * thousands ("368 k", "51.2 k"), from a million in millions ("1.15 M", "0.99 M"), else the values as they are; and one
+ * precision for the means (three significant figures of the largest, `chartDecimals`; a mean of counts to one decimal at
+ * most, none when every mean is whole).
+ */
+export interface ChartNumbers {
+  /** What each value is divided by, and the multiple's letter after it ("" for none). */
+  div: number;
+  suffix: string;
+  /** The decimals every mean label takes. */
+  decimals: number;
+}
+
+/** The most decimals a compact chart's means take to keep the smallest readable. */
+const MOST_DECIMALS = 3;
+
+/** A chart's numbers as they are, each mean in its own three figures: what a single value is written in. */
+export const PLAIN: ChartNumbers = { div: 1, suffix: "", decimals: -1 };
+
+/** From this largest value a chart writes thousands ("k"), and from the next millions ("M"). */
+const COMPACT: readonly [number, number, string][] = [
+  [1e6, 1e6, "M"],
+  [1e5, 1e3, "k"],
+];
+
+/** The notation of a chart of `groups` (`ChartNumbers`). */
+export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat): ChartNumbers {
+  const k = format === "percent" ? 100 : 1;
+  const largest = Math.max(0, ...drawnValues(groups).filter(Number.isFinite).map((v) => Math.abs(v * k)));
+  const [, div, suffix] = COMPACT.find(([at]) => largest >= at) ?? [0, 1, ""];
+  const means = groups.flatMap((g) => (g.mean === null ? [] : [(g.mean * k) / div]));
+  const counts = format === "number" && groups.some((g) => g.points.length > 0) && groups.every((g) => g.points.every((p) => Number.isInteger(p.value)));
+  // the largest's three figures, and at least two of the smallest (never "0.05 M" for 51,200 beside 1.15 M), at most MOST_DECIMALS more
+  const smallest = Math.min(...means.map(Math.abs).filter((v) => v > 0));
+  const twoOfSmallest = Number.isFinite(smallest) && smallest < 1 ? Math.min(MOST_DECIMALS, Math.ceil(-Math.log10(smallest)) + 1) : 0;
+  const decimals = counts && div === 1 ? (means.every(Number.isInteger) ? 0 : 1) : Math.max(chartDecimals(means), div > 1 ? twoOfSmallest : 0);
+  return { div, suffix, decimals };
+}
+
+/** A number in a chart's notation: "368 k", "51.2 k", "4.5". */
+const inNotation = (v: number, n: ChartNumbers, decimals: number) => `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
 
 /** Value (y) and condition (x) scales over every drawn value; zero is kept when nothing is negative. */
 /** The least share of a value's size an axis spans: samples that agree to the third digit (59.001, 59.009) read as one level, never as ticks of 58.995…59.010. */
@@ -96,35 +142,26 @@ export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w:
   const x = scaleBand<string>()
     .domain(groups.map((g) => g.name))
     .range([m.left, w - m.right]);
-  return { x, y, ticks, decimals: tickDecimals(ticks, format === "percent" ? 100 : 1) };
+  const numbers = chartNumbers(groups, format);
+  return { x, y, ticks, decimals: tickDecimals(ticks, (format === "percent" ? 100 : 1) / numbers.div), numbers };
 }
 
-const nf = (d: number) => new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-const minus = (t: string) => t.replace(/^-/, "−");
-
-/** An axis tick without its unit (the unit is in the panel's head): percent as 0–100. */
-export function tickText(v: number, format: ValueFormat, decimals: number): string {
-  if (format === "percent") return minus(nf(decimals).format(v * 100));
-  return minus(nf(decimals).format(v));
+/** An axis tick without its unit (the unit is in the panel's head): percent as 0–100, in the chart's notation (`numbers`): "400 k". */
+export function tickText(v: number, format: ValueFormat, decimals: number, numbers: ChartNumbers = PLAIN): string {
+  return inNotation(format === "percent" ? v * 100 : v, numbers, decimals);
 }
-
-/** A mean written beside its bar, without its unit (the unit is in the panel's head). */
-export function bareValue(v: number, format: ValueFormat): string {
-  if (format === "percent") return sigText(v * 100);
-  return sigText(v);
-}
-
-/** One decimal at most for the mean of counts. */
-const COUNT_MEAN = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
 /**
- * A condition's mean as its chart writes it (`bareValue`); the mean of whole numbers (a count of pieces) to one
- * decimal at most, "4.5" or "5", never "5.00" beside the counts it is the mean of.
+ * A condition's mean as its chart writes it, without its unit (the unit is in the panel's head), in the chart's notation
+ * and its one precision (`chartNumbers`): "6.7" beside "10.0", "368 k" beside "51.2 k". On its own (`PLAIN`) three
+ * significant figures, and the mean of whole numbers (a count of pieces) to one decimal at most: "4.5" or "5".
  */
-export function meanText(g: Pick<StripGroup, "mean" | "points">, format: ValueFormat): string {
+export function meanText(g: Pick<StripGroup, "mean" | "points">, format: ValueFormat, numbers: ChartNumbers = PLAIN): string {
   if (g.mean === null) return "";
+  const v = format === "percent" ? g.mean * 100 : g.mean;
+  if (numbers !== PLAIN) return inNotation(v, numbers, numbers.decimals);
   const counts = format === "number" && g.points.length > 0 && g.points.every((p) => Number.isInteger(p.value));
-  return counts && Math.abs(g.mean) < 1e6 ? COUNT_MEAN.format(g.mean).replace(/^-/, "−") : bareValue(g.mean, format);
+  return inNotation(v, numbers, counts && Math.abs(v) < 1e6 ? (Number.isInteger(v) ? 0 : 1) : -1);
 }
 
 /** The quartiles and whisker ends (1.5 IQR, clipped to the data) of some values. */

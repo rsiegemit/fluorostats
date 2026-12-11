@@ -357,14 +357,16 @@ export function trends(t: Table, groups: readonly string[] = []): Trend[] {
 
 /**
  * The order the trends were tested in, first to last, as the run recorded it ("Order tested: Glass → Agar 0.5 →
- * Agar 1.0"); a measure whose tests left a group out (no value) says its own order.
+ * Agar 1.0"); a measure whose tests left a group out (no value) says its own order, one not tested none.
  */
 export function orderTested(found: readonly Trend[], label: (metric: string) => string): string {
   const arrows = (order: string) => order.split(" < ").join(" → ");
-  const orders = [...new Set(found.map((tr) => tr.order).filter(Boolean))];
+  // a measure not tested (a reason and no p) was tested in no order
+  const ran = found.filter((tr) => tr.order && trendTested(tr));
+  const orders = [...new Set(ran.map((tr) => tr.order))];
   if (!orders.length) return "";
   if (orders.length === 1) return `Order tested, first to last: ${arrows(orders[0]!)}.`;
-  return `Orders tested, first to last: ${found.filter((tr) => tr.order).map((tr) => `${label(tr.metric)}: ${arrows(tr.order)}`).join("; ")}.`;
+  return `Orders tested, first to last: ${ran.map((tr) => `${label(tr.metric)}: ${arrows(tr.order)}`).join("; ")}.`;
 }
 
 /** "ρ 0.91, p 0.0001; J 120 (z 3.2), p 0.001; n 20" for a trend. */
@@ -414,8 +416,10 @@ const trendTested = (tr: Trend) => tr.rhoP !== null || tr.jtP !== null;
 const trendQ = (tr: Trend) => (tr.jtQ !== null ? tr.jtQ : tr.rhoQ);
 const trendSign = (tr: Trend) => Math.sign((tr.jtQ !== null ? tr.z : tr.rho) ?? 0);
 const isClearTrend = (tr: Trend) => isClear(trendQ(tr)) && trendSign(tr) !== 0 && !partialTrend(tr);
-// ρ as every trend line gives it, signed to two decimals (`deltaText`): one precision on the page
+/** ρ as each measure's line and the table give it: two decimals, signed (one precision for one statistic). */
 const rhoText = (rho: number | null) => deltaText(rho);
+/** A full-depth window (its AUC over each stack's own depth): compared after any fixed window, so a trend leads with a window all stacks share. */
+const fullDepth = (tr: Trend) => /_full$/.test(tr.metric);
 
 /**
  * Several measures' trends in one line, the strongest first (smallest q, then largest |ρ|): "Clear rising trend
@@ -426,7 +430,10 @@ export function trendHeadline(found: readonly Trend[], labelOf: (metric: string)
   const ran = found.filter(trendTested);
   // a measure whose tests covered only part of the order is not read as a trend at all: said apart, never "not clear (q …)"
   const partial = ran.filter(partialTrend);
-  const tested = ran.filter((tr) => !partialTrend(tr)).sort((a, b) => (trendQ(a) ?? 1) - (trendQ(b) ?? 1) || Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0));
+  const strongest = ran.filter((tr) => !partialTrend(tr)).sort((a, b) => (trendQ(a) ?? 1) - (trendQ(b) ?? 1) || Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0));
+  // a clear fixed window leads before a full depth, whose areas may span different depths
+  const lead = strongest.find((tr) => isClearTrend(tr) && !fullDepth(tr));
+  const tested = lead ? [lead, ...strongest.filter((tr) => tr !== lead)] : strongest;
   const best = tested[0];
   if (found.length < 2 || !ran.length) return null;
   const unread = partial.length ? ` ${partialText(partial, labelOf)}` : "";

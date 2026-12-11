@@ -148,7 +148,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const runBlanks = ofRun?.blanks ?? [];
   const mismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0]);
   const request = withRegion(blankSettled && budget.settled && folderDepth.settled && mismatch === null ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
-  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds);
+  const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds, meta.data ? { slices: meta.data.shape[1], zStepUm: meta.data.voxel_size_um[0] } : null);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
 
@@ -179,7 +179,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}
-        {id === "depth" && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
+        {analysis.surface_check && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
       </div>
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
       <Section title="Methods">

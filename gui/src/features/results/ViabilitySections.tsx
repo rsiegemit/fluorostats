@@ -17,6 +17,19 @@ import x from "./extras.module.css";
 import { columnLabel } from "./columnNames";
 
 /** A pair of readouts of the same stacks, as a paired chart with the mean difference in words. */
+/**
+ * Each condition's gap after the sentence that says which way it goes ("… lower than …: 8.9 points in A, 4.1 in B"):
+ * unsigned, never a double negative ("lower …: -8.9"); a condition whose gap runs the other way says so (paper 10).
+ */
+export function eachGap(each: readonly { group: string; diff: number }[], overall: number): string {
+  return each
+    .map((g) => {
+      const other = g.diff !== 0 && Math.sign(g.diff) !== Math.sign(overall);
+      return `${(Math.abs(g.diff) * 100).toFixed(1)} points ${other ? `${g.diff > 0 ? "higher" : "lower"} ` : ""}in ${g.group}`;
+    })
+    .join(", ");
+}
+
 function Pair({ table, tool, columns, title, order, control }: { table: Table; tool: AnalysisId; columns: [string, string]; title: string; order: string[]; control: string | null }) {
   const rows = pairedRows(table, columns, order, control);
   if (!rows.some((r) => r.a !== null || r.b !== null)) return null;
@@ -31,7 +44,7 @@ function Pair({ table, tool, columns, title, order, control }: { table: Table; t
         <p className={x.note}>
           On average {inProse(b.label)} is {fmtNumber(Math.abs(diff) * 100, 1)} percentage points {diff >= 0 ? "higher" : "lower"} than{" "}
           {inProse(a.label)}
-          {each.length > 1 ? `: ${each.map((g) => `${fmtNumber(g.diff * 100, 1)} points in ${g.group}`).join(", ")}` : ""}.
+          {each.length > 1 ? `: ${eachGap(each, diff)}` : ""}.
         </p>
       )}
     </div>

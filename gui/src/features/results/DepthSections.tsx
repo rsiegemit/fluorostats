@@ -3,14 +3,14 @@ import { CONDITION_MEANS } from "./GroupSummarySection";
 import { useTable } from "@/api/hooks";
 import type { Run, Table } from "@/api/types";
 import { Notice, Segmented, Skeleton } from "@/components";
-import { conditionSeries, rampHex, rampStops } from "@/lib/color";
-import { seriesSteps } from "@/features/commands/commandModel";
+import { conditionColors, conditionSeries } from "@/lib/color";
+import { boardColours } from "./board/useBoard";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { metricInfo, metricValue, shownUnits } from "@/lib/metrics";
 import { blankUse } from "./board/runFacts";
 import { depthDrops, fitRows, fitVerdict, fitVerdictHelp, hasSurfaceDetail, stackCurves, type FitRow } from "./depthModel";
 import { PROFILE_H, ProfileChart } from "./ProfileChart";
-import { dashFor, fileNamed, groupOrder, PROFILE_AXES, profileSeries, type ProfileMeasure, type SummarySpec } from "./summaryModel";
+import { dashFor, fileNamed, groupOrder, PROFILE_AXES, profileSeries, type ProfileMeasure, type StripGroup, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import t from "./ContrastsTable.module.css";
 import x from "./extras.module.css";
@@ -111,14 +111,10 @@ export function StackProfiles({ table, measure, order, control, ...chart }: Stac
   return <ProfileChart series={own ? curves.map((c) => ({ ...c, color: byIndex.get(c.series) })) : curves} legend={legend} {...chart} />;
 }
 
-/** A condition's colour as the board draws it when the conditions form an ordered series (its ramp step), else none. */
+/** A condition's colour as the board draws it (`boardColours`: its ramp step in an ordered series, its own colour past twelve), else none (its series token). */
 function stepColour(order: readonly string[], control: string | null): (name: string) => string | undefined {
-  const steps = seriesSteps(order, control);
-  const stops = rampStops();
-  return (name) => {
-    const step = steps.get(name);
-    return (step && rampHex(stops, step[0], step[1])) || undefined;
-  };
+  const coloured = boardColours(order.map((name) => ({ name }) as StripGroup), order, control, null, conditionColors);
+  return (name) => coloured.find((g) => g.name === name)?.color || undefined;
 }
 
 /** Each stack's exponential fit (λ, R², accepted or not) and surface detection, flagging stacks whose fit failed. */

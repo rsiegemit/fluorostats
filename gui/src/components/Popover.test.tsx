@@ -140,6 +140,50 @@ function Tile() {
   );
 }
 
+function Chooser() {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button ref={anchor} onClick={() => setOpen(true)}>
+        Blank of A
+      </button>
+      <button>After</button>
+      {open && (
+        <Popover anchor={anchor} label="Blanks" onClose={() => setOpen(false)}>
+          <label>
+            <input type="checkbox" /> one
+          </label>
+          <label>
+            <input type="checkbox" /> two
+          </label>
+          <button disabled>Nothing</button>
+        </Popover>
+      )}
+    </>
+  );
+}
+
+describe("a dialog popover", () => {
+  it("Tab walks its controls, then past the last (or Shift+Tab past the first) closes it back to its trigger", async () => {
+    render(<Chooser />);
+    const trigger = screen.getByRole("button", { name: "Blank of A" });
+    await userEvent.click(trigger);
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "one" })).toHaveFocus());
+    await userEvent.keyboard("{Tab}");
+    expect(screen.getByRole("checkbox", { name: "two" })).toHaveFocus();
+    await userEvent.keyboard("{Tab}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(trigger).toHaveFocus();
+
+    await userEvent.click(trigger);
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "one" })).toHaveFocus());
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+});
+
 describe("closing a popover", () => {
   it.each(["{Escape}", "{Tab}"])("with %s leaves focus where its close put it in the anchor, not on the anchor's first button", async (key) => {
     render(<Tile />);

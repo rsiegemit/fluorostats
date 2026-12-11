@@ -8,7 +8,8 @@ import type { Analysis } from "@/api/types";
 import { asFinite, basename } from "./format";
 import { inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
-import { censoredSentence, rejectedPhrase, shortBlankSentence, windowsReachSentence } from "./methodsDepth";
+import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
+import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
 import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
@@ -62,6 +63,8 @@ export interface CorrectionFamily {
 export interface Tested {
   test: string;
   families: CorrectionFamily[];
+  /** Per measure, its comparisons the run did not test (no p) and why (each row's `reason`), beside those it did. */
+  untested?: Untested[];
 }
 
 /** A comparisons row, as far as Methods reads it. */
@@ -70,6 +73,7 @@ interface TestRow {
   test: string;
   correction: string;
   p: number | null;
+  reason?: string;
 }
 
 /**
@@ -87,18 +91,12 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
     const f = families.get(key) ?? { metrics: [], n: 0, correction: r.correction };
     families.set(key, { ...f, metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
   }
-  return { test: first.test, families: [...families.values()] };
+  const untested = untestedOf(rows);
+  return { test: first.test, families: [...families.values()], ...(untested.length ? { untested } : {}) };
 }
 
 /** A run's comparisons table read and holding no test (a header alone): its Methods says no test ran, never an assumed one. */
 export const NO_TESTS: Tested = { test: "", families: [] };
-
-/** Why a run whose comparisons hold no test reports none: too few samples (two a side, `depth_contrasts.contrasts`), else that it saved none. */
-function untestedSentence(conditions: readonly Condition[]): string {
-  return conditions.filter((c) => c.primary >= 2).length < 2
-    ? "No pair of conditions was tested: a test needs at least two samples in each condition compared, and no two conditions had them."
-    : "No pair of conditions was tested: the run saved no tests (its table of comparisons is empty), so no p-value is reported.";
-}
 
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures had a p. */
 export interface Omnibus {
@@ -195,8 +193,9 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
   const note = /mann.?whitney/i.test(test) ? exact : "";
-  if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}${note}`;
-  return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}${note}`;
+  const after = `${note}${untestedPairsSentence(tested?.untested, analysis)}`;
+  if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}${after}`;
+  return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}${after}`;
 }
 
 export const versionPhrase = (r: RecordView) =>
@@ -234,12 +233,12 @@ function choiceWord(analysis: Analysis | undefined, name: string, value: string)
   return label ? label.replace(/\s*\(.*\)$/, "") : value;
 }
 
-// The Methods paragraph names domain settings as a paper would; the form uses plainer labels.
+// The Methods paragraph names bright-region settings as a paper would; the form uses plainer labels.
 const METHODS_TERMS: Record<string, string> = {
   enrich: "enrichment threshold",
   n_sigma: "noise threshold (σ)",
   min_signal_fraction: "minimum signal fraction",
-  min_diameter_um: "minimum domain diameter",
+  min_diameter_um: "minimum region diameter",
   background_sigma_um: "local-background scale",
   split_min_distance_um: "split distance",
 };
@@ -325,10 +324,10 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `Signal intensity against depth was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     skippedSentence(r.skipped ?? []),
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
-    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
+    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     windowsReachSentence(r, m.auc_windows_um, analysis),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected)}.`,
-    r.blanked || (r.rejected && r.rejected.n === r.rejected.of) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
+    r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
     censoredSentence(r.censored ?? null),
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
@@ -347,11 +346,11 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   const large = asFinite(m.large_diameter_um);
   const settings = settingsWords(m.params, analysis);
   return [
-    `Domains brighter than their surroundings were segmented with ${versionPhrase(r)} using its domain analysis.`,
+    `Regions brighter than the material around them were segmented with ${versionPhrase(r)} using its bright-region analysis.`,
     `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
-    large !== null ? `Domains of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
-    "Per stack, the number and density of domains per usable volume, the volume fraction in domains, domain size and shape, and signal enrichment inside domains relative to their surroundings were measured.",
+    large !== null ? `Regions of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
+    "Per stack, the number and density of bright regions per usable volume, the volume fraction in them, their size and shape, and signal enrichment inside them relative to the material around them were measured.",
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures", tested),
   ];
@@ -413,7 +412,9 @@ function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
   };
   const named = (i: number) => {
     const name = (r.channelNames[i] ?? "").trim();
-    return `channel ${i + 1}${name ? `, named “${name}”` : ""}`;
+    // the interface's stand-in for a channel the file did not name ("Channel 1") names nothing more than its place
+    const standIn = new RegExp(`^channel\\s*0*${i + 1}$`, "i").test(name);
+    return `channel ${i + 1}${name && !standIn ? `, named “${name}”` : ""}`;
   };
   const known = roles.flatMap((role) => (at(role) === null ? [] : [`${roles.length === 2 ? `${role}: ` : ""}${named(at(role)!)}`]));
   return known.length === roles.length ? ` (${known.join("; ")})` : "";
@@ -440,7 +441,9 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const opening = str(seg.opening);
   // single planes (`n_slices`): nothing projected over depth, no 3D opening across slices
   const planes = r.slices && r.slices.max === 1 ? "all" : r.slices && r.slices.min === 1 ? "some" : "none";
-  const openingKind = planes === "all" ? "" : ` (${inProse(choiceWord(analysis, "opening", opening ?? ""))})`;
+  // coverage is on the projections, which every opening opens with disk(1) (segment.binarize); the choice reaches only the 3D mask (viability_2d_vs_3d)
+  const disk = "a disk of radius 1 pixel";
+  const openingKind = planes === "all" ? ` (${disk})` : ` (${disk} on the projections; the 3D mask they are compared with: ${inProse(choiceWord(analysis, "opening", opening ?? ""))})`;
   const segmented = [
     method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
     scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
@@ -585,7 +588,7 @@ function quantTestSentence(analysis: Analysis | undefined, tested: Tested | null
   const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
   const note = /mann.?whitney/i.test(test) ? " Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to 50 samples per comparison." : "";
-  return `Every pair of conditions was compared with ${fix ? `${test} tests${on} (${fix})` : `a ${test} test${on} (a single test, not corrected)`}; effect sizes are given as Cliff's δ.${note}`;
+  return `Every pair of conditions was compared with ${fix ? `${test} tests${on} (${fix})` : `a ${test} test${on} (a single test, not corrected)`}; effect sizes are given as Cliff's δ.${note}${untestedPairsSentence(tested.untested, analysis)}`;
 }
 
 export { depthSentences, domainsSentences, quantSentences, viabilitySentences };

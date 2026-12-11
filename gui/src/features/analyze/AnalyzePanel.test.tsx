@@ -23,7 +23,7 @@ vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/c
 const num = (name: string, def: number) => ({ name, label: name, help: "", kind: "number", default: def, min: 0, max: 10, step: 0.1, unit: null, choices: null, choice_labels: null, advanced: false, invert: false });
 const ANALYSES = [
   { id: "domains", title: "Bright regions in a material", summary: "Count regions.", input: "manifest", needs: "", uses_blank: true, previewable: true, tested_metrics: [], manifest_fields: ["channel", "params"], preview_fields: ["channel", "params"], params: [{ ...num("channel", 0), kind: "channel" }, { ...num("enrich", 1.3), group: "params" }] },
-  { id: "viability", title: "Live/Dead viability", summary: "Live and dead.", input: "manifest", needs: "", uses_blank: false, previewable: false, tested_metrics: [], manifest_fields: ["seg"], preview_fields: ["min_size"], params: [{ ...num("min_size", 20), group: "seg" }] },
+  { id: "viability", title: "Live/Dead viability", summary: "Live and dead.", input: "manifest", needs: "", uses_blank: false, previewable: false, found_classes: ["live", "dead"], tested_metrics: [], manifest_fields: ["seg"], preview_fields: ["min_size"], params: [{ ...num("min_size", 20), group: "seg" }] },
 ] as unknown as Analysis[];
 const STACK = "/data/Agar/dextran 1.oib";
 const META: StackMeta = { path: STACK, name: "dextran 1.oib", shape: [1, 24, 96, 96], dtype: "uint16", voxel_size_um: [4.8, 2.5, 2.5], voxel_size_source: "file", channels: [{ index: 0, name: "FITC", display_min: 0, display_max: 1 }], warnings: ["No z calibration in the file."] };

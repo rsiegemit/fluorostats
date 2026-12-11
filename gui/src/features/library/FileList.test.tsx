@@ -46,6 +46,6 @@ describe("FileList", () => {
     expect(await screen.findByText("2 ch · 41 Z · 3 Mar 2026")).toBeInTheDocument();
     const row = screen.getByRole("option", { name: /^final_with_lumen_A\.tif/ });
     expect(row).toHaveAttribute("title", "/d/final_with_lumen_A.tif\n2 KB");
-    expect(screen.getByText("n_A.tif")).toBeInTheDocument();
+    expect(screen.getByText("lumen_A.tif")).toBeInTheDocument();
   });
 });

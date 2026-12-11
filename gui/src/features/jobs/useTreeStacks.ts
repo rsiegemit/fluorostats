@@ -14,8 +14,6 @@ import { readRecent, RECENT_DATASETS_KEY } from "./paletteModel";
 
 const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`);
 
-/** Condition folders listed at most. */
-const FOLDERS = 16;
 
 /** The dataset folder of a stack: the engine's (`useDataset`: the nearest folder whose sub-folders are alike, never a
     parent of unlike datasets); while it is asked or if it cannot answer, the folder the user opened that holds it
@@ -31,7 +29,7 @@ export function useDatasetOf(stack: string | null): string | null {
   return opened ?? datasetOf(stack, roots?.roots ?? [], beside ? folderStacks(beside.entries).map((e) => e.path) : null, roots?.granted);
 }
 
-export function useTreeStacks(): { root: string | null; paths: string[]; pending: boolean } {
+export function useTreeStacks(): { root: string | null; paths: string[]; readable: string[]; pending: boolean } {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
   // the stack's dataset (`datasetOf`): never a library root's unrelated stacks
@@ -40,20 +38,18 @@ export function useTreeStacks(): { root: string | null; paths: string[]; pending
   return useStacksUnder(root);
 }
 
-/** The stacks of one dataset folder: its own, and those of each condition folder in it; `pending` while a listing is read;
-    `deeper` when a condition folder holds folders of its own (stacks may lie further down). */
-export function useStacksUnder(asked: string | null): { root: string | null; paths: string[]; pending: boolean; deeper: boolean } {
+/** The stacks of one dataset folder: its own, and those of each condition folder in it, however many (never a count cut
+    at some number of folders); `readable`, those a reader is installed for (what the palette offers to open); `pending`
+    while a listing is read; `deeper` when a condition folder holds folders of its own (stacks may lie further down). */
+export function useStacksUnder(asked: string | null): { root: string | null; paths: string[]; readable: string[]; pending: boolean; deeper: boolean } {
   // only a folder FluoroStats may read (a recent stack's dataset may lie above every allowed folder)
   const allowed = useRoots().data?.roots ?? [];
   const root = asked && allowed.some((r) => within(asked, r)) ? asked : null;
   const top = useFiles(root);
-  const subs = (top.data?.entries ?? [])
-    .filter((e) => e.kind === "folder")
-    .slice(0, FOLDERS)
-    .map((e) => e.path);
+  const subs = (top.data?.entries ?? []).filter((e) => e.kind === "folder").map((e) => e.path);
   const lists = useQueries({ queries: subs.map((p) => ({ queryKey: keys.files(p), queryFn: () => api.files(p) })) });
-  const listings = [top.data?.entries ?? [], ...lists.map((q) => q.data?.entries ?? [])];
+  const stacks = [top.data?.entries ?? [], ...lists.map((q) => q.data?.entries ?? [])].flatMap((entries) => folderStacks(entries));
   const pending = top.isLoading || lists.some((q) => q.isLoading);
   const deeper = lists.some((q) => (q.data?.entries ?? []).some((e) => e.kind === "folder"));
-  return { root, paths: listings.flatMap((entries) => folderStacks(entries).map((e) => e.path)), pending, deeper };
+  return { root, paths: stacks.map((e) => e.path), readable: stacks.filter((e) => !e.reader_missing).map((e) => e.path), pending, deeper };
 }

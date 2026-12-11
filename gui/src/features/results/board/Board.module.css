@@ -56,6 +56,7 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
+  min-width: 0;
   /* a wrapped title breaks in balance, never one word ("λ") alone on its line */
   text-wrap: balance;
   min-height: var(--leading-lg);
@@ -156,7 +157,7 @@
   flex: none;
   align-items: center;
   gap: var(--space-half);
-  margin-right: calc(-1 * var(--space-2));
+  /* inside the head's row, never past its edge (a negative margin overflowed every card by 8 px: dex A3) */
   --action-ink: var(--ink-2);
 }
 .panel:hover .actions,

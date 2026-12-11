@@ -99,8 +99,8 @@ describe("measuredRows", () => {
     const noisy = Object.fromEntries(measuredRows({ n_live_cc: 434, n_live_maxima: 500, viability_maxima: 0.4, regime_snr: 2.21 }, "viability").map((r) => [r.key, r]));
     expect(noisy.n_live_maxima!.caution).toBe("Unreliable here: the signal stands only 2.2 above the noise.");
     expect(noisy.viability_maxima!.caution).toBe(noisy.n_live_maxima!.caution);
-    // other analyses never carry it
-    expect(measuredRows({ n_live_maxima: 9, n_live_cc: 1 }, "quant2d").every((r) => !r.caution)).toBe(true);
+    // the rule follows the columns, not the analysis's name: a summary with no peak counts never carries it
+    expect(measuredRows({ area_fraction: 0.2, regime_snr: 1.2 }, "quant2d").every((r) => !r.caution)).toBe(true);
   });
 
   it("lists the numbers the dictionary names, in the run's order, leaving out text and unknown columns", () => {
@@ -204,6 +204,14 @@ describe("depth labels", () => {
   it("merges warnings once each", () => {
     expect(uniqueWarnings(["a", "b"], undefined, ["b", "c"])).toEqual(["a", "b", "c"]);
   });
+  it("says a blank's dark slices as a sentence, never a log line", () => {
+    expect(uniqueWarnings(["blank no dye 2.oib: left out 1 of its 55 slices whose mean is zero or below (0 mid-stack, 1 at the end)."])).toEqual([
+      "1 of the 55 slices of the blank no dye 2.oib averages zero or below (1 at its end), so it is left out of the background subtracted.",
+    ]);
+    expect(uniqueWarnings(["blank a.tif, b.tif: left out 3 of its 40 slices whose mean is zero or below (2 mid-stack, 1 at the end)."])).toEqual([
+      "3 of the 40 slices of the blank a.tif, b.tif average zero or below (2 mid-stack, 1 at its end), so they are left out of the background subtracted.",
+    ]);
+  });
 });
 
 describe("depth chart geometry", () => {
@@ -247,6 +255,12 @@ describe("liveReadout", () => {
   it("says under the typical diameter why it is not measured when every structure touches an edge", () => {
     const rows = liveReadout("domains", found({ n_domains: 2, n_domains_untruncated: 0, median_eq_diameter_um: null, volume_fraction: 0.04 }));
     expect(rows.find((r) => r.key === "median_eq_diameter_um")!.reason).toBe("Every structure touches an edge.");
+  });
+
+  it("gives every number the stack has none for the analysis's own reason, as a sentence", () => {
+    const rows = liveReadout("domains", found({ n_domains: 0, volume_fraction: null, median_eq_diameter_um: null, enrichment: null, reason: "usable depth is 0 µm" }));
+    expect(rows.filter((r) => r.value === "—").map((r) => r.reason)).toEqual(["Usable depth is 0 µm.", "Usable depth is 0 µm.", "Usable depth is 0 µm."]);
+    expect(rows.find((r) => r.key === "n_domains")!.reason).toBeUndefined();
   });
 
   it("keeps the same rows with dashes before the first result", () => {

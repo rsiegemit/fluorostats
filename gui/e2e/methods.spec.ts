@@ -88,7 +88,9 @@ test("Score against a ground truth runs on the open label image and charts its s
   await page.getByRole("menu", { name: "More view actions" }).getByRole("menuitem", { name: "Score against a ground truth…" }).click();
   const dialog = page.getByRole("dialog", { name: "Score a segmentation" });
   await expect(dialog.getByText("None chosen")).toBeVisible();
-  await dialog.getByRole("button", { name: "Choose…" }).click();
+  // the dialog's output folder has a "Choose…" of its own: each is named for what it chooses
+  await expect(dialog.getByRole("button", { name: "Choose… Output folder" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Choose… Ground truth" }).click();
   const picker = dialog.getByRole("group", { name: "Ground truth" });
   await fileRow(picker.getByRole("listbox"), "truth.tif").click();
   await expect(dialog.getByText("truth.tif", { exact: true })).toBeVisible();

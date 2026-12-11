@@ -103,6 +103,8 @@ describe("RecentScreen", () => {
 
   it("lists the dataset a run read, and opens the library there", async () => {
     api.jobs.mockResolvedValue([{ id: "r", kind: "domains", label: "", status: "succeeded", created: 0, started: 0, finished: 1, returncode: 0, output_dir: "/o", total: 3, done: 3, error: null, source: "/data/Gels" }]);
+    // the engine names the folder the run read as its own dataset
+    api.dataset.mockImplementation((p: string) => Promise.resolve({ path: p.replace(/\/_$/, "") }));
     const onBrowse = vi.fn();
     wrap(<RecentScreen onBrowse={onBrowse} />);
     const folders = await screen.findByRole("list", { name: "Recent" });
@@ -111,6 +113,18 @@ describe("RecentScreen", () => {
     expect(await within(folders).findByText("3 stacks")).toBeInTheDocument();
     fireEvent.click(within(folders).getByRole("button", { name: /Gels/ }));
     expect(onBrowse).toHaveBeenLastCalledWith("/data/Gels");
+  });
+
+  it("lists a one-condition run by its dataset, never its condition's folder, and a place once", async () => {
+    api.jobs.mockResolvedValue([{ id: "r", kind: "domains", label: "", status: "succeeded", created: 0, started: 0, finished: 1, returncode: 0, output_dir: "/o", total: 3, done: 3, error: null, source: "/data/Gels" }]);
+    // the run read its one condition's folder; the engine says the dataset is the folder above it
+    api.dataset.mockImplementation(() => Promise.resolve({ path: "/data" }));
+    wrap(<RecentScreen onBrowse={() => {}} />);
+    const folders = await screen.findByRole("list", { name: "Recent" });
+    expect(await within(folders).findByRole("button", { name: /^data/ })).toBeInTheDocument();
+    expect(within(folders).queryByRole("button", { name: /^Gels/ })).toBeNull();
+    // the place it is in is a Recent card already: not listed again under Locations
+    expect(screen.queryByRole("list", { name: /folders/i })).toBeNull();
   });
 
   it("lists the latest runs, not their side analyses, and opens one in Results", async () => {

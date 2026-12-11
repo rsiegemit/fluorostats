@@ -74,7 +74,7 @@ describe("appMenu", () => {
       ["goResults", "CmdOrCtrl+3"],
       ["palette", "CmdOrCtrl+K"],
       ["library", "CmdOrCtrl+L"],
-      ["help", undefined],
+      ["help", "CmdOrCtrl+Shift+/"],
       ["shortcuts", undefined],
     ]);
     all.forEach((c) => c.run());
@@ -144,9 +144,10 @@ describe("menuShortcuts", () => {
     expect(mac).toContainEqual({ label: "View › Zoom In", keys: ["mod", "="] });
     expect(mac).toContainEqual({ label: "View › Zoom Out", keys: ["mod", "-"] });
     expect(mac).toContainEqual({ label: "View › Actual Size", keys: ["mod", "0"] });
-    // nothing without keys (Open Table…, FluoroStats Help)
-    expect(mac.some((m) => m.label.endsWith("Open Table…") || m.label.endsWith("FluoroStats Help"))).toBe(false);
-    expect(mac).toHaveLength(15);
+    // ⌘? for Help, as every Mac app; nothing without keys (Open Table…)
+    expect(mac).toContainEqual({ label: "Help › FluoroStats Help", keys: ["mod", "Shift", "/"] });
+    expect(mac.some((m) => m.label.endsWith("Open Table…"))).toBe(false);
+    expect(mac).toHaveLength(16);
   });
 
   it("puts Settings… in File off a Mac, where the system's own Close Window is used", () => {

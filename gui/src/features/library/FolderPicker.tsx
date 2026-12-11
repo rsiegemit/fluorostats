@@ -1,19 +1,20 @@
 import { failureText } from "@/lib/missing";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { Check, CornerLeftUp, X } from "lucide-react";
 import { ICON, ICON_STRONG } from "@/components/icon";
 import type { Entry, EntryKind, FileFormat } from "@/api/types";
 import { useFiles, useFormats, useRoots } from "@/api/hooks";
-import { Button, EmptyState, IconButton, Notice, Skeleton } from "@/components";
+import { Button, EmptyState, IconButton, InDialog, Notice, Skeleton } from "@/components";
 import { basename } from "@/lib/format";
+import { middleTruncate } from "@/lib/distinctNames";
 import { within } from "@/lib/dataset";
 import { host } from "@/lib/host";
 import { NativePicker } from "@/lib/host/NativePicker";
 import { FileList } from "./FileList";
 import { breadcrumbs, FOLDER_UNLISTED, formatsText, isTableName, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
 import s from "./FolderPicker.module.css";
-import { READABLE_FOLDERS } from "@/lib/copy";
+import { READABLE_FOLDERS, RUNS_FOLDER } from "@/lib/copy";
 import { APP_NAME } from "@/lib/appName";
 import { RUN_RECORD } from "@/lib/analyses";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
@@ -60,8 +61,6 @@ const listed = (kind: Mode["kind"], e: Entry) => LISTED[kind].includes(e.kind) &
 
 const asFolder = (path: string, name = basename(path)): Entry => ({ name, path, kind: "folder", size: null, modified: 0, format: null, reader_missing: null });
 
-/** The work folder's name where runs are picked: what it holds, not its folder's own name ("data", "work"). */
-const RUNS_FOLDER = `${APP_NAME} runs`;
 
 /** The folders a picker may browse: the readable roots, plus the work folder when picking runs. */
 function useRootList(runs: boolean) {
@@ -131,6 +130,8 @@ export function FolderPicker(props: FolderPickerProps) {
 /** An inline browser of the allowed folders for choosing a folder, stacks or a run folder. */
 function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPickerProps) {
   const browse = useBrowse(start, mode.kind, mode.kind === "folder" ? mode.data : null);
+  // in a dialog it is part of the dialog: the dialog's close and the picker's Cancel, never a third, and no shadow
+  const inDialog = useContext(InDialog);
   const { go, setTicked } = browse;
 
   const open = (e: Entry) => {
@@ -141,7 +142,7 @@ function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPic
 
   return (
     <div
-      className={s.picker}
+      className={clsx(s.picker, inDialog && s.inDialog)}
       role="group"
       aria-label={title}
       onKeyDown={(ev) => {
@@ -153,7 +154,7 @@ function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPic
     >
       <div className={s.head}>
         <strong className={s.title}>{title}</strong>
-        <IconButton size="sm" label="Close" icon={<X {...ICON} />} onClick={onCancel} />
+        {!inDialog && <IconButton size="sm" label="Close" icon={<X {...ICON} />} onClick={onCancel} />}
       </div>
       {children}
       <PickerPath browse={browse} />
@@ -239,6 +240,11 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
   );
 }
 
+/** Characters of a folder's name a picker's button holds before it is cut in its middle (never wrapped mid-word). */
+const BUTTON_NAME = 28;
+/** A folder's name for a button: whole when short, else cut in its middle at a word, its end kept. */
+const shortName = (folder: string) => middleTruncate(basename(folder), BUTTON_NAME, 4);
+
 /** The picker's buttons: what choosing means depends on the mode. */
 function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
   // tables written by a script, not by a FluoroStats run (no run record): say why it does not open, and what does
@@ -272,8 +278,8 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
         Cancel
       </Button>
       {mode.kind === "folder" && (
-        <Button variant={inData ? "secondary" : "primary"} disabled={!folder} onClick={() => folder && mode.onPick(folder)}>
-          {mode.action ?? "Use"} {folder ? `“${basename(folder)}”` : "this folder"}
+        <Button variant={inData ? "secondary" : "primary"} disabled={!folder} title={folder ?? undefined} onClick={() => folder && mode.onPick(folder)}>
+          {mode.action ?? "Use"} {folder ? `“${shortName(folder)}”` : "this folder"}
         </Button>
       )}
       {mode.kind === "stacks" && (
@@ -282,8 +288,8 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
         </Button>
       )}
       {mode.kind === "run" && isRun && folder && (
-        <Button variant="primary" onClick={() => mode.onPick(folder)}>
-          Open “{basename(folder)}”
+        <Button variant="primary" title={folder} onClick={() => mode.onPick(folder)}>
+          Open “{shortName(folder)}”
         </Button>
       )}
     </div>

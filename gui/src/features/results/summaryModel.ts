@@ -5,7 +5,7 @@ import { type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
-import { columnMetric, DEPTH_ONLY, metricInfo, shownUnits, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { columnMetric, DEPTH_ONLY, labelWithUnit, metricInfo, shownUnits, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { SIGNIFICANT } from "./board/words";
@@ -90,7 +90,8 @@ export function formatTick(v: number, format: ValueFormat, decimals: number): st
 /** An axis title with the unit its ticks leave out: "Viability (%)", "Fold change (×)"; unchanged when it already says it. */
 export function withUnit(title: string, format: ValueFormat): string {
   const unit = format === "percent" ? "%" : format === "fold" ? "×" : null;
-  return unit && !title.includes(`(${unit})`) ? `${title} (${unit})` : title;
+  // one form of a name with its unit everywhere (`labelWithUnit`): "Viability (by area, %)", never "(by area) (%)"
+  return unit ? labelWithUnit(title, unit) : title;
 }
 
 /** A run file by its name relative to the run folder. */
@@ -347,6 +348,8 @@ export interface Contrast {
   reason: string;
   /** The stratum a stratified test ran within, in words ("day 14"). */
   stratum?: string;
+  /** The correction family the run put the test in: "secondary" for a measure switched on for the run, tested apart from the main ones ("" or absent: the main family). */
+  family?: string;
 }
 
 /**
@@ -374,6 +377,7 @@ export function parseContrasts(table: Table): Contrast[] {
     test: str(at(r, "test")),
     correction: str(at(r, "correction")),
     reason: str(at(r, "reason")),
+    family: str(at(r, "family")),
   }));
 }
 

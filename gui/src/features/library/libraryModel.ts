@@ -114,6 +114,17 @@ export const isStack = (e: Entry) => e.kind === "volume" || e.kind === "image";
 /** The one rule every count and stack list follows: a stack or image, never a preview snapshot beside a raw stack nor a label image or mask (as the analyses read a folder, `cli_paths.find_samples`). Such a file still opens. */
 export const countsAsStack = (e: Entry) => isStack(e) && !e.derived && !e.labels;
 
+/** The stacks a folder's count leaves out as copies (`derived`: an image saved beside a stack of the same name), each
+    with why, in words a left-out list can show ("a copy of sample 1.tif, which is measured instead"). */
+export function leftOutCopies(entries: readonly Entry[]): { path: string; why: string }[] {
+  return entries
+    .filter((e) => isStack(e) && e.derived)
+    .map((e) => {
+      const raw = entries.find((o) => o !== e && isStack(o) && !o.derived && fileStem(o.name) === fileStem(e.name));
+      return { path: e.path, why: raw ? `a copy of ${raw.name}, which is measured instead` : "a copy of a stack beside it, which is measured instead" };
+    });
+}
+
 /** A folder of tables to read (results exported elsewhere): a table, and no stack or folder to open instead. */
 export const holdsTablesOnly = (entries: readonly Entry[]) => entries.some((e) => isTableName(e.name)) && !entries.some((e) => isStack(e) || e.kind === "folder");
 
@@ -129,8 +140,18 @@ export function stackFacts(imaging: Imaging | null, modified: number): string {
 /** Characters a name keeps at its end when cut: its extension and what tells it from its neighbours ("…n_A.csv"). */
 const NAME_END = 7;
 
-/** A long name as two parts, the first to be cut short, the second kept whole: [name, ""] when short enough. */
-export const nameEnds = (name: string): [string, string] => (name.length > 2 * NAME_END ? [name.slice(0, -NAME_END), name.slice(-NAME_END)] : [name, ""]);
+/** The most a name keeps at its end to reach the start of a word. */
+const NAME_END_MAX = 16;
+
+/** A long name as two parts, the first to be cut short, the second kept whole: [name, ""] when short enough. The end
+    keeps as many whole words as fit in `NAME_END_MAX` characters ("…deep2 (1).oib", never "…(1).oib" between names
+    that differ in that word), the start at least `NAME_END`; a name of one long word keeps its last `NAME_END`. */
+export function nameEnds(name: string): [string, string] {
+  if (name.length <= 2 * NAME_END) return [name, ""];
+  const starts = [...name.matchAll(/[\s_\-.]+/g)].map((m) => m.index + m[0].length);
+  const at = starts.find((i) => i >= NAME_END && name.length - i <= NAME_END_MAX && name.length - i >= NAME_END) ?? name.length - NAME_END;
+  return [name.slice(0, at), name.slice(at)];
+}
 
 export interface Crumb {
   name: string;

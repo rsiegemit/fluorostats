@@ -8,6 +8,10 @@ export const READABLE_FOLDERS = `Folders ${APP_NAME} may read`;
 /** Where a refused file is, in the server's refusal's own words (`gui/security.refusal`; held by tests/test_literals.py). */
 export const OUTSIDE_READABLE = `outside the folders ${APP_NAME} may read`;
 
+/** The one name of the folder the app keeps its own runs in (the server's work folder): Settings, the pickers, Experiment's
+    "Save in", the command dialogs and the data ask all say this, never "Results folder" or "the other runs". */
+export const RUNS_FOLDER = `${APP_NAME} runs`;
+
 /** The action that opens an earlier run's folder. */
 export const OPEN_RESULTS_FOLDER = "Open a results folder";
 
