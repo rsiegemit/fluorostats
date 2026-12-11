@@ -63,6 +63,12 @@ describe("a run's settings in words", () => {
     expect(plan).toMatchObject({ control: "GelMA", channel: 1, figures: true, kind: "domains" });
     const folder = makePlan({ jobId: "j2", analysis: { ...analysis, id: "quant3d", input: "folder" }, title: "", draft: emptyDraft(), settings: {}, channels: [] });
     expect(folder).toMatchObject({ stacks: [], control: null, channel: 0, figures: false });
+    // a folder analysis on the experiment's conditions: they decide the conditions, never "Condition comes from: Folder"
+    const from = param({ name: "condition_from", label: "Condition comes from", kind: "choice", choice_labels: { parent: "Folder the file is in" } });
+    const sheet = { ...analysis, id: "quant3d", input: "folder", params: [from, ...analysis.params] } as Analysis;
+    const grouped = makePlan({ jobId: "j3", analysis: sheet, title: "", draft: d, settings: { condition_from: "parent" }, channels: [], grouped: true });
+    expect(grouped.settings).toEqual([{ label: "Conditions", value: "The experiment's conditions" }, { label: "Brighter by", value: "Automatic" }]);
+    expect(makePlan({ jobId: "j4", analysis: sheet, title: "", draft: d, settings: { condition_from: "parent" }, channels: [] }).settings[0]).toEqual({ label: "Condition comes from", value: "Folder the file is in" });
   });
 });
 

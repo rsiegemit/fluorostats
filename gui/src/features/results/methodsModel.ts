@@ -371,7 +371,8 @@ export function trendVerdict(tr: Trend, label: string): string {
   const rho = `Spearman ρ ${deltaText(tr.rho)}${jt ? `, ${qText(tr.rhoQ)}` : ""}`;
   const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, ${rho}, n = ${tr.n ?? "—"}`;
   if (partialTrend(tr)) return `${label}: no trend along the whole order can be read. ${coverText(tr)} (${facts}).`;
-  if (!isClear(q) || sign === 0) return `No clear trend in ${inProse(label)} along the order (${facts}).`;
+  // a measure named by a preposition ("In the largest piece") is not preceded by another "in"
+  if (!isClear(q) || sign === 0) return `No clear trend ${/^in\b/i.test(label) ? "" : "in "}${inProse(label)} along the order (${facts}).`;
   return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 

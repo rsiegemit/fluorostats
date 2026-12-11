@@ -670,6 +670,8 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
             "files_read": read,
             **({"blanks_left_out": left_out} if left_out else {}),
             **({"label_images_left_out": labels} if labels else {}),
+            # the files it could not measure (failures.csv): read, never among the results
+            **({"failures": failures} if failures else {}),
         }
         if config.get("groups"):  # --conditions: the conditions as the run resolved them
             nested["resolved"] = {"groups": config["groups"]}

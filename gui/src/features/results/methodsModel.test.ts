@@ -212,6 +212,13 @@ describe("trend", () => {
       "Penetration constant λ: no trend along the whole order can be read. The tests covered 2 of the 4 groups (4 h, 12 h); 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit), so they were left out, and over two groups the test compares two groups, not a trend (Jonckheere–Terpstra q = 0.014, Spearman ρ +0.80, q = 0.014, n = 10).",
     );
     expect(trendHeadline([lam!, { ...lam!, metric: "auc", rho: 0.1, jtQ: 0.5, rhoQ: 0.5, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" }], (m) => m)).toBe("No clear trend in the 1 measure read as a trend; the strongest is auc (Jonckheere–Terpstra q = 0.5; ρ 0.100, q = 0.5). lambda_um is not read as a trend: its tests covered only 2 of the 4 groups.");
+    // a clear trend beside one over too few groups: the latter is unreadable, never "not clear (q = 0.014)"
+    const clear = { ...lam!, metric: "auc", rho: 0.9, z: 3, jtQ: 0.001, rhoQ: 0.001, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" };
+    const head = trendHeadline([clear, lam!], (m) => (m === "auc" ? "AUC" : "Penetration constant λ"));
+    expect(head).toContain("Penetration constant λ is not read as a trend: its tests covered only 2 of the 4 groups.");
+    expect(head).not.toContain("not clear in");
+    // a measure named by a preposition takes no second "in"
+    expect(trendVerdict({ ...clear, jtQ: 0.5, rhoQ: 0.5 }, "In the largest piece")).toMatch(/^No clear trend in the largest piece along the order/);
     const [three] = trends(table(t.columns, [["auc", "a < b < c", 9, 3, 0.9, null, 0.001, 0.001, "Spearman", "BH", null]]), ["a", "b", "c", "d"]);
     expect(trendVerdict(three!, "AUC")).toContain("The tests covered 3 of the 4 groups (a, b, c); d had no value, so it was left out (");
   });

@@ -4,11 +4,13 @@
 // tests come from the catalog (`GET /api/analyses`). This holds only how the
 // interface shows things; what it sends is built from the catalog (lib/settingsRequest).
 
-import { dataNoteSentences } from "./dataNotes";
+import { dataNoteSentences, measuredInPixels } from "./dataNotes";
+import { inPixelWords } from "./metrics";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
-import { blankNamedSentence, depthSentences, domainsSentences, fallbackSentence, quantSentences, viabilitySentences, type SentenceFn, type Tested } from "./methods";
-import { isObj, readRecord, withoutSkipped, type SkippedFile } from "./record";
+import { blankNamedSentence, depthSentences, domainsSentences, leftOutSentence, quantSentences, viabilitySentences, type SentenceFn, type Tested } from "./methods";
+import { commandSentences } from "./methodsCommands";
+import { isObj, readRecord, withoutLeftOut, withoutSkipped, type SkippedFile } from "./record";
 
 type Settings = Record<string, unknown>;
 
@@ -194,14 +196,42 @@ export const RUN_RECORD = "run_config.json";
 /** A Methods paragraph built only from what a run record (run_config.json, or the Analyze panel's equivalent) states,
     and the files the run could not measure (`skipped`, its failures.csv): those are never counted as measured,
     nor among their condition's samples. */
-export function methodsParagraph(config: Record<string, unknown> | null | undefined, catalog?: readonly Analysis[], tested?: Tested | null, skipped: readonly SkippedFile[] = []): string {
-  const measured = withoutSkipped(config, skipped);
+export function methodsParagraph(
+  config: Record<string, unknown> | null | undefined,
+  catalog?: readonly Analysis[],
+  tested?: Tested | null,
+  skipped: readonly SkippedFile[] = [],
+  facts: RunFacts = {},
+): string {
+  // the files it could not measure: as its failures.csv names them, else as its record does (`failures`)
+  const failed = skipped.length ? skipped : recordedFailures(config);
+  // the stacks left out before the run are said as left out, never as blanks its --leave-out recorded (`withoutLeftOut`)
+  const measured = withoutSkipped(withoutLeftOut(config, facts.leftOut), failed);
   const read = readRecord(measured, catalog);
-  const r = read && { ...read, skipped };
+  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, counted: facts.conditions ?? [] };
   if (!r || !isObj(measured)) return "";
-  const m = isObj(measured.resolved) ? measured.resolved : measured;
-  const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : [fallbackSentence(r)];
-  sentences.push(...dataNoteSentences(config), blankNamedSentence(r));
-  if (r.commit) sentences.push(`Library source revision ${r.commit}.`);
-  return sentences.filter(Boolean).join(" ");
+  // a manifest run's settings are its resolved manifest; a folder run on an experiment's conditions records its
+  // settings at the top level and only its conditions under `resolved` ({groups})
+  const m = isObj(measured.resolved) ? { ...measured, ...measured.resolved } : measured;
+  const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : commandSentences(r, measured);
+  // a run of files that record no pixel size measured every length in pixels: its sentences say so, never µm
+  const analysis = sentences.filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
+  const notes = [leftOutSentence(r.leftOut), ...dataNoteSentences(config), blankNamedSentence(r)];
+  if (r.commit) notes.push(`Library source revision ${r.commit}.`);
+  return [...analysis, ...notes].filter(Boolean).join(" ");
+}
+
+/** What a run's Methods says beyond its record: the stacks left out before it ran (the job's `left_out`), and how many
+    of its stacks' λ lay beyond the depths sampled (right-censored; its per-stack table). */
+export interface RunFacts {
+  leftOut?: readonly string[];
+  censored?: number | null;
+  /** Each condition's n from the per-sample table (primary rows), for a run whose record does not list its conditions. */
+  conditions?: readonly (readonly [string, number])[];
+}
+
+/** The files a run records it could not measure (`failures`, beside its failures.csv). */
+function recordedFailures(config: Record<string, unknown> | null | undefined): SkippedFile[] {
+  const f = isObj(config) && Array.isArray(config.failures) ? config.failures : [];
+  return f.flatMap((x) => (isObj(x) && typeof x.file === "string" ? [{ condition: typeof x.condition === "string" ? x.condition : "", file: x.file }] : []));
 }

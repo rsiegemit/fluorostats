@@ -419,7 +419,7 @@ export function humanise(key: string): string {
 const windowBase = (column: string) => Object.keys(METRICS).find((k) => METRICS[k]!.perWindow && column.startsWith(`${k}_`));
 
 /** A per-window or per-depth measure's label with its window: "Normalised AUC, 0–100 µm", "Signal left at 240 µm". */
-export const windowedLabel = (info: Pick<MetricInfo, "label" | "windowJoin">, window: string): string => `${info.label}${info.windowJoin ?? ", "}${windowTitle(window)}`;
+export const windowedLabel = (info: Pick<MetricInfo, "label" | "windowJoin">, window: string): string => shownUnits(`${info.label}${info.windowJoin ?? ", "}${windowTitle(window)}`);
 
 /** A column in words: the analysis's own meaning first, then the shared one, then a per-window metric with its window ("Normalised AUC, full depth"), else humanised. */
 export function metricInfo(column: string, analysis?: AnalysisId | null): MetricInfo {
@@ -452,7 +452,7 @@ const PIXEL_UNITS: [RegExp, string][] = [
   [/mm³/g, "10⁹ voxels"],
   [/mm²/g, "10⁶ px²"],
 ];
-const inPixelWords = (text: string) => PIXEL_UNITS.reduce((t, [unit, px]) => t.replace(unit, px), text);
+export const inPixelWords = (text: string) => PIXEL_UNITS.reduce((t, [unit, px]) => t.replace(unit, px), text);
 
 /** Words that name a unit ("Depth (µm)"), in pixels while a run of uncalibrated files shows (`setPixelUnits`). */
 export const shownUnits = (text: string) => (inPixels ? inPixelWords(text) : text);
@@ -491,7 +491,7 @@ export const measureValidityFilters = (metrics: readonly string[], columns: read
   });
 
 /** A depth window's label: the measure, then the window ("Normalised AUC, 0–200 µm", "…, full depth", "Signal left at 240 µm"). */
-const WINDOWED = /^(.+?)(, | at )(\d[\d.]*–\d[\d.]* µm|\d[\d.]* µm|full depth)$/;
+const WINDOWED = /^(.+?)(, | at )(\d[\d.]*–\d[\d.]* (?:µm|px)|\d[\d.]* (?:µm|px)|full depth)$/;
 
 /** A depth window's label split into its measure and the window with its joint; null for any other label. */
 export const windowedParts = (label: string): { head: string; tail: string } | null => {
@@ -527,5 +527,9 @@ export function metricValue(info: MetricInfo, v: Scalar | undefined): { value: s
 /** A label inside a sentence: "Penetration constant λ" → "penetration constant λ"; acronyms stay ("AUC"). */
 export function inProse(label: string): string {
   const second = label.charAt(1);
+  // a measure named after a person keeps the name's capital mid-sentence ("Euler number", "Clark–Evans R")
+  if (EPONYM.test(label)) return label;
   return second && second === second.toUpperCase() && second !== second.toLowerCase() ? label : label.charAt(0).toLowerCase() + label.slice(1);
 }
+
+const EPONYM = /^(Euler|Clark|Gini|Ripley|Morisita|Pearson|Spearman|Cliff|Mann|Feret|Shannon|Jonckheere|Welch|Hill|Otsu|Li|Gaussian|Fiji|Moran|Hessian|Sholl)\b/;

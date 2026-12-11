@@ -5,7 +5,7 @@ import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
-import { columnMetric, metricInfo, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { columnMetric, metricInfo, shownUnits, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { SIGNIFICANT } from "./board/words";
@@ -446,5 +446,5 @@ export function contrastLabel(c: Pick<Contrast, "metric" | "window" | "stratum">
   const direct = metrics.find((m) => m.column === c.metric || (c.window && m.column === `${c.metric}_${c.window}`));
   if (direct) return `${direct.label}${within}`;
   const text = metricInfo(c.metric).label;
-  return `${c.window ? `${text}, ${windowTitle(c.window)}` : text}${within}`;
+  return `${c.window ? `${text}, ${shownUnits(windowTitle(c.window))}` : text}${within}`;
 }
