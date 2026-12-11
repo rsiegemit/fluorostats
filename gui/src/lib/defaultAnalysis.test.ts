@@ -28,10 +28,13 @@ describe("the analysis Explore and Experiment open on", () => {
     expect(defaultAnalysis(analyses.filter((a) => a.id !== "depth"), 40, ["FITC"], true)?.id).toBe("quant3d");
   });
 
-  it("says whether a folder holds stacks named as having no dye, never taking a control for one", () => {
-    const vol = (name: string) => ({ name, path: `/d/${name}`, kind: "volume" as const });
+  it("sees a blank wherever the Explore rail lists one under Blanks: named as having no dye, or just “control” beside the samples", () => {
+    const vol = (name: string) => ({ name, path: `/d/Gel 5%/${name}`, kind: "volume" as const });
     expect(holdsBlanks([vol("s1.tif"), vol("no fluo 2.tif")])).toBe(true);
-    expect(holdsBlanks([vol("s1.tif"), vol("control.tif")])).toBe(false);
+    // a condition folder of dye stacks and a lone "control" stack, as the rail shows it (one rule: looksLikeBlank)
+    expect(holdsBlanks([vol("dextran 1.oib"), vol("dextran 2.oib"), vol("control.oib")])).toBe(true);
+    // a sample whose name only includes the word is a condition's stack, never a blank
+    expect(holdsBlanks([vol("s1.tif"), vol("control 2.tif")])).toBe(false);
     expect(holdsBlanks([vol("s1.tif"), { ...vol("blank"), kind: "folder" as const }])).toBe(false);
     expect(holdsBlanks([])).toBe(false);
   });
