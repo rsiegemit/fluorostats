@@ -4,7 +4,7 @@ import { fileLabels } from "@/features/results/columnNames";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const FILES = fileLabels(TEST_CATALOG);
-import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupColumnOf, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
+import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
 import { TOOLS } from "@/features/results/board/tools";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
@@ -120,7 +120,24 @@ describe("command forms", () => {
     expect(ctx.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
     // groups: any text column of two or more values (13 conditions too), whole numbers with 2–12 levels (a day);
     // never a measure, a note, a per-sample reason or an empty column
-    expect(ctx.groupable).toEqual(["condition", "stack", "day"]);
+    // never a column naming every row apart (a stack each): one sample per group is no grouping (feng S10)
+    expect(ctx.groupable).toEqual(["condition", "day"]);
+  });
+
+  it("never offers a count with no value, or a measured count as the groups", () => {
+    // Regression (feng S10, huv U-c, dex U7): live and dead cells offered when every stack was counted as a whole,
+    // and a hand-made table's "Nuclei count" offered as "Groups come from"
+    const counts: Table = {
+      columns: ["Formulation", "Sample", "n_live", "n_dead", "viability", "Nuclei count"],
+      rows: Array.from({ length: 12 }, (_, i) => [`F${i % 3}`, `S${i}`, null, null, 0.5 + i / 100, [3, 5, 7, 3, 9, 11, 5, 13, 2, 4, 6, 8][i]!]),
+      truncated: false,
+    };
+    const ctx = tableContext(counts, "Formulation");
+    expect(ctx.numeric).toEqual(["viability", "Nuclei count"]);
+    expect(ctx.groupable).toEqual(["Formulation"]);
+    // a whole number shared by several samples (a day, a batch) still groups them
+    const days = { ...counts, rows: counts.rows.map((r, i) => [...r.slice(0, 5), 1 + (i % 4)]) };
+    expect(tableContext(days, "Formulation").groupable).toEqual(["Formulation", "Nuclei count"]);
   });
 
   it("never starts a trend ticked on a measure with censored samples, and says so", () => {
@@ -358,7 +375,14 @@ describe("join columns", () => {
     const fig: Command = { ...figure, params: [...figure.params, param("where", "filters", [])] };
     const depth: Table = { columns: ["group", "role", "volume_fraction", "lambda_um", "lambda_fit_ok"], rows: [["A", "primary", 0.1, 80, 1], ["A", "aux", 0.2, null, 0]], truncated: false };
     expect(rowFilterStart(fig, depth, { metric: ["lambda_um"] })).toEqual({ where: ["role=primary", "lambda_fit_ok=1"] });
-    expect(figureLook(fig, { metric: ["volume_fraction"] })).toEqual({ center: "mean", percent: true, xlabel: "Condition", ylabel: "Volume fraction (%)" });
+    expect(figureLook(fig, { metric: ["volume_fraction"] })).toEqual({ center: "mean", percent: true, ylabel: "Volume fraction (%)" });
+    // Regression (feng S11, ud N11): the groups' axis is the group column's name in words, never a fixed "Condition"
+    expect(groupAxis(fig, { group: "formulation", xlabel: "" }, { formulation: "Formulation" })).toMatchObject({ xlabel: "Formulation" });
+    expect(groupAxis(fig, { group: "Gel type" }, {})).toMatchObject({ xlabel: "Gel type" });
+    expect(groupAxis(fig, { group: "group", xlabel: "Dose (mM)" }, { group: "Condition" })).toMatchObject({ xlabel: "Dose (mM)" });
+    expect(groupAxis({ id: "stats" }, { group: "group" }, { group: "Condition" })).toEqual({ group: "group" });
+    // a table's own column names in words in the pickers and on the axis (ud N11: "formulation" raw)
+    expect(shownLabels(["formulation", "gel_type", "pH", "group", "Ωmega"], { group: "Condition" })).toEqual({ formulation: "Formulation", gel_type: "Gel type", pH: "pH", group: "Condition", Ωmega: "Ωmega" });
     // the run's analysis names its measure as its board does
     expect(figureLook(fig, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of material volume (%)" });
     expect(followMeasures(fig, depth, { metric: [] }, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of material volume (%)" });
