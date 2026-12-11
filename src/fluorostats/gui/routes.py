@@ -31,6 +31,7 @@ from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, comm
 from .commands import variant_problem
 from .dataguard import (
     SAVE_REMEDY,
+    dataset_roots,
     guard,
     input_folders,
     manifest_paths,
@@ -355,6 +356,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         if body.groups is not None:
             spec["groups"] = _folder_groups(body, folder, s.readable)
         data = [folder]
+    data += dataset_roots(data, s.browsable, tuple(s.granted))  # a one-condition dataset's too
     guard(out, data, s.workdir, body.confirm_output, roots=s.readable)
     label = body.label or body.kind
     notes = {

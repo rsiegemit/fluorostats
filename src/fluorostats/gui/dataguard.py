@@ -22,7 +22,7 @@ from fastapi import HTTPException
 from .. import io as fio
 from ..gui_defaults import APP_NAME
 from ..report import RUN_RECORD
-from .datasets import TABLE_SUFFIXES
+from .datasets import TABLE_SUFFIXES, dataset_folder
 
 # The refusal's reason, for the interface to ask the user rather than only say no.
 DATA_FOLDER = "data_folder"
@@ -52,6 +52,15 @@ def stack_folders(paths: Iterable[str | os.PathLike[str]]) -> list[Path]:
     if len(folders) > 1:
         folders.append(Path(os.path.commonpath(folders)))
     return [f for f in dict.fromkeys(folders) if not _broad(f)]
+
+
+def dataset_roots(
+    folders: Iterable[Path], roots: tuple[Path, ...], granted: tuple[Path, ...] = ()
+) -> list[Path]:
+    """The dataset each data folder lies in, as the interface names it (`dataset_folder`): the
+    folder above a one-condition experiment's condition folder, which holds no stack itself."""
+    found = (dataset_folder(real(f) / "_", roots, granted) for f in folders)
+    return [f for f in dict.fromkeys(found) if not _broad(f)]
 
 
 def input_folders(paths: Iterable[str | os.PathLike[str]]) -> list[Path]:
@@ -227,6 +236,7 @@ __all__ = [
     "SAVE_REMEDY",
     "data_folder_of",
     "data_holder",
+    "dataset_roots",
     "guard",
     "holdings",
     "input_folders",
