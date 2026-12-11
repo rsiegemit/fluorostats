@@ -355,8 +355,9 @@ desktop/scripts/build-sidecar.sh   # test, build the interface, freeze the engin
 cd desktop && npm ci && npx tauri build
 ```
 
-The engine is frozen with its libraries' latest releases, which can be newer than your
-own install's, so `build-sidecar.sh` first runs the test suite against exactly those
+The engine is frozen with the library versions pinned in `desktop/engine-requirements.txt`
+(`desktop/scripts/lock-engine.sh` renews the pins), so every build of a checkout is the
+same; they can be newer than your own install's, so `build-sidecar.sh` first runs the test suite against exactly those
 versions (`desktop/scripts/test-engine-deps.sh`, which also runs alone and takes pytest's
 arguments; `SKIP_ENGINE_TESTS=1` skips it).
 
