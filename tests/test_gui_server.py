@@ -650,13 +650,14 @@ def test_the_catalog_says_what_each_analysis_does_by_flags_not_by_id(env):
     assert flags == {
         "quant3d": (False, False, "3d", False, ["found"]),
         "quant2d": (False, False, "2d", False, ["found"]),
-        "viability": (False, False, "3d", False, ["live", "dead"]),
+        "viability": (False, False, None, False, ["live", "dead"]),
         "depth": (True, True, "3d", True, ["found"]),
         "domains": (False, False, "3d", False, ["found"]),
     }
     served = {a["id"]: a for a in env["client"].get("/api/analyses").json()}
     assert served["viability"]["found_classes"] == ["live", "dead"]
     assert served["quant2d"]["planes"] == "2d"
+    assert served["viability"]["planes"] is None  # single images and z-stacks alike
 
 
 def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
