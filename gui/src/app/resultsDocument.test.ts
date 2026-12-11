@@ -1,5 +1,5 @@
 import type { Job } from "@/api/types";
-import { resultsDocumentName } from "./resultsDocument";
+import { resultsDataFolder, resultsDocumentName } from "./resultsDocument";
 
 const job = (id: string, kind: string, source: string | null, label = `Run ${id}`, output_dir = `/runs/${id}`) => ({ id, kind, source, label, output_dir }) as unknown as Job;
 const at = (query: string) => new URLSearchParams(query);
@@ -39,6 +39,17 @@ describe("the Results title", () => {
   it("names a results folder opened from disk, and a table opened on its own page", () => {
     expect(resultsDocumentName(at("path=/disk/Old run 2025-01-02"), jobs)).toBe("Old run");
     expect(resultsDocumentName(at("job=a&tablePath=/runs/out/conditions.csv"), jobs)).toBe("conditions");
+  });
+  it("names a one-condition run after its dataset, never its condition's folder, once the engine has said which", () => {
+    const one = [job("o", "quant3d", "/data/Lab Gel Dextran/Only condition"), job("t", "stats", "/runs/o/per_file.csv", "Compare", "/runs/t")];
+    expect(resultsDataFolder(at("job=o"), one)).toBe("/data/Lab Gel Dextran/Only condition");
+    expect(resultsDataFolder(at("job=t"), one)).toBe("/data/Lab Gel Dextran/Only condition");
+    expect(resultsDocumentName(at("job=o"), one, "/data/Lab Gel Dextran")).toBe("Lab Gel Dextran");
+    expect(resultsDocumentName(at("job=t"), one, "/data/Lab Gel Dextran")).toBe("Lab Gel Dextran");
+    // nothing to ask for a table opened on its own page, a command whose run is gone, or a run with no source
+    expect(resultsDataFolder(at("job=o&tablePath=/runs/o/x.csv"), one)).toBeNull();
+    expect(resultsDataFolder(at("job=t"), one.slice(1))).toBeNull();
+    expect(resultsDataFolder(at("job=c"), jobs)).toBeNull();
   });
   it("says nothing while the run is unknown or nothing is open, so the shell keeps the dataset's name", () => {
     expect(resultsDocumentName(at("job=zzz"), jobs)).toBeNull();
