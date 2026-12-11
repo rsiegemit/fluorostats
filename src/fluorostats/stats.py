@@ -2,7 +2,7 @@
 
 A pragmatic non-parametric toolkit:
 
-  - `bh_fdr` — Benjamini-Hochberg q-values from p-values.
+  - `bh_fdr` — Benjamini–Hochberg q-values from p-values.
   - `cliffs_delta` — non-parametric effect size in [-1, 1].
   - `mann_whitney` — two-group two-sided test with effect size + n.
   - `welch_t` — Welch's t-test, for contrasts that explicitly ask for it.
@@ -152,7 +152,7 @@ def cliffs_delta(x: np.ndarray, y: np.ndarray) -> float:
 
 
 def bh_fdr(p_values: ArrayLike) -> np.ndarray:
-    """Benjamini-Hochberg adjusted q-values from a 1D array of p-values.
+    """Benjamini–Hochberg adjusted q-values from a 1D array of p-values.
 
     NaNs are preserved and excluded from the rank denominator.
     """
@@ -236,7 +236,7 @@ EXACT_MAX_N = 50
 
 
 def mwu_method(method: str | None = None) -> str:
-    """The Mann-Whitney p method in force: ``method`` when given, else the
+    """The Mann–Whitney p method in force: ``method`` when given, else the
     ``FLUOROSTATS_MWU_METHOD`` environment variable, else ``"exact"``. ValueError
     for a name not in :data:`MWU_METHODS`."""
     chosen = method if method is not None else os.environ.get(MWU_METHOD_ENV) or "exact"
@@ -275,7 +275,7 @@ def _exact_rank_sum_p(xa: np.ndarray, ya: np.ndarray, alternative: str) -> float
 def mann_whitney(
     x: ArrayLike, y: ArrayLike, alternative: str = "two-sided", method: str | None = None
 ) -> dict:
-    """Mann-Whitney U test with effect size and sample sizes.
+    """Mann–Whitney U test with effect size and sample sizes.
 
     NaN values are dropped. Returns ``u``, ``p``, ``cliffs_delta``, ``n_x``, ``n_y``
     and ``reason``: empty when tested, else why ``p`` is NaN. ``"n<2"``: a group has
@@ -428,9 +428,9 @@ def compute_pvalues(
     df: pd.DataFrame,
     metrics: list[str],
 ) -> pd.DataFrame:
-    """Compute pairwise Mann-Whitney U p-values for all condition pairs.
+    """Compute pairwise Mann–Whitney U p-values for all condition pairs.
 
-    Multiple-comparison corrected: a Benjamini-Hochberg ``q_value`` is computed
+    Multiple-comparison corrected: a Benjamini–Hochberg ``q_value`` is computed
     across every tested row of the grid (metric × condition-pair), and the
     ``significance`` stars reflect the corrected q, matching the library's default
     correction (``stats.bh_fdr``). The raw ``p_value`` is retained for transparency.
