@@ -335,6 +335,25 @@ def test_an_older_record_without_its_analysis_is_read_from_its_tables(env, files
         assert c.get("/api/run", params={"path": str(run)}).json()["tool"] is None
 
 
+def test_a_results_folder_without_its_record_opens_from_its_tables(env):
+    """A results folder from before runs kept a record (or whose record was lost) still
+    opens when its tables say which analysis wrote them; a folder whose tables say
+    nothing stays no run."""
+    c, root = env["client"], env["root"]
+    run = root / "unrecorded"
+    run.mkdir()
+    (run / "auc_per_stack.csv").write_text("stack,condition\na,A\n")
+    info = c.get("/api/run", params={"path": str(run)}).json()
+    assert info["tool"] == "depth" and info["tool_inferred"] is True
+    assert info["config"] == {"tool": "depth"} and "run_config.json" in info["warning"]
+    assert [f["name"] for f in info["files"]] == ["auc_per_stack.csv"]
+    assert c.get("/api/run/zip", params={"path": str(run)}).status_code == 200
+    assert not (run / "run_config.json").exists()  # the folder is only read
+    (run / "auc_per_stack.csv").unlink()
+    assert c.get("/api/run", params={"path": str(run)}).status_code == 404
+    assert c.get("/api/run/zip", params={"path": str(run)}).status_code == 404
+
+
 def test_results_tables_and_raw_files(env):
     c, run = env["client"], env["paths"]["run"]
     info = c.get("/api/run", params={"path": run}).json()
