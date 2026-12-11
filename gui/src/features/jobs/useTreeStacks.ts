@@ -8,18 +8,23 @@ import { keys, useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
 import { folderStacks } from "@/features/library/stackModel";
 import { dirname } from "@/lib/format";
-import { datasetOf } from "@/lib/dataset";
+import { datasetOf, openedHolding } from "@/lib/dataset";
+import { safeLocalStorage } from "@/lib/storage";
+import { readRecent, RECENT_DATASETS_KEY } from "./paletteModel";
 
 const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`);
 
 /** Condition folders listed at most. */
 const FOLDERS = 16;
 
-/** The dataset folder of a stack (`datasetOf`), from the library roots and the stacks beside it. */
+/** The dataset folder of a stack: the folder the user opened that holds it (`openedHolding`), else `datasetOf`, from the
+    library roots and the stacks beside it. The window's title, Experiment's "is open now" and the palette all name this one. */
 export function useDatasetOf(stack: string | null): string | null {
-  const allowed = useRoots().data?.roots ?? [];
+  const roots = useRoots().data;
   const beside = useFiles(stack ? dirname(stack) : null).data;
-  return stack ? datasetOf(stack, allowed, beside ? folderStacks(beside.entries).map((e) => e.path) : null) : null;
+  if (!stack) return null;
+  const opened = openedHolding(stack, readRecent(safeLocalStorage(), RECENT_DATASETS_KEY));
+  return opened ?? datasetOf(stack, roots?.roots ?? [], beside ? folderStacks(beside.entries).map((e) => e.path) : null, roots?.granted);
 }
 
 export function useTreeStacks(): { root: string | null; paths: string[] } {

@@ -45,7 +45,7 @@ import numpy as np
 import pandas as pd
 
 from . import stats, stats_trend
-from .depth_contrasts import mann_whitney_contrasts
+from .depth_contrasts import family_correction, mann_whitney_contrasts
 from .table_io import read_table
 
 # Columns that identify a row rather than measure it, so a default metric list leaves
@@ -73,6 +73,11 @@ STOUFFER_TEST = (
 )
 SRH_TEST = "Scheirer-Ray-Hare two-way ANOVA on ranks (H vs chi-squared)"
 SPEARMAN_TREND_TEST = "Spearman rank correlation with the group order, two-sided"
+# A small design's Spearman p is exact (`stats_trend.spearman_trend`), as the JT's.
+SPEARMAN_EXACT_TEST = (
+    "Spearman rank correlation with the group order, two-sided (exact permutation, ties included)"
+)
+SPEARMAN_TESTS = {stats_trend.SPEARMAN_EXACT: SPEARMAN_EXACT_TEST}
 JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
 # A small design's JT p is exact (`stats_trend.jonckheere_terpstra`), as the Mann-Whitney's.
 JT_EXACT_TEST = "Jonckheere-Terpstra, two-sided (exact permutation, ties included)"
@@ -218,7 +223,7 @@ def _with_bh(rows: list[dict], across: str) -> list[dict]:
     (its size counts the rows with a p-value, which `stats.bh_fdr` corrects)."""
     qs = stats.bh_fdr([r["p"] for r in rows])
     n_tested = sum(r["p"] == r["p"] for r in rows)
-    correction = f"Benjamini-Hochberg FDR across {n_tested} {across}"
+    correction = family_correction(n_tested, across)
     return [{**r, "q": float(q), "correction": correction} for r, q in zip(rows, qs)]
 
 
@@ -361,7 +366,12 @@ def _trend_tests(metric: str, order: str, samples: list[np.ndarray]) -> list[dic
             "reason": r["reason"],
         }
         for test, r, stat, z in (
-            (SPEARMAN_TREND_TEST, rho, rho["rho"], np.nan),
+            (
+                SPEARMAN_TESTS.get(str(rho.get("p_method")), SPEARMAN_TREND_TEST),
+                rho,
+                rho["rho"],
+                np.nan,
+            ),
             (
                 JT_EXACT_TEST if jt.get("p_method") == stats_trend.JT_EXACT else JT_TEST,
                 jt,
@@ -390,8 +400,8 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
             means.append(
                 {"metric": m, "group": g, "position": i, "n": v.size, "mean": mean, "sem": sem}
             )
-    spearman = [r for r in rows if r["test"] == SPEARMAN_TREND_TEST]
-    by_test = [spearman, [r for r in rows if r["test"] != SPEARMAN_TREND_TEST]]
+    spearman = [r for r in rows if r["test"].startswith("Spearman")]
+    by_test = [spearman, [r for r in rows if not r["test"].startswith("Spearman")]]
     tested = [r for family in by_test for r in _with_bh(family, "metrics")]
     cols = "metric order n n_groups statistic z p q test correction reason".split()
     return {"trend.csv": pd.DataFrame(tested)[cols], "trend_means.csv": pd.DataFrame(means)}

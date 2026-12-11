@@ -15,6 +15,7 @@ import pandas as pd
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_stats, ground_truth
 from . import io as iq_io
 from . import natural_order, notes, parallel, plots, pubfig, report, segment, skeleton, stats
+from . import stats_omnibus
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
@@ -75,10 +76,12 @@ QUANT_OUTPUTS = {
     "per_sample": "per_file.csv",
     "group_summary": "per_condition.csv",
     "comparisons": "plots/pvalues.csv",
+    "omnibus": "plots/omnibus.csv",
     "failures": "failures.csv",
     "objects": "objects.csv",
 }
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
+_OMNIBUS = Path(QUANT_OUTPUTS["omnibus"])
 _label_images_option = click.option(
     "--label-images",
     "label_images",
@@ -398,7 +401,12 @@ def quant3d(
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_of, "Processing volumes", measure, workers
+        files,
+        condition_of,
+        "Processing volumes",
+        measure,
+        workers,
+        _paths_from(input_path, conditions),
     )
 
     report.mark_output_dir(output_path, "quant3d")  # before the first table
@@ -568,7 +576,12 @@ def quant2d(
         input_root=input_path,
     )
     rows, failures = cli_measure.quantify_files(
-        files, condition_of, "Processing images", measure, workers
+        files,
+        condition_of,
+        "Processing images",
+        measure,
+        workers,
+        _paths_from(input_path, conditions),
     )
     report.mark_output_dir(output_path, "quant2d")  # before the first table
     if rows:  # no file measured: no tables, and the marker stays (_finish)
@@ -614,6 +627,12 @@ def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, 
     """
     if not no_plots and len(df["condition"].unique()) > 1:
         _draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title, look)
+
+
+def _paths_from(input_path: Path, conditions: Path | None) -> Path | None:
+    """Where per_file.csv's ``path`` column starts: with --conditions, whose groups may hold
+    files of one name from different folders, the input folder; else no such column."""
+    return None if conditions is None else Path(input_path)
 
 
 def _grouped(files: list[Path], conditions: Path | None, condition_from: str):
@@ -670,6 +689,8 @@ def _finish(output_path: Path, config: dict, previous: list[Path], tool: str, fa
             "files_read": read,
             **({"blanks_left_out": left_out} if left_out else {}),
             **({"label_images_left_out": labels} if labels else {}),
+            # the files it could not measure (failures.csv): read, never among the results
+            **({"failures": failures} if failures else {}),
         }
         if config.get("groups"):  # --conditions: the conditions as the run resolved them
             nested["resolved"] = {"groups": config["groups"]}
@@ -729,6 +750,11 @@ def _draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LO
         if len(pvals) > 0:
             pvals.to_csv(str(plot_dir / _PVALUES.name), index=False)
             click.echo(f"\nStatistical comparisons: {plot_dir / _PVALUES.name}")
+        # with three or more conditions, whether any differs at all (one test per measure)
+        omnibus = stats_omnibus.omnibus_table(df, metrics, "condition")
+        if len(omnibus) > 0:
+            omnibus.to_csv(str(plot_dir / _OMNIBUS.name), index=False)
+            click.echo(f"Kruskal-Wallis across the conditions: {plot_dir / _OMNIBUS.name}")
 
     click.echo(f"Plots saved to {plot_dir}")
 

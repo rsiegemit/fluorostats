@@ -218,7 +218,8 @@ export function runCaveatParts(tests: readonly Contrast[]): { head: string; why:
   if (ns.length === 0 || Math.min(...ns) >= 5) return { head, why: "" };
   const floor = Math.min(...sized.map((t) => minimumP(t.nA!, t.nB!)));
   // the range is the tests' own: a measure with fewer samples was not tested, and says so on its panel
-  return { head, why: `The tests compare ${rangeText(ns)} samples per condition, so none can reach p below ${statText(floor)} before correction.` };
+  // three significant figures, never rounded to a round number a test can go below (4 v 5: 0.0159, not 0.016)
+  return { head, why: `The tests compare ${rangeText(ns)} samples per condition, so the smallest p any can reach before correction is ${floor.toPrecision(3)}.` };
 }
 
 /** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "largest effect medium"); "" when none ran. */

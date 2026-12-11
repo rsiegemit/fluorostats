@@ -85,8 +85,9 @@ is not a manifest value and stays relative to the working directory.
 A stack that cannot be read or analysed (a damaged file, a profile with no
 signal at its surface) is skipped, not the run: the others are analysed and
 written as usual, ``failures.csv`` (``file``, ``condition``, ``stack``,
-``error``) names each skipped stack and why, and the run then ends with an error
-naming them (exit status 1, as quant3d's). A run where every stack fails, or
+``error``) names each skipped stack and why, as ``run_config.json`` does under
+``failures`` (its ``files_read`` lists every file read, these too), and the run then
+ends with an error naming them (exit status 1, as quant3d's). A run where every stack fails, or
 where none does, is unchanged: the first error, or no ``failures.csv``.
 """
 
@@ -94,7 +95,6 @@ from __future__ import annotations
 
 import copy
 import json
-import warnings
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -269,7 +269,7 @@ def _window_aucs(
         z0, z1 = depth.window_bounds(w, max_depth)
         covered = max(min(z1, max_depth) - z0, 0.0)
         if z1 > max_depth:
-            warnings.warn(
+            notes.warn(
                 f"{name}: AUC window {depth.window_title(w)} reaches past the "
                 f"stack's {max_depth:g} µm; only {covered:g} µm of it "
                 "is covered (see window_covered_um).",
@@ -417,6 +417,8 @@ def run(
         "channel_names": rows[0]["result"]["channel_names"] if rows else [],
         "blank_shorter_than_stacks": depth_blanks.short_blanks(rows),
         "blank_size_differs": depth_blanks.size_differs(rows),
+        # the stacks it could not measure (failures.csv): read, never among the results
+        **({"failures": failures} if failures else {}),
     }
     params = {"manifest": Path(manifest_path), "workers": n_workers}
     report.write_run_config(out_dir, params, nested, tool="depth")
@@ -559,7 +561,7 @@ def load_blank(bg, cfg: dict) -> depth.DepthProfile:
     if not valid.all():
         n_drop = int((~valid).sum())
         trailing = int(np.argmax(valid[::-1]))
-        warnings.warn(
+        notes.warn(
             f"blank {names}: dropped {n_drop} "
             f"of {valid.size} slices with mean <= 0 ({n_drop - trailing} mid-stack, "
             f"{trailing} trailing).",
@@ -576,7 +578,7 @@ def _average_blanks(profs: list[depth.DepthProfile]) -> depth.DepthProfile:
     """Slice-by-slice mean (and SEM) of replicate blanks over the shortest one's slices."""
     steps = {float(np.median(np.diff(p.depth_um))) for p in profs if p.depth_um.size > 1}
     if len(steps) > 1:
-        warnings.warn(
+        notes.warn(
             f"replicate blanks have different z-steps {sorted(steps)} µm; they are "
             "averaged slice by slice on the first blank's depth axis.",
             RuntimeWarning,
@@ -585,7 +587,7 @@ def _average_blanks(profs: list[depth.DepthProfile]) -> depth.DepthProfile:
     lengths = sorted({len(p.mean) for p in profs})
     n = lengths[0]
     if len(lengths) > 1:
-        warnings.warn(
+        notes.warn(
             f"replicate blanks have {lengths} slices; they are averaged over the "
             f"first {n} (the shortest).",
             RuntimeWarning,

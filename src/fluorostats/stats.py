@@ -22,7 +22,6 @@ domain-specific column names baked in.
 from __future__ import annotations
 
 import os
-import warnings
 from collections.abc import Callable, Sequence
 from itertools import combinations
 from typing import Any
@@ -31,6 +30,8 @@ import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
 from scipy import stats as sps
+
+from . import notes
 
 
 # ---------------------------------------------------------------------------
@@ -409,7 +410,7 @@ def compute_pvalues(
 
     if unlabelled := int(df["condition"].isna().sum()):
         msg = f"compute_pvalues: left out {unlabelled} row(s) with no condition label"
-        warnings.warn(msg, RuntimeWarning, stacklevel=2)
+        notes.warn(msg, RuntimeWarning, stacklevel=2)
     labels = df["condition"].dropna().unique()
     conditions = sorted(labels, key=lambda c: (isinstance(c, str), c))
     rows = []
@@ -493,7 +494,7 @@ def bootstrap_fold_change_ci(
     eps = np.finfo(float).tiny
     n_zero = int((ax == 0).sum())
     if n_zero:
-        warnings.warn(
+        notes.warn(
             f"bootstrap_fold_change_ci: agg(x) was 0 in {n_zero} of {n_boot} resamples; "
             "those ratios divide by the smallest float, so the interval is not "
             "meaningful.",

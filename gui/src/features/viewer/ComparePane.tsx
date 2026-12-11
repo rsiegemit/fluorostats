@@ -8,6 +8,7 @@ import { Spinner } from "@/components";
 import { ICON } from "@/components/icon";
 import { planeOf } from "./compareModel";
 import { sliceLayout } from "./layout";
+import { uncalibratedAxes } from "./maths";
 import { PlaneCanvas } from "./PlaneCanvas";
 import { usePlanes } from "./planes";
 import { paneStyle } from "./Stage";
@@ -86,7 +87,7 @@ function PaneStage({ meta, view, onView, space, scale }: StageProps) {
   return (
     <div ref={root} className={clsx(s.stage, panning && s.panning)} {...handlers}>
       <PlaneCanvas pane={0} planes={planes} looks={looks} cols={pane.geo.cols} rows={pane.geo.rows} className={clsx(s.plane, !smooth && s.pixelated)} style={paneStyle(view, pane)} />
-      <StackFoot view={scale ? view : null} loading={loading && !error} />
+      <StackFoot view={scale ? view : null} pixels={uncalibratedAxes(meta.voxel_size_source).has("x")} loading={loading && !error} />
       {error && <p className={c.error}>This slice could not be shown: {error.message}</p>}
     </div>
   );

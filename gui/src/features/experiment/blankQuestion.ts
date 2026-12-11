@@ -3,7 +3,7 @@
 // A "Control" condition's "Control 1", "Control 2" are samples; "blank.tif" beside them may not be.
 
 import { basename, dirname, fileStem } from "@/lib/format";
-import { isBlankName, isLabelName, mayBeBlankName, namesControl } from "@/features/library/libraryModel";
+import { isBlankName, isLabelName, isLoneControl, mayBeBlankName, namesControl } from "@/features/library/libraryModel";
 import type { Draft } from "./model";
 
 /** The user's answer: the files are blanks, or samples. */
@@ -56,13 +56,24 @@ function suggestion(stacks: readonly RunStack[], flagged: ReadonlySet<string>): 
   return null;
 }
 
-/** The question to ask before a run of `stacks`, or null when no file looks like a blank: named as one, or, for an
-    analysis that takes blanks (`blanksUsed`), with "control" in its name ("Control 1", "control"); a run without blanks
-    measures a Control group's stacks as the samples they are. A label image or mask is ground truth, never a blank
-    (Run asks about it apart). */
-export function blankQuestion(stacks: readonly RunStack[], blanksUsed = true): BlankQuestion | null {
+/** The name of the experiment's control condition, or null when none is. */
+export const controlName = (draft: Draft): string | null => draft.conditions.find((c) => c.id === draft.control)?.name ?? null;
+
+/** Whether `s` may be a no-dye control by a "control" in its name: named just "control" beside other stacks of its
+    condition (asked for any analysis), or, for an analysis that takes blanks, with "control" in its name ("Control 1")
+    outside a control condition. A control condition's "Control 1", "Control 2" are its samples: never asked about. */
+function namedAsControl(s: RunStack, stacks: readonly RunStack[], blanksUsed: boolean, control: string | null): boolean {
+  if (s.condition === control || namesControl(s.condition)) return false;
+  if (isLoneControl(s.path) && stacks.some((o) => o.condition === s.condition && o.path !== s.path)) return true;
+  return blanksUsed && namesControl(s.path);
+}
+
+/** The question to ask before a run of `stacks`, or null when no file looks like a blank: named as one (blank, no
+    fluo, unstained, …), or by "control" where that may mean no dye (`namedAsControl`; `control`: the experiment's
+    control condition). A label image or mask is ground truth, never a blank (Run asks about it apart). */
+export function blankQuestion(stacks: readonly RunStack[], blanksUsed = true, control: string | null = null): BlankQuestion | null {
   const files = stacks
-    .filter((s) => !isLabelName(s.path) && (isBlankName(s.path) || mayBeBlankName(s.path) || (blanksUsed && namesControl(s.path))))
+    .filter((s) => !isLabelName(s.path) && (isBlankName(s.path) || mayBeBlankName(s.path) || namedAsControl(s, stacks, blanksUsed, control)))
     .map((s) => s.path);
   if (!files.length) return null;
   const flagged = new Set(files);

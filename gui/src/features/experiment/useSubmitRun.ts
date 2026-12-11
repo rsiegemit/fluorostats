@@ -12,6 +12,7 @@ import { commonFolder, joinPath, outputFolderName } from "./naming";
 import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
 import { makePlan, useRunPlans } from "./runPlan";
+import { forgetDraft } from "./savedDrafts";
 import { conditionSeries, figureHexOf, figureSeriesHex } from "@/lib/color";
 
 /** The Running screen of a job (Experiment, while it runs). */
@@ -125,7 +126,10 @@ export function useSubmitRun({ kind, blocked, manifestKind, grouped = false, man
               ...(leftOut.length ? { left_out: [...leftOut] } : {}),
             });
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
-      if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title: label, draft, settings, channels }));
+      // run: no window offers to continue it as an experiment still being set up
+      forgetDraft(draft);
+      queryClient.removeQueries({ queryKey: ["savedDrafts"] });
+      if (analysis) addPlan(makePlan({ jobId: job.id, analysis, title: label, draft, settings, channels, grouped }));
       viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {
