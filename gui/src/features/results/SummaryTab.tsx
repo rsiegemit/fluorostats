@@ -54,7 +54,7 @@ export function SummaryTab({ board }: { board: Board }) {
       <ViabilityDepthSection run={run} spec={spec} order={order} control={control} />
       <ObjectsSection run={run} tool={tool} spec={spec} order={order} control={control} />
       <RingsSection table={table} spec={spec} order={order} control={control} />
-      <SpreadSection table={table} tool={tool} />
+      <SpreadSection table={table} tool={tool} spec={spec} order={order} control={control} />
       {board.all.length >= 2 && (
         <section className={s.section} aria-label="Two measures per sample">
           <SampleScatter table={table} spec={spec} metrics={[...board.shown, ...board.all.filter((m) => !board.shown.some((s) => s.column === m.column))]} order={order} control={control} />
