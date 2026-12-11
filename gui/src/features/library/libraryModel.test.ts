@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, FileFormat } from "@/api/types";
-import { breadcrumbs, filterEntries, formatsText, isBlankName, isLoneControl, isWorkFile, looksLikeBlank, namesControl, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, showsTables, sortEntries } from "./libraryModel";
+import { breadcrumbs, filterEntries, formatsText, holdsTablesOnly, isBlankName, isLoneControl, isWorkFile, looksLikeBlank, nameEnds, namesControl, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, showsTables, sortEntries, stackFacts } from "./libraryModel";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,
@@ -134,5 +134,38 @@ describe("isWorkFile", () => {
   it("keeps back CSV files outside a run, such as a downloads folder's credentials", () => {
     expect(isWorkFile(e("credentials.csv", "other"), false)).toBe(false);
     expect(isWorkFile(e("a.oib", "volume"), false)).toBe(true);
+  });
+});
+
+describe("a stack row's facts", () => {
+  const imaging = (c: number, z: number, t?: number) => ({ shape: [c, z, 64, 64] as [number, number, number, number], voxel_um: [1, 1, 1] as [number, number, number], calibrated: true, channels: [], constant: null, ...(t ? { time_points: t } : {}) });
+  const when = Date.UTC(2026, 2, 3, 12) / 1000;
+
+  it("are its channels, planes and date, from its header", () => {
+    expect(stackFacts(imaging(2, 41), when)).toBe("2 ch · 41 Z · 3 Mar 2026");
+    // a single plane has no Z to count; a time-lapse its time points
+    expect(stackFacts(imaging(1, 1), when)).toBe("1 ch · 3 Mar 2026");
+    expect(stackFacts(imaging(3, 12, 20), when)).toBe("3 ch · 12 Z · 20 T · 3 Mar 2026");
+  });
+
+  it("are its date alone until its header is read, and nothing when no date was listed", () => {
+    expect(stackFacts(null, when)).toBe("3 Mar 2026");
+    expect(stackFacts(null, 0)).toBe("");
+  });
+});
+
+describe("a name cut in its middle", () => {
+  it("keeps its end whole, so names that differ only there stay apart", () => {
+    expect(nameEnds("final_with_lumen_A.csv")).toEqual(["final_with_lume", "n_A.csv"]);
+    expect(nameEnds("short.csv")).toEqual(["short.csv", ""]);
+  });
+});
+
+describe("a folder that holds tables", () => {
+  it("is one with a table and no stack", () => {
+    expect(holdsTablesOnly([entry("a.csv", "other"), entry("notes.txt", "other")])).toBe(true);
+    expect(holdsTablesOnly([entry("a.csv", "other"), entry("s.tif", "volume")])).toBe(false);
+    expect(holdsTablesOnly([entry("Sub", "folder"), entry("a.csv", "other")])).toBe(false);
+    expect(holdsTablesOnly([])).toBe(false);
   });
 });

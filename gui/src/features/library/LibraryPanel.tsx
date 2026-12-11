@@ -11,11 +11,12 @@ import { basename, dirname } from "@/lib/format";
 import { focusStageNext } from "@/lib/stageFocus";
 import { tableHref } from "@/features/commands/OpenTable";
 import { FileList, type RowAction } from "./FileList";
-import { FOLDER_UNLISTED, formatsText, isStack, isTableName, readerHint } from "./libraryModel";
+import { FOLDER_UNLISTED, formatsText, holdsTablesOnly, isStack, isTableName, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { OPEN_RESULTS } from "@/features/jobs/JobRow";
+import { host } from "@/lib/host";
 
 /** A results table (CSV): statistics, sample-size planning and figures run on it. */
 const isTable = (e: Entry) => e.kind !== "folder" && isTableName(e.name);
@@ -57,8 +58,9 @@ export function LibraryPanel({ headAction, startFolder }: { headAction?: ReactNo
   return (
     <div className={s.panel}>
       <LibraryHead library={library} headAction={headAction} />
-      {/* the header names the folder in view; the path to it, from the allowed folder, sits below */}
-      {crumbs.length > 1 && <LibraryCrumbs crumbs={crumbs.slice(0, -1)} onGo={go} />}
+      {/* the header names the folder in view, the path to it from the allowed folder below; a header that is the
+          allowed-folder picker names no folder, so the path ends at the one in view */}
+      {crumbs.length > 1 && <LibraryCrumbs crumbs={library.rootList.length > 1 ? crumbs : crumbs.slice(0, -1)} here={library.rootList.length > 1} onGo={go} />}
       <FilterBox filter={filter} onFilter={setFilter} inputRef={filterRef} />
       <LibraryBody library={library} filterRef={filterRef} selectedPath={stackPath} onOpen={open} action={(e) => entryAction(e, navigate, open)} />
       {missing && (
@@ -97,15 +99,22 @@ function LibraryHead({ library: { rootList, root, folder, files, go, up }, headA
   );
 }
 
-function LibraryCrumbs({ crumbs, onGo }: { crumbs: LibraryFolder["crumbs"]; onGo: (path: string) => void }) {
+/** The path to the folder in view; with `here`, it ends at that folder, named and not a button. */
+function LibraryCrumbs({ crumbs, here = false, onGo }: { crumbs: LibraryFolder["crumbs"]; here?: boolean; onGo: (path: string) => void }) {
   return (
     <nav className={s.crumbs} aria-label="Folder path">
       {crumbs.map((c, i) => (
         <span key={c.path} className={s.crumb}>
           {i > 0 && <span className={s.sep} aria-hidden="true">/</span>}
-          <button type="button" className={s.crumbBtn} onClick={() => onGo(c.path)}>
-            {c.name}
-          </button>
+          {here && i === crumbs.length - 1 ? (
+            <span className={s.here} aria-current="location">
+              {c.name}
+            </span>
+          ) : (
+            <button type="button" className={s.crumbBtn} onClick={() => onGo(c.path)}>
+              {c.name}
+            </button>
+          )}
         </span>
       ))}
     </nav>
@@ -179,21 +188,26 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: Libra
           </EmptyState>
         )
       ) : (
-        <FileList
-          key={folder}
-          entries={entries}
-          label={`Files in ${folder ? basename(folder) : "folder"}`}
-          isSelected={(e) => e.path === selectedPath}
-          onOpen={onOpen}
-          onBack={files.data?.parent ? up : undefined}
-          onType={(ch) => {
-            setFilter((f) => f + ch);
-            filterRef.current?.focus();
-          }}
-          action={action}
-          draggable
-          autoFocus={keepFocus}
-        />
+        <>
+          {holdsTablesOnly(files.data.entries) && (
+            <p className={s.tablesHint}>This folder holds tables: choose one to compare groups, plan sample size or make a figure{host.desktop ? ", or use File › Open Table…" : ""}.</p>
+          )}
+          <FileList
+            key={folder}
+            entries={entries}
+            label={`Files in ${folder ? basename(folder) : "folder"}`}
+            isSelected={(e) => e.path === selectedPath}
+            onOpen={onOpen}
+            onBack={files.data?.parent ? up : undefined}
+            onType={(ch) => {
+              setFilter((f) => f + ch);
+              filterRef.current?.focus();
+            }}
+            action={action}
+            draggable
+            autoFocus={keepFocus}
+          />
+        </>
       )}
       {otherFiles > 0 && (
         <button type="button" className={s.others} onClick={() => setAllFiles(!allFiles)}>

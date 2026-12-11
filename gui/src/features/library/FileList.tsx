@@ -2,12 +2,14 @@ import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ChartColumn, File, FileJson, Folder, Image, Layers } from "lucide-react";
 import { ICON, type IconSize } from "@/components/icon";
-import type { Entry, EntryKind } from "@/api/types";
+import { api } from "@/api/client";
+import type { Entry, EntryKind, StackHeader } from "@/api/types";
 import { Badge, Popover } from "@/components";
 import { useFormats } from "@/api/hooks";
 import { fmtBytes } from "@/lib/format";
-import { useThumbs } from "@/lib/thumbs";
-import { DRAG_TYPE, isStack, readerHint } from "./libraryModel";
+import { THUMB_SIZE, requestThumb, useThumbs } from "@/lib/thumbs";
+import { useHeaders } from "@/features/experiment/headers";
+import { DRAG_TYPE, isStack, nameEnds, readerHint, stackFacts } from "./libraryModel";
 import s from "./FileList.module.css";
 
 const ICONS: Record<EntryKind, typeof Folder> = {
@@ -44,6 +46,37 @@ export function KindIcon({ kind, size = ICON.size }: { kind: EntryKind; size?: I
 function RowMark({ entry, thumb }: { entry: Entry; thumb: string | undefined }) {
   if (entry.kind !== "volume" && entry.kind !== "image") return <KindIcon kind={entry.kind} />;
   return <span className={s.thumb}>{thumb && <img src={thumb} alt="" draggable={false} />}</span>;
+}
+
+/** Asks for a stack row's picture once the row scrolls into view (at once where that cannot be watched): every row
+    shown gets its own, not only those another view drew. */
+function useThumbWhenSeen(row: RefObject<HTMLElement>, entry: Entry, has: boolean) {
+  useEffect(() => {
+    if (has || !isStack(entry) || entry.reader_missing) return;
+    const ask = () => requestThumb(entry.path, api.pictureUrl(entry.path, 2 * THUMB_SIZE));
+    if (typeof IntersectionObserver === "undefined" || !row.current) return ask();
+    const io = new IntersectionObserver(([e]) => e?.isIntersecting && (ask(), io.disconnect()));
+    io.observe(row.current);
+    return () => io.disconnect();
+  }, [row, entry, has]);
+}
+
+/** A name cut in its middle when too long, its end kept whole ("final_with_lu…n_A.csv"), so like names stay apart. */
+function RowName({ name }: { name: string }) {
+  const [head, tail] = nameEnds(name);
+  if (!tail) return <span className={s.name}>{name}</span>;
+  // read whole: the two parts are laid out side by side, which a reader would hear as two words
+  return (
+    <span className={s.name}>
+      <span className="visually-hidden">{name}</span>
+      <span className={s.nameHead} aria-hidden="true">
+        {head}
+      </span>
+      <span className={s.nameTail} aria-hidden="true">
+        {tail}
+      </span>
+    </span>
+  );
 }
 
 /** A row's one action (a folder used as an experiment, a table's commands): a quiet icon at the
@@ -151,15 +184,20 @@ interface FileRowProps {
   mark?: ReactNode;
   singleClickFolders?: boolean;
   draggable?: boolean;
+  /** A stack's header, once read: its channels and planes. */
+  header?: StackHeader;
 }
 
-function FileRow({ entry: e, id, keysHintId, index, selected, isCursor, onOpen, onCursor, action, mark, singleClickFolders, draggable }: FileRowProps) {
+function FileRow({ entry: e, id, keysHintId, index, selected, isCursor, onOpen, onCursor, action, mark, singleClickFolders, draggable, header }: FileRowProps) {
   const folderish = e.kind === "folder";
   const rowRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   const { data: formats } = useFormats();
   const thumbs = useThumbs();
-  const hint = e.reader_missing ? readerHint(e, formats) : e.path;
+  useThumbWhenSeen(rowRef, e, !!thumbs[e.path]);
+  // a stack says its channels, planes and date; its size goes to the row's tooltip
+  const facts = isStack(e) && !e.reader_missing ? stackFacts(header?.imaging ?? null, e.modified) : null;
+  const hint = e.reader_missing ? readerHint(e, formats) : facts && e.size != null ? `${e.path}\n${fmtBytes(e.size)}` : e.path;
   return (
     <div
       ref={rowRef}
@@ -192,13 +230,13 @@ function FileRow({ entry: e, id, keysHintId, index, selected, isCursor, onOpen, 
       }}
     >
       <RowMark entry={e} thumb={thumbs[e.path]} />
-      <span className={s.name}>{e.name}</span>
+      <RowName name={e.name} />
       {e.reader_missing && (
         <Badge tone="warn" className={s.badge}>
           needs {e.reader_missing}
         </Badge>
       )}
-      <span className={s.meta}>{e.size != null ? fmtBytes(e.size) : <span className="visually-hidden">{KIND_LABEL[e.kind]}</span>}</span>
+      <span className={s.meta}>{facts || (e.size != null ? fmtBytes(e.size) : <span className="visually-hidden">{KIND_LABEL[e.kind]}</span>)}</span>
       {mark}
       {action && <ActionIcon action={action} away={!isCursor} />}
       {menu && <RowMenu anchor={rowRef} entry={e} action={action} onOpen={onOpen} onClose={() => setMenu(false)} />}
@@ -277,6 +315,7 @@ export function FileList({ entries, label, isSelected, onOpen, onBack, onType, a
   }, [at]);
 
   const current = entries[at] ? (action?.(entries[at]!) ?? null) : null;
+  const headers = useHeaders(entries.filter((e) => isStack(e) && !e.reader_missing).map((e) => e.path));
   return (
     <>
       <div
@@ -303,6 +342,7 @@ export function FileList({ entries, label, isSelected, onOpen, onBack, onType, a
             mark={mark?.(e)}
             singleClickFolders={singleClickFolders}
             draggable={draggable}
+            header={headers.get(e.path)}
           />
         ))}
       </div>
