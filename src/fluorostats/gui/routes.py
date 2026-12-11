@@ -163,7 +163,7 @@ def save_manifest(request: Request, body: SaveIn) -> dict[str, str]:
     if p.suffix.lower() != ".json":
         raise HTTPException(400, "a manifest is saved as a .json file")
     data = stack_folders(manifest_paths(body.manifest))
-    guard(p.parent, data, s.workdir, body.confirm_output, SAVE_REMEDY)
+    guard(p.parent, data, s.workdir, body.confirm_output, SAVE_REMEDY, s.readable)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(body.manifest, indent=2), encoding="utf-8")
     return {"path": str(p)}
@@ -355,7 +355,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         if body.groups is not None:
             spec["groups"] = _folder_groups(body, folder, s.readable)
         data = [folder]
-    guard(out, data, s.workdir, body.confirm_output)
+    guard(out, data, s.workdir, body.confirm_output, roots=s.readable)
     label = body.label or body.kind
     notes = {
         "flagged": body.flagged,
