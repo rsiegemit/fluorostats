@@ -41,6 +41,22 @@ describe("Methods on the λ pairs a depth run tested", () => {
   });
 });
 
+describe("the slices a depth run normalised to", () => {
+  const run = { tool: "depth", status: "complete", _environment: env, resolved: { channel: 0, n_surface: 3, groups: ["A", "B"].map((n) => twoStacks(n)) }, files_read: { stacks: [], backgrounds: [] } };
+
+  it("names the fewer slices a short stack's reference used, as depth.normalize_to_surface keeps one beyond it", () => {
+    expect(methodsParagraph(run, undefined, null, [], { fewestSlices: 2 })).toContain(
+      "Profiles were normalised to the mean of the first 3 slices at the surface (the first slice on the shortest stacks, of 2 slices, so that a depth beyond the reference remains)",
+    );
+    expect(methodsParagraph(run, undefined, null, [], { fewestSlices: 3 })).toContain("(the first 2 slices on the shortest stacks, of 3 slices,");
+  });
+
+  it("says no more when every stack is deeper than its reference, or its slices were not read", () => {
+    expect(methodsParagraph(run, undefined, null, [], { fewestSlices: 4 })).toContain("the first 3 slices at the surface.");
+    expect(methodsParagraph(run)).toContain("the first 3 slices at the surface.");
+  });
+});
+
 describe("λ biased high without a blank", () => {
   const run = { tool: "depth", status: "complete", _environment: env, resolved: { channel: 0, groups: ["A", "B"].map((n) => twoStacks(n)) }, files_read: { stacks: [], backgrounds: [] } };
   const BIASED = "so λ is biased high";

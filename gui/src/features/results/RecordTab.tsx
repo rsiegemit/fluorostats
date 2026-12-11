@@ -74,7 +74,7 @@ function useRecordCatalogs() {
 
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
-function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions"> {
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices"> {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
   const table = useTable(file?.path ?? null).data;
@@ -86,7 +86,14 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
   const group = table.columns.indexOf(spec.groupColumn);
   const counts = new Map<string, number>();
   if (group >= 0) for (const r of rows) counts.set(String(r[group] ?? ""), (counts.get(String(r[group] ?? "")) ?? 0) + 1);
-  return { censored: at < 0 ? null : rows.filter((r) => r[at] === "above").length, rejected: rejectedFits(table.columns, rows), conditions: [...counts] };
+  const slices = table.columns.indexOf("n_slices");
+  const counted = slices < 0 ? [] : rows.map((r) => Number(r[slices])).filter((n) => Number.isFinite(n) && n > 0);
+  return {
+    censored: at < 0 ? null : rows.filter((r) => r[at] === "above").length,
+    rejected: rejectedFits(table.columns, rows),
+    conditions: [...counts],
+    fewestSlices: counted.length ? Math.min(...counted) : null,
+  };
 }
 
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
