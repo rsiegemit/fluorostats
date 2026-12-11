@@ -124,10 +124,31 @@ const pointsText = (d: number) => {
 };
 
 /**
- * Each 2D reduction's bias against the 3D readout (`readouts[0]`): its mean difference in points over the
- * stacks that have both, e.g. "Against 3D viability (55.0 %, 2 stacks): projection +5.0 points, …".
+ * The stacks with depth: a single-plane image has no 3D reading to flatten, so its "3D" columns only repeat its
+ * one plane (1.00×). Rows whose `n_z` is 1 are left out; a table without `n_z` is kept whole.
  */
-export function shortcutBias(table: Table, readouts: readonly string[]): string {
+export function stacksOnly(table: Table): Table {
+  const zi = col(table, "n_z");
+  return zi < 0 ? table : { ...table, rows: table.rows.filter((r) => (asFinite(r[zi]) ?? 2) > 1) };
+}
+
+/** " (50.0 % in Day 1, 60.0 % in Day 5)": each condition's mean of column `c`, in `order`; "" with one condition. */
+function perCondition(table: Table, c: number, order: readonly string[]): string {
+  const gi = col(table, "group");
+  if (gi < 0) return "";
+  const means = groupOrder(table.rows.map((r) => text(r[gi])), order).flatMap((g) => {
+    const vs = table.rows.filter((r) => text(r[gi]) === g).flatMap((r) => asFinite(r[c]) ?? []);
+    return vs.length ? [`${fmtPercent(vs.reduce((a, b) => a + b, 0) / vs.length, 1, true)} in ${g}`] : [];
+  });
+  return means.length > 1 ? ` (${means.join(", ")})` : "";
+}
+
+/**
+ * Each 2D reduction's bias against the 3D readout (`readouts[0]`): its mean difference in points over the
+ * stacks that have both, e.g. "Against 3D viability (55.0 %, 2 stacks; 50.0 % in Day 1, …): projection +5.0 points, …".
+ * The pooled 3D value is never said alone when the conditions differ: each condition's beside it (`order`).
+ */
+export function shortcutBias(table: Table, readouts: readonly string[], order: readonly string[] = []): string {
   const ref = col(table, readouts[0]!);
   if (ref < 0) return "";
   const both = (c: number) => table.rows.flatMap((r) => {
@@ -145,7 +166,8 @@ export function shortcutBias(table: Table, readouts: readonly string[]): string 
     return [`${name} ${pointsText(d)}${pairs.length === refValues.length ? "" : ` (${stacks(pairs.length)})`}`];
   });
   const mean = refValues.reduce((a, b) => a + b, 0) / refValues.length;
-  return `Against 3D ${metricInfo(readouts[0]!).label.split(" (")[0]!.toLowerCase()} (${fmtPercent(mean, 1, true)}, ${stacks(refValues.length)}): ${parts.join(", ")}.`;
+  const each = perCondition(table, ref, order);
+  return `Against 3D ${metricInfo(readouts[0]!).label.split(" (")[0]!.toLowerCase()} (${fmtPercent(mean, 1, true)}, ${stacks(refValues.length)}${each ? `; ${each.slice(2, -1)}` : ""}): ${parts.join(", ")}.`;
 }
 
 /**
