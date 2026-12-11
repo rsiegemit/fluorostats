@@ -19,6 +19,7 @@ from fluorostats.gui_defaults import APP_NAME  # noqa: E402
 from fluorostats.gui.dataguard import (  # noqa: E402
     DATA_FOLDER,
     data_folder_of,
+    dataset_roots,
     guard,
     input_folders,
     inside,
@@ -167,6 +168,30 @@ def test_a_catch_all_folder_in_home_is_not_a_dataset(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as e:
         guard(downloads / "Projects" / "results", [], work, roots=[home])
     assert e.value.detail["folder"] == str((downloads / "Projects").resolve())
+
+
+def test_a_dataset_kept_in_home_is_data_as_a_whole_and_the_catch_all_stays_exempt(
+    tmp_path, monkeypatch
+):
+    home, work = tmp_path / "home", tmp_path / "work"
+    for place in ("Gel study", "Downloads"):
+        for condition in ("Control", "Treated"):
+            (home / place / condition).mkdir(parents=True)
+            (home / place / condition / "s.tif").write_bytes(b"")
+    work.mkdir()
+    monkeypatch.setattr(Path, "home", lambda: home)
+    # the dataset a stack lies in is its folder of conditions, kept directly in home too: a
+    # run reading one condition refuses the whole dataset's folder, as one in a library
+    assert dataset_roots([home / "Gel study" / "Control"], (home,)) == [home / "Gel study"]
+    with pytest.raises(HTTPException) as e:
+        guard(home / "Gel study" / "results", [home / "Gel study"], work, roots=[home])
+    assert e.value.detail["folder"] == str(home / "Gel study")
+    # the system's own place there is still no dataset, and a table straight in it asks no one
+    assert dataset_roots([home / "Downloads" / "Control"], (home,)) == [
+        home / "Downloads" / "Control"
+    ]
+    (home / "Downloads" / "stray.csv").write_text("x\n")
+    guard(home / "Downloads" / "results", [], work, roots=[home])
 
 
 def test_guard_sees_through_links(tmp_path):
