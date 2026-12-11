@@ -5,6 +5,7 @@ import type { Scalar, Table } from "@/api/types";
 import { asFinite, fmtNumber } from "@/lib/format";
 import { conditionSeries } from "@/lib/color";
 import { startsAboveGel } from "@/lib/depthSurface";
+import { shownUnits } from "@/lib/metrics";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
 
 const col = (table: Table, name: string) => table.columns.indexOf(name);
@@ -100,7 +101,7 @@ export function fitVerdict(row: FitRow, threshold: number | null): string {
   if (row.tooFewSlices) return `No: too few slices to fit λ (at least ${MIN_FIT_SLICES} are needed)`;
   if (row.r2 === null) return "No: the fit did not converge";
   // short enough for its table cell; the cell's tooltip says it in full (`fitVerdictHelp`)
-  const bound = (sign: string, fallback: string) => (row.lambdaBeyond?.bound != null ? `${sign} ${fmtNumber(row.lambdaBeyond.bound)} µm` : fallback);
+  const bound = (sign: string, fallback: string) => (row.lambdaBeyond?.bound != null ? `${sign} ${fmtNumber(row.lambdaBeyond.bound)} ${shownUnits("µm")}` : fallback);
   if (row.lambdaBeyond?.side === "above") return `No: λ ${bound(">", "> the stack")} (right-censored)`;
   if (row.lambdaBeyond?.side === "below") return `No: λ ${bound("<", "< a z-step")} (not resolved)`;
   if (row.lambdaOutOfRange) return "No: λ outside the depths sampled";
