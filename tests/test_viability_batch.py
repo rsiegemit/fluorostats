@@ -74,6 +74,13 @@ def test_viability_batch_runs_and_recovers_coverage_gradient(tmp_path):
     for r in rows:
         assert r["viability_count_consensus"] not in ("", "nan")
         assert float(r["viability_area"]) == float(r["viability_area"])  # not NaN
+    # each stack's own reason for the method its images call for, beside that method
+    # (the mode's reason, "every counting method run", is count_reason_*)
+    for r in rows:
+        assert r["regime_reason"] and "every counting method" not in r["regime_reason"]
+        assert f"SNR {float(r['regime_snr']):.1f}" in r["regime_reason"] or (
+            r["regime_reason"] == "no cells detected"
+        )
 
 
 def test_single_count_method_path(tmp_path):

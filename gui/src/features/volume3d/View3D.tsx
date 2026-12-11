@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react";
+import { useMemo, useRef, type RefObject } from "react";
 import { Button, Notice, ProgressLine } from "@/components";
 import type { ChannelDisplay, Overlay } from "@/app/store";
 import type { StackMeta } from "@/api/types";
@@ -112,10 +112,11 @@ export function View3D({ meta, channels, drawn, overlay, adaptive = true }: Prop
   const classes = overlay ? foundClasses(overlay) : NO_CLASSES;
   const mesh = useFoundMesh(showFound ? overlay.previewId : null, classes);
   const found = useFoundStatus(showFound, mesh);
+  const meshTokens = useMemo(() => classes.map((c) => c.token), [classes]);
 
   const quality = useAdaptiveQuality(settings.quality, adaptive, pending > 0, change);
   const gl = useVolumeRenderer(quality.onFrame, volumes);
-  useRendererSync({ renderer: gl.renderer, ready: gl.ready, channels, drawn, settings, slices, showFound, meshData: mesh.data });
+  useRendererSync({ renderer: gl.renderer, ready: gl.ready, channels, drawn, settings, slices, showFound, meshData: mesh.data, meshTokens });
   useViewShortcuts(root, gl.view);
   const { save, saving, saveError } = useSnapshotSave(gl.renderer, meta.name);
 

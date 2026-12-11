@@ -11,10 +11,15 @@ import { addLights, outlineMaterial, solidMaterial, volumeMaterial } from "./sce
 import type { Window } from "./transfer";
 
 export type RenderMode = "mip" | "translucent";
+export type FoundToken = "--found" | "--found-2";
+
+/** The theme's ink of each found class's token (--found-2 is the second ink; any other, the first). */
+export const foundInks = (theme: Pick<Theme, "found" | "found2">, tokens: readonly FoundToken[]): string[] =>
+  tokens.map((t) => (t === "--found-2" ? theme.found2 : theme.found));
 export type SurfaceStyle = "surface" | "outline";
 
 export interface Theme {
-  /** What an analysis found, and the second class of a two-class finding (dead beside live). */
+  /** What an analysis found (dead, of live and dead), and the second ink (live). */
   found: string;
   found2: string;
   line: string;
@@ -217,11 +222,12 @@ export class VolumeRenderer {
     this.clipPlanes[1]!.set(new THREE.Vector3(0, 0, -1), z1).applyMatrix4(m);
   }
 
-  /** Draw what the analysis found (vertices in µm, x y z), one surface per class in the
-      theme's found inks in turn (live in --found, dead in --found-2), or nothing. */
-  setMesh(parts: readonly MeshData[] | null) {
+  /** Draw what the analysis found (vertices in µm, x y z), one surface per class, each in
+      its class's found ink (`tokens`, in the parts' order: live in --found-2, dead in
+      --found), or nothing. */
+  setMesh(parts: readonly MeshData[] | null, tokens: readonly FoundToken[] = []) {
     this.clearMeshes();
-    const inks = [this.theme.found, this.theme.found2];
+    const inks = foundInks(this.theme, tokens);
     (parts ?? []).forEach((data, i) => {
       if (data.indices.length === 0) return;
       const geom = new THREE.BufferGeometry();

@@ -29,7 +29,15 @@ from ..table_io import clean_header, number, read_rows
 from .catalog import Analysis, catalog
 from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
 from .commands import variant_problem
-from .dataguard import SAVE_REMEDY, guard, input_folders, manifest_paths, stack_folders
+from .dataguard import (
+    SAVE_REMEDY,
+    dataset_roots,
+    guard,
+    input_folders,
+    manifest_paths,
+    run_data_folders,
+    stack_folders,
+)
 from .jobs import (
     FINAL,
     GROUPED_KINDS,
@@ -156,7 +164,7 @@ def save_manifest(request: Request, body: SaveIn) -> dict[str, str]:
     if p.suffix.lower() != ".json":
         raise HTTPException(400, "a manifest is saved as a .json file")
     data = stack_folders(manifest_paths(body.manifest))
-    guard(p.parent, data, s.workdir, body.confirm_output, SAVE_REMEDY)
+    guard(p.parent, data, s.workdir, body.confirm_output, SAVE_REMEDY, s.readable)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(body.manifest, indent=2), encoding="utf-8")
     return {"path": str(p)}
@@ -316,7 +324,8 @@ def submit_job(request: Request, body: JobIn) -> Job:
     if body.kind in COMMAND_KINDS:
         spec: dict[str, Any] = _command_spec(request, body)
         read = [spec["input"], *(spec["params"].get(n) for n in _path_settings(body.kind))]
-        data = input_folders(r for r in read if isinstance(r, str))
+        files = [r for r in read if isinstance(r, str)]
+        data = input_folders(files) + run_data_folders(files)  # and the run's own data
     elif body.kind in MANIFEST_KINDS:
         if body.manifest is None:
             raise HTTPException(400, f"a {body.kind} job needs a manifest")
@@ -347,7 +356,8 @@ def submit_job(request: Request, body: JobIn) -> Job:
         if body.groups is not None:
             spec["groups"] = _folder_groups(body, folder, s.readable)
         data = [folder]
-    guard(out, data, s.workdir, body.confirm_output)
+    data += dataset_roots(data, s.browsable, tuple(s.granted))  # a one-condition dataset's too
+    guard(out, data, s.workdir, body.confirm_output, roots=s.readable)
     label = body.label or body.kind
     notes = {
         "flagged": body.flagged,

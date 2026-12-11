@@ -433,17 +433,23 @@ def test_a_region_result_places_its_planes_and_mesh_on_the_whole_grid():
 
 def test_live_and_dead_overlays_and_surfaces_take_two_colours(env):
     """Live (label 1) and dead (label 2) are told apart by colour, not by one ink for both:
-    the overlay paints dead in the second found colour, and the mesh draws one class at a time."""
-    from fluorostats.colors import FOUND_2_COLOR, FOUND_2_RGB, FOUND_RGB
+    live in the pale green ink and dead in the magenta (as calcein and EthD/PI, and as the
+    saved projections draw them); a pixel in both masks (label 3), which the analysis counts
+    in both coverages, alternates the two inks; each class's surface encloses its pixels."""
+    from fluorostats.colors import DEAD_RGB, FOUND_2_COLOR, FOUND_2_RGB, FOUND_RGB, LIVE_RGB
     from fluorostats.gui.preview import Result
 
+    assert LIVE_RGB == FOUND_2_RGB and DEAD_RGB == FOUND_RGB
     c = env["client"]
     found = np.zeros((4, 12, 12), np.uint8)
     found[1:3, 2:5, 2:5] = 1
     found[1:3, 7:10, 7:10] = 2
+    found[1:3, 0:2, 9:12] = 3
     key = c.app.state.previews.put(Result(found, (2.0, 0.5, 0.5), 1, live_dead=True))
     over = png_array(c.get(f"/api/preview/{key}/overlay", params={"index": 1}))
-    assert tuple(over[3, 3, :3]) == FOUND_RGB and tuple(over[8, 8, :3]) == FOUND_2_RGB
+    assert tuple(over[3, 3, :3]) == LIVE_RGB and tuple(over[8, 8, :3]) == DEAD_RGB
+    both = {tuple(over[y, x, :3]) for y in (0, 1) for x in (9, 10, 11)}
+    assert both == {LIVE_RGB, DEAD_RGB}
     assert FOUND_RGB != FOUND_2_RGB
     tokens = (Path(__file__).parents[1] / "gui" / "src" / "styles" / "tokens.css").read_text(
         "utf-8"
@@ -458,7 +464,10 @@ def test_live_and_dead_overlays_and_surfaces_take_two_colours(env):
 
     live, dead = verts(1), verts(2)
     assert len(live) and len(dead)
-    assert live[:, 0].max() < 6 * 0.5 < dead[:, 0].min()  # apart in x (µm), each its own surface
+    # each its own surface, and both enclose the pixels in both masks (x 4.5-6 µm, y 0-1 µm)
+    for v in (live, dead):
+        assert ((v[:, 1] < 0.5) & (v[:, 0] > 4.5)).any()
+    assert live[live[:, 1] > 1.5, 0].max() < 6 * 0.5 < dead[:, 0].min()
     # a domains result's labels are structures, not classes: one ink however many there are
     many = c.app.state.previews.put(Result(found, (2.0, 0.5, 0.5), 1))
     plain = png_array(c.get(f"/api/preview/{many}/overlay", params={"index": 1}))
@@ -483,6 +492,11 @@ def test_viability_surface_sits_where_the_projected_signal_came_from():
     # a flat pixel (one value down the stack) keeps the whole column: nothing says where
     flat = np.ones((2, 5, 2, 2), np.float32)
     assert (_viability_depths(flat, np.ones((2, 2), np.uint8), live=0, dead=1) == 1).all()
+    # a pixel in both masks keeps each channel's own depths, both where they meet
+    data[1, 5:7, 1:3, 1:3] = 90.0
+    projected[1:3, 1:3] = 3
+    vol = _viability_depths(data, projected, live=0, dead=1)
+    assert vol[4, 1, 1] == 1 and vol[5, 1, 1] == 3 and vol[6, 1, 1] == 3
 
 
 def test_viability_preview_surface_is_not_a_column(env):

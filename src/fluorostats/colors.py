@@ -111,9 +111,15 @@ HOUSE_CYCLE_MORE = ("#6BAA75", "#9A6FB0")
 # figures (`--found` in gui/src/styles/tokens.css, held equal by a test), as hex and 0-255 RGB.
 FOUND_COLOR = "#e048b8"
 FOUND_RGB = tuple(int(FOUND_COLOR[i : i + 2], 16) for i in (1, 3, 5))
-# The second class of a two-class finding (dead beside live): `--found-2`, a pale mint.
+# The second class of a two-class finding: `--found-2`, a pale mint.
 FOUND_2_COLOR = "#b0f8b8"
 FOUND_2_RGB = tuple(int(FOUND_2_COLOR[i : i + 2], 16) for i in (1, 3, 5))
+# Live and dead as the GUI draws them: live in the mint, dead in the magenta, as the live and
+# dead dyes glow (calcein green, EthD/PI red) and as the saved projections draw them
+# (`projections.layer_split_mip`). A pixel in both masks counts in both coverages, so the GUI
+# draws it in both inks, alternating pixel by pixel.
+LIVE_RGB = FOUND_2_RGB
+DEAD_RGB = FOUND_RGB
 
 # Dark render palette (presentation slides)
 DARK_PALETTE = {
