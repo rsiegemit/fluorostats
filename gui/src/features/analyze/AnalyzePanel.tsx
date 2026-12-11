@@ -1,15 +1,16 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAnalyses, useHealth, useMeta } from "@/api/hooks";
+import { useAnalyses, useFiles, useHealth, useMeta, useRoots } from "@/api/hooks";
 import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
 import { fittedWindowsNote, stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes, withFieldScale } from "@/lib/domainScale";
-import { basename, fileStem } from "@/lib/format";
+import { basename, dirname, fileStem } from "@/lib/format";
 import { setPixelUnits } from "@/lib/metrics";
 import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
+import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { uncalibratedAxes } from "@/features/viewer/maths";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
@@ -68,16 +69,22 @@ function Loading({ label }: { label: string }) {
   );
 }
 
-/** The analysis shown: the one chosen, else the data's default (`useDefaultAnalysis`), settled once, when the open
-    stack and its folder have been read, and then kept: another stack opened later never swaps it. */
+/** The analysis shown: settled once per dataset (`settleAnalysis`): the one chosen for the open stack's dataset, else the
+    data's default (`useDefaultAnalysis`) when the stack and its folder have been read; then kept, so another stack of
+    the same dataset never swaps it, while another dataset opens on its own. */
 function Opening({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
-  const chosen = useAnalyze((st) => st.analysis);
-  const settleAnalysis = useAnalyze((st) => st.settleAnalysis);
-  const opening = useDefaultAnalysis(analyses, chosen ? null : stackPath).analysis;
+  // the dataset once the roots and the stack's folder are read: before, it may name a folder above it
+  const roots = useRoots();
+  const beside = useFiles(dirname(stackPath));
+  const datasetOf = useDatasetOf(stackPath);
+  const dataset = roots.isPending || beside.isPending ? null : datasetOf;
+  const { analysis: shown, owner, claim, chosenFor, settleAnalysis } = useAnalyze();
+  const settling = !!dataset && !(shown && (owner === dataset || claim)) && !chosenFor[dataset];
+  const opening = useDefaultAnalysis(analyses, settling ? stackPath : null).analysis;
   useEffect(() => {
-    if (opening) settleAnalysis(opening.id);
-  }, [opening, settleAnalysis]);
-  const analysis = analyses.find((a) => a.id === chosen) ?? opening;
+    if (dataset) settleAnalysis(dataset, opening?.id ?? null);
+  }, [dataset, opening, settleAnalysis]);
+  const analysis = owner === dataset ? analyses.find((a) => a.id === shown) : undefined;
   if (!analysis) return <Loading label="Reading the stack to choose an analysis" />;
   return <Analyze stackPath={stackPath} analyses={analyses} analysis={analysis} />;
 }
