@@ -90,6 +90,8 @@ export interface RecordView {
   rejected?: { n: number; of: number } | null;
   /** The dataset's folder (the input folder, else the deepest folder holding every stack and blank), which the Record's blank names are relative to; null when none is shared. */
   datasetFolder?: string | null;
+  /** The channels a 2D or 3D run left to itself measured, by name (its per-sample table's `channel_used`). Not in run_config.json. */
+  channelsUsed?: readonly string[];
   /** Each condition's n as the run's per-sample table counts it (primary rows); a folder run's record does not say. Not in run_config.json. */
   counted?: readonly (readonly [string, number])[];
 }
@@ -282,12 +284,14 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   return { key, label: param.label, value };
 }
 
-/** The Live/Dead channel settings a run left to itself ("Chosen automatically"), named by the channels its per-stack table
+/** The channel settings a run left to itself ("Chosen automatically"), named by the channels its per-stack table
     says each stack used (`live_channel_name`, `dead_channel_name`), and how: by name, or by position in the stacks its
     notes flag (`ChannelFlag`); `settings` itself when the table was not read. */
-export function withChosenChannels(settings: Setting[], used: { live: readonly string[]; dead: readonly string[] } | null, flags: readonly ChannelFlag[]): Setting[] {
+export function withChosenChannels(settings: Setting[], used: { live: readonly string[]; dead: readonly string[]; channel?: readonly string[] } | null, flags: readonly ChannelFlag[]): Setting[] {
   if (!used) return settings;
   return settings.map((s) => {
+    // the one channel a 2D or 3D run measured, chosen by the run (`channel_used`)
+    if (s.key === "channel" && s.value === "Chosen automatically" && used.channel?.length) return { ...s, value: `${used.channel.join(", ")} (chosen automatically)` };
     const role = s.key === "live_channel" ? "live" : s.key === "dead_channel" ? "dead" : null;
     const names = role ? used[role] : [];
     if (!role || s.value !== "Chosen automatically" || names.length === 0) return s;
