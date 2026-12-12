@@ -11,9 +11,6 @@ import { useRunLabel } from "@/features/jobs/runLabel";
 import { SWEEP_TITLE, SweepDialog } from "./SweepDialog";
 import { runSettings, sweepable } from "./sweepModel";
 
-/** The analyses run on a folder, which can be repeated on the folders beside it when they read it whole (`sweeps.whole_folder`). */
-const FOLDER_RUNS: readonly string[] = ["quant2d", "quant3d"];
-
 /** The newest score of the run in `path` that finished (a validate run reading it), or null. */
 export const lastScore = (jobs: readonly Job[], path: string): Job | null =>
   jobs.filter((j) => j.kind === "validate" && j.status === "succeeded" && j.source === path).reduce<Job | null>((a, j) => (!a || j.created > a.created ? j : a), null);
@@ -29,7 +26,11 @@ export const finished = (job: Job | undefined, run: Run) => (job ? job.status ==
 /** The folder the run can be repeated beside, why not, and for a run no job ran why it cannot be repeated at all, and
     the folder it read when that is gone (`input`: where the user says it is now). */
 async function repeatable(job: Job | undefined, path: string, input: string | null): Promise<{ folder: string | null; why: string | null; refused: string | null; missing: string | null }> {
-  if (job) return { ...(await api.sweepFolder(job.id)), refused: null, missing: null };
+  if (job) {
+    // a job's run too: its repeats never start on stacks that are no longer where it read them (huv N6)
+    const said = await api.sweepFolder(job.id, input ?? undefined);
+    return { folder: said.folder, why: said.why, refused: said.refused ?? null, missing: said.missing ?? null };
+  }
   const said = await api.recordRepeat(path, input ?? undefined);
   return { folder: said.folder, why: said.folder_why, refused: said.why, missing: said.missing ?? null };
 }
@@ -69,7 +70,7 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
       { replace: true },
     );
   const queryClient = useQueryClient();
-  const analysis = useAnalyses().data?.find((a) => a.id === run.tool);
+  const analysis = useAnalyses().data?.find((a) => a.id === (job?.kind ?? run.tool));
   const jobs = useJobs().data ?? [];
   const runLabel = useRunLabel();
   // the title the run's header gives it: its job's, else its record's, else its folder's name
@@ -77,17 +78,18 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
   const runName = job ? runLabel(job).title : (typeof recorded === "string" && recorded) || basename(run.path);
   const score = lastScore(jobs, run.path);
   const truth = truthOf(useRun(open && score ? score.output_dir : null).data);
-  const folderRun = FOLDER_RUNS.includes(job?.kind ?? run.tool ?? "");
-  // where the folder a run no job ran read is now, when it moved (chosen in the dialog)
+  // an analysis run on a folder (the catalog's `input`) can be repeated on the folders beside it when it read it whole
+  const folderRun = analysis?.input === "folder";
+  // where the folder the run read is now, when it moved (chosen in the dialog)
   const [input, setInput] = useState<string | null>(null);
   // whether it read its folder whole, the server says (an experiment's conditions may be exactly the folder's); for a
   // run no job ran, also whether what it read is still there to run again
-  const folders = useQuery({ queryKey: ["sweep-folder", job?.id ?? run.path, input], queryFn: () => repeatable(job, run.path, input), enabled: open && (folderRun || !job) });
+  const folders = useQuery({ queryKey: ["sweep-folder", job?.id ?? run.path, input], queryFn: () => repeatable(job, run.path, input), enabled: open });
   // a run that skipped a stack it could not measure wrote its tables for the rest: it can be repeated too
   if (isRepeat(job, run) || !finished(job, run) || (sweepable(analysis).length === 0 && !folderRun)) return null;
   const close = () => setOpen(false);
   const start = async (setting: string, values: (number | string)[], scored: boolean) => {
-    await (job ? api.startSweep(job.id, setting, values, scored) : api.startRecordSweep(run.path, setting, values, scored, input ?? undefined));
+    await (job ? api.startSweep(job.id, setting, values, scored, input ?? undefined) : api.startRecordSweep(run.path, setting, values, scored, input ?? undefined));
     await queryClient.invalidateQueries({ queryKey: keys.jobs });
     started.current = true;
   };
