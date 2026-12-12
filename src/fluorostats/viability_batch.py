@@ -201,8 +201,6 @@ FIELDS = (
 )  # fmt: skip
 # The opt-in switches (each off by default: the tables are then unchanged).
 SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
-# The measures `figures` draws a box plot of, by condition.
-FIGURE_METRICS = (*("live_cov_frac", "live_density_permm2", "viability_area"), "live_frac_3d")
 FIGURES_DIR = "figures"
 GROUP_FIELDS = ("name", "color", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role")
@@ -219,6 +217,8 @@ CONTRAST_METRICS = ("live_cov_frac", "live_density_permm2", "viability_area")
 # The dead coverage, on the board beside those: tested in a family of its own
 # (`depth_contrasts.metric_contrasts` ``secondary``), the main family's q unchanged.
 SECONDARY_METRICS = ("dead_cov_frac",)
+# The measures `figures` draws a box plot of, by condition: each one the run compares.
+FIGURE_METRICS = (*CONTRAST_METRICS, *SECONDARY_METRICS)
 # Every table a run writes, by what it holds (the GUI reads them by role).
 OUTPUT_FILES = {
     "per_sample": "viability_per_stack.csv",
@@ -856,9 +856,20 @@ def _print_contrast(rows: list[dict], groups: list[str], tests: list[dict]) -> N
         print(f"\n(group contrast skipped: {len(groups)} group(s); it needs at least two)")
         return
     title = "Two-group contrast" if len(groups) == 2 else "Contrasts of every pair of groups"
+    main = [c for c in tests if c.get("family") != "secondary"]
     print(
-        f"\n=== {title} (Mann-Whitney U, two-sided; Cliff's delta; BH-FDR q across these tests) ==="
+        f"\n=== {title} (Mann–Whitney U, two-sided; Cliff's delta; BH-FDR q across these tests) ==="
     )
+    _print_contrast_rows(rows, main)
+    if len(main) < len(tests):
+        print(
+            f"\n=== Switched-on measures, tested separately; correction: {tests[-1]['correction']} ==="
+        )
+        _print_contrast_rows(rows, tests[len(main) :])
+
+
+def _print_contrast_rows(rows: list[dict], tests: list[dict]) -> None:
+    """One line per `contrasts` row: the test, its q and effect, the fold change."""
     for c in tests:
         a, b = by_group(rows, [c["group_a"], c["group_b"]], c["metric"]).values()
         fold = float(np.mean(b) / np.mean(a)) if np.mean(a) else float("nan")
