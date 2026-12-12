@@ -128,7 +128,7 @@ describe("the desktop host", () => {
     const [command, body, options] = calls.invoke.mock.calls[0]!;
     expect(command).toBe("save_file");
     expect(new TextDecoder().decode(body as Uint8Array)).toBe("<svg/>");
-    expect(options).toEqual({ headers: { "x-file-name": "Fig%201.svg", "x-data-folders": "%2Fdata%2FGel%20study\n%2Fdata%2FGr%C3%B6%C3%9Fe%202" } });
+    expect(options).toEqual({ headers: { "x-file-name": "Fig%201.svg", "x-data-folders": "%2Fdata%2FGel%20study,%2Fdata%2FGr%C3%B6%C3%9Fe%202" } });
     setDataFolders([]);
   });
 

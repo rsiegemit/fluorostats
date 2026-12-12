@@ -189,7 +189,7 @@ export function tauriHost(): Host {
       void take();
       return () => void listening.then((stop) => stop());
     },
-    notify: (text) => message(text, { title: APP_NAME, kind: "info" }).then(() => undefined),
+    notify: (text, kind = "info") => message(text, { title: APP_NAME, kind }).then(() => undefined),
     confirm: (q) => thenRefocus(ask(q.message, { title: q.title, kind: "warning", okLabel: q.ok, cancelLabel: q.cancel })),
   };
 }

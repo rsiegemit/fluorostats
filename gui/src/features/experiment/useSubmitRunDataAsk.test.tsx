@@ -32,6 +32,15 @@ describe("a run's output folder inside its data", () => {
     expect(sent(1)).toMatchObject({ output_dir: shown, confirm_output: shown });
   });
 
+  it("runs it again with the app's runs when the user keeps the files there", async () => {
+    submitJob.mockReset().mockRejectedValueOnce(refusal()).mockResolvedValueOnce({ id: "j3" });
+    const shown = "/lab/Gel set/FluoroStats depth 2026-12-11 082203 1iqn";
+    const { result } = renderHook(() => useSubmitRun(request(shown)), { wrapper: wrap });
+    await act(() => result.current.run());
+    await act(async () => result.current.keepInRuns());
+    expect(sent(1)).toMatchObject({ output_dir: null, confirm_output: null });
+  });
+
   it("drops the question, and its agreement, as soon as the output folder changes", async () => {
     submitJob.mockReset().mockRejectedValueOnce(refusal()).mockResolvedValueOnce({ id: "j2" });
     const inData = "/lab/Gel set/FluoroStats depth 2026-12-11 082203 1iqn";
