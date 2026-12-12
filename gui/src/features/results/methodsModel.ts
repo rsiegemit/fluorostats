@@ -561,7 +561,7 @@ export function rankingVerdict(t: Table, tool: AnalysisId | null = null): string
     .join(" ");
   // a reference built from the methods ranked (a consensus of counts) favours them: the ranking is partly circular
   const circular = /consensus/i.test(str(t, r, "reference")) ? ` The reference, ${inProse(reference)}, combines methods ranked here, so this ranking is partly circular.` : "";
-  return `Closest to ${inProse(reference)}: ${methodName(str(t, r, "method"), tool)} (mean absolute error ${rankNumber(num(t, r, "mae"))}). ${split}${circular}`;
+  return `Closest to ${reference}: ${methodName(str(t, r, "method"), tool)} (mean absolute error ${rankNumber(num(t, r, "mae"))}). ${split}${circular}`;
 }
 
 /** The ranking's columns a table shows (the reference is in its title, the Bonferroni level in its help), each method by its name. */

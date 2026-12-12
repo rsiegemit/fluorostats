@@ -23,6 +23,13 @@ describe("a folder run's Methods paragraph", () => {
     expect(methodsParagraph(depthRun)).toContain("B (n = 3)");
   });
 
+  it("quotes a condition named by a number, so that it reads as a name, never a count (r12 ood L12)", () => {
+    const stacks = (name: string, n: number) => Array.from({ length: n }, (_, i) => ({ label: `${name}-${i}`, path: `/d/${name}/s${i}.tif`, role: "primary" }));
+    const groups = [{ name: "4", stacks: stacks("4", 3) }, { name: "12", stacks: stacks("12", 2) }, { name: "Drug 2", stacks: stacks("Drug 2", 2) }];
+    const text = methodsParagraph({ tool: "depth", status: "complete", resolved: { channel: 0, groups } });
+    expect(text).toContain("Conditions: “4” (n = 3), “12” (n = 2) and Drug 2 (n = 2).");
+  });
+
   it("states the test and correction its comparisons table records, and none when it records none", () => {
     const row = (metric: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction: "Benjamini-Hochberg FDR across all tested rows", p: 0.1 });
     const tested = testedOf([row("volume_fraction"), row("n_components")]);

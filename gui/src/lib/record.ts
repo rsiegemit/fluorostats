@@ -3,6 +3,7 @@
 
 import { ROLE, type Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
+import { commonFolder } from "./format";
 import { kindLabel } from "./kindLabel";
 import { shownUnits } from "./metrics";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
@@ -87,6 +88,8 @@ export interface RecordView {
   fewestSlices?: number | null;
   /** How many of a depth run's measured stacks had no accepted λ fit (λ beyond the stack aside), of how many; null when not read. Not in run_config.json. */
   rejected?: { n: number; of: number } | null;
+  /** The dataset's folder (the input folder, else the deepest folder holding every stack and blank), which the Record's blank names are relative to; null when none is shared. */
+  datasetFolder?: string | null;
   /** Each condition's n as the run's per-sample table counts it (primary rows); a folder run's record does not say. Not in run_config.json. */
   counted?: readonly (readonly [string, number])[];
 }
@@ -316,14 +319,22 @@ function conditionsOf(resolved: Obj | null): Condition[] {
   });
 }
 
+/** Every stack and blank path a manifest's conditions list. */
+const groupPaths = (resolved: Obj | null): string[] =>
+  (Array.isArray(resolved?.groups) ? resolved.groups.filter(isObj) : []).flatMap((g) => [
+    ...(Array.isArray(g.stacks) ? g.stacks.filter(isObj) : []).flatMap((x) => str(x.path) ?? []),
+    ...(typeof g.background === "string" ? [g.background] : strings(g.background)),
+  ]);
+
 const INPUT_LABELS: Record<string, string> = { stacks: "Stacks", backgrounds: "Blanks", files: "Files" };
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : []);
 
 /** What the run's files were taken as: those left out as blanks (--leave-out), and those named like blanks yet measured as samples
     (only a name that says no dye: a "control" is a sample, never called blank-named); and the stacks of a depth run deeper
-    than, or of another size than, their blank. */
-const blankChoices = (config: Obj, filesRead: Obj) => ({
+    than, or of another size than, their blank; and the dataset's folder the blanks are named within. */
+const blankChoices = (config: Obj, filesRead: Obj, resolved: Obj | null) => ({
+  datasetFolder: str(config.input_dir) ?? commonFolder([...Object.values(filesRead).flatMap(strings), ...groupPaths(resolved)]),
   blanksLeftOut: strings(config.blanks_left_out),
   blankNamedSamples: [...strings(filesRead.files), ...strings(filesRead.stacks)].filter(isBlankName),
   shortBlanks: shortBlanksOf(config.blank_shorter_than_stacks),
@@ -485,6 +496,6 @@ export function readRecord(
     channelNames,
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
     unblanked: conditions.some((c) => c.background.length > 0) ? conditions.filter((c) => c.background.length === 0).map((c) => c.name) : [],
-    ...blankChoices(config, filesRead),
+    ...blankChoices(config, filesRead, resolved),
   };
 }

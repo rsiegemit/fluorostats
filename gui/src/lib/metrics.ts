@@ -218,3 +218,6 @@ export function inProse(label: string): string {
 }
 
 const EPONYM = /^(Euler|Clark|Gini|Ripley|Morisita|Pearson|Spearman|Cliff|Mann|Feret|Shannon|Jonckheere|Welch|Hill|Otsu|Li|Gaussian|Fiji|Moran|Hessian|Sholl)\b/;
+
+/** A condition's name in prose: a name of numbers alone ("4", "12", "0.5") quoted so that it reads as a name, never a count; any other as written. */
+export const conditionName = (name: string) => (/^[\s\p{Nd}.,%+−-]+$/u.test(name) && /\p{Nd}/u.test(name) ? `“${name.trim()}”` : name);

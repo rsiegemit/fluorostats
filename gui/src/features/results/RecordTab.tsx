@@ -160,7 +160,7 @@ export function RecordTab({ run }: { run: Run }) {
         <SettingsSection settings={withChosenChannels(record.settings, usedChannels ?? null, record.channelFlags)} repeat={<RepeatButton job={job ?? undefined} run={run} />} />
       </div>
 
-      {record.conditions.length > 0 && <ConditionsSection conditions={record.conditions} />}
+      {record.conditions.length > 0 && <ConditionsSection conditions={record.conditions} root={record.datasetFolder ?? null} />}
       {record.inputs.length > 0 && <InputsSection inputs={record.inputs} />}
       {record.packages.length > 0 && <EnvironmentSection record={record} />}
     </div>
@@ -269,15 +269,17 @@ function SettingsSection({ settings, repeat }: { settings: RecordView["settings"
 }
 
 /** A condition's blanks: one as its path; several one a line, under a count that opens them. */
-function Blanks({ paths }: { paths: readonly string[] }) {
+/** A blank by its name within the dataset's folder ("blanks/b.tif"), its full path on hover; a blank outside it by its full path. */
+function Blanks({ paths, root }: { paths: readonly string[]; root: string | null }) {
+  const inRoot = (p: string) => (root && p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p);
   if (paths.length === 0) return <span className={s.muted}>none</span>;
-  if (paths.length === 1) return <Path path={paths[0]!} />;
+  if (paths.length === 1) return <Path path={inRoot(paths[0]!)} full={paths[0]} />;
   return (
     <Disclosure summary={`${paths.length} blanks`}>
       <ul>
         {paths.map((p) => (
           <li key={p}>
-            <Path path={p} />
+            <Path path={inRoot(p)} full={p} />
           </li>
         ))}
       </ul>
@@ -285,7 +287,7 @@ function Blanks({ paths }: { paths: readonly string[] }) {
   );
 }
 
-function ConditionsSection({ conditions }: { conditions: RecordView["conditions"] }) {
+function ConditionsSection({ conditions, root }: { conditions: RecordView["conditions"]; root: string | null }) {
   // every condition with the same blanks: said once under the table, not repeated on each row
   const key = (c: RecordView["conditions"][number]) => [...c.background].sort().join("\u0000");
   const shared = conditions.length > 1 && conditions[0]!.background.length > 0 && conditions.every((c) => key(c) === key(conditions[0]!));
@@ -313,7 +315,7 @@ function ConditionsSection({ conditions }: { conditions: RecordView["conditions"
               <th scope="row">{c.name}</th>
               <td className={s.r}>{c.primary}</td>
               <td className={s.r}>{c.aux || "—"}</td>
-              <td>{shared ? <span className={s.muted}>shared, below</span> : <Blanks paths={c.background} />}</td>
+              <td>{shared ? <span className={s.muted}>shared, below</span> : <Blanks paths={c.background} root={root} />}</td>
             </tr>
           ))}
         </tbody>
@@ -321,7 +323,7 @@ function ConditionsSection({ conditions }: { conditions: RecordView["conditions"
       {shared && (
         <div className={s.shared}>
           <span>{conditions[0]!.background.length === 1 ? "Every condition shares one blank:" : `Every condition shares the same ${conditions[0]!.background.length} blanks:`}</span>
-          <Blanks paths={conditions[0]!.background} />
+          <Blanks paths={conditions[0]!.background} root={root} />
         </div>
       )}
     </section>
@@ -391,12 +393,12 @@ function Fact({ label, hint, children }: { label: string; hint?: string; childre
 }
 
 /** A path: the name in full, its folder muted (the whole path on hover); it wraps after a "/", never inside a name. */
-function Path({ path }: { path: string }) {
+function Path({ path, full = path }: { path: string; full?: string }) {
   const name = basename(path);
   const folder = path.slice(0, Math.max(0, path.length - name.length));
   const parts = folder.split(/(?<=[\\/])/);
   return (
-    <span className={s.path} title={path}>
+    <span className={s.path} title={full}>
       <span className={s.folder}>
         {parts.map((part, i) => (
           <Fragment key={i}>

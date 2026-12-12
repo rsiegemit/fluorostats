@@ -31,6 +31,10 @@ describe("a command's Methods in words", () => {
     expect(text).not.toContain("“group”");
   });
 
+  it("quotes groups named by a number (r12 ood L12)", () => {
+    expect(methodsParagraph({ ...stats, groups: ["1", "2"] })).toContain("groups from the column “Condition”: “1” and “2”");
+  });
+
   it("describes the Kruskal–Wallis test a Compare groups of three or more groups writes (round-10 tables-only HIGH)", () => {
     const kw = /Kruskal–Wallis test of each measure across all the groups/;
     expect(methodsParagraph({ ...stats, groups: ["A", "B", "C"] })).toMatch(kw);
