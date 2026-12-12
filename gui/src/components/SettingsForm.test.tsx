@@ -200,13 +200,13 @@ describe("SettingsForm number limits", () => {
 });
 
 describe("SettingsForm free-text checks", () => {
-  it("says beside a typed process count what the command would refuse", () => {
-    const workers = { name: "workers", label: "Stacks at once", help: "", kind: "text", default: "auto", advanced: false } as Param;
-    const { rerender } = render(<SettingsForm params={[workers]} values={{ workers: "auto" }} onChange={() => {}} />);
-    expect(screen.queryByText(/whole number/)).toBeNull();
-    rerender(<SettingsForm params={[workers]} values={{ workers: "zero" }} onChange={() => {}} />);
-    expect(screen.getByText("Stacks at once: type auto, or a whole number of 1 or more.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Stacks at once" })).toHaveAttribute("aria-invalid", "true");
+  it("says beside a typed tile grid what the command would refuse", () => {
+    const grid = { name: "tile_grid", label: "Tiles for coverage uniformity", help: "", kind: "text", default: "5,5", advanced: false } as Param;
+    const { rerender } = render(<SettingsForm params={[grid]} values={{ tile_grid: "5,5" }} onChange={() => {}} />);
+    expect(screen.queryByText(/whole numbers/)).toBeNull();
+    rerender(<SettingsForm params={[grid]} values={{ tile_grid: "five" }} onChange={() => {}} />);
+    expect(screen.getByText("Tiles for coverage uniformity: type rows,columns as two whole numbers of 1 or more, e.g. 5,5.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Tiles for coverage uniformity" })).toHaveAttribute("aria-invalid", "true");
   });
 });
 
