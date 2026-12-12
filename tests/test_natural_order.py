@@ -57,9 +57,9 @@ def test_the_command_line_orders_every_shared_unit_series_as_the_interface_does(
     for series in cases["series"]:
         assert natural_sorted(reversed(series)) == series
         assert natural_sorted(sorted(series)) == series
-    from fluorostats.natural_order import _series_quantity
+    from fluorostats.natural_order import quantities_in
 
-    assert [_series_quantity(n) for n in cases["labels"]] == [None] * len(cases["labels"])
+    assert [quantities_in(n) for n in cases["labels"]] == [[]] * len(cases["labels"])
 
 
 def test_a_time_word_before_a_number_makes_it_a_time():
