@@ -92,9 +92,9 @@ def test_three_group_summary_prints_every_pair(capsys):
     depth_contrasts.print_auc_summary(three, WINDOWS, True, tests)
     depth_contrasts.print_lambda_summary(three, True, tests)
     text = capsys.readouterr().out
-    assert text.count("Mann-Whitney a vs c:") == 2 and text.count("Mann-Whitney b vs c:") == 2
+    assert text.count("Mann–Whitney a vs c:") == 2 and text.count("Mann–Whitney b vs c:") == 2
     assert "across 6 window x group-pair tests" in text
-    assert text.count("Mann-Whitney on λ,") == 3 and text.count("Welch") == 9
+    assert text.count("Mann–Whitney on λ,") == 3 and text.count("Welch") == 9
     assert "skipped" not in text
 
 
@@ -117,7 +117,7 @@ def test_printed_summary_is_the_contrasts_rows(capsys):
     text = capsys.readouterr().out
     c = tests[0]
     assert (
-        f"Mann-Whitney a vs b: U={c['U']:.1f}, p={c['p']:.4f}, Cliff's δ="
+        f"Mann–Whitney a vs b: U={c['U']:.1f}, p={c['p']:.4f}, Cliff's δ="
         f"{c['cliffs_delta']:+.2f}, BH q={c['q']:.4f} across 2 windows (n=4,3)"
     ) in text
     assert text.count("Welch") == 1 and "Welch t-test (parametric, requested) on λ," in text
@@ -210,7 +210,32 @@ def test_a_full_depth_window_counts_the_stacks_shallower_than_the_deepest(capsys
     assert depth_contrasts._n_partial(ROWS, ("full",), ("a", "b")) == 0
     tests = depth_contrasts.contrasts([*ROWS, shallow], WINDOWS)
     depth_contrasts.print_auc_summary([*ROWS, shallow], WINDOWS, False, tests)
-    assert "1 stack reaches less deep than the deepest" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    # Regression (corr L1, ext L30): the console said "1 stack reaches less deep" over a
+    # refused pair; a full-depth pair is refused (or of one depth), so no caveat is printed
+    assert "less deep" not in out and "Mann–Whitney a vs b: not tested (depths differ)" in out
+
+
+def test_the_console_says_why_a_pair_is_not_tested_and_never_prints_nan(capsys):
+    # Regression (ext L30): an untested λ printed "U=nan, p=nan, Cliff's δ=+nan"
+    row = {"group_a": "a", "group_b": "b", "p": np.nan, "reason": "censored", "U": np.nan}
+    depth_contrasts._print_mann_whitney("Mann–Whitney on λ,", row)
+    depth_contrasts._print_mann_whitney("Mann–Whitney", {**row, "reason": ""})
+    out = capsys.readouterr().out
+    assert "nan" not in out
+    assert "Mann–Whitney on λ, a vs b: not tested (censored)" in out
+    assert "a vs b: not tested (too few samples)" in out
+
+
+def test_several_partial_stacks_are_said_in_the_plural(capsys):
+    rows = ROWS + [_row("b", 5, 7.0, 9.0, covered=6.0), _row("a", 6, 7.0, 9.0, covered=6.0)]
+    depth_contrasts.print_auc_summary(
+        rows, WINDOWS, False, depth_contrasts.contrasts(rows, WINDOWS)
+    )
+    assert (
+        "2 stacks cover only part of the window: their areas are over the depth"
+        in capsys.readouterr().out
+    )
 
 
 def test_a_full_depth_window_over_stacks_of_different_depths_is_not_tested(tmp_path, capsys):

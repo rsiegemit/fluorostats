@@ -119,6 +119,9 @@ export function deltaText(d: number | null): string {
   return d > 0 ? `+${t}` : d < 0 ? `${MINUS}${t}` : t;
 }
 
+/** Spearman's ρ in the one style for a signed statistic, as Cliff's δ: two decimals, signed ("+0.91", "−0.70"); every ρ on screen (hc M3). */
+export const rhoText = deltaText;
+
 /** Whether `q` is a clear result: q < 0.05 and nothing else. */
 /** The one level below which a q (or p) is a clear result, everywhere a result is called clear. */
 export const SIGNIFICANT = ALPHA;

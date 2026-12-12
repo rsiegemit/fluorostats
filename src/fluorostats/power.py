@@ -24,7 +24,7 @@ def _sim_pvalues(
     n_sims: int,
     seed: int,
 ) -> np.ndarray | None:
-    """Mann-Whitney p-values of ``n_sims`` simulated experiments of ``n`` per group,
+    """Mann–Whitney p-values of ``n_sims`` simulated experiments of ``n`` per group,
     each group resampled with replacement from its non-NaN values; None when a
     group has no measured value.
 
@@ -59,7 +59,7 @@ def bootstrap_power(
     n_tests_correction: int = 1,
     seed: int = 0,
 ) -> float:
-    """Estimated power for a Mann-Whitney test at sample size ``n`` per group.
+    """Estimated power for a Mann–Whitney test at sample size ``n`` per group.
 
     For each simulation we draw ``n`` observations with replacement from
     each sample, run the test, and count successes after a Bonferroni-
@@ -118,7 +118,7 @@ def fdr_power_curve(
     """Per-metric power under joint BH-FDR correction.
 
     Each simulation draws ``n`` observations per group for every metric,
-    runs Mann-Whitney on each, applies BH-FDR across the metric set,
+    runs Mann–Whitney on each, applies BH-FDR across the metric set,
     and records which metrics passed q < alpha. Each metric is resampled as in
     `bootstrap_power` (same seed), so with one metric the two agree. A metric
     with no measured value in a group has NaN power and takes no part in the

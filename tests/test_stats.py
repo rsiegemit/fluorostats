@@ -643,5 +643,5 @@ def test_mann_whitney_method_follows_the_environment(monkeypatch):
     monkeypatch.setenv(stats.MWU_METHOD_ENV, "")
     assert stats.mwu_method() == "exact"
     monkeypatch.setenv(stats.MWU_METHOD_ENV, "asymptotic")
-    with pytest.raises(ValueError, match="Mann-Whitney method must be one of"):
+    with pytest.raises(ValueError, match="Mann–Whitney method must be one of"):
         stats.mann_whitney(*tied)

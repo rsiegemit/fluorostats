@@ -104,7 +104,9 @@ export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat)
 }
 
 /** A number in a chart's notation: "368 k", "51.2 k", "4.5". */
-const inNotation = (v: number, n: ChartNumbers, decimals: number) => `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
+const inNotation = (v: number, n: ChartNumbers, decimals: number) =>
+  // zero is "0" in any notation, never "0 k" or "0.0 M" (aes N8)
+  v === 0 && n.suffix ? "0" : `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
 
 /** Value (y) and condition (x) scales over every drawn value; zero is kept when nothing is negative. */
 /** The least share of a value's size an axis spans: samples that agree to the third digit (59.001, 59.009) read as one level, never as ticks of 58.995…59.010. */

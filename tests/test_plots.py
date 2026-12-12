@@ -639,6 +639,22 @@ def test_summary_panel_of_thirty_conditions_names_each_row_once(tmp_path, kept_f
     assert all(t.get_rotation() == 0 for t in first.get_yticklabels())
 
 
+def test_a_summary_panel_of_many_conditions_and_measures_stays_an_image_a_viewer_opens(tmp_path):
+    # aes N13: thirty conditions by eleven measures made a 133 MP PNG
+    from PIL import Image
+
+    df = _many(30)
+    df = df.assign(**{f"m{i}": df["volume_fraction"] + i for i in range(9)})
+    measures = ["volume_fraction", "n_components", *(f"m{i}" for i in range(9))]
+    summary_panel(df, measures, tmp_path / "s.png")
+    with Image.open(tmp_path / "s.png") as im:
+        assert im.width * im.height <= plots._SUMMARY_MAX_PIXELS * 1.05  # the tight crop
+    summary_panel(_many(3), ["volume_fraction"], tmp_path / "small.png")
+    with Image.open(tmp_path / "small.png") as im:
+        assert round(im.info["dpi"][0]) == plots.PNG_DPI  # a small panel keeps the full dpi
+    plt.close("all")
+
+
 def test_large_values_are_written_with_thousands_separators(tmp_path, kept_figure):
     df = _many(3, per=3, scale=1e6)
     bar_mean_sem(df, "volume_fraction", tmp_path / "b.png")

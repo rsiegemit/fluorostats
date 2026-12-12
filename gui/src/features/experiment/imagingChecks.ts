@@ -75,11 +75,12 @@ export function imagingNotes(imaging: ReadonlyMap<string, Imaging>, total = imag
 export const NEAR_NOISE = 4;
 
 /** "PI stands near the noise in 2 stacks (a.oib and b.oib: signal-to-noise 2.9 to 3.2, …)": one sentence per channel
-    (by name, else by position) that some stacks hold at or barely above their noise. */
+    (by name, else by position) that some stacks hold at or barely above their noise. A file named like a blank is
+    never said to: a blank holds no stain, so its channels stand at the noise by design. */
 function noiseSentences(imaging: ReadonlyMap<string, Imaging>): string[] {
   const low = new Map<string, { names: string[]; snrs: number[] }>();
   for (const [path, im] of imaging)
-    (im.snr ?? []).forEach((v, i) => {
+    (isBlankName(path) ? [] : (im.snr ?? [])).forEach((v, i) => {
       if (v === null || v >= NEAR_NOISE) return;
       const name = im.channels[i] || `Channel ${i + 1}`;
       const at = low.get(name) ?? { names: [], snrs: [] };
