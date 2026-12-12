@@ -102,7 +102,7 @@
   border-radius: var(--radius-xs);
   overflow: hidden;
 }
-/* one picture fills the tile, two split it, three or four make a 2 × 2 mosaic */
+/* one picture fills the tile; four make a 2 × 2 mosaic (RecentScreen mosaicCount) */
 .mosaic {
   display: grid;
   grid-template-columns: 1fr;
