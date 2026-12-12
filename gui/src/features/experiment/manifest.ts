@@ -10,16 +10,23 @@ import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest"
 import { CONDITION_COLOURS, CONTROL_SERIES, figureHexOf } from "@/lib/color";
 import { colorAt } from "./stackEdits";
 
-export type ManifestKind = "domains" | "depth" | "viability";
+/** An analysis run from a batch manifest (catalog `input: "manifest"`). */
+export type ManifestKind = AnalysisId;
 
-export const MANIFEST_KINDS: ManifestKind[] = ["domains", "depth", "viability"];
+/** The analyses a batch manifest describes, from the catalog, in its order. */
+export const manifestKinds = (analyses: readonly Analysis[]): ManifestKind[] => analyses.filter((a) => a.input === "manifest").map((a) => a.id);
 
-export const isManifestKind = (k: AnalysisId): k is ManifestKind => (MANIFEST_KINDS as AnalysisId[]).includes(k);
+/** Whether an analysis runs from a batch manifest (catalog `input`). */
+export const isManifestAnalysis = (a: Analysis | undefined) => a?.input === "manifest";
 
-/** Folder analyses that can also run on an experiment's conditions (quant --conditions, jobs.GROUPED_KINDS). */
-const GROUPED_KINDS: readonly AnalysisId[] = ["quant3d", "quant2d"];
+/** Whether a folder analysis, which also runs on an experiment's conditions (quant --conditions; jobs.GROUPED_KINDS is the catalog's `input` too). */
+export const isGroupedAnalysis = (a: Analysis | undefined) => a?.input === "folder";
 
-export const isGroupedKind = (k: AnalysisId) => GROUPED_KINDS.includes(k);
+/** Only for a caller without the catalog (the sweep reads a run's record before it): the analyses whose record keeps
+    its settings in a resolved manifest. Everywhere the catalog is at hand, `isManifestAnalysis` decides. */
+const RECORDED_AS_MANIFEST: readonly AnalysisId[] = ["domains", "depth", "viability"];
+
+export const isManifestKind = (k: AnalysisId) => RECORDED_AS_MANIFEST.includes(k);
 
 /** A folder analysis's conditions from the experiment (`--conditions`): each condition with its
     measured stacks (not the files `leaveOut` names), then its extra fields as `role: "aux"` (the run
@@ -104,10 +111,11 @@ export function buildManifest({ kind, analysis, draft, settings, title, colors, 
 }
 
 /** Per manifest analysis, the keys only its driver accepts (from the catalog). */
-function ownKeys(analyses: readonly Analysis[]): Record<ManifestKind, string[]> {
+function ownKeys(analyses: readonly Analysis[]): Map<ManifestKind, string[]> {
+  const kinds = manifestKinds(analyses);
   const fields = (k: ManifestKind) => analyses.find((a) => a.id === k)?.manifest_fields ?? [];
-  const own = (k: ManifestKind) => fields(k).filter((f) => MANIFEST_KINDS.every((o) => o === k || !fields(o).includes(f)));
-  return { domains: own("domains"), depth: own("depth"), viability: own("viability") };
+  const own = (k: ManifestKind) => fields(k).filter((f) => kinds.every((o) => o === k || !fields(o).includes(f)));
+  return new Map(kinds.map((k) => [k, own(k)]));
 }
 
 /**
@@ -117,13 +125,9 @@ function ownKeys(analyses: readonly Analysis[]): Record<ManifestKind, string[]> 
  */
 export function detectKind(m: Manifest, analyses: readonly Analysis[]): ManifestKind | null {
   const has = (k: string) => k in m;
-  const only = ownKeys(analyses);
-  const found = MANIFEST_KINDS.filter((kind) => only[kind].some(has));
-  if (found.length === 1) return found[0]!;
-  if (found.length > 1) return null;
-  // Domains read channel and surface; a depth manifest that sets them also sets one of its own keys.
-  if (has("surface") && has("channel")) return "domains";
-  return null;
+  const found = [...ownKeys(analyses)].filter(([, own]) => own.some(has)).map(([kind]) => kind);
+  // keys several analyses read (a channel and a surface) do not say which: the server, then the user, is asked
+  return found.length === 1 ? found[0]! : null;
 }
 
 export type KindResolution = { kind: ManifestKind } | { choices: ManifestKind[] };
@@ -139,10 +143,11 @@ export async function resolveKind(
 ): Promise<KindResolution> {
   const known = detectKind(m, analyses);
   if (known) return { kind: known };
-  const checks = await Promise.all(MANIFEST_KINDS.map((k) => validate(k, m).then((r) => r.ok, () => false)));
-  const valid = MANIFEST_KINDS.filter((_, i) => checks[i]);
+  const kinds = manifestKinds(analyses);
+  const checks = await Promise.all(kinds.map((k) => validate(k, m).then((r) => r.ok, () => false)));
+  const valid = kinds.filter((_, i) => checks[i]);
   if (valid.length === 1) return { kind: valid[0]! };
-  return { choices: valid.length ? valid : [...MANIFEST_KINDS] };
+  return { choices: valid.length ? valid : kinds };
 }
 
 export interface Loaded {

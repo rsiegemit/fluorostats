@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, AnalysisId } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
-import { folderGroups, isGroupedKind } from "./manifest";
+import { CATALOG } from "@/test/catalog";
+import { folderGroups, isGroupedAnalysis, isManifestAnalysis } from "./manifest";
 import { type Condition, type Draft, emptyDraft, inRunOrder, makeStack } from "./model";
 import { describeRun, type RunState } from "./runReadiness";
 import { groupedJob } from "./useSubmitRun";
@@ -29,8 +30,12 @@ const draft = (): Draft => ({
 });
 
 describe("a folder analysis on the experiment's conditions", () => {
-  it("is offered for the quant analyses only", () => {
-    expect((["quant3d", "quant2d", "viability", "depth", "domains"] as AnalysisId[]).map(isGroupedKind)).toEqual([true, true, false, false, false]);
+  it("is offered for the catalog's folder analyses only, never by their ids", () => {
+    const byId = (id: AnalysisId) => CATALOG.find((a) => a.id === id);
+    expect((["quant3d", "quant2d", "viability", "depth", "domains"] as AnalysisId[]).map((id) => isGroupedAnalysis(byId(id)))).toEqual([true, true, false, false, false]);
+    // a new analysis is a manifest or a folder analysis by what the catalog says of it
+    const served = { ...byId("quant3d")!, input: "manifest" } as Analysis;
+    expect([isGroupedAnalysis(served), isManifestAnalysis(served), isGroupedAnalysis(undefined)]).toEqual([false, true, false]);
   });
 
   it("runs each condition's samples in run order, in its paper colour, the control marked; extra fields go as extra fields (recorded, not measured), blanks chosen at Run not at all", () => {
