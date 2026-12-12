@@ -26,7 +26,7 @@ import { strongestMeasures } from "./board/findings";
 import { RecordTab } from "./RecordTab";
 import { ScoreRun } from "./ScoreRun";
 import { BlankNotices } from "./BlankNotices";
-import { FailuresNotice } from "./FailuresNotice";
+import { ExtraFieldsNotice, FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
@@ -265,6 +265,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
       <RunNotices run={run} />
       <ScoreRun run={run} path={path} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />
+      <ExtraFieldsNotice run={run} className={s.pad} />
       <BlankNotices run={run} analyses={analyses} leftOut={jobs.find((j) => j.output_dir === path)?.left_out} className={s.pad} />
       <Tabs
         label="Result views"
