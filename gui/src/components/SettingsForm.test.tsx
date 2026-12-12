@@ -39,12 +39,16 @@ describe("SettingsForm choices", () => {
 });
 
 describe("SettingsForm windows setting", () => {
-  it("puts the standard windows back in one click when they were fitted to a shallower stack, and offers nothing when they are in use", () => {
+  it("puts the windows fitted to the stacks back in one click once others are typed, never the catalog's (which may lie past a shallow stack)", () => {
     const seen: unknown[] = [];
-    const { rerender } = render(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 70], [0, 140], "full"] }} onChange={(_, v) => seen.push(v)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Use 0–100, full" }));
-    expect(seen).toEqual([[[0, 100], "full"]]);
-    rerender(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 100], "full"] }} onChange={() => {}} />);
+    const fitted = { values: { auc_windows_um: [[0, 20], "full"] }, from: "the stacks' depth" };
+    const { rerender } = render(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 70], "full"] }} onChange={(_, v) => seen.push(v)} given={fitted} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use 0–20, full" }));
+    expect(seen).toEqual([[[0, 20], "full"]]);
+    rerender(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 20], "full"] }} onChange={() => {}} given={fitted} />);
+    expect(screen.queryByRole("button", { name: /^Use / })).toBeNull();
+    // nothing fitted: no button offering the catalog's 0–100 on stacks it may not reach
+    rerender(<SettingsForm params={[WINDOWS]} values={{ auc_windows_um: [[0, 70], "full"] }} onChange={() => {}} />);
     expect(screen.queryByRole("button", { name: /^Use / })).toBeNull();
   });
 
