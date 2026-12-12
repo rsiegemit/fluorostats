@@ -285,15 +285,38 @@ function EmptyConditions({ ex }: { ex: Experiment }) {
   );
 }
 
-/** The footer's standing notes: a warning, memory, and channel sentences the channel question doesn't already say. */
-function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }) {
+/** How many standing notes the footer shows (a warning, the design note, memory, channel and blank sentences). */
+const noteCount = (ex: Experiment, lines: readonly string[]) =>
+  ex.blocked ? 0 : [ex.warning, ex.designNote, ex.memoryNote].filter(Boolean).length + lines.length + (ex.blankNotes ?? []).length;
+
+/** The footer's standing notes: a warning, memory, channel sentences the channel question doesn't already say, and the
+    blanks' notes. Two or more fold under one line ("3 notes on the stacks"), so the footer never covers the settings and
+    the place results go; the questions about copies and empty conditions always show, as they hold the run back. */
+function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: readonly string[]; inFold?: boolean }) {
+  const n = noteCount(ex, lines);
+  const notes = <StandingNotes ex={ex} lines={lines} />;
+  return (
+    <>
+      {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
+      {!ex.blocked && <EmptyConditions ex={ex} />}
+      {n > 1 && !inFold ? (
+        <details className={s.noteMore}>
+          <summary>{`${n} notes on the stacks`}</summary>
+          <div className={s.foldedNotes}>{notes}</div>
+        </details>
+      ) : (
+        notes
+      )}
+    </>
+  );
+}
+
+function StandingNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }) {
   return (
     <>
       {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
       {ex.designNote && !ex.blocked && <Notice>{ex.designNote}</Notice>}
       {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
-      {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
-      {!ex.blocked && <EmptyConditions ex={ex} />}
       {lines.map((line) => (
         <ChannelNote
           key={line}
@@ -304,6 +327,7 @@ function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }
           onLeaveShallow={(sh) => ex.out.leaveOut(sh.ids, shallowWhy(sh.window))}
         />
       ))}
+      <BlankNoteList notes={ex.blankNotes ?? []} onSwap={(blanks) => ex.dispatch({ type: "useBlanks", blanks })} />
     </>
   );
 }
@@ -355,15 +379,15 @@ function ChannelNote({ line, stacks, shallow, onLeaveOut, onLeaveShallow }: { li
       {shallow && (
         <>
           {" "}
-          <Button variant="quiet" size="sm" onClick={() => onLeaveShallow(shallow)}>
-            {shallow.ids.length === 1 ? `Leave out the stack shallower than the ${shallow.window} µm window` : `Leave out the ${shallow.ids.length} stacks shallower than the ${shallow.window} µm window`}
+          <Button variant="quiet" size="sm" className={s.noteButton} onClick={() => onLeaveShallow(shallow)}>
+            {shallow.ids.length === 1 ? `Leave out the stack shallower than ${shallow.window} µm` : `Leave out the ${shallow.ids.length} stacks shallower than ${shallow.window} µm`}
           </Button>
         </>
       )}
       {stacks.length > 0 && (
         <>
           {" "}
-          <Button variant="quiet" size="sm" onClick={() => onLeaveOut(stacks.map((o) => o.stackId))}>
+          <Button variant="quiet" size="sm" className={s.noteButton} onClick={() => onLeaveOut(stacks.map((o) => o.stackId))}>
             {stacks.length === 1 ? `Leave ${stacks[0]!.label} out` : `Leave the ${stacks.length} stacks out`}
           </Button>
         </>
@@ -383,9 +407,9 @@ export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean):
     "One question before the run, below." when Run asks one. */
 export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run, below.` : "One question before the run, below.");
 
-/** "Ready to run; Run asks one question first (stacks above the sample)." */
+/** "Ready to run · 1 question first (stacks above the sample)." */
 export const dueText = (topics: readonly string[]) =>
-  `Ready to run; Run asks ${topics.length === 1 ? "one question" : `${topics.length} questions`} first (${listed(topics)}).`;
+  `Ready to run · ${topics.length === 1 ? "1 question" : `${topics.length} questions`} first (${listed(topics)}).`;
 
 /** The experiment is of another dataset than the one open and the user has not said which to keep (`DatasetSwitch`):
     the run waits for the answer, so ⌘R never runs the other dataset's experiment unasked. */
@@ -440,12 +464,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);
   const noted = !ex.blocked && (!!ex.warning || !!ex.designNote || !!ex.memoryNote || ex.duplicateQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
-  const notes = (
-    <>
-      <FooterNotes ex={ex} lines={lines} />
-      <BlankNoteList notes={ex.blankNotes ?? []} onSwap={(blanks) => ex.dispatch({ type: "useBlanks", blanks })} />
-    </>
-  );
+  const notes = <FooterNotes ex={ex} lines={lines} />;
   return (
     <footer className={s.foot}>
       <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
@@ -460,7 +479,9 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
         {q.shown && noted && (
           <details className={s.noteMore}>
             <summary>Notes on the stacks</summary>
-            <div className={s.foldedNotes}>{notes}</div>
+            <div className={s.foldedNotes}>
+              <FooterNotes ex={ex} lines={lines} inFold />
+            </div>
           </details>
         )}
         {ex.submitError.length > 0 && (
