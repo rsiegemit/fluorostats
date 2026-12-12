@@ -367,6 +367,20 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
 export const emptyColumns = (columns: readonly Column[], rows: readonly Scalar[][]): Set<number> =>
   new Set(columns.filter((c) => rows.every((r) => r[c.index] === null || r[c.index] === undefined || r[c.index] === "")).map((c) => c.index));
 
+/** Columns that hold values but say nothing a reader needs, so they start hidden: a count of partial samples that is 0
+    in every row (r12 paper L10); a per-channel counting reason that only repeats the consensus mode beside the
+    chooser's own reason, so Per stack has one "why" column (r12 huv N10). */
+export function quietColumns(columns: readonly Column[], rows: readonly Scalar[][]): Set<number> {
+  const all = (c: Column, ok: (v: Scalar | undefined) => boolean) => rows.length > 0 && rows.every((r) => ok(r[c.index]));
+  const chooser = columns.some((c) => c.name === "regime_reason");
+  const quiet = (c: Column) =>
+    (c.name === "n_partial" && all(c, (v) => v === 0)) || (chooser && /^count_reason_(live|dead)$/.test(c.name) && all(c, (v) => v === CONSENSUS_REASON || v === "" || v === null));
+  return new Set(columns.filter(quiet).map((c) => c.index));
+}
+
+/** The reason a consensus count gives for every stack (`viability.py`): said by its mode, never a reason of its own. */
+const CONSENSUS_REASON = "every counting method run; the viability is their median";
+
 /** The tables this app's runs write, in words, by file name as a run folder lists it ("plots/omnibus.csv"). */
 export type FileLabels = Readonly<Record<string, string>>;
 
