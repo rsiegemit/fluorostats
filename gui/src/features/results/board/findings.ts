@@ -258,8 +258,14 @@ const notInFamily = (tested: readonly string[], label?: string, testedUnits?: Re
   label && tested.includes(label)
     ? `the run tested ${label} ${testedUnits?.get(label) ? `in ${testedUnits.get(label)}` : "in other units"}, not in these`
     : tested.length === 1
-      ? "not the main measure this run compares conditions on"
-      : "not one of the main measures this run compares conditions on";
+      ? `not the main measure ${NOT_MAIN}`
+      : `not one of the main measures ${NOT_MAIN}`;
+
+/** Why a measure outside the run's main ones has no test: said once, on the results list's "Not tested" heading, never under each panel (aes N3). */
+const NOT_MAIN = "this run compares conditions on";
+
+/** Whether a panel's caption only says its measure is not one the run tests (`notInFamily`), which the list's heading says once. */
+export const saysNotMain = (caption: string) => caption.startsWith("Not tested: not ") && caption.endsWith(`${NOT_MAIN}.`);
 
 /**
  * The caption: the test of the pair the finding names (highest against lowest, read

@@ -74,10 +74,9 @@ describe("a board panel", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Penetration constant λ \(µm\)$/);
   });
 
-  it("says 'Not tested' once, with its reason, as the panel's footer (r9 aesthetic A1, r10 dextran IA1)", () => {
+  it("leaves 'not one of the main measures' to the results list's Not tested heading, never under each panel (aes N3)", () => {
     render(<ResultPanel board={{ ...board(), testedNames: ["Volume fraction"] } as unknown as Board} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
-    expect(screen.getByText("Not tested: not the main measure this run compares conditions on.")).toBeVisible();
-    expect(screen.getAllByText(/Not tested/)).toHaveLength(1);
+    expect(screen.queryByText(/Not tested/)).toBeNull();
   });
 
   it("draws any other measure as dots per condition", () => {
