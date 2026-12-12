@@ -32,7 +32,7 @@ MAX_FOLDERS = 64
 # A table beside stacks is a sample sheet: its folder is a dataset by itself.
 TABLE_SUFFIXES = frozenset({".csv", ".tsv", ".xlsx", ".xls"})
 # The places the system (or a sync app) makes in a home folder, in the languages it names them
-# in: each holds datasets, never is one (lower case, normalised: `_is_home_or_system_place`).
+# in: each holds datasets, never is one (lower case, normalised: `is_home_or_system_place`).
 # The interface's list (gui/src/features/experiment/openDataset.ts SYSTEM_PLACES) is held equal
 # by tests/test_gui_datasets.py.
 SYSTEM_PLACES = frozenset(
@@ -63,7 +63,7 @@ def _kind(p: Path) -> str | None:
         return None
 
 
-def _folders(folder: Path) -> list[Path]:
+def sub_folders(folder: Path) -> list[Path]:
     """The sub-folders of ``folder`` that may hold data: no system folder, OIF companion or stack."""
     subs = (p for p in _entries(folder) if p.is_dir() and p.name not in SYSTEM_FOLDERS)
     return sorted(p for p in subs if not is_companion_folder(p) and _kind(p) == "folder")
@@ -85,7 +85,7 @@ def shape(folder: Path, depth: int = DEPTH) -> frozenset[int]:
     here = {0} if _holds_stacks(folder) else set()
     if depth == 0:
         return frozenset(here)
-    below = (shape(sub, depth - 1) for sub in _folders(folder)[:MAX_FOLDERS])
+    below = (shape(sub, depth - 1) for sub in sub_folders(folder)[:MAX_FOLDERS])
     return frozenset(here | {d + 1 for s in below for d in s})
 
 
@@ -114,7 +114,7 @@ def _alike(up: Path, here: Path) -> bool:
     table beside its stacks: a dataset by itself); or all holding stacks at the same depths, in the
     same sub-folders, where they or their sub-folders number one series (batches or replicates of the
     same conditions; conditions each imaged on the same days)."""
-    subs = _folders(up)
+    subs = sub_folders(up)
     if len(subs) > MAX_FOLDERS:
         return False
     kids = {sub: s for sub in subs if (s := shape(sub))}
@@ -128,13 +128,13 @@ def _alike(up: Path, here: Path) -> bool:
         return not lone and same * 4 >= len(kids) * 3 and not _holds_table(here)
     if same != len(kids) or len(kids) < 2:
         return False
-    inner = {tuple(p.name for p in _folders(sub) if shape(p)) for sub in kids}
+    inner = {tuple(p.name for p in sub_folders(sub) if shape(p)) for sub in kids}
     if len(inner) != 1:
         return False
     return _series([k.name for k in kids]) or _series(list(next(iter(inner))))
 
 
-def _is_home_or_system_place(folder: Path, home: Path) -> bool:
+def is_home_or_system_place(folder: Path, home: Path) -> bool:
     """Whether ``folder`` is the home folder, one above it, or a system place directly in it
     (`SYSTEM_PLACES`): a place that holds datasets, never one. Any other folder directly in the
     home folder ("Gel study") is a dataset kept at home."""
@@ -158,7 +158,7 @@ def dataset_folder(
         if (
             up == folder
             or not readable
-            or _is_home_or_system_place(up, home)
+            or is_home_or_system_place(up, home)
             or not _alike(up, folder)
         ):
             break

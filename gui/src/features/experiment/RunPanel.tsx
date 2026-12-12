@@ -176,7 +176,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
       {pickOut && (
         <FolderPicker
           title="Save results in"
-          // the folder last chosen, else one outside the data the run reads (never the dataset, as for Fill)
+          // the folder last chosen, else the list of folders to choose from: never a root, which is a dataset or a library of them
           start={outputBase}
           mode={{
             kind: "folder",

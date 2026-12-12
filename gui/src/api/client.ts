@@ -5,6 +5,7 @@ import type {
   Analysis,
   AnalysisId,
   Command,
+  DataFolder,
   DepthOut,
   FileFormat,
   FolderSweep,
@@ -136,6 +137,8 @@ export const api = {
   files: (path: string) => get<Listing>("/files", { path }),
   /** The dataset folder of the stack at `path`, by the engine's one rule (gui/datasets.py). */
   dataset: (path: string) => get<{ path: string }>("/dataset", { path }),
+  /** Whether a run kept in the folder at `path` would ask first, and why (the data guard, gui/dataguard.py). */
+  dataFolder: (path: string) => get<DataFolder>("/data-folder", { path }),
   formats: () => get<FileFormat[]>("/formats"),
 
   meta: (path: string) => get<StackMeta>("/stack/meta", { path }),
