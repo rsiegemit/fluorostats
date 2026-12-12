@@ -4,7 +4,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Entry, Table } from "@/api/types";
 import { firstPresent, guessGroupColumn } from "./commandModel";
 import { isWorkFile, showsTables } from "@/features/library/libraryModel";
-import { TableDialog, TablePage } from "./TableActions";
+import { TableDialog, TablePage, tableProblem } from "./TableActions";
+
+describe("a table nothing can be run on", () => {
+  // Regression (ood M5): empty, text-only and group-less tables opened with every tool on, then failed with raw errors
+  it("says why, and leaves on only what can run (adding another table's columns)", () => {
+    expect(tableProblem({ columns: [], rows: [], truncated: false })).toEqual({ why: expect.stringMatching(/^This table is empty/), join: false });
+    const text: Table = { columns: ["name", "note"], rows: [["a", "x"], ["b", "y"]], truncated: false };
+    expect(tableProblem(text)).toEqual({ why: expect.stringMatching(/^This table has no column of numbers/), join: true });
+    const lone: Table = { columns: ["value"], rows: [[1], [2], [3]], truncated: false };
+    expect(tableProblem(lone)?.why).toMatch(/^This table has no column naming each row's group/);
+    expect(tableProblem(de)).toBeNull();
+  });
+});
 import { TOOLS } from "@/features/results/board/tools";
 
 const de: Table = {
