@@ -427,9 +427,24 @@ def scalebar(
 
 def tight_layout(fig: plt.Figure, **kwargs) -> None:
     """``fig.tight_layout(**kwargs)`` once its text is drawable (`figure_text`), so
-    the layout is measured on the glyphs that will be drawn."""
-    figure_text.make_drawable(fig)
-    fig.tight_layout(**kwargs)
+    the layout is measured on the glyphs that will be drawn, by the file-writing (Agg)
+    renderer whatever the window backend: a screen canvas (macOS's, at the display's pixel
+    ratio) measures text otherwise, so a figure laid out in this process and one laid out
+    in a worker would differ by a pixel."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    canvas, dpi = fig.canvas, fig.dpi
+    # matplotlib's own figure dpi, without the screen's pixel ratio a window canvas adds
+    own = getattr(fig, "_original_dpi", dpi)
+    FigureCanvasAgg(fig)  # becomes the figure's canvas while it is laid out
+    fig._set_dpi(own, forward=False)
+    try:
+        figure_text.make_drawable(fig)
+        fig.tight_layout(**kwargs)
+    finally:
+        fig._set_dpi(dpi, forward=False)
+        fig._original_dpi = own  # type: ignore[attr-defined]
+        fig.set_canvas(canvas)
 
 
 # No creation date in a vector file: the same figure is then the same bytes from the GUI
