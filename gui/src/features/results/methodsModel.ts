@@ -13,6 +13,7 @@ import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
 import { columnLabel } from "./columnNames";
 import { CI_WORDS } from "@/lib/copy";
+import { TREND_MIN_GROUPS } from "@/features/commands/commandModel";
 
 /** Values under this are written to three significant figures (`signed`), at most `MAX_DECIMALS` decimals. */
 const SMALL = 0.1;
@@ -395,8 +396,17 @@ export function trendVerdict(tr: Trend, label: string): string {
   return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
+/** A measure named mid-sentence: in prose, and a name in Title Case (every word capitalised, as a table's column may be:
+    "Nucleus Volume CV") in sentence case ("nucleus volume CV"); a word in capitals stays. */
+function midSentence(label: string): string {
+  const words = label.match(/\p{L}+/gu) ?? [];
+  const titled = words.filter((w) => /^\p{Lu}\p{Ll}+$/u.test(w));
+  const title = titled.length >= 2 && words.every((w) => /^\p{Lu}/u.test(w));
+  return title ? label.replace(/\p{L}+/gu, (w) => (/^\p{Lu}\p{Ll}+$/u.test(w) ? w.toLowerCase() : w)) : inProse(label);
+}
+
 /** The tests ran over fewer than three groups, or left groups of the order out: what they show is not a trend along the order. */
-const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? tr.order.split(" < ").length : 3)) < 3;
+const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? tr.order.split(" < ").length : TREND_MIN_GROUPS)) < TREND_MIN_GROUPS;
 /** Why a measure's groups had no value: λ may lie beyond the stack (right-censored) or have no accepted fit. */
 const missingWhy = (tr: Trend) => (metricInfo(tr.metric).censored ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "");
 
@@ -407,7 +417,7 @@ function coverText(tr: Trend): string {
   const total = ran.length + missing.length;
   const covered = `The tests covered ${ran.length} of the ${total} groups (${ran.join(", ")})`;
   const out = missing.length ? `; ${missing.join(", ")} had no value${missingWhy(tr)}, so ${missing.length === 1 ? "it was" : "they were"} left out` : "";
-  return `${covered}${out}${ran.length < 3 ? ", and over two groups the test compares two groups, not a trend" : ""}`;
+  return `${covered}${out}${ran.length < TREND_MIN_GROUPS ? ", and over two groups the test compares two groups, not a trend" : ""}`;
 }
 
 const trendTested = (tr: Trend) => tr.rhoP !== null || tr.jtP !== null;
@@ -440,11 +450,11 @@ export function trendHeadline(found: readonly Trend[], labelOf: (metric: string)
   // each statistic with its own q, never ρ beside the other test's
   const facts = best.jtQ !== null ? `Jonckheere–Terpstra ${qText(best.jtQ)}; ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}` : `ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}`;
   const measures = tested.length === 1 ? "the 1 measure read as a trend" : `any of the ${tested.length} measures read as a trend`;
-  if (!isClearTrend(best)) return `No clear trend in ${measures}; the strongest is ${labelOf(best.metric)} (${facts}).${unread}`;
-  const list = (trs: Trend[]) => trs.map((tr) => `${labelOf(tr.metric)} (${qText(trendQ(tr))})`).join(", ");
+  if (!isClearTrend(best)) return `No clear trend in ${measures}; the strongest is ${midSentence(labelOf(best.metric))} (${facts}).${unread}`;
+  const list = (trs: Trend[]) => trs.map((tr) => `${midSentence(labelOf(tr.metric))} (${qText(trendQ(tr))})`).join(", ");
   const also = tested.slice(1).filter(isClearTrend);
   const not = tested.filter((tr) => !isClearTrend(tr));
-  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${labelOf(best.metric)} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
+  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${midSentence(labelOf(best.metric))} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
 }
 
 /** "Penetration constant λ is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (…)." */
