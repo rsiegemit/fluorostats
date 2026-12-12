@@ -14,7 +14,7 @@ describe("trendLeftOut", () => {
     truncated: false,
   };
 
-  it("never ticks a full depth over stacks of different depths (corr M2, paper M3), nor a copy of a measure (feng M12)", () => {
+  it("never ticks a full depth over stacks of different depths (corr M2, paper M3), nor a copy of a measure (quant M12)", () => {
     const measures = ["auc_normalized_0_100um", "auc_normalized_full", "n_objects", "n_components"];
     expect(trendLeftOut(measures, depths)).toEqual([
       { m: "auc_normalized_full", why: "depths" },
