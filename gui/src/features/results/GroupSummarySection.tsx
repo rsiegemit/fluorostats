@@ -3,6 +3,7 @@ import { PLACEHOLDER } from "./chartMargins";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, Run } from "@/api/types";
 import { Field, Select, Skeleton } from "@/components";
+import { fmtSig, sigFigureDecimals } from "@/lib/format";
 import { columnMetric, labelWithUnit } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
@@ -21,8 +22,12 @@ function SpreadHelp({ spread, derived, median }: { spread: GroupSummary["spread"
   return derived ? <span title="SD worked out as the run's SEM × √n">{text}</span> : <>{text}</>;
 }
 
-/** A spread in its measure's style, without a unit for a share (it follows the mean's). */
-const spreadText = (v: number | null, m: MetricSpec) => (v === null ? null : m.format === "percent" ? sigText(v * 100) : sigText(v));
+/** A spread in its measure's style at its mean's decimals ("5.37 ± 0.05", never "± 0.0518": aes N12), without a unit for a share (it follows the mean's). */
+const spreadText = (v: number | null, m: MetricSpec, mean: number | null) => {
+  if (v === null) return null;
+  const k = m.format === "percent" ? 100 : 1;
+  return mean === null || mean === 0 ? sigText(v * k) : fmtSig(v * k, sigFigureDecimals(mean * k));
+};
 
 /** A measure that cannot go below 0 (a share, a fold change): its mean − spread is cut there, never a negative share drawn (r10 injection N7). */
 const FLOORED: readonly MetricSpec["format"][] = ["percent", "fold"];
@@ -41,7 +46,7 @@ export function summaryRows(summary: GroupSummary, m: MetricSpec): DotRow[] {
       lowClipped: clipped,
       high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
       median: p.median,
-      note: meanNote(valueText(p.mean, m), spreadText(p.spread, m), summary.spread, p.n === null ? "samples unknown" : samplesText(p.n)),
+      note: meanNote(valueText(p.mean, m), spreadText(p.spread, m, p.mean), p.n === null ? "samples unknown" : samplesText(p.n)),
     };
   });
 }
@@ -82,7 +87,7 @@ function SummaryChart({ summary: written, all, tool, onChoose }: { summary: Grou
   const axis = (m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label);
   const data = {
     columns: ["Condition", "n", "Mean", summary.spread, ...(median ? ["Median"] : [])],
-    rows: summary.points.map((p) => [p.group, p.n ?? "—", valueText(p.mean, m), spreadText(p.spread, m) ?? "—", ...(median ? [valueText(p.median, m)] : [])]),
+    rows: summary.points.map((p) => [p.group, p.n ?? "—", valueText(p.mean, m), spreadText(p.spread, m, p.mean) ?? "—", ...(median ? [valueText(p.median, m)] : [])]),
   };
   return (
     <ChartFrame
