@@ -3,7 +3,7 @@
 
 import { asFinite, basename } from "./format";
 import { fallbackSentence, list, versionPhrase } from "./methods";
-import { inProse, metricInfo } from "./metrics";
+import { conditionName, inProse, metricInfo } from "./metrics";
 import { str, type Obj, type RecordView } from "./record";
 import { columnLabel } from "@/features/results/columnNames";
 import { pyG } from "./windows";
@@ -48,7 +48,7 @@ function rowsPhrase(c: Obj): string {
   return [
     n !== null ? `${n} ${n === 1 ? "row" : "rows"}` : "",
     // a long list of groups is counted: each named would bury the sentence
-    str(c.group) && groups.length ? `groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? ` (${groups.length} groups)` : `: ${list(groups)}`}` : "",
+    str(c.group) && groups.length ? `groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? ` (${groups.length} groups)` : `: ${list(groups.map(conditionName))}`}` : "",
     where.length ? `rows kept where ${list(where.map(filterWords))}` : "",
     each.length ? list(each.map(measureFilterWords)) : "",
   ]
