@@ -87,7 +87,7 @@ test.describe("a statistics run", () => {
     await expect(pairs.getByRole("table").last()).toContainText(/Treated (tends higher|higher) \(large\)/);
 
     const fold = summary(page).getByRole("region", { name: /^Fold change of the medians/ });
-    await expect(fold.getByRole("img", { name: /^Fold change of the medians\. Area fraction \(Treated ÷ Control\): [\d.]+× \(95 % interval/ })).toBeVisible();
+    await expect(fold.getByRole("img", { name: /^Fold change of the medians\. Area fraction \(Treated ÷ Control\): [\d.]+× \(95% interval/ })).toBeVisible();
     const means = summary(page).getByRole("region", { name: /^Group means/ });
     await expect(means.getByRole("img", { name: /^Area fraction: group means\. Control: n = 4;/ })).toBeVisible();
   });
