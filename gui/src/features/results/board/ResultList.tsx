@@ -13,6 +13,7 @@ import { MeasureName, panelId, TestSetup } from "./ResultPanel";
 import { sameAsEarlier } from "../SummaryTab";
 import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
+import { TOOLS } from "./tools";
 import s from "./ResultList.module.css";
 
 const OPEN_GIST: Record<PanelTool, string> = { compare: "Comparing conditions", plan: "Planning sample size" };
@@ -92,7 +93,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
           </ul>
         </>
       )}
-      <TestUntested board={board} />
+      <TestUntested board={board} listed={untested.length} />
       <MoreMeasures board={board} rest={rest} onGo={go} />
     </nav>
   );
@@ -142,19 +143,20 @@ function MoreMeasures({ board, rest, onGo: go }: { board: Board; rest: MetricSpe
  * One way to test the measures on the board the run did not, as a test of their own after the run: a trend across the
  * conditions when they may form an ordered series (a dose or time course, as the board's bar offers), else Compare groups.
  */
-function TestUntested({ board }: { board: Board }) {
+function TestUntested({ board, listed }: { board: Board; listed: number }) {
   const [testing, setTesting] = useState(false);
   const testable = testableUntested(board);
   if (!testable.length) return null;
   const trend = orderedSeries(board.groupsOf(board.spec.labelColumn).map((g) => g.name), board.control) !== null;
   const what = trend ? "a trend in " : "";
-  const these = testable.length === 1 ? testable[0]!.label : `the ${testable.length} untested`;
+  // fewer testable than listed under Not tested (a censored λ): said so, never "the 3 untested" under 4 (L16, L19, L23)
+  const these = testable.length === 1 ? testable[0]!.label : testable.length < listed ? `the ${testable.length} that can be tested` : `the ${testable.length} untested`;
   return (
     <>
       <button
         type="button"
         className={s.more}
-        title={`${trend ? "Test a trend across the ordered conditions in" : "Compare groups on"} these measures, as a test of their own after the run: its q is corrected across them only`}
+        title={`${trend ? "Test a trend across the ordered conditions in" : `${TOOLS.compare.name} on`} these measures, as a test of their own after the run: its q is corrected across them only`}
         onClick={() => setTesting(true)}
       >
         {`Test ${what}${these}`}
