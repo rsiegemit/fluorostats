@@ -12,7 +12,7 @@ import type { AnalysisId, CommandId, Job, Run, RunFile } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
 import { useApp } from "@/app/store";
-import { commonFolder } from "@/lib/format";
+import { basename, commonFolder, dirname } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
 import { isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
@@ -26,7 +26,7 @@ import { strongestMeasures } from "./board/findings";
 import { RecordTab } from "./RecordTab";
 import { ScoreRun } from "./ScoreRun";
 import { BlankNotices } from "./BlankNotices";
-import { FailuresNotice } from "./FailuresNotice";
+import { ExtraFieldsNotice, FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
@@ -118,7 +118,7 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   if (job && isActive(job.status)) return layout(<LivePanel job={job} />);
   if (job && !finished) return layout(<StoppedPanel job={job} />);
   if (run.isPending) return layout(<Loading />);
-  if (run.isError) return layout(<RunError error={run.error} />);
+  if (run.isError) return layout(<RunError error={run.error} job={job} />);
   if (!run.data) return layout(null);
   // a run of files with no pixel size: every unit below says pixels, not the 1 µm placeholder (set before they draw)
   setPixelUnits(measuredInPixels(run.data.config));
@@ -134,10 +134,16 @@ function Loading() {
   );
 }
 
-function RunError({ error }: { error: Error }) {
+function RunError({ error, job = null }: { error: Error; job?: Job | null }) {
+  const gone = error instanceof ApiError && error.status === 404;
   return (
     <div className={s.pad}>
-      {error instanceof ApiError && error.status === 404 ? (
+      {gone && job ? (
+        // a run this app ran whose results folder is no longer where it wrote it: said so, never "not a run" (extrusion M2)
+        <Notice tone="error" title="This run's results folder is gone or was moved">
+          {basename(job.output_dir)} is no longer in {dirname(job.output_dir)}. Open it from its new place with Open results, or run the experiment again from Experiment.
+        </Notice>
+      ) : gone ? (
         <Notice tone="error" title={`No ${APP_NAME} results here`}>
           This folder has no run record ({RUN_RECORD}), so a {APP_NAME} run did not write it, or stopped first. Open the folder a run wrote its tables into; tables a script wrote open one at a time with “Open a table…” from Search in the top bar.
         </Notice>
@@ -265,6 +271,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
       <RunNotices run={run} />
       <ScoreRun run={run} path={path} />
       <FailuresNotice run={run} tool={tool} className={s.pad} />
+      <ExtraFieldsNotice run={run} className={s.pad} />
       <BlankNotices run={run} analyses={analyses} leftOut={jobs.find((j) => j.output_dir === path)?.left_out} className={s.pad} />
       <Tabs
         label="Result views"

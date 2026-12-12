@@ -34,7 +34,7 @@ const metric = (over: Partial<MetricSpec>): MetricSpec => ({ column: "m", label:
 describe("a panel head's unit", () => {
   it("is split out where labelWithUnit puts it, so it can be drawn in grey and the words stay one form (r10 aesthetic 12)", () => {
     expect(unitParts("Normalised AUC, 0–200 µm", "µm")).toEqual(["Normalised AUC", " (µm)", ", 0–200 µm"]);
-    expect(unitParts("Viability (by area)", "%")).toEqual(["Viability (by area)", "\u00a0%", ""]);
+    expect(unitParts("Viability (by area)", "%")).toEqual(["Viability (by area", ", %", ")"]);
     expect(unitParts("Network length", "µm")).toEqual(["Network length", " (µm)", ""]);
     // an axis names the unit once: never "(by area) (%)" (huv L1)
     expect(withUnit("Viability (by area)", "percent")).toBe("Viability (by area, %)");
@@ -74,10 +74,9 @@ describe("a board panel", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Penetration constant λ \(µm\)$/);
   });
 
-  it("says 'Not tested' once, with its reason, as the panel's footer (r9 aesthetic A1, r10 dextran IA1)", () => {
+  it("leaves 'not one of the main measures' to the results list's Not tested heading, never under each panel (aes N3)", () => {
     render(<ResultPanel board={{ ...board(), testedNames: ["Volume fraction"] } as unknown as Board} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
-    expect(screen.getByText("Not tested: not the main measure this run compares conditions on.")).toBeVisible();
-    expect(screen.getAllByText(/Not tested/)).toHaveLength(1);
+    expect(screen.queryByText(/Not tested/)).toBeNull();
   });
 
   it("draws any other measure as dots per condition", () => {
