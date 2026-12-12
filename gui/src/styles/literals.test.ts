@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ANALYSES } from "@/lib/analyses";
 
 const SRC = join(process.cwd(), "src");
 const TOKENS = join(SRC, "styles", "tokens.css");
@@ -180,5 +181,13 @@ describe("words and levels have one home", () => {
     }
     expect(where.size).toBeGreaterThan(0);
     expect([...where].filter(([, files]) => files.size > 1).map(([s, files]) => `${s}  (${[...files].join(", ")})`)).toEqual([]);
+  });
+  it("branches on no analysis by its id: what an analysis does is a catalog flag (lib/analyses.ts holds the ids)", () => {
+    // hardcoded H-K6 / r12 M1: `analysis === "depth"` decides what only the catalog should
+    const ids = Object.keys(ANALYSES).join("|");
+    const branch = new RegExp(`(analysis|command|kind|tool|\\.id)\\)?\\s*[!=]==?\\s*["'](${ids})["']|["'](${ids})["']\\s*[!=]==?\\s*\\w*(analysis|command|kind|tool)`);
+    expect(ids.split("|").length).toBeGreaterThan(2);
+    expect(offenders(except(join("lib", "analyses.ts")), branch)).toEqual([]);
+    expect(branch.test(`if (run.analysis === "${Object.keys(ANALYSES)[0]}") {`)).toBe(true);
   });
 });
