@@ -3,7 +3,7 @@ import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { defaultValues } from "@/components";
 import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
-import { isGroupedKind, isManifestKind } from "./manifest";
+import { isGroupedAnalysis, isManifestAnalysis } from "./manifest";
 import type { ExperimentSetup } from "./useExperimentSetup";
 
 /**
@@ -33,8 +33,8 @@ export function useAnalysisChoice(analyses: Analysis[], setup: ExperimentSetup) 
   const opening = useOpeningAnalysis(analyses, setup);
   const analysis = analyses.find((a) => a.id === analysisId) ?? opening;
   const kind = analysis?.id ?? null;
-  const manifestKind = kind && isManifestKind(kind) ? kind : null;
-  const sheetKind = manifestKind ?? (kind && isGroupedKind(kind) ? kind : null);
+  const manifestKind = kind && isManifestAnalysis(analysis) ? kind : null;
+  const sheetKind = manifestKind ?? (kind && isGroupedAnalysis(analysis) ? kind : null);
   const blanksUsed = analysis?.uses_blank ?? true;
 
   const params = useMemo(() => analysis?.params ?? [], [analysis]);

@@ -143,7 +143,6 @@ describe("loadManifest", () => {
     expect(detectKind({ groups, count_method: "all" }, CATALOG)).toBe("viability");
     expect(detectKind({ groups, params: {} }, CATALOG)).toBe("domains");
     expect(detectKind({ groups, figures: false }, CATALOG)).toBe("domains");
-    expect(detectKind({ groups, channel: 0, surface: "detect" }, CATALOG)).toBe("domains");
     expect(detectKind({ groups, auc_windows_um: [[0, 100]] }, CATALOG)).toBe("depth");
     expect(detectKind({ groups, channel: 0, surface: "first_slice", n_surface: 3 }, CATALOG)).toBe("depth");
     expect(detectKind({ groups, reducer: "median" }, CATALOG)).toBe("depth");
@@ -153,6 +152,8 @@ describe("loadManifest", () => {
   it("does not guess when the keys do not say", () => {
     expect(detectKind({ groups }, CATALOG)).toBeNull();
     expect(detectKind({ groups, channel: 0 }, CATALOG)).toBeNull();
+    // a channel and a surface are read by bright regions and dye penetration alike
+    expect(detectKind({ groups, channel: 0, surface: "detect" }, CATALOG)).toBeNull();
     expect(detectKind({ groups, params: {}, seg: {} }, CATALOG)).toBeNull();
   });
 
@@ -164,6 +165,10 @@ describe("loadManifest", () => {
     expect(await resolveKind({ groups }, CATALOG, all)).toEqual({ choices: ["domains", "depth", "viability"] });
     const twoOk = (k: string) => Promise.resolve({ ok: k !== "viability" });
     expect(await resolveKind({ groups, channel: 0 }, CATALOG, twoOk)).toEqual({ choices: ["domains", "depth"] });
+    // the kinds come from the catalog: one it serves as a manifest analysis is asked about too
+    const more = [...CATALOG, { ...analysis("depth"), id: "quant3d", input: "manifest", manifest_fields: ["title", "groups", "spacing"] } as Analysis];
+    expect(await resolveKind({ groups }, more, all)).toEqual({ choices: ["domains", "depth", "viability", "quant3d"] });
+    expect(detectKind({ groups, spacing: 2 }, more)).toBe("quant3d");
     const down = () => Promise.reject(new Error("offline"));
     expect(await resolveKind({ groups }, CATALOG, down)).toEqual({ choices: ["domains", "depth", "viability"] });
   });

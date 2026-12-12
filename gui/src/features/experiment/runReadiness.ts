@@ -3,7 +3,7 @@ import { referenceDepthUm } from "@/lib/aucWindows";
 import { seriesVar } from "@/lib/color";
 import { basename, listed } from "@/lib/format";
 import { pyG } from "@/lib/windows";
-import { isManifestKind, usesExtras } from "./manifest";
+import { isManifestAnalysis, usesExtras } from "./manifest";
 import { draftColors } from "./draftColors";
 import { type Counts, countDraft, type Draft } from "./model";
 import type { MappedProblem } from "./problems";
@@ -64,7 +64,7 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
     else if (!counts.samples && !counts.extras) blocked = "Add stacks to a condition first.";
     else if (!usesExtras(sheetKind) && !counts.samples) blocked = "Every stack is marked extra: mark at least one as a sample to run.";
     // a folder analysis is not checked by the server before it runs: names it cannot tell apart are refused here
-    else if (!isManifestKind(sheetKind) && nameProblem(draft)) blocked = nameProblem(draft);
+    else if (!isManifestAnalysis(analysis) && nameProblem(draft)) blocked = nameProblem(draft);
     else if (validation.state === "problems")
       // as many as the conditions show: missing files of one condition are one problem there
       blocked = fixSentence(mapped.length);
