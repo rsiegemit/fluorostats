@@ -135,6 +135,18 @@ def test_the_interfaces_levels_are_stats():
     assert ci is not None and float(ci[1]) == stats.CI
 
 
+def test_the_boards_same_depth_rule_is_the_engines():
+    # hardcoded r12 L8: the board mirrors depth_contrasts' tolerance; held equal here until
+    # it reads the engine's own
+    from fluorostats import depth_contrasts
+
+    board = (REPO / "gui/src/features/results/board/findings.ts").read_text(encoding="utf-8")
+    same = re.search(r"const SAME_DEPTH = ([\d.e-]+);", board)
+    rounding = re.search(r"const ROUNDING = ([\d.e-]+);", board)
+    assert same is not None and float(same[1]) == depth_contrasts.SAME_DEPTH
+    assert rounding is not None and float(rounding[1]) == depth_contrasts._ROUNDING
+
+
 def test_no_interval_level_is_written_out():
     # every "95%" a message or label says is built from stats.CI
     found = [
