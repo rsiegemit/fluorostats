@@ -326,7 +326,7 @@ const NAMED_OVERALL = 3;
 
 /**
  * "Volume fraction (Kruskal–Wallis q = 0.0034)", "NN distance and nucleus volume CV (Kruskal–Wallis, largest q 0.029)",
- * "6 measures (…)": the measures that differ across all conditions, named up to `NAMED_OVERALL` (feng M10); the largest q
+ * "6 measures (…)": the measures that differ across all conditions, named up to `NAMED_OVERALL` (quant M10); the largest q
  * rounded as each panel rounds it, so the header and the cards say one number (paper M1).
  */
 function overallText(clear: readonly OverallTest[]): string {

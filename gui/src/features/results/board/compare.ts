@@ -51,7 +51,7 @@ export function verdict(metric: Metric, fullA: StripGroup, fullB: StripGroup, fu
   return `${saidFirst(hi.name)} has the higher mean ${means}, but the samples overlap and the difference isn't clear.`;
 }
 
-/** A pair's test read the way round the pair was chosen (`a` first): δ of the first against the second, as the lead above it reads (feng M8). */
+/** A pair's test read the way round the pair was chosen (`a` first): δ of the first against the second, as the lead above it reads (quant M8). */
 export function chosenWay(t: Contrast | null, a: string): Contrast | null {
   if (!t || t.a === a) return t;
   return { ...t, a: t.b, b: t.a, nA: t.nB, nB: t.nA, delta: t.delta === null ? null : -t.delta };
