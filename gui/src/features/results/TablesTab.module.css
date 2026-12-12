@@ -17,9 +17,9 @@
   align-items: center;
   gap: var(--space-4);
   flex-shrink: 0;
-  height: var(--row-dense);
+  min-height: var(--row-dense);
   margin: 0;
-  padding: 0 var(--space-4);
+  padding: var(--space-1) var(--space-4);
   border-bottom: 1px solid var(--line-soft);
   color: var(--ink-2);
   font-size: var(--text-sm);
@@ -27,9 +27,16 @@
 .method {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+/* a test table read the other way round from its file: said once, under the caption */
+.oriented {
+  flex-shrink: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
 }
 /* one row at the top bar's height; at high zoom the actions wrap under the picker, never over it */
 .toolbar {

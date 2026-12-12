@@ -16,6 +16,7 @@ import { AnalyseMenu } from "./AnalyseMenu";
 import type { ParentRun } from "@/features/commands/CommandDialog";
 import { fileNamed } from "./summaryModel";
 import { useFileLabels, useSummarySpec } from "./hooks";
+import { metricInfo } from "@/lib/metrics";
 import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 
@@ -119,11 +120,12 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
   const hidden = useMemo(() => chosenHidden ?? new Set([...emptyColumns(columns, data?.rows ?? []), ...lifted.map((c) => c.index)]), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
   const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool));
+  const methodId = useId();
 
   return (
     <div className={s.main}>
       <TableToolbar picker={picker} file={file} tool={tool} perSample={perSample} run={run} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
-      {data && columns.length > 0 && <TableCaption said={said} rows={data.rows.length} columns={columns.length} />}
+      {data && columns.length > 0 && <TableCaption id={methodId} said={said} rows={data.rows.length} columns={columns.length} swapped={oriented?.swapped ?? 0} />}
       {charting && data && (
         <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
           <TableChart table={data} tool={tool} conditions={run} />
@@ -153,18 +155,33 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
           sort={sort}
           onSort={setSort}
           onShowMore={() => setShown((n) => n + PAGE * 3)}
+          columns={columns}
+          describedBy={said.length ? methodId : undefined}
         />
       )}
     </div>
   );
 }
 
-/** One line above the table: the parameters every row shares, then the table's shape. */
-function TableCaption({ said, rows, columns }: { said: string[]; rows: number; columns: number }) {
+/** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once (huv N15). */
+export const orientedNote = (swapped: number) =>
+  `${swapped} ${swapped === 1 ? "row reads" : "rows read"} as the board does (the control or the earlier condition second); ${SAVE_VERB.toLowerCase()} CSV keeps the file's own order.`;
+
+/** One line above the table: the parameters every row shares (wrapping, never cut: a11y L5), then the table's shape. */
+function TableCaption({ id, said, rows, columns, swapped }: { id: string; said: string[]; rows: number; columns: number; swapped: number }) {
   const method = said.join(" · ");
   return (
+    <>
+      <TableLine id={id} method={method} rows={rows} columns={columns} />
+      {swapped > 0 && <p className={s.oriented}>{orientedNote(swapped)}</p>}
+    </>
+  );
+}
+
+function TableLine({ id, method, rows, columns }: { id: string; method: string; rows: number; columns: number }) {
+  return (
     <p className={s.caption}>
-      <span className={s.method} title={method || undefined}>
+      <span id={id} className={s.method}>
         {method}
       </span>
       <span className={s.dims}>
@@ -214,6 +231,10 @@ interface GridProps {
   sort: Sort | null;
   onSort: (sort: Sort | null) => void;
   onShowMore: () => void;
+  /** Every column, shown or not: a long table's `metric` (which measure each row is of), and the other cells of a row a cell reads (a fit's R² beside "Fit accepted"). */
+  columns: Column[];
+  /** The method line, by id: the table's description (a11y L5). */
+  describedBy?: string;
 }
 
 /** The narrowest a column is dragged to (px): its heading's first letters and the sort arrow still show. */
@@ -226,15 +247,48 @@ const COL_STEP = 8;
 /** The width a column was given by dragging its edge, applied to its heading and every cell; none: its own width. */
 const widthStyle = (w: number | undefined): CSSProperties | undefined => (w === undefined ? undefined : { width: w, minWidth: w, maxWidth: w });
 
+/** A long table's statistic columns (a condition summary's mean and SEM, a test's medians): each row's value is of the
+    measure its `metric` cell names, so its scale, decimals and unit are that measure's, never one for the column (huv N1). */
+const ROW_MEASURE_STAT = /^(mean|sem|sd|std|median|min|max|iqr)(_[ab])?$/;
+
+/** The measure whose value a cell holds: its own column's, or in a long table the row's `metric` (`ROW_MEASURE_STAT`). */
+export function cellColumn(c: Column, row: readonly Scalar[], metricAt: number | null): Column {
+  const metric = metricAt === null ? null : row[metricAt];
+  return typeof metric === "string" && metric && c.type === "number" && ROW_MEASURE_STAT.test(c.name) ? { ...c, name: metric, integer: false } : c;
+}
+
+/** The unit a long table's statistic cell carries, since its heading ("Mean") cannot: "%", "µm"; "" for any other cell. */
+export function cellUnit(c: Column, at: Column, tool: AnalysisId | null): string {
+  if (at === c) return "";
+  const info = metricInfo(at.name, tool);
+  return info.format === "percent" ? "%" : info.format === "fold" ? "×" : (info.unit ?? "");
+}
+
+/** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (huv L-m). */
+const grouped = (text: string) => text.replace(/^(−?)(\d)(\d{3})(?=$|\.|\s)/, "$1$2,$3");
+
 /** The sortable table of the first `shown` rows, with a button for more. Each column's right edge drags to resize it, as in Numbers. */
-function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore }: GridProps) {
+function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore, columns, describedBy }: GridProps) {
   // by column name, so a width outlives hiding or sorting; a new file starts at natural widths
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
-  // each column of measured values at one number of decimals, its largest value's, so a column reads as one
+  const metricAt = columns.find((c) => c.name === "metric" && c.type === "text")?.index ?? null;
+  const indexOf = useMemo(() => new Map(columns.map((c) => [c.name, c.index])), [columns]);
+  // named as the table chooser names it (a11y L5)
+  const label = fileLabel(file.name, useFileLabels());
+  // each column of measured values at one number of decimals, its largest value's, so a column reads as one; in a long
+  // table each measure's rows of a statistic column apart (its own scale and size)
   const decimals = useMemo(() => {
     const numbers = visible.filter((c) => c.type === "number" && !c.integer);
-    return new Map(numbers.map((c) => [c.index, columnDecimals(rows.map((r) => r[c.index]).filter((v): v is number => typeof v === "number").map((v) => v * shownScale(c, tool)))]));
-  }, [visible, rows, tool]);
+    const values = new Map<string, number[]>();
+    for (const c of numbers)
+      for (const r of rows) {
+        const at = cellColumn(c, r, metricAt);
+        const v = r[c.index];
+        if (typeof v === "number") values.set(`${c.index}|${at.name}`, [...(values.get(`${c.index}|${at.name}`) ?? []), v * shownScale(at, tool)]);
+      }
+    return new Map([...values].map(([k, v]) => [k, columnDecimals(v)]));
+  }, [visible, rows, tool, metricAt]);
+  const thousands = useMemo(() => new Set(visible.filter((c) => c.type === "number" && rows.some((r) => typeof r[c.index] === "number" && Math.abs(r[c.index] as number) >= 10000)).map((c) => c.index)), [visible, rows]);
   const resize = (name: string, w: number | null) =>
     setWidths((m) => {
       const next = new Map(m);
@@ -244,13 +298,18 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore 
     });
   return (
     <div className={s.scroll} tabIndex={0} aria-label={`${file.name} table`}>
-      <table className={s.table}>
+      <table className={s.table} aria-label={label} aria-describedby={describedBy}>
         <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} widths={widths} onResize={resize} />
         <tbody>
           {rows.slice(0, shown).map((row, i) => (
             <tr key={i}>
               {visible.map((c) => {
-                const text = cellText(row[c.index], c, tool, decimals.get(c.index));
+                const at = cellColumn(c, row, metricAt);
+                const unit = cellUnit(c, at, tool);
+                const cell = (name: string) => (indexOf.has(name) ? row[indexOf.get(name)!] : undefined);
+                const raw = cellText(row[c.index], at, tool, decimals.get(`${c.index}|${at.name}`), cell);
+                const both = thousands.has(c.index) ? grouped(raw) : raw;
+                const text = unit && both !== "—" ? `${both}\u00a0${unit}` : both;
                 return (
                   <td key={c.index} style={widthStyle(widths.get(c.name))} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? text : undefined)}>
                     {text}
