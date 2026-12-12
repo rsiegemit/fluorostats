@@ -30,7 +30,7 @@ export function usePaletteResults(commands: Command[], query: string, active: nu
   const [whole, setWhole] = useState<{ query: string; groups: ReadonlySet<string> }>({ query, groups: new Set() });
   const shownWhole = useMemo(() => (whole.query === query ? whole.groups : NONE_WHOLE), [whole, query]);
   const groups = useMemo(
-    () => withMoreRows(groupRanked(rank(commands, query), query, 5, shownWhole), (g) => setWhole({ query, groups: new Set([...shownWhole, g]) })),
+    () => withMoreRows(groupRanked(rank(commands, query), query, shownWhole), (g) => setWhole({ query, groups: new Set([...shownWhole, g]) })),
     [commands, query, shownWhole],
   );
   const flat = useMemo(() => groups.flatMap((g) => g.entries), [groups]);

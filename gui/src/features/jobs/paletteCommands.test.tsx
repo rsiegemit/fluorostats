@@ -90,6 +90,6 @@ describe("a group cut short", () => {
     expect(last.keepOpen).toBe(true);
     last.run();
     expect(show).toHaveBeenCalledWith("Stacks in Gel A");
-    expect(withMoreRows(groupRanked(rank(items, "sample"), "sample", 5, new Set(["Stacks in Gel A"])), show)[0]!.entries).toHaveLength(9);
+    expect(withMoreRows(groupRanked(rank(items, "sample"), "sample", new Set(["Stacks in Gel A"])), show)[0]!.entries).toHaveLength(9);
   });
 });
