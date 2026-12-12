@@ -27,6 +27,20 @@ interface DialogProps {
     (no close button of its own, no shadow). */
 export const InDialog = createContext(false);
 
+/** Tab wraps inside the dialog (last control to first, and back), so the <dialog> itself, which
+    WebKit would otherwise make a stop, never takes focus without a ring. */
+function wrapTab(e: KeyboardEvent, d: HTMLDialogElement): void {
+  if (e.key !== "Tab" || e.defaultPrevented) return;
+  const stops = tabStops(d);
+  const from = e.target as HTMLElement;
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const to = e.shiftKey ? (from === first || from === d ? last : null) : from === last || from === d ? first : null;
+  if (!to) return;
+  e.preventDefault();
+  to.focus();
+}
+
 /** A modal panel: opens when mounted, closes on Esc, the close button or a click on the backdrop;
     focus then goes back to the control that opened it. */
 export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet, scrollLabel }: DialogProps) {
@@ -53,17 +67,7 @@ export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet
           onClose();
           return;
         }
-        // Tab wraps inside the dialog (last control to first, and back), so the <dialog> itself, which
-        // WebKit would otherwise make a stop, never takes focus without a ring
-        const d = ref.current;
-        if (e.key !== "Tab" || !d || e.defaultPrevented) return;
-        const stops = tabStops(d);
-        const from = e.target as HTMLElement;
-        const to = e.shiftKey ? (from === stops[0] || from === d ? stops[stops.length - 1] : null) : from === stops[stops.length - 1] || from === d ? stops[0] : null;
-        if (to) {
-          e.preventDefault();
-          to.focus();
-        }
+        if (ref.current) wrapTab(e.nativeEvent, ref.current);
       }}
       onMouseDown={(e) => {
         if (e.target === ref.current) onClose(); // a click on the backdrop
