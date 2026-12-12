@@ -425,6 +425,10 @@ export interface SweepRun {
 export interface FolderSweep {
   folder: string | null;
   why: string | null;
+  /** Why the run cannot be repeated now (what it read is gone); null when it can. */
+  refused?: string | null;
+  /** The folder it read, which is gone (moved): the user can say where it is now. */
+  missing?: string | null;
 }
 
 /** Whether a results folder no job ran can be repeated from its record (`repeats.record_repeat`). */

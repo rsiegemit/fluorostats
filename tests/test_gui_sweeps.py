@@ -644,6 +644,66 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
     assert sweeps.files_per_condition(pd.DataFrame({"group": ["A"]}), "group") == {}
 
 
+def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_out(env, tmp_path):
+    # Regression (paper M4, huv N2/N6, ood M9): a repeat of a manifest run whose stacks moved
+    # started anyway and failed with the manifest's raw error; and a repeat lost the stacks
+    # the run left out, so its record and Methods said nothing of them
+    settings = GuiSettings.create([tmp_path], tmp_path / "work2")
+    c = TestClient(create_app(settings), base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+    jobs = c.app.state.jobs
+    out = tmp_path / "out" / "gels"
+    left = env["paths"]["a2"]
+    r = c.post(
+        "/api/jobs",
+        json={
+            "kind": "domains",
+            "label": "Gels",
+            "manifest": domains_manifest(env["paths"]),
+            "output_dir": str(out),
+            "confirm_output": str(out),
+            "left_out": [left],
+            "left_out_why": {left: "left out by you"},
+        },
+    )
+    assert r.status_code == 201, r.text
+    parent = finished(jobs, r.json()["id"])
+    moved = env["root"].rename(tmp_path / "data moved")
+    said = c.get(f"/api/jobs/{parent.id}/sweep/folder").json()
+    assert said["missing"] == str(env["root"]) and said["folder"] is None
+    assert said["refused"] == (
+        f"the 2 stacks and 2 blanks this run read in {env['root']} are no longer there: "
+        "choose where that folder is now"
+    )
+    body = {"setting": "enrich", "values": [2.0]}
+    refused = c.post(f"/api/jobs/{parent.id}/sweep", json=body)
+    assert refused.status_code == 422 and "no longer there" in refused.text
+    assert c.get(f"/api/jobs/{parent.id}/sweep/folder", params={"input": str(moved)}).json() == {
+        "folder": None,
+        "why": None,
+        "refused": None,
+        "missing": None,
+    }
+    wrong = c.post(
+        f"/api/jobs/{parent.id}/sweep", json={**body, "input_dir": str(tmp_path / "out")}
+    )
+    assert wrong.status_code == 422 and "not in “out” either (first: a1.tif)" in wrong.text
+    r = c.post(f"/api/jobs/{parent.id}/sweep", json={**body, "input_dir": str(moved)})
+    assert r.status_code == 201, r.text
+    [child] = r.json()
+    held = json.loads((jobs.dir(child["id"]) / "manifest.json").read_text())
+    assert [st["path"] for g in held["groups"] for st in g["stacks"]] == [
+        str(moved / "A" / "a1.tif"),
+        str(moved / "B" / "b1.tif"),
+    ]
+    assert {g["background"] for g in held["groups"]} == {str(moved / "blank.tif")}
+    assert child["left_out"] == [left] and child["left_out_why"] == {left: "left out by you"}
+    record = json.loads(
+        (Path(finished(jobs, child["id"]).output_dir) / "run_config.json").read_text()
+    )
+    assert record["left_out_why"] == {left: "left out by you"}
+
+
 def test_a_finished_values_trend_is_counted_once_however_often_the_sweep_is_read(
     tmp_path, monkeypatch
 ):
@@ -671,6 +731,37 @@ def test_a_finished_values_trend_is_counted_once_however_often_the_sweep_is_read
     pd.DataFrame({**ROWS, "n_components": [9, 7, 2, 1]}).to_csv(child / "per_file.csv", index=False)
     again = sweeps.sweep_summary(parent, jobs)
     assert len(calls) == 2 and again.trends != first.trends
+
+
+def test_a_finished_values_trend_is_kept_for_the_next_launch(tmp_path, monkeypatch):
+    # Regression (corr M7): the in-memory count was lost at every restart, so a Sweep took ~50 s
+    # to open cold; the count is kept in the app's own folder and read back
+    calls = []
+    real = sweeps.spearman_trend
+
+    def counted(samples, max_work):
+        calls.append(1)
+        return real(samples, max_work=max_work)
+
+    monkeypatch.setattr(sweeps, "spearman_trend", counted)
+    sweeps._batch_trend.cache_clear()
+    parent = write_run(tmp_path / "run", ROWS, {"threshold_scale": 1.0})
+    child = write_run(tmp_path / "rep", ROWS, {"threshold_scale": 0.8})
+    jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
+    cache = tmp_path / "work" / sweeps.TREND_CACHE
+    first = sweeps.sweep_summary(parent, jobs, cache=cache)
+    assert len(calls) == 1 and len(list(cache.glob("*.json"))) == 1
+    sweeps._batch_trend.cache_clear()  # a new launch: nothing in memory
+    assert sweeps.sweep_summary(parent, jobs, cache=cache) == first and len(calls) == 1
+    # an unreadable entry is counted again; an unwritable cache only costs the count
+    for f in cache.glob("*.json"):
+        f.write_text("not json")
+    sweeps._batch_trend.cache_clear()
+    assert sweeps.sweep_summary(parent, jobs, cache=cache) == first and len(calls) == 2
+    blocked = tmp_path / "file"
+    blocked.write_text("")
+    sweeps._batch_trend.cache_clear()
+    assert sweeps.sweep_summary(parent, jobs, cache=blocked / "sub") == first and len(calls) == 3
 
 
 def test_a_value_reads_its_runs_kruskal_wallis_tests(tmp_path):
@@ -740,17 +831,22 @@ def test_the_folders_a_run_can_be_repeated_on(env):
     root, p = env["root"], env["paths"]
     run = jobs.submit("quant3d", {"input_dir": str(root), "params": {}}, None, "q")
     r = c.get(f"/api/jobs/{run.id}/sweep/folder")
-    assert r.status_code == 200 and r.json() == {"folder": str(root), "why": None}
+    assert r.status_code == 200 and r.json() == {
+        "folder": str(root),
+        "why": None,
+        "refused": None,
+        "missing": None,
+    }
     groups = [{"name": "A", "stacks": [{"path": p["a1"]}]}]
     chosen = jobs.submit("quant3d", {"input_dir": str(root), "groups": groups}, None, "g")
     why = c.get(f"/api/jobs/{chosen.id}/sweep/folder").json()
     assert why["folder"] is None and "chosen in the experiment" in why["why"]
     domains = jobs.submit("domains", {"manifest": two_by_two(p), "params": {}}, None, "d")
-    assert c.get(f"/api/jobs/{domains.id}/sweep/folder").json() == {"folder": None, "why": None}
+    assert c.get(f"/api/jobs/{domains.id}/sweep/folder").json()["folder"] is None
     assert c.get("/api/jobs/nope/sweep/folder").status_code == 404
     (jobs.dir(chosen.id) / "spec.json").unlink()  # a run from before its settings were kept
     gone = c.get(f"/api/jobs/{chosen.id}/sweep/folder").json()
-    assert gone == {"folder": None, "why": "this run's settings are gone"}
+    assert gone["why"] == "this run's settings are gone"
     # an experiment of the whole of folder A: repeated on B as the folder analysis
     whole = [{"name": "A", "stacks": [{"path": p["a1"]}, {"path": p["a2"]}]}]
     exp = jobs.submit("quant3d", {"input_dir": str(root / "A"), "groups": whole}, None, "w")

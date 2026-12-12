@@ -23,7 +23,7 @@ The analyses, by name (:data:`ANALYSES`), and the tables they return:
   (``strata`` columns), BH-FDR across every stratum, metric and pair; and
   ``stouffer.csv``: each metric and pair's per-stratum p-values pooled by Stouffer's
   Z, BH-FDR across those rows.
-- ``srh`` — ``scheirer_ray_hare.csv``: Scheirer-Ray-Hare two-way ANOVA on ranks of
+- ``srh`` — ``scheirer_ray_hare.csv``: Scheirer–Ray–Hare two-way ANOVA on ranks of
   the group column and a second ``factor`` column, BH-FDR across metrics and sources.
 - ``bootstrap`` — ``bootstrap_fold_change.csv``: percentile-bootstrap interval of
   median(group_b) / median(group_a) per pair; ``bootstrap_mean.csv``: of each
