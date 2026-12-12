@@ -217,6 +217,8 @@ export interface Analysis {
   optional_metrics?: Record<string, string[]>;
   /** Metrics the run tests in their own family, apart from the main ones (Live/Dead's dead coverage). */
   secondary_metrics?: string[];
+  /** The most general analysis for its planes (`planes`), opened when the data suits no other. */
+  general?: boolean;
   /** The top-level keys its batch manifest accepts ([] for folder analyses). */
   manifest_fields: string[];
   /** The keys each manifest group accepts. */

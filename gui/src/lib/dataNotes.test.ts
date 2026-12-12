@@ -77,9 +77,14 @@ describe("what a run noted about its data", () => {
     expect(warnings[0]!.detail).toContain("B/s1.tif");
   });
 
+  it("says depths are in slices when a file recorded no z-step", () => {
+    const z = { notes: [{ code: "uncalibrated", text: "a.tif: no z/y/x calibration found in the file; assuming 1.0 µm per pixel on that axis." }] };
+    expect(dataNoteSentences(z)).toEqual(["One file recorded no pixel size or z-step; its lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres."]);
+  });
+
   it("writes the Methods sentences, with the maximum over time and a given size when the run used them", () => {
     expect(dataNoteSentences(config)).toEqual([
-      "Two files recorded no pixel size; their lengths, areas and densities are in pixels (1 µm per pixel was assumed), not micrometres.",
+      "Two files recorded no pixel size or z-step; their lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres.",
       "One file was a time-lapse; only the first time point was measured.",
       "One file held voxels that are not a number (masked, or outside a registered field); they were left out of intensity profiles and counted as background where the signal was segmented.",
       "In 1 file, no channel name showed which channel to measure; it was taken by its position.",
