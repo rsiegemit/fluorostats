@@ -20,6 +20,21 @@ describe("the blank select's choices", () => {
   });
 });
 
+describe("the blank select never offers a file that cannot be a blank", () => {
+  it("leaves out empty files, label images and preview copies, and orders names as they read", () => {
+    const empty = { ...vol("zero bytes.tif"), size: 0 } as Entry;
+    const labels = { ...vol("s2_labels.tif"), labels: true } as Entry;
+    const copy = { ...vol("s2.png"), derived: true } as Entry;
+    expect(blankGroups([vol("s1.tif"), empty, labels, copy], "/d/x.tif").others.map((e) => e.name)).toEqual(["s1.tif"]);
+    expect(blankGroups([vol("deep2 (2).oib"), vol("Mixed.oib"), vol("deep.oib"), vol("deep2 (1).oib")], "/d/x").others.map((e) => e.name)).toEqual([
+      "deep.oib",
+      "deep2 (1).oib",
+      "deep2 (2).oib",
+      "Mixed.oib",
+    ]);
+  });
+});
+
 describe("the blank's help", () => {
   it("speaks of a dye only for an analysis that measures one", () => {
     expect(blankHelp(true, true)).toBe("The no-dye stack: its mean intensity is subtracted as background before measuring.");

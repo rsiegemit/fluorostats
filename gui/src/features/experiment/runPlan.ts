@@ -78,7 +78,7 @@ interface PlanInput {
   grouped?: boolean;
 }
 
-/** The experiment's conditions by name, each with its samples: "Gelatin (2), GelMA (3)". */
+/** The experiment's conditions by name, each with its samples: "Control (2), Treated (3)". */
 const conditionsWords = (draft: Draft) =>
   draft.conditions
     .map((c) => ({ name: c.name.trim(), n: c.stacks.filter((st) => st.role === ROLE.primary).length }))
