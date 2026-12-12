@@ -265,6 +265,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.costLine {
+  display: flex;
+  min-width: 0;
+}
+.costCount {
+  flex: none;
+  white-space: pre;
+}
+.costRest {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* notes under the settings: the inspector's inset, nothing when empty */
 .gutter {
   display: grid;
