@@ -27,7 +27,7 @@ export const finished = (job: Job | undefined, run: Run) => (job ? job.status ==
     the folder it read when that is gone (`input`: where the user says it is now). */
 async function repeatable(job: Job | undefined, path: string, input: string | null): Promise<{ folder: string | null; why: string | null; refused: string | null; missing: string | null }> {
   if (job) {
-    // a job's run too: its repeats never start on stacks that are no longer where it read them (huv N6)
+    // a job's run too: its repeats never start on stacks that are no longer where it read them
     const said = await api.sweepFolder(job.id, input ?? undefined);
     return { folder: said.folder, why: said.why, refused: said.refused ?? null, missing: said.missing ?? null };
   }

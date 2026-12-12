@@ -645,7 +645,7 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
 
 
 def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_out(env, tmp_path):
-    # Regression (paper M4, huv N2/N6, ood M9): a repeat of a manifest run whose stacks moved
+    # Regression (paper M4, ood M9): a repeat of a manifest run whose stacks moved
     # started anyway and failed with the manifest's raw error; and a repeat lost the stacks
     # the run left out, so its record and Methods said nothing of them
     settings = GuiSettings.create([tmp_path], tmp_path / "work2")
