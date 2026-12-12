@@ -60,7 +60,9 @@ export const listedNames = (list: string) => [...list.matchAll(/'((?:[^'\\]|\\.)
 /** Live/Dead's channel refusals (`viability.resolve_live_dead`) in words; null for any other message. */
 export function liveDeadText(message: string): string | null {
   const left = /no channel name identifies the (live|dead) channel among .*the channel left by position \((.*)\) is a nuclear stain/.exec(message);
-  if (left) return `No channel name shows a ${left[1]} dye, and the channel left, ${left[2]}, is a nuclear stain or transmitted light, which marks every cell or none: choose the ${left[1]} channel`;
+  // a name holding commas ("DAPI, Phalloidin-488, Ki-67") in quotes, so it never reads as a list of channels
+  const name = left?.[2]?.includes(",") ? `“${left[2]}”` : left?.[2];
+  if (left) return `No channel name shows a ${left[1]} dye, and the channel left, ${name}, is a nuclear stain or transmitted light, which marks every cell or none: choose the ${left[1]} channel`;
   const same = /live and dead are both channel (\d+) of \[(.*)\]/.exec(message);
   if (same) return sameChannelProblem({ live_channel: Number(same[1]), dead_channel: Number(same[1]) }, listedNames(same[2]!));
   const short = /channel (\d+) requested but the file has (\d+) channels \[(.*)\]/.exec(message);
@@ -100,6 +102,8 @@ function fixFor(err: ApiError, paths: readonly string[]): string {
   if (ONE_VALUE.test(err.message)) return "No setting changes this: the stack holds one value throughout. Open another stack.";
   if (UNREADABLE.test(err.message.trim())) return "No setting changes this: open another stack.";
   if (NO_SURFACE_SIGNAL.test(err.message.trim())) return `Choose ${paths[1] ? "another blank, or none" : "a blank only if it is dimmer than the sample"}, or set the sample surface to be detected automatically.`;
+  // a Live/Dead refusal already says which setting to choose
+  if (liveDeadText(err.message)) return "";
   if (err.status === 422 && paths.filter(Boolean).length < 2) return "Change the settings, then update the preview.";
   return FIXES[err.status] ?? "Update the preview to try again. If it keeps failing, the server log says more.";
 }
