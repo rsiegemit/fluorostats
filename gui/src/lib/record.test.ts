@@ -71,7 +71,7 @@ describe("one name for each setting: the catalog's", () => {
       const on = describeSetting(p.name, true, params);
       expect(on.label, `${tool}.${p.name}`).toBe(p.label);
       // a switch recorded as its CLI flag (no_overlays) reads as the form's question (Save overlay images)
-      if (p.kind === "boolean") expect(on.value, `${tool}.${p.name}`).toBe(p.invert ? "No" : "Yes");
+      if (p.kind === "boolean") expect(on.value, `${tool}.${p.name}`).toBe(p.invert ? "Off" : "On");
     }
   });
 
@@ -92,7 +92,7 @@ describe("one name for each setting: the catalog's", () => {
     const r = readRecord({ tool: "something_else", min_size: 64, no_overlays: true }, LABELLED)!;
     expect(r.settings.map((s) => [s.label, s.value])).toEqual([
       ["Ignore specks smaller than", "64"],
-      ["Save overlay images", "No"],
+      ["Save overlay images", "Off"],
     ]);
   });
 });
@@ -225,7 +225,7 @@ describe("settings in words", () => {
     expect(settingValue("retention_depths_um", [])).toBe("None");
     expect(settingValue("figures", true)).toBe("Drawn for every stack");
     expect(settingValue("fit_offset", false)).toBe("Without an offset");
-    expect(settingValue("brand_new_switch", true)).toBe("Yes");
+    expect(settingValue("brand_new_switch", true)).toBe("On");
     expect(settingValue("x", { a: 1 })).toBe('{"a":1}');
   });
 });
@@ -324,7 +324,7 @@ describe("settings as the analysis form labels them", () => {
     expect(describeSetting("no_overlays", false, new Map(catalog[1]!.params.map((p) => [p.name, p])))).toEqual({
       key: "no_overlays",
       label: "Save overlay images",
-      value: "Yes",
+      value: "On",
     });
   });
 
