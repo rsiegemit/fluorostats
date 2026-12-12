@@ -24,6 +24,13 @@ describe("the control condition", () => {
     expect(controlOf(["batch A › Drug X", "batch A › Control"])).toBe("batch A › Control");
     // the folder above saying so names no condition
     expect(controlOf(["Control set › Drug X", "Control set › Drug Y"])).toBeNull();
+    // one name repeated in every batch: the first batch's control
+    expect(controlOf(["batch A › Control", "batch A › Treated", "batch B › Control", "batch B › Treated"])).toBe("batch A › Control");
+    // two names in two batches are not guessed
+    expect(controlOf(["batch A › Control", "batch B › WT", "batch B › KO"])).toBeNull();
+    // the folder above holding one condition names it; holding several, which one is asked
+    expect(controlOf(["Control › cells", "Drug › cells"])).toBe("Control › cells");
+    expect(controlOf(["Control › day 1", "Control › day 7", "Treated › day 1", "Treated › day 7"])).toBeNull();
   });
 
   it("is asked for when no condition says it is", () => {
