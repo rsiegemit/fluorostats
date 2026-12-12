@@ -117,9 +117,10 @@ const catalogWindows = (analysis: Analysis) => analysis.params.find((p) => p.nam
 /** Each channel's name at its index ("" where the stack names none). */
 const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
 
-/** Whether the open stack records no pixel size: it is measured in pixels, and every unit shown says so while it is open, as a run of it does. */
-function useStackUnits(meta: StackMeta | undefined): boolean {
-  const uncalibrated = !!meta && uncalibratedAxes(meta.voxel_size_source).has("x");
+/** Whether the open stack records no pixel size: it is measured in pixels, and every unit shown says so while it is open,
+    as a run of it does. An analysis of depth (`depthwise`) measures along z, so its z-step is the size that counts. */
+function useStackUnits(meta: StackMeta | undefined, depthwise = false): boolean {
+  const uncalibrated = !!meta && uncalibratedAxes(meta.voxel_size_source).has(depthwise ? "z" : "x");
   setPixelUnits(uncalibrated);
   useEffect(() => () => setPixelUnits(false), []);
   return uncalibrated;
@@ -158,7 +159,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
 
-  const uncalibrated = useStackUnits(meta.data) ? stackPath : null;
+  const uncalibrated = useStackUnits(meta.data, !!analysis.fits_windows) ? stackPath : null;
   const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, version: health.data?.version ?? null, result: preview.result, uncalibrated, slices: meta.data?.shape[1] ?? null });
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null));
