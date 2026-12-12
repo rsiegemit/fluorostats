@@ -195,6 +195,15 @@ describe("the Sweep view", () => {
     expect(screen.queryByRole("columnheader", { name: "Trend ρ" })).toBeNull();
   });
 
+  it("says a condition's n once, in its head, when it is the same at every value", async () => {
+    // Regression: "(n = 6)" on every row of one condition read as if n changed with the setting
+    const means = SWEEP.means.map((m) => (m.condition === "Gel" ? { ...m, n: 2 } : m));
+    api.sweep.mockResolvedValue({ ...SWEEP, means });
+    wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
+    expect(await screen.findByRole("columnheader", { name: "Gel, n = 2" })).toBeInTheDocument();
+    expect(screen.queryByText(/\(n = 2\)/)).toBeNull();
+  });
+
   it("says n per value where it varies, and runs a value that did not finish again", async () => {
     const runs = SWEEP.runs.map((r) => (r.value === 2 ? { ...r, status: "cancelled", setting_value: 2 } : r));
     const means = SWEEP.means.filter((m) => m.value !== 2).map((m) => (m.value === 1.3 && m.condition === "Gel" ? { ...m, n: 1 } : m));

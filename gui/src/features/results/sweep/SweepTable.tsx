@@ -46,11 +46,17 @@ function caption(sweep: Sweep, measure: string, ordered: boolean, varies: boolea
 export function SweepTable({ sweep, measure, values, info, ordered }: { sweep: Sweep; measure: string; values: number[]; info: Info; ordered: boolean }) {
   const varies = nVaries(sweep, measure);
   const usual = usualN(sweep, measure);
+  // a condition whose n is the same at every value says it once, in its head, never on each row
+  const ownN = (c: string) => {
+    const ns = new Set(sweep.means.filter((x) => x.measure === measure && x.condition === c && x.mean !== null).map((x) => x.n));
+    const [n] = [...ns];
+    return varies && ns.size === 1 && n !== usual ? n! : null;
+  };
   const cell = (value: number, c: string) => {
     const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
     const beyond = mn?.censored ? `${mn.censored} beyond the depths sampled` : "";
     if (!mn || mn.mean === null) return beyond || "—";
-    const shown = `${valueText(mn.mean, info)}${varies && mn.n !== usual ? ` (n = ${mn.n})` : ""}`;
+    const shown = `${valueText(mn.mean, info)}${varies && mn.n !== usual && ownN(c) === null ? ` (n = ${mn.n})` : ""}`;
     return beyond ? `${shown} (+ ${beyond})` : shown;
   };
   const trend = (value: number) => sweep.trends.find((t) => t.measure === measure && t.value === value);
@@ -64,6 +70,7 @@ export function SweepTable({ sweep, measure, values, info, ordered }: { sweep: S
           {sweep.conditions.map((c) => (
             <th key={c} scope="col" className={s.r} title={c}>
               {ellipsis(c, HEAD_CHARS)}
+              {ownN(c) !== null && `, n = ${ownN(c)}`}
             </th>
           ))}
           {withTrend && (

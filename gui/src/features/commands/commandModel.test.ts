@@ -100,6 +100,9 @@ describe("command forms", () => {
   it("offers a table's columns, numeric columns and groups", () => {
     expect(tableContext(table, "group")).toMatchObject({ columns: table.columns, numeric: ["area", "count"], groups: ["B", "A"] });
     expect(tableContext(table, null).groups).toEqual([]);
+    // a check of the image (signal-to-noise, crowding) is never offered as a measure to test
+    const checked: Table = { ...table, columns: [...table.columns, "regime_snr"], rows: table.rows.map((r, i) => [...r, 10 + i]) };
+    expect(tableContext(checked, "group").numeric).toEqual(["area", "count"]);
     // a column empty in every row (a note no stack needed, a counting method not used) is never offered as a measure
     const notes = { ...table, columns: [...table.columns, "channel_note"], rows: table.rows.map((r) => [...r, null]) };
     expect(tableContext(notes, "group").numeric).toEqual(["area", "count"]);

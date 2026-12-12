@@ -139,7 +139,8 @@ export function statisticRows(t: Table, kind: "stouffer" | "srh", tool: Analysis
 
 const level = (t: Table) => {
   const ci = t.rows.length ? at(t, t.rows[0]!, "ci") : null;
-  return ci === null ? "" : `${fmtNumber(ci * 100, 0)} %`;
+  // a confidence level as "95% CI" says it, never "95 %"
+  return ci === null ? "" : `${fmtNumber(ci * 100, 0)}%`;
 };
 
 /** bootstrap_fold_change.csv: median(B) ÷ median(A) per measure and pair, with its bootstrap interval. */
