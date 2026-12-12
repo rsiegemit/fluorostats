@@ -24,11 +24,15 @@
 }
 .indexFoot {
   display: flex;
-  flex-wrap: wrap; /* Export, Run record and Repeat… on a narrow index: a second line, never cut */
+  flex-wrap: wrap; /* Export, Record and Repeat… in one row; on a narrower index a second line, never cut */
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-1);
+  padding: var(--space-3);
   border-top: 1px solid var(--line-soft);
+}
+/* the footer's buttons a step tighter than elsewhere, so the three fit the index's width (r12 aes N19) */
+.indexFoot button {
+  padding-inline: var(--space-2);
 }
 .main {
   display: flex;
