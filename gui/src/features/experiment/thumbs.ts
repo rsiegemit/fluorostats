@@ -9,6 +9,7 @@ import { api } from "@/api/client";
 import type { Imaging } from "@/api/types";
 import { fetchPicture } from "@/lib/thumbPicture";
 import { forgetHeaders } from "./headers";
+import { forgetValidations } from "./useValidation";
 import { plainMessage } from "@/lib/plainMessage";
 import { OUTSIDE_READABLE } from "@/lib/copy";
 
@@ -28,7 +29,8 @@ const IMAGING_HEADER = "X-Imaging";
 export type { Imaging };
 
 const done = new Map<string, Promise<string | null>>();
-const waiting: (() => void)[] = [];
+/** The pictures not yet asked for, by stack, in the order they will be (`seen` moves one to the front). */
+const waiting: { path: string; start: () => void }[] = [];
 let running = 0;
 /** Why each stack asked for could not be read, by path (the server's reason, from its thumbnail). */
 let unreadable: ReadonlyMap<string, string> = new Map();
@@ -38,10 +40,10 @@ const listeners = new Set<() => void>();
 
 function next() {
   if (running >= AT_ONCE) return;
-  const start = waiting.shift();
-  if (!start) return;
+  const first = waiting.shift();
+  if (!first) return;
   running += 1;
-  start();
+  first.start();
 }
 
 function noteUnreadable(path: string, reason: string | null) {
@@ -79,9 +81,18 @@ async function fetchThumb(path: string, url: string): Promise<string | null> {
       listeners.forEach((l) => l());
     }
     return src;
-  } catch {
+  } catch (e) {
+    // the page being left (`fetchPicture`): not a picture that failed, so asked for again if the page comes back
+    if (e instanceof DOMException && e.name === "AbortError") done.delete(path);
     return null; // no server: the tile shows its empty square
   }
+}
+
+/** A tile now on screen: its picture is asked for before the ones still out of sight (a folder of hundreds fills from
+    what is shown, not from its first stack down). */
+export function seen(path: string): void {
+  const at = waiting.findIndex((w) => w.path === path);
+  if (at > 0) waiting.unshift(...waiting.splice(at, 1));
 }
 
 
@@ -90,12 +101,14 @@ export function loadThumb(path: string): Promise<string | null> {
   const known = done.get(path);
   if (known) return known;
   const promise = new Promise<string | null>((resolve) => {
-    waiting.push(() => {
-      void fetchThumb(path, api.pictureUrl(path, THUMB_PX)).then((src) => {
-        running -= 1;
-        resolve(src);
-        next();
-      });
+    waiting.push({
+      path,
+      start: () =>
+        void fetchThumb(path, api.pictureUrl(path, THUMB_PX)).then((src) => {
+          running -= 1;
+          resolve(src);
+          next();
+        }),
     });
     next();
   });
@@ -106,6 +119,7 @@ export function loadThumb(path: string): Promise<string | null> {
 /** Ask the server again about these stacks (files fixed in place since): their thumbnails are drawn afresh. */
 export function recheck(paths: readonly string[]): void {
   forgetHeaders(paths);
+  forgetValidations();
   for (const key of [...done.keys()]) if (paths.includes(key)) done.delete(key);
   const copy = new Map(unreadable);
   paths.forEach((p) => copy.delete(p));
