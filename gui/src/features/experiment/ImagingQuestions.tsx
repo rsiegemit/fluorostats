@@ -31,6 +31,8 @@ interface AskingExperiment {
   setSetting: (name: string, value: unknown) => unknown;
   /** A manifest analysis: each time point of a time-lapse becomes a stack of its own in the draft. */
   manifestKind?: unknown;
+  /** The analysis runs on the experiment's conditions (a manifest's, or a folder analysis's `--conditions`): time can be its condition. */
+  sheetKind?: unknown;
   dispatch?: (a: { type: "eachTimePoint" | "timeAsCondition"; points: Record<string, number> }) => void;
   draft: { conditions: readonly { stacks: readonly { path: string; timePoint?: number }[] }[] };
 }
@@ -50,6 +52,9 @@ const sizeSet = (size: SizeAnswer | undefined): Record<string, unknown> => (!siz
 export function useImagingAsk(ex: AskingExperiment) {
   const asks = ex.imagingAsks ?? NO_ASKS;
   const manifest = !!ex.manifestKind;
+  // time as the condition splits the draft's stacks by time point, which a folder analysis on the conditions takes too
+  // (a single plane over time, TYX, as much as a z-stack over time)
+  const conditions = manifest || !!ex.sheetKind;
   const lapses = Object.keys(asks.timeLapse.byPath);
   const folder = commonFolder([...lapses, ...asks.uncalibrated.paths]);
   const [, rerender] = useState(0);
@@ -59,7 +64,7 @@ export function useImagingAsk(ex: AskingExperiment) {
   const time = memory.timeFiles === timeFiles ? memory.time : undefined;
   const size = memory.sizeFiles === sizeFiles ? memory.size : undefined;
   // an experiment's stacks already split into time points need no answer
-  const unsplit = manifest && ex.draft.conditions.some((c) => c.stacks.some((st) => st.timePoint === undefined && st.path in asks.timeLapse.byPath));
+  const unsplit = ex.draft.conditions.some((c) => c.stacks.some((st) => st.timePoint === undefined && st.path in asks.timeLapse.byPath));
   const settle = (answers: FolderAnswers, then: (set: Record<string, unknown>) => void, set: Record<string, unknown>) => {
     rememberAnswers(folder, answers);
     rerender((n) => n + 1);
@@ -68,19 +73,19 @@ export function useImagingAsk(ex: AskingExperiment) {
   };
   return {
     due: {
-      time: lapses.length > 0 && (!time || ((time === "each" || time === "conditions") && unsplit)),
+      time: lapses.length > 0 && (!time || (((time === "each" && manifest) || (time === "conditions" && conditions)) && unsplit)),
       calibration: asks.uncalibrated.n > 0 && !ex.settings.pixel_size_um && !ex.settings.z_step_um && !size,
     },
     /** The remembered answers' settings, for a run that asks nothing. */
     remembered: { ...(lapses.length ? timeSet(time, manifest) : {}), ...(asks.uncalibrated.n ? sizeSet(size) : {}) },
     time: (then: (set: Record<string, unknown>) => void, close: () => void) => ({
       ...asks.timeLapse,
-      // time as the condition is offered to an experiment's manifest analysis, and first when every file has as many
-      // time points: a time series of the same samples, where it is the honest design
-      asConditions: manifest,
+      // time as the condition is offered to an analysis of the experiment's conditions, and first when every file has
+      // as many time points: a time series of the same samples, where it is the honest design
+      asConditions: conditions,
       series: new Set(Object.values(asks.timeLapse.byPath)).size === 1,
       onChoose: (mode: TimeAnswer) => {
-        if ((mode === "each" || mode === "conditions") && manifest) {
+        if ((mode === "each" && manifest) || (mode === "conditions" && conditions)) {
           rememberAnswers(folder, { timeFiles, time: mode });
           ex.dispatch?.({ type: mode === "each" ? "eachTimePoint" : "timeAsCondition", points: asks.timeLapse.byPath });
           return close();
