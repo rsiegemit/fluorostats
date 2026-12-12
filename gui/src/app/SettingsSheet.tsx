@@ -65,9 +65,19 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               control={<PathValue className={s.path} path={workdir} show="path" />}
               hint={`Runs saved in “${RUNS_FOLDER}” go here. A run can be saved in any folder instead, from Experiment’s “Save in”.`}
             />
-            {(roots?.roots ?? []).map((root, i) => (
-              <Row key={root} label={i === 0 ? "Reads from" : ""} control={<PathValue className={s.path} path={root} show="path" />} />
-            ))}
+            {/* every folder it reads under the one label, never a row with an empty name */}
+            {(roots?.roots ?? []).length > 0 && (
+              <Row
+                label="Reads from"
+                control={
+                  <span className={s.paths}>
+                    {(roots?.roots ?? []).map((root) => (
+                      <PathValue key={root} className={s.path} path={root} show="path" />
+                    ))}
+                  </span>
+                }
+              />
+            )}
           </Group>
         )}
       </div>

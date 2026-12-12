@@ -1,8 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
-import { useOpenDefaults, usePeakSlice } from "./useStackState";
+import { useAnalyze } from "@/features/analyze/analyzeStore";
+import { openingSlice, useOpenDefaults, usePeakSlice } from "./useStackState";
+
+vi.mock("@/api/hooks", () => ({ useAnalyses: () => ({ data: [{ id: "depth", fits_windows: true }, { id: "domains" }] }) }));
 
 const meta = (path: string): StackMeta => ({
   path,
@@ -19,11 +22,23 @@ const overlay = (perSlice: number[]) => ({ previewId: "p", analysis: "domains" a
 
 const open = (m: StackMeta) =>
   renderHook(() => {
-    useOpenDefaults(m);
-    usePeakSlice(m);
+    usePeakSlice(m, useOpenDefaults(m));
   });
 
 describe("the plane a stack opens on", () => {
+  it("is the first slice for a depth analysis, where the dye enters, never a dark middle one while its preview runs", () => {
+    expect(openingSlice(5, true)).toBe(0);
+    expect(openingSlice(5, false)).toBe(2);
+    act(() => useAnalyze.setState({ analysis: "depth" }));
+    act(() => useApp.getState().openStack("/z.tif"));
+    open(meta("/z.tif"));
+    expect(useApp.getState().index.z).toBe(0);
+    // its profile lands: the brightest slice, as the user had not moved
+    act(() => useApp.setState({ signal: [1, 3, 9, 2, 1] }));
+    expect(useApp.getState().index.z).toBe(2);
+    act(() => useAnalyze.setState({ analysis: null }));
+  });
+
   it("is the middle until the first preview lands, then the plane where it found the most", () => {
     act(() => useApp.getState().openStack("/a.tif"));
     open(meta("/a.tif"));
