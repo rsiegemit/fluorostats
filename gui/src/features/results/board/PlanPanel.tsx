@@ -44,7 +44,8 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const left = (
     <>
       <p className={s.finding}>
-        Chance of a clear result ({correction.meaning}) for {pair?.a ?? "one condition"} against {pair?.b ?? "another"}.
+        {/* one line; what "clear" means under the correction is said beside its setting (r12 aes N4) */}
+        Chance of a clear result, by samples per condition, for {pair?.a ?? "one condition"} against {pair?.b ?? "another"}.
       </p>
       <PlanLeft plan={plan} target={target} />
       <p className={`${s.caption} ${s.whole}`}>Simulated by resampling the samples you have, {PLAN_N_BOOT} experiments per size.</p>
@@ -59,7 +60,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
       {plan.status === "ready" && floorText(plan.points, correction.alpha) && <p className={s.note}>{floorText(plan.points, correction.alpha)}</p>}
       <div className={s.settings}>
         <Slider label="Chance of a clear result" heading="Chance of a clear result" value={Math.round(target * 100)} onChange={(v) => setTarget(v / 100)} min={50} max={99} integer unit="%" />
-        <Field label="Correcting for">
+        <Field label="Correcting for" help={`A clear result here means ${correction.meaning}.`}>
           <Select quiet value={correction.id} onChange={(e) => choose(e.target.value)} aria-label="Correcting for">
             {options.map((o) => (
               <option key={o.id} value={o.id}>
