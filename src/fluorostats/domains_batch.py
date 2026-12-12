@@ -44,7 +44,7 @@ resolve against the manifest's folder (`manifest.resolve_path`).
 
 Outputs: ``domains_per_stack.csv``, ``domains_per_domain.csv``,
 ``domains_depth_partition.csv``, ``domains_group_summary.csv`` (mean and SEM of
-primary stacks), ``contrasts.csv`` (two-sided Mann-Whitney on the
+primary stacks), ``contrasts.csv`` (two-sided Mann–Whitney on the
 `CONTRAST_METRICS` for every pair of groups, BH-FDR across them, or with more than
 two groups across the metric × pair grid; header only with one group),
 ``figures/`` (when ``figures``) and, last, ``run_config.json`` (its
@@ -420,7 +420,7 @@ def _write_tagged(path: Path, items: list[tuple[dict, dict]]) -> None:
 
 
 def contrasts(rows: list[dict], groups: list[str]) -> list[dict]:
-    """Mann-Whitney on `CONTRAST_METRICS` (NaN dropped) for every pair of groups, BH-FDR
+    """Mann–Whitney on `CONTRAST_METRICS` (NaN dropped) for every pair of groups, BH-FDR
     across the metric × pair grid (`depth_contrasts.metric_contrasts`); then the
     `SECONDARY_METRICS` in their own family, each row naming its ``family``."""
     return metric_contrasts(rows, groups, CONTRAST_METRICS, SECONDARY_METRICS)

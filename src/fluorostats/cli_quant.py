@@ -162,7 +162,7 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
         if has_replicates:
             plots.bar_mean_sem(shown, metric, plot_dir / f"{metric}_bar.png", label, **look_of)
         box = plot_dir / f"{metric}_box.png"
-        plots.boxplot_by_condition(shown, metric, box, label, angled=order is not None, **look_of)
+        plots.boxplot_by_condition(shown, metric, box, label, **look_of)
 
     # p-values first, so the summary panel's stars use the same BH q-values as pvalues.csv;
     # none drawn on time points counted as samples, whose tests are flagged instead
@@ -189,6 +189,6 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
         omnibus = stats_omnibus.omnibus_table(df, metrics, "condition", secondary=switched_on)
         if len(omnibus) > 0:
             omnibus.to_csv(str(plot_dir / _OMNIBUS.name), index=False)
-            click.echo(f"Kruskal-Wallis across the conditions: {plot_dir / _OMNIBUS.name}")
+            click.echo(f"Kruskal–Wallis across the conditions: {plot_dir / _OMNIBUS.name}")
 
     click.echo(f"Plots saved to {plot_dir}")
