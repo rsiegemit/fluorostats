@@ -8,6 +8,8 @@ export const TOOLS = {
   trend: { word: "Trend", name: "Test a trend" },
   agreement: { word: "Agree", name: "Agree with another measure" },
   figure: { word: "Figure", name: "Make a figure" },
+  // the scoring command's own title (commands.py `validate`), held equal to the catalog's by a test
+  score: { word: "Score", name: "Score against ground truth" },
 } as const;
 
 /** The copy button of a tool opened in place. */
