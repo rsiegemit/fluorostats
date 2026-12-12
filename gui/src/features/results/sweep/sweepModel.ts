@@ -107,8 +107,8 @@ export interface Reading {
   name: string;
   /** The condition with the highest mean, null when none has a value, two tie, or it is not known (`unknown`). */
   highest: string | null;
-  /** Why no condition is named highest although some have a mean: values beyond the depths sampled (right-censored λ). */
-  unknown: "censored" | null;
+  /** Why no condition is named highest: values beyond the depths sampled (right-censored λ), or no condition measured at all (a value past what the stacks hold). */
+  unknown: "censored" | "unmeasured" | null;
   /** The samples whose value lies beyond the depths sampled (right-censored), over every condition. */
   censored: number;
   /** The conditions without a value at this value: a trend along the order leaves them out, so none is read. */
@@ -151,7 +151,7 @@ export function readings(sweep: Sweep, measure: string): Reading[] {
       value,
       name: nameOf(sweep, value),
       highest: named,
-      unknown: top && censored ? "censored" : null,
+      unknown: top && censored ? "censored" : !top && !censored ? "unmeasured" : null,
       censored,
       missing: sweep.conditions.filter((c) => !valued.includes(c)),
       q: top && bottom && top !== bottom ? pairQ(sweep, measure, value, top.condition, bottom.condition) : null,
@@ -237,7 +237,12 @@ const topWord = (context: VerdictContext) => (context.conditions === 2 ? "higher
 const none = (sentence: string): Verdict => ({ claim: null, holds: false, broken: false, sentence });
 
 /** Where the highest mean lies at a value that does not name one: "not known at 0.95 (3 values beyond the depths sampled)". */
-const noHighest = (r: Reading, top = "highest") => (r.unknown === "censored" ? `which condition is ${top} is not known at ${r.name} (${r.censored} ${r.censored === 1 ? "value lies" : "values lie"} beyond the depths sampled)` : `no one condition is ${top} at ${r.name}`);
+const noHighest = (r: Reading, top = "highest") =>
+  r.unknown === "censored"
+    ? `which condition is ${top} is not known at ${r.name} (${r.censored} ${r.censored === 1 ? "value lies" : "values lie"} beyond the depths sampled)`
+    : r.unknown === "unmeasured"
+      ? `nothing was measured at ${r.name} (its run says why)`
+      : `no one condition is ${top} at ${r.name}`;
 
 /** Why a reading breaks the claim (the clear difference, the clear difference across all conditions, the clear trend), or null when it keeps it. */
 function breaks(r: Reading, base: Reading, difference: boolean, trend: boolean, top = "highest", overall = false): string | null {
