@@ -53,7 +53,8 @@ for (const viewport of [
       await expect(dialog.getByRole("group", { name: "Match rows on" })).toHaveCount(0);
       /** Choose the other table in the picker, which keeps its height however long the form above it. */
       const choose = async (name: string) => {
-        await dialog.getByRole("button", { name: /^(Choose|Change)…$/ }).click();
+        // named by its word and the setting it chooses ("Choose… Other table"), apart from the output folder's
+        await dialog.getByRole("button", { name: /^(Choose|Change)… Other table$/ }).click();
         const picker = dialog.getByRole("group", { name: "Other table" });
         const row = fileRow(picker.getByRole("listbox"), name);
         await expect(row).toBeVisible();
