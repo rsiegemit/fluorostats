@@ -228,7 +228,7 @@ def _free(home: Path, out: Path, **kw) -> None:
 
 
 def test_a_dataset_root_whose_conditions_are_folders_is_data_all_through(home):
-    """walk-ood r12 H1a: a dataset kept in home with Ctrl/ and Drug/ holds no file of its own,
+    """Round-12 walk H1a: a dataset kept in home with Ctrl/ and Drug/ holds no file of its own,
     so a run wrote 13 files beside its conditions without asking."""
     root = home / "Gel study"
     for condition in ("Ctrl", "Drug"):
@@ -248,7 +248,7 @@ def test_a_dataset_root_whose_conditions_are_folders_is_data_all_through(home):
 
 
 def test_a_dataset_of_many_conditions_without_a_stack_at_its_top_is_data(home, tmp_path):
-    """walk-extrusion r12 H1: 11 condition folders and a slide deck, no stack at the top."""
+    """Round-12 walk H1: 11 condition folders and a slide deck, no stack at the top."""
     root = tmp_path / "lab" / "Gel set"
     for i in range(1, 12):
         _stacks(root / f"Cond {i:02d}", "s.tif")
@@ -278,7 +278,7 @@ def test_nested_layouts_are_data_down_to_the_folders_holding_stacks(home):
 
 
 def test_a_library_of_datasets_is_data_where_a_run_is_made_in_it(home):
-    """walk-ood r12 H1b: the picker offered the first root, a library of 47 datasets."""
+    """Round-12 walk H1b: the picker offered the first root, a library of 47 datasets."""
     library = home / "Experiments"
     for i in range(5):
         for condition in ("Ctrl", f"Dose {i}"):
@@ -380,6 +380,29 @@ def test_a_run_and_a_saved_experiment_ask_before_a_dataset_held_in_folders(tmp_p
     assert not (lib / "set.json").exists()
     saved = c.post("/api/manifests/save", json={**body, "confirm_output": str(lib)})
     assert saved.status_code == 200 and (lib / "set.json").is_file()
+
+
+def test_the_folder_chooser_is_told_which_folders_are_data(tmp_path):
+    lib = tmp_path / "library"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(lib / "Gel study" / condition)
+    (lib / "scratch").mkdir()
+    settings = GuiSettings.create([lib], tmp_path / "work")
+    c = TestClient(create_app(settings), base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+
+    def said(folder: Path) -> dict:
+        r = c.get("/api/data-folder", params={"path": str(folder)})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    gel = lib / "Gel study"
+    assert said(gel) == {"folder": str(gel), "holds": "the conditions ‘Ctrl’ and ‘Drug’"}
+    assert said(gel / "Ctrl") == {"folder": str(gel / "Ctrl"), "holds": "2 image stacks"}
+    assert said(lib) == {"folder": str(lib), "holds": "the dataset ‘Gel study’"}
+    assert said(lib / "scratch") == {"folder": None, "holds": None}
+    assert said(settings.workdir) == {"folder": None, "holds": None}  # the app's own runs
+    assert c.get("/api/data-folder", params={"path": str(tmp_path)}).status_code >= 400
 
 
 def test_guard_sees_through_links(tmp_path):
