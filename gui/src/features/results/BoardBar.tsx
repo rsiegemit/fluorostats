@@ -8,7 +8,8 @@ import { Button } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { trendDefaults } from "@/features/commands/trendDefaults";
 import { TOOLS } from "./board/tools";
-import { comparesAcross, headlineTests, mixedDepthNote, runCaveatParts } from "./board/findings";
+import { comparesAcross, headlineTests, mixedDepthNote, runCaveatParts, testColumn } from "./board/findings";
+import { isSecondary } from "./board/words";
 import { EXTRA_KEY } from "./board/chartMarks";
 
 /** A key's words as they open a line. */
@@ -26,12 +27,22 @@ export function seriesText(series: readonly string[]): string {
 }
 
 /**
- * The trend button's words: the count of measures the trend dialog will tick (`trendDefaults`), said "comparable" when it
- * leaves some of the board's out (right-censored samples), and the tool's one name for a single measure.
+ * The trend button's words: the count of measures the trend dialog will tick (`trendTicked`), in one label wherever a
+ * trend is offered (aes N15), and the tool's one name for a single measure.
  */
-export function trendButtonText(ticked: number, offered: number): string {
+export function trendButtonText(ticked: number): string {
   if (ticked <= 1) return TOOLS.trend.name;
-  return `${TOOLS.trend.name} in the ${ticked} ${ticked < offered ? "comparable " : ""}measures`;
+  return `${TOOLS.trend.name} in ${ticked} measures`;
+}
+
+/**
+ * The measures a trend of the board starts ticked on: the dialog's defaults (`trendDefaults`), less a full-depth window
+ * over stacks of different depths, whose values do not compare (lead decision 3); all of them when that leaves none.
+ */
+export function trendTicked(metrics: readonly string[], table: Board["table"]): string[] {
+  const ticked = trendDefaults(metrics, table);
+  const alike = ticked.filter((c) => comparesAcross(table, c));
+  return alike.length ? alike : ticked;
 }
 
 /**
@@ -41,8 +52,11 @@ export function trendButtonText(ticked: number, offered: number): string {
 export function boardCaveat(board: Pick<Board, "all" | "shown" | "table" | "tests" | "omnibusOf">) {
   // the test across all conditions of each measure the run tested: the caveat never says "every q ≥ 0.05" beside a clear one
   // a full-depth window over stacks of different depths does not compare between them: never the run's headline
-  const overall = board.all.filter((m) => comparesAcross(board.table, m.column)).map((m) => ({ label: m.label, q: board.omnibusOf(m.column)?.q ?? null }));
-  return board.shown.length > 0 ? runCaveatParts(headlineTests(board.tests, board.table), overall) : null;
+  // a measure switched on for the run is tested in a family of its own: never counted in the headline (lead decision 1)
+  const main = headlineTests(board.tests, board.table).filter((t) => !isSecondary(t));
+  const secondary = new Set(board.tests.filter(isSecondary).map(testColumn));
+  const overall = board.all.filter((m) => comparesAcross(board.table, m.column) && !secondary.has(m.column)).map((m) => ({ label: m.label, q: board.omnibusOf(m.column)?.q ?? null }));
+  return board.shown.length > 0 ? runCaveatParts(main, overall) : null;
 }
 
 /**
@@ -85,7 +99,7 @@ export function BoardBar({ board }: { board: Board }) {
               {/* once tested, the board leads to that trend run; testing again is the quieter offer */}
               {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
               <Button size="sm" variant={last ? "quiet" : undefined} onClick={() => board.setTrend(EVERY_MEASURE)}>
-                {last ? "Test again" : trendButtonText(trendDefaults(metrics, board.table).length, metrics.length)}
+                {last ? "Test again" : trendButtonText(trendTicked(metrics, board.table).length)}
               </Button>
             </span>
           )}
