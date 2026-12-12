@@ -1,9 +1,9 @@
-"""Whether any of three or more conditions differs: the Kruskal-Wallis omnibus test.
+"""Whether any of three or more conditions differs: the Kruskal–Wallis omnibus test.
 
-The pairwise Mann-Whitney tests ask which conditions differ, each corrected across
+The pairwise Mann–Whitney tests ask which conditions differ, each corrected across
 every pair; with many conditions that correction can hide a clear overall difference.
 `kruskal_wallis` asks the one question first, on every value at once: its H is
-scipy's, tie-corrected, and its p follows the exact Mann-Whitney's policy
+scipy's, tie-corrected, and its p follows the exact Mann–Whitney's policy
 (`stats.mwu_method`): a permutation p, exact over every assignment of the values to the
 groups when there are at most `EXACT_ARRANGEMENTS`, else from `RESAMPLES` seeded random
 assignments, for a small design (up to `stats.EXACT_MAX_N` values) and for any design
@@ -14,7 +14,7 @@ seven groups of about four), where χ² runs on, so for an H near its largest it
 hundreds of times too large (H 21.8, df 6: χ² 0.0013, permutation about 7e-6). When no
 random arrangement reaches H, the p is only an upper bound (``p_bound``). `omnibus_table`
 tests each measure of a per-sample table and corrects the p across the measures
-(Benjamini-Hochberg).
+(Benjamini–Hochberg).
 """
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ def _refusal(kept: list[np.ndarray]) -> str:
 
 
 def kruskal_wallis(samples: Sequence[ArrayLike], method: str | None = None) -> dict:
-    """The Kruskal-Wallis test of ``samples`` (one array per condition; NaN left out).
+    """The Kruskal–Wallis test of ``samples`` (one array per condition; NaN left out).
 
     Returns ``{"H", "df", "p", "p_bound", "p_method", "n", "n_groups", "reason"}``; H
     and p are NaN, with the reason (`_refusal`), when fewer than `MIN_GROUPS` conditions
@@ -200,8 +200,8 @@ def _family_table(
     noun: str = "measure",
 ) -> pd.DataFrame:
     """Per measure of ``df`` (one row per sample, its condition in ``group``), the
-    Kruskal-Wallis test across the conditions, its p corrected across the measures
-    (Benjamini-Hochberg ``q``); a measure in ``refused`` is listed not tested, for the
+    Kruskal–Wallis test across the conditions, its p corrected across the measures
+    (Benjamini–Hochberg ``q``); a measure in ``refused`` is listed not tested, for the
     reason given (e.g. censored values, whose order is not known); a measure with the
     same values as an earlier one names it in ``same_as`` (with
     `DROP_SAME_FROM_FAMILY`, it takes that one's q and is not counted in the
@@ -245,7 +245,7 @@ def _family_table(
     if copies.any():  # an empty .loc assignment of a mapped Series fails on pandas >= 3.1
         table.loc[copies, "q"] = table.loc[copies, "same_as"].map(q_of).astype(float)
     k = int(tested.sum())
-    # every correction names its method first: "Benjamini-Hochberg …" or "none (…)"
+    # every correction names its method first: "Benjamini–Hochberg …" or "none (…)"
     table["correction"] = (
         f"{stats.BENJAMINI_HOCHBERG} FDR across {k} {noun}{'' if k == 1 else 's'}"
         if k

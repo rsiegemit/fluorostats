@@ -21,10 +21,10 @@ export function shortBlankSentence(short: readonly ShortBlank[]): string {
   return `${which}, the blank did not reach the stack's full depth (${depths}); below the blank's last slice, that slice's level was subtracted.`;
 }
 
-/** How right-censored λ was treated, with how many stacks it applied to when the per-stack table was read. */
-export function censoredSentence(censored: number | null): string {
-  const rule =
-    "A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): such stacks have no λ value, and a λ comparison involving a condition with censored stacks is not tested (its order is unknown), so λ was compared only between conditions whose stacks were all measured; the AUC, which is not censored, compares them all.";
+/** How right-censored λ was treated, with how many stacks it applied to when the per-stack table was read; `full`: the run
+    has a full-depth window, which compares only stacks of one depth (`windowsReachSentence`). */
+export function censoredSentence(censored: number | null, full = false): string {
+  const rule = `A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): such stacks have no λ value, and a λ comparison involving a condition with censored stacks is not tested (its order is unknown), so λ was compared only between conditions whose stacks were all measured; the AUC, which is not censored, compares them all${full ? " (the full-depth AUC only between stacks of one depth)" : ""}.`;
   // unknown (a preview, or a run whose table was not read): nothing said about stacks that may not exist
   if (censored === null) return "";
   if (censored === 0) return "No stack's λ lay beyond the depths sampled (none was right-censored).";
@@ -39,11 +39,13 @@ export function rejectedFits(columns: readonly string[], rows: readonly (readonl
   return { n: rows.filter((r) => !accepted(r[ok]) && (beyond < 0 || r[beyond] !== "above")).length, of: rows.length };
 }
 
-/** How many stacks' fits were not accepted, those with λ beyond the stack aside: " (no accepted fit for 3 of 26 stacks)"; "" when not read. */
-export function rejectedPhrase(rejected: { n: number; of: number } | null | undefined): string {
+/** How many stacks' fits were not accepted, and how many more had λ beyond the stack (`censored`): "; 3 of 7 stacks had no
+    accepted fit, and 1 more had λ beyond the stack (right-censored)"; "" when not read. */
+export function rejectedPhrase(rejected: { n: number; of: number } | null | undefined, censored?: number | null): string {
   if (!rejected || rejected.of === 0) return "";
-  if (rejected.n === 0) return ` (every stack's fit was accepted)`;
-  return ` (no accepted fit for ${rejected.n} of ${rejected.of} ${rejected.of === 1 ? "stack" : "stacks"}, λ beyond the stack aside)`;
+  const beyond = censored ? `, and ${censored} more had λ beyond the stack (right-censored)` : "";
+  if (rejected.n === 0) return `; every stack's fit was accepted${censored ? `, ${censored} of them with λ beyond the stack (right-censored)` : ""}`;
+  return `; ${rejected.n} of ${rejected.of} ${rejected.of === 1 ? "stack" : "stacks"} had no accepted fit${beyond}`;
 }
 
 /** A window's [start, end] in µm, or null for the full-depth window or one not recorded as two numbers. */
@@ -52,17 +54,20 @@ const bounds = (w: unknown): [number, number] | null => (Array.isArray(w) && w.l
 /**
  * How a depth run's AUC windows met its stacks: fitted to the shallowest counted stack (the depth the run recorded,
  * `auc_windows_fitted_to_um`, which Experiment fits its default windows to), a window reaching past the shallowest
- * stack, and a full-depth window over stacks of different depths (`stack_depth_um`); "" for a run that recorded
- * neither, or whose windows lie within every stack.
+ * stack, and a full-depth window over stacks of different depths (`stack_depth_um`): with the run's tests read
+ * (`refused`), the rule it compared full depths by and what it left untested; "" for a run that recorded neither, or
+ * whose windows lie within every stack.
  */
-export function windowsReachSentence(r: RecordView, windows: unknown, analysis: Analysis | undefined): string {
+export function windowsReachSentence(r: RecordView, windows: unknown, analysis: Analysis | undefined, refused: DepthRefusals | null = null): string {
   if (!Array.isArray(windows)) return "";
   const d = r.stackDepths;
   const numeric = windows.map(bounds).filter((b): b is [number, number] => b !== null);
   const range = (b: readonly [number, number]) => `${pyG(b[0])}–${pyG(b[1])}`;
   const sentences: string[] = [];
-  if (r.windowsFittedTo !== null) {
-    const defaults = analysis?.params.find((p) => p.name === "auc_windows_um")?.default;
+  const defaults = analysis?.params.find((p) => p.name === "auc_windows_um")?.default;
+  // an older record holds the depth fitted to beside the default windows it did not change: nothing was fitted
+  const isDefault = Array.isArray(defaults) && JSON.stringify(defaults) === JSON.stringify(windows);
+  if (r.windowsFittedTo !== null && !isDefault) {
     const shown = Array.isArray(defaults) ? list(defaults.map(bounds).filter((b): b is [number, number] => b !== null).map(range)) : "";
     const ranges = numeric.length ? ` (${list(numeric.map(range))} µm${windows.some((w) => windowLabelOf(w) === "full") ? " and the full profile" : ""})` : "";
     sentences.push(`The AUC windows${ranges} were fitted to the shallowest stack, ${pyG(r.windowsFittedTo)} µm deep, as the default windows${shown ? ` (${shown} µm)` : ""} do not all lie within it.`);
@@ -73,10 +78,31 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
       sentences.push(`${which} past the shallowest stack (${pyG(d.shallowest)} µm deep): each stack's area covers only the depth it reaches, so those areas are over different depths.`);
     }
   }
-  const full = windows.some((w) => windowLabelOf(w) === "full");
-  // depths a few slices apart are one protocol (as Experiment's note on mixed depths)
-  if (d && full && d.deepest - d.shallowest > 0.05 * d.deepest) sentences.push(`The full-depth window spans each stack's own depth (${pyG(d.shallowest)}–${pyG(d.deepest)} µm), so its areas are over different depths.`);
-  return sentences.join(" ");
+  if (windows.some((w) => windowLabelOf(w) === "full")) sentences.push(fullDepthSentence(d, refused));
+  return sentences.filter(Boolean).join(" ");
+}
+
+/** Depths within this share of the deeper, or one z-step, are one depth (`depth_contrasts.same_depth`, `findings.ts` depthsAlike). */
+const SAME_DEPTH = 0.01;
+
+/** A depth run's full-depth comparisons it did not test because its stacks differ in depth (`depths differ`; the test
+    across all conditions says its own refusal, `omnibusSentence`). */
+export interface DepthRefusals {
+  pairs: number;
+}
+
+/** The full-depth window's rule: areas compared only between stacks of one depth, and what the run left untested by it. */
+function fullDepthSentence(d: RecordView["stackDepths"], refused: DepthRefusals | null): string {
+  const rule = "Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack)";
+  const spans = d && d.deepest - d.shallowest > 0;
+  if (refused && refused.pairs > 0) {
+    const n = refused.pairs;
+    const span = spans ? ` (the stacks reach ${pyG(d.shallowest)}–${pyG(d.deepest)} µm)` : "";
+    return `${rule}${span}; ${n} full-depth ${n === 1 ? "comparison was" : "comparisons were"} not tested for that reason.`;
+  }
+  // the run's tests not read (a preview, an older run): the span, when it is more than a slice's rounding
+  if (!refused && d && d.deepest - d.shallowest > SAME_DEPTH * d.deepest) return `The full-depth window spans each stack's own depth (${pyG(d.shallowest)}–${pyG(d.deepest)} µm); ${rule.charAt(0).toLowerCase()}${rule.slice(1)}.`;
+  return "";
 }
 
 /** A short stack's reference, when some stack has no more slices than the reference asks: depth.normalize_to_surface keeps

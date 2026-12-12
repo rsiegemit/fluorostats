@@ -31,10 +31,13 @@ from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, comm
 from .commands import variant_problem
 from .dataguard import (
     SAVE_REMEDY,
+    data_holder,
     dataset_roots,
     guard,
     input_folders,
+    inside,
     manifest_paths,
+    real,
     run_data_folders,
     stack_folders,
 )
@@ -155,6 +158,23 @@ class SaveIn(ManifestIn):
     # the folder the user agreed, in a dialog that named it, to save into although the
     # experiment reads its stacks from there (`dataguard`)
     confirm_output: str | None = None
+
+
+class DataFolder(BaseModel):
+    folder: str | None  # the folder that is data: the one asked about, or the one it lies in
+    holds: str | None  # what makes it data, in words ("the conditions ‘Ctrl’ and ‘Drug’")
+
+
+@router.get("/data-folder", response_model=DataFolder)
+def get_data_folder(request: Request, path: str) -> DataFolder:
+    """Whether a run kept in the folder at ``path`` would ask first (`dataguard`), and why: the
+    folder chooser says so before the user picks it."""
+    s = request.app.state.settings
+    folder = real(confine(path, s.readable))
+    if inside(folder, real(s.workdir)):
+        return DataFolder(folder=None, holds=None)
+    found = data_holder(folder / "run", s.readable)
+    return DataFolder(folder=str(found[0]) if found else None, holds=found[1] if found else None)
 
 
 @router.post("/manifests/save")

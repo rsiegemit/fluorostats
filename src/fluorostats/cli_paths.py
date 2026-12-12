@@ -148,9 +148,15 @@ def condition_groups(
         click.echo(f"Extra fields, recorded and not measured: {listed([f for f, _ in extras])}")
     named = {str(f) for f, _ in (*of, *extras)}
     unnamed = [f for f in files if str(f) not in named]
-    if unnamed:
-        click.echo(f"Not in --conditions, not measured: {listed(unnamed)}")
+    if unnamed:  # a count, and the first few by name: never a wall of paths in the run's log
+        n = len(unnamed)
+        first = listed(unnamed[:UNNAMED_LISTED]) + (", …" if n > UNNAMED_LISTED else "")
+        click.echo(f"{n} file(s) in the folder are in no condition, so not measured: {first}")
     return [f for f, _ in of], {_at(f): c for f, c in of}, recorded
+
+
+# How many of the files in no condition the console names; the others are counted.
+UNNAMED_LISTED = 3
 
 
 def leave_out(

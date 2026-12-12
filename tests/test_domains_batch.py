@@ -260,3 +260,12 @@ def test_a_worker_draws_its_figures_and_sends_back_only_their_paths(data, tmp_pa
     for res in (drawn, plain):
         assert {"seg", "volume"}.isdisjoint(res)  # the arrays stay in the worker
         assert res["row"]["n_domains"] == 3
+
+
+@pytest.mark.parametrize(
+    ("usable", "n", "why"),
+    [(0, 0, "no usable volume"), (10, 0, "no bright region"), (10, 3, "")],
+)
+def test_a_stack_says_once_why_its_region_measures_are_empty(usable, n, why):
+    said = domains_batch._not_measured_why(usable, n)
+    assert said.startswith(why) and bool(said) == bool(why)

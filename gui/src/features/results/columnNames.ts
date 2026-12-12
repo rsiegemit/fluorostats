@@ -10,6 +10,7 @@ import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
 import { CI_WORDS } from "@/lib/copy";
 import { windowTitle } from "@/lib/windows";
+import { testText } from "@/lib/methods";
 
 /** Power's pilot samples, each group's (n_pilot_a, n_pilot_b), and as one heading over both. */
 export const PILOT_SAMPLES = "Pilot samples";
@@ -36,6 +37,7 @@ const COLUMN_WORDS: Record<string, string> = {
   test: "Test",
   correction: "Correction",
   reason: "Why not tested",
+  not_measured_why: "Why not measured",
   n_partial: "Partial samples",
   same_as: "Same test as",
   n: "n",
@@ -223,19 +225,38 @@ export function voxelSourceText(v: string): string {
   return [...bySource].map(([src, axes]) => `${axes.join("/")}: ${said(src)}`).join("; ");
 }
 
+/** A test's correction family (`stats_omnibus` / `stats` `family`) in the board's words. */
+const FAMILY_WORDS: Record<string, string> = { main: "Main (corrected together)", secondary: "Switched on (tested separately)" };
+
+/** The counting methods a Live/Dead run records (`viability._COUNTERS`), as its settings name them (`catalog.COUNT_LABELS`). */
+const COUNT_WORDS: Record<string, string> = { cc: "Separate objects", watershed: "Split touching cells", maxima: "Brightness peaks" };
+const COUNT_METHOD = /^(count_method(_live|_dead)?|regime_method)$/;
+const COUNT_REASON = /^(count_reason_(live|dead)|regime_reason)$/;
+
+/** Why a counting method suits an image (`viability.choose_count_method`'s reason), in the settings' words, not the library's. */
+export function countReasonText(v: string): string {
+  const clean = /^clean \(SNR ([\d.]+)\) and crowded \(peaks\/CC ([\d.]+)\)$/.exec(v);
+  if (clean) return `Clean (signal-to-noise ${clean[1]}) and crowded (${clean[2]} brightness peaks per object): brightness peaks count crowded cells`;
+  const low = /^low SNR \(([\d.]+)\)\s*[—-]\s*CC is noise-robust$/.exec(v);
+  if (low) return `Low signal-to-noise (${low[1]}): separate objects resist noise`;
+  const robust = /^defaulting to robust CC \(SNR ([\d.]+), crowding ([\d.]+)\)$/.exec(v);
+  if (robust) return `Separate objects suit this image: signal-to-noise ${robust[1]}, crowding ${robust[2]}`;
+  return v === "no cells detected" ? "No cells found" : v;
+}
+
 /** A Scheirer–Ray–Hare source in words: "material:day" → "material and day together". */
 export const sourceText = (source: string) => (source.includes(":") ? `${source.split(":").join(" and ")} together` : source);
 
 /**
  * The bootstrap's settings that every row repeats, as one phrase: "Percentile bootstrap of the
- * median, 5,000 resamples, 95 %"; null when the table does not have them.
+ * median, 5,000 resamples, 95%"; null when the table does not have them.
  */
 export function bootstrapPhrase(facts: Record<string, Scalar | undefined>): string | null {
   if (facts.method === undefined || facts.n_boot === undefined) return null;
   const method = String(facts.method);
   const of = facts.agg !== undefined && facts.agg !== null ? ` of the ${String(facts.agg)}` : "";
   const resamples = typeof facts.n_boot === "number" ? `, ${facts.n_boot.toLocaleString("en-GB")} resamples` : "";
-  const level = typeof facts.ci === "number" ? `, ${Math.round(facts.ci * 100)} %` : "";
+  const level = typeof facts.ci === "number" ? `, ${Math.round(facts.ci * 100)}%` : "";
   const seed = facts.seed !== undefined && facts.seed !== null ? `, seed ${String(facts.seed)}` : "";
   return `${method.charAt(0).toUpperCase()}${method.slice(1)}${of}${resamples}${level}${seed}`;
 }
@@ -250,8 +271,7 @@ export const correctionText = (v: string) =>
     .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`)
     .replace(/across 1 (test|window|measure|source|pair)s\b/, "across 1 $1");
 
-/** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
-export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
+export { testText } from "@/lib/methods";
 
 /** A cell for display: p and q to two significant figures, δ signed, a measure's name in words, true minus signs. */
 /** The decimals a column of measured values is shown with, all alike: its largest value's three
@@ -322,14 +342,17 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "reason" && typeof v === "string") return v.replace(/\bn<(\d+)/g, "fewer than $1 samples");
   // a depth window as the board names it ("0–100 µm"), never its file label ("0_100um")
   if (column.name === "window" && typeof v === "string" && v) return windowTitle(v);
+  if (COUNT_METHOD.test(column.name) && typeof v === "string") return COUNT_WORDS[v] ?? v;
+  if (COUNT_REASON.test(column.name) && typeof v === "string") return countReasonText(v);
   if (column.name === "test" && typeof v === "string") return testText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
+  if (column.name === "family" && typeof v === "string") return FAMILY_WORDS[v] ?? v;
   if (column.name === "voxel_size_source" && typeof v === "string") return voxelSourceText(v);
   if (column.name === "paired_by" && typeof v === "string") return PAIRED_WORDS[v] ?? v;
   if (typeof v === "string" && Object.hasOwn(VALUE_WORDS, v) && column.type === "text") return VALUE_WORDS[v]!;
   if (column.name === "source" && typeof v === "string") return sourceText(v);
   if (column.name === "measure" && typeof v === "string" && v) return COLUMN_WORDS[v] ?? v;
-  if (n !== null && column.name === "ci") return `${Math.round(n * 100)} %`;
+  if (n !== null && column.name === "ci") return `${Math.round(n * 100)}%`;
   // the file keeps "<0-based index> (<name>)"; the screen names the channel as the menus do
   if (column.name === "channel_used") return channelUsed(v) ?? formatCell(v, column);
   // a share in %, as the board shows it (the file keeps the fraction); a measured value, at its column's decimals when given

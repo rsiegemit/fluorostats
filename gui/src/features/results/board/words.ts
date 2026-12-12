@@ -2,7 +2,7 @@
 // units, the real minus, p and q to two significant figures, Cliff's δ signed to two
 // decimals. And the lookups the sentences share: a measure's tests, a pair's test.
 
-import { ALPHA } from "@/lib/copy";
+import { ALPHA, SINGLE_TEST } from "@/lib/copy";
 import { fmtSig, isFiniteNumber, sciText } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
@@ -185,7 +185,7 @@ export function familyOf(tests: readonly Contrast[], column: string): TestFamily
 export const familyText = (f: TestFamily): string =>
   f.side ? `the ${f.n} tests of the run that tested it` : f.ofRun ? `this run's ${f.n} tests` : f.measure ? `this run's ${f.n} ${f.measure} tests` : `${f.n} of this run's tests`;
 
-export const correctionPhrase = (f: TestFamily): string => (f.n > 1 ? `Benjamini–Hochberg FDR across ${f.n} tests` : "a single test, not corrected");
+export const correctionPhrase = (f: TestFamily): string => (f.n > 1 ? `Benjamini–Hochberg FDR across ${f.n} tests` : SINGLE_TEST);
 
 /** The family name the run gives a measure switched on for it and tested apart from its main measures (A1: main-family q unchanged). */
 export const SECONDARY = "secondary";

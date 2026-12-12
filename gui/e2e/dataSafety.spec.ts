@@ -66,12 +66,19 @@ test.describe("Experiment's output folder", () => {
     const run = side.getByRole("button", { name: "Run the experiment" });
     await expect(run).toBeEnabled({ timeout: 15_000 });
 
-    // the picker opens outside the dataset; inside it, saving there is possible but never the suggested button
+    // the picker opens on no folder of the data, not even the library of datasets the root is: on the list of folders to
+    // choose from; inside the dataset, saving there is possible but never the suggested button
     const saveIn = side.getByRole("radiogroup", { name: "Save results in" });
     await saveIn.getByRole("radio", { name: "A folder…" }).click();
     const picker = side.getByRole("group", { name: "Save results in" });
+    const roots = picker.getByRole("listbox", { name: "Folders FluoroStats may read" });
+    await expect(roots).toBeVisible();
+    await expect(picker.getByRole("button", { name: "Save in this folder" })).toBeDisabled();
+    await roots.getByRole("option", { name: /^data/ }).dblclick();
     const list = picker.getByRole("listbox", { name: "Folders in data" });
-    await expect(list).toBeVisible();
+    // a library of datasets is data too: said before it is chosen, and never the suggested button
+    await expect(picker.getByRole("note")).toContainText(/^“data” holds .+: FluoroStats asks before writing into it\.$/);
+    await expect(picker.getByRole("button", { name: "Save in “data”" })).not.toHaveClass(/primary/);
     await list.getByRole("option", { name: /^experiment/ }).dblclick();
     await expect(picker.getByRole("note")).toHaveText("“experiment” holds the data this run reads: FluoroStats asks before writing into it.");
     await picker.getByRole("button", { name: "Save in “experiment”" }).click();
@@ -89,6 +96,7 @@ test.describe("Experiment's output folder", () => {
     // another output folder: the question, and its agreement to the old folder, are gone
     await side.getByRole("button", { name: "Change", exact: true }).click();
     // the picker opens outside the data again, though the folder chosen last is inside it
+    await picker.getByRole("listbox", { name: "Folders FluoroStats may read" }).getByRole("option", { name: /^data/ }).dblclick();
     await expect(list).toBeVisible();
     await picker.getByRole("button", { name: "Save in “data”" }).click();
     await expect(ask).toHaveCount(0);

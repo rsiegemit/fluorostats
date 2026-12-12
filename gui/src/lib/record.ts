@@ -77,6 +77,8 @@ export interface RecordView {
   windowsFittedTo: number | null;
   /** Files a folder run left out of its samples as label images or masks (`label_images_left_out`; their paths). */
   labelsLeftOut: string[];
+  /** Extra fields (never in the statistics) a run could not measure (`extra_fields_not_measured`): each file and why. */
+  auxNotMeasured: { file: string; error: string }[];
   /** Stacks the user left out of the experiment before it ran (the job's `left_out`; paths). Not in run_config.json: the caller gives them. */
   leftOut?: readonly string[];
   /** How many of a depth run's measured stacks had λ beyond the depths sampled (right-censored); null when not read. Not in run_config.json. */
@@ -167,6 +169,8 @@ const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smo
 
 /** Keys that are not settings: identity, inputs, outputs, bookkeeping. */
 const NOT_SETTINGS = new Set([
+  "figure_labels", // the names the run's figures gave each condition: output, not a setting
+  "mip_columns", // the projection columns a Live/Dead run wrote: output, not a setting
   "unmatched", // a scoring run's images with no partner: said with its scores (`pairingNote`), never as a setting
   "tool",
   "status",
@@ -194,6 +198,7 @@ const NOT_SETTINGS = new Set([
   "blank_size_differs",
   "notes", // what the run noted on its data: said as notes on the data and in Methods, never as a setting
   "failures", // the files it could not measure: said as skipped, never as a setting
+  "extra_fields_not_measured", // extra fields it could not measure: said in Methods, never as a setting
 ]);
 
 /** A recorded key in words: the catalog's label when a catalog setting names it (`params`), else `RECORD_LABELS`, else humanised. */
@@ -223,9 +228,11 @@ export function settingValue(key: string, v: Json): string {
   if (v === 0 && ZERO_IS_OFF.has(leaf)) return "Off";
   if (typeof v === "boolean") {
     const phrase = SWITCH_PHRASES[leaf];
-    return phrase ? phrase[v ? 0 : 1] : v ? "Yes" : "No";
+    return phrase ? phrase[v ? 0 : 1] : v ? "On" : "Off";
   }
   if (typeof v === "number") return leaf === "downsample_xy" ? `${v}×` : withUnit(Number.isInteger(v) ? String(v) : pyG(v));
+  // a tile grid as rows × columns ("5,5" → "5 × 5")
+  if (leaf === "tile_grid" && typeof v === "string" && /^\s*\d+\s*,\s*\d+\s*$/.test(v)) return v.split(",").map((x) => x.trim()).join(" × ");
   if (typeof v === "string") return v;
   // an empty list (no retention depths asked for) is none, not a unit alone
   if (Array.isArray(v) && v.length === 0) return "None";
@@ -264,7 +271,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   }
   let value: string;
   if (param.kind === "channel") value = channelText(v, channelNames, leaf);
-  else if (param.kind === "boolean" && typeof v === "boolean") value = (param.invert ? !v : v) ? "Yes" : "No";
+  else if (param.kind === "boolean" && typeof v === "boolean") value = (param.invert ? !v : v) ? "On" : "Off";
   else if (param.kind === "choice" && typeof v === "string") value = param.choice_labels?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
   else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
   else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${param.unit}`;
@@ -335,6 +342,7 @@ const blankChoices = (config: Obj, filesRead: Obj) => ({
   stackDepths: pairOf(config.stack_depth_um, "shallowest", "deepest"),
   windowsFittedTo: typeof config.auc_windows_fitted_to_um === "number" ? config.auc_windows_fitted_to_um : null,
   labelsLeftOut: strings(config.label_images_left_out),
+  auxNotMeasured: (Array.isArray(config.extra_fields_not_measured) ? config.extra_fields_not_measured.filter(isObj) : []).map((f) => ({ file: str(f.file) ?? "", error: str(f.error) ?? "" })),
 });
 
 function shortBlanksOf(v: unknown): ShortBlank[] {
@@ -403,6 +411,14 @@ export function recordParams(tool: string | null, catalog: readonly Catalogued[]
   return byName;
 }
 
+/** A recorded key that is a fact of the run, not a setting, in words: the figures it saved (a list beside its "Save figures"
+    switch), the experiment's conditions file (a path in the app's own folder); null for any other key. */
+function recordedFact(key: string, v: Json): Setting | null {
+  if (key === "figures" && Array.isArray(v)) return { key, label: "Figures saved", value: `${v.length} ${v.length === 1 ? "file" : "files"}` };
+  if (key === "conditions" && typeof v === "string") return { key, label: "Conditions", value: "As set in the experiment (below)" };
+  return null;
+}
+
 /** The record of a run, ready to show: `catalog` is the analyses and commands it is labelled from. */
 export function readRecord(
   config: Record<string, unknown> | null | undefined,
@@ -423,14 +439,16 @@ export function readRecord(
   const twin = (key: string) => !!TWIN_OF[key] && params.has(TWIN_OF[key]!);
 
   const source: Obj = resolved ?? config;
+  // a branch length with pruning off (`prune`) is unused: never shown as though it pruned
+  const unused = (key: string) => key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false);
   const settings = flatten(source)
-    .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k))
-    .map(([key, v]) => describe(key, v));
+    .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k) && !unused(k))
+    .map(([key, v]) => recordedFact(key, v) ?? describe(key, v));
   if (resolved) {
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
     for (const [key, v] of Object.entries(config)) {
       if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key)) continue;
-      settings.push(describe(key, v));
+      settings.push(recordedFact(key, v) ?? describe(key, v));
     }
   }
 

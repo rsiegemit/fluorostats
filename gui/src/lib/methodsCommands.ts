@@ -13,7 +13,11 @@ import { CI_WORDS } from "@/lib/copy";
 const MAX_NAMED = 8;
 
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-const measureWords = (v: unknown) => list(strs(v).map((c) => inProse(metricInfo(c).label)));
+/** The measures in prose; names with commas of their own ("normalised AUC, 0–100 µm") are kept apart by semicolons. */
+const measureWords = (v: unknown) => {
+  const names = strs(v).map((c) => inProse(metricInfo(c).label));
+  return names.some((n) => n.includes(",")) && names.length > 1 ? `${names.slice(0, -1).join("; ")}; and ${names[names.length - 1]}` : list(names);
+};
 const fileWord = (v: unknown) => (str(v) ? `“${basename(str(v)!)}”` : "a table");
 
 /** A yes/no cell as a filter compares it ("1", "True") in words; any other value as written. */
@@ -70,7 +74,7 @@ function statsAnalysisWords(name: string, c: Obj): string {
     case "bootstrap":
       return `percentile-bootstrap ${CI_WORDS} intervals${boots !== null ? ` (${boots} resamples${asFinite(c.seed) !== null ? `, seed ${asFinite(c.seed)}` : ""})` : ""} of the ratio of the groups' medians and of each group's mean`;
     case "trend":
-      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(" < ") : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test, each corrected across the measures (Benjamini–Hochberg)`;
+      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(" < ") : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test (two-sided, exact permutation p with ties included where the design allows, else a seeded permutation), each corrected across the measures (Benjamini–Hochberg)`;
     default:
       return name;
   }

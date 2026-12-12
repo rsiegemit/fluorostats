@@ -92,8 +92,7 @@ function StackView({ meta }: { meta: StackMeta }) {
   const ortho = mode === "ortho";
   const [mip, setMip] = useState(false);
 
-  useOpenDefaults(meta);
-  usePeakSlice(meta);
+  usePeakSlice(meta, useOpenDefaults(meta));
   useStackThumbnail(meta);
 
   const layout = useMemo(() => (ortho ? orthoLayout(meta.shape, meta.voxel_size_um) : sliceLayout(meta.shape, meta.voxel_size_um, axis)), [ortho, axis, meta]);

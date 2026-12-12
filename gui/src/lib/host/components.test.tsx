@@ -28,7 +28,7 @@ vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ setQueryData:
 
 import { downloadBlob, SAVED_EVENT } from "../download";
 import { NativePicker, chooserStart } from "./NativePicker";
-import { middleTruncate, SavedNotice, savedFolder, savedName } from "./SavedNotice";
+import { SavedNotice, savedFolder, savedName } from "./SavedNotice";
 import { SaveLink } from "./SaveLink";
 
 beforeEach(() => {
@@ -159,7 +159,8 @@ describe("saving in the desktop app", () => {
     render(<SavedNotice />);
     act(() => void window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: `/r/${long}` })));
     expect(screen.getByRole("status").textContent).toContain(`Saved ${long} in r`);
-    expect(middleTruncate("short", 10)).toBe("short");
-    expect(middleTruncate("a long name end", 9)).toBe("a lo… end");
+    // a long folder loses its middle at a word break (the one shared cut, lib/distinctNames)
+    expect(savedFolder("/r/short/x.png")).toBe("short");
+    expect(savedFolder(`/r/${"word ".repeat(12)}end/x.png`)).toMatch(/^word .*….* end$/);
   });
 });
