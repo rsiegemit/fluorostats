@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { RUN_RECORD, toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 import commandColumns from "@/test/commandColumns.json";
-import { bootstrapPhrase, cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
+import { bootstrapPhrase, cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, quietColumns, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
 import type { Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
@@ -113,6 +113,22 @@ describe("a run's tables in words", () => {
   it("finds the columns with no value in any row", () => {
     const columns = [{ ...col("metric", "text"), index: 0 }, { ...col("window", "text"), index: 1 }];
     expect([...emptyColumns(columns, [["a", null], ["b", ""]])]).toEqual([1]);
+  });
+
+  it("starts a count of partial samples hidden when it is 0 in every row", () => {
+    const columns = [{ ...col("metric", "text"), index: 0 }, { ...col("n_partial", "number", true), index: 1 }];
+    expect([...quietColumns(columns, [["a", 0], ["b", 0]])]).toEqual([1]);
+    expect([...quietColumns(columns, [["a", 0], ["b", 2]])]).toEqual([]);
+  });
+
+  it("keeps one why column in Per stack: the consensus reason beside the chooser's starts hidden", () => {
+    const every = "every counting method run; the viability is their median";
+    const columns = [{ ...col("regime_reason", "text"), index: 0 }, { ...col("count_reason_live", "text"), index: 1 }, { ...col("count_reason_dead", "text"), index: 2 }];
+    expect([...quietColumns(columns, [["low SNR (2.1) — CC is noise-robust", every, every]])]).toEqual([1, 2]);
+    // a reason of its own stays
+    expect([...quietColumns(columns, [["x", "no cells detected", every]])]).toEqual([2]);
+    // with no chooser's reason it is the only why column
+    expect([...quietColumns(columns.slice(1), [[every, every]])]).toEqual([]);
   });
 
   it("names the files by what they hold, as the catalog names them", () => {
