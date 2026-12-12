@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { givenValues } from "./useExperimentSetup";
+import { fromExplore, givenValues } from "./useExperimentSetup";
 
 describe("the values Experiment set rather than the person", () => {
   const chosen = { channel: 0, signal_label: "Signal", auc_windows_um: [[0, 100], [0, 200], "full"] };
@@ -16,6 +16,18 @@ describe("the values Experiment set rather than the person", () => {
   it("never counts a value the person set as given", () => {
     const labelled = { ...chosen, signal_label: "Mine" };
     expect(givenValues(chosen, [[labelled, "the channel's name"]], null, { signal_label: "Mine" })).toBeUndefined();
+  });
+
+  it("counts Explore's own values for its stack as set from there, never as changes, when nothing was tuned (r12 paper L3)", () => {
+    const own = { channel: 1, signal_label: "Alexa Fluor 488" };
+    const untuned = fromExplore({ tunedOn: null, tunedFor: "depth", tuned: own }, "depth", own);
+    expect(untuned).toEqual({ tuned: own, from: "the stack in Explore" });
+    const given = givenValues({ ...chosen, ...own }, [], untuned.tuned, own, untuned.from);
+    expect(given).toEqual({ values: own, from: "the stack in Explore" });
+    // a tune named by its line keeps "Explore"; another analysis's values are nothing of this one
+    expect(fromExplore({ tunedOn: "/d/a.oib", tunedFor: "depth", tuned: own }, "depth", own)).toEqual({ tuned: own, from: "Explore" });
+    expect(fromExplore({ tunedOn: null, tunedFor: "domains", tuned: own }, "depth", own).tuned).toBeNull();
+    expect(fromExplore({ tunedOn: null, tunedFor: "depth", tuned: own }, null, own).tuned).toBeNull();
   });
 
   it("is nothing when nothing was set for the person", () => {

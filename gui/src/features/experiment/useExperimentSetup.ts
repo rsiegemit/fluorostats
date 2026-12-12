@@ -30,11 +30,12 @@ export interface Kept {
   extras: Record<string, unknown>;
   inputDir: string | null;
   tunedOn: string | null;
-  /** The analysis that tune was of: "As tuned on …" is said of it alone (absent in an experiment kept before it was recorded). */
+  /** The analysis Explore's settings were taken for: "As tuned on …" is said of it alone (absent in an experiment kept before it was recorded). */
   tunedFor?: AnalysisId | null;
   /** The Explore tune last taken (or passed over for a saved experiment), so only a newer one is taken. */
   tuneSeen: string | null;
-  /** The settings that tune gave, to tell whether they still hold. */
+  /** The settings taken from Explore, to tell whether they still hold; with no `tunedOn`, Explore's own values for its
+      stack (its channel, the dye's name), which the settings show as set from there, never as changes. */
   tuned: SettingValues | null;
   notes: string[];
   /** The open dataset the user chose to keep this experiment beside ("Keep this one"): not asked again for it. */
@@ -137,8 +138,9 @@ export function tuneHolds(settings: SettingValues | undefined, tuned: SettingVal
 
 /** The values the app set rather than the person, for the settings form (`GivenValues`): Explore's tune (`tuned`, when
     its line is shown), then each later stage's values that differ from the one before it (`stages`: the settings after
-    it and where they came from, "the stacks' depth"), never one the person set (`overrides`). Undefined when none. */
-export function givenValues(chosen: SettingValues, stages: readonly (readonly [SettingValues, string])[], tuned: SettingValues | null, overrides: SettingValues | undefined): GivenValues | undefined {
+    it and where they came from, "the stacks' depth"), never one the person set (`overrides`). Undefined when none.
+    `tunedFrom`: where the tune's values are said to come from. */
+export function givenValues(chosen: SettingValues, stages: readonly (readonly [SettingValues, string])[], tuned: SettingValues | null, overrides: SettingValues | undefined, tunedFrom = "Explore"): GivenValues | undefined {
   const values: SettingValues = { ...tuned };
   const fromEach: Record<string, string> = {};
   let before = chosen;
@@ -151,7 +153,7 @@ export function givenValues(chosen: SettingValues, stages: readonly (readonly [S
     before = after;
   }
   if (!Object.keys(values).length) return undefined;
-  return { values, from: "Explore", ...(Object.keys(fromEach).length ? { fromEach } : {}) };
+  return { values, from: tunedFrom, ...(Object.keys(fromEach).length ? { fromEach } : {}) };
 }
 
 /** The Explore tune the settings line names, or null: one of the analysis shown (an experiment kept before the tune's
@@ -160,6 +162,13 @@ export function tuneShown(tunedOn: string | null, tunedFor: AnalysisId | null | 
   if (!tunedOn || !kind) return null;
   if (tunedFor !== undefined && tunedFor !== kind) return null;
   return settings && Object.keys(settings).length > 0 ? tunedOn : null;
+}
+
+/** What Explore gave the analysis shown, for `givenValues`: its tune while the line names it ("Explore"); Explore's own
+    values for its stack when nothing was tuned there ("the stack in Explore"), so they never read as changes. */
+export function fromExplore(setup: Pick<Kept, "tunedOn" | "tunedFor" | "tuned">, kind: AnalysisId | null, settings: SettingValues | undefined): { tuned: SettingValues | null; from: string } {
+  if (tuneShown(setup.tunedOn, setup.tunedFor, kind, settings)) return { tuned: setup.tuned, from: "Explore" };
+  return { tuned: !setup.tunedOn && kind !== null && setup.tunedFor === kind ? setup.tuned : null, from: "the stack in Explore" };
 }
 
 /** A saved experiment to continue, started, in the analysis and settings it was saved with; one saved before it had an
@@ -195,8 +204,8 @@ function useTakeTune(held: boolean, set: TuneSetters) {
     // settings put back to the stack's own are not a tune to name
     const tuned = pendingRun.changed !== false;
     set.setTunedOn(tuned ? pendingRun.stackPath : null);
-    set.setTunedFor(tuned ? pendingRun.analysis : null);
-    set.setTuned(tuned ? { ...pendingRun.settings } : null);
+    set.setTunedFor(pendingRun.analysis);
+    set.setTuned({ ...pendingRun.settings });
     set.setTuneSeen(tuneKey(exploreTune(pendingRun.stackPath)));
     setPendingRun(null);
     // the setters are React's own, stable
