@@ -51,7 +51,10 @@ describe("preview errors", () => {
     // correctness-r9 5.4: only a nuclear stain left for a role is asked for, never counted
     const nuclear = previewErrorText(new ApiError(422, "no channel name identifies the dead channel among ['DAPI', 'Alexa Fluor 647'], and the channel left by position (DAPI) is a nuclear stain or transmitted light, not a dead dye; set dead_channel to choose it"));
     expect(nuclear.message).toBe("No channel name shows a dead dye, and the channel left, DAPI, is a nuclear stain or transmitted light, which marks every cell or none: choose the dead channel.");
-    expect(nuclear.fix).toBe("Change the settings, then update the preview.");
+    // the refusal says what to choose: no second "Change the settings" under it
+    expect(nuclear.fix).toBe("");
+    const listed = previewErrorText(new ApiError(422, "no channel name identifies the live channel among ['x'], and the channel left by position (DAPI, Ki-67) is a nuclear stain"));
+    expect(listed.message).toContain("the channel left, “DAPI, Ki-67”, is a nuclear stain");
   });
 
   it("gives an unreadable stack's reason once, with no setting to change (S17)", () => {

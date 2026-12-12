@@ -21,6 +21,7 @@ import { RecentRuns } from "@/features/results/RecentRuns";
 import { host } from "@/lib/host";
 import s from "./RecentScreen.module.css";
 import { READABLE_FOLDERS } from "@/lib/copy";
+import { middleTruncate } from "@/lib/distinctNames";
 
 const STACKS_SHOWN = 6;
 
@@ -46,12 +47,19 @@ function RecentStack({ path, thumb, onOpen }: { path: string; thumb: string | un
   );
 }
 
-/** Up to four pictures of a folder's stacks, each in its place as it is drawn (one fills the tile, two
-    split it, three or four make a 2 × 2 mosaic); breathing while the first is drawn; a folder's mark
-    when it holds no stack to picture. */
+/** A tile's pictures: four make a 2 × 2 mosaic; fewer, the first fills the tile, never a mosaic with an empty quarter. */
+export const mosaicCount = (pictures: number) => (pictures >= 4 ? 4 : Math.min(pictures, 1));
+
+/** The most characters of a folder's name a tile shows; a longer one loses its middle, at a word break, so tiles
+    named alike ("Run results statistics 2", "… 3") keep the end that tells them apart. */
+const CARD_NAME_CHARS = 30;
+
+/** Up to four pictures of a folder's stacks (`mosaicCount`), each in its place as it is drawn; breathing while the
+    first is drawn; a folder's mark when it holds no stack to picture. */
 function Mosaic({ paths, waiting, results = false }: { paths: string[]; waiting: boolean; results?: boolean }) {
   const thumbs = useThumbs();
-  const pictures = [...new Set(paths)].map((p) => thumbs[p]).filter((t): t is string => !!t).slice(0, 4);
+  const drawn = [...new Set(paths)].map((p) => thumbs[p]).filter((t): t is string => !!t);
+  const pictures = drawn.slice(0, mosaicCount(drawn.length));
   if (pictures.length === 0)
     return (
       <span className={waiting ? s.markWaiting : s.mark} aria-hidden="true">
@@ -114,7 +122,7 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
       <button type="button" className={s.card} title={card.path} onClick={open}>
         <Mosaic paths={shown} waiting={waiting} results={!!data && isResultsFolder(data.entries)} />
         <span className={s.cardText}>
-          <span className={s.cardName}>{card.name}</span>
+          <span className={s.cardName}>{middleTruncate(card.name, CARD_NAME_CHARS)}</span>
           <span className={s.cardDetail}>{[card.context, data ? `${contentsText(data.entries)}${opened}` : null].filter(Boolean).join(" · ") || " "}</span>
         </span>
       </button>

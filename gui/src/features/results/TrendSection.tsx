@@ -3,7 +3,7 @@ import { isAnalysisKind } from "@/lib/runName";
 import { useJobs, useRun, useTable } from "@/api/hooks";
 import { Notice } from "@/components";
 import { dirname } from "@/lib/format";
-import { metricInfo } from "@/lib/metrics";
+import { columnMetric, metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
@@ -50,15 +50,25 @@ export function useSourceConditions(config: Run["config"], path: string | null =
   return { order: conditionOrder(source), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source) };
 }
 
-/** A stats run's note on λ values beyond the depths sampled in its source table (right-censored, so left out of its tests); none when there are none. */
-export function CensoringNote({ config }: { config: Run["config"] }) {
+/** Why the run's trend of a right-censored measure (λ) was not tested, from its trend.csv (`trend`): the row's reason; null when it was tested or none ran. */
+export function censoredTrendReason(trend: Table | null | undefined): string | null {
+  if (!trend) return null;
+  const at = (name: string) => trend.columns.indexOf(name);
+  const row = trend.rows.find((r) => !!columnMetric(String(r[at("metric")] ?? "")).info.censored && (r[at("p")] === null || r[at("p")] === undefined) && String(r[at("reason")] ?? "") !== "");
+  return row ? String(row[at("reason")]) : null;
+}
+
+/** A stats run's note on λ values beyond the depths sampled in its source table (right-censored, so left out of its tests); none when there are none.
+    When the run's trend did not test λ (`trend`, its trend.csv), the note says why, never that the trend rests on the measured samples. */
+export function CensoringNote({ config, trend = null }: { config: Run["config"]; trend?: RunFile | null }) {
   const path = typeof config?.table === "string" ? config.table : null;
   const table = useTable(path).data;
+  const notTested = censoredTrendReason(useTable(trend?.path ?? null).data) ?? undefined;
   const n = table ? censoredSamples(table, config?.metrics) : 0;
   // inset as the board's notices are, so its icon starts on the content's edge (r10 timecourse L15)
   return n > 0 ? (
     <div className={st.noticeInset}>
-      <Notice title="Some λ values lie beyond the stack">{censoredNote(n)}</Notice>
+      <Notice title="Some λ values lie beyond the stack">{censoredNote(n, notTested)}</Notice>
     </div>
   ) : null;
 }

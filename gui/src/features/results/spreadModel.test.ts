@@ -76,7 +76,7 @@ describe("a signed ρ with its sign-aligned value beside it (paper 4)", () => {
     expect(alignedRho("clark_evans_r", -0.9)).toBe(0.9);
     expect(alignedRho("morisita_index", -0.4)).toBe(-0.4);
     expect(alignedRho("clark_evans_r", null)).toBeNull();
-    expect(rhoNote("clark_evans_r", -0.913, 12)).toBe("ρ −0.913 (aligned +0.913), n = 12");
-    expect(rhoNote("morisita_index", 0.5, 12)).toBe("ρ 0.500, n = 12");
+    expect(rhoNote("clark_evans_r", -0.913, 12)).toBe("ρ −0.91 (aligned +0.91), n = 12");
+    expect(rhoNote("morisita_index", 0.5, 12)).toBe("ρ +0.50, n = 12");
   });
 });

@@ -192,7 +192,7 @@ describe("finding sentences", () => {
 
   it("gives the results list the effect of the pair the panel is about, never another pair's (r8 injection N6)", () => {
     const tests = [test("Gel B 1.5%", "Gel A", 0.3, 0.6), test("Gel B 0.5%", "Gel A", 0.01, 1)];
-    expect(effectText(tests, [gel, low, high])).toBe("largest effect large");
+    expect(effectText(tests, [gel, low, high])).toBe("large effect");
     expect(effectText(tests)).toBe("samples don't overlap");
   });
 

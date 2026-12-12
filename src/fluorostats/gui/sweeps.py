@@ -19,6 +19,7 @@ already computed (Cliff's δ and q), Spearman's ρ along the conditions' order
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 import math
 import re
@@ -58,6 +59,8 @@ FOLDER_PARAM = Param(
 NOT_SWEPT = ("condition_from", "time_points")
 MAX_VALUES = 12  # values one sweep may start
 SCORES = BATCH_TABLES[0]  # a scored run's means over all its images
+# where, in the app's work folder, each finished value's exact trend count is kept (`_kept_trend`)
+TREND_CACHE = Path("cache") / "sweep-trends"
 SCORED = "scores"  # a repeat's score is written beside it, as the GUI writes a run's
 # one series, when each folder of a folder sweep is one condition named after itself
 ALL_SAMPLES = "All samples"
@@ -78,6 +81,8 @@ class SweepIn(BaseModel):
     values: list[float | str]
     # score each repeat as the run itself was last scored (`score_spec`)
     score: bool = False
+    # where the folder the run read is now, when it moved (`repeats.relocated`)
+    input_dir: str | None = None
 
 
 class SweepRun(BaseModel):
@@ -116,7 +121,7 @@ class SweepContrast(BaseModel):
 
 
 class SweepOmnibus(BaseModel):
-    """One measure's Kruskal-Wallis test across all conditions at one value, as the run
+    """One measure's Kruskal–Wallis test across all conditions at one value, as the run
     wrote it (omnibus.csv, three or more conditions)."""
 
     value: float
@@ -165,7 +170,7 @@ class Sweep(BaseModel):
     means: list[Mean]
     contrasts: list[SweepContrast]
     trends: list[Trend]
-    # each value's Kruskal-Wallis tests, from its run's omnibus.csv (three or more conditions)
+    # each value's Kruskal–Wallis tests, from its run's omnibus.csv (three or more conditions)
     omnibus: list[SweepOmnibus] = []
     scores: list[Score] = []
     # why no test or trend of the sweep is read (time points counted as samples), and the
@@ -370,7 +375,17 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
         raise HTTPException(422, "this run's settings are gone, so it cannot be repeated") from e
     if parent.sweep:
         raise HTTPException(422, IS_REPEAT)
-    return repeat_run(request, parent.kind, held, parent.output_dir, parent.label, body)
+    from .repeats import relocated
+
+    try:  # what it read is still there, or read from where the user says its folder is now
+        held = relocated(held, request.app.state.settings.readable, body.input_dir)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    # the stacks the run left out stay out of its repeats, with why, as its record says
+    notes = {"left_out": parent.left_out, "left_out_why": parent.left_out_why}
+    return repeat_run(
+        request, parent.kind, held, parent.output_dir, parent.label, body, notes=notes
+    )
 
 
 # why a repeat is not repeated itself
@@ -385,6 +400,7 @@ def repeat_run(
     parent_label: str,
     body: SweepIn,
     beside: bool = True,
+    notes: dict[str, Any] | None = None,
 ) -> list[Job]:
     """Repeat the run in ``parent_out`` (analysis ``kind``, its manifest or folder spec
     ``held``) at each of ``body``'s values, as `start_sweep` does. Each repeat writes
@@ -446,7 +462,7 @@ def repeat_run(
             again = with_value(held.get("params", {}), param, v, parent_out)
             spec = {**held, "params": {k: x for k, x in again.items() if k != "sweep"}}
             spec["sweep"] = again["sweep"]
-        job = jobs.submit(kind, spec, target, label)
+        job = jobs.submit(kind, spec, target, label, notes=notes)
         started.append(job)
         if scored:
             run_out = Path(job.output_dir)
@@ -461,22 +477,39 @@ class FolderSweep(BaseModel):
     folder: str | None
     # why a folder analysis cannot be repeated on other folders
     why: str | None = None
+    # why the run cannot be repeated at all now (what it read is gone), and the folder
+    # gone, which the user can say where it is now (`repeats.relocated`)
+    refused: str | None = None
+    missing: str | None = None
 
 
 @router.get("/jobs/{job_id}/sweep/folder", response_model=FolderSweep)
-def folder_sweep(request: Request, job_id: str) -> FolderSweep:
+def folder_sweep(request: Request, job_id: str, input: str | None = None) -> FolderSweep:
     """The folder run ``job_id`` read, when it can be repeated on the folders beside it
-    (`whole_folder`), or why it cannot; neither for an analysis of a manifest."""
+    (`whole_folder`), or why it cannot (neither for an analysis of a manifest); and, for
+    any run, the folder it read when that is gone (reading ``input`` when given: where it
+    is now), so its repeats never start on stacks no longer there."""
+    from .repeats import MissingInput, relocated
+
     jobs = request.app.state.jobs
     job = jobs.get(job_id)
     if job is None:
         raise HTTPException(404, f"no job {job_id}")
-    if job.kind not in GROUPED_KINDS:
-        return FolderSweep(folder=None)
+    kept = "manifest.json" if job.kind in MANIFEST_KINDS else SPEC_FILE
     try:
-        held = json.loads((jobs.dir(job_id) / SPEC_FILE).read_text(encoding="utf-8"))
+        held = json.loads((jobs.dir(job_id) / kept).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return FolderSweep(folder=None, why="this run's settings are gone")
+    try:
+        held = relocated(held, request.app.state.settings.readable, input)
+    except MissingInput as e:
+        return FolderSweep(folder=None, refused=str(e), missing=str(e.folder))
+    except ValueError as e:
+        return FolderSweep(folder=None, refused=str(e))
+    except HTTPException as e:
+        return FolderSweep(folder=None, refused=str(e.detail))
+    if job.kind not in GROUPED_KINDS:
+        return FolderSweep(folder=None)
     if not whole_folder(job.kind, held):
         return FolderSweep(folder=None, why=NOT_WHOLE)
     return FolderSweep(folder=str(held.get(FOLDER)))
@@ -611,12 +644,35 @@ def _batch_trend(samples: tuple[tuple[float, ...], ...]) -> dict:
     return spearman_trend([list(v) for v in samples], max_work=SPEARMAN_BATCH_MAX_WORK)
 
 
+def _kept_trend(samples: tuple[tuple[float, ...], ...], cache: Path | None) -> dict:
+    """`_batch_trend`, kept in ``cache`` (a folder of the app's own, never a run's or the
+    data's) under a hash of the samples and the count's budget, so a sweep opened again
+    after the app restarts is not counted again (corr M7: ~50 s cold for a 7-condition
+    sweep). An unreadable or unwritable cache only costs the count."""
+    if cache is None:
+        return _batch_trend(samples)
+    key = hashlib.sha256(json.dumps([SPEARMAN_BATCH_MAX_WORK, samples]).encode()).hexdigest()
+    f = cache / f"{key}.json"
+    try:
+        return dict(json.loads(f.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
+    t = _batch_trend(samples)
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(t), encoding="utf-8")
+    except (OSError, TypeError, ValueError):
+        pass
+    return t
+
+
 def _read_run(
     folder: Path,
     value: float,
     order: list[str],
     measures: list[str],
     rename: dict[str, str] | None = None,
+    cache: Path | None = None,
 ) -> dict:
     """One value's means, contrasts and trends, from the tables its run wrote (its
     conditions renamed by ``rename``). A run that counted time points as samples has no
@@ -648,7 +704,7 @@ def _read_run(
                 )  # fmt: skip
             )
         # a finished run's trend: the batch run's exact count, as trend.csv's
-        t = _batch_trend(tuple(tuple(v.astype(float)) for v in by))
+        t = _kept_trend(tuple(tuple(v.astype(float)) for v in by), cache)
         trends.append(
             Trend(
                 value=value,
@@ -710,7 +766,7 @@ def _read_run(
 def _read_omnibus(
     folder: Path, name: str | None, value: float, measures: list[str]
 ) -> list[SweepOmnibus]:
-    """The run's Kruskal-Wallis tests of ``measures`` (its omnibus.csv); none when it
+    """The run's Kruskal–Wallis tests of ``measures`` (its omnibus.csv); none when it
     wrote none (two conditions, or an analysis without one)."""
     f = folder / name if name else None
     if f is None or not f.is_file():
@@ -780,7 +836,9 @@ def _series(
     return conditions + [c for c in every if c not in conditions], {}
 
 
-def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None) -> Sweep:
+def sweep_summary(
+    folder: Path, jobs: list[Job], order: list[str] | None = None, cache: Path | None = None
+) -> Sweep:
     """The sweep ``folder`` (a parent run or one of its repeats) belongs to, read
     from the runs' own tables (module docstring). ValueError when it is not one."""
     config = _record(folder)
@@ -848,7 +906,7 @@ def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None)
         for r in read
     }
     conditions, rename = _series(kind, own_conditions, groups, order)
-    parts = [_read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path)) for r in read]  # fmt: skip
+    parts = [_read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path), cache) for r in read]  # fmt: skip
     scores = [
         s
         for r in runs
@@ -874,7 +932,8 @@ def sweep_summary(folder: Path, jobs: list[Job], order: list[str] | None = None)
 def get_sweep(request: Request, body: SummaryIn) -> Sweep:
     folder = confine(body.path, request.app.state.settings.readable)
     try:
-        return sweep_summary(folder, request.app.state.jobs.list(), body.order)
+        cache = request.app.state.settings.workdir / TREND_CACHE
+        return sweep_summary(folder, request.app.state.jobs.list(), body.order, cache)
     except (ValueError, OSError, KeyError, StopIteration) as e:
         raise HTTPException(422, str(e)) from e
 
