@@ -151,11 +151,12 @@ SEGMENTATION_TEXT: dict[str, Text] = {
 # ``--workers``, which every analysis command takes (`cli_measure.workers_option`).
 WORKERS_TEXT = Text(
     "Stacks at once",
-    "How many stacks are analysed at the same time, each in its own process: auto lets "
-    "the processors, the number of stacks and the memory decide; 1 runs them one after "
-    "another. Results do not depend on it.",
+    "How many stacks are analysed at the same time, each in its own process: Automatic "
+    "lets the processors, the number of stacks and the memory decide; 1 runs them one "
+    "after another. Results do not depend on it.",
     True,
-    kind="text",
+    kind="choice",
+    labels={"auto": "Automatic", "1": "1", "2": "2", "4": "4", "8": "8"},
 )
 
 
@@ -215,6 +216,14 @@ def click_param(p: click.Parameter, t: Text) -> Param:
         if isinstance(p, click.Option)
         else None,
     }
+    if t.kind == "choice" and t.labels:  # a text option offered as its usual values
+        return Param(
+            kind="choice",
+            default=option_default(p),
+            choices=list(t.labels),
+            choice_labels=t.labels,
+            **common,
+        )
     if t.kind is not None:
         return Param(kind=t.kind, default=option_default(p), **_accepted(p), **common)
     if isinstance(p.type, click.Choice):
