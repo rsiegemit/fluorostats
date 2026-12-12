@@ -21,7 +21,6 @@ import { OneSampleTable } from "./board/SamplesTable";
 import { oneSampleEach } from "./board/oneSample";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
 import { strongestMeasures } from "./board/findings";
-import { MOST_COLUMNS } from "./board/labelLayout";
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
@@ -41,7 +40,34 @@ const TWO_ROWS_UP_TO = 4;
 /** The board's columns: three on a wide board of more than `TWO_ROWS_UP_TO` panels, else two. */
 export const boardColumns = (width: number, panels: number) => (width >= THREE_COLUMNS_W && panels > TWO_ROWS_UP_TO ? 3 : 2);
 
-export const lastSpan = (i: number, n: number, cols: number, wide = true, full = false) => (full ? cols : i === n - 1 && wide ? cols - (i % cols) : 1);
+/**
+ * The columns each panel spans on a board of `cols`, in the board's order (`full`: a measure whose values can lie
+ * beyond the stack, λ, takes a whole row). The panels are placed as the grid places them (Board.module.css: dense, a
+ * panel into the first free cell, a whole-row panel into the first empty row), and the last panel of any row left
+ * short takes the rest of it: no row of the board ends in a hole (aes A18). A chart fills whatever width it is given.
+ */
+export function boardSpans(full: readonly boolean[], cols: number): number[] {
+  const rows: (number | null)[][] = [];
+  const free = (r: number) => rows[r]!.every((c) => c === null);
+  full.forEach((whole, i) => {
+    if (whole) {
+      const r = rows.findIndex((_, k) => free(k));
+      const row = r < 0 ? rows.length : r;
+      if (r < 0) rows.push(Array<number | null>(cols).fill(null));
+      rows[row]!.fill(i);
+      return;
+    }
+    let r = rows.findIndex((row) => row.includes(null));
+    if (r < 0) r = rows.push(Array<number | null>(cols).fill(null)) - 1;
+    rows[r]![rows[r]!.indexOf(null)] = i;
+  });
+  const spans = full.map((whole) => (whole ? cols : 1));
+  for (const row of rows) {
+    const last = row.reduce<number>((at, c, k) => (c === null ? at : k), -1);
+    if (last >= 0 && last < cols - 1 && !full[row[last]!]) spans[row[last]!] = cols - last;
+  }
+  return spans;
+}
 
 /** Each measure whose value equals that of a measure before it in every row of `table`, with that measure. */
 export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map<string, MetricSpec> {
@@ -81,6 +107,10 @@ export function SummaryTab({ board }: { board: Board }) {
   const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null).filter((m) => hasPanel(board.groupsOf(m.column), board.testsOf(m.column)));
   const n = panels.length;
   const cols = boardColumns(boardW, n);
+  const spans = boardSpans(
+    panels.map((m) => !!columnMetric(m.column, board.tool).info.censored),
+    cols,
+  );
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
   const same = sameAsEarlier(primaryRows(board.table), panels);
   // the view open below the board, also opened by the figure sheet's link to the effect-size charts
@@ -101,9 +131,9 @@ export function SummaryTab({ board }: { board: Board }) {
         <p className={s.empty}>{board.shown.length ? "No sample has a value for the measures on the board; add another from the list on the left." : "No measure is on the board; add one from the list on the left."}</p>
       ) : (
         <div ref={boardRef} className={s.board} style={{ "--board-cols": cols } as CSSProperties}>
-          {/* the last panel takes what its row leaves when its chart is drawn in rows, which fill the width */}
+          {/* the last panel of a row left short takes the rest of it (`boardSpans`) */}
           {panels.map((m, i) => (
-            <ResultPanel key={m.column} board={board} metric={m} index={i} span={lastSpan(i, n, cols, board.groupsOf(m.column).length > MOST_COLUMNS, !!columnMetric(m.column, board.tool).info.censored)} sameAs={same.get(m.column)} />
+            <ResultPanel key={m.column} board={board} metric={m} index={i} span={spans[i]} sameAs={same.get(m.column)} />
           ))}
         </div>
       )}
