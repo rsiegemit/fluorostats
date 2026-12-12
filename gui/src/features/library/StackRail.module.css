@@ -46,7 +46,8 @@
   text-align: center;
   /* a folder name takes two lines before it is cut: "Glass H…" told nothing */
   display: -webkit-box;
-  overflow-wrap: anywhere;
+  /* at spaces and a name's own parts first (StackRail breakable); inside a word only when one alone is too wide */
+  overflow-wrap: break-word;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;

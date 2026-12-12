@@ -118,6 +118,10 @@ function StackTile({ entry, label, shown, current, compared, thumb, onOpen }: Ti
 }
 
 /** Explore's left edge: "Library", the open stack's folder as a column of stacks, and the folders beside it. */
+/** A folder name that may break after "_", "-" and "." as well as at spaces ("_immuno_ 14D"), so a long name wraps
+    at its own parts, never mid-word ("immunostai / ning"). */
+export const breakable = (name: string) => name.replace(/([_.-])(?=\S)/g, "$1\u200b");
+
 export function StackRail({ onLibrary }: { onLibrary: () => void }) {
   const stackPath = useApp((st) => st.stackPath)!;
   const openStack = useApp((st) => st.openStack);
@@ -148,7 +152,7 @@ export function StackRail({ onLibrary }: { onLibrary: () => void }) {
       </Tooltip>
       <div className={s.scroll}>
         <p className={s.folder} title={folder}>
-          {basename(folder)}
+          {breakable(basename(folder))}
         </p>
         <ul className={s.stacks} aria-label={`Stacks in ${basename(folder)}`}>
           {tiles(samples, railNames(samples))}
