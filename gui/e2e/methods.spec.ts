@@ -107,10 +107,10 @@ test("Score against a ground truth runs on the open label image and charts its s
 test("an analysis run takes its process count from More settings", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
   await page.getByRole("button", { name: /more settings/ }).click();
-  await expect(page.getByRole("textbox", { name: "Stacks at once" })).toHaveValue("auto");
+  await expect(page.getByRole("combobox", { name: "Stacks at once" })).toHaveValue("auto");
 });
 
-test("2D coverage is greyed for a folder of z-stacks, holds Run back when it was the one last chosen, and a run refuses a process count the command would refuse", async ({ page }) => {
+test("2D coverage is greyed for a folder of z-stacks, holds Run back when it was the one last chosen, and a run offers only process counts the command takes", async ({ page }) => {
   // 2D coverage chosen last on this computer: Experiment opens on it, before the folder says its stacks are z-stacks
   await login(page);
   await page.evaluate(() => window.localStorage.setItem("fluorostats.lastAnalysis", "quant2d"));
@@ -131,12 +131,10 @@ test("2D coverage is greyed for a folder of z-stacks, holds Run back when it was
   await expect(run).toBeEnabled();
 
   await page.getByRole("button", { name: /more settings/ }).click();
-  await page.getByRole("textbox", { name: "Stacks at once" }).fill("0");
-  const problem = "Stacks at once: type auto, or a whole number of 1 or more.";
-  await expect(page.getByRole("alert").filter({ hasText: problem })).toBeVisible();
-  await expect(page.locator("#run-blocked")).toHaveText(problem);
-  await expect(run).toBeDisabled();
-  await page.getByRole("textbox", { name: "Stacks at once" }).fill("2");
+  // Automatic or a count of 1 or more: never one the command would refuse
+  const workers = page.getByRole("combobox", { name: "Stacks at once" });
+  await expect(workers.locator("option")).toHaveText(["Automatic", "1", "2", "4", "8"]);
+  await workers.selectOption("2");
   await expect(run).toBeEnabled();
 
   // once another analysis is chosen, the menu greys 2D coverage for these z-stacks, saying why
