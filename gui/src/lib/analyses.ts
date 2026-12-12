@@ -10,6 +10,7 @@ import type { Analysis, AnalysisId, Param } from "@/api/types";
 import { asFinite, fmtNumber } from "./format";
 import { blankNamedSentence, depthSentences, domainsSentences, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
 import { leftOutSentence } from "./methodsLeftOut";
+import { spatialAgreementSentence } from "./methodsSpatial";
 import { commandSentences, refusedSentence, type Refused } from "./methodsCommands";
 import { isObj, readRecord, withoutLeftOut, withoutSkipped, type SkippedFile } from "./record";
 
@@ -220,7 +221,9 @@ export function methodsParagraph(
   const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : commandSentences(r, measured);
   // a run of files that record no pixel size measured every length in pixels: its sentences say so, never µm
   // the omnibus test across every condition, when the run recorded one (an older run has no omnibus table: nothing said)
-  const analysis = [...sentences, omnibusSentence(facts.omnibus), refusedSentence(facts.refused ?? [])].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
+  // the spatial statistics compared with one another (the Summary's "Do the spatial statistics agree?"), when it measured them
+  const spatial = spatialAgreementSentence(r, m, catalog?.find((a) => a.id === r.tool));
+  const analysis = [...sentences, omnibusSentence(facts.omnibus), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
   // why each was left out: as the job says, else as the run's record does (`left_out_why`)
   const recordedWhy = isObj(config) && isObj(config.left_out_why) ? (config.left_out_why as Record<string, string>) : {};
   const notes = [leftOutSentence(r.leftOut, facts.leftOutWhy ?? recordedWhy), ...dataNoteSentences(config), blankNamedSentence(r)];
