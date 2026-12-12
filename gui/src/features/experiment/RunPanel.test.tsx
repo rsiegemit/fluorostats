@@ -69,6 +69,17 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByText("2 more settings, 1 set from the channel's name, 1 set from the stacks' depth")).toBeInTheDocument();
     expect(screen.queryByText(/changed/)).toBeNull();
   });
+
+  it("says before any stack is added that the depth ranges are fitted to the stacks then (r12 desktop N8)", () => {
+    const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "", kind: "text", default: [[0, 200], "full"], advanced: true };
+    const depth = (samples: number) =>
+      ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, params: [WINDOWS], settings: {}, counts: { conditions: 1, suggestions: 0, samples }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+    const { unmount } = render(<RunPanel ex={depth(0)} onJump={() => {}} />);
+    expect(screen.getByText("The depth ranges are fitted to the stacks once they are added.")).toBeInTheDocument();
+    unmount();
+    render(<RunPanel ex={depth(4)} onJump={() => {}} />);
+    expect(screen.queryByText(/fitted to the stacks once/)).toBeNull();
+  });
 });
 
 describe("RunPanel before the run can start", () => {
@@ -171,6 +182,20 @@ describe("RunPanel", () => {
     rerender(<RunPanel ex={other} onJump={() => {}} />);
     expect(screen.getByText("Typed for Structures.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Name it for this analysis" }));
+    expect(setTitleEdit).toHaveBeenLastCalledWith(null);
+  });
+
+  it("says a run name typed for one dataset's stacks is carried into a fill from another (r12)", async () => {
+    const setTitleEdit = vi.fn();
+    const stacks = (folder: string) => ({ folder, control: null, conditions: [{ id: "c", name: "A", color: 0, blanks: [], stacks: [{ id: "s", path: `${folder}/A/a.tif`, label: null, role: "primary", suggestion: null }] }] });
+    const base = { ...experiment(vi.fn(() => Promise.resolve()), stacks("/d/One")), setTitleEdit, titleEdit: null } as unknown as Experiment;
+    const { rerender } = render(<RunPanel ex={base} onJump={() => {}} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Run name" }), "x");
+    rerender(<RunPanel ex={{ ...base, titleEdit: "Runx", title: "Runx" } as unknown as Experiment} onJump={() => {}} />);
+    expect(screen.queryByText(/^Typed for/)).toBeNull();
+    rerender(<RunPanel ex={{ ...base, titleEdit: "Runx", title: "Runx", draft: stacks("/d/Two") } as unknown as Experiment} onJump={() => {}} />);
+    expect(screen.getByText("Typed for the stacks of One.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Name it for these stacks" }));
     expect(setTitleEdit).toHaveBeenLastCalledWith(null);
   });
 
@@ -437,7 +462,7 @@ describe("RunPanel: an output folder inside the data", () => {
       keepInRuns,
     } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    const ask = screen.getByRole("alertdialog", { name: "Write into your data?" });
+    const ask = screen.getByRole("alertdialog", { name: "Save into your data?" });
     expect(ask).toHaveTextContent("a folder this run reads its data from");
     // first in the footer's notes: never under them, out of view
     const notes = screen.getByRole("region", { name: "Run notes" });
@@ -446,12 +471,12 @@ describe("RunPanel: an output folder inside the data", () => {
     const keep = within(ask).getByRole("button", { name: "Keep in “FluoroStats runs”" });
     expect(keep).toHaveFocus();
     expect(screen.getByRole("radiogroup", { name: "Save results in" })).toHaveTextContent("FluoroStats runs");
-    await userEvent.click(within(ask).getByRole("button", { name: "Write into “Gel set”" }));
+    await userEvent.click(within(ask).getByRole("button", { name: "Save into “Gel set”" }));
     expect(confirmDataFolder).toHaveBeenCalledTimes(1);
     // the status line says why nothing runs, and Run waits for the answer: one primary action in the region
     expect(screen.getByText(DATA_ASK_STATUS)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
-    // keeping the files with the app's runs runs it there, as "Write into" runs it in the data
+    // keeping the files with the app's runs runs it there, as "Save into" runs it in the data
     await userEvent.click(keep);
     expect(setOutputBase).toHaveBeenCalledWith(null);
     expect(keepInRuns).toHaveBeenCalledTimes(1);

@@ -89,7 +89,7 @@ test.describe("Experiment's output folder", () => {
     const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
     await run.click();
     expect((await submitted).postDataJSON()).toMatchObject({ output_dir: shown, confirm_output: null });
-    const ask = side.getByRole("alertdialog", { name: "Write into your data?" });
+    const ask = side.getByRole("alertdialog", { name: "Save into your data?" });
     await expect(ask).toBeInViewport();
     await expect(ask.getByRole("button", { name: "Keep in “FluoroStats runs”" })).toBeFocused();
 

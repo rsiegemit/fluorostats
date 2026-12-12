@@ -10,7 +10,7 @@ import { dataFolder, joinPath, runFolderName, shortSuffix } from "./naming";
 import { describeRun, windowInReference } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import { useExperimentManifest } from "./useExperimentManifest";
-import { givenValues, tuneHolds, tuneShown, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
+import { fromExplore, givenValues, tuneHolds, tuneShown, useExperimentSetup, type ExperimentSetup } from "./useExperimentSetup";
 import { useFillFromFolder, useOpenManifest, useUrlSource } from "./useSetupSources";
 import { useSubmitRun } from "./useSubmitRun";
 import { useBlankCheck, useChannelCheck } from "./useChannelCheck";
@@ -21,6 +21,7 @@ import { useDuplicateQuestion } from "./Duplicates";
 import { fillStart, useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { withSavedObjects } from "./savedObjects";
+import { withShortcuts } from "./shortcuts2d";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import type { MappedProblem } from "./problems";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
@@ -90,11 +91,12 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const labelled = useSignalLabel(!!analysis?.fits_windows, fitted, meta.data?.channels, overrides, choice.params);
   // label images among the stacks: the run saves its objects as label images, so it can be scored against them
   const saved = useMemo(() => withSavedObjects(labelled, draft, choice.params, overrides), [labelled, draft, choice.params, overrides]);
-  const settings = saved.settings;
+  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && known.has(st.path)).map((st) => st.path));
+  // z-stacks of several slices compare their 2D shortcuts with 3D (the methods paper's Fig 4a), where the analysis offers it
+  const settings = useMemo(() => withShortcuts(saved.settings, choice.params, overrides, samples, imaging), [saved.settings, choice.params, overrides, samples.join("\n"), imaging]); // eslint-disable-line react-hooks/exhaustive-deps
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   // every sample known to be readable (by its header), not only those pictured so far: Run waits for all their checks
-  const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && known.has(st.path)).map((st) => st.path));
   const { above: aboveGel, checking: surfaceChecking } = useStartsAboveGel(samples, settings, !!analysis?.surface_check);
   const effectiveInput = inputDir ?? draft.folder;
 
@@ -136,7 +138,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),
-    given: givenValues(choice.settings, [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [settings, "the label images"]], tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides) ? setup.tuned : null, overrides), // what the app set: never a change
+    given: givenValues(choice.settings, [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [saved.settings, "the label images"], [settings, "the stacks' slices"]], fromExplore(setup, kind, overrides).tuned, overrides, fromExplore(setup, kind, overrides).from), // what the app set: never a change
     outputPreview: outputIn(check.title), // named as the run is: the folder, the run and its zip agree
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
