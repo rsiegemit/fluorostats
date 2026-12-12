@@ -3,19 +3,13 @@ import { Check, X } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import { basename, dirname } from "../format";
 import { SAVED_EVENT } from "../download";
+import { middleTruncate } from "../distinctNames";
 import { host } from "./index";
 import s from "./SavedNotice.module.css";
 
 const SHOWN_MS = 6000;
 /** The most characters of the folder's name the notice shows; a longer one loses its middle. */
 const FOLDER_CHARS = 36;
-
-/** "a long na…me end": `text` within `max` characters, its middle left out. */
-export function middleTruncate(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const head = Math.ceil((max - 1) / 2);
-  return `${text.slice(0, head)}…${text.slice(text.length - (max - 1 - head))}`;
-}
 
 /** A saved file as Finder names it, with its extension ("Structures per mm³.png"), whole: the notice wraps it, so
     files that differ only inside a long name are told apart. */
