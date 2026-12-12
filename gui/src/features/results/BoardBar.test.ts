@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boardCaveat, trendButtonText, trendTicked } from "./BoardBar";
+import { boardCaveat, sameCountText, trendButtonText, trendTicked } from "./BoardBar";
+import type { MetricSpec, StripGroup } from "./summaryModel";
 import { TOOLS } from "./board/tools";
 import type { Contrast } from "./summaryModel";
 import type { Table } from "@/api/types";
@@ -54,5 +55,21 @@ describe("the run's headline reads the main family only (lead decision 1, corr H
   it("names up to three main measures, at the cards' rounding", () => {
     const b = board([test("Volume fraction", 0.2), test("Euler number", 0.2), test("extra", 0.3, "secondary")], { "Volume fraction": 0.0123, "Euler number": 0.01349, extra: 0.001 });
     expect(boardCaveat(b as never)?.head).toContain("differ overall in Volume fraction and Euler number (Kruskal–Wallis, largest q 0.013)");
+  });
+});
+
+describe("a count every panel shares (r12 aes N11)", () => {
+  const g = (name: string, n: number, extra = 0): StripGroup => ({ name, series: 0, points: [], mean: 1, n, nPrimary: n, nAux: extra, missing: 0 });
+  const metric = (column: string) => ({ column, label: column, format: "number", help: "" }) as MetricSpec;
+  const board = (groups: Record<string, StripGroup[]>) => ({ shown: Object.keys(groups).map(metric), groupsOf: (c: string) => groups[c]! });
+
+  it("is said once when every panel has the same plain count", () => {
+    expect(sameCountText(board({ a: [g("A", 2), g("B", 2)], b: [g("A", 2), g("B", 2)] }))).toBe("2 samples in each condition");
+  });
+
+  it("is left to each panel when the counts differ, say more, or there is one panel", () => {
+    expect(sameCountText(board({ a: [g("A", 2), g("B", 2)], b: [g("A", 2), g("B", 3)] }))).toBeNull();
+    expect(sameCountText(board({ a: [g("A", 2, 1), g("B", 2)], b: [g("A", 2, 1), g("B", 2)] }))).toBeNull();
+    expect(sameCountText(board({ a: [g("A", 2), g("B", 2)] }))).toBeNull();
   });
 });

@@ -42,19 +42,19 @@ PALETTE = {
 # figure of a run draws its conditions in when none was given a colour, so it matches the
 # board. Slot CONTROL_SLOT, the grey, is only ever the control's.
 FIGURE_SERIES = (
-    "#3584c9",
+    "#2084c7",
     "#009e73",
     "#cc79a7",
-    "#d96d36",
-    "#b98f00",
-    "#5d8000",
+    "#e17540",
+    "#ab9200",
+    "#558000",
     "#464541",
-    "#c63b4b",
-    "#805c20",
-    "#04592d",
-    "#187279",
+    "#be4147",
+    "#785418",
+    "#0d5428",
+    "#1c7278",
     "#1b4995",
-    "#590019",
+    "#520018",
 )
 CONTROL_SLOT = 6
 # How many colours a condition other than the control can have. A run with more such
@@ -82,7 +82,7 @@ WRITTEN_BY_DEFAULT = frozenset(
             "#8b7532 #925ba1 #92e099 #937a37 #99914c #9c9900 #a39e95 #a870e0 #b072ca #b2091a "
             "#b9e280 #bc4f00 #c2ae00 #c9c4bb #cc299b #cc79a7 #d15eba #d55e00 #d58cb8 #dea138 "
             "#e3743c #e69f00 #e8dc5a #eaa53a #f04859 #f0e442 #f34b43 #f54c43 #f63075 #f7635e "
-            "#f7bae5"
+            "#f7bae5 #b98f00 #d96d36 #5d8000 #c63b4b #805c20 #04592d #187279 #590019"
         ).split(),
     }
 )

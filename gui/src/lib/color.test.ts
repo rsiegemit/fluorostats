@@ -109,10 +109,11 @@ describe("the figure palette", () => {
   const screen = SLOTS.map((slot) => token(`--c-${slot}`)!);
   const paper = SLOTS.map((slot) => token(`--fig-c-${slot}`)!);
 
-  it("keeps each slot's screen hue, so a condition is one colour on the board and in print", () => {
+  it("keeps each slot's screen hue, only darker, so a condition is one colour on the board and in print (never a yellow turned ochre)", () => {
     SLOTS.forEach((slot, i) => {
       const gap = Math.abs(hue(screen[i]!) - hue(paper[i]!));
-      expect(Math.min(gap, 360 - gap), `slot ${slot}: ${screen[i]} on screen, ${paper[i]} in figures`).toBeLessThan(15);
+      // the grey's hue is only its warm cast
+      expect(Math.min(gap, 360 - gap), `slot ${slot}: ${screen[i]} on screen, ${paper[i]} in figures`).toBeLessThan(slot === "ctrl" ? 15 : 6);
     });
   });
 

@@ -15,8 +15,8 @@ import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
 import { EQUAL_DEPTH_PAIRS, captionLine, findingLead, findingSentence, leadHasQ, longNames, mixedDepthNote, saysNotMain } from "./findings";
 import { OMNIBUS_MIN, omnibusHow, omnibusText } from "./omnibus";
-import { boardCaveat } from "../BoardBar";
-import { JournalDots } from "./JournalDots";
+import { boardCaveat, sameCountText } from "../BoardBar";
+import { COUNTS_SAID, JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
 import { PlanPanel } from "./PlanPanel";
@@ -61,15 +61,35 @@ export function unitParts(label: string, unit: string | null | undefined): [stri
   return [label.slice(0, head), full.slice(head, full.length - tail), label.slice(label.length - tail)];
 }
 
+/** A range in a name ("0–100 µm"): kept on one line, never broken after its dash (r12 desktop X11). */
+const RANGE = /(\d[\d.,]*–\d[\d.,]*(?:\s(?:µm|px|slices|h|%))?)/;
+
+/** Text with each range held on one line (`RANGE`), its words otherwise as they are. */
+export function NoBreakRanges({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(RANGE).map((part, i) =>
+        i % 2 ? (
+          <span key={i} className={s.range}>
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 /** A measure's name with its unit in one form wherever the board names it (panel heads, the results list), the unit in grey. */
 export function MeasureName({ metric, className, unitClass }: { metric: Pick<MetricSpec, "label" | "format" | "unit">; className?: string; unitClass?: string }) {
   const unitText = metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit;
   const [before, unit, after] = unitParts(metric.label, unitText);
   return (
     <span className={className}>
-      {before}
+      <NoBreakRanges text={before} />
       {unit && <span className={unitClass}>{unit}</span>}
-      {after}
+      <NoBreakRanges text={after} />
     </span>
   );
 }
@@ -287,7 +307,7 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
       ) : (
-        <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
+        <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} options={sameCountText(board) ? COUNTS_SAID : undefined} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       )}
       {/* the statistics as a results sheet lists them, whole on hover; an untested measure says why in its head */}
       {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 dextran IA1) */}

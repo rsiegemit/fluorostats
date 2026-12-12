@@ -22,12 +22,6 @@ export const isManifestAnalysis = (a: Analysis | undefined) => a?.input === "man
 /** Whether a folder analysis, which also runs on an experiment's conditions (quant --conditions; jobs.GROUPED_KINDS is the catalog's `input` too). */
 export const isGroupedAnalysis = (a: Analysis | undefined) => a?.input === "folder";
 
-/** Only for a caller without the catalog (the sweep reads a run's record before it): the analyses whose record keeps
-    its settings in a resolved manifest. Everywhere the catalog is at hand, `isManifestAnalysis` decides. */
-const RECORDED_AS_MANIFEST: readonly AnalysisId[] = ["domains", "depth", "viability"];
-
-export const isManifestKind = (k: AnalysisId) => RECORDED_AS_MANIFEST.includes(k);
-
 /** A folder analysis's conditions from the experiment (`--conditions`): each condition with its
     measured stacks (not the files `leaveOut` names), then its extra fields as `role: "aux"` (the run
     records them and does not measure them, `cli_paths.condition_groups`), its paper colour and
