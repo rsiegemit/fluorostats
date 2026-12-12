@@ -9,6 +9,7 @@
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric, inProse, shownUnits } from "@/lib/metrics";
+import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
 import { deltaSize, minimumP } from "../summaryModel";
 import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
@@ -451,25 +452,6 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
   return top ? `${most} in ${said(top.name)}` : "A clear difference";
 }
 
-/** Depths within this share of the deeper are one depth (a slice's rounding), not stacks of different depths. */
-export const SAME_DEPTH = 0.01;
-/** Float rounding: 480 − 475.2 is 4.800000000000011, one 4.8 µm step and 1.0000000000000022 %. */
-const ROUNDING = 1e-9;
-
-/**
- * Whether every pair of stacks, each [depth, z-step] (z-step NaN when unknown), reaches one depth: they differ by
- * at most one z-step (the larger of the two) or by at most `SAME_DEPTH` of the deeper, up to float rounding. The
- * mirror of `depth_contrasts.depths_alike` (shared cases in tests/same_depth_cases.json).
- */
-export function depthsAlike(stacks: readonly (readonly [number, number])[]): boolean {
-  return stacks.every(([a, sa], i) =>
-    stacks.slice(i + 1).every(([b, sb]) => {
-      const allowed = Math.max(SAME_DEPTH * Math.max(a, b), ...[sa, sb].filter((s) => !Number.isNaN(s)));
-      return Math.abs(a - b) <= allowed * (1 + ROUNDING);
-    }),
-  );
-}
-
 /**
  * A full-depth window's note when its samples' stacks reach different depths (`window_covered_um_full`, primary
  * samples): a deeper stack sums more of the profile, so the values do not compare. Null for any other measure,
@@ -490,9 +472,6 @@ export function mixedDepthNote(table: { columns: string[]; rows: unknown[][] }, 
   const span = boundSpan(lo, hi, (v) => valueText(v, { format: "number", unit: shownUnits("µm") }));
   return `The full depth spans ${span} across the samples, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (${SAME_DEPTH_RULE}), and not across all conditions at once.`;
 }
-
-/** The same-depth rule in words, as the run applies it (`depth_contrasts.same_depth`). */
-export const SAME_DEPTH_RULE = `within one z-step or ${SAME_DEPTH * 100} % of the deeper`;
 
 /** A full-depth panel's pairs line when its stacks differ in depth: only pairs of one depth were tested (X16). */
 export const EQUAL_DEPTH_PAIRS = "pairs of equal depth only";
