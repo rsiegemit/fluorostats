@@ -142,7 +142,7 @@ const testedUnitsOf = (tests: readonly Contrast[], all: readonly MetricSpec[]) =
 /**
  * The board's colour of each condition: a control the user recoloured in that colour; else its colour among every
  * condition of the run (`pick`: lib/color `conditionColors` on screen, `conditionFigureColors` on paper, over `order`):
- * a step of an ordered series along the ramp, or past CONDITION_COLOURS one categorical colour each, as the run's figures
+ * a step of an ordered series along the ramp, or past CONDITION_COLOURS the one first colour for every condition, as the run's figures
  * draw them (colors.py `board_colors`). Up to CONDITION_COLOURS categorical conditions keep their series' colour token
  * (the same swatch, and it follows the theme).
  */
