@@ -24,8 +24,10 @@ describe("the power job Plan runs", () => {
     expect(canonicalPair([], { a: "B", b: "A" })).toEqual({ a: "A", b: "B" });
     const one = powerJob(board, lambda, { a: "Gel B 1%", b: "Gel A" }, single!);
     const other = powerJob(board, lambda, { a: "Gel A", b: "Gel B 1%" }, single!);
-    expect(one).toEqual(other);
+    expect({ ...one, label: "" }).toEqual({ ...other, label: "" });
     expect(one.params).toMatchObject({ reference: "Gel A" });
+    // named as the panel reads the pair, the simulation the same
+    expect(one.label).toBe("Plan sample size: Penetration constant λ, Gel B 1% against Gel A");
   });
 
   it("resamples only what the run's tests count: no extra field, no λ from a rejected fit", () => {

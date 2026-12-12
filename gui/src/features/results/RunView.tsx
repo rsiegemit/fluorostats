@@ -5,11 +5,12 @@ import clsx from "clsx";
 import { useEffect, useRef, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { ICON } from "@/components/icon";
-import { useSearchParams } from "react-router-dom";
-import { ApiError } from "@/api/client";
-import { useAnalyses, useJobs, useRun } from "@/api/hooks";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, ApiError } from "@/api/client";
+import { keys, useAnalyses, useJobs, useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run, RunFile } from "@/api/types";
-import { Button, EmptyState, IconButton, Notice, Skeleton, Tabs, tabPanelProps } from "@/components";
+import { Button, EmptyState, IconButton, Notice, NoticeActions, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
 import { useApp } from "@/app/store";
 import { basename, commonFolder, dirname } from "@/lib/format";
@@ -18,6 +19,8 @@ import { isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
 import { LivePanel, StoppedPanel } from "./JobPanels";
 import { partialRun } from "@/features/experiment/runProgress";
+import { runningHref } from "@/features/experiment/useSubmitRun";
+import { OpenRunFolder } from "./OpenRunFolder";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
@@ -139,10 +142,7 @@ function RunError({ error, job = null }: { error: Error; job?: Job | null }) {
   return (
     <div className={s.pad}>
       {gone && job ? (
-        // a run this app ran whose results folder is no longer where it wrote it: said so, never "not a run"
-        <Notice tone="error" title="This run's results folder is gone or was moved">
-          {basename(job.output_dir)} is no longer in {dirname(job.output_dir)}. Open it from its new place with Open results, or run the experiment again from Experiment.
-        </Notice>
+        <MovedRun job={job} />
       ) : gone ? (
         <Notice tone="error" title={`No ${APP_NAME} results here`}>
           This folder has no run record ({RUN_RECORD}), so a {APP_NAME} run did not write it, or stopped first. Open the folder a run wrote its tables into; tables a script wrote open one at a time with “Open a table…” from Search in the top bar.
@@ -153,6 +153,50 @@ function RunError({ error, job = null }: { error: Error; job?: Job | null }) {
         </Notice>
       )}
     </div>
+  );
+}
+
+/**
+ * A run this app ran whose results folder is no longer where it wrote it: said so, never "not a run", with the two
+ * ways back: find the folder where it is now (opened from there), or run the job again from its own settings (r12 ext M2).
+ */
+export function MovedRun({ job }: { job: Job }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [finding, setFinding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const again = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await api.rerunJob(job.id, []);
+      void queryClient.invalidateQueries({ queryKey: keys.jobs });
+      navigate(runningHref(next.id));
+    } catch (e) {
+      setError(`The run did not start again: ${(e as Error).message}.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Notice tone="error" title="This run's results folder is gone or was moved">
+        <p>
+          {basename(job.output_dir)} is no longer in {dirname(job.output_dir)}. Find it where it is now, or run it again with the same settings.
+        </p>
+        <NoticeActions>
+          <Button size="sm" variant="secondary" onClick={() => setFinding(true)}>
+            Find it…
+          </Button>
+          <Button size="sm" variant="secondary" loading={busy} onClick={() => void again()}>
+            Run again
+          </Button>
+        </NoticeActions>
+        {error && <p role="alert">{error}</p>}
+      </Notice>
+      {finding && <OpenRunFolder onOpen={(path) => navigate(`/results?path=${encodeURIComponent(path)}`)} onClose={() => setFinding(false)} />}
+    </>
   );
 }
 

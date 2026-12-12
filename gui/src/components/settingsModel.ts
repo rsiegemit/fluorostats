@@ -41,10 +41,9 @@ export function valuesToSend(params: readonly Param[], values: SettingValues): S
 
 const wholeAtLeastOne = (t: string) => /^\d+$/.test(t) && Number(t) >= 1;
 
-/** The free-text settings the command checks itself (`--workers`, `--tile-grid`), each
+/** The free-text settings the command checks itself (`--tile-grid`), each
     with its rule as the command states it and the sentence a refusal shows. */
 const TEXT_RULES: Record<string, { ok: (t: string) => boolean; fix: string }> = {
-  workers: { ok: (t) => t === "auto" || wholeAtLeastOne(t), fix: "type auto, or a whole number of 1 or more." },
   tile_grid: {
     ok: (t) => {
       const parts = t.split(",").map((x) => x.trim());

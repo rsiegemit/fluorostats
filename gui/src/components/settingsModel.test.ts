@@ -107,9 +107,8 @@ describe("settingProblem", () => {
   const workers = { ...param("workers"), label: "Stacks at once" };
   const grid = { ...param("tile_grid"), label: "Tiles for coverage uniformity" };
 
-  it("takes auto or a whole number of 1 or more for the stacks at once, as the command does", () => {
-    for (const ok of ["auto", "1", "12", "", null]) expect(settingProblem(workers, ok)).toBeNull();
-    for (const bad of ["0", "two", "-1", "2.5", "Auto", " 2"]) expect(settingProblem(workers, bad)).toBe("Stacks at once: type auto, or a whole number of 1 or more.");
+  it("leaves the stacks at once to its choice: it is never typed", () => {
+    for (const v of ["auto", "1", "0", "", null]) expect(settingProblem(workers, v)).toBeNull();
   });
 
   it("takes two whole numbers of 1 or more for the tiles, as the command does", () => {
@@ -120,7 +119,8 @@ describe("settingProblem", () => {
   it("checks only the free-text settings shown, and lists their problems", () => {
     expect(settingProblem(param("title"), "anything")).toBeNull();
     const hidden = { ...grid, needs: "uniformity=true" };
-    expect(settingProblems([workers, hidden], { workers: "0", tile_grid: "x", uniformity: false })).toEqual(["Stacks at once: type auto, or a whole number of 1 or more."]);
+    expect(settingProblems([grid, hidden], { tile_grid: "5", uniformity: false })).toEqual(["Tiles for coverage uniformity: type rows,columns as two whole numbers of 1 or more, e.g. 5,5."]);
+    expect(settingProblems([workers, hidden], { workers: "0", tile_grid: "x", uniformity: false })).toEqual([]);
   });
 });
 
