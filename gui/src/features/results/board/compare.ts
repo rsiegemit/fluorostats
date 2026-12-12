@@ -51,6 +51,12 @@ export function verdict(metric: Metric, fullA: StripGroup, fullB: StripGroup, fu
   return `${saidFirst(hi.name)} has the higher mean ${means}, but the samples overlap and the difference isn't clear.`;
 }
 
+/** A pair's test read the way round the pair was chosen (`a` first): δ of the first against the second, as the lead above it reads (feng M8). */
+export function chosenWay(t: Contrast | null, a: string): Contrast | null {
+  if (!t || t.a === a) return t;
+  return { ...t, a: t.b, b: t.a, nA: t.nB, nB: t.nA, delta: t.delta === null ? null : -t.delta };
+}
+
 /** Cliff's δ explained once, in place, read the way round the pair is chosen. */
 function deltaLabel(t: Contrast): string {
   if (t.delta === null) return `${deltaOf(t)}, not computed`;
@@ -60,7 +66,7 @@ function deltaLabel(t: Contrast): string {
 
 /** The three facts: the means, Cliff's δ and q (with p before correcting across the measure's `family`). */
 export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[], family: TestFamily): Fact[] {
-  const t = runTest(tests, a.name, b.name);
+  const t = chosenWay(runTest(tests, a.name, b.name), a.name);
   const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${said(a.name)}, against ${valueText(b.mean, metric)} in ${said(b.name)}` }];
   if (!t) return facts;
   facts.push({ value: deltaText(t.delta), label: deltaLabel(t) });
