@@ -3,7 +3,7 @@
 // what the depth run itself warns about; neither holds the run back.
 
 import { ROLE, type Role } from "@/api/types";
-import { depthsAlike } from "@/features/results/board/findings";
+import { depthsAlike } from "@/lib/sameDepth";
 import { fmtNumber } from "@/lib/format";
 
 /** What the metadata says of one stack or blank. */

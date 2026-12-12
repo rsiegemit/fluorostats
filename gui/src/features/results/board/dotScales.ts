@@ -133,8 +133,10 @@ export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w:
   const lo = Math.min(...all);
   const hi = Math.max(...all);
   const pad = valuePad(lo, hi) * DOMAIN_PAD.journal;
+  // one sample a condition: no spread to zoom in on, so the axis starts at 0 (never 30.6–31.4 for one value)
+  const single = lo >= 0 && groups.every((g) => g.points.length <= 1);
   const y = scaleLinear()
-    .domain([shareFloor(format, lo, pad), hi + pad])
+    .domain([single ? 0 : shareFloor(format, lo, pad), hi + pad])
     .range([h - m.bottom, m.top])
     .nice(TICKS.journal);
   // a share never passes 100 %: its axis stops there rather than at 120 %
@@ -166,7 +168,10 @@ export function meanText(g: Pick<StripGroup, "mean" | "points">, format: ValueFo
   return inNotation(v, numbers, counts && Math.abs(v) < 1e6 ? (Number.isInteger(v) ? 0 : 1) : -1);
 }
 
-/** The quartiles and whisker ends (1.5 IQR, clipped to the data) of some values. */
+/** How far a box's whiskers reach, in box heights (IQR): one number for the box and its caption (hc L7). */
+export const WHISKER_IQR = 1.5;
+
+/** The quartiles and whisker ends (`WHISKER_IQR`, clipped to the data) of some values. */
 export function boxOf(values: readonly number[]): { q1: number; median: number; q3: number; low: number; high: number } | null {
   if (values.length === 0) return null;
   const v = [...values].sort((a, b) => a - b);
@@ -176,7 +181,7 @@ export function boxOf(values: readonly number[]): { q1: number; median: number; 
     return v[k]! + (v[Math.min(k + 1, v.length - 1)]! - v[k]!) * (i - k);
   };
   const [q1, median, q3] = [at(0.25), at(0.5), at(0.75)];
-  const reach = 1.5 * (q3 - q1);
+  const reach = WHISKER_IQR * (q3 - q1);
   return { q1, median, q3, low: v.find((x) => x >= q1 - reach)!, high: [...v].reverse().find((x) => x <= q3 + reach)! };
 }
 
