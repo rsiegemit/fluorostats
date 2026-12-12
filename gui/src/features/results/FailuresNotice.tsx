@@ -58,7 +58,7 @@ export function ExtraFieldsNotice({ run, className }: { run: Run; className?: st
     <div className={className}>
       <Notice tone="info" title={`${n === 1 ? "1 extra field" : `${n} extra fields`} could not be measured`}>
         <p>Extra fields are never in the statistics, so the results are complete without {n === 1 ? "it" : "them"}.</p>
-        <ul className={x.failures} aria-label="Extra fields not measured">
+        <ul className={x.failures} aria-label="Extra fields the run could not measure">
           {missed.map((f, i) => (
             <li key={`${f.condition}/${f.file}-${i}`}>
               <span className={x.file}>{f.condition ? `${f.condition}/${f.file}` : f.file}</span>

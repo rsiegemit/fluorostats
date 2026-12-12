@@ -66,7 +66,7 @@ describe("an extra field the run could not measure (corr M4)", () => {
     const aux = { ...run, config: { extra_fields_not_measured: [{ condition: "Day 5", stack: "Day 5 (1)", error: "no channel name identifies the dye" }] } } as unknown as Run;
     render(<ExtraFieldsNotice run={aux} />);
     expect(screen.getByText(/1 extra field could not be measured/)).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Extra fields not measured" })).toHaveTextContent("Day 5/Day 5 (1)");
+    expect(screen.getByRole("list", { name: "Extra fields the run could not measure" })).toHaveTextContent("Day 5/Day 5 (1)");
   });
 
   it("says nothing when every extra field was measured", () => {
