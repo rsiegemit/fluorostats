@@ -162,6 +162,16 @@ describe("a dataset that is itself a root or a granted folder", () => {
     expect(await screen.findByText(/You were setting up an experiment on Study \(1 condition, 1 stack\)/)).toBeInTheDocument();
   });
 
+  it("has the latest draft offered in a fresh window, though the pickers start in another dataset (r12)", async () => {
+    // Regression: the first root the pickers start in was taken for the dataset at hand, so no draft was offered
+    const study = "/Volumes/usb/Study";
+    const other = "/Volumes/usb/Other";
+    api.roots.mockResolvedValue({ roots: [other, study], granted: [other, study], workdir: "/work" } satisfies Roots);
+    prefs.load.mockResolvedValue({ [DRAFTS_KEY]: JSON.stringify({ [study]: saved(study, 1) }) });
+    start({ startFolder: other });
+    expect(await screen.findByText(/You were setting up an experiment on Study \(1 condition, 1 stack\)/)).toBeInTheDocument();
+  });
+
   it("has its own draft offered to continue", async () => {
     // Regression (r10 walk N1): a root's draft could never be offered, and a stale condition's was offered instead
     const dataset = "/srv/Injection";
