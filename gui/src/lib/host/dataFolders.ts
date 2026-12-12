@@ -12,8 +12,8 @@ export function setDataFolders(folders: readonly (string | null | undefined)[]):
 /** The data folders known now. */
 export const dataFolders = (): readonly string[] => known;
 
-/** The header save_file reads them from (save.rs DATA_HEADER): one percent-encoded path per line. */
+/** The header save_file reads them from (save.rs DATA_HEADER): percent-encoded paths joined by commas (a header value may hold no newline, and encodeURIComponent encodes every comma). */
 export const DATA_HEADER = "x-data-folders";
 
 /** Them as that header's value. */
-export const dataFoldersHeader = (folders: readonly string[] = known): string => folders.map(encodeURIComponent).join("\n");
+export const dataFoldersHeader = (folders: readonly string[] = known): string => folders.map(encodeURIComponent).join(",");

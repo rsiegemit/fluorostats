@@ -13,8 +13,8 @@ use tauri_plugin_dialog::DialogExt;
 /// Header carrying the suggested file name, percent-encoded (`encodeURIComponent`).
 const NAME_HEADER: &str = "x-file-name";
 
-/// Header carrying the folders of data the interface knows of, one percent-encoded path a
-/// line (`gui/src/lib/host/dataFolders.ts`).
+/// Header carrying the folders of data the interface knows of: percent-encoded paths joined
+/// by commas, since a header value may hold no newline (`gui/src/lib/host/dataFolders.ts`).
 const DATA_HEADER: &str = "x-data-folders";
 
 /// The file in the app's data folder keeping the last save's folder for the next launch.
@@ -54,11 +54,11 @@ fn folder_of(saved: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// The data folders the interface sends in `DATA_HEADER`: one percent-encoded path a line.
+/// The data folders the interface sends in `DATA_HEADER`: percent-encoded paths joined by commas.
 fn data_folders(header: Option<&str>) -> Vec<PathBuf> {
     header
         .unwrap_or_default()
-        .lines()
+        .split(',')
         .map(|l| percent_decode_str(l).decode_utf8_lossy().into_owned())
         .filter(|p| !p.trim().is_empty())
         .map(PathBuf::from)
@@ -185,12 +185,12 @@ mod tests {
 
     #[test]
     fn a_save_into_a_data_folder_is_found_by_whole_folders() {
-        let data = data_folders(Some("%2Fdata%2FGel%20study\n\n%2Fdata%2FGr%C3%B6%C3%9Fe"));
+        let data = data_folders(Some("%2Fdata%2FGel%20study,,%2Fdata%2FGr%C3%B6%C3%9Fe%2Ca"));
         assert_eq!(
             data,
             vec![
                 PathBuf::from("/data/Gel study"),
-                PathBuf::from("/data/Größe")
+                PathBuf::from("/data/Größe,a")
             ]
         );
         let inside = Path::new("/data/Gel study/figures/plot.png");
