@@ -160,11 +160,9 @@ def test_stats_trend_leaves_out_groups_the_filter_empties(table, tmp_path):
     _with_fit(table, lambda d: d.group == "C")
     args = ["stats", table, "--analysis", "trend", "--where", "ok=1"]
     res = _run(*args, "--output", tmp_path / "o", "--order", "A,C,B")
-    assert res.exit_code == 0, res.output
     assert "C has no rows after --where and is left out of --order" in res.output
-    assert set(pd.read_csv(tmp_path / "o" / "trend.csv")["order"]) == {"A < B"}
-    res = _run(*args, "--output", tmp_path / "t", "--order", "A,C")
-    assert res.exit_code == 1 and "--order needs at least 2 groups" in res.output
+    # two groups left are their comparison, not a trend (`stats_trend.MIN_GROUPS`)
+    assert res.exit_code == 1 and "--order needs at least 3 groups" in res.output
     res = _run(*args, "--output", tmp_path / "u", "--order", "A,Z,B")
     assert res.exit_code == 1 and "--order Z: no such group" in res.output
     out = CliRunner().invoke(

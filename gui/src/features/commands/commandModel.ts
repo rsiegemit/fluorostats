@@ -113,8 +113,13 @@ export function baseFirstNote(values: SettingValues, control: string | null): st
   return `“${order[0]}” has no number in its name, so the order starts with it, as the base the numbered groups build on. Move it if it is not.`;
 }
 
-/** The fewest conditions an ordered series has (two are a comparison, not a trend). */
-const SERIES_MIN = 3;
+/**
+ * The fewest conditions with values a trend is tested over (two are a comparison, not a trend): the engine's
+ * `stats_trend.MIN_GROUPS`, which the catalog serves as `trend_min_groups`; held equal to it by a unit test on the
+ * served catalog (`test/catalog.json`).
+ */
+export const TREND_MIN_GROUPS = 3;
+const SERIES_MIN = TREND_MIN_GROUPS;
 
 /**
  * The conditions in order when they may form a dose or time series (`trendOrder`): three or more, at most
@@ -146,6 +151,11 @@ export function colourColumnOf(cmd: Command, variant: Variant | null, values: Se
   const label = [values.label, variant.defaults.label].find((v): v is string => typeof v === "string" && v !== "");
   return label ?? firstPresent(cmd.column_defaults.label ?? [], columns);
 }
+
+/** A setting naming the group the others are compared against ("Compare against"): starts on the run's control, as
+    Experiment promises, when the table's groups have it; nothing otherwise. */
+export const referenceStart = (cmd: Command, groups: readonly string[], control: string | null): SettingValues =>
+  control !== null && groups.includes(control) ? Object.fromEntries(cmd.params.filter((p) => p.kind === "group").map((p) => [p.name, control])) : {};
 
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */
 export const orderStart = (cmd: Command, groups: readonly string[], control: string | null = null): SettingValues =>
@@ -323,7 +333,7 @@ const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${x
  */
 export function emptyGroupsNote(empty: readonly string[], values: SettingValues, left: number): { note: string | null; problem: string | null } {
   const trend = trendOnly(values);
-  const problem = trend && left < 3 ? `A trend needs three or more groups with values; only ${left} ${left === 1 ? "is" : "are"} left. Compare them on the board instead.` : null;
+  const problem = trend && left < TREND_MIN_GROUPS ? `A trend needs ${TREND_MIN_GROUPS} or more groups with values; only ${left} ${left === 1 ? "is" : "are"} left. Compare them on the board instead.` : null;
   if (!empty.length) return { note: null, problem };
   const measure = chosenMeasures(values)[0];
   const info = measure ? columnMetric(measure).info : null;
@@ -390,6 +400,12 @@ export function initialValues(cmd: Command, variant: Variant | null, columns: re
   const params = formParams(cmd, variant);
   const values = defaultValues(params);
   for (const p of params) if (p.kind === "column") values[p.name] = columnStart(cmd, variant, p.name, columns);
+  // a choice the command leaves to the figure kind (a bar across each group: its median) shows the kind's own value, never
+  // "None" for a setting the figure always draws with one
+  for (const p of params) {
+    const own = variant?.defaults[p.name];
+    if (p.kind === "choice" && (values[p.name] === null || values[p.name] === "") && typeof own === "string" && (p.choices ?? []).includes(own)) values[p.name] = own;
+  }
   return { ...values, ...orderStart(cmd, groups), ...starts, ...given };
 }
 
@@ -538,6 +554,8 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
   const series = trendOnly(values) && order.length >= 2 ? ` across ${order[0]} → ${order[order.length - 1]}` : null;
   // a trend in several measures at once (the board's "Test a trend in all 4 measures") is named by its count and series
   if (metrics.length > 1 && series) return `${metrics.length} measures${series}`;
+  // none ticked tests every measure: named by its series too, as any other trend, never by the table's file
+  if (metrics.length === 0 && series) return `every measure${series}`;
   if (metrics.length !== 1) return null;
   return `${name(metrics[0])}${series ?? ""}`;
 }
@@ -549,12 +567,9 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
  */
 export function jobLabel(cmd: Pick<Command, "id" | "title">, input: string, variant: Pick<Variant, "label"> | null = null, values: SettingValues = {}, labels: Record<string, string> = {}, inputName?: string, files: FileLabels = {}): string {
   const what = inputName ?? fileLabel(basename(input), files);
-  if (cmd.id === "validate") return `${SCORED}: ${what}`;
+  if (cmd.id === "validate") return `${cmd.title}: ${what}`;
   const ranked = cmd.id === "agreement" && Array.isArray(values.also) ? values.also.length : 0;
   if (ranked > 0 && typeof values.method_b === "string") return `Methods ranked against ${labels[values.method_b] ?? metricInfo(values.method_b).label} (${ranked + 1} methods)`;
   const head = cmd.id === "stats" && trendOnly(values) ? "Trend" : variant ? `${cmd.title} (${variant.label})` : cmd.title;
   return `${head}: ${question(cmd, values, labels) ?? what}`;
 }
-
-/** A scoring run's name, before what it scored. */
-const SCORED = "Segmentation scored against ground truth";

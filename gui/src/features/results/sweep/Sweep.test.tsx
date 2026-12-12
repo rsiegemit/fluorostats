@@ -174,7 +174,7 @@ describe("the Sweep view", () => {
     expect(holds).toHaveTextContent("not one of the board's tests");
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(4);
-    expect(within(table).getAllByText("+0.86, q < 0.001")).toHaveLength(3);
+    expect(within(table).getAllByText("+0.86, q = 6×10⁻⁴")).toHaveLength(3);
     // the board's precision: three significant figures (1/15 is 6.67 %, not 7 %)
     expect(within(table).getAllByText(/^6\.67\s%$/)).toHaveLength(1);
     expect(within(table).getByText(/this sweep’s own test, not one of the board’s/)).toBeInTheDocument();

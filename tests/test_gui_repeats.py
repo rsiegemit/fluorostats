@@ -92,7 +92,7 @@ def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
 
 
 def test_a_manifest_run_whose_data_moved_asks_for_the_folder_once(env):
-    # Regression (paper M4, huv N7): an opened depth/domains run whose data folder moved said
+    # Regression (paper M4): an opened depth/domains run whose data folder moved said
     # "cannot be repeated" with one raw clause per stack and blank, and no way to point at it
     p = env["paths"]
     folder = run_elsewhere(env, {"kind": "domains", "manifest": domains_manifest(p)}, "Gel run")

@@ -83,12 +83,12 @@ def test_jt_without_ties_has_the_textbook_variance():
 
 def test_jt_two_groups_is_mann_whitney():
     a, b = [1.0, 4, 2, 8], [3.0, 9, 7, 5, 6]
-    r = stats_trend.jonckheere_terpstra([a, b])
+    r = stats_trend.jonckheere_terpstra([a, b], min_groups=2)
     mw = sps.mannwhitneyu(b, a, method="asymptotic", use_continuity=False)
     assert r["J"] == mw.statistic
     # exact, as the exact Mann-Whitney of the same two groups
     assert r["p"] == pytest.approx(stats.mann_whitney(a, b)["p"], rel=1e-12)
-    normal = stats_trend.jonckheere_terpstra([a, b], method="scipy")
+    normal = stats_trend.jonckheere_terpstra([a, b], method="scipy", min_groups=2)
     assert normal["p"] == pytest.approx(mw.pvalue, rel=1e-12)
 
 
@@ -109,14 +109,17 @@ def test_spearman_trend_equals_rho_on_any_increasing_coding():
 
 
 def test_nan_values_are_left_out_and_degenerate_samples_refused():
-    r = stats_trend.spearman_trend([[1.0, np.nan], [2.0, 3.0]])
+    r = stats_trend.spearman_trend([[1.0, np.nan], [2.0, 3.0]], min_groups=2)
     assert r["n"] == 3 and r["rho"] == pytest.approx(sps.spearmanr([1, 2, 2], [1, 2, 3])[0])
     for test in (stats_trend.spearman_trend, stats_trend.jonckheere_terpstra):
         one = test([[1.0, 2.0], [np.nan], []])
-        assert np.isnan(one["p"]) and "fewer than 2 conditions" in one["reason"]
-        flat = test([[2.0, 2.0], [2.0]])
+        assert np.isnan(one["p"]) and "fewer than 3 conditions" in one["reason"]
+        # two conditions are the pairwise test, never a trend (`MIN_GROUPS`)
+        two = test([[1.0, 2.0], [3.0, 4.0], [np.nan]])
+        assert np.isnan(two["p"]) and two["reason"] == "fewer than 3 conditions have a value"
+        flat = test([[2.0, 2.0], [2.0]], min_groups=2)
         assert np.isnan(flat["p"]) and flat["reason"] == "every value is the same"
-    two = stats_trend.jonckheere_terpstra([[1.0], [2.0]])
+    two = stats_trend.jonckheere_terpstra([[1.0], [2.0]], min_groups=2)
     assert two["var"] == pytest.approx(0.25) and two["J"] == 1.0
 
 
@@ -126,7 +129,7 @@ def test_a_small_design_has_the_exact_spearman_p_no_lower_than_it_can_be():
     assert one_each["rho"] == pytest.approx(1.0)
     assert one_each["p"] == pytest.approx(2 / 24) and one_each["p_method"] == "exact"
     # three against three, apart: 2 of the C(6, 3) = 20 splits
-    three = stats_trend.spearman_trend([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    three = stats_trend.spearman_trend([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], min_groups=2)
     assert three["p"] == pytest.approx(2 / 20)
     # the t approximation claims far less
     assert stats_trend.spearman_trend([[1.0], [2.0], [3.0], [4.0]], method="scipy")["p"] < 1e-10

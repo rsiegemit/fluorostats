@@ -211,13 +211,13 @@ def test_a_full_depth_window_counts_the_stacks_shallower_than_the_deepest(capsys
     tests = depth_contrasts.contrasts([*ROWS, shallow], WINDOWS)
     depth_contrasts.print_auc_summary([*ROWS, shallow], WINDOWS, False, tests)
     out = capsys.readouterr().out
-    # Regression (corr L1, ext L30): the console said "1 stack reaches less deep" over a
+    # Regression (corr L1): the console said "1 stack reaches less deep" over a
     # refused pair; a full-depth pair is refused (or of one depth), so no caveat is printed
     assert "less deep" not in out and "Mann–Whitney a vs b: not tested (depths differ)" in out
 
 
 def test_the_console_says_why_a_pair_is_not_tested_and_never_prints_nan(capsys):
-    # Regression (ext L30): an untested λ printed "U=nan, p=nan, Cliff's δ=+nan"
+    # Regression: an untested λ printed "U=nan, p=nan, Cliff's δ=+nan"
     row = {"group_a": "a", "group_b": "b", "p": np.nan, "reason": "censored", "U": np.nan}
     depth_contrasts._print_mann_whitney("Mann–Whitney on λ,", row)
     depth_contrasts._print_mann_whitney("Mann–Whitney", {**row, "reason": ""})

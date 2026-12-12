@@ -93,7 +93,7 @@ describe("D9: the Sweep verdict reads a repeat that failed as untested, never as
   it("still says the conditions do not differ clearly at a value whose run finished and tested them", async () => {
     api.sweep.mockResolvedValue({ ...crashed, runs: SWEEP.runs, omnibus: [...kruskal, { value: 2, measure: "volume_fraction", h: 1, p: 0.4, q: 0.4 }] });
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
-    expect(await screen.findByText(/holds at 1\.3 and 1\.5 but not at 2: the conditions do not differ clearly overall at 2 \(Kruskal–Wallis q 0\.40\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/holds at 1\.3 and 1\.5 but not at 2: the conditions do not differ clearly overall at 2 \(Kruskal–Wallis q = 0\.4\)/)).toBeInTheDocument();
   });
 });
 
