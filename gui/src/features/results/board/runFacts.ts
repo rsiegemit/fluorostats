@@ -55,11 +55,9 @@ export function controlOf(config: Config): string | null {
   return typeof marked?.name === "string" ? marked.name : null;
 }
 
-/** The paper grey (--fig-c-ctrl) runs wrote before the figure palette's 2026-12 contrast check moved it. */
-const LEGACY_PAPER_GREY = "#5e5a54"; // token-exempt: a value old run files hold
 /** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older ones. */
-// --legacy-control: the control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker (hc H-R1)
-const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], cssVar("--legacy-control").toLowerCase(), LEGACY_PAPER_GREY];
+// --legacy-control: the control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker; --legacy-paper-grey: the paper grey (--fig-c-ctrl) runs wrote before the figure palette's 2026-12 contrast check moved it (hc H-R1, L1)
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], cssVar("--legacy-control").toLowerCase(), cssVar("--legacy-paper-grey").toLowerCase()];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null
@@ -199,14 +197,14 @@ export function blankWarnings(config: Config, perSample: Pick<Table, "columns" |
  */
 export function channelFlagWarnings(config: Config): { summary: string; detail: string }[] {
   const flags = Array.isArray(config?.channel_flags) ? config.channel_flags.filter(isObj) : [];
-  const line = (f: Record<string, unknown>) => `${String(f.group ?? "")} ${String(f.stack ?? "")}: ${String(f.note ?? "")}`;
+  const line = (f: Record<string, unknown>) => `${String(f.group ?? "")} › ${String(f.stack ?? "")}: ${String(f.note ?? "")}`;
   const counted = flags.filter((f) => f.role !== ROLE.aux);
   const kept = flags.filter((f) => f.role === ROLE.aux);
   const one = (n: number) => (n === 1 ? "stack" : "stacks");
   const stain = (of: Record<string, unknown>[]) => `no ${missingStains(of)} stain named`;
   return [
-    ...(counted.length ? [{ summary: `${counted.length} ${one(counted.length)} with ${stain(counted)} counted in the statistics`, detail: counted.map(line).join("; ") }] : []),
-    ...(kept.length ? [{ summary: `${kept.length} ${one(kept.length)} with ${stain(kept)} left out of the statistics`, detail: kept.map(line).join("; ") }] : []),
+    ...(counted.length ? [{ summary: `${counted.length} ${one(counted.length)} counted in the statistics ${counted.length === 1 ? "has" : "have"} ${stain(counted)}`, detail: counted.map(line).join("; ") }] : []),
+    ...(kept.length ? [{ summary: `${kept.length} ${one(kept.length)} left out of the statistics ${kept.length === 1 ? "has" : "have"} ${stain(kept)}`, detail: kept.map(line).join("; ") }] : []),
   ];
 }
 
