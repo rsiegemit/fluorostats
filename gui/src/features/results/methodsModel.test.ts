@@ -244,7 +244,7 @@ describe("trend", () => {
     ]);
     const [auc, flat] = trends(t);
     expect(auc).toMatchObject({ metric: "auc", order: "4h < 12h", n: 20, rho: 0.91, rhoP: 0.0001, rhoQ: 0.0002, j: 120, z: 3.2, jtP: 0.0012, jtQ: 0.0024 });
-    expect(trendText(auc!)).toBe("Spearman ρ +0.91, p 1×10⁻⁴; Jonckheere–Terpstra J 120 (z 3.20), p 0.0012; n = 20");
+    expect(trendText(auc!)).toBe("Spearman ρ +0.91, p 0.0001; Jonckheere–Terpstra J 120 (z 3.20), p 0.0012; n = 20");
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
   });
@@ -289,7 +289,7 @@ describe("trend", () => {
     const t = (metric: string, rho: number, jtQ: number) => ({ metric, order: "", n: 21, rho, rhoP: jtQ, rhoQ: jtQ, j: 1, z: Math.sign(rho), jtP: jtQ, jtQ, reason: "" });
     const label = (m: string) => ({ a100: "AUC 0–100", a200: "AUC 0–200", full: "AUC, full depth" })[m] ?? m;
     const found = [t("a100", 0.3, 0.14), t("a200", 0.913, 7.6e-11), t("full", 0.88, 2e-9)];
-    expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (Jonckheere–Terpstra q = 7.6×10⁻¹¹; ρ +0.91, q = 7.6×10⁻¹¹); also clear in AUC, full depth (q = 2×10⁻⁹); not clear in AUC 0–100 (q = 0.14).");
+    expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (Jonckheere–Terpstra q = 7.6×10⁻¹¹; ρ +0.91, q = 7.6×10⁻¹¹); also clear in AUC, full depth (q = 2.0×10⁻⁹); not clear in AUC 0–100 (q = 0.14).");
     expect(trendHeadline([t("a100", -0.3, 0.14), t("a200", -0.2, 0.3)], label)).toBe("No clear trend in any of the 2 measures read as a trend; the strongest is AUC 0–100 (Jonckheere–Terpstra q = 0.14; ρ −0.30, q = 0.14).");
     // ρ beside its own q, never the ordered-trend test's
     expect(trendHeadline([{ ...t("a100", -0.442, 0.17), rhoQ: 0.082 }, t("a200", -0.2, 0.3)], label)).toContain("(Jonckheere–Terpstra q = 0.17; ρ −0.44, q = 0.082)");
@@ -302,7 +302,7 @@ describe("trend", () => {
     const t = (metric: string, rho: number, jtQ: number) => ({ metric, order: "", n: 26, rho, rhoP: jtQ, rhoQ: jtQ, j: 1, z: Math.sign(rho), jtP: jtQ, jtQ, reason: "" });
     const label = (m: string) => ({ auc_normalized_0_200: "AUC 0–200", auc_normalized_full: "AUC, full depth" })[m] ?? m;
     const found = [t("auc_normalized_full", 0.968, 6.5e-14), t("auc_normalized_0_200", 0.913, 1e-9)];
-    expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (Jonckheere–Terpstra q = 1×10⁻⁹; ρ +0.91, q = 1×10⁻⁹); also clear in AUC, full depth (q = 6.5×10⁻¹⁴).");
+    expect(trendHeadline(found, label)).toBe("Clear rising trend in AUC 0–200 (Jonckheere–Terpstra q = 1.0×10⁻⁹; ρ +0.91, q = 1.0×10⁻⁹); also clear in AUC, full depth (q = 6.5×10⁻¹⁴).");
     // the full depth alone clear: it leads
     expect(trendHeadline([t("auc_normalized_full", 0.968, 6.5e-14), t("auc_normalized_0_200", 0.2, 0.4)], label)).toMatch(/^Clear rising trend in AUC, full depth/);
   });
@@ -335,8 +335,8 @@ describe("several methods against one reference, and ratios", () => {
 
   it("ranks the methods by their error, each with its spread, and says which show a significant bias, never 'unbiased'", () => {
     expect(rankingRows(RANK).map((r) => [r.label, r.value, r.low, r.high, r.mark, r.note])).toEqual([
-      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.00430 (95% CI −0.00350 to 0.0121): no bias detected, p = 0.270 (Bonferroni α 0.00830)"],
-      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.0758 (95% CI −0.0944 to −0.0572): significant bias, p = 1.00×10⁻⁹ (Bonferroni α 0.00830)"],
+      ["REAVER", 0.0165, 0.0165 - 0.0232, 0.0165 + 0.0232, "filled", "MAE 0.0165, bias 0.00430 (95% CI −0.00350 to 0.0121): no bias detected, p = 0.27 (Bonferroni α 0.00830)"],
+      ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.0758 (95% CI −0.0944 to −0.0572): significant bias, p = 1.0×10⁻⁹ (Bonferroni α 0.00830)"],
     ]);
     expect(rankingVerdict(RANK)).toBe(
       "Closest to Manual GT: REAVER (mean absolute error 0.0165). Significant bias (mean error tested against 0, one-sample t at a Bonferroni level across the 2 methods): Fluorostats. No bias detected by either (not proof of none): REAVER.",
@@ -349,7 +349,7 @@ describe("several methods against one reference, and ratios", () => {
     const [row] = rankingRows(counts);
     expect(row!.label).not.toMatch(/_/);
     // the test is not significant after Bonferroni, but the 95% CI excludes 0: never "no significant bias" beside it
-    expect(row!.note).toContain("bias detected by the 95% CI only, not significant after Bonferroni, p = 0.0340");
+    expect(row!.note).toContain("bias detected by the 95% CI only, not significant after Bonferroni, p = 0.034");
     // an interval end near 0 keeps three significant figures, never "to 0"
     const tiny = table(RANK.columns, [["m", "manual_GT", 6, 0.01, -0.005, 0.01, 0.03, 0.0125, "True", 0.9, 0.9, -0.011, -0.00003]]);
     expect(rankingRows(tiny)[0]!.note).toContain("95% CI −0.0110 to −0.0000300");

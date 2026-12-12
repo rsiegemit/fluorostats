@@ -1,4 +1,17 @@
-import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtValue, isFiniteNumber, asFinite } from "./format";
+import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtValue, isFiniteNumber, asFinite } from "./format";
+
+describe("one p and q style everywhere", () => {
+  it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
+    expect(fmtStat(0.0012)).toBe("0.0012");
+    expect(fmtStat(0.5)).toBe("0.5");
+    expect(fmtStat(0.0001)).toBe("0.0001");
+    expect(fmtStat(0.00058)).toBe("0.00058");
+    expect(fmtStat(2e-5)).toBe("2.0×10⁻⁵");
+    expect(fmtStat(7.59e-11)).toBe("7.6×10⁻¹¹");
+    expect(fmtStat(0)).toBe("< 10⁻¹⁵");
+    expect(fmtStat(null)).toBe("—");
+  });
+});
 
 describe("format", () => {
   it("formats numbers, percents and folds", () => {

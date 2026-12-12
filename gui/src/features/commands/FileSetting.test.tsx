@@ -42,7 +42,7 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("FileSetting", () => {
-  it("offers the app's own finished runs, those on the same images first; one without labels is listed, not chosen", async () => {
+  it("offers the app's own finished runs, those on the same images first; one without labels is left out", async () => {
     const onChange = vi.fn();
     api.jobs.mockResolvedValue([
       job("a", "Nuclei CC", { source: "/data/img" }),
@@ -55,8 +55,8 @@ describe("FileSetting", () => {
     const select = await screen.findByRole("combobox", { name: "Or one of your runs" });
     await screen.findByRole("option", { name: /Nuclei watershed/ });
     const same = screen.getByRole("group", { name: "On the same images" });
-    expect(same.textContent).toMatch(/^Nuclei Otsu.*No labels.*saved no label images$/);
-    expect(screen.getByRole("option", { name: /No labels/ })).toBeDisabled();
+    expect(same.textContent).toMatch(/^Nuclei Otsu/);
+    expect(screen.queryByRole("option", { name: /No labels/ })).toBeNull();
     expect(screen.getByRole("group", { name: "On other images" }).textContent).toMatch(/^Nuclei watershed/);
     const names = screen.getAllByRole("option").map((o) => o.textContent ?? "");
     expect(names.some((n) => /Nuclei CC|Failed/.test(n))).toBe(false);

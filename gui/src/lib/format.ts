@@ -16,6 +16,22 @@ export function sciText(v: number, digits: number, trim = false): string {
   return `${mantissa.replace("-", "−")}×10${[...e.replace("+", "")].map((c) => SUPERSCRIPT[c]).join("")}`;
 }
 
+/** Below this a p or q is written in scientific notation, everywhere one is shown. */
+export const P_SCI_BELOW = 1e-4;
+/** A p of 0 is below what the test's arithmetic can tell from 0. */
+const ZERO_P = "< 10⁻¹⁵";
+
+/**
+ * A p or q value, the one rule app-wide (board, tables, sweeps, Methods): two significant figures in fixed
+ * decimals ("0.0012", "0.5"), scientific only below 1×10⁻⁴, its mantissa's second figure kept ("2.0×10⁻⁵"); "—" when none.
+ */
+export function fmtStat(v: number | null | undefined): string {
+  if (!isFiniteNumber(v)) return "—";
+  if (v === 0) return ZERO_P;
+  if (Math.abs(v) < P_SCI_BELOW) return sciText(v, 1);
+  return String(Number(v.toPrecision(2)));
+}
+
 /** A formatter to `digits` decimals; `pad` keeps trailing zeros ("51.0"), else they are dropped ("51").
     A negative value that rounds to zero reads as zero, never "-0.000". */
 const nf = (digits: number, pad = false) => {
