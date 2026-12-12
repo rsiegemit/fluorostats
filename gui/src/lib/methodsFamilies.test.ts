@@ -9,7 +9,7 @@ import { omnibusOf, omnibusSentence, testedOf } from "./methods";
 const KW = "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)";
 const stacks = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `s${i + 1}`, path: `/d/s${i + 1}.tif` }));
 
-describe("the omnibus sentence corrects each family apart (paper M2, corr M3)", () => {
+describe("the omnibus sentence corrects each family apart", () => {
   // a depth run's omnibus.csv with retention switched on: two main windows, λ refused, two retention depths in their own family
   const rows = [
     { metric: "auc_normalized_0_40um", test: KW, p: 1e-5, family: "main" },
@@ -39,7 +39,7 @@ describe("the omnibus sentence corrects each family apart (paper M2, corr M3)", 
   });
 });
 
-describe("the pairwise sentence lists the main measures once and names the switched-on family (quant M2)", () => {
+describe("the pairwise sentence lists the main measures once and names the switched-on family", () => {
   const row = (metric: string, correction: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction, p: 0.01 });
   const main = "Benjamini-Hochberg FDR across all tested rows";
   const more = "Benjamini-Hochberg FDR across the switched-on measures' tested rows";
@@ -51,7 +51,7 @@ describe("the pairwise sentence lists the main measures once and names the switc
   });
 });
 
-describe("depth Methods states the same-depth rule and what it refused (corr M1)", () => {
+describe("depth Methods states the same-depth rule and what it refused", () => {
   const record = {
     tool: "depth",
     resolved: { auc_windows_um: [[0, 100], "full"], n_surface: 3, groups: [{ name: "A", stacks: stacks(2) }, { name: "B", stacks: stacks(2) }] },
@@ -72,7 +72,7 @@ describe("depth Methods states the same-depth rule and what it refused (corr M1)
   });
 });
 
-describe("Live/Dead Methods on extra fields and skipped files (corr M4, M5)", () => {
+describe("Live/Dead Methods on extra fields and skipped files", () => {
   const viability = (extra: Record<string, unknown>) => ({
     tool: "viability",
     resolved: { count_method: "cc", seg: { method: "otsu", opening: "ball" }, groups: [{ name: "A", stacks: [...stacks(2), { label: "x", path: "/d/x.oib", role: "aux" }] }] },
