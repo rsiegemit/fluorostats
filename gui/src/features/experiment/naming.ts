@@ -1,7 +1,8 @@
 // Default names: the experiment title, where results go, where it is saved.
 
-import { distinctNames } from "@/lib/distinctNames";
+import { distinctNames, withoutSharedPrefix } from "@/lib/distinctNames";
 import { dirname } from "@/lib/format";
+import { NEST_SEPARATOR } from "./fill";
 import type { Draft } from "./model";
 import { APP_NAME } from "@/lib/appName";
 
@@ -88,5 +89,7 @@ export const inCondition = (name: string, condition: string): string =>
 const CONDITION_NAME_CHARS = 16;
 
 /** The conditions' names as shown where they are cut (a condition's header, a closed menu): each cut so it
-    stays apart from the others ("Primary…vehicle", "Primary…per mL"), never two alike; short names whole. */
-export const shownConditionNames = (names: readonly string[]): string[] => distinctNames(names, CONDITION_NAME_CHARS);
+    stays apart from the others ("Primary…vehicle", "Primary…per mL"), never two alike; short names whole; the start
+    every name shares ("_immuno_14D › ") goes first, as the folder it came from says it. */
+export const shownConditionNames = (names: readonly string[]): string[] =>
+  distinctNames(names.length > 1 && names.every((n) => n.includes(NEST_SEPARATOR)) ? withoutSharedPrefix(names) : names, CONDITION_NAME_CHARS);
