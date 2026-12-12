@@ -8,7 +8,7 @@ import { readRecent, withRecent, writeRecent } from "@/features/jobs/paletteMode
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
 import { RunsRail } from "./RunsRail";
-import { SCORABLE } from "./ScoreRun";
+import { useScorable } from "./ScoreRun";
 import { OpenTable } from "@/features/commands/OpenTable";
 import { TablePage } from "@/features/commands/TableActions";
 import { RunView } from "./RunView";
@@ -41,7 +41,8 @@ export function ResultsWorkspace() {
 
   // Nothing chosen: show the newest analysis run (never a side run such as a plan).
   const scoring = params.get("score") === "1";
-  const fallback = !jobId && !path ? defaultRun(sorted, scoring ? SCORABLE : undefined) : undefined;
+  const scorable = useScorable();
+  const fallback = !jobId && !path ? defaultRun(sorted, scoring ? scorable : undefined) : undefined;
   useEffect(() => {
     // a request to set up a trend or a score, or a tab asked for (the palette's) carries on to the run opened
     if (fallback) setParams({ job: fallback.id, ...carried(params) }, { replace: true });

@@ -279,7 +279,8 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
         onChange={setTab}
         tabs={[
           { value: "summary", label: "Summary" },
-          { value: "tables", label: <TabLabel text="Tables" count={tables.length} /> },
+          // a run that wrote no table (a table run's figure) has no Tables tab, never "Tables 0"
+          ...(tables.length ? [{ value: "tables" as const, label: <TabLabel text="Tables" count={tables.length} /> }] : []),
           { value: "figures", label: <TabLabel text="Figures" count={charted ? (tally.count ?? 0) + shown || null : shown} /> },
           { value: "record", label: "Record" },
           ...(swept ? [{ value: "sweep" as const, label: "Sweep" }] : []),

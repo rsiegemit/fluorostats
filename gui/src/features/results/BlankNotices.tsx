@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import type { Analysis, Run } from "@/api/types";
 import { Notice } from "@/components";
-import { basename, dirname, fmtNumber } from "@/lib/format";
+import { basename, dirname, fmtNumber, listed } from "@/lib/format";
 import { readRecord, withoutLeftOut, type ShortBlank, type SizedBlank } from "@/lib/record";
 import { sampleName } from "./board/words";
 import x from "./extras.module.css";
@@ -59,8 +59,11 @@ function Folded({ tone, title, children }: { tone: "info" | "warn"; title: strin
 /** Stacks of a depth run whose blank was imaged at another (Y, X) size: its per-slice level was subtracted all the same. */
 function SizedBlanks({ sized }: { sized: readonly SizedBlank[] }) {
   const px = ([y, x]: readonly [number, number]) => `${y} × ${x}`;
+  // the blanks by their conditions, never "the blank" when there are several (L21)
+  const groups = [...new Set(sized.map((b) => b.group))];
+  const whose = `The blank${groups.length === 1 ? "" : "s"} of ${listed(groups)} ${groups.length === 1 ? "was" : "were"}`;
   return (
-    <Folded tone="info" title={`The blank was imaged at another size than ${plural(sized.length, "stack", "stacks")}`}>
+    <Folded tone="info" title={`${whose} imaged at another size than ${plural(sized.length, "stack", "stacks")}`}>
       <p>Only the blank&rsquo;s level in each slice is subtracted, so its size does not enter the result.</p>
       <ul className={x.failures} aria-label="Stacks imaged at another size than their blank">
         {sized.map((b) => (

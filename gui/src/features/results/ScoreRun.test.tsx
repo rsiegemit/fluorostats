@@ -1,3 +1,4 @@
+import { TEST_CATALOG } from "@/test/catalog";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -11,7 +12,7 @@ const { api, jobs } = vi.hoisted(() => ({
   jobs: { data: [] as { id: string; output_dir: string }[] },
 }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api: { ...(await orig<typeof import("@/api/client")>()).api, ...api } }));
-vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useJobs: () => jobs, useRoots: () => ({ data: { roots: ["/data"] } }) }));
+vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useAnalyses: () => ({ data: TEST_CATALOG }), useJobs: () => jobs, useRoots: () => ({ data: { roots: ["/data"] } }) }));
 
 describe("where the ground-truth chooser opens", () => {
   it("beside the data folder, so a truth folder beside it and the data folder both show; in it when nothing above can be browsed", () => {

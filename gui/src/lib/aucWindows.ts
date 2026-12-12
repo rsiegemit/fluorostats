@@ -7,7 +7,7 @@
 
 import type { StackMeta, Table } from "@/api/types";
 import type { SettingValues } from "@/components";
-import { depthsAlike } from "@/features/results/board/findings";
+import { depthsAlike } from "@/lib/sameDepth";
 import { pyG, windowTitle } from "./windows";
 
 /** The setting that holds the windows. */
