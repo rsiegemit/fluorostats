@@ -6,7 +6,7 @@ import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
-import { basename, dirname } from "@/lib/format";
+import { basename, dirname, fileStem } from "@/lib/format";
 import { CONTROL_SERIES, cssVar, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
@@ -105,6 +105,12 @@ const shortStack = (path: string) =>
     .join("/")
     .replace(/\.[^./]+$/, "");
 
+/** Stack files by their names alone ("stack 2_2"); a name two of them share keeps its folder ("Sample B/stack 2_2") (r12 huv L3). */
+const stackNames = (paths: readonly string[]): string[] => {
+  const stems = paths.map((p) => fileStem(basename(p)));
+  return paths.map((p, i) => (stems.filter((s) => s === stems[i]).length > 1 ? shortStack(p) : stems[i]!));
+};
+
 /**
  * What the run records about its stacks beyond the manifest (the job's `flagged` and
  * `left_out`), as sentences for the run's header and record: possible extra fields it
@@ -116,7 +122,7 @@ export function stackNotes(job: { flagged?: readonly string[]; left_out?: readon
   const one = flagged.length === 1;
   return [
     ...(flagged.length ? [`${flagged.length} ${one ? "sample looked like an extra field but was counted as a sample" : "samples looked like extra fields but were counted as samples"}: ${flagged.join(", ")}.`] : []),
-    ...(gone.length ? [`${gone.length} ${gone.length === 1 ? "stack was" : "stacks were"} left out: ${gone.map(shortStack).join(", ")}.`] : []),
+    ...(gone.length ? [`${gone.length} ${gone.length === 1 ? "stack was" : "stacks were"} left out: ${stackNames(gone).join(", ")}.`] : []),
   ];
 }
 
@@ -129,7 +135,7 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
   const chosen = (job.left_out ?? Object.keys(why)).filter((p) => !skipped.includes(p));
   const s = (n: number) => (n === 1 ? "" : "s");
   // each stack with why it was left out, when the run recorded it (an older job did not)
-  const named = (paths: readonly string[]) => paths.map((p) => (why[p] ? `${shortStack(p)} (${why[p]})` : shortStack(p))).join(", ");
+  const named = (paths: readonly string[]) => stackNames(paths).map((name, i) => (why[paths[i]!] ? `${name} (${why[paths[i]!]})` : name)).join(", ");
   return [
     ...(flagged.length ? [{ summary: `${flagged.length} possible extra field${s(flagged.length)} counted as sample${s(flagged.length)}`, detail: flagged.join(", ") }] : []),
     // left out by choice: a plain note, never the warning an unreadable file gets (r10 injection L5/I6)
