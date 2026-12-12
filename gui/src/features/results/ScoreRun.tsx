@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { keys, useJobs, useRoots } from "@/api/hooks";
-import type { Run } from "@/api/types";
+import { keys, useAnalyses, useJobs, useRoots } from "@/api/hooks";
+import type { Analysis, Run } from "@/api/types";
 import { dirname } from "@/lib/format";
 import { runningHref } from "@/features/experiment/useSubmitRun";
 import { Button, Dialog, Notice } from "@/components";
@@ -11,8 +11,14 @@ import { CommandDialog } from "@/features/commands/CommandDialog";
 import { parentRunOf } from "./board/runFacts";
 import s from "./RunView.module.css";
 
-/** The runs whose objects can be scored against a ground truth: 2D and 3D runs, which can save them as label images. */
-export const SCORABLE: readonly string[] = ["quant2d", "quant3d"];
+/** The setting that saves a run's objects as label images: an analysis that has it is one whose runs can be scored (hc M1). */
+const SAVE_LABELS = "save_labels";
+
+/** The analyses whose runs can be scored against a ground truth, from the catalog: those that can save their objects as label images. */
+export const scorableIn = (catalog: readonly Pick<Analysis, "id" | "params">[] | undefined): string[] => (catalog ?? []).filter((a) => a.params.some((p) => p.name === SAVE_LABELS)).map((a) => a.id);
+
+/** `scorableIn` the app's catalog. */
+export const useScorable = () => scorableIn(useAnalyses().data);
 
 const TITLE = "Score against ground truth…";
 
@@ -114,7 +120,8 @@ export function ScoreRun({ run, path }: { run: Run; path: string }) {
   const roots = useRoots().data?.roots ?? [];
   // kept in the URL, not in this component: the board's views remount it when the run's tables reload
   const open = params.get("score") === "1";
-  const scorable = !!run.tool && SCORABLE.includes(run.tool);
+  const kinds = useScorable();
+  const scorable = !!run.tool && kinds.includes(run.tool);
   if (!scorable && !open) return null;
   const setOpen = (on: boolean) =>
     setParams(
