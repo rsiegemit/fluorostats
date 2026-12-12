@@ -18,7 +18,7 @@ describe("the shortcuts sheet", () => {
     const user = userEvent.setup();
     render(<ShortcutsButton />);
     await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
-    const sheet = screen.getByRole("dialog", { name: "Keyboard Shortcuts" });
+    const sheet = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
     for (const g of SHORTCUT_GROUPS) {
       const group = within(sheet).getByRole("region", { name: g.title });
       for (const id of g.items) expect(within(group).getByText(SHORTCUTS[id].label)).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe("the shortcuts sheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     (document.activeElement as HTMLElement).blur();
     await user.keyboard("?");
-    const sheet = screen.getByRole("dialog", { name: "Keyboard Shortcuts" });
+    const sheet = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
     within(sheet).getByRole("button", { name: "Close" }).focus(); // a browser moves focus into a modal; jsdom does not
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
