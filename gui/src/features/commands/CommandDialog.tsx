@@ -9,7 +9,7 @@ import { metricInfo } from "@/lib/metrics";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
-import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, guessGroupColumn, initialValues, jobLabel, joinKeys, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups } from "./commandModel";
+import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, guessGroupColumn, initialValues, jobLabel, joinKeys, referenceStart, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -108,7 +108,7 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
   const guessed = table && cmd.column_defaults.group && !groupColumnOf(cmd, given ?? {}, columns) ? guessGroupColumn(table) : null;
   const filters = { ...(table ? rowFilterStart(cmd, table, given) : {}), ...(guessed ? { group: guessed } : {}) };
   const startGroups = groupsOf({ ...given, ...filters });
-  const starts = (vt: Variant | null) => ({ ...orderStart(cmd, startGroups, control), ...colours({ ...given, ...filters }, vt), ...filters, ...figureLook(cmd, given ?? {}, parent?.tool) });
+  const starts = (vt: Variant | null) => ({ ...orderStart(cmd, startGroups, control), ...referenceStart(cmd, startGroups, control), ...colours({ ...given, ...filters }, vt), ...filters, ...figureLook(cmd, given ?? {}, parent?.tool) });
   const start = (vt: Variant | null) => initialValues(cmd, vt, columns, given, [], starts(vt));
   const [values, setValues] = useState(() => start(variant));
   const change = (name: string, v: unknown) =>

@@ -152,6 +152,11 @@ export function colourColumnOf(cmd: Command, variant: Variant | null, values: Se
   return label ?? firstPresent(cmd.column_defaults.label ?? [], columns);
 }
 
+/** A setting naming the group the others are compared against ("Compare against"): starts on the run's control, as
+    Experiment promises, when the table's groups have it; nothing otherwise. */
+export const referenceStart = (cmd: Command, groups: readonly string[], control: string | null): SettingValues =>
+  control !== null && groups.includes(control) ? Object.fromEntries(cmd.params.filter((p) => p.kind === "group").map((p) => [p.name, control])) : {};
+
 /** An order setting's start: every group, the control first and the rest in their numbers' order (`trendOrder`). */
 export const orderStart = (cmd: Command, groups: readonly string[], control: string | null = null): SettingValues =>
   Object.fromEntries(cmd.params.filter((p) => p.kind === "order").map((p) => [p.name, joinItems(trendOrder(groups, control))]));
