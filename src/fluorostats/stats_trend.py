@@ -26,7 +26,9 @@ from scipy import stats as _sps
 
 from . import stats
 
-MIN_GROUPS = 2
+# The fewest conditions with a value an ordered trend is tested over: two are the pairwise
+# test itself, not a trend. The GUI reads it from the catalog (`trend_min_groups`).
+MIN_GROUPS = 3
 
 
 def _clean(samples: Sequence[ArrayLike]) -> list[np.ndarray]:
@@ -38,10 +40,11 @@ def _clean(samples: Sequence[ArrayLike]) -> list[np.ndarray]:
     return out
 
 
-def _refusal(groups: list[np.ndarray]) -> str:
-    """Why the samples cannot show a trend ('' when they can)."""
-    if sum(g.size > 0 for g in groups) < MIN_GROUPS:
-        return f"fewer than {MIN_GROUPS} conditions have a value"
+def _refusal(groups: list[np.ndarray], min_groups: int = MIN_GROUPS) -> str:
+    """Why the samples cannot show a trend ('' when they can): fewer than ``min_groups``
+    conditions with a value, or every value the same."""
+    if sum(g.size > 0 for g in groups) < min_groups:
+        return f"fewer than {min_groups} conditions have a value"
     if np.ptp(np.concatenate(groups)) == 0:
         return "every value is the same"
     return ""
@@ -173,7 +176,10 @@ def _spearman_p(
 
 
 def spearman_trend(
-    samples: Sequence[ArrayLike], method: str | None = None, max_work: float = SPEARMAN_MAX_WORK
+    samples: Sequence[ArrayLike],
+    method: str | None = None,
+    max_work: float = SPEARMAN_MAX_WORK,
+    min_groups: int = MIN_GROUPS,
 ) -> dict:
     """Spearman's ρ of the values against their condition's position (``samples[0]``
     is position 1), with its two-sided p (`_spearman_p`). For a small design, under the
@@ -188,13 +194,13 @@ def spearman_trend(
     only an upper bound (no random assignment was as extreme).
 
     Returns ``{"rho", "p", "p_method", "p_bound", "n", "n_groups", "reason"}``; ρ and
-    p are NaN, with the reason, when fewer than two conditions have a value or every
-    value is equal.
+    p are NaN, with the reason, when fewer than ``min_groups`` conditions have a value
+    (`MIN_GROUPS`: two are the pairwise test, not a trend) or every value is equal.
     """
     groups = _clean(samples)
     n = int(sum(g.size for g in groups))
     n_groups = int(sum(g.size > 0 for g in groups))
-    reason = _refusal(groups)
+    reason = _refusal(groups, min_groups)
     if reason:
         return {"rho": np.nan, "p": np.nan, "n": n, "n_groups": n_groups, "reason": reason}
     position = np.concatenate([np.full(g.size, i + 1.0) for i, g in enumerate(groups)])
@@ -274,7 +280,9 @@ def _exact_jt_p(groups: list[np.ndarray], j: float) -> float:
     return min(1.0, 2 * min(greater, less))
 
 
-def jonckheere_terpstra(samples: Sequence[ArrayLike], method: str | None = None) -> dict:
+def jonckheere_terpstra(
+    samples: Sequence[ArrayLike], method: str | None = None, min_groups: int = MIN_GROUPS
+) -> dict:
     """The Jonckheere–Terpstra statistic of ``samples`` in their hypothesised order.
 
     ``J`` counts, over every pair of conditions i < j, the pairs of values with the
@@ -286,8 +294,8 @@ def jonckheere_terpstra(samples: Sequence[ArrayLike], method: str | None = None)
     one from ``z``; ``p_method`` says which.
 
     Returns ``{"J", "mean", "var", "z", "p", "p_method", "n", "n_groups", "reason"}``;
-    z and p are NaN, with the reason, when fewer than two conditions have a value or
-    every value is equal.
+    z and p are NaN, with the reason, when fewer than ``min_groups`` conditions have a
+    value (`MIN_GROUPS`) or every value is equal.
     """
     groups = _clean(samples)
     n = int(sum(g.size for g in groups))
@@ -300,7 +308,7 @@ def jonckheere_terpstra(samples: Sequence[ArrayLike], method: str | None = None)
     sizes = np.array([g.size for g in groups])
     mean = (n**2 - float((sizes**2).sum())) / 4
     out = {"J": j, "mean": mean, "n": n, "n_groups": n_groups}
-    reason = _refusal(groups)
+    reason = _refusal(groups, min_groups)
     if reason:
         return {**out, "var": np.nan, "z": np.nan, "p": np.nan, "reason": reason}
     _, ties = np.unique(np.concatenate(groups), return_counts=True)

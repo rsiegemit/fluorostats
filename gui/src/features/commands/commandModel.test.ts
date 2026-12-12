@@ -256,9 +256,13 @@ describe("command forms", () => {
   });
 
   it("names a score by what was scored, the run by its own name", () => {
-    const validate = { id: "validate" as const, title: "Score a segmentation" };
-    expect(jobLabel(validate, "/work/jobs/1/output", null, {}, {}, "Nuclei watershed")).toBe("Segmentation scored against ground truth: Nuclei watershed");
-    expect(jobLabel(validate, "/d/labels/pred.tif")).toBe("Segmentation scored against ground truth: pred.tif");
+    // the one name for scoring, the catalog's title, as the run's button and the palette say it
+    const validate = { id: "validate" as const, title: "Score against ground truth" };
+    expect(jobLabel(validate, "/work/jobs/1/output", null, {}, {}, "Nuclei watershed")).toBe("Score against ground truth: Nuclei watershed");
+    expect(jobLabel(validate, "/d/labels/pred.tif")).toBe("Score against ground truth: pred.tif");
+    // a trend of every measure is named by its series, as one of chosen measures is, never by the table's file
+    const stats = { id: "stats" as const, title: "Compare conditions" };
+    expect(jobLabel(stats, "/d/with_lumen.csv", null, { analyses: ["trend"], metrics: [], order: "A, B, C" })).toBe("Trend: every measure across A → C");
   });
 
   it("names a ranking of several methods by its reference and count, never by its first pair alone", () => {
@@ -498,7 +502,7 @@ describe("groups a side run's filters leave empty", () => {
   it("are said plainly, with the measure's reason, and a trend of fewer than three is not offered", () => {
     expect(emptyGroupsNote(["24 h", "72 h"], values, 2)).toEqual({
       note: "24 h and 72 h have no accepted fit of penetration constant λ and are left out of the trend.",
-      problem: "A trend needs three or more groups with values; only 2 are left. Compare them on the board instead.",
+      problem: "A trend needs 3 or more groups with values; only 2 are left. Compare them on the board instead.",
     });
     expect(emptyGroupsNote(["72 h"], { ...values, analyses: ["kruskal"] }, 4)).toEqual({ note: "72 h has no accepted fit of penetration constant λ and is left out of the tests.", problem: null });
     expect(emptyGroupsNote([], values, 4)).toEqual({ note: null, problem: null });

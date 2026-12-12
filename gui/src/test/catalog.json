@@ -36,6 +36,7 @@
   "found_classes": [
    "found"
   ],
+  "trend_min_groups": 3,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -258,6 +259,7 @@
   "found_classes": [
    "found"
   ],
+  "trend_min_groups": 3,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -471,6 +473,7 @@
    "live",
    "dead"
   ],
+  "trend_min_groups": 3,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -623,6 +626,7 @@
   "found_classes": [
    "found"
   ],
+  "trend_min_groups": 3,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -765,6 +769,7 @@
   "found_classes": [
    "found"
   ],
+  "trend_min_groups": 3,
   "preview_fields": [
    "time_points",
    "pixel_size_um",

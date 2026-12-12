@@ -50,7 +50,7 @@ describe("a side run on an opened results folder", () => {
 
   it.each<CommandId>(["stats", "power", "figure", "agreement"])("%s starts with no output folder and is sent with none, so it is kept with FluoroStats's runs", async (id) => {
     open(id);
-    const output = await screen.findByRole("textbox", { name: "Output folder" });
+    const output = await screen.findByRole("textbox", { name: "Save in" });
     expect(output).toHaveValue("");
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(api.submitJob).toHaveBeenCalledTimes(1);

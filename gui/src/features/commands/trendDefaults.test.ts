@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
 import { censoredMeasures, trendDefaults, trendLeftOut } from "./trendDefaults";
+import { TREND_MIN_GROUPS } from "./commandModel";
+import { CATALOG } from "@/test/catalog";
+
+describe("the fewest conditions of a trend", () => {
+  it("is the engine's, as the catalog serves it, for every analysis", () => {
+    expect(new Set(CATALOG.map((a) => a.trend_min_groups))).toEqual(new Set([TREND_MIN_GROUPS]));
+  });
+});
 
 describe("trendLeftOut", () => {
   // the full depth spans 475–499 µm with 4.8 µm steps (more than one z-step and 1 %)

@@ -22,6 +22,7 @@ import ct from "./ContrastsTable.module.css";
 import s from "./charts.module.css";
 import { TOOLS } from "./board/tools";
 import { CI_WORDS } from "@/lib/copy";
+import { TREND_MIN_GROUPS } from "@/features/commands/commandModel";
 
 const IntervalKey = ({ value }: { value: string }) => (
   <ul className={s.keys} aria-label="Key">
@@ -257,7 +258,7 @@ function useOtherName(config: Run["config"]): string {
 }
 
 /** The fewest conditions a trend is tested over (a trend of two is their comparison). */
-const TREND_MIN = 3;
+const TREND_MIN = TREND_MIN_GROUPS;
 
 /** A folder scored in several conditions: each one's F1 first, in their order, the pooled F1 after it, and a trend one step away. */
 function SeriesScores({ summary, perImage, run, scored, iou }: { summary: Table; perImage: string; run: Run; scored: ReturnType<typeof useScoredRun>; iou: number | null }) {

@@ -428,7 +428,9 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
             # not counted in the metrics' BH family (a refused fit, a filtered measure)
             gap = f"values in {k} of the {len(d.order)} ordered groups: not a trend"
             no_test = {"statistic": np.nan, "z": np.nan, "p": np.nan}
-            tests = [{**r, **no_test, "reason": r["reason"] or gap} for r in tests]
+            # the gap says more than "fewer than 3 conditions have a value", which it causes
+            few = k < stats_trend.MIN_GROUPS
+            tests = [{**r, **no_test, "reason": gap if few else r["reason"] or gap} for r in tests]
         rows += tests
         for i, (g, v) in enumerate(zip(d.order, samples), start=1):
             mean = float(v.mean()) if v.size else np.nan
