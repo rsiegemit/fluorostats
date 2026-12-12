@@ -114,10 +114,19 @@ function TrendTable({ found, labelOf }: { found: readonly Trend[]; labelOf: (met
           <tr>
             <th scope="col">Measure</th>
             <th scope="col">Direction</th>
-            <th scope="col">Jonckheere–Terpstra q</th>
-            <th scope="col">Spearman ρ</th>
-            <th scope="col">ρ q</th>
-            <th scope="col">n</th>
+            {/* numbers' headers aligned as their cells, short, the tests named in full on hover and in the lede below */}
+            <th scope="col" className={tt.num} title="Jonckheere–Terpstra test of an ordered trend, q">
+              Trend q
+            </th>
+            <th scope="col" className={tt.num} title="Spearman's ρ">
+              ρ
+            </th>
+            <th scope="col" className={tt.num} title="Spearman's ρ, q">
+              ρ q
+            </th>
+            <th scope="col" className={tt.num}>
+              n
+            </th>
           </tr>
         </thead>
         <tbody>

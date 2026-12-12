@@ -55,6 +55,12 @@ describe("command forms", () => {
     // the kind's default "condition" is absent: the command's fallback "group" is present
     expect(initialValues(figure, box, table.columns)).toEqual({ group: "group", metric: [], style: "house" });
     expect(initialValues(figure, figure.variants[1]!, ["metric", "x"], { style: "compact" })).toEqual({ rows: "metric", style: "compact" });
+    // Regression: the dialog showed "Bar across each group: None" while the figure drew a bar; a choice left to the kind shows its own value
+    const center = { ...param("center", "choice", null), choices: ["median", "mean"] };
+    const strip = { id: "strip", label: "Dot plot", help: "", takes: ["center"], defaults: { center: "median" } };
+    const withCenter = { ...figure, params: [...figure.params, center], variants: [strip] };
+    expect(initialValues(withCenter, strip, [])).toEqual({ center: "median" });
+    expect(initialValues(withCenter, strip, [], { center: "mean" })).toEqual({ center: "mean" });
     expect(firstPresent([undefined, 3, "x"], ["x"])).toBe("x");
     // a table that spells its condition column another way still has its groups found, as the table spells it
     expect(firstPresent(["condition", "group"], ["Stack", "Condition", "Area"])).toBe("Condition");
