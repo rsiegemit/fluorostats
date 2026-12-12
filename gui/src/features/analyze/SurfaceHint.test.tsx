@@ -1,0 +1,21 @@
+import { renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { vi } from "vitest";
+import { api } from "@/api/client";
+import { useStartsAboveGel } from "./SurfaceHint";
+
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+
+describe("the surface check of a depth experiment", () => {
+  it("reads a time-lapse at the time the run measures, and again once the time question is answered", async () => {
+    const preview = vi.spyOn(api, "preview").mockResolvedValue({ profile: { raw_mean: [1, 1, 1] } } as never);
+    const { rerender } = renderHook(({ settings }) => useStartsAboveGel(["/d/A/a1.tif"], settings, true), { wrapper, initialProps: { settings: {} as Record<string, unknown> } });
+    await waitFor(() => expect(preview).toHaveBeenCalledTimes(1));
+    expect(preview.mock.calls[0]![1]).toMatchObject({ path: "/d/A/a1.tif", surface: "first_slice", time_points: "first" });
+    rerender({ settings: { time_points: "max" } });
+    await waitFor(() => expect(preview).toHaveBeenCalledTimes(2));
+    expect(preview.mock.calls[1]![1]).toMatchObject({ time_points: "max" });
+    preview.mockRestore();
+  });
+});

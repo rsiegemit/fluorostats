@@ -32,7 +32,7 @@ function WindowsText({ id, value, onChange }: { id: string; value: unknown; onCh
   );
 }
 
-/** The windows field, and one click back to the standard windows (`standard`, the catalog's) when others are set
+/** The windows field, and one click back to the windows the app fitted to the stacks (`standard`) when others are set
     (fitted to a shallower stack, or typed): a window past a stack's depth is then said where the run is set up. */
 function WindowsInput({ id, value, onChange, standard }: { id: string; value: unknown; onChange: (v: unknown) => void; standard: unknown }) {
   const offered = Array.isArray(standard) && standard.length > 0 && !same(value, standard);
@@ -131,7 +131,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     isExtra(p) ? (
       <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
-      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : p.default} />
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
     );
   return (
     <div className={s.form}>
@@ -233,7 +233,8 @@ function SettingRow({ param: p, value, onChange, channels, note, standard }: { p
   return (
     <div>
       <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id} note={note}>
-        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={standard ?? p.default} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
+        {/* one click back only to windows fitted to the stacks; the catalog's own may lie past a shallow stack */}
+        {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={standard} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
       </Field>
       {problem && (
         <p className={s.problem} role="alert">
