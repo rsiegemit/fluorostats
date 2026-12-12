@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { ICON_LG } from "./icon";
 import { IconButton } from "./Button";
 import { useReturnFocus } from "./useReturnFocus";
+import { tabStops } from "./usePopover";
 import s from "./Dialog.module.css";
 
 interface DialogProps {
@@ -50,6 +51,18 @@ export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet
         if (e.key === "Escape") {
           e.preventDefault();
           onClose();
+          return;
+        }
+        // Tab wraps inside the dialog (last control to first, and back), so the <dialog> itself, which
+        // WebKit would otherwise make a stop, never takes focus without a ring
+        const d = ref.current;
+        if (e.key !== "Tab" || !d || e.defaultPrevented) return;
+        const stops = tabStops(d);
+        const from = e.target as HTMLElement;
+        const to = e.shiftKey ? (from === stops[0] || from === d ? stops[stops.length - 1] : null) : from === stops[stops.length - 1] || from === d ? stops[0] : null;
+        if (to) {
+          e.preventDefault();
+          to.focus();
         }
       }}
       onMouseDown={(e) => {
