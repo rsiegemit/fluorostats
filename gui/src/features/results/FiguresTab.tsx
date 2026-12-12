@@ -107,7 +107,7 @@ function byCondition(figures: readonly Figure[]): { condition: string | null; fi
 /** A figure's row in the list: a small print and its name (its short name under its condition's head); the chosen one marked, as a source list marks it. */
 function FigureRow({ figure, name, bare, current, onPick }: { figure: Figure; name?: string; bare: boolean; current: boolean; onPick: () => void }) {
   return (
-    <button type="button" data-figure className={s.row} aria-current={current || undefined} tabIndex={current ? 0 : -1} title={figure.title} onClick={onPick}>
+    <button type="button" data-figure className={s.row} aria-current={current || undefined} tabIndex={current ? 0 : -1} title={figure.title} aria-label={figure.title} onClick={onPick}>
       <span className={s.rowThumb} aria-hidden="true">
         {figure.image ? <img className={clsx(bare && s.bare)} src={api.rawUrl(figure.image.path)} alt="" loading="lazy" decoding="async" /> : <FileText {...ICON_LG} />}
       </span>

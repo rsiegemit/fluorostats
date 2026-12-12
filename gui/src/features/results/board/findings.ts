@@ -69,6 +69,8 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   // one sample in every condition: said of them all, never of the one a test happened to name
   const sampled = groups.filter((g) => g.nPrimary > 0);
   if (sampled.length >= 2 && sampled.every((g) => g.n === 1 && g.nPrimary === 1)) return "every condition has one sample";
+  // the run's own reason, when it gave one in words, is the one reason said everywhere (its tables, Methods: L17)
+  if (test?.reason && test.reason !== TIED && !test.reason.startsWith("n<")) return test.reason;
   const few = groups.find((g) => g.n < 2 && (!test || g.name === test.a || g.name === test.b));
   // samples with no value (a fit that failed, nothing found) are not too few samples: said as they are
   if (few && few.nPrimary > few.n)
@@ -163,7 +165,7 @@ const nText = (hi: StripGroup, lo: StripGroup) => `n = ${hi.n === lo.n ? hi.n : 
 function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean): string[] {
   if (!t || t.q === null) return [];
   const every = above(hi, lo);
-  const q = `q ${statText(t.q)}`;
+  const q = `q\u00a0${statText(t.q)}`; // never "q" at a line's end, its value on the next (aes N10)
   if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
   // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q 0.1", whatever the
@@ -202,8 +204,18 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   const [top, bottom] = [order[0]!, order[order.length - 1]!];
   if (valueText(top.mean, metric) === valueText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
   if (censored.length) return `Highest measurable in ${at(top)}${beyond}`;
-  const where = order.length > 2 ? `Highest in ${said(top.name)}, lowest in ${said(bottom.name)}` : `${saidFirst(top.name)} higher`;
   const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
+  const v = (g: StripGroup) => valueText(g.mean, metric);
+  // conditions that share the highest or lowest mean as shown are counted, never one named for them all (paper L17)
+  const tied = (g: StripGroup) => order.filter((x) => v(x) === v(g));
+  const named = (g: StripGroup) => (tied(g).length > 1 ? `${tied(g).length} conditions (${v(g)})` : said(g.name));
+  // an untested pair of two says its means, never a direction no test stands behind (a 1 % difference: L18)
+  const where =
+    order.length > 2
+      ? `Highest in ${named(top)}, lowest in ${named(bottom)}`
+      : !pairTest || pairTest.q === null
+        ? `Means ${v(top)} in ${said(top.name)} and ${v(bottom)} in ${said(bottom.name)}`
+        : `${saidFirst(top.name)} higher`;
   const how = leadClarity(top, bottom, pairTest, overallQ, noneSaid);
   // a measure switched on for the run is tested in a family of its own: its q is never read as one of the main measures'
   const apart = how.length && pairTest && isSecondary(pairTest) ? [SEPARATELY] : [];
@@ -355,7 +367,7 @@ export function runCaveatParts(tests: readonly Contrast[], overall: readonly Ove
   return { head, why: `The tests compare ${rangeText(ns)} samples per condition, so the smallest p any ${clear.length ? "pair " : ""}can reach before correction is ${floor.toPrecision(3)}.` };
 }
 
-/** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "largest effect medium"); "" when none ran. */
+/** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "medium effect"); "" when none ran. */
 export function effectText(tests: readonly Contrast[], groups: readonly StripGroup[] = []): string {
   // the pair the panel's finding is about (highest against lowest), so the list never says "don't overlap" beside a panel that says they do
   const pair = findingPair(groups);
@@ -364,7 +376,7 @@ export function effectText(tests: readonly Contrast[], groups: readonly StripGro
   if (!deltas.length) return "";
   // in words, as the panel explains Cliff's δ: the largest it can be is samples that never overlap
   const largest = Math.max(...deltas);
-  return largest === 1 ? "samples don't overlap" : `largest effect ${deltaSize(largest)}`;
+  return largest === 1 ? "samples don't overlap" : `${deltaSize(largest)} effect`;
 }
 
 /**
