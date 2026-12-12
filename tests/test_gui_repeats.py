@@ -16,7 +16,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from fluorostats.gui import create_app  # noqa: E402
-from fluorostats.gui.repeats import recorded_options  # noqa: E402
+from fluorostats.gui.repeats import MissingInput, gone_folder, recorded_options, relocated  # noqa: E402
 from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
 from fluorostats.gui.settings import GuiSettings  # noqa: E402
 from fluorostats.gui.sweeps import IS_REPEAT, NOT_WHOLE  # noqa: E402
@@ -89,6 +89,56 @@ def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
     # read back as one sweep from the opened folder
     body = c.post("/api/sweep", json={"path": str(folder)}).json()
     assert [x["value"] for x in body["runs"]] == [1.3, 1.5]
+
+
+def test_a_manifest_run_whose_data_moved_asks_for_the_folder_once(env):
+    # Regression (paper M4, huv N7): an opened depth/domains run whose data folder moved said
+    # "cannot be repeated" with one raw clause per stack and blank, and no way to point at it
+    p = env["paths"]
+    folder = run_elsewhere(env, {"kind": "domains", "manifest": domains_manifest(p)}, "Gel run")
+    record = json.loads((folder / "run_config.json").read_text())
+    why = {p["a2"]: "left out by you"}
+    (folder / "run_config.json").write_text(json.dumps({**record, "left_out_why": why}))
+    moved = env["root"].rename(env["tmp"] / "data moved")
+    c = client([env["tmp"]], env["tmp"] / "work")
+    said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
+    assert said["missing"] == str(env["root"])
+    assert said["why"].startswith("the 2 stacks and 2 blanks this run read in ")
+    now = c.get("/api/run/repeat", params={"path": str(folder), "input": str(moved)}).json()
+    assert now["why"] is None and now["missing"] is None
+    body = {"path": str(folder), "setting": "enrich", "values": [1.3], "input_dir": str(moved)}
+    r = c.post("/api/run/sweep", json=body)
+    assert r.status_code == 201, r.text
+    [child] = r.json()
+    assert child["left_out_why"] == why  # what the run left out stays out, with why
+    held = json.loads((c.app.state.jobs.dir(child["id"]) / "manifest.json").read_text())
+    assert held["groups"][0]["stacks"][0]["path"] == str(moved / "A" / "a1.tif")
+
+
+def test_the_folder_gone_is_the_highest_missing_one(tmp_path):
+    here = tmp_path / "here"
+    here.mkdir()
+    (here / "kept.tif").write_text("")
+    assert gone_folder([str(here / "kept.tif")]) is None  # nothing gone
+    assert gone_folder([str(here / "lost.tif")]) is None  # a file gone from a folder still there
+    deep = tmp_path / "gone" / "A" / "x.tif"
+    assert gone_folder([str(deep), str(tmp_path / "gone" / "B" / "y.tif")]) == tmp_path / "gone"
+    assert gone_folder([str(deep)]) == tmp_path / "gone"  # the highest folder gone
+    assert gone_folder(["relative/x.tif", str(deep)]) is None  # no folder in common
+    # a list of blanks is followed too, and a folder spec's own folder
+    held = {
+        "input_dir": str(tmp_path / "gone"),
+        "groups": [{"name": "A", "background": [str(deep)], "stacks": [str(deep)]}],
+    }
+    with pytest.raises(MissingInput):
+        relocated(held, (tmp_path,))
+    (here / "A").mkdir()
+    (here / "A" / "x.tif").write_text("")
+    out = relocated(held, (tmp_path,), str(here))
+    assert out["input_dir"] == str(here) and out["groups"][0]["background"] == [
+        str(here / "A" / "x.tif")
+    ]
+    assert out["groups"][0]["stacks"] == [str(here / "A" / "x.tif")]
 
 
 @pytest.mark.parametrize("grouped", [False, True])
