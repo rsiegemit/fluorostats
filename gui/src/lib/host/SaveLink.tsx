@@ -20,7 +20,8 @@ export function SaveLink({ href, filename, onClick, ...rest }: SaveLinkProps) {
         onClick?.(e);
         if (e.defaultPrevented) return;
         e.preventDefault();
-        downloadUrl(href, filename).catch((err: unknown) => void host.notify(`${filename} could not be saved: ${err instanceof Error ? err.message : String(err)}`));
+        // an empty name (a run's .zip, named by the engine) still names what failed
+        downloadUrl(href, filename).catch((err: unknown) => void host.notify(`${filename || "The file"} could not be saved: ${err instanceof Error ? err.message : String(err)}`, "error"));
       }}
     />
   );

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
 import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, labelsNote, noteHolds, suggestExtras } from "./fill";
+import { withPictures } from "./fillFromFolder";
 
 const ROOT = "/data/Dextran";
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({
@@ -350,5 +351,18 @@ describe("a copy of a stack beside it", () => {
     const preview: Entry = { ...e(dir, "sample 2.png", "image"), derived: true };
     const withPreview = conditionsFromFolders(top, [{ ...gelA, entries: [...gelA.entries, preview] }, gelB]);
     expect(withPreview.draft.leftOut).toEqual([copy.path]);
+  });
+
+  it("is listed as left out, with why, when pictures are read as stacks (a 2D analysis)", () => {
+    const dir = `${ROOT}/Gel A`;
+    const rgb: Entry = { ...e(dir, "s1_rgb.png", "image"), derived: true };
+    const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "Gel A", "folder"), e(ROOT, "Gel B", "folder")] };
+    const gelA = withPictures({ path: dir, parent: ROOT, entries: [e(dir, "s1.tif"), rgb, e(dir, "s2.png", "image")] });
+    const gelB = withPictures(listing(`${ROOT}/Gel B`, ["s1.tif", "s2.tif"]));
+    const { draft } = conditionsFromFolders(top, [gelA, gelB]);
+    expect(draft.conditions.flatMap((c) => names(c.stacks))).not.toContain("s1_rgb.png");
+    expect(draft.conditions.flatMap((c) => names(c.stacks))).toContain("s2.png");
+    expect(draft.leftOut).toEqual([rgb.path]);
+    expect(draft.leftOutWhy?.[rgb.path]).toBe("a copy of a stack beside it, which is measured instead");
   });
 });

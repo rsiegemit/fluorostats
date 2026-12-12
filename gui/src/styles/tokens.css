@@ -279,6 +279,7 @@
                workspaces and tools fold into its menu, toolbars and strips scroll or wrap */
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
   --focus-outline: 2px solid transparent; /* invisible normally; forced colours paint it, where shadows vanish */
+  --focus-ring-inset: inset 0 0 0 2px var(--focus); /* the ring drawn inside a box that clips its edge (a scrolling region) */
 
   /* Stacking: one scale for everything that floats. Inside one component, 1 to 4 only. */
   --z-raised: 1; /* a sticky table header, a hovered mark above its neighbours */
@@ -325,6 +326,7 @@
 @media (forced-colors: active) {
   :root {
     --focus-ring: none;
+    --focus-ring-inset: none;
     --focus-outline: 2px solid Highlight;
     --line: CanvasText;
     --line-soft: GrayText;

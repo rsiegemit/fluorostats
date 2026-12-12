@@ -4,9 +4,15 @@ import type { Entry } from "@/api/types";
 import { looksLikeBlank, naturalCompare } from "@/features/library/libraryModel";
 import { type Imaging, rankBlanks } from "@/lib/blankMatch";
 
-/** Volume files in the folder that could be the blank: every volume but the open stack, and none no installed reader opens. */
+/** A file name without its extension: "deep" sorts before "deep2 (1)", as the names read. */
+const stem = (name: string) => name.replace(/\.[^.]+$/, "");
+
+/** Volume files in the folder that could be the blank: every volume but the open stack, in the order their names read;
+    none no installed reader opens, none that is empty (0 bytes), and no label image or preview copy. */
 export function blankCandidates(entries: Entry[], stackPath: string): Entry[] {
-  return entries.filter((e) => e.kind === "volume" && e.path !== stackPath && !e.reader_missing).sort((a, b) => naturalCompare(a.name, b.name));
+  return entries
+    .filter((e) => e.kind === "volume" && e.path !== stackPath && !e.reader_missing && e.size !== 0 && !e.labels && !e.derived)
+    .sort((a, b) => naturalCompare(stem(a.name), stem(b.name)));
 }
 
 /** The candidates whose names say they are blanks. */
