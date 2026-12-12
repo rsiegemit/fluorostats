@@ -22,6 +22,7 @@ import { ComparePanel } from "./ComparePanel";
 import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
+import { TREND_MIN_GROUPS } from "@/features/commands/commandModel";
 import { PANEL_CHART_H, TOOLS } from "./tools";
 import { parentRunOf, runSettingsFor, stackKey } from "./runFacts";
 import s from "./Board.module.css";
@@ -157,9 +158,6 @@ export interface PanelContext {
 /** A panel's place on the board as the CSS its grid orders by (Board.module.css, .panel and .expansion), and the columns it spans. */
 const atStyle = (index: number, span = 1) => ({ "--at": index, "--span": span }) as CSSProperties;
 
-/** The fewest conditions with a value a trend needs (a trend of two is their comparison). */
-const TREND_MIN = 3;
-
 /** A trend of one measure across the conditions: Compare groups with its trend test, set up on this run's per-sample table. */
 export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly string[] }) {
   return (
@@ -198,6 +196,8 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
   const [agreeing, setAgreeing] = useState(false);
   const [testing, setTesting] = useState(false);
   const onOpen = useOpenInExplore(board);
+  // the fewest conditions with a value a trend needs (a trend of two is their comparison), as the engine serves it
+  const trendMin = useAnalyses().data?.find((a) => a.id === board.tool)?.trend_min_groups ?? TREND_MIN_GROUPS;
   const open = board.open?.column === metric.column ? board.open.tool : null;
   const groups = board.groupsOf(metric.column);
   const tests = board.testsOf(metric.column);
@@ -216,7 +216,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
         samples={samples}
         onTool={setTool}
         onFigure={() => board.setFigure(metric.column)}
-        onTrend={groups.filter((g) => g.n > 0).length >= TREND_MIN ? () => board.setTrend(metric.column) : undefined}
+        onTrend={groups.filter((g) => g.n > 0).length >= trendMin ? () => board.setTrend(metric.column) : undefined}
         onAgree={board.all.length >= 2 ? () => setAgreeing(true) : undefined}
         onSamples={() => setSamples(!samples)}
       />
