@@ -9,7 +9,7 @@ import type { Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
 
-describe("a Live/Dead run's counting columns (huv N9)", () => {
+describe("a Live/Dead run's counting columns", () => {
   it("name the counting method and its reason in the settings' words, never the library's", () => {
     expect(cellText("cc", col("regime_method", "text"), "viability")).toBe("Separate objects");
     expect(cellText("maxima", col("count_method_live", "text"), "viability")).toBe("Brightness peaks");
@@ -163,13 +163,13 @@ describe("every column the table commands write, in words", () => {
   });
 
   it("says the bootstrap's settings, a two-factor source and a confidence level in words", () => {
-    expect(bootstrapPhrase({ method: "percentile bootstrap", agg: "median", ci: 0.95, seed: 0, n_boot: 5000 })).toBe("Percentile bootstrap of the median, 5,000 resamples, 95 %, seed 0");
-    expect(bootstrapPhrase({ method: "percentile bootstrap", ci: 0.95, n_boot: 100 })).toBe("Percentile bootstrap, 100 resamples, 95 %");
+    expect(bootstrapPhrase({ method: "percentile bootstrap", agg: "median", ci: 0.95, seed: 0, n_boot: 5000 })).toBe("Percentile bootstrap of the median, 5,000 resamples, 95%, seed 0");
+    expect(bootstrapPhrase({ method: "percentile bootstrap", ci: 0.95, n_boot: 100 })).toBe("Percentile bootstrap, 100 resamples, 95%");
     expect(bootstrapPhrase({ ci: 0.95 })).toBeNull();
     expect(sourceText("material:day")).toBe("material and day together");
     expect(sourceText("day")).toBe("day");
     expect(cellText("material:day", col("source", "text"), null)).toBe("material and day together");
-    expect(cellText(0.95, col("ci"), null)).toBe("95 %");
+    expect(cellText(0.95, col("ci"), null)).toBe("95%");
     expect(cellText("f1", col("measure", "text"), null)).toBe("F1 (objects found)");
     expect(columnLabel("ci_low", null)).toBe("95% CI from");
     expect(columnLabel("df", null)).toBe("Degrees of freedom");
