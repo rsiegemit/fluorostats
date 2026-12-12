@@ -135,14 +135,14 @@ def test_the_interfaces_levels_are_stats():
     assert ci is not None and float(ci[1]) == stats.CI
 
 
-def test_the_boards_same_depth_rule_is_the_engines():
-    # hardcoded r12 L8: the board mirrors depth_contrasts' tolerance; held equal here until
-    # it reads the engine's own
+def test_the_interfaces_same_depth_rule_is_the_engines():
+    # hardcoded r12 L8: the interface's one same-depth rule (lib/sameDepth.ts) mirrors
+    # depth_contrasts' tolerance; its constants held equal here
     from fluorostats import depth_contrasts
 
-    board = (REPO / "gui/src/features/results/board/findings.ts").read_text(encoding="utf-8")
-    same = re.search(r"const SAME_DEPTH = ([\d.e-]+);", board)
-    rounding = re.search(r"const ROUNDING = ([\d.e-]+);", board)
+    mirror = (REPO / "gui/src/lib/sameDepth.ts").read_text(encoding="utf-8")
+    same = re.search(r"const SAME_DEPTH = ([\d.e-]+);", mirror)
+    rounding = re.search(r"const ROUNDING = ([\d.e-]+);", mirror)
     assert same is not None and float(same[1]) == depth_contrasts.SAME_DEPTH
     assert rounding is not None and float(rounding[1]) == depth_contrasts._ROUNDING
 
