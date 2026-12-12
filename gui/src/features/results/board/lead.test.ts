@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { SAME_DEPTH, captionLine, comparesAcross, depthsAlike, findingLead, findingPair, findingSentence, headlineTests, leadHasQ, mixedDepthNote, runCaveat, whyUntested } from "./findings";
+import { SAME_DEPTH, depthsAlike } from "@/lib/sameDepth";
+import { captionLine, comparesAcross, findingLead, findingPair, findingSentence, headlineTests, leadHasQ, mixedDepthNote, runCaveat, whyUntested } from "./findings";
 import { statCeil } from "./words";
 import { defaultPair } from "./compare";
 
