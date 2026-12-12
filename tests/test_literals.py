@@ -234,7 +234,21 @@ def _prose(path: Path) -> list[tuple[int, str]]:
         for tok in tokenize.generate_tokens(io.StringIO(source).readline)
         if tok.type == tokenize.COMMENT
     ]
-    return docs + comments
+    # what the command line prints is prose too (hardcoded r12 L2)
+    printed = [
+        (part.lineno, part.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and (getattr(node.func, "id", None) or getattr(node.func, "attr", None)) in _PRINTS
+        for arg in node.args
+        for part in ast.walk(arg)
+        if isinstance(part, ast.Constant) and isinstance(part.value, str)
+    ]
+    return docs + comments + printed
+
+
+# The calls that write to the terminal.
+_PRINTS = ("print", "echo", "secho")
 
 
 def test_prose_joins_two_names_with_an_en_dash():

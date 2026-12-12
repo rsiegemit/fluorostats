@@ -3,7 +3,7 @@
 // streams only counts and log lines, so the page remembers the plan it sent.
 
 import { create } from "zustand";
-import type { Analysis, ChannelInfo, Param } from "@/api/types";
+import { type Analysis, type ChannelInfo, type Param, ROLE } from "@/api/types";
 import { formatWindows } from "@/lib/windows";
 import { type Draft, sharedStems, stackLabel, stackName } from "./model";
 import { draftColors } from "./draftColors";
@@ -78,6 +78,14 @@ interface PlanInput {
   grouped?: boolean;
 }
 
+/** The experiment's conditions by name, each with its samples: "Control (2), Treated (3)". */
+const conditionsWords = (draft: Draft) =>
+  draft.conditions
+    .map((c) => ({ name: c.name.trim(), n: c.stacks.filter((st) => st.role === ROLE.primary).length }))
+    .filter((c) => c.n > 0)
+    .map((c) => `${c.name} (${c.n})`)
+    .join(", ");
+
 export function makePlan({ jobId, analysis, title, draft, settings, channels, grouped = false }: PlanInput): RunPlan {
   const shared = sharedStems(draft);
   const hex = draftColors(draft);
@@ -88,7 +96,7 @@ export function makePlan({ jobId, analysis, title, draft, settings, channels, gr
     title,
     stacks,
     settings: grouped
-      ? [{ label: "Conditions", value: "The experiment's conditions" }, ...settingRows(analysis.params.filter((p) => p.name !== "condition_from"), settings, channels)]
+      ? [{ label: "Conditions", value: conditionsWords(draft) }, ...settingRows(analysis.params.filter((p) => p.name !== "condition_from"), settings, channels)]
       : settingRows(analysis.params, settings, channels),
     control: draft.conditions.find((c) => c.id === draft.control)?.name ?? null,
     channel: typeof settings.channel === "number" ? settings.channel : 0,

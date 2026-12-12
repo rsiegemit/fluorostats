@@ -35,8 +35,8 @@ function DomainsResults({ out, meta }: { out: PreviewOut; meta: StackMeta | unde
             help="Each structure found in this stack: its equivalent diameter and its depth below the surface."
             things="structures"
             groups={structurePoints(structures)}
-            x={{ label: "Diameter", format: "number", unit: "µm" }}
-            y={{ label: "Depth", format: "number", unit: "µm" }}
+            x={{ label: "Diameter", format: "number", unit: shownUnits("µm") }}
+            y={{ label: "Depth", format: "number", unit: shownUnits("µm") }}
           />
           <StructureTable rows={structures} voxelZUm={meta.voxel_size_um[0]} nSlices={meta.shape[1]} />
         </div>
@@ -108,7 +108,7 @@ function DepthResults({ out, nSurface }: { out: DepthOut; nSurface?: number | nu
       <div className={s.block}>
         <h4 className={s.subhead}>Penetration constant λ</h4>
         {lambda.value !== null ? (
-          <StatList rows={[{ key: "lambda", label: "λ", value: lambda.value, unit: "µm" }]} />
+          <StatList rows={[{ key: "lambda", label: "λ", value: lambda.value, unit: shownUnits("µm") }]} />
         ) : null}
         <p className={s.note}>{lambda.explanation}</p>
       </div>

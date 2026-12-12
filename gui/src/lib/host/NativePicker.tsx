@@ -5,6 +5,7 @@ import type { PickerMode } from "@/features/library/FolderPicker";
 import { rootOf } from "@/features/library/libraryModel";
 import { host } from "./index";
 import { refusal, stackExtensions, useGrantChosen } from "./openPaths";
+import { safeLocalStorage } from "@/lib/storage";
 import type { FileFilter } from "./types";
 
 /** What the system's chooser asks for in each picker mode. */
@@ -23,6 +24,22 @@ async function choose(title: string, mode: PickerMode["kind"], formats: FileForm
   return host.pickFiles({ title, filter: chooser.filter, multiple: chooser.multiple, start });
 }
 
+/** The folder a run's results were last put in from the system's chooser, remembered for the next. */
+export const LAST_OUTPUT_KEY = "fluorostats.lastOutputFolder";
+
+const inside = (path: string, folder: string) => path === folder || path.startsWith(`${folder.replace(/\/$/, "")}/`);
+
+/**
+ * Where the chooser opens. Choosing where a run writes (`data` set), never in the data it reads: the folder asked
+ * for when it is outside the data, else the last folder chosen for results, else `fallback` (Documents); the
+ * system would otherwise open in its last folder, the dataset just opened.
+ */
+export function chooserStart(mode: PickerMode, start: string | null | undefined, last: string | null, fallback: string | null): string | null {
+  const data = mode.kind === "folder" ? mode.data : null;
+  if (!data) return start ?? null;
+  return [start, last, fallback].find((p): p is string => !!p && !inside(p, data)) ?? null;
+}
+
 function deliver(mode: PickerMode, paths: string[]): void {
   if (mode.kind === "stacks") mode.onPick(paths);
   else mode.onPick(paths[0]!);
@@ -38,7 +55,10 @@ export function NativePicker({ title, mode, start, onCancel }: { title: string; 
   useEffect(() => {
     if (asked.current || !formats || !roots) return;
     asked.current = true;
-    void choose(title, mode.kind, formats, start)
+    // only a results chooser remembers its folder
+    const store = mode.kind === "folder" && mode.data ? safeLocalStorage() : undefined;
+    const last = store?.getItem(LAST_OUTPUT_KEY) ?? null;
+    void choose(title, mode.kind, formats, chooserStart(mode, start, last, roots.start ?? null))
       .then(async (paths) => {
         if (!paths?.length) return onCancel();
         // chosen in the system's dialog: readable wherever it is (an external drive)
@@ -48,6 +68,13 @@ export function NativePicker({ title, mode, start, onCancel }: { title: string; 
         if (outside) {
           void host.notify(refusal({ kind: "outside", path: outside }, allowed)!);
           return onCancel();
+        }
+        if (store && mode.kind === "folder" && mode.data && !inside(paths[0]!, mode.data)) {
+          try {
+            store.setItem(LAST_OUTPUT_KEY, paths[0]!);
+          } catch {
+            /* storage blocked: the next chooser opens in Documents */
+          }
         }
         deliver(mode, paths);
       })

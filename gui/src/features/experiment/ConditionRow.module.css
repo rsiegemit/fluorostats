@@ -388,6 +388,9 @@
   color: var(--ink);
   box-shadow: 0 1px 0 var(--accent-line);
 }
+.tileName:focus-visible {
+  box-shadow: var(--focus-ring);
+}
 /* the field holds the whole label; out of focus its short caption is drawn over it (hidden from screen readers) */
 .tileNameBox {
   position: relative;
@@ -423,6 +426,11 @@
 .add[aria-expanded="true"] {
   background: var(--raise);
   color: var(--ink);
+}
+/* the keyboard's place on the Add stacks tile, in every layout (2.4.7) */
+.add:focus-visible {
+  outline: var(--focus-outline);
+  box-shadow: var(--focus-ring);
 }
 /* one line box of the same height and line-height as a tile's name field, so both sit on one baseline */
 .addText {
@@ -581,6 +589,16 @@
     opacity: 0;
     pointer-events: none;
   }
+  /* the tag sits in the tile's left corner, clear of Leave out in the right one, never over it */
+  .extra {
+    right: auto;
+    left: var(--space-1);
+    max-width: calc(100% - var(--hit-min) - 2 * var(--space-1));
+  }
+  .extra > button {
+    max-width: 100%;
+    overflow: hidden;
+  }
   .extraOn > button {
     width: var(--hit-min);
     justify-content: center;
@@ -596,6 +614,13 @@
 @media (forced-colors: active) {
   .add {
     border: 1px dashed CanvasText;
+  }
+  /* the field's own text stays hidden under its caption: forced colours would otherwise paint both */
+  .tileNameUnder {
+    forced-color-adjust: none;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    background: transparent;
   }
 }
 

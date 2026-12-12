@@ -14,6 +14,16 @@ describe("an experiment holding label images", () => {
     expect(out.note).toBe(SAVED_OBJECTS_NOTE);
   });
 
+  it("keeps saving them when the label images are left out of the measuring", () => {
+    const d = draft(true);
+    const [kept, mask] = d.conditions[0]!.stacks;
+    const left: Draft = { ...d, conditions: [{ ...d.conditions[0]!, stacks: [kept!] }], leftOut: [mask!.path], leftOutStacks: [{ stack: mask!, from: "a", fromName: "A" }] };
+    const out = withSavedObjects({ save_labels: false }, left, params, undefined);
+    expect(out.settings.save_labels).toBe(true);
+    expect(out.note).toBe(SAVED_OBJECTS_NOTE);
+    expect(withSavedObjects({ save_labels: false }, { ...left, leftOutStacks: [{ stack: kept!, from: "a" }] }, params, undefined).note).toBeNull();
+  });
+
   it("leaves the setting as the user set it, and an analysis that cannot save them alone", () => {
     const set = { save_labels: false };
     expect(withSavedObjects(set, draft(true), params, { save_labels: false })).toEqual({ settings: set, note: null });

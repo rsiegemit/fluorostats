@@ -106,12 +106,20 @@ describe("AUC windows the user set", () => {
   });
 
   it("warn when the full-depth area spans stacks of different depths, before and after the run", () => {
-    const full = (depths: number[]) => ({ columns: ["group", "stack", "window_covered_um_full"], rows: depths.map((d, i) => ["A", `s${i}`, d]) }) as unknown as Table;
+    const full = (depths: number[], step = 4.8) =>
+      ({ columns: ["group", "stack", "role", "voxel_z_um", "window_covered_um_full"], rows: depths.map((d, i) => ["A", `s${i}`, "primary", step, d]) }) as unknown as Table;
     expect(windowReachWarnings(full([139, 475.2, 470]))).toEqual([
       { summary: "The full-depth area spans 139–475.2 µm across stacks", detail: "Each stack's full-depth area covers its own depth, so it is not comparable between stacks; compare a fixed window instead." },
     ]);
-    // depths a few per cent apart (a slice more or less) are the same protocol
-    expect(windowReachWarnings(full([475.2, 470.4]))).toEqual([]);
+    // one z-step apart (a slice more or less) is one depth, as the run's tests decide (depth_contrasts.same_depth)
+    expect(windowReachWarnings(full([475.2, 480]))).toEqual([]);
+    // two z-steps and over 1 % apart: the run refuses the full-depth comparison, so the warning says so first
+    expect(windowReachWarnings(full([477.5, 480, 482.5], 2.5))[0]?.summary).toBe("The full-depth area spans 477.5–482.5 µm across stacks");
+    // an extra field's depth is never compared
+    const aux = full([475.2, 480]);
+    expect(windowReachWarnings({ ...aux, rows: [...aux.rows, ["A", "x", "aux", 4.8, 200]] } as unknown as Table)).toEqual([]);
+    expect(deepWindowNotes({ auc_windows_um: ["full"] }, [477.5, 480, 482.5].map((d, i) => ({ name: `s${i}`, depthUm: d, zStepUm: 2.5 })))).toHaveLength(1);
+    expect(deepWindowNotes({ auc_windows_um: ["full"] }, [475.2, 480].map((d, i) => ({ name: `s${i}`, depthUm: d, zStepUm: 4.8 })))).toEqual([]);
     const stacks = [
       { name: "A s1", depthUm: 139 },
       { name: "B s1", depthUm: 475.2 },

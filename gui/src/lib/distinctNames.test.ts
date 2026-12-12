@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distinctNames, middleTruncate } from "./distinctNames";
+import { distinctNames, fitNames, middleTruncate } from "./distinctNames";
 
 describe("one name cut in the middle at a word", () => {
   it("leave a name that fits", () => {
@@ -53,5 +53,20 @@ describe("names cut short to a width", () => {
   it("cut a name with no rival at a word, and two of the same name alike", () => {
     expect(distinctNames(["A very long condition name that keeps going"], 14)).toEqual(["A very long…"]);
     expect(distinctNames(["same long name here", "same long name here"], 10)).toEqual(["same long…", "same long…"]);
+  });
+});
+
+describe("names fitted to a measured width", () => {
+  // a stand-in measure: wide letters (W, M) take twice the room of the others
+  const px = (s: string) => [...s].reduce((a, ch) => a + (/[WM]/.test(ch) ? 2 : 1), 0);
+  it("cut to the most characters at which every caption fits, so a box never cuts one again", () => {
+    const names = ["WWWWWW region 1", "WWWWWW region 2", "short"];
+    const out = fitNames(names, 20, (s) => px(s) <= 10);
+    expect(out.every((s) => px(s) <= 10)).toBe(true);
+    expect(new Set(out).size).toBe(3);
+    expect(out[2]).toBe("short");
+    expect(fitNames(["ab", "cd"], 20, () => true)).toEqual(["ab", "cd"]);
+    // nothing fits: cut to 3 characters, never below
+    expect(fitNames(["abcdef"], 20, () => false)).toEqual(distinctNames(["abcdef"], 3));
   });
 });
