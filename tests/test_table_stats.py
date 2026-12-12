@@ -159,7 +159,9 @@ def test_a_windows_encoded_table_and_a_plain_one_read_as_pandas_reads_them(tmp_p
     empty.write_text("")
     assert table_io.read_rows(empty)[:2] == ([], [])
     # Regression (ood M5): an empty file failed with pandas' "No columns to parse from file"
-    with pytest.raises(ValueError, match="^empty.csv is empty: it has no header row and no values$"):
+    with pytest.raises(
+        ValueError, match="^empty.csv is empty: it has no header row and no values$"
+    ):
         table_io.read_table(empty)
 
 

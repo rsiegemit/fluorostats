@@ -37,7 +37,7 @@ async function runAndWait(page: Page, dialog: ReturnType<Page["getByRole"]>) {
 
 test("Compare groups on a table picked in the library runs the statistics and shows the tests in words", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
-  const dialog = await openTableCommand(page, "Compare conditions…", "Compare groups");
+  const dialog = await openTableCommand(page, "Compare conditions…", "Compare conditions");
   // The group column is preset to the table's "group"; tick one measure and add Welch's test.
   await expect(dialog.getByRole("combobox", { name: "Groups come from" })).toHaveValue("group");
   await dialog.getByRole("switch", { name: "Area fraction" }).check();
@@ -48,7 +48,7 @@ test("Compare groups on a table picked in the library runs the statistics and sh
   expect(body.kind).toBe("stats");
   expect(body.params).toEqual({ group: "group", metrics: ["area_fraction"], analyses: ["pairs", "welch"] }); // bootstrap settings only with bootstrap
 
-  await expect(runHeader(page).getByRole("heading", { level: 1 })).toHaveText("Compare groups: Area fraction");
+  await expect(runHeader(page).getByRole("heading", { level: 1 })).toHaveText("Compare conditions: Area fraction");
   await expect(summary(page).getByRole("heading", { name: "Every pair of groups" })).toBeVisible();
   await expect(summary(page).getByRole("heading", { name: "Welch t-test (parametric)" })).toBeVisible();
   // Treated always covers more than Control, read treated against control: Cliff's δ is +1.
@@ -79,7 +79,7 @@ test("Export panels from the viewer writes the grey projection of the open stack
   await page.getByRole("menu", { name: "More view actions" }).getByRole("menuitem", { name: "Export panels…" }).click();
   const dialog = page.getByRole("dialog", { name: "Export panels" });
   await dialog.getByRole("switch", { name: "Grey projection (MIP)" }).check();
-  await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue("");
+  await expect(dialog.getByRole("textbox", { name: "Save in" })).toHaveValue("");
   await runAndWait(page, dialog);
   await expect(summary(page).getByRole("img", { name: "mip" })).toBeVisible();
 });
