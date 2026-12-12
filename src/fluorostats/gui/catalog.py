@@ -166,7 +166,8 @@ QUANT_TEXT: dict[str, Text] = {
     "auto_crop": Text(
         "Crop microscope borders",
         "Removes constant padding the microscope software added at an image's edges; "
-        "empty sample, dark or not, is never cropped.",
+        "empty sample between objects is not cropped. A uniform dark margin beside dense "
+        "sample cannot be told from padding: the crop is reported.",
         True,
     ),
     "no_overlays": Text(
@@ -256,6 +257,7 @@ QUANT_TEXT: dict[str, Text] = {
         "Tube cross-sections",
         "Each image is one tube cut across: lumen and wall size, wall thickness and how "
         "round and centred the lumen is.",
+        True,
     ),
     "tile_grid": Text(
         "Tiles for coverage uniformity",
@@ -522,12 +524,6 @@ _DEPTH = depth_batch.DEFAULTS
 # the driver's one, so near-surface and whole-depth uptake both show. A GUI choice,
 # not the driver's default; the live preview's default too.
 GUI_AUC_WINDOWS: list[list[float] | str] = [[0, 100], [0, 200], depth.FULL_WINDOW]
-# The windows as the form takes them typed: "0-100, 0-200, full".
-_TYPED_WINDOWS = ", ".join(
-    w if isinstance(w, str) else f"{w[0]:g}-{w[1]:g}" for w in GUI_AUC_WINDOWS
-)
-# The deepest end of those windows: the stacks the example suits are deeper.
-_DEEPEST_WINDOW = max(w[1] for w in GUI_AUC_WINDOWS if not isinstance(w, str))
 
 
 def _depth_run_params() -> list[Param]:
@@ -605,8 +601,8 @@ def _depth_analysis() -> Analysis:
                 name="auc_windows_um",
                 label="Depth ranges for the area under the curve",
                 help="Ranges below the surface in µm, separated by commas, each ending within the "
-                f"shallowest stack; for stacks over {_DEEPEST_WINDOW:g} µm deep, e.g. {_TYPED_WINDOWS}; "
-                f"{depth.FULL_WINDOW} is each stack's whole depth.",
+                f"shallowest stack (Experiment fits them to it); {depth.FULL_WINDOW} is each "
+                "stack's whole depth.",
                 kind="windows",
                 default=GUI_AUC_WINDOWS,
                 unit="µm",
@@ -737,7 +733,7 @@ def _viability_analysis() -> Analysis:
             Param(
                 name="live_channel",
                 label="Live channel",
-                help="Calcein or similar; leave empty to choose from channel names.",
+                help="Calcein or similar; Automatic chooses it from the channel names.",
                 kind="channel",
                 **CHANNEL_BOUND.param(),
                 default=None,
@@ -745,7 +741,7 @@ def _viability_analysis() -> Analysis:
             Param(
                 name="dead_channel",
                 label="Dead channel",
-                help="Propidium iodide or similar; leave empty to choose from channel names.",
+                help="Propidium iodide or similar; Automatic chooses it from the channel names.",
                 kind="channel",
                 **CHANNEL_BOUND.param(),
                 default=None,
