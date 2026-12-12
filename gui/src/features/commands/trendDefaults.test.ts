@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
 import { censoredMeasures, trendDefaults, trendLeftOut } from "./trendDefaults";
-import { TREND_MIN_GROUPS } from "./commandModel";
+import { TREND_MIN_GROUPS, orderedSeries } from "./commandModel";
+import seriesCases from "../../../../tests/ordered_series_cases.json";
 import { CATALOG } from "@/test/catalog";
+
+describe("a dose or time series", () => {
+  it("is the command line's (natural_order.ordered_series): the same names, in the same order", () => {
+    // Regression: names the board drew as a series were none in the saved figures, so a condition had two colours
+    expect(seriesCases.cases.length).toBeGreaterThanOrEqual(20);
+    for (const c of seriesCases.cases) expect(orderedSeries(c.names, c.control), c.names.join(", ")).toEqual(c.series);
+  });
+});
 
 describe("the fewest conditions of a trend", () => {
   it("is the engine's, as the catalog serves it, for every analysis", () => {

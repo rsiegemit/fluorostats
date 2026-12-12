@@ -42,13 +42,15 @@ def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
     grey = colors.FIGURE_SERIES[colors.CONTROL_SLOT]
     got = colors.board_colors(["a", "ctrl", "b"], "ctrl")
     assert got == {"a": colors.FIGURE_SERIES[0], "ctrl": grey, "b": colors.FIGURE_SERIES[1]}
-    twelve = colors.board_colors([f"c{i}" for i in range(12)] + ["ctrl"], "ctrl")
+    # names that form no series ("c0", "c1", … would: a number glued to one letter is a level)
+    letters = [f"c{chr(97 + i // 26)}{chr(97 + i % 26)}" for i in range(30)]
+    twelve = colors.board_colors([*letters[:12], "ctrl"], "ctrl")
     assert len(set(twelve.values())) == 13  # twelve conditions and a control: all distinct
-    assert twelve["c6"] == colors.FIGURE_SERIES[7]  # the grey is only ever the control's
+    assert twelve[letters[6]] == colors.FIGURE_SERIES[7]  # the grey is only ever the control's
     # past the colours every condition other than the control takes the first colour, its
     # name telling it apart: no near-identical neighbours, never the grey, no hatches
     # (gui/src/lib/color.ts conditionColors)
-    names = [f"c{i}" for i in range(30)]
+    names = letters
     many = colors.board_colors([*names, "ctrl"], "ctrl")
     assert {many[n] for n in names} == {colors.FIGURE_SERIES[0]}
     assert many["ctrl"] == grey
@@ -63,7 +65,7 @@ def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
         assert (colors.ordered_series(case["names"], case["control"]) is not None) == case[
             "ordered"
         ]
-    assert colors.board_colors(names, None, {"c3": "#abcdef"})["c3"] == "#abcdef"
+    assert colors.board_colors(names, None, {names[3]: "#abcdef"})[names[3]] == "#abcdef"
     assert colors.board_colors(["a"], None, {"a": "#123456"}) == {"a": "#123456"}
 
 
