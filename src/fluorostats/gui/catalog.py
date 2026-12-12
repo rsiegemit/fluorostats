@@ -15,7 +15,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, model_validator
 
-from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment
+from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment, stats_trend
 from .. import viability as viab
 from .. import viability_batch
 from ..cli import QUANT3D_TESTED
@@ -88,6 +88,10 @@ class Analysis(BaseModel):
     blank_check: bool = False
     # the classes its preview outlines, in the overlay's order:
     found_classes: list[Literal["found", "live", "dead"]] = ["found"]
+    # its run can save each stack's objects as label images (which a segmentation is scored from):
+    saves_labels: bool = False
+    # the fewest ordered conditions a trend over its results is tested across (`stats_trend.MIN_GROUPS`):
+    trend_min_groups: int = stats_trend.MIN_GROUPS
 
     @model_validator(mode="after")
     def _name_outputs(self) -> Analysis:
@@ -836,12 +840,13 @@ def catalog() -> list[Analysis]:
         Analysis(
             id="quant3d",
             title="3D network and coverage",
-            summary="Volume fraction, connectivity, network branches and how evenly the signal fills each stack, for every stack in a folder.",
+            summary="Volume fraction, connectivity, network branches and how evenly the signal fills each stack, for every stack, compared across the experiment's conditions.",
             input="folder",
             needs="A folder of stacks, one sub-folder per condition.",
             params=click_params(_cli.commands["quant3d"], QUANT_TEXT),
             previewable=True,
             extras_unmeasured=True,
+            saves_labels=True,
             tested_metrics=list(QUANT3D_TESTED),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant3d"),
@@ -850,12 +855,13 @@ def catalog() -> list[Analysis]:
             id="quant2d",
             title="2D coverage",
             planes="2d",
-            summary="Area fraction, clusters and coverage uniformity for every 2D image in a folder.",
+            summary="Area fraction, clusters and coverage uniformity for every 2D image, compared across the experiment's conditions.",
             input="folder",
             needs="A folder of images, one sub-folder per condition.",
             params=click_params(_cli.commands["quant2d"], QUANT2D_TEXT),
             previewable=True,
             extras_unmeasured=True,
+            saves_labels=True,
             tested_metrics=list(METRICS_2D),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant2d"),
