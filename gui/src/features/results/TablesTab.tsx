@@ -10,7 +10,7 @@ import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { commandTarget, conditionRows, liftedColumns, nextSort, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
-import { cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, shownScale } from "./columnNames";
+import { cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, quietColumns, shownScale } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
 import type { ParentRun } from "@/features/commands/CommandDialog";
@@ -105,7 +105,7 @@ function TableSelect({ files, chosen, onChoose }: { files: RunFile[]; chosen: Ru
 function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool: AnalysisId | null; perSample: string | null; run?: ParentRun; picker: ReactNode }) {
   const table = useTable(file.path);
   const [sort, setSort] = useState<Sort | null>(null);
-  // until the user chooses, columns with no value at all start hidden, and so do the method columns
+  // until the user chooses, columns with no value at all (or nothing to say, `quietColumns`) start hidden, and so do the method columns
   // the caption says once
   const [chosenHidden, setHidden] = useState<Set<number> | null>(null);
   const [shown, setShown] = useState(PAGE);
@@ -117,7 +117,7 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
   // until the user sorts, the conditions in the run's order (natural past it), as the board lists them
   const rows = useMemo(() => (data ? sortRows(conditionRows(data, run?.order ?? []), sort) : []), [data, sort, run?.order]);
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
-  const hidden = useMemo(() => chosenHidden ?? new Set([...emptyColumns(columns, data?.rows ?? []), ...lifted.map((c) => c.index)]), [chosenHidden, columns, lifted, data]);
+  const hidden = useMemo(() => chosenHidden ?? new Set([...emptyColumns(columns, data?.rows ?? []), ...quietColumns(columns, data?.rows ?? []), ...lifted.map((c) => c.index)]), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
   const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool));
   const methodId = useId();

@@ -63,31 +63,33 @@ describe("what a run says about the stacks it counted and left out", () => {
   it("names the possible extra fields counted as samples, and the stacks left out", () => {
     expect(stackNotes({ flagged: ["Gel B 1% dextran 3 better", "Gel B 1.5% dextran 1_2"], left_out: ["/d/Gel B 1.5%/dextran 2_2.oib"] })).toEqual([
       "2 samples looked like extra fields but were counted as samples: Gel B 1% dextran 3 better, Gel B 1.5% dextran 1_2.",
-      "1 stack was left out: Gel B 1.5%/dextran 2_2.",
+      "1 stack was left out: dextran 2_2.",
     ]);
-    expect(stackNotes({ flagged: ["A a1"], left_out: ["/x/a.tif", "/x/b.tif"] })).toEqual(["1 sample looked like an extra field but was counted as a sample: A a1.", "2 stacks were left out: x/a, x/b."]);
+    expect(stackNotes({ flagged: ["A a1"], left_out: ["/x/a.tif", "/x/b.tif"] })).toEqual(["1 sample looked like an extra field but was counted as a sample: A a1.", "2 stacks were left out: a, b."]);
     expect(stackWarnings({ flagged: ["A a1", "A a2"], left_out: ["/x/a.tif"] })).toEqual([
       { summary: "2 possible extra fields counted as samples", detail: "A a1, A a2" },
-      { summary: "1 stack left out", detail: "x/a", chosen: true },
+      { summary: "1 stack left out", detail: "a", chosen: true },
     ]);
     // a stack that could not be read or measured is a warning with its reason; one left out by choice a plain note (r10 aesthetic 16)
     expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif"], skipped: ["/x/b.tif"] })).toEqual([
-      { summary: "1 stack left out", detail: "x/a", chosen: true },
-      { summary: "1 stack left out (could not be read or measured)", detail: "x/b" },
+      { summary: "1 stack left out", detail: "a", chosen: true },
+      { summary: "1 stack left out (could not be read or measured)", detail: "b" },
     ]);
     // a job that recorded why: each stack with its reason
     const why = { "/x/a.tif": "no live or dead dye", "/x/b.tif": "could not be read: not a TIFF file", "/x/c.tif": "left out by you" };
     expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif", "/x/c.tif"], skipped: ["/x/b.tif"], left_out_why: why })).toEqual([
-      { summary: "2 stacks left out", detail: "x/a (no live or dead dye), x/c (left out by you)", chosen: true },
-      { summary: "1 stack left out (could not be read or measured)", detail: "x/b (could not be read: not a TIFF file)" },
+      { summary: "2 stacks left out", detail: "a (no live or dead dye), c (left out by you)", chosen: true },
+      { summary: "1 stack left out (could not be read or measured)", detail: "b (could not be read: not a TIFF file)" },
     ]);
     // a run opened from its record alone: the stacks are the record's reasons'
-    expect(stackWarnings({ left_out_why: { "/x/a.tif": "left out by you" } })).toEqual([{ summary: "1 stack left out", detail: "x/a (left out by you)", chosen: true }]);
+    expect(stackWarnings({ left_out_why: { "/x/a.tif": "left out by you" } })).toEqual([{ summary: "1 stack left out", detail: "a (left out by you)", chosen: true }]);
     expect(stackWarnings({})).toEqual([]);
     // a run no job ran: its record's reasons and the stacks it could not measure
     expect(leftOutOfRecord({ left_out_why: { "/x/a.tif": "left out by you", "/x/n.tif": 3 }, skipped: ["/x/b.tif", 4] })).toEqual({ left_out_why: { "/x/a.tif": "left out by you" }, skipped: ["/x/b.tif"] });
     expect(leftOutOfRecord(null)).toEqual({ left_out_why: {}, skipped: [] });
     expect(stackNotes({})).toEqual([]);
+    // names alone; a name two stacks share keeps its folder
+    expect(stackNotes({ left_out: ["/d/A/s1.tif", "/d/B/s1.tif", "/d/B/s2.tif"] })).toEqual(["3 stacks were left out: A/s1, B/s1, s2."]);
   });
 });
 
