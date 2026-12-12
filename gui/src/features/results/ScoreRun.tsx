@@ -8,6 +8,7 @@ import { dirname } from "@/lib/format";
 import { runningHref } from "@/features/experiment/useSubmitRun";
 import { Button, Dialog, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
+import { TOOLS } from "./board/tools";
 import { parentRunOf } from "./board/runFacts";
 import s from "./RunView.module.css";
 
@@ -20,14 +21,14 @@ export const scorableIn = (catalog: readonly Pick<Analysis, "id" | "params">[] |
 /** `scorableIn` the app's catalog. */
 export const useScorable = () => scorableIn(useAnalyses().data);
 
-const TITLE = "Score against ground truth…";
+const TITLE = `${TOOLS.score.name}…`;
 
 /** Asked to score a run whose analysis saves no label images (domains, depth, Live/Dead): why it cannot be, never
     advice to turn on a setting it does not have. */
 function NotScorable({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
-      title="Score against ground truth"
+      title={TOOLS.score.name}
       onClose={onClose}
       footer={
         <Button variant="primary" onClick={onClose}>
@@ -84,7 +85,7 @@ function NotSaved({ path, onClose }: { path: string; onClose: () => void }) {
   const { again, error, busy } = useRunSaving(job?.id ?? null);
   return (
     <Dialog
-      title="Score against ground truth"
+      title={TOOLS.score.name}
       onClose={onClose}
       footer={
         <>

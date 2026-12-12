@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { TOOLS } from "./tools";
 import { useSearchParams } from "react-router-dom";
 import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
@@ -167,6 +168,9 @@ function boardGroups({ run, spec, table }: BoardTables, order: string[], control
   return (column) => boardColours(stripGroups(table, spec, column, order, control), order, control, recolour, conditionColors).map((g) => (files?.has(g.name) ? { ...g, files: files.get(g.name)! } : g));
 }
 
+/** The trend tool's name in an address (`?tool=trend`), its key among the board's tools. */
+const TREND_TOOL: keyof typeof TOOLS = "trend";
+
 /** The tool open on the board and the measure a figure is made of: at first those the address asks for (`?tool=`, from
     the palette: `toolFromAddress`), and again when the palette asks while the board is shown. */
 function useAskedTool(shown: readonly MetricSpec[], tests: (column: string) => Contrast[], overallQ: (column: string) => number | null) {
@@ -203,9 +207,10 @@ export function useBoardState(args: BoardTables): Board {
   // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)
   const worth = (m: MetricSpec) => testsOf(tests, m.column).length > 0 || groupsOf(m.column).some((g) => g.n > 0 || (g.censoredAbove ?? 0) > 0);
   const [pairs, setPairs] = useState<ReadonlyMap<string, Pair | null>>(new Map());
-  // ?trend=1 (the palette's "Trend across conditions") opens it on every measure the run tested
+  // ?trend=1 (the palette's "Trend across conditions"), or ?tool=trend as every other tool is asked for (r12 ood L4),
+  // opens it on every measure the run tested
   const [params] = useSearchParams();
-  const [trend, setTrend] = useState<string | null>(() => (params.get("trend") ? EVERY_MEASURE : null));
+  const [trend, setTrend] = useState<string | null>(() => (params.get("trend") || params.get("tool") === TREND_TOOL ? EVERY_MEASURE : null));
   // the measures the run tested pairwise, each over the samples the board draws
   // (none when time points were counted as samples: the omnibus test would treat them as independent too)
   const tested = pseudo ? [] : all.filter((m) => testsOf(tests, m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
