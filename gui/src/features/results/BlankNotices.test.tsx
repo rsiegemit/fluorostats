@@ -78,7 +78,7 @@ describe("BlankNotices", () => {
     const sized = [{ group: "Gel A", stack: "Gel A short 1", stack_yx: [1024, 1024], blank_yx: [512, 512] }];
     render(<BlankNotices analyses={CATALOG} run={run({ tool: "depth", blank_size_differs: sized })} />);
     unfold();
-    expect(screen.getByText("The blank was imaged at another size than 1 stack.")).toBeInTheDocument();
+    expect(screen.getByText("The blank of Gel A was imaged at another size than 1 stack.")).toBeInTheDocument();
     const item = within(screen.getByRole("list", { name: "Stacks imaged at another size than their blank" })).getByRole("listitem");
     expect(item).toHaveTextContent("Gel A short 11024 × 1024 pixels; blank 512 × 512");
   });
