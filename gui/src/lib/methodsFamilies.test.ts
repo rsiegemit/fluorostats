@@ -66,6 +66,11 @@ describe("depth Methods states the same-depth rule and what it refused", () => {
     expect(text).toContain("Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack) (the stacks reach 475.2–499.2 µm); 2 full-depth comparisons were not tested for that reason.");
   });
 
+  it("defines the signal left at the depths the run asked for", () => {
+    const text = methodsParagraph({ ...record, resolved: { ...record.resolved, retention_depths_um: [240] } });
+    expect(text).toContain("The signal left at 240 µm was read from each normalised profile: the signal there as a share of the surface signal");
+  });
+
   it("says nothing of the rule when the run refused no comparison for depth", () => {
     const text = methodsParagraph({ ...record, stack_depth_um: { shallowest: 475.2, deepest: 480 } }, undefined, testedOf([row("0_100um", 0.01), row("full", 0.02)]));
     expect(text).not.toMatch(/one depth|own depth/);

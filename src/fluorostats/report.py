@@ -114,7 +114,7 @@ SUMMARY_PANEL = "summary_panel.png"
 # `cli_field`). Only runs that ask for an analysis write its columns, after the object
 # columns, so the tables of other runs are unchanged. They are summarised per
 # condition and tested in pvalues.csv in a family of their own (`SWITCHED_ON_TESTED`):
-# adding them to its main Benjamini-Hochberg family would move the standard metrics' q.
+# adding them to its main Benjamini–Hochberg family would move the standard metrics' q.
 RADIAL_SHELLS = 8  # `objects.radial_distribution`'s default number of shells
 OPTIONAL_METRICS = {
     "object_shape": [
