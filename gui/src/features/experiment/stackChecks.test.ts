@@ -42,18 +42,20 @@ describe("what a depth run will say of its blanks", () => {
     expect(blankNotes(conditions)[0]!.more).toBe("Show the 2 blanks");
   });
 
-  it("groups blanks shared by a time course's conditions into one note, minor when one slice short, each blank on request", () => {
+  it("groups blanks shared by a time course's conditions into one note, none within one z-step (one depth, as the run tests), each blank on request", () => {
     const blanks = [1, 2, 3, 4, 5, 6].map((i) => imaged(`no fluoro (${i}).oib`, 100, 64, 4.8));
-    const conditions: ConditionStacks[] = ["4h", "12 h", "24 h"].map((name) => ({ name, stacks: [1, 2].map((i) => ({ ...primary(`${name} (${i})`, 101, 64), zStep: 4.8 })), blanks }));
+    const conditions: ConditionStacks[] = ["4h", "12 h", "24 h"].map((name) => ({ name, stacks: [1, 2].map((i) => ({ ...primary(`${name} (${i})`, 102, 64), zStep: 4.8 })), blanks }));
     const notes = blankNotes(conditions);
     expect(notes).toHaveLength(1);
     expect(notes[0]!.text).toBe(
-      "6 blanks, shared by 3 conditions, end above 6 stacks, by up to 4.8 µm (1 slice). Below a blank's last slice, that slice's level will be subtracted; blanks imaged as deep as their stacks measure the background there.",
+      "6 blanks, shared by 3 conditions, end above 6 stacks, by up to 9.6 µm (2 slices). Below a blank's last slice, that slice's level will be subtracted; blanks imaged as deep as their stacks measure the background there.",
     );
-    expect(notes[0]!.tone).toBe("info");
+    expect(notes[0]!.tone).toBe("warn");
     expect(notes[0]!.items).toHaveLength(18);
     expect(notes[0]!.more).toBe("Show the 6 blanks in each condition");
-    expect(notes[0]!.items[0]).toBe("The blank no fluoro (1).oib of 4h has 100 slices, fewer than its 2 stacks (101 slices).");
+    expect(notes[0]!.items[0]).toBe("The blank no fluoro (1).oib of 4h has 100 slices, fewer than its 2 stacks (102 slices).");
+    // one slice short is one depth (≤ 1 z-step, depth_contrasts.same_depth): nothing to say
+    expect(blankNotes(conditions.map((c) => ({ ...c, stacks: c.stacks.map((s) => ({ ...s, slices: 101 })) })))).toEqual([]);
     // several slices short is a warning still
     const deep = conditions.map((c) => ({ ...c, stacks: c.stacks.map((s) => ({ ...s, slices: 110 })) }));
     expect(blankNotes(deep)[0]!.text).toContain("by up to 48 µm (10 slices)");

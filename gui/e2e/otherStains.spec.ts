@@ -11,7 +11,7 @@ import { dataRoot, expect, login, runJob, test } from "./fixtures";
 const JOB_TIMEOUT = 120_000;
 const side = (page: Page) => page.getByRole("complementary", { name: "Analysis and run" });
 const stains = () => path.join(dataRoot(), "stains");
-const ODD = /b3 \(channels: DAPI, Alexa Fluor 647\) has no live and dead channel to measure .*the run then skips it and says why/;
+const ODD = /b3 \(DAPI, Alexa Fluor 647\) has no live or dead dye to measure: counted anyway, the run skips it\./;
 
 /** Open the stains folder in Experiment for Live/Dead, name the run and press Run once the channels are read. */
 async function pressRun(page: Page, label: string) {

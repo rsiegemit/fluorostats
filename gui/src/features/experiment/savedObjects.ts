@@ -12,9 +12,10 @@ export const SAVE_LABELS = "save_labels";
 export const SAVED_OBJECTS_NOTE = "Label images were found with the stacks, so “Save the objects as label images” is on: the run can be scored against them.";
 
 /** `settings` with the run's objects saved as label images when the draft holds label images, the analysis can save
-    them and the user has not set it (`overrides`); and the sentence saying so, else null. */
+    them and the user has not set it (`overrides`); and the sentence saying so, else null. Label images left out of the
+    measuring (the run question's "Leave them out") still count: the run is scored against them afterwards. */
 export function withSavedObjects(settings: SettingValues, draft: Draft, params: readonly Param[], overrides: SettingValues | undefined): { settings: SettingValues; note: string | null } {
-  const labelled = draft.conditions.some((c) => c.stacks.some((st) => st.labels));
+  const labelled = draft.conditions.some((c) => c.stacks.some((st) => st.labels)) || (draft.leftOutStacks ?? []).some((x) => x.stack.labels);
   const can = params.some((p) => p.name === SAVE_LABELS);
   if (!labelled || !can || overrides?.[SAVE_LABELS] !== undefined || settings[SAVE_LABELS] === true) return { settings, note: null };
   return { settings: { ...settings, [SAVE_LABELS]: true }, note: SAVED_OBJECTS_NOTE };
