@@ -110,10 +110,13 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
 /** A run's comparisons table read and holding no test (a header alone): its Methods says no test ran, never an assumed one. */
 export const NO_TESTS: Tested = { test: "", families: [] };
 
+/** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
+export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
+
 /** The recorded test in prose: "two-sided Mann–Whitney U" for the commands' "Mann-Whitney U, two-sided"; any other as written. */
-function testWords(test: string): string {
+export function testWords(test: string): string {
   const m = /^(.*?),\s*(two-sided|one-sided)$/.exec(test.trim());
-  return (m ? `${m[2]} ${m[1]}` : test.trim()).replace("Mann-Whitney", "Mann–Whitney");
+  return testText(m ? `${m[2]} ${m[1]}` : test.trim());
 }
 
 /** The corrections the package records, by a word of the run's own wording, in Methods' words. */

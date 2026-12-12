@@ -471,7 +471,7 @@ describe("methodsParagraph", () => {
     const single = methodsParagraph(depth, undefined, testedOf(rows("lambda_um", "none (single test; q = p)", 1)));
     expect(single).toContain("compared with a two-sided Mann–Whitney U test (a single test, not corrected)");
     expect(methodsParagraph(three, undefined, testedOf(rows("x", "Benjamini-Hochberg FDR across all tested rows", 6, "Kruskal-Wallis H")))).toContain(
-      "compared with Kruskal-Wallis H tests (Benjamini–Hochberg false-discovery-rate correction across the 6 tests)",
+      "compared with Kruskal–Wallis H tests (Benjamini–Hochberg false-discovery-rate correction across the 6 tests)",
     );
     // the AUC windows and λ are corrected apart: each family is counted on its own, never summed
     const lambda = [...rows("lambda_um", "Benjamini-Hochberg FDR across 1 group pairs", 1), { metric: "lambda_um", test: mw, correction: "Benjamini-Hochberg FDR across 1 group pairs", p: null }];
