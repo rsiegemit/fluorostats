@@ -51,6 +51,12 @@ export interface Roots {
   granted?: string[];
 }
 
+/** What the data guard says of a run kept in a folder (`GET /api/data-folder`): the folder that is data (it, or the one it lies in), and what it holds. */
+export interface DataFolder {
+  folder: string | null;
+  holds: string | null;
+}
+
 export type Axis = "z" | "y" | "x";
 
 export interface ChannelInfo {
