@@ -105,19 +105,25 @@ export interface Ranked<T extends PaletteItem> {
  * A query against an item's hidden words (its detail and keywords): every word of the query must start a word
  * there ("lambda", "volume fraction"), never letters scattered through a long list, which would match nearly anything.
  */
-export function wordsMatch(query: string, text: string): Match | null {
+export function wordsMatch(query: string, text: string, whole = false): Match | null {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return { score: 0, indices: [] };
-  const t = ` ${text.toLowerCase().replace(/[\s/\\_\-.()[\],;:]+/g, " ")}`;
-  return words.every((w) => t.includes(` ${w}`)) ? { score: 60 + words.join("").length * 6, indices: [] } : null;
+  const t = ` ${text.toLowerCase().replace(/[\s/\\_\-.()[\],;:]+/g, " ")} `;
+  return words.every((w) => t.includes(whole ? ` ${w} ` : ` ${w}`)) ? { score: 60 + words.join("").length * 6, indices: [] } : null;
 }
 
-/** The items matching a query, best first (ties keep their given order). */
+/**
+ * The items matching a query, best first (ties keep their given order). Once some item's name matches, the
+ * others' hidden words must hold the query's words whole: "plan" finds Plan sample size, never an analysis
+ * because its help mentions "planes"; with no name matching, a word's start is enough ("lamb" for λ).
+ */
 export function rank<T extends PaletteItem>(items: readonly T[], query: string): Ranked<T>[] {
   const out: (Ranked<T> & { order: number })[] = [];
+  const titles = items.map((item) => fuzzyMatch(query, item.title));
+  const named = titles.some((m) => m !== null && m.indices.length > 0);
   items.forEach((item, order) => {
-    const title = fuzzyMatch(query, item.title);
-    const extra = wordsMatch(query, `${item.detail ?? ""} ${item.keywords ?? ""}`);
+    const title = titles[order];
+    const extra = wordsMatch(query, `${item.detail ?? ""} ${item.keywords ?? ""}`, named);
     if (title) out.push({ item, match: title, order });
     else if (extra) out.push({ item, match: { score: extra.score * SCORE.detailShare, indices: [] }, order });
   });
@@ -132,17 +138,20 @@ export interface Group<T extends PaletteItem> {
 }
 
 /**
- * Ranked items as groups. With no query, groups keep the given order and each is
- * capped at `perGroup`; with one, groups are ordered by their best match. A group the
+ * Ranked items as groups, each capped at `PALETTE_ROWS`. With no query, groups keep the given order; with
+ * one, groups are ordered by their best match. A group the
  * user asked to see whole (`whole`, by name) is never capped.
  */
-export function groupRanked<T extends PaletteItem>(ranked: Ranked<T>[], query: string, perGroup = 6, whole: ReadonlySet<string> = new Set()): Group<T>[] {
+/** Rows a group shows before its "and N more" row: fewer with no query (every group in view), more for a query. */
+export const PALETTE_ROWS = { idle: 5, query: 8 } as const;
+
+export function groupRanked<T extends PaletteItem>(ranked: Ranked<T>[], query: string, whole: ReadonlySet<string> = new Set()): Group<T>[] {
   const groups = new Map<string, Ranked<T>[]>();
   for (const r of ranked) {
     const g = groups.get(r.item.group) ?? [];
     groups.set(r.item.group, [...g, r]);
   }
-  const limit = query.trim() ? 8 : perGroup;
+  const limit = query.trim() ? PALETTE_ROWS.query : PALETTE_ROWS.idle;
   return [...groups.entries()].map(([name, entries]) => ({ name, entries: whole.has(name) ? entries : entries.slice(0, limit), total: entries.length }));
 }
 

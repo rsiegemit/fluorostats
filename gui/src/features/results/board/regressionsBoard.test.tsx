@@ -89,7 +89,7 @@ describe("D1: the board's headline agrees with the test across all conditions", 
 
   it("takes each measure's Kruskal-Wallis q from the board, so the headline names the conditions that differ overall", () => {
     const parts = boardCaveat(wired((c) => overall(c)));
-    expect(parts?.head).toBe("The conditions differ overall in 3 measures (Kruskal–Wallis q ≤ 0.0076), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).");
+    expect(parts?.head).toBe("The conditions differ overall in Share of gel volume, structures found and total length (Kruskal–Wallis, largest q 0.0076), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).");
     expect(parts?.why).toBe("The tests compare 3 samples per condition, so the smallest p any pair can reach before correction is 0.100.");
   });
 
@@ -104,7 +104,7 @@ describe("D1: the board's headline agrees with the test across all conditions", 
         <BoardBar board={wired((c) => overall(c))} />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/The conditions differ overall in 3 measures \(Kruskal–Wallis q ≤ 0\.0076\)/)).toBeInTheDocument();
+    expect(screen.getByText(/The conditions differ overall in Share of gel volume, structures found and total length \(Kruskal–Wallis, largest q 0\.0076\)/)).toBeInTheDocument();
     expect(screen.queryByText(/No difference in this run is clear/)).toBeNull();
   });
 
@@ -129,7 +129,7 @@ describe("D3: a measure switched on for the run is tested, not 'Not tested'", ()
     const secondary = pair(DEAD.column, "Sample A", "Sample B", 0.03, "secondary");
     render(<ResultList board={board({ shown: [DEAD], all: [DEAD], optedIn: new Set([DEAD.column]), groupsOf: () => sample as never, testsOf: (c: string) => (c === DEAD.column ? [secondary] : []) })} onShow={vi.fn()} />);
     const row = screen.getByRole("button", { name: /^Dead coverage/ });
-    expect(within(row).getByText("Higher in A")).toBeInTheDocument();
+    expect(within(row).getByText("Higher in A · tested separately")).toBeInTheDocument();
     expect(screen.queryByText("Not tested")).toBeNull();
     expect(screen.queryByRole("list", { name: "Not tested" })).toBeNull();
   });

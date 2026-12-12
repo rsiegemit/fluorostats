@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Run } from "@/api/types";
-import { FailuresNotice } from "./FailuresNotice";
+import { ExtraFieldsNotice, FailuresNotice } from "./FailuresNotice";
 
 const { api, jobs } = vi.hoisted(() => ({
   api: { rerunJob: vi.fn() },
@@ -58,5 +58,19 @@ describe("a run that skipped a stack", () => {
     show();
     expect(screen.getAllByRole("list", { name: "Files not measured" })).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "Leave it out and run again" })).toHaveLength(1); // only the first, of the run this app ran
+  });
+});
+
+describe("an extra field the run could not measure (corr M4)", () => {
+  it("is said on the board from the run record, the run complete without it", () => {
+    const aux = { ...run, config: { extra_fields_not_measured: [{ condition: "Day 5", stack: "Day 5 (1)", error: "no channel name identifies the dye" }] } } as unknown as Run;
+    render(<ExtraFieldsNotice run={aux} />);
+    expect(screen.getByText(/1 extra field could not be measured/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Extra fields not measured" })).toHaveTextContent("Day 5/Day 5 (1)");
+  });
+
+  it("says nothing when every extra field was measured", () => {
+    const { container } = render(<ExtraFieldsNotice run={run} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
