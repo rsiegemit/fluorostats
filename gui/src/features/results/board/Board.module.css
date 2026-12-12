@@ -84,6 +84,10 @@
   box-shadow: var(--focus-ring);
   outline: var(--focus-outline);
 }
+/* a range in a name ("0–100 µm") on one line, never broken after its dash */
+.range {
+  white-space: nowrap;
+}
 /* a smaller unit never deepens the title's line: sibling panels' titles share a baseline */
 .unit {
   color: var(--ink-2);

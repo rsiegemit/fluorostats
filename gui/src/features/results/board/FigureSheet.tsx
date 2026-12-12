@@ -202,7 +202,9 @@ function FigureFooter({ format, onFormat, onSave, tested, caption }: { format: F
         options={[
           { value: "png", label: "PNG", title: "An image at 600 dpi" },
           { value: "svg", label: "SVG", title: "Vector, for editing in Illustrator or Inkscape" },
-          { value: "pdf", label: "PDF", title: "Vector, at the printed size" },
+          // the screen font cannot be embedded (a system font the page has no file of): the PDF sets its text in the standard
+          // PDF fonts, Helvetica and Symbol, as the figure is set (--fig-font), and says so (r12 paper L7)
+          { value: "pdf", label: "PDF", title: "Vector, at the printed size; its text in Helvetica, a standard PDF font every reader has, so not embedded; where a journal asks for embedded fonts, export PNG" },
         ]}
       />
       <Tooltip content={tested ? "The sample counts and the marked pair's test, as a figure legend" : "The sample counts, as a figure legend; mark a pair to add its test"}>

@@ -132,7 +132,9 @@ export const spreadAt = (j: number, k: number, reach: number) => (k < 2 ? 0 : -r
 /** One censored sample's arrow, in words: "12 h: > 475 µm (right-censored)" (its own stack's bound, or "> the stack"). */
 export const censoredText = (g: Pick<StripGroup, "name">, bound: number | null) => `${g.name}: ${boundText({ censorBound: bound })} (right-censored)`;
 
-export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w: number, h: number, m: Margins): DotScales {
+/** `pitched`: the width the conditions' columns take at their widest pitch, when less than `w`: they are centred in the
+    chart, whose axis and gridlines still span all of `w`, so a chart fills its panel (r12 aes N5, ext L23). */
+export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w: number, h: number, m: Margins, pitched = w): DotScales {
   const all = drawnValues(groups);
   const lo = Math.min(...all);
   const hi = Math.max(...all);
@@ -147,9 +149,10 @@ export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w:
   const [d0, d1] = y.domain() as [number, number];
   if (format === "percent" && lo >= 0 && hi <= 1 && d1 > 1) y.domain([d0, 1]);
   const ticks = y.ticks(TICKS.journal);
+  const off = Math.max(0, (w - pitched) / 2);
   const x = scaleBand<string>()
     .domain(groups.map((g) => g.name))
-    .range([m.left, w - m.right]);
+    .range([m.left + off, w - m.right - off]);
   const numbers = chartNumbers(groups, format);
   return { x, y, ticks, decimals: tickDecimals(ticks, (format === "percent" ? 100 : 1) / numbers.div), numbers };
 }

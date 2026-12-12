@@ -84,13 +84,12 @@ describe("numbers in sentences group thousands as the axes do (r9 OOD P30)", () 
 });
 
 describe("the board's last panel (r9 timecourse P30, cells A8)", () => {
-  it("takes what its row leaves, so no row ends half empty", async () => {
-    const { lastSpan } = await import("../SummaryTab");
-    expect([0, 1, 2, 3, 4, 5, 6].map((i) => lastSpan(i, 7, 2))).toEqual([1, 1, 1, 1, 1, 1, 2]);
-    expect(lastSpan(4, 5, 3)).toBe(2);
-    expect(lastSpan(5, 6, 3)).toBe(1);
-    // a chart of a few columns keeps one board column: never a narrow chart in a stretched card (r10 cells A-d)
-    expect(lastSpan(4, 5, 3, false)).toBe(1);
+  it("takes what its row leaves, so no row ends half empty (aes A18)", async () => {
+    const { boardSpans } = await import("../SummaryTab");
+    const none = (n: number) => Array<boolean>(n).fill(false);
+    expect(boardSpans(none(7), 2)).toEqual([1, 1, 1, 1, 1, 1, 2]);
+    expect(boardSpans(none(5), 3)).toEqual([1, 1, 1, 1, 2]);
+    expect(boardSpans(none(6), 3)).toEqual([1, 1, 1, 1, 1, 1]);
   });
 
   it("lays up to four panels two a row on a wide board, never a lone card beside a 2/3-wide hole (aes A18, huv A-d)", async () => {
@@ -101,9 +100,12 @@ describe("the board's last panel (r9 timecourse P30, cells A8)", () => {
   });
 
   it("gives a measure whose values can lie beyond the stack (λ) a whole row, wherever it falls, for its bound and arrows", async () => {
-    const { lastSpan } = await import("../SummaryTab");
-    expect(lastSpan(1, 4, 2, false, true)).toBe(2);
-    expect(lastSpan(0, 3, 3, false, true)).toBe(3);
+    const { boardSpans } = await import("../SummaryTab");
+    expect(boardSpans([false, true, false, false], 2)).toEqual([1, 2, 1, 2]);
+    expect(boardSpans([true, false, false], 3)).toEqual([3, 1, 2]);
+    // the hole a whole-row λ leaves is filled by a later panel, as the grid fills it, or taken by the panel before it
+    expect(boardSpans([false, false, true, false, false], 3)).toEqual([1, 1, 3, 1, 3]);
+    expect(boardSpans([false, true], 2)).toEqual([2, 2]);
   });
 
   it("draws no panel for a measure with no value and no test, but keeps one whose values lie beyond the stack (r10 ood L1)", async () => {

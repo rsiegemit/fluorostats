@@ -62,13 +62,15 @@ describe("a sweep's values and settings", () => {
   });
   it("reads a folder analysis's settings from its record, never from the conditions an experiment resolved", () => {
     const threshold = { name: "threshold", kind: "choice", group: null, default: "li" } as Param;
-    const experiment = { tool: "quant2d", config: { threshold: "otsu", resolved: { groups: [{ name: "A" }] } } };
-    expect(settingValue(runSettings(experiment), threshold)).toBe("otsu");
-    expect(settingValue(runSettings({ tool: "quant2d", config: { threshold: "yen" } }), threshold)).toBe("yen");
+    const [folder, manifest] = [{ input: "folder" as const }, { input: "manifest" as const }];
+    const experiment = { config: { threshold: "otsu", resolved: { groups: [{ name: "A" }] } } };
+    expect(settingValue(runSettings(experiment, folder), threshold)).toBe("otsu");
+    expect(settingValue(runSettings({ config: { threshold: "yen" } }, folder), threshold)).toBe("yen");
     const enrich = { name: "enrich", group: "params", default: 1.5 } as Param;
-    expect(settingValue(runSettings({ tool: "domains", config: { resolved: { params: { enrich: 2 } } } }), enrich)).toBe(2);
-    expect(settingValue(runSettings({ tool: "domains", config: { params: { enrich: 3 } } }), enrich)).toBe(3);
-    expect(runSettings({ tool: "quant3d", config: null })).toEqual({});
+    // whether its record keeps them in a resolved manifest is the catalog's word (its input), never a list of ids
+    expect(settingValue(runSettings({ config: { resolved: { params: { enrich: 2 } } } }, manifest), enrich)).toBe(2);
+    expect(settingValue(runSettings({ config: { params: { enrich: 3 } } }, manifest), enrich)).toBe(3);
+    expect(runSettings({ config: null }, undefined)).toEqual({});
   });
   it("names a setting inside a sentence, keeping an acronym or symbol's case", () => {
     expect(inSentence("Brighter than surroundings by")).toBe("brighter than surroundings by");

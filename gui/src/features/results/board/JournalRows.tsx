@@ -98,7 +98,7 @@ function rowsLayout({ metric, groups, pair = null, bracket = null, options, figu
     right: w - meanW - (meanW ? MEAN_GAP_EM * em : 0.5 * em) - bracketW - edge,
   };
   // the counts said once under the rows when every row has the same; else only what the rows' counts leave out
-  const caption = options.counts ? countCaption(groups, metric.missingWhy, !counts.length) || null : null;
+  const caption = options.counts ? countCaption(groups, metric.missingWhy, !counts.length && !options.countsSaid) || null : null;
   // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
   const keyed = !!figure && groups.some((g) => g.nAux > 0);
   const titled = figure ? LINE_EM * em : 0;

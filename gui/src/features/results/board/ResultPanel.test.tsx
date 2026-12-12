@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { withUnit, type MetricSpec, type StripGroup } from "../summaryModel";
 import { metricInfo } from "@/lib/metrics";
-import { ResultPanel, unitParts } from "./ResultPanel";
+import { NoBreakRanges, ResultPanel, unitParts } from "./ResultPanel";
 import { TOOLS } from "./tools";
 import type { Board } from "./useBoard";
 
@@ -41,6 +41,12 @@ describe("a panel head's unit", () => {
     expect(withUnit("Viability (by area, %)", "percent")).toBe("Viability (by area, %)");
     expect(unitParts("Structures found", "")).toEqual(["Structures found", "", ""]);
     expect(unitParts("Live cells per mm²", "/mm²")).toEqual(["Live cells per mm²", " (/mm²)", ""]);
+  });
+
+  it("holds a range on one line, never broken after its dash, its words unchanged (r12 desktop X11)", () => {
+    const { container } = render(<NoBreakRanges text=", 0–100 µm and 3–4" />);
+    expect(container.textContent).toBe(", 0–100 µm and 3–4");
+    expect([...container.querySelectorAll("span")].map((s) => s.textContent)).toEqual(["0–100 µm", "3–4"]);
   });
 });
 

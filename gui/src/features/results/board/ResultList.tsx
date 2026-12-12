@@ -9,7 +9,7 @@ import { SEPARATELY, effectText, gist, strongestMeasures } from "./findings";
 import { isSecondary } from "./words";
 import { withoutSharedPrefix } from "@/lib/distinctNames";
 import { orderedSeries } from "@/features/commands/commandModel";
-import { MeasureName, panelId, TestSetup } from "./ResultPanel";
+import { MeasureName, NoBreakRanges, panelId, TestSetup } from "./ResultPanel";
 import { sameAsEarlier } from "../SummaryTab";
 import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
@@ -159,7 +159,7 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
         title={`${trend ? "Test a trend across the ordered conditions in" : `${TOOLS.compare.name} on`} these measures, as a test of their own after the run: its q is corrected across them only`}
         onClick={() => setTesting(true)}
       >
-        {`Test ${what}${these}`}
+        <NoBreakRanges text={`Test ${what}${these}`} />
       </button>
       {testing && <TestSetup board={board} metrics={testable.map((m) => m.column)} trend={trend} onClose={() => setTesting(false)} />}
     </>
