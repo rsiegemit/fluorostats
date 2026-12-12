@@ -22,7 +22,11 @@ async function pressRun(page: Page, label: string) {
   // the stack's channels are read before Run: its note says so
   // and say what the run will do: refuse it, never take its channels by position
   const note = side(page).getByText(/b3: no channel name shows a live or dead dye/).first();
-  await expect(note).toBeVisible({ timeout: 15_000 });
+  await expect(note).toBeAttached({ timeout: 15_000 });
+  // two or more standing notes fold under one line: open it to read them
+  const fold = side(page).getByText(/^\d+ notes on the stacks$/);
+  if (await fold.isVisible()) await fold.click();
+  await expect(note).toBeVisible();
   await expect(note).toContainText("so it cannot be measured until its dead channel is chosen");
   await expect(note).not.toContainText("taken by position");
   await side(page).getByRole("textbox", { name: "Run name" }).fill(label);

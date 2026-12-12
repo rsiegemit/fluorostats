@@ -35,7 +35,7 @@ async function askedAboutData(page: Page, dataset: string): Promise<{ side: Loca
   await picker.getByRole("listbox", { name: "Folders FluoroStats may read" }).getByRole("option", { name: /^data/ }).dblclick();
   await picker.getByRole("listbox", { name: "Folders in data" }).getByRole("option", { name: new RegExp(`^${name}`) }).dblclick();
   await picker.getByRole("button", { name: `Save in “${name}”` }).click();
-  const shown = (await side.locator("[title^='/']").filter({ hasText: new RegExp(`^${name} / FluoroStats `) }).getAttribute("title"))!;
+  const shown = (await side.locator("[title^='/']").filter({ hasText: new RegExp(`^${name} / E2E guard `) }).getAttribute("title"))!;
   expect(path.dirname(shown)).toBe(dataset);
   const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
   await run.click();
