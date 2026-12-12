@@ -264,6 +264,9 @@ export function cellUnit(c: Column, at: Column, tool: AnalysisId | null): string
   return info.format === "percent" ? "%" : info.format === "fold" ? "×" : (info.unit ?? "");
 }
 
+/** A correction cell short enough for its column ("BH across 2 windows"), its words in full on hover (aes A7). */
+export const shortCorrection = (text: string) => text.replace(/^Benjamini–Hochberg FDR\b/, "BH");
+
 /** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (huv L-m). */
 const grouped = (text: string) => text.replace(/^(−?)(\d)(\d{3})(?=$|\.|\s)/, "$1$2,$3");
 
@@ -309,9 +312,9 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore,
                 const cell = (name: string) => (indexOf.has(name) ? row[indexOf.get(name)!] : undefined);
                 const raw = cellText(row[c.index], at, tool, decimals.get(`${c.index}|${at.name}`), cell);
                 const both = thousands.has(c.index) ? grouped(raw) : raw;
-                const text = unit && both !== "—" ? `${both}\u00a0${unit}` : both;
+                const text = unit && both !== "—" ? `${both}\u00a0${unit}` : c.name === "correction" ? shortCorrection(both) : both;
                 return (
-                  <td key={c.index} style={widthStyle(widths.get(c.name))} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? text : undefined)}>
+                  <td key={c.index} style={widthStyle(widths.get(c.name))} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? both : undefined)}>
                     {text}
                   </td>
                 );
