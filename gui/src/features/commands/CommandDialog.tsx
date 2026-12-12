@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAnalyses, useCommandCatalog, useJobs, usePalette, useTable } from "@/api/hooks";
 import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
@@ -19,7 +19,7 @@ import { DataFolderAsk } from "./DataFolderAsk";
 import { VariantPicker } from "./VariantPicker";
 import { FigurePreview, PREVIEWED } from "./FigurePreview";
 import s from "./Commands.module.css";
-import { APP_NAME } from "@/lib/appName";
+import { RUNS_FOLDER } from "@/lib/copy";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** The run a table belongs to: its folder, its control condition and its conditions in order (each keeps its colour). */
@@ -236,27 +236,37 @@ function FormNotes({ values, notes }: { values: SettingValues; notes: (string | 
   ));
 }
 
-/** Where the run's files go: a new folder, or with FluoroStats's other runs. */
+/** The output field's name, as Experiment names where a run is saved. */
+const SAVE_IN = "Save in";
+
+/** Where the run's files go: a new folder, or the runs folder (`RUNS_FOLDER`), as Experiment's "Save in" says it. */
 function OutputField({ value, onChange, data }: { value: string; onChange: (v: string) => void; data: string }) {
   const [picking, setPicking] = useState(false);
+  // the picker opens under the field, in the dialog's scrolling body: brought into view, so its Save button shows
+  const picker = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (picking) picker.current?.scrollIntoView?.({ block: "nearest" });
+  }, [picking]);
   return (
     <div className={s.output}>
-      <Field label="Output folder" help={`A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, ${APP_NAME} keeps the files with its other runs, never in a data folder.`} htmlFor="command-output" inline={false}>
+      <Field label={SAVE_IN} help={`A new folder for this run's files; if it already holds files, a free name beside it is used. Left empty, they are saved in “${RUNS_FOLDER}”, never in a data folder.`} htmlFor="command-output" inline={false}>
         <span className={s.outputRow}>
-          <TextInput id="command-output" value={value} onChange={onChange} placeholder="With the other runs" />
-          <Button size="sm" onClick={() => setPicking(true)} aria-label="Choose… Output folder">
+          <TextInput id="command-output" value={value} onChange={onChange} placeholder={RUNS_FOLDER} />
+          <Button size="sm" onClick={() => setPicking(true)} aria-label={`Choose… ${SAVE_IN}`}>
             Choose…
           </Button>
         </span>
       </Field>
       {picking && (
-        <FolderPicker
-          title="Save this run in"
-          // the folder chosen, else where the chooser was last; never opened in the folder the table is read from
-          start={value.trim() || null}
-          mode={{ kind: "folder", action: "Save in", data, onPick: (path) => (setPicking(false), onChange(path)) }}
-          onCancel={() => setPicking(false)}
-        />
+        <div ref={picker}>
+          <FolderPicker
+            title="Save this run in"
+            // the folder chosen, else where the chooser was last; never opened in the folder the table is read from
+            start={value.trim() || null}
+            mode={{ kind: "folder", action: "Save in", data, onPick: (path) => (setPicking(false), onChange(path)) }}
+            onCancel={() => setPicking(false)}
+          />
+        </div>
       )}
     </div>
   );

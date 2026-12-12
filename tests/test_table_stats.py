@@ -432,7 +432,7 @@ def test_trend_of_a_group_without_values():
     df.loc[df.group != "A", "m2"] = np.nan
     out = table_stats.trend(_design(df, order=("A", "B")))
     row = out["trend.csv"].query("metric == 'm2'").iloc[0]
-    assert np.isnan(row.p) and "fewer than 2 conditions" in row.reason
+    assert np.isnan(row.p) and row.reason == "values in 1 of the 2 ordered groups: not a trend"
     b = out["trend_means.csv"].query("metric == 'm2' and group == 'B'").iloc[0]
     assert b.n == 0 and np.isnan(b["mean"]) and np.isnan(b["sem"])
 
@@ -444,7 +444,7 @@ def test_trend_of_a_group_without_values():
         ("A,B", ["pairs"], "--order is used only by --analysis trend"),
         ("A,Z", ["trend"], "--order Z: no such group"),
         ("A,A", ["trend"], "names a group twice"),
-        ("A", ["trend"], "at least 2 groups"),
+        ("A,B", ["trend"], "at least 3 groups"),
     ],
 )
 def test_resolve_order_refusals(order, analyses, message):
@@ -453,7 +453,7 @@ def test_resolve_order_refusals(order, analyses, message):
 
 
 def test_resolve_order():
-    assert table_stats.resolve_order(" C, A ,", ["trend"], ["A", "B", "C"]) == ["C", "A"]
+    assert table_stats.resolve_order(" C, A ,B", ["trend"], ["A", "B", "C"]) == ["C", "A", "B"]
     assert table_stats.resolve_order(None, ["pairs"], ["A", "B"]) == []
     # Regression (N1): a group named with a comma was split in two and refused
     groups = ["4 h, early", "12 h", "24 h"]
