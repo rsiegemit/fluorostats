@@ -1,6 +1,7 @@
 // The Methods sentence on a run's test across all its conditions at once (its omnibus.csv): the main family, the
 // measures switched on for the run in a family of their own, and the measures it did not test.
 
+import { SINGLE_TEST } from "./copy";
 import { countWord, list } from "./methods";
 import { inProse, metricInfo } from "./metrics";
 
@@ -44,7 +45,7 @@ export function omnibusSentence(o: Omnibus | null | undefined): string {
   const how = hows.length ? ` (${hows.join(" or ")})` : "";
   // one test named once; several p methods (exact for small samples, permutation or χ² for larger) name the test in the plural
   const test = o.tests.length > 1 ? `${words[0]!.name} tests${how}` : `a ${words[0]!.name} test${how}`;
-  const fix = o.n === 1 ? " (a single test, not corrected)" : `, with Benjamini–Hochberg false-discovery-rate correction across the ${o.n} measures`;
+  const fix = o.n === 1 ? ` (${SINGLE_TEST})` : `, with Benjamini–Hochberg false-discovery-rate correction across the ${o.n} measures`;
   return `Across all conditions at once, ${o.n === 1 ? "one measure was" : `${countWord(o.n).toLowerCase()} measures were`} also tested with ${test}${fix}.${refused}`;
 }
 
@@ -53,6 +54,6 @@ function secondarySentence(metrics: readonly string[]): string {
   if (metrics.length === 0) return "";
   const names = list(metrics.map((m) => inProse(metricInfo(m).label)));
   const one = metrics.length === 1;
-  const fix = one ? "a single test, not corrected" : `Benjamini–Hochberg correction across these ${metrics.length} measures`;
+  const fix = one ? SINGLE_TEST : `Benjamini–Hochberg correction across these ${metrics.length} measures`;
   return ` ${names.charAt(0).toUpperCase()}${names.slice(1)}, switched on for this run, ${one ? "was" : "were"} tested across all conditions the same way and corrected separately from the measures above (${fix}).`;
 }

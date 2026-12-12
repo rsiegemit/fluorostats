@@ -51,6 +51,12 @@ export interface Roots {
   granted?: string[];
 }
 
+/** What the data guard says of a run kept in a folder (`GET /api/data-folder`): the folder that is data (it, or the one it lies in), and what it holds. */
+export interface DataFolder {
+  folder: string | null;
+  holds: string | null;
+}
+
 export type Axis = "z" | "y" | "x";
 
 export interface ChannelInfo {
@@ -209,6 +215,8 @@ export interface Analysis {
   tested_metrics: string[];
   /** The per-stack columns each opt-in setting adds, by setting (quant analyses). */
   optional_metrics?: Record<string, string[]>;
+  /** Metrics the run tests in their own family, apart from the main ones (Live/Dead's dead coverage). */
+  secondary_metrics?: string[];
   /** The top-level keys its batch manifest accepts ([] for folder analyses). */
   manifest_fields: string[];
   /** The keys each manifest group accepts. */

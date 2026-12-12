@@ -49,7 +49,7 @@ describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4
       { label: "Untested", q: null },
     ];
     expect(runCaveatParts(pairs, overall)?.head).toBe(
-      "The conditions differ overall in 2 measures (Kruskal–Wallis q ≤ 0.02), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
+      "The conditions differ overall in Volume fraction and Euler number (Kruskal–Wallis, largest q 0.02), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
     );
   });
 

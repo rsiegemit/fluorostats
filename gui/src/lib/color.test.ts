@@ -254,14 +254,26 @@ describe("conditionColors: one colour source for Experiment, the board, Sweep, T
     expect(got).toEqual([seriesHex()[CONTROL_SERIES], ...[0, 1, 2].map((i) => rampHex(rampStops(), i, 3))]);
   });
 
-  it("never gives two conditions one colour, on screen or on paper, ordered or not, past twelve too", () => {
+  it("never gives two conditions one colour up to twelve, nor an ordered series at any length, on screen or on paper", () => {
     for (const n of [4, 12, 13, 30, 60])
       for (const ordered of [false, true])
         for (const control of [null, "Cond 3"])
           for (const got of [conditionColors(named(n), ordered, control), conditionFigureColors(named(n), ordered, control)]) {
             expect(got.every((c) => /^#[0-9a-f]{6}$/.test(c))).toBe(true);
-            expect(new Set(got).size, `${n} conditions, ordered ${ordered}, control ${control}`).toBe(n);
+            const others = got.filter((_, i) => named(n)[i] !== control);
+            const distinct = ordered || others.length <= CONDITION_COLOURS ? others.length : 1;
+            expect(new Set(others).size, `${n} conditions, ordered ${ordered}, control ${control}`).toBe(distinct);
           }
+  });
+
+  it("past twelve unordered conditions draws every one but the control in the first colour, their labels telling them apart", () => {
+    for (const [got, palette] of [
+      [conditionColors(named(14), false, "Cond 3"), seriesHex()],
+      [conditionFigureColors(named(30), false), figureSeriesHex()],
+    ] as const) {
+      const control = got.length === 14 ? 2 : -1;
+      got.forEach((c, i) => expect(c).toBe(i === control ? palette[CONTROL_SERIES] : palette[MANY_SERIES]));
+    }
   });
 
   it("is empty strings when the stylesheet is unread, never a wrong colour", () => {

@@ -45,12 +45,12 @@ def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
     twelve = colors.board_colors([f"c{i}" for i in range(12)] + ["ctrl"], "ctrl")
     assert len(set(twelve.values())) == 13  # twelve conditions and a control: all distinct
     assert twelve["c6"] == colors.FIGURE_SERIES[7]  # the grey is only ever the control's
-    # past the colours every condition other than the control steps along them: never two
-    # swatches alike, never the grey, no hatches (gui/src/lib/color.ts conditionColors)
+    # past the colours every condition other than the control takes the first colour, its
+    # name telling it apart: no near-identical neighbours, never the grey, no hatches
+    # (gui/src/lib/color.ts conditionColors)
     names = [f"c{i}" for i in range(30)]
     many = colors.board_colors([*names, "ctrl"], "ctrl")
-    assert len({many[n] for n in names}) == 30 and grey not in {many[n] for n in names}
-    assert many["c0"] == colors.FIGURE_SERIES[0] and many["c29"] == colors.FIGURE_SERIES[-1]
+    assert {many[n] for n in names} == {colors.FIGURE_SERIES[0]}
     assert many["ctrl"] == grey
     # the board computes the same colours (gui/src/lib/color.test.ts reads the same cases)
     cases = json.loads(
@@ -137,10 +137,10 @@ def test_a_manifest_colour_counts_only_when_chosen_by_hand():
         "not a group",
     ]
     assert colors.manifest_colors(groups) == {"Mine": "#123456"}
-    # thirty conditions an earlier Experiment wrote in a 12-colour cycle: thirty colours now
+    # thirty conditions an earlier Experiment wrote in a 12-colour cycle: the board's one now
     names = [g["name"] for g in groups[:30]]
     drawn = colors.board_colors(names, None, colors.manifest_colors(groups))
-    assert drawn == colors.board_colors(names) and len(set(drawn.values())) == 30
+    assert drawn == colors.board_colors(names) and set(drawn.values()) == {colors.FIGURE_SERIES[0]}
     assert set(colors.WRITTEN_BY_DEFAULT) >= set(colors.FIGURE_SERIES)
 
 
@@ -213,14 +213,14 @@ def test_box_plots_name_the_measure_in_words_with_a_dark_median():
     assert fig.get_facecolor()[:3] == (1.0, 1.0, 1.0)  # white paper, no tint
 
 
-def test_conditions_past_the_colours_never_share_one_and_the_control_is_grey(tmp_path):
+def test_conditions_past_the_colours_share_the_first_and_the_control_is_grey(tmp_path):
     names = [f"Probe {c}" for c in "ABCDEFGHIJKLMN"]
     df = pd.DataFrame({"condition": np.repeat(names, 5), "volume_fraction": np.arange(70.0)})
     plots.bar_mean_sem(df, "volume_fraction", tmp_path / "bar.png", control="Probe A")
     fig = plots.boxplot_by_condition(df, "volume_fraction", control="Probe A")
     boxes = fig.axes[0].patches
     assert to_hex(boxes[0].get_facecolor()) == colors.FIGURE_SERIES[colors.CONTROL_SLOT]
-    assert len({to_hex(b.get_facecolor()) for b in boxes[1:]}) == 13
+    assert {to_hex(b.get_facecolor()) for b in boxes[1:]} == {colors.FIGURE_SERIES[0]}
     assert {b.get_hatch() for b in boxes} == {None}
     plots.summary_panel(df, ["volume_fraction"], tmp_path / "s.png", control="Cond 1")
     assert (tmp_path / "bar.png").is_file() and (tmp_path / "s.png").is_file()

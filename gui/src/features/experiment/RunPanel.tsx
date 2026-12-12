@@ -176,7 +176,7 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
       {pickOut && (
         <FolderPicker
           title="Save results in"
-          // the folder last chosen, else one outside the data the run reads (never the dataset, as for Fill)
+          // the folder last chosen, else the list of folders to choose from: never a root, which is a dataset or a library of them
           start={outputBase}
           mode={{
             kind: "folder",
@@ -285,15 +285,38 @@ function EmptyConditions({ ex }: { ex: Experiment }) {
   );
 }
 
-/** The footer's standing notes: a warning, memory, and channel sentences the channel question doesn't already say. */
-function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }) {
+/** How many standing notes the footer shows (a warning, the design note, memory, channel and blank sentences). */
+const noteCount = (ex: Experiment, lines: readonly string[]) =>
+  ex.blocked ? 0 : [ex.warning, ex.designNote, ex.memoryNote].filter(Boolean).length + lines.length + (ex.blankNotes ?? []).length;
+
+/** The footer's standing notes: a warning, memory, channel sentences the channel question doesn't already say, and the
+    blanks' notes. Two or more fold under one line ("3 notes on the stacks"), so the footer never covers the settings and
+    the place results go; the questions about copies and empty conditions always show, as they hold the run back. */
+function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: readonly string[]; inFold?: boolean }) {
+  const n = noteCount(ex, lines);
+  const notes = <StandingNotes ex={ex} lines={lines} />;
+  return (
+    <>
+      {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
+      {!ex.blocked && <EmptyConditions ex={ex} />}
+      {n > 1 && !inFold ? (
+        <details className={s.noteMore}>
+          <summary>{`${n} notes on the stacks`}</summary>
+          <div className={s.foldedNotes}>{notes}</div>
+        </details>
+      ) : (
+        notes
+      )}
+    </>
+  );
+}
+
+function StandingNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }) {
   return (
     <>
       {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
       {ex.designNote && !ex.blocked && <Notice>{ex.designNote}</Notice>}
       {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
-      {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
-      {!ex.blocked && <EmptyConditions ex={ex} />}
       {lines.map((line) => (
         <ChannelNote
           key={line}
@@ -304,6 +327,7 @@ function FooterNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }
           onLeaveShallow={(sh) => ex.out.leaveOut(sh.ids, shallowWhy(sh.window))}
         />
       ))}
+      <BlankNoteList notes={ex.blankNotes ?? []} onSwap={(blanks) => ex.dispatch({ type: "useBlanks", blanks })} />
     </>
   );
 }
@@ -355,15 +379,15 @@ function ChannelNote({ line, stacks, shallow, onLeaveOut, onLeaveShallow }: { li
       {shallow && (
         <>
           {" "}
-          <Button variant="quiet" size="sm" onClick={() => onLeaveShallow(shallow)}>
-            {shallow.ids.length === 1 ? `Leave out the stack shallower than the ${shallow.window} µm window` : `Leave out the ${shallow.ids.length} stacks shallower than the ${shallow.window} µm window`}
+          <Button variant="quiet" size="sm" className={s.noteButton} onClick={() => onLeaveShallow(shallow)}>
+            {shallow.ids.length === 1 ? `Leave out the stack shallower than ${shallow.window} µm` : `Leave out the ${shallow.ids.length} stacks shallower than ${shallow.window} µm`}
           </Button>
         </>
       )}
       {stacks.length > 0 && (
         <>
           {" "}
-          <Button variant="quiet" size="sm" onClick={() => onLeaveOut(stacks.map((o) => o.stackId))}>
+          <Button variant="quiet" size="sm" className={s.noteButton} onClick={() => onLeaveOut(stacks.map((o) => o.stackId))}>
             {stacks.length === 1 ? `Leave ${stacks[0]!.label} out` : `Leave the ${stacks.length} stacks out`}
           </Button>
         </>
@@ -383,13 +407,16 @@ export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean):
     "One question before the run, below." when Run asks one. */
 export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run, below.` : "One question before the run, below.");
 
-/** "Ready to run; Run asks one question first (stacks above the sample)." */
+/** "Ready to run · 1 question first (stacks above the sample)." */
 export const dueText = (topics: readonly string[]) =>
-  `Ready to run; Run asks ${topics.length === 1 ? "one question" : `${topics.length} questions`} first (${listed(topics)}).`;
+  `Ready to run · ${topics.length === 1 ? "1 question" : `${topics.length} questions`} first (${listed(topics)}).`;
 
 /** The experiment is of another dataset than the one open and the user has not said which to keep (`DatasetSwitch`):
     the run waits for the answer, so ⌘R never runs the other dataset's experiment unasked. */
 const switchWaits = (ex: Experiment) => !!ex.switchPending && !!ex.openDataset;
+
+/** The status line while the data question is open: never "Ready to run." under it. */
+export const DATA_ASK_STATUS = "The run did not start: it would write into the data it reads. Choose above where to keep its files.";
 
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
 interface RunStatusProps {
@@ -403,6 +430,8 @@ interface RunStatusProps {
 
 function RunStatus({ ex, of, topics = [], onJump, onLeftOut }: RunStatusProps) {
   if (ex.checking) return <span>{checkingText(ex.stackProgress)}</span>;
+  // the run was refused for writing into its data: the question above says where its files can go
+  if (ex.dataAsk) return <span>{DATA_ASK_STATUS}</span>;
   if (switchWaits(ex)) return <span>Choose above which experiment to keep: start from the dataset open now, or keep this one.</span>;
   if (ex.blocked && ex.sheetKind && !ex.counts.conditions)
     // nothing to run yet: say why in one quiet line, so the disabled button is never a mystery
@@ -427,24 +456,20 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
   // files the run leaves out as blanks are no copies to ask about
   const ex = { ...experiment, duplicateQuestion: setAside(experiment.duplicateQuestion, q.aside) };
   // stacks in it twice wait for an answer that can run, as a question does
-  const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open || switchWaits(ex);
+  // while the data question is open its answers run (one primary action there): Run waits, as for a question
+  const disabled = !!ex.blocked || ex.checking || ex.duplicateQuestion.open || switchWaits(ex) || !!ex.dataAsk;
   // the menu's Run (⌘R) presses this button, so it follows the same state and asks the same questions
   useMenuFlag("runBlocked", disabled);
   const { status, run, onLeftOut } = useFocusRunWhenReady(!disabled && !q.shown, ex.checking ? null : ex.blocked, q.shown);
   // while a question shows, it comes first and the standing notes fold under one line: the footer never buries the settings
   const lines = footerLines(ex, q);
   const noted = !ex.blocked && (!!ex.warning || !!ex.designNote || !!ex.memoryNote || ex.duplicateQuestion.open || ex.emptyConditions.length > 0 || lines.length > 0 || (ex.blankNotes ?? []).length > 0);
-  const notes = (
-    <>
-      <FooterNotes ex={ex} lines={lines} />
-      <BlankNoteList notes={ex.blankNotes ?? []} onSwap={(blanks) => ex.dispatch({ type: "useBlanks", blanks })} />
-    </>
-  );
+  const notes = <FooterNotes ex={ex} lines={lines} />;
   return (
     <footer className={s.foot}>
       <div className={s.scope} tabIndex={0} role="region" aria-label="Run notes">
         {/* the answer to the Run press comes first, in view and focused: never under the standing notes */}
-        {ex.dataAsk && <DataFolderAsk text={ex.dataAsk} folder={basename(ex.outputBase ?? "")} busy={ex.submitting} onWrite={ex.confirmDataFolder} onKeep={() => (ex.setOutputBase(null), ex.clearSubmitError())} />}
+        {ex.dataAsk && <DataFolderAsk text={ex.dataAsk} folder={basename(ex.outputBase ?? "")} busy={ex.submitting} onWrite={ex.confirmDataFolder} onKeep={() => (ex.setOutputBase(null), ex.keepInRuns())} />}
         {/* only the status line is live: the notes under it stay put, never read again on each flip */}
         <div ref={status} tabIndex={-1} aria-live="polite">
           <RunStatus ex={ex} of={q.of} topics={q.topics} onJump={onJump} onLeftOut={onLeftOut} />
@@ -454,7 +479,9 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
         {q.shown && noted && (
           <details className={s.noteMore}>
             <summary>Notes on the stacks</summary>
-            <div className={s.foldedNotes}>{notes}</div>
+            <div className={s.foldedNotes}>
+              <FooterNotes ex={ex} lines={lines} inFold />
+            </div>
           </details>
         )}
         {ex.submitError.length > 0 && (
