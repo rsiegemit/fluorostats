@@ -195,9 +195,9 @@ export const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} c
 const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
 const isPlaceholder = (name: string) => PLACEHOLDER.test(name.trim());
 
-/** " (FITC)" by the channel's recorded name; " (first channel)" when no name, or only a placeholder, was recorded; "" when the channel is not recorded. */
-function channelPhrase(ch: number | null, name: string | null | undefined): string {
-  if (ch === null) return "";
+/** " (FITC)" by the channel's recorded name; " (first channel)" when no name, or only a placeholder, was recorded; " (FITC, chosen automatically)" by the names a run that chose it itself measured (`chosen`); "" else. */
+function channelPhrase(ch: number | null, name: string | null | undefined, chosen: readonly string[] = []): string {
+  if (ch === null) return chosen.length ? ` (${list([...chosen])}, chosen automatically)` : "";
   return name && !isPlaceholder(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
 }
 
@@ -555,7 +555,7 @@ function quantSentences(is3d: boolean): SentenceFn {
     const conditions = sheet ? r.conditions : (r.counted ?? []).map(([name, n]) => ({ name, primary: n, aux: 0, background: [] }));
     const ch = asFinite(typeof m.channel === "string" && /^\d+$/.test(m.channel) ? Number(m.channel) : m.channel);
     return [
-      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${unit}` : ""}${channelPhrase(ch, ch === null ? null : r.channelNames[ch])}, grouped into conditions${by ? ` ${by}` : ""}.`,
+      `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${unit}` : ""}${channelPhrase(ch, ch === null ? null : r.channelNames[ch], r.channelsUsed)}, grouped into conditions${by ? ` ${by}` : ""}.`,
       skippedSentence(skipped),
       blanksLeftOutSentence(r.blanksLeftOut),
       labelsLeftOutSentence(r.labelsLeftOut),

@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import type { Run } from "@/api/types";
+import type { Run, Table } from "@/api/types";
 import { TEST_CATALOG } from "@/test/catalog";
 import { readRecord } from "@/lib/record";
 import { RecordTab } from "./RecordTab";
 
-// the served catalog keeps the measures an analysis tests, which the test catalog leaves out
-const CATALOG = TEST_CATALOG.map((a) => ({ ...a, tested_metrics: a.tested_metrics ?? [] }));
+const TABLES: Record<string, Table> = {};
+// the served catalog keeps the measures an analysis tests and each channel setting's kind, which the test catalog leaves out
+const CATALOG = TEST_CATALOG.map((a) => ({ ...a, tested_metrics: a.tested_metrics ?? [], params: a.params.map((p) => (p.name === "channel" ? { ...p, kind: "channel" } : p)) }));
 
 vi.mock("@/api/hooks", async (orig) => ({
   ...(await orig<typeof import("@/api/hooks")>()),
@@ -16,7 +17,7 @@ vi.mock("@/api/hooks", async (orig) => ({
   useCommandCatalog: () => ({ data: [], isPending: false }),
   useJobs: () => ({ data: [], isPending: false }),
   useRun: () => ({ data: undefined, isPending: false }),
-  useTable: () => ({ data: undefined, isPending: false, isError: false, error: null }),
+  useTable: (path: string | null) => ({ data: path ? TABLES[path] : undefined, isPending: false, isError: false, error: null }),
 }));
 
 const stacks = (folder: string) => [1, 2].map((i) => ({ label: `${i}`, path: `/data/exp/${folder}/s${i}.tif` }));
@@ -27,15 +28,19 @@ const depth = (blank: (name: string) => string) => ({
   _environment: { python: "3.13.5", packages: { fluorostats: "0.9.1" } },
 });
 
-function conditionsTable(config: Record<string, unknown>): HTMLElement {
+function renderRecord(config: Record<string, unknown>, files: Run["files"] = []): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <RecordTab run={{ path: "/run", files: [], truncated: false, tool: "depth", config } as unknown as Run} />
+        <RecordTab run={{ path: "/run", files, truncated: false, tool: config.tool, config } as unknown as Run} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+function conditionsTable(config: Record<string, unknown>): HTMLElement {
+  renderRecord(config);
   return screen.getByRole("region", { name: "Conditions" });
 }
 
@@ -61,5 +66,15 @@ describe("the dataset's folder a Record names its blanks within", () => {
     expect(readRecord({ tool: "quant3d", input_dir: "/d/B", files_read: { files: ["/d/B/b1.tif"] } })!.datasetFolder).toBe("/d/B");
     expect(readRecord({ tool: "depth", files_read: { stacks: ["/x/1.tif"], output_dir: "/out" } })!.datasetFolder).toBe("/x");
     expect(readRecord({ tool: "depth", resolved: { groups: [{ name: "A", background: "/x/b.tif", stacks: [{ path: "/y/1.tif" }] }] } })!.datasetFolder).toBeNull();
+  });
+});
+
+describe("a channel a 2D or 3D run chose itself (r12 S11)", () => {
+  it("is named in the Record's settings and in Methods by the name its per-sample table records", () => {
+    TABLES["/run/per_file.csv"] = { columns: ["file", "condition", "channel_used"], rows: [["/d/A/a.tif", "A", "1 (Alexa Fluor 488)"], ["/d/B/b.tif", "B", "1 (Alexa Fluor 488)"]], truncated: false };
+    const config = { tool: "quant3d", status: "complete", input_dir: "/d", channel: null, condition_from: "parent", files_read: { files: ["/d/A/a.tif", "/d/B/b.tif"] } };
+    renderRecord(config, [{ name: "per_file.csv", path: "/run/per_file.csv", kind: "table", size: 100 }]);
+    expect(screen.getByRole("region", { name: "Settings" }).textContent).toContain("Alexa Fluor 488 (chosen automatically)");
+    expect(screen.getByRole("region", { name: "Methods paragraph" }).textContent).toContain("on 2 z-stacks (Alexa Fluor 488, chosen automatically), grouped");
   });
 });
