@@ -59,6 +59,17 @@ describe("the palette's measures of a run", () => {
     expect(ids("area under")[0]).toBe("measure:auc_normalized");
   });
 
+  it("finds a measure the run tests separately too (dead coverage beside the main family)", () => {
+    const ld = { id: "viability", title: "Live/Dead", tested_metrics: ["live_cov_frac"], secondary_metrics: ["dead_cov_frac"] } as unknown as Analysis;
+    expect(measureCommands(ld, "job=4", "x", () => () => {}).map((c) => c.id)).toEqual(["measure:live_cov_frac", "measure:dead_cov_frac"]);
+  });
+
+  it("names the run on screen as this run, never the latest", () => {
+    const go = () => () => {};
+    const titles = actionCommands(go, "job=7", true).map((c) => `${c.title} ${c.detail ?? ""}`).join(" | ");
+    expect(titles).not.toMatch(/latest/);
+  });
+
   it("lists nothing without a finished run to open", () => {
     expect(measureCommands(depth, null, "x", () => () => {})).toEqual([]);
     expect(measureCommands(undefined, "job=4", "x", () => () => {})).toEqual([]);
