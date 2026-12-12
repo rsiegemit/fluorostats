@@ -193,3 +193,11 @@
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
+
+/* a note's one-click remedy wraps in the column, never widening it sideways */
+.noteButton {
+  height: auto;
+  min-height: var(--control-sm);
+  white-space: normal;
+  text-align: left;
+}

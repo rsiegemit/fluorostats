@@ -105,7 +105,7 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
 describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () => {
   it("says the window spans different depths, so its values do not compare", () => {
     const table = { columns: ["role", "window_covered_um_full"], rows: [["primary", 139.2], ["primary", 475.2], ["aux", 50]] };
-    expect(plain(mixedDepthNote(table, "auc_normalized_full") ?? "")).toBe("The full depth spans 139–475 µm across the samples, so a deeper stack sums more: full-depth values do not compare between stacks.");
+    expect(plain(mixedDepthNote(table, "auc_normalized_full") ?? "")).toBe("The full depth spans 139–475 µm across the samples, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (within one z-step or 1 % of the deeper), and not across all conditions at once.");
     expect(mixedDepthNote(table, "auc_normalized_0_100um")).toBeNull();
     expect(mixedDepthNote({ columns: ["window_covered_um_full"], rows: [[475], [475.2]] }, "auc_normalized_full")).toBeNull();
   });
@@ -150,7 +150,7 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
     expect(statCeil(0.04912)).toBe("0.0492");
     expect(statCeil(0.0495)).toBe("0.0495");
     expect(statCeil(0.052)).toBe("0.052");
-    expect(runCaveat([{ metric: "m", window: "", a: "A", b: "B", nA: 6, nB: 6, p: 0.2, q: 0.2, delta: 0.5, test: "", correction: "", reason: "" }], [{ label: "X", q: 0.004 }, { label: "Y", q: 0.0123 }])).toContain("q ≤ 0.013");
+    expect(runCaveat([{ metric: "m", window: "", a: "A", b: "B", nA: 6, nB: 6, p: 0.2, q: 0.2, delta: 0.5, test: "", correction: "", reason: "" }], [{ label: "X", q: 0.004 }, { label: "Y", q: 0.0123 }])).toContain("largest q 0.012");
   });
 });
 

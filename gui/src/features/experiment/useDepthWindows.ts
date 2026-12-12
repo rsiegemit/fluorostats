@@ -2,9 +2,9 @@ import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
-import { type Param, ROLE } from "@/api/types";
+import { type Param, ROLE, type StackMeta } from "@/api/types";
 import type { SettingValues } from "@/components";
-import { deepWindowNotes, stackDepthUm, windowsSet, withDepthWindows } from "@/lib/aucWindows";
+import { deepWindowNotes, referenceDepthUm, stackDepthUm, windowsSet, withDepthWindows } from "@/lib/aucWindows";
 import { pyG } from "@/lib/windows";
 import { type Draft, stackName } from "./model";
 import { useHeaders } from "./headers";
@@ -46,20 +46,23 @@ export function useDepthWindows(settings: SettingValues, draft: Draft, depth: bo
   const headers = useHeaders(stacks.map((s) => s.path));
   const byPixels = stacks.filter((s) => headers.get(s.path)?.state === "unknown");
   const metas = useQueries({ queries: byPixels.map((s) => ({ queryKey: keys.meta(s.path), queryFn: () => api.meta(s.path), staleTime: Infinity })) });
-  // undefined while unknown, null for a stack that cannot be read
-  const depthOf = (path: string): number | null | undefined => {
+  // each stack's shape and voxel size: undefined while unknown, null for a stack that cannot be read
+  const sizeOf = (path: string): Pick<StackMeta, "shape" | "voxel_size_um"> | null | undefined => {
     const h = headers.get(path);
-    if (h?.state === "read" && h.imaging) return stackDepthUm({ shape: h.imaging.shape, voxel_size_um: h.imaging.voxel_um });
+    if (h?.state === "read" && h.imaging) return { shape: h.imaging.shape, voxel_size_um: h.imaging.voxel_um };
     if (h?.state !== "unknown") return h ? null : undefined;
     const m = metas[byPixels.findIndex((s) => s.path === path)];
-    return m?.data ? stackDepthUm(m.data) : m?.isError ? null : undefined;
+    return m?.data ? m.data : m?.isError ? null : undefined;
   };
-  const known = stacks.map((s) => ({ name: s.name, depthUm: depthOf(s.path) }));
+  const sizes = stacks.map((s) => sizeOf(s.path));
+  const known = stacks.map((s, i) => ({ name: s.name, depthUm: sizes[i] ? stackDepthUm(sizes[i]) : sizes[i] }));
   const settled = stacks.length > 0 && known.every((d) => d.depthUm !== undefined);
-  const depths = settled ? known.flatMap((d) => (typeof d.depthUm === "number" ? [{ name: d.name, depthUm: d.depthUm }] : [])) : [];
+  const depths = settled ? known.flatMap((d, i) => (typeof d.depthUm === "number" ? [{ name: d.name, depthUm: d.depthUm, zStepUm: sizes[i]!.voxel_size_um[0] }] : [])) : [];
   const shallowest = depths.length ? Math.min(...depths.map((d) => d.depthUm)) : null;
+  // a fitted window ends below every stack's normalisation reference, else it reads the reference itself
+  const reference = settled ? Math.max(0, ...sizes.flatMap((m) => (m ? [referenceDepthUm(m)] : []))) : 0;
   const fitTo = shallowest === null || windowsSet(overrides) ? null : shallowest;
-  const fitted = useMemo(() => (fitTo === null ? settings : withDepthWindows(settings, fitTo)), [settings, fitTo]);
+  const fitted = useMemo(() => (fitTo === null ? settings : withDepthWindows(settings, fitTo, reference)), [settings, fitTo, reference]);
   // recorded only when the fit changed the windows: windows already within every stack were not fitted
   const fittedTo = fitted === settings ? null : fitTo;
   const deep = deepWindowNotes(fitted, depths);

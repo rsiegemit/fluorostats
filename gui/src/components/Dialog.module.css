@@ -67,6 +67,13 @@
   -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-4)), transparent);
   mask-image: linear-gradient(to bottom, black calc(100% - var(--space-4)), transparent);
 }
+/* the mask and the panel's clip would hide the ring: focused, the region drops its fade and draws the ring inside */
+.body[role="region"]:focus-visible {
+  -webkit-mask-image: none;
+  mask-image: none;
+  outline-offset: calc(-2 * var(--space-half));
+  box-shadow: var(--focus-ring-inset);
+}
 .foot {
   display: flex;
   justify-content: flex-end;

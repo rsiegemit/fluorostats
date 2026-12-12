@@ -209,6 +209,8 @@ export interface Analysis {
   tested_metrics: string[];
   /** The per-stack columns each opt-in setting adds, by setting (quant analyses). */
   optional_metrics?: Record<string, string[]>;
+  /** Metrics the run tests in their own family, apart from the main ones (Live/Dead's dead coverage). */
+  secondary_metrics?: string[];
   /** The top-level keys its batch manifest accepts ([] for folder analyses). */
   manifest_fields: string[];
   /** The keys each manifest group accepts. */

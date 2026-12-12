@@ -5,7 +5,8 @@ import { ICON } from "@/components/icon";
 import { IconButton } from "@/components";
 import { scrollToTop } from "@/lib/scrollWithin";
 import type { MetricSpec } from "../summaryModel";
-import { effectText, gist, strongestMeasures } from "./findings";
+import { SEPARATELY, effectText, gist, strongestMeasures } from "./findings";
+import { isSecondary } from "./words";
 import { withoutSharedPrefix } from "@/lib/distinctNames";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { MeasureName, panelId, TestSetup } from "./ResultPanel";
@@ -82,7 +83,10 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
       <ul className={s.list}>{first.map(item)}</ul>
       {untested.length > 0 && (
         <>
-          <p className={s.order}>Not tested</p>
+          {/* why, once for every row under it (its panels' footers no longer repeat it: aes N3) */}
+          <p className={s.order} title={board.testedNames.length ? `Not one of the main measures this run compares conditions on (${board.testedNames.join(", ")})` : undefined}>
+            Not tested
+          </p>
           <ul className={s.list} aria-label="Not tested">
             {untested.map(item)}
           </ul>
@@ -174,7 +178,9 @@ function ShownItem({ board, metric: m, sameAs, apart = false, onGo }: { board: B
   const named = groups.map((g, i) => ({ ...g, name: short[i]! }));
   const said = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : (testedElsewhere(board, m) ?? gist(named, tests, board.omnibusOf(m.column)?.q ?? null));
   // under the "Not tested" heading a row says only what the heading does not
-  const words = apart && said === "Not tested" ? "" : said;
+  const plain = apart && said === "Not tested" ? "" : said;
+  // a measure switched on for the run, tested in its own family, says so as its panel does (correctness L4)
+  const words = plain && !open && !making && tests.some((t) => t.q !== null && isSecondary(t)) ? `${plain} · ${SEPARATELY}` : plain;
   // one line each: the effect in words is the row's tooltip (and read out), not a second line
   const more = !open && !making && effect ? ` · ${effect}` : "";
   return (

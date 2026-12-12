@@ -118,9 +118,12 @@ export function usePopoverDismissal(panel: RefObject<HTMLElement>, anchor: RefOb
     let typedAt = 0;
     const back = () => {
       onClose();
-      // back to the trigger, unless the close already put focus in the anchor (a stack tile, not its "Leave out" button)
+      // back to the trigger, unless the close already put focus in the anchor (a stack tile, not its "Leave out" button);
+      // focus still in the panel is not "back", though a panel rendered inside its anchor (Export) holds it there too
       const a = anchor.current;
-      if (!a?.contains(document.activeElement) || document.activeElement === a) selfOrInside(a, "button")?.focus();
+      const active = document.activeElement;
+      const inPanel = !!active && !!panel.current?.contains(active);
+      if (inPanel || !a?.contains(active) || active === a) selfOrInside(a, "button")?.focus();
     };
     const onKey = (e: KeyboardEvent) => {
       const p = panel.current;

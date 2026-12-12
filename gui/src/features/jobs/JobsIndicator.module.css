@@ -25,6 +25,19 @@
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
+/* a narrow window (a 1280 px window at 200 % zoom and up): the ring alone, its words kept for a screen reader */
+@media (max-width: 999px) {
+  .trigger {
+    padding: 0 var(--space-2);
+  }
+  .words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
 /* Idle: a quiet icon in the same place, so the runs so far stay one click away */
 .quietTrigger {
   display: grid;
