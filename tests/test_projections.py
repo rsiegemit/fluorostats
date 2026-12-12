@@ -264,3 +264,32 @@ def test_display_range_anchors_the_floor_on_the_background_and_the_top_on_the_si
     assert display_range(np.zeros((8, 8))) == (0.0, 0.0)
     flat_lo, flat_hi = display_range(np.full((8, 8), 7.0))
     assert flat_lo == flat_hi == 7.0
+
+
+def test_max_mix_draws_each_pixel_in_its_stronger_channel_never_a_white_sum():
+    # aes A2: a live cell seen faintly in the dead channel summed to white
+    from fluorostats import pubfig
+
+    live = np.array([[1.0, 0.0, 0.2]])
+    dead = np.array([[0.6, 1.0, 0.0]])
+    levels = ((0.0, 1.0), (0.0, 1.0))
+    added = pubfig.composite2ch(live, dead, levels=levels)
+    most = pubfig.composite2ch(live, dead, levels=levels, mix="max")
+    assert added[0, 0].min() > 0.5  # the sum is near white
+    assert most[0, 0] == pytest.approx([0.1, 1.0, 0.0])  # the live cell stays green
+    assert most[0, 1] == pytest.approx([1.0, 0.0, 1.0])  # a dead cell magenta
+    assert most[0, 2] == pytest.approx(added[0, 2])  # live alone as before
+
+
+def test_pooled_range_gives_a_sparse_and_a_dense_image_one_range():
+    from fluorostats.projections import display_range, pooled_range
+
+    sparse, _ = _cells(6, seed=1)
+    dense, _ = _cells(200, seed=2)
+    images = [sparse.max(0), dense.max(0)]
+    lo, hi = pooled_range(iter(images), 2)
+    assert lo == pooled_range(iter(images[::-1]), 2)[0]
+    # the sparse image alone stretches its own noise further than the pooled range does
+    assert display_range(images[1])[0] < lo <= hi
+    # one image is read whole: the pooled range of one is its own
+    assert pooled_range(iter(images[:1]), 1) == display_range(images[0])
