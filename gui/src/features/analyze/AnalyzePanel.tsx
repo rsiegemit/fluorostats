@@ -162,7 +162,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const uncalibrated = useStackUnits(meta.data, !!analysis.fits_windows) ? stackPath : null;
   const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, version: health.data?.version ?? null, result: preview.result, uncalibrated, slices: meta.data?.shape[1] ?? null });
   const methods = methodsParagraph(record, analyses);
-  const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null));
+  const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = ownBlank ? "A blank: not measured" : !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
   const fitted = fittedWindowsNote(catalogWindows(analysis), values, folderDepth.depthUm);
