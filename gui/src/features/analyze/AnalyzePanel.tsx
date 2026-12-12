@@ -5,7 +5,7 @@ import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/ty
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues, type SettingValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
-import { fittedWindowsNote, stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
+import { fittedWindowsNote, referenceDepthUm, stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes, withFieldScale } from "@/lib/domainScale";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { setPixelUnits, shownUnits } from "@/lib/metrics";
@@ -108,10 +108,11 @@ function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: bo
 }
 
 /** The analysis's default settings for the open stack: a depth preview's AUC windows fit the shallowest stack of its
-    folder (`depthUm`; the open stack's own depth until that is known, `withDepthWindows`), structure sizes its pixels
+    folder (`depthUm`; the open stack's own depth until that is known, `withDepthWindows`), each past the stack's
+    normalisation reference (`referenceDepthUm`), structure sizes its pixels
     and field (`withFieldScale`). */
 const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined, depthUm: number | null) =>
-  withFieldScale(withDepthWindows(defaultValues(analysis.params), depthUm ?? (meta ? stackDepthUm(meta) : null)), meta ? fieldOf(meta) : null);
+  withFieldScale(withDepthWindows(defaultValues(analysis.params), depthUm ?? (meta ? stackDepthUm(meta) : null), meta ? referenceDepthUm(meta) : 0), meta ? fieldOf(meta) : null);
 /** The catalog's AUC windows of `analysis`, or undefined for an analysis without them. */
 const catalogWindows = (analysis: Analysis) => analysis.params.find((p) => p.name === "auc_windows_um")?.default;
 /** Each channel's name at its index ("" where the stack names none). */
