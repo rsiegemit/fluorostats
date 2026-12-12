@@ -168,6 +168,10 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(verdict(readings(tie, "volume_fraction"), 9, true).claim).toBeNull();
     const lost = sweep({ 1.3: [1, 1, 1, 1], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 4] }, { 1.3: [0, 1], 1.5: [0.5, 0.2], 2: [0.5, 0.2] });
     expect(verdict(readings(lost, "volume_fraction"), 1.5, false).sentence).toMatch(/no one condition is highest at 1\.3/);
+    // Regression (ood M9): a value past what the stacks hold measured nothing, read as "no one condition is highest"
+    const gone = sweep({ 1.3: [Number.NaN, Number.NaN, Number.NaN, Number.NaN], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 4] }, { 1.3: [Number.NaN, Number.NaN], 1.5: [0.5, 0.2], 2: [0.5, 0.2] });
+    expect(readings(gone, "volume_fraction")[0]).toMatchObject({ highest: null, unknown: "unmeasured" });
+    expect(verdict(readings(gone, "volume_fraction"), 1.5, false).sentence).toMatch(/nothing was measured at 1\.3 \(its run says why\)/);
   });
   it("calls a highest mean a conclusion only when the run's own test is clear, as its board does", () => {
     const means = { 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [1, 2, 5, 3] };
