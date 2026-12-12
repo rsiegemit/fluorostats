@@ -78,3 +78,23 @@ describe("a channel a 2D or 3D run chose itself (r12 S11)", () => {
     expect(screen.getByRole("region", { name: "Methods paragraph" }).textContent).toContain("on 2 z-stacks (Alexa Fluor 488, chosen automatically), grouped");
   });
 });
+
+describe("a trend's Record (r12 paper L1)", () => {
+  const trend = { tool: "stats", status: "complete", table: "/t/means.csv", group: "time", factor: null, n_boot: 5000, seed: 0, strata: [], analyses: ["trend"], metrics: ["auc_normalized_0_100um", "lambda_um"] };
+
+  it("names the tool by the trend it tested, its measures by their names, and hides what a trend never reads", () => {
+    const r = readRecord(trend)!;
+    expect(r.toolLabel).toBe("Test a trend");
+    const shown = new Map(r.settings.map((s) => [s.key, s.value]));
+    expect(shown.get("analyses")).toBe("A trend along the order of the groups");
+    expect(shown.get("metrics")).not.toMatch(/auc_normalized|lambda_um/);
+    expect(shown.get("metrics")).toContain("; ");
+    for (const key of ["factor", "n_boot", "seed", "strata"]) expect(shown.has(key)).toBe(false);
+  });
+
+  it("keeps what a run of other tests reads", () => {
+    const r = readRecord({ ...trend, analyses: ["pairs", "trend"] })!;
+    expect(r.toolLabel).not.toBe("Test a trend");
+    expect(r.settings.some((s) => s.key === "n_boot")).toBe(true);
+  });
+});
