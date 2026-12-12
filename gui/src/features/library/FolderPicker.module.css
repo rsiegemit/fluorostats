@@ -89,8 +89,10 @@
 .tick {
   color: var(--accent);
 }
+/* wraps rather than pushing a long "Save in “…”" past the sidebar (r12 a11y N7) */
 .foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
@@ -99,6 +101,10 @@
 /* Cancel and the action sit together at the right */
 .cancel {
   margin-left: auto;
+}
+.foot > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .hint {
   color: var(--ink-2);

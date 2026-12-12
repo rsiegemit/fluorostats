@@ -1,5 +1,5 @@
 import { failureText } from "@/lib/missing";
-import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { Check, CornerLeftUp, X } from "lucide-react";
 import { ICON, ICON_STRONG } from "@/components/icon";
@@ -134,6 +134,11 @@ function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPic
   // in a dialog it is part of the dialog: the dialog's close and the picker's Cancel, never a third, and no shadow
   const inDialog = useContext(InDialog);
   const { go, setTicked } = browse;
+  // opened under a form (Save in → A folder…), it is brought into view, never left under the footer (r12 a11y L2)
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!inDialog) box.current?.scrollIntoView?.({ block: "nearest" });
+  }, [inDialog]);
 
   const open = (e: Entry) => {
     if (e.kind === "folder") return go(e.path);
@@ -143,6 +148,7 @@ function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPic
 
   return (
     <div
+      ref={box}
       className={clsx(s.picker, inDialog && s.inDialog)}
       role="group"
       aria-label={title}
@@ -258,10 +264,10 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
   // the platform's order: hints and extras, then Cancel, then the action at the far right
   return (
     <div className={s.foot}>
-      {mode.kind === "stack" && <span className={s.hint}>Click a stack to choose it.</span>}
-      {mode.kind === "file" && <span className={s.hint}>Click an image or stack to choose it.</span>}
-      {mode.kind === "table" && <span className={s.hint}>Click a table to choose it.</span>}
-      {mode.kind === "run" && !isRun && !scriptTables && <span className={s.hint}>Click a results folder to open it.</span>}
+      {mode.kind === "stack" && <span className={s.hint}>Open a stack to choose it.</span>}
+      {mode.kind === "file" && <span className={s.hint}>Open an image or stack to choose it.</span>}
+      {mode.kind === "table" && <span className={s.hint}>Open a table to choose it.</span>}
+      {mode.kind === "run" && !isRun && !scriptTables && <span className={s.hint}>Open a results folder to choose it.</span>}
       {scriptTables && (
         <span className={s.hint} role="note">
           This folder holds tables but no {APP_NAME} run record, so it does not open as a run. Open each table with “Open a table…” from Search in the top bar.

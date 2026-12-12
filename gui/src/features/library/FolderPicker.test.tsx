@@ -69,7 +69,7 @@ describe("FolderPicker", () => {
     const roots = await screen.findByRole("listbox", { name: "Folders FluoroStats may read" });
     fireEvent.click(within(roots).getByRole("option", { name: /stats 1/ }));
     expect(await screen.findByText("This is a results folder")).toBeTruthy();
-    expect(screen.queryByText("Click a results folder to open it.")).toBeNull();
+    expect(screen.queryByText("Open a results folder to choose it.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open “stats 1”" }));
     expect(onPick).toHaveBeenCalledWith("/stats 1");
   });
