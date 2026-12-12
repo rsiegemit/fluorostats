@@ -1,0 +1,337 @@
+{
+ "_about": "Whether condition names form a dose or time series, and its order: one rule for natural_order.ordered_series (the command line's figures) and the interface's orderedSeries (gui/src/features/commands/commandModel.ts), each test reading these cases.",
+ "cases": [
+  {
+   "names": [
+    "pH 5",
+    "pH 7",
+    "pH 9"
+   ],
+   "control": null,
+   "series": [
+    "pH 5",
+    "pH 7",
+    "pH 9"
+   ]
+  },
+  {
+   "names": [
+    "Run024_c50",
+    "Run024",
+    "Run024_c75",
+    "Run024_c25"
+   ],
+   "control": null,
+   "series": [
+    "Run024",
+    "Run024_c25",
+    "Run024_c50",
+    "Run024_c75"
+   ]
+  },
+  {
+   "names": [
+    "Set7_c00",
+    "Set7_c25",
+    "Set7_c50",
+    "Set7_c75"
+   ],
+   "control": null,
+   "series": [
+    "Set7_c00",
+    "Set7_c25",
+    "Set7_c50",
+    "Set7_c75"
+   ]
+  },
+  {
+   "names": [
+    "t=0",
+    "t=24",
+    "t=48"
+   ],
+   "control": null,
+   "series": [
+    "t=0",
+    "t=24",
+    "t=48"
+   ]
+  },
+  {
+   "names": [
+    "1-G1C0",
+    "2-G1C1",
+    "3-G38C1",
+    "4-G38C2"
+   ],
+   "control": null,
+   "series": [
+    "1-G1C0",
+    "2-G1C1",
+    "3-G38C1",
+    "4-G38C2"
+   ]
+  },
+  {
+   "names": [
+    "Cond 1",
+    "Cond 2",
+    "Cond 3",
+    "Cond 10"
+   ],
+   "control": null,
+   "series": null
+  },
+  {
+   "names": [
+    "P001",
+    "P002",
+    "P003",
+    "P004"
+   ],
+   "control": null,
+   "series": null
+  },
+  {
+   "names": [
+    "KO1",
+    "KO2",
+    "KO3"
+   ],
+   "control": null,
+   "series": null
+  },
+  {
+   "names": [
+    "batch 1",
+    "batch 2",
+    "batch 3"
+   ],
+   "control": null,
+   "series": null
+  },
+  {
+   "names": [
+    "Glass",
+    "Agar 1.5%",
+    "Agar 0.5%",
+    "Agar 1%"
+   ],
+   "control": null,
+   "series": [
+    "Glass",
+    "Agar 0.5%",
+    "Agar 1%",
+    "Agar 1.5%"
+   ]
+  },
+  {
+   "names": [
+    "Agar 1,5",
+    "Glass",
+    "Agar 0.5",
+    "Agar 1.0"
+   ],
+   "control": null,
+   "series": [
+    "Glass",
+    "Agar 0.5",
+    "Agar 1.0",
+    "Agar 1,5"
+   ]
+  },
+  {
+   "names": [
+    "4h",
+    "12 h",
+    "24 h",
+    "72 h"
+   ],
+   "control": null,
+   "series": [
+    "4h",
+    "12 h",
+    "24 h",
+    "72 h"
+   ]
+  },
+  {
+   "names": [
+    "Day 2",
+    "Day 14",
+    "Day 7"
+   ],
+   "control": null,
+   "series": [
+    "Day 2",
+    "Day 7",
+    "Day 14"
+   ]
+  },
+  {
+   "names": [
+    "4 h",
+    "1 day",
+    "2 days"
+   ],
+   "control": null,
+   "series": [
+    "4 h",
+    "1 day",
+    "2 days"
+   ]
+  },
+  {
+   "names": [
+    "4 h",
+    "10 nM",
+    "1 µM"
+   ],
+   "control": null,
+   "series": null
+  },
+  {
+   "names": [
+    "10 nM",
+    "1 µM",
+    "ctrl",
+    "100 nM"
+   ],
+   "control": "ctrl",
+   "series": [
+    "ctrl",
+    "10 nM",
+    "100 nM",
+    "1 µM"
+   ]
+  },
+  {
+   "names": [
+    "１０ nM",
+    "1 µM",
+    "100 nM"
+   ],
+   "control": null,
+   "series": [
+    "１０ nM",
+    "100 nM",
+    "1 µM"
+   ]
+  },
+  {
+   "names": [
+    "٤ h",
+    "١٢ h",
+    "٢٤ h"
+   ],
+   "control": null,
+   "series": [
+    "٤ h",
+    "١٢ h",
+    "٢٤ h"
+   ]
+  },
+  {
+   "names": [
+    "1e-1 M",
+    "1e-3 M",
+    "1e-2 M"
+   ],
+   "control": null,
+   "series": [
+    "1e-3 M",
+    "1e-2 M",
+    "1e-1 M"
+   ]
+  },
+  {
+   "names": [
+    "10% w/v",
+    "0% w/v",
+    "5% w/v"
+   ],
+   "control": null,
+   "series": [
+    "0% w/v",
+    "5% w/v",
+    "10% w/v"
+   ]
+  },
+  {
+   "names": [
+    "-20 °C",
+    "4 °C",
+    "37 °C"
+   ],
+   "control": null,
+   "series": [
+    "-20 °C",
+    "4 °C",
+    "37 °C"
+   ]
+  },
+  {
+   "names": [
+    "t=0",
+    "t=30min",
+    "t=1h"
+   ],
+   "control": null,
+   "series": [
+    "t=0",
+    "t=30min",
+    "t=1h"
+   ]
+  },
+  {
+   "names": [
+    "A",
+    "B",
+    "C"
+   ],
+   "control": null,
+   "series": null
+  },
+  {
+   "names": [
+    "Gel A",
+    "Gel B"
+   ],
+   "control": null,
+   "series": null
+  },
+  {
+   "names": [
+    "Gel",
+    "Gel 2",
+    "Gel B"
+   ],
+   "control": null,
+   "series": null
+  },
+  {
+   "names": [
+    "Low 0.5%",
+    "Mid 1%",
+    "High 1.5%",
+    "Gel"
+   ],
+   "control": null,
+   "series": [
+    "Gel",
+    "Low 0.5%",
+    "Mid 1%",
+    "High 1.5%"
+   ]
+  },
+  {
+   "names": [
+    "Ctrl",
+    "Drug 1 µM",
+    "Drug 1 µM rep"
+   ],
+   "control": null,
+   "series": null
+  }
+ ]
+}
