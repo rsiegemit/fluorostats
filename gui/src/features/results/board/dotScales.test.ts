@@ -81,10 +81,16 @@ describe("one notation and one precision per chart (D7: aes A8/A15, tc L7, ext L
   it("writes a chart of large values in one compact notation, its ticks and means alike", () => {
     const groups = [grp("A", [367_000.5, 368_541.3]), grp("B", [51_000.2, 51_396.6]), grp("C", [1_140_000.1, 1_160_000.3])];
     const sc = dotScales(groups, "number", 300, 200, { top: 10, right: 10, bottom: 10, left: 40 });
-    expect(sc.numbers.suffix).toBe("M");
+    // one prefix for the panel, never a value below 1 with it: thousands, since 51,200 and the first tick are below a million (r12 ext L22)
+    expect(sc.numbers.suffix).toBe("k");
     const means = groups.map((g) => meanText(g, "number", sc.numbers));
-    expect(means).toEqual(["0.368\u00a0M", "0.051\u00a0M", "1.150\u00a0M"]);
-    expect(sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers)).every((t) => t === "0" || t.endsWith("\u00a0M"))).toBe(true); // zero is "0", never "0.0 M"
+    expect(means).toEqual(["368\u00a0k", "51\u00a0k", "1,150\u00a0k"]);
+    expect(sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers)).every((t) => t === "0" || t.endsWith("\u00a0k"))).toBe(true); // zero is "0", never "0 k"
+    // millions when every mean and the first tick reach one
+    const big = [grp("A", [3_000_000, 3_200_000]), grp("B", [8_000_000, 8_400_000])];
+    const bs = dotScales(big, "number", 300, 200, { top: 10, right: 10, bottom: 10, left: 40 });
+    expect(big.map((g) => meanText(g, "number", bs.numbers))).toEqual(["3.10\u00a0M", "8.20\u00a0M"]);
+    expect(bs.ticks.filter((t) => t > 0).every((t) => t >= 1e6)).toBe(true);
     const k = [grp("A", [367_000.5, 368_541.3]), grp("B", [51_000.2, 51_396.6])];
     expect(k.map((g) => meanText(g, "number", chartNumbers(k, "number")))).toEqual(["368\u00a0k", "51\u00a0k"]);
   });
