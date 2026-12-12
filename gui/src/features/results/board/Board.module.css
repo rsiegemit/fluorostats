@@ -201,6 +201,14 @@
   color: var(--ink-2);
   font-weight: var(--weight-strong);
 }
+/* the opened tool's name takes focus as a landing place: a ring only for the keyboard, never a box after a click (a11y and aes N18) */
+.toolName:focus:not(:focus-visible) {
+  outline: none;
+}
+.toolName:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
+}
 .quiet {
   height: var(--control);
   padding: 0 var(--space-2);

@@ -137,8 +137,8 @@ export function commonFolder(paths: string[]): string | null {
 }
 
 /** The last path component. */
-/** The most characters a folder's path shows before its middle gives way to "…". */
-const PATH_CHARS = 44;
+/** The most characters a path shows whole, before its middle gives way to "…": one limit for every path (hc L5). */
+export const PATH_CHARS = 44;
 
 /** A long path cut in its middle, never inside its last folder's name: "/Users/me/…/fluorostats/gui". */
 export function middlePath(path: string, max = PATH_CHARS): string {
