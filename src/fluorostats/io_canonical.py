@@ -328,15 +328,15 @@ def canonicalize_image(
         elif arr.shape[0] > _MAX_PLAUSIBLE_CHANNELS:
             notes.warn(
                 f"3D array of shape {arr.shape} read as a 2D image: its {arr.shape[0]} "
-                "planes are treated as channels. If it is a z-stack, load it with "
-                "load_volume / quant3d instead.",
+                "planes are treated as channels. If it is a z-stack, measure it with a "
+                "3D analysis instead.",
                 RuntimeWarning,
                 stacklevel=3,
             )
     else:
         raise ValueError(
-            f"Unexpected 2D image shape: {arr.shape}; if it is a z-stack, use load_volume "
-            "or load_auto (quant3d) instead."
+            f"Unexpected 2D image shape: {arr.shape}; if it is a z-stack, measure it "
+            "with a 3D analysis instead."
         )
 
     return arr, {**meta, "channel_names": _padded_names(names, arr.shape[0])}
