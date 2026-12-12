@@ -11,6 +11,7 @@ import { basename, dirname, fileStem } from "@/lib/format";
 import { setPixelUnits, shownUnits } from "@/lib/metrics";
 import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
+import { isBlankName } from "@/features/library/libraryModel";
 import { uncalibratedAxes } from "@/features/viewer/maths";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
@@ -127,6 +128,9 @@ function useStackUnits(meta: StackMeta | undefined): boolean {
 /** Whether any setting differs from the stack's own. */
 const movedFrom = (values: SettingValues, own: SettingValues) => Object.keys({ ...own, ...values }).some((n) => JSON.stringify(values[n]) !== JSON.stringify(own[n]));
 
+/** Said in place of a preview when the open stack is a blank. */
+export const BLANK_OPEN = "This is a blank: it is subtracted from the dye stacks, not measured. Open a dye stack to see its profile.";
+
 function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyses: Analysis[]; analysis: Analysis }) {
   const navigate = useNavigate();
   const setPendingRun = useApp((st) => st.setPendingRun);
@@ -147,7 +151,9 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
   const runBlanks = ofRun?.blanks ?? [];
   const mismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0]);
-  const request = withRegion(blankSettled && budget.settled && folderDepth.settled && mismatch === null ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
+  // a blank is subtracted from the dye stacks, never measured: its own preview would only fail to normalise
+  const ownBlank = analysis.uses_blank && isBlankName(stackPath);
+  const request = withRegion(blankSettled && budget.settled && folderDepth.settled && mismatch === null && !ownBlank ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds, meta.data ? { slices: meta.data.shape[1], zStepUm: meta.data.voxel_size_um[0] } : null);
   const change = usePreviewChange(id, preview.result, preview.resultRequest, analysis.params);
   usePreviewKey(preview.update, analysis.previewable);
@@ -157,7 +163,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
-  const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
+  const paused = ownBlank ? "A blank: not measured" : !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
   const fitted = fittedWindowsNote(catalogWindows(analysis), values, folderDepth.depthUm);
   const windowsNote = fitted && shownUnits(fitted);
 
@@ -173,6 +179,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
         {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
+        {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
       <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack" }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
@@ -182,9 +189,12 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         {analysis.surface_check && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
       </div>
       <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
-      <Section title="Methods">
-        <MethodsNote text={methods} />
-      </Section>
+      {/* a paragraph of methods for numbers that are not there would describe nothing */}
+      {!error && !ownBlank && (
+        <Section title="Methods">
+          <MethodsNote text={methods} />
+        </Section>
+      )}
       <Foot kind={id} estimate={budget.estimate} planes={meta.data?.shape[1] ?? null} onRun={runOnExperiment} />
     </div>
   );

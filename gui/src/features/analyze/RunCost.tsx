@@ -12,23 +12,32 @@ import s from "./AnalyzePanel.module.css";
     analysis has finished on this computer; the memory for analyses that can pool pixels (`estimate`, of the open stack). */
 export function RunCost({ kind, estimate, planes = null }: { kind: string; estimate?: PreviewEstimate | null; planes?: number | null }) {
   const noun = planes === 1 ? "image" : "stack";
-  const stacks = useTreeStacks().paths.filter((p) => !looksLikeBlank(p)).length;
+  // what a run would measure: the stacks a reader opens, never a blank, an empty file or one no reader opens
+  const tree = useTreeStacks();
+  const stacks = tree.readable.filter((p) => !looksLikeBlank(p)).length;
+  const unreadable = tree.paths.filter((p) => !looksLikeBlank(p)).length - stacks;
   const time = estimateText(kind, stacks);
   const count = stacks < 1 ? null : `${stacks} ${stacks === 1 ? noun : `${noun}s`}`;
-  const dataset = count && `${count} in this dataset${time ? `, ${time} here` : ""}`;
+  const cannot = unreadable > 0 ? ` (${unreadable} more ${unreadable === 1 ? "file" : "files"} cannot be read)` : "";
+  const dataset = count && `${count} in this dataset${cannot}${time ? `, ${time} here` : ""}`;
   const memory = estimate ? `this ${noun} needs ${memoryText(estimate)}` : null;
   if (!dataset && !memory) return null;
   const full = [dataset, memory].filter(Boolean).join("; ");
   // the memory alone when known (the line is narrow beside the button), else the count and the time
   // the same bytes the sentence names: the analysis's own when it fits, the peak when it does not
   // the count first, then the memory each needs when known, else the time: "4 stacks · 231 MB each"
-  const short = [count, estimate ? costLine(estimate) : time].filter(Boolean).join(" · ");
+  const rest = estimate ? costLine(estimate) : time;
   const sentence = `${full.charAt(0).toUpperCase()}${full.slice(1)}.`;
   // plain text, not a tab stop: the pointer reads the sentence in the tooltip, a screen reader reads it in the line
   return (
     <Tooltip content={sentence} className={s.costTip}>
       <p className={s.cost}>
-        <span aria-hidden="true">{short}</span>
+        {/* the count stays whole; in a narrow inspector only what follows it is cut */}
+        <span aria-hidden="true" className={s.costLine}>
+          {count && <span className={s.costCount}>{count}</span>}
+          {count && rest && <span className={s.costCount}>{" · "}</span>}
+          {rest && <span className={s.costRest}>{rest}</span>}
+        </span>
         <span className="visually-hidden">{sentence}</span>
       </p>
     </Tooltip>
