@@ -162,7 +162,7 @@ describe("command forms", () => {
   });
 
   it("says why a full depth over stacks of different depths, or a copy of a measure, is not ticked", () => {
-    // Regression (corr M2, paper M3, feng M12): the trend ticked the full depth the board calls not comparable
+    // Regression (corr M2, paper M3, quant M12): the trend ticked the full depth the board calls not comparable
     const t: Table = {
       columns: ["group", "auc_normalized_full", "window_covered_um_full", "voxel_z_um", "n_objects", "n_components"],
       rows: [
