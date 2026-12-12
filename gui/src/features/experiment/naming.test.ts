@@ -70,6 +70,9 @@ describe("shownConditionNames", () => {
     for (const name of shown.slice(0, 2)) expect(name.length).toBeLessThanOrEqual(16);
     expect(shown[2]).toBe("Gel A");
     expect(shownConditionNames(["对照组", "处理群", "مجموعة المعالجة"])).toEqual(["对照组", "处理群", "مجموعة المعالجة"]);
+    // the nested folder every condition shares goes first; a plain shared word ("Day") stays
+    expect(shownConditionNames(["_immuno_14D › Glass 1D", "_immuno_14D › Hollow 1D"])).toEqual(["Glass 1D", "Hollow 1D"]);
+    expect(shownConditionNames(["Day 1", "Day 5"])).toEqual(["Day 1", "Day 5"]);
   });
 
   it("drops the leading words every caption shares, never leaving one empty", () => {
