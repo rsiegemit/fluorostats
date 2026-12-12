@@ -4,13 +4,9 @@ import { keys } from "@/api/hooks";
 import { ROLE, type StackMeta } from "@/api/types";
 import { basename } from "@/lib/format";
 import { channelOutliers } from "@/lib/channels";
-import type { ManifestKind } from "./manifest";
 import { type Draft, stackName } from "./model";
 import { blankNotes, deeperBlanks, type BlankNote, type Imaged } from "./stackChecks";
 import { useHeaders } from "./headers";
-
-/** The analyses that read a live and a dead channel from every stack. */
-const TWO_CHANNEL: readonly ManifestKind[] = ["viability"];
 
 type Metas = Map<string, StackMeta>;
 
@@ -127,13 +123,13 @@ function useMetas(paths: readonly string[]): Metas {
  * What each stack's metadata says before the run, a sentence each (`notes`): a stack whose channel
  * names show no live or dead dye (a DAPI stack among Live/Dead stacks, unless `explicitChannels`;
  * those stacks are also `odd`, for Run to ask about), grouped per note (`groupedNotes`), and one sentence when the
- * names say nothing or every stack has one channel (`positionNote`; `oneStain`: the analysis offered then).
+ * names say nothing or every stack has one channel (`positionNote`; `oneStain`: the analysis offered then). `liveDead`:
+ * the analysis reads a live and a dead channel from every stack (catalog `checks_live_dead`); otherwise nothing is checked.
  */
-export function useChannelCheck(draft: Draft, kind: ManifestKind | null, explicitChannels = false, oneStain: string | null = null): { notes: string[]; odd: OddChannels[]; pending: boolean } {
-  const channels = !!kind && TWO_CHANNEL.includes(kind);
-  const { meta, pending } = useChannelMetas(channels ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : []);
-  const odd = channels ? oddChannels(draft, meta, explicitChannels) : [];
-  const position = channels ? positionNote(draft, meta, odd, explicitChannels, oneStain) : null;
+export function useChannelCheck(draft: Draft, liveDead: boolean, explicitChannels = false, oneStain: string | null = null): { notes: string[]; odd: OddChannels[]; pending: boolean } {
+  const { meta, pending } = useChannelMetas(liveDead ? [...new Set(draft.conditions.flatMap((c) => c.stacks.map((st) => st.path)))] : []);
+  const odd = liveDead ? oddChannels(draft, meta, explicitChannels) : [];
+  const position = liveDead ? positionNote(draft, meta, odd, explicitChannels, oneStain) : null;
   return { notes: [...groupedNotes(odd), ...(position ? [position] : [])], odd, pending };
 }
 
