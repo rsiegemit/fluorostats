@@ -150,8 +150,8 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
   it("rounds a q bound up, never down (0.0123 is at most 0.013)", () => {
     expect(statCeil(0.0123)).toBe("0.013");
     expect(statCeil(0.012)).toBe("0.012");
-    expect(statCeil(0.00041)).toBe("4.1×10⁻⁴");
-    expect(statCeil(0.000412)).toBe("4.2×10⁻⁴");
+    expect(statCeil(0.00041)).toBe("0.00041");
+    expect(statCeil(0.000412)).toBe("0.00042");
     // a bound that would round up to the clear level while every value is below it takes one more digit (corr L1)
     expect(statCeil(0.04912)).toBe("0.0492");
     expect(statCeil(0.0495)).toBe("0.0495");

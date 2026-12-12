@@ -684,6 +684,12 @@ def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_o
         "choose where that folder is now"
     )
     body = {"setting": "enrich", "values": [2.0]}
+    # a folder chosen that does not hold them, or one the app may not read, is said
+    elsewhere = {"input": str(tmp_path / "out")}
+    said = c.get(f"/api/jobs/{parent.id}/sweep/folder", params=elsewhere).json()
+    assert "not in “out” either (first: a1.tif)" in said["refused"] and said["missing"] is None
+    outside = c.get(f"/api/jobs/{parent.id}/sweep/folder", params={"input": "/"}).json()
+    assert outside["refused"] and outside["missing"] is None
     refused = c.post(f"/api/jobs/{parent.id}/sweep", json=body)
     assert refused.status_code == 422 and "no longer there" in refused.text
     assert c.get(f"/api/jobs/{parent.id}/sweep/folder", params={"input": str(moved)}).json() == {
