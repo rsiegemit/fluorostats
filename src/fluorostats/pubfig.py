@@ -349,12 +349,15 @@ def composite2ch(
     gamma: float = 1.0,
     background: ArrayLike = (0.0, 0.0, 0.0),
     levels: tuple[tuple[float, float], tuple[float, float]] | None = None,
+    mix: str = "add",
 ) -> np.ndarray:
     """Two-channel RGB composite in [0, 1], the one live/dead composite: each channel
     `imnorm`-ed (percentiles ``clip``, or the live and dead ``levels``, each a (low,
     high) intensity range, when given), raised to ``gamma``, scaled by its gain and
-    added in its colour (RGB in [0, 1]); live is blended over ``background``. The
-    default green (live) / magenta (dead) is colourblind-safe; ``dead`` may be None."""
+    added in its colour (RGB in [0, 1]); live is blended over ``background``. With
+    ``mix="max"`` each pixel takes the colour of its stronger channel instead, so a live
+    cell seen faintly in the dead channel never sums to white. The default green (live) /
+    magenta (dead) is colourblind-safe; ``dead`` may be None."""
 
     def norm(a, i):
         if levels is None:
@@ -365,7 +368,12 @@ def composite2ch(
     g = (norm(live, 0) ** gamma * live_gain)[..., None]
     rgb = g * np.asarray(live_rgb) + (1 - g) * np.asarray(background)
     if dead is not None:
-        rgb = rgb + (norm(dead, 1) ** gamma * dead_gain)[..., None] * np.asarray(dead_rgb)
+        d = (norm(dead, 1) ** gamma * dead_gain)[..., None]
+        if mix == "max":
+            dead_px = d * np.asarray(dead_rgb) + (1 - d) * np.asarray(background)
+            rgb = np.where(d > g, dead_px, rgb)
+        else:
+            rgb = rgb + d * np.asarray(dead_rgb)
     return np.clip(rgb, 0, 1)
 
 
@@ -384,6 +392,8 @@ def scalebar(
     color: str = "white",
     pad: float = 0.07,
     center_label: bool = False,
+    fontsize: float | None = None,
+    lw: float = 2.4,
 ) -> None:
     """Draw a scale bar on an image axis; ``length_px`` in data (pixel) units.
 
@@ -391,6 +401,8 @@ def scalebar(
     a right ``loc``, left for a left one), so a label wider than the bar can never
     overflow the axes. ``center_label`` centres it over the bar instead; use it only
     when the bar is long enough for a centred label to stay inside the axes.
+    ``fontsize`` (points; the annotation size by default) and ``lw`` size the label and
+    the bar, so a caller can keep them one share of the image's width.
     """
     x0, x1 = ax.get_xlim()
     y0, y1 = ax.get_ylim()
@@ -399,13 +411,13 @@ def scalebar(
     right = "right" in loc
     xr = min(x0, x1) + (1 - pad) * W - length_px if right else min(x0, x1) + pad * W
     yb = max(y0, y1) - pad * H if "lower" in loc else min(y0, y1) + pad * H
-    ax.plot([xr, xr + length_px], [yb, yb], color=color, lw=2.4, solid_capstyle="butt")
+    ax.plot([xr, xr + length_px], [yb, yb], color=color, lw=lw, solid_capstyle="butt")
     if center_label:
         tx, tha = xr + length_px / 2, "center"
     else:
         tx, tha = (xr + length_px if right else xr), ("right" if right else "left")
     text_style: dict[str, Any] = dict(
-        color=color, ha=tha, va="bottom", fontsize=FS["annot"], fontweight="bold"
+        color=color, ha=tha, va="bottom", fontsize=fontsize or FS["annot"], fontweight="bold"
     )
     ax.text(tx, yb - 0.02 * H, label, **text_style)
 

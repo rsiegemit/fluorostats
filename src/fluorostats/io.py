@@ -375,7 +375,7 @@ def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
         if arr.shape[1] != 1:
             raise ValueError(
                 f"{path.name} is a z-stack of {arr.shape[1]} planes, not a 2D image; "
-                "measure it with quant3d (load_volume), or export one plane."
+                "measure it with the 3D network and coverage analysis, or export one plane."
             )
         arr, meta = _single_plane(arr, meta)
     else:

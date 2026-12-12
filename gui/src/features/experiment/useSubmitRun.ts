@@ -91,17 +91,18 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
   const [submitError, setSubmitError] = useState<string[]>([]);
   // an output folder inside the experiment's data, asked about in the server's words naming it; its retry writes there (`agreed`).
   // Asked of one folder (`dir`): once the output folder changes, the question and its agreement are gone.
-  const [asked, setDataAsk] = useState<{ text: string; dir: string; retry: () => Promise<void> } | null>(null);
+  // `keep` runs it again with its files kept with the app's runs (no output folder of its own), as `retry` writes there.
+  const [asked, setDataAsk] = useState<{ text: string; dir: string; retry: () => Promise<void>; keep: () => Promise<void> } | null>(null);
   const dataAsk = asked && asked.dir === outputDir ? asked : null;
 
-  const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}, agreed: string | null = null) => {
+  const run = async (leaveOut: readonly string[] = [], answered: SettingValues = {}, agreed: string | null = null, output: string | null = outputDir) => {
     // settings a question before the run just set (a time-lapse, a pixel size): this render has not seen them yet
     const settings = { ...given, ...answered };
     if (!kind || blocked) return;
     setSubmitting(true);
     setSubmitError([]);
     setDataAsk(null);
-    const output_dir = outputDir;
+    const output_dir = output;
     // an agreement holds for the folder it was given for only
     const confirm_output = agreed !== null && agreed === output_dir ? agreed : null;
     // never two runs of one name in Runs: a run of a name already used is told apart by what it is, else "… 2"
@@ -118,7 +119,7 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
       viewWillChange();
       navigate(runningHref(job.id));
     } catch (e) {
-      if (isDataFolderRefusal(e) && output_dir) setDataAsk({ text: e.message, dir: output_dir, retry: () => run(leaveOut, answered, output_dir) });
+      if (isDataFolderRefusal(e) && output_dir) setDataAsk({ text: e.message, dir: output_dir, retry: () => run(leaveOut, answered, output_dir), keep: () => run(leaveOut, answered, null, null) });
       else setSubmitError(e instanceof ApiError && e.problems.length ? mapProblems(e.problems, draft).map((p) => p.text) : [runErrorWords((e as Error).message)]);
     } finally {
       setSubmitting(false);
@@ -126,5 +127,5 @@ export function useSubmitRun({ kind, blocked, manifestKind, manifest, title, out
   };
   const clearSubmitError = () => (setSubmitError([]), setDataAsk(null));
 
-  return { run, submitting, submitError, clearSubmitError, dataAsk: dataAsk?.text ?? null, confirmDataFolder: () => void dataAsk?.retry() };
+  return { run, submitting, submitError, clearSubmitError, dataAsk: dataAsk?.text ?? null, confirmDataFolder: () => void dataAsk?.retry(), keepInRuns: () => void dataAsk?.keep() };
 }

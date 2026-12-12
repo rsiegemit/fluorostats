@@ -138,8 +138,10 @@ def test_the_options_must_be_true_or_false(tmp_path, key):
 
 
 def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
-    # aesthetic 11 / cells A6: no title, no frame, native pixels at 300 dpi, a scale bar
+    # aesthetic 11 / cells A6: no title, no frame, native pixels at the box plots' dpi, a scale bar
     import imageio.v3 as iio
+
+    from fluorostats.pubfig import EXPORT_DPI
     from PIL import Image
 
     rng = np.random.default_rng(0)
@@ -147,7 +149,7 @@ def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
     path = tmp_path / "s.png"
     viability_batch._livedead_figure(live, dead, str(path), 0.65)
     assert iio.imread(path).shape[:2] == (64, 96)
-    assert round(Image.open(path).info["dpi"][0]) == 300
+    assert round(Image.open(path).info["dpi"][0]) == EXPORT_DPI  # the box plots' too
     assert viability_batch._bar_um(96 * 0.65) == 10.0
     assert viability_batch._bar_um(1024 * 1.24) == 200.0
     assert viability_batch._bar_um(800.0) == 100.0
@@ -171,3 +173,47 @@ def test_stack_figure_names_say_the_condition_once_and_never_collide():
         "1_livedead",
         "1_livedead_2",
     ]
+
+
+def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch):
+    # aes A2: each figure over its own range washed a sparse stack out; one run, one range
+    seen = []
+    real = viability_batch._livedead_figure
+    monkeypatch.setattr(
+        viability_batch, "_livedead_figure", lambda *a: seen.append(a[4]) or real(*a)
+    )
+    viability_batch.run(_with(tmp_path, figures=True))
+    assert len(seen) == 6 and len(set(seen)) == 1
+    (live_lo, live_hi), (dead_lo, dead_hi) = seen[0]
+    assert live_lo <= live_hi and dead_lo <= dead_hi
+
+
+def test_box_plots_are_of_the_compared_measures_and_the_switched_on_family_prints_apart(
+    tmp_path, capsys
+):
+    # walk huv N16/N17: an untested measure drawn, the tested dead coverage not; the dead
+    # coverage printed under the main family's BH heading though tested on its own
+    assert viability_batch.FIGURE_METRICS == (
+        *viability_batch.CONTRAST_METRICS,
+        *viability_batch.SECONDARY_METRICS,
+    )
+    viability_batch.run(_with(tmp_path))
+    printed = capsys.readouterr().out
+    main, apart = printed.split("=== Switched-on measures, tested separately; correction: ")
+    assert "Mann–Whitney U" in main and "dead_cov_frac" not in main.split("===")[-1]
+    assert apart.startswith("none (single test; q = p) ===") and "dead_cov_frac" in apart
+
+
+def test_a_scale_bar_is_one_share_of_the_image_wide_whatever_its_pixels(monkeypatch, tmp_path):
+    # aes N21: a 1024-pixel image's "100 µm" was smaller than an 800-pixel one's
+    from fluorostats import pubfig
+
+    sizes = []
+    real = pubfig.scalebar
+    monkeypatch.setattr(pubfig, "scalebar", lambda *a, **kw: sizes.append(kw) or real(*a, **kw))
+    for n in (800, 1024):
+        live = np.zeros((1, 8, n))
+        viability_batch._livedead_figure(live, live, str(tmp_path / f"{n}.png"), 0.5)
+    share = [kw["fontsize"] / (n / pubfig.EXPORT_DPI * 72) for kw, n in zip(sizes, (800, 1024))]
+    assert share[0] == pytest.approx(share[1]) == viability_batch._BAR_LABEL_SHARE
+    assert sizes[1]["lw"] > sizes[0]["lw"]

@@ -107,7 +107,7 @@ test.describe("a finished domains run", () => {
     await expect(share.getByRole("group", { name: /^Share of material volume\. Control: mean .*, 2 samples; Treated: mean .*, 2 samples$/ })).toBeVisible();
     // The lead reads the run's own numbers in one line, its q last; with two samples each no q can be below 0.05, so it
     // never claims a difference (the board's header says none is clear, so the lead does not say it again)
-    const finding = share.getByText(/^(Control|Treated) higher · (samples overlap · q \S+|no overlap · not resolved, q \S+)$/);
+    const finding = share.getByText(/^(Control|Treated) higher · (samples overlap · q\s\S+|no overlap · not resolved, q\s\S+)$/);
     await expect(finding).toBeVisible();
     await expect(finding).not.toContainText(/significan|differs|clear|;/i);
     // one phrase for samples that do not overlap with no clear q, on every card (S7)
@@ -393,7 +393,7 @@ test.describe("a finished domains run", () => {
     // the menu is placed, then shown and focused: a click before that lands outside it and closes it
     await expect(index.getByRole("menu", { name: "Export" }).getByRole("menuitem").first()).toBeFocused();
     const saved = page.waitForEvent("download");
-    await index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: "Everything, as a .zip" }).click();
+    await index.getByRole("menu", { name: "Export" }).getByRole("menuitem", { name: /everything as a \.zip/ }).click();
     const download = await saved;
     // the menu is put away once the save starts
     await expect(index.getByRole("menu", { name: "Export" })).toHaveCount(0);

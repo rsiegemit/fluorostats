@@ -9,18 +9,17 @@ import { countedRows } from "./domainsModel";
 import { columnSpec, type SummarySpec } from "./summaryModel";
 import { CONSENSUS, alignedRho, separations, spearman, spreadCorrelations, withConsensus, type SpreadCorrelation } from "./spreadModel";
 import { asFinite } from "@/lib/format";
+import { rhoText } from "./board/words";
 import st from "./SummaryTab.module.css";
 
 /** The settings whose measures are compared: the spread (its first measure, the Gini) against each clustering statistic. */
 const SPREAD = "object_homogeneity";
 const CLUSTERING = "point_pattern";
 
-const rhoText = (rho: number | null) => (rho === null ? "—" : rho.toFixed(3).replace(/^-/, "−"));
-
 /** "ρ −0.913 (aligned +0.913)": the signed ρ, and beside it the ρ turned so that agreeing with clustering is positive, when the two differ. */
 export function rhoNote(column: string, rho: number | null, n: number): string {
   const aligned = alignedRho(column, rho);
-  const turned = aligned !== null && aligned !== rho ? ` (aligned ${aligned > 0 ? "+" : ""}${rhoText(aligned)})` : "";
+  const turned = aligned !== null && aligned !== rho ? ` (aligned ${rhoText(aligned)})` : "";
   return `ρ ${rhoText(rho)}${turned}, n = ${n}`;
 }
 

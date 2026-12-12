@@ -81,3 +81,17 @@ def test_a_short_blank_is_held_past_its_end_and_disclosed(tmp_path):
     a, b = (pd.read_csv(d / "auc_per_stack.csv") for d in (out, ref))
     assert np.allclose(a["auc_normalized_full"], b["auc_normalized_full"])
     assert json.loads((ref / "run_config.json").read_text())["blank_shorter_than_stacks"] == []
+
+
+def test_a_blank_one_z_step_short_of_its_stack_is_the_same_depth_and_never_listed():
+    """The same-depth rule of the comparisons (one z-step or 1 %): 475.2 against 480 µm at 4.8 µm
+    steps is one depth; two steps short is a short blank."""
+    from fluorostats import depth_blanks
+
+    def row(blank, stack):
+        result = {"blank_depth_um": blank, "max_depth_um": stack, "voxel_z_um": 4.8}
+        return {"group": "A", "stack": "s", "result": result}
+
+    assert depth_blanks.short_blanks([row(475.2, 480.0), row(None, 480.0)]) == []
+    assert [r["blank_depth_um"] for r in depth_blanks.short_blanks([row(470.4, 480.0)])] == [470.4]
+    assert depth_blanks.shorter(10.0, 20.0, float("nan"))

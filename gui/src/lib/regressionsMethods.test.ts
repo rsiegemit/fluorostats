@@ -31,3 +31,13 @@ describe("D7: Methods says the AUC windows were fitted only when the run's fit c
     expect(text).not.toContain("do not all lie within it");
   });
 });
+
+// A results folder written while the bug stood holds `auc_windows_fitted_to_um` beside the catalog's own default windows
+// (nothing was fitted), and its Methods must not give the false reason: methodsDepth.ts writes
+// the sentence only when the recorded windows differ from the analysis's default.
+describe("D7 residual: records written before the fix", () => {
+  it("does not give 'default windows do not all lie within it' for windows that are the default windows", () => {
+    const text = methodsParagraph(depth(DEFAULTS, { shallowest: 475.2, deepest: 499.2 }, 475.2), [analysis]);
+    expect(text).not.toContain("were fitted to the shallowest stack");
+  });
+});

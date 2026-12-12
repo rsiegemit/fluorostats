@@ -2,7 +2,7 @@
 // fitted to the stacks, dates in folder names, material words in any script, and which files Run asks about.
 import { CATALOG } from "@/test/catalog";
 import { blankQuestion } from "@/features/experiment/blankQuestion";
-import { stackDepthUm, windowsForDepth, withDepthWindows } from "./aucWindows";
+import { referenceDepthUm, stackDepthUm, windowsForDepth, withDepthWindows } from "./aucWindows";
 import { materialWords, namesMaterialOf } from "./blankMatch";
 import { defaultAnalysis, rememberAnalysis } from "./defaultAnalysis";
 import { datasetName } from "./runName";
@@ -43,6 +43,16 @@ describe("AUC windows fitted to the stacks", () => {
     expect(windowsForDepth(catalogWindows, 139.2)).toEqual([[0, 70], [0, 130], "full"]);
     expect(windowsForDepth(catalogWindows, 1.5)).toEqual([[0, 1], "full"]);
     expect(windowsForDepth(catalogWindows, 2.5)).toEqual([[0, 1], [0, 2], "full"]);
+  });
+
+  it("never end inside the slices each profile is normalised to", () => {
+    // five 1 µm slices: 4 µm deep, normalised to its first 3 (down to 2 µm), so 0–2 would read the reference itself
+    const tiny = { shape: [1, 5, 12, 12] as [number, number, number, number], voxel_size_um: [1, 1, 1] as [number, number, number] };
+    expect(referenceDepthUm(tiny)).toBe(2);
+    expect(windowsForDepth(catalogWindows, stackDepthUm(tiny), referenceDepthUm(tiny))).toEqual([[0, 4], "full"]);
+    expect(windowsForDepth(catalogWindows, 2, 2)).toEqual(["full"]);
+    expect(referenceDepthUm({ shape: [1, 1, 4, 4], voxel_size_um: [2, 1, 1] })).toBe(0);
+    expect(referenceDepthUm({ shape: [1, 2, 4, 4], voxel_size_um: [2, 1, 1] })).toBe(0);
   });
 
   it("read a stack's depth from its slices and z step, and leave settings without windows as they are", () => {

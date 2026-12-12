@@ -102,10 +102,12 @@ function StatsSummary({ run }: { run: Run }) {
   const omnibusOut = outputs.filter((o) => o.analysis === "pairs")[1];
   const omnibus = omnibusOut ? fileNamed(run.files, omnibusOut.file) : null;
   const conditions = useSourceConditions(run.config, run.path);
+  // the trend's own table, for why its λ was not tested (corr M6)
+  const trendTests = sections.find((x) => x.view === "trend")?.file ?? null;
   if (sections.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
   return (
     <div className={st.page}>
-      <CensoringNote config={run.config} />
+      <CensoringNote config={run.config} trend={trendTests} />
       {sections.map((x) =>
         x.view === "trend" ? (
           <TrendSection key={x.file.path} title={x.title} tests={x.file} means={trendMeans ? fileNamed(run.files, trendMeans.file) : null} tool={tool} conditions={conditions} />

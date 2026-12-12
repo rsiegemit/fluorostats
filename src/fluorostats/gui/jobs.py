@@ -36,6 +36,7 @@ from .. import parallel
 from ..gui_defaults import APP_NAME
 from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_left_out_why, record_skipped
 from ..report import record_windows_fitted
+from .catalog import catalog
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 
 Kind = Literal[
@@ -44,9 +45,10 @@ Kind = Literal[
 ]  # fmt: skip
 Status = Literal["queued", "running", "succeeded", "failed", "cancelled", "interrupted"]
 FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
-MANIFEST_KINDS = ("depth", "viability", "domains")
-# folder analyses that can run on an experiment's conditions (their --conditions)
-GROUPED_KINDS = ("quant3d", "quant2d")
+# the analyses that read an experiment's manifest, and the folder analyses that can run on an
+# experiment's conditions (their --conditions), by what the catalog says each reads
+MANIFEST_KINDS = tuple(a.id for a in catalog() if a.input == "manifest")
+GROUPED_KINDS = tuple(a.id for a in catalog() if a.input == "folder")
 SPEC_FILE = "spec.json"  # what a job ran, kept in its folder
 KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
 # why a run failed when it ended on a Python traceback (an error inside FluoroStats, not a
