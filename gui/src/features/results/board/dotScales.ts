@@ -93,7 +93,11 @@ const COMPACT: readonly [number, number, string][] = [
 export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat): ChartNumbers {
   const k = format === "percent" ? 100 : 1;
   const largest = Math.max(0, ...drawnValues(groups).filter(Number.isFinite).map((v) => Math.abs(v * k)));
-  const [, div, suffix] = COMPACT.find(([at]) => largest >= at) ?? [0, 1, ""];
+  // one prefix for the panel, and never a value below 1 with it ("80 k", never "0.080 M"): the largest prefix that
+  // every non-zero mean and the first tick above 0 reach (r12 ext L22)
+  const firstTick = scaleLinear().domain([0, largest]).nice(TICKS.journal).ticks(TICKS.journal).find((t) => t > 0) ?? largest;
+  const least = Math.min(firstTick, ...groups.flatMap((g) => (g.mean === null || g.mean === 0 ? [] : [Math.abs(g.mean * k)])));
+  const [, div, suffix] = COMPACT.find(([at, by]) => largest >= at && least >= by) ?? [0, 1, ""];
   const means = groups.flatMap((g) => (g.mean === null ? [] : [(g.mean * k) / div]));
   const counts = format === "number" && groups.some((g) => g.points.length > 0) && groups.every((g) => g.points.every((p) => Number.isInteger(p.value)));
   // the largest's three figures, and at least two of the smallest (never "0.05 M" for 51,200 beside 1.15 M), at most MOST_DECIMALS more
