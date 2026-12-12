@@ -221,7 +221,7 @@ function choiceWord(analysis: Analysis | undefined, name: string, value: string)
 // The Methods paragraph names bright-region settings as a paper would; the form uses plainer labels.
 const METHODS_TERMS: Record<string, string> = {
   enrich: "enrichment threshold",
-  n_sigma: "noise threshold (σ)",
+  n_sigma: "noise threshold",
   min_signal_fraction: "minimum signal fraction",
   min_diameter_um: "minimum region diameter",
   background_sigma_um: "local-background scale",
@@ -296,6 +296,13 @@ export function blankNamedSentence(r: RecordView): string {
   return `${countWord(n)} ${n === 1 ? "file" : "files"} named like a blank${fileNames(r.blankNamedSamples)} ${n === 1 ? "was" : "were"} measured as ${n === 1 ? "a sample" : "samples"}, not as ${n === 1 ? "a blank" : "blanks"}.`;
 }
 
+/** The signal left at the depths a run asked for (`retention_depths_um`): each stack's normalised profile there, or "". */
+function retentionSentence(depths: unknown): string {
+  const ds = (Array.isArray(depths) ? depths : []).filter((d): d is number => typeof d === "number");
+  if (ds.length === 0) return "";
+  return `The signal left at ${list(ds.map((d) => pyG(d)))} µm was read from each normalised profile: the signal there as a share of the surface signal (none for a stack that does not reach that depth).`;
+}
+
 const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
@@ -310,6 +317,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     skippedSentence(r.skipped ?? []),
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
+    retentionSentence(m.retention_depths_um),
     windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",

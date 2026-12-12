@@ -399,7 +399,7 @@ export function trendVerdict(tr: Trend, label: string): string {
 /** The tests ran over fewer than three groups, or left groups of the order out: what they show is not a trend along the order. */
 const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? tr.order.split(" < ").length : 3)) < 3;
 /** Why a measure's groups had no value: λ may lie beyond the stack (right-censored) or have no accepted fit. */
-const missingWhy = (tr: Trend) => (tr.metric === "lambda_um" ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "");
+const missingWhy = (tr: Trend) => (metricInfo(tr.metric).censored ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "");
 
 /** Which groups a partial trend's tests covered, and which they left out. */
 function coverText(tr: Trend): string {
