@@ -219,9 +219,7 @@ const ID_VIEWS = [
 ];
 /** Still to read a catalog flag instead (hardcoded r12 M1): remove each as its owner converts it. */
 const ID_PENDING = [
-  "features/experiment/manifest.ts",
   "features/experiment/useChannelCheck.ts",
   "features/results/ScoreRun.tsx",
-  "features/commands/FileSetting.tsx",
   "lib/defaultAnalysis.ts",
 ];

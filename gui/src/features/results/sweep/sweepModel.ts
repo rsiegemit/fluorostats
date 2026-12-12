@@ -4,8 +4,6 @@
 // (`gui/sweeps.py` reads the runs).
 
 import type { Analysis, Job, Param, Run, Sweep, SweepRun, SweepScore } from "@/api/types";
-import { isManifestKind } from "@/features/experiment/manifest";
-import { isAnalysisId } from "@/lib/analyses";
 import { isFiniteNumber } from "@/lib/format";
 import { ellipsis } from "../board/labelLayout";
 import { isClear, qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../board/words";
@@ -52,9 +50,9 @@ export const sweepable = (analysis: Analysis | undefined): Param[] =>
  * Where a run's record keeps the settings it used: a manifest run's resolved manifest; a folder analysis's
  * record itself (its `resolved` holds only an experiment's conditions, never its settings).
  */
-export function runSettings(run: Pick<Run, "tool" | "config">): unknown {
+export function runSettings(run: Pick<Run, "config">, analysis: Pick<Analysis, "input"> | undefined): unknown {
   const config = run.config ?? {};
-  return isAnalysisId(run.tool) && isManifestKind(run.tool) ? (config.resolved ?? config) : config;
+  return analysis?.input === "manifest" ? (config.resolved ?? config) : config;
 }
 
 /** A choice as the setting names it: "Li (fainter structures)". */
