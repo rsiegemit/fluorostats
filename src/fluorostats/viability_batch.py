@@ -449,8 +449,10 @@ def _figure_stems(jobs: list[tuple[str, dict]]) -> list[str]:
     return stems
 
 
-# The live/dead projections are written at this resolution, one image pixel per PNG pixel.
-_STACK_FIGURE_DPI = 300
+# A scale bar's label is this share of the image's width tall (in points), its line this
+# share thick: the same look on a 800- or a 1024-pixel image.
+_BAR_LABEL_SHARE = 0.03
+_BAR_LINE_SHARE = 0.01
 # A scale bar is about this share of the image's width, rounded down to 1, 2 or 5 × 10ⁿ µm.
 _BAR_SHARE = 0.2
 
@@ -492,27 +494,35 @@ def _livedead_figure(
 ) -> None:
     """The stack's live/dead projection (`projections.live_dead_mip`, over ``levels`` when
     given, each pixel its stronger channel's colour) saved at ``path``: the image alone at
-    its own pixels, no title (the figures list names it) and no frame, with a scale bar
-    when the file gives the pixel size (``px_um``, µm per pixel)."""
+    its own pixels (at `pubfig.EXPORT_DPI`, the box plots' resolution), no title (the
+    figures list names it) and no frame, with a scale bar sized to the image's width when
+    the file gives the pixel size (``px_um``, µm per pixel)."""
     import matplotlib.pyplot as plt
 
     from .projections import live_dead_mip
-    from .pubfig import apply_style, save_figure, scalebar
+    from .pubfig import EXPORT_DPI, apply_style, save_figure, scalebar
+
+    dpi = EXPORT_DPI  # the run's one figure resolution, the box plots' too
 
     apply_style("house")
     ny, nx = live.shape[-2:]
     # made at the dpi it is saved at, so its size is whole pixels of the image
-    fig = plt.figure(
-        figsize=(nx / _STACK_FIGURE_DPI, ny / _STACK_FIGURE_DPI), dpi=_STACK_FIGURE_DPI
-    )
+    fig = plt.figure(figsize=(nx / dpi, ny / dpi), dpi=dpi)
     ax = fig.add_axes((0.0, 0.0, 1.0, 1.0))
     live_dead_mip(live, dead, ax=ax, border=None, levels=levels, mix="max")
     ax.set_axis_off()
     if px_um:
         bar = _bar_um(nx * px_um)
-        scalebar(ax, bar / px_um, f"{bar:g} µm")
+        width_pt = nx / dpi * 72
+        scalebar(
+            ax,
+            bar / px_um,
+            f"{bar:g} µm",
+            fontsize=_BAR_LABEL_SHARE * width_pt,
+            lw=_BAR_LINE_SHARE * width_pt,
+        )
     with plt.rc_context({"savefig.bbox": "standard"}):  # the image to its edges, no margin
-        save_figure(fig, {Path(path): _STACK_FIGURE_DPI})
+        save_figure(fig, {Path(path): dpi})
 
 
 def _box_figures(
