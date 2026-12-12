@@ -38,7 +38,8 @@ export function scrollToCard(id: string, waitMs = CARD_WAIT_MS): void {
 /** Each measure `analysis` reports, as a command opening the board of the run `runQuery` ("job=…") on its card. */
 export function measureCommands(analysis: Analysis | undefined, runQuery: string | null, group: string, go: Go): Command[] {
   if (!analysis || !runQuery) return [];
-  const measures = [...new Set([...analysis.tested_metrics, ...Object.values(analysis.optional_metrics ?? {}).flat()])];
+  // every measure the run tests: the main family, those tested separately, and those a setting switches on
+  const measures = [...new Set([...analysis.tested_metrics, ...(analysis.secondary_metrics ?? []), ...Object.values(analysis.optional_metrics ?? {}).flat()])];
   return measures.map((column, i) => {
     const info = metricInfo(column, analysis.id);
     const extra = MEASURE_WORDS.filter(([re]) => re.test(column)).map(([, words]) => words);

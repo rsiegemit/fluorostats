@@ -26,3 +26,6 @@ export const CI_LEVEL = 0.95;
 
 /** That level in words, as every label and sentence writes it: "95%". */
 export const CI_WORDS = `${Math.round(CI_LEVEL * 100)}%`;
+
+/** The correction of a family of one test. */
+export const SINGLE_TEST = "a single test, not corrected";

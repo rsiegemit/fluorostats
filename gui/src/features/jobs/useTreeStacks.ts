@@ -39,7 +39,7 @@ export function useTreeStacks(): { root: string | null; paths: string[]; readabl
 }
 
 /** The stacks of one dataset folder: its own, and those of each condition folder in it, however many (never a count cut
-    at some number of folders); `readable`, those a reader is installed for (what the palette offers to open); `pending`
+    at some number of folders); `readable`, those a reader is installed for and that hold bytes (what the palette offers to open); `pending`
     while a listing is read; `deeper` when a condition folder holds folders of its own (stacks may lie further down). */
 export function useStacksUnder(asked: string | null): { root: string | null; paths: string[]; readable: string[]; pending: boolean; deeper: boolean } {
   // only a folder FluoroStats may read (a recent stack's dataset may lie above every allowed folder)
@@ -51,5 +51,5 @@ export function useStacksUnder(asked: string | null): { root: string | null; pat
   const stacks = [top.data?.entries ?? [], ...lists.map((q) => q.data?.entries ?? [])].flatMap((entries) => folderStacks(entries));
   const pending = top.isLoading || lists.some((q) => q.isLoading);
   const deeper = lists.some((q) => (q.data?.entries ?? []).some((e) => e.kind === "folder"));
-  return { root, paths: stacks.map((e) => e.path), readable: stacks.filter((e) => !e.reader_missing).map((e) => e.path), pending, deeper };
+  return { root, paths: stacks.map((e) => e.path), readable: stacks.filter((e) => !e.reader_missing && e.size !== 0).map((e) => e.path), pending, deeper };
 }

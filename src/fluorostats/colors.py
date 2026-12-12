@@ -58,8 +58,9 @@ FIGURE_SERIES = (
 )
 CONTROL_SLOT = 6
 # How many colours a condition other than the control can have. A run with more such
-# conditions steps along these colours (`board_colors`, as the board: gui/src/lib/color.ts
-# `conditionColors`), never colours that repeat or hatches; the figures label them directly.
+# conditions draws every one of them in the first colour (`board_colors`, as the board:
+# gui/src/lib/color.ts `conditionColors`): their names tell them apart, never colours that
+# repeat, near-identical neighbours or hatches.
 CONDITION_COLOURS = len(FIGURE_SERIES) - 1
 
 # An ordered series of conditions (a dose or time series, `natural_order.ordered_series`) on
@@ -177,9 +178,9 @@ def board_colors(names, control: str | None = None, overrides: dict | None = Non
     control (when named) in the grey; when the others form an ordered series (a dose or a
     time course, `natural_order.ordered_series`), each its step of `ordered_ramp` in the
     series' order; else the others in turn from the first `FIGURE_SERIES` colour, never the
-    grey, and past `CONDITION_COLOURS` such conditions steps along those colours
-    (`ramp_steps`), so no two conditions share a swatch (the board's `conditionColors`). A
-    non-empty ``overrides[name]`` wins."""
+    grey, and past `CONDITION_COLOURS` such conditions every one the first colour, their
+    names telling them apart (the board's `conditionColors`). A non-empty
+    ``overrides[name]`` wins."""
     overrides, names = overrides or {}, list(names)
     series = ordered_series(names, control)
     others = [n for n in series or names if n != control]
@@ -187,7 +188,7 @@ def board_colors(names, control: str | None = None, overrides: dict | None = Non
     if series is not None:
         steps = ordered_ramp(len(others))
     elif len(others) > CONDITION_COLOURS:
-        steps = ramp_steps(categorical, len(others))
+        steps = [categorical[0]] * len(others)
     else:
         steps = list(categorical[: len(others)])
     drawn = dict(zip(others, steps))

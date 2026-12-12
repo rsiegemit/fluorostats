@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { Check, CornerLeftUp, X } from "lucide-react";
 import { ICON, ICON_STRONG } from "@/components/icon";
 import type { Entry, EntryKind, FileFormat } from "@/api/types";
-import { useFiles, useFormats, useRoots } from "@/api/hooks";
+import { useDataFolder, useFiles, useFormats, useRoots } from "@/api/hooks";
 import { Button, EmptyState, IconButton, InDialog, Notice, Skeleton } from "@/components";
 import { basename } from "@/lib/format";
 import { middleTruncate } from "@/lib/distinctNames";
@@ -74,8 +74,9 @@ function useRootList(runs: boolean) {
 
 /** The folder being browsed, what is ticked in it, and the listing of its folders (and stacks or runs).
     Picking a run starts at the list of roots (folder null); going up from a root returns there
-    whenever there is more than one folder to choose from. */
-function useBrowse(start: string | null | undefined, kind: Mode["kind"], data: string | null = null) {
+    whenever there is more than one folder to choose from. Choosing where a run is written (`writes`) starts at the
+    folder last chosen, else at that list: never on a root, which is a dataset or a library of them. */
+function useBrowse(start: string | null | undefined, kind: Mode["kind"], data: string | null = null, writes = false) {
   const runs = kind === "run";
   const { roots, rootList } = useRootList(runs);
   // undefined: not placed yet; null: the list of allowed folders
@@ -85,10 +86,10 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"], data: s
   useEffect(() => {
     if (folder !== undefined || !rootList.length) return;
     // never inside the data the run reads: its first offer would be to write there
-    const fits = (p: string | null | undefined): p is string => !!p && !!rootOf(p, rootList) && !(data && within(p, data));
-    const wanted = [start, recallFolder(), roots.data?.start, ...rootList].find(fits);
+    const fits = (p: string | null | undefined): p is string => !!p && !!rootOf(p, rootList) && !(data && within(p, data)) && !(writes && rootList.includes(p));
+    const wanted = (writes ? [start] : [start, recallFolder(), roots.data?.start, ...rootList]).find(fits);
     setFolder(wanted ?? null);
-  }, [folder, rootList, start, roots.data?.start, data]);
+  }, [folder, rootList, start, roots.data?.start, data, writes]);
 
   const files = useFiles(folder ?? null);
   const root = folder ? rootOf(folder, rootList) ?? folder : null;
@@ -129,7 +130,7 @@ export function FolderPicker(props: FolderPickerProps) {
 
 /** An inline browser of the allowed folders for choosing a folder, stacks or a run folder. */
 function InAppPicker({ title, mode, start, onCancel, tall, children }: FolderPickerProps) {
-  const browse = useBrowse(start, mode.kind, mode.kind === "folder" ? mode.data : null);
+  const browse = useBrowse(start, mode.kind, mode.kind === "folder" ? mode.data : null, mode.kind === "folder" && mode.data !== undefined);
   // in a dialog it is part of the dialog: the dialog's close and the picker's Cancel, never a third, and no shadow
   const inDialog = useContext(InDialog);
   const { go, setTicked } = browse;
@@ -248,8 +249,11 @@ const shortName = (folder: string) => middleTruncate(basename(folder), BUTTON_NA
 /** The picker's buttons: what choosing means depends on the mode. */
 function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
   // tables written by a script, not by a FluoroStats run (no run record): say why it does not open, and what does
-  // a folder inside the run's data stays choosable (the server asks first), but is never the suggested answer
+  // a folder inside the run's data, or any other the server calls data, stays choosable (the server asks first), but is never the suggested answer
   const inData = mode.kind === "folder" && !!folder && !!mode.data && within(folder, mode.data);
+  const guarded = useDataFolder(mode.kind === "folder" && mode.data !== undefined ? folder ?? null : null).data;
+  const holder = !inData && folder && guarded?.folder && guarded.holds ? { folder: guarded.folder, holds: guarded.holds } : null;
+  const asks = inData || !!holder;
   const scriptTables = mode.kind === "run" && !!folder && !!files.data && !files.data.in_run && files.data.entries.some((e) => isTableName(e.name));
   // the platform's order: hints and extras, then Cancel, then the action at the far right
   return (
@@ -269,6 +273,11 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
           “{basename(folder)}” holds the data this run reads: {APP_NAME} asks before writing into it.
         </span>
       )}
+      {holder && folder && (
+        <span className={s.hint} role="note">
+          {folder === holder.folder ? `“${basename(folder)}” holds ${holder.holds}` : `“${basename(folder)}” is inside “${basename(holder.folder)}”, which holds ${holder.holds}`}: {APP_NAME} asks before writing into it.
+        </span>
+      )}
       {mode.kind === "stacks" && volumes.length > 1 && (
         <Button variant="quiet" onClick={() => setTicked(ticked.length === volumes.length ? [] : volumes)}>
           {ticked.length === volumes.length ? "Clear" : `Choose all ${volumes.length}`}
@@ -278,7 +287,7 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
         Cancel
       </Button>
       {mode.kind === "folder" && (
-        <Button variant={inData ? "secondary" : "primary"} disabled={!folder} title={folder ?? undefined} onClick={() => folder && mode.onPick(folder)}>
+        <Button variant={asks ? "secondary" : "primary"} disabled={!folder} title={folder ?? undefined} onClick={() => folder && mode.onPick(folder)}>
           {mode.action ?? "Use"} {folder ? `“${shortName(folder)}”` : "this folder"}
         </Button>
       )}

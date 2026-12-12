@@ -90,8 +90,8 @@ export interface Host {
   onDrop(handler: (paths: string[]) => void): () => void;
   /** Paths the system asks the app to open (Open With, the Dock icon, a second launch), those already waiting first; returns the way to stop listening. */
   onOpened(handler: (paths: string[]) => void): () => void;
-  /** A short message in the platform's own alert. */
-  notify(message: string): Promise<void>;
+  /** A short message in the platform's own alert; `error` draws it as one (a save that failed), not as news. */
+  notify(message: string, kind?: "info" | "error"): Promise<void>;
   /** A yes-or-no question in the system's own sheet: true for `ok`, false for `cancel`; null where there
       is no such sheet (the browser), so the page asks in place instead. */
   confirm(question: Question): Promise<boolean | null>;

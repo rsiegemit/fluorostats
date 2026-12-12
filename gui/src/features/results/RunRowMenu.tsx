@@ -3,7 +3,8 @@ import { api } from "@/api/client";
 import type { Job } from "@/api/types";
 import { Popover } from "@/components";
 import { host } from "@/lib/host";
-import { downloadUrl, SAVE_VERB } from "@/lib/download";
+import { downloadUrl } from "@/lib/download";
+import { ZIP_LABEL, zipName } from "./RunIndex";
 import s from "@/features/library/FileList.module.css";
 
 export interface RunMenuItem {
@@ -18,7 +19,7 @@ export function runRowItems(job: Pick<Job, "id" | "output_dir" | "status">, open
   return [
     { key: "open", label: "Open", run: open },
     ...(revealLabel && job.output_dir ? [{ key: "reveal", label: revealLabel, run: () => void host.reveal(job.output_dir) }] : []),
-    ...(done ? [{ key: "zip", label: `${SAVE_VERB} everything as a .zip`, run: () => void downloadUrl(api.runZipUrl(job.output_dir), "") }] : []),
+    ...(done ? [{ key: "zip", label: ZIP_LABEL, run: () => void downloadUrl(api.runZipUrl(job.output_dir), zipName(job.output_dir)) }] : []),
   ];
 }
 

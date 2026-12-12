@@ -23,6 +23,7 @@ import { isAnalysisKind, runGist } from "@/lib/runName";
 import { sideRunKind } from "@/features/commands/commandModel";
 import { runLabel } from "@/features/jobs/runLabel";
 import { basename } from "@/lib/format";
+import { SAVE_VERB } from "@/lib/download";
 import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
@@ -208,6 +209,12 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   );
 }
 
+/** The one name, in both menus that offer it, for saving a whole run (desktop X3): a sheet follows in the app, so its ellipsis. */
+export const ZIP_LABEL = `${SAVE_VERB} everything as a .zip${host.desktop ? "…" : ""}`;
+
+/** The .zip a run saves as: named after its folder, so a save that fails names it (desktop X1). */
+export const zipName = (path: string) => `${basename(path)}.zip`;
+
 /** The one export menu: the run's main tables and record to download, and its folder's path to copy. */
 export function ExportMenu({ run, path, state }: { run: Run | null; path: string; state: [boolean, Dispatch<SetStateAction<boolean>>] }) {
   // held by the run's view, so a board that arrives while the menu is open does not shut it
@@ -224,7 +231,7 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
   const close = () => setOpen(false);
   return (
     <span ref={anchor} className={s.exportWrap}>
-      <Tooltip content="Download the run's tables" shortcut="exportRun">
+      <Tooltip content={`${SAVE_VERB} the run's tables`} shortcut="exportRun">
         <Button variant="secondary" icon={<Download {...ICON} />} aria-haspopup="menu" aria-expanded={open} aria-keyshortcuts={ariaKeys("exportRun")} onClick={() => setOpen(!open)}>
           Export
         </Button>
@@ -237,8 +244,8 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
             </SaveLink>
           ))}
           <span role="separator" className={s.menuRule} />
-          <SaveLink role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} filename="" title="Every table, figure and the record, as one .zip named after the run" onClick={close}>
-            Everything, as a .zip
+          <SaveLink role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} filename={zipName(path)} title="Every table, figure and the record, as one .zip named after the run" onClick={close}>
+            {ZIP_LABEL}
           </SaveLink>
           {host.revealLabel ? (
             <button type="button" role="menuitem" className={s.menuItem} onClick={() => {

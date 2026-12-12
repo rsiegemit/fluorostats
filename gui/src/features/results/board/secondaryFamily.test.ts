@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { parseContrasts } from "../summaryModel";
-import { captionLine, findingLead, gist } from "./findings";
+import { captionLine, findingLead, gist, strongestMeasures } from "./findings";
+
+describe("Strongest first ranks the main family first (lead decision 1, paper M1)", () => {
+  it("puts a clearer switched-on measure after every main measure", () => {
+    const at = (metricName: string, q: number, family: string): Contrast => ({ metric: metricName, window: "", a: "A", b: "B", nA: 4, nB: 4, p: q, q, delta: 1, test: "", correction: "", reason: "", family });
+    const tests = [at("viability", 0.04, ""), at("dead_coverage", 0.0001, "secondary")];
+    const order = strongestMeasures([{ column: "dead_coverage" }, { column: "viability" }, { column: "untested" }], (c) => tests.filter((t) => t.metric === c));
+    expect(order.map((m) => m.column)).toEqual(["viability", "dead_coverage", "untested"]);
+  });
+});
 import { familyOf } from "./words";
 
 const metric: MetricSpec = { column: "dead_coverage", label: "Dead coverage", format: "percent", help: "" };

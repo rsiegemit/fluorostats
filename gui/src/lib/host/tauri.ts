@@ -16,7 +16,7 @@ import { platformOf } from "./browser";
 import { APP_NAME } from "@/lib/appName";
 import { loadPrefs, PrefsStorage, sendPrefs } from "./prefsStorage";
 import { DATA_HEADER, dataFoldersHeader } from "./dataFolders";
-import type { AppMenu, Host, MenuEntry, Platform } from "./types";
+import type { AppMenu, Host, MenuCommand, MenuEntry, Platform } from "./types";
 
 const REVEAL: Record<Platform, string> = { mac: "Show in Finder", windows: "Show in Explorer", linux: "Show in Files" };
 
@@ -87,6 +87,23 @@ function listenZoomKeys(mac: boolean): void {
     if (!isZoomInKey(e, mac)) return;
     e.preventDefault();
     zoom("in");
+  });
+}
+
+let helpKey: (() => void) | null = null;
+/** Whether a key press is ⌘? (Ctrl+? elsewhere): the "?" typed with the command key. */
+export const isHelpKey = (e: KeyboardEvent, mac: boolean) => e.key === "?" && !e.altKey && (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey);
+
+/** ⌘? from the page as well as the menu: macOS may keep ⌘? for its Help search, so the item's accelerator never fires;
+    a press the menu took never reaches the page, so Help never opens twice. Once per page; `run` is the latest. */
+function listenHelpKey(run: () => void, mac: boolean): void {
+  const first = helpKey === null;
+  helpKey = run;
+  if (!first) return;
+  window.addEventListener("keydown", (e) => {
+    if (!isHelpKey(e, mac)) return;
+    e.preventDefault();
+    helpKey?.();
   });
 }
 
@@ -172,6 +189,8 @@ export function tauriHost(): Host {
     setBusy: (busy) => void invoke(IPC.busy, { busy }),
     runFinished: (id, title, body) => void invoke(IPC.finished, { id, title, body }),
     setMenu: async (menu) => {
+      const help = menu.help.find((h): h is MenuCommand => typeof h !== "string" && h.id === "help");
+      if (help) listenHelpKey(help.run, platform === "mac");
       await (await buildMenu(menu, platform)).setAsAppMenu();
     },
     onDrop: (handler) => {
@@ -189,7 +208,7 @@ export function tauriHost(): Host {
       void take();
       return () => void listening.then((stop) => stop());
     },
-    notify: (text) => message(text, { title: APP_NAME, kind: "info" }).then(() => undefined),
+    notify: (text, kind = "info") => message(text, { title: APP_NAME, kind }).then(() => undefined),
     confirm: (q) => thenRefocus(ask(q.message, { title: q.title, kind: "warning", okLabel: q.ok, cancelLabel: q.cancel })),
   };
 }

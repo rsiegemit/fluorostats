@@ -34,9 +34,9 @@ describe("each condition's colour, as the board and the figures draw it", () => 
     expect(draftColors(draft(["Glass", "A"], 0, [5, 0]), pick, (i) => `own${i}`).get("c0")).toBe("own5");
   });
 
-  it("never repeats a colour past twelve conditions, nor for two conditions of one name", () => {
+  it("past twelve conditions gives every one the first colour, their names telling them apart; never repeats one for two conditions of one name", () => {
     const many = Array.from({ length: 13 }, (_, i) => `Gel ${String.fromCharCode(65 + i)}`);
-    expect(new Set(draftColors(draft(many), pick).values()).size).toBe(13);
+    expect(new Set(draftColors(draft(many), pick).values()).size).toBe(1);
     expect(new Set(draftColors(draft(["X", "X", "Y"]), pick).values()).size).toBe(3);
   });
 });

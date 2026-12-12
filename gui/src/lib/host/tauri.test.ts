@@ -38,7 +38,7 @@ vi.mock("@tauri-apps/api/menu", () => ({
   PredefinedMenuItem: { new: calls.predefinedNew },
 }));
 
-import { buildMenu, dispositionName, isZoomInKey, tauriHost } from "./tauri";
+import { buildMenu, dispositionName, isHelpKey, isZoomInKey, tauriHost } from "./tauri";
 import { setDataFolders } from "./dataFolders";
 import type { AppMenu } from "./types";
 
@@ -128,7 +128,7 @@ describe("the desktop host", () => {
     const [command, body, options] = calls.invoke.mock.calls[0]!;
     expect(command).toBe("save_file");
     expect(new TextDecoder().decode(body as Uint8Array)).toBe("<svg/>");
-    expect(options).toEqual({ headers: { "x-file-name": "Fig%201.svg", "x-data-folders": "%2Fdata%2FGel%20study\n%2Fdata%2FGr%C3%B6%C3%9Fe%202" } });
+    expect(options).toEqual({ headers: { "x-file-name": "Fig%201.svg", "x-data-folders": "%2Fdata%2FGel%20study,%2Fdata%2FGr%C3%B6%C3%9Fe%202" } });
     setDataFolders([]);
   });
 
@@ -338,5 +338,13 @@ describe("the menu bar", () => {
   it("is set as the app's menu", async () => {
     await tauriHost().setMenu(menu);
     expect(calls.setAsAppMenu).toHaveBeenCalled();
+  });
+
+  it("opens Help on ⌘? from the page too, as macOS may keep the key for its Help search", () => {
+    const key = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
+    expect(isHelpKey(key({ key: "?", shiftKey: true, metaKey: true }), true)).toBe(true);
+    expect(isHelpKey(key({ key: "?", shiftKey: true }), true)).toBe(false);
+    expect(isHelpKey(key({ key: "?", shiftKey: true, ctrlKey: true }), false)).toBe(true);
+    expect(isHelpKey(key({ key: "?", shiftKey: true, metaKey: true, altKey: true }), true)).toBe(false);
   });
 });

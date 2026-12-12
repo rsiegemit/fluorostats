@@ -57,6 +57,18 @@ export function distinctNames(names: readonly string[], max: number): string[] {
   return names.map((n, i) => (n.length <= max ? n : distinct(names, i, max)));
 }
 
+/**
+ * `names` cut apart (`distinctNames`) to the most characters at which every one `fits` (a measured width), trying from
+ * `start` characters down, never below 3: a caption is cut once, by what it draws, not again by its box's own ellipsis.
+ */
+export function fitNames(names: readonly string[], start: number, fits: (name: string) => boolean): string[] {
+  for (let max = Math.max(start, 3); max > 3; max--) {
+    const out = distinctNames(names, max);
+    if (out.every(fits)) return out;
+  }
+  return distinctNames(names, 3);
+}
+
 /** Characters a name may be cut after or before without splitting a word. */
 const WORD_BREAK = /[\s›/_.-]/;
 const EDGE_BREAKS = { head: /[\s›/_.-]+$/, tail: /^[\s›/_.-]+/ };
