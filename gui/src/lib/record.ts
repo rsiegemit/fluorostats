@@ -411,6 +411,9 @@ export function recordParams(tool: string | null, catalog: readonly Catalogued[]
   return byName;
 }
 
+/** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned. */
+const unusedIn = (source: Obj, key: string) => key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false);
+
 /** A recorded key that is a fact of the run, not a setting, in words: the figures it saved (a list beside its "Save figures"
     switch), the experiment's conditions file (a path in the app's own folder); null for any other key. */
 function recordedFact(key: string, v: Json): Setting | null {
@@ -439,10 +442,8 @@ export function readRecord(
   const twin = (key: string) => !!TWIN_OF[key] && params.has(TWIN_OF[key]!);
 
   const source: Obj = resolved ?? config;
-  // a branch length with pruning off (`prune`) is unused: never shown as though it pruned
-  const unused = (key: string) => key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false);
   const settings = flatten(source)
-    .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k) && !unused(k))
+    .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k) && !unusedIn(source, k))
     .map(([key, v]) => recordedFact(key, v) ?? describe(key, v));
   if (resolved) {
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
