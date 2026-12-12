@@ -157,9 +157,11 @@ def _open_encoding(path: Path, fmt: TableFormat) -> str:
 
 def read_table(path: Path, **kwargs: Any) -> pd.DataFrame:
     """The table at ``path`` as a DataFrame, however it is written (module docstring);
-    ``kwargs`` go to ``pandas.read_csv``."""
+    ``kwargs`` go to ``pandas.read_csv``. ValueError, in words, for an empty file."""
     fmt = table_format(path)
     raw = _header(path, fmt)
+    if not raw:  # pandas would say "No columns to parse from file"
+        raise ValueError(f"{Path(path).name} is empty: it has no header row and no values")
     names = clean_header(raw)
     if fmt.plain and names == raw:
         return _numbers(pd.read_csv(path, **kwargs), fmt.decimal, path)
