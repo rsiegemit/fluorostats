@@ -4,7 +4,7 @@ import { fileLabels } from "@/features/results/columnNames";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const FILES = fileLabels(TEST_CATALOG);
-import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
+import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, referenceStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
 import { TOOLS } from "@/features/results/board/tools";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
@@ -55,6 +55,11 @@ describe("command forms", () => {
     // the kind's default "condition" is absent: the command's fallback "group" is present
     expect(initialValues(figure, box, table.columns)).toEqual({ group: "group", metric: [], style: "house" });
     expect(initialValues(figure, figure.variants[1]!, ["metric", "x"], { style: "compact" })).toEqual({ rows: "metric", style: "compact" });
+    // Regression: Plan opened on "Compare against: Not set" though the run has a control; it starts on it
+    const plan = { ...figure, id: "power" as const, params: [param("reference", "group")] };
+    expect(referenceStart(plan, ["Day 1", "Day 5"], "Day 1")).toEqual({ reference: "Day 1" });
+    expect(referenceStart(plan, ["Day 1", "Day 5"], "Gone")).toEqual({});
+    expect(referenceStart(plan, ["Day 1"], null)).toEqual({});
     // Regression: the dialog showed "Bar across each group: None" while the figure drew a bar; a choice left to the kind shows its own value
     const center = { ...param("center", "choice", null), choices: ["median", "mean"] };
     const strip = { id: "strip", label: "Dot plot", help: "", takes: ["center"], defaults: { center: "median" } };
