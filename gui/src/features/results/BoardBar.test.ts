@@ -1,15 +1,58 @@
 import { describe, expect, it } from "vitest";
-import { trendButtonText } from "./BoardBar";
+import { boardCaveat, trendButtonText, trendTicked } from "./BoardBar";
 import { TOOLS } from "./board/tools";
+import type { Contrast } from "./summaryModel";
+import type { Table } from "@/api/types";
 
-describe("the board's trend offer (corr L2, paper 5, tc L9, S8)", () => {
-  it("counts the measures the trend dialog will tick, and says when it leaves some out", () => {
-    expect(trendButtonText(3, 4)).toBe("Test a trend in the 3 comparable measures");
-    expect(trendButtonText(4, 4)).toBe("Test a trend in the 4 measures");
+describe("the board's trend offer (corr L2, paper 5, tc L9, S8, aes N15)", () => {
+  it("counts the measures the trend dialog will tick, in one label", () => {
+    expect(trendButtonText(3)).toBe("Test a trend in 3 measures");
+    expect(trendButtonText(4)).toBe("Test a trend in 4 measures");
   });
 
   it("is the trend tool's one name for a single measure", () => {
-    expect(trendButtonText(1, 2)).toBe(TOOLS.trend.name);
+    expect(trendButtonText(1)).toBe(TOOLS.trend.name);
     expect(TOOLS.trend.name).toBe("Test a trend");
+  });
+
+  it("never ticks a full-depth window over stacks of different depths (corr M2, paper M3)", () => {
+    const table = {
+      columns: ["group", "role", "window_covered_um_full", "voxel_z_um"],
+      rows: [
+        ["A", "primary", 475.2, 4.8],
+        ["B", "primary", 499.2, 4.8],
+      ],
+    } as unknown as Table;
+    expect(trendTicked(["auc_normalized_0_100um", "auc_normalized_full"], table)).toEqual(["auc_normalized_0_100um"]);
+    expect(trendTicked(["auc_normalized_full"], table)).toEqual(["auc_normalized_full"]);
+  });
+});
+
+const test = (metric: string, q: number, family = ""): Contrast =>
+  ({ metric, window: "", a: "A", b: "B", p: q, q, delta: 0.5, u: 1, nA: 3, nB: 3, test: "Mann-Whitney U", correction: "BH", reason: "", family }) as unknown as Contrast;
+
+describe("the run's headline reads the main family only (lead decision 1, corr H1, paper M1)", () => {
+  const table = { columns: ["group"], rows: [] } as unknown as Table;
+  const board = (tests: Contrast[], q: Record<string, number>) => ({
+    all: Object.keys(q).map((column) => ({ column, label: column })),
+    shown: [{ column: "x", label: "x" }],
+    table,
+    tests,
+    omnibusOf: (c: string) => ({ q: q[c] ?? null }),
+  });
+
+  it("does not count a clear switched-on measure's test across the conditions", () => {
+    const b = board([test("main", 0.2), test("extra", 0.3, "secondary")], { main: 0.3, extra: 0.001 });
+    expect(boardCaveat(b as never)?.head).toBe("No difference in this run is clear (every q ≥ 0.05).");
+  });
+
+  it("keeps the caveat when only a switched-on pair is clear", () => {
+    const b = board([test("main", 0.2), test("extra", 0.01, "secondary")], { main: 0.3, extra: 0.3 });
+    expect(boardCaveat(b as never)?.head).toBe("No difference in this run is clear (every q ≥ 0.05).");
+  });
+
+  it("names up to three main measures, at the cards' rounding", () => {
+    const b = board([test("Volume fraction", 0.2), test("Euler number", 0.2), test("extra", 0.3, "secondary")], { "Volume fraction": 0.0123, "Euler number": 0.01349, extra: 0.001 });
+    expect(boardCaveat(b as never)?.head).toContain("differ overall in Volume fraction and Euler number (Kruskal–Wallis, largest q 0.013)");
   });
 });

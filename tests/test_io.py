@@ -607,6 +607,6 @@ def test_load_image_reads_one_plane_of_volume_formats_and_refuses_stacks(
     assert suffix in io.IMAGE_SUFFIXES and suffix not in io.IMAGE_ONLY_SUFFIXES
     planes["n"] = 5
     with pytest.raises(
-        ValueError, match=r"z-stack of 5 planes, not a 2D image; measure it with quant3d"
+        ValueError, match=r"z-stack of 5 planes, not a 2D image; measure it with the 3D network"
     ):
         load_image(p)

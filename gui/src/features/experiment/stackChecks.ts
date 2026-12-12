@@ -3,6 +3,7 @@
 // what the depth run itself warns about; neither holds the run back.
 
 import { ROLE, type Role } from "@/api/types";
+import { depthsAlike } from "@/features/results/board/findings";
 import { fmtNumber } from "@/lib/format";
 
 /** What the metadata says of one stack or blank. */
@@ -92,10 +93,14 @@ const ofCondition = (hits: readonly Hit[]) => (shared(hits) ? "" : " of their co
 /** "Show the 2 blanks"; blanks shared by conditions are listed once per condition: "Show the 6 blanks in each condition". */
 const showBlanks = (hits: readonly Hit[]) => (shared(hits) ? `Show the ${plural(blanksOf(hits), "blank", "blanks")} in each condition` : `Show the ${plural(hits.length, "blank", "blanks")}`);
 
-/** Blanks whose last slice is above some of their condition's stacks' (the run holds the last level below it): one note. */
+/** Whether a stack reaches deeper than a blank by more than the run's same-depth rule (one z-step or 1 %, `depthsAlike`). */
+const deeper = (s: Imaged, blank: Imaged) => reach(s) > reach(blank) && !depthsAlike([[reach(s), s.zStep], [reach(blank), blank.zStep]]);
+
+/** Blanks whose last slice is above some of their condition's stacks' (the run holds the last level below it), beyond
+    the run's same-depth rule: one note. */
 function shortNote(conditions: readonly ConditionStacks[]): BlankNote[] {
   const hits: Hit[] = conditions.flatMap((c) => c.blanks.flatMap((blank) => {
-    const stacks = c.stacks.filter((s) => reach(s) > reach(blank));
+    const stacks = c.stacks.filter((s) => deeper(s, blank));
     return stacks.length ? [{ blank, condition: c.name, stacks }] : [];
   }));
   if (!hits.length) return [];

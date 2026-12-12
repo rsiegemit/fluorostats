@@ -95,12 +95,12 @@ describe("depth Methods on the windows' reach (FC4)", () => {
 
   it("says the full-depth window spans each stack's own depth when they differ", () => {
     const text = methodsParagraph(depth([[0, 100], "full"], { shallowest: 139, deepest: 475 }));
-    expect(text).toContain("The full-depth window spans each stack's own depth (139–475 µm), so its areas are over different depths.");
+    expect(text).toContain("The full-depth window spans each stack's own depth (139–475 µm); full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack).");
     expect(text).not.toContain("reaches past");
   });
 
   it("says nothing more when every window lies within every stack, or nothing was recorded", () => {
-    for (const r of [depth([[0, 100], "full"], { shallowest: 300, deepest: 305 }), depth([[0, 100]], null)]) {
+    for (const r of [depth([[0, 100], "full"], { shallowest: 300, deepest: 302 }), depth([[0, 100]], null)]) {
       expect(methodsParagraph(r)).not.toMatch(/shallowest stack|own depth/);
     }
   });

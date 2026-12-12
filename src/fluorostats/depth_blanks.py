@@ -16,6 +16,7 @@ import numpy as np
 
 from . import notes
 from . import depth
+from .depth_contrasts import same_depth
 
 __all__ = ["blank_reach_um", "blank_size", "short_blanks", "size_differs", "warn_sizes"]
 
@@ -51,12 +52,14 @@ def blank_reach_um(
     blank: depth.DepthProfile | float | None, raw: depth.DepthProfile, name: str
 ) -> float | None:
     """The depth (µm) a blank profile reaches, warning when the stack ``raw`` goes
-    deeper: past it, the blank's last level is subtracted (`depth.resample_to_depth`);
-    None for no blank or a scalar one (``surface: "detect"``)."""
+    deeper than one depth with it (`shorter`): past it, the blank's last level is
+    subtracted (`depth.resample_to_depth`); None for no blank or a scalar one
+    (``surface: "detect"``)."""
     if not isinstance(blank, depth.DepthProfile):
         return None
     reach, deepest = float(np.max(blank.depth_um)), float(raw.depth_um[-1])
-    if reach < deepest:
+    step = float(raw.depth_um[1] - raw.depth_um[0]) if len(raw.depth_um) > 1 else float("nan")
+    if shorter(reach, deepest, step):
         notes.warn(
             f"{name}: its blank covers 0–{reach:g} µm of its {deepest:g} µm; deeper, "
             "the blank's last level is subtracted (held constant).",
@@ -66,8 +69,16 @@ def blank_reach_um(
     return reach
 
 
+def shorter(blank_um: float, stack_um: float, z_step: float) -> bool:
+    """Whether a blank reaching ``blank_um`` falls short of a stack ``stack_um`` deep by more
+    than one depth allows (`depth_contrasts.same_depth`: a z-step, or 1 % of the deeper):
+    one slice's rounding is the same depth, as the run's comparisons decide it."""
+    return blank_um < stack_um and not same_depth((blank_um, z_step), (stack_um, z_step))
+
+
 def short_blanks(rows: list[dict]) -> list[dict]:
-    """The stacks deeper than their blank reaches (`blank_reach_um`), for the record."""
+    """The stacks deeper than their blank reaches by more than one depth (`shorter`), for the
+    record."""
     return [
         {
             "group": r["group"],
@@ -77,7 +88,11 @@ def short_blanks(rows: list[dict]) -> list[dict]:
         }
         for r in rows
         if r["result"]["blank_depth_um"] is not None
-        and r["result"]["blank_depth_um"] < r["result"]["max_depth_um"]
+        and shorter(
+            r["result"]["blank_depth_um"],
+            r["result"]["max_depth_um"],
+            r["result"].get("voxel_z_um", float("nan")),
+        )
     ]
 
 

@@ -27,8 +27,8 @@ vi.mock("@/api/client", () => ({ api: { grantRoots } }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ setQueryData: vi.fn() }) }));
 
 import { downloadBlob, SAVED_EVENT } from "../download";
-import { NativePicker } from "./NativePicker";
-import { middleTruncate, SavedNotice, savedFolder, savedName } from "./SavedNotice";
+import { NativePicker, chooserStart } from "./NativePicker";
+import { SavedNotice, savedFolder, savedName } from "./SavedNotice";
 import { SaveLink } from "./SaveLink";
 
 beforeEach(() => {
@@ -38,6 +38,23 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const settle = () => act(async () => {});
+
+describe("where the system's chooser opens", () => {
+  const out = { kind: "folder" as const, onPick: () => {}, data: "/d/Gel" };
+  it("never in the data a run reads when choosing where it writes", () => {
+    expect(chooserStart(out, null, null, "/home/me/Documents")).toBe("/home/me/Documents");
+    expect(chooserStart(out, "/d/Gel/A", "/d/Gel", "/home/me/Documents")).toBe("/home/me/Documents");
+    expect(chooserStart(out, null, "/home/me/out", "/home/me/Documents")).toBe("/home/me/out");
+    expect(chooserStart(out, "/elsewhere", "/home/me/out", null)).toBe("/elsewhere");
+    expect(chooserStart(out, "/d/Gel", null, null)).toBeNull();
+    // a folder at /d/Gel2 is not inside /d/Gel
+    expect(chooserStart(out, "/d/Gel2", null, null)).toBe("/d/Gel2");
+  });
+  it("where it was asked for when no data is in play", () => {
+    expect(chooserStart({ kind: "stack", onPick: () => {} }, "/d/Gel", "/x", "/y")).toBe("/d/Gel");
+    expect(chooserStart({ kind: "folder", onPick: () => {} }, undefined, "/x", "/y")).toBeNull();
+  });
+});
 
 describe("NativePicker", () => {
   const picker = (mode: PickerMode, onCancel = vi.fn()) => {
@@ -106,7 +123,7 @@ describe("saving in the desktop app", () => {
     expect(fake.saveUrl).toHaveBeenCalledWith("/api/raw?path=t", "t.csv");
     fireEvent.click(link);
     await settle();
-    expect(fake.notify).toHaveBeenCalledWith("t.csv could not be saved: disk full");
+    expect(fake.notify).toHaveBeenCalledWith("t.csv could not be saved: disk full", "error");
   });
 
   it("leaves a link alone when its own click handler handled it", () => {
@@ -142,7 +159,8 @@ describe("saving in the desktop app", () => {
     render(<SavedNotice />);
     act(() => void window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: `/r/${long}` })));
     expect(screen.getByRole("status").textContent).toContain(`Saved ${long} in r`);
-    expect(middleTruncate("short", 10)).toBe("short");
-    expect(middleTruncate("a long name end", 9)).toBe("a lo… end");
+    // a long folder loses its middle at a word break (the one shared cut, lib/distinctNames)
+    expect(savedFolder("/r/short/x.png")).toBe("short");
+    expect(savedFolder(`/r/${"word ".repeat(12)}end/x.png`)).toMatch(/^word .*….* end$/);
   });
 });

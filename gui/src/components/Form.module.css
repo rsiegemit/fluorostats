@@ -431,6 +431,12 @@
 }
 
 @media (forced-colors: active) {
+  /* forced colours would paint the native choice over .shown's copy: keep it hidden, let .shown take CanvasText */
+  .select select {
+    forced-color-adjust: none;
+    color: transparent;
+    background: transparent;
+  }
   .switch {
     forced-color-adjust: none;
   }

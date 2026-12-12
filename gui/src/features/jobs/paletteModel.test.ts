@@ -80,12 +80,22 @@ describe("rank and group", () => {
     expect(wordsMatch("", "anything")).toEqual({ score: 0, indices: [] });
   });
 
+  it("once a name matches, finds hidden words only whole: no analysis for 'plan' because its help says 'planes'", () => {
+    const plan: PaletteItem = { id: "p", group: "Actions", title: "Plan sample size…" };
+    const cov: PaletteItem = { id: "c", group: "Analyses", title: "2D coverage", keywords: "single planes coverage" };
+    const ld: PaletteItem = { id: "v", group: "Analyses", title: "Live/Dead viability", keywords: "compare live and dead" };
+    expect(rank([plan, cov], "plan").map((r) => r.item.id)).toEqual(["p"]);
+    expect(rank([cov], "plan").map((r) => r.item.id)).toEqual(["c"]); // no name matches: a word's start is enough
+    expect(rank([plan, ld], "compare").map((r) => r.item.id)).toEqual(["v"]); // a whole word still counts
+    expect(wordsMatch("plan", "planes", true)).toBeNull();
+  });
+
   it("groups ranked items, capping each group", () => {
     const many: PaletteItem[] = Array.from({ length: 9 }, (_, i) => ({ id: String(i), group: "Recent stacks", title: `stack ${i}` }));
-    expect(groupRanked(rank(many, ""), "", 5)[0]!.entries).toHaveLength(5);
-    expect(groupRanked(rank(many, "stack"), "stack", 5)[0]!.entries).toHaveLength(8);
+    expect(groupRanked(rank(many, ""), "")[0]!.entries).toHaveLength(5);
+    expect(groupRanked(rank(many, "stack"), "stack")[0]!.entries).toHaveLength(8);
     // how many the group holds in all, so the list can say "8 of 9"
-    expect(groupRanked(rank(many, "stack"), "stack", 5)[0]!.total).toBe(9);
+    expect(groupRanked(rank(many, "stack"), "stack")[0]!.total).toBe(9);
     const groups = groupRanked(rank(items, "res"), "res");
     expect(groups.map((g) => g.name)).toEqual(["Go to"]);
   });

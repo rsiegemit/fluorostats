@@ -113,17 +113,17 @@ const latestRunCommands = (go: Go, onScreen: string | null = null, here = onScre
   {
     id: "figures",
     group: "Actions",
-    title: "Figures of the latest run",
+    title: here ? "Figures of this run" : "Figures of the latest run",
     keywords: "figure figures fig plot graph chart make a figure export publication pdf png svg print journal",
     icon: <Image {...ICON} />,
-    // the latest run's Figures tab, where each figure is saved or made again
-    run: go("/results?tab=figures"),
+    // the run's Figures tab (the one on screen, else the latest), where each figure is saved or made again
+    run: go(`/results?${onScreen ? `${onScreen}&` : ""}tab=figures`),
   },
   ...boardToolCommands(go, onScreen, here),
   {
     id: "record",
     group: "Actions",
-    title: "Methods and record of the latest run",
+    title: here ? "Methods and record of this run" : "Methods and record of the latest run",
     keywords: "methods paragraph record settings version cite citation reproduce provenance",
     icon: <FileText {...ICON} />,
     run: go(`/results?${onScreen ? `${onScreen}&` : ""}tab=record`),
@@ -132,7 +132,7 @@ const latestRunCommands = (go: Go, onScreen: string | null = null, here = onScre
     id: "tables",
     group: "Actions",
     title: SHORTCUTS.exportRun.label,
-    detail: "On the Tables tab of the latest run",
+    detail: here ? "On the Tables tab of this run" : "On the Tables tab of the latest run",
     keywords: "export save download csv tables data spreadsheet",
     icon: <Table2 {...ICON} />,
     run: go(`/results?${onScreen ? `${onScreen}&` : ""}tab=tables`),

@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { ICON_LG } from "./icon";
 import { IconButton } from "./Button";
 import { useReturnFocus } from "./useReturnFocus";
+import { tabStops } from "./usePopover";
 import s from "./Dialog.module.css";
 
 interface DialogProps {
@@ -25,6 +26,20 @@ interface DialogProps {
 /** Whether a control is drawn inside a dialog: a chooser there is part of the dialog, never a second window in it
     (no close button of its own, no shadow). */
 export const InDialog = createContext(false);
+
+/** Tab wraps inside the dialog (last control to first, and back), so the <dialog> itself, which
+    WebKit would otherwise make a stop, never takes focus without a ring. */
+function wrapTab(e: KeyboardEvent, d: HTMLDialogElement): void {
+  if (e.key !== "Tab" || e.defaultPrevented) return;
+  const stops = tabStops(d);
+  const from = e.target as HTMLElement;
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const to = e.shiftKey ? (from === first || from === d ? last : null) : from === last || from === d ? first : null;
+  if (!to) return;
+  e.preventDefault();
+  to.focus();
+}
 
 /** A modal panel: opens when mounted, closes on Esc, the close button or a click on the backdrop;
     focus then goes back to the control that opened it. */
@@ -50,7 +65,9 @@ export function Dialog({ title, subtitle, onClose, children, footer, wide, sheet
         if (e.key === "Escape") {
           e.preventDefault();
           onClose();
+          return;
         }
+        if (ref.current) wrapTab(e.nativeEvent, ref.current);
       }}
       onMouseDown={(e) => {
         if (e.target === ref.current) onClose(); // a click on the backdrop

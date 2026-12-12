@@ -329,3 +329,10 @@
     overflow-x: auto;
   }
 }
+
+/* forced colours keep every chart's words readable (the app's one stylesheet holds this rule for the board's charts too): SVG text keeps its theme fill otherwise (a11y N3); data marks keep their colours */
+@media (forced-colors: active) {
+  svg text:not([data-mark] *) {
+    fill: CanvasText;
+  }
+}
