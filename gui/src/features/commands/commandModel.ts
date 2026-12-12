@@ -446,7 +446,9 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
   // and a text column naming every row apart (a stack or sample name), never the groups (one sample per condition)
   const named = (c: { index: number; name: string; type: string }) => c.type === "text" && c.name !== groupColumn && table.rows.length > 2 && levels(c) === table.rows.length;
   const ids = typed.filter((c) => ID_COLUMN.test(c.name) || (c.integer && counting(c)) || named(c)).map((c) => c.name);
-  return { columns: table.columns, numeric: numbers.filter(measured).map((c) => c.name), groups, values, continuous, ids, groupable: groupingColumns(table, groupColumn) };
+  // a check of the image or the fit (signal-to-noise, crowding, a fit's R²) is no measure of the sample: never offered to test
+  const sampleMeasure = (c: { name: string }) => !columnMetric(c.name).info.check;
+  return { columns: table.columns, numeric: numbers.filter(measured).filter(sampleMeasure).map((c) => c.name), groups, values, continuous, ids, groupable: groupingColumns(table, groupColumn) };
 }
 
 /** The fewest values a measure has to be offered for a test. */
