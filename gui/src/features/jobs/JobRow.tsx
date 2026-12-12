@@ -5,6 +5,7 @@ import { durationText, fmtWhen, isActive, progress, progressText, remainingText,
 import { useRunLabel } from "./runLabel";
 import { refusalInWords } from "./refusal";
 import s from "./JobsIndicator.module.css";
+import { middleTruncate } from "@/lib/distinctNames";
 
 /** Opening a finished run, in words: the run list and the library say it alike. */
 export const OPEN_RESULTS = "Open results";
@@ -13,6 +14,15 @@ export const OPEN_RESULTS = "Open results";
 export const openWords = (job: Job) => (isActive(job.status) ? "Watch progress" : job.status === "succeeded" ? OPEN_RESULTS : "See what happened");
 
 /** One job in the popover: the whole row opens it; a running one can also be stopped. */
+/** Characters of a run's title a row of the Runs list shows (the popover's width, less its status). */
+const ROW_TITLE_CHARS = 40;
+
+/** A run's title within its row, cut in its middle, never its end: a sweep's "· Sensitivity 1.3" tells its runs apart. */
+export function rowTitle(title: string): string {
+  const at = title.lastIndexOf(" · ");
+  return middleTruncate(title, ROW_TITLE_CHARS, at > 0 ? Math.min(title.length - at, ROW_TITLE_CHARS / 2) : 0);
+}
+
 export function JobRow({
   job,
   now,
@@ -39,7 +49,7 @@ export function JobRow({
     <li className={side ? `${s.item} ${s.itemSide}` : s.item}>
       <div className={s.itemTop}>
         <button type="button" className={s.label} title={job.label} aria-label={`${openWords(job)}: ${label.title}`} onClick={onOpen}>
-          {label.title}
+          {rowTitle(label.title)}
         </button>
         <Badge tone={jobStatusTone(job)}>{jobStatusLabel(job)}</Badge>
       </div>
