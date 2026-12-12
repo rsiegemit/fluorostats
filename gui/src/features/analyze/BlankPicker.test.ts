@@ -26,11 +26,11 @@ describe("the blank select never offers a file that cannot be a blank", () => {
     const labels = { ...vol("s2_labels.tif"), labels: true } as Entry;
     const copy = { ...vol("s2.png"), derived: true } as Entry;
     expect(blankGroups([vol("s1.tif"), empty, labels, copy], "/d/x.tif").others.map((e) => e.name)).toEqual(["s1.tif"]);
-    expect(blankGroups([vol("deep2 (2).oib"), vol("Hybrid.oib"), vol("deep.oib"), vol("deep2 (1).oib")], "/d/x").others.map((e) => e.name)).toEqual([
+    expect(blankGroups([vol("deep2 (2).oib"), vol("Mixed.oib"), vol("deep.oib"), vol("deep2 (1).oib")], "/d/x").others.map((e) => e.name)).toEqual([
       "deep.oib",
       "deep2 (1).oib",
       "deep2 (2).oib",
-      "Hybrid.oib",
+      "Mixed.oib",
     ]);
   });
 });
