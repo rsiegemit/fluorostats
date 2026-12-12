@@ -15,7 +15,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, model_validator
 
-from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment
+from .. import depth, depth_batch, depth_contrasts, domains, domains_batch, segment, stats_trend
 from .. import viability as viab
 from .. import viability_batch
 from ..cli import QUANT3D_TESTED
@@ -88,6 +88,10 @@ class Analysis(BaseModel):
     blank_check: bool = False
     # the classes its preview outlines, in the overlay's order:
     found_classes: list[Literal["found", "live", "dead"]] = ["found"]
+    # its run can save each stack's objects as label images (which a segmentation is scored from):
+    saves_labels: bool = False
+    # the fewest ordered conditions a trend over its results is tested across (`stats_trend.MIN_GROUPS`):
+    trend_min_groups: int = stats_trend.MIN_GROUPS
 
     @model_validator(mode="after")
     def _name_outputs(self) -> Analysis:
@@ -162,7 +166,8 @@ QUANT_TEXT: dict[str, Text] = {
     "auto_crop": Text(
         "Crop microscope borders",
         "Removes constant padding the microscope software added at an image's edges; "
-        "empty sample, dark or not, is never cropped.",
+        "empty sample between objects is not cropped. A uniform dark margin beside dense "
+        "sample cannot be told from padding: the crop is reported.",
         True,
     ),
     "no_overlays": Text(
@@ -252,6 +257,7 @@ QUANT_TEXT: dict[str, Text] = {
         "Tube cross-sections",
         "Each image is one tube cut across: lumen and wall size, wall thickness and how "
         "round and centred the lumen is.",
+        True,
     ),
     "tile_grid": Text(
         "Tiles for coverage uniformity",
@@ -518,12 +524,6 @@ _DEPTH = depth_batch.DEFAULTS
 # the driver's one, so near-surface and whole-depth uptake both show. A GUI choice,
 # not the driver's default; the live preview's default too.
 GUI_AUC_WINDOWS: list[list[float] | str] = [[0, 100], [0, 200], depth.FULL_WINDOW]
-# The windows as the form takes them typed: "0-100, 0-200, full".
-_TYPED_WINDOWS = ", ".join(
-    w if isinstance(w, str) else f"{w[0]:g}-{w[1]:g}" for w in GUI_AUC_WINDOWS
-)
-# The deepest end of those windows: the stacks the example suits are deeper.
-_DEEPEST_WINDOW = max(w[1] for w in GUI_AUC_WINDOWS if not isinstance(w, str))
 
 
 def _depth_run_params() -> list[Param]:
@@ -601,8 +601,8 @@ def _depth_analysis() -> Analysis:
                 name="auc_windows_um",
                 label="Depth ranges for the area under the curve",
                 help="Ranges below the surface in µm, separated by commas, each ending within the "
-                f"shallowest stack; for stacks over {_DEEPEST_WINDOW:g} µm deep, e.g. {_TYPED_WINDOWS}; "
-                f"{depth.FULL_WINDOW} is each stack's whole depth.",
+                f"shallowest stack (Experiment fits them to it); {depth.FULL_WINDOW} is each "
+                "stack's whole depth.",
                 kind="windows",
                 default=GUI_AUC_WINDOWS,
                 unit="µm",
@@ -733,7 +733,7 @@ def _viability_analysis() -> Analysis:
             Param(
                 name="live_channel",
                 label="Live channel",
-                help="Calcein or similar; leave empty to choose from channel names.",
+                help="Calcein or similar; Automatic chooses it from the channel names.",
                 kind="channel",
                 **CHANNEL_BOUND.param(),
                 default=None,
@@ -741,7 +741,7 @@ def _viability_analysis() -> Analysis:
             Param(
                 name="dead_channel",
                 label="Dead channel",
-                help="Propidium iodide or similar; leave empty to choose from channel names.",
+                help="Propidium iodide or similar; Automatic chooses it from the channel names.",
                 kind="channel",
                 **CHANNEL_BOUND.param(),
                 default=None,
@@ -790,9 +790,10 @@ def _viability_analysis() -> Analysis:
             ),
             Param(
                 name="opening",
-                label="Speck removal",
-                help="Clean-up after thresholding. Per slice keeps cells thinner than 3 slices "
-                "in the 3D coverage comparison.",
+                label="Speck removal on the 3D masks",
+                help="Clean-up of the 3D masks the live volume fraction is measured on; the "
+                "projections are always cleaned per pixel. Per slice keeps cells thinner "
+                "than 3 slices.",
                 kind="choice",
                 default=_BINARIZE["opening"].default,
                 choices=list(segment.OPENINGS),
@@ -835,12 +836,13 @@ def catalog() -> list[Analysis]:
         Analysis(
             id="quant3d",
             title="3D network and coverage",
-            summary="Volume fraction, connectivity, network branches and how evenly the signal fills each stack, for every stack in a folder.",
+            summary="Volume fraction, connectivity, network branches and how evenly the signal fills each stack, for every stack, compared across the experiment's conditions.",
             input="folder",
             needs="A folder of stacks, one sub-folder per condition.",
             params=click_params(_cli.commands["quant3d"], QUANT_TEXT),
             previewable=True,
             extras_unmeasured=True,
+            saves_labels=True,
             tested_metrics=list(QUANT3D_TESTED),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant3d"),
@@ -849,12 +851,13 @@ def catalog() -> list[Analysis]:
             id="quant2d",
             title="2D coverage",
             planes="2d",
-            summary="Area fraction, clusters and coverage uniformity for every 2D image in a folder.",
+            summary="Area fraction, clusters and coverage uniformity for every 2D image, compared across the experiment's conditions.",
             input="folder",
             needs="A folder of images, one sub-folder per condition.",
             params=click_params(_cli.commands["quant2d"], QUANT2D_TEXT),
             previewable=True,
             extras_unmeasured=True,
+            saves_labels=True,
             tested_metrics=list(METRICS_2D),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant2d"),
