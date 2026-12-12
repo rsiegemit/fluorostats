@@ -39,7 +39,7 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
   await dialog.getByRole("combobox", { name: "First method" }).selectOption("auto_count");
   await dialog.getByRole("combobox", { name: "Second method" }).selectOption("manual_count");
   await dialog.getByRole("combobox", { name: "Also within each" }).selectOption("day");
-  await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue("");
+  await expect(dialog.getByRole("textbox", { name: "Save in" })).toHaveValue("");
   const body = await runAndWait(page, dialog);
   expect(body).toMatchObject({ kind: "agreement", params: { method_a: "auto_count", method_b: "manual_count", by: "day" } });
 
@@ -59,7 +59,7 @@ test("Agreement of two methods draws the Bland-Altman plot and lists bias, limit
 
 test("Compare groups tests a trend in the groups' order, and charts the means against it", async ({ page }) => {
   test.setTimeout(JOB_TIMEOUT + 60_000);
-  const dialog = await openCountsCommand(page, "Compare conditions…", "Compare groups");
+  const dialog = await openCountsCommand(page, "Compare conditions…", "Compare conditions");
   await dialog.getByRole("combobox", { name: "Groups come from" }).selectOption("day");
   await dialog.getByRole("switch", { name: /Trend across ordered groups/ }).check();
   // the order starts at the groups as they first appear in the table, and its rows move
@@ -86,10 +86,10 @@ test("Score against a ground truth runs on the open label image and charts its s
   await openStack(page, ["labels"], "pred.tif");
   await page.getByRole("toolbar", { name: "View" }).getByRole("button", { name: "More view actions" }).click();
   await page.getByRole("menu", { name: "More view actions" }).getByRole("menuitem", { name: "Score against a ground truth…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Score a segmentation" });
+  const dialog = page.getByRole("dialog", { name: "Score against ground truth" });
   await expect(dialog.getByText("None chosen")).toBeVisible();
   // the dialog's output folder has a "Choose…" of its own: each is named for what it chooses
-  await expect(dialog.getByRole("button", { name: "Choose… Output folder" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Choose… Save in" })).toBeVisible();
   await dialog.getByRole("button", { name: "Choose… Ground truth" }).click();
   const picker = dialog.getByRole("group", { name: "Ground truth" });
   await fileRow(picker.getByRole("listbox"), "truth.tif").click();

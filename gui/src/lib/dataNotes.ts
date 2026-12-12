@@ -100,7 +100,11 @@ const was = (n: number) => (n === 1 ? "was" : "were");
 const givenSize = (texts: readonly string[]) => /given for the run \(([^)]*)\)/.exec(texts[0] ?? "")?.[1] ?? "";
 
 const SENTENCE: Record<string, (n: number, texts: readonly string[]) => string> = {
-  uncalibrated: (n) => `${Files(n)} recorded no pixel size; ${n === 1 ? "its" : "their"} lengths, areas and densities are in pixels (1 µm per pixel was assumed), not micrometres.`,
+  uncalibrated: (n, texts) =>
+    // a note naming the z axis ("no z/y/x calibration"): depths too are in slices, not micrometres
+    texts.some((t) => /\bno (?:\w\/)*z(?:\/\w)* calibration/.test(t))
+      ? `${Files(n)} recorded no pixel size or z-step; ${n === 1 ? "its" : "their"} lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres.`
+      : `${Files(n)} recorded no pixel size; ${n === 1 ? "its" : "their"} lengths, areas and densities are in pixels (1 µm per pixel was assumed), not micrometres.`,
   pixel_size_given: (n, texts) => `${Files(n)} recorded no pixel size and ${was(n)} measured with the size given for the run${givenSize(texts) ? ` (${givenSize(texts)})` : ""}.`,
   time_points: (n, texts) => `${Files(n)} ${was(n)} ${n === 1 ? "a time-lapse" : "time-lapses"}; ${maxOverTime(texts) ? "the maximum over time at every voxel" : "only the first time point"} was measured.`,
   index_axis: (n) => `${Files(n)} held several positions or steps; only the first was read.`,

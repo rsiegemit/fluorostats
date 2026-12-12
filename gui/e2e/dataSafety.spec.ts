@@ -24,7 +24,7 @@ test("Test on an opened results folder writes to FluoroStats's runs, and a folde
     await expect(direction).toBeVisible({ timeout: JOB_TIMEOUT });
     await direction.getByRole("button", { name: /^Test/ }).first().click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("textbox", { name: "Output folder" })).toHaveValue("");
+    await expect(dialog.getByRole("textbox", { name: "Save in" })).toHaveValue("");
     const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
     const answered = page.waitForResponse((r) => r.url().endsWith("/api/jobs") && r.request().method() === "POST");
     await dialog.getByRole("button", { name: "Run" }).click();

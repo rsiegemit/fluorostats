@@ -113,7 +113,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // the channel check, of every stack known to be readable
   const explicit = Number.isInteger(settings.live_channel) && Number.isInteger(settings.dead_channel);
   // from the stacks' headers (seconds), and Run waits for it: a stack it would refuse is asked about first, never measured unasked
-  const { notes: stackNotes, odd: oddChannels, pending: channelsPending } = useChannelCheck(onlyRead(draft, known), manifestKind, explicit, analyses.find((a) => a.input === "folder")?.title ?? null);
+  const { notes: stackNotes, odd: oddChannels, pending: channelsPending } = useChannelCheck(onlyRead(draft, known), !!analysis?.checks_live_dead, explicit, analyses.find((a) => a.input === "folder")?.title ?? null);
   const channelNotes = useMemo(() => [...stackNotes, ...imagingSaid], [stackNotes, imagingSaid]); // and other pixel sizes or channels
   // a stack too large for this computer at these settings: Run says so, and how to fit it
   const memoryNote = useMemoryNote(analysis, meta.data?.path ?? null, settings);

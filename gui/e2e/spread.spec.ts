@@ -17,7 +17,7 @@ test("measures turned on lead the board, each tested, and the spread is correlat
   const gini = summary.getByRole("region", { name: /^Unevenness of object spread \(Gini\)/ });
   await expect(gini).toBeVisible({ timeout: JOB_TIMEOUT });
   // switched on, so tested in the run's own family of those measures: its q, no Test to offer
-  await expect(gini.getByText(/ · q \d/)).toBeVisible();
+  await expect(gini.getByText(/ · q\s\d/)).toBeVisible();
   await expect(gini.getByRole("button", { name: /^Test/ })).toHaveCount(0);
   await expect(summary.getByRole("region", { name: /^Clustering of objects \(Morisita\)/ })).toBeVisible();
   const agree = summary.getByRole("region", { name: "Spatial statistics compared" });
