@@ -13,7 +13,7 @@ import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Board, PanelTool } from "./useBoard";
-import { captionLine, findingLead, findingSentence, leadHasQ, longNames } from "./findings";
+import { EQUAL_DEPTH_PAIRS, captionLine, findingLead, findingSentence, leadHasQ, longNames, mixedDepthNote, saysNotMain } from "./findings";
 import { OMNIBUS_MIN, omnibusHow, omnibusText } from "./omnibus";
 import { boardCaveat } from "../BoardBar";
 import { JournalDots } from "./JournalDots";
@@ -269,7 +269,9 @@ function Lead({ lead, full, groups, title }: { lead: string; full: string; group
 /** A panel's lead, its chart and the statistics under it; a measure no sample has a value for says so once, with no empty chart. */
 function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Board; metric: MetricSpec; groups: StripGroup[]; tests: Contrast[]; tested: boolean; onOpen: (path: string) => void }) {
   // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
-  const caption = captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control);
+  const line = captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control);
+  // a full-depth window over stacks of different depths: only its pairs of one depth were tested, said on its pairs line (X16, paper L24)
+  const caption = tested && mixedDepthNote(board.table, metric.column) && !line.startsWith("Not tested") ? `${line} · ${EQUAL_DEPTH_PAIRS}` : line;
   const o = board.omnibusOf(metric.column);
   // the test across all conditions: one line, for three or more conditions read with no control (with one, each is read against it)
   const across = groups.filter((g) => g.nPrimary > 0).length >= OMNIBUS_MIN && board.control === null;
@@ -289,7 +291,8 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
       )}
       {/* the statistics as a results sheet lists them, whole on hover; an untested measure says why in its head */}
       {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 dextran IA1) */}
-      {plotted && (tested ? !inLead : true) && (
+      {/* "not one of the main measures" is said once, on the results list's Not tested heading (aes N3) */}
+      {plotted && (tested ? !inLead : !saysNotMain(caption)) && (
         <p className={s.caption} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
           {caption}
         </p>

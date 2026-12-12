@@ -83,7 +83,10 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
       <ul className={s.list}>{first.map(item)}</ul>
       {untested.length > 0 && (
         <>
-          <p className={s.order}>Not tested</p>
+          {/* why, once for every row under it (its panels' footers no longer repeat it: aes N3) */}
+          <p className={s.order} title={board.testedNames.length ? `Not one of the main measures this run compares conditions on (${board.testedNames.join(", ")})` : undefined}>
+            Not tested
+          </p>
           <ul className={s.list} aria-label="Not tested">
             {untested.map(item)}
           </ul>
