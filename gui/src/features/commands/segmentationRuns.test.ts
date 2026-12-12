@@ -7,7 +7,7 @@ const job = (over: Partial<Job>): Job => ({ id: over.output_dir ?? "j", kind: "q
 describe("the runs a score can be compared with", () => {
   it("offers only runs of the same kind of analysis as the run scored, those on the same images first", () => {
     const jobs = [job({ output_dir: "/r/scored", kind: "quant3d", source: "/d/3d" }), job({ output_dir: "/r/same", kind: "quant3d", source: "/d/3d" }), job({ output_dir: "/r/2d", kind: "quant2d", source: "/d/2d" }), job({ output_dir: "/r/other3d", kind: "quant3d", source: "/d/b" })];
-    const runs = segmentationRuns(jobs, "/r/scored");
+    const runs = segmentationRuns(jobs, ["quant2d", "quant3d"], "/r/scored");
     expect(runs.same.map((j) => j.output_dir)).toEqual(["/r/same"]);
     expect(runs.other.map((j) => j.output_dir)).toEqual(["/r/other3d"]);
   });
