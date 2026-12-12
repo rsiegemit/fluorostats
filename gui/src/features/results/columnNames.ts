@@ -10,6 +10,7 @@ import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
 import { CI_WORDS } from "@/lib/copy";
 import { windowTitle } from "@/lib/windows";
+import { testText } from "@/lib/methods";
 
 /** Power's pilot samples, each group's (n_pilot_a, n_pilot_b), and as one heading over both. */
 export const PILOT_SAMPLES = "Pilot samples";
@@ -267,8 +268,7 @@ export const correctionText = (v: string) =>
     .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`)
     .replace(/across 1 (test|window|measure|source|pair)s\b/, "across 1 $1");
 
-/** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
-export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
+export { testText } from "@/lib/methods";
 
 /** A cell for display: p and q to two significant figures, δ signed, a measure's name in words, true minus signs. */
 /** The decimals a column of measured values is shown with, all alike: its largest value's three
