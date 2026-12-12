@@ -14,7 +14,7 @@ pytest.importorskip("fastapi")
 from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from fluorostats.gui import create_app  # noqa: E402
+from fluorostats.gui import create_app, dataguard  # noqa: E402
 from fluorostats.gui_defaults import APP_NAME  # noqa: E402
 from fluorostats.gui.dataguard import (  # noqa: E402
     DATA_FOLDER,
@@ -192,6 +192,194 @@ def test_a_dataset_kept_in_home_is_data_as_a_whole_and_the_catch_all_stays_exemp
     ]
     (home / "Downloads" / "stray.csv").write_text("x\n")
     guard(home / "Downloads" / "results", [], work, roots=[home])
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """A synthetic home folder (the one ``Path.home()`` names), beside the app's work folder."""
+    home = tmp_path / "home"
+    home.mkdir()
+    (tmp_path / "work").mkdir()
+    monkeypatch.setattr(Path, "home", lambda: home)
+    return home
+
+
+def _stacks(folder: Path, *names: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in names or ("s1.tif", "s2.tif"):
+        (folder / name).write_bytes(b"")
+    return folder
+
+
+def _asked(home: Path, out: Path, folder: Path) -> str:
+    """The question the guard asks instead of writing ``out``: it names ``folder`` as the data."""
+    with pytest.raises(HTTPException) as e:
+        guard(out, [], home.parent / "work", roots=[home])
+    detail = e.value.detail
+    assert e.value.status_code == 409 and detail["reason"] == DATA_FOLDER
+    assert detail["folder"] == str(folder.resolve())
+    assert "never writes into your data without asking" in detail["message"]
+    assert str(home) not in detail["message"]  # names, never whole paths
+    return detail["message"]
+
+
+def _free(home: Path, out: Path, **kw) -> None:
+    guard(out, [], home.parent / "work", roots=[home], **kw)
+
+
+def test_a_dataset_root_whose_conditions_are_folders_is_data_all_through(home):
+    """walk-ood r12 H1a: a dataset kept in home with Ctrl/ and Drug/ holds no file of its own,
+    so a run wrote 13 files beside its conditions without asking."""
+    root = home / "Gel study"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(root / condition)
+    (root / "slides.pptx").write_bytes(b"")
+    said = _asked(home, root, root)
+    assert said.startswith("‘Gel study’ holds the conditions ‘Ctrl’ and ‘Drug’, and FluoroStats")
+    said = _asked(home, root / "FluoroStats depth 2026-12-11 125419 v0a5", root)
+    assert said.startswith(
+        "‘FluoroStats depth 2026-12-11 125419 v0a5’ is inside ‘Gel study’, which "
+    )
+    assert "which holds the conditions ‘Ctrl’ and ‘Drug’, and FluoroStats never writes" in said
+    _asked(home, root / "results" / "run 1", root)  # anywhere inside the dataset
+    _asked(home, root / "Ctrl" / "run", root / "Ctrl")  # the nearest folder that holds stacks
+    _stacks(root / "Only", "s.tif")
+    assert "the conditions ‘Ctrl’, ‘Drug’ and ‘Only’," in _asked(home, root / "x", root)
+
+
+def test_a_dataset_of_many_conditions_without_a_stack_at_its_top_is_data(home, tmp_path):
+    """walk-extrusion r12 H1: 11 condition folders and a slide deck, no stack at the top."""
+    root = tmp_path / "lab" / "Gel set"
+    for i in range(1, 12):
+        _stacks(root / f"Cond {i:02d}", "s.tif")
+    (root / "talk.pptx").write_bytes(b"")
+    out = root / "FluoroStats depth 2026-12-11 122204 lgzt"
+    with pytest.raises(HTTPException) as e:
+        guard(out, [], tmp_path / "work", roots=[tmp_path / "lab"])
+    message = e.value.detail["message"]
+    assert "which holds the conditions ‘Cond 01’, ‘Cond 02’, ‘Cond 03’ and 8 more," in message
+    assert e.value.detail["folder"] == str(root.resolve())
+
+
+def test_nested_layouts_are_data_down_to_the_folders_holding_stacks(home):
+    """replicate / condition / day: the stacks lie three levels below the dataset's root."""
+    root = home / "Lab Gel Nested"
+    for rep in ("rep 1", "rep 2"):
+        for condition in ("Ctrl", "Drug"):
+            for day in ("day 1", "day 2"):
+                _stacks(root / rep / condition / day)
+    said = _asked(home, root / "FluoroStats depth", root)
+    assert "which holds the folders ‘rep 1’ and ‘rep 2’," in said
+    # inside the dataset, the nearest folder that holds data is named, whatever it is called
+    rep = root / "rep 1"
+    assert "which holds the folders ‘Ctrl’ and ‘Drug’," in _asked(home, rep / "run", rep)
+    _asked(home, rep / "Ctrl" / "run", rep / "Ctrl")
+    _asked(home, rep / "Ctrl" / "day 1" / "run", rep / "Ctrl" / "day 1")
+
+
+def test_a_library_of_datasets_is_data_where_a_run_is_made_in_it(home):
+    """walk-ood r12 H1b: the picker offered the first root, a library of 47 datasets."""
+    library = home / "Experiments"
+    for i in range(5):
+        for condition in ("Ctrl", f"Dose {i}"):
+            _stacks(library / f"Dataset {i}" / condition)
+    said = _asked(home, library / "FluoroStats depth", library)
+    assert "which holds the datasets ‘Dataset 0’, ‘Dataset 1’, ‘Dataset 2’ and 2 more," in said
+    assert _asked(home, library, library).startswith("‘Experiments’ holds the datasets ‘Dataset 0’")
+    # a dataset in it is data all through; a folder of the library's own, beside them, is not
+    _asked(home, library / "Dataset 3" / "results" / "run", library / "Dataset 3")
+    _free(home, library / "results" / "cmp")
+    one = home / "Solo"  # one condition: a singular noun
+    _stacks(one / "Cond", "s.tif")
+    assert "which holds the condition ‘Cond’," in _asked(home, one / "x", one)
+
+
+def test_a_system_place_is_data_only_for_the_stacks_loose_in_it(home):
+    desktop = home / "Desktop"
+    _stacks(desktop / "Lab Gel Own" / "Ctrl")  # a dataset kept on the desktop
+    (desktop / "stray.csv").write_text("x\n")
+    _free(home, desktop / "FluoroStats depth")  # it holds datasets, and is none itself
+    _free(home, desktop)
+    _asked(home, desktop / "Lab Gel Own" / "run", desktop / "Lab Gel Own")
+    _stacks(desktop, *(f"loose {i}.tif" for i in range(6)))
+    said = _asked(home, desktop / "FluoroStats depth", desktop)
+    assert said.startswith("‘FluoroStats depth’ is inside ‘Desktop’, which holds 6 image stacks,")
+    _asked(home, desktop, desktop)
+    schreibtisch = home / "Schreibtisch"  # the same place, by its name in another language
+    _stacks(schreibtisch / "Versuch" / "Kontrolle")
+    _free(home, schreibtisch / "FluoroStats depth")
+    _asked(home, schreibtisch / "Versuch" / "run", schreibtisch / "Versuch")
+
+
+def test_a_folder_right_in_home_that_holds_stacks_or_tables_is_data(home):
+    """Every folder directly in home was exempt: a dataset kept there wrote beside itself."""
+    study = _stacks(home / "Gel study", "a.tif", "b.tif")
+    assert "holds 2 image stacks" in _asked(home, study / "FluoroStats depth", study)
+    (home / "Gel table").mkdir()
+    (home / "Gel table" / "samples.csv").write_text("x\n")
+    assert "holds 1 table" in _asked(home, home / "Gel table" / "run", home / "Gel table")
+
+
+def test_what_holds_no_data_still_asks_nothing(home, tmp_path):
+    library = home / "Experiments"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(library / "Gel study" / condition)
+    work = tmp_path / "work"
+    _free(home, home / "FluoroStats depth")  # the home folder itself is too wide to be data
+    _free(home, home / "Scratch" / "run")  # a fresh folder: nothing there yet
+    (home / "Scratch").mkdir()
+    _free(home, home / "Scratch" / "run")  # an empty one
+    _free(home, work / "jobs" / "1")  # the app's own runs
+    _stacks(work, "kept.tif")
+    guard(work / "jobs" / "1", [], work, roots=[home, work])  # wherever they are
+    guard(tmp_path / "elsewhere" / "scratch", [], work, roots=[home])  # outside every root
+    empty = tmp_path / "opened"  # an empty folder opened as a root is no data until it holds some
+    empty.mkdir()
+    guard(empty / "run", [], work, roots=[empty])
+    guard(empty, [], work, roots=[empty])
+    old = _stacks(empty / "results" / "old run", "mask.tif")
+    (old / "run_config.json").write_text("{}")
+    guard(empty / "run", [], work, roots=[empty])  # a run's folder is no condition
+    out = library / "Gel study" / "mine"  # what the user confirmed is written, whatever it is
+    _asked(home, out, library / "Gel study")
+    _free(home, out, confirmed=str(out))
+    _free(home, library / "FluoroStats depth", confirmed=str(library / "FluoroStats depth"))
+
+
+def test_the_search_below_a_folder_is_bounded(home, monkeypatch):
+    big = home / "Projects"
+    for i in range(6):
+        (big / f"part {i}").mkdir(parents=True)
+    _stacks(big / "part 5" / "Ctrl", "s.tif")
+    _asked(home, big / "run", big)
+    monkeypatch.setattr(dataguard, "LOOKED_AT", 3)  # the sixth folder is past those looked at
+    _free(home, big / "run")
+    monkeypatch.setattr(dataguard, "LOOKED_AT", 200)
+    monkeypatch.setattr(dataguard, "DEEP", 1)  # and the stacks are a level deeper than looked at
+    _free(home, big / "run")
+
+
+def test_a_run_and_a_saved_experiment_ask_before_a_dataset_held_in_folders(tmp_path):
+    lib = tmp_path / "library"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(lib / "Gel study" / condition)
+    settings = GuiSettings.create([lib], tmp_path / "work")
+    c = TestClient(create_app(settings), base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+    gel = lib / "Gel study"
+    mine = str(gel / "FluoroStats depth 2026-12-11 125419 v0a5")
+    run = {"kind": "quant3d", "input_dir": str(lib / "Gel study" / "Ctrl"), "output_dir": mine}
+    r = c.post("/api/jobs", json=run)
+    assert r.status_code == 409 and r.json()["detail"]["folder"] == str(gel)
+    assert not Path(mine).exists()
+    body = {"kind": "domains", "manifest": {"groups": []}, "path": str(lib / "set.json")}
+    r = c.post("/api/manifests/save", json=body)  # the library itself: the picker's first root
+    assert (
+        r.status_code == 409 and "holds the dataset ‘Gel study’," in r.json()["detail"]["message"]
+    )
+    assert not (lib / "set.json").exists()
+    saved = c.post("/api/manifests/save", json={**body, "confirm_output": str(lib)})
+    assert saved.status_code == 200 and (lib / "set.json").is_file()
 
 
 def test_guard_sees_through_links(tmp_path):
