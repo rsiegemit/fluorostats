@@ -452,7 +452,7 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
 }
 
 /** Depths within this share of the deeper are one depth (a slice's rounding), not stacks of different depths. */
-const SAME_DEPTH = 0.01;
+export const SAME_DEPTH = 0.01;
 /** Float rounding: 480 − 475.2 is 4.800000000000011, one 4.8 µm step and 1.0000000000000022 %. */
 const ROUNDING = 1e-9;
 
