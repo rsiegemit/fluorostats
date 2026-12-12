@@ -30,11 +30,13 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
   const files = useFiles(folder);
   const root = folder ? rootOf(folder, rootList) ?? rootList[0] ?? folder : null;
 
-  // The folder being browsed is the project context the top bar shows (not a bare root).
+  // The folder being browsed is the project context the top bar shows (not a bare root), and so is a root the user
+  // granted in the desktop app: that is a dataset itself, never a library of them (r12 ext M4)
   const setFolderPath = useApp((st) => st.setFolderPath);
+  const granted = roots.data?.granted;
   useEffect(() => {
-    if (folder) setFolderPath(folder === root ? null : folder);
-  }, [folder, root, setFolderPath]);
+    if (folder) setFolderPath(folder === root && !(granted ?? []).includes(folder) ? null : folder);
+  }, [folder, root, granted, setFolderPath]);
 
   const go = (path: string) => {
     setKeepFocus(!!bodyRef.current?.contains(document.activeElement));
