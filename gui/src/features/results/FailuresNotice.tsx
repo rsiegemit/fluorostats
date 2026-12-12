@@ -34,6 +34,43 @@ function useRerun(jobId: string | null) {
   return { rerun, error, busy };
 }
 
+/** The run record's list of extra fields (aux stacks) it could not measure (`viability_batch.AUX_NOT_MEASURED`). */
+const AUX_NOT_MEASURED = "extra_fields_not_measured";
+
+/** The extra fields a run could not measure, from its record: never in its statistics, so the run is complete without them. */
+export function auxNotMeasured(config: Run["config"]): Failure[] {
+  const list = (config as Record<string, unknown> | null | undefined)?.[AUX_NOT_MEASURED];
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((f) => {
+    const o = f as Record<string, unknown> | null;
+    if (!o || typeof o !== "object") return [];
+    const text = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : "");
+    return [{ condition: text("condition"), file: text("stack") || text("file"), error: text("error") }];
+  });
+}
+
+/** An extra field the run could not measure, said on the board as the run's record says it (corr M4): the run is complete, its tests unchanged. */
+export function ExtraFieldsNotice({ run, className }: { run: Run; className?: string }) {
+  const missed = auxNotMeasured(run.config);
+  if (!missed.length) return null;
+  const n = missed.length;
+  return (
+    <div className={className}>
+      <Notice tone="info" title={`${n === 1 ? "1 extra field" : `${n} extra fields`} could not be measured`}>
+        <p>Extra fields are never in the statistics, so the results are complete without {n === 1 ? "it" : "them"}.</p>
+        <ul className={x.failures} aria-label="Extra fields not measured">
+          {missed.map((f, i) => (
+            <li key={`${f.condition}/${f.file}-${i}`}>
+              <span className={x.file}>{f.condition ? `${f.condition}/${f.file}` : f.file}</span>
+              <span>{f.error ? runErrorWords(f.error) : "no reason recorded"}</span>
+            </li>
+          ))}
+        </ul>
+      </Notice>
+    </div>
+  );
+}
+
 /** A run that skipped files says so above every view, naming each file and why (failures.csv), with
     the one way on: leave them out and run the analysis again, as it was set up (when this app ran it). */
 export function FailuresNotice({ run, tool, className }: { run: Run; tool: AnalysisId | null; className?: string }) {

@@ -194,3 +194,23 @@ describe("which tables can be compared", () => {
     expect(commandTarget({ path: "/x.csv", name: "x.csv" }, { columns: ["v"], rows: [[1]], truncated: false }, null)).toBeNull();
   });
 });
+
+describe("a long table of condition summaries (huv N1, lead decision 6)", () => {
+  it("gives each row its own measure's scale, decimals and unit, and names the table", () => {
+    TABLES["/run/long_group_summary.csv"] = {
+      columns: ["group", "n", "metric", "mean", "sem"],
+      rows: [
+        ["Day 1", 7, "volume_fraction", 0.5031, 0.0396],
+        ["Day 1", 7, "n_components", 8385.4, 120.5],
+        ["Day 5", 7, "n_components", 12426, 130.5],
+      ],
+      truncated: false,
+    };
+    render(<TablesTab files={[file("long_group_summary.csv")]} tool="quant3d" />);
+    const cells = within(screen.getByRole("table")).getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).toContain("50.3 %");
+    expect(cells).toContain("3.96 %");
+    expect(cells).toContain("8,385");
+    expect(cells).toContain("12,426");
+  });
+});
