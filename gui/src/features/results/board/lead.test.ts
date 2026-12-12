@@ -48,9 +48,12 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     const two = findingLead(metric, [group("A", [1, 5, 9]), group("B", [2, 6, 10])], [test("A", "B", 0.7, -0.2)]);
     expect(plain(two)).toBe("B higher · samples overlap · not clear (n = 3) · q 0.7");
     expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)]))).toBe("72 h higher · no overlap · not resolved (n = 3), q 0.1");
-    expect(plain(findingLead(metric, [h4, h72], []))).toBe("72 h higher");
+    // untested: its means, never a direction no test stands behind
+    expect(plain(findingLead(metric, [h4, h72], []))).toBe("Means 52.0 µm in 72 h and 11.0 µm in 4 h");
+    // conditions tied at the lowest mean are counted, never one named for them all
+    expect(plain(findingLead(metric, [h72, group("A", [11, 11, 11]), group("B", [11, 11, 11])], []))).toMatch(/^Highest in 72 h, lowest in 2 conditions/);
     // a name of digits alone is said as a condition
-    expect(plain(findingLead(metric, [group("1", [1, 2]), group("2", [5, 6])], []))).toBe("Condition 2 higher");
+    expect(plain(findingLead(metric, [group("1", [1, 2]), group("2", [5, 6])], []))).toBe("Means 5.50 µm in condition 2 and 1.50 µm in condition 1");
   });
 
   it("names the sample size only when no test of so few samples could be clear", () => {

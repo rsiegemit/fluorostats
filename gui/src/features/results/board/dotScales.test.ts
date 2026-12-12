@@ -84,7 +84,7 @@ describe("one notation and one precision per chart (D7: aes A8/A15, tc L7, ext L
     expect(sc.numbers.suffix).toBe("M");
     const means = groups.map((g) => meanText(g, "number", sc.numbers));
     expect(means).toEqual(["0.368\u00a0M", "0.051\u00a0M", "1.150\u00a0M"]);
-    expect(sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers)).every((t) => t.endsWith("\u00a0M"))).toBe(true);
+    expect(sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers)).every((t) => t === "0" || t.endsWith("\u00a0M"))).toBe(true); // zero is "0", never "0.0 M"
     const k = [grp("A", [367_000.5, 368_541.3]), grp("B", [51_000.2, 51_396.6])];
     expect(k.map((g) => meanText(g, "number", chartNumbers(k, "number")))).toEqual(["368\u00a0k", "51\u00a0k"]);
   });
