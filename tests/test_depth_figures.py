@@ -450,7 +450,8 @@ def test_a_plot_without_labels_draws_no_legend(tmp_path, last_axes):
 
 def test_groups_past_the_palette_share_the_first_colour_and_draw_no_marks(tmp_path, last_axes):
     windows = [parse_window([0, 10]), parse_window("full")]
-    names = [f"G{i}" for i in range(22)]
+    # names that form no series ("G0", "G1", … would: a number glued to one letter is a level)
+    names = [f"G{chr(97 + i)}" for i in range(22)]
     rows = [_auc_row(n, 0, windows, 0.5) for n in names]
     colors = group_colours([{"name": n} for n in names])
     assert set(colors.values()) == {FIGURE_SERIES[0]}
