@@ -137,7 +137,7 @@ def test_plot_auc_sem_errorbar(tmp_path, last_axes):
     # A9/P24/P38: named as the board names the measure, with its unit
     # aes A5: no in-image title; the window is in the value axis's title
     assert ax.get_title() == ""
-    assert ax.get_ylabel() == "Normalised AUC, 0–10 µm (µm)"
+    assert ax.get_ylabel() == "Normalised AUC (µm), 0–10 µm"
 
 
 def test_auc_figure_of_an_uncalibrated_run_says_px(tmp_path, last_axes):
@@ -146,7 +146,7 @@ def test_auc_figure_of_an_uncalibrated_run_says_px(tmp_path, last_axes):
     plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "px", use_normalized=False, unit="px")
     ax = last_axes()
     assert ax.get_title() == ""
-    assert ax.get_ylabel() == "Absolute AUC, 0–10 px (a.u. × px)"
+    assert ax.get_ylabel() == "Absolute AUC (a.u. × px), 0–10 px"
     assert len(ax.containers) == 0  # two stacks: no whisker
 
 
@@ -157,7 +157,7 @@ def test_many_auc_groups_are_listed_in_rows(tmp_path, last_axes):
     plot_auc(rows, dict.fromkeys(names, "#3584c9"), window, tmp_path / "rows", use_normalized=False)
     ax = last_axes()
     assert [t.get_text() for t in ax.get_yticklabels()][:2] == ["Cond 1", "Cond 2"]
-    assert ax.get_xlabel() == "Absolute AUC, 0–10 µm (a.u. × µm)"
+    assert ax.get_xlabel() == "Absolute AUC (a.u. × µm), 0–10 µm"
     ax.figure.canvas.draw()
     assert any("," in t.get_text() for t in ax.get_xticklabels())  # 20,000 not 20000
 
