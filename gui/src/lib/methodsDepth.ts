@@ -5,6 +5,7 @@ import type { Analysis } from "@/api/types";
 import { fmtNumber } from "./format";
 import { countWord, list } from "./methods";
 import type { RecordView, ShortBlank } from "./record";
+import { SAME_DEPTH } from "./sameDepth";
 import { pyG, windowLabelOf } from "./windows";
 
 /** "480" or "480–499.2": the span of some depths, one number when they agree. */
@@ -82,9 +83,6 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
   return sentences.filter(Boolean).join(" ");
 }
 
-/** Depths within this share of the deeper, or one z-step, are one depth (`depth_contrasts.same_depth`, `findings.ts` depthsAlike). */
-const SAME_DEPTH = 0.01;
-
 /** A depth run's full-depth comparisons it did not test because its stacks differ in depth (`depths differ`; the test
     across all conditions says its own refusal, `omnibusSentence`). */
 export interface DepthRefusals {
@@ -93,7 +91,7 @@ export interface DepthRefusals {
 
 /** The full-depth window's rule: areas compared only between stacks of one depth, and what the run left untested by it. */
 function fullDepthSentence(d: RecordView["stackDepths"], refused: DepthRefusals | null): string {
-  const rule = "Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack)";
+  const rule = `Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or ${SAME_DEPTH * 100} % of the deeper stack)`;
   const spans = d && d.deepest - d.shallowest > 0;
   if (refused && refused.pairs > 0) {
     const n = refused.pairs;
