@@ -101,7 +101,7 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
       {open && (
         <SweepDialog
           analysis={analysis}
-          resolved={runSettings(run)}
+          resolved={runSettings(run, analysis)}
           of="this run"
           runName={runName}
           folder={folders.data?.folder ?? null}
