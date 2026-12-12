@@ -3,7 +3,7 @@
 // decimals. And the lookups the sentences share: a measure's tests, a pair's test.
 
 import { ALPHA, SINGLE_TEST } from "@/lib/copy";
-import { fmtSig, isFiniteNumber, sciText } from "@/lib/format";
+import { fmtSig, fmtStat, isFiniteNumber } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
@@ -78,18 +78,8 @@ export const censoredWho = (groups: readonly StripGroup[], noun = ""): string[] 
 /** What a measure no sample has a value for says, once, wherever its chart would be. */
 export const NO_SAMPLE_VALUE = "No sample has a value for this measure.";
 
-/** Below this a p or q is written in scientific notation. */
-const SCI_BELOW = 0.001;
-/** A p of 0 is below what the test's arithmetic can tell from 0. */
-const ZERO_P = "< 10⁻¹⁵";
-
-/** A p or q value: two significant figures, its real value in scientific notation when tiny ("7.6×10⁻¹¹"). */
-export function statText(v: number | null): string {
-  if (!isFiniteNumber(v)) return "—";
-  if (v === 0) return ZERO_P;
-  if (v < SCI_BELOW) return sciText(v, 1, true);
-  return String(Number(v.toPrecision(2)));
-}
+/** A p or q value (lib/format `fmtStat`, the one rule app-wide): "0.0012", "0.5", "2.0×10⁻⁵". */
+export const statText = (v: number | null): string => fmtStat(v);
 
 /**
  * An upper bound on a p or q, as `statText` writes it but rounded up, never down: "≤ 0.013" for a largest q of 0.0123,

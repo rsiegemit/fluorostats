@@ -82,7 +82,7 @@ describe("a sweep's values and settings", () => {
     expect(pText(0.05)).toBe("p = 0.05");
     expect(pText(0.2)).toBe("p = 0.2");
     expect(pText(0.005)).toBe("p = 0.005");
-    expect(pText(0.0004)).toBe("p = 4×10⁻⁴");
+    expect(pText(0.0004)).toBe("p = 0.0004");
     expect(pText(null)).toBe("no p");
   });
 });

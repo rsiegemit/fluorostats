@@ -7,6 +7,7 @@ import { bootstrapPhrase, cellText, columnLabel } from "./columnNames";
 const BOOTSTRAP = ["method", "agg", "ci", "seed", "n_boot"];
 import { Notice, Skeleton } from "@/components";
 import { formatCell, numeratorFirst, typeColumns } from "./tableModel";
+import { cellColumn, cellUnit } from "./TablesTab";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
 import { PLACEHOLDER } from "./chartMargins";
@@ -36,6 +37,7 @@ export function PlainTable({ table, tool = null }: { table: Table; tool?: Analys
   const same = (c: string) => new Set(table.rows.map((r) => r[table.columns.indexOf(c)])).size === 1;
   const repeated = ["test", "correction", "method", "agg", "ci", "seed", "n_boot"].filter((c) => table.columns.includes(c) && same(c));
   const cols = numeratorFirst(typeColumns(table)).filter((c) => !repeated.includes(c.name));
+  const metricAt = cols.find((c) => c.name === "metric" && c.type === "text")?.index ?? null;
   const first = (c: string) => table.rows[0]?.[table.columns.indexOf(c)];
   const boot = bootstrapPhrase(Object.fromEntries(repeated.filter((c) => BOOTSTRAP.includes(c)).map((c) => [c, first(c)])));
   const each = boot ? repeated.filter((c) => !BOOTSTRAP.includes(c)) : repeated;
@@ -56,11 +58,17 @@ export function PlainTable({ table, tool = null }: { table: Table; tool?: Analys
           <tbody>
             {table.rows.map((r, i) => (
               <tr key={i}>
-                {cols.map((c) => (
-                  <td key={c.name} className={c.type === "number" ? ct.r : c.type === "text" ? ct.text : undefined}>
-                    {cellText(r[c.index], c, tool)}
-                  </td>
-                ))}
+                {cols.map((c) => {
+                  // a long table's statistic cell at its row's measure's precision and unit, as Tables shows it
+                  const at = cellColumn(c, r, metricAt);
+                  const unit = cellUnit(c, at, tool);
+                  const text = cellText(r[c.index], at, tool, undefined, (name) => r[table.columns.indexOf(name)]);
+                  return (
+                    <td key={c.name} className={c.type === "number" ? ct.r : c.type === "text" ? ct.text : undefined}>
+                      {unit && text !== "—" ? `${text}\u00a0${unit}` : text}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
