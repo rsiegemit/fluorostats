@@ -14,6 +14,7 @@ import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export { rejectedFits } from "./methodsDepth";
+export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
@@ -25,15 +26,20 @@ export const countWord = (n: number) => WORDS[n] ?? String(n);
 export const list = (items: string[]) =>
   items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 
-/** The conditions and their n; extra fields as the analysis treats them: measured but kept out of the means and tests, or (`measured` false, a 2D or 3D run) recorded with their condition and not measured. */
-function conditionsSentence(conditions: Condition[], measured = true): string {
+/** The conditions and their n; extra fields as the analysis treats them: measured but kept out of the means and tests, or (`measured` false, a 2D or 3D run) recorded with their condition and not measured; `failed`: extra fields the run could not measure, and why. */
+function conditionsSentence(conditions: Condition[], measured = true, failed: readonly { file: string; error: string }[] = []): string {
   if (conditions.length === 0) return "";
   const parts = conditions.map((c) => `${c.name} (n = ${c.primary})`);
-  const aux = conditions.reduce((a, c) => a + c.aux, 0);
+  const aux = conditions.reduce((a, c) => a + c.aux, 0) - (measured ? failed.length : 0);
   let text = `Conditions: ${list(parts)}.`;
   if (aux > 0) {
     const fate = measured ? "analysed but excluded from the condition means and tests" : "recorded with their condition but not measured";
     text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} ${fate}.`;
+  }
+  if (measured && failed.length) {
+    const why = [...new Set(failed.map((f) => f.error).filter(Boolean))];
+    const n = failed.length;
+    text += ` ${countWord(n)} additional ${n === 1 ? "field" : "fields"}${fileNames(failed.map((f) => f.file))} ${n === 1 ? "was" : "were"} recorded but could not be measured${why.length ? ` (${why.join("; ")})` : ""}.`;
   }
   return text;
 }
@@ -65,7 +71,12 @@ export interface Tested {
   families: CorrectionFamily[];
   /** Per measure, its comparisons the run did not test (no p) and why (each row's `reason`), beside those it did. */
   untested?: Untested[];
+  /** How many comparisons the run did not test because their stacks differ in depth (`depth_contrasts.DEPTHS_DIFFER`). */
+  depthsDiffer?: number;
 }
+
+/** A comparisons row's reason when its stacks reach different depths (`depth_contrasts.DEPTHS_DIFFER`). */
+const DEPTHS_DIFFER = /\bdepths differ\b/;
 
 /** A comparisons row, as far as Methods reads it. */
 interface TestRow {
@@ -92,47 +103,12 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
     families.set(key, { ...f, metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
   }
   const untested = untestedOf(rows);
-  return { test: first.test, families: [...families.values()], ...(untested.length ? { untested } : {}) };
+  const depthsDiffer = rows.filter((r) => r.p === null && DEPTHS_DIFFER.test(r.reason ?? "")).length;
+  return { test: first.test, families: [...families.values()], ...(untested.length ? { untested } : {}), ...(depthsDiffer ? { depthsDiffer } : {}) };
 }
 
 /** A run's comparisons table read and holding no test (a header alone): its Methods says no test ran, never an assumed one. */
 export const NO_TESTS: Tested = { test: "", families: [] };
-
-/** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures had a p. */
-export interface Omnibus {
-  tests: string[];
-  n: number;
-  /** The measures it did not test, with why (a row's `reason`). */
-  refused?: { metric: string; reason: string }[];
-}
-
-/** An omnibus.csv's rows as Methods reads them; null for a table that tested no measure and refused none (an older run has none at all). */
-export function omnibusOf(rows: readonly { test: string; p: number | null; metric?: string; reason?: string }[]): Omnibus | null {
-  const ran = rows.filter((r) => r.p !== null && r.test);
-  const refused = rows.flatMap((r) => (r.p === null && r.metric && r.reason ? [{ metric: r.metric, reason: r.reason }] : []));
-  return ran.length || refused.length ? { tests: [...new Set(ran.map((r) => r.test))], n: ran.length, refused } : null;
-}
-
-/** "Kruskal-Wallis H, tie-corrected (exact permutation p)" as prose: "tie-corrected Kruskal–Wallis H", "exact permutation p". */
-function omnibusTestWords(test: string): { name: string; how: string } {
-  const m = /^(.*?)(?:,\s*(tie-corrected))?\s*(?:\((.*)\))?$/.exec(test.trim());
-  const name = `${m?.[2] ? `${m[2]} ` : ""}${(m?.[1] ?? test).trim()}`.replace("Kruskal-Wallis", "Kruskal–Wallis");
-  return { name, how: m?.[3] ?? "" };
-}
-
-/** The omnibus sentence: each measure tested across all conditions at once, and its correction across the measures; "" when none ran. */
-export function omnibusSentence(o: Omnibus | null | undefined): string {
-  if (!o) return "";
-  const refused = o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric).label)} (${r.reason})`).join("; ")}.` : "";
-  if (o.n === 0) return refused.trim();
-  const words = o.tests.map(omnibusTestWords);
-  const hows = [...new Set(words.map((w) => w.how).filter(Boolean))];
-  const how = hows.length ? ` (${hows.join(" or ")})` : "";
-  // one test named once; several p methods (exact for small samples, permutation or χ² for larger) name the test in the plural
-  const test = o.tests.length > 1 ? `${words[0]!.name} tests${how}` : `a ${words[0]!.name} test${how}`;
-  const fix = o.n === 1 ? " (a single test, not corrected)" : `, with Benjamini–Hochberg false-discovery-rate correction across the ${o.n} measures`;
-  return `Across all conditions at once, ${o.n === 1 ? "one measure was" : `${countWord(o.n).toLowerCase()} measures were`} also tested with ${test}${fix}.${refused}`;
-}
 
 /** The recorded test in prose: "two-sided Mann–Whitney U" for the commands' "Mann-Whitney U, two-sided"; any other as written. */
 function testWords(test: string): string {
@@ -165,7 +141,13 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   const corrected = families.filter((f) => f.n > 1);
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
-  const names = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
+  const listed = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
+  // the measures switched on for the run (`stats_omnibus.SECONDARY_NOUN`) form their own family: the main measures, listed
+  // where the sentence names what was compared, are counted, never listed twice
+  const switched = (f: CorrectionFamily) => /switched-on/i.test(f.correction ?? "");
+  const anySwitched = families.some(switched);
+  const count = (f: CorrectionFamily, what: string) => `${f.metrics.length === 1 ? `the 1 ${what.replace("measures", "measure")}` : `the ${f.metrics.length} ${what}`}`;
+  const names = (f: CorrectionFamily) => (!anySwitched ? listed(f) : switched(f) ? `${count(f, "measures switched on for this run")} (${listed(f)})` : count(f, "main measures"));
   const across = corrected.map((f) => familyCorrection(f, ` of ${names(f)}`)).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
   const single = singles.length ? `; ${list(singles.map(names))} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
@@ -325,10 +307,10 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     skippedSentence(r.skipped ?? []),
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
-    windowsReachSentence(r, m.auc_windows_um, analysis),
-    `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected)}.`,
+    windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null),
+    `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
-    censoredSentence(r.censored ?? null),
+    censoredSentence(r.censored ?? null, windows.includes(windowTitle("full"))),
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
@@ -347,6 +329,7 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   const settings = settingsWords(m.params, analysis);
   return [
     `Regions brighter than the material around them were segmented with ${versionPhrase(r)} using its bright-region analysis.`,
+    skippedSentence(r.skipped ?? []),
     `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
     large !== null ? `Regions of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
@@ -443,7 +426,13 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const planes = r.slices && r.slices.max === 1 ? "all" : r.slices && r.slices.min === 1 ? "some" : "none";
   // coverage is on the projections, which every opening opens with disk(1) (segment.binarize); the choice reaches only the 3D mask (viability_2d_vs_3d)
   const disk = "a disk of radius 1 pixel";
-  const openingKind = planes === "all" ? ` (${disk})` : ` (${disk} on the projections; the 3D mask they are compared with: ${inProse(choiceWord(analysis, "opening", opening ?? ""))})`;
+  // the recorded value (segment.binarize's `opening`), never the menu's label: what the 3D masks of the live volume fraction were opened with
+  const MASK_3D: Record<string, string> = {
+    ball: "the 3D masks, used only for the live volume fraction and how much the projections overstate it, with a ball of radius 1 voxel",
+    disk: "the 3D masks, used only for the live volume fraction and how much the projections overstate it, with a disk of radius 1 pixel on each slice",
+  };
+  const mask = MASK_3D[opening ?? ""];
+  const openingKind = planes === "all" || !mask ? ` (${disk})` : ` (${disk} on the projections; ${mask})`;
   const segmented = [
     method ? ` with ${choiceWord(analysis, "method", method)} thresholding` : "",
     scale !== null && scale !== 1 ? ` scaled by ${scale}` : "",
@@ -458,6 +447,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const attenuation = str(m.attenuation_correction);
   return [
     `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${liveDeadChoice(r, live, dead)}).`,
+    skippedSentence(r.skipped ?? []),
     // a preview (no conditions) says it in the sentence above: it has no stacks to name
     (live !== null && dead !== null) || r.conditions.length === 0 ? "" : byPositionSentence(r.channelFlags),
     attenuation
@@ -467,7 +457,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
     m.depth_profile === true
       ? "Live and dead area fractions and viability were also measured in every z slice of the thresholded stack, and averaged per condition (mean ± SEM) against depth from the first slice."
       : "",
-    conditionsSentence(r.conditions),
+    conditionsSentence(r.conditions, true, r.auxNotMeasured),
     // plots.boxplot_by_condition: a box (median and quartiles) from 5 stacks, else the stacks and their mean
     statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? "the run's box plots each condition's median and quartiles over its stacks (for fewer than 5 stacks, the stacks and their mean)" : ""),
   ];

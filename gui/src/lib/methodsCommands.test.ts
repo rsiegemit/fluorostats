@@ -130,8 +130,8 @@ describe("the λ fits in Methods", () => {
     expect(rejectedFits(columns, rows)).toEqual({ n: 2, of: 5 });
     expect(rejectedFits(["file"], rows)).toBeNull();
     const depth = { tool: "depth", resolved: { fit_r2_threshold: 0.85, groups: [{ name: "A", stacks: [{ path: "/d/a.tif" }] }] }, _environment: env };
-    expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 3, of: 26 } })).toContain("fits with R² below 0.85 were rejected (no accepted fit for 3 of 26 stacks, λ beyond the stack aside).");
-    expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 0, of: 4 } })).toContain("were rejected (every stack's fit was accepted).");
+    expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 3, of: 26 } })).toContain("fits with R² below 0.85 were rejected; 3 of 26 stacks had no accepted fit.");
+    expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 0, of: 4 } })).toContain("were rejected; every stack's fit was accepted.");
     expect(methodsParagraph(depth, undefined, null, [], { censored: 13 })).toContain("λ was right-censored in 13 stacks.");
     expect(methodsParagraph(depth, undefined, null, [], { censored: 1 })).toContain("λ was right-censored in one stack.");
   });
