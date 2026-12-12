@@ -161,6 +161,10 @@ function useResultTab(): [Tab, (t: Tab) => void] {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab") as Tab | null;
   const tab: Tab = asked && TABS.includes(asked) ? asked : "summary";
+  // the chosen tab stays in view in its strip, which scrolls sideways at 400 % zoom (ood M8)
+  useEffect(() => {
+    document.querySelector(`[role="tablist"][aria-label="Result views"] [role="tab"][aria-selected="true"]`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [tab]);
   const setTab = (t: Tab) =>
     setParams(
       (p) => {
