@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
-import type { Job, Param } from "@/api/types";
-import { useJobs } from "@/api/hooks";
+import type { Analysis, Job, Param } from "@/api/types";
+import { useAnalyses, useJobs } from "@/api/hooks";
 import { Button, Field, Select } from "@/components";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { fmtWhen, runStart, sortJobs } from "@/features/jobs/jobModel";
@@ -8,16 +8,16 @@ import { useRunLabel } from "@/features/jobs/runLabel";
 import { basename, dirname } from "@/lib/format";
 import s from "./Commands.module.css";
 
-/** The analyses whose runs can save their objects as label images (`ScoreRun.SCORABLE`). */
-const SEGMENTING: readonly string[] = ["quant2d", "quant3d"];
+/** The analyses whose runs can save their objects as label images: the catalog's `saves_labels`. */
+const segmentingOf = (analyses: readonly Analysis[] = []): string[] => analyses.filter((a) => a.saves_labels).map((a) => a.id);
 
 /** The app's finished 2D and 3D runs, but `exclude` (the run being scored), newest first: of the same analysis as it (a 3D
     run is never compared with a 2D one), those on the same images first, and among them those that saved their objects as
     label images (the only ones that can be chosen). */
-export function segmentationRuns(jobs: readonly Job[], exclude?: string): { same: Job[]; other: Job[] } {
+export function segmentationRuns(jobs: readonly Job[], segmenting: readonly string[], exclude?: string): { same: Job[]; other: Job[] } {
   const scored = jobs.find((j) => j.output_dir === exclude) ?? null;
   const source = scored?.source ?? null;
-  const kinds = scored && SEGMENTING.includes(scored.kind) ? [scored.kind] : SEGMENTING;
+  const kinds = scored && segmenting.includes(scored.kind) ? [scored.kind] : segmenting;
   const runs = sortJobs(jobs).filter((j) => kinds.includes(j.kind) && j.status === "succeeded" && j.output_dir !== exclude);
   const saved = (list: Job[]) => [...list.filter((j) => j.labels), ...list.filter((j) => !j.labels)];
   return { same: saved(runs.filter((j) => source && j.source === source)), other: saved(runs.filter((j) => !source || j.source !== source)) };
@@ -30,7 +30,7 @@ export function FileSetting({ param: p, folder = false, value, onChange, start, 
   const [picking, setPicking] = useState(false);
   const chosen = typeof value === "string" && value ? value : null;
   const label = useRunLabel();
-  const runs = segmentationRuns(useJobs().data ?? [], exclude);
+  const runs = segmentationRuns(useJobs().data ?? [], segmentingOf(useAnalyses().data), exclude);
   const all = [...runs.same, ...runs.other];
   const chosenRun = all.find((j) => j.output_dir === chosen && j.labels);
   const action = chosen ? "Change…" : "Choose…";
