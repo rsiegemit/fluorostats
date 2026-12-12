@@ -185,7 +185,7 @@ export const actionCommands = (go: Go, onScreen: string | null = null, here = on
   {
     id: "score",
     group: "Actions",
-    title: "Score a run against ground truth…",
+    title: `${TOOLS.score.name}…`,
     keywords: "validate segmentation accuracy f1 dice precision recall average precision labels truth benchmark",
     icon: <Target {...ICON} />,
     // the latest 2D or 3D run's scoring, against a folder of true label images
