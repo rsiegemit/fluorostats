@@ -1,6 +1,7 @@
 import { fmtNumber } from "@/lib/format";
 import type { ChartBox, DepthChartModel } from "./depthGeometry";
 import s from "./Results.module.css";
+import { shownUnits } from "@/lib/metrics";
 
 /** The compact chart's axis words (px): a y tick label left of the axis, an x tick label below it, the title above the foot. */
 const GAP = { yLabel: 6, xLabel: 14, title: 4 } as const;
@@ -24,7 +25,7 @@ export function DepthChartAxes({ m, box }: { m: DepthChartModel; box: ChartBox }
         </text>
       ))}
       <text x={(margin.left + width - margin.right) / 2} y={height - GAP.title} className={s.axisTitle}>
-        Depth below surface (µm)
+        {shownUnits("Depth below surface (µm)")}
       </text>
     </>
   );
