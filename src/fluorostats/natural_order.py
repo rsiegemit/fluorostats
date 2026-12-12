@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -124,45 +125,110 @@ def natural_sorted(names: Iterable[object]) -> list:
 
 # The fewest conditions a dose or time series has (two are a comparison, not a series).
 _SERIES_MIN = 3
-# A number written with decimals, standing alone ("Agar 0.5", "Agar 1,0"): an amount, as
-# no label is numbered 0.5 (the interface's quantities.ts reads it so too).
-_DECIMAL = re.compile(r"(?<![\w.,])\d+[.,]\d+(?![\w.,])")
 
 
-def _series_quantity(name: str) -> tuple[str, float] | None:
-    """(family, value) of a name in a series: its quantity with a unit (`_quantity`), else
-    its one number with decimals as a plain amount."""
-    found = _quantity(name)
-    if found is not None:
-        return found
-    decimals = _DECIMAL.findall(name)
-    return ("plain", _number(decimals[0].replace(",", "."))) if len(decimals) == 1 else None
+# Every quantity in a name, as the interface's quantities.ts reads them (`quantities_in`):
+# a sign only where it cannot be a separator, an exponent, then a unit that ends the word.
+_ANY_QUANTITY = re.compile(
+    r"([+\-−]?)(\d+(?:[.,]\d+)?(?:e[+\-−]?\d+)?)(\s*(?:°C|%|[µμ]M|[A-Za-z]+))?(?![^\W_])"
+)
+_WORD_BEFORE = re.compile(r"([^\W\d_]+)([\s_=:-]*)$")
+_WORDS = _TABLE["words"]
+_TIME_WORDS = {w.lower(): _KINDS["time"]["units"][w] for w in _KINDS["time"]["leading"]}
+# a kind that keeps case ("M", molar, is no "m") is looked up as written, any other lower-cased
+_CASED_UNITS = {
+    s: (kind, size)
+    for kind, entry in _KINDS.items()
+    if entry["case"]
+    for s, size in entry["units"].items()
+}
+_FOLDED_UNITS = {
+    s.lower(): (kind, size)
+    for kind, entry in _KINDS.items()
+    if not entry["case"]
+    for s, size in entry["units"].items()
+}
+
+
+def _ascii_digits(name: str) -> str:
+    """``name`` with every decimal digit of any script as its ASCII digit ("１０ nM" -> "10 nM")."""
+    return "".join(
+        str(unicodedata.decimal(c)) if unicodedata.decimal(c, None) is not None else c for c in name
+    )
+
+
+def _unit_of(unit: str) -> tuple[str, float] | None:
+    """A unit's kind and its size in the kind's base unit; None for none or one not known."""
+    return _CASED_UNITS.get(unit) or _FOLDED_UNITS.get(unit.lower())
+
+
+def quantities_in(raw: str) -> list[tuple[str, float]]:
+    """The quantities in a name, in order, each ``(kind, value in the kind's base unit)``,
+    as the interface's quantities.ts reads them: a number glued to a word of two or more
+    letters ("KO1") or after a label word ("batch 3") is a label; a zero-padded number
+    ("P001") an identifier; a bare whole number after a word an index ("Cond 3") unless the
+    word names a quantity ("pH 7", "t=24"); one with decimals an amount ("Agar 0.5")."""
+    name = _ascii_digits(raw)
+    out: list[tuple[str, float]] = []
+    for m in _ANY_QUANTITY.finditer(name):
+        at, sign, digits, raw_unit = m.start(), m.group(1), m.group(2), m.group(3) or ""
+        before = _WORD_BEFORE.search(name[: at + len(sign)])
+        word, gap = (before.group(1), before.group(2)) if before else ("", "")
+        if word and ((not gap and len(word) > 1) or word.lower() in _WORDS["label"]):
+            continue
+        if re.match(r"0\d", digits):
+            continue
+        signed = sign if sign and not re.search(r"[^\W_]$", name[:at]) else ""
+        number = float(f"{signed}{digits}".replace("−", "-").replace(",", ".", 1))
+        unit = _unit_of(raw_unit.strip())
+        time_word = _TIME_WORDS.get(word.lower())
+        kind, factor = unit or (("time", time_word) if time_word and gap else ("plain", 1.0))
+        if kind == "plain" and word and gap and word.lower() not in _WORDS["quantity"]:
+            if not re.search(r"[.,]", digits):
+                continue
+        out.append((kind, number * factor))
+    return out
+
+
+def _series_quantities(names: list[str]) -> list[tuple[str, float] | None]:
+    """Each name's quantity in the series: at the first place in their names where the
+    quantities differ ("Gel B 1.5%" -> 1.5 %; "Run024", "Run024_c25" -> none, 25); none for
+    a name without one there (a base material)."""
+    every = [quantities_in(n) for n in names]
+    longest = max((len(q) for q in every), default=0)
+
+    def at(i: int) -> list[tuple[str, float] | None]:
+        return [q[i] if i < len(q) else None for q in every]
+
+    place = next((i for i in range(longest) if len(set(at(i))) > 1), 0)
+    return at(place)
 
 
 def ordered_series(names: Iterable[object], control: object = None) -> list | None:
     """``names`` in series order when they form a dose or time series with one base (three
-    or more names, all but at most one a quantity of one unit family, no two the same):
-    the ``control`` first, then the name without a number (a base gel, at zero), then by
-    quantity. None when they do not (the interface's `orderedSeries` rule)."""
-    ordered = natural_sorted(names)
-    quantities = [_series_quantity(str(n)) for n in ordered]
+    or more names, all but at most one with a quantity where their names differ, of one
+    kind, no two the same; a bare 0 is zero of any kind): the ``control`` first, then the
+    name without a number (a base gel, at zero), then by quantity. None when they do not.
+    The interface's `orderedSeries` rule, held alike by tests/ordered_series_cases.json."""
+    given = list(names)
+    quantities = _series_quantities([str(n) for n in given])
     numbered = [q for q in quantities if q is not None]
     values = [q[1] for q in numbered]
-    families = {q[0] for q in numbered} - {""}
+    kinds = {q[0] for q in numbered if not (q[0] == "plain" and q[1] == 0)}
     if (
-        len(ordered) < _SERIES_MIN
-        or len(ordered) - len(numbered) > 1
+        len(given) < _SERIES_MIN
+        or len(given) - len(numbered) > 1
         or len(numbered) < _SERIES_MIN - 1
         or len(set(values)) < len(values)
-        or len(families) > 1
+        or len(kinds) > 1
     ):
         return None
 
     def rank(i: int) -> tuple[int, float]:
         q = quantities[i]
-        return (0, 0.0) if ordered[i] == control else (1, 0.0) if q is None else (2, q[1])
+        return (0, 0.0) if given[i] == control else (1, 0.0) if q is None else (2, q[1])
 
-    return [ordered[i] for i in sorted(range(len(ordered)), key=lambda i: (rank(i), i))]
+    return [given[i] for i in sorted(range(len(given)), key=lambda i: (rank(i), i))]
 
 
 def run_order(names: Iterable[object], control: object = None) -> list:
