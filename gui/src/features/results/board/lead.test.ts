@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, comparesAcross, depthsAlike, findingLead, findingPair, findingSentence, headlineTests, leadHasQ, mixedDepthNote, runCaveat, whyUntested } from "./findings";
+import { SAME_DEPTH, captionLine, comparesAcross, depthsAlike, findingLead, findingPair, findingSentence, headlineTests, leadHasQ, mixedDepthNote, runCaveat, whyUntested } from "./findings";
 import { statCeil } from "./words";
 import { defaultPair } from "./compare";
 
@@ -121,6 +121,8 @@ describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () 
     expect(mixedDepthNote(oneStep, "auc_normalized_full")).toBeNull();
     const fiveSteps = { columns: ["role", "voxel_z_um", "window_covered_um_full"], rows: [["primary", 4.8, 475.2], ["primary", 4.8, 499.2]] };
     expect(mixedDepthNote(fiveSteps, "auc_normalized_full")).not.toBeNull();
+    // the share is the engine's own constant (hc L8)
+    expect(Number(/^SAME_DEPTH = (\S+)/m.exec(readFileSync(resolve(__dirname, "../../../../../src/fluorostats/depth_contrasts.py"), "utf8"))?.[1])).toBe(SAME_DEPTH);
   });
 
   it("leaves that window out of the run's headline, which only tests that compare can lead (r9 FC1, W45)", () => {
