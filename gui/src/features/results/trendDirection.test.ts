@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 import type { Trend } from "./methodsModel";
-import { censoredTrendReason, trendDirection } from "./TrendSection";
+import { censoredTrendReason, notComparable, trendDirection } from "./TrendSection";
+
+describe("a stats run on a depth table whose stacks reach different depths", () => {
+  it("keeps the full depth out of its answers, and says why as the board does", () => {
+    const t = {
+      columns: ["group", "auc_normalized_0_100um", "auc_normalized_full", "window_covered_um_full", "voxel_z_um"],
+      rows: [
+        ["4h", 1, 10, 475.2, 4.8],
+        ["72h", 3, 30, 499.2, 4.8],
+      ],
+      truncated: false,
+    };
+    const out = notComparable(t, ["auc_normalized_0_100um", "auc_normalized_full"]);
+    expect(out.notComparable).toEqual(["auc_normalized_full"]);
+    expect(out.depthNote).toMatch(/^The full depth spans 475–499 µm/);
+    expect(notComparable(t, ["auc_normalized_0_100um"])).toEqual({});
+    expect(notComparable(t, []).notComparable).toEqual(["auc_normalized_full"]); // none chosen: every column
+    expect(notComparable(null, [])).toEqual({});
+  });
+});
 
 describe("why a censored measure's trend was not tested", () => {
   it("is its trend.csv row's reason, so the banner never says the λ trend rests on the measured samples (corr M6)", () => {
