@@ -24,12 +24,12 @@ test.describe("a 2D run that saved its objects as label images", () => {
     test.setTimeout(JOB_TIMEOUT + 60_000);
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
     await page.getByRole("button", { name: "Score against ground truth…" }).click();
-    const dialog = page.getByRole("dialog", { name: "Score a segmentation" });
+    const dialog = page.getByRole("dialog", { name: "Score against ground truth" });
     // Run waits for the truth, and says so in words
     await expect(dialog.getByText("Choose “Ground truth” before running.")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Run" })).toBeDisabled();
     // never into a data folder: an empty output keeps it with FluoroStats's runs, or beside the run
-    await expect(dialog.getByRole("textbox", { name: "Output folder" })).not.toHaveValue(new RegExp(`^${dataRoot()}`));
+    await expect(dialog.getByRole("textbox", { name: "Save in" })).not.toHaveValue(new RegExp(`^${dataRoot()}`));
     await dialog.getByRole("button", { name: "Choose… Ground truth" }).click();
     const picker = dialog.getByRole("group", { name: "Ground truth" });
     await fileRow(picker.getByRole("listbox"), "cells2d truth").dblclick();
@@ -68,7 +68,7 @@ test("Open a table… from the palette reaches every test on any CSV, and Run wa
   await expect(opened.getByRole("heading", { level: 1, name: "counts.csv" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "counts.csv" })).toHaveCount(0);
   await opened.getByRole("button", { name: "Compare conditions…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Compare groups" });
+  const dialog = page.getByRole("dialog", { name: "Compare conditions" });
   await dialog.getByRole("switch", { name: /Within each stratum/ }).check();
   await expect(dialog.getByText("Choose “Compare within each” before running.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Run" })).toBeDisabled();
