@@ -30,7 +30,7 @@ from ..manifest import (
     SURFACE_MODES,
     Bound,
 )
-from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS
+from ..report import METRICS_2D, OBJECT_METRICS, OPTIONAL_METRICS, SWITCHED_ON_TESTED
 from .budget import MAX_DOWNSAMPLE
 from .forms import (
     MANN_WHITNEY,
@@ -92,6 +92,10 @@ class Analysis(BaseModel):
     saves_labels: bool = False
     # the fewest ordered conditions a trend over its results is tested across (`stats_trend.MIN_GROUPS`):
     trend_min_groups: int = stats_trend.MIN_GROUPS
+    # the measures its run tests in a family of their own, apart from the main ones:
+    secondary_metrics: list[str] = []
+    # the most general analysis for its planes, opened when the data suits no other:
+    general: bool = False
 
     @model_validator(mode="after")
     def _name_outputs(self) -> Analysis:
@@ -512,6 +516,7 @@ def _domains_analysis() -> Analysis:
         stack_figures=True,
         fits_field_scale=True,
         tested_metrics=list(domains_batch.CONTRAST_METRICS),
+        secondary_metrics=list(domains_batch.SECONDARY_METRICS),
         manifest_fields=list(domains_batch.FIELDS),
         group_fields=list(domains_batch.GROUP_FIELDS),
         roles=list(domains_batch.ROLES),
@@ -808,6 +813,7 @@ def _viability_analysis() -> Analysis:
         planes=None,
         found_classes=["live", "dead"],
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
+        secondary_metrics=list(viability_batch.SECONDARY_METRICS),
         manifest_fields=list(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
         roles=list(viability_batch.STACK_ROLES),
@@ -843,7 +849,9 @@ def catalog() -> list[Analysis]:
             previewable=True,
             extras_unmeasured=True,
             saves_labels=True,
+            general=True,
             tested_metrics=list(QUANT3D_TESTED),
+            secondary_metrics=list(SWITCHED_ON_TESTED),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant3d"),
         ),
@@ -858,7 +866,9 @@ def catalog() -> list[Analysis]:
             previewable=True,
             extras_unmeasured=True,
             saves_labels=True,
+            general=True,
             tested_metrics=list(METRICS_2D),
+            secondary_metrics=list(SWITCHED_ON_TESTED),
             outputs=QUANT_OUTPUTS,
             optional_metrics=_optional("quant2d"),
         ),

@@ -286,3 +286,23 @@ def test_caption_is_written_as_utf8(tmp_path):
     )
     assert res.returncode == 0, res.stderr[-2000:]
     assert (tmp_path / "f.txt").read_bytes() == "λ in µm\n".encode("utf-8")
+
+
+def test_a_figure_is_laid_out_alike_on_a_screen_of_any_pixel_ratio():
+    # a macOS window canvas doubles the figure's dpi on a Retina screen; laid out there a
+    # figure drawn in this process differed by a pixel from one drawn in a worker
+    def laid_out(ratio):
+        fig, grid = plt.subplots(2, 2, figsize=(4.4, 4.9))
+        fig.canvas._set_device_pixel_ratio(ratio)
+        for ax in grid.flat:
+            ax.imshow(np.zeros((8, 8)))
+            ax.set_title("z = 10 µm")
+        fig.suptitle("a title")
+        dpi = fig.dpi
+        pubfig.tight_layout(fig)
+        assert fig.dpi == dpi and fig._original_dpi == dpi / ratio  # the screen's own again
+        boxes = [ax.get_position().bounds for ax in grid.flat]
+        plt.close(fig)
+        return boxes
+
+    assert laid_out(2) == laid_out(1)

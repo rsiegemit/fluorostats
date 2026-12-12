@@ -18,14 +18,13 @@ function files(dir: string, ext: RegExp): string[] {
   });
 }
 
-/** Every `file:line  text` of `files` whose (comment-free) line matches `bad`; a line saying
-    "token-exempt" (a value read from old files, not drawn) is allowed. */
+/** Every `file:line  text` of `files` whose (comment-free) line matches `bad`: no escape, every value has its home. */
 function offenders(paths: string[], bad: RegExp): string[] {
   return paths.flatMap((p) =>
     readFileSync(p, "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
       .split("\n")
-      .flatMap((line, i) => (bad.test(line.replace(/\/\/.*$/, "")) && !line.includes("token-exempt") ? [`${relative(SRC, p)}:${i + 1}  ${line.trim()}`] : [])),
+      .flatMap((line, i) => (bad.test(line.replace(/\/\/.*$/, "")) ? [`${relative(SRC, p)}:${i + 1}  ${line.trim()}`] : [])),
   );
 }
 
@@ -190,4 +189,38 @@ describe("words and levels have one home", () => {
     expect(offenders(except(join("lib", "analyses.ts")), branch)).toEqual([]);
     expect(branch.test(`if (run.analysis === "${Object.keys(ANALYSES)[0]}") {`)).toBe(true);
   });
+  it("writes an analysis id only where a view is of that one analysis (hardcoded r12 M1)", () => {
+    const ids = Object.keys(ANALYSES).join("|");
+    const literal = new RegExp(`["'\`](${ids})["'\`]`);
+    const allowed = new Set([...ID_HOMES, ...ID_VIEWS, ...ID_PENDING].map((f) => join(...f.split("/"))));
+    const found = offenders(
+      code.filter((p) => !allowed.has(relative(SRC, p))),
+      literal,
+    );
+    expect(found).toEqual([]);
+    // every allowed file still exists: a stale entry would let a new file slip by under its name
+    expect([...allowed].filter((f) => !code.includes(join(SRC, f)))).toEqual([]);
+  });
 });
+
+/** Where the analysis ids live: the catalog's mirror and its type. */
+const ID_HOMES = ["lib/analyses.ts", "api/types.ts"];
+/** Views of one analysis that name it to read its measures' words (`metricInfo(column, id)`), or use a word that is
+    also an id as a key of their own ("depth" as an axis or a sort key, "viability" as a view). */
+const ID_VIEWS = [
+  "features/analyze/Results.tsx",
+  "features/analyze/labels.ts",
+  "features/analyze/SurfaceHint.tsx",
+  "features/analyze/StructureColumns.tsx",
+  "features/results/ViabilitySections.tsx",
+  "features/results/SummaryTab.tsx",
+  "features/results/ProfileChart.tsx",
+];
+/** Still to read a catalog flag instead (hardcoded r12 M1): remove each as its owner converts it. */
+const ID_PENDING = [
+  "features/experiment/manifest.ts",
+  "features/experiment/useChannelCheck.ts",
+  "features/results/ScoreRun.tsx",
+  "features/commands/FileSetting.tsx",
+  "lib/defaultAnalysis.ts",
+];
