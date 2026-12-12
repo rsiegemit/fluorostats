@@ -24,6 +24,23 @@ export const shortSuffix = (random: () => number = Math.random) =>
 export const outputFolderName = (kind: string, d: Date, suffix: string = shortSuffix()) =>
   `${APP_NAME} ${kind} ${isoDate(d)} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())} ${suffix}`;
 
+/** The longest results-folder name taken from a run's name, in characters. */
+const RUN_FOLDER_CHARS = 100;
+
+/** A run's name as a folder name: what no file system takes (/ \ : * ? " < > | and control characters) as a space, no
+    leading or trailing dot or space, at most `RUN_FOLDER_CHARS`; "" when nothing is left. */
+export const folderSafe = (name: string) =>
+  name
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .slice(0, RUN_FOLDER_CHARS)
+    .replace(/^[\s.]+|[\s.]+$/g, "");
+
+/** The results folder made inside a chosen folder: named as the run is ("Gel set — Dye penetration"), so the folder, the
+    run's name and its zip agree; the server takes "… 2" when one of that name is there. Without a name, `outputFolderName`. */
+export const runFolderName = (title: string | null | undefined, kind: string, d: Date, suffix: string) => folderSafe(title ?? "") || outputFolderName(kind, d, suffix);
+
 export const joinPath = (folder: string, name: string) => `${folder.replace(/[\\/]+$/, "")}/${name}`;
 
 /** The deepest folder that holds every path, or null for none. */

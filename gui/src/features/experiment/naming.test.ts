@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyDraft, reducer } from "./model";
-import { commonFolder, dataFolder, defaultSavePath, inCondition, isoDate, outputFolderName, shortSuffix, shownConditionNames, withoutCondition, withoutSharedWords } from "./naming";
+import { commonFolder, dataFolder, defaultSavePath, inCondition, folderSafe, isoDate, outputFolderName, runFolderName, shortSuffix, shownConditionNames, withoutCondition, withoutSharedWords } from "./naming";
 
 const day = new Date(2026, 11, 8, 9, 5);
 
@@ -17,6 +17,16 @@ describe("naming", () => {
     // Same second: the random suffix still separates them.
     expect(outputFolderName("depth", a)).not.toBe(outputFolderName("depth", a));
     expect(outputFolderName("depth", a)).toMatch(/^FluoroStats depth 2026-12-08 090507 [a-z0-9]{4}$/);
+  });
+
+  it("names the results folder as the run is, safe for any file system", () => {
+    const at = new Date(2026, 11, 8, 9, 5, 7);
+    expect(runFolderName("Gel set — Dye penetration", "depth", at, "k3f9")).toBe("Gel set — Dye penetration");
+    expect(runFolderName("a/b: c?*", "depth", at, "k3f9")).toBe("a b c");
+    expect(runFolderName(" .. ", "depth", at, "k3f9")).toBe("FluoroStats depth 2026-12-08 090507 k3f9");
+    expect(runFolderName(null, "depth", at, "k3f9")).toBe("FluoroStats depth 2026-12-08 090507 k3f9");
+    expect(folderSafe("x".repeat(300))).toHaveLength(100);
+    expect(folderSafe("细胞 · 対照")).toBe("细胞 · 対照");
   });
 
   it("makes short suffixes from letters and digits", () => {
