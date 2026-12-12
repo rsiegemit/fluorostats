@@ -5,14 +5,14 @@ import type { ScaleLinear } from "d3-scale";
 import { chartWidth, useWidth } from "../hooks";
 import { jitter, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
-import { JOURNAL, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, meanText, spreadAt, tickText, type Margins } from "./dotScales";
+import { JOURNAL, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, meanText, tickText, type Margins } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, MOST_PITCH, nameLayout, type NameLayout } from "./labelLayout";
 import { DOT_R, placeMeans, type MeanLabel } from "./meanLabels";
 import { seriesGlyph } from "../SeriesMark";
 import { CensoredArrow, Dot, Key, type Roving } from "./chartMarks";
-import { JournalRows, rowNamesCut } from "./JournalRows";
+import { JournalRows, rowArrow, rowNamesCut } from "./JournalRows";
 import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
 import s from "./JournalDots.module.css";
 
@@ -21,9 +21,14 @@ export interface DotOptions {
   dots: boolean;
   values: boolean;
   counts: boolean;
+  /** The board's header already says every chart's count ("2 samples in each condition"): the caption under the
+      names leaves it out and says only the rest (r12 aes N11). */
+  countsSaid?: boolean;
 }
 
 const SCREEN: DotOptions = { kind: "dots", dots: true, values: true, counts: true };
+/** The screen's options when the board says the count once for every panel. */
+export const COUNTS_SAID: DotOptions = { ...SCREEN, countsSaid: true };
 const R = DOT_R;
 /** In ems: the first count line's baseline below the axis, before the name's depth. */
 const COUNT_TOP = 3.2;
@@ -85,7 +90,7 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
     em,
   );
   // angled names leave no room for a count under each: one line under them says every count
-  const caption = options.counts && names.mode === "angled" ? countCaption(groups, metric.missingWhy) : null;
+  const caption = options.counts && names.mode === "angled" ? countCaption(groups, metric.missingWhy, !options.countsSaid) || null : null;
   const lines = caption ? 1 : options.counts ? Math.max(1, ...counts.map((c) => c.length)) : 0;
   // on screen an angled name hangs below its colour mark (Name), a row's height lower
   // (a flat name has no depth: its count sits right under it)
@@ -185,11 +190,13 @@ function JournalColumns(props: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [focus, setFocus] = useState(0);
-  const w = props.width ?? pitched(props, chartWidth(measured, MIN_WIDTH.journal));
-  const { em, keyed, names, namePx, nameDepth, caption, height, m } = chartLayout(props, w);
+  // on screen the chart takes its panel's width, its columns at their widest pitch centred in it; a figure its own width
+  const w = props.width ?? chartWidth(measured, MIN_WIDTH.journal);
+  const band = props.width ?? pitched(props, w);
+  const { em, keyed, names, namePx, nameDepth, caption, height, m } = chartLayout(props, band);
   const all = groups.flatMap((g) => g.points);
   if (all.length === 0) return <p className={s.none}>{NO_SAMPLE_VALUE}</p>;
-  const sc = dotScales(groups, metric.format, w, height, m);
+  const sc = dotScales(groups, metric.format, w, height, m, band);
   const places = columnPlaces(props, sc, m, w, height, em);
   const describe = groups.map((g) => `${g.name}: mean ${valueText(g.mean, metric)}, ${samplesText(g.n)}`).join("; ");
   // on screen the pair stands out; an exported figure keeps every condition at full strength (the bracket marks the pair)
@@ -313,6 +320,7 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
   const color = colorOf(g);
   // in a box plot the dots sit beside the box, never over its whiskers
   const beside = options.kind === "box" ? JOURNAL.boxW / 2 + R + 1 : 0;
+  const arrow = rowArrow(g.censoredBounds ?? []);
   const counts = countLines(g, control, metric.missingWhy);
   const summary = `${g.mean === null ? "No mean" : `Mean ${valueWithUnit(g.mean, metric)}`}, ${counts.join(", ")}`;
   return (
@@ -323,8 +331,8 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
           g.points.map((p, i) => (
             <Dot key={`${p.label}-${i}`} p={p} x={cx + beside + (offsets[i] ?? 0)} y={sc.y(p.value)} color={color} series={g.series} group={g.name} summary={summary} metric={metric} pointer={pointer} onTip={onTip} index={roving.start + i} roving={roving} />
           ))}
-        {/* its censored samples: arrows from each one's bound up to the axis's top, spread across the column as its dots are */}
-        {options.dots && (g.censoredBounds ?? []).map((b, j, all) => <CensoredArrow key={`c${j}`} g={g} bound={b} from={b === null ? null : sc.y(b)} to={sc.y.range()[1]!} at={cx + beside + spreadAt(j, all.length, Math.max(0, Math.min(14, band * 0.18)))} along="y" color={color} />)}
+        {/* its censored samples: one arrow up to the axis's top from the shallowest bound, their count under it (r12 aes N9), as rows draw them */}
+        {options.dots && arrow && <CensoredArrow g={g} bound={arrow.bound} from={arrow.bound === null ? null : sc.y(arrow.bound)} to={sc.y.range()[1]!} at={cx + beside} along="y" color={color} count={(g.censoredBounds ?? []).length} />}
         {/* one sample is its own mean: the dot alone, no bar over it */}
         {options.kind === "dots" && g.mean !== null && g.n > 1 && <MeanBar mean={g.mean} text={meanText(g, metric.format, sc.numbers)} cx={cx} y={sc.y} half={barHalf(band)} label={place.label} />}
       </g>
