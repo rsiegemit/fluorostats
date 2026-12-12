@@ -111,6 +111,30 @@ def make_figure(work: Path) -> list[str]:
     return [f"figure: no .{ext} written" for ext in missing]
 
 
+def compare_three(work: Path) -> list[str]:
+    """Run the statistics on three conditions as a GUI job does: the pairs and the
+    Kruskal–Wallis omnibus across them (the step a frozen pandas once broke)."""
+    from fluorostats.cli import cli
+
+    table = work / "three.csv"
+    rows = [
+        f"{c},{v}" for c, base in (("A", 1), ("B", 4), ("C", 7)) for v in (base, base + 1, base + 2)
+    ]
+    table.write_text("condition,value\n" + "\n".join(rows) + "\n")
+    out = work / "stats"
+    try:
+        cli(
+            ["stats", str(table), "--output", str(out), "--metric", "value", "--analysis", "pairs"],
+            prog_name="fluorostats",
+            standalone_mode=False,
+        )
+    except Exception as e:
+        return [f"stats on 3 conditions: {type(e).__name__}: {e}"]
+    return (
+        [] if (out / "omnibus.csv").is_file() else ["stats on 3 conditions: no omnibus.csv written"]
+    )
+
+
 def codec_modules() -> list[str]:
     """Every compiled codec module the imagecodecs package ships."""
     import imagecodecs
@@ -154,7 +178,7 @@ def expect(work: Path) -> None:
     fixtures = write_fixtures(work)
     if "stack_lzw.tif" not in fixtures:
         sys.exit("smoke: the build environment cannot write an LZW TIFF")
-    problems = read_fixtures(work, fixtures) + make_figure(work)
+    problems = read_fixtures(work, fixtures) + make_figure(work) + compare_three(work)
     problems += import_all(list(READERS) + codec_modules())
     formats, _ = save_formats(None)
     if problems:
@@ -168,7 +192,7 @@ def expect(work: Path) -> None:
 
 def check(work: Path) -> None:
     plan = json.loads((work / "expect.json").read_text())
-    problems = read_fixtures(work, plan["fixtures"]) + make_figure(work)
+    problems = read_fixtures(work, plan["fixtures"]) + make_figure(work) + compare_three(work)
     problems += save_formats(plan["formats"])[1]
     problems += import_all(plan["modules"]) + worker_cache(work)
     if problems:
