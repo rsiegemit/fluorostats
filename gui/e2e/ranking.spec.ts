@@ -32,7 +32,7 @@ test("the ranking leads the agreement result, fits the window, and names each me
   // first on the page, above the pairwise agreement
   const [rankTop, pairTop] = await Promise.all([ranking.boundingBox(), summary.getByRole("region", { name: "Agree with another measure" }).boundingBox()]);
   expect(rankTop!.y).toBeLessThan(pairTop!.y);
-  await expect(ranking.getByText(/^Closest to manual GT: Tool a \(mean absolute error 0\.\d+\)/)).toBeVisible();
+  await expect(ranking.getByText(/^Closest to Manual GT: Tool a \(mean absolute error 0\.\d+\)/)).toBeVisible();
   const table = ranking.getByRole("table");
   await expect(table.getByRole("cell", { name: "Tool a", exact: true })).toBeVisible();
   await expect(table).not.toContainText("tool_a");

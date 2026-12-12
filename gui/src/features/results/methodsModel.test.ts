@@ -339,7 +339,7 @@ describe("several methods against one reference, and ratios", () => {
       ["Fluorostats", 0.0758, 0.0758 - 0.055, 0.0758 + 0.055, "hollow", "MAE 0.0758, bias −0.0758 (95% CI −0.0944 to −0.0572): significant bias, p = 1.0×10⁻⁹ (Bonferroni α 0.00830)"],
     ]);
     expect(rankingVerdict(RANK)).toBe(
-      "Closest to manual GT: REAVER (mean absolute error 0.0165). Significant bias (mean error tested against 0, one-sample t at a Bonferroni level across the 2 methods): Fluorostats. No bias detected by either (not proof of none): REAVER.",
+      "Closest to Manual GT: REAVER (mean absolute error 0.0165). Significant bias (mean error tested against 0, one-sample t at a Bonferroni level across the 2 methods): Fluorostats. No bias detected by either (not proof of none): REAVER.",
     );
     expect(rankingVerdict(table(RANK.columns, []))).toBe("");
   });
