@@ -53,6 +53,8 @@ _PANEL_COLS = 6
 _PANEL_IN, _PANEL_FRAME_IN = 1.7, 1.2
 # The room kept between a legend below the plot and the caption under it, in points.
 _GAP_PX = 6
+# Where each stack's faint line sits: over the SEM band (zorder 2), under the mean's line (3).
+_STACK_Z = 2.5
 _CAPTION_CURVES = "Line and band: mean ± SEM of the stacks; faint: each stack"
 _CAPTION_EXTRA = "open circles: extra fields, not in the mean"
 
@@ -163,7 +165,9 @@ def _group_curves(ax, rows, g, agg, c: str, ykey: str, unit: str, label: bool) -
     absolute curves its λ model; the line takes its legend entry when ``label``. How many
     stacks its mean is of (0 when none)."""
     mine = [r for r in rows if r["group"] == g]
-    for r in mine:  # individual stacks
+    # individual stacks over the band, under the mean: with two stacks the band's edges are
+    # the stacks, so drawn under it the caption's "faint: each stack" showed nothing
+    for r in mine:
         res = r["result"]
         faint = r["role"] != ROLE_PRIMARY
         ax.plot(
@@ -173,7 +177,7 @@ def _group_curves(ax, rows, g, agg, c: str, ykey: str, unit: str, label: bool) -
             lw=0.8,
             alpha=0.35,
             ls="--" if faint else "-",
-            zorder=1,
+            zorder=_STACK_Z,
         )
     if agg is None:
         return 0
@@ -355,7 +359,12 @@ def plot_auc(
         extra = _primary_values(rows, g, auc, primary=False)
         _dots_and_mean(ax, i, vals, colors[g], rows_layout, _MEAN_HALF, near, extra)
     measure = f"auc_{metric}"
-    value_title = in_unit(measures.axis_title(measure), unit)
+    # the window in the value axis's title, not over the plot: a saved per-measure figure
+    # carries no title of its own (the file and the Figures list name it)
+    named = measures.label(f"{measure}_{lab}")
+    value_title = in_unit(
+        measures.axis_title(measure).replace(measures.label(measure), named), unit
+    )
     if rows_layout:
         shown, said = figure_fit.short_names(groups, figure_fit.ROW_CHARS)
         ax.set_yticks(range(len(groups)), shown)
@@ -368,7 +377,6 @@ def plot_auc(
         ax.set_ylabel(value_title)
         figure_fit.thousands(ax.yaxis)
         ax.set_xlim(-0.6, len(groups) - 0.4)
-    ax.set_title(in_unit(measures.label(f"{measure}_{lab}"), unit))
     names = None if rows_layout else ax
     _save(fig, out_base, names_on=names, ylabel_on=ax, caption=_dots_caption(rows))
 
