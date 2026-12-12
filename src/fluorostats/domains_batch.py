@@ -257,6 +257,7 @@ def summarise(
         return count / mm3 if mm3 > 0 else np.nan
 
     return {
+        "not_measured_why": _not_measured_why(usable, n),
         "usable_volume_mm3": mm3,
         "usable_depth_um": float(np.max(depth_idx) * vs[0]) if depth_idx.size else 0.0,
         "n_domains": n,
@@ -279,6 +280,16 @@ def summarise(
         "nn_distance_um": nn.get("mean_nn_dist", np.nan),
         "clark_evans_R": nn.get("clark_evans_R", np.nan),
     }
+
+
+def _not_measured_why(usable: int, n: int) -> str:
+    """Why a stack's region measures are empty, once, in words: no usable volume (no sample
+    below the surface, or all of it masked), or no region found; "" when it has regions."""
+    if usable == 0:
+        return "no usable volume: no sample was found below the surface (usable depth 0)"
+    if n == 0:
+        return "no bright region was found at these settings"
+    return ""
 
 
 def _weighted(table: dict, col: str) -> float:

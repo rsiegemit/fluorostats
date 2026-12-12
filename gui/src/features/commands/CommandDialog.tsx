@@ -117,7 +117,7 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
       if (name === "group") return { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) };
       return name === "label" ? { ...next, ...colours(next, variant) } : next;
     });
-  return { values, change, reset: (vt: Variant | null) => setValues(start(vt)), guessed, unticked: untickedNote(asked, given) };
+  return { values, change, reset: (vt: Variant | null) => setValues(start(vt)), guessed, unticked: untickedNote(asked, given, table) };
 }
 
 /** Join's "Match rows on": the columns both tables have (null until the other table is read; undefined for

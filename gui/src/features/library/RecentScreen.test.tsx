@@ -4,7 +4,13 @@ import type { Entry, EntryKind, Listing } from "@/api/types";
 import { useApp } from "@/app/store";
 import { RECENT_KEY } from "@/features/jobs/paletteModel";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { RecentScreen } from "./RecentScreen";
+import { RecentScreen, mosaicCount } from "./RecentScreen";
+
+describe("a Home tile's pictures", () => {
+  it("are one filling the tile until four make a mosaic, never a 2 × 2 with an empty quarter", () => {
+    expect([0, 1, 2, 3, 4, 7].map(mosaicCount)).toEqual([0, 1, 1, 1, 4, 4]);
+  });
+});
 
 const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), jobs: vi.fn(), dataset: vi.fn<(path: string) => Promise<{ path: string }>>(() => Promise.reject(new Error("unknown"))), thumbUrl: vi.fn(() => "/thumb"), pictureUrl: vi.fn(() => "/thumb") } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));

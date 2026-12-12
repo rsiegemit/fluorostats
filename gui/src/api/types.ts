@@ -51,6 +51,12 @@ export interface Roots {
   granted?: string[];
 }
 
+/** What the data guard says of a run kept in a folder (`GET /api/data-folder`): the folder that is data (it, or the one it lies in), and what it holds. */
+export interface DataFolder {
+  folder: string | null;
+  holds: string | null;
+}
+
 export type Axis = "z" | "y" | "x";
 
 export interface ChannelInfo {
@@ -245,6 +251,10 @@ export interface Analysis {
   blank_check?: boolean;
   /** The classes its preview outlines, in the overlay's order. */
   found_classes?: ("found" | "live" | "dead")[];
+  /** Its run can save each stack's objects as label images (which a segmentation is scored from). */
+  saves_labels?: boolean;
+  /** The fewest ordered conditions a trend over its results is tested across (`stats_trend.MIN_GROUPS`). */
+  trend_min_groups?: number;
 }
 
 export type Scalar = number | string | boolean | null;
@@ -415,6 +425,10 @@ export interface SweepRun {
 export interface FolderSweep {
   folder: string | null;
   why: string | null;
+  /** Why the run cannot be repeated now (what it read is gone); null when it can. */
+  refused?: string | null;
+  /** The folder it read, which is gone (moved): the user can say where it is now. */
+  missing?: string | null;
 }
 
 /** Whether a results folder no job ran can be repeated from its record (`repeats.record_repeat`). */

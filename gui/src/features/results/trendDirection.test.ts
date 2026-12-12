@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Trend } from "./methodsModel";
-import { trendDirection } from "./TrendSection";
+import { censoredTrendReason, trendDirection } from "./TrendSection";
+
+describe("why a censored measure's trend was not tested", () => {
+  it("is its trend.csv row's reason, so the banner never says the λ trend rests on the measured samples (corr M6)", () => {
+    const cols = ["metric", "test", "p", "reason"];
+    const untested = { columns: cols, rows: [["lambda_um", "Spearman", null, "values in 2 of the 4 ordered groups"], ["auc_normalized_0_100um", "Spearman", 0.01, ""]], truncated: false };
+    expect(censoredTrendReason(untested)).toBe("values in 2 of the 4 ordered groups");
+    expect(censoredTrendReason({ ...untested, rows: [["lambda_um", "Spearman", 0.2, ""]] })).toBeNull();
+    expect(censoredTrendReason(null)).toBeNull();
+  });
+});
 
 const base: Trend = { metric: "m", order: "4 h < 12 h < 24 h", n: 12, rho: 0.6, rhoP: 0.01, rhoQ: 0.02, j: 40, z: 2.5, jtP: 0.01, jtQ: 0.02, reason: "", nGroups: 3, missing: [] };
 

@@ -88,6 +88,15 @@ def test_the_nearest_folder_of_alike_conditions_never_a_parent_of_unlike_dataset
         assert (stack, dataset_folder(lib / stack, roots)) == (stack, lib / dataset)
 
 
+def test_a_lone_folder_of_stacks_in_a_project_folder_is_the_dataset_not_a_condition(tmp_path):
+    """One stack-holding folder beside other folders (a project's runs) is a dataset kept there;
+    two alike ones are the conditions of their parent."""
+    root = tree(tmp_path / "proj", ["Only/a.oib", "Only/b.oib", "runs/run 1/per_file.csv"])
+    assert dataset_folder(root / "Only" / "a.oib", (tmp_path,)) == root / "Only"
+    pair = tree(tmp_path / "pair", ["A/a.oib", "B/b.oib"])
+    assert dataset_folder(pair / "A" / "a.oib", (tmp_path,)) == pair
+
+
 def test_a_root_that_is_the_dataset_and_a_folder_opened_as_one(tmp_path):
     lib = library(tmp_path)
     # the browser launched on the dataset itself: its conditions' folder is the root

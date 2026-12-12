@@ -50,10 +50,10 @@ fn ask(app: &AppHandle) {
     let next = app.clone();
     let mut dialog = app
         .dialog()
-        .message(concat!(
-            "An analysis is still running. Keep it running in the background, or stop it and quit ",
-            env!("APP_NAME"),
-            "?"
+        // the running build's own name ("FluoroStats Dev" in a development build), so a tester knows which quits
+        .message(format!(
+            "An analysis is still running. Keep it running in the background, or stop it and quit {}?",
+            app.package_info().name
         ))
         .title("An analysis is running")
         .kind(MessageDialogKind::Warning)

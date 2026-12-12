@@ -1,4 +1,4 @@
-"""Pooled and two-factor tests: Stouffer Z-combination and Scheirer-Ray-Hare.
+"""Pooled and two-factor tests: Stouffer Z-combination and Scheirer–Ray–Hare.
 
 Split from :mod:`fluorostats.stats`, which re-exports both names.
 """
@@ -51,7 +51,7 @@ def stouffer_combine(
 
 
 # ---------------------------------------------------------------------------
-# Scheirer-Ray-Hare (non-parametric 2-way ANOVA)
+# Scheirer–Ray–Hare (non-parametric 2-way ANOVA)
 # ---------------------------------------------------------------------------
 
 
@@ -61,7 +61,7 @@ def scheirer_ray_hare(
     factor_a: str,
     factor_b: str,
 ) -> pd.DataFrame:
-    """Non-parametric 2-way ANOVA on ranks (Scheirer-Ray-Hare).
+    """Non-parametric 2-way ANOVA on ranks (Scheirer–Ray–Hare).
 
     Returns one row per source: factor_a, factor_b, interaction.
     Columns: source, df, H (sum-of-squares / MS_total), p (chi² survival).

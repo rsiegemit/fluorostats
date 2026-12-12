@@ -85,7 +85,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
     </span>
   );
   return (
-    <Dialog title="Keyboard Shortcuts" onClose={onClose} wide="three" scrollLabel="Shortcuts" footer={footer}>
+    <Dialog title="Keyboard shortcuts" onClose={onClose} wide="three" scrollLabel="Shortcuts" footer={footer}>
       <div className={s.groups}>
         {SHORTCUT_GROUPS.map((g, i) => (
           <section key={g.title} aria-labelledby={`keys-group-${i}`}>

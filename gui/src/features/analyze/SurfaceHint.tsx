@@ -67,14 +67,18 @@ export function useStartsAboveGel(
 ): { above: string[]; checking: boolean } {
   const on = active && settings.surface !== "detect";
   const channel = typeof settings.channel === "number" ? settings.channel : 0;
+  // a time-lapse is checked at the time the run measures (its first point, or the maximum over time), and checked
+  // again once the time question is answered, so the surface question follows it
+  const time = settings.time_points === "max" ? "max" : "first";
   const checks = useQueries({
     queries: stacks.map((path) => ({
-      queryKey: ["surface-check", path, channel],
+      queryKey: ["surface-check", path, channel, time],
       queryFn: () =>
         api.preview("depth", {
           path,
           channel,
           surface: "first_slice",
+          time_points: time,
         }) as Promise<DepthOut>,
       enabled: on,
       staleTime: Infinity,
