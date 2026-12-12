@@ -5,7 +5,8 @@ import { ROLE, type Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
 import { commonFolder } from "./format";
 import { kindLabel } from "./kindLabel";
-import { shownUnits } from "./metrics";
+import { metricInfo, shownUnits } from "./metrics";
+import { TOOLS } from "@/features/results/board/tools";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
@@ -426,14 +427,28 @@ export function recordParams(tool: string | null, catalog: readonly Catalogued[]
   return byName;
 }
 
-/** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned. */
-const unusedIn = (source: Obj, key: string) => key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false);
+/** A table command run that tested a trend alone (its analyses: trend). */
+const trendOnly = (config: Obj) => config.tool === "stats" && Array.isArray(config.analyses) && config.analyses.length === 1 && config.analyses[0] === "trend";
+/** The settings a trend alone never reads: a second factor, strata and the bootstrap's resamples. */
+const NOT_FOR_TREND = new Set(["factor", "strata", "n_boot", "seed"]);
+
+/** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting a trend alone never reads. */
+const unusedIn = (source: Obj, key: string) =>
+  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || (trendOnly(source) && NOT_FOR_TREND.has(key));
 
 /** A recorded key that is a fact of the run, not a setting, in words: the figures it saved (a list beside its "Save figures"
     switch), the experiment's conditions file (a path in the app's own folder); null for any other key. */
 function recordedFact(key: string, v: Json): Setting | null {
   if (key === "figures" && Array.isArray(v)) return { key, label: "Figures saved", value: `${v.length} ${v.length === 1 ? "file" : "files"}` };
   if (key === "conditions" && typeof v === "string") return { key, label: "Conditions", value: "As set in the experiment (below)" };
+  return null;
+}
+
+/** A table command's measures by their names, one from the next by ";" (a name may hold a comma), and a trend's test in words; null else. */
+function commandFact(config: Obj, key: string, v: Json): Setting | null {
+  if (config.tool !== "stats") return null;
+  if (key === "metrics" && Array.isArray(v)) return { key, label: "Measures", value: v.map((m) => metricInfo(String(m)).label).join("; ") };
+  if (key === "analyses" && trendOnly(config)) return { key, label: "Tests", value: "A trend along the order of the groups" };
   return null;
 }
 
@@ -459,7 +474,7 @@ export function readRecord(
   const source: Obj = resolved ?? config;
   const settings = flatten(source)
     .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k) && !unusedIn(source, k))
-    .map(([key, v]) => recordedFact(key, v) ?? describe(key, v));
+    .map(([key, v]) => recordedFact(key, v) ?? commandFact(config, key, v) ?? describe(key, v));
   if (resolved) {
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
     for (const [key, v] of Object.entries(config)) {
@@ -482,7 +497,7 @@ export function readRecord(
   return {
     tool,
     // an older record that names no analysis says so, never a placeholder name
-    toolLabel: tool ? kindLabel(tool, catalog) : "Not recorded",
+    toolLabel: trendOnly(config) ? TOOLS.trend.name : tool ? kindLabel(tool, catalog) : "Not recorded",
     // finished: "incomplete" with the stacks it left out named is a run that finished without them
     complete: config.status === undefined || config.status === "complete" || namesMissed(config),
     version: str(packages.fluorostats),
