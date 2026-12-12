@@ -39,7 +39,7 @@ describe("the omnibus sentence corrects each family apart (paper M2, corr M3)", 
   });
 });
 
-describe("the pairwise sentence lists the main measures once and names the switched-on family (feng M2)", () => {
+describe("the pairwise sentence lists the main measures once and names the switched-on family (quant M2)", () => {
   const row = (metric: string, correction: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction, p: 0.01 });
   const main = "Benjamini-Hochberg FDR across all tested rows";
   const more = "Benjamini-Hochberg FDR across the switched-on measures' tested rows";
