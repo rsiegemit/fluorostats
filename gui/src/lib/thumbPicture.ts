@@ -93,9 +93,21 @@ export async function paintThumb(blob: Blob, names: readonly string[], size: num
 /** A thumbnail's JPEG quality: small to keep, sharp enough for a 96 px tile. */
 export const JPEG_QUALITY = 0.8;
 
+let unload: AbortController | null = null;
+
+/** Aborted when the page is left (a reload, a new address): the pictures still on their way are dropped as aborted, which
+    their callers catch, never left to the browser to fail as it unloads (WebKit's "access control checks" errors). */
+function leaving(): AbortController {
+  if (unload && !unload.signal.aborted) return unload;
+  const controller = new AbortController();
+  unload = controller;
+  if (typeof window !== "undefined") window.addEventListener("pagehide", () => controller.abort(), { once: true });
+  return controller;
+}
+
 /** Fetch `url` (an all-channel thumbnail) and paint it; null when the stack has no picture (the server's 204), with the server's reason header. */
 export async function fetchPicture(url: string, size: number): Promise<{ src: string | null; status: number; headers: Headers }> {
-  const res = await fetch(url, { credentials: "same-origin" });
+  const res = await fetch(url, { credentials: "same-origin", signal: leaving().signal });
   if (res.status !== 200) return { src: null, status: res.status, headers: res.headers };
   const names = channelNames(res.headers.get(CHANNELS_HEADER)) ?? ["Channel 1"];
   return { src: await paintThumb(await res.blob(), names, size), status: res.status, headers: res.headers };

@@ -70,7 +70,8 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
   // a stack inside one condition's folder: the folder above holds the whole experiment when its folders look like conditions
   const whole = useWholeExperiment(experimentFolder, opened, usesBlanks);
   const above = whole === experimentFolder ? null : whole;
-  const offer = useDraftOffer(experimentFolder ?? startFolder, !!onContinue);
+  // with no dataset open, the latest draft: never the first root the pickers start in, which is no dataset at hand (r12)
+  const offer = useDraftOffer(experimentFolder, !!onContinue);
   return (
     <div className={s.start}>
       {offer && onContinue && (

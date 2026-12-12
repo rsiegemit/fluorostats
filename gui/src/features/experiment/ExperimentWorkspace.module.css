@@ -173,6 +173,14 @@
   .scroller {
     padding: var(--space-5) var(--space-6) var(--space-8);
   }
+  /* under a laptop's width (the desktop app's smallest window, 1024 px): the title and its summary take the whole
+     width, the actions go under them, never a summary squeezed to a column of four lines beside them (r12 desktop R11) */
+  .head {
+    flex-wrap: wrap;
+  }
+  .titleBlock {
+    flex-basis: 100%;
+  }
 }
 
 /* Narrow (a 1280 px window at 200 %): conditions, then the analysis and Run under them,

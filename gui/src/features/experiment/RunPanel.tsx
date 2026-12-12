@@ -42,6 +42,8 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
               Settings
             </h3>
             {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, !!ex.analysis?.fits_windows && !ex.counts.samples)}</p>}
+            {/* never the catalog's ranges shown as if they were the stacks' (r12 desktop N8) */}
+            {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
             <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} />
             {/* one condition is read against nothing: no control to choose */}
             {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
@@ -102,11 +104,16 @@ function ControlRow({ ex }: { ex: Experiment }) {
   );
 }
 
-/** The run's name; one typed for another analysis is said so, with the way back to this analysis's own name. */
+/** The run's name; one typed for another analysis, or for the stacks of another dataset, is said so, with the way back
+    to this run's own name (r12: a name typed for one dataset carried into a fill from another). */
 function RunNameField({ ex }: { ex: Experiment }) {
-  const [typedFor, setTypedFor] = useState<string | null>(null);
+  const [typed, setTyped] = useState<{ analysis: string | null; dataset: string | null } | null>(null);
   const shownFor = ex.analysis?.title ?? null;
-  const carried = ex.titleEdit !== null && typedFor !== null && typedFor !== shownFor;
+  const dataset = dataFolder(ex.draft);
+  const otherAnalysis = typed !== null && typed.analysis !== shownFor;
+  const otherData = typed !== null && typed.dataset !== null && dataset !== null && typed.dataset !== dataset;
+  const carried = ex.titleEdit !== null && (otherAnalysis || otherData);
+  const typedFor = otherAnalysis ? typed.analysis : otherData ? `the stacks of ${basename(typed.dataset!)}` : null;
   return (
     <>
       <Field label="Run name" htmlFor="exp-title" inline={false}>
@@ -115,7 +122,7 @@ function RunNameField({ ex }: { ex: Experiment }) {
           value={ex.title}
           aria-describedby={carried ? "exp-title-carried" : undefined}
           onChange={(v) => {
-            setTypedFor(shownFor);
+            setTyped({ analysis: shownFor, dataset });
             ex.setTitleEdit(v);
           }}
         />
@@ -127,11 +134,11 @@ function RunNameField({ ex }: { ex: Experiment }) {
             variant="quiet"
             size="sm"
             onClick={() => {
-              setTypedFor(null);
+              setTyped(null);
               ex.setTitleEdit(null);
             }}
           >
-            Name it for this analysis
+            {otherAnalysis ? "Name it for this analysis" : "Name it for these stacks"}
           </Button>
         </p>
       )}
@@ -402,6 +409,9 @@ export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean):
   const line = holds ? `As tuned on ${basename(tunedOn)} in Explore` : `Tuned on ${basename(tunedOn)} in Explore, then changed here`;
   return unfitted ? `${line}; the depth ranges are fitted to the stacks once they are added.` : line;
 }
+
+/** Said of an analysis of depth before any stack is added, with no tune to say it with. */
+const UNFITTED = "The depth ranges are fitted to the stacks once they are added.";
 
 /** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run, below.", or
     "One question before the run, below." when Run asks one. */

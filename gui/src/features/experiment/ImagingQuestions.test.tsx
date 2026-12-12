@@ -180,6 +180,16 @@ describe("Run's questions about time-lapses and files without a pixel size", () 
     await userEvent.click(screen.getByRole("button", { name: "Each time point, as a sample" }));
     expect(ex.run).toHaveBeenCalledWith([], { time_points: "each" });
   });
+
+  it("a folder analysis on the experiment (single planes over time) makes time its condition too (r12 ood M12)", async () => {
+    const series = { ...asks, timeLapse: { n: 2, points: 4, byPath: { "/d/a.tif": 4, "/d/b.tif": 4 } }, uncalibrated: { n: 0, z: false, paths: [] } };
+    const ex = experiment({ imagingAsks: series, manifestKind: null, sheetKind: "quant2d", kind: "quant2d" });
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Time as the condition" }));
+    expect(ex.dispatch).toHaveBeenCalledWith({ type: "timeAsCondition", points: { "/d/a.tif": 4, "/d/b.tif": 4 } });
+    expect(ex.run).not.toHaveBeenCalled();
+  });
 });
 
 describe("Run's question on time-lapses", () => {

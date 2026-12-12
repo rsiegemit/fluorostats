@@ -1,7 +1,8 @@
 import clsx from "clsx";
 import { FileQuestion, FileWarning, FileX } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
-import { useThumb } from "./thumbs";
+import { useEffect, useRef } from "react";
+import { seen, useThumb } from "./thumbs";
 import s from "./Thumb.module.css";
 
 /** A thumbnail's size: a stack's tile (--tile), or a row's (--control-sm). */
@@ -20,8 +21,15 @@ const MARKS = {
 export function Thumb({ path, size, className, mark = null }: { path: string | null; size: ThumbSize; className?: string; mark?: ThumbMark | null }) {
   const src = useThumb(mark ? null : path);
   const shown = mark ? MARKS[mark] : null;
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!path || mark || src !== undefined || typeof IntersectionObserver === "undefined" || !box.current) return;
+    const io = new IntersectionObserver(([e]) => e?.isIntersecting && seen(path));
+    io.observe(box.current);
+    return () => io.disconnect();
+  }, [path, mark, src]);
   return (
-    <span className={clsx(s.thumb, s[size], src === undefined && !shown && s.waiting, src === null && !shown && s.none, shown && s.missing, className)} aria-hidden="true">
+    <span ref={box} className={clsx(s.thumb, s[size], src === undefined && !shown && s.waiting, src === null && !shown && s.none, shown && s.missing, className)} aria-hidden="true">
       {shown ? (
         <>
           <shown.Icon {...ICON_LG} />

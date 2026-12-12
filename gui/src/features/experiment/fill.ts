@@ -504,8 +504,15 @@ export const isControlName = (name: string) => CONTROL_WORDS.test(name) || CONTR
 
 /** The one condition named as the control; else, in a dose or time series, the one at zero ("0 nM", "t=0"); else none. */
 function controlOf(conditions: readonly Condition[]): Condition | null {
-  const named = conditions.filter((c) => isControlName(c.name.split(" › ").at(-1)!)); // the leaf of "batch A › Control"
-  if (named.length) return named.length === 1 ? named[0]! : null;
+  const parts = (c: Condition) => c.name.split(" › ").map((p) => p.trim());
+  // the leaf ("batch A › Control"): one name in every batch ("batch A › Control", "batch B › Control") is the first
+  // batch's; two names (WT, DMSO) are never guessed
+  const named = conditions.filter((c) => isControlName(parts(c).at(-1)!));
+  if (named.length) return new Set(named.map((c) => parts(c).at(-1)!.toLowerCase())).size === 1 ? named[0]! : null;
+  // else the folder above, when it holds one condition ("Control › only", "Drug › …"); several under it ("Control ›
+  // day 1", "Control › day 7") or every condition under it: which one is not guessed
+  const under = conditions.filter((c) => parts(c).length > 1 && isControlName(parts(c)[0]!));
+  if (under.length === 1 && under.length < conditions.length) return under[0]!;
   const numbers = seriesNumbers(conditions.map((c) => c.name));
   const zero = numbers.flatMap((n, i) => (n === 0 ? [conditions[i]!] : []));
   return zero.length === 1 && numbers.every((n) => n !== null) ? zero[0]! : null;

@@ -2,7 +2,8 @@ import { useEffect, useId, useRef } from "react";
 import { Button, Notice, NoticeActions } from "@/components";
 import { RUNS_FOLDER } from "@/lib/copy";
 
-const TITLE = "Write into your data?";
+/** One question for one rule: the desktop app's save sheet asks it in these words too (`save.rs`). */
+export const DATA_ASK_TITLE = "Save into your data?";
 
 /**
  * The server's question when a run would write into the data it reads (`text`, naming the folder): write into `folder`,
@@ -17,15 +18,15 @@ export function DataFolderAsk({ text, folder, busy, onWrite, onKeep }: { text: s
     keep.current?.focus();
   }, [text]);
   return (
-    <div role="alertdialog" aria-label={TITLE} aria-describedby={id}>
-      <Notice title={TITLE}>
+    <div role="alertdialog" aria-label={DATA_ASK_TITLE} aria-describedby={id}>
+      <Notice title={DATA_ASK_TITLE}>
         <span id={id}>{text}</span>
         <NoticeActions alert>
           <Button size="sm" ref={keep} onClick={onKeep}>
-            Keep in “{RUNS_FOLDER}”
+            {`Keep in “${RUNS_FOLDER}”`}
           </Button>
           <Button size="sm" loading={busy} onClick={onWrite}>
-            Write into “{folder}”
+            {`Save into “${folder}”`}
           </Button>
         </NoticeActions>
       </Notice>

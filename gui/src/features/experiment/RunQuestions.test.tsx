@@ -169,8 +169,8 @@ describe("stacks whose channel names show no live or dead dye", () => {
     const note = "no channel name shows a dead dye (channels: Alexa Fluor 488); taken by position, so it may be the wrong stain";
     const odd = (condition: string, label: string, n = note) => ({ stackId: `${condition}/${label}`, label, sentence: `${label}: ${n}.`, condition, note: n, channels: [] });
     const many = [odd("Gelatin", "dextran 1"), odd("Alginate 1%", "dextran 1"), odd("Alginate 1%", "dextran 2"), odd("Alginate 2%", "dextran 1"), odd("Day 5", "Day 5 (1)", "other")];
-    expect(groupedNotes(many)).toEqual([`4 stacks (Gelatin dextran 1, Alginate 1% dextran 1, Alginate 1% dextran 2 and 1 more): ${note}.`, "Day 5 (1): other."]);
-    expect(groupedNotes(many.slice(0, 2))).toEqual([`2 stacks (Gelatin dextran 1, Alginate 1% dextran 1): ${note}.`]);
+    expect(groupedNotes(many)).toEqual([`4 stacks (Gelatin › dextran 1, Alginate 1% › dextran 1, Alginate 1% › dextran 2 and 1 more): ${note}.`, "Day 5 (1): other."]);
+    expect(groupedNotes(many.slice(0, 2))).toEqual([`2 stacks (Gelatin › dextran 1, Alginate 1% › dextran 1): ${note}.`]);
   });
 });
 
