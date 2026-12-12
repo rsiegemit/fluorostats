@@ -77,7 +77,7 @@ describe("statistics tables as rows", () => {
       ["Area fraction", "by group", 11.3, "filled"],
       ["Area fraction", "group and day together (interaction)", 0.003, "hollow"],
     ]);
-    expect(rows[0]!.note).toBe("p = 8×10⁻⁴, q = 0.004");
+    expect(rows[0]!.note).toBe("p = 0.0008, q = 0.004");
   });
 
   it("reads Stouffer's Z per measure and pair", () => {

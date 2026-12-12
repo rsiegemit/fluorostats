@@ -1,15 +1,13 @@
 import { useId, useState } from "react";
-import type { Analysis, Job, Param } from "@/api/types";
-import { useAnalyses, useJobs } from "@/api/hooks";
+import type { Job, Param } from "@/api/types";
+import { useJobs } from "@/api/hooks";
 import { Button, Field, Select } from "@/components";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { fmtWhen, runStart, sortJobs } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
+import { useScorable } from "@/features/results/ScoreRun";
 import { basename, dirname } from "@/lib/format";
 import s from "./Commands.module.css";
-
-/** The analyses whose runs can save their objects as label images: the catalog's `saves_labels`. */
-const segmentingOf = (analyses: readonly Analysis[] = []): string[] => analyses.filter((a) => a.saves_labels).map((a) => a.id);
 
 /** The app's finished 2D and 3D runs, but `exclude` (the run being scored), newest first: of the same analysis as it (a 3D
     run is never compared with a 2D one), those on the same images first, and among them those that saved their objects as
@@ -30,7 +28,7 @@ export function FileSetting({ param: p, folder = false, value, onChange, start, 
   const [picking, setPicking] = useState(false);
   const chosen = typeof value === "string" && value ? value : null;
   const label = useRunLabel();
-  const runs = segmentationRuns(useJobs().data ?? [], segmentingOf(useAnalyses().data), exclude);
+  const runs = segmentationRuns(useJobs().data ?? [], useScorable(), exclude);
   const all = [...runs.same, ...runs.other];
   const chosenRun = all.find((j) => j.output_dir === chosen && j.labels);
   const action = chosen ? "Change…" : "Choose…";
@@ -73,7 +71,7 @@ export function runChoiceHelp(count: number, saved: number): string {
   return "Another run of this app that saved its objects as label images, e.g. the same images with other settings, or a repeat at another threshold method.";
 }
 
-/** "Or one of your runs": the app's 2D and 3D runs, those on the same images first; one that saved no label images is listed, not chosen, and says why. */
+/** "Or one of your runs": the app's 2D and 3D runs that saved label images, those on the same images first; one that saved none is left out (the help says why, r12 paper L22). */
 function RunChoice({ runs, chosen, onChange }: { runs: ReturnType<typeof segmentationRuns>; chosen: string; onChange: (v: string) => void }) {
   const id = useId();
   const label = useRunLabel();
@@ -81,16 +79,17 @@ function RunChoice({ runs, chosen, onChange }: { runs: ReturnType<typeof segment
   const saved = [...runs.same, ...runs.other].filter((j) => j.labels).length;
   const help = runChoiceHelp(count, saved);
   const option = (j: Job) => (
-    <option key={j.id} value={j.output_dir} disabled={!j.labels}>
-      {[label(j).title, label(j).detail, fmtWhen(runStart(j)), j.labels ? "" : "saved no label images"].filter(Boolean).join(" · ")}
+    <option key={j.id} value={j.output_dir}>
+      {[label(j).title, label(j).detail, fmtWhen(runStart(j))].filter(Boolean).join(" · ")}
     </option>
   );
+  const [same, other] = [runs.same.filter((j) => j.labels), runs.other.filter((j) => j.labels)];
   return (
     <Field label="Or one of your runs" help={help} htmlFor={id}>
       <Select id={id} value={chosen} onChange={(e) => onChange(e.target.value)} disabled={saved === 0}>
         <option value="">None</option>
-        {runs.same.length > 0 && <optgroup label="On the same images">{runs.same.map(option)}</optgroup>}
-        {runs.other.length > 0 && <optgroup label={runs.same.length ? "On other images" : "Your runs"}>{runs.other.map(option)}</optgroup>}
+        {same.length > 0 && <optgroup label="On the same images">{same.map(option)}</optgroup>}
+        {other.length > 0 && <optgroup label={same.length ? "On other images" : "Your runs"}>{other.map(option)}</optgroup>}
       </Select>
     </Field>
   );

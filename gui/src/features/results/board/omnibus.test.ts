@@ -27,7 +27,7 @@ describe("the omnibus test beside the pairwise tests", () => {
 
   it("says a p no random arrangement reached as a bound, never as a value (r9 correctness 3.5)", () => {
     const bound = o({ h: 21.77, p: 1 / 100001, q: 5 / 100001, p_bound: true });
-    expect(omnibusText(bound)).toBe("Kruskal–Wallis across 7 conditions · p ≤ 1×10⁻⁵ · q ≤ 5×10⁻⁵");
+    expect(omnibusText(bound)).toBe("Kruskal–Wallis across 7 conditions · p ≤ 1.0×10⁻⁵ · q ≤ 5.0×10⁻⁵");
     expect(omnibusHow(bound)).toContain("no one of 100,000 random arrangements reached H");
   });
 
@@ -79,7 +79,7 @@ describe("the omnibus test the run wrote (omnibus.csv)", () => {
     const read = omnibusFromTable(table);
     expect(read.get("auc_0_100")).toEqual({ measure: "auc_0_100", h: 12.53, df: 5, p: 0.0004, q: 0.0008, p_method: "exact", p_bound: false, n: 18, n_groups: 6, reason: "" });
     expect(read.get("auc_full")).toMatchObject({ p_method: "permutation", p_bound: true });
-    expect(omnibusText(read.get("auc_full"))).toBe("Kruskal–Wallis across 6 conditions · p ≤ 1×10⁻⁵ · q ≤ 4×10⁻⁵");
+    expect(omnibusText(read.get("auc_full"))).toBe("Kruskal–Wallis across 6 conditions · p ≤ 1.0×10⁻⁵ · q ≤ 4.0×10⁻⁵");
   });
 
   it("keeps a measure the run did not test with its reason, never a number", () => {
