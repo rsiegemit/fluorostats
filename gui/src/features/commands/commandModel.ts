@@ -395,6 +395,12 @@ export function initialValues(cmd: Command, variant: Variant | null, columns: re
   const params = formParams(cmd, variant);
   const values = defaultValues(params);
   for (const p of params) if (p.kind === "column") values[p.name] = columnStart(cmd, variant, p.name, columns);
+  // a choice the command leaves to the figure kind (a bar across each group: its median) shows the kind's own value, never
+  // "None" for a setting the figure always draws with one
+  for (const p of params) {
+    const own = variant?.defaults[p.name];
+    if (p.kind === "choice" && (values[p.name] === null || values[p.name] === "") && typeof own === "string" && (p.choices ?? []).includes(own)) values[p.name] = own;
+  }
   return { ...values, ...orderStart(cmd, groups), ...starts, ...given };
 }
 
