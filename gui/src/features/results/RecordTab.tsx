@@ -11,6 +11,7 @@ import { Badge, Button, Disclosure, EmptyState, PathValue, type Tone } from "@/c
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { asFinite, basename } from "@/lib/format";
+import { channelUsed } from "@/lib/channelName";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
@@ -74,7 +75,7 @@ function useRecordCatalogs() {
 
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
-function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices"> & { usedChannels?: { live: string[]; dead: string[] } } {
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices" | "channelsUsed"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
   const table = useTable(file?.path ?? null).data;
@@ -91,7 +92,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
     const i = table.columns.indexOf(column);
     return i < 0 ? [] : [...new Set(rows.map((r) => String(r[i] ?? "").trim()).filter(Boolean))];
   };
-  const usedChannels = { live: named("live_channel_name"), dead: named("dead_channel_name") };
+  const usedChannels = { live: named("live_channel_name"), dead: named("dead_channel_name"), channel: [...new Set(named("channel_used").map((v) => channelUsed(v) ?? v))] };
   const slices = table.columns.indexOf("n_slices");
   const counted = slices < 0 ? [] : rows.map((r) => Number(r[slices])).filter((n) => Number.isFinite(n) && n > 0);
   return {
@@ -99,7 +100,8 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
     rejected: rejectedFits(table.columns, rows),
     conditions: [...counts],
     fewestSlices: counted.length ? Math.min(...counted) : null,
-    ...(usedChannels.live.length || usedChannels.dead.length ? { usedChannels } : {}),
+    ...(usedChannels.channel.length ? { channelsUsed: usedChannels.channel } : {}),
+    ...(usedChannels.live.length || usedChannels.dead.length || usedChannels.channel.length ? { usedChannels } : {}),
   };
 }
 
@@ -268,8 +270,8 @@ function SettingsSection({ settings, repeat }: { settings: RecordView["settings"
   );
 }
 
-/** A condition's blanks: one as its path; several one a line, under a count that opens them. */
-/** A blank by its name within the dataset's folder ("blanks/b.tif"), its full path on hover; a blank outside it by its full path. */
+/** A condition's blanks: one as its path; several one a line, under a count that opens them. Each is named within the
+    dataset's folder ("blanks/b.tif"), its full path on hover; a blank outside it by its full path. */
 function Blanks({ paths, root }: { paths: readonly string[]; root: string | null }) {
   const inRoot = (p: string) => (root && p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p);
   if (paths.length === 0) return <span className={s.muted}>none</span>;
