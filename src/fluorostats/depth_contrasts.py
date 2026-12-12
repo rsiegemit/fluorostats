@@ -152,7 +152,7 @@ def mann_whitney_contrasts(
     two groups give one row and one group none).
 
     With ``across`` (a noun such as ``"windows"``) the entries are one family and
-    their p-values are BH-corrected together ("Benjamini-Hochberg FDR across n
+    their p-values are BH-corrected together ("Benjamini–Hochberg FDR across n
     <across>", n counting the entries with a p-value); without it each row is its own test (q = p). ``window`` is free text
     (empty when it does not apply). ``reason`` is `stats.mann_whitney`'s: empty when
     tested, else why p is NaN (e.g. "n<2": a group below `stats.MIN_N`, left out of
@@ -400,7 +400,13 @@ def _print_welch(label: str, by_group: dict[str, list[float]]) -> None:
 
 
 def _print_mann_whitney(label: str, c: dict, q: str = "") -> None:
-    """Print a `contrasts` row: two-sided Mann–Whitney with Cliff's δ (and BH q when given)."""
+    """Print a `contrasts` row: two-sided Mann–Whitney with Cliff's δ (and BH q when
+    given), or why it was not tested (its ``reason``: too few samples, censored λ,
+    depths that differ), never a NaN statistic."""
+    if c["p"] != c["p"]:
+        why = c.get("reason") or "too few samples"
+        print(f"  {label} {c['group_a']} vs {c['group_b']}: not tested ({why})")
+        return
     print(
         f"  {label} {c['group_a']} vs {c['group_b']}: U={c['U']:.1f}, p={c['p']:.4f}, "
         f"Cliff's δ={c['cliffs_delta']:+.2f}{q} (n={c['n_a']},{c['n_b']})"
@@ -443,21 +449,17 @@ def print_auc_summary(
         for c in pairs:
             if parametric:
                 _print_welch("Welch t-test (parametric, requested)", _pair(by_group, c))
-            if c["reason"] == DEPTHS_DIFFER:
-                pair = f"{c['group_a']} vs {c['group_b']}"
-                print(f"  Mann-Whitney {pair}: not tested ({DEPTHS_DIFFER})")
-            else:
-                _print_mann_whitney("Mann-Whitney", c, f", BH q={c['q']:.4f} {family}")
-            if c["n_partial"]:
+            _print_mann_whitney("Mann–Whitney", c, f", BH q={c['q']:.4f} {family}")
+            # a full-depth pair is tested only over stacks of one depth (`same_depth`), and
+            # refused otherwise: neither compares less depth, so only a fixed window says so
+            if c["n_partial"] and c["p"] == c["p"] and c["window"] != window_label(depth.FULL):
                 n = c["n_partial"]
-                if c["window"] == window_label(depth.FULL):  # each stack's own depth
-                    which = "1 stack reaches" if n == 1 else f"{n} stacks reach"
-                    print(f"  ({which} less deep than the deepest: its area is over less depth)")
-                else:
-                    which = "1 stack covers" if n == 1 else f"{n} stacks cover"
-                    print(
-                        f"  ({which} only part of the window: its area is over the depth reached)"
-                    )
+                which, its = (
+                    ("1 stack covers", "its area is")
+                    if n == 1
+                    else (f"{n} stacks cover", "their areas are")
+                )
+                print(f"  ({which} only part of the window: {its} over the depth reached)")
 
 
 def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) -> None:
@@ -506,4 +508,4 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
     for c in lam:
         if parametric:
             _print_welch("Welch t-test (parametric, requested) on λ,", _pair(by_group, c))
-        _print_mann_whitney("Mann-Whitney on λ,", c)
+        _print_mann_whitney("Mann–Whitney on λ,", c)
