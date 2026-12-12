@@ -296,6 +296,11 @@ describe("trend", () => {
     expect(trendHeadline([t("a200", -0.913, 0.001)], label)).toBeNull();
     expect(trendHeadline([t("a200", -0.913, 0.001), { ...t("x", 0, 1), rhoP: null, jtP: null }], label)).toBe("Clear falling trend in AUC 0–200 (Jonckheere–Terpstra q = 0.001; ρ −0.91, q = 0.001).");
     expect(trendHeadline([{ ...t("a200", -0.913, 0.001), jtQ: null, jtP: null }, t("x", 0.1, 0.5)], label)).toContain("(ρ −0.91, q = 0.001)");
+    // a measure named mid-sentence reads in sentence case, never in Title Case (r12 S14)
+    const titled = (m: string) => ({ cv: "Nucleus Volume CV", frac: "Condensed Nucleus Fraction" })[m] ?? m;
+    expect(trendHeadline([t("cv", 0.9, 0.001), t("frac", 0.2, 0.4)], titled)).toBe("Clear rising trend in nucleus volume CV (Jonckheere–Terpstra q = 0.001; ρ +0.90, q = 0.001); not clear in condensed nucleus fraction (q = 0.4).");
+    // a name of a person, or a sentence-case label, as written
+    expect(trendHeadline([t("ce", 0.9, 0.001), t("x", 0.2, 0.4)], (m) => (m === "ce" ? "Clark–Evans ratio" : "AUC 0–200"))).toMatch(/^Clear rising trend in Clark–Evans ratio .*; not clear in AUC 0–200/);
   });
 
   it("leads with a fixed window, never the full depth, when both trend clearly", () => {
