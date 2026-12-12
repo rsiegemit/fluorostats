@@ -1,6 +1,7 @@
 // A folder scored against its ground truth in several conditions (validation_summary.csv): each condition's F1 and
 // Dice in the conditions' order lead, the pooled scores after them. Pure functions; every number is the table's own.
 
+import { TREND_MIN_GROUPS } from "@/features/commands/commandModel";
 import type { Scalar, Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
 import { fmtValue } from "@/lib/format";
@@ -43,8 +44,8 @@ export function conditionScores(summary: Table, order: readonly string[] = []): 
 /** A score from 0 to 1, always to three decimals ("1.000" beside "0.989"). */
 const score = (v: number | null) => fmtValue(v, 3);
 
-/** The fewest conditions a direction is said along. */
-const SERIES_MIN = 3;
+/** The fewest conditions a direction is said along: a trend's fewest groups (`stats_trend.MIN_GROUPS`). */
+const SERIES_MIN = TREND_MIN_GROUPS;
 
 /** The most conditions a sentence names one by one; the chart shows them all. */
 const MAX_SAID = 8;
