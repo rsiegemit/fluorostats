@@ -249,7 +249,7 @@ describe("Compare conditions", () => {
     }
   });
 
-  it("states the three facts, δ read the way the pair is chosen (feng M8), p before correction", () => {
+  it("states the three facts, δ read the way the pair is chosen, p before correction", () => {
     const facts = compareFacts(metric, gel, high, tests, { n: 18, ofRun: true });
     expect(facts).toEqual([
       { value: "18.0", label: "mean in Gel A, against 309 in Gel B 1.5%" },

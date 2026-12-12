@@ -139,7 +139,7 @@ function RunError({ error, job = null }: { error: Error; job?: Job | null }) {
   return (
     <div className={s.pad}>
       {gone && job ? (
-        // a run this app ran whose results folder is no longer where it wrote it: said so, never "not a run" (extrusion M2)
+        // a run this app ran whose results folder is no longer where it wrote it: said so, never "not a run"
         <Notice tone="error" title="This run's results folder is gone or was moved">
           {basename(job.output_dir)} is no longer in {dirname(job.output_dir)}. Open it from its new place with Open results, or run the experiment again from Experiment.
         </Notice>

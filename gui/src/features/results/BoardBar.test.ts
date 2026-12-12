@@ -31,7 +31,7 @@ describe("the board's trend offer (corr L2, paper 5, tc L9, S8, aes N15)", () =>
 const test = (metric: string, q: number, family = ""): Contrast =>
   ({ metric, window: "", a: "A", b: "B", p: q, q, delta: 0.5, u: 1, nA: 3, nB: 3, test: "Mann-Whitney U", correction: "BH", reason: "", family }) as unknown as Contrast;
 
-describe("the run's headline reads the main family only (lead decision 1, corr H1, feng H1, paper M1)", () => {
+describe("the run's headline reads the main family only (lead decision 1, corr H1, paper M1)", () => {
   const table = { columns: ["group"], rows: [] } as unknown as Table;
   const board = (tests: Contrast[], q: Record<string, number>) => ({
     all: Object.keys(q).map((column) => ({ column, label: column })),
