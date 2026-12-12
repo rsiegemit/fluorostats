@@ -71,7 +71,7 @@ describe("one name for each setting: the catalog's", () => {
       const on = describeSetting(p.name, true, params);
       expect(on.label, `${tool}.${p.name}`).toBe(p.label);
       // a switch recorded as its CLI flag (no_overlays) reads as the form's question (Save overlay images)
-      if (p.kind === "boolean") expect(on.value, `${tool}.${p.name}`).toBe(p.invert ? "No" : "Yes");
+      if (p.kind === "boolean") expect(on.value, `${tool}.${p.name}`).toBe(p.invert ? "Off" : "On");
     }
   });
 
@@ -92,7 +92,7 @@ describe("one name for each setting: the catalog's", () => {
     const r = readRecord({ tool: "something_else", min_size: 64, no_overlays: true }, LABELLED)!;
     expect(r.settings.map((s) => [s.label, s.value])).toEqual([
       ["Ignore specks smaller than", "64"],
-      ["Save overlay images", "No"],
+      ["Save overlay images", "Off"],
     ]);
   });
 });
@@ -225,7 +225,7 @@ describe("settings in words", () => {
     expect(settingValue("retention_depths_um", [])).toBe("None");
     expect(settingValue("figures", true)).toBe("Drawn for every stack");
     expect(settingValue("fit_offset", false)).toBe("Without an offset");
-    expect(settingValue("brand_new_switch", true)).toBe("Yes");
+    expect(settingValue("brand_new_switch", true)).toBe("On");
     expect(settingValue("x", { a: 1 })).toBe('{"a":1}');
   });
 });
@@ -324,7 +324,7 @@ describe("settings as the analysis form labels them", () => {
     expect(describeSetting("no_overlays", false, new Map(catalog[1]!.params.map((p) => [p.name, p])))).toEqual({
       key: "no_overlays",
       label: "Save overlay images",
-      value: "Yes",
+      value: "On",
     });
   });
 
@@ -471,7 +471,7 @@ describe("methodsParagraph", () => {
     const single = methodsParagraph(depth, undefined, testedOf(rows("lambda_um", "none (single test; q = p)", 1)));
     expect(single).toContain("compared with a two-sided Mann–Whitney U test (a single test, not corrected)");
     expect(methodsParagraph(three, undefined, testedOf(rows("x", "Benjamini-Hochberg FDR across all tested rows", 6, "Kruskal-Wallis H")))).toContain(
-      "compared with Kruskal-Wallis H tests (Benjamini–Hochberg false-discovery-rate correction across the 6 tests)",
+      "compared with Kruskal–Wallis H tests (Benjamini–Hochberg false-discovery-rate correction across the 6 tests)",
     );
     // the AUC windows and λ are corrected apart: each family is counted on its own, never summed
     const lambda = [...rows("lambda_um", "Benjamini-Hochberg FDR across 1 group pairs", 1), { metric: "lambda_um", test: mw, correction: "Benjamini-Hochberg FDR across 1 group pairs", p: null }];
@@ -529,7 +529,7 @@ describe("methodsParagraph", () => {
       },
     ] as unknown as Analysis[];
     const tuned = { ...viability, resolved: { ...viability.resolved, seg: { method: "otsu", threshold_scale: 0.8, opening: "disk" }, count_method: "cc" } };
-    expect(methodsParagraph(tuned, catalog)).toContain("otsu thresholding scaled by 0.8, cleaned by morphological opening (a disk of radius 1 pixel on the projections; the 3D mask they are compared with: per slice), giving");
+    expect(methodsParagraph(tuned, catalog)).toContain("otsu thresholding scaled by 0.8, cleaned by morphological opening (a disk of radius 1 pixel on the projections; the 3D masks, used only for the live volume fraction and how much the projections overstate it, with a disk of radius 1 pixel on each slice), giving");
     expect(methodsParagraph(tuned, catalog)).toContain("(counting method: separate objects)");
     const named = { ...viability, resolved: { ...viability.resolved, channel_names: ["Alexa Fluor 488", "PI"] } };
     expect(methodsParagraph(named)).toContain("(live channel Alexa Fluor 488, dead channel PI)");

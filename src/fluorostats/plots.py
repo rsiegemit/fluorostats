@@ -42,6 +42,9 @@ _TITLE_GAP_IN = 0.15
 # The resolution of a run's box, bar and summary PNGs: the publication one every figure a
 # run writes takes (`pubfig.EXPORT_DPI`), so their type prints alike.
 PNG_DPI = pubfig.EXPORT_DPI
+# The most pixels a summary panel's PNG holds: one of many conditions and measures is
+# saved at a lower resolution so it stays an image a viewer opens (PIL refuses past ~89 MP).
+_SUMMARY_MAX_PIXELS = 40_000_000
 
 
 # ---------------------------------------------------------------------------
@@ -433,7 +436,13 @@ def summary_panel(
     # the title just above the panels, however tall the figure (the saved page takes it in)
     top = fig.subplotpars.top + _TITLE_GAP_IN / fig.get_figheight()
     fig.suptitle(title, y=top, va="bottom")
-    save_figure(fig, {out_path: PNG_DPI}, bbox_inches="tight")
+    save_figure(fig, {out_path: _summary_dpi(fig)}, bbox_inches="tight")
+
+
+def _summary_dpi(fig) -> int:
+    """`PNG_DPI`, or less when the figure at it would hold more than `_SUMMARY_MAX_PIXELS`."""
+    width, height = fig.get_size_inches()
+    return min(PNG_DPI, int((_SUMMARY_MAX_PIXELS / (width * height)) ** 0.5))
 
 
 # ---------------------------------------------------------------------------

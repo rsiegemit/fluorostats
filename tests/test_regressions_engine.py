@@ -22,7 +22,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from cli_data import blob_2d  # noqa: E402
 from depth_data import decay_stack, flat_stack  # noqa: E402
-from fluorostats import depth_figures, figure_fit, stats_omnibus  # noqa: E402
+from fluorostats import depth_figures, figure_fit, io, stats_omnibus  # noqa: E402
 from fluorostats.cli import cli  # noqa: E402
 from fluorostats.depth import parse_window, window_label  # noqa: E402
 
@@ -381,3 +381,28 @@ def test_an_absolute_auc_figure_of_millions_writes_whole_ticks_and_no_multiplier
     ticks = figure["xticks"] if groups >= figure_fit.ROWS_FROM else figure["yticks"]
     assert figure["offsets"] == ["", ""] and all("e" not in t for t in ticks)
     assert any(len(t.replace("−", "").replace(",", "")) >= 7 for t in ticks), ticks
+
+
+# ---------------------------------------------------------------------------
+# A11: 2D coverage refuses a z-stack in the app's words, not a library call's
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("suffix", [".oib", ".czi"])
+def test_a_z_stack_in_a_2d_analysis_is_refused_without_naming_a_function(
+    tmp_path, monkeypatch, suffix
+):
+    def volume(path):
+        meta = {
+            "voxel_size_um": (2.0, 0.5, 0.25),
+            "channel_names": ["a"],
+            "_read_axes": {"z", "y", "x"},
+        }
+        return np.zeros((1, 5, 3, 4), np.uint16), meta
+
+    monkeypatch.setitem(io.FORMATS, suffix, io.Format("vendor", volume, None))
+    with pytest.raises(ValueError, match=r"z-stack of 5") as refused:
+        io.load_image(tmp_path / f"stack{suffix}")
+    said = str(refused.value)
+    assert "load_volume" not in said and "quant3d" not in said and "quant2d" not in said
+    assert "3D network and coverage" in said  # the analysis that does measure a z-stack

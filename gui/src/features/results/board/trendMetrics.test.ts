@@ -24,12 +24,12 @@ describe("the board's colours", () => {
     expect(boardColours(course, course.map((x) => x.name), null, null, () => []).map((x) => x.color)).toEqual([undefined, undefined, undefined]);
   });
 
-  it("gives each of more than twelve unordered conditions its own colour, the one Experiment and the figures give it (C2)", () => {
+  it("draws more than twelve unordered conditions in the one colour Experiment and the figures give them, labels telling them apart (C2, aes R1)", () => {
     const names = Array.from({ length: 13 }, (_, i) => `Gel ${String.fromCharCode(65 + i)}`);
     const groups = names.map((n, i) => g(n, i));
     const colours = boardColours(groups, names, null, null, pick).map((x) => x.color);
     expect(colours).toEqual(pick(names, false, null));
-    expect(new Set(colours).size).toBe(13);
+    expect(new Set(colours).size).toBe(1);
   });
 });
 

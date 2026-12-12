@@ -241,7 +241,7 @@ def mwu_method(method: str | None = None) -> str:
     for a name not in :data:`MWU_METHODS`."""
     chosen = method if method is not None else os.environ.get(MWU_METHOD_ENV) or "exact"
     if chosen not in MWU_METHODS:
-        raise ValueError(f"Mann-Whitney method must be one of {MWU_METHODS}, got {chosen!r}")
+        raise ValueError(f"Mann–Whitney method must be one of {MWU_METHODS}, got {chosen!r}")
     return chosen
 
 

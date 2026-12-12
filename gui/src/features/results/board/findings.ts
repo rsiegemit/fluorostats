@@ -8,10 +8,10 @@
 // clear, with its q.
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { columnMetric, shownUnits } from "@/lib/metrics";
+import { columnMetric, inProse, shownUnits } from "@/lib/metrics";
 import { middleTruncate } from "@/lib/distinctNames";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -69,6 +69,8 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   // one sample in every condition: said of them all, never of the one a test happened to name
   const sampled = groups.filter((g) => g.nPrimary > 0);
   if (sampled.length >= 2 && sampled.every((g) => g.n === 1 && g.nPrimary === 1)) return "every condition has one sample";
+  // the run's own reason, when it gave one in words, is the one reason said everywhere (its tables, Methods: L17)
+  if (test?.reason && test.reason !== TIED && !test.reason.startsWith("n<")) return test.reason;
   const few = groups.find((g) => g.n < 2 && (!test || g.name === test.a || g.name === test.b));
   // samples with no value (a fit that failed, nothing found) are not too few samples: said as they are
   if (few && few.nPrimary > few.n)
@@ -163,7 +165,7 @@ const nText = (hi: StripGroup, lo: StripGroup) => `n = ${hi.n === lo.n ? hi.n : 
 function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean): string[] {
   if (!t || t.q === null) return [];
   const every = above(hi, lo);
-  const q = `q ${statText(t.q)}`;
+  const q = `q\u00a0${statText(t.q)}`; // never "q" at a line's end, its value on the next (aes N10)
   if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
   // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q 0.1", whatever the
@@ -202,8 +204,18 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   const [top, bottom] = [order[0]!, order[order.length - 1]!];
   if (valueText(top.mean, metric) === valueText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
   if (censored.length) return `Highest measurable in ${at(top)}${beyond}`;
-  const where = order.length > 2 ? `Highest in ${said(top.name)}, lowest in ${said(bottom.name)}` : `${saidFirst(top.name)} higher`;
   const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
+  const v = (g: StripGroup) => valueText(g.mean, metric);
+  // conditions that share the highest or lowest mean as shown are counted, never one named for them all (paper L17)
+  const tied = (g: StripGroup) => order.filter((x) => v(x) === v(g));
+  const named = (g: StripGroup) => (tied(g).length > 1 ? `${tied(g).length} conditions (${v(g)})` : said(g.name));
+  // an untested pair of two says its means, never a direction no test stands behind (a 1 % difference: L18)
+  const where =
+    order.length > 2
+      ? `Highest in ${named(top)}, lowest in ${named(bottom)}`
+      : !pairTest || pairTest.q === null
+        ? `Means ${v(top)} in ${said(top.name)} and ${v(bottom)} in ${said(bottom.name)}`
+        : `${saidFirst(top.name)} higher`;
   const how = leadClarity(top, bottom, pairTest, overallQ, noneSaid);
   // a measure switched on for the run is tested in a family of its own: its q is never read as one of the main measures'
   const apart = how.length && pairTest && isSecondary(pairTest) ? [SEPARATELY] : [];
@@ -258,8 +270,14 @@ const notInFamily = (tested: readonly string[], label?: string, testedUnits?: Re
   label && tested.includes(label)
     ? `the run tested ${label} ${testedUnits?.get(label) ? `in ${testedUnits.get(label)}` : "in other units"}, not in these`
     : tested.length === 1
-      ? "not the main measure this run compares conditions on"
-      : "not one of the main measures this run compares conditions on";
+      ? `not the main measure ${NOT_MAIN}`
+      : `not one of the main measures ${NOT_MAIN}`;
+
+/** Why a measure outside the run's main ones has no test: said once, on the results list's "Not tested" heading, never under each panel (aes N3). */
+const NOT_MAIN = "this run compares conditions on";
+
+/** Whether a panel's caption only says its measure is not one the run tests (`notInFamily`), which the list's heading says once. */
+export const saysNotMain = (caption: string) => caption.startsWith("Not tested: not ") && caption.endsWith(`${NOT_MAIN}.`);
 
 /**
  * The caption: the test of the pair the finding names (highest against lowest, read
@@ -274,7 +292,7 @@ export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly
 }
 
 /** How a test of a measure switched on for the run is labelled: in its own correction family, apart from the main measures. */
-const SEPARATELY = "tested separately";
+export const SEPARATELY = "tested separately";
 
 function mainCaption(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[], tested: readonly string[], label: string | undefined, testedUnits: ReadonlyMap<string, string> | undefined, control: string | null): string {
   const tests = shortTests(fullTests);
@@ -315,10 +333,18 @@ export function runCaveat(tests: readonly Contrast[], overall: readonly OverallT
   return parts && [parts.head, parts.why].filter(Boolean).join(" ");
 }
 
-/** "Volume fraction (Kruskal–Wallis q = 0.0034)", "2 measures (Kruskal–Wallis q ≤ 0.02)": the measures that differ across all conditions. */
+/** The most measures the headline names; past it, it counts them (their names are on the panels). */
+const NAMED_OVERALL = 3;
+
+/**
+ * "Volume fraction (Kruskal–Wallis q = 0.0034)", "NN distance and nucleus volume CV (Kruskal–Wallis, largest q 0.029)",
+ * "6 measures (…)": the measures that differ across all conditions, named up to `NAMED_OVERALL`; the largest q
+ * rounded as each panel rounds it, so the header and the cards say one number (paper M1).
+ */
 function overallText(clear: readonly OverallTest[]): string {
   if (clear.length === 1) return `${clear[0]!.label} (Kruskal–Wallis ${qText(clear[0]!.q)})`;
-  return `${clear.length} measures (Kruskal–Wallis q ≤ ${statCeil(Math.max(...clear.map((o) => o.q!)))})`;
+  const which = clear.length <= NAMED_OVERALL ? listText(clear.map((o, i) => (i === 0 ? o.label : inProse(o.label)))) : `${clear.length} measures`;
+  return `${which} (Kruskal–Wallis, largest q ${statText(Math.max(...clear.map((o) => o.q!)))})`;
 }
 
 /**
@@ -341,7 +367,7 @@ export function runCaveatParts(tests: readonly Contrast[], overall: readonly Ove
   return { head, why: `The tests compare ${rangeText(ns)} samples per condition, so the smallest p any ${clear.length ? "pair " : ""}can reach before correction is ${floor.toPrecision(3)}.` };
 }
 
-/** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "largest effect medium"); "" when none ran. */
+/** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "medium effect"); "" when none ran. */
 export function effectText(tests: readonly Contrast[], groups: readonly StripGroup[] = []): string {
   // the pair the panel's finding is about (highest against lowest), so the list never says "don't overlap" beside a panel that says they do
   const pair = findingPair(groups);
@@ -350,7 +376,7 @@ export function effectText(tests: readonly Contrast[], groups: readonly StripGro
   if (!deltas.length) return "";
   // in words, as the panel explains Cliff's δ: the largest it can be is samples that never overlap
   const largest = Math.max(...deltas);
-  return largest === 1 ? "samples don't overlap" : `largest effect ${deltaSize(largest)}`;
+  return largest === 1 ? "samples don't overlap" : `${deltaSize(largest)} effect`;
 }
 
 /**
@@ -359,9 +385,11 @@ export function effectText(tests: readonly Contrast[], groups: readonly StripGro
  */
 export function strongestMeasures<T extends { column: string }>(metrics: readonly T[], testsOf: (column: string) => Contrast[], overallQ: (column: string) => number | null = () => null): T[] {
   const rank = (m: T) => {
-    const best = strongestFirst(testsOf(m.column))[0] ?? null;
+    const tests = testsOf(m.column);
+    const best = strongestFirst(tests)[0] ?? null;
     const qs = [best?.q ?? null, overallQ(m.column)].filter((q): q is number => q !== null && Number.isFinite(q));
-    return qs.length ? { q: Math.min(...qs), delta: Math.abs(best?.delta ?? 0) } : null;
+    // a measure switched on for the run is tested in its own family: ranked after every main measure (lead decision 1)
+    return qs.length ? { apart: tests.some(isSecondary) ? 1 : 0, q: Math.min(...qs), delta: Math.abs(best?.delta ?? 0) } : null;
   };
   const ranks = new Map(metrics.map((m) => [m.column, rank(m)]));
   return metrics
@@ -369,11 +397,10 @@ export function strongestMeasures<T extends { column: string }>(metrics: readonl
     .sort((x, y) => {
       const [a, b] = [ranks.get(x.m.column) ?? null, ranks.get(y.m.column) ?? null];
       if (!a || !b) return (a ? -1 : b ? 1 : 0) || x.i - y.i;
-      return a.q - b.q || b.delta - a.delta || x.i - y.i;
+      return a.apart - b.apart || a.q - b.q || b.delta - a.delta || x.i - y.i;
     })
     .map(({ m }) => m);
 }
-
 /** A time point's mark in a sample's name ("s1.tif [t 3]", "s1_t3"): the file it is a time point of is the name without it. */
 const TIME_POINT = /(\s*\[t \d+\]|_t\d+)$/;
 
@@ -461,8 +488,14 @@ export function mixedDepthNote(table: { columns: string[]; rows: unknown[][] }, 
   const depths = stacks.map(([d]) => d);
   const [lo, hi] = [Math.min(...depths), Math.max(...depths)];
   const span = boundSpan(lo, hi, (v) => valueText(v, { format: "number", unit: shownUnits("µm") }));
-  return `The full depth spans ${span} across the samples, so a deeper stack sums more: full-depth values do not compare between stacks.`;
+  return `The full depth spans ${span} across the samples, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (${SAME_DEPTH_RULE}), and not across all conditions at once.`;
 }
+
+/** The same-depth rule in words, as the run applies it (`depth_contrasts.same_depth`). */
+export const SAME_DEPTH_RULE = `within one z-step or ${SAME_DEPTH * 100} % of the deeper`;
+
+/** A full-depth panel's pairs line when its stacks differ in depth: only pairs of one depth were tested (X16). */
+export const EQUAL_DEPTH_PAIRS = "pairs of equal depth only";
 
 /** Whether a measure's values compare between samples: not a full-depth window over stacks of different depths (`mixedDepthNote`). */
 export const comparesAcross = (table: { columns: string[]; rows: unknown[][] }, column: string) => mixedDepthNote(table, column) === null;
@@ -471,5 +504,7 @@ export const comparesAcross = (table: { columns: string[]; rows: unknown[][] }, 
  * The tests the run's headline may lead with: those of measures whose values compare between samples. A full-depth
  * window over stacks of different depths keeps its tests on its panel, with its note, never in the headline.
  */
-export const headlineTests = (tests: readonly Contrast[], table: { columns: string[]; rows: unknown[][] }) =>
-  tests.filter((t) => comparesAcross(table, t.window ? `${t.metric}_${t.window}` : t.metric));
+export const headlineTests = (tests: readonly Contrast[], table: { columns: string[]; rows: unknown[][] }) => tests.filter((t) => comparesAcross(table, testColumn(t)));
+
+/** The board's column a test is of: its measure, and its window when it has one. */
+export const testColumn = (t: Pick<Contrast, "metric" | "window">) => (t.window ? `${t.metric}_${t.window}` : t.metric);

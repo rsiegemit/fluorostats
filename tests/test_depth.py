@@ -518,6 +518,6 @@ def test_the_full_window_keyword_is_one_constant():
     assert ts is not None and ts.group(1) == depth.FULL_WINDOW
     assert depth.FULL_WINDOW in GUI_AUC_WINDOWS
     help_text = next(p.help for a in catalog() for p in a.params if p.name == "auc_windows_um")
-    assert "e.g. 0-100, 0-200, full; full is" in help_text
-    # the example is for stacks deeper than its windows, never a default for every stack
-    assert "each ending within the shallowest stack" in help_text
+    assert f"; {depth.FULL_WINDOW} is each stack's whole depth" in help_text
+    # no example depth that suits only some stacks: the windows end within the shallowest stack
+    assert "each ending within the shallowest stack" in help_text and "e.g." not in help_text

@@ -1,4 +1,4 @@
-"""The Kruskal-Wallis omnibus test of the values a board shows (`stats_omnibus`): with
+"""The Kruskal–Wallis omnibus test of the values a board shows (`stats_omnibus`): with
 three or more conditions, whether any differs, beside the pairwise tests. The board
 sends the samples it draws, so the test reads exactly what is on screen."""
 
@@ -49,8 +49,8 @@ def _num(v: float) -> float | None:
 
 @router.post("/stats/omnibus", response_model=list[Omnibus])
 def post_omnibus(body: OmnibusIn) -> list[Omnibus]:
-    """Each measure's Kruskal-Wallis test across its conditions, the p corrected across
-    the measures sent (Benjamini-Hochberg)."""
+    """Each measure's Kruskal–Wallis test across its conditions, the p corrected across
+    the measures sent (Benjamini–Hochberg)."""
     tests = []
     for m in body.measures:
         groups = [[math.nan if v is None else v for v in g] for g in m.groups]

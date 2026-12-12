@@ -192,7 +192,7 @@ describe("finding sentences", () => {
 
   it("gives the results list the effect of the pair the panel is about, never another pair's (r8 injection N6)", () => {
     const tests = [test("Gel B 1.5%", "Gel A", 0.3, 0.6), test("Gel B 0.5%", "Gel A", 0.01, 1)];
-    expect(effectText(tests, [gel, low, high])).toBe("largest effect large");
+    expect(effectText(tests, [gel, low, high])).toBe("large effect");
     expect(effectText(tests)).toBe("samples don't overlap");
   });
 
@@ -249,15 +249,15 @@ describe("Compare conditions", () => {
     }
   });
 
-  it("states the three facts, δ with one sign whichever way the pair is chosen, p before correction", () => {
+  it("states the three facts, δ read the way the pair is chosen, p before correction", () => {
     const facts = compareFacts(metric, gel, high, tests, { n: 18, ofRun: true });
     expect(facts).toEqual([
       { value: "18.0", label: "mean in Gel A, against 309 in Gel B 1.5%" },
-      { value: "+1.00", label: "Cliff's δ of Gel B 1.5% against Gel A, the largest it can be: Gel B 1.5% higher, no sample overlaps" },
+      { value: "−1.00", label: "Cliff's δ of Gel A against Gel B 1.5%, the largest it can be: Gel B 1.5% higher, no sample overlaps" },
       { value: "q = 0.094", label: "p = 0.036 before the Benjamini–Hochberg correction over this run's 18 tests" },
     ]);
-    // the same pair chosen the other way round: the same test with the same δ, as the tables and the δ chart give it
-    expect(compareFacts(metric, high, gel, tests, { n: 18, ofRun: true })[1]).toEqual(facts[1]);
+    // the same pair chosen the other way round: δ of the first chosen against the second
+    expect(compareFacts(metric, high, gel, tests, { n: 18, ofRun: true })[1]!.value).toBe("+1.00");
     expect(plain(captionLine(tests.slice(0, 1)))).toBe("Gel B 1.5% vs Gel A · δ +1.00 · q 0.094");
     expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[1]!.label).toBe("Cliff's δ of Gel B 1% against Gel A: no clear tendency");
     expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[2]!.label).toBe("p = 0.6 from a single test");

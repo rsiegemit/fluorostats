@@ -614,7 +614,7 @@ def test_bars_draw_no_error_bar_below_three_values_and_none_below_the_floor(tmp_
     assert x0 == x1 == 1 and lo == pytest.approx(0.0) and hi == pytest.approx(4.0)
 
 
-def test_past_the_colours_conditions_never_share_one_and_draw_no_hatches(tmp_path, kept_figure):
+def test_past_the_colours_conditions_share_the_first_and_draw_no_hatches(tmp_path, kept_figure):
     from matplotlib.colors import to_hex
 
     from fluorostats.colors import CONTROL_SLOT, FIGURE_SERIES
@@ -623,7 +623,7 @@ def test_past_the_colours_conditions_never_share_one_and_draw_no_hatches(tmp_pat
     fig = boxplot_by_condition(df, "volume_fraction", control="Cond 1")
     boxes = fig.axes[0].patches
     assert to_hex(boxes[0].get_facecolor()) == FIGURE_SERIES[CONTROL_SLOT]
-    assert len({to_hex(b.get_facecolor()) for b in boxes[1:]}) == 13
+    assert {to_hex(b.get_facecolor()) for b in boxes[1:]} == {FIGURE_SERIES[0]}
     assert {b.get_hatch() for b in boxes} == {None}
     plt.close(fig)
 
@@ -637,6 +637,22 @@ def test_summary_panel_of_thirty_conditions_names_each_row_once(tmp_path, kept_f
     assert not any(t.get_visible() and t.get_text() for t in second.get_yticklabels())
     assert first.get_xlabel() == "Volume fraction"
     assert all(t.get_rotation() == 0 for t in first.get_yticklabels())
+
+
+def test_a_summary_panel_of_many_conditions_and_measures_stays_an_image_a_viewer_opens(tmp_path):
+    # aes N13: thirty conditions by eleven measures made a 133 MP PNG
+    from PIL import Image
+
+    df = _many(30)
+    df = df.assign(**{f"m{i}": df["volume_fraction"] + i for i in range(9)})
+    measures = ["volume_fraction", "n_components", *(f"m{i}" for i in range(9))]
+    summary_panel(df, measures, tmp_path / "s.png")
+    with Image.open(tmp_path / "s.png") as im:
+        assert im.width * im.height <= plots._SUMMARY_MAX_PIXELS * 1.05  # the tight crop
+    summary_panel(_many(3), ["volume_fraction"], tmp_path / "small.png")
+    with Image.open(tmp_path / "small.png") as im:
+        assert round(im.info["dpi"][0]) == plots.PNG_DPI  # a small panel keeps the full dpi
+    plt.close("all")
 
 
 def test_large_values_are_written_with_thousands_separators(tmp_path, kept_figure):

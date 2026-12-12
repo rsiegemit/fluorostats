@@ -6,7 +6,7 @@ import { settingProblems } from "@/components";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { dirname } from "@/lib/format";
-import { dataFolder, joinPath, outputFolderName, shortSuffix } from "./naming";
+import { dataFolder, joinPath, runFolderName, shortSuffix } from "./naming";
 import { describeRun, windowInReference } from "./runReadiness";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import { useExperimentManifest } from "./useExperimentManifest";
@@ -51,12 +51,12 @@ function useExploreBlank(tunedOn: string | null): UsedBlank | null {
 
 /**
  * Where the run's results go: in a folder the user chose (`outputBase`), a results folder named once, when that folder
- * is chosen (`outputDir`), so the name shown before the run is the one written; null for the app's own folder.
+ * is chosen, named as the run is (`outputDir` of its title), so the name shown before the run is the one asked for; null for the app's own folder.
  */
 function useOutputFolder(kind: string | null) {
   const [output, setOutput] = useState<{ base: string; at: Date; suffix: string } | null>(null);
   const setOutputBase = useCallback((base: string | null) => setOutput(base ? { base, at: new Date(), suffix: shortSuffix() } : null), []);
-  return { outputBase: output?.base ?? null, setOutputBase, outputDir: output && kind ? joinPath(output.base, outputFolderName(kind, output.at, output.suffix)) : null };
+  return { outputBase: output?.base ?? null, setOutputBase, outputDir: (title: string | null) => (output && kind ? joinPath(output.base, runFolderName(title, kind, output.at, output.suffix)) : null) };
 }
 
 /** Everything the Experiment workspace shows and does: the experiment being set up, the
@@ -71,7 +71,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, analysis?.planes === "2d");
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
-  const { outputBase, setOutputBase, outputDir } = useOutputFolder(kind);
+  const { outputBase, setOutputBase, outputDir: outputIn } = useOutputFolder(kind);
   const { draft, inputDir, titleEdit, extras } = setup;
   const overrides = kind ? setup.overrides[kind] : undefined;
   const { settings: windowed, deep, shallow, fittedTo, pending: windowsPending } = useDepthWindows(choice.settings, draft, !!analysis?.fits_windows, overrides);
@@ -126,7 +126,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const blocked = updating ? "Updating the conditions…" : plan.blocked;
   // stacks left out because they cannot be read or measured: the run's record says so (incomplete), never a choice
   const skipped = useSkipped(draft.leftOut ?? [], analysis);
-  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputDir, settings, draft, analysis, channels: meta.data?.channels ?? [], skipped, windowsFittedUm: fittedTo });
+  const submit = useSubmitRun({ kind, blocked, manifestKind, manifest: check.manifest, title: check.title, outputDir: outputIn(check.title), settings, draft, analysis, channels: meta.data?.channels ?? [], skipped, windowsFittedUm: fittedTo });
 
   return {
     ...setup, ...choice, ...check, ...plan, ...submit,
@@ -137,7 +137,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),
     given: givenValues(choice.settings, [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [settings, "the label images"]], tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides) ? setup.tuned : null, overrides), // what the app set: never a change
-    outputPreview: outputDir,
+    outputPreview: outputIn(check.title), // named as the run is: the folder, the run and its zip agree
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,

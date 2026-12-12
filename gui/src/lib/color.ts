@@ -142,8 +142,9 @@ export function rampHex(stops: readonly string[], i: number, n: number): string 
  * ordered-series stops. `names` are every condition of the run in the run's order; a chart of fewer picks by name.
  * The control, when named, in the grey, which no other condition takes. When the others are an ordered series (a dose
  * or a time course, `orderedSeries`; the caller decides), each its `rampHex` step in the given order. Else the
- * categorical slots in turn, and past CONDITION_COLOURS such conditions steps along those slots, so no two conditions
- * ever share a swatch. colors.py `board_colors` draws the same colours in the run's figures. "" when the palette is unread.
+ * categorical slots in turn, and past CONDITION_COLOURS every such condition the first slot (MANY_SERIES): their labels
+ * tell them apart, where near-identical neighbouring hues would only decorate. colors.py `board_colors` draws the same
+ * colours in the run's figures. "" when the palette is unread.
  */
 export function pickConditionColors(names: readonly string[], ordered: boolean, control: string | null, series: readonly string[], ramp: readonly string[]): string[] {
   const others = names.filter((n) => n !== control);
@@ -152,7 +153,7 @@ export function pickConditionColors(names: readonly string[], ordered: boolean, 
     if (name === control) return series[CONTROL_SERIES] ?? "";
     const k = others.indexOf(name);
     if (ordered) return rampHex(ramp, k, others.length);
-    return others.length <= CONDITION_COLOURS ? (categorical[k] ?? "") : rampHex(categorical, k, others.length);
+    return (others.length <= CONDITION_COLOURS ? categorical[k] : categorical[MANY_SERIES]) ?? "";
   });
 }
 

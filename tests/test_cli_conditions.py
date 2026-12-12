@@ -58,7 +58,8 @@ def test_conditions_file_groups_the_files_it_names_in_its_order_and_colours(tmp_
     res = CliRunner().invoke(cli, [*args, *out])
     assert res.exit_code == 0, res.output
     # by their folders: files of one name in two folders are two names, never one said twice
-    assert "Not in --conditions, not measured: Hollow/s1.tif, Hollow/s2.tif" in res.output
+    said = "2 file(s) in the folder are in no condition, so not measured: Hollow/s1.tif, Hollow/s2.tif"
+    assert said in res.output
     per_file = pd.read_csv(tmp_path / "o" / "per_file.csv")
     assert list(zip(per_file["condition"], per_file["file"], per_file["replicate"])) == [
         ("Late", "s0.tif", 1),

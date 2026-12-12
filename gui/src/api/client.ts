@@ -5,6 +5,7 @@ import type {
   Analysis,
   AnalysisId,
   Command,
+  DataFolder,
   DepthOut,
   FileFormat,
   FolderSweep,
@@ -136,6 +137,8 @@ export const api = {
   files: (path: string) => get<Listing>("/files", { path }),
   /** The dataset folder of the stack at `path`, by the engine's one rule (gui/datasets.py). */
   dataset: (path: string) => get<{ path: string }>("/dataset", { path }),
+  /** Whether a run kept in the folder at `path` would ask first, and why (the data guard, gui/dataguard.py). */
+  dataFolder: (path: string) => get<DataFolder>("/data-folder", { path }),
   formats: () => get<FileFormat[]>("/formats"),
 
   meta: (path: string) => get<StackMeta>("/stack/meta", { path }),
@@ -197,11 +200,13 @@ export const api = {
   submitJob: (body: JobIn) => post<Job>("/jobs", body),
   cancelJob: (id: string) => post<Job>(`/jobs/${id}/cancel`, {}),
   /** Repeat a run at other values of one setting (numbers, choices, or folders for `input_dir`): one linked run per value, each then scored as the run was when `score`. */
-  startSweep: (id: string, setting: string, values: (number | string)[], score = false) => post<Job[]>(`/jobs/${id}/sweep`, { setting, values, score }),
+  /** Repeat job `id` at each of `values` of one setting, reading `input` when the folder it read moved. */
+  startSweep: (id: string, setting: string, values: (number | string)[], score = false, input?: string) => post<Job[]>(`/jobs/${id}/sweep`, { setting, values, score, ...(input && { input_dir: input }) }),
   /** Run a job again without the stacks it could not measure (each by condition and file name, as failures.csv names them), with `settings` changed (e.g. saving its objects). */
   rerunJob: (id: string, skip: { condition: string; file: string }[], settings: Record<string, unknown> = {}) => post<Job>(`/jobs/${id}/rerun`, { skip, settings }),
   sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),
-  sweepFolder: (id: string) => get<FolderSweep>(`/jobs/${id}/sweep/folder`),
+  /** Whether job `id` can be repeated on other folders, and whether what it read is still there (`input`: where its folder is now). */
+  sweepFolder: (id: string, input?: string) => get<FolderSweep>(`/jobs/${id}/sweep/folder`, input ? { input } : undefined),
   /** Whether the run in `path`, which no job ran (a folder opened from disk), can be repeated from its record. */
   recordRepeat: (path: string, input?: string) => get<RecordRepeat>("/run/repeat", input ? { path, input } : { path }),
   /** Repeat the run in `path`, which no job ran, as `startSweep` does: each repeat among FluoroStats's runs, reading `input` when its folder moved. */

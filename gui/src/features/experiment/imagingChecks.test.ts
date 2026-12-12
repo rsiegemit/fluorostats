@@ -31,6 +31,8 @@ describe("checks across an experiment's stacks", () => {
     // a dye spread evenly through the gel: its brightest voxels are its median, signal-to-noise 0
     const even = new Map([["/d/A/even.tif", im({ channels: ["Dye"], shape: [1, 20, 64, 64], snr: [0] })]]);
     expect(imagingNotes(even, 1, DEPTH)).toEqual([]);
+    // a blank holds no stain: its channels stand at the noise by design, never said
+    expect(imagingNotes(new Map([["/d/A/blank.tif", im({ channels: ["Dye"], shape: [1, 20, 64, 64], snr: [1.2] })]]))).toEqual([]);
     expect(imagingNotes(even)).toEqual([
       "Dye stands near the noise in even.tif (signal-to-noise 0.0, where noise alone reads about 3, 0.0 meaning its brightest voxels are no brighter than its typical one). A measure that outlines structures in that channel there may count noise; check that stack in Explore.",
     ]);

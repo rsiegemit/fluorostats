@@ -59,7 +59,7 @@ describe("Run's question about stacks on other channels", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(ex.run).not.toHaveBeenCalled();
     // one sentence with the channels, never restated in a list under it
-    expect(screen.getByText("Day 5 (1) (channels: DAPI, Alexa Fluor 647) may be measured on the wrong channels: leave it out of the run, count it anyway, or choose the live and dead channels in the settings.")).toBeInTheDocument();
+    expect(screen.getByText("Day 5 (1) (DAPI, Alexa Fluor 647) may be measured on the wrong channels.")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Stacks with other channels" })).toBeNull();
     expect(screen.getByRole("button", { name: "Keep out" })).toHaveFocus();
     // Run again does not skip the question
@@ -82,7 +82,7 @@ describe("Run's question about stacks on other channels", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(
       screen.getByText(
-        "Day 5 (1) (channels: DAPI, Alexa Fluor 647) has no live and dead channel to measure (a nuclear stain or transmitted light is all that is left for one): leave it out of the run, count it anyway (the run then skips it and says why), or choose the live and dead channels in the settings.",
+        "Day 5 (1) (DAPI, Alexa Fluor 647) has no live or dead dye to measure: counted anyway, the run skips it.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/may be measured on the wrong channels/)).toBeNull();

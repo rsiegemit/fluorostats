@@ -135,8 +135,9 @@ def test_plot_auc_sem_errorbar(tmp_path, last_axes):
     assert not ax.patches and _means(ax) == [pytest.approx(11.0)]
     assert len(ax.containers) == 1  # the SEM whisker
     # A9/P24/P38: named as the board names the measure, with its unit
-    assert ax.get_title() == "Normalised AUC, 0–10 µm"
-    assert ax.get_ylabel() == "Normalised AUC (µm)"
+    # aes A5: no in-image title; the window is in the value axis's title
+    assert ax.get_title() == ""
+    assert ax.get_ylabel() == "Normalised AUC, 0–10 µm (µm)"
 
 
 def test_auc_figure_of_an_uncalibrated_run_says_px(tmp_path, last_axes):
@@ -144,8 +145,8 @@ def test_auc_figure_of_an_uncalibrated_run_says_px(tmp_path, last_axes):
     rows = [_auc_row("A", i, [window], v) for i, v in enumerate((1.0, 1.2))]
     plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "px", use_normalized=False, unit="px")
     ax = last_axes()
-    assert ax.get_title() == "Absolute AUC, 0–10 px"
-    assert ax.get_ylabel() == "Absolute AUC (a.u. × px)"
+    assert ax.get_title() == ""
+    assert ax.get_ylabel() == "Absolute AUC, 0–10 px (a.u. × px)"
     assert len(ax.containers) == 0  # two stacks: no whisker
 
 
@@ -156,7 +157,7 @@ def test_many_auc_groups_are_listed_in_rows(tmp_path, last_axes):
     plot_auc(rows, dict.fromkeys(names, "#3584c9"), window, tmp_path / "rows", use_normalized=False)
     ax = last_axes()
     assert [t.get_text() for t in ax.get_yticklabels()][:2] == ["Cond 1", "Cond 2"]
-    assert ax.get_xlabel() == "Absolute AUC (a.u. × µm)"
+    assert ax.get_xlabel() == "Absolute AUC, 0–10 µm (a.u. × µm)"
     ax.figure.canvas.draw()
     assert any("," in t.get_text() for t in ax.get_xticklabels())  # 20,000 not 20000
 
@@ -385,6 +386,29 @@ def test_an_unbreakable_auc_name_that_still_does_not_fit_is_angled(tmp_path, las
     assert {t.get_rotation() for t in ax.get_xticklabels()} == {40.0}
 
 
+def test_each_stack_is_drawn_over_the_band_and_under_the_mean(tmp_path, last_axes):
+    # ood L18: with two stacks the band's edges are the stacks; drawn under the band the
+    # caption's "faint: each stack" showed nothing
+    z = np.arange(0.0, 21.0, 5.0)
+    curves = [np.exp(-z / 10), np.exp(-z / 14)]
+    rows = [
+        {
+            "group": "A",
+            "stack": f"s{i}",
+            "role": "primary",
+            "result": {"depth_um": z, "normalized": c},
+        }
+        for i, c in enumerate(curves)
+    ]
+    mean, sem = np.mean(curves, 0), np.std(curves, 0, ddof=1) / np.sqrt(2)
+    aggs = {"A": {"depth_um": z, "norm_mean": mean, "norm_sem": sem, "n": 2}}
+    plot_depth_curves(rows, aggs, {"A": "#3F6AB3"}, "normalized", "y", "t", tmp_path / "c")
+    ax = last_axes()
+    band = max(c.get_zorder() for c in ax.collections)
+    lines = sorted(ln.get_zorder() for ln in ax.get_lines())
+    assert lines[:2] == [2.5, 2.5] and band < 2.5 < lines[-1]
+
+
 @pytest.mark.parametrize("n_groups", [2, 4, 7, 12])
 def test_depth_legend_never_sits_on_the_curves(tmp_path, last_axes, n_groups):
     """However many conditions there are, the legend covers no curve: left inside the
@@ -424,12 +448,12 @@ def test_a_plot_without_labels_draws_no_legend(tmp_path, last_axes):
     assert last_axes().figure.get_figwidth() == pytest.approx(4.6)
 
 
-def test_groups_past_the_palette_never_share_a_colour_and_draw_no_marks(tmp_path, last_axes):
+def test_groups_past_the_palette_share_the_first_colour_and_draw_no_marks(tmp_path, last_axes):
     windows = [parse_window([0, 10]), parse_window("full")]
     names = [f"G{i}" for i in range(22)]
     rows = [_auc_row(n, 0, windows, 0.5) for n in names]
     colors = group_colours([{"name": n} for n in names])
-    assert len(set(colors.values())) == 22 and colors["G0"] == FIGURE_SERIES[0]
+    assert set(colors.values()) == {FIGURE_SERIES[0]}
     plot_retention_multiwindow(rows, colors, windows, tmp_path / "ret", title="t")
     assert not last_axes().patches  # no hatched bars
     z = np.linspace(0, 10, 8)

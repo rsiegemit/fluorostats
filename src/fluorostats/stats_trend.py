@@ -7,7 +7,7 @@ Two rank tests, each on samples given in their hypothesised order:
   (1, 2, 3, …), as the methods paper's time course reported it. ρ on the positions
   equals ρ on any increasing numeric coding of the conditions (hours, doses), since
   ranks do not change.
-- `jonckheere_terpstra`: the Jonckheere-Terpstra test of an ordered alternative,
+- `jonckheere_terpstra`: the Jonckheere–Terpstra test of an ordered alternative,
   with the tie-corrected normal approximation (Hollander, Wolfe & Chicken,
   *Nonparametric Statistical Methods*, 3rd ed., §6.2).
 
@@ -83,7 +83,7 @@ def _exact_spearman_p(groups: list[np.ndarray], max_work: float | None = None) -
     to groups of these sizes, each equally likely. S (`_spearman_scores`) is counted
     one value at a time: after i values, one row per way of splitting i among the
     groups, holding how many assignments reach each S. Two-sided: twice the smaller
-    one-sided p, capped at 1, as the exact Jonckheere-Terpstra. Counts are integers
+    one-sided p, capped at 1, as the exact Jonckheere–Terpstra. Counts are integers
     while every assignment fits in 62 bits, else floats (relative error ~1e-15). None
     when the count would take more than ``max_work`` (see `SPEARMAN_MAX_WORK`)."""
     sizes = [g.size for g in groups]
@@ -123,7 +123,7 @@ def _exact_spearman_p(groups: list[np.ndarray], max_work: float | None = None) -
 
 SPEARMAN_PERMUTATION = "permutation"
 # A small design past its exact budget has a permutation p from this many seeded random
-# assignments (the Kruskal-Wallis omnibus test's).
+# assignments (the Kruskal–Wallis omnibus test's).
 RESAMPLES = 100_000
 SEED = 0
 
@@ -156,7 +156,7 @@ def smallest_p(sizes: Sequence[int]) -> float:
 def _spearman_p(
     kept: list[np.ndarray], t_p: float, method: str | None, max_work: float
 ) -> tuple[float, str, bool]:
-    """``(p, p_method, p_bound)`` of Spearman's ρ under the exact Mann-Whitney's policy:
+    """``(p, p_method, p_bound)`` of Spearman's ρ under the exact Mann–Whitney's policy:
     exact within ``max_work``, else a seeded permutation, for a small design; the t
     approximation (``t_p``) for a larger one; none below `smallest_p`. The "scipy"
     method: scipy's p as it is."""
@@ -177,7 +177,7 @@ def spearman_trend(
 ) -> dict:
     """Spearman's ρ of the values against their condition's position (``samples[0]``
     is position 1), with its two-sided p (`_spearman_p`). For a small design, under the
-    exact Mann-Whitney's policy (``method``, as `stats.mwu_method`: "exact", the
+    exact Mann–Whitney's policy (``method``, as `stats.mwu_method`: "exact", the
     default, up to `stats.EXACT_MAX_N` values): exact (`_exact_spearman_p`, ties
     included) while its count stays within ``max_work`` (`SPEARMAN_MAX_WORK`, an
     interactive preview's; a batch run passes `SPEARMAN_BATCH_MAX_WORK`), else from
@@ -225,7 +225,7 @@ def _tie_sums(sizes: np.ndarray) -> tuple[float, float, float]:
 
 # Exact JT p (`_exact_jt_p`) while the arrangements of the group counts it walks,
 # the product of (nᵢ + 1), stay below this: small designs, as for the exact
-# Mann-Whitney (`stats.EXACT_MAX_N` values at most).
+# Mann–Whitney (`stats.EXACT_MAX_N` values at most).
 EXACT_MAX_STATES = 20_000
 JT_EXACT, JT_NORMAL = "exact", "normal approximation"
 
@@ -242,12 +242,12 @@ def _compositions(t: int, room: tuple[int, ...]):
 
 
 def _exact_jt_p(groups: list[np.ndarray], j: float) -> float:
-    """The exact permutation p of the Jonckheere-Terpstra ``J`` of ``groups``, ties
+    """The exact permutation p of the Jonckheere–Terpstra ``J`` of ``groups``, ties
     included: over every assignment of the pooled values to groups of these sizes,
     each equally likely. Values are placed one tie level at a time, lowest first;
     a group's new values outrank every earlier value of the groups before it (and tie
     with this level's values of those groups, one half each). Two-sided: twice the
-    smaller one-sided p, capped at 1, as the exact Mann-Whitney."""
+    smaller one-sided p, capped at 1, as the exact Mann–Whitney."""
     sizes = tuple(g.size for g in groups)
     k = len(sizes)
     levels, ties = np.unique(np.concatenate(groups), return_counts=True)
@@ -275,13 +275,13 @@ def _exact_jt_p(groups: list[np.ndarray], j: float) -> float:
 
 
 def jonckheere_terpstra(samples: Sequence[ArrayLike], method: str | None = None) -> dict:
-    """The Jonckheere-Terpstra statistic of ``samples`` in their hypothesised order.
+    """The Jonckheere–Terpstra statistic of ``samples`` in their hypothesised order.
 
     ``J`` counts, over every pair of conditions i < j, the pairs of values with the
     later condition's larger (a tie counts one half). Under no trend its mean is
     (N² - Σnᵢ²)/4; its variance is the tie-corrected one, and ``z`` = (J - mean)/sd.
     The two-sided p is exact (`_exact_jt_p`, ties included) for a small design, under
-    the exact Mann-Whitney's policy (``method``, as `stats.mwu_method`: "exact", the
+    the exact Mann–Whitney's policy (``method``, as `stats.mwu_method`: "exact", the
     default, up to `stats.EXACT_MAX_N` values and `EXACT_MAX_STATES`), else the normal
     one from ``z``; ``p_method`` says which.
 

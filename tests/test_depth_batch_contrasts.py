@@ -46,12 +46,12 @@ def test_run_two_groups_prints_mann_whitney_contrasts_and_no_welch_by_default(tm
     # n=2 vs 2, complete separation: exact two-sided p = 2/C(4,2) = 1/3, δ = -1
     assert (
         text.count(
-            "Mann-Whitney fast vs slow: U=0.0, p=0.3333, Cliff's δ=-1.00, "
+            "Mann–Whitney fast vs slow: U=0.0, p=0.3333, Cliff's δ=-1.00, "
             "BH q=0.3333 across 2 windows (n=2,2)"
         )
         == 2
     )
-    assert "Mann-Whitney on λ, fast vs slow: U=0.0, p=0.3333, Cliff's δ=-1.00 (n=2,2)" in text
+    assert "Mann–Whitney on λ, fast vs slow: U=0.0, p=0.3333, Cliff's δ=-1.00 (n=2,2)" in text
 
 
 def test_run_prints_welch_only_when_the_manifest_asks_for_it(tmp_path, capsys):
@@ -60,7 +60,7 @@ def test_run_prints_welch_only_when_the_manifest_asks_for_it(tmp_path, capsys):
     assert text.count("Welch t-test (parametric, requested) fast vs slow: t=") == 2
     assert "(n=2,2 — underpowered, descriptive only)" in text
     assert "Welch t-test (parametric, requested) on λ, fast vs slow: t=" in text
-    assert text.count("Mann-Whitney fast vs slow: U=0.0") == 2  # still reported
+    assert text.count("Mann–Whitney fast vs slow: U=0.0") == 2  # still reported
 
 
 def test_run_writes_the_printed_contrasts_to_contrasts_csv(tmp_path, capsys):
@@ -147,4 +147,4 @@ def test_run_with_three_groups_writes_every_pair(tmp_path, capsys):
         "Benjamini-Hochberg FDR across 3 window x group-pair tests",
         "Benjamini-Hochberg FDR across 3 group pairs",
     }
-    assert text.count("Mann-Whitney a vs c:") == 1 and text.count("Mann-Whitney on λ,") == 3
+    assert text.count("Mann–Whitney a vs c:") == 1 and text.count("Mann–Whitney on λ,") == 3

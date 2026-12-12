@@ -58,14 +58,17 @@
 .unit {
   color: var(--ink-2);
 }
+/* a long gist ("Beyond the depths sampled in 24 h and 72 h") wraps to a second line, never cut (paper L6) */
 .gist {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 .remove {
   position: absolute;
