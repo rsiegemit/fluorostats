@@ -246,6 +246,14 @@ def test_desktop_app_versions_follow_the_package():
     assert conf["version"] == "../package.json"
 
 
+def test_the_into_data_question_has_one_title_in_the_app_and_the_desktop_save():
+    # the run's question (gui DataFolderAsk) and the desktop Save sheet's ask the same thing in the same words
+    ask = (REPO / "gui" / "src" / "features" / "commands" / "DataFolderAsk.tsx").read_text()
+    save = (REPO / "desktop" / "src-tauri" / "src" / "save.rs").read_text()
+    title = re.search(r'DATA_ASK_TITLE = "([^"]+)"', ask)
+    assert title and f'.title("{title.group(1)}")' in save
+
+
 def test_snapshot_hook_is_never_in_a_release_build():
     shell = REPO / "desktop" / "src-tauri"
     snapshot = (shell / "src" / "snapshot.rs").read_text()

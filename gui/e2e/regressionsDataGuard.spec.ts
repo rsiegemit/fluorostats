@@ -41,7 +41,7 @@ async function askedAboutData(page: Page, dataset: string): Promise<{ side: Loca
   await run.click();
   // the folder asked about is the folder shown, and nothing is agreed to yet
   expect((await submitted).postDataJSON()).toMatchObject({ output_dir: shown, confirm_output: null });
-  return { side, ask: side.getByRole("alertdialog", { name: "Write into your data?" }), shown };
+  return { side, ask: side.getByRole("alertdialog", { name: "Save into your data?" }), shown };
 }
 
 test("a one-condition experiment asks before writing into the folder it was filled from", async ({ page }) => {
@@ -51,7 +51,7 @@ test("a one-condition experiment asks before writing into the folder it was fill
     // it names the folder the experiment was filled from, as a folder the run reads (not another folder that merely holds data)
     await expect(ask).toBeVisible();
     await expect(ask).toContainText(`is inside ‘${path.basename(dataset)}’, a folder this run reads its data from`);
-    await expect(ask.getByRole("button", { name: `Write into “${path.basename(dataset)}”` })).toBeVisible();
+    await expect(ask.getByRole("button", { name: `Save into “${path.basename(dataset)}”` })).toBeVisible();
     // no run started, nothing written: the folder holds its one condition and nothing else
     await expect(page).toHaveURL(/\/experiment\?folder=/);
     expect(readdirSync(dataset)).toEqual(["Only condition"]);
@@ -81,13 +81,13 @@ test("the question comes first in the run panel, in view and focused, with no sc
 
 test("the question and its button are gone once the output folder changes", async ({ page }) => {
   const { side, ask } = await askedAboutData(page, path.join(dataRoot(), "experiment"));
-  await expect(ask.getByRole("button", { name: "Write into “experiment”" })).toBeVisible();
+  await expect(ask.getByRole("button", { name: "Save into “experiment”" })).toBeVisible();
   await side.getByRole("button", { name: "Change", exact: true }).click();
   const picker = side.getByRole("group", { name: "Save results in" });
   await picker.getByRole("listbox", { name: "Folders FluoroStats may read" }).getByRole("option", { name: /^data/ }).dblclick();
   await picker.getByRole("button", { name: "Save in “data”" }).click();
-  // never "Write into “data”" with the old folder behind it
+  // never "Save into “data”" with the old folder behind it
   await expect(ask).toHaveCount(0);
-  await expect(side.getByRole("button", { name: /^Write into / })).toHaveCount(0);
+  await expect(side.getByRole("button", { name: /^Save into / })).toHaveCount(0);
   await side.getByRole("radiogroup", { name: "Save results in" }).getByRole("radio", { name: "FluoroStats" }).click();
 });
