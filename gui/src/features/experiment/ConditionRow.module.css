@@ -361,6 +361,10 @@
   border: 1px solid currentColor;
   border-radius: var(--radius-round);
 }
+/* an unmarked tag says its word alone; the dot is its whole face only on a compact tile */
+.extra:not(.extraOn) .hollow {
+  display: none;
+}
 /* At rest only a marked stack shows its tag; the others' tag and Leave out appear while the tile
    is pointed at, holds focus or is selected, so a row of tiles does not read as all marked. */
 @media (hover: hover) {
@@ -589,24 +593,22 @@
     opacity: 0;
     pointer-events: none;
   }
-  /* the tag sits in the tile's left corner, clear of Leave out in the right one, never over it */
+  /* the tag is its 24 px dot alone, in the tile's left corner, clear of Leave out in the right one and
+     inside its own tile (2.5.8): its word is its accessible name already ("Extra field: …"), so it is not drawn */
   .extra {
     right: auto;
     left: var(--space-1);
-    max-width: calc(100% - var(--hit-min) - 2 * var(--space-1));
   }
   .extra > button {
-    max-width: 100%;
-    overflow: hidden;
-  }
-  .extraOn > button {
     width: var(--hit-min);
     justify-content: center;
     padding: 0;
   }
-  /* the tag's word is its accessible name already ("Extra field: …"): on the dot alone it is not drawn */
-  .extraOn .extraWord {
+  .extra .extraWord {
     display: none;
+  }
+  .extra:not(.extraOn) .hollow {
+    display: block;
   }
 }
 
