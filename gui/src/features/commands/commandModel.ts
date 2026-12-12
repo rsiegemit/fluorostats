@@ -16,7 +16,7 @@ import { figureCommandColors } from "@/features/results/board/figure";
 import { TOOLS } from "@/features/results/board/tools";
 import type { ParentRun } from "./CommandDialog";
 import { type Quantity, quantitiesIn } from "./quantities";
-import { censoredRows, trendDefaults } from "./trendDefaults";
+import { censoredRows, trendDefaults, trendLeftOut, type LeftOut } from "./trendDefaults";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -360,15 +360,29 @@ export function trendGiven(table: Table | null, given: SettingValues = {}): Sett
   return { ...given, metrics: trendDefaults(asked, table) };
 }
 
-/** What the dialog says of the measures `trendGiven` left unticked, one sentence; null when none was. */
-export function untickedNote(given: SettingValues = {}, start: SettingValues = {}): string | null {
+/** Why `trendLeftOut` leaves measures unticked, said of `one` or several. */
+const LEFT_OUT_WHY: Record<LeftOut["why"], (one: boolean) => string> = {
+  censored: (one) => `some samples lie beyond the depths sampled, so a trend of ${one ? "it" : "them"} is not reliable`,
+  depths: () => "the stacks reach different depths, so full-depth values do not compare between samples",
+  copy: (one) => `${one ? "its values are" : "their values are"} the same as another measure's in every sample, which would count one test twice`,
+};
+
+/** What the dialog says of the measures `trendGiven` left unticked, a sentence per reason; null when none was. */
+export function untickedNote(given: SettingValues = {}, start: SettingValues = {}, table: Table | null = null): string | null {
   const asked = Array.isArray(given.metrics) ? given.metrics.map(String) : [];
   const ticked = Array.isArray(start.metrics) ? start.metrics.map(String) : [];
-  const left = asked.filter((m) => !ticked.includes(m)).map((m) => inProse(columnMetric(m).info.label));
+  const left = asked.filter((m) => !ticked.includes(m));
   if (!left.length) return null;
-  const one = left.length === 1;
-  const names = andList(left);
-  return `${names.charAt(0).toUpperCase()}${names.slice(1)} ${one ? "is" : "are"} not ticked: some samples lie beyond the depths sampled, so a trend of ${one ? "it" : "them"} is not reliable. Tick ${one ? "it" : "them"} to test anyway.`;
+  const why = new Map(trendLeftOut(asked, table).map((l) => [l.m, l.why]));
+  const reasons = [...new Set(left.map((m) => why.get(m) ?? "censored"))];
+  const label = (m: string) => inProse(columnMetric(m).info.label);
+  return reasons
+    .map((r) => {
+      const names = andList(left.filter((m) => (why.get(m) ?? "censored") === r).map(label));
+      const one = !names.includes(" and ");
+      return `${names.charAt(0).toUpperCase()}${names.slice(1)} ${one ? "is" : "are"} not ticked: ${LEFT_OUT_WHY[r](one)}. Tick ${one ? "it" : "them"} to test anyway.`;
+    })
+    .join(" ");
 }
 
 /** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups, then `starts` (e.g. `rowFilterStart`) and what the caller gives. */

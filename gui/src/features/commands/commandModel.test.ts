@@ -161,6 +161,24 @@ describe("command forms", () => {
     expect(untickedNote(asked, asked)).toBeNull();
   });
 
+  it("says why a full depth over stacks of different depths, or a copy of a measure, is not ticked", () => {
+    // Regression (corr M2, paper M3, feng M12): the trend ticked the full depth the board calls not comparable
+    const t: Table = {
+      columns: ["group", "auc_normalized_full", "window_covered_um_full", "voxel_z_um", "n_objects", "n_components"],
+      rows: [
+        ["4h", 10, 475.2, 4.8, 3, 3],
+        ["72h", 30, 499.2, 4.8, 5, 5],
+      ],
+      truncated: false,
+    };
+    const asked = { analyses: ["trend"], metrics: ["auc_normalized_full", "n_objects", "n_components"] };
+    const start = trendGiven(t, asked);
+    expect(start.metrics).toEqual(["n_objects"]);
+    const note = untickedNote(asked, start, t)!;
+    expect(note).toMatch(/is not ticked: the stacks reach different depths, so full-depth values do not compare between samples\./);
+    expect(note).toMatch(/is not ticked: its values are the same as another measure's in every sample/);
+  });
+
   it("names a run's label by what it did", () => {
     expect(jobLabel(figure, "/d/t.csv", figure.variants[0]!)).toBe("Make a figure (Box plot): t.csv");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv")).toBe("Compare groups: t.csv");

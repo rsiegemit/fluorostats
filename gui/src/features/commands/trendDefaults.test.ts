@@ -1,6 +1,34 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { censoredMeasures, trendDefaults } from "./trendDefaults";
+import { censoredMeasures, trendDefaults, trendLeftOut } from "./trendDefaults";
+
+describe("trendLeftOut", () => {
+  // the full depth spans 475–499 µm with 4.8 µm steps (more than one z-step and 1 %)
+  const depths: Table = {
+    columns: ["group", "role", "auc_normalized_0_100um", "auc_normalized_full", "window_covered_um_full", "voxel_z_um", "n_objects", "n_components"],
+    rows: [
+      ["4h", "primary", 1, 10, 475.2, 4.8, 3, 3],
+      ["12h", "primary", 2, 20, 480, 4.8, 4, 4],
+      ["72h", "primary", 3, 30, 499.2, 4.8, 5, 5],
+    ],
+    truncated: false,
+  };
+
+  it("never ticks a full depth over stacks of different depths (corr M2, paper M3), nor a copy of a measure (feng M12)", () => {
+    const measures = ["auc_normalized_0_100um", "auc_normalized_full", "n_objects", "n_components"];
+    expect(trendLeftOut(measures, depths)).toEqual([
+      { m: "auc_normalized_full", why: "depths" },
+      { m: "n_components", why: "copy", of: "n_objects" },
+    ]);
+    expect(trendDefaults(measures, depths)).toEqual(["auc_normalized_0_100um", "n_objects"]);
+  });
+
+  it("ticks the full depth when every stack reaches one depth (within one z-step)", () => {
+    const alike: Table = { ...depths, rows: depths.rows.map((r) => [...r.slice(0, 4), 480, ...r.slice(5)]) };
+    expect(trendDefaults(["auc_normalized_full"], alike)).toEqual(["auc_normalized_full"]);
+    expect(trendLeftOut(["auc_normalized_full"], null)).toEqual([]);
+  });
+});
 
 const depth: Table = {
   columns: ["group", "role", "auc_normalized_0_100um", "lambda_um", "lambda_censored"],
