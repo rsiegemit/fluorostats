@@ -18,6 +18,7 @@ import { APP_NAME } from "@/lib/appName";
 import { OPEN_RESULTS } from "@/features/jobs/JobRow";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { host } from "@/lib/host";
+import { TOOLS } from "@/features/results/board/tools";
 
 /** A results table (CSV): statistics, sample-size planning and figures run on it. */
 const isTable = (e: Entry) => e.kind !== "folder" && isTableName(e.name);
@@ -28,7 +29,7 @@ function entryAction(e: Entry, navigate: NavigateFunction, open: (e: Entry) => v
   if (e.kind === "folder") return { label: "Use as experiment", icon: icon(FlaskConical), run: () => navigate(`/experiment?folder=${encodeURIComponent(e.path)}`) };
   if (e.kind === "run") return { label: OPEN_RESULTS, icon: icon(ChartColumn), run: () => open(e) };
   if (e.kind === "manifest") return { label: "Open experiment", icon: icon(FlaskConical), run: () => open(e) };
-  if (isTable(e)) return { label: "Compare groups, plan sample size or make a figure", icon: icon(Calculator), run: () => open(e) };
+  if (isTable(e)) return { label: `${TOOLS.compare.name}, ${TOOLS.plan.name.toLowerCase()} or ${TOOLS.figure.name.toLowerCase()}`, icon: icon(Calculator), run: () => open(e) };
   return null;
 }
 
