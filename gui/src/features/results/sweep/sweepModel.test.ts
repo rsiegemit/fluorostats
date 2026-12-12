@@ -77,12 +77,12 @@ describe("a sweep's values and settings", () => {
     expect(inSentence("σ of the blur")).toBe("σ of the blur");
   });
   it("writes a p or q to the digit that decides it against 0.05", () => {
-    expect(pText(0.0502)).toBe("p 0.0502");
-    expect(pText(0.0498)).toBe("p 0.0498");
-    expect(pText(0.05)).toBe("p 0.05");
-    expect(pText(0.2)).toBe("p 0.20");
-    expect(pText(0.005)).toBe("p 0.005");
-    expect(pText(0.0004)).toBe("p < 0.001");
+    expect(pText(0.0502)).toBe("p = 0.0502");
+    expect(pText(0.0498)).toBe("p = 0.0498");
+    expect(pText(0.05)).toBe("p = 0.05");
+    expect(pText(0.2)).toBe("p = 0.2");
+    expect(pText(0.005)).toBe("p = 0.005");
+    expect(pText(0.0004)).toBe("p = 4×10⁻⁴");
     expect(pText(null)).toBe("no p");
   });
 });
@@ -105,7 +105,7 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(held.claim).toBe("the conditions differ overall");
     expect(held.sentence).toBe("The conclusion (the conditions differ overall) holds at all 3 values (1.3, 1.5 and 2). Kruskal–Wallis q < 0.05 at 3 of 3.");
     const lost = verdict(readings(kw({ 1.3: 0.01, 1.5: 0.002, 2: 0.3 }), "volume_fraction"), 1.5, true);
-    expect(lost.sentence).toMatch(/holds at 1\.3 and 1\.5 but not at 2: the conditions do not differ clearly overall at 2 \(Kruskal–Wallis q 0\.30\)/);
+    expect(lost.sentence).toMatch(/holds at 1\.3 and 1\.5 but not at 2: the conditions do not differ clearly overall at 2 \(Kruskal–Wallis q = 0\.3\)/);
     // no test across all conditions (two conditions, or none written): no conclusion, as before
     expect(verdict(readings(s, "volume_fraction"), 1.5, true).claim).toBeNull();
   });
@@ -136,7 +136,7 @@ describe("whether a conclusion holds across the sweep", () => {
     // and where another value breaks it, the untested one is still said apart
     const broken = { ...kw, omnibus: [...kw.omnibus.filter((o) => o.value === 1.5), { value: 1.3, measure: "volume_fraction", h: 1, p: 0.4, q: 0.4 }] };
     expect(verdict(readings(broken, "volume_fraction"), 1.5, true).sentence).toBe(
-      "The conclusion (the conditions differ overall) holds at 1.5 but not at 1.3: the conditions do not differ clearly overall at 1.3 (Kruskal–Wallis q 0.40). Not tested at 2: the run at 2 did not finish.",
+      "The conclusion (the conditions differ overall) holds at 1.5 but not at 1.3: the conditions do not differ clearly overall at 1.3 (Kruskal–Wallis q = 0.4). Not tested at 2: the run at 2 did not finish.",
     );
   });
   it("says higher, not highest, of two conditions, and how many values have finished", () => {
@@ -153,7 +153,7 @@ describe("whether a conclusion holds across the sweep", () => {
   it("names the value it breaks at, and how", () => {
     const highest = sweep({ 1.3: [1, 2, 5, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [0.31, 0.21] });
     expect(verdict(readings(highest, "volume_fraction"), 1.5, true).sentence).toBe(
-      `The conclusion (High 1.5% highest; trend along the conditions' order ρ > 0) holds at 1.5 but not at 1.3 and 2: Mid 1% is highest at 1.3; the trend is not clear at 2 (ρ +0.31, q 0.21). ${TREND_NOTE}`,
+      `The conclusion (High 1.5% highest; trend along the conditions' order ρ > 0) holds at 1.5 but not at 1.3 and 2: Mid 1% is highest at 1.3; the trend is not clear at 2 (ρ +0.31, q = 0.21). ${TREND_NOTE}`,
     );
     const reversed = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [5, 2, 1, 6] }, { 1.3: [0.8, 0.001], 1.5: [0.85, 0.0004], 2: [-0.6, 0.02] });
     expect(verdict(readings(reversed, "volume_fraction"), 1.5, true).sentence).toMatch(/the trend reverses at 2 \(ρ −0\.60\)\. The trend is/);
@@ -177,17 +177,17 @@ describe("whether a conclusion holds across the sweep", () => {
       claim: null,
       holds: false,
       broken: false,
-      sentence: "No pair of conditions differs clearly at this run's own value (the highest mean against the lowest, q 0.20), so there is no conclusion to test. The highest mean is High 1.5% at 1.3 and 1.5; Mid 1% at 2.",
+      sentence: "No pair of conditions differs clearly at this run's own value (the highest mean against the lowest, q = 0.2), so there is no conclusion to test. The highest mean is High 1.5% at 1.3 and 1.5; Mid 1% at 2.",
     });
     // Regression (corr L8): the run's own Kruskal–Wallis q, not clear either, is stated beside the pair's
     const kwNotClear = { ...unclear, omnibus: [{ value: 1.5, measure: "volume_fraction", h: 2, p: 0.33, q: 0.33 }] };
-    expect(verdict(readings(kwNotClear, "volume_fraction"), 1.5, true).sentence).toMatch(/^No pair of conditions differs clearly at this run's own value \(the highest mean against the lowest, q 0\.20; Kruskal–Wallis q 0\.33\), so there/);
+    expect(verdict(readings(kwNotClear, "volume_fraction"), 1.5, true).sentence).toMatch(/^No pair of conditions differs clearly at this run's own value \(the highest mean against the lowest, q = 0\.2; Kruskal–Wallis q = 0\.33\), so there/);
     const same = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [1, 2, 3, 6] }, flat, undefined, { 1.3: 0.2, 1.5: 0.2, 2: 0.2 });
     expect(verdict(readings(same, "volume_fraction"), 1.5, false).sentence).toMatch(/The highest mean stays High 1\.5% at all 3 values\.$/);
     // clear at the run's own value, not at another: the conclusion breaks there
     const fades = sweep(means, flat, undefined, { 1.3: 0.2 });
     expect(verdict(readings({ ...fades, means: fades.means.map((m) => (m.value === 2 ? { ...m, mean: [1, 2, 3, 4][order.indexOf(m.condition)]! } : m)) }, "volume_fraction"), 1.5, false).sentence).toBe(
-      "The conclusion (High 1.5% highest) holds at 1.5 and 2 but not at 1.3: the difference is not clear at 1.3 (q 0.20).",
+      "The conclusion (High 1.5% highest) holds at 1.5 and 2 but not at 1.3: the difference is not clear at 1.3 (q = 0.2).",
     );
   });
   it("never names a highest condition where values lie beyond the depths sampled", () => {

@@ -8,10 +8,9 @@ import { isManifestKind } from "@/features/experiment/manifest";
 import { isAnalysisId } from "@/lib/analyses";
 import { isFiniteNumber } from "@/lib/format";
 import { ellipsis } from "../board/labelLayout";
-import { isClear, said, SIGNIFICANT } from "../board/words";
+import { isClear, qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../board/words";
 import { CI_WORDS } from "@/lib/copy";
 
-const MINUS = "−";
 
 /** The settings of a manifest run that are options of its command, never swept. */
 const JOB_OPTIONS = new Set(["workers", "time_points", "pixel_size_um", "z_step_um"]);
@@ -42,7 +41,7 @@ const VALUE_DIGITS = 4;
 const NAME_CHARS = 40;
 /** Decimals of a score (0 to 1), in the chart, the verdict and the table alike, as the score page writes them. */
 export const SCORE_DECIMALS = 3;
-/** Most digits a p or q is written with to tell it from 0.05. */
+/** Most significant figures a p or q is written with to tell it from 0.05. */
 const MAX_P_DECIMALS = 6;
 
 /** The settings a run can be repeated at other values of: its number settings and its choices (the threshold method), of an analysis of conditions (a manifest's, or a folder analysis's, whose settings are its command's options). */
@@ -182,20 +181,23 @@ export function unchangedBySetting(sweep: Sweep, measure: string): boolean {
   return sweep.conditions.every((c) => new Set(means.filter((m) => m.condition === c).map((m) => (isFiniteNumber(m.mean) ? m.mean.toPrecision(12) : "none"))).size <= 1);
 }
 
-/** ρ signed, two decimals: "+0.86", "−0.40". */
-export const rhoText = (rho: number | null) => (isFiniteNumber(rho) ? `${rho < 0 ? MINUS : "+"}${Math.abs(rho).toFixed(2)}` : "not computed");
+/** ρ as every view writes it (`board/words.rhoText`: signed, two decimals, "+0.86", "−0.40"); "not computed" when there is none. */
+export const rhoText = (rho: number | null) => (isFiniteNumber(rho) ? boardRho(rho) : "not computed");
 
-/** A p or q's digits: two decimals (three below 0.01), more when fewer would round it across 0.05 ("0.0502", never "0.05" for one that is not clear). */
-function decidingDigits(v: number): string {
-  let d = v < 0.01 ? 3 : 2;
-  const crosses = (t: string) => Number(t) === SIGNIFICANT ? v !== SIGNIFICANT : Number(t) < SIGNIFICANT !== v < SIGNIFICANT;
-  while (d < MAX_P_DECIMALS && crosses(v.toFixed(d))) d += 1;
-  return v.toFixed(d);
+/** Whether `shown` (a p or q as written) reads on the other side of 0.05 from `v`, or as 0.05 itself when `v` is not. */
+const crosses = (shown: number, v: number) => (shown === SIGNIFICANT ? v !== SIGNIFICANT : shown < SIGNIFICANT !== v < SIGNIFICANT);
+
+/** A p or q as the board writes it (`board/words.qText`: two significant figures, "p = 0.03", "p = 7.6×10⁻⁴"), with as many
+    more figures as it takes never to round it across 0.05 ("p = 0.0502", never "p = 0.05" for one that is not clear). */
+function statWords(v: number, name: string): string {
+  let digits = 2;
+  while (digits < MAX_P_DECIMALS && v >= SIGNIFICANT / 10 && crosses(Number(v.toPrecision(digits)), v)) digits += 1;
+  return digits === 2 ? boardQ(v, name) : `${name} = ${Number(v.toPrecision(digits))}`;
 }
-/** A p in words: "p 0.03", "p 0.0502", "p < 0.001". */
-export const pText = (p: number | null) => (isFiniteNumber(p) ? (p < 0.001 ? "p < 0.001" : `p ${decidingDigits(p)}`) : "no p");
-/** A q in words: "q 0.03", "q < 0.001". */
-const qText = (q: number | null) => pText(q).replace(/^p/, "q").replace(/^no q$/, "not tested");
+/** A p in words: "p = 0.03", "p = 0.0502", "p = 4×10⁻⁴". */
+export const pText = (p: number | null) => (isFiniteNumber(p) ? statWords(p, "p") : "no p");
+/** A q in words: "q = 0.03"; "not tested" when there is none. */
+const qText = (q: number | null) => (isFiniteNumber(q) ? statWords(q, "q") : "not tested");
 
 /** Said once above a sweep: reading the best of several settings tried inflates false positives. */
 export const SWEEP_CAVEAT = "Settings tried after seeing the data are not independent tests: report the setting chosen before the experiment, and treat the others as a check on it.";
@@ -307,7 +309,9 @@ export function verdict(rs: readonly Reading[], parentValue: number, ordered: bo
   if (!difference && !trend && !overall) {
     // the run's own test across all conditions, not clear either, is stated beside the pair's (corr L8)
     const kw = base.overallQ === null ? "" : `; Kruskal–Wallis ${qText(base.overallQ)}`;
-    return none(`No pair of conditions differs clearly at this run's own value (the ${top} mean against the lowest, ${qText(base.q)}${kw}), so there is no conclusion to test. ${highestAcross(rs, base, waiting, top)}${waitingText(waiting)}`);
+    // of two conditions, the pair is the two of them, never "the higher mean against the lowest"
+    const pair = context.conditions === 2 ? "the two conditions" : `the ${top} mean against the lowest`;
+    return none(`No pair of conditions differs clearly at this run's own value (${pair}, ${qText(base.q)}${kw}), so there is no conclusion to test. ${highestAcross(rs, base, waiting, top)}${waitingText(waiting)}`);
   }
   const claim = [
     difference ? `${conditionText(base.highest)} ${top}` : "",
