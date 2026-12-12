@@ -133,8 +133,10 @@ export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w:
   const lo = Math.min(...all);
   const hi = Math.max(...all);
   const pad = valuePad(lo, hi) * DOMAIN_PAD.journal;
+  // one sample a condition: no spread to zoom in on, so the axis starts at 0 (never 30.6–31.4 for one value)
+  const single = lo >= 0 && groups.every((g) => g.points.length <= 1);
   const y = scaleLinear()
-    .domain([shareFloor(format, lo, pad), hi + pad])
+    .domain([single ? 0 : shareFloor(format, lo, pad), hi + pad])
     .range([h - m.bottom, m.top])
     .nice(TICKS.journal);
   // a share never passes 100 %: its axis stops there rather than at 120 %
