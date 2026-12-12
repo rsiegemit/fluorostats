@@ -49,7 +49,7 @@ const CHECKS: [string, (run: (typeof runs)[number], text: string) => string | nu
   ["writes no raw float, placeholder or JSON", (_, t) => /\d\.\d{5,}|undefined|NaN|\bnull\b|\[object|[{}"]/.exec(t)?.[0] ?? null],
   [
     "says pixels, never micrometres, for a run measured in pixels",
-    (run, t) => (measuredInPixels(run.config) && /µm|mm²|mm³/.test(t.replace("(1 µm per pixel was assumed)", "")) ? "a length in µm" : null),
+    (run, t) => (measuredInPixels(run.config) && /µm|mm²|mm³/.test(t.replace(/\(1 µm per pixel( and per slice)? was assumed\)/, "")) ? "a length in µm" : null),
   ],
   [
     "groups a folder run on the experiment's conditions by them, never by folder",
