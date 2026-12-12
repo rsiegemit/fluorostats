@@ -6,7 +6,7 @@
 
 import type { Analysis } from "@/api/types";
 import { asFinite, basename } from "./format";
-import { inProse, metricInfo } from "./metrics";
+import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
@@ -29,7 +29,7 @@ export const list = (items: string[]) =>
 /** The conditions and their n; extra fields as the analysis treats them: measured but kept out of the means and tests, or (`measured` false, a 2D or 3D run) recorded with their condition and not measured; `failed`: extra fields the run could not measure, and why. */
 function conditionsSentence(conditions: Condition[], measured = true, failed: readonly { file: string; error: string }[] = []): string {
   if (conditions.length === 0) return "";
-  const parts = conditions.map((c) => `${c.name} (n = ${c.primary})`);
+  const parts = conditions.map((c) => `${conditionName(c.name)} (n = ${c.primary})`);
   const aux = conditions.reduce((a, c) => a + c.aux, 0) - (measured ? failed.length : 0);
   let text = `Conditions: ${list(parts)}.`;
   if (aux > 0) {
@@ -242,7 +242,7 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
 
 /** The conditions a run had no blank for, when others had one: ", except in Hollow, which had no blank stack and was not background-subtracted". */
 const blankExcept = (r: RecordView) =>
-  r.unblanked.length ? `, except in ${list(r.unblanked)}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
+  r.unblanked.length ? `, except in ${list(r.unblanked.map(conditionName))}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
 
 /**
  * Which blank stacks were subtracted: one shared by every condition, each condition's own, and how replicate blanks
