@@ -166,7 +166,10 @@ export function meanText(g: Pick<StripGroup, "mean" | "points">, format: ValueFo
   return inNotation(v, numbers, counts && Math.abs(v) < 1e6 ? (Number.isInteger(v) ? 0 : 1) : -1);
 }
 
-/** The quartiles and whisker ends (1.5 IQR, clipped to the data) of some values. */
+/** How far a box's whiskers reach, in box heights (IQR): one number for the box and its caption (hc L7). */
+export const WHISKER_IQR = 1.5;
+
+/** The quartiles and whisker ends (`WHISKER_IQR`, clipped to the data) of some values. */
 export function boxOf(values: readonly number[]): { q1: number; median: number; q3: number; low: number; high: number } | null {
   if (values.length === 0) return null;
   const v = [...values].sort((a, b) => a - b);
@@ -176,7 +179,7 @@ export function boxOf(values: readonly number[]): { q1: number; median: number; 
     return v[k]! + (v[Math.min(k + 1, v.length - 1)]! - v[k]!) * (i - k);
   };
   const [q1, median, q3] = [at(0.25), at(0.5), at(0.75)];
-  const reach = 1.5 * (q3 - q1);
+  const reach = WHISKER_IQR * (q3 - q1);
   return { q1, median, q3, low: v.find((x) => x >= q1 - reach)!, high: [...v].reverse().find((x) => x <= q3 + reach)! };
 }
 

@@ -16,7 +16,7 @@ describe("the caption saved beside a figure", () => {
 
   it("states the marked pair's test and correction across the run's tests", () => {
     expect(figureCaption(diameter, [g("Gel B 1.5%", 4), g("Gel A", 2)], test, { n: 18, ofRun: true })).toMatch(
-      /Gel B 1\.5% against Gel A: Mann-Whitney U, two-sided, Cliff's δ \+1\.00, p = 0\.13, q = 0\.4 \(Benjamini–Hochberg FDR across 18 tests\)\.\n$/,
+      /Gel B 1\.5% against Gel A: Mann–Whitney U, two-sided, Cliff's δ \+1\.00, p = 0\.13, q = 0\.4 \(Benjamini–Hochberg FDR across 18 tests\)\.\n$/,
     );
   });
 });

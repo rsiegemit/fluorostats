@@ -7,7 +7,12 @@ import { joinItems, listItem } from "@/lib/listItems";
 import { axisTitle } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
-import { boundSpan, correctionPhrase, deltaText, qText, samplesText, type TestFamily } from "./words";
+import { boundSpan, correctionPhrase, deltaText, isSecondary, qText, samplesText, type TestFamily } from "./words";
+import { testText } from "../columnNames";
+import { WHISKER_IQR } from "./dotScales";
+
+/** The test a run of this app writes between two conditions, named when an older table did not (`stats.MANN_WHITNEY_TEST`). */
+const MANN_WHITNEY = "Mann–Whitney U, two-sided";
 
 /** A journal's column widths (mm), and how many conditions each starts holding (`startWidth`). */
 const COLUMN_MM = { one: 85, wide: 114, two: 174 } as const;
@@ -102,12 +107,12 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
   const title = axisTitle(metric);
   const hollow = groups.some((g) => g.nAux > 0) && o.dots ? "; hollow dots are extra fields, drawn but not in the means or tests" : "";
   // say what the marks are: a box plot's boxes, a dot plot's mean bars
-  const marks = o.kind === "box" ? "boxes span the first to third quartile with the median across, whiskers reach the furthest sample within 1.5 box heights" : "lines mark the condition means (a condition of one sample has its dot alone)";
+  const marks = o.kind === "box" ? `boxes span the first to third quartile with the median across, whiskers reach the furthest sample within ${WHISKER_IQR} box heights` : "lines mark the condition means (a condition of one sample has its dot alone)";
   const dots = o.dots ? "Each dot is one sample (one stack); " : "";
   const lead = `${dots}${marks}${hollow}`;
   const lines = [`${title}. ${lead.charAt(0).toUpperCase()}${lead.slice(1)}. ${groups.map(size).join("; ")}.`];
   if (test) {
-    lines.push(`${test.a} against ${test.b}: ${test.test || "Mann-Whitney U, two-sided"}, Cliff's δ ${deltaText(test.delta)}, ${qText(test.p, "p")}, ${qText(test.q)} (${correctionPhrase(family)}).`);
+    lines.push(`${test.a} against ${test.b}: ${testText(test.test || MANN_WHITNEY)}, Cliff's δ ${deltaText(test.delta)}, ${qText(test.p, "p")}, ${qText(test.q)} (${correctionPhrase(family)}${isSecondary(test) ? ", this switched-on measure's tests corrected apart from the main ones" : ""}).`);
   }
   return `${lines.join(" ")}\n`;
 }
