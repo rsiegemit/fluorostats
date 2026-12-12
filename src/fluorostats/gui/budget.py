@@ -28,8 +28,9 @@ from .. import parallel, preprocess
 # float64 denoised copy is added below when it is small enough to stay in memory
 # (`preprocess.DISK_BACKED_BYTES`). domains: the segmentation on the pooled grid.
 BYTES_PER_VOXEL = {"quant3d": 8.0, "domains": 66.0}
-# Bytes per voxel of the float64 denoised copy quant3d keeps in memory below the limit.
-DENOISED_BYTES = 8
+# Bytes per voxel of the float64 denoised copy an analysis keeps in memory below the limit,
+# by analysis (quant3d's; the others keep none).
+DENOISED_BYTES = {"quant3d": 8}
 # domains converts the whole channel to float32 before pooling it.
 FULL_CHANNEL_BYTES = {"domains": 4}
 # The pooled copy of a stack (`cli_measure.pooled_volume`, float32 per channel).
@@ -71,9 +72,9 @@ def peak_bytes(kind: str, shape: tuple[int, ...], itemsize: int, factor: int) ->
     full = z * y * x
     grid = z * (y // factor) * (x // factor)
     analysed = BYTES_PER_VOXEL[kind] * grid
-    if kind == "quant3d":
-        if grid * DENOISED_BYTES <= preprocess.DISK_BACKED_BYTES:
-            analysed += DENOISED_BYTES * grid
+    if kind in DENOISED_BYTES:
+        if grid * DENOISED_BYTES[kind] <= preprocess.DISK_BACKED_BYTES:
+            analysed += DENOISED_BYTES[kind] * grid
         if factor > 1:
             analysed += POOLED_BYTES * c * grid
     front = FULL_CHANNEL_BYTES.get(kind, 0) * full

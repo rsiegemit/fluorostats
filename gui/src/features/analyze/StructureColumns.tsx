@@ -5,6 +5,7 @@ import { fmtFold } from "@/lib/format";
 import { columnDecimals } from "@/features/results/columnNames";
 import type { Structure, StructureSortKey } from "./labels";
 import s from "./Results.module.css";
+import { shownUnits } from "@/lib/metrics";
 
 export interface StructureSort {
   key: StructureSortKey;
@@ -46,7 +47,7 @@ export function StructureHead({ sort, onSort }: { sort: StructureSort; onSort: (
             <th key={c.key} scope="col" aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}>
               <button type="button" className={clsx(s.sortBtn, on && s.sortOn)} onClick={() => onSort({ key: c.key, desc: on ? !sort.desc : true })}>
                 {c.label}
-                {c.unit && <span className={s.thUnit}>{c.unit}</span>}
+                {c.unit && <span className={s.thUnit}>{shownUnits(c.unit)}</span>}
                 {on && (sort.desc ? <ArrowDown {...ICON_SM} aria-hidden="true" /> : <ArrowUp {...ICON_SM} aria-hidden="true" />)}
               </button>
             </th>

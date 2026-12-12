@@ -83,12 +83,14 @@ export const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function Ru
       <span className="visually-hidden">Runs: </span>
       {/* done is a check, not a full ring (which reads as empty or still loading) */}
       {busy ? <ProgressRing fraction={lead ? progress(lead).fraction : null} /> : end.icon}
-      <span>{busy ? (lead ? "Running" : "Waiting") : end.label}</span>
-      {lead && <span className={s.left}>{remainingText(lead, now) || progressText(lead)}</span>}
-      {!busy && end.partial && <span className={s.left}>{end.partial}</span>}
-      {running.length + queued.length > 1 && (
-        <span className={s.more} aria-hidden="true">
-          and {running.length + queued.length - 1} more
+      {/* in a narrow window (200 % zoom and up) the ring alone shows, its words read but not drawn, so the pill
+          never covers the workspaces beside it */}
+      <span className={s.words}>{busy ? (lead ? "Running" : "Waiting") : end.label}</span>
+      {lead && <span className={clsx(s.left, s.words)}>{remainingText(lead, now) || progressText(lead)}</span>}
+      {!busy && end.partial && <span className={clsx(s.left, s.words)}>{end.partial}</span>}
+      {moreText(running, queued) && (
+        <span className={clsx(s.more, s.words)} aria-hidden="true">
+          {moreText(running, queued)}
         </span>
       )}
     </button>
@@ -174,6 +176,13 @@ export function JobsIndicator() {
       <JobToasts toasts={toasts} onDismiss={dismiss} />
     </>
   );
+}
+
+/** After the lead run: "and 1 more" running beside it, "· 2 waiting" behind it; nothing when it is alone. */
+export function moreText(running: Job[], queued: Job[]): string {
+  const others = Math.max(0, running.length - 1);
+  const waiting = running.length ? queued.length : Math.max(0, queued.length - 1);
+  return [others ? `and ${others} more` : "", waiting ? `· ${waiting} waiting` : ""].filter(Boolean).join(" ");
 }
 
 function summary(running: Job[], queued: Job[]) {

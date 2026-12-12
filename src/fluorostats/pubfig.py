@@ -349,12 +349,15 @@ def composite2ch(
     gamma: float = 1.0,
     background: ArrayLike = (0.0, 0.0, 0.0),
     levels: tuple[tuple[float, float], tuple[float, float]] | None = None,
+    mix: str = "add",
 ) -> np.ndarray:
     """Two-channel RGB composite in [0, 1], the one live/dead composite: each channel
     `imnorm`-ed (percentiles ``clip``, or the live and dead ``levels``, each a (low,
     high) intensity range, when given), raised to ``gamma``, scaled by its gain and
-    added in its colour (RGB in [0, 1]); live is blended over ``background``. The
-    default green (live) / magenta (dead) is colourblind-safe; ``dead`` may be None."""
+    added in its colour (RGB in [0, 1]); live is blended over ``background``. With
+    ``mix="max"`` each pixel takes the colour of its stronger channel instead, so a live
+    cell seen faintly in the dead channel never sums to white. The default green (live) /
+    magenta (dead) is colourblind-safe; ``dead`` may be None."""
 
     def norm(a, i):
         if levels is None:
@@ -365,7 +368,12 @@ def composite2ch(
     g = (norm(live, 0) ** gamma * live_gain)[..., None]
     rgb = g * np.asarray(live_rgb) + (1 - g) * np.asarray(background)
     if dead is not None:
-        rgb = rgb + (norm(dead, 1) ** gamma * dead_gain)[..., None] * np.asarray(dead_rgb)
+        d = (norm(dead, 1) ** gamma * dead_gain)[..., None]
+        if mix == "max":
+            dead_px = d * np.asarray(dead_rgb) + (1 - d) * np.asarray(background)
+            rgb = np.where(d > g, dead_px, rgb)
+        else:
+            rgb = rgb + d * np.asarray(dead_rgb)
     return np.clip(rgb, 0, 1)
 
 

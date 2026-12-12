@@ -1,0 +1,98 @@
+// Methods on a run's correction families and what it could not test or measure (round 12): the switched-on measures'
+// own Kruskal–Wallis family, the full-depth comparisons refused because the stacks differ in depth, extra fields a run
+// could not measure, and files a Live/Dead or bright-region run skipped.
+
+import { describe, expect, it } from "vitest";
+import { methodsParagraph } from "./analyses";
+import { omnibusOf, omnibusSentence, testedOf } from "./methods";
+
+const KW = "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)";
+const stacks = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `s${i + 1}`, path: `/d/s${i + 1}.tif` }));
+
+describe("the omnibus sentence corrects each family apart (paper M2, corr M3)", () => {
+  // a depth run's omnibus.csv with retention switched on: two main windows, λ refused, two retention depths in their own family
+  const rows = [
+    { metric: "auc_normalized_0_40um", test: KW, p: 1e-5, family: "main" },
+    { metric: "auc_normalized_full", test: KW, p: 1e-5, family: "main" },
+    { metric: "lambda_um", test: "", p: null, reason: "censored", family: "main" },
+    { metric: "retention_40um", test: KW, p: 1e-5, family: "secondary" },
+    { metric: "retention_60um", test: KW, p: 1e-5, family: "secondary" },
+  ];
+
+  it("counts the main family only, and names the switched-on measures with their own correction", () => {
+    const o = omnibusOf(rows)!;
+    expect(o.n).toBe(2);
+    expect(o.secondary).toEqual(["retention_40um", "retention_60um"]);
+    const text = omnibusSentence(o);
+    expect(text).toContain("two measures were also tested");
+    expect(text).toContain("across the 2 measures.");
+    expect(text).toContain("switched on for this run, were tested across all conditions the same way and corrected separately from the measures above (Benjamini–Hochberg correction across these 2 measures).");
+  });
+
+  it("says a single switched-on measure was not corrected", () => {
+    const text = omnibusSentence(omnibusOf([...rows.slice(0, 2), rows[3]!])!);
+    expect(text).toContain("was tested across all conditions the same way and corrected separately from the measures above (a single test, not corrected).");
+  });
+
+  it("reads a table with no family column as one family", () => {
+    expect(omnibusOf(rows.slice(0, 2).map(({ family: _family, ...r }) => r))).toEqual({ tests: [KW], n: 2, refused: [] });
+  });
+});
+
+describe("the pairwise sentence lists the main measures once and names the switched-on family (quant M2)", () => {
+  const row = (metric: string, correction: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction, p: 0.01 });
+  const main = "Benjamini-Hochberg FDR across all tested rows";
+  const more = "Benjamini-Hochberg FDR across the switched-on measures' tested rows";
+  it("counts the main family and lists the switched-on one", () => {
+    const tested = testedOf([row("volume_fraction", main), row("euler_number", main), row("n_objects", more), row("n_objects", more)]);
+    const record = { tool: "quant3d", resolved: { groups: [{ name: "A", stacks: stacks(2) }, { name: "B", stacks: stacks(2) }] } };
+    const text = methodsParagraph(record, undefined, tested);
+    expect(text).toContain("across the 2 tests of the 2 main measures and, separately, Benjamini–Hochberg false-discovery-rate correction across the 2 tests of the 1 measure switched on for this run (");
+  });
+});
+
+describe("depth Methods states the same-depth rule and what it refused (corr M1)", () => {
+  const record = {
+    tool: "depth",
+    resolved: { auc_windows_um: [[0, 100], "full"], n_surface: 3, groups: [{ name: "A", stacks: stacks(2) }, { name: "B", stacks: stacks(2) }] },
+    stack_depth_um: { shallowest: 475.2, deepest: 499.2 },
+  };
+  const row = (window: string, p: number | null, reason = "") => ({ metric: "auc_normalized", window, test: "Mann-Whitney U, two-sided", correction: "Benjamini-Hochberg FDR across 3 tests", p, reason });
+
+  it("names the rule and how many full-depth comparisons it left untested", () => {
+    const tested = testedOf([row("0_100um", 0.01), row("full", null, "depths differ"), row("full", null, "depths differ")]);
+    expect(tested?.depthsDiffer).toBe(2);
+    const text = methodsParagraph(record, undefined, tested);
+    expect(text).toContain("Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack) (the stacks reach 475.2–499.2 µm); 2 full-depth comparisons were not tested for that reason.");
+  });
+
+  it("says nothing of the rule when the run refused no comparison for depth", () => {
+    const text = methodsParagraph({ ...record, stack_depth_um: { shallowest: 475.2, deepest: 480 } }, undefined, testedOf([row("0_100um", 0.01), row("full", 0.02)]));
+    expect(text).not.toMatch(/one depth|own depth/);
+  });
+});
+
+describe("Live/Dead Methods on extra fields and skipped files (corr M4, M5)", () => {
+  const viability = (extra: Record<string, unknown>) => ({
+    tool: "viability",
+    resolved: { count_method: "cc", seg: { method: "otsu", opening: "ball" }, groups: [{ name: "A", stacks: [...stacks(2), { label: "x", path: "/d/x.oib", role: "aux" }] }] },
+    ...extra,
+  });
+
+  it("says an extra field it could not measure was not measured, and why, never 'analysed'", () => {
+    const text = methodsParagraph(viability({ extra_fields_not_measured: [{ file: "x.oib", condition: "A", error: "no live or dead dye in its channel names" }] }));
+    expect(text).toContain("One additional field (x.oib) was recorded but could not be measured (no live or dead dye in its channel names).");
+    expect(text).not.toContain("analysed but excluded");
+  });
+
+  it("names the files the run could not measure", () => {
+    const text = methodsParagraph(viability({}), undefined, null, [{ condition: "A", file: "s2.tif" }]);
+    expect(text).toContain("One further file (s2.tif) could not be measured and was left out of the results.");
+  });
+
+  it("names how the 3D masks were opened from the recorded value, never the menu label", () => {
+    const text = methodsParagraph(viability({}));
+    expect(text).toContain("(a disk of radius 1 pixel on the projections; the 3D masks, used only for the live volume fraction and how much the projections overstate it, with a ball of radius 1 voxel)");
+    expect(text).not.toMatch(/compared with: 3D/);
+  });
+});

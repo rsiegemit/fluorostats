@@ -15,7 +15,8 @@ export interface Toast {
   job: Job;
 }
 
-const LIFETIME_MS = { ok: 7000, error: 14000 };
+// long enough to reach by keyboard and read (a success stays in Runs, too)
+const LIFETIME_MS = { ok: 20000, error: 30000 };
 const MAX_TOASTS = 3;
 
 /** How a run ended, after its title: "finished", "failed", "was stopped", "stopped part-way". */

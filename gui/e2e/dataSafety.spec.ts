@@ -75,7 +75,7 @@ test.describe("Experiment's output folder", () => {
     await list.getByRole("option", { name: /^experiment/ }).dblclick();
     await expect(picker.getByRole("note")).toHaveText("“experiment” holds the data this run reads: FluoroStats asks before writing into it.");
     await picker.getByRole("button", { name: "Save in “experiment”" }).click();
-    const shown = (await side.locator("[title^='/']").filter({ hasText: /^experiment \/ FluoroStats / }).getAttribute("title"))!;
+    const shown = (await side.locator("[title^='/']").filter({ hasText: /^experiment \/ ./ }).getAttribute("title"))!;
     expect(path.dirname(shown)).toBe(dataset);
 
     // Run: the server's question is in view and focused on its safe answer; the folder asked about is the one shown

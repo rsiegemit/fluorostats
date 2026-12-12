@@ -3,10 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, isDataFolderRefusal } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Manifest } from "@/api/types";
-import { dirname } from "@/lib/format";
+import { basename, dirname } from "@/lib/format";
+import { downloadBlob } from "@/lib/download";
+import { host } from "@/lib/host";
 import type { ManifestKind } from "./manifest";
 import type { Draft } from "./model";
-import { defaultSavePath } from "./naming";
+import { dataFolder, defaultSavePath, SAVE_NAME } from "./naming";
 
 /** `ask`: the server's question, naming the folder, when the path lies in the folders the stacks are read from. */
 export type SaveState = { open: false } | { open: true; path: string; busy: boolean; done: string | null; error: string | null; ask?: string | null };
@@ -31,7 +33,19 @@ export function useSaveExperiment(manifestKind: ManifestKind | null, manifest: M
     }
   };
 
-  const toggle = () => setSave(save.open ? { open: false } : { open: true, path: defaultSavePath(draft, fallbackFolder) ?? "", busy: false, done: null, error: null });
+  // the desktop app: the system's Save sheet, named after the dataset, opening outside the data (the shell asks
+  // before a save into it, and never starts the next one there); a browser: the path row
+  const saveNative = async () => {
+    if (!manifestKind || !manifest) return;
+    const folder = dataFolder(draft);
+    try {
+      await downloadBlob(new Blob([JSON.stringify(manifest, null, 2)], { type: "application/json" }), folder ? `${basename(folder)} experiment.json` : SAVE_NAME);
+    } catch (e) {
+      void host.notify(`The experiment could not be saved: ${e instanceof Error ? e.message : String(e)}`, "error");
+    }
+  };
+  const toggle = () =>
+    host.desktop ? void saveNative() : setSave(save.open ? { open: false } : { open: true, path: defaultSavePath(draft, fallbackFolder) ?? "", busy: false, done: null, error: null });
 
   return { save, setSave, doSave, toggle };
 }

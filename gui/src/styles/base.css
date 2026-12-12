@@ -232,6 +232,14 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
   [data-mark] {
     forced-color-adjust: none;
   }
+  /* engines do not force an SVG's fill: a chart's words and rules take the system's text colour,
+     its data marks keep theirs */
+  svg text:not([data-mark] *, [data-mark]) {
+    fill: CanvasText;
+  }
+  svg line:not([data-mark] *, [data-mark]) {
+    stroke: CanvasText;
+  }
 }
 
 .num,

@@ -407,7 +407,7 @@
    },
    {
     "name": "opening",
-    "label": "Speck removal",
+    "label": "Speck removal on the 3D masks",
     "kind": "choice",
     "invert": false
    },

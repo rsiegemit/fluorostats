@@ -171,3 +171,32 @@ def test_stack_figure_names_say_the_condition_once_and_never_collide():
         "1_livedead",
         "1_livedead_2",
     ]
+
+
+def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch):
+    # aes A2: each figure over its own range washed a sparse stack out; one run, one range
+    seen = []
+    real = viability_batch._livedead_figure
+    monkeypatch.setattr(
+        viability_batch, "_livedead_figure", lambda *a: seen.append(a[4]) or real(*a)
+    )
+    viability_batch.run(_with(tmp_path, figures=True))
+    assert len(seen) == 6 and len(set(seen)) == 1
+    (live_lo, live_hi), (dead_lo, dead_hi) = seen[0]
+    assert live_lo <= live_hi and dead_lo <= dead_hi
+
+
+def test_box_plots_are_of_the_compared_measures_and_the_switched_on_family_prints_apart(
+    tmp_path, capsys
+):
+    # walk huv N16/N17: an untested measure drawn, the tested dead coverage not; the dead
+    # coverage printed under the main family's BH heading though tested on its own
+    assert viability_batch.FIGURE_METRICS == (
+        *viability_batch.CONTRAST_METRICS,
+        *viability_batch.SECONDARY_METRICS,
+    )
+    viability_batch.run(_with(tmp_path))
+    printed = capsys.readouterr().out
+    main, apart = printed.split("=== Switched-on measures, tested separately; correction: ")
+    assert "Mann–Whitney U" in main and "dead_cov_frac" not in main.split("===")[-1]
+    assert apart.startswith("none (single test; q = p) ===") and "dead_cov_frac" in apart
