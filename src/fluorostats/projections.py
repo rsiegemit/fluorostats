@@ -8,7 +8,7 @@ MIP, depth-coded MIP) take ``ax=None, z_axis=0``, so any of them can be the
 
 from __future__ import annotations
 
-from typing import Callable, cast
+from typing import Callable, Iterable, cast
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -80,6 +80,22 @@ def display_range(image: np.ndarray, clip: tuple[float, float] = (1, 99.5)) -> t
     return lo, max(float(np.percentile(signal, clip[1])), lo)
 
 
+# The most pixels `pooled_ranges` reads in all, so a run of many large stacks stays cheap.
+_POOLED_PIXELS = 1 << 22
+
+
+def pooled_range(
+    images: Iterable[np.ndarray], count: int, clip: tuple[float, float] = (1, 99.5)
+) -> tuple[float, float]:
+    """One `display_range` over the ``count`` ``images`` (projections of one channel, read
+    one at a time), each at an even stride so together they give at most `_POOLED_PIXELS`:
+    a run's projections then share one range per channel, so a sparse stack is not
+    stretched to the brightness of a dense one and its noise stays dark."""
+    per = max(1, _POOLED_PIXELS // max(1, count))
+    parts = [np.asarray(a, float).ravel() for a in images]
+    return display_range(np.concatenate([p[:: max(1, p.size // per)] for p in parts]), clip)
+
+
 def live_dead_mip(
     live: np.ndarray,
     dead: np.ndarray | None = None,
@@ -93,6 +109,8 @@ def live_dead_mip(
     background: tuple[int, int, int] = (0, 0, 0),
     border: str | None = PALETTE["ink"],
     border_lw: float = 1.0,
+    levels: tuple[tuple[float, float], tuple[float, float]] | None = None,
+    mix: str = "add",
 ) -> Axes:
     """Two-channel (live/dead) maximum-intensity projection.
 
@@ -102,7 +120,9 @@ def live_dead_mip(
     background, the top on its signal), gamma-corrected,
     then composited additively into an RGB image on ``background`` (`pubfig.composite2ch`,
     the one live/dead composite): the dead in magenta, as green and red read alike to most
-    colour-blind readers.
+    colour-blind readers. ``levels`` (live and dead, each a (low, high) range) replaces the
+    per-image ranges, as a run's figures share one per channel (`pooled_range`); ``mix``
+    goes to `pubfig.composite2ch`.
 
     Returns the matplotlib axis. The signature mirrors :func:`mip_overlay`
     so the two helpers can be swapped inside grid layouts.
@@ -118,10 +138,12 @@ def live_dead_mip(
         dead_rgb=np.array(dead_color, dtype=float) / 255.0,
         gamma=gamma,
         background=np.array(background, dtype=float) / 255.0,
-        levels=(
+        levels=levels
+        or (
             display_range(live_mip, percentile_clip),
             display_range(live_mip if dead_mip is None else dead_mip, percentile_clip),
         ),
+        mix=mix,
     )
     ax.imshow(rgb)
     ax.set_xticks([])

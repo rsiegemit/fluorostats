@@ -171,3 +171,16 @@ def test_stack_figure_names_say_the_condition_once_and_never_collide():
         "1_livedead",
         "1_livedead_2",
     ]
+
+
+def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch):
+    # aes A2: each figure over its own range washed a sparse stack out; one run, one range
+    seen = []
+    real = viability_batch._livedead_figure
+    monkeypatch.setattr(
+        viability_batch, "_livedead_figure", lambda *a: seen.append(a[4]) or real(*a)
+    )
+    viability_batch.run(_with(tmp_path, figures=True))
+    assert len(seen) == 6 and len(set(seen)) == 1
+    (live_lo, live_hi), (dead_lo, dead_hi) = seen[0]
+    assert live_lo <= live_hi and dead_lo <= dead_hi

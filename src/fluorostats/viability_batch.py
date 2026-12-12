@@ -148,6 +148,7 @@ from __future__ import annotations
 
 import csv
 import json
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -379,9 +380,9 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     bias = viab.viability_2d_vs_3d(live, **seg)  # MIP vs full 3D
     shortcuts = viab.shortcut_fractions(live, **seg) if cfg.get("shortcuts_2d") else None
     viabilities = viab.shortcut_viability(live, dead, **seg) if shortcuts else {}
-    if cfg.get("figure"):
+    if cfg.get("figure"):  # the projections, drawn once every stack's are known
         calibrated = "x:default" not in str(meta.get("voxel_size_source", ""))
-        _livedead_figure(live, dead, cfg["figure"], px if calibrated else None)
+        np.savez(cfg["figure"], live=live_mip, dead=dead_mip, px=px if calibrated else np.nan)
 
     row = {
         "live_channel_name": names[li],
@@ -462,10 +463,37 @@ def _bar_um(width_um: float) -> float:
     return max(k * power for k in (1, 2, 5) if k * power <= target)
 
 
-def _livedead_figure(live: np.ndarray, dead: np.ndarray, path: str, px_um: float | None) -> None:
-    """The stack's live/dead projection (`projections.live_dead_mip`) saved at ``path``:
-    the image alone at its own pixels, no title (the figures list names it) and no frame,
-    with a scale bar when the file gives the pixel size (``px_um``, µm per pixel)."""
+def _livedead_figures(drawn: list[tuple[str, str]]) -> None:
+    """Each ``(projections, path)`` pair's live/dead figure (`_livedead_figure`), the
+    projections an `analyse_stack` ``.npz``: every figure of the run over one display range
+    per channel (`projections.pooled_range`), each pixel in its stronger channel's colour."""
+    from .projections import pooled_range
+
+    def channel(name: str):
+        for mips, _ in drawn:
+            with np.load(mips) as f:
+                yield f[name]
+
+    levels = (pooled_range(channel("live"), len(drawn)), pooled_range(channel("dead"), len(drawn)))
+    for mips, path in drawn:
+        with np.load(mips) as f:
+            px = float(f["px"])
+            _livedead_figure(
+                f["live"][None], f["dead"][None], path, None if np.isnan(px) else px, levels
+            )
+
+
+def _livedead_figure(
+    live: np.ndarray,
+    dead: np.ndarray,
+    path: str,
+    px_um: float | None,
+    levels: tuple[tuple[float, float], tuple[float, float]] | None = None,
+) -> None:
+    """The stack's live/dead projection (`projections.live_dead_mip`, over ``levels`` when
+    given, each pixel its stronger channel's colour) saved at ``path``: the image alone at
+    its own pixels, no title (the figures list names it) and no frame, with a scale bar
+    when the file gives the pixel size (``px_um``, µm per pixel)."""
     import matplotlib.pyplot as plt
 
     from .projections import live_dead_mip
@@ -478,7 +506,7 @@ def _livedead_figure(live: np.ndarray, dead: np.ndarray, path: str, px_um: float
         figsize=(nx / _STACK_FIGURE_DPI, ny / _STACK_FIGURE_DPI), dpi=_STACK_FIGURE_DPI
     )
     ax = fig.add_axes((0.0, 0.0, 1.0, 1.0))
-    live_dead_mip(live, dead, ax=ax, border=None)
+    live_dead_mip(live, dead, ax=ax, border=None, levels=levels, mix="max")
     ax.set_axis_off()
     if px_um:
         bar = _bar_um(nx * px_um)
@@ -545,15 +573,7 @@ def run(
     n_workers = parallel.resolve_workers(workers, [st["path"] for _, st in jobs])
     stems = _figure_stems(jobs)
     figures = [str(out / FIGURES_DIR / f"{s}.png") if m.get("figures") else None for s in stems]
-    results = parallel.map_stacks(
-        analyse_or_failure,
-        [
-            (frame_of(st["path"], st.get("time_point")), {**cfg, "figure": fig})
-            for (_, st), fig in zip(jobs, figures)
-        ],
-        n_workers,
-        lambda i: report.print_stack_line(jobs[i][0], jobs[i][1]["label"]),
-    )
+    results = _measure(jobs, cfg, figures, n_workers)
     missed = _failures(jobs, results)
     if len(missed) == len(jobs):
         # nothing to write: the run fails as it always has, on the first stack's own error
@@ -656,6 +676,29 @@ def run(
             f"({OUTPUT_FILES['failures']}):{listed}"
         )
     return out
+
+
+def _measure(
+    jobs: list[tuple[str, dict]], cfg: dict, figures: list[str | None], n_workers: int
+) -> list[dict]:
+    """`analyse_or_failure` of every job, ``n_workers`` at once; then each measured stack's
+    figure at its ``figures`` path (`_livedead_figures`), its projections kept meanwhile in
+    a scratch folder that goes when they are drawn."""
+    with tempfile.TemporaryDirectory(prefix="fluorostats-") as scratch:
+        mips = [str(Path(scratch) / f"{i}.npz") if f else None for i, f in enumerate(figures)]
+        results = parallel.map_stacks(
+            analyse_or_failure,
+            [
+                (frame_of(st["path"], st.get("time_point")), {**cfg, "figure": mip})
+                for (_, st), mip in zip(jobs, mips)
+            ],
+            n_workers,
+            lambda i: report.print_stack_line(jobs[i][0], jobs[i][1]["label"]),
+        )
+        drawn = [(a, f) for a, f, r in zip(mips, figures, results) if a and f and "error" not in r]
+        if drawn:
+            _livedead_figures(drawn)
+    return results
 
 
 def analyse_or_failure(path: Path, cfg: dict) -> dict:
