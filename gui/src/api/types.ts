@@ -245,6 +245,10 @@ export interface Analysis {
   blank_check?: boolean;
   /** The classes its preview outlines, in the overlay's order. */
   found_classes?: ("found" | "live" | "dead")[];
+  /** Its run can save each stack's objects as label images (which a segmentation is scored from). */
+  saves_labels?: boolean;
+  /** The fewest ordered conditions a trend over its results is tested across (`stats_trend.MIN_GROUPS`). */
+  trend_min_groups?: number;
 }
 
 export type Scalar = number | string | boolean | null;

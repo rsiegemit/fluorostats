@@ -462,7 +462,8 @@ def quant3d(
     default=True,
     show_default=True,
     help="Crop constant padding the microscope software added at image edges; empty "
-    "sample is never cropped (CAN AFFECT RESULTS)",
+    "sample between objects is not cropped, a uniform dark margin beside dense sample "
+    "cannot be told from padding (the crop is reported) (CAN AFFECT RESULTS)",
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
