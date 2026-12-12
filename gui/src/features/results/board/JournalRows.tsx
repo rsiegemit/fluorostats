@@ -184,7 +184,7 @@ export function JournalRows(props: Props) {
   // an exported figure keeps every condition at full strength (the bracket marks the pair)
   const faded = (name: string) => !figure && !!pair && name !== pair.a && name !== pair.b;
   return (
-    <div ref={ref} className={clsx(s.wrap, figure && s.figure)} style={figure ? { fontSize: figure.fontPx } : undefined} onMouseLeave={() => setTip((t) => (t?.pinned ? t : null))}>
+    <div ref={ref} className={clsx(s.wrap, figure && s.figure)} style={figure ? { fontSize: figure.fontPx } : undefined} onMouseLeave={() => setTip((t) => (t?.pinned ? t : null))} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setTip((t) => (t?.pinned ? t : null))}>
       <svg
         ref={svg}
         width={w}
