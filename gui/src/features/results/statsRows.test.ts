@@ -91,7 +91,7 @@ describe("statistics tables as rows", () => {
       rows: [["area_fraction", "Control", "Treated", 8, 8, 1.62, 1.38, 1.82, 500, 0.95]],
       truncated: false,
     };
-    expect(foldRows(t)[0]).toMatchObject({ sub: "Treated ÷ Control", value: 1.62, low: 1.38, high: 1.82, note: "1.62× (95 % interval 1.38× to 1.82×)" });
+    expect(foldRows(t)[0]).toMatchObject({ sub: "Treated ÷ Control", value: 1.62, low: 1.38, high: 1.82, note: "1.62× (95% interval 1.38× to 1.82×)" });
   });
 
   it("splits the bootstrap means by measure, one row per group coloured by group", () => {
