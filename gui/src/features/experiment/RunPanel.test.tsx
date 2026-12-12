@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { runCommand } from "@/lib/host/appMenu";
 import { blankQuestion } from "./blankQuestion";
 import { emptyDraft } from "./model";
-import { RunPanel } from "./RunPanel";
+import { DATA_ASK_STATUS, RunPanel } from "./RunPanel";
 import type { Experiment } from "./useExperiment";
 
 const stack = (id: string, suggestion: string | null = null) => ({ id, path: `/d/${id}.tif`, label: null, role: "primary", suggestion });
@@ -409,6 +409,7 @@ describe("RunPanel: an output folder inside the data", () => {
   it("asks first in the footer, as an alert dialog above the notes, its safe answer focused", async () => {
     const setOutputBase = vi.fn();
     const confirmDataFolder = vi.fn();
+    const keepInRuns = vi.fn();
     const ex = {
       ...experiment(vi.fn()),
       outputBase: "/lab/Gel set",
@@ -418,6 +419,7 @@ describe("RunPanel: an output folder inside the data", () => {
       setOutputBase,
       clearSubmitError: vi.fn(),
       confirmDataFolder,
+      keepInRuns,
     } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     const ask = screen.getByRole("alertdialog", { name: "Write into your data?" });
@@ -431,7 +433,12 @@ describe("RunPanel: an output folder inside the data", () => {
     expect(screen.getByRole("radiogroup", { name: "Save results in" })).toHaveTextContent("FluoroStats runs");
     await userEvent.click(within(ask).getByRole("button", { name: "Write into “Gel set”" }));
     expect(confirmDataFolder).toHaveBeenCalledTimes(1);
+    // the status line says why nothing runs, and Run waits for the answer: one primary action in the region
+    expect(screen.getByText(DATA_ASK_STATUS)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+    // keeping the files with the app's runs runs it there, as "Write into" runs it in the data
     await userEvent.click(keep);
     expect(setOutputBase).toHaveBeenCalledWith(null);
+    expect(keepInRuns).toHaveBeenCalledTimes(1);
   });
 });
