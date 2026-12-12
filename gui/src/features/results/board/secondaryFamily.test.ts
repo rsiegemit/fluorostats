@@ -3,7 +3,7 @@ import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { parseContrasts } from "../summaryModel";
 import { captionLine, findingLead, gist, strongestMeasures } from "./findings";
 
-describe("Strongest first ranks the main family first (lead decision 1, paper M1, feng H1)", () => {
+describe("Strongest first ranks the main family first (lead decision 1, paper M1, quant H1)", () => {
   it("puts a clearer switched-on measure after every main measure", () => {
     const at = (metricName: string, q: number, family: string): Contrast => ({ metric: metricName, window: "", a: "A", b: "B", nA: 4, nB: 4, p: q, q, delta: 1, test: "", correction: "", reason: "", family });
     const tests = [at("viability", 0.04, ""), at("dead_coverage", 0.0001, "secondary")];
