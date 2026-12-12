@@ -4,7 +4,15 @@ import { MemoryRouter } from "react-router-dom";
 import type { Entry, EntryKind, Listing } from "@/api/types";
 import { useApp } from "@/app/store";
 import { LibrarySheet } from "./LibrarySheet";
-import { StackRail } from "./StackRail";
+import { StackRail, breakable } from "./StackRail";
+
+describe("the rail's folder name", () => {
+  it("may wrap after its own parts, never only inside a word", () => {
+    expect(breakable("_immuno_14D")).toBe("_​immuno_​14D");
+    expect(breakable("Gel A day-1.v2")).toBe("Gel A day-​1.​v2");
+    expect(breakable("plain name")).toBe("plain name");
+  });
+});
 
 const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), formats: vi.fn(), stackHeaders: vi.fn(() => Promise.resolve([])), thumbUrl: (p: string) => `mip:${p}`, pictureUrl: (p: string) => `mip:${p}` } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
