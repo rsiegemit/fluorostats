@@ -12,23 +12,21 @@ function useFirstAnswer() {
   return first;
 }
 
-/** " (channels: DAPI, Alexa Fluor 647)", or nothing when the file names none. */
-const channelsOf = (o: OddChannels) => (o.channels.length ? ` (channels: ${o.channels.join(", ")})` : "");
+/** " (DAPI, Alexa Fluor 647)", or nothing when the file names none. */
+const channelsOf = (o: OddChannels) => (o.channels.length ? ` (${o.channels.join(", ")})` : "");
 
 /** What the server's channel note says of a stack the run will refuse for its channels (`viability.channel_note`). */
 const CANNOT_MEASURE = "cannot be measured";
 
-/** The channel question, saying what the run will do: refuse the stacks (a nuclear stain or transmitted light is all
-    that is left for live or dead: counted anyway, the run skips them and says why), or take their channels by position. */
+/** The channel question in one line, saying what the run will do: refuse the stacks (no live or dead dye left to
+    measure: counted anyway, the run skips them), or take their channels by position. Its answers carry the choice. */
 function channelsSentence(odd: readonly OddChannels[]): string {
   const one = odd.length === 1;
-  const them = one ? "it" : "them";
   const refused = odd.every((o) => o.note.includes(CANNOT_MEASURE));
-  const what = refused
-    ? `${one ? "has" : "have"} no live and dead channel to measure (a nuclear stain or transmitted light is all that is left for one)`
-    : "may be measured on the wrong channels";
-  const anyway = refused ? ` (the run then skips ${them} and says why)` : "";
-  return `${one ? `${odd[0]!.label}${channelsOf(odd[0]!)}` : `${odd.length} stacks`} ${what}: leave ${them} out of the run, count ${them} anyway${anyway}, or choose the live and dead channels in the settings.`;
+  const who = one ? `${odd[0]!.label}${channelsOf(odd[0]!)}` : `${odd.length} stacks`;
+  return refused
+    ? `${who} ${one ? "has" : "have"} no live or dead dye to measure: counted anyway, the run skips ${one ? "it" : "them"}.`
+    : `${who} may be measured on the wrong channels.`;
 }
 
 /**

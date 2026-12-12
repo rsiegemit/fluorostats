@@ -64,8 +64,9 @@ export async function fillFromFolder(path: string, mode: NestMode = "auto", uses
   return ask ? { ...filled, notes: [...filled.notes, ask] } : filled;
 }
 
-/** A listing whose pictures are read as stacks (`images`), as a 2D analysis reads them. */
-const withPictures = (l: Listing): Listing => ({ ...l, entries: l.entries.map((e) => (e.kind === "image" && !e.derived ? { ...e, kind: "volume" } : e)) });
+/** A listing whose pictures are read as stacks (`images`), as a 2D analysis reads them; a picture saved from one beside it
+    (`derived`) is read as one too, so the fill lists it as a left-out copy with why (`withCopiesLeftOut`), never in silence. */
+export const withPictures = (l: Listing): Listing => ({ ...l, entries: l.entries.map((e) => (e.kind === "image" ? { ...e, kind: "volume" } : e)) });
 
 async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean, images: boolean): Promise<Filled> {
   const listed = await listTree(path);

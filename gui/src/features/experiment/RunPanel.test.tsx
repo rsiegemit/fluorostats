@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { runCommand } from "@/lib/host/appMenu";
 import { blankQuestion } from "./blankQuestion";
 import { emptyDraft } from "./model";
-import { RunPanel } from "./RunPanel";
+import { DATA_ASK_STATUS, RunPanel } from "./RunPanel";
 import type { Experiment } from "./useExperiment";
 
 const stack = (id: string, suggestion: string | null = null) => ({ id, path: `/d/${id}.tif`, label: null, role: "primary", suggestion });
@@ -108,12 +108,27 @@ describe("RunPanel before the run can start", () => {
   });
 });
 
+describe("RunPanel: standing notes", () => {
+  it("fold under one line when there are two or more, so the footer never covers the settings", () => {
+    const ex = { ...experiment(vi.fn()), warning: "First note.", designNote: "Second note." } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    const fold = screen.getByText("2 notes on the stacks").closest("details")!;
+    expect(fold).not.toHaveAttribute("open");
+    expect(within(fold).getByText("First note.")).toBeInTheDocument();
+  });
+
+  it("show one note as it is", () => {
+    render(<RunPanel ex={{ ...experiment(vi.fn()), warning: "Only note." } as unknown as Experiment} onJump={() => {}} />);
+    expect(screen.getByText("Only note.").closest("details")).toBeNull();
+  });
+});
+
 describe("RunPanel", () => {
   it("asks about possible extra fields before running, says the run waits on it, and moves focus to the answers", async () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
     // a question is still to come: never "Ready to run." above it
-    expect(screen.getByText("Ready to run; Run asks one question first (extra fields).")).toBeInTheDocument();
+    expect(screen.getByText("Ready to run · 1 question first (extra fields).")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
@@ -165,7 +180,7 @@ describe("RunPanel", () => {
     const base = experiment(vi.fn(() => Promise.resolve()));
     const ex = { ...base, channelNotes: [text], shallow: [{ window: "0–200", ids: ["a", "b"], text }], out: { ...base.out, leaveOut } } as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    await userEvent.click(screen.getByRole("button", { name: "Leave out the 2 stacks shallower than the 0–200 µm window" }));
+    await userEvent.click(screen.getByRole("button", { name: "Leave out the 2 stacks shallower than 0–200 µm" }));
     expect(leaveOut).toHaveBeenCalledWith(["a", "b"], "shallower than the 0–200 µm window");
   });
 
@@ -409,6 +424,7 @@ describe("RunPanel: an output folder inside the data", () => {
   it("asks first in the footer, as an alert dialog above the notes, its safe answer focused", async () => {
     const setOutputBase = vi.fn();
     const confirmDataFolder = vi.fn();
+    const keepInRuns = vi.fn();
     const ex = {
       ...experiment(vi.fn()),
       outputBase: "/lab/Gel set",
@@ -418,6 +434,7 @@ describe("RunPanel: an output folder inside the data", () => {
       setOutputBase,
       clearSubmitError: vi.fn(),
       confirmDataFolder,
+      keepInRuns,
     } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
     const ask = screen.getByRole("alertdialog", { name: "Write into your data?" });
@@ -431,7 +448,12 @@ describe("RunPanel: an output folder inside the data", () => {
     expect(screen.getByRole("radiogroup", { name: "Save results in" })).toHaveTextContent("FluoroStats runs");
     await userEvent.click(within(ask).getByRole("button", { name: "Write into “Gel set”" }));
     expect(confirmDataFolder).toHaveBeenCalledTimes(1);
+    // the status line says why nothing runs, and Run waits for the answer: one primary action in the region
+    expect(screen.getByText(DATA_ASK_STATUS)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+    // keeping the files with the app's runs runs it there, as "Write into" runs it in the data
     await userEvent.click(keep);
     expect(setOutputBase).toHaveBeenCalledWith(null);
+    expect(keepInRuns).toHaveBeenCalledTimes(1);
   });
 });
