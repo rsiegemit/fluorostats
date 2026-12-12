@@ -9,6 +9,7 @@ import { TREND_MIN_GROUPS } from "@/features/commands/commandModel";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
+import { comparesAcross, mixedDepthNote } from "./board/findings";
 import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import { deltaText, isClear, statText } from "./board/words";
 import st from "./SummaryTab.module.css";
@@ -23,6 +24,10 @@ export interface Conditions {
   afterRun?: boolean;
   /** The source run's colour for its control, when the user chose one. */
   controlColor?: string | null;
+  /** Measures whose values do not compare between the table's samples (`notComparable`): never in an answer. */
+  notComparable?: readonly string[];
+  /** Why, as the board says it. */
+  depthNote?: string | null;
 }
 
 /** The folder of the analysis run a side run (at `path`) descends from, through its parents; null for none. */
@@ -48,7 +53,32 @@ export function useSourceConditions(config: Run["config"], path: string | null =
   // the side runs' parents, gives the conditions their colours and control (`path`: the run shown)
   const origin = isRun ? folder : originRun(jobs, path);
   const source = useRun(origin).data?.config ?? null;
-  return { order: conditionOrder(source), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source) };
+  const read = useTable(table).data ?? null;
+  return { order: conditionOrder(source), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source), ...notComparable(read, config?.metrics) };
+}
+
+/**
+ * The measures a stats run tested whose values do not compare between samples in the table it read (`comparesAcross`:
+ * a full depth over stacks of different depths, which its depth run itself did not test), and the board's note on them.
+ * Their tests stay in the tables, never in the answer above them.
+ */
+export function notComparable(table: Table | null, metrics: unknown): Pick<Conditions, "notComparable" | "depthNote"> {
+  if (!table) return {};
+  const asked = Array.isArray(metrics) && metrics.length ? metrics.map(String) : table.columns;
+  const out = asked.filter((m) => table.columns.includes(m) && !comparesAcross(table, m));
+  return out.length ? { notComparable: out, depthNote: mixedDepthNote(table, out[0]!) } : {};
+}
+
+/** A stats run's note when it tested a full depth over stacks of different depths (`notComparable`): read only in its table. */
+export function DepthNote({ conditions, tool }: { conditions: Conditions; tool: AnalysisId | null }) {
+  const out = conditions.notComparable ?? [];
+  if (!out.length || !conditions.depthNote) return null;
+  const names = out.map((m) => metricInfo(m, tool).label).join("; ");
+  return (
+    <div className={st.noticeInset}>
+      <Notice title="Full-depth values do not compare">{`${conditions.depthNote} ${names}: tested below as asked, but left out of the answers above the tables.`}</Notice>
+    </div>
+  );
 }
 
 /** Why the run's trend of a right-censored measure (λ) was not tested, from its trend.csv (`trend`): the row's reason; null when it was tested or none ran. */
@@ -153,7 +183,7 @@ function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Ta
   const gi = means ? means.columns.indexOf("group") : -1;
   const groups = means && gi >= 0 ? [...new Set(means.rows.map((r) => String(r[gi] ?? "")))] : [];
   const found = trends(tests, groups);
-  const headline = trendHeadline(found, (m) => metricInfo(m, tool).label);
+  const headline = trendHeadline(found.filter((tr) => !conditions.notComparable?.includes(tr.metric)), (m) => metricInfo(m, tool).label);
   const tested = orderTested(found, (m) => metricInfo(m, tool).label);
   return (
     <>

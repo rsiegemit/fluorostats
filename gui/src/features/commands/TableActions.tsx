@@ -10,6 +10,7 @@ import { formatCell, typeColumns } from "@/features/results/tableModel";
 import { columnLabel } from "@/features/results/columnNames";
 import { TOOLS } from "@/features/results/board/tools";
 import { CommandDialog } from "./CommandDialog";
+import { groupingColumns } from "./commandModel";
 import s from "./Commands.module.css";
 import t from "@/features/results/TablesTab.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
@@ -83,17 +84,34 @@ function TableBody({ path, limit }: { path: string; limit?: number }) {
   return table.data ? <TablePreview table={table.data} limit={limit} /> : <Skeleton height={PLACEHOLDER.table} />;
 }
 
-/** What can be run on the table, each opening its settings; none until the table is read. */
+/**
+ * Why a table read cannot be analysed, in words, and so which tools stay off: an empty table (no rows or no columns), one
+ * with no column of numbers, or one with no column naming each row's group (`groupingColumns`). Adding another table's
+ * columns needs only rows. Null when every tool can run on it.
+ */
+export function tableProblem(table: Table): { why: string; join: boolean } | null {
+  if (table.columns.length === 0 || table.rows.length === 0) return { why: "This table is empty: it has no rows to analyse.", join: false };
+  const numbers = typeColumns(table).filter((c) => c.type === "number" && table.rows.some((r) => typeof r[c.index] === "number"));
+  if (!numbers.length) return { why: "This table has no column of numbers, so there is nothing to test or draw. Add another table's columns, or open a table of measurements.", join: true };
+  if (!groupingColumns(table).length) return { why: "This table has no column naming each row's group (a column of a few names, each shared by several rows), so there are no groups to compare. Add another table's columns that name them.", join: true };
+  return null;
+}
+
+/** What can be run on the table, each opening its settings; none until the table is read, and none it cannot run on (`tableProblem`), with why. */
 function TableCommands({ path, onChoose }: { path: string; onChoose: (c: TableCommand) => void }) {
-  const ready = !!useTable(path).data;
+  const table = useTable(path).data;
+  const problem = table ? tableProblem(table) : null;
   return (
-    <div className={s.actions}>
-      {TABLE_COMMANDS.map((a) => (
-        <Button key={a.key} variant="secondary" icon={a.icon} onClick={() => onChoose(a)} disabled={!ready}>
-          {a.text}
-        </Button>
-      ))}
-    </div>
+    <>
+      {problem && <Notice title="Nothing to analyse yet">{problem.why}</Notice>}
+      <div className={s.actions}>
+        {TABLE_COMMANDS.map((a) => (
+          <Button key={a.key} variant="secondary" icon={a.icon} onClick={() => onChoose(a)} disabled={!table || (!!problem && !(a.id === "join" && problem.join))}>
+            {a.text}
+          </Button>
+        ))}
+      </div>
+    </>
   );
 }
 

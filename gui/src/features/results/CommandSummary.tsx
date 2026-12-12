@@ -7,7 +7,7 @@ import { useAnalyses, useCommandCatalog, useCommandOutputs, useTable } from "@/a
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
 import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
-import { CensoringNote, TrendSection, useSourceConditions, type Conditions } from "./TrendSection";
+import { CensoringNote, DepthNote, TrendSection, useSourceConditions, type Conditions } from "./TrendSection";
 import { ContrastsTable } from "./ContrastsTable";
 import { EffectChart } from "./EffectChart";
 import { FoldChart, MeanForests, NeededChart, StatisticChart, WelchChart } from "./StatsCharts";
@@ -16,7 +16,7 @@ import { figureGroups, formatName, neededText, powerSeries, powerVerdict, sample
 import { pilotCaveat } from "./board/plan";
 import { figureTitle, savedName } from "./figures";
 import { PowerChart, seriesName } from "./PowerChart";
-import { columnSpec, fileNamed, orientContrasts, parseContrasts } from "./summaryModel";
+import { columnSpec, fileNamed, orientContrasts, parseContrasts, type Contrast } from "./summaryModel";
 import { tableTool } from "@/lib/analyses";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
@@ -46,6 +46,9 @@ function statsSections(outputs: readonly CommandOutput[], files: readonly RunFil
   });
 }
 
+/** The tests an answer may read: never one of a measure whose values do not compare between samples (`notComparable`). */
+const comparable = (tests: readonly Contrast[], conditions: Conditions) => tests.filter((t) => !conditions.notComparable?.includes(t.window ? `${t.metric}_${t.window}` : t.metric));
+
 /** A stats table as its chart and, beside it, the table itself. */
 function StatsView({ table: t, view, tool, conditions, overall = [] }: { table: Table; view: Exclude<StatsView, "trend">; tool: AnalysisId | null; conditions: Conditions; overall?: OverallQ[] }) {
   if (view === "contrasts" || view === "stratified") {
@@ -57,7 +60,7 @@ function StatsView({ table: t, view, tool, conditions, overall = [] }: { table: 
     return (
       <>
         {/* the pairs' answer leads with the test across all groups when it says more (S3); never beside stratified tests */}
-        <p className={st.verdict}>{testsVerdict(tests, metrics, conditions.afterRun, view === "contrasts" ? overall : [])}</p>
+        <p className={st.verdict}>{testsVerdict(comparable(tests, conditions), metrics, conditions.afterRun, view === "contrasts" ? overall.filter((o) => !conditions.notComparable?.includes(o.metric)) : [])}</p>
         <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
         <ContrastsTable tests={tests} metrics={metrics} />
       </>
@@ -108,6 +111,7 @@ function StatsSummary({ run }: { run: Run }) {
   return (
     <div className={st.page}>
       <CensoringNote config={run.config} trend={trendTests} />
+      <DepthNote conditions={conditions} tool={tool} />
       {sections.map((x) =>
         x.view === "trend" ? (
           <TrendSection key={x.file.path} title={x.title} tests={x.file} means={trendMeans ? fileNamed(run.files, trendMeans.file) : null} tool={tool} conditions={conditions} />
