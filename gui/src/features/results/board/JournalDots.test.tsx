@@ -170,6 +170,17 @@ describe("censored values in columns (r9 FA1)", () => {
     // drawn in rows here: one arrow for the row, from the shallowest bound, with its count (tc L18)
     expect(arrows.map((a) => a.querySelector("title")?.textContent)).toEqual(["2 samples beyond: 12 h: > 139 µm (right-censored)"]);
   });
+
+  it("are one arrow a column, its count under it, never a block of heads (r12 aes N9)", () => {
+    const lambda = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" } as MetricSpec;
+    const deep: StripGroup = { ...group("B", 1, [90]), nPrimary: 4, missing: 3, censoredAbove: 3, censorBound: 400, censorBoundTop: 475, censoredBounds: [400, 475, 475] };
+    const { container } = render(<JournalDots metric={lambda} groups={[group("A", 0, [40, 50, 60]), deep]} control={null} height={300} width={900} />);
+    expect(container.querySelectorAll("[data-row]")).toHaveLength(0); // in columns
+    const arrows = [...container.querySelectorAll("[data-censored]")];
+    expect(arrows).toHaveLength(1);
+    expect(arrows[0]!.textContent).toContain("3 >");
+    expect(arrows[0]!.querySelector("title")?.textContent).toBe("3 samples beyond: B: > 400 µm (right-censored)");
+  });
 });
 
 describe("the journal dot chart's mean values", () => {
