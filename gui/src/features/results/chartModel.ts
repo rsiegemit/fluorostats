@@ -126,11 +126,11 @@ export interface GroupSummary {
 }
 
 /**
- * A condition mean's note: "1542 ± 210 (SD), 3 samples"; with no spread (one sample) the
- * "±" part is left out, "1542 (1 sample)", never "± —".
+ * A condition mean's note: "1542 ± 210, 3 samples" (which spread it is, SD or SEM, the chart's subtitle says once: aes N12);
+ * with no spread (one sample) the "±" part is left out, "1542 (1 sample)", never "± —".
  */
-export function meanNote(mean: string, spread: string | null, kind: Spread, count: string): string {
-  return spread === null ? `${mean} (${count})` : `${mean} ± ${spread} (${kind}), ${count}`;
+export function meanNote(mean: string, spread: string | null, count: string): string {
+  return spread === null ? `${mean} (${count})` : `${mean} ± ${spread}, ${count}`;
 }
 
 /** A long group table (group, n, metric, mean, sem): the manifest drivers' *_group_summary.csv. */
