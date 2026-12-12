@@ -655,7 +655,7 @@
  },
  {
   "id": "stats",
-  "title": "Compare groups",
+  "title": "Compare conditions",
   "params": [
    {
     "name": "group",
@@ -997,7 +997,7 @@
  },
  {
   "id": "validate",
-  "title": "Score a segmentation",
+  "title": "Score against ground truth",
   "params": [
    {
     "name": "truth",

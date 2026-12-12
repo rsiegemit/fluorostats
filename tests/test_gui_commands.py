@@ -355,10 +355,11 @@ def test_agreement_validate_and_trend_jobs(env):
     assert list(summary["subset"]) == ["all rows", "A", "B"] and list(summary["n"]) == [4, 2, 2]
     run = c.get("/api/run", params={"path": job["output_dir"]}).json()
     assert run["tool"] == "agreement"
+    # two groups are their comparison, never a trend (`stats_trend.MIN_GROUPS`): refused in words
     trend = {"analyses": ["trend"], "order": "B, A", "metrics": ["area"]}
     job = _run(c, {"kind": "stats", "input_file": str(table), "params": trend})
-    assert job["status"] == "succeeded", c.get(f"/api/jobs/{job['id']}/log").json()["text"]
-    assert set(pd.read_csv(os.path.join(job["output_dir"], "trend.csv"))["order"]) == {"B < A"}
+    log = c.get(f"/api/jobs/{job['id']}/log").json()["text"]
+    assert job["status"] == "failed" and "--order needs at least 3 groups" in log
     labels = root / "labels.tif"
     tifffile.imwrite(labels, np.pad(np.ones((4, 4), np.uint8), 4))
     body = {"kind": "validate", "input_file": str(labels), "params": {"truth": str(labels)}}

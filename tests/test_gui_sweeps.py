@@ -371,7 +371,7 @@ def test_a_run_is_repeated_at_each_threshold_method_and_each_repeat_scored(env):
     assert [j["kind"] for j in started] == ["quant2d", "validate", "quant2d", "validate"]
     assert started[1]["after"] == started[0]["id"] and started[1]["total"] is None
     assert started[0]["label"] == "Nuclei · Signal threshold Otsu (most stacks)"
-    assert started[1]["label"] == f"Score a segmentation: {started[0]['label']}"
+    assert started[1]["label"] == f"Score against ground truth: {started[0]['label']}"
     assert started[1]["output_dir"] == started[0]["output_dir"] + "_scores"
     # Regression (tc L13): named in words, as its job, never "run_threshold-otsu"
     assert (
@@ -543,6 +543,12 @@ ROWS = {
     "condition": ["A", "A", "B", "B"],
     "n_components": [1, 2, 5, 6],
 }
+# three conditions: the fewest a trend is tested over (`stats_trend.MIN_GROUPS`)
+ROWS3 = {
+    "file": [*ROWS["file"], "c1.tif", "c2.tif"],
+    "condition": [*ROWS["condition"], "C", "C"],
+    "n_components": [*ROWS["n_components"], 8, 9],
+}
 
 
 def repeat_of(parent: Path, folder: Path, setting: str, value, created: float = 1.0) -> Job:
@@ -626,9 +632,11 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
     assert body.trends and all(t.p is None and t.q is None for t in body.trends)
     assert body.files == {"A": 1, "B": 2}
     assert body.untested and "repeated measures of one file" in body.untested
-    clean = write_run(tmp_path / "clean", ROWS, {"threshold_scale": 1.0})
-    read = sweeps._read_run(clean, 1.0, ["A", "B"], ["n_components"])
+    clean = write_run(tmp_path / "clean", ROWS3, {"threshold_scale": 1.0})
+    read = sweeps._read_run(clean, 1.0, ["A", "B", "C"], ["n_components"])
     assert read["contrasts"][0].q == 0.01 and read["trends"][0].method == "exact"
+    # two conditions are their comparison, never a trend
+    assert sweeps._read_run(clean, 1.0, ["A", "B"], ["n_components"])["trends"][0].p is None
     # a preview's permutation p that no arrangement reached is labelled an upper bound
     bound = {"rho": 1.0, "p": 2e-5, "n": 4, "p_method": "permutation", "p_bound": True}
     work = []
@@ -636,7 +644,7 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
     monkeypatch.setattr(
         sweeps, "spearman_trend", lambda samples, max_work: work.append(max_work) or bound
     )
-    read = sweeps._read_run(clean, 1.0, ["A", "B"], ["n_components"])
+    read = sweeps._read_run(clean, 1.0, ["A", "B", "C"], ["n_components"])
     assert read["trends"][0].method == "permutation, upper bound"
     # Regression (corr L2): a finished run counts as a batch run does, not as a preview
     assert work == [stats_trend.SPEARMAN_BATCH_MAX_WORK]
@@ -645,7 +653,7 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
 
 
 def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_out(env, tmp_path):
-    # Regression (paper M4, huv N2/N6, ood M9): a repeat of a manifest run whose stacks moved
+    # Regression (paper M4, ood M9): a repeat of a manifest run whose stacks moved
     # started anyway and failed with the manifest's raw error; and a repeat lost the stacks
     # the run left out, so its record and Methods said nothing of them
     settings = GuiSettings.create([tmp_path], tmp_path / "work2")
@@ -720,15 +728,17 @@ def test_a_finished_values_trend_is_counted_once_however_often_the_sweep_is_read
 
     monkeypatch.setattr(sweeps, "spearman_trend", counted)
     sweeps._batch_trend.cache_clear()
-    parent = write_run(tmp_path / "run", ROWS, {"threshold_scale": 1.0})
-    child = write_run(tmp_path / "rep", ROWS, {"threshold_scale": 0.8})
+    parent = write_run(tmp_path / "run", ROWS3, {"threshold_scale": 1.0})
+    child = write_run(tmp_path / "rep", ROWS3, {"threshold_scale": 0.8})
     jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
     first = sweeps.sweep_summary(parent, jobs)
     assert len(calls) == 1  # the two values' samples are the same: one count
     assert sweeps.sweep_summary(parent, jobs) == first
     assert len(calls) == 1
     # new values (a repeat run again) are counted
-    pd.DataFrame({**ROWS, "n_components": [9, 7, 2, 1]}).to_csv(child / "per_file.csv", index=False)
+    pd.DataFrame({**ROWS3, "n_components": [9, 7, 2, 1, 1, 0]}).to_csv(
+        child / "per_file.csv", index=False
+    )
     again = sweeps.sweep_summary(parent, jobs)
     assert len(calls) == 2 and again.trends != first.trends
 
@@ -745,8 +755,8 @@ def test_a_finished_values_trend_is_kept_for_the_next_launch(tmp_path, monkeypat
 
     monkeypatch.setattr(sweeps, "spearman_trend", counted)
     sweeps._batch_trend.cache_clear()
-    parent = write_run(tmp_path / "run", ROWS, {"threshold_scale": 1.0})
-    child = write_run(tmp_path / "rep", ROWS, {"threshold_scale": 0.8})
+    parent = write_run(tmp_path / "run", ROWS3, {"threshold_scale": 1.0})
+    child = write_run(tmp_path / "rep", ROWS3, {"threshold_scale": 0.8})
     jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
     cache = tmp_path / "work" / sweeps.TREND_CACHE
     first = sweeps.sweep_summary(parent, jobs, cache=cache)

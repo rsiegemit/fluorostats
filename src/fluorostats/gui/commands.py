@@ -153,7 +153,7 @@ _METRICS = Text(
 _SEED = Text("Random seed", "The same seed gives the same resamples.", True)
 _WHERE = Text(
     "Only rows where",
-    "Leaves out every other row, e.g. only the samples, not the extra fields. Several filters "
+    "Leaves out every other row, e.g. only one batch or one condition. Several filters "
     "must all hold. Changes results.",
     kind="filters",
 )
@@ -421,14 +421,23 @@ _OUTLINE_TEXT = {
 
 PROJECT_TEXT = {
     "panels": Text("Panels", "None ticked draws them all.", labels=PANEL_LABELS),
-    "channel": Text("Channel", "The channel drawn; empty uses the green dye.", kind="channel"),
+    "channel": Text(
+        "Channel",
+        "The channel drawn. Automatic uses the channel named green or 488 nm, else the only "
+        "or second channel.",
+        kind="channel",
+    ),
     "dead_channel": Text(
         "Second (dead) channel",
-        "Drawn in magenta in the live/dead overlay.",
+        "Drawn as the dead stain in the live/dead overlay.",
         kind="channel",
         labels={"": "None"},
     ),
-    "overlay": Text("Outline the measured signal", "Outlines the quant3d segmentation on the MIP."),
+    "overlay": Text(
+        "Outline the measured signal",
+        "Outlines on the projection the signal the 3D network and coverage analysis measures, "
+        "with the settings below.",
+    ),
     **_OUTLINE_TEXT,
     "clip": Text(
         "Display range",
@@ -512,8 +521,8 @@ def commands() -> list[Command]:
     return [
         Command(
             id="stats",
-            title="Compare groups",
-            summary="Tests between groups, with effect sizes, corrected for multiple tests.",
+            title="Compare conditions",
+            summary="Tests between conditions, with effect sizes, corrected for multiple tests.",
             input="table",
             params=_params("stats", STATS_TEXT),
             column_defaults={"group": list(table_stats.GROUP_COLUMNS)},
@@ -556,7 +565,7 @@ def commands() -> list[Command]:
         ),
         Command(
             id="validate",
-            title="Score a segmentation",
+            title="Score against ground truth",
             summary="Dice, F1, precision, recall and average precision against a ground truth.",
             input="labels",
             params=_params("validate", VALIDATE_TEXT),

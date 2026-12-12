@@ -4,7 +4,7 @@ import { fileLabels } from "@/features/results/columnNames";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const FILES = fileLabels(TEST_CATALOG);
-import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
+import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, referenceStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
 import { TOOLS } from "@/features/results/board/tools";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
@@ -55,6 +55,17 @@ describe("command forms", () => {
     // the kind's default "condition" is absent: the command's fallback "group" is present
     expect(initialValues(figure, box, table.columns)).toEqual({ group: "group", metric: [], style: "house" });
     expect(initialValues(figure, figure.variants[1]!, ["metric", "x"], { style: "compact" })).toEqual({ rows: "metric", style: "compact" });
+    // Regression: Plan opened on "Compare against: Not set" though the run has a control; it starts on it
+    const plan = { ...figure, id: "power" as const, params: [param("reference", "group")] };
+    expect(referenceStart(plan, ["Day 1", "Day 5"], "Day 1")).toEqual({ reference: "Day 1" });
+    expect(referenceStart(plan, ["Day 1", "Day 5"], "Gone")).toEqual({});
+    expect(referenceStart(plan, ["Day 1"], null)).toEqual({});
+    // Regression: the dialog showed "Bar across each group: None" while the figure drew a bar; a choice left to the kind shows its own value
+    const center = { ...param("center", "choice", null), choices: ["median", "mean"] };
+    const strip = { id: "strip", label: "Dot plot", help: "", takes: ["center"], defaults: { center: "median" } };
+    const withCenter = { ...figure, params: [...figure.params, center], variants: [strip] };
+    expect(initialValues(withCenter, strip, [])).toEqual({ center: "median" });
+    expect(initialValues(withCenter, strip, [], { center: "mean" })).toEqual({ center: "mean" });
     expect(firstPresent([undefined, 3, "x"], ["x"])).toBe("x");
     // a table that spells its condition column another way still has its groups found, as the table spells it
     expect(firstPresent(["condition", "group"], ["Stack", "Condition", "Area"])).toBe("Condition");
@@ -256,9 +267,13 @@ describe("command forms", () => {
   });
 
   it("names a score by what was scored, the run by its own name", () => {
-    const validate = { id: "validate" as const, title: "Score a segmentation" };
-    expect(jobLabel(validate, "/work/jobs/1/output", null, {}, {}, "Nuclei watershed")).toBe("Segmentation scored against ground truth: Nuclei watershed");
-    expect(jobLabel(validate, "/d/labels/pred.tif")).toBe("Segmentation scored against ground truth: pred.tif");
+    // the one name for scoring, the catalog's title, as the run's button and the palette say it
+    const validate = { id: "validate" as const, title: "Score against ground truth" };
+    expect(jobLabel(validate, "/work/jobs/1/output", null, {}, {}, "Nuclei watershed")).toBe("Score against ground truth: Nuclei watershed");
+    expect(jobLabel(validate, "/d/labels/pred.tif")).toBe("Score against ground truth: pred.tif");
+    // a trend of every measure is named by its series, as one of chosen measures is, never by the table's file
+    const stats = { id: "stats" as const, title: "Compare conditions" };
+    expect(jobLabel(stats, "/d/with_lumen.csv", null, { analyses: ["trend"], metrics: [], order: "A, B, C" })).toBe("Trend: every measure across A → C");
   });
 
   it("names a ranking of several methods by its reference and count, never by its first pair alone", () => {
@@ -498,7 +513,7 @@ describe("groups a side run's filters leave empty", () => {
   it("are said plainly, with the measure's reason, and a trend of fewer than three is not offered", () => {
     expect(emptyGroupsNote(["24 h", "72 h"], values, 2)).toEqual({
       note: "24 h and 72 h have no accepted fit of penetration constant λ and are left out of the trend.",
-      problem: "A trend needs three or more groups with values; only 2 are left. Compare them on the board instead.",
+      problem: "A trend needs 3 or more groups with values; only 2 are left. Compare them on the board instead.",
     });
     expect(emptyGroupsNote(["72 h"], { ...values, analyses: ["kruskal"] }, 4)).toEqual({ note: "72 h has no accepted fit of penetration constant λ and is left out of the tests.", problem: null });
     expect(emptyGroupsNote([], values, 4)).toEqual({ note: null, problem: null });

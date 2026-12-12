@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Job, Param } from "@/api/types";
 import { FileSetting } from "./FileSetting";
+import { CATALOG } from "@/test/catalog";
 
 const { api } = vi.hoisted(() => ({ api: { jobs: vi.fn(), roots: vi.fn(), files: vi.fn(), analyses: vi.fn(), commands: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
@@ -35,7 +36,7 @@ beforeEach(() => {
     job("d", "Failed", { status: "failed" }),
   ]);
   api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
-  api.analyses.mockResolvedValue([]);
+  api.analyses.mockResolvedValue(CATALOG);
   api.commands.mockResolvedValue([]);
 });
 afterEach(() => vi.clearAllMocks());

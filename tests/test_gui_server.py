@@ -687,6 +687,8 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
         "planes",
         "blank_check",
         "found_classes",
+        "trend_min_groups",
+        "saves_labels",
     )
     served = [
         {

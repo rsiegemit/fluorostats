@@ -573,7 +573,7 @@ def measures_of(tool: str, columns: list[str]) -> list[str]:
     run's normalised AUC once per window."""
     out = []
     for m in _analysis(tool).tested_metrics:
-        if tool == "depth" and m == AUC_METRIC:
+        if _analysis(tool).fits_windows and m == AUC_METRIC:  # an AUC per window
             out += [c for c in columns if c.startswith(f"{AUC_METRIC}_")]
         elif m in columns:
             out.append(m)
