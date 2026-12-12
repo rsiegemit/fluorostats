@@ -129,12 +129,21 @@ function useStackUnits(meta: StackMeta | undefined, depthwise = false): boolean 
 /** Whether any setting differs from the stack's own. */
 const movedFrom = (values: SettingValues, own: SettingValues) => Object.keys({ ...own, ...values }).some((n) => JSON.stringify(values[n]) !== JSON.stringify(own[n]));
 
-/** Said in place of a preview when the open stack is a blank. */
+/** These settings to Experiment, marked changed when they differ from the stack's own (`own`). */
+function useRunOnExperiment(analysis: Analysis, values: SettingValues, stackPath: string, blank: string | null, own: SettingValues) {
+  const navigate = useNavigate();
+  const setPendingRun = useApp((st) => st.setPendingRun);
+  return () => {
+    setPendingRun({ analysis: analysis.id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath, changed: movedFrom(values, own) });
+    navigate("/experiment");
+  };
+}
+
+/** Said in place of a preview when the open stack is a blank (subtracted from the dye stacks, never measured: its own
+    preview would only fail to normalise). */
 export const BLANK_OPEN = "This is a blank: it is subtracted from the dye stacks, not measured. Open a dye stack to see its profile.";
 
 function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyses: Analysis[]; analysis: Analysis }) {
-  const navigate = useNavigate();
-  const setPendingRun = useApp((st) => st.setPendingRun);
   const comparing = useApp((st) => st.compare.length > 1);
   const meta = useMeta(stackPath);
   const health = useHealth();
@@ -152,7 +161,6 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
   const runBlanks = ofRun?.blanks ?? [];
   const mismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0]);
-  // a blank is subtracted from the dye stacks, never measured: its own preview would only fail to normalise
   const ownBlank = analysis.uses_blank && isBlankName(stackPath);
   const request = withRegion(blankSettled && budget.settled && folderDepth.settled && mismatch === null && !ownBlank ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds, meta.data ? { slices: meta.data.shape[1], zStepUm: meta.data.voxel_size_um[0] } : null);
@@ -165,14 +173,8 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = ownBlank ? "A blank: not measured" : !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
-  const fitted = fittedWindowsNote(catalogWindows(analysis), values, folderDepth.depthUm);
-  const windowsNote = fitted && shownUnits(fitted);
-
-  const runOnExperiment = () => {
-    const changed = movedFrom(values, stackDefaults(analysis, meta.data, folderDepth.depthUm));
-    setPendingRun({ analysis: id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath, changed });
-    navigate("/experiment");
-  };
+  const windowsNote = shownUnits(fittedWindowsNote(catalogWindows(analysis), values, folderDepth.depthUm) ?? "");
+  const runOnExperiment = useRunOnExperiment(analysis, values, stackPath, blank, stackDefaults(analysis, meta.data, folderDepth.depthUm));
 
   return (
     <div className={s.panel}>
