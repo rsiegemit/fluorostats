@@ -18,14 +18,13 @@ function files(dir: string, ext: RegExp): string[] {
   });
 }
 
-/** Every `file:line  text` of `files` whose (comment-free) line matches `bad`; a line saying
-    "token-exempt" (a value read from old files, not drawn) is allowed. */
+/** Every `file:line  text` of `files` whose (comment-free) line matches `bad`: no escape, every value has its home. */
 function offenders(paths: string[], bad: RegExp): string[] {
   return paths.flatMap((p) =>
     readFileSync(p, "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
       .split("\n")
-      .flatMap((line, i) => (bad.test(line.replace(/\/\/.*$/, "")) && !line.includes("token-exempt") ? [`${relative(SRC, p)}:${i + 1}  ${line.trim()}`] : [])),
+      .flatMap((line, i) => (bad.test(line.replace(/\/\/.*$/, "")) ? [`${relative(SRC, p)}:${i + 1}  ${line.trim()}`] : [])),
   );
 }
 
