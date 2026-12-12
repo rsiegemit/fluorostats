@@ -790,9 +790,10 @@ def _viability_analysis() -> Analysis:
             ),
             Param(
                 name="opening",
-                label="Speck removal",
-                help="Clean-up after thresholding. Per slice keeps cells thinner than 3 slices "
-                "in the 3D coverage comparison.",
+                label="Speck removal on the 3D masks",
+                help="Clean-up of the 3D masks the live volume fraction is measured on; the "
+                "projections are always cleaned per pixel. Per slice keeps cells thinner "
+                "than 3 slices.",
                 kind="choice",
                 default=_BINARIZE["opening"].default,
                 choices=list(segment.OPENINGS),

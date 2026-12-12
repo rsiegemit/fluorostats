@@ -77,6 +77,8 @@ export interface RecordView {
   windowsFittedTo: number | null;
   /** Files a folder run left out of its samples as label images or masks (`label_images_left_out`; their paths). */
   labelsLeftOut: string[];
+  /** Extra fields (never in the statistics) a run could not measure (`extra_fields_not_measured`): each file and why. */
+  auxNotMeasured: { file: string; error: string }[];
   /** Stacks the user left out of the experiment before it ran (the job's `left_out`; paths). Not in run_config.json: the caller gives them. */
   leftOut?: readonly string[];
   /** How many of a depth run's measured stacks had λ beyond the depths sampled (right-censored); null when not read. Not in run_config.json. */
@@ -194,6 +196,7 @@ const NOT_SETTINGS = new Set([
   "blank_size_differs",
   "notes", // what the run noted on its data: said as notes on the data and in Methods, never as a setting
   "failures", // the files it could not measure: said as skipped, never as a setting
+  "extra_fields_not_measured", // extra fields it could not measure: said in Methods, never as a setting
 ]);
 
 /** A recorded key in words: the catalog's label when a catalog setting names it (`params`), else `RECORD_LABELS`, else humanised. */
@@ -335,6 +338,7 @@ const blankChoices = (config: Obj, filesRead: Obj) => ({
   stackDepths: pairOf(config.stack_depth_um, "shallowest", "deepest"),
   windowsFittedTo: typeof config.auc_windows_fitted_to_um === "number" ? config.auc_windows_fitted_to_um : null,
   labelsLeftOut: strings(config.label_images_left_out),
+  auxNotMeasured: (Array.isArray(config.extra_fields_not_measured) ? config.extra_fields_not_measured.filter(isObj) : []).map((f) => ({ file: str(f.file) ?? "", error: str(f.error) ?? "" })),
 });
 
 function shortBlanksOf(v: unknown): ShortBlank[] {

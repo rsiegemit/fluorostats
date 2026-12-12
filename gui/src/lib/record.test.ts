@@ -529,7 +529,7 @@ describe("methodsParagraph", () => {
       },
     ] as unknown as Analysis[];
     const tuned = { ...viability, resolved: { ...viability.resolved, seg: { method: "otsu", threshold_scale: 0.8, opening: "disk" }, count_method: "cc" } };
-    expect(methodsParagraph(tuned, catalog)).toContain("otsu thresholding scaled by 0.8, cleaned by morphological opening (a disk of radius 1 pixel on the projections; the 3D mask they are compared with: per slice), giving");
+    expect(methodsParagraph(tuned, catalog)).toContain("otsu thresholding scaled by 0.8, cleaned by morphological opening (a disk of radius 1 pixel on the projections; the 3D masks, used only for the live volume fraction and how much the projections overstate it, with a disk of radius 1 pixel on each slice), giving");
     expect(methodsParagraph(tuned, catalog)).toContain("(counting method: separate objects)");
     const named = { ...viability, resolved: { ...viability.resolved, channel_names: ["Alexa Fluor 488", "PI"] } };
     expect(methodsParagraph(named)).toContain("(live channel Alexa Fluor 488, dead channel PI)");
