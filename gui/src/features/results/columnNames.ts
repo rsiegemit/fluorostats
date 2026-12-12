@@ -332,7 +332,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (n !== null && YES_NO.test(column.name)) return n === 1 ? "Yes" : "No";
   const valid = validityText(column, tool, row);
   if (valid !== null) return valid;
-  if (n !== null && ["p", "q", "p_value", "q_value"].includes(column.name)) return statText(n);
+  if (n !== null && ["p", "q", "p_value", "q_value", "bias_p", "smallest_p"].includes(column.name)) return statText(n);
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
   // Mann–Whitney U counts pairs: a whole number or a half, never "2.00" beside "0"
   if (n !== null && (column.name === "U" || column.name === "u")) return uText(n);

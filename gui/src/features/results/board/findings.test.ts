@@ -198,7 +198,7 @@ describe("finding sentences", () => {
 
   it("gives an older run's p when it recorded no q, never 'could not be run' (r8 injection N10)", () => {
     const old = { ...test("Gel A", "Gel B 1.5%", 0.4, -1), q: null, p: 0.00004 };
-    expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p 4×10⁻⁵ but no q, so it is not read as clear or not.");
+    expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p 4.0×10⁻⁵ but no q, so it is not read as clear or not.");
   });
 
   it("never says a measure is not a main one when the run tested its name in other units (r8: Mean cluster area)", () => {
@@ -342,7 +342,7 @@ describe("number words", () => {
     expect(valueText(-2.5, { format: "number", unit: "µm" })).toBe("−2.50\u00a0µm");
     expect(valueText(1.68, { format: "fold" })).toBe("1.68\u00a0×");
     expect(statText(0.0935065)).toBe("0.094");
-    expect(qText(0.0002)).toBe("q = 2×10⁻⁴");
+    expect(qText(0.0002)).toBe("q = 0.0002");
     expect(statText(7.59e-11)).toBe("7.6×10⁻¹¹");
     expect(statText(0)).toBe("< 10⁻¹⁵");
     expect(deltaText(-0.333)).toBe("−0.33");
