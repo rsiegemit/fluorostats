@@ -44,9 +44,10 @@ export function seriesText(series: readonly string[]): string {
  * The trend button's words: the count of measures the trend dialog will tick (`trendTicked`), in one label wherever a
  * trend is offered (aes N15), and the tool's one name for a single measure.
  */
-export function trendButtonText(ticked: number): string {
+export function trendButtonText(ticked: number, compared = false): string {
   if (ticked <= 1) return TOOLS.trend.name;
-  return `${TOOLS.trend.name} in ${ticked} measures`;
+  // the measures the run compared said so, apart from the results list's trend in the untested (r14 paper T2)
+  return `${TOOLS.trend.name} in ${compared ? `the ${ticked} compared measures` : `${ticked} measures`}`;
 }
 
 /**
@@ -90,6 +91,7 @@ export function BoardBar({ board }: { board: Board }) {
     board.control,
   );
   const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn, (c) => board.testsOf(c).some(isSecondary));
+  const ticked = trendTicked(metrics, board.table);
   const last = useLastTrend(board.run.path);
   const trend = series && metrics.length > 0 && !board.trend;
   const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
@@ -133,7 +135,7 @@ export function BoardBar({ board }: { board: Board }) {
             {/* once tested, the board leads to that trend run; testing again is the quieter offer */}
             {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
             <Button size="sm" variant={last ? "quiet" : undefined} onClick={() => board.setTrend(EVERY_MEASURE)}>
-              {last ? "Test again" : trendButtonText(trendTicked(metrics, board.table).length)}
+              {last ? "Test again" : trendButtonText(ticked.length, ticked.every((c) => board.testsOf(c).length > 0))}
             </Button>
           </span>
         </div>

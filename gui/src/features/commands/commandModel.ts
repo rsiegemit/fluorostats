@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { columnOptions } from "@/components/settingsModel";
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel, type FileLabels } from "@/features/results/columnNames";
-import { basename } from "@/lib/format";
+import { basename, upperFirst } from "@/lib/format";
 import { joinItems, splitItems } from "@/lib/listItems";
 import { trendMinGroups } from "@/lib/trendMin";
 import { axisTitle, columnMetric, inProse, isKnownMeasure, isMeasureAnywhere, measureValidityFilters, metricInfo, pixelTwinShown, validityFilters } from "@/lib/metrics";
@@ -226,7 +226,7 @@ export function shownLabels(columns: readonly string[], labels: Record<string, s
   const plain = (c: string) => {
     const spaced = c.replace(/_+/g, " ").trim() || c;
     // a name whose second letter is a capital ("pH", "mRNA level") is spelt as it is
-    return /^\p{Ll}\p{Lu}/u.test(spaced) ? spaced : `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}`;
+    return /^\p{Ll}\p{Lu}/u.test(spaced) ? spaced : upperFirst(spaced);
   };
   return Object.fromEntries(columns.map((c) => [c, labels[c] ?? plain(c)]));
 }
@@ -396,7 +396,7 @@ export function untickedNote(given: SettingValues = {}, start: SettingValues = {
     .map((r) => {
       const names = andList(left.filter((m) => (why.get(m) ?? "censored") === r).map(label));
       const one = !names.includes(" and ");
-      return `${names.charAt(0).toUpperCase()}${names.slice(1)} ${one ? "is" : "are"} not ticked: ${LEFT_OUT_WHY[r](one)}. Tick ${one ? "it" : "them"} to test anyway.`;
+      return `${upperFirst(names)} ${one ? "is" : "are"} not ticked: ${LEFT_OUT_WHY[r](one)}. Tick ${one ? "it" : "them"} to test anyway.`;
     })
     .join(" ");
 }
