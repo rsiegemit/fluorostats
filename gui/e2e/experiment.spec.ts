@@ -413,6 +413,24 @@ test("the Run name field is in view without scrolling at 1280×800", async ({ pa
   await expect(side(page).getByRole("textbox", { name: "Run name" })).toBeInViewport({ ratio: 1 });
 });
 
+// at 1024×640 the notebook scrolls as one, so no footer leaves the settings and Output a strip to scroll in: Save in
+// comes into full view, the notes read whole, and Run follows them (r13 desktop X5)
+test("the notebook column scrolls as one at 1024×640: Save in, every note and Run come into view", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "twelve"))}`);
+  const notes = side(page).getByRole("region", { name: "Run notes" });
+  await expect(notes).toContainText("can be measured either", { timeout: 30_000 });
+  // the notes are read whole: their region does not scroll within the column
+  await expect.poll(() => notes.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  // each scrolled to again while late notes still move it down the column
+  for (const target of [side(page).getByRole("radiogroup", { name: "Save results in" }), side(page).getByRole("button", { name: "Run the experiment" })]) {
+    await expect(async () => {
+      await target.scrollIntoViewIfNeeded();
+      await expect(target).toBeInViewport({ ratio: 1, timeout: 1_000 });
+    }).toPass();
+  }
+});
+
 // the Output section's "Save in" names the runs folder in full and fits the notebook column, at both sizes
 for (const viewport of [
   { width: 1280, height: 800 },
