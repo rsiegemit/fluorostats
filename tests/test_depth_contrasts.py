@@ -97,6 +97,18 @@ def test_three_group_summary_prints_every_pair(capsys):
     assert "across 6 window x group-pair tests" in text
     assert text.count("Mann–Whitney on λ,") == 3 and text.count("Welch") == 9
     assert "skipped" not in text
+    # each λ pair says its q, as contrasts.csv has it (r13 corr L14)
+    assert text.count("across 3 group pairs") == 3
+
+
+def test_a_console_p_is_never_rounded_onto_or_across_the_clear_level():
+    # Regression (r13 corr R1): a q of 0.04996 printed "0.0500", read as not clear
+    assert stats.stat_text(0.04996) == "0.04996"
+    assert stats.stat_text(0.05004) == "0.05004"
+    assert stats.stat_text(0.05) == "0.0500"
+    assert stats.stat_text(0.0123) == "0.0123"
+    assert stats.stat_text(0.049996, 4, "g") == "0.049996"
+    assert stats.stat_text(1.2e-5, 4, "g") == "1.2e-05"
 
 
 def test_write_contrasts_csv_formats_floats_and_keeps_text(tmp_path):
@@ -223,6 +235,13 @@ def test_a_full_depth_window_counts_the_stacks_shallower_than_the_deepest(capsys
     shallow["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 15.0, "width_um": 15.0}
     assert depth_contrasts._n_partial([*ROWS, shallow], ("full",), ("a", "b")) == 1
     assert depth_contrasts._n_partial(ROWS, ("full",), ("a", "b")) == 0
+    # Regression (r13 corr, r12 L1): a stack one z-step shallower reaches the same depth,
+    # as the test itself counts it (`same_depth`), so it is never counted partial
+    step = _row("b", 8, 5.0, 9.0)
+    step["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 19.0, "width_um": 19.0}
+    step["result"]["voxel_z_um"] = 1.0
+    assert depth_contrasts._n_partial([*ROWS, step], ("full",), ("a", "b")) == 0
+    assert depth_contrasts._n_partial([], ("full",), ("a", "b")) == 0
     tests = depth_contrasts.contrasts([*ROWS, shallow], WINDOWS)
     depth_contrasts.print_auc_summary([*ROWS, shallow], WINDOWS, False, tests)
     out = capsys.readouterr().out

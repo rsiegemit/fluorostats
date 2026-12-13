@@ -518,7 +518,6 @@ function tilesPhrase(m: Obj): string {
   return grid ? ` (over a ${grid[1]} × ${grid[2]} grid of tiles${reducer ? `, each tile's ${reducer} coverage` : ""})` : "";
 }
 
-
 /** quant3d and quant2d: one folder of images, conditions from the folders. */
 function quantSentences(is3d: boolean): SentenceFn {
   return (r, m, analysis, tested) => {

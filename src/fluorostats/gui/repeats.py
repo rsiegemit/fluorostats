@@ -40,9 +40,10 @@ class MissingInput(ValueError):
 
     def __init__(self, folder: Path, what: str | None = None) -> None:
         super().__init__(
-            f"the {what} this run read in {folder} are no longer there: choose where that folder is now"
+            f"the {what} this run read in ‘{folder.name}’ are no longer there: choose where that "
+            "folder is now"
             if what
-            else f"the input folder {folder} is not there: choose where the stacks are now"
+            else f"the input folder ‘{folder.name}’ is not there: choose where the stacks are now"
         )
         self.folder = folder
 
@@ -71,11 +72,12 @@ def _stack_path(st: Any) -> str:
 
 def inputs(held: dict) -> tuple[list[str], list[str]]:
     """The stacks and blanks a run's ``held`` settings read (a manifest's groups, or a
-    folder run's experiment groups) by path, each once: a blank the conditions share is
-    one file (r13 walk-6 M4)."""
+    folder run's experiment groups) by path, each once (blanks shared by several groups
+    are one file read)."""
     groups = [g for g in held.get("groups") or [] if isinstance(g, dict)]
     stacks = [_stack_path(st) for g in groups for st in g.get("stacks") or []]
-    return list(dict.fromkeys(stacks)), list(dict.fromkeys(b for g in groups for b in _blanks(g)))
+    blanks = [b for g in groups for b in _blanks(g)]
+    return list(dict.fromkeys(stacks)), list(dict.fromkeys(blanks))
 
 
 def gone_folder(files: list[str], folders: list[str] = []) -> Path | None:
