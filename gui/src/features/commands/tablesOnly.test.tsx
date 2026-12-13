@@ -12,7 +12,8 @@ describe("a table nothing can be run on", () => {
     expect(tableProblem({ columns: [], rows: [], truncated: false })).toEqual({ why: expect.stringMatching(/^This table is empty/), allowed: new Set() });
     const text: Table = { columns: ["name", "note"], rows: [["a", "x"], ["b", "y"]], truncated: false };
     expect(tableProblem(text)).toEqual({ why: expect.stringMatching(/^This table has no column of numbers/), allowed: new Set(["join"]) });
-    const lone: Table = { columns: ["value"], rows: [[1], [2], [3]], truncated: false };
+    // (measured values: 1, 2, 3 in row order would number the rows, an id)
+    const lone: Table = { columns: ["value"], rows: [[1.4], [2.7], [0.9]], truncated: false };
     expect(tableProblem(lone)).toEqual({ why: expect.stringMatching(/^No column names each row's group.*Add another table's columns that name them\.$/), allowed: new Set(["join"]) });
     expect(tableProblem(de)).toBeNull();
   });
@@ -53,6 +54,44 @@ describe("each table tool asks only what it needs of the table", () => {
   it("Add another table's columns needs only rows (the shared key is chosen with the other table)", () => {
     expect(on({ columns: ["name"], rows: [["a"]], truncated: false })).toEqual(["join"]);
     expect(on({ columns: ["name"], rows: [], truncated: false })).toEqual([]);
+  });
+
+  // Regression (r14 paper R2): a grouped table with one measure was told it had no group column
+  describe("a grouped table with one measure", () => {
+    const grouped = (groups: number, per: number): Table => ({
+      columns: ["condition", "area"],
+      rows: Array.from({ length: groups * per }, (_, i) => [`g${Math.floor(i / per) + 1}`, 10 + ((i * 7) % 13) + i / 100]),
+      truncated: false,
+    });
+
+    it.each([
+      [2, 4],
+      [30, 3],
+    ])("%i groups × %i rows: everything but the agreement of two, and no notice", (groups, per) => {
+      const problem = tableProblem(grouped(groups, per));
+      expect(problem?.why).toBe("");
+      expect(on(grouped(groups, per))).toEqual(["compare", "trend", "figure", "power", "join"]);
+    });
+
+    it("shows no notice on its page, and says why Agreement is off", () => {
+      table.data = grouped(2, 4);
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <TablePage path="/d/two.csv" onClose={() => {}} />
+        </QueryClientProvider>,
+      );
+      expect(screen.queryByText(/Nothing to analyse yet|No groups to compare|No column names/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Compare conditions…" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Agree with another measure…" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Agree with another measure…" })).toHaveAttribute("title", "Needs two measures of the same rows");
+    });
+  });
+
+  // Regression (r14 paper G3): a numeric id column counted as a second method
+  it("never counts a column numbering or naming each row as a measure", () => {
+    const ided: Table = { columns: ["id", "only value"], rows: [[1, 0.4], [2, 0.7], [3, 0.2], [4, 0.9]], truncated: false };
+    expect(on(ided)).toEqual(["join"]);
+    expect(on({ ...ided, columns: ["sample_id", "only value"], rows: ided.rows.map(([i, v]) => [Number(i) * 10, v ?? null]) })).toEqual(["join"]);
   });
 
   it("leaves Agreement on in the table's page and dialog, with the rest off and why", async () => {
