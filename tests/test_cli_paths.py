@@ -60,7 +60,7 @@ def test_find_inputs_leaves_out_previews_beside_raw_stacks_and_earlier_outputs(t
     for f in (mixed / "s1.oib", mixed / "s1.png", mixed / "s1 render.JPG", pngs / "p.png"):
         f.write_bytes(b"x")
     (old / "run_config.json").write_text("{}")
-    (old / "overlays" / "s1_overlay.png").write_bytes(b"")
+    (old / "overlays" / "s1_overlay.png").write_bytes(b"x")
     found, left_out = find_inputs(tmp_path, {".oib", ".png", ".jpg"})
     assert found == [mixed / "s1.oib", pngs / "p.png"]  # a folder of images only keeps them
     assert left_out == [
@@ -84,7 +84,8 @@ def test_an_image_is_left_out_as_a_preview_only_when_named_after_a_stack_beside_
     for f in pngs:
         f.write_bytes(b"x")
     (empty / "empty.tif").write_bytes(b"")  # no stack: nothing to be a preview of
-    assert find_inputs(empty, {".tif", ".png"}) == ([empty / "empty.tif", *pngs], [])
+    # the PNGs are measured; the empty file is left out, with nothing to read (r14 corr H-B)
+    assert find_inputs(empty, {".tif", ".png"}) == (pngs, [empty / "empty.tif"])
     # samples saved in mixed formats (r14 walk-5 N1): numbered alike, none named after another
     for f in ("day 3 1.tif", "day 3 2.png", "y0.png", "stack.tif", "s3.jpg", "s4.bmp"):
         (other / f).write_bytes(b"x")

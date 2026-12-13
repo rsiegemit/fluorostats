@@ -13,8 +13,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import scipy.stats as sps
 
-from . import notes, stats
+from . import measures, notes, stats
 from .io import OPTIONAL_READERS, reading_record
 
 
@@ -229,12 +230,22 @@ def write_per_condition_csv(
     out_path: Path,
     mode: str = "3d",
 ) -> pd.DataFrame:
-    """Write per-condition summary statistics to CSV."""
+    """Write per-condition summary statistics to CSV: each measure's count, mean, SD
+    and median per condition. An angle (`measures.circular_period`) is never averaged
+    as a number (179° and 1° are close, their mean 90° is not): its mean is the
+    circular mean, its SD the circular SD, in degrees, and it has no median (r14 corr
+    M-B)."""
     _, metrics, _ = _mode(mode)
     optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode] + _OPTIONAL
     available = [c for c in metrics + optional if c in df.columns]
 
-    summary = df.groupby("condition")[available].agg(["count", "mean", "std", "median"])
+    by_condition = df.groupby("condition")
+    summary = by_condition[available].agg(["count", "mean", "std", "median"])
+    for c in available:
+        if (period := measures.circular_period(c)) is not None:
+            summary[(c, "mean")] = by_condition[c].agg(_circular, period, sps.circmean)
+            summary[(c, "std")] = by_condition[c].agg(_circular, period, sps.circstd)
+            summary[(c, "median")] = np.nan
 
     # Flatten multi-level column names
     summary.columns = ["_".join(col).strip() for col in summary.columns]
@@ -244,6 +255,23 @@ def write_per_condition_csv(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     summary.to_csv(str(out_path), index=False)
     return summary
+
+
+def _circular(values: pd.Series, period: float, statistic) -> float:
+    """``statistic`` (`scipy.stats.circmean` or ``circstd``) of the angles ``values`` of
+    ``period`` degrees; NaN with no angle, and an SD with fewer than two, as for a number."""
+    v = values.dropna().to_numpy(dtype=float)
+    if v.size == 0 or (statistic is sps.circstd and v.size < 2):
+        return float("nan")
+    out = float(statistic(v, high=period, low=0.0))
+    if statistic is sps.circmean:  # in [0, period), never the period itself (360° is 0°)
+        out %= period
+        out = 0.0 if out > period - _ANGLE_EPS else out
+    return out
+
+
+# How close below its period an angle's mean reads as 0° (float rounding of 0°).
+_ANGLE_EPS = 1e-9
 
 
 def write_objects_csv(rows: list[dict], out_path: Path) -> pd.DataFrame:
