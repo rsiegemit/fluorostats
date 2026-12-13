@@ -39,6 +39,9 @@ describe("Methods on the stacks left out before a run", () => {
     const text = leftOutSentence(["/a/m.png", "/a/m.oif", "/a/n.png"], why);
     expect(text).toContain("1 a copy of m.oif;");
     expect(text).toContain("1 a copy of n.oib, which is measured instead");
+    // a picture named as another in another format: never said to be measured when that one is left out too (r15 walk G-2)
+    const named = { "/a/p.jpg": "named as p.bmp in another format, which is measured instead", "/a/p.bmp": "left out by you" };
+    expect(leftOutSentence(["/a/p.jpg", "/a/p.bmp"], named, "image")).toBe("Two images (p.jpg and p.bmp) were left out of the analysis before it ran: 1 named as p.bmp in another format; 1 by choice.");
   });
 });
 
