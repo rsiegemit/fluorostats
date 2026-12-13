@@ -7,6 +7,7 @@ import { dirname } from "@/lib/format";
 import { columnMetric, metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { trendMinGroups } from "@/lib/trendMin";
+import { orderedSeries } from "@/features/commands/commandModel";
 import { trendCorrectionText } from "./trendCorrection";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
@@ -46,6 +47,17 @@ export function originRun(jobs: readonly Job[], path: string | null): string | n
   return null;
 }
 
+/**
+ * A stats run's own order of its groups, for a table no run of this app wrote: the order it was given (a trend's, as
+ * its dialog set it), else its groups as a series in the order that dialog offers (the base first: `orderedSeries`), so
+ * every pair reads the later group against the earlier, as the dialog says (r14 walk-4). Empty when neither applies.
+ */
+export function ownOrder(config: Run["config"]): string[] {
+  const listed = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  const given = listed(config?.order);
+  return given.length ? given : (orderedSeries(listed(config?.groups), null) ?? []);
+}
+
 /** The conditions of the run a stats run read its table from (a run of this app whose folder holds it); none for any other table. */
 export function useSourceConditions(config: Run["config"], path: string | null = null): Conditions {
   const table = typeof config?.table === "string" ? config.table : null;
@@ -57,7 +69,8 @@ export function useSourceConditions(config: Run["config"], path: string | null =
   const origin = isRun ? folder : originRun(jobs, path);
   const source = useRun(origin).data?.config ?? null;
   const read = useTable(table).data ?? null;
-  return { order: conditionOrder(source), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source), ...notComparable(read, config?.metrics) };
+  const order = conditionOrder(source);
+  return { order: order.length ? order : ownOrder(config), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source), ...notComparable(read, config?.metrics) };
 }
 
 /**
