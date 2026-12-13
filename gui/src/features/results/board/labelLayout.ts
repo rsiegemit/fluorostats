@@ -56,7 +56,7 @@ function wholeWords(text: string, chars: number, end = false): string {
 /**
  * `text` cut to `chars` characters with an ellipsis in its middle, keeping its start and its end: two long names that
  * differ only at their ends ("…, day 7", "…, day 14") still read apart. Cut between words, never inside one ("Primary
- * human…vehicle", never "pas…th vehicle": r13 aes A12), unless whole words would keep less than half the room (one
+ * human…vehicle", never "pas…th vehicle": r13 aes A12), unless whole words would keep less than a third of the room (one
  * very long word): that is cut in its middle as it is.
  */
 export function ellipsis(text: string, chars: number): string {
@@ -65,7 +65,7 @@ export function ellipsis(text: string, chars: number): string {
   // most of the room for the start, which a reader scans first; the rest for the end that tells names apart
   const tail = wholeWords(text, Math.floor(keep * TAIL_SHARE), true);
   const head = wholeWords(text, keep - tail.length);
-  if (head && head.length + tail.length >= keep / 2) return `${head}…${tail}`;
+  if (head && head.length + tail.length >= keep / 3) return `${head}…${tail}`;
   const chop = Math.floor(keep * TAIL_SHARE);
   return `${text.slice(0, keep - chop).trimEnd()}…${chop ? text.slice(-chop).trimStart() : ""}`;
 }

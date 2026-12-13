@@ -27,6 +27,9 @@ export interface DotOptions {
 }
 
 const SCREEN: DotOptions = { kind: "dots", dots: true, values: true, counts: true };
+
+/** A column's lines under its name, less the count the board's header says once for every panel (r13 aes N11). */
+const shownCounts = (lines: string[], options: DotOptions) => (options.countsSaid ? lines.filter((l) => !/^\d+ samples?$/.test(l)) : lines);
 /** The screen's options when the board says the count once for every panel. */
 export const COUNTS_SAID: DotOptions = { ...SCREEN, countsSaid: true };
 const R = DOT_R;
@@ -74,7 +77,7 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   // label spacing follows the text size
   const { em, namePx, left, right } = journalSides(figure ? figure.fontPx : null);
   // an exported figure says no "control" under a name: its grey says it, and every column's counts share one baseline
-  const counts = options.counts ? groups.map((g) => countLines(g, g.name === control && !figure, metric.missingWhy)) : [];
+  const counts = options.counts ? groups.map((g) => shownCounts(countLines(g, g.name === control && !figure, metric.missingWhy), options)) : [];
   // the hollow dot's key: on screen once, in the board's header (BoardBar); a figure carries its own
   const keyed = !!figure && groups.some((g) => g.nAux > 0);
   // the value axis holds its widest tick ("4,000,000"), never cuts it at the chart's edge
@@ -91,7 +94,7 @@ function chartLayout({ metric, groups, control, pair = null, options = SCREEN, f
   );
   // angled names leave no room for a count under each: one line under them says every count
   const caption = options.counts && names.mode === "angled" ? countCaption(groups, metric.missingWhy, !options.countsSaid) || null : null;
-  const lines = caption ? 1 : options.counts ? Math.max(1, ...counts.map((c) => c.length)) : 0;
+  const lines = caption ? 1 : options.counts ? Math.max(options.countsSaid ? 0 : 1, ...counts.map((c) => c.length)) : 0;
   // on screen an angled name hangs below its colour mark (Name), a row's height lower
   // (a flat name has no depth: its count sits right under it)
   const nameDepth = names.mode === "wrap" ? names.depth * LINE * em : names.mode === "angled" ? names.depth * namePx + (figure ? 0 : MARK_ROW * em) : 0;
@@ -355,6 +358,7 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
   const beside = options.kind === "box" ? JOURNAL.boxW / 2 + R + 1 : 0;
   const arrow = rowArrow(g.censoredBounds ?? []);
   const counts = countLines(g, control, metric.missingWhy);
+  const shown = shownCounts(counts, options);
   const summary = `${g.mean === null ? "No mean" : `Mean ${valueWithUnit(g.mean, metric)}`}, ${counts.join(", ")}`;
   return (
     <g>
@@ -375,11 +379,11 @@ function Column({ g, sc, m, em, h, metric, options, control, faded, pointer, onT
         <Name g={g} cx={cx} y={h - m.bottom + 1.8 * em} em={em} name={name} color={pointer ? color : null} tip={name.layout.mode === "angled" ? summary : null} />
         {options.counts && name.layout.mode !== "angled" && (
           <text className={s.count} x={cx} y={h - m.bottom + (COUNT_TOP - LINE) * em + name.depth} textAnchor="middle">
-            {counts.map((line, i) => (
+            {shown.map((line, i) => (
               <tspan key={line} x={cx} dy={`${LINE}em`}>
                 {line}
                 {/* read as a list ("2 samples, 3 extra stop short"), never run together; no width on the chart */}
-                {i < counts.length - 1 && <tspan fontSize={0}>, </tspan>}
+                {i < shown.length - 1 && <tspan fontSize={0}>, </tspan>}
               </tspan>
             ))}
           </text>
