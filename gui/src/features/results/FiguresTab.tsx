@@ -7,6 +7,7 @@ import { host } from "@/lib/host";
 import { SAVE_VERB, downloadUrl } from "@/lib/download";
 import type { RunFile } from "@/api/types";
 import { IconButton } from "@/components";
+import { inRun, useRunSaveName } from "./runSaveName";
 import { groupFigures, neighbour, savedName, sheetCaption, type Figure, type FigureGroup, type FigureOrder } from "./figures";
 import s from "./FiguresTab.module.css";
 
@@ -186,7 +187,8 @@ const openPdf = (path: string) => (e: MouseEvent) => {
  * (the Save dialog in the desktop app, a download in a browser), never a link to nowhere (ud R18).
  */
 function DownloadLink({ file, title, label }: { file: RunFile; title: string; label: string }) {
-  const name = savedName(title, file.name);
+  // named after its run too, as its tables are, so two runs' figures never collide (r14 desktop L12)
+  const name = inRun(useRunSaveName(), savedName(title, file.name));
   const save = () => void downloadUrl(api.rawUrl(file.path, true), name).catch((err: unknown) => void host.notify(`${name} could not be saved: ${err instanceof Error ? err.message : String(err)}`));
   return (
     <button type="button" className={s.dl} title={`${SAVE_VERB} ${file.name}`} onClick={save}>
