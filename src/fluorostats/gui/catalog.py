@@ -668,9 +668,10 @@ _BINARIZE = inspect.signature(segment.binarize).parameters
 COUNT_LABELS = {
     "all": "All, with consensus",
     "auto": "Choose per image",
-    "cc": "Separate objects",
-    "watershed": "Split touching cells",
-    "maxima": "Brightness peaks (crowded cells)",
+    # one name per method, the measures' own ("Live cells (separate blobs)")
+    "cc": "Separate blobs",
+    "watershed": "Blobs split",
+    "maxima": "Bright peaks (crowded cells)",
 }
 # "off" stands for the manifest's null (no correction): a choice needs a name.
 ATTENUATION_LABELS = {
