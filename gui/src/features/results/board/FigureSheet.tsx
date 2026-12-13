@@ -181,7 +181,7 @@ function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; 
       </div>
       {wider && <CrowdedNotice label={wider.label} onWiden={() => set("width", wider.width)} />}
       {error && <Notice tone="error">{error}</Notice>}
-      <FigureOptionsForm o={o} set={set} tests={tests} />
+      <FigureOptionsForm o={o} set={set} tests={tests} order={raw.map((g) => g.name)} />
       {footer && createPortal(<FigureFooter format={o.format} onFormat={(v) => set("format", v)} onSave={save} tested={!!marked} caption={figureCaption(metric, groups, marked, board.familyOf(metric.column), o)} />, footer)}
     </>
   );
@@ -235,11 +235,20 @@ interface FormProps {
   o: FigureOptions;
   set: SetOption;
   tests: ReturnType<Board["testsOf"]>;
+  /** The conditions in the board's order. */
+  order: readonly string[];
+}
+
+/** The pairs in the conditions' order (the board's and the table's), each by its earlier condition, then its later (r13 paper N15). */
+export function pairsInOrder<T extends { a: string; b: string }>(tests: readonly T[], order: readonly string[]): T[] {
+  const at = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
+  const span = (t: T) => [Math.min(at(t.a), at(t.b)), Math.max(at(t.a), at(t.b))] as const;
+  return [...tests].sort((x, y) => span(x)[0] - span(y)[0] || span(x)[1] - span(y)[1]);
 }
 
 /** The figure's options: size, text and the pair marked on the left; what it draws on the right. */
-function FigureOptionsForm({ o, set, tests }: FormProps) {
-  const pairs = strongestFirst(tests);
+function FigureOptionsForm({ o, set, tests, order }: FormProps) {
+  const pairs = pairsInOrder(strongestFirst(tests), order);
   return (
     <div className={s.options}>
       <div className={s.column}>

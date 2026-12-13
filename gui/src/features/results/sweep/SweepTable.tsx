@@ -48,11 +48,12 @@ function caption(sweep: Sweep, measure: string, ordered: boolean, varies: boolea
 export function SweepTable({ sweep, measure, values, info, ordered }: { sweep: Sweep; measure: string; values: number[]; info: Info; ordered: boolean }) {
   const varies = nVaries(sweep, measure);
   const usual = usualN(sweep, measure);
-  // a condition whose n is the same at every value says it once, in its head, never on each row
+  // a condition whose n is the same at every value says it once, in its head, never on each row; when n differs anywhere
+  // every such head says it, the usual n too, never some conditions' n and not others' (r13 paper N19)
   const ownN = (c: string) => {
     const ns = new Set(sweep.means.filter((x) => x.measure === measure && x.condition === c && x.mean !== null).map((x) => x.n));
     const [n] = [...ns];
-    return varies && ns.size === 1 && n !== usual ? n! : null;
+    return varies && ns.size === 1 ? n! : null;
   };
   const cell = (value: number, c: string) => {
     const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
