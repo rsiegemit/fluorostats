@@ -206,7 +206,7 @@ describe("command forms", () => {
     const start = trendGiven(t, asked);
     expect(start.metrics).toEqual(["n_objects"]);
     const note = untickedNote(asked, start, t)!;
-    expect(note).toMatch(/is not ticked: the stacks reach different depths, so full-depth values do not compare between samples\./);
+    expect(note).toMatch(/^Normalised AUC, full depth is not ticked: the stacks reach different depths, so full-depth values do not compare between samples\./);
     expect(note).toMatch(/is not ticked: its values are the same as another measure's in every sample/);
   });
 

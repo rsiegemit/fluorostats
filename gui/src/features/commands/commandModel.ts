@@ -378,7 +378,8 @@ export function untickedNote(given: SettingValues = {}, start: SettingValues = {
   if (!left.length) return null;
   const why = new Map(trendLeftOut(asked, table).map((l) => [l.m, l.why]));
   const reasons = [...new Set(left.map((m) => why.get(m) ?? "censored"))];
-  const label = (m: string) => inProse(columnMetric(m).info.label);
+  // a windowed measure with its window ("normalised AUC, full depth"): one depth run has several of each (r13 paper N4)
+  const label = (m: string) => inProse(metricInfo(m).label);
   return reasons
     .map((r) => {
       const names = andList(left.filter((m) => (why.get(m) ?? "censored") === r).map(label));
