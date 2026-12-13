@@ -40,9 +40,33 @@ const NAME_CHARS = 40;
 /** Decimals of a score (0 to 1), in the chart, the verdict and the table alike, as the score page writes them. */
 export const SCORE_DECIMALS = 3;
 
-/** The settings a run can be repeated at other values of: its number settings and its choices (the threshold method), of an analysis of conditions (a manifest's, or a folder analysis's, whose settings are its command's options). */
+/** A switch the catalog marks sweepable (`Param.sweep`: a fit's background floor), swept as the choice of its two states (`sweeps.SWITCH`). */
+export const SWITCH = ["off", "on"];
+/** A setting as the catalog serves it, with its `sweep` mark (`forms.Param.sweep`). */
+export type SweptParam = Param & { sweep?: boolean };
+const asChoice = (p: Param): Param => (p.kind === "boolean" ? { ...p, kind: "choice", choices: SWITCH, choice_labels: { off: "off", on: "on" } } : p);
+
+/** The settings a run can be repeated at other values of: its number settings, its choices (the threshold method) and the
+    switches the catalog marks (as a choice of off and on), of an analysis of conditions (a manifest's, or a folder
+    analysis's, whose settings are its command's options). */
 export const sweepable = (analysis: Analysis | undefined): Param[] =>
-  (analysis?.params ?? []).filter((p) => (p.kind === "number" || p.kind === "integer" || (p.kind === "choice" && !NOT_SWEPT.has(p.name))) && !JOB_OPTIONS.has(p.name));
+  (analysis?.params ?? [])
+    .filter((p: SweptParam) => (p.kind === "number" || p.kind === "integer" || (p.kind === "choice" && !NOT_SWEPT.has(p.name)) || (p.kind === "boolean" && p.sweep === true)) && !JOB_OPTIONS.has(p.name))
+    .map(asChoice);
+
+/** The settings of `analysis` a run is not repeated at, each with why, in one sentence; null when there are none
+    (r14 walk-2 L-j: the robustness question asks of them too). */
+export function notSweptText(analysis: Pick<Analysis, "params" | "uses_blank"> | undefined): string | null {
+  const why = [
+    ...(analysis?.params ?? []).flatMap((p) => {
+      if (p.kind === "windows") return [`${inSentence(p.label)}, since a run reports every range it is given side by side: add the ranges to the run instead`];
+      if (p.kind === "channel") return [`${inSentence(p.label)}, since another channel is another stain, not another way of measuring this one`];
+      return [];
+    }),
+    ...(analysis?.uses_blank ? ["the blank, since each condition has its own, chosen in Experiment: run the experiment again with other blanks"] : []),
+  ];
+  return why.length ? `Not repeated here: ${why.join("; ")}.` : null;
+}
 
 /**
  * Where a run's record keeps the settings it used: a manifest run's resolved manifest; a folder analysis's
@@ -79,7 +103,7 @@ export function settingValue(settings: unknown, param: Param): number | string |
   const holder = param.group ? m[param.group] : m;
   const v = holder && typeof holder === "object" ? (holder as Record<string, unknown>)[param.name] : undefined;
   const found = v === undefined ? param.default : v;
-  if (param.kind === "choice") return typeof found === "string" ? found : null;
+  if (param.kind === "choice") return typeof found === "string" ? found : typeof found === "boolean" && param.choices === SWITCH ? SWITCH[Number(found)]! : null;
   return isFiniteNumber(found) ? found : null;
 }
 
