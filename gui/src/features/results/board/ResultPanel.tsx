@@ -52,7 +52,7 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
  * before and after it, and the unit's own text (" (µm)", ", %"), "" when the name says its unit already.
  */
 export function unitParts(label: string, unit: string | null | undefined): [string, string, string] {
-  // one form everywhere, the axis's: a name that ends in brackets takes its unit inside them, "Viability (by area, %)" (aes R2, ld N12)
+  // one form everywhere, the axis's: a name that ends in brackets takes its unit inside them, "Viability (by area, %)" (aes R2, walk-4 N12)
   const full = labelWithUnit(label, unit);
   let head = 0;
   while (head < label.length && label[head] === full[head]) head++;
@@ -310,7 +310,7 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
         <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} options={sameCountText(board) ? COUNTS_SAID : undefined} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
       )}
       {/* the statistics as a results sheet lists them, whole on hover; an untested measure says why in its head */}
-      {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 dextran IA1) */}
+      {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 walk-1 IA1) */}
       {/* "not one of the main measures" is said once, on the results list's Not tested heading (aes N3) */}
       {plotted && (tested ? !inLead : !saysNotMain(caption)) && (
         <p className={s.caption} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>

@@ -113,7 +113,7 @@ const RAIL_CHARS = 30;
 /**
  * A run's name as the rail shows it: cut in the middle, never its distinguishing end, the part after its last " · "
  * ("· Sensitivity 1.3") or a window after its last comma (", 0–10 µm"), so runs of one name stay told apart (aes A11,
- * ld L9, paper 13); whole on hover.
+ * walk-4 L9, paper 13); whole on hover.
  */
 export function railTitle(title: string, max = RAIL_CHARS): string {
   const dot = title.lastIndexOf(" · ");

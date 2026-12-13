@@ -18,7 +18,7 @@ describe("a profile chart", () => {
   });
 });
 
-describe("a value of one sample (r10 timecourse P22)", () => {
+describe("a value of one sample (r10 walk-5 P22)", () => {
   it("is drawn hollow, apart from the means of several", () => {
     const short = [{ name: "A", series: 0, n: 3, points: [{ ...pt(1, 0.2, 0.01), n: 3 }, { ...pt(2, 0.3), n: 1 }, { ...pt(3, 0.25, 0.02), n: 3 }] }];
     const { container } = render(<ProfileChart series={short} axis="Share" />);

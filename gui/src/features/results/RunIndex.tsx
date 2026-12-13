@@ -123,7 +123,7 @@ function ParentLink({ job }: { job: Job | null }) {
 
 /**
  * An opened folder's name under its title, when the title its record gives is not that name: two opened runs of one
- * title are told apart (r10 dextran L9). Null when the title is the folder's name.
+ * title are told apart (r10 walk-1 L9). Null when the title is the folder's name.
  */
 export const folderFact = (title: string, path: string): string | null => (basename(path) && basename(path) !== title ? `Folder ${basename(path)}` : null);
 
@@ -191,7 +191,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
         <details key={n.summary} className={s.stackNote}>
           <summary>
             {"chosen" in n && n.chosen ? <CircleMinus {...ICON_SM} className={s.noteGlyph} aria-hidden="true" /> : <TriangleAlert {...ICON_SM} className={s.warnGlyph} aria-hidden="true" />}
-            {/* one chevron, the app's own on every summary (base.css), never a second after the words (aes 28, ld L13) */}
+            {/* one chevron, the app's own on every summary (base.css), never a second after the words (aes 28, walk-4 L13) */}
             {n.summary}
           </summary>
           <p>{n.detail}</p>

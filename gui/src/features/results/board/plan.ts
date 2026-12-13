@@ -23,7 +23,7 @@ export const PLAN_NS = "3,4,5,6,7,8,9,10,11,12";
 
 const pct = (v: number) => fmtPercent(v, 0).replace(" %", "\u00a0%");
 
-/** From this simulated chance a clear result is all but certain: said so, never "about a 100 % chance" (ext L4). */
+/** From this simulated chance a clear result is all but certain: said so, never "about a 100 % chance" (walk-2 L4). */
 const ALMOST_SURE = 0.99;
 
 /** "a 60 % chance", "an 80 % chance". */

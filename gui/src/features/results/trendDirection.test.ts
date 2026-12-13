@@ -35,7 +35,7 @@ const base: Trend = { metric: "m", order: "4 h < 12 h < 24 h", n: 12, rho: 0.6, 
 
 describe("a trend's direction in the table under the answer", () => {
   it("is the ordered-trend test's sign when it is clear, else no clear trend", () => {
-    // Regression (aes trend wall, tc L10): one row per measure in place of a sentence each
+    // Regression (aes trend wall, walk-5 L10): one row per measure in place of a sentence each
     expect(trendDirection(base)).toBe("Rises");
     expect(trendDirection({ ...base, z: -2.5, rho: -0.6 })).toBe("Falls");
     expect(trendDirection({ ...base, jtQ: 0.3 })).toBe("No clear trend");
