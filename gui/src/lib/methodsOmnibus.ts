@@ -8,6 +8,7 @@ import { secondaryNoun } from "./secondaryNoun";
 import { SECONDARY } from "./families";
 import { inProse, metricInfo } from "./metrics";
 import { upperFirst } from "./format";
+import { reasonInWords } from "./sameValues";
 
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures
     of its main family had a p. */
@@ -41,7 +42,7 @@ function omnibusTestWords(test: string): { name: string; how: string } {
     Each measure in its analysis's (`tool`) words, as the pairs sentence names it (r13 corr L11). */
 export function omnibusSentence(o: Omnibus | null | undefined, tool: AnalysisId | null = null, analysis?: Analysis): string {
   if (!o) return "";
-  const refused = `${secondarySentence(o.secondary ?? [], tool, analysis)}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric, tool).label)} (${r.reason})`).join("; ")}.` : ""}`;
+  const refused = `${secondarySentence(o.secondary ?? [], tool, analysis)}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric, tool).label)} (${reasonInWords(r.reason, r.metric, tool)})`).join("; ")}.` : ""}`;
   if (o.n === 0) return refused.trim();
   const words = o.tests.map(omnibusTestWords);
   const hows = [...new Set(words.map((w) => w.how).filter(Boolean))];

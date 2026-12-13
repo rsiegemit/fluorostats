@@ -276,7 +276,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
         {actions}
       </div>
       {sameAs ? (
-        <p className={s.finding}>The same value as {sameAs.label} in every sample, so it is drawn once, there.</p>
+        <p className={s.finding}>The same value as {sameAs.label} in every sample, so it is {tests.some((t) => t.sameAs) ? "tested and drawn" : "drawn"} once, there.</p>
       ) : (
         <PanelBody board={board} metric={metric} groups={groups} tests={tests} tested={tested} onOpen={onOpen} />
       )}

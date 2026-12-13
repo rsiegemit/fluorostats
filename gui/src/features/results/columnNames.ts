@@ -45,7 +45,7 @@ const COLUMN_WORDS: Record<string, string> = {
   not_measured_why: "Why not measured",
   // samples whose stack ends inside the window: their area covers only part of it (r13 paper N18)
   n_partial: "Samples short of the window",
-  same_as: "Same test as",
+  same_as: "Same values as",
   n: "n",
   mean: "Mean",
   sem: "SEM",
