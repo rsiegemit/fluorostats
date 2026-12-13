@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import { columnLabel, columnOptions, limitsOf, needsMet, openOf, settingProblem, settingProblems, shownParams, splitFilter, valuesToSend } from "./settingsModel";
+import { columnLabel, columnOptions, limitsOf, needsMet, openOf, settingProblem, settingProblems, shownParams, splitFilter, testUnfit, valuesToSend } from "./settingsModel";
+
+describe("testUnfit (r13 walk-3 L-h)", () => {
+  const oneFactor = { columns: ["group", "area"], numeric: ["area"], groups: ["A", "B"], groupable: ["group"] };
+  it("greys the tests a one-factor, two-group table cannot run, with why", () => {
+    expect(testUnfit("omnibus", oneFactor, "group")).toBe("needs 3 or more groups; this table has 2");
+    expect(testUnfit("trend", oneFactor, "group")).toBe("needs 3 or more groups; this table has 2");
+    expect(testUnfit("stratified", oneFactor, "group")).toBe("needs a second column that groups the samples; this table has none");
+    expect(testUnfit("srh", oneFactor, "group")).toBe("needs a second column that groups the samples; this table has none");
+    expect(testUnfit("pairs", oneFactor, "group")).toBeNull();
+  });
+  it("offers them when the table has the groups and columns they need, or before it is read", () => {
+    const two = { ...oneFactor, groups: ["A", "B", "C"], groupable: ["group", "day"] };
+    for (const test of ["omnibus", "trend", "stratified", "srh"]) expect(testUnfit(test, two, "group")).toBeNull();
+    expect(testUnfit("srh", undefined, "group")).toBeNull();
+  });
+});
 
 describe("the columns a column setting offers", () => {
   const table = {
