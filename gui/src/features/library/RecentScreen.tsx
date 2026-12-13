@@ -87,7 +87,7 @@ function useAnyPending(paths: readonly string[]): boolean {
 function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrowse: (path: string) => void; peek?: boolean }) {
   const openStack = useApp((st) => st.openStack);
   const thumbs = useThumbs();
-  const { data } = useFiles(peek ? card.path : null);
+  const { data, isError: gone } = useFiles(peek ? card.path : null);
   const own = data ? folderStacks(data.entries) : [];
   // a dataset holds condition folders, not stacks: its pictures come from its first condition, and a
   // folder of datasets (analyses side by side, each with its conditions) from the first one's first condition
@@ -109,7 +109,7 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   useThumbsOf(first);
   const shown = [...card.opened, ...first, ...inside];
   // breathing until the folders it looks into are read and its first pictures drawn, never a blank tile
-  const waiting = useAnyPending(shown) || (peek && !data) || (!!sub && !inSub) || (!!deeper && !inDeeper) || (!!deepest && !inDeepest);
+  const waiting = useAnyPending(shown) || (peek && !data && !gone) || (!!sub && !inSub) || (!!deeper && !inDeeper) || (!!deepest && !inDeepest);
   const opened = card.opened.length ? `, ${card.opened.length} opened before` : "";
   const open = () => {
     const last = card.opened[0];
@@ -123,7 +123,8 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
         <Mosaic paths={shown} waiting={waiting} results={!!data && isResultsFolder(data.entries)} />
         <span className={s.cardText}>
           <span className={s.cardName}>{middleTruncate(card.name, CARD_NAME_CHARS)}</span>
-          <span className={s.cardDetail}>{[card.context, data ? `${contentsText(data.entries)}${opened}` : null].filter(Boolean).join(" · ") || " "}</span>
+          {/* a folder that moved says so on its tile, before it is clicked (r13 walk-3 R13-11) */}
+          <span className={s.cardDetail}>{[card.context, gone ? "Missing: moved or renamed" : data ? `${contentsText(data.entries)}${opened}` : null].filter(Boolean).join(" · ") || " "}</span>
         </span>
       </button>
     </li>

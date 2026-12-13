@@ -199,7 +199,8 @@ function PickerPath({ browse: { atRoots, canUp, up, go, crumbs } }: { browse: Br
 
 const noStacks = { title: "No stacks here", body: (formats?: FileFormat[]) => `Open a folder with z-stacks: ${formatsText(formats)}` };
 const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]) => string }> = {
-  folder: { title: "No folders inside", body: () => "You can still choose this folder." },
+  // said once: the title says there are none, the body only what follows (r13 walk-3 R13-15)
+  folder: { title: "No sub-folders", body: () => "You can still choose this folder." },
   stacks: noStacks,
   stack: noStacks,
   file: noStacks,
@@ -242,7 +243,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
     );
   if (entries.length === 0 && mode.kind === "run" && browse.isRun) return <EmptyState title="This is a results folder">It holds the {RUN_RECORD} a run wrote: open it below.</EmptyState>;
   const held = mode.kind === "folder" ? filesHeld(files.data?.entries ?? []) : null;
-  if (entries.length === 0 && held) return <EmptyState title="No folders inside">{`It holds ${held}, and no sub-folders.`}</EmptyState>;
+  if (entries.length === 0 && held) return <EmptyState title="No sub-folders">{`It holds ${held}.`}</EmptyState>;
   if (entries.length === 0) return <EmptyState title={EMPTY[mode.kind].title}>{EMPTY[mode.kind].body(formats)}</EmptyState>;
   return (
     <FileList

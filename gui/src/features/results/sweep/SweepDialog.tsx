@@ -7,6 +7,7 @@ import { useDataAsk } from "@/features/commands/useDataAsk";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { basename, dirname } from "@/lib/format";
+import { lastSeen } from "@/lib/missing";
 import { MOVED_INPUT } from "@/lib/copy";
 import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
 import s from "./Sweep.module.css";
@@ -146,7 +147,9 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
     folder it read is gone (`missing`), the way to say where it is now. */
 function NotRepeatable({ refused, missing, onRelocate }: { refused: string | null; missing: string | null; onRelocate?: (folder: string) => void }) {
   const [picking, setPicking] = useState(false);
-  const why = refused && `${refused[0]!.toUpperCase()}${refused.slice(1)}.`;
+  // the moved folder by its name and the folders it was in, never its whole path (r13 walk-3 R13-12)
+  const said = refused && missing ? refused.split(missing).join(`“${basename(missing)}” in ${lastSeen(missing)}`) : refused;
+  const why = said && `${said[0]!.toUpperCase()}${said.slice(1)}.`;
   if (refused && missing && onRelocate)
     return (
       <>
