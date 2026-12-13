@@ -12,6 +12,7 @@ import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 import { CI_WORDS, SEPARATELY } from "@/lib/copy";
 import { inMeasures, overallText } from "./board/findings";
+import { reasonInWords } from "@/lib/sameValues";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
 export { SIGNIFICANT };
@@ -240,7 +241,7 @@ export function welchEffects(t: Table, order: readonly string[] = [], control: s
   const before = controlSide(order, control);
   const neg = (v: number | null) => (v === null ? null : -v || 0);
   return t.rows.map((r) => {
-    const e = { metric: str(t, r, "metric"), a: str(t, r, "group_a"), b: str(t, r, "group_b"), difference: at(t, r, "mean_difference"), low: at(t, r, "ci_low"), high: at(t, r, "ci_high"), t: at(t, r, "statistic"), df: at(t, r, "df"), q: at(t, r, "q"), reason: str(t, r, "reason") };
+    const e = { metric: str(t, r, "metric"), a: str(t, r, "group_a"), b: str(t, r, "group_b"), difference: at(t, r, "mean_difference"), low: at(t, r, "ci_low"), high: at(t, r, "ci_high"), t: at(t, r, "statistic"), df: at(t, r, "df"), q: at(t, r, "q"), reason: reasonInWords(str(t, r, "reason"), str(t, r, "metric")) };
     return before(e.a, e.b) ? { ...e, a: e.b, b: e.a, difference: neg(e.difference), low: neg(e.high), high: neg(e.low), t: neg(e.t) } : e;
   });
 }

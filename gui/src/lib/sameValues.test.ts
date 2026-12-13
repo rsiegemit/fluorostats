@@ -3,6 +3,11 @@ import { methodsParagraph } from "./analyses";
 import { omnibusOf, omnibusSentence, testedOf } from "./methods";
 import { reasonInWords, sameValuesColumn } from "./sameValues";
 import { untestedPairsSentence } from "./methodsUntested";
+import type { Sweep } from "@/api/types";
+import { notTested } from "@/features/results/ContrastsTable";
+import { trends } from "@/features/results/methodsModel";
+import { welchEffects, welchText } from "@/features/results/statsRows";
+import { trendCell } from "@/features/results/sweep/SweepTable";
 
 const MW = "Mann-Whitney U, two-sided";
 const KW = "Kruskal-Wallis H, tie-corrected (exact permutation p)";
@@ -40,6 +45,24 @@ describe("a measure with the very values of one before it, tested once (r15 corr
   it("says so of a depth window, by its window's label", () => {
     const text = untestedPairsSentence([{ metric: "auc_normalized", tested: 3, untested: 1, reasons: ["same values as 0_200um"] }], { id: "depth" } as never);
     expect(text).toMatch(/the other 1 was not tested \(the same values as .*0.200.* in every sample, which is tested in its place\)\./);
+  });
+
+  it("says it in words wherever a side run's tables, trends or a sweep give the reason", () => {
+    const WORDS = /^the same values as .+ in every sample, which is tested in its place$/;
+    const table = (columns: string[], rows: (string | number | null)[][]) => ({ columns, rows, truncated: false });
+    // trend.csv (a trend side run, Methods and the Record read it)
+    const [twin] = trends(table(["metric", "order", "n", "test", "statistic", "p", "q", "reason"], [["twin", "A < B < C", 9, "Spearman", null, null, null, "same values as m1"]]));
+    expect(twin!.reason).toMatch(WORDS);
+    // welch.csv
+    const [w] = welchEffects(table(["metric", "group_a", "group_b", "mean_difference", "q", "reason"], [["twin", "A", "B", null, null, "same values as m1"]]));
+    expect(welchText(w!)).toMatch(/not tested \(the same values as .+ in every sample, which is tested in its place\)$/);
+    // a side run's pairwise.csv in the Tests table
+    const pair = { metric: "twin", window: "", a: "A", b: "B", nA: 3, nB: 3, p: null, q: null, delta: null, test: "", correction: "", reason: "same values as m1" };
+    expect(notTested(pair)).toMatch(/^not tested: the same values as .+ in its place$/);
+    // a sweep's trend at one value
+    const means = ["A", "B", "C"].map((condition, i) => ({ value: 1, measure: "auc_normalized_full", condition, mean: i + 1, sem: null, n: 2 }));
+    const sweep = { means, conditions: ["A", "B", "C"] } as unknown as Sweep;
+    expect(trendCell(sweep, "auc_normalized_full", 1, { value: 1, measure: "auc_normalized_full", rho: null, p: null, q: null, n: 4, reason: "same values as auc_normalized_0_100um" })).toMatch(/^— \(not tested: the same values as .*0.100.* in every sample, which is tested in its place\)$/);
   });
 
   it("says so in the omnibus sentence too, the family counted without it", () => {
