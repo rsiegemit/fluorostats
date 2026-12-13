@@ -39,6 +39,25 @@ test("browsing to another dataset's folder in the library offers to start from i
   await expect(page.getByRole("button", { name: "Fill from “Series A”" })).toBeVisible();
 });
 
+for (const [kind, folders] of [
+  ["a flat one", ["Series A"]],
+  ["one of condition folders", ["experiment"]],
+] as const) {
+  test(`a dataset chosen in the library, ${kind}, is the one Experiment opens on (r13 walk-2 M3)`, async ({ page }) => {
+    await login(page);
+    await showLibrary(page);
+    let here = "data";
+    for (const folder of folders) {
+      await fileRow(libraryList(page, here), folder).dblclick();
+      here = folder;
+    }
+    await expect(libraryList(page, here)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await workspace(page, "Experiment").click();
+    await expect(page.getByRole("button", { name: `Fill from ${here}`, exact: true })).toBeVisible();
+  });
+}
+
 /** The dataset the top bar names. */
 const documentName = (page: Page) => page.getByRole("banner").locator("[class*=docName]");
 
