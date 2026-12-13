@@ -486,6 +486,16 @@ SECONDARY_PAIRS_CORRECTION = (
 # ... and its main family's, beside it: never "all tested rows" beside a second family
 # (r13 corr, r12 L3)
 MAIN_PAIRS_CORRECTION = f"{BENJAMINI_HOCHBERG} FDR across the main measures' tested rows"
+# The two test families a table names in its ``family`` column, each BH-corrected among its
+# own tests: the analysis's measures, and the secondary (built-in or switched-on) ones.
+FAMILY_MAIN, FAMILY_SECONDARY = "main", "secondary"
+
+
+def tag_families(main: list[dict], secondary: list[dict]) -> list[dict]:
+    """The ``main`` result rows, then the ``secondary`` ones, each naming its ``family``."""
+    return [{**r, "family": FAMILY_MAIN} for r in main] + [
+        {**r, "family": FAMILY_SECONDARY} for r in secondary
+    ]
 
 
 def compute_pvalues(
@@ -509,8 +519,8 @@ def compute_pvalues(
     more = _pair_table(df, extra, twin_of).assign(correction=SECONDARY_PAIRS_CORRECTION)
     return pd.concat(
         [
-            main.assign(family="main", correction=MAIN_PAIRS_CORRECTION),
-            more.assign(family="secondary"),
+            main.assign(family=FAMILY_MAIN, correction=MAIN_PAIRS_CORRECTION),
+            more.assign(family=FAMILY_SECONDARY),
         ],
         ignore_index=True,
     )
@@ -694,6 +704,7 @@ __all__ = [
     "compute_pvalues",
     "SAME_VALUES_REASON",
     "twins",
+    "tag_families",
     "flag_pseudo_replication",
     "pseudo_replicated",
     "significance_stars",

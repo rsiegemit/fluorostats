@@ -836,7 +836,7 @@ def _print_contrast(rows: list[dict], groups: list[str], tests: list[dict]) -> N
         print(f"\n(group contrast skipped: {len(groups)} group(s); it needs at least two)")
         return
     title = "Two-group contrast" if len(groups) == 2 else "Contrasts of every pair of groups"
-    main = [c for c in tests if c.get("family") != "secondary"]
+    main = [c for c in tests if c.get("family") != stats.FAMILY_SECONDARY]
     print(
         f"\n=== {title} (Mann–Whitney U, two-sided; Cliff's delta; BH-FDR q across these tests) ==="
     )

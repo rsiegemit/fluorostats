@@ -215,7 +215,7 @@ def metric_contrasts(
     if not extra or not main:
         return main
     more = _metric_family(rows, groups, extra, "secondary measures", twin_of)
-    return [{**c, "family": "main"} for c in main] + [{**c, "family": "secondary"} for c in more]
+    return stats.tag_families(main, more)
 
 
 def _metric_family(
@@ -264,7 +264,7 @@ def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
     switched_on = _retention_contrasts(rows, n_groups)
     if not switched_on:
         return main
-    return [{**c, "family": "main"} for c in main] + switched_on
+    return stats.tag_families(main, switched_on)
 
 
 def _retention_depths(rows) -> list[float]:
@@ -276,7 +276,7 @@ def _retention_depths(rows) -> list[float]:
 def _retention_contrasts(rows, n_groups: int) -> list[dict]:
     """The switched-on family of `contrasts`: the retention at each depth the run asked
     for (`depth_tables.retention_column`), every pair, BH-corrected among these alone
-    (the main family's q unchanged), each row's ``family`` "secondary"."""
+    (the main family's q unchanged): `contrasts`' secondary family."""
     entries = []
     for d in _retention_depths(rows):
         values: dict[str, list[float]] = {}
@@ -288,7 +288,7 @@ def _retention_contrasts(rows, n_groups: int) -> list[dict]:
                     values[r["group"]].append(v)
         entries.append((retention_column(d), "", values))
     across = across_pairs("switched-on measures", n_groups)
-    return [{**c, "family": "secondary"} for c in mann_whitney_contrasts(entries, across=across)]
+    return mann_whitney_contrasts(entries, across=across)
 
 
 def _full_refusal(rows) -> Callable[[dict], str]:
