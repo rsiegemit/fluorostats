@@ -87,8 +87,8 @@ export interface PairRow extends Pair {
   q: number | null;
 }
 
-/** Every other tested pair of the measure, strongest first, with its direction in words. */
-export function otherPairs(groups: readonly StripGroup[], tests: readonly Contrast[], current: Pair): PairRow[] {
+/** Every other tested pair of the measure, strongest first, with its direction in words, a condition named as `say` names it (a pair keeps its own names). */
+export function otherPairs(groups: readonly StripGroup[], tests: readonly Contrast[], current: Pair, say: (name: string) => string = (name) => name): PairRow[] {
   const byName = new Map(groups.map((g) => [g.name, g]));
   const same = (t: Contrast) => (t.a === current.a && t.b === current.b) || (t.a === current.b && t.b === current.a);
   return strongestFirst(tests)
@@ -100,7 +100,7 @@ export function otherPairs(groups: readonly StripGroup[], tests: readonly Contra
       const name = hiFirst ? t.a : t.b;
       // "higher on average" only when the means agree with δ; Cliff's δ alone says its samples tend higher (r10 injection N2)
       const meansAgree = !!hi && !!lo && hi.mean !== null && lo.mean !== null && hi.mean > lo.mean;
-      const phrase = t.delta !== null && deltaSize(t.delta) === "negligible" ? "Little difference" : hi && lo && above(hi, lo) ? `${name} higher in every sample` : meansAgree ? `${name} higher on average` : `${name} tends higher`;
+      const phrase = t.delta !== null && deltaSize(t.delta) === "negligible" ? "Little difference" : hi && lo && above(hi, lo) ? `${say(name)} higher in every sample` : meansAgree ? `${say(name)} higher on average` : `${say(name)} tends higher`;
       return { a: t.a, b: t.b, phrase, q: t.q };
     });
 }

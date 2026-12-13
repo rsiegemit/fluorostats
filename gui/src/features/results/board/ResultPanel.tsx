@@ -26,6 +26,7 @@ import { trendMinGroups } from "@/lib/trendMin";
 import { PANEL_CHART_H, TOOLS } from "./tools";
 import { parentRunOf, runSettingsFor, stackKey } from "./runFacts";
 import { isSecondary } from "./words";
+import { listedAs } from "./conditionNames";
 import { inRun, useRunSaveName } from "../runSaveName";
 import s from "./Board.module.css";
 
@@ -308,22 +309,24 @@ function Lead({ lead, full, groups, title }: { lead: string; full: string; group
 
 /** A panel's lead, its chart and the statistics under it; a measure no sample has a value for says so once, with no empty chart. */
 function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Board; metric: MetricSpec; groups: StripGroup[]; tests: Contrast[]; tested: boolean; onOpen: (path: string) => void }) {
-  // a long condition name is cut in the sentences (whole on hover), so panels side by side keep one height
-  const line = captionLine(tests, groups, board.testedNames, metric.label, board.testedUnits, board.control);
+  // the sentences name the conditions as the results list does, without the start they all share (r14 desktop L3), and cut
+  // a long name (whole on hover), so panels side by side keep one height; the dots and the samples keep every name whole
+  const listed = listedAs(groups, tests, board.control);
+  const line = captionLine(listed.tests, listed.groups, board.testedNames, metric.label, board.testedUnits, listed.control);
   // a full-depth window over stacks of different depths: only its pairs of one depth were tested, said on its pairs line (X16, paper L24)
   const caption = tested && mixedDepthNote(board.table, metric.column) && !line.startsWith("Not tested") ? `${line} · ${EQUAL_DEPTH_PAIRS}` : line;
   const o = board.omnibusOf(metric.column);
   // the test across all conditions: one line, for three or more conditions read with no control (with one, each is read against it)
   const across = groups.filter((g) => g.nPrimary > 0).length >= OMNIBUS_MIN && board.control === null;
-  const omnibus = tested && across ? omnibusText(o, groups) : null;
+  const omnibus = tested && across ? omnibusText(o, listed.groups) : null;
   const plotted = groups.some((g) => g.points.length > 0);
   // the lead gives its pair's q: the statistics behind it on hover, never a second line saying it again
-  const inLead = leadHasQ(metric, groups, tests);
+  const inLead = leadHasQ(metric, listed.groups, listed.tests);
   // an angle is never ranked "highest / lowest" (r13 corr M-new1)
-  const lead = metric.circular ? ANGLE_NOT_RANKED : findingLead(metric, groups, tests, o?.q ?? null, boardCaveat(board) !== null);
+  const lead = metric.circular ? ANGLE_NOT_RANKED : findingLead(metric, listed.groups, listed.tests, o?.q ?? null, boardCaveat(board) !== null);
   return (
     <>
-      <Lead lead={lead} full={metric.circular ? ANGLE_NOT_RANKED : findingSentence(metric, groups, tests)} groups={groups} title={[inLead ? caption : "", longNames(groups)].filter(Boolean).join("\n") || undefined} />
+      <Lead lead={lead} full={metric.circular ? ANGLE_NOT_RANKED : findingSentence(metric, listed.groups, listed.tests)} groups={groups} title={[inLead ? caption : "", longNames(groups, listed.groups)].filter(Boolean).join("\n") || undefined} />
       {!plotted ? null : metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />
@@ -334,7 +337,7 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
       {/* untested: why, as the panel's footer ("Not tested: …"), the one place it is said on the board (r10 walk-1 IA1) */}
       {/* "not one of the main measures" is said once, on the results list's Not tested heading (aes N3) */}
       {plotted && (tested ? !inLead : !saysNotMain(caption)) && (
-        <p className={s.caption} title={[caption, longNames(groups)].filter(Boolean).join("\n")}>
+        <p className={s.caption} title={[caption, longNames(groups, listed.groups)].filter(Boolean).join("\n")}>
           {caption}
         </p>
       )}

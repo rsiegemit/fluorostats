@@ -116,10 +116,13 @@ export const LONG_NAME = 40;
 /** A long condition name with its middle left out at word breaks (lib/distinctNames `middleTruncate`, aes A12: never "fibro…1 10 ng"); a short one as it is; either isolated when it is written right to left. */
 export const shortName = (name: string) => isolate(name.length <= LONG_NAME ? name : middleTruncate(name, LONG_NAME));
 
-/** The conditions' names in full, one a line, for the tooltip of a sentence that shortens them; undefined when none is long. */
-export function longNames(groups: readonly Pick<StripGroup, "name">[]): string | undefined {
-  const long = groups.map((g) => g.name).filter((n) => n.length > LONG_NAME);
-  return long.length ? long.join("\n") : undefined;
+/**
+ * The conditions' names in full, one a line, for the tooltip of a sentence that shortens them: those that are long, and
+ * those the sentence says otherwise as `listed` (the card's `listedAs` groups, index for index); undefined when none is.
+ */
+export function longNames(groups: readonly Pick<StripGroup, "name">[], listed: readonly Pick<StripGroup, "name">[] = groups): string | undefined {
+  const cut = groups.map((g) => g.name).filter((n, i) => n.length > LONG_NAME || listed[i]!.name !== n);
+  return cut.length ? cut.join("\n") : undefined;
 }
 
 /** The groups and tests with their conditions' names as the sentences say them (`shortName`). */
