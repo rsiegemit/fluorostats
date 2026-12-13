@@ -75,7 +75,7 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
           items={ex.analyses.map((a) => {
             // an analysis of depth on 2D pictures (or 2D coverage on z-stacks, Live/Dead on one channel) is greyed with why,
             // never offered to fail later: Explore's rule (r14 walk-6 N5)
-            const unfit = a.id === ex.analysis?.id ? null : analysisUnfit(a, ex.firstSlices, ex.firstChannels);
+            const unfit = a.id === ex.analysis?.id ? null : analysisUnfit(a, ex.firstSlices, ex.firstChannels, ex.firstPicture);
             return { value: a.id, label: unfit ? `${a.title} (${unfit})` : a.title, disabled: !!unfit };
           })}
           onChange={(id) => {

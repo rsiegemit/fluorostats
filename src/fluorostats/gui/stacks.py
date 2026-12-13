@@ -231,6 +231,9 @@ class StackMeta(BaseModel):
     # none such), and what the user said they are (None: not asked yet, read as z)
     unlabelled_planes: int = 0
     planes: str | None = None
+    # a single picture (PNG, JPEG, BMP…), read only as a 2D image: an analysis of z-stacks
+    # and Live/Dead read none (`io.VOLUME_SUFFIXES`)
+    picture: bool = False
 
 
 def png(arr: np.ndarray) -> Response:
@@ -360,6 +363,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
         time_points=int(st.meta.get("time_points", 1)),
         unlabelled_planes=int(st.meta.get("unlabelled_planes", 0)),
         planes=request.app.state.stacks.planes.get(str(st.path)),
+        picture=not st.path.is_dir() and st.path.suffix.lower() not in fio.VOLUME_SUFFIXES,
     )
 
 

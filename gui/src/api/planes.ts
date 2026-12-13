@@ -9,3 +9,8 @@ export interface PlanesInfo {
   unlabelled_planes?: number;
   planes?: Planes | null;
 }
+
+/** On a stack's meta: a single picture (PNG, JPEG, BMP…) only an analysis of 2D images reads; absent from an older server. */
+export interface PictureInfo {
+  picture?: boolean;
+}

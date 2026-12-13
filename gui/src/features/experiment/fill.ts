@@ -13,6 +13,7 @@ import { CONTROL_SERIES } from "@/lib/color";
 import { guessConditionLevel, levelNames } from "./fillLevels";
 import { colorAt } from "./stackEdits";
 import { looseNote } from "./looseFiles";
+import { picturesHere, picturesIn } from "./pictures";
 import { blanksImagedLike, blanksNamedFor, blanksReaching, type Imaging, imagingWords, nameOf } from "@/lib/blankMatch";
 
 /** Entries that can be a sample in a batch analysis: z-stacks. One named like a label image or mask is never left out
@@ -208,6 +209,8 @@ export interface Filled {
   sheet?: string;
   /** The data folder holds sub-folders of stacks: only then can folders, first or deeper, name the conditions. */
   folders?: boolean;
+  /** Nothing was filled, and the folders read hold this many single pictures (PNG, JPEG), which the analysis does not read. */
+  pictures?: number;
 }
 
 function conditionFrom(name: string, color: number, volumes: string[], sharedBlanks: string[], blanksOf: BlanksOf): Condition {
@@ -394,7 +397,8 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   notes.push(...labelNotes(marked));
   const pictured = withPicturesLeftOut(withCopiesLeftOut(withAsideFiles(withControl(marked.conditions, root.path), unplaced), [root, ...subs]), [root, ...subs]);
   if (unplaced.length) notes.push(asideNote(unplaced, usesBlanks));
-  return { draft: pictured.draft, notes: [...notes, ...pictured.notes], ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
+  const pictures = conditions.length ? 0 : picturesIn([root, ...subs]).length;
+  return { draft: pictured.draft, notes: [...notes, ...pictured.notes], ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}), ...(pictures ? { pictures } : {}) };
 }
 
 /** Why the fill left out a file named like a blank that belongs to no condition, for the run's record. */
@@ -428,7 +432,7 @@ export const PICTURE_WHY = "could not be measured: a single picture, not a z-sta
     without a word. A picture saved from a raw stack beside it (`derived`) is no sample, and a label image is asked about
     apart: neither is listed. */
 function withPicturesLeftOut(draft: Draft, listings: readonly Listing[]): { draft: Draft; notes: string[] } {
-  const pictures = listings.flatMap((l) => l.entries).filter((e) => e.kind === "image" && !e.derived && !e.label_of && !e.labels).map((e) => e.path);
+  const pictures = picturesIn(listings);
   if (!pictures.length || !draft.conditions.length) return { draft, notes: [] };
   const one = pictures.length === 1;
   const who = one ? basename(pictures[0]!) : `${pictures.length} pictures (${listed(pictures.map(basename))})`;
@@ -508,7 +512,8 @@ export function keepBlanksImagedLike(filled: Filled, imaging: ReadonlyMap<string
 }
 
 /** Why a fill found nothing, never claiming more than was read. */
-export const nothingFound = ({ truncated }: Pick<Filled, "truncated">) => (truncated ? `No stacks in its first ${NEST_LEVELS} levels of sub-folders` : "No stacks here or in its sub-folders");
+export const nothingFound = ({ truncated, pictures }: Pick<Filled, "truncated" | "pictures">) =>
+  pictures ? picturesHere(pictures) : truncated ? `No stacks in its first ${NEST_LEVELS} levels of sub-folders` : "No stacks here or in its sub-folders";
 
 /** What a fill makes, in a few words: "4 conditions, 15 stacks". */
 export function fillSummary(filled: Filled): string {
