@@ -41,13 +41,33 @@ export interface NameLayout {
 
 const width = (text: string, px: number) => text.length * CHAR_EM * px;
 
-/** `text` cut to `chars` characters with an ellipsis in its middle, keeping its start and its end: two long names that differ only at their ends ("…, day 7", "…, day 14") still read apart. */
+/** The whole words of `text` from its start (or its `end`) that fit in `chars` characters; "" when the first does not. */
+function wholeWords(text: string, chars: number, end = false): string {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (end) words.reverse();
+  const kept: string[] = [];
+  for (const w of words) {
+    if ([...kept, w].join(" ").length > chars) break;
+    kept.push(w);
+  }
+  return (end ? kept.reverse() : kept).join(" ");
+}
+
+/**
+ * `text` cut to `chars` characters with an ellipsis in its middle, keeping its start and its end: two long names that
+ * differ only at their ends ("…, day 7", "…, day 14") still read apart. Cut between words, never inside one ("Primary
+ * human…vehicle", never "pas…th vehicle": r13 aes A12), unless whole words would keep less than half the room (one
+ * very long word): that is cut in its middle as it is.
+ */
 export function ellipsis(text: string, chars: number): string {
   if (text.length <= chars) return text;
   const keep = Math.max(1, chars - 1);
   // most of the room for the start, which a reader scans first; the rest for the end that tells names apart
-  const tail = Math.floor(keep * TAIL_SHARE);
-  return `${text.slice(0, keep - tail).trimEnd()}…${tail ? text.slice(-tail).trimStart() : ""}`;
+  const tail = wholeWords(text, Math.floor(keep * TAIL_SHARE), true);
+  const head = wholeWords(text, keep - tail.length);
+  if (head && head.length + tail.length >= keep / 2) return `${head}…${tail}`;
+  const chop = Math.floor(keep * TAIL_SHARE);
+  return `${text.slice(0, keep - chop).trimEnd()}…${chop ? text.slice(-chop).trimStart() : ""}`;
 }
 
 /**
