@@ -583,8 +583,6 @@ def folder_sweep(request: Request, job_id: str, input: str | None = None) -> Fol
         held = relocated(held, request.app.state.settings.readable, input)
     except (MissingInput, NotInChosen) as e:
         return FolderSweep(folder=None, refused=str(e), missing=str(e.folder))
-    except ValueError as e:
-        return FolderSweep(folder=None, refused=str(e))
     except HTTPException as e:
         return FolderSweep(folder=None, refused=str(e.detail))
     if job.kind not in GROUPED_KINDS:
