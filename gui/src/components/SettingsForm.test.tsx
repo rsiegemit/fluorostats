@@ -41,6 +41,17 @@ describe("SettingsForm choices", () => {
   });
 });
 
+describe("SettingsForm switch that cannot apply", () => {
+  it("is shown off and disabled, with why beside it (r14 walk-3 R14-4)", () => {
+    const SWITCH = { name: "shortcuts_2d", label: "Compare 2D shortcuts with 3D", help: "", kind: "boolean", default: false, advanced: false } as Param;
+    render(<SettingsForm params={[SWITCH]} values={{ shortcuts_2d: true }} onChange={() => {}} unavailable={{ shortcuts_2d: "Needs z-stacks: every image here is a single plane." }} />);
+    const sw = screen.getByRole("switch", { name: "Compare 2D shortcuts with 3D" });
+    expect(sw).toBeDisabled();
+    expect(sw).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText("Needs z-stacks: every image here is a single plane.")).toBeInTheDocument();
+  });
+});
+
 describe("SettingsForm windows setting", () => {
   it("puts the windows fitted to the stacks back in one click once others are typed, never the catalog's (which may lie past a shallow stack)", () => {
     const seen: unknown[] = [];

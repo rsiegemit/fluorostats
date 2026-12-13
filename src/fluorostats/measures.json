@@ -534,6 +534,7 @@
   },
   "n_components": {
    "label": "Separate pieces",
+   "prose": "number of separate pieces",
    "format": "number",
    "digits": 0,
    "help": "Separate connected objects found."
@@ -558,6 +559,7 @@
   },
   "n_branches": {
    "label": "Branches",
+   "prose": "number of branches",
    "format": "number",
    "digits": 0,
    "help": "Skeleton branches."
@@ -570,6 +572,7 @@
   },
   "n_junctions": {
    "label": "Junction-to-junction branches",
+   "prose": "number of junction-to-junction branches",
    "format": "number",
    "digits": 0,
    "help": "Branches that connect two junctions."

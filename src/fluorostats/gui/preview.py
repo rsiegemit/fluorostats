@@ -630,21 +630,8 @@ class ViabilityIn(Reading):
 
 
 # Live/Dead readouts that compare a stack's 3D segmentation with its 2D shortcuts: on a
-# single plane they only repeat the 2D readouts (a projection "overstating" by 1.00x).
-VIABILITY_3D = frozenset(
-    {
-        "live_frac_mip",
-        "live_frac_3d",
-        "overestimate_mip",
-        "live_frac_midplane",
-        "live_frac_brightest",
-        "viability_3d",
-        "viability_mip",
-        "viability_midplane",
-        "viability_brightest",
-        "viability_mean_slices",
-    }
-)
+# single plane they do not apply (the run writes them NaN), so the preview leaves them out.
+VIABILITY_3D = viability_batch.THREE_D_COLUMNS
 
 
 def _viability_found(data: np.ndarray, meta: dict, cfg: dict) -> tuple[np.ndarray, int, int]:
