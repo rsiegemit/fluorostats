@@ -11,9 +11,10 @@ the app then fails on the user's data. This runs the same small exercise twice:
       in the frozen engine: the same exercise, then imports every recorded module.
 
 The check exits non-zero, naming what is missing, when the frozen engine cannot read a
-fixture, save a figure or import a module the source install used, or when a worker
-process of it would not use the lasting matplotlib cache under WORK/cache (build-sidecar.sh
-names it, as the app does): a worker that re-indexes the fonts costs seconds per run.
+fixture, save a figure, import a module the source install used or record a library's
+version in a run's record, or when a worker process of it would not use the lasting
+matplotlib cache under WORK/cache (build-sidecar.sh names it, as the app does): a worker
+that re-indexes the fonts costs seconds per run.
 """
 
 import importlib
@@ -146,6 +147,15 @@ def codec_modules() -> list[str]:
     return sorted(f"imagecodecs.{n}" for n in names)
 
 
+def recorded_versions() -> list[str]:
+    """Every library version a run records (report.environment), none missing: the
+    frozen engine reads them from metadata the freezer copies only when asked."""
+    from fluorostats.report import environment
+
+    packages = environment()["packages"]
+    return [f"a run records no version of {p}" for p, v in packages.items() if v is None]
+
+
 def import_all(names: list[str]) -> list[str]:
     failed = []
     for name in names:
@@ -179,7 +189,7 @@ def expect(work: Path) -> None:
     if "stack_lzw.tif" not in fixtures:
         sys.exit("smoke: the build environment cannot write an LZW TIFF")
     problems = read_fixtures(work, fixtures) + make_figure(work) + compare_three(work)
-    problems += import_all(list(READERS) + codec_modules())
+    problems += import_all(list(READERS) + codec_modules()) + recorded_versions()
     formats, _ = save_formats(None)
     if problems:
         sys.exit("smoke: the source install itself fails:\n  " + "\n  ".join(problems))
@@ -194,7 +204,7 @@ def check(work: Path) -> None:
     plan = json.loads((work / "expect.json").read_text())
     problems = read_fixtures(work, plan["fixtures"]) + make_figure(work) + compare_three(work)
     problems += save_formats(plan["formats"])[1]
-    problems += import_all(plan["modules"]) + worker_cache(work)
+    problems += import_all(plan["modules"]) + worker_cache(work) + recorded_versions()
     if problems:
         sys.exit(
             "smoke: the frozen engine lacks what the source install uses:\n  "

@@ -141,7 +141,8 @@ export function tuneHolds(settings: SettingValues | undefined, tuned: SettingVal
 
 /** The values the app set rather than the person, for the settings form (`GivenValues`): Explore's tune (`tuned`, when
     its line is shown), then each later stage's values that differ from the one before it (`stages`: the settings after
-    it and where they came from, "the stacks' depth"), never one the person set (`overrides`). Undefined when none.
+    it and where they came from, "the stacks' depth"), never one the person set (`overrides`): a stage keeps the person's
+    values, so a value a stage replaced (a default Explore carried over) is the app's. Undefined when none.
     `tunedFrom`: where the tune's values are said to come from. */
 export function givenValues(chosen: SettingValues, stages: readonly (readonly [SettingValues, string])[], tuned: SettingValues | null, overrides: SettingValues | undefined, tunedFrom = "Explore"): GivenValues | undefined {
   const values: SettingValues = { ...tuned };
@@ -149,7 +150,7 @@ export function givenValues(chosen: SettingValues, stages: readonly (readonly [S
   let before = chosen;
   for (const [after, from] of stages) {
     for (const name of Object.keys(after))
-      if (!(name in (overrides ?? {})) && JSON.stringify(after[name]) !== JSON.stringify(before[name])) {
+      if (JSON.stringify(overrides?.[name]) !== JSON.stringify(after[name]) && JSON.stringify(after[name]) !== JSON.stringify(before[name])) {
         values[name] = after[name];
         fromEach[name] = from;
       }
