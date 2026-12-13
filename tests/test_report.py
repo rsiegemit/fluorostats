@@ -366,3 +366,15 @@ def test_a_runs_folder_names_are_written_once():
         if literal.search(line)
     ]
     assert found == []
+
+
+def test_the_angles_left_unranked_are_the_dictionarys_circular_measures():
+    """The interface never ranks or tests a `circular` measure (an angle), as the run
+    leaves `_NOT_RANKED` untested: one set, kept equal here (r13 corr M-new1)."""
+    table = json.loads(
+        (Path(fluorostats.__file__).parent / "measures.json").read_text(encoding="utf-8")
+    )["measures"]
+    opt_in = {c for columns in report.OPTIONAL_METRICS.values() for c in columns}
+    angles = {c for c in opt_in if table.get(c, {}).get("circular")}
+    assert angles == {c for c in report._NOT_RANKED if not table.get(c, {}).get("bookkeeping")}
+    assert not angles & set(report.SWITCHED_ON_TESTED)

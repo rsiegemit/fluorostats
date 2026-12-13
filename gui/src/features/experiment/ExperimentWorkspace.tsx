@@ -58,7 +58,7 @@ export function ExperimentWorkspace() {
       )}
       <ExperimentSheet
         ex={ex}
-        firstRoot={firstRoot}
+        runsFolder={roots.data?.workdir ?? null}
         libraryToggle={
           !libraryOpen && (
             <Button variant="quiet" icon={<PanelLeftOpen {...ICON} />} title="Show the library, to drag stacks onto conditions" data-library-toggle="" onClick={() => setLibraryOpen(true)}>

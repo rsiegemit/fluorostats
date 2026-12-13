@@ -39,8 +39,6 @@ const VALUE_DIGITS = 4;
 const NAME_CHARS = 40;
 /** Decimals of a score (0 to 1), in the chart, the verdict and the table alike, as the score page writes them. */
 export const SCORE_DECIMALS = 3;
-/** Most significant figures a p or q is written with to tell it from 0.05. */
-const MAX_P_DECIMALS = 6;
 
 /** The settings a run can be repeated at other values of: its number settings and its choices (the threshold method), of an analysis of conditions (a manifest's, or a folder analysis's, whose settings are its command's options). */
 export const sweepable = (analysis: Analysis | undefined): Param[] =>
@@ -182,20 +180,10 @@ export function unchangedBySetting(sweep: Sweep, measure: string): boolean {
 /** ρ as every view writes it (`board/words.rhoText`: signed, two decimals, "+0.86", "−0.40"); "not computed" when there is none. */
 export const rhoText = (rho: number | null) => (isFiniteNumber(rho) ? boardRho(rho) : "not computed");
 
-/** Whether `shown` (a p or q as written) reads on the other side of 0.05 from `v`, or as 0.05 itself when `v` is not. */
-const crosses = (shown: number, v: number) => (shown === SIGNIFICANT ? v !== SIGNIFICANT : shown < SIGNIFICANT !== v < SIGNIFICANT);
-
-/** A p or q as the board writes it (`board/words.qText`: two significant figures, "p = 0.03", "p = 7.6×10⁻⁴"), with as many
-    more figures as it takes never to round it across 0.05 ("p = 0.0502", never "p = 0.05" for one that is not clear). */
-function statWords(v: number, name: string): string {
-  let digits = 2;
-  while (digits < MAX_P_DECIMALS && v >= SIGNIFICANT / 10 && crosses(Number(v.toPrecision(digits)), v)) digits += 1;
-  return digits === 2 ? boardQ(v, name) : `${name} = ${Number(v.toPrecision(digits))}`;
-}
-/** A p in words: "p = 0.03", "p = 0.0502", "p = 4×10⁻⁴". */
-export const pText = (p: number | null) => (isFiniteNumber(p) ? statWords(p, "p") : "no p");
+/** A p in words, as the board writes it (`board/words.qText`, never rounded across 0.05): "p = 0.03", "p = 0.0502", "p = 4×10⁻⁴". */
+export const pText = (p: number | null) => (isFiniteNumber(p) ? boardQ(p, "p") : "no p");
 /** A q in words: "q = 0.03"; "not tested" when there is none. */
-const qText = (q: number | null) => (isFiniteNumber(q) ? statWords(q, "q") : "not tested");
+const qText = (q: number | null) => (isFiniteNumber(q) ? boardQ(q, "q") : "not tested");
 
 /** Said once above a sweep: reading the best of several settings tried inflates false positives. */
 export const SWEEP_CAVEAT = "Settings tried after seeing the data are not independent tests: report the setting chosen before the experiment, and treat the others as a check on it.";
