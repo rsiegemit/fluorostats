@@ -94,7 +94,7 @@ function ControlRow({ ex }: { ex: Experiment }) {
   const at = conditions.findIndex((c) => c.id === control);
   const shown = at >= 0 && conditions[at]!.name ? shownConditionNames(conditions.map((c) => c.name))[at] : undefined;
   return (
-    <Field label="Control condition" help="The condition the others are read against (not the blank, which is a background image): each result gives its strongest test against it, Compare and Plan open on it, and it is drawn in grey.">
+    <Field label="Control condition" help="The condition the others are read against, such as Control, WT, vehicle or 0 nM (not the blank, which is a background image): each result gives its strongest test against it, Compare and Plan open on it, and it is drawn in grey.">
       <Menu
         label="Control"
         value={ex.draft.control ?? none}
@@ -422,9 +422,9 @@ export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean):
 /** Said of an analysis of depth before any stack is added, with no tune to say it with. */
 const UNFITTED = "The depth ranges are fitted to the stacks once they are added.";
 
-/** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run, below.", or
-    "One question before the run, below." when Run asks one. */
-export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run, below.` : "One question before the run, below.");
+/** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run.", or
+    "1 question before the run." when Run asks one (r13 aes X6). */
+export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run.` : "1 question before the run.");
 
 /** "Ready to run · 1 question first (stacks above the sample)." */
 export const dueText = (topics: readonly string[]) =>
