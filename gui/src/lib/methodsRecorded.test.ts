@@ -116,6 +116,13 @@ describe("depth Methods on the windows' reach (FC4)", () => {
     expect(readRecord(fitted)!.settings.map((s) => s.key)).not.toContain("auc_windows_fitted_to_um");
   });
 
+  it("lists how a time-lapse was read once, as its form names it, kept in the manifest and beside it (r14 ood N2)", () => {
+    const analysis = { id: "depth", title: "Depth", params: [{ name: "time_points", label: "Time-lapse files", kind: "choice", choice_labels: { first: "First time point", max: "Maximum over time" } }] };
+    const kept = { ...depth([[0, 100]], null), time_points: "max", resolved: { auc_windows_um: [[0, 100]], time_points: "max", groups: [{ name: "A", stacks: stacks(2) }] } };
+    const said = readRecord(kept, [analysis as never])!.settings.filter((s) => s.key === "time_points");
+    expect(said).toEqual([{ key: "time_points", label: "Time-lapse files", value: "Maximum over time" }]);
+  });
+
   it("says a window that reaches past the shallowest stack covers only what each stack reaches", () => {
     const text = methodsParagraph(depth([[0, 100], [0, 200]], { shallowest: 139, deepest: 475 }));
     expect(text).toContain("The 0–200 µm window reaches past the shallowest stack (139 µm deep): each stack's area covers only the depth it reaches, so those areas are over different depths.");

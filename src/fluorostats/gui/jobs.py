@@ -34,6 +34,7 @@ from pydantic import BaseModel
 
 from .. import parallel
 from ..gui_defaults import APP_NAME
+from ..manifest import READING_FIELDS
 from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_left_out_why, record_skipped
 from ..report import record_windows_fitted
 from .catalog import catalog
@@ -137,8 +138,10 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
     params = spec.get("params", {})
     if kind in MANIFEST_KINDS:  # the manifest, and the job options (--workers)
         manifest = job_dir / "manifest.json"
-        # the folder it writes, so the run's record names it (resolved.output_dir)
-        kept = {**spec["manifest"], "output_dir": str(output_dir)}
+        # the folder it writes, so the run's record names it (resolved.output_dir), and how
+        # it reads its files, so the experiment file runs again as it ran (r14 ood N2)
+        reading = {k: _reading_value(k, params[k]) for k in READING_FIELDS if k in params}
+        kept = {**spec["manifest"], **reading, "output_dir": str(output_dir)}
         manifest.write_text(json.dumps(kept, indent=2), encoding="utf-8")
         return [kind, str(manifest), "--output", str(output_dir), *option_args(kind, params)]
     if kind in COMMAND_KINDS:  # [figure KIND] INPUT [SECOND INPUT]: a table, stack or labels
@@ -151,6 +154,12 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
         conditions.write_text(json.dumps({"groups": spec["groups"]}, indent=2), encoding="utf-8")
         args += ["--conditions", str(conditions)]
     return args + option_args(kind, spec.get("params", {}))
+
+
+def _reading_value(name: str, value: Any) -> Any:
+    """A reading setting as its manifest field holds it: a size as a number (the form
+    sends text), a time-lapse choice as it is."""
+    return value if name == "time_points" else float(value)
 
 
 def rerun_spec(
