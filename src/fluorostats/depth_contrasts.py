@@ -351,8 +351,8 @@ _CONTRAST_COLUMNS = [
 
 
 LAMBDA_CENSORED = (
-    "some samples' λ lie beyond what their stack can measure (censored), "
-    "so their order is not known"
+    "some samples' λ lie beyond what their stack can measure, "
+    "so they are right-censored and their order is not known"
 )
 
 
