@@ -1,3 +1,0 @@
-# FluoroStats app icons
-
-The desktop app's icon set, built from the logo's mark by `gui/scripts/brand_icons.mjs` (sources in `gui/public/brand/`: `app-icon.svg` for 48 px and up, `app-icon-16.svg` and `gui/public/favicon.svg` for the hand-tuned 16 and 32 px images). Tauri should point here: copy this folder's files to `desktop/src-tauri/icons/` (or run `node scripts/brand_icons.mjs ../desktop/src-tauri/icons` in `gui/`), where `bundle.icon` in `tauri.conf.json` lists `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns` and `icon.ico`. `app-icon-1024.png` is the master; `app-icon-512.png` is the Windows/Linux image.
