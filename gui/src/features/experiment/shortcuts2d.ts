@@ -2,7 +2,8 @@
 // analysis offers the comparison: a single plane has no shortcut to compare, so only stacks of several slices turn it on.
 
 import { useMemo } from "react";
-import type { Imaging, Param } from "@/api/types";
+import type { Analysis, Imaging, Param } from "@/api/types";
+import { sampleNoun } from "@/lib/sampleNoun";
 import type { SettingValues } from "@/components";
 
 /** The setting that also reads each stack from its middle slice, its brightest slice and the mean of its slices. */
@@ -21,6 +22,12 @@ export function shortcutsUnavailable(params: readonly Param[], paths: readonly s
   if (!params.some((p) => p.name === SHORTCUTS_2D)) return null;
   const flat = paths.length > 0 && paths.every((p) => imaging.get(p)?.shape[1] === 1);
   return flat ? "Needs z-stacks: every image here is a single plane." : null;
+}
+
+/** What the experiment's samples are called: "image" for an analysis of 2D images, or when every one of `paths` is known
+    (`imaging`) to be a single plane; else "stack" (r15 Live/Dead R15-6). */
+export function samplesNoun(analysis: Pick<Analysis, "planes"> | null | undefined, paths: readonly string[], imaging: ReadonlyMap<string, Imaging>): "image" | "stack" {
+  return sampleNoun(analysis) === "image" || (paths.length > 0 && paths.every((p) => imaging.get(p)?.shape[1] === 1)) ? "image" : "stack";
 }
 
 /** `settings` with the 2D shortcuts off where they cannot be compared (`shortcutsUnavailable`), whatever was chosen; else
