@@ -63,7 +63,7 @@ export function mapProblem(raw: string, draft: Draft): MappedProblem {
     const label = m[1]!;
     if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s, sharedStems(draft)) === label).map((s) => s.id);
     out.text = `Two samples are labelled “${label}”. Give each a different label.`;
-  } else if ((m = /^stack '(.*)' (.+)$/.exec(rest))) {
+  } else if ((m = /^stack '((?:[^']|'(?!:? ))*)':? (.+)$/.exec(rest))) {
     const label = m[1]!;
     if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s, sharedStems(draft)) === label).map((s) => s.id);
     out.text = `${label}: ${m[2]}`;
