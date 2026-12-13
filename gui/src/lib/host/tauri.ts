@@ -22,7 +22,10 @@ const REVEAL: Record<Platform, string> = { mac: "Show in Finder", windows: "Show
 
 type Predefined = PredefinedMenuItemOptions["item"];
 
-const predefined = (item: Predefined) => PredefinedMenuItem.new({ item });
+/** The words a Mac app's View menu gives full screen (the menu library's default reads "Toggle Full Screen"; r13 desktop L6). */
+const FULL_SCREEN = "Enter Full Screen";
+
+const predefined = (item: Predefined) => PredefinedMenuItem.new(item === "Fullscreen" ? { item, text: FULL_SCREEN } : { item });
 
 const entryItem = (e: MenuEntry) =>
   e === "separator" ? predefined("Separator") : MenuItem.new({ id: e.id, text: e.label, accelerator: e.accelerator, enabled: e.enabled ?? true, action: () => e.run() });
