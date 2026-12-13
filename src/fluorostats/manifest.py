@@ -155,6 +155,19 @@ def resolve_path(manifest_path: str | Path | None, value: str, *, check_cwd: boo
     return str(resolved)
 
 
+def names_time_points(m: object) -> bool:
+    """Whether a manifest (its parsed JSON) measures time points one by one: a stack names
+    the ``time_point`` it measures, each time point a sample of its own. Its reading of
+    time-lapses (``time_points``) then says nothing of those stacks (r15 timecourse R15-1)."""
+    groups = m.get("groups") if isinstance(m, dict) else None
+    return any(
+        isinstance(st, dict) and "time_point" in st
+        for grp in groups or []
+        if isinstance(grp, dict)
+        for st in grp.get("stacks") or []
+    )
+
+
 def note_repeated_samples(m: dict) -> None:
     """Say (`notes.DataNote`) which files a manifest measures at several time points
     (stacks naming a ``time_point``): within one condition they are repeated measures of

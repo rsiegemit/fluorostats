@@ -17,6 +17,7 @@ import scipy.stats as sps
 
 from . import measures, notes, stats
 from .io import OPTIONAL_READERS, reading_record
+from .manifest import names_time_points
 
 
 # The reported metrics, in CSV column order: the one list every consumer (the
@@ -480,7 +481,8 @@ def write_run_config(
     size given). ``nested`` adds structured
     values verbatim (e.g. a batch driver's resolved manifest); anything not
     JSON-native in it is written as its string form. A resolved manifest's ``sweep``
-    (`manifest.sweep_problems`) is also written at the top level.
+    (`manifest.sweep_problems`) is also written at the top level, and one whose stacks
+    name their time point (`manifest.names_time_points`) is read as ``time_points`` "each".
     """
     config: dict = {} if tool is None else {"tool": tool, "status": run_status(nested)}
     for k, v in params.items():
@@ -494,6 +496,8 @@ def write_run_config(
         resolved = config.get("resolved")
         if isinstance(resolved, dict) and "sweep" in resolved:  # a repeat at another value
             config["sweep"] = resolved["sweep"]
+        if names_time_points(resolved):  # each time point a sample of its own (R15-1)
+            config["time_points"] = "each"
         wrote = (config.get("files_read") or {}).get("output_dir")
         if isinstance(resolved, dict) and wrote:  # the folder written, not the manifest's default
             resolved["output_dir"] = wrote
