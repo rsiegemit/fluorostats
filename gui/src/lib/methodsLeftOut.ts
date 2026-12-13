@@ -10,8 +10,10 @@ export function leftOutSentence(paths: readonly string[] | undefined, why: Reado
   const n = paths?.length ?? 0;
   if (!paths || n === 0) return "";
   // each reason the run recorded (`left_out_why`); a stack left out by choice adds none ("left out by you")
+  // a file another was left out for, measured in its place, is said so only when it was not itself left out (r15 quant walk RG1)
+  const out = new Set(paths.map((p) => p.split(/[\\/]/).pop()));
   const reasonOf = (p: string) => {
-    const r = why[p]?.trim();
+    const r = why[p]?.trim().replace(/ of (.+), which is measured instead$/, (said, file: string) => (out.has(file) ? ` of ${file}` : said));
     return r && !/^left out\b/i.test(r) ? r : null;
   };
   const counts = new Map<string, number>();
@@ -49,7 +51,7 @@ const AUTO_LEFT_OUT: Record<AutoLeftOutWhy, { noun: [string, string]; rest: (one
     noun: ["picture", "pictures"],
     rest: (one) => `saved again under the same name in another format ${one ? "was" : "were"} left out, so that each picture was measured once, from one copy (a raw or lossless file before a JPEG)`,
   },
-  preview: { noun: ["picture", "pictures"], rest: (one) => `beside a raw stack ${one ? "was" : "were"} left out as ${one ? "its preview" : "previews"}; the raw stacks were measured` },
+  preview: { noun: ["picture", "pictures"], rest: (one) => `beside a raw stack ${one ? "was" : "were"} left out as ${one ? "its preview" : "previews"}, never as samples` },
   earlier_output: { noun: ["file", "files"], rest: (one) => `in an earlier run's output folder ${one ? "was" : "were"} left out` },
 };
 
