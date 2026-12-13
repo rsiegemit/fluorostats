@@ -51,6 +51,7 @@ from .commands import commands
 from .dataguard import guard_new_outputs
 from .forms import Param
 from .jobs import GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind
+from .relocate import MissingInput, NotInChosen, relocated
 from .security import confine
 
 router = APIRouter(prefix="/api", tags=["sweeps"])
@@ -91,7 +92,7 @@ class SweepIn(BaseModel):
     values: list[float | str]
     # score each repeat as the run itself was last scored (`score_spec`)
     score: bool = False
-    # where the folder the run read is now, when it moved (`repeats.relocated`)
+    # where the folder the run read is now, when it moved (`relocate.relocated`)
     input_dir: str | None = None
     # the repeats' new folders the user agreed, in a dialog that named them, to write among
     # their data (`dataguard.guard_new_outputs`: agreeing to the run's own never covers them)
@@ -468,8 +469,6 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
         raise HTTPException(422, "this run's settings are gone, so it cannot be repeated") from e
     if parent.sweep:
         raise HTTPException(422, IS_REPEAT)
-    from .repeats import relocated
-
     try:  # what it read is still there, or read from where the user says its folder is now
         held = relocated(held, request.app.state.settings.readable, body.input_dir)
     except ValueError as e:
@@ -595,7 +594,7 @@ class FolderSweep(BaseModel):
     # why a folder analysis cannot be repeated on other folders
     why: str | None = None
     # why the run cannot be repeated at all now (what it read is gone), and the folder
-    # gone, which the user can say where it is now (`repeats.relocated`)
+    # gone, which the user can say where it is now (`relocate.relocated`)
     refused: str | None = None
     missing: str | None = None
 
@@ -606,8 +605,6 @@ def folder_sweep(request: Request, job_id: str, input: str | None = None) -> Fol
     (`whole_folder`), or why it cannot (neither for an analysis of a manifest); and, for
     any run, the folder it read when that is gone (reading ``input`` when given: where it
     is now), so its repeats never start on stacks no longer there."""
-    from .repeats import MissingInput, NotInChosen, relocated
-
     jobs = request.app.state.jobs
     job = jobs.get(job_id)
     if job is None:
