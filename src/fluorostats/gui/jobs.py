@@ -429,6 +429,10 @@ class JobManager:
                 pending = {j.output_dir for j in self._jobs.values() if j.status not in FINAL}
                 out = unique_output_dir(output_dir, pending)
             source = job_source(kind, spec)
+            # the folder the experiment was filled from names the run when it holds what it reads
+            held = (notes or {}).get("dataset")
+            if held and source and Path(source).is_relative_to(held):
+                source = str(held)
             job = Job(
                 id=job_id,
                 kind=kind,

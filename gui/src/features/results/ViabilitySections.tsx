@@ -19,13 +19,15 @@ import { columnLabel, countReasonText } from "./columnNames";
 /** A pair of readouts of the same stacks, as a paired chart with the mean difference in words. */
 /**
  * Each condition's gap after the sentence that says which way it goes ("… lower than …: 8.9 points in A, 4.1 in B"):
- * unsigned, never a double negative ("lower …: -8.9"); a condition whose gap runs the other way says so (paper 10).
+ * unsigned, never a double negative ("lower …: -8.9"); when any condition's gap runs the other way, every condition says
+ * its own (paper 10, r15 Live/Dead R14-5).
  */
 export function eachGap(each: readonly { group: string; diff: number }[], overall: number): string {
+  const mixed = each.some((g) => g.diff !== 0 && Math.sign(g.diff) !== Math.sign(overall));
   return each
     .map((g) => {
-      const other = g.diff !== 0 && Math.sign(g.diff) !== Math.sign(overall);
-      return `${(Math.abs(g.diff) * 100).toFixed(1)} points ${other ? `${g.diff > 0 ? "higher" : "lower"} ` : ""}in ${g.group}`;
+      const way = mixed && g.diff !== 0 ? `${g.diff > 0 ? "higher" : "lower"} ` : "";
+      return `${(Math.abs(g.diff) * 100).toFixed(1)} points ${way}in ${g.group}`;
     })
     .join(", ");
 }

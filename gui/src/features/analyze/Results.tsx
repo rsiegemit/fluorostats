@@ -4,7 +4,7 @@ import { Disclosure } from "@/components";
 import { channelUsed } from "@/lib/channelName";
 import { fmtNumber } from "@/lib/format";
 import { shownUnits } from "@/lib/metrics";
-import { DepthChart } from "./DepthChart";
+import { DepthChart, surfaceSlicesUsed } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
 import { ScatterChart } from "@/features/results/ScatterChart";
 import { SURFACE_SLICE_NOTE, aucRows, besideReadout, constantText, diffuseCaution, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
@@ -17,7 +17,8 @@ type FoundView = (props: { out: PreviewOut; meta: StackMeta | undefined }) => Re
 
 /** A preview result in its analysis's view; a depth profile has its own. */
 export function PreviewResults({ result, meta, nSurface }: { result: PreviewResult; meta: StackMeta | undefined; nSurface?: number | null }) {
-  if (isProfile(result.out)) return <DepthResults out={result.out} nSurface={nSurface} />;
+  // the slices the profile was normalised to on this stack: fewer than asked on a stack of no more (r15 ood L8)
+  if (isProfile(result.out)) return <DepthResults out={result.out} nSurface={surfaceSlicesUsed(nSurface, meta?.shape[1])} />;
   const View = FOUND_VIEWS[result.kind];
   return View ? <View out={result.out} meta={meta} /> : null;
 }

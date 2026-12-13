@@ -58,11 +58,11 @@ export function draftToOffer(saved: SavedDrafts, folder: string | null, isLibrar
   return found && d ? { ...d, folder: found } : null;
 }
 
-/** "4 conditions, 26 stacks". */
-export function draftSummary(draft: Draft): string {
+/** "4 conditions, 26 stacks"; "5 images" for an analysis of single 2D images (`noun`: `sampleNoun`, r15 quant walk N-L4). */
+export function draftSummary(draft: Draft, noun: "stack" | "image" = "stack"): string {
   const n = draft.conditions.length;
   const s = stackCount(draft);
-  return `${n} condition${n === 1 ? "" : "s"}, ${s} stack${s === 1 ? "" : "s"}`;
+  return `${n} condition${n === 1 ? "" : "s"}, ${s} ${noun}${s === 1 ? "" : "s"}`;
 }
 
 /** A saved draft ready to load: fresh ids, so ids made from now on cannot repeat its own. */

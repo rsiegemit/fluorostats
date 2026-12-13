@@ -8,7 +8,6 @@ import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
 import { count, type Draft, stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
-import { sampleNoun } from "@/lib/sampleNoun";
 import { leftOutNoun } from "@/lib/leftOutNoun";
 import { DatasetSwitch } from "./DatasetSwitch";
 import type { MappedProblem } from "./problems";
@@ -86,7 +85,7 @@ const unfitCount = (ex: Experiment) => ex.draft.conditions.reduce((n, c) => n + 
 
 const subtitleOf = (ex: Experiment) =>
   ex.sheetKind && ex.showSheet
-    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind), noun: sampleNoun(ex.analysis) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
+    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind), noun: ex.noun }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
     : null;
 
 /** Why "Save experiment…" is dimmed, or null when it is not. */

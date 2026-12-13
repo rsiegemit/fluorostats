@@ -7,14 +7,17 @@ import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, Te
 import { basename, listed } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 import { RUNS_FOLDER } from "@/lib/copy";
+import { setPixelUnits } from "@/lib/metrics";
+import { uncalibratedAxes } from "@/features/viewer/maths";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { checkingText, runTime } from "./runEstimate";
-import { unreadableIds } from "./runReadiness";
-import { isPlanesReason, otherPlanesAnalysis } from "./imagingChecks";
+import { BlockedNotice } from "./BlockedNotice";
+import { ChannelAskQuestion } from "./ChannelAskQuestion";
+import { SHORTCUTS_2D } from "./shortcuts2d";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
@@ -25,6 +28,7 @@ import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { PlanesQuestion } from "@/features/analyze/PlanesQuestion";
+import { PlanesSaid } from "./ImagingQuestions";
 import { shallowWhy, type ShallowStacks } from "./useDepthWindows";
 import { BlankNoteList } from "./BlankNoteList";
 import { offeredSettings } from "./offeredSettings";
@@ -34,6 +38,7 @@ import { dataFolder, shownConditionNames } from "./naming";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
 export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+  useDepthInSlices(ex);
   return (
     <div className={s.panel}>
       <div className={s.scroll}>
@@ -47,6 +52,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             {/* never the catalog's ranges shown as if they were the stacks' (r12 desktop N8) */}
             {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
             <SettingsForm params={offered(ex)} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} />
+            <PlanesSaid ex={ex} />
             {/* one condition is read against nothing: no control to choose */}
             {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
           </section>
@@ -58,8 +64,16 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
   );
 }
 
-/** The settings the form offers: a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11). */
-const offered = (ex: Experiment) => offeredSettings(ex.params, { conditions: !!ex.manifestKind, timeLapse: ex.timeLapse });
+/** Units in pixels (slices along z) while the stacks record no z-step and none is given: the depth windows' help says "px",
+    as the run measures them and as Explore says them (r15 ood L4). */
+function useDepthInSlices(ex: Experiment) {
+  const source = ex.meta?.data?.voxel_size_source;
+  setPixelUnits(!!ex.analysis?.fits_windows && !!source && uncalibratedAxes(source).has("z") && !ex.settings?.z_step_um);
+  useEffect(() => () => setPixelUnits(false), []);
+}
+
+/** The settings the form offers (`offeredSettings`, as Explore's): a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11), and no 2D shortcuts to compare on single planes (r15 ood L10). */
+const offered = (ex: Experiment) => offeredSettings(ex.params, { conditions: !!ex.manifestKind, timeLapse: ex.timeLapse }).filter((p) => !(p.name === SHORTCUTS_2D && ex.unavailable?.[SHORTCUTS_2D]));
 
 /** The analysis name with a quiet "Change" menu, and one sentence on what it measures. */
 function AnalysisHead({ ex }: { ex: Experiment }) {
@@ -73,7 +87,7 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
           items={ex.analyses.map((a) => {
             // an analysis of depth on 2D pictures (or 2D coverage on z-stacks, Live/Dead on one channel) is greyed with why,
             // never offered to fail later: Explore's rule (r14 walk-6 N5)
-            const unfit = a.id === ex.analysis?.id ? null : analysisUnfit(a, ex.firstSlices, ex.firstChannels);
+            const unfit = a.id === ex.analysis?.id ? null : analysisUnfit(a, ex.firstSlices, ex.firstChannels, ex.firstPicture);
             return { value: a.id, label: unfit ? `${a.title} (${unfit})` : a.title, disabled: !!unfit };
           })}
           onChange={(id) => {
@@ -235,53 +249,6 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
   );
 }
 
-/** Why Run waits, with its one-click ways on: leave out the files that cannot be read, or show the first condition to fix. */
-function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
-  const first = ex.checklist.find((item) => item.condition)?.condition;
-  // the stacks leaving out lets the rest run: never a whole condition, nor stacks that fail only for their blank
-  const unreadable = unreadableIds(ex.mapped.filter((p) => !p.whole && !p.blankless));
-  // files of the other shape (z-stacks under an analysis of single 2D images, or the other way round): the analysis of their shape is the other way on
-  const fitting = ex.unreadable && [...ex.unreadable.values()].some(isPlanesReason) ? otherPlanesAnalysis(ex.analyses, ex.analysis) : undefined;
-  return (
-    <Notice>
-      <span id="run-blocked">{ex.blocked}</span>
-      {(unreadable.length > 0 || first || fitting) && (
-        <NoticeActions>
-          {fitting && (
-            <Button
-              size="sm"
-              aria-describedby="run-blocked"
-              onClick={() => {
-                ex.setAnalysisId(fitting.id);
-                ex.clearSubmitError();
-              }}
-            >
-              {`Use ${fitting.title}`}
-            </Button>
-          )}
-          {unreadable.length > 0 && (
-            <Button
-              size="sm"
-              aria-describedby="run-blocked"
-              onClick={() => {
-                ex.leaveOutUnreadable(unreadable);
-                onLeftOut();
-              }}
-            >
-              {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
-            </Button>
-          )}
-          {first && (
-            <Button size="sm" onClick={() => onJump(first.id)} aria-describedby="run-blocked">
-              Show {first.name || "it"}
-            </Button>
-          )}
-        </NoticeActions>
-      )}
-    </Notice>
-  );
-}
-
 /** Conditions with no sample, which a run drops: named, with one click to remove them (each removal has its Undo). */
 function EmptyConditions({ ex }: { ex: Experiment }) {
   const empty = ex.emptyConditions;
@@ -318,7 +285,7 @@ function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: rea
       <ChannelNotes ex={ex} lines={acted} />
       {n > 1 && !inFold ? (
         <details className={s.noteMore}>
-          <summary>{`${n} notes on the stacks`}</summary>
+          <summary>{`${n} notes on the ${ex.noun ?? "stack"}s`}</summary>
           <div className={s.foldedNotes}>{notes}</div>
         </details>
       ) : (
@@ -370,6 +337,8 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
       return <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft, q.extras.blankNamed)} onMark={q.extras.onMark} onRun={q.extras.onRun} />;
     case "blanks":
       return q.blanks && <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />;
+    case "roles":
+      return q.roles && <ChannelAskQuestion {...q.roles} />;
     case "channels":
       return <ChannelsQuestion {...q.channels} />;
     case "time":
@@ -508,7 +477,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
         {(!ex.blocked || q.shown === "planes") && <Question ex={ex} q={q} onJump={onJump} />}
         {q.shown && noted && (
           <details className={s.noteMore}>
-            <summary>Notes on the stacks</summary>
+            <summary>{`Notes on the ${ex.noun ?? "stack"}s`}</summary>
             <div className={s.foldedNotes}>
               <FooterNotes ex={ex} lines={lines} inFold />
             </div>

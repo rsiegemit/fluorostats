@@ -325,9 +325,21 @@ export function columnDecimals(values: readonly number[]): number | undefined {
 /** A table column's decimals (`columnDecimals`), or `SCIENTIFIC` for a column of values below 1 some of which are tiny:
     every one of them then in scientific notation, never "6.70×10⁻⁴" beside "0.00157" (r14 walk-6 L25). */
 export const SCIENTIFIC = -1;
-export function tableDecimals(values: readonly number[]): number | undefined {
+export function tableDecimals(values: readonly number[], column?: Column, tool: AnalysisId | null = null): number | undefined {
+  if (column && isAngle(column, tool)) return ANGLE_DECIMALS;
   const finite = values.filter((v) => Number.isFinite(v) && v !== 0).map(Math.abs);
   return finite.some((a) => a < 1e-3) && finite.every((a) => a < 1) ? SCIENTIFIC : columnDecimals(values);
+}
+
+/** An angle and its spread in degrees, at one decimal in every row: never "0.00160" and "3.70120" beside "90.0" and
+    "4.1" because one condition's mean lies near 0° (r15 ood N14). */
+const ANGLE_DECIMALS = 1;
+
+/** Whether a column holds an angle (`circular`) or a condition summary of one, its count aside. */
+function isAngle(column: Column, tool: AnalysisId | null): boolean {
+  const summary = summaryColumn(column.name, tool);
+  if (summary) return summary.stat !== "count" && !!metricInfo(summary.measure, tool).circular;
+  return !!metricInfo(column.name, tool).circular;
 }
 
 /** `n` with exactly `decimals` decimals, grouped from 10,000 up, with the real minus. */

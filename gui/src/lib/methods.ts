@@ -410,13 +410,13 @@ function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
 }
 
 /** Live/Dead stacks whose channels no dye name identified, so were taken by position, and whether they entered the statistics; or "". */
-function byPositionSentence(flags: readonly ChannelFlag[]): string {
+function byPositionSentence(flags: readonly ChannelFlag[], noun = "stack"): string {
   if (flags.length === 0) return "";
   const n = flags.length;
   const names = n <= 3 ? ` (${list(flags.map((f) => f.stack))})` : "";
   const out = flags.filter((f) => !f.kept).length;
   const fate = out === n ? (n === 1 ? "it was kept out of the condition means and tests" : "they were kept out of the condition means and tests") : out === 0 ? (n === 1 ? "it was counted in the condition means and tests" : "they were counted in the condition means and tests") : `${countWord(out).toLowerCase()} of them ${out === 1 ? "was" : "were"} kept out of the condition means and tests`;
-  return `For ${n === 1 ? "one stack" : `${countWord(n).toLowerCase()} stacks`}${names}, no channel name identified the live or dead dye, so the channels were taken by position; ${fate}.`;
+  return `For ${n === 1 ? `one ${noun}` : `${countWord(n).toLowerCase()} ${noun}s`}${names}, no channel name identified the live or dead dye, so the channels were taken by position; ${fate}.`;
 }
 
 const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
@@ -457,7 +457,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
     `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${liveDeadChoice(r, live, dead)}).`,
     skippedSentence(r.skipped ?? []),
     // a preview (no conditions) says it in the sentence above: it has no stacks to name
-    (live !== null && dead !== null) || r.conditions.length === 0 ? "" : byPositionSentence(r.channelFlags),
+    (live !== null && dead !== null) || r.conditions.length === 0 ? "" : byPositionSentence(r.channelFlags, noun),
     attenuation
       ? `Before any measurement, every z slice of both channels was scaled so that its mean intensity matched a reference slice (${inProse(choiceWord(analysis, "attenuation_correction", attenuation))}), to correct for signal lost with depth.`
       : "",
@@ -536,7 +536,7 @@ function quantSentences(is3d: boolean): SentenceFn {
     const found = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
     const skipped = r.skipped ?? [];
     const files = found === null ? null : found - skipped.length;
-    const unit = is3d ? "z-stacks" : "images";
+    const unit = `${is3d ? "z-stack" : "image"}${files === 1 ? "" : "s"}`; // "on 1 image" (r15 quant walk RG1)
     const skeleton = is3d && m.no_skeleton !== true;
     const branch = asFinite(m.min_branch_length);
     const prune = skeleton && m.prune === true && branch !== null ? ` (spurs shorter than ${pyG(branch)} µm pruned)` : "";

@@ -202,7 +202,8 @@ describe("conditionsFromFolders", () => {
     // one condition: the label images join it after their images, marked, so Run asks about them
     expect(out.draft.conditions.map((c) => [c.name, names(c.stacks)])).toEqual([["Series c75", [...finals, ...labels]]]);
     expect(out.draft.conditions[0]!.stacks.map((st) => !!st.labels)).toEqual([false, false, false, true, true, true]);
-    expect(out.notes).toContain("3 stacks are named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave them out.");
+    // files, as the fill's count names them apart from the stacks (r15 quant walk S6)
+    expect(out.notes).toContain("3 files are named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave them out.");
     expect(out.notes).toContain("image-labels_0009: label image of a file that is not a stack here: nothing to score against it, so it is left out without asking.");
   });
 
@@ -252,6 +253,9 @@ describe("fillSummary", () => {
     const one = listing("/data/one", ["a.oib", "b.oib"]);
     expect(fillSummary(conditionsFromFolders(one, []))).toBe("1 condition, 2 stacks");
     expect(fillSummary(conditionsFromFolders(listing("/data/none", ["notes"], "other"), []))).toBe("No stacks here or in its sub-folders");
+    // a folder of pictures an analysis of stacks cannot read says what it holds (r15 Live/Dead R15-4)
+    const pngs = listing("/data/png", ["Ctl_1.png", "Ctl_2.png", "Dead_1.png"], "image");
+    expect(fillSummary(conditionsFromFolders(pngs, []))).toBe("3 single pictures (PNG, JPEG) here, and this analysis reads TIFF, OIB, CZI, LIF or ND2 files");
   });
 });
 
@@ -366,7 +370,7 @@ describe("a copy of a stack beside it", () => {
     const { draft } = conditionsFromFolders(top, [gelA, gelB]);
     expect(draft.conditions.flatMap((c) => names(c.stacks))).not.toContain("sample 1.tiff");
     expect(draft.leftOut).toEqual([copy.path]);
-    expect(draft.leftOutWhy?.[copy.path]).toBe("a copy of sample 1.tif, which is measured instead");
+    expect(draft.leftOutWhy?.[copy.path]).toBe("named as sample 1.tif in another format, which is measured instead");
     // a preview picture beside a raw stack is no stack at all: never listed as left out
     const preview: Entry = { ...e(dir, "sample 2.png", "image"), derived: true };
     const withPreview = conditionsFromFolders(top, [{ ...gelA, entries: [...gelA.entries, preview] }, gelB]);
@@ -403,6 +407,22 @@ describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", 
     const as2d = conditionsFromFolders(withPictures(top), [withPictures(gel)]);
     expect(as2d.draft.leftOut ?? []).toEqual([]);
     expect(as2d.draft.conditions.flatMap((c) => names(c.stacks))).toContain("snapshot.png");
+  });
+
+  it("says a stack's preview or a picture's copy is left out, though no sample (r15 walk N1 (copies), paper G8)", () => {
+    const dir = `${ROOT}/Gel A`;
+    const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "Gel A", "folder"), e(ROOT, "Gel B", "folder")] };
+    const gel: Listing = { path: dir, parent: ROOT, entries: [e(dir, "s1.tif"), e(dir, "s2.tif"), { ...e(dir, "s1 MIP.png", "image"), derived: true }] };
+    const { draft, notes } = conditionsFromFolders(top, [gel, listing(`${ROOT}/Gel B`, ["s1.tif", "s2.tif"])]);
+    expect(notes).toContain("s1 MIP.png is a preview or copy of a file beside it: left out of the run.");
+    expect(draft.leftOut ?? []).toEqual([]); // the run records it itself, never twice
+  });
+
+  it("says a picture beside conditions made from names comes from none of them (r15 walk R15-2)", () => {
+    const top: Listing = { path: ROOT, parent: null, entries: [...["g1_1.tif", "g1_2.tif", "g2_1.tif", "g2_2.tif"].map((n) => e(ROOT, n)), e(ROOT, "pic.bmp", "image")] };
+    const { draft } = conditionsFromFolders(top, []);
+    expect(draft.conditions.length).toBeGreaterThan(0);
+    expect(draft.leftOutStacks?.find((l) => l.stack.path === `${ROOT}/pic.bmp`)).toMatchObject({ from: null });
   });
 
   it("names pictures of one name in two conditions with their folder (r15 walk R3)", () => {

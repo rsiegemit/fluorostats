@@ -99,7 +99,8 @@ export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat)
   const [, div, suffix] = COMPACT.find(([at, , , floor]) => largest >= at && least >= floor) ?? [0, 1, ""];
   const means = groups.flatMap((g) => (g.mean === null ? [] : [(g.mean * k) / div]));
   const counts = format === "number" && groups.some((g) => g.points.length > 0) && groups.every((g) => g.points.every((p) => Number.isInteger(p.value)));
-  const decimals = counts && div === 1 ? (means.every(Number.isInteger) ? 0 : 1) : -1;
+  // a fraction of a count to one decimal, never past three significant figures ("2,110", never "2,105.8": r15 quant walk S12)
+  const decimals = counts && div === 1 ? (means.every(Number.isInteger) ? 0 : Math.max(...means.map(Math.abs)) >= 100 ? -1 : 1) : -1;
   return { div, suffix, decimals };
 }
 
@@ -171,7 +172,7 @@ export function meanText(g: Pick<StripGroup, "mean" | "points">, format: ValueFo
   const v = format === "percent" ? g.mean * 100 : g.mean;
   if (numbers !== PLAIN) return inNotation(v, numbers, numbers.decimals);
   const counts = format === "number" && g.points.length > 0 && g.points.every((p) => Number.isInteger(p.value));
-  return inNotation(v, numbers, counts && Math.abs(v) < 1e6 ? (Number.isInteger(v) ? 0 : 1) : -1);
+  return inNotation(v, numbers, counts && Math.abs(v) < 1e6 ? (Number.isInteger(v) ? 0 : Math.abs(v) >= 100 ? -1 : 1) : -1);
 }
 
 /** How far a box's whiskers reach, in box heights (IQR): one number for the box and its caption (hc L7). */

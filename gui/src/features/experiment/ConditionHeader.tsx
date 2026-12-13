@@ -17,6 +17,8 @@ export interface HeaderProps {
   problems: MappedProblem[];
   /** Why the server cannot read a stack, or the analysis cannot measure one, by path: such stacks are not counted. */
   unreadable: ReadonlyMap<string, string>;
+  /** Those of them read that the analysis cannot measure (`unfitPaths`). */
+  unfit?: ReadonlySet<string>;
   usesBlanks: boolean;
   /** No condition has a blank, which the sheet says once: the row does not say it again. */
   noBlankSaid?: boolean;
@@ -38,6 +40,14 @@ export interface HeaderProps {
   onLeaveOut: (stackIds: string[]) => void;
   /** Remove the condition (with an Undo). */
   onRemove: () => void;
+}
+
+/** A condition none of whose stacks is used, said as its note says why: files that read but that the analysis cannot
+    measure (one value throughout, a z-stack for a 2D analysis) are never "No stack that can be read" (r15 ood N8). */
+export function noneUsable(stacks: readonly { path: string }[], unfit: ReadonlySet<string> = new Set(), noun = "stack"): string {
+  const measured = stacks.filter((st) => unfit.has(st.path)).length;
+  const why = measured === stacks.length ? "measured" : measured ? "read or measured" : "read";
+  return `No ${noun} that can be ${why}`;
 }
 
 /** The id of a condition's note on the files it cannot read (each such tile is described by it). */
@@ -75,7 +85,7 @@ export function ConditionHeader(p: HeaderProps) {
       </div>
       {/* the stacks that cannot be read are not counted: the problem below names them */}
       <p className={s.summary}>
-        {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras, noun: p.noun }) : `No ${p.noun ?? "stack"} that can be read`}
+        {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras, noun: p.noun }) : noneUsable(c.stacks, p.unfit, p.noun)}
       </p>
       {p.usesBlanks && <BlankLine condition={c} pool={p.blankPool} dispatch={dispatch} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
       <Problems {...p} />
@@ -147,7 +157,7 @@ function UnreadableActions({ condition: c, problem, onLeaveOut, onRemove, onRemo
     </Button>
   ) : problem.whole ? (
     <Button size="sm" onClick={onRemove} aria-describedby={described}>
-      {`Remove ${c.name.trim() || "this condition"}`}
+      {`Leave out ${c.name.trim() || "this condition"}`}
     </Button>
   ) : (
     <Button size="sm" onClick={() => onLeaveOut(stackIds)} aria-describedby={described}>

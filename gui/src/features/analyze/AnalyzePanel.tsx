@@ -39,6 +39,7 @@ import s from "./AnalyzePanel.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { carriedSettings, exploreGiven, exploreParams, stackDefaults } from "./exploreDefaults";
+import { withoutFlatShortcuts } from "@/features/experiment/shortcuts2d";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {
@@ -165,7 +166,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
   const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
   const runBlanks = ofRun?.blanks ?? [];
-  const shapeMismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0]);
+  const shapeMismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0], meta.data?.picture);
   // a viability of stains that are none is never computed: why is said instead (r14 walk-2 L-c)
   const mismatch = shapeMismatch === null && meta.data ? dyeMismatch(analysis, basename(stackPath), namesByIndex(meta.data.channels), values) : shapeMismatch;
   const ownBlank = analysis.uses_blank && isBlankName(stackPath);
@@ -188,15 +189,15 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   return (
     <div className={s.panel}>
       <div className={s.top}>
-        <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} />
+        <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} picture={meta.data?.picture} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
-        <ExplorePlanes path={stackPath} meta={meta.data} />
+        <ExplorePlanes path={stackPath} meta={meta.data} analyses={analyses} analysis={analysis} choose={setAnalysis} />
         {/* a blank says one sentence: no readout of numbers it never has, no blank of its own, no empty Results (r13 walk-2 L13) */}
         {analysis.previewable && !ownBlank && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={{ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={exploreGiven(analysis, meta.data, folderDepth.depthUm, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
+      <SettingsSection analysis={withoutFlatShortcuts({ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }, meta.data?.shape[1])} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={exploreGiven(analysis, meta.data, folderDepth.depthUm, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}

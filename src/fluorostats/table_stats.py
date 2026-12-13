@@ -618,9 +618,11 @@ def check_options(
     strata: Sequence[str],
     factor: str | None,
     n_groups: int | None = None,
+    group: str | None = None,
 ) -> None:
     """ValueError unless each analysis has the columns (and omnibus the ``n_groups``)
-    it needs and no column option is given that no chosen analysis uses."""
+    it needs and no column option is given that no chosen analysis uses; a stratum or
+    second factor is never the ``group`` column itself."""
     few = n_groups is not None and n_groups < stats_omnibus.MIN_GROUPS
     if "omnibus" in analyses and few:
         raise ValueError(
@@ -635,6 +637,12 @@ def check_options(
         raise ValueError("--analysis srh needs --factor COLUMN (the second factor)")
     if factor is not None and "srh" not in analyses:
         raise ValueError("--factor is used only by --analysis srh")
+    if group is not None and factor == group:
+        raise ValueError(
+            f"--factor {factor}: the second factor must be another column than the groups"
+        )
+    if group is not None and group in strata:
+        raise ValueError(f"--stratum {group}: a stratum must be another column than the groups")
     _require_columns(df, list(strata), "--stratum")
     _require_columns(df, [factor] if factor else [], "--factor")
 

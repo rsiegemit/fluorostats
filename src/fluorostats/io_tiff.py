@@ -40,6 +40,12 @@ def load_tiff_volume(path: Path) -> tuple[np.ndarray, dict]:
 # smaller image.
 _DAMAGE_LOGS = ("invalid page offset", "corrupted")
 
+# tifffile's own log lines ("<tifffile.TiffPages @8> invalid offset to first page") never
+# reach the console raw: a read that needs them takes them (`_ThreadLog`) and says the
+# problem in plain words, and every other read of a file says it as the file's refusal.
+logging.getLogger("tifffile").addHandler(logging.NullHandler())
+logging.getLogger("tifffile").propagate = False
+
 
 class _ThreadLog(logging.Handler):
     """The messages tifffile logs in this thread (the GUI reads files in several)."""

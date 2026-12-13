@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DepthChart } from "./DepthChart";
+import { DepthChart, surfaceSlicesUsed } from "./DepthChart";
 
 const points = [
   { depth: 0, measured: 1, fit: 1 },
@@ -17,6 +17,13 @@ describe("DepthChart", () => {
     expect(screen.getByText("Intensity, first slice = 1")).toBeInTheDocument();
     rerender(<DepthChart points={points} />);
     expect(screen.getByText("Intensity, mean of the first slices = 1")).toBeInTheDocument();
+  });
+
+  it("names the slices the profile was normalised to on a short stack, as the engine takes them (r15 ood L8)", () => {
+    expect([surfaceSlicesUsed(3, 40), surfaceSlicesUsed(3, 4), surfaceSlicesUsed(3, 3), surfaceSlicesUsed(3, 2), surfaceSlicesUsed(3, 1)]).toEqual([3, 3, 2, 1, 1]);
+    expect(surfaceSlicesUsed(null, 2)).toBeNull();
+    render(<DepthChart points={points} nSurface={surfaceSlicesUsed(3, 3)} />);
+    expect(screen.getByText("Intensity, mean of the first 2 slices = 1")).toBeInTheDocument();
   });
 
   it("is a slider over the slices, whose value says the depth and the values read there", async () => {

@@ -12,6 +12,8 @@ describe("a folder run's Methods paragraph", () => {
     expect(text).toContain("One further file (bad.oib) could not be measured and was left out of the results.");
     expect(methodsParagraph(run)).toContain("on 4 z-stacks");
     expect(methodsParagraph(run)).not.toContain("could not be measured");
+    // one file in words of one (r15 quant walk RG1)
+    expect(methodsParagraph({ ...run, tool: "quant2d", files_read: { files: ["/d/A/1.png"] } })).toContain("on 1 image,");
   });
 
   it("never counts a depth run's skipped stack among its condition's samples", () => {

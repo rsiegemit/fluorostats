@@ -175,6 +175,9 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     meta = c.get("/api/stack/meta", params={"path": env["paths"]["image"]}).json()
     assert meta["shape"][1] == 1 and meta["voxel_size_um"][0] == 1.0
     assert any("calibration" in w for w in meta["warnings"])  # shown to the user, not just logged
+    # a picture only a 2D analysis reads: Live/Dead is greyed for it (r15 Live/Dead R15-4)
+    assert meta["picture"] is True
+    assert c.get("/api/stack/meta", params={"path": env["paths"]["a1"]}).json()["picture"] is False
     a1 = env["paths"]["a1"]
     assert c.get("/api/stack/plane", params={"path": a1, "index": 999}).status_code == 400
     no_channel = c.get("/api/stack/plane", params={"path": a1, "channel": 5})
@@ -200,7 +203,13 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
         (root / name).write_bytes(b"")
         picture = c.get("/api/stack/thumb", params={"path": str(root / name)})
         assert unquote(picture.headers["X-Unreadable"]) == "the file is empty (0 bytes)"
-    assert c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")}).status_code == 404
+    # a file gone has no picture either, said without a 404 in the console (r15 Live/Dead L-q)
+    gone = c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")})
+    assert (
+        gone.status_code == 204 and unquote(gone.headers["X-Unreadable"]) == "it is no longer there"
+    )
+    # a path outside the folders it may read is still refused outright
+    assert c.get("/api/stack/thumb", params={"path": "/etc/hosts"}).status_code == 403
     # a damaged PNG (Pillow raises SyntaxError) is refused in words, never a 500 (r14 walk-4 G3)
     (root / "damaged.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 4)
     broken = c.get("/api/stack/thumb", params={"path": str(root / "damaged.png")})

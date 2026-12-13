@@ -261,7 +261,7 @@ def _unlabelled_axis(
     text = f"the file does not say whether its {shape[i]} planes are z-slices or channels; "
     # a reading nobody chose is recorded (`PLANES_UNSAID`): the board and Methods say it
     notes.warn(
-        f"{text}they are read as {said}."
+        notes.labelled(f"{text}they are read as {said}.")
         if mode
         else DataNote(f"{text}they are read as {said} (nothing said otherwise).", PLANES_UNSAID),
         RuntimeWarning,

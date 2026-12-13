@@ -209,10 +209,16 @@ def find_samples(
     )
     empty = [f for f in derived if is_empty(f)]
     derived = [f for f in derived if f not in empty]
+    # a z-stack run's pictures: each a sample of no z-stack (said below), else a stack's
+    # preview or a picture's copy, said and recorded all the same
+    pictures: list[Path] = []
+    if volumes:
+        pictures, dropped = find_inputs(root, IMAGE_ONLY_SUFFIXES)
+        derived += [f for f in dropped if not is_empty(f)]
     # a picture beside a raw stack is its preview (said above); elsewhere, a lossier copy
     copies = {
         f: kept
-        for f, kept in same_picture(found + derived).items()
+        for f, kept in same_picture(found + derived + pictures).items()
         if f in derived and preview_of(f, raw_stacks(f.parent)) is None
     }
     derived = [f for f in derived if f not in copies]
@@ -234,13 +240,18 @@ def find_samples(
             f"format, so each is measured once, from its lossless file: {pairs}"
         )
     # a z-stack run's pictures that are no stack's preview: said and recorded, never dropped
-    pictures = find_inputs(root, IMAGE_ONLY_SUFFIXES)[0] if volumes else []
     if pictures and echo:
         names = ", ".join(f.relative_to(root).as_posix() for f in pictures)
         click.echo(f"Left out {len(pictures)} picture(s), single planes, not z-stacks: {names}")
+    others = other_files(root) if echo else []
+    if others:
+        shown = ", ".join(f.relative_to(root).as_posix() for f in others[:_OTHERS_SHOWN])
+        more = f" and {len(others) - _OTHERS_SHOWN} more" if len(others) > _OTHERS_SHOWN else ""
+        click.echo(f"Not measured: {len(others)} file(s) that are no image or stack: {shown}{more}")
     found, labels = ground_truth.split_labels(found, label_mode)
     if echo:
         _say_labels(root, found, labels, label_mode)
+        _say_unopened(root, found)
     auto = [{"file": str(f.resolve()), "why": EMPTY} for f in empty]
     auto += [
         {"file": str(f.resolve()), "why": COPY, "kept": str(kept.resolve())}
@@ -254,6 +265,35 @@ def find_samples(
     return found, labels, auto
 
 
+# The most of the other files in a folder run (`other_files`) the console names; more are counted.
+_OTHERS_SHOWN = 5
+
+
+def other_files(root: Path) -> list[Path]:
+    """The files under ``root`` no analysis reads (a sample sheet, notes, a CSV), so a
+    folder run says it passed them over: never a hidden file, nor one inside a folder
+    volume, an OIF's companion folder or an earlier run's output folder."""
+    entries = sorted(root.rglob("*"))
+    skipped = [
+        d
+        for d in entries
+        if d.is_dir()
+        and (
+            is_companion_folder(d)
+            or (d / report.RUN_RECORD).is_file()
+            or any(f.probe(d) for f in DIRECTORY_FORMATS)
+        )
+    ]
+    return [
+        f
+        for f in entries
+        if f.is_file()
+        and f.suffix.lower() not in IMAGE_SUFFIXES | VOLUME_SUFFIXES
+        and not any(part.startswith(".") for part in f.relative_to(root).parts)
+        and not any(f.is_relative_to(d) for d in skipped)
+    ]
+
+
 def is_empty(f: Path) -> bool:
     """Whether ``f`` is a file of 0 bytes: nothing to read, whatever its format (a
     folder volume is not a file)."""
@@ -264,6 +304,18 @@ def _is_preview(f: Path) -> bool:
     """Whether a file `find_inputs` left out as derived is a preview of a raw stack beside
     it (`preview_of`), else it is in an earlier run's output folder."""
     return preview_of(f, raw_stacks(f.parent)) is not None
+
+
+def _say_unopened(root: Path, samples: list[Path]) -> None:
+    """Name the pictures among ``samples`` measured although named after a raw file
+    beside them, because that file cannot be opened (`_unopened_namesakes`)."""
+    pairs = [(f, shut[0]) for f in samples if (shut := _unopened_namesakes(f))]
+    if pairs:
+        said = ", ".join(f"{f.relative_to(root).as_posix()} ({raw.name})" for f, raw in pairs)
+        click.echo(
+            f"Measured {len(pairs)} picture(s) named after a raw file beside them that "
+            f"cannot be read, so each picture is measured in its place: {said}"
+        )
 
 
 def _say_labels(root: Path, samples: list[Path], labels: list[Path], mode: str) -> None:
@@ -314,13 +366,30 @@ def find_files(
 
 
 def raw_stacks(folder: Path) -> list[Path]:
-    """The raw stacks in ``folder``: its non-empty files of a volume format, which the
-    PNG, JPEG or BMP images named after them are previews of (`preview_of`)."""
-    return sorted(
-        p
-        for p in folder.iterdir()
-        if p.suffix.lower() in VOLUME_SUFFIXES and p.is_file() and p.stat().st_size > 0
-    )
+    """The raw stacks in ``folder``: its files of a volume format that can be opened
+    (`opens`), which the PNG, JPEG or BMP images named after them are previews of
+    (`preview_of`). A picture named after a raw file that cannot be opened is no
+    preview: it is measured, never dropped for a file that is not."""
+    return sorted(p for p in folder.iterdir() if p.suffix.lower() in VOLUME_SUFFIXES and opens(p))
+
+
+def opens(f: Path) -> bool:
+    """Whether the file ``f`` can be opened, as far as its folder shows: not empty, and an
+    OIF with its data folder "<name>.oif.files" beside it (`is_companion_folder`)."""
+    if not f.is_file() or f.stat().st_size == 0:
+        return False
+    owns = f.suffix.lower() in _COMPANION_FOLDER_OWNERS
+    return not owns or f.with_name(f"{f.name}.files").is_dir()
+
+
+def _unopened_namesakes(f: Path) -> list[Path]:
+    """The raw files beside the picture ``f`` it is named after that cannot be opened
+    (`opens`): its picture is measured in their place."""
+    if f.suffix.lower() not in IMAGE_ONLY_SUFFIXES:
+        return []
+    beside = [p for p in f.parent.iterdir() if p.suffix.lower() in VOLUME_SUFFIXES]
+    shut = [p for p in beside if p.is_file() and not opens(p)]
+    return [p for p in shut if preview_of(f, [p]) is not None]
 
 
 def _words(f: Path) -> list[str]:
@@ -331,9 +400,10 @@ def preview_of(image: Path, stacks: Iterable[Path]) -> Path | None:
     """The stack of ``stacks`` (`raw_stacks`, beside it) that ``image`` (a PNG, JPEG or
     BMP) is a preview of, by name: one whose name begins the image's ("s1.oib" for
     "s1 MIP.png"), else the one sharing most of its first words, at least two, and told
-    from it by more than a number ("gel A raw.oib" for "gel A merge.png", never
-    "day 3 1.tif" for "day 3 2.png"). None when no stack is so named: the image is
-    a sample, measured, whatever else lies beside it."""
+    from it by more than a replicate's number, letter or roman numeral (`_replicate`:
+    "gel A raw.oib" for "gel A merge.png", never "day 3 1.tif" for "day 3 2.png" nor
+    "gel c.tif" for "gel a.png"). None when no stack is so named: the image is a sample,
+    measured, whatever else lies beside it."""
     if image.suffix.lower() not in IMAGE_ONLY_SUFFIXES:
         return None
     words = _words(image)
@@ -345,10 +415,21 @@ def preview_of(image: Path, stacks: Iterable[Path]) -> Path | None:
         n = next((i for i, (a, b) in enumerate(zip(words, other)) if a != b), None)
         if n is None or n < 2:  # one name begins the other's, or fewer than two in common
             return 0
-        return 0 if words[n].isdigit() and other[n].isdigit() else n
+        return 0 if _replicate(words[n]) and _replicate(other[n]) else n
 
     best = max(stacks, key=shared, default=None)
     return best if best is not None and shared(best) else None
+
+
+# A replicate's own word in a name: a number, one or two letters ("a", "B2") or a roman
+# numeral ("ii", "iv").
+_REPLICATE = re.compile(r"\d+|[^\W\d_]{1,2}\d*|[ivx]+", re.IGNORECASE)
+
+
+def _replicate(word: str) -> bool:
+    """Whether ``word`` (`_words`) may name a replicate: names told apart by such words
+    are samples of one series, not a stack and its preview (r15 walk N12)."""
+    return _REPLICATE.fullmatch(word) is not None
 
 
 # Lossily compressed formats: their pixels are not the ones imaged.
@@ -367,9 +448,10 @@ def _picture_rank(f: Path) -> int:
 def same_picture(files: Iterable[Path]) -> dict[Path, Path]:
     """The files that repeat another of ``files`` in the same folder under the same
     name in another format (a.png beside a.jpg), each mapped to the copy measured in
-    its place (`_picture_rank`: lossless before lossy)."""
+    its place (`_picture_rank`: lossless before lossy). A file that cannot be opened
+    (`opens`) is nobody's copy, and none is its."""
     by_name: dict[tuple[Path, str], list[Path]] = {}
-    for f in files:
+    for f in (f for f in files if not (f.is_file() and not opens(f))):
         by_name.setdefault((f.parent, _stem(f).casefold()), []).append(f)
     copies = {}
     for group in (g for g in by_name.values() if len(g) > 1):

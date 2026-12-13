@@ -4,7 +4,7 @@
 
 import { ALPHA, SINGLE_TEST } from "@/lib/copy";
 import { SECONDARY } from "@/lib/families";
-import { P_SCI_BELOW, belowAlpha, fmtSig, fmtStat, isFiniteNumber, sciText, sig3 } from "@/lib/format";
+import { P_SCI_BELOW, belowAlpha, fmtSig, fmtStat, fmtValue, isFiniteNumber, sciText, sig3 } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
@@ -45,9 +45,9 @@ export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | 
 }
 
 /** A mean in its measure's format, as `valueText` but never kept whole as a count is: "216,000" beside "210,000" (r13 corr L6). */
-export function meanText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">): string {
+export function meanText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">, decimals?: number): string {
   if (!isFiniteNumber(v)) return "—";
-  return withUnitText(fmtSig(metric.format === "percent" ? v * 100 : v, undefined, false), metric);
+  return withUnitText(fmtSig(metric.format === "percent" ? v * 100 : v, decimals, false), metric);
 }
 
 /** A number already written in its measure's scale (a share as 0–100) followed by the measure's unit: "15.0 %", "36.5 µm". */
@@ -67,8 +67,11 @@ export function valueWithUnit(v: number | null, metric: Pick<MetricSpec, "format
   return per && !metric.unit && metric.format === "number" && isFiniteNumber(v) ? `${valueText(v, metric)} ${per}` : valueText(v, metric);
 }
 
-/** One sample's value: a whole number as one ("72 pieces", never "72.0", r9 C6), any other in `valueWithUnit`'s style. */
-export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit" | "label">): string {
+/** One sample's value: a whole number as one ("72 pieces", never "72.0", r9 C6), a measure the dictionary gives its
+    decimals at them (a fit's R² "0.31", "0.00", never "−0.0000000536" beside "0.307": r15 ood L7), any other in
+    `valueWithUnit`'s style. */
+export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit" | "label" | "digits">): string {
+  if (metric.format === "number" && metric.digits !== undefined) return withUnitText(fmtValue(v, metric.digits).replace(/^-(?=[0.]+$)/, "").replace(/^-/, "−"), metric);
   const text = valueWithUnit(v, metric);
   return metric.format === "number" && !metric.unit && Number.isInteger(v) ? text.replace(/^(−?[\d,]+)\.0+(?=\D|$)/, "$1") : text;
 }
@@ -117,6 +120,10 @@ export const qText = (q: number | null, name = "q") => {
   const t = statText(q);
   return t.startsWith("<") ? `${name} ${t}` : `${name} = ${t}`;
 };
+
+/** A name and its statistics in one parenthesis: "NN distance (q = 0.01)", and "spacing pattern (Clark–Evans R; q = 0.029)"
+    for a name that ends in its own, never two side by side (r15 quant walk S9). */
+export const withFacts = (name: string, facts: string) => (name.endsWith(")") ? `${name.slice(0, -1)}; ${facts})` : `${name} (${facts})`);
 
 /** Cliff's δ signed to two decimals: "+1.00", "−0.33". */
 export function deltaText(d: number | null): string {

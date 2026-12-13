@@ -17,6 +17,11 @@ const BOX: ChartBox = { width: 316, height: 196, margin: frame(Y_GUTTER) };
 export const normalisedTo = (nSurface: number | null | undefined) =>
   nSurface === 1 ? "first slice" : `mean of the first ${typeof nSurface === "number" && nSurface > 1 ? `${nSurface} ` : ""}slices`;
 
+/** The surface slices a profile is normalised to on a stack of `slices`: `nSurface`, or one fewer than the stack has
+    when it has no more, so a depth beyond the reference remains (as the engine and Methods take it: r15 ood L8). */
+export const surfaceSlicesUsed = (nSurface: number | null | undefined, slices: number | null | undefined) =>
+  typeof nSurface !== "number" || typeof slices !== "number" || slices > nSurface ? nSurface : Math.max(1, slices - 1);
+
 /** Normalised intensity against depth below the surface, with the fitted exponential; 1 is the mean of the first
     `nSurface` slices. */
 export function DepthChart({ points, nSurface }: { points: Point[]; nSurface?: number | null }) {
