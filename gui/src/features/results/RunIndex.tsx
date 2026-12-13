@@ -262,7 +262,7 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
             </SaveLink>
           ))}
           <span role="separator" className={s.menuRule} />
-          <SaveLink role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} filename={zipName(runName)} title="Every table, figure and the record, as one .zip named after the run" onClick={close}>
+          <SaveLink role="menuitem" className={s.menuItem} href={api.runZipUrl(path, zipName(runName))} filename={zipName(runName)} title="Every table, figure and the record, as one .zip named after the run" onClick={close}>
             {ZIP_LABEL}
           </SaveLink>
           {host.revealLabel ? (

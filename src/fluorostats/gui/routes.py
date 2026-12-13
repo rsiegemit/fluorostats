@@ -680,15 +680,18 @@ def _unrecorded_run(folder: Path) -> Run:
 
 
 @router.get("/run/zip")
-def get_run_zip(request: Request, path: str) -> StreamingResponse:
-    """Every file a run folder lists (`run_files`), as one .zip download named after the
-    run (`zip_name`), its files in a folder of that name: never the "output" every run in
-    the app's runs folder is kept in."""
+def get_run_zip(request: Request, path: str, name: str = "") -> StreamingResponse:
+    """Every file a run folder lists (`run_files`), as one .zip download named ``name``
+    (the file name the interface's save sheet proposes) or else after the run
+    (`zip_name`), its files in a folder of that name less ".zip": one name for the file and
+    its folder, never the "output" every run in the app's runs folder is kept in."""
     folder = confine(path, request.app.state.settings.readable)
     if not (folder / RUN_RECORD).is_file() and inferred_tool(folder) is None:
         raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
     files, _ = run_files(folder)
-    name = zip_name(folder, request.app.state.jobs.list())
+    name = _UNSAFE.sub("-", name.removesuffix(".zip").strip())
+    if not name.strip("."):
+        name = zip_name(folder, request.app.state.jobs.list())
     spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
     with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
         for f in files:
