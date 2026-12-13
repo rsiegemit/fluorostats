@@ -80,16 +80,20 @@ def _auc_by_group(rows, w) -> dict[str, list[float]]:
 def _n_partial(rows, w, groups: tuple[str, str]) -> int:
     """Primary stacks of the tested ``groups`` with an AUC over window ``w`` that
     covers only part of it; for the full-depth window, which each stack takes over its
-    own depth, those shallower than the deepest tested one (they compare less depth)."""
+    own depth, those that do not reach the deepest tested one's depth (`same_depth`: a
+    stack within one z-step or 1 % of it reaches it, r13 corr r12-L1)."""
     lab = window_label(w)
-    aucs = [
-        r["result"]["auc"][lab] for r in rows if r["role"] == ROLE_PRIMARY and r["group"] in groups
-    ]
-    valued = [a for a in aucs if a["normalized"] == a["normalized"]]
+    prim = [r for r in rows if r["role"] == ROLE_PRIMARY and r["group"] in groups]
+    valued = [r for r in prim if r["result"]["auc"][lab]["normalized"] == r["result"]["auc"][lab]["normalized"]]  # fmt: skip
     if w == depth.FULL:
-        deepest = max((a["covered_um"] for a in valued), default=0.0)
-        return sum(a["covered_um"] < deepest * (1 - 1e-9) for a in valued)
-    return sum(a["covered_um"] < a["width_um"] for a in valued)
+        stacks = [
+            (r["result"]["auc"][lab]["covered_um"], r["result"].get("voxel_z_um", np.nan))
+            for r in valued
+        ]
+        deepest = max(stacks, key=lambda s: s[0], default=None)
+        return sum(not same_depth(s, deepest) for s in stacks) if deepest else 0
+    aucs = [r["result"]["auc"][lab] for r in valued]
+    return sum(a["covered_um"] < a["width_um"] for a in aucs)
 
 
 def _lambda_by_group(rows) -> dict[str, list[float]]:

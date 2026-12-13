@@ -220,6 +220,13 @@ def test_a_full_depth_window_counts_the_stacks_shallower_than_the_deepest(capsys
     shallow["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 15.0, "width_um": 15.0}
     assert depth_contrasts._n_partial([*ROWS, shallow], ("full",), ("a", "b")) == 1
     assert depth_contrasts._n_partial(ROWS, ("full",), ("a", "b")) == 0
+    # Regression (r13 corr, r12 L1): a stack one z-step shallower reaches the same depth,
+    # as the test itself counts it (`same_depth`), so it is never counted partial
+    step = _row("b", 8, 5.0, 9.0)
+    step["result"]["auc"]["full"] = {"normalized": 9.0, "covered_um": 19.0, "width_um": 19.0}
+    step["result"]["voxel_z_um"] = 1.0
+    assert depth_contrasts._n_partial([*ROWS, step], ("full",), ("a", "b")) == 0
+    assert depth_contrasts._n_partial([], ("full",), ("a", "b")) == 0
     tests = depth_contrasts.contrasts([*ROWS, shallow], WINDOWS)
     depth_contrasts.print_auc_summary([*ROWS, shallow], WINDOWS, False, tests)
     out = capsys.readouterr().out
