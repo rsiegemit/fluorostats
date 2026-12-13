@@ -265,18 +265,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* one line: a part that does not fit wraps to a second line, which is never shown */
+/* the count over the time (or memory), each line whole: the button's height holds two short lines */
 .costLine {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   min-width: 0;
-  max-height: var(--leading-sm);
-  overflow: hidden;
 }
 .costCount,
 .costRest {
-  flex: none;
-  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* notes under the settings: the inspector's inset, nothing when empty */
 .gutter {

@@ -8,7 +8,8 @@ const { tree, headers } = vi.hoisted(() => ({
 }));
 vi.mock("@/features/jobs/useTreeStacks", () => ({ useTreeStacks: () => tree }));
 vi.mock("@/features/experiment/headers", () => ({ useHeaders: () => headers }));
-vi.mock("@/features/experiment/runEstimate", () => ({ estimateText: () => null }));
+const estimate = vi.hoisted(() => ({ text: null as string | null }));
+vi.mock("@/features/experiment/runEstimate", () => ({ estimateText: () => estimate.text }));
 
 describe("RunCost (r13 ood M6)", () => {
   it("counts the stacks whose header reads, as Experiment does, and the rest as files that cannot be read", () => {
@@ -18,5 +19,16 @@ describe("RunCost (r13 ood M6)", () => {
     headers.set("/d/a.tif", { path: "/d/a.tif", state: "read", reason: "", imaging: null });
     render(<RunCost kind="quant3d" />);
     expect(screen.getAllByText("2 stacks in this dataset (2 more files cannot be read).").length).toBeGreaterThan(0);
+  });
+
+  it("puts the time on a line of its own under the count, never cut after it (r13 desktop X11)", () => {
+    const paths = ["/d/a.tif", "/d/b.tif"];
+    Object.assign(tree, { paths, readable: paths });
+    headers.clear();
+    estimate.text = "under a minute";
+    const { container } = render(<RunCost kind="quant3d" />);
+    const line = container.querySelector("[aria-hidden=true]")!;
+    expect([...line.children].map((c) => c.textContent)).toEqual(["2 stacks", "under a minute"]);
+    estimate.text = null;
   });
 });
