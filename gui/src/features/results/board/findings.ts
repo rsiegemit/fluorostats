@@ -463,7 +463,9 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
   if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : censoredGroups(groups).length ? "Not tested (censored)" : "Not tested";
   // no pair resolved, yet the conditions differ across all of them: never "No clear difference" beside a clear Kruskal–Wallis
   // values beyond the depths sampled: the test across all conditions is refused, so the measure is untested, never "No clear difference"
-  if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : censoredGroups(groups).length ? "Not tested (censored)" : "No clear difference";
+  // a pair tested beside censored conditions: its verdict, and who is censored, never "Not tested" (r15 ood N13)
+  const untestable = censoredGroups(groups);
+  if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : untestable.length ? `No clear difference; ${listText(untestable.map((g) => said(g.name)))} censored` : "No clear difference";
   const order = ranked(groups);
   const top = order[0];
   // "Highest" only among three or more: of two, one is higher
