@@ -37,6 +37,8 @@ export interface Condition {
   background: string[];
   /** The condition the user named the control (a reference for display: grey, the others set against it); never changes a test. */
   control?: boolean;
+  /** The files its time points are of, when a time-lapse's time points were counted as samples (`primary` then counts time points). */
+  files?: number;
 }
 
 export interface RecordView {
@@ -85,6 +87,8 @@ export interface RecordView {
   windowsFittedTo: number | null;
   /** Files a folder run left out of its samples as label images or masks (`label_images_left_out`; their paths). */
   labelsLeftOut: string[];
+  /** Files a folder run left out by itself (`left_out_auto`, `cli_paths.find_samples`): each file, why, and the copy measured in its place. */
+  autoLeftOut: AutoLeftOut[];
   /** Extra fields (never in the statistics) a run could not measure (`extra_fields_not_measured`): each file and why. */
   auxNotMeasured: { file: string; error: string }[];
   /** Stacks the user left out of the experiment before it ran (the job's `left_out`; paths). Not in run_config.json: the caller gives them. */
@@ -101,6 +105,8 @@ export interface RecordView {
   channelsUsed?: readonly string[];
   /** Each condition's n as the run's per-sample table counts it (primary rows); a folder run's record does not say. Not in run_config.json. */
   counted?: readonly (readonly [string, number])[];
+  /** Each condition's files, when the run counted a time-lapse's time points as samples (its per-sample table). Not in run_config.json. */
+  countedFiles?: readonly (readonly [string, number])[];
 }
 
 /** A Live/Dead stack whose channels were taken by position; `kept` when it entered the means and tests (role primary). */
@@ -205,6 +211,7 @@ const NOT_SETTINGS = new Set([
   "stack_depth_um",
   "auc_windows_fitted_to_um",
   "label_images_left_out",
+  "left_out_auto", // files the run left out by itself: shown as a notice and in Methods
   "label_images", // which of them a folder run left out: said with the files left out
   "blanks_left_out", // facts about the files, not settings: shown as notices and in Methods
   "blank_shorter_than_stacks",
@@ -366,8 +373,29 @@ const blankChoices = (config: Obj, filesRead: Obj, resolved: Obj | null) => ({
   stackDepths: pairOf(config.stack_depth_um, "shallowest", "deepest"),
   windowsFittedTo: typeof config.auc_windows_fitted_to_um === "number" ? config.auc_windows_fitted_to_um : null,
   labelsLeftOut: strings(config.label_images_left_out),
+  autoLeftOut: autoLeftOutOf(config.left_out_auto),
   auxNotMeasured: (Array.isArray(config.extra_fields_not_measured) ? config.extra_fields_not_measured.filter(isObj) : []).map((f) => ({ file: str(f.file) ?? "", error: str(f.error) ?? "" })),
 });
+
+/** Why a folder run left a file out by itself (`cli_paths`: EMPTY, COPY, PREVIEW, EARLIER_OUTPUT). */
+export type AutoLeftOutWhy = "empty" | "copy" | "preview" | "earlier_output";
+const AUTO_WHYS: readonly string[] = ["empty", "copy", "preview", "earlier_output"] satisfies AutoLeftOutWhy[];
+
+/** A file a folder run left out by itself, why, and the copy it measured in its place (a copy only). */
+export interface AutoLeftOut {
+  file: string;
+  why: AutoLeftOutWhy;
+  kept?: string;
+}
+
+function autoLeftOutOf(v: unknown): AutoLeftOut[] {
+  return (Array.isArray(v) ? v.filter(isObj) : []).flatMap((e) => {
+    const file = str(e.file);
+    const why = str(e.why);
+    const kept = str(e.kept);
+    return file && why && AUTO_WHYS.includes(why) ? [{ file, why: why as AutoLeftOutWhy, ...(kept ? { kept } : {}) }] : [];
+  });
+}
 
 function shortBlanksOf(v: unknown): ShortBlank[] {
   if (!Array.isArray(v)) return [];

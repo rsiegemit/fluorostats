@@ -26,7 +26,7 @@ const twoStacks = (name: string, background?: string) => ({ name, ...(background
 
 describe("Methods on the λ pairs a depth run tested", () => {
   const run = { tool: "depth", status: "complete", _environment: env, resolved: { channel: 0, groups: ["A", "B", "C"].map((n) => twoStacks(n, "/d/blank.oib")) }, files_read: { stacks: [], backgrounds: ["/d/blank.oib"] } };
-  const censored = "some samples' λ lie beyond what their stack can measure (censored), so their order is not known";
+  const censored = "some samples' λ lie beyond what their stack can measure, so they are right-censored and their order is not known";
   const pair = (metric: string, p: number | null, reason = "", correction = "Benjamini-Hochberg FDR") => ({ metric, test: "Mann-Whitney U, two-sided", correction, p, reason });
   const auc = [0.01, 0.02, 0.03].map((p) => pair("auc_normalized_0_100", p));
   const lambda = (p: number | null) => pair("lambda_um", p, p === null ? censored : "", "Benjamini-Hochberg FDR (λ)");

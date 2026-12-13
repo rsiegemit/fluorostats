@@ -2,6 +2,7 @@
 // fared (right-censored, not accepted). `depthSentences` (methods.ts) joins them.
 
 import type { Analysis } from "@/api/types";
+import { depthSpanText } from "./aucWindows";
 import { fmtNumber } from "./format";
 import { countWord, list } from "./methods";
 import type { RecordView, ShortBlank } from "./record";
@@ -100,11 +101,11 @@ function fullDepthSentence(d: RecordView["stackDepths"], refused: DepthRefusals 
   const spans = d && d.deepest - d.shallowest > 0;
   if (refused && refused.pairs > 0) {
     const n = refused.pairs;
-    const span = spans ? `; the stacks reach ${pyG(d.shallowest)}–${pyG(d.deepest)} µm` : "";
+    const span = spans ? `; the stacks reach ${depthSpanText(d.shallowest, d.deepest)} µm` : "";
     return `${ruleWith(span)}; ${n} full-depth ${n === 1 ? "comparison was" : "comparisons were"} not tested for that reason.`;
   }
   // the run's tests not read (a preview, an older run): the span, when it is more than a slice's rounding
-  if (!refused && d && d.deepest - d.shallowest > SAME_DEPTH * d.deepest) return `The full-depth window spans each stack's own depth (${pyG(d.shallowest)}–${pyG(d.deepest)} µm); ${rule.charAt(0).toLowerCase()}${rule.slice(1)}.`;
+  if (!refused && d && d.deepest - d.shallowest > SAME_DEPTH * d.deepest) return `The full-depth window spans each stack's own depth (${depthSpanText(d.shallowest, d.deepest)} µm); ${rule.charAt(0).toLowerCase()}${rule.slice(1)}.`;
   return "";
 }
 

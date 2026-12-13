@@ -163,7 +163,7 @@ describe("the answer of a table's tests, first, in words", () => {
 
   it("adds the test across all groups after the clear pairs", () => {
     const tests = [c("area", "1", "3", 0.043, -1)];
-    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Area (q = 0.01).");
+    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in area (q = 0.01).");
   });
 });
 
