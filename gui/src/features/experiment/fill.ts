@@ -5,7 +5,7 @@
 // natural order.
 
 import { type Entry, type Listing, ROLE } from "@/api/types";
-import { basename, dirname, fileStem, listed } from "@/lib/format";
+import { basename, dirname, fileStem, listed, namesApart } from "@/lib/format";
 import { isBlankName, isLabelName, isLoneControl, leftOutCopies, looksLikeBlank, mayBeBlankName, naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries, seriesNumbers } from "@/features/commands/commandModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
@@ -433,7 +433,7 @@ function withPicturesLeftOut(draft: Draft, listings: readonly Listing[]): { draf
   const pictures = listings.flatMap((l) => l.entries).filter((e) => e.kind === "image" && !e.derived && !e.label_of && !e.labels).map((e) => e.path);
   if (!pictures.length || !draft.conditions.length) return { draft, notes: [] };
   const one = pictures.length === 1;
-  const who = one ? basename(pictures[0]!) : `${pictures.length} pictures (${listed(pictures.map(basename))})`;
+  const who = one ? basename(pictures[0]!) : `${pictures.length} pictures (${listed(namesApart(pictures))})`;
   const note = `${who} ${one ? "is a single picture" : "are single pictures"}, not ${one ? "a z-stack" : "z-stacks"}, so this analysis cannot measure ${one ? "it" : "them"}: left out of the run.`;
   // each from the condition its folder made, when one did
   const home = (p: string) => draft.conditions.find((c) => c.stacks.some((st) => dirname(st.path) === dirname(p)));
