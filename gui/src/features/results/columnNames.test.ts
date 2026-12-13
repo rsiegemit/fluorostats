@@ -27,6 +27,10 @@ describe("a Live/Dead run's counting columns", () => {
     expect(cellText("defaulting to robust CC (SNR 14.8, crowding 0.72)", col("regime_reason", "text"), "viability")).toBe("Separate blobs suit this image: signal-to-noise 14.8, crowding 0.72");
     expect(cellText("low SNR (2.2) — CC is noise-robust", col("count_reason_dead", "text"), "viability")).toBe("Low signal-to-noise (2.2): separate blobs resist noise");
     expect(cellText("clean (SNR 9.0) and crowded (peaks/CC 1.40)", col("regime_reason", "text"), "viability")).toBe("Clean (signal-to-noise 9.0) and crowded (1.40 bright peaks per blob): bright peaks count crowded cells");
+    // the engine's reasons as it writes them now read as the earlier ones did
+    expect(cellText("connected pieces counted (SNR 14.8, crowding 0.72: neither clean and crowded nor noisy)", col("regime_reason", "text"), "viability")).toBe("Separate blobs suit this image: signal-to-noise 14.8, crowding 0.72");
+    expect(cellText("low SNR (2.2): connected pieces counted, which noise does not split", col("count_reason_dead", "text"), "viability")).toBe("Low signal-to-noise (2.2): separate blobs resist noise");
+    expect(cellText("clean (SNR 9.0) and crowded (1.40 peaks per piece): intensity peaks counted", col("regime_reason", "text"), "viability")).toBe("Clean (signal-to-noise 9.0) and crowded (1.40 bright peaks per blob): bright peaks count crowded cells");
     expect(cellText("no cells detected", col("count_reason_live", "text"), "viability")).toBe("No cells found");
     expect(cellText("every counting method run", col("count_reason_live", "text"), "viability")).toBe("every counting method run");
   });
