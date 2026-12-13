@@ -4,7 +4,7 @@
 
 import { type Analysis, type AnalysisId, type CommandOutput, ROLE, type Scalar } from "@/api/types";
 import { RUN_RECORD } from "@/lib/analyses";
-import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
+import { metricInfo, metricValue, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
 import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
@@ -375,7 +375,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   // the tests' shorthand for a group below the minimum n ("n<2"), in words
   if (column.name === "reason" && typeof v === "string") return v.replace(/\bn<(\d+)/g, "fewer than $1 samples");
   // a depth window as the board names it ("0–100 µm"), never its file label ("0_100um")
-  if (column.name === "window" && typeof v === "string" && v) return windowTitle(v);
+  if (column.name === "window" && typeof v === "string" && v) return shownUnits(windowTitle(v));
   if (COUNT_METHOD.test(column.name) && typeof v === "string") return COUNT_WORDS[v] ?? v;
   if (COUNT_REASON.test(column.name) && typeof v === "string") return countReasonText(v);
   if (column.name === "test" && typeof v === "string") return testText(v);
@@ -387,6 +387,8 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "source" && typeof v === "string") return sourceText(v);
   if (column.name === "measure" && typeof v === "string" && v) return COLUMN_WORDS[v] ?? v;
   if (n !== null && column.name === "ci") return `${Math.round(n * 100)}%`;
+  // a fit's R² at its two decimals, as every view gives it: a fit of no use is 0.00, never −0.0000000536 (r14 ood L7)
+  if (n !== null && column.name === "lambda_r_squared") return metricValue(metricInfo(column.name, tool), n).value.replace(/^-/, MINUS);
   // the file keeps "<0-based index> (<name>)"; the screen names the channel as the menus do
   if (column.name === "channel_used") return channelUsed(v) ?? formatCell(v, column);
   // a share in %, as the board shows it (the file keeps the fraction); a measured value, at its column's decimals when given

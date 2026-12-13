@@ -551,7 +551,7 @@ export function noteHolds(note: string, draft: Draft): boolean {
   if (nested) return draft.conditions.some((c) => nested[1]!.includes(c.name.split(" › ")[0]!.trim()) && c.name.trim() !== "");
   // the label images asked about: while any is still among the conditions (left out, the left-out list names them)
   if (LABELS_NOTE.test(note)) return draft.conditions.some((c) => c.stacks.some((st) => st.labels));
-  return note !== CONTROL_QUESTION || controlQuestion(draft) !== null;
+  return !note.endsWith(CONTROL_QUESTION.slice(CONTROL_ASK_AT)) || controlQuestion(draft) !== null;
 }
 
 /** The note `labelsNote` writes, whatever its count. */
@@ -560,9 +560,18 @@ const LABELS_NOTE = /named like a label image or mask \(ground truth for scoring
 /** One line (r13 aes X5): the examples of a control's name are the Control condition select's help. */
 const CONTROL_QUESTION = "No control condition. Choose one under Control condition, or leave none.";
 
-/** When no condition says it is the control: a sentence asking for one (Run's settings choose it), else null. */
+/** Where the question's request begins ("Choose one …"): a note naming the conditions that look like controls ends with it too. */
+const CONTROL_ASK_AT = CONTROL_QUESTION.indexOf("Choose");
+
+/** When no condition says it is the control: a sentence asking for one (Run's settings choose it), naming the conditions that
+    each look like one ("Control › day 1 and Control › day 7"), never left unsaid (r14 ood M8); else null. */
 export function controlQuestion(draft: Draft): string | null {
-  return draft.conditions.length >= 2 && !draft.control ? CONTROL_QUESTION : null;
+  if (draft.conditions.length < 2 || draft.control) return null;
+  const parts = (c: Condition) => c.name.split(" › ").map((p) => p.trim());
+  const like = draft.conditions.filter((c) => parts(c).some(isControlName)).map((c) => c.name.trim());
+  if (like.length < 2) return CONTROL_QUESTION;
+  const named = `${like.slice(0, -1).join(", ")} and ${like[like.length - 1]}`;
+  return `${named} each look like a control. ${CONTROL_QUESTION.slice(CONTROL_ASK_AT)}`;
 }
 
 /** The conditions with the control (`controlOf`) first and in the control's grey. */

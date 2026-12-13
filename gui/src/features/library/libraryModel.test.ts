@@ -39,6 +39,14 @@ describe("naturalCompare", () => {
     expect(sorted).toEqual(["Agar 0.5%", "Agar 1%", "Agar 1.5%", "Agar 10%", "Glass"]);
     expect(["dextran 1_2", "dextran 10", "dextran 2", "Dextran 1"].sort(naturalCompare)).toEqual(["Dextran 1", "dextran 1_2", "dextran 2", "dextran 10"]);
   });
+
+  it("reads Greek letters' names in the alphabet's order, as a run orders them (r14 ood L6)", () => {
+    expect(["Epsilon", "Gamma", "Alpha", "Delta", "Beta"].sort(naturalCompare)).toEqual(["Alpha", "Beta", "Gamma", "Delta", "Epsilon"]);
+    expect(["gamma 2", "beta 10", "beta 2"].sort(naturalCompare)).toEqual(["beta 2", "beta 10", "gamma 2"]);
+    // a name inside a word, or an abbreviation in capitals, is no letter
+    expect(["Alphabet", "Beta"].sort(naturalCompare)).toEqual(["Alphabet", "Beta"]);
+    expect(["PI", "Calcein"].sort(naturalCompare)).toEqual(["Calcein", "PI"]);
+  });
 });
 
 describe("filterEntries", () => {

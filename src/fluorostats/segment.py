@@ -131,9 +131,11 @@ def _scaled(thresh: float, threshold_scale: float) -> float:
     """``thresh * threshold_scale``, with a RuntimeWarning when the scale flips
     direction: for a threshold <= 0 a scale > 1 keeps more pixels, not fewer."""
     if thresh <= 0 and threshold_scale != 1.0:
+        # in words, as the interface shows it beside the Sensitivity setting (r14 ood L25)
         notes.warn(
-            f"binarize: the threshold {thresh:g} is not positive, so threshold_scale="
-            f"{threshold_scale:g} moves it the opposite way (> 1 keeps more pixels)",
+            f"the automatic threshold ({thresh:g}) is not positive (the data go below "
+            f"zero), so multiplying it by {threshold_scale:g} moves it the opposite way: a "
+            "factor above 1 counts more as signal, not less",
             RuntimeWarning,
             stacklevel=3,
         )

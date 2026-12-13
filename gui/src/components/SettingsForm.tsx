@@ -241,7 +241,8 @@ function SettingRow({ param: p, value, onChange, channels, note, standard, stack
   const problem = settingProblem(p, value);
   return (
     <div>
-      <Field label={p.label} help={p.help} inline={p.kind !== "windows"} htmlFor={id} note={note}>
+      {/* windows lie along z: in pixels (slices) on a stack that records no z-step, as the run measures them (r14 ood L4) */}
+      <Field label={p.label} help={p.kind === "windows" ? shownUnits(p.help) : p.help} inline={p.kind !== "windows"} htmlFor={id} note={note}>
         {/* one click back only to windows fitted to the stacks; the catalog's own may lie past a shallow stack */}
         {p.kind === "windows" ? <WindowsInput id={id} value={value} onChange={onChange} standard={standard} /> : <TextInput id={id} value={String(value ?? "")} onChange={onChange} aria-invalid={!!problem} />}
       </Field>
