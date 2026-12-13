@@ -60,8 +60,9 @@ export interface Host {
   ready(): Promise<void>;
   /** Where the interface remembers things between launches. */
   storage(): Storage | undefined;
-  /** The system's folder chooser; null when cancelled, or where there is none (the browser: the library stands in). */
-  pickFolder(options?: { title?: string; start?: string | null }): Promise<string | null>;
+  /** The system's folder chooser; null when cancelled, or where there is none (the browser: the library stands in).
+      `prompt`: its default button's word where the system lets it be set ("Choose" for a folder to put results in). */
+  pickFolder(options?: { title?: string; start?: string | null; prompt?: string }): Promise<string | null>;
   /** The system's file chooser; null when cancelled or where there is none. */
   pickFiles(options: { title: string; filter: FileFilter; multiple?: boolean; start?: string | null }): Promise<string[] | null>;
   /** Save a file the interface made: the system's Save dialog, or a download. The path saved to, the name downloaded, or null when cancelled. */
