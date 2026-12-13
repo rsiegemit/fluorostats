@@ -397,7 +397,7 @@ def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, m
     xml = "<root><Distance Id='X'><Value>5e-7</Value></Distance></root>"
     for cond in ("A", "B"):
         (tmp_path / "in" / cond).mkdir(parents=True)
-        (tmp_path / "in" / cond / "s.czi").write_bytes(b"")
+        (tmp_path / "in" / cond / "s.czi").write_bytes(b"CZI")
     args = [
         "quant2d",
         "--input",
@@ -622,3 +622,59 @@ def test_min_branch_length_default_is_the_skeleton_default():
     assert "skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM" in Path(cli_mod.__file__).read_text(
         encoding="utf-8"
     )
+
+
+def test_empty_files_are_left_out_up_front_and_recorded_under_several_workers(tmp_path):
+    # a 0-byte PNG once failed the whole run with workers > 1 (r14 corr H-B); a preview beside
+    # an empty raw stack is the only copy, so it is measured (r14 corr L-d)
+    import imageio.v3 as iio
+
+    root = tmp_path / "in"
+    for ci, cond in enumerate(("A", "B")):
+        (root / cond).mkdir(parents=True)
+        for i in range(3):
+            iio.imwrite(root / cond / f"s{i}.png", blob_2d(10 * ci + i))
+    (root / "B" / "empty.png").write_bytes(b"")
+    (root / "C").mkdir()
+    (root / "C" / "raw.tif").write_bytes(b"")
+    for i in range(2):
+        iio.imwrite(root / "C" / f"preview{i}.png", blob_2d(30 + i))
+    out = tmp_path / "out"
+    res = CliRunner().invoke(
+        cli,
+        ["quant2d", "--input", str(root), "--output", str(out), "--no-plots", "--workers", "2"],
+    )
+    assert res.exit_code == 0, res.output
+    said = "Left out 2 empty file(s) (0 bytes), with nothing to read: B/empty.png, C/raw.tif"
+    assert said in res.output
+    df = pd.read_csv(out / "per_file.csv")
+    measured = ["preview0.png", "preview1.png", *[f"s{i}.png" for i in range(3)] * 2]
+    assert sorted(df["file"]) == sorted(measured)
+    record = json.loads((out / "run_config.json").read_text())
+    assert record["left_out_auto"] == [
+        {"file": str((root / f).resolve()), "why": "empty"} for f in ("B/empty.png", "C/raw.tif")
+    ]
+    assert not (out / "failures.csv").exists()
+    # the interface names every file in --conditions, the empty one too
+    groups = [
+        {"name": c, "stacks": [{"path": f"in/{c}/{f.name}"} for f in sorted((root / c).iterdir())]}
+        for c in ("A", "B")
+    ]
+    (tmp_path / "conditions.json").write_text(json.dumps({"groups": groups}))
+    res = CliRunner().invoke(
+        cli,
+        [
+            "quant2d",
+            "--input",
+            str(root),
+            "--output",
+            str(tmp_path / "named"),
+            "--no-plots",
+            "--workers",
+            "2",
+            "--conditions",
+            str(tmp_path / "conditions.json"),
+        ],
+    )
+    assert res.exit_code == 0, res.output
+    assert len(pd.read_csv(tmp_path / "named" / "per_file.csv")) == 6

@@ -1,7 +1,9 @@
-// Methods on the stacks left out of a run before it ran, with why each was.
+// Methods on the stacks left out of a run before it ran, with why each was, and on the files a
+// folder run left out by itself (`left_out_auto`).
 
 import { countWord, fileNames } from "./methods";
 import { leftOutNoun } from "./leftOutNoun";
+import type { AutoLeftOut, AutoLeftOutWhy } from "./record";
 
 /** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
 export function leftOutSentence(paths: readonly string[] | undefined, why: Readonly<Record<string, string>> = {}): string {
@@ -25,3 +27,39 @@ export function leftOutSentence(paths: readonly string[] | undefined, why: Reado
 
 /** A stack left out with no reason recorded, beside others that have one. */
 const BY_CHOICE = "by choice";
+
+/** Files a folder run left out of its samples, chosen as blanks before the run, or "". */
+export function blanksLeftOutSentence(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  const n = paths.length;
+  return `${countWord(n)} ${n === 1 ? "file" : "files"}${fileNames(paths)} ${n === 1 ? "was" : "were"} chosen as ${n === 1 ? "a blank" : "blanks"} (no-dye control) and left out of the samples.`;
+}
+
+/** Files a folder run left out of its samples as label images or masks (ground truth), or "". */
+export function labelsLeftOutSentence(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  const n = paths.length;
+  return `${countWord(n)} ${n === 1 ? "file" : "files"}${fileNames(paths)} named as ${n === 1 ? "a label image or mask" : "label images or masks"} ${n === 1 ? "was" : "were"} left out of the samples.`;
+}
+
+/** What a folder run says of the files it left out for each reason of its own: their noun (one, many), then what became of them. */
+const AUTO_LEFT_OUT: Record<AutoLeftOutWhy, { noun: [string, string]; rest: (one: boolean) => string }> = {
+  empty: { noun: ["file", "files"], rest: (one) => `of 0 bytes, with nothing to read, ${one ? "was" : "were"} left out` },
+  copy: {
+    noun: ["picture", "pictures"],
+    rest: (one) => `saved again under the same name in another format ${one ? "was" : "were"} left out, so that each picture was measured once, from one copy (a raw or lossless file before a JPEG)`,
+  },
+  preview: { noun: ["picture", "pictures"], rest: (one) => `beside a raw stack ${one ? "was" : "were"} left out as ${one ? "its preview" : "previews"}; the raw stacks were measured` },
+  earlier_output: { noun: ["file", "files"], rest: (one) => `in an earlier run's output folder ${one ? "was" : "were"} left out` },
+};
+
+/** The files a folder run left out by itself (`left_out_auto`), one sentence per reason (r14 corr M-D, H-B). */
+export function autoLeftOutSentences(left: readonly AutoLeftOut[]): string[] {
+  return (Object.keys(AUTO_LEFT_OUT) as AutoLeftOutWhy[]).flatMap((why) => {
+    const paths = left.filter((e) => e.why === why).map((e) => e.file);
+    if (!paths.length) return [];
+    const { noun, rest } = AUTO_LEFT_OUT[why];
+    const one = paths.length === 1;
+    return [`${countWord(paths.length)} ${one ? noun[0] : noun[1]}${fileNames(paths)} ${rest(one)}.`];
+  });
+}

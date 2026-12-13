@@ -351,6 +351,7 @@ _CONTRAST_COLUMNS = [
 ]
 
 
+# no parenthesis inside: it is said in one (r14 corr L-b)
 LAMBDA_CENSORED = (
     "some samples' λ lie beyond what their stack can measure, "
     "so they are right-censored and their order is not known"

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useJobs } from "@/api/hooks";
+import { useJobs, useRuns } from "@/api/hooks";
 import type { Job } from "@/api/types";
 import { dirname } from "@/lib/format";
 import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
@@ -92,7 +92,7 @@ export function BoardBar({ board }: { board: Board }) {
   );
   const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn, (c) => board.testsOf(c).some(isSecondary));
   const ticked = trendTicked(metrics, board.table);
-  const last = useLastTrend(board.run.path);
+  const last = useLastTrend(board.run.path, ticked);
   const trend = series && metrics.length > 0 && !board.trend;
   const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
   const counted = sameCountText(board);
@@ -144,9 +144,21 @@ export function BoardBar({ board }: { board: Board }) {
   );
 }
 
-/** The newest finished trend test run on one of this run's tables (a side run written beside it), or null. */
-function useLastTrend(path: string): Job | null {
+/** Whether a trend run tested `ticked`, by the measures its record names (`metrics`; none named tests every one). */
+export function testedMeasures(config: Record<string, unknown> | null | undefined, ticked: readonly string[]): boolean {
+  const metrics = Array.isArray(config?.metrics) ? config.metrics.filter((m): m is string => typeof m === "string") : null;
+  if (!metrics) return false;
+  return metrics.length === 0 || (metrics.length === ticked.length && ticked.every((m) => metrics.includes(m)));
+}
+
+/** The newest finished trend test run on one of this run's tables (a side run written beside it) that tested the very
+    measures the board's offer ticks (`ticked`), or null: a trend of other measures (the results list's, of the untested)
+    is never the one this offer has tested (r14 paper T2). */
+function useLastTrend(path: string, ticked: readonly string[]): Job | null {
   const jobs = useJobs().data ?? [];
-  const trends = jobs.filter((j) => j.kind === "stats" && j.status === "succeeded" && j.label.startsWith("Trend") && !!j.source && dirname(j.source) === path);
-  return trends.reduce<Job | null>((a, j) => (!a || runStart(j) > runStart(a) ? j : a), null);
+  const trends = jobs
+    .filter((j) => j.kind === "stats" && j.status === "succeeded" && j.label.startsWith("Trend") && !!j.source && dirname(j.source) === path)
+    .sort((a, b) => runStart(b) - runStart(a));
+  const records = useRuns(trends.map((j) => j.output_dir));
+  return trends.find((_, i) => testedMeasures(records[i]?.config, ticked)) ?? null;
 }

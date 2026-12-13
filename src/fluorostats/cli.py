@@ -69,7 +69,7 @@ def quant_inputs(
     (`cli_paths.find_samples` with ``label_mode``, said nothing about), less the files
     ``leave_out`` names (``--leave-out``): the GUI counts these too."""
     gone = {Path(p).resolve() for p in leave_out}
-    found, _ = cli_paths.find_samples(root, kind == "quant3d", echo=False, label_mode=label_mode)
+    found, _, _ = cli_paths.find_samples(root, kind == "quant3d", echo=False, label_mode=label_mode)
     return [f for f in found if f.resolve() not in gone]
 
 
@@ -350,7 +350,7 @@ def quant3d(
     # --conditions names every file it measures: a label image it names is measured, one it
     # does not is named as not measured (`cli_paths.condition_groups`)
     label_images = "none" if conditions else label_images
-    found, labels_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
+    found, labels_out, auto_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     files = cli_measure.each_time_point(files)
@@ -524,7 +524,7 @@ def quant2d(
     # --conditions names every file it measures: a label image it names is measured, one it
     # does not is named as not measured (`cli_paths.condition_groups`)
     label_images = "none" if conditions else label_images
-    found, labels_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
+    found, labels_out, auto_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     files = cli_measure.each_time_point(files)
