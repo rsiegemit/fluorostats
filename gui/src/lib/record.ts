@@ -380,9 +380,9 @@ const blankChoices = (config: Obj, filesRead: Obj, resolved: Obj | null) => ({
   auxNotMeasured: (Array.isArray(config.extra_fields_not_measured) ? config.extra_fields_not_measured.filter(isObj) : []).map((f) => ({ file: str(f.file) ?? "", error: str(f.error) ?? "" })),
 });
 
-/** Why a folder run left a file out by itself (`cli_paths`: EMPTY, COPY, PREVIEW, EARLIER_OUTPUT). */
-export type AutoLeftOutWhy = "empty" | "copy" | "preview" | "earlier_output";
-const AUTO_WHYS: readonly string[] = ["empty", "copy", "preview", "earlier_output"] satisfies AutoLeftOutWhy[];
+/** Why a folder run left a file out by itself (`cli_paths`: EMPTY, COPY, PREVIEW, EARLIER_OUTPUT, PICTURE). */
+export type AutoLeftOutWhy = "empty" | "copy" | "preview" | "earlier_output" | "picture";
+const AUTO_WHYS: readonly string[] = ["empty", "copy", "preview", "earlier_output", "picture"] satisfies AutoLeftOutWhy[];
 
 /** A file a folder run left out by itself, why, and the copy it measured in its place (a copy only); never one the user
     left out (`left_out_why`) or the run could not measure (`skipped`): one story per file. */
