@@ -1,5 +1,5 @@
-// Types of the FluoroStats GUI API (src/fluorostats/gui/*.py). Keep in step with
-// the Pydantic models there: the field names are the server's.
+// Types of the FluoroStats GUI API (src/fluorostats/gui/*.py), the field names the Pydantic models': keep in step.
+import type { PlanesInfo } from "./planes"; export type { Planes } from "./planes"; // prettier-ignore
 
 export type EntryKind = "folder" | "volume" | "image" | "manifest" | "run" | "other";
 
@@ -66,7 +66,7 @@ export interface ChannelInfo {
   display_max: number;
 }
 
-export interface StackMeta {
+export interface StackMeta extends PlanesInfo {
   path: string;
   name: string;
   shape: [number, number, number, number]; // C, Z, Y, X
@@ -80,7 +80,7 @@ export interface StackMeta {
 }
 
 /** How a stack was imaged, as its thumbnail or its header says (`stacks.imaging`). */
-export interface Imaging {
+export interface Imaging extends PlanesInfo {
   /** (C, Z, Y, X). */
   shape: [number, number, number, number];
   /** µm, (Z, Y, X). */

@@ -4,6 +4,7 @@
 import type {
   Analysis,
   AnalysisId,
+  Planes,
   Command,
   DataAnswer,
   DataFolder,
@@ -154,6 +155,8 @@ export const api = {
   meta: (path: string) => get<StackMeta>("/stack/meta", { path }),
   /** Whether each stack can be read, and how it was imaged, from its file header alone (seconds for hundreds). */
   stackHeaders: (paths: readonly string[]) => post<StackHeader[]>("/stack/headers", { paths }),
+  /** What the unlabelled planes of these files are: every later read of them takes it. */
+  answerPlanes: (paths: readonly string[], planes: Planes) => post<{ paths: string[]; planes: Planes }>("/stack/planes", { paths, planes }),
   histogram: (path: string, channel: number) => get<Histogram>("/stack/histogram", { path, channel }),
   planeUrl: (path: string, channel: number, axis: Axis, index: number) =>
     imageUrl("/stack/plane", { path, channel, axis, index }),

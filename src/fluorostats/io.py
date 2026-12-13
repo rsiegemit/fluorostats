@@ -43,7 +43,13 @@ import numpy as np
 import tifffile
 
 from . import io_tiff, io_vendors, keyence, notes
-from .io_canonical import TIME_POINTS_ENV, canonicalize_image, canonicalize_volume, time_points
+from .io_canonical import (
+    PLANES_ENV,
+    TIME_POINTS_ENV,
+    canonicalize_image,
+    canonicalize_volume,
+    time_points,
+)
 from .io_vendors import READER_EXTRAS
 
 T = TypeVar("T")
@@ -129,12 +135,14 @@ def given_voxel_size() -> dict[str, float | None]:
 
 def reading_record() -> dict:
     """How this run reads its files, as its record keeps it (`report.write_run_config`):
-    a time-lapse read other than at its first time point, and a pixel size or z-step
-    given for files without one; nothing for a run read as the files say (r14 ood N2)."""
+    a time-lapse read other than at its first time point, what unlabelled planes were
+    said to be, and a pixel size or z-step given for files without one; nothing for a run read as the files say (r14 ood N2)."""
     mode = os.environ.get(TIME_POINTS_ENV, "first")
     given = given_voxel_size()
+    planes = os.environ.get(PLANES_ENV)
     return {
         **({"time_points": mode} if mode != "first" else {}),
+        **({"planes": planes} if planes else {}),
         **({"pixel_size_um": given["y"]} if given["y"] is not None else {}),
         **({"z_step_um": given["z"]} if given["z"] is not None else {}),
     }
@@ -166,12 +174,15 @@ def reading(
     time_points: str | None = None,
     pixel_size_um: float | None = None,
     z_step_um: float | None = None,
+    planes: str | None = None,
 ) -> Iterator[None]:
     """Read every file of the block (in this process and the worker processes it
     starts) with these choices: a time-lapse by ``time_points`` ("first" or "max",
-    `io_canonical.time_points_mode`), and ``pixel_size_um`` / ``z_step_um`` for the
-    axes a file does not calibrate. None leaves a choice as it is."""
+    `io_canonical.time_points_mode`), ``pixel_size_um`` / ``z_step_um`` for the
+    axes a file does not calibrate, and the planes of a file that does not name them
+    as ``planes`` (`io_canonical.planes_mode`). None leaves a choice as it is."""
     wanted = {
+        PLANES_ENV: planes,
         TIME_POINTS_ENV: time_points,
         PIXEL_SIZE_ENV: None if pixel_size_um is None else repr(float(pixel_size_um)),
         Z_STEP_ENV: None if z_step_um is None else repr(float(z_step_um)),

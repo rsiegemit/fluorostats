@@ -3,7 +3,7 @@ import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { SettingValues } from "@/components";
 import { type CheckedAnalysis, imagingNotes, unmeasurable } from "./imagingChecks";
-import { imagingAsks } from "./ImagingQuestions";
+import { imagingAsks, planesAsk } from "./ImagingQuestions";
 import type { Imaging, StackHeader } from "@/api/types";
 import { useHeaders } from "./headers";
 import { useImaging, useStackReads, useUnreadable } from "./thumbs";
@@ -80,7 +80,8 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   // stacks in the run twice (a linked folder, a copied file): Run asks before counting them again
   const duplicates = useDuplicates(stackPaths);
   // time-lapses and files without a pixel size: Run asks what to measure, never assumes it
-  const asks = useMemo(() => imagingAsks(new Map([...imaging].filter(([p]) => !unfit.has(p)))), [imaging, unfit]);
+  // files that do not name their planes are asked about even when unfit as read: as channels they may well fit
+  const asks = useMemo(() => ({ ...imagingAsks(new Map([...imaging].filter(([p]) => !unfit.has(p)))), planes: planesAsk(imaging) }), [imaging, unfit]);
   // how many stacks the server has answered for, by header or picture: Run waits for all, never "ready" before
   const progress = { done: reads.answered.size, total: new Set(stackPaths).size };
   // the stacks known to be readable, by header or picture: the checks Run waits for start on these at once

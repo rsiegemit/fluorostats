@@ -24,7 +24,7 @@ import tifffile
 
 from . import cli_field, cli_objects, cli_paths, notes, parallel
 from . import io as iq_io
-from .io_canonical import TIME_POINTS_ENV
+from .io_canonical import PLANES, TIME_POINTS_ENV
 from .manifest import reading_of
 from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
 from . import skeleton, spatial
@@ -83,7 +83,7 @@ def reading_options(f):
     run's notes (`notes.DataNote`) say what they changed."""
 
     @functools.wraps(f)
-    def run(*args, time_points, pixel_size_um, z_step_um, **kwargs):
+    def run(*args, time_points, pixel_size_um, z_step_um, planes, **kwargs):
         if time_points == "each" and "manifest" in kwargs:
             raise click.UsageError(
                 "--time-points each is for the folder analyses; in a manifest, give each "
@@ -99,7 +99,8 @@ def reading_options(f):
             time_points = unset.get("time_points", time_points)
             pixel_size_um = unset.get("pixel_size_um", pixel_size_um)
             z_step_um = unset.get("z_step_um", z_step_um)
-        with iq_io.reading(time_points, pixel_size_um, z_step_um):
+            planes = unset.get("planes", planes)
+        with iq_io.reading(time_points, pixel_size_um, z_step_um, planes):
             return f(*args, **kwargs)
 
     size = click.FloatRange(min=0, min_open=True)
@@ -128,6 +129,14 @@ def reading_options(f):
             default=None,
             help="Z-step (µm) for stacks that do not record one; stacks that do keep "
             "theirs. Unset: 1 µm, said in the run's notes (CAN AFFECT RESULTS)",
+        ),
+        click.option(
+            "--planes",
+            type=click.Choice(PLANES),
+            default=None,
+            help="What the planes of a file that does not name them are (a TIFF of a few "
+            "unlabelled planes): z-slices of one stack, or channels of one image. Unset: "
+            "z-slices, said in the run's notes (CAN AFFECT RESULTS)",
         ),
     ]
     for option in reversed(options):

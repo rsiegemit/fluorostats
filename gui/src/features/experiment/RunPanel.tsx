@@ -24,6 +24,7 @@ import { ChannelsQuestion, LabelsQuestion, NoBlankQuestion } from "./RunQuestion
 import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
+import { PlanesQuestion } from "@/features/analyze/PlanesQuestion";
 import { shallowWhy, type ShallowStacks } from "./useDepthWindows";
 import { BlankNoteList } from "./BlankNoteList";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
@@ -374,6 +375,8 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
       return <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />;
     case "surface":
       return <SurfaceQuestion {...q.surface} />;
+    case "planes":
+      return <PlanesQuestion n={q.planes.n} planes={q.planes.most} error={q.planes.error} onAnswer={q.planes.onAnswer} />;
     default:
       return null;
   }
@@ -496,7 +499,8 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
         </div>
         {/* the standing notes once the check is final, never one by one under "Checking…" (r13 desktop X6) */}
         {(!q.shown || ex.blocked) && !ex.checking ? notes : null}
-        {!ex.blocked && <Question ex={ex} q={q} onJump={onJump} />}
+        {/* what the planes are may unblock the experiment (planes read as z, unfit for a 2D analysis): asked even then */}
+        {(!ex.blocked || q.shown === "planes") && <Question ex={ex} q={q} onJump={onJump} />}
         {q.shown && noted && (
           <details className={s.noteMore}>
             <summary>Notes on the stacks</summary>

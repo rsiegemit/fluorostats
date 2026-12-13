@@ -42,7 +42,7 @@ interface RunRequest {
 
 // The settings of a manifest analysis that are options of its command, not manifest keys:
 // its workers, and how it reads its files (a time-lapse, a pixel size the files lack).
-const JOB_OPTIONS = ["workers", "time_points", "pixel_size_um", "z_step_um"];
+const JOB_OPTIONS = ["workers", "time_points", "pixel_size_um", "z_step_um", "planes"];
 
 /** A manifest run's command options: those of its settings that are set. */
 export const jobOptions = (settings: SettingValues): SettingValues =>

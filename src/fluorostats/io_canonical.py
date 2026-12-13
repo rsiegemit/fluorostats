@@ -22,11 +22,14 @@ from . import notes
 from .notes import DataNote
 
 __all__ = [
+    "PLANES_ENV",
     "TIME_POINTS_ENV",
     "TIME_POINT",
     "canonical_layout",
     "canonicalize_volume",
     "canonicalize_image",
+    "planes",
+    "planes_mode",
     "squeeze_singleton_dims",
     "time_points",
     "time_points_mode",
@@ -65,6 +68,33 @@ def time_points(mode: str | int) -> Iterator[None]:
         yield
     finally:
         _time_points.reset(token)
+
+
+# What the planes of a file that does not name its plane axis are (tifffile's Q or I
+# beside named Y and X, no Z or C): "z" (slices of one z-stack, the default) or
+# "channels", set for a whole run by the analysis commands' --planes, or for one
+# thread's reads (the GUI's, by the answer given for the file). Unset: z, said in a note.
+PLANES_ENV = "FLUOROSTATS_PLANES"
+PLANES = ("z", "channels")
+_planes: contextvars.ContextVar[str | None] = contextvars.ContextVar("planes", default=None)
+
+
+def planes_mode() -> str | None:
+    """What unlabelled planes are read as, when this thread (`planes`) or else the run
+    says (`PLANES`); None when nobody said, and they are read as z."""
+    mode = _planes.get() or os.environ.get(PLANES_ENV)
+    return mode if mode in PLANES else None
+
+
+@contextlib.contextmanager
+def planes(mode: str | None) -> Iterator[None]:
+    """Read unlabelled planes in this thread as ``mode`` (`PLANES`; None: as the run
+    says) while the block runs."""
+    token = _planes.set(mode)
+    try:
+        yield
+    finally:
+        _planes.reset(token)
 
 
 def _time_points_of(axes: str | None, shape: tuple[int, ...]) -> dict:
@@ -162,10 +192,14 @@ def _padded_names(names: list[str], n_channels: int) -> list[str]:
 _UNLABELLED_AXES = "QI"
 
 
-def _unlabelled_as_z(axes: str, shape: tuple[int, ...], index_axes: dict[str, str]) -> str:
-    """``axes`` with its one unlabelled axis renamed Z (announced), when that axis
-    is the only one, is longer than 1, and Y and X are labelled but Z is not;
-    otherwise ``axes`` unchanged (two unlabelled axes are left to the shape rule)."""
+def _unlabelled_axis(
+    axes: str, shape: tuple[int, ...], index_axes: dict[str, str]
+) -> tuple[str, int]:
+    """``axes`` with its one unlabelled axis named (announced): Z, or C when the
+    planes are channels (`planes_mode`) and no axis is C or S already; and its length,
+    when that axis is the only one, is longer than 1, and Y and X are labelled but Z is
+    not. Otherwise ``axes`` unchanged and 0 (two unlabelled axes are left to the shape
+    rule)."""
     unlabelled = [i for i, a in enumerate(axes) if a in _UNLABELLED_AXES and a not in index_axes]
     if (
         len(unlabelled) != 1
@@ -174,15 +208,18 @@ def _unlabelled_as_z(axes: str, shape: tuple[int, ...], index_axes: dict[str, st
         or "Z" in axes
         or not {"Y", "X"} <= set(axes)
     ):
-        return axes
-    i = unlabelled[0]
+        return axes, 0
+    i, mode = unlabelled[0], planes_mode()
+    as_channels = mode == "channels" and not {"C", "S"} & set(axes)
+    said = "channels, as asked" if as_channels else "z-slices of one stack"
+    unasked = "" if mode else " (nothing said otherwise)"
     notes.warn(
-        f"the file labels axes {axes!r}; assuming the unlabelled axis of length "
-        f"{shape[i]} is z. If it is not, save the file with all axes named.",
+        f"the file does not say whether its {shape[i]} planes are z-slices or channels; "
+        f"they are read as {said}{unasked}.",
         RuntimeWarning,
         stacklevel=4,
     )
-    return axes[:i] + "Z" + axes[i + 1 :]
+    return axes[:i] + ("C" if as_channels else "Z") + axes[i + 1 :], shape[i]
 
 
 # More channels than any realistic fluorescence acquisition: a labelled file with
@@ -198,7 +235,10 @@ def canonicalize_volume(
     labels its axes (``axes``), otherwise by shape; ``meta`` is a new dict with
     the channel names padded."""
     index_axes = index_axes or {}
-    axes = _unlabelled_as_z(axes, arr.shape, index_axes) if axes else None
+    axes, unlabelled = _unlabelled_axis(axes, arr.shape, index_axes) if axes else (None, 0)
+    # few planes may be channels as well as z-slices: the interface asks (r14 ood M5)
+    if unlabelled and unlabelled <= _MAX_GUESSED_CHANNELS:
+        meta = {**meta, "unlabelled_planes": unlabelled}
     named = _by_axis_names(arr, axes, index_axes) if axes else None
     names = meta["channel_names"]
     if named is None:
@@ -211,7 +251,7 @@ def canonicalize_volume(
         meta = {**meta, **_time_points_of(axes, arr.shape)}
         arr = named
     # A file that names its channels declared them on purpose: no warning.
-    many = arr.shape[0] > _MAX_PLAUSIBLE_CHANNELS and not meta["channel_names"]
+    many = arr.shape[0] > _MAX_PLAUSIBLE_CHANNELS and not meta["channel_names"] and not unlabelled
     if named is not None and arr.shape[1] == 1 and many:
         notes.warn(
             f"the file declares {arr.shape[0]} channels and one z-slice; if it is a "
