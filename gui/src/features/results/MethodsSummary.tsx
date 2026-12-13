@@ -11,7 +11,6 @@ import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
-import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, pairingNote, biasRows, blandAltmanGroups, concordanceRows, inPoints, pointsInPercent, correlationRows, estimateText, isBatch, methodName, objectCounts, pairedRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedVerdict, scoreRows, signed, summaryScoreRows, validationVerdict, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
 import { useSourceConditions, type Conditions } from "./TrendSection";
 import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
@@ -23,6 +22,9 @@ import { TOOLS } from "@/lib/tools";
 import { CI_WORDS } from "@/lib/copy";
 import { trendMinGroups } from "@/lib/trendMin";
 import { columnLabel } from "@/lib/columnLabel";
+import { estimateText, methodName, signed } from "./estimates";
+import { agreementRows, agreementVerdict, biasRows, blandAltmanGroups, concordanceRows, inPoints, pointsInPercent, correlationRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, type Agreement } from "./agreementModel";
+import { apByCondition, apRows, batchVerdict, pairingNote, isBatch, objectCounts, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, validationVerdict } from "./scoringModel";
 
 /** A chart's key: its dot, and its interval only when one is drawn (r15 quant walk S11). */
 const IntervalKey = ({ value, interval = true }: { value: string; interval?: boolean }) => (

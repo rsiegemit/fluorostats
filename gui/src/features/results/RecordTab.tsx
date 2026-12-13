@@ -24,13 +24,13 @@ import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
 import { filesPerCondition } from "./board/findings";
 import { countsTimePoints } from "./board/useBoard";
-import { trends } from "./methodsModel";
 import type { Refused } from "@/lib/methodsCommands";
 import { RepeatButton } from "./sweep/RepeatButton";
 import { exportName, useRunSaveName } from "./runSaveName";
 import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { primaryOnly } from "./tableCells";
+import { trends } from "./trendModel";
 
 /** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without
     one; `NO_TESTS` for a table that holds none (a header alone), so that Methods never claims a test the run did not save. */

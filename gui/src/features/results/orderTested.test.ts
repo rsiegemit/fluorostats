@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { orderTested, trends } from "./methodsModel";
+import { orderTested, trends } from "./trendModel";
 
 const table = (rows: [string, string][]): Table => ({
   truncated: false,
