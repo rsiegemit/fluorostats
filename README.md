@@ -709,8 +709,9 @@ the two groups hold 50 values or fewer together, and the tie-corrected normal
 approximation above that. With ties and few samples the normal approximation can give a
 p below the smallest the sample sizes allow (0.1 for 3 vs 3). To reproduce results made
 before this default (scipy's own choice: exact only without ties and with 8 or fewer per
-group), set `FLUOROSTATS_MWU_METHOD=scipy` in the environment, or pass
-`method="scipy"` to `stats.mann_whitney`.
+group), set `FLUOROSTATS_MWU_METHOD=scipy` in the environment of the `fluorostats`
+command (the run records it as `mwu_method` in `run_config.json`); from Python, call
+`stats.use_mwu_method("scipy")` or pass `method="scipy"` to `stats.mann_whitney`.
 
 ```python
 from fluorostats.stats import (

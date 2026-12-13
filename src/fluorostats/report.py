@@ -478,7 +478,8 @@ def write_run_config(
     data the run raised (`notes.recorded`) are written under ``notes``. From ``params``
     only paths (as strings) and plain scalars are kept, then how the files were read
     when not as they say (`io.reading_record`: a time-lapse's maximum over time, a pixel
-    size given). ``nested`` adds structured
+    size given) and a Mann–Whitney p method other than exact (`stats.method_record`).
+    ``nested`` adds structured
     values verbatim (e.g. a batch driver's resolved manifest); anything not
     JSON-native in it is written as its string form. A resolved manifest's ``sweep``
     (`manifest.sweep_problems`) is also written at the top level, and one whose stacks
@@ -491,6 +492,7 @@ def write_run_config(
         elif isinstance(v, (str, int, float, bool, type(None))):
             config[k] = v
     config.update(reading_record())  # how its files were read, when not as they say
+    config.update(stats.method_record())  # how its p-values were computed, when not exact
     if nested:
         config.update(json.loads(json.dumps(nested, default=str)))
         resolved = config.get("resolved")

@@ -700,13 +700,18 @@ def test_mann_whitney_above_the_exact_size_uses_the_normal_approximation():
     assert stats.mann_whitney(x, y)["p"] == sps.mannwhitneyu(x, y).pvalue
 
 
-def test_mann_whitney_method_follows_the_environment(monkeypatch):
+def test_mann_whitney_method_follows_the_entry_points_choice(monkeypatch):
+    monkeypatch.setitem(stats._MWU_DEFAULT, "method", "exact")  # put back after the test
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")  # read by entry points only (CFG-3)
     tied = ([0.0, 0.0, 0.0], [1.0, 2.0, 3.0])
-    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")
+    assert stats.mwu_method() == "exact" and stats.method_record() == {}
+    stats.use_mwu_method("scipy")
     assert stats.mwu_method() == "scipy" and stats.mann_whitney(*tied)["p"] < 0.1
+    assert stats.method_record() == {"mwu_method": "scipy"}
     assert stats.mann_whitney(*tied, method="exact")["p"] == pytest.approx(0.1)  # given wins
-    monkeypatch.setenv(stats.MWU_METHOD_ENV, "")
+    stats.use_mwu_method("")
     assert stats.mwu_method() == "exact"
-    monkeypatch.setenv(stats.MWU_METHOD_ENV, "asymptotic")
     with pytest.raises(ValueError, match="Mann–Whitney method must be one of"):
-        stats.mann_whitney(*tied)
+        stats.use_mwu_method("asymptotic")
+    with pytest.raises(ValueError, match="Mann–Whitney method must be one of"):
+        stats.mann_whitney(*tied, method="asymptotic")

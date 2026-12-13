@@ -5,6 +5,7 @@ cli_project and cli_render)."""
 from __future__ import annotations
 
 import functools
+import os
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -13,7 +14,7 @@ import matplotlib
 
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
 from . import io as iq_io
-from . import notes, parallel, report, segment, skeleton
+from . import notes, parallel, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
 
@@ -78,6 +79,10 @@ def quant_inputs(
 def cli(ctx):
     """FluoroStats — Universal fluorescence microscopy image quantification."""
     matplotlib.use("Agg")  # every command writes figures to files; none opens a window
+    try:  # the Mann–Whitney p method of the whole run, recorded in run_config.json
+        stats.use_mwu_method(os.environ.get(stats.MWU_METHOD_ENV))
+    except ValueError as exc:
+        raise click.UsageError(f"{stats.MWU_METHOD_ENV}: {exc}") from exc
     # what a run must disclose about its data, recorded in its run_config.json
     ctx.with_resource(notes.recording())
     ctx.with_resource(notes.plain_warnings())  # a log line says the note, not our source
