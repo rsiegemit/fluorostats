@@ -15,8 +15,6 @@ import { inMeasures, overallText } from "./board/findings";
 import { reasonInWords } from "@/lib/sameValues";
 import { col, num, str } from "./tableCells";
 
-/** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
-export { SIGNIFICANT };
 export const significant = (q: number | null) => q !== null && belowAlpha(q, SIGNIFICANT);
 
 

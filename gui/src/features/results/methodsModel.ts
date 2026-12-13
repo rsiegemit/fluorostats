@@ -8,7 +8,7 @@ import { type AnalysisId, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
 import { fmtValue, upperFirst, MISSING, realMinus } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
-import { deltaText, isClear, qText, sigText, withFacts } from "./board/words";
+import { deltaText, isClear, qText, sigText, withFacts, rhoText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { CI_WORDS } from "@/lib/copy";
@@ -422,8 +422,6 @@ const trendQ = (tr: Trend) => (tr.jtQ !== null ? tr.jtQ : tr.rhoQ);
 const trendP = (tr: Trend) => (tr.jtQ !== null ? tr.jtP : tr.rhoP);
 const trendSign = (tr: Trend) => Math.sign((tr.jtQ !== null ? tr.z : tr.rho) ?? 0);
 const isClearTrend = (tr: Trend) => isClear(trendQ(tr)) && trendSign(tr) !== 0 && !partialTrend(tr);
-/** ρ as each measure's line and the table give it: two decimals, signed (one precision for one statistic). */
-const rhoText = (rho: number | null) => deltaText(rho);
 /** A full-depth window (its AUC over each stack's own depth): compared after any fixed window, so a trend leads with a window all stacks share. */
 const fullDepth = (tr: Trend) => /_full$/.test(tr.metric);
 
