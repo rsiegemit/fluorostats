@@ -8,4 +8,6 @@ export type Planes = "z" | "channels";
 export interface PlanesInfo {
   unlabelled_planes?: number;
   planes?: Planes | null;
+  /** The time points of a time-lapse file (1, or absent from an older server: not a time-lapse), on its meta and header. */
+  time_points?: number;
 }

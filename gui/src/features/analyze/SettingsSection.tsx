@@ -22,16 +22,19 @@ interface SettingsSectionProps {
   onReset: () => void;
   /** The values the stack gave (its channels, its depth): not the person's changes. */
   given?: GivenValues;
+  /** The stack's time points (1: not a time-lapse): how to read a time-lapse is offered only for one (r15 timecourse L11). */
+  timePoints?: number;
 }
 
 /** The chosen analysis's settings, with the blank picker where it needs one. A
     combination the server cannot run comes back as the preview's error, in the form's words. */
-export function SettingsSection({ analysis, values, onChange, stackPath, blank, onBlankChange, channels, onReset, given }: SettingsSectionProps) {
+export function SettingsSection({ analysis, values, onChange, stackPath, blank, onBlankChange, channels, onReset, given, timePoints = 1 }: SettingsSectionProps) {
+  const params = withRunOnly(analysis).filter((p) => p.name !== "time_points" || timePoints > 1);
   return (
     // named apart from the app's Settings in the top bar
     <Section title="Settings" name="Analysis settings">
       {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={!!analysis.blank_is_dye} />}
-      <SettingsForm params={withRunOnly(analysis)} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} />
+      <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} />
       <RunOnlyNote analysis={analysis} values={values} />
     </Section>
   );

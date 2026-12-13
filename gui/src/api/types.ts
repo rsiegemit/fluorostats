@@ -90,8 +90,6 @@ export interface Imaging extends PlanesInfo {
   channels: string[];
   /** The one value of the drawn channel when every voxel holds it (an all-zero stack), else null (and null from a header: no pixel read). */
   constant: number | null;
-  /** The time points of a time-lapse file (1, or absent from an older server: not a time-lapse). */
-  time_points?: number;
   /** Each channel's signal-to-noise (`stacks.snr`: brightest voxels above the median, in noise units; noise alone
       stands about 3 above); null where it cannot be measured, absent or null for a stack known by its header alone. */
   snr?: (number | null)[] | null;
