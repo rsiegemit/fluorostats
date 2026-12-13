@@ -74,6 +74,14 @@ describe("the palette's measures of a run", () => {
     expect(ids("area under")[0]).toBe("measure:auc_normalized");
   });
 
+  it("finds every measure on the run's board once its table is read: the absolute AUC and each window (r14 walk-6 L23)", () => {
+    const board = ["auc_absolute_0_100um", "auc_normalized_0_100um", "auc_absolute_full", "lambda_um"];
+    const found = (query: string) => rank(measureCommands(depth, "job=4", "x", () => () => {}, board), query).map((r) => r.item.id);
+    expect(found("absolute auc")[0]).toMatch(/^measure:auc_absolute_/);
+    expect(found("absolute")).toEqual(expect.arrayContaining(["measure:auc_absolute_0_100um", "measure:auc_absolute_full"]));
+    expect(found("lambda")[0]).toBe("measure:lambda_um");
+  });
+
   it("finds a measure the run tests separately too (dead coverage beside the main family)", () => {
     const ld = { id: "viability", title: "Live/Dead", tested_metrics: ["live_cov_frac"], secondary_metrics: ["dead_cov_frac"] } as unknown as Analysis;
     expect(measureCommands(ld, "job=4", "x", () => () => {}).map((c) => c.id)).toEqual(["measure:live_cov_frac", "measure:dead_cov_frac"]);

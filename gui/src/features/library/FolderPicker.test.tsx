@@ -137,4 +137,14 @@ describe("FolderPicker", () => {
     expect(screen.getByRole("button", { name: "Fill from “lab”" })).toHaveClass("primary");
     expect(api.dataFolder).not.toHaveBeenCalled();
   });
+
+  it("opens a folder of tables a script wrote (no run record) as its tables, never a dead end (r14 walk-1 M-l)", async () => {
+    api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
+    const onPick = vi.fn();
+    wrap(<FolderPicker title="Open a results folder" start="/data" mode={{ kind: "run", onPick }} onCancel={() => {}} />);
+    fireEvent.click(within(await screen.findByRole("listbox", { name: "Folders FluoroStats may read" })).getByRole("option", { name: /data/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open its tables" }));
+    expect(onPick).toHaveBeenCalledWith("/data");
+    expect(screen.getByRole("note")).toHaveTextContent("A script wrote these tables, not a FluoroStats run (no run record)");
+  });
 });

@@ -10,7 +10,7 @@ import { useAnalyses, useTable } from "@/api/hooks";
 import type { Analysis, AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { commandTarget, conditionRows, liftedColumns, measureRows, nextSort, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
-import { cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, quietColumns, shownScale } from "./columnNames";
+import { cellText, columnLabel, emptyColumns, fileLabel, quietColumns, shownScale, tableDecimals } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
 import type { ParentRun } from "@/features/commands/CommandDialog";
@@ -20,7 +20,7 @@ import { metricInfo } from "@/lib/metrics";
 import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 import { exportName } from "./RunIndex";
-import { dirname } from "@/lib/format";
+import { dirname, sigFigureDecimals } from "@/lib/format";
 
 const PAGE = 300;
 /** The most tables the toolbar shows side by side as segments; more are chosen from a pop-up button. */
@@ -123,7 +123,7 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
   // until the user sorts, the measures in the board's order (strongest first) and the conditions in the run's order (natural past it), as the board lists them
   const rows = useMemo(() => (data ? sortRows(measureRows(data, conditionRows(data, run?.order ?? []), measures), sort) : []), [data, sort, run?.order, measures]);
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
-  const hidden = useMemo(() => chosenHidden ?? new Set([...emptyColumns(columns, data?.rows ?? []), ...quietColumns(columns, data?.rows ?? []), ...lifted.map((c) => c.index)]), [chosenHidden, columns, lifted, data]);
+  const hidden = useMemo(() => chosenHidden ?? hiddenAtFirst(columns, data?.rows ?? [], lifted), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
   const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool));
   const methodId = useId();
@@ -168,6 +168,20 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
       )}
     </div>
   );
+}
+
+/** The columns of a table of tests (a p or q value): one with no rows is a run that saved no tests. */
+const TEST_COLUMNS = new Set(["p", "q", "p_value", "q_value"]);
+
+/** What a table with no rows says: a table of tests with none in it, in words, as the board says it (r14 walk-1 N-5). */
+export const noRowsText = (columns: readonly { name: string }[]) =>
+  columns.some((c) => TEST_COLUMNS.has(c.name)) ? "This run saved no tests between conditions: the table has its columns and no rows." : "The table has a header but no rows.";
+
+/** The columns hidden until the user chooses: empty, quiet and lifted ones; none in a table with no rows, which shows every
+    column it has, never "Columns 0 of 14" (r14 walk-1 N-5). */
+function hiddenAtFirst(columns: readonly Column[], rows: readonly Scalar[][], lifted: readonly Column[]): Set<number> {
+  if (rows.length === 0) return new Set();
+  return new Set([...emptyColumns(columns, rows), ...quietColumns(columns, rows), ...lifted.map((c) => c.index)]);
 }
 
 /** A number column is written with thousands grouped (12,345) once any of its values reaches this. */
@@ -308,6 +322,20 @@ function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => vo
   return [setEl, more, check];
 }
 
+/**
+ * A condition summary's mean and the statistics beside it (its SEM, SD, median…) at the decimals of the row's mean as the
+ * board writes it, three figures ("6.38 % · 1.21 %", "34.8 % · 1.1 %"): never a spread finer than its mean, nor a mean
+ * other than the board's (r14 walk-3 R14-6). A long table's `mean`, `sem`… or a wide one's `<measure>_mean`, `_sem`…;
+ * undefined for any other cell, or a mean of 0 or too small or large for fixed decimals. `scale`: the shown scale (100 for %).
+ */
+export function meanDecimals(c: Column, row: readonly Scalar[], indexOf: ReadonlyMap<string, number>, scale: number): number | undefined {
+  const wide = /^(.+)_(mean|sem|sd|std|median|min|max)$/.exec(c.name);
+  const meanAt = indexOf.get(/^(mean|sem|sd|std|median|min|max)$/.test(c.name) ? "mean" : wide ? `${wide[1]}_mean` : "");
+  const mean = meanAt === undefined ? null : row[meanAt];
+  const a = typeof mean === "number" ? Math.abs(mean * scale) : 0;
+  return a >= 1e-3 && a < 1e7 ? sigFigureDecimals(a) : undefined;
+}
+
 /** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (ld L-m). */
 const grouped = (text: string) => text.replace(/^(−?)(\d)(\d{3})(?=$|\.|\s)/, "$1$2,$3");
 
@@ -331,7 +359,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
         const v = r[c.index];
         if (typeof v === "number") values.set(`${c.index}|${at.name}`, [...(values.get(`${c.index}|${at.name}`) ?? []), v * shownScale(at, tool)]);
       }
-    return new Map([...values].map(([k, v]) => [k, columnDecimals(v)]));
+    return new Map([...values].map(([k, v]) => [k, tableDecimals(v)]));
   }, [visible, rows, tool, metricAt]);
   const thousands = useMemo(() => new Set(visible.filter((c) => c.type === "number" && rows.some((r) => typeof r[c.index] === "number" && Math.abs(r[c.index] as number) >= GROUP_THOUSANDS_FROM)).map((c) => c.index)), [visible, rows]);
   const resize = (name: string, w: number | null) =>
@@ -352,7 +380,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
                 const at = cellColumn(c, row, metricAt);
                 const unit = cellUnit(c, at, tool);
                 const cell = (name: string) => (indexOf.has(name) ? row[indexOf.get(name)!] : undefined);
-                const raw = cellText(row[c.index], at, tool, decimals.get(`${c.index}|${at.name}`), cell, analysis);
+                const raw = cellText(row[c.index], at, tool, meanDecimals(c, row, indexOf, shownScale(at, tool)) ?? decimals.get(`${c.index}|${at.name}`), cell, analysis);
                 const both = thousands.has(c.index) ? grouped(raw) : raw;
                 const text = unit && both !== "—" ? `${both}\u00a0${unit}` : c.name === "correction" ? shortCorrection(both) : c.name === "family" ? shortFamily(both) : both;
                 return (
@@ -365,7 +393,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
           ))}
         </tbody>
       </table>
-      {rows.length === 0 && <p className={s.noRows}>The table has a header but no rows.</p>}
+      {rows.length === 0 && <p className={s.noRows}>{noRowsText(visible)}</p>}
       {rows.length > shown && (
         <div className={s.more}>
           <Button variant="secondary" size="sm" onClick={onShowMore}>

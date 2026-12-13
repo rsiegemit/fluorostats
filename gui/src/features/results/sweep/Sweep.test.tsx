@@ -178,7 +178,7 @@ describe("the Sweep view", () => {
     expect(within(table).getAllByText("+0.86, q = 0.0006")).toHaveLength(3);
     // the board's precision: three significant figures (1/15 is 6.67 %, not 7 %)
     expect(within(table).getAllByText(/^6\.67\s%$/)).toHaveLength(1);
-    expect(within(table).getByText(/this sweep’s own test, not one of the board’s/)).toBeInTheDocument();
+    expect(within(table).getByText(/this sweep's own test, not one of the board's/)).toBeInTheDocument();
     // a number setting is a line per condition, its name kept in case inside a sentence
     expect(screen.getByRole("img", { name: /against “Brighter than surroundings by” for Gel/ })).toBeInTheDocument();
     expect(screen.getByText(/Settings tried after seeing the data are not independent tests/)).toBeInTheDocument();
@@ -264,7 +264,7 @@ describe("the Sweep view", () => {
     expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values \(Otsu \(most images\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
     // methods have no order between them: dots with their spread, never a line; the scores with their intervals drawn
     expect(screen.getByRole("img", { name: /^Share of material volume at each signal threshold\. Otsu \(most images\), Gel: / })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /^Scores against the ground truth at each Signal threshold\. Otsu \(most images\): 0\.950 \(95% CI 0\.930–0\.970\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Scores against the ground truth at each Signal threshold\. Otsu \(most images\): 0\.950 \(95% CI 0\.930 to 0\.970\)/ })).toBeInTheDocument();
   });
 
   it("names the best score once every value is scored", async () => {
@@ -276,7 +276,7 @@ describe("the Sweep view", () => {
     ];
     api.sweep.mockResolvedValue({ ...SWEEP, kind: "choice", names, label: "Signal threshold", runs, means: [], contrasts: [], trends: [], measures: [], scores });
     wrap(<SweepView path="/runs/1" order={order} control={null} jobs={[]} />);
-    expect(await screen.findByText(/Highest at Otsu \(most images\): 0\.950 \(95% CI 0\.930–0\.970\); the run's own Li \(fainter structures\): 0\.800 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Highest at Otsu \(most images\): 0\.950 \(95% CI 0\.930 to 0\.970\); the run's own Li \(fainter structures\): 0\.800 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
   });
 
   it("says why it cannot be read", async () => {

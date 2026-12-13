@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, labelsNote, noteHolds, suggestExtras } from "./fill";
+import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, labelsNote, noteHolds, PICTURE_WHY, suggestExtras } from "./fill";
 import { withPictures } from "./fillFromFolder";
 
 const ROOT = "/data/Dextran";
@@ -384,5 +384,24 @@ describe("a copy of a stack beside it", () => {
     expect(draft.conditions.flatMap((c) => names(c.stacks))).toContain("s2.png");
     expect(draft.leftOut).toEqual([rgb.path]);
     expect(draft.leftOutWhy?.[rgb.path]).toBe("taken by its name for a preview of s1.tif, which is measured instead");
+  });
+});
+
+describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", () => {
+  it("is listed as left out of its condition, with why, and said in the fill's notes: never dropped without a word", () => {
+    const dir = `${ROOT}/Gel β`;
+    const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "Gel β", "folder"), e(ROOT, "Gel B", "folder")] };
+    const gel: Listing = { path: dir, parent: ROOT, entries: [e(dir, "Probe_01.tif"), e(dir, "Probe_02.tif"), e(dir, "snapshot.png", "image")] };
+    const { draft, notes } = conditionsFromFolders(top, [gel, listing(`${ROOT}/Gel B`, ["s1.tif", "s2.tif"])]);
+    const png = `${dir}/snapshot.png`;
+    expect(draft.conditions.flatMap((c) => names(c.stacks))).not.toContain("snapshot.png");
+    expect(draft.leftOut).toEqual([png]);
+    expect(draft.leftOutWhy?.[png]).toBe(PICTURE_WHY);
+    expect(draft.leftOutStacks?.[0]).toMatchObject({ from: draft.conditions.find((c) => c.name === "Gel β")!.id, fromName: "Gel β" });
+    expect(notes).toContain("snapshot.png is a single picture, not a z-stack, so this analysis cannot measure it: left out of the run.");
+    // a 2D analysis reads it as a sample: nothing is left out
+    const as2d = conditionsFromFolders(withPictures(top), [withPictures(gel)]);
+    expect(as2d.draft.leftOut ?? []).toEqual([]);
+    expect(as2d.draft.conditions.flatMap((c) => names(c.stacks))).toContain("snapshot.png");
   });
 });

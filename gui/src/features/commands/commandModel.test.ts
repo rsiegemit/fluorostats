@@ -160,6 +160,12 @@ describe("command forms", () => {
     const record = ["file", "shape", "voxel_size_um", "channel_used"];
     const imaged: Table = { ...wide, columns: [...wide.columns, ...record], rows: wide.rows.map((r, i) => [...r, `f${i % 2}.tif`, "(2, 64, 64)", "(1, 0.5, 0.5)", i % 2 ? "GFP" : "DAPI"]) };
     expect(tableContext(imaged, "condition").groupable).toEqual(["condition", "day"]);
+    // nor a sample-or-extra-field column, nor a check of the stack or the fit offered as a measure (r14 walk-1 L-19)
+    const checks = ["role", "max_depth_um", "usable_depth_um", "usable_volume_mm3", "lambda_rmse"];
+    const run: Table = { ...wide, columns: [...wide.columns, ...checks], rows: wide.rows.map((r, i) => [...r, i % 3 ? "primary" : "aux", 300 + i, 200 + i, 0.1 * i, 5 + i]) };
+    const offered = tableContext(run, "condition");
+    expect(offered.groupable).toEqual(["condition", "day"]);
+    expect(offered.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
   });
 
   it("never offers a count with no value, or a measured count as the groups", () => {
@@ -215,6 +221,34 @@ describe("command forms", () => {
     const note = untickedNote(asked, start, t)!;
     expect(note).toMatch(/^Normalised AUC, full depth is not ticked: the stacks reach different depths, so full-depth values do not compare between samples\./); // its window named (r13 corr L2)
     expect(note).toMatch(/is not ticked: its values are the same as another measure's in every sample/);
+  });
+
+  it("starts Compare groups without a full depth over stacks of different depths, and says which pairs it tests (r14 walk-6 N2)", () => {
+    const t: Table = {
+      columns: ["group", "auc_absolute_0_100um", "auc_absolute_full", "window_covered_um_full", "voxel_z_um"],
+      rows: [
+        ["4h", 1, 10, 475.2, 4.8],
+        ["72h", 3, 30, 499.2, 4.8],
+      ],
+      truncated: false,
+    };
+    const asked = { group: "group", metrics: ["auc_absolute_0_100um", "auc_absolute_full"] };
+    const start = trendGiven(t, asked, "stats");
+    expect(start.metrics).toEqual(["auc_absolute_0_100um"]);
+    expect(untickedNote(asked, start, t, "stats")).toBe(
+      "Absolute AUC, full depth is not ticked: the stacks reach different depths, so full-depth values are compared only between conditions whose stacks reach one depth. Tick it to test those pairs.",
+    );
+    // the full depth alone (its card's Test): kept, and the dialog warns which pairs are tested
+    const alone = { group: "group", metrics: ["auc_absolute_full"] };
+    expect(trendGiven(t, alone, "stats").metrics).toEqual(["auc_absolute_full"]);
+    expect(untickedNote(alone, alone, t, "stats")).toBe(
+      "Absolute AUC, full depth: the stacks reach different depths, so full-depth values are compared only between conditions whose stacks reach one depth; the other pairs are listed as not tested.",
+    );
+    // another command, or stacks of one depth: as given, no note
+    expect(trendGiven(t, asked, "power")).toEqual(asked);
+    expect(untickedNote(alone, alone, t, "power")).toBeNull();
+    const one: Table = { ...t, rows: [["4h", 1, 10, 480, 4.8], ["72h", 3, 30, 475.2, 4.8]] };
+    expect(trendGiven(one, asked, "stats").metrics).toEqual(asked.metrics);
   });
 
   it("names a run's label by what it did", () => {
@@ -277,7 +311,7 @@ describe("command forms", () => {
     expect(followMeasures(stats, depth, before, { ...before, group: "role" })).toEqual({ ...before, group: "role" });
     expect(followMeasures(figure, depth, before, { ...before, metrics: ["auc"] })).toEqual({ ...before, metrics: ["auc"] });
     // the dialog says what the filter leaves out, in the measure's own words
-    expect(rejectedOut(before)).toEqual(["Rows where penetration constant λ has no accepted fit are left out, as in the run’s own tests."]);
+    expect(rejectedOut(before)).toEqual(["Rows where penetration constant λ has no accepted fit are left out, as in the run's own tests."]);
     expect(rejectedOut({ metrics: ["lambda_um"], where: [] })).toEqual([]);
   });
 
@@ -290,7 +324,7 @@ describe("command forms", () => {
     const after = followMeasures(stats, depth, before, { ...before, metrics: ["auc", "lambda_um"] });
     expect([after.where, after.measure_where]).toEqual([["role=primary"], ["lambda_um:lambda_fit_ok=1"]]);
     expect(followMeasures(stats, depth, after, { ...after, metrics: ["auc"] }).measure_where).toEqual([]);
-    expect(rejectedOut(after)).toEqual(["Rows where penetration constant λ has no accepted fit are left out of its tests, as in the run’s own; the other measures keep them."]);
+    expect(rejectedOut(after)).toEqual(["Rows where penetration constant λ has no accepted fit are left out of its tests, as in the run's own; the other measures keep them."]);
   });
 
   it("names a score by what was scored, the run by its own name", () => {

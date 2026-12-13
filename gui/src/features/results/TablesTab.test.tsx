@@ -11,7 +11,8 @@ const contrasts: Table = { columns: ["metric", "group_a", "group_b", "cliffs_del
 const perStack: Table = { columns: ["group", "stack", "volume_fraction"], rows: [["Control", "c1", 0.1], ["Control", "c2", 0.2], ["Treated", "t1", 0.3]], truncated: false };
 const perObject: Table = { columns: ["group", "stack", "label", "eq_diameter_um"], rows: [["Control", "c1", 1, 30], ["Control", "c1", 2, 31], ["Treated", "t1", 1, 40]], truncated: false };
 const summary: Table = { columns: ["group", "metric", "mean", "sem"], rows: [["Control", "volume_fraction", 0.15, 0.05], ["Treated", "volume_fraction", 0.3, 0]], truncated: false };
-const TABLES: Record<string, Table> = { "/run/contrasts.csv": contrasts, "/run/domains_per_stack.csv": perStack, "/run/domains_per_domain.csv": perObject, "/run/pairwise.csv": contrasts, "/run/domains_group_summary.csv": summary };
+const noTests: Table = { columns: ["metric", "group_a", "group_b", "n_a", "n_b", "U", "p", "q", "cliffs_delta", "test", "correction", "reason"], rows: [], truncated: false };
+const TABLES: Record<string, Table> = { "/run/none/contrasts.csv": noTests, "/run/contrasts.csv": contrasts, "/run/domains_per_stack.csv": perStack, "/run/domains_per_domain.csv": perObject, "/run/pairwise.csv": contrasts, "/run/domains_group_summary.csv": summary };
 
 // The commands run on whatever path they are given; show it instead of opening a dialog.
 vi.mock("@/features/commands/CommandDialog", () => ({
@@ -76,8 +77,9 @@ describe("TablesTab", () => {
   it("puts every action in one Analyse menu: the table's commands, then its chart", async () => {
     render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
     await analyse();
+    // its two conditions are too few for a trend: the item says so (r14 walk-3 R13-14)
     const items = [...screen.getByRole("menu", { name: "Analyse" }).querySelectorAll("[role^='menuitem']")].map((i) => i.textContent);
-    expect(items).toEqual([`${TOOLS.compare.name}…`, `${TOOLS.trend.name}…`, `${TOOLS.figure.name}…`, `${TOOLS.plan.name}…`, `${TOOLS.agreement.name}…`, "Add another table's columns…", "Chart this table"]);
+    expect(items).toEqual([`${TOOLS.compare.name}…`, `${TOOLS.trend.name} (needs 3 or more conditions)`, `${TOOLS.figure.name}…`, `${TOOLS.plan.name}…`, `${TOOLS.agreement.name}…`, "Add another table's columns…", "Chart this table"]);
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Chart this table" }));
     expect(screen.getByRole("region", { name: "Chart of Per stack" })).toBeInTheDocument();
     await analyse();
@@ -88,6 +90,13 @@ describe("TablesTab", () => {
     render(<TablesTab files={[file("contrasts.csv")]} tool="domains" run={{ path: "/run", order: ["Treated", "Control"], control: "Control" }} />);
     expect(screen.getByRole("button", { name: /^Cliff's δ/ })).toHaveAttribute("title", "cliffs_delta · δ > 0: first condition higher");
     expect(screen.queryByText(/reads as on Summary/)).not.toBeInTheDocument();
+  });
+
+  it("says a table of tests with no rows is a run that saved no tests, every column shown (r14 walk-1 N-5)", () => {
+    render(<TablesTab files={[{ ...file("contrasts.csv"), path: "/run/none/contrasts.csv" }]} tool="domains" />);
+    expect(screen.getByText("This run saved no tests between conditions: the table has its columns and no rows.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Columns" })).toBeInTheDocument();
+    expect(screen.queryByText(/header but no rows/)).toBeNull();
   });
 
   it("names a table without its format", () => {
@@ -209,8 +218,24 @@ describe("a long table of condition summaries (walk-4 N1, lead decision 6)", () 
     render(<TablesTab files={[file("long_group_summary.csv")]} tool="quant3d" />);
     const cells = within(screen.getByRole("table")).getAllByRole("cell").map((c) => c.textContent);
     expect(cells).toContain("50.3 %");
-    expect(cells).toContain("3.96 %");
+    expect(cells).toContain("4.0 %");
     expect(cells).toContain("8,385");
     expect(cells).toContain("12,426");
+  });
+
+  it("writes each mean as the board does and its SEM at the mean's decimals, never finer (r14 walk-3 R14-6)", () => {
+    TABLES["/run/coverage_group_summary.csv"] = {
+      columns: ["group", "n", "metric", "mean", "sem"],
+      rows: [
+        ["Day 1", 7, "volume_fraction", 0.06381, 0.01208],
+        ["Day 5", 6, "volume_fraction", 0.34765, 0.0105],
+        ["Day 1", 7, "n_components", 216.1, 23.23],
+      ],
+      truncated: false,
+    };
+    render(<TablesTab files={[file("coverage_group_summary.csv")]} tool="quant3d" />);
+    const cells = within(screen.getByRole("table")).getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).toEqual(expect.arrayContaining(["6.38\u00a0%", "1.21\u00a0%", "34.8\u00a0%", "1.1\u00a0%", "216", "23"]));
+    expect(cells).not.toContain("1.05\u00a0%");
   });
 });
