@@ -84,9 +84,14 @@ export function NoBreakRanges({ text }: { text: string }) {
 }
 
 /** A measure's name with its unit in one form wherever the board names it (panel heads, the results list), the unit in grey. */
+const unitOf = (metric: Pick<MetricSpec, "format" | "unit">) => (metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit);
+
+/** `MeasureName`'s words as one plain text, for a control's accessible name: its drawn spans would be joined with a stray
+    space before the comma ("(µm) , 0–50 µm") in WebKit (r14 desktop L5). */
+export const measureText = (metric: Pick<MetricSpec, "label" | "format" | "unit">) => unitParts(metric.label, unitOf(metric)).join("");
+
 export function MeasureName({ metric, className, unitClass }: { metric: Pick<MetricSpec, "label" | "format" | "unit">; className?: string; unitClass?: string }) {
-  const unitText = metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit;
-  const [before, unit, after] = unitParts(metric.label, unitText);
+  const [before, unit, after] = unitParts(metric.label, unitOf(metric));
   return (
     <span className={className}>
       <NoBreakRanges text={before} />
@@ -100,9 +105,9 @@ export function MeasureName({ metric, className, unitClass }: { metric: Pick<Met
 export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricSpec; onTitle?: () => void }) {
   const title = <MeasureName metric={metric} className={s.title} unitClass={s.unit} />;
   return (
-    <h2 id={id} className={s.head}>
+    <h2 id={id} className={s.head} aria-label={onTitle ? undefined : measureText(metric)}>
       {onTitle ? (
-        <button type="button" className={s.titleButton} onClick={onTitle}>
+        <button type="button" className={s.titleButton} aria-label={measureText(metric)} onClick={onTitle}>
           {title}
         </button>
       ) : (

@@ -82,6 +82,11 @@ describe("a board panel", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Normalised AUC \(µm\), full depth$/);
   });
 
+  it("names its head with the measure as one plain text, never the drawn pieces an engine joins with a space (r14 desktop L5)", () => {
+    render(<ResultPanel board={board()} metric={metric({ column: "auc_norm_0_50um", label: "Normalised AUC, 0–50 µm", unit: "µm" })} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveAttribute("aria-label", "Normalised AUC (µm), 0–50 µm");
+  });
+
   it("writes every unit in one pattern, the measure then its unit in brackets, as its axis does (r9 I2, P29, P52)", () => {
     render(<ResultPanel board={board()} metric={metric({ column: "lambda_um", label: "Penetration constant λ", unit: "µm" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Penetration constant λ \(µm\)$/);

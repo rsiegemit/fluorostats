@@ -12,7 +12,7 @@ import { withoutSharedPrefix } from "@/lib/distinctNames";
 import { trendTicked } from "../BoardBar";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { compareDefaults } from "@/features/commands/trendDefaults";
-import { MeasureName, NoBreakRanges, panelId, TestSetup } from "./ResultPanel";
+import { MeasureName, measureText, NoBreakRanges, panelId, TestSetup } from "./ResultPanel";
 import { sameAsEarlier } from "../SummaryTab";
 import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
@@ -138,6 +138,7 @@ function MoreMeasures({ board, rest, onGo: go }: { board: Board; rest: MetricSpe
                 data-go
                 className={s.row}
                 title={m.help || undefined}
+                aria-label={measureText(m)}
                 onClick={() => {
                   board.toggle(m.column, true);
                   go(m.column);
@@ -217,7 +218,7 @@ function ShownItem({ board, metric: m, sameAs, apart = false, underSeparate = fa
   const more = !open && !making && effect ? ` · ${effect}` : "";
   return (
     <li className={s.item}>
-      <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} onClick={onGo}>
+      <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} aria-label={`${measureText(m)} ${words}${more}`.trim()} onClick={onGo}>
         <MeasureName metric={m} className={s.name} unitClass={s.unit} />
         <span className={s.gist} title={more ? `${words}${more}` : undefined}>
           {words}
