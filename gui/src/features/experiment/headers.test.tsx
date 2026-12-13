@@ -5,13 +5,30 @@ import type { Imaging, StackHeader } from "@/api/types";
 const stackHeaders = vi.fn<(paths: readonly string[]) => Promise<StackHeader[]>>();
 vi.mock("@/api/client", () => ({ api: { stackHeaders: (paths: readonly string[]) => stackHeaders(paths) } }));
 
-const { askHeaders, forgetHeaders, useHeaders } = await import("./headers");
+const { askHeaders, commonChannels, forgetHeaders, useHeaders } = await import("./headers");
 const { headerImaging, withHeaders } = await import("./useStackChecks");
 
 const imaging = (z: number): Imaging => ({ shape: [2, z, 64, 64], voxel_um: [2, 0.5, 0.5], calibrated: true, channels: ["A", "B"], constant: null, time_points: 1 });
 const read = (path: string, z = 10): StackHeader => ({ path, state: "read", reason: "", imaging: imaging(z) });
 
 afterEach(() => stackHeaders.mockReset());
+
+describe("commonChannels", () => {
+  const named = (path: string, channel_labels: string[]): StackHeader => ({ ...read(path), channel_labels });
+  const of = (...hs: StackHeader[]) => new Map(hs.map((h) => [h.path, h]));
+
+  it("names the channels most of the dataset's stacks hold, never those of one stack imaged otherwise (r13 walk-3 I-o)", () => {
+    const headers = of(named("/d/a", ["Green dye", "Red dye"]), named("/d/b", ["Green dye", "Red dye"]), named("/d/odd", ["Nuclear", "Far red"]));
+    expect(commonChannels(headers).map((c) => c.name)).toEqual(["Green dye", "Red dye"]);
+    expect(commonChannels(headers).map((c) => c.index)).toEqual([0, 1]);
+  });
+
+  it("names none while nothing is read, or when two channel lists are held by as many stacks", () => {
+    expect(commonChannels(of())).toEqual([]);
+    expect(commonChannels(of(named("/d/a", ["A"]), named("/d/b", ["B"])))).toEqual([]);
+    expect(commonChannels(of({ path: "/d/x", state: "unknown", reason: "", imaging: null }))).toEqual([]);
+  });
+});
 
 describe("stack headers", () => {
   it("answer for a stack before its picture: Run counts it as checked, and how it was imaged is known", () => {

@@ -107,7 +107,7 @@ export function formatNumber(v: number): string {
 }
 
 /** The columns that say how a table was made (its test, the correction) rather than what it found. */
-const METHOD_COLUMNS = ["test", "correction"];
+const METHOD_COLUMNS = ["test", "correction", "family"];
 
 /**
  * The method columns holding one value in every row: said once in a caption above the table,
@@ -143,6 +143,26 @@ export function conditionRows(table: Table, order: readonly string[]): Scalar[][
   return table.rows
     .map((row, i) => ({ row, i }))
     .sort((a, b) => rank.get(String(a.row[gi] ?? ""))! - rank.get(String(b.row[gi] ?? ""))! || a.i - b.i)
+    .map((r) => r.row);
+}
+
+/**
+ * A table of tests' or summaries' rows (one `metric` column, a `window` one when windowed) in the board's measure order
+ * (`measures`: its columns, strongest first), so Tables lists them as the board does (r13 aes N14); each measure's rows
+ * in their order; a measure off the board after them. Any other table as it is.
+ */
+export function measureRows(table: Table, rows: readonly Scalar[][], measures: readonly string[]): Scalar[][] {
+  const [mi, wi] = [table.columns.indexOf("metric"), table.columns.indexOf("window")];
+  if (mi < 0 || !measures.length) return [...rows];
+  const rankOf = (r: readonly Scalar[]) => {
+    const metric = String(r[mi] ?? "");
+    const window = wi >= 0 && r[wi] ? `${metric}_${String(r[wi])}` : null;
+    const at = measures.indexOf(window ?? metric);
+    return at >= 0 ? at : window && measures.includes(metric) ? measures.indexOf(metric) : measures.length;
+  };
+  return rows
+    .map((row, i) => ({ row, i, rank: rankOf(row) }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
     .map((r) => r.row);
 }
 

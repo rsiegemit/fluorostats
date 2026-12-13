@@ -361,7 +361,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
         ) : (
           <>
             {tab === "summary" && (charted ? <ChartTally.Provider value={tally.say}>{summary()}</ChartTally.Provider> : summary())}
-            {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
+            {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} measures={measures} />}
             {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} files={figures} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} order={{ measures, conditions: conditionOrder(run.config) }} />)}
             {tab === "record" && <RecordTab run={run} />}
             {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}
