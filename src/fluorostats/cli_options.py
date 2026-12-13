@@ -15,7 +15,7 @@ from pathlib import Path
 
 import click
 
-from . import ground_truth, pubfig, segment, stats
+from . import ground_truth, pubfig, segment, spatial, stats
 from .items import split_items, split_pairs
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1).
@@ -132,7 +132,7 @@ def parse_tile_grid(value: str) -> tuple[int, int]:
 _COVERAGE_TILING = (
     click.option(
         "--tile-grid",
-        default="5,5",
+        default=",".join(map(str, spatial.DEFAULT_GRID)),
         show_default=True,
         callback=_tile_grid,
         help="Tiles (ROWS,COLUMNS) the field is cut into for coverage uniformity "
