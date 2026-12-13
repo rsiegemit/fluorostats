@@ -20,6 +20,9 @@ import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, 
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 
+/** How often a sweep whose exact trend counts are still being made is read again. */
+const PENDING_POLL_MS = 3000;
+
 interface Props {
   /** The run on screen: the repeated run or one of its repeats. */
   path: string;
@@ -34,11 +37,13 @@ export function SweepView({ path, order, control, jobs }: Props) {
   // a dose or time series is read along its order (a base gel first), so its trend is the series'
   const series = orderedSeries(order, control);
   const along = series ?? order;
-  // read again once per change of its runs' jobs (a value started or finished), the last reading shown meanwhile
+  // read again once per change of its runs' jobs (a value started or finished), the last reading shown meanwhile, and
+  // while an exact trend count is being made in the background, until it is (r13 corr M7)
   const q = useQuery({
     queryKey: ["sweep", path, along, sweepJobs(jobs, path)],
     queryFn: () => api.sweep(path, along),
     placeholderData: keepPreviousData,
+    refetchInterval: (query) => (query.state.data?.pending ? PENDING_POLL_MS : false),
   });
   if (q.isPending) return <Skeleton height={PLACEHOLDER.sweep} />;
   if (q.isError)
