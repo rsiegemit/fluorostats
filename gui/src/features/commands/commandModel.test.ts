@@ -4,7 +4,7 @@ import { fileLabels } from "@/features/results/columnNames";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const FILES = fileLabels(TEST_CATALOG);
-import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, referenceStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
+import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, listedMeasures, leavesExtraOut, orderedSeries, missingColumns, orderStart, referenceStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
 import { TOOLS } from "@/features/results/board/tools";
 import { metricInfo, setPixelUnits } from "@/lib/metrics";
 
@@ -537,5 +537,20 @@ describe("groups a side run's filters leave empty", () => {
     });
     expect(emptyGroupsNote(["72 h"], { ...values, analyses: ["kruskal"] }, 4)).toEqual({ note: "72 h has no accepted fit of penetration constant λ and is left out of the tests.", problem: null });
     expect(emptyGroupsNote([], values, 4)).toEqual({ note: null, problem: null });
+  });
+});
+
+describe("listedMeasures", () => {
+  const table = { columns: ["group", "viability_area", "channel_note", "n_live"], numeric: ["viability_area"], groups: ["A", "B"] };
+  const params = [param("metrics", "metrics", [])];
+
+  it("sends the measures the list offers when none is ticked, never every numeric column (r13 walk-3 R13-2)", () => {
+    expect(listedMeasures(params, { metrics: [] }, table).metrics).toEqual(["viability_area"]);
+  });
+
+  it("keeps what is ticked, and a form with no Measures list as it is", () => {
+    expect(listedMeasures(params, { metrics: ["viability_area"] }, table).metrics).toEqual(["viability_area"]);
+    expect(listedMeasures([param("also", "metrics", [])], { also: [] }, table)).toEqual({ also: [] });
+    expect(listedMeasures(params, { metrics: [] }, undefined)).toEqual({ metrics: [] });
   });
 });
