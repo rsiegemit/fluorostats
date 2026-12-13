@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Entry, EntryKind, Listing } from "@/api/types";
 import { FolderPicker } from "./FolderPicker";
 
-const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), formats: vi.fn(), dataFolder: vi.fn() } }));
+const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), formats: vi.fn(), dataFolder: vi.fn(), pictureUrl: vi.fn(() => ""), stackHeaders: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));
 
 const entry = (dir: string, name: string, kind: EntryKind): Entry => ({ name, path: `${dir}/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
@@ -153,6 +153,18 @@ describe("FolderPicker", () => {
     expect(screen.getByText("Reads the stacks from “Copy A moved”.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Use “Copy A moved”" }));
     expect(onPick).toHaveBeenCalledWith("/lab/out/Copy A moved");
+  });
+
+  it("adds a 2D condition's images as images, never as stacks (r15 hardcoded G4)", async () => {
+    api.roots.mockResolvedValue({ roots: ["/imgs"], workdir: "/work" });
+    api.files.mockImplementation((p: string) => Promise.resolve({ path: p, parent: null, entries: [entry("/imgs", "a.tif", "volume"), entry("/imgs", "b.tif", "volume")] }));
+    api.stackHeaders.mockImplementation(async (paths: string[]) => paths.map((path) => ({ path, state: "unknown", reason: "", imaging: null })));
+    const onPick = vi.fn();
+    wrap(<FolderPicker title="Add images to A" start="/imgs" mode={{ kind: "stacks", onPick, noun: "image" }} onCancel={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Choose images" })).toBeDisabled();
+    fireEvent.click(await screen.findByRole("button", { name: "Choose all 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 images" }));
+    expect(onPick).toHaveBeenCalledWith(["/imgs/a.tif", "/imgs/b.tif"]);
   });
 
   it("opens a folder of tables a script wrote (no run record) as its tables, never a dead end (r14 walk-1 M-l)", async () => {

@@ -5,6 +5,8 @@ import click
 import pytest
 
 from fluorostats.cli_paths import (
+    PICTURE,
+    find_samples,
     find_files,
     find_inputs,
     get_condition,
@@ -137,3 +139,26 @@ def test_leave_out_refuses_a_file_that_is_not_an_input(tmp_path):
     stray = _touch(tmp_path / "elsewhere" / "blank.tif")
     with pytest.raises(click.UsageError, match="is not one of the files found in"):
         leave_out(files, tmp_path / "in", [stray])
+
+
+def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, capsys):
+    """r15 hardcoded G8: a picture that is no stack's preview is said and recorded, never
+    dropped in silence; a preview stays its stack's."""
+    a = tmp_path / "A"
+    a.mkdir()
+    for f in (a / "s1.oib", a / "s1.png", a / "unrelated.png", tmp_path / "loose.jpg"):
+        f.write_bytes(b"x")
+    found, _, auto = find_samples(tmp_path, volumes=True, label_mode="none")
+    assert found == [a / "s1.oib"]
+    loose = sorted(str(f.resolve()) for f in (a / "unrelated.png", tmp_path / "loose.jpg"))
+    assert sorted(e["file"] for e in auto) == loose
+    assert {e["why"] for e in auto} == {PICTURE}
+    said = capsys.readouterr().out
+    assert "Left out 2 picture(s), single planes, not z-stacks" in said
+    assert "A/unrelated.png" in said
+    # recorded alike when nothing is said on the console
+    assert find_samples(tmp_path, volumes=True, echo=False, label_mode="none")[2] == auto
+    assert capsys.readouterr().out == ""
+    # a 2D run measures pictures: none is left out as one
+    as_2d = find_samples(tmp_path, volumes=False, echo=False, label_mode="none")[2]
+    assert PICTURE not in {e["why"] for e in as_2d}

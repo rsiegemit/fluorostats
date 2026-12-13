@@ -52,6 +52,12 @@ describe("BlankNotices", () => {
     ]);
   });
 
+  it("never counts again a file the user left out among those the run left out by itself (r15 hardcoded G1)", () => {
+    const left_out_auto = [{ file: "/d/x/empty.tif", why: "empty" }];
+    const { container } = render(<BlankNotices analyses={CATALOG} run={run({ tool: "quant2d", left_out_auto })} leftOut={["/d/x/empty.tif"]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("names each file named like a blank that was measured as a sample", () => {
     const files = ["/d/Control/Control 1.tif", "/d/A/blank 1.tif", "/d/A/blank 2.tif", "/d/B/b1.tif"];
     render(<BlankNotices analyses={CATALOG} run={run({ tool: "quant3d", files_read: { files } })} />);
