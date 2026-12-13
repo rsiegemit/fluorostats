@@ -16,7 +16,7 @@ import pandas as pd
 import scipy.stats as sps
 
 from . import measures, notes, stats
-from .io import OPTIONAL_READERS
+from .io import OPTIONAL_READERS, reading_record
 
 
 # The reported metrics, in CSV column order: the one list every consumer (the
@@ -460,7 +460,9 @@ def write_run_config(
     replacing `mark_output_dir`'s marker); the tool is how
     `claim_output_dir` knows which tool's outputs a folder holds. The notes on its
     data the run raised (`notes.recorded`) are written under ``notes``. From ``params``
-    only paths (as strings) and plain scalars are kept. ``nested`` adds structured
+    only paths (as strings) and plain scalars are kept, then how the files were read
+    when not as they say (`io.reading_record`: a time-lapse's maximum over time, a pixel
+    size given). ``nested`` adds structured
     values verbatim (e.g. a batch driver's resolved manifest); anything not
     JSON-native in it is written as its string form. A resolved manifest's ``sweep``
     (`manifest.sweep_problems`) is also written at the top level.
@@ -471,6 +473,7 @@ def write_run_config(
             config[k] = str(v)
         elif isinstance(v, (str, int, float, bool, type(None))):
             config[k] = v
+    config.update(reading_record())  # how its files were read, when not as they say
     if nested:
         config.update(json.loads(json.dumps(nested, default=str)))
         resolved = config.get("resolved")

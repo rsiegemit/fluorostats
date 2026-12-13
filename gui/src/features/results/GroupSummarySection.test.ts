@@ -39,7 +39,8 @@ describe("condition means as the board draws them", () => {
 
   it("writes every mean at the dots panels' precision (three figures, as the headline), and the sample count once when all agree (r13 aes N11, N12)", () => {
     const rows = summaryRows(means([3, 3, 3]), metric("percent"));
-    expect(rows.map((r) => r.note)).toEqual(["6.78\u00a0% ± 1.05", "2.43\u00a0% ± 1.05", "10.3\u00a0% ± 1.05"]);
+    expect(rows.map((r) => r.note)).toEqual(["6.78\u00a0% ± 1.05", "2.43\u00a0% ± 1.05", "10.3\u00a0% ± 1.1"]);
+    // a spread never takes more decimals than its mean (r14 walk-3 R14-6)
     expect(summaryRows(means([3, 2, 3]), metric("percent"))[1]!.note).toMatch(/, 2 samples$/);
   });
 
