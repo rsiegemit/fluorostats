@@ -11,6 +11,11 @@ describe("facts of a run beside its settings", () => {
     expect([by.get("conditions"), by.get("tile_grid"), by.has("min_branch_length")]).toEqual(["As set in the experiment (below)", "5 × 5", false]);
   });
 
+  it("hides an unused branch length beside the experiment's conditions too (r15 quant walk S7)", () => {
+    const r = readRecord({ tool: "quant3d", resolved: { groups: [], output_dir: "/o" }, prune: false, pruning: false, min_branch_length: 5 })!;
+    expect(r.settings.some((s) => s.key === "min_branch_length")).toBe(false);
+  });
+
   it("names a run of single planes' files images, and lists no setting that acts only across slices (r14 walk-3 R14-4)", () => {
     const config = (max: number) => ({ tool: "viability", resolved: { seg: { opening: "3d" }, shortcuts_2d: true, n_workers: 2, groups: [] }, files_read: { stacks: ["/d/a.tif"] }, n_slices: { min: 1, max } });
     const catalog = [{ id: "viability", title: "Live/Dead", params: [{ name: "n_workers", label: "Stacks at once", help: "", kind: "integer", default: 1 } as Param] }];

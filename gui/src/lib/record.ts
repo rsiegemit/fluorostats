@@ -555,7 +555,7 @@ export function readRecord(
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
     for (const [key, v] of Object.entries(config)) {
       // a reading choice the manifest kept is recorded beside it too (`io.reading_record`): said once
-      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key) || (READING.has(key) && key in resolved)) continue;
+      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key) || unusedIn(config, key) || (READING.has(key) && key in resolved)) continue;
       settings.push(recordedFact(key, v) ?? describe(key, v));
     }
   }
