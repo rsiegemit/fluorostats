@@ -17,7 +17,7 @@ describe("a run that counted time points as samples (r8 correctness M1)", () => 
   });
 });
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
-import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
+import { planCorrections, planFacts, planFailure, planVerdict, simulationError } from "./plan";
 import { deltaText, qText, statText, testsOf, valueText } from "./words";
 
 const metric: MetricSpec = { column: "density_per_mm3", label: "Structures per mm³", format: "number", help: "" };
@@ -423,5 +423,13 @@ describe("a panel's sentences with a name written right to left", () => {
     const sentence = findingSentence(share, [group(name, 0, [1, 2, 3]), group("Gel", 1, [5, 6, 7])], []);
     expect(sentence).toContain(`\u2068${name}\u2069 (`);
     expect(shortName("Gel 2 mm")).toBe("Gel 2 mm");
+  });
+});
+
+describe("a simulated chance's error (r13 walk-6 L21)", () => {
+  it("says every or no simulated experiment found it, never ± 0.0 points", () => {
+    expect(simulationError(1)).toBe("found in all of 1,000 simulated experiments");
+    expect(simulationError(0)).toBe("found in none of 1,000 simulated experiments");
+    expect(simulationError(0.2)).toBe("± 2.5 points of 1,000 simulated experiments");
   });
 });
