@@ -199,7 +199,7 @@ function PickerPath({ browse: { atRoots, canUp, up, go, crumbs } }: { browse: Br
 
 const noStacks = { title: "No stacks here", body: (formats?: FileFormat[]) => `Open a folder with z-stacks: ${formatsText(formats)}` };
 const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]) => string }> = {
-  folder: { title: "No folders inside", body: () => "This folder has no sub-folders. You can still use it." },
+  folder: { title: "No folders inside", body: () => "You can still choose this folder." },
   stacks: noStacks,
   stack: noStacks,
   file: noStacks,
