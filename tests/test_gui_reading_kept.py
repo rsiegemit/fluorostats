@@ -79,9 +79,10 @@ def test_a_time_lapse_run_keeps_its_reading_and_runs_again_from_its_file(tmp_pat
 def test_a_manifest_refuses_a_reading_it_cannot_take(tmp_path):
     from fluorostats.manifest import reading_of, reading_problems
 
-    bad = {"time_points": "each", "pixel_size_um": -1, "z_step_um": "2"}
+    bad = {"time_points": "each", "pixel_size_um": -1, "z_step_um": "2", "planes": "rows"}
     assert reading_problems(bad) == [
         "time_points must be one of ('first', 'max'), got 'each'",
+        "planes must be one of ('z', 'channels'), got 'rows'",
         "pixel_size_um must be a positive number (µm), got -1",
         "z_step_um must be a positive number (µm), got '2'",
     ]
