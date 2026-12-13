@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { Param } from "@/api/types";
-import { SettingsForm } from "./SettingsForm";
+import { CHANNELS_READING, SettingsForm } from "./SettingsForm";
 
 const WINDOWS = { name: "auc_windows_um", label: "Depth ranges", help: "", kind: "windows", default: [[0, 100], "full"], advanced: false } as Param;
 
@@ -255,5 +255,15 @@ describe("SettingsForm channel setting", () => {
     fireEvent.change(box, { target: { value: "" } });
     fireEvent.change(box, { target: { value: "GFP" } });
     expect(seen).toEqual([null, "GFP"]);
+  });
+
+  it("says the names are being read while they are, never a stand-in Channel 1 (r14 walk-1 N-4)", () => {
+    for (const value of [0, null]) {
+      const { unmount } = render(<SettingsForm params={[CHANNEL]} values={{ channel: value }} onChange={() => {}} channels={null} />);
+      const box = screen.getByRole("combobox", { name: "Channel to measure" }) as HTMLSelectElement;
+      expect([...box.options].map((o) => o.text)).toEqual([CHANNELS_READING]);
+      expect(box).toBeDisabled();
+      unmount();
+    }
   });
 });

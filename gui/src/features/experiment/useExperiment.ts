@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useMeta } from "@/api/hooks";
 import { useApp } from "@/app/store";
-import { type Analysis, ROLE } from "@/api/types";
+import { type Analysis, type ChannelInfo, ROLE } from "@/api/types";
 import { settingProblems } from "@/components";
 import { useStartsAboveGel } from "@/features/analyze/SurfaceHint";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
@@ -41,7 +41,12 @@ function useSettingsChannels(setup: ExperimentSetup, firstStack: string | null, 
   const under = useStacksUnder(firstStack ? null : dataset);
   const common = commonChannels(useHeaders(firstStack ? [] : under.readable));
   const meta = useMeta(firstStack ?? setup.tunedOn ?? openStack);
-  return !firstStack && common.length ? common : (meta.data?.channels ?? []);
+  const read = !firstStack && common.length ? common : meta.isLoading ? null : (meta.data?.channels ?? []);
+  // while a stack's channels are read (after a fill), the names shown before stay, else the setting says it reads them:
+  // never a stand-in "Channel 1" (r14 walk-1 N-4)
+  const shown = useRef<ChannelInfo[]>([]);
+  if (read?.length) shown.current = read;
+  return read ?? (shown.current.length ? shown.current : null);
 }
 
 /** The stacks' problems, without those that fail only for a blank the check already names (`checked`): said once, by the blank's own problem. */
