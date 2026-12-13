@@ -309,3 +309,13 @@ describe("a depth fit's cells read with their row", () => {
     expect([1, 0].map((v) => cellText(v, done, "depth"))).toEqual(["Yes", "No"]);
   });
 });
+
+describe("a trend table's statistic column (r15 paper N24)", () => {
+  it("gives a Jonckheere–Terpstra J as the count it is beside a ρ at its decimals", () => {
+    const row = (test: string) => (name: string) => ({ test })[name];
+    const stat = col("statistic");
+    expect(cellText(241, stat, null, 3, row("Jonckheere-Terpstra, two-sided (exact permutation, ties included)"))).toBe("241");
+    expect(cellText(240.5, stat, null, 3, row("Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"))).toBe("240.5");
+    expect(cellText(0.913, stat, null, 3, row("Spearman rank correlation, two-sided (exact permutation)"))).toBe("0.913");
+  });
+});

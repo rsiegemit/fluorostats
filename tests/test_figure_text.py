@@ -146,7 +146,8 @@ def test_right_to_left_names_are_drawn_in_visual_order(logical, drawn):
     assert figure_text.visual_order(logical) == drawn
 
 
-def test_a_right_to_left_name_is_reordered_once_however_often_it_is_made_drawable(tmp_path):
+def test_a_right_to_left_name_is_reordered_once_however_often_it_is_made_drawable(monkeypatch):
+    monkeypatch.setattr(figure_text, "_LAYS_OUT", False)  # a matplotlib that draws text as given
     fig = _figure(["שלום", "Gel"])
     figure_text.make_drawable(fig)
     figure_text.make_drawable(fig)
@@ -157,4 +158,31 @@ def test_a_right_to_left_name_is_reordered_once_however_often_it_is_made_drawabl
     figure_text.make_drawable(fig)
     fig.canvas.draw()
     assert [t.get_text() for t in ax.get_xticklabels()] == ["םולש", "Gel"]
+    plt.close(fig)
+
+
+def test_a_matplotlib_that_lays_text_out_itself_is_given_names_as_written(monkeypatch):
+    # matplotlib 3.11 orders right-to-left text and joins Arabic letters itself: a name
+    # put in visual order first would be drawn backwards and unjoined (r15 depth walk N5)
+    assert figure_text._LAYS_OUT == hasattr(figure_text.FT2Font, "_layout")
+    monkeypatch.setattr(figure_text, "_LAYS_OUT", True)
+    fig, ax = plt.subplots()
+    ax.bar(["مجموعة التحكم", "Gel"], [1, 2])
+    ax.set_title("مجموعة التحكم (n=3)")
+    figure_text.make_drawable(fig)
+    fig.canvas.draw()
+    assert ax.get_title() == "مجموعة التحكم (n=3)"
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["مجموعة التحكم", "Gel"]
+    plt.close(fig)
+
+
+def test_a_spelled_tick_label_keeps_its_right_to_left_name_as_written(monkeypatch):
+    monkeypatch.setattr(figure_text, "_LAYS_OUT", True)
+    hebrew = frozenset(map(ord, "שלום"))  # a font with the name's letters but no test tube
+    monkeypatch.setattr(figure_text, "_fallbacks", lambda: (("Hebrew", hebrew),))
+    fig, ax = plt.subplots()
+    ax.bar(["🧪 שלום", "b"], [1, 2])
+    figure_text.make_drawable(fig)
+    fmt = ax.xaxis.get_major_formatter()
+    assert fmt(0, 0) == "[test tube] שלום" and fmt.format_ticks([0, 1]) == ["[test tube] שלום", "b"]
     plt.close(fig)

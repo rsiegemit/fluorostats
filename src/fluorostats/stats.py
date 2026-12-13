@@ -22,7 +22,7 @@ domain-specific column names baked in.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import combinations
 from typing import Any
 
@@ -452,6 +452,27 @@ def flag_pseudo_replication(table: pd.DataFrame) -> pd.DataFrame:
     return flagged.assign(significance="") if "significance" in table else flagged
 
 
+# A measure whose values are, sample by sample, those of a measure before it in the run (a
+# window the stacks fill alike, a count that equals another) is the same test: only the first
+# is tested and counted in its correction family; the twin is listed not tested, for this
+# reason, naming the first (owner decision, r15 correctness N4).
+SAME_VALUES_REASON = "same values as {}"
+
+
+def twins(values: Mapping[str, Iterable]) -> dict[str, str]:
+    """Each measure of ``values`` (its name -> its values, the run's samples in one order)
+    whose values are exactly those of a measure before it, NaN equal to NaN, with the
+    first measure that holds them; the first of each set of twins is not a key."""
+    first: dict[tuple, str] = {}
+    out: dict[str, str] = {}
+    for name, v in values.items():
+        num = pd.to_numeric(pd.Series(list(v), dtype=object), errors="coerce").astype(float)
+        key = tuple("nan" if x != x else x for x in num)
+        if first.setdefault(key, name) != name:
+            out[name] = first[key]
+    return out
+
+
 _PVALUE_COLUMNS = (
     "metric condition_a condition_b n_a n_b p_value q_value significance cliffs_delta test "
     "correction reason"
@@ -476,12 +497,16 @@ def compute_pvalues(
     (``secondary``: those of them in ``df`` and not in ``metrics``), theirs after it,
     corrected only among themselves, each row naming its ``family`` ("main" or
     "secondary"): the main family's q are those without them. Without switched-on
-    measures, the main table alone, with no ``family`` column."""
+    measures, the main table alone, with no ``family`` column. A measure with the very
+    values of one before it (`twins`) is listed not tested (`SAME_VALUES_REASON`)."""
     extra = [m for m in dict.fromkeys(secondary) if m in df.columns and m not in metrics]
-    main = _pair_table(df, metrics)
+    # a measure with the values of one before it (the main measures first) is not tested
+    labelled = df[df["condition"].notna()]
+    twin_of = twins({m: labelled[m] for m in [*metrics, *extra] if m in df.columns})
+    main = _pair_table(df, metrics, twin_of)
     if not extra or main.empty:
         return main
-    more = _pair_table(df, extra).assign(correction=SECONDARY_PAIRS_CORRECTION)
+    more = _pair_table(df, extra, twin_of).assign(correction=SECONDARY_PAIRS_CORRECTION)
     return pd.concat(
         [
             main.assign(family="main", correction=MAIN_PAIRS_CORRECTION),
@@ -493,7 +518,8 @@ def compute_pvalues(
 
 def _pair_table(
     df: pd.DataFrame,
-    metrics: list[str],
+    metrics: Sequence[str],
+    twin_of: Mapping[str, str],
 ) -> pd.DataFrame:
     """Compute pairwise Mann–Whitney U p-values for all condition pairs.
 
@@ -504,7 +530,8 @@ def _pair_table(
 
     A pair that cannot be tested is kept with ``p_value``/``q_value`` NaN, empty
     ``significance`` and `mann_whitney`'s ``reason`` ("n<2", "all values tied",
-    "test not computable"); ``reason`` is empty for tested rows. Rows with no
+    "test not computable"), or, for a measure in ``twin_of``, `SAME_VALUES_REASON` (the
+    same test as that one's, left out of the family); ``reason`` is empty for tested rows. Rows with no
     condition label are left out, with a warning; labels mixing numbers and
     strings sort numbers first.
 
@@ -526,6 +553,10 @@ def _pair_table(
         for i, j in combinations(range(len(conditions)), 2):
             a = df.loc[df["condition"] == conditions[i], metric].dropna().values
             b = df.loc[df["condition"] == conditions[j], metric].dropna().values
+            test = _pair_test(a, b)
+            if metric in twin_of and not test["reason"]:
+                why = SAME_VALUES_REASON.format(twin_of[metric])
+                test = {"p_value": np.nan, "cliffs_delta": np.nan, "reason": why}
             rows.append(
                 {
                     "metric": metric,
@@ -533,7 +564,7 @@ def _pair_table(
                     "condition_b": conditions[j],
                     "n_a": len(a),
                     "n_b": len(b),
-                    **_pair_test(a, b),
+                    **test,
                 }
             )
 
@@ -661,6 +692,8 @@ from fluorostats.stats_combine import scheirer_ray_hare, stouffer_combine  # noq
 
 __all__ = [
     "compute_pvalues",
+    "SAME_VALUES_REASON",
+    "twins",
     "flag_pseudo_replication",
     "pseudo_replicated",
     "significance_stars",

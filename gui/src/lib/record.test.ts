@@ -512,7 +512,7 @@ describe("methodsParagraph", () => {
       _environment: env,
     };
     const text = methodsParagraph(domains);
-    expect(text).toContain("Segmentation settings: enrichment threshold 1.5.");
+    expect(text).toContain("Segmentation settings: brighter than surroundings by 1.5.");
     expect(text).toContain("pooled 2× laterally");
     expect(methodsParagraph({ ...domains, resolved: { ...domains.resolved, params: {} } })).toContain("library's default settings");
   });

@@ -50,11 +50,19 @@ def _num(v: float) -> float | None:
 @router.post("/stats/omnibus", response_model=list[Omnibus])
 def post_omnibus(body: OmnibusIn) -> list[Omnibus]:
     """Each measure's Kruskal–Wallis test across its conditions, the p corrected across
-    the measures sent (Benjamini–Hochberg)."""
+    the measures sent (Benjamini–Hochberg); a measure with the very values of one sent
+    before it (`stats.twins`, its samples in the board's order) is not tested, as a run's
+    own omnibus.csv lists it (r15 correctness N4)."""
     tests = []
+    values = {m.measure: [v for g in m.groups for v in g] for m in body.measures}
+    twin_of = stats.twins(values)
     for m in body.measures:
         groups = [[math.nan if v is None else v for v in g] for g in m.groups]
-        tests.append((m.measure, kruskal_wallis(groups)))
+        r = kruskal_wallis(groups)
+        if m.measure in twin_of and not r["reason"]:
+            why = stats.SAME_VALUES_REASON.format(twin_of[m.measure])
+            r = {**r, "H": math.nan, "p": math.nan, "p_bound": False, "p_method": "", "reason": why}
+        tests.append((m.measure, r))
     qs = list(stats.bh_fdr([r["p"] for _, r in tests])) if tests else []
     return [
         Omnibus(

@@ -170,7 +170,10 @@ def test_a_q_of_exactly_the_level_is_not_clear():
 
 
 def _seven_measures():
-    return pd.DataFrame({"condition": ["a", "b"] * 3, **{f"m{i}": range(6) for i in range(7)}})
+    # distinct values each: a measure with the very values of another is tested once (r15 correctness N4)
+    return pd.DataFrame(
+        {"condition": ["a", "b"] * 3, **{f"m{i}": range(i, i + 6) for i in range(7)}}
+    )
 
 
 def _mw_with(ps):

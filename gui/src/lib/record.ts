@@ -152,7 +152,6 @@ export interface SizedBlank {
 /** Names for recorded keys that no catalog setting names (driver-recorded facts, CLI-only options).
     A setting the catalog names is always labelled by the catalog, as the form labels it. */
 export const RECORD_LABELS: Record<string, string> = {
-  planes: "Planes",
   plot_order: "Plots: condition order",
   plot_colors: "Plots: condition colours",
   plot_percent: "Plots: fractions in %",
@@ -297,6 +296,8 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   if (param.kind === "channel") value = channelText(v, channelNames, leaf);
   else if (param.kind === "boolean" && typeof v === "boolean") value = (param.invert ? !v : v) ? "On" : "Off";
   else if (param.kind === "choice" && typeof v === "string") value = param.choice_labels?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
+  // measures by their names, never their column ids ("Signal left at 240 µm", not "retention_240um") (r15 paper N25)
+  else if (param.kind === "metrics" && Array.isArray(v)) value = v.map((m) => metricInfo(String(m)).label).join("; ");
   else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
   else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${param.unit}`;
   else value = settingValue(key, v);
