@@ -53,7 +53,8 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
   const [allFiles, setAllFiles] = useState(false);
   const listed = files.data?.entries ?? [];
   const inRun = showsTables(listed, !!files.data?.in_run);
-  const otherFiles = listed.filter((e) => !isWorkFile(e, inRun)).length;
+  // those the filter typed would show, never every one in the folder (r13 desktop L11)
+  const otherFiles = filterEntries(listed.filter((e) => !isWorkFile(e, inRun)), filter).length;
   const entries = useMemo(
     () => filterEntries(sortEntries((files.data?.entries ?? []).filter((e) => allFiles || isWorkFile(e, inRun))), filter),
     [files.data, filter, allFiles, inRun],

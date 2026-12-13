@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { useApp } from "@/app/store";
 import { useLibraryFolder } from "./useLibraryFolder";
 
@@ -37,5 +37,19 @@ describe("the library's open dataset (r12 walk-2 M4)", () => {
     listed.entries = [{ kind: "volume", path: "/lab/Flat set/A_1.tif", name: "A_1.tif" }];
     renderHook(() => useLibraryFolder("/lab/Flat set"));
     await waitFor(() => expect(useApp.getState().folderPath).toBe("/lab/Flat set"));
+  });
+});
+
+describe("the library's count of other files", () => {
+  it("counts those the filter typed would show, never every one in the folder (r13 desktop L11)", () => {
+    listed.entries = [
+      { kind: "volume", path: "/data/exp/a.tif", name: "a.tif" },
+      { kind: "other", path: "/data/exp/notes.pdf", name: "notes.pdf" },
+      { kind: "other", path: "/data/exp/plan.docx", name: "plan.docx" },
+    ];
+    const { result } = renderHook(() => useLibraryFolder("/data/exp"));
+    expect(result.current.otherFiles).toBe(2);
+    act(() => result.current.setFilter("notes"));
+    expect(result.current.otherFiles).toBe(1);
   });
 });
