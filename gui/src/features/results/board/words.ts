@@ -39,9 +39,13 @@ export const numText = (v: number | null | undefined): string => (isFiniteNumber
 /** A measured value in its measure's format: "309", "15.0 %", "1.68 ×", "36.5 µm". */
 export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">): string {
   if (!isFiniteNumber(v)) return "—";
-  if (metric.format === "percent") return `${sigText(v * 100)}${THIN}%`;
-  if (metric.format === "fold") return `${sigText(v)}${THIN}×`;
-  const n = sigText(v);
+  return withUnitText(sigText(metric.format === "percent" ? v * 100 : v), metric);
+}
+
+/** A number already written in its measure's scale (a share as 0–100) followed by the measure's unit: "15.0 %", "36.5 µm". */
+export function withUnitText(n: string, metric: Pick<MetricSpec, "format" | "unit">): string {
+  if (metric.format === "percent") return `${n}${THIN}%`;
+  if (metric.format === "fold") return `${n}${THIN}×`;
   // a unit of several words ("a.u. × µm") never breaks across lines, nor from its value
   return metric.unit ? `${n}${THIN}${metric.unit.replace(/ /g, "\u00a0")}` : n;
 }
