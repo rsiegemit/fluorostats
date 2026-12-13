@@ -1122,7 +1122,7 @@ ruff format --check src tests
 mypy                              # configured in pyproject.toml
 ```
 
-CI runs the same checks on Python 3.10-3.13, plus the test suite with every dependency
+CI runs the same checks on Python 3.11-3.13, plus the test suite with every dependency
 at its declared minimum version.
 
 The file readers also have an optional regression suite on real vendor sample files
