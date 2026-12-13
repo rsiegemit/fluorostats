@@ -89,7 +89,9 @@ export function testsVerdict(tests: readonly Contrast[], metrics: readonly Metri
   const across = overall.filter((o) => o.q !== null);
   const differ = across.filter((o) => significant(o.q));
   const label = (metric: string) => metrics.find((m) => m.column === metric)?.label ?? metricInfo(metric).label;
-  const closest = `the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}`;
+  // pairs that share the smallest q are counted, one named for them, never one alone as the closest (r15 quant walk N-L7)
+  const tied = ran.filter((t) => t.q === ran[0]!.q).length;
+  const closest = tied > 1 ? `the closest: ${tied} pairs at ${qText(ran[0]!.q)}, e.g. ${testWords(ran[0]!, metrics)}` : `the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}`;
   // no pair resolved, yet the groups differ across all of them: the headline says so first, as the board's does (r9 S3)
   if (clear.length === 0 && differ.length) return `The groups differ overall ${inMeasures(overallWords(differ, label))}, but no single pair can be resolved (every pairwise q ≥ ${SIGNIFICANT}; ${closest}).${after}`;
   const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear ${inMeasures(differ.map((o) => `${inProse(label(o.metric))} (${qText(o.q)})`).join(", "))}` : "none clear"}.` : "";
