@@ -315,7 +315,12 @@ def analyse_volume(
 ) -> dict:
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
     (``name`` labels errors and warnings); ``vol`` is not modified (values below zero
-    are taken as 0, `_non_negative`)."""
+    are taken as 0, `_non_negative`). A volume of one z-slice (a 2D image, or planes
+    read as channels) is a ValueError, said as quant3d says it."""
+    if vol.shape[1] == 1:
+        raise ValueError(
+            f"{name}: a single 2D plane, not a z-stack: dye penetration is measured over z-slices"
+        )
     vol = _non_negative(vol, name)
     vz, vz_source = _calibration(vol, meta, cfg, name)
     blank_yx = depth_blanks.blank_size(blank, vol)
