@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { MetricSpec } from "../summaryModel";
 import { ResultList, testedElsewhere } from "./ResultList";
 import type { Board } from "./useBoard";
+import { trendGiven } from "@/features/commands/commandModel";
 
 describe("a measure the run tested in other units (paper 15)", () => {
   it("is listed as tested in those units, never counted among the untested", () => {
@@ -120,6 +121,28 @@ describe("the results index", () => {
     unmount();
     render(<ResultList board={board({ control: null, groupsOf: () => [g("Gel A"), g("Gel B")] as never })} onShow={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Test the 2 untested" })).toBeInTheDocument();
+  });
+
+  it("counts in its trend offer exactly the measures the trend dialog opens ticked (r13 paper N3)", () => {
+    const g = (name: string) => ({ name, series: 0, points: [], mean: 1, n: 3, nPrimary: 3, nAux: 0, missing: 0 });
+    const course = [g("1 day"), g("2 days"), g("3 days")];
+    // the full depth spans 475–499 µm with 4.8 µm steps: its values do not compare between the stacks
+    const table = {
+      columns: ["group", "role", "auc_normalized_0_100um", "auc_normalized_full", "window_covered_um_full", "voxel_z_um", "n_objects"],
+      rows: [
+        ["1 day", "primary", 1, 10, 475.2, 4.8, 3],
+        ["2 days", "primary", 2, 20, 480, 4.8, 4],
+        ["3 days", "primary", 3, 30, 499.2, 4.8, 6],
+      ],
+      truncated: false,
+    };
+    const measures = [metric("auc_normalized_0_100um", "Normalised AUC, 0–100 µm"), metric("auc_normalized_full", "Normalised AUC, full depth"), metric("n_objects", "Objects counted")];
+    render(<ResultList board={board({ control: null, shown: measures, all: measures, table, groupsOf: () => course as never } as never)} onShow={vi.fn()} />);
+    const offer = screen.getByRole("button", { name: /^Test a trend in/ });
+    expect(offer).toHaveAccessibleName("Test a trend in 2 measures");
+    expect(offer.title).toContain("(the 2 of the 3 untested that can be compared)");
+    const asked = { metrics: measures.map((m) => m.column), analyses: ["trend"] };
+    expect(trendGiven(table, asked).metrics).toEqual(["auc_normalized_0_100um", "n_objects"]);
   });
 
   it("names each measure with its unit as its panel does, the unit apart (r10 aesthetic 12)", () => {

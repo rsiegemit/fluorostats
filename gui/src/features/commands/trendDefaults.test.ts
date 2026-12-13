@@ -35,7 +35,7 @@ describe("the fewest conditions of a trend", () => {
 });
 
 describe("trendLeftOut", () => {
-  // the full depth spans 475–499 µm with 4.8 µm steps (more than one z-step and 1 %)
+  // the full depth spans 475.2–499.2 µm with 4.8 µm steps (more than one z-step and 1 %)
   const depths: Table = {
     columns: ["group", "role", "auc_normalized_0_100um", "auc_normalized_full", "window_covered_um_full", "voxel_z_um", "n_objects", "n_components"],
     rows: [

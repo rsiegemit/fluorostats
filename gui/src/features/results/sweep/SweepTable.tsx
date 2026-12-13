@@ -21,10 +21,12 @@ export function usualN(sweep: Sweep, measure: string): number | null {
 }
 
 /** A value's trend in the table: ρ and its q, or why there is none to read ("— (2 of 4 conditions)", as the trend test says). */
-function trendCell(sweep: Sweep, measure: string, value: number, t: Sweep["trends"][number] | undefined): string {
+export function trendCell(sweep: Sweep, measure: string, value: number, t: Sweep["trends"][number] | undefined): string {
   const censored = sweep.means.filter((m) => m.measure === measure && m.value === value).reduce((n, m) => n + (m.censored ?? 0), 0);
   if (censored) return `— (${censored} beyond the depths sampled)`;
   if (partialTrend(sweep, measure, value)) return `— (${conditionsWithValue(sweep, measure, value).length} of ${sweep.conditions.length} conditions)`;
+  // a full-depth window over stacks of different depths: not tested, as the run's own tests say (r13 walk-1 M-d)
+  if (t?.reason) return `— (not tested: ${t.reason})`;
   if (!t || t.rho === null) return "—";
   // a measure the run did not test has its ρ read, with no p claimed for it
   if (t.p == null && t.q == null) return `${rhoText(t.rho)}, not tested in the run`;

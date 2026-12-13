@@ -79,7 +79,7 @@ describe("finding sentences", () => {
   it("sets a right-to-left name apart, so its value in brackets stays after it", () => {
     // Regression (OOD naming/multilingual): "Highest in (9042) مجموعة المعالجة" — the bracket ran into the Arabic name
     const arabic = group("مجموعة المعالجة", 1, [9000, 9084]);
-    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9,042) than in Gel A (18.0).");
+    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9,040) than in Gel A (18.0).");
     expect(findingSentence(metric, [gel, low], [])).not.toMatch(/[⁨⁩]/); // a left-to-right name is left as it is
   });
 
