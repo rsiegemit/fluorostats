@@ -7,10 +7,11 @@ import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
-import { SIGNIFICANT, deltaText, numText, qText, sigText, statCeil } from "./board/words";
+import { SIGNIFICANT, deltaText, numText, qText, sigText } from "./board/words";
 import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 import { CI_WORDS } from "@/lib/copy";
+import { overallText } from "./board/findings";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
 export { SIGNIFICANT };
@@ -88,9 +89,8 @@ export interface OverallQ {
   q: number | null;
 }
 
-/** "Area (Kruskal–Wallis q = 0.004)", "2 measures (Kruskal–Wallis q ≤ 0.02)". */
-const overallWords = (differ: readonly OverallQ[], label: (metric: string) => string) =>
-  differ.length === 1 ? `${label(differ[0]!.metric)} (Kruskal–Wallis ${qText(differ[0]!.q)})` : `${differ.length} measures (Kruskal–Wallis q ≤ ${statCeil(Math.max(...differ.map((o) => o.q!)))})`;
+/** "area (Kruskal–Wallis q = 0.004)", "NN distance and nucleus volume CV (Kruskal–Wallis, largest q 0.029)": named and worded as the board's headline (`overallText`, r13 walk-4 N5). */
+const overallWords = (differ: readonly OverallQ[], label: (metric: string) => string) => overallText(differ.map((o) => ({ label: label(o.metric), q: o.q })));
 
 /** The measures and q of an omnibus.csv (`stats_omnibus.omnibus_table`): empty for any other table. */
 export function overallQs(t: Table | null | undefined): OverallQ[] {

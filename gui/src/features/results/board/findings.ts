@@ -345,7 +345,7 @@ const NAMED_OVERALL = 3;
  * rounded as each panel rounds it, so the header and the cards say one number (paper M1). A bound keeps its "≤" and is
  * rounded up as the panel rounds it (r13 corr R2); every label reads in prose, as it follows "in" (r13 corr R5).
  */
-function overallText(clear: readonly OverallTest[]): string {
+export function overallText(clear: readonly OverallTest[]): string {
   const qWords = (o: OverallTest) => (o.bound ? `≤ ${statCeil(o.q)}` : statText(o.q));
   if (clear.length === 1) return `${inProse(clear[0]!.label)} (Kruskal–Wallis ${clear[0]!.bound ? `q ${qWords(clear[0]!)}` : qText(clear[0]!.q)})`;
   const which = clear.length <= NAMED_OVERALL ? listText(clear.map((o) => inProse(o.label))) : `${clear.length} measures`;
