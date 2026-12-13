@@ -32,6 +32,8 @@ interface Props {
       offers to choose where it is now (`onRelocate`), its picker opening beside this folder. */
   missing?: string | null;
   onRelocate?: (folder: string) => void;
+  /** Where the moved stacks were chosen to be read from now (`onRelocate`), and how many: said once chosen. */
+  relocated?: { folder: string; stacks: number | null } | null;
   /** The ground truth the run was last scored against (its repeats can be scored the same way); null when it was not scored. */
   truth: string | null;
   onClose: () => void;
@@ -86,7 +88,7 @@ function useStart(onStart: Props["onStart"], onClose: () => void) {
 }
 
 /** Choose one setting (a number, a choice such as the threshold method, or a folder run's folder) and its values: one linked run per value, same everything else. */
-export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, truth, onClose, onStart }: Props) {
+export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, relocated = null, truth, onClose, onStart }: Props) {
   const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
   const notSwept = notSweptText(analysis);
   const [setting, setSetting] = useState(defaultSetting(params));
@@ -129,6 +131,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
         <NotRepeatable refused={refused} missing={missing} onRelocate={onRelocate} />
       ) : (
         <div className={s.form}>
+          {relocated && <p className={s.note}>{readsFrom(relocated.folder, relocated.stacks)}</p>}
           <SettingField params={params} setting={setting} onSetting={choose} />
           {folderWhy && <p className={s.note}>Other folders are not offered: {folderWhy}.</p>}
           {notSwept && <p className={s.note}>{notSwept}</p>}

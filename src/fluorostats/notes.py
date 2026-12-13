@@ -24,6 +24,7 @@ __all__ = [
     "DataNote",
     "about",
     "collecting",
+    "labelled",
     "note",
     "plain",
     "plain_warnings",
@@ -50,6 +51,7 @@ CODES = (
     "lossy",  # a lossily compressed (JPEG) picture
     "cropped",  # an image's uniform border cropped before measuring (`preprocess.auto_crop`)
     "blanks_common_depth",  # replicate blanks of different depths averaged over their common depth
+    "planes_unsaid",  # unlabelled planes read as z-slices (a volume) or channels (an image), unasked
 )
 
 
@@ -146,6 +148,13 @@ def about(path: str | Path) -> Iterator[None]:
         yield
     finally:
         _files.reset(token)
+
+
+def labelled(text: str) -> str:
+    """``text`` starting with the file being read (`about`), as a `DataNote` does: for a
+    warning the run does not record that still says which file it is about."""
+    files = _files.get()
+    return f"{files[-1][0]}: {text}" if files else text
 
 
 def plain(message, category, filename, lineno, line=None) -> str:

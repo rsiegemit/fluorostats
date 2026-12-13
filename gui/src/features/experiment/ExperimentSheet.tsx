@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { listed } from "@/lib/format";
 import { Plus } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Button, Tooltip } from "@/components";
@@ -7,7 +8,6 @@ import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
 import { count, type Draft, stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
-import { sampleNoun } from "@/lib/sampleNoun";
 import { leftOutNoun } from "@/lib/leftOutNoun";
 import { DatasetSwitch } from "./DatasetSwitch";
 import type { MappedProblem } from "./problems";
@@ -58,7 +58,7 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
   // one list, "12 stacks, 3 extra fields and 4 files named like blanks", never "… and … and …" (r13 walk-1 L-31)
   const own = stacksSentence(all.filter((st) => !st.labels && !asked.has(st.path)), uses);
   const parts = apart.length ? [...own.split(" and "), ...apart] : [own];
-  const counted = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : own;
+  const counted = parts.length > 1 ? listed(parts) : own;
   // the files gone are said at once, so the count is not read as what the run will read
   const stacks = missing ? `${counted} (${missing} missing)` : counted;
   // files that cannot be read are never counted as stacks (`draft` is without them): said beside the count; `unfit` of
@@ -85,7 +85,7 @@ const unfitCount = (ex: Experiment) => ex.draft.conditions.reduce((n, c) => n + 
 
 const subtitleOf = (ex: Experiment) =>
   ex.sheetKind && ex.showSheet
-    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind), noun: sampleNoun(ex.analysis) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
+    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind), noun: ex.noun }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
     : null;
 
 /** Why "Save experiment…" is dimmed, or null when it is not. */

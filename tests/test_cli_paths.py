@@ -5,6 +5,8 @@ import click
 import pytest
 
 from fluorostats.cli_paths import (
+    other_files,
+    PICTURE,
     find_files,
     find_inputs,
     find_samples,
@@ -184,5 +186,51 @@ def test_a_volume_run_records_a_stack_preview_it_left_out(tmp_path, capsys):
     assert auto == [
         {"file": f"{at}/other.jpg", "why": "copy", "kept": f"{at}/other.png"},
         {"file": f"{at}/stack 1.png", "why": "preview"},
+        {"file": f"{at}/other.png", "why": "picture"},  # the copy kept: a picture, no z-stack
     ]
     assert "A/stack 1.png" in capsys.readouterr().out
+
+
+def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, capsys):
+    """r15 hardcoded G8: a picture that is no stack's preview is said and recorded, never
+    dropped in silence; a preview stays its stack's."""
+    a = tmp_path / "A"
+    a.mkdir()
+    for f in (a / "s1.oib", a / "s1.png", a / "unrelated.png", tmp_path / "loose.jpg"):
+        f.write_bytes(b"x")
+    found, _, auto = find_samples(tmp_path, volumes=True, label_mode="none")
+    assert found == [a / "s1.oib"]
+    loose = sorted(str(f.resolve()) for f in (a / "unrelated.png", tmp_path / "loose.jpg"))
+    # the loose pictures as pictures; the preview as its stack's (r15 paper G8)
+    assert sorted(e["file"] for e in auto if e["why"] == PICTURE) == loose
+    assert [e["file"] for e in auto if e["why"] != PICTURE] == [str((a / "s1.png").resolve())]
+    said = capsys.readouterr().out
+    assert "Left out 2 picture(s), single planes, not z-stacks" in said
+    assert "A/unrelated.png" in said
+    # recorded alike when nothing is said on the console
+    assert find_samples(tmp_path, volumes=True, echo=False, label_mode="none")[2] == auto
+    assert capsys.readouterr().out == ""
+    # a 2D run measures pictures: none is left out as one
+    as_2d = find_samples(tmp_path, volumes=False, echo=False, label_mode="none")[2]
+    assert PICTURE not in {e["why"] for e in as_2d}
+
+
+def test_a_folder_run_says_which_files_it_passes_over(tmp_path, capsys):
+    """r15 walk N2: a sample sheet or notes beside the stacks are named on the console, never
+    passed over in silence; hidden files, a folder volume's or OIF's own files and an earlier
+    run's outputs are no such file."""
+    a = tmp_path / "A"
+    (a / "s1.oif.files").mkdir(parents=True)
+    (tmp_path / "old").mkdir()
+    for f in (a / "s1.oif", a / "s1.oif.files" / "s1.pty", a / "samples.csv", a / ".DS_Store"):
+        f.write_bytes(b"x")
+    for i in range(6):
+        (tmp_path / f"note{i}.txt").write_text("x")
+    (tmp_path / "old" / "run_config.json").write_text("{}")
+    (tmp_path / "old" / "per_file.csv").write_text("x")
+    others = other_files(tmp_path)
+    assert others == [a / "samples.csv", *(tmp_path / f"note{i}.txt" for i in range(6))]
+    find_samples(tmp_path, volumes=True, label_mode="none")
+    said = capsys.readouterr().out
+    assert "Not measured: 7 file(s) that are no image or stack: A/samples.csv, note0.txt" in said
+    assert "note3.txt and 2 more" in said

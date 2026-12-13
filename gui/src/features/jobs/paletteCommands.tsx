@@ -9,7 +9,7 @@ import { useAnalyses, useJobs, useMeta, useRun, useTable } from "@/api/hooks";
 import { chartableMetrics, fileNamed } from "@/features/results/summaryModel";
 import type { Analysis, Job } from "@/api/types";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
-import { channelMismatch, sliceMismatch } from "@/features/analyze/requests";
+import { channelMismatch, pictureMismatch, sliceMismatch, STACK_FORMATS } from "@/features/analyze/requests";
 import { measureCommands } from "./boardMeasures";
 import { metricInfo } from "@/lib/metrics";
 import { useApp } from "@/app/store";
@@ -212,11 +212,14 @@ export const actionCommands = (go: Go, onScreen: string | null = null, here = on
 interface OpenStackShape {
   slices: number;
   channels: number;
+  /** A single picture (PNG, JPEG): only an analysis of 2D images reads it. */
+  picture?: boolean;
 }
 
 /** Why an analysis cannot measure the open stack, as the analysis picker says it ("Needs 2D images"); undefined when it can. */
 function unfitFor(a: Analysis, open: OpenStackShape): string | undefined {
   if (sliceMismatch(a, "", open.slices)) return open.slices === 1 ? "Needs a z-stack: the open stack is one 2D image" : `Needs 2D images: the open stack has ${open.slices} slices`;
+  if (pictureMismatch(a, "", open.picture)) return `Needs ${STACK_FORMATS}: the open file is a single picture`;
   if (channelMismatch(a, "", open.channels)) return "Needs two channels: the open stack has one";
   return undefined;
 }
@@ -308,7 +311,7 @@ export function useCommands(): Command[] {
   // the open stack's planes and channels: an analysis that cannot measure it is listed with why
   const stackPath = useApp((st) => st.stackPath);
   const meta = useMeta(stackPath).data;
-  const shape = useMemo(() => (meta ? { slices: meta.shape[1], channels: meta.shape[0] } : null), [meta]);
+  const shape = useMemo(() => (meta ? { slices: meta.shape[1], channels: meta.shape[0], picture: meta.picture } : null), [meta]);
   // the run a board's tools and measures open on: the one on screen, else the latest that finished (one still going
   // or failed has no board), named in the address so no step on the way drops what was asked
   const latest = defaultRun(sortJobs(jobs ?? []).filter((j) => j.status === "succeeded"));

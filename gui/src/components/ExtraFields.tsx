@@ -258,7 +258,12 @@ export const isExtra = (p: Param) =>
 export function ExtraField({ param: p, value, onChange, context }: FieldProps) {
   const table = context.table;
   if (p.kind === "choices" || p.kind === "columns" || p.kind === "metrics") return <CheckList param={p} value={value} onChange={onChange} options={listOptions(p, table, context.values)} />;
-  if (p.kind === "column") return <Pick param={p} value={value} onChange={onChange} options={columnOptions(p, table)} labels={table?.columnLabels} />;
+  if (p.kind === "column") {
+    // a second factor is never the group column (r15 Live/Dead R15-2): with nothing else, said so
+    const options = columnOptions(p, table, context.values);
+    if (table && options.length === 0 && isGrouping(p.name)) return <CheckList param={p} value={[]} onChange={onChange} options={[]} />;
+    return <Pick param={p} value={value} onChange={onChange} options={options} labels={table?.columnLabels} />;
+  }
   if (p.kind === "metric") return <Pick param={p} value={value} onChange={onChange} options={columnOptions(p, table)} labels={table?.columnLabels} />;
   if (p.kind === "group") return <Pick param={p} value={value} onChange={onChange} options={table?.groups ?? []} />;
   if (p.kind === "order") return <OrderField label={p.label} help={p.help} value={value} groups={table?.groups ?? []} onChange={onChange} autoFocus={table?.focusOrder} />;

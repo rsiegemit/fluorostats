@@ -126,3 +126,12 @@ describe("what a run noted about its data", () => {
     expect(dataNoteSentences({ notes: [{ code: "negative", text: "a.tif: values go down to -4, below zero." }] })).toEqual(["One file held values below zero (signed data)."]);
   });
 });
+
+describe("planes read as nobody said (r15 correctness N2)", () => {
+  it("says on the board and in Methods what the unlabelled planes were read as", () => {
+    const text = (f: string) => `${f}: the file does not say whether its 3 planes are z-slices or channels; they are read as z-slices of one stack (nothing said otherwise).`;
+    const unsaid = { notes: [{ code: "planes_unsaid", text: text("A/a.tif") }, { code: "planes_unsaid", text: text("B/b.tif") }] };
+    expect(dataNoteWarnings(unsaid)[0]!.summary).toBe("2 files not saying whether their planes are z-slices or channels: read as z-slices");
+    expect(dataNoteSentences(unsaid)).toEqual(["Two files did not say whether their planes were z-slices or channels; nothing was chosen, so they were read as z-slices."]);
+  });
+});

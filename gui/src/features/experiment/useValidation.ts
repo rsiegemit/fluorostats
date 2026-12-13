@@ -57,5 +57,29 @@ export function useValidation(kind: ManifestKind | null, manifest: Manifest | nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, localKey, delay]);
 
+  // files moved or renamed while the app was in the background are said once it is back: checked again quietly, the
+  // last answer shown meanwhile, never Run dimmed (r15 Live/Dead R15-9)
+  useEffect(() => {
+    if (!kind || !manifest || local.length) return;
+    const again = () => {
+      if (document.visibilityState !== "visible") return;
+      api
+        .validateManifest(kind, manifest)
+        .then((p) => {
+          const answer: Validation = p.ok ? { state: "ok", problems: [] } : { state: "problems", problems: p.problems };
+          answered.set(key, answer);
+          setResult(answer);
+        })
+        .catch(() => undefined); // offline: the last answer stands until the next check
+    };
+    window.addEventListener("focus", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("focus", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, localKey]);
+
   return result;
 }

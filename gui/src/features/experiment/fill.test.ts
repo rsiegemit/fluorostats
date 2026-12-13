@@ -253,6 +253,9 @@ describe("fillSummary", () => {
     const one = listing("/data/one", ["a.oib", "b.oib"]);
     expect(fillSummary(conditionsFromFolders(one, []))).toBe("1 condition, 2 stacks");
     expect(fillSummary(conditionsFromFolders(listing("/data/none", ["notes"], "other"), []))).toBe("No stacks here or in its sub-folders");
+    // a folder of pictures an analysis of stacks cannot read says what it holds (r15 Live/Dead R15-4)
+    const pngs = listing("/data/png", ["Ctl_1.png", "Ctl_2.png", "Dead_1.png"], "image");
+    expect(fillSummary(conditionsFromFolders(pngs, []))).toBe("3 single pictures (PNG, JPEG) here, and this analysis reads TIFF, OIB, CZI, LIF or ND2 files");
   });
 });
 
@@ -420,5 +423,13 @@ describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", 
     const { draft } = conditionsFromFolders(top, []);
     expect(draft.conditions.length).toBeGreaterThan(0);
     expect(draft.leftOutStacks?.find((l) => l.stack.path === `${ROOT}/pic.bmp`)).toMatchObject({ from: null });
+  });
+
+  it("names pictures of one name in two conditions with their folder (r15 walk R3)", () => {
+    const [a, b] = [`${ROOT}/A`, `${ROOT}/B`];
+    const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "A", "folder"), e(ROOT, "B", "folder")] };
+    const sub = (dir: string): Listing => ({ path: dir, parent: ROOT, entries: [e(dir, "s1.tif"), e(dir, "s2.tif"), e(dir, "pic.bmp", "image")] });
+    const { notes } = conditionsFromFolders(top, [sub(a), sub(b)]);
+    expect(notes).toContain("2 pictures (A/pic.bmp and B/pic.bmp) are single pictures, not z-stacks, so this analysis cannot measure them: left out of the run.");
   });
 });

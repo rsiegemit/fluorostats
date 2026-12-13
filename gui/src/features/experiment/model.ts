@@ -72,6 +72,8 @@ export interface RunNotes {
   skipped: string[];
   /** Why each stack of `left_out` was left out, by path: the run's record says it. */
   left_out_why: Record<string, string>;
+  /** The folder the experiment was filled from: the run's dataset, never one condition's folder (r15 Live/Dead R15-11). */
+  dataset?: string;
 }
 
 /** Why a stack was left out when no step said otherwise: the user chose to. */
@@ -85,7 +87,7 @@ export function runNotes(d: Draft, unusable: readonly string[] = []): RunNotes {
   const flagged = d.conditions.flatMap((c) => c.stacks.filter((s) => s.suggestion && s.role === ROLE.primary).map((s) => stackLabel(c, s, shared)));
   const left_out = [...(d.leftOut ?? [])];
   const why = (p: string) => d.leftOutWhy?.[p] ?? (unusable.includes(p) ? UNUSABLE_WHY : LEFT_OUT_BY_YOU);
-  return { flagged, left_out, skipped: left_out.filter((p) => unusable.includes(p)), left_out_why: Object.fromEntries(left_out.map((p) => [p, why(p)])) };
+  return { flagged, left_out, skipped: left_out.filter((p) => unusable.includes(p)), left_out_why: Object.fromEntries(left_out.map((p) => [p, why(p)])), ...(d.folder ? { dataset: d.folder } : {}) };
 }
 
 /** The draft with each time-lapse stack (`points`: its time points, by path) as one stack per time point, each a
