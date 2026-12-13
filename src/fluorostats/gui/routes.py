@@ -7,21 +7,27 @@ import asyncio
 import json
 import os
 import time
-from .. import validate
-from ..cli_methods import load_labels
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
+from .. import validate
+from ..cli_methods import load_labels
 from ..colors import OKABE
 from ..gui_defaults import APP_NAME
 from .catalog import Analysis, catalog
-from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
-from .commands import variant_problem
+from .commands import (
+    COMMAND_KINDS,
+    PATH_SETTINGS,
+    SECOND_INPUTS,
+    Command,
+    commands,
+    variant_problem,
+)
 from .dataguard import (
     dataset_roots,
     guard,
@@ -43,10 +49,10 @@ from .jobs import (
     rerun_spec,
 )
 from .manifests import blank_problems, check_manifest, confine_manifest
-from .results import inferred_tool, run_files
 from .preview import preview_fields
 from .refusals import RefusalRoute
 from .relocate import MissingInput, relocated
+from .results import inferred_tool, run_files
 from .security import confine
 
 router = APIRouter(prefix="/api", tags=["analyses"], route_class=RefusalRoute)

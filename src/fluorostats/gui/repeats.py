@@ -12,10 +12,6 @@ data (`dataguard`).
 from __future__ import annotations
 
 import json
-from .. import domains_batch, viability_batch
-from ..cli import cli
-from ..manifest import DEPTH_FIELDS
-from .catalog import catalog, click_defaults
 from pathlib import Path
 from typing import Any, cast
 
@@ -23,7 +19,11 @@ import click
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .jobs import OWN_OPTIONS, GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind, option_args
+from .. import domains_batch, viability_batch
+from ..cli import cli
+from ..manifest import DEPTH_FIELDS
+from .catalog import catalog, click_defaults
+from .jobs import GROUPED_KINDS, MANIFEST_KINDS, OWN_OPTIONS, SPEC_FILE, Job, Kind, option_args
 from .manifests import blank_problems, check_manifest, confine_manifest
 from .relocate import MissingInput, NotInChosen, gone_folder, inputs, moved, relocated
 from .results import inferred_tool
@@ -32,8 +32,8 @@ from .sweeps import (
     IS_REPEAT,
     NOT_WHOLE,
     SweepIn,
-    run_record,
     repeat_run,
+    run_record,
     setting_value,
     sweep_param,
     values_problem,

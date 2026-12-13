@@ -24,10 +24,6 @@ import json
 import math
 import re
 import threading
-from .. import io as fio
-from ..cli import quant_inputs
-from ..cli_paths import get_condition
-from .dataguard import manifest_paths
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Literal
@@ -36,23 +32,25 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .. import report, stats
+from .. import io as fio
+from .. import report, stats, stats_trend
+from ..cli import quant_inputs
 from ..cli_methods import BATCH_TABLES
+from ..cli_paths import get_condition
 from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
 from ..manifest import ROLE_PRIMARY
-from ..table_stats import depths_differ
 from ..natural_order import natural_sorted
-from .. import stats_trend
 from ..stats_trend import (
     SPEARMAN_BATCH_MAX_WORK,
     SPEARMAN_MAX_WORK,
     SPEARMAN_PERMUTATION,
     spearman_trend,
 )
+from ..table_stats import depths_differ
 from ..validate_batch import ALL_IMAGES
 from .catalog import Analysis, catalog
 from .commands import commands
-from .dataguard import guard_new_outputs
+from .dataguard import guard_new_outputs, manifest_paths
 from .forms import Param
 from .jobs import GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind
 from .relocate import MissingInput, NotInChosen, relocated
