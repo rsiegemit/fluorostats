@@ -234,7 +234,11 @@ def _capture_figures(monkeypatch):
         fig.canvas.draw()
         ax = fig.axes[0]
         drawn[next(iter(outputs)).stem] = {
-            "texts": [t.get_text() for t in fig.findobj(matplotlib.text.Text) if t.get_text()],
+            "texts": [
+                " ".join(t.get_text().split())
+                for t in fig.findobj(matplotlib.text.Text)
+                if t.get_text()
+            ],  # a label may wrap differently by matplotlib version
             "xticks": [t.get_text() for t in ax.get_xticklabels() if t.get_text()],
             "yticks": [t.get_text() for t in ax.get_yticklabels() if t.get_text()],
             "offsets": [
