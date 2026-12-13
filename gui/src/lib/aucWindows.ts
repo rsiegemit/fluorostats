@@ -7,7 +7,7 @@
 
 import type { StackMeta, Table } from "@/api/types";
 import type { SettingValues } from "@/components";
-import { depthsAlike } from "@/lib/sameDepth";
+import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { pyG, windowTitle } from "./windows";
 
 /** The setting that holds the windows. */
@@ -90,13 +90,14 @@ const NAMED = 3;
 
 const listed = (stacks: readonly string[]) => (stacks.length > NAMED ? `${stacks.slice(0, NAMED).join(", ")} and ${stacks.length - NAMED} more` : stacks.join(", "));
 
-/** The range of the stacks' depths ("139–475.2") when they are not one depth by the run's rule (at most one z-step or
+/** The range of the stacks' depths to three figures ("139–475", never "475.2" beside "475": r13 aes X3) when they are not one depth by the run's rule (at most one z-step or
     1 % apart, `depthsAlike`, as the engine's `depth_contrasts.same_depth`), else null. Each stack is [depth, z-step]. */
 function depthSpread(stacks: readonly (readonly [number, number])[]): string | null {
   const finite = stacks.filter(([d]) => Number.isFinite(d));
   if (!finite.length || depthsAlike(finite)) return null;
   const depths = finite.map(([d]) => d);
-  return `${pyG(Math.min(...depths))}–${pyG(Math.max(...depths))}`;
+  const fig3 = (v: number) => pyG(Number(v.toPrecision(3)));
+  return `${fig3(Math.min(...depths))}–${fig3(Math.max(...depths))}`;
 }
 
 /** The sentence on a full-depth window over stacks of different depths, or none. */
@@ -131,7 +132,7 @@ function fullSpreadWarning(table: Table): { summary: string; detail: string }[] 
   // the samples only, as the run's tests: an extra field's depth is never compared
   const rows = table.rows.filter((r) => role < 0 || r[role] !== "aux");
   const spread = at < 0 ? null : depthSpread(rows.map((r) => [num(r[at]), z < 0 ? Number.NaN : num(r[z])] as const));
-  return spread ? [{ summary: `The full-depth area spans ${spread} µm across stacks`, detail: "Each stack's full-depth area covers its own depth, so it is not comparable between stacks; compare a fixed window instead." }] : [];
+  return spread ? [{ summary: `The full-depth area spans ${spread} µm across stacks`, detail: `Each stack's full-depth area covers its own depth, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (${SAME_DEPTH_RULE}), never across all conditions at once; compare a fixed window instead.` }] : [];
 }
 
 /** From a depth run's per-stack table, each window some stacks did not reach (`window_complete_<window>` 0), with those
