@@ -13,6 +13,9 @@ import { DotChart, KeyItem } from "./DotChart";
 import { boardColour } from "./GroupSummarySection";
 import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
 import { comparesAcross, mixedDepthNote } from "./board/findings";
+import { chartNumbers, meanText, type ChartNumbers } from "./board/dotScales";
+import type { DotRow } from "./DotChart";
+import type { StripGroup, ValueFormat } from "./summaryModel";
 import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import { deltaText, isClear, statText } from "./board/words";
 import st from "./SummaryTab.module.css";
@@ -119,11 +122,17 @@ export function CensoringNote({ config, trend = null }: { config: Run["config"];
   ) : null;
 }
 
+/** A trend chart's notation (`chartNumbers`), from its means as the board's from its conditions' means: "368 k", "51.2 k" (r14 walk-6 N4). */
+export const trendNumbers = (rows: readonly DotRow[], format: ValueFormat): ChartNumbers => chartNumbers(rows.map((r) => ({ mean: r.value, points: [] }) as unknown as StripGroup), format);
+
 /** One measure's group means in their order, each ± its SEM, with the trend tests above the plot. */
 function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; metric: string; trend: Trend; tool: AnalysisId | null; conditions: Conditions }) {
   const rows = trendMeans(means, conditions.order, conditions.control, boardColour(conditions.order, conditions.control, conditions.controlColor ?? null)).find((m) => m.metric === metric)?.rows ?? [];
   const title = `${metricInfo(metric, tool).label}: means in order`;
   const tests = trendText(trend);
+  // the board's notation for the means, ticks and words alike ("368 k" on a "100 k" axis: r14 walk-6 N4)
+  const axis = metricAxis(metric, tool);
+  const numbers = trendNumbers(rows, axis.format);
   const legend = (
     <ul className={s.keys} aria-label="Key">
       <KeyItem mark="filled">mean</KeyItem>
@@ -132,7 +141,7 @@ function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; 
   );
   return (
     <ChartFrame title={title} help={`Top to bottom in the order given. ${tests}.`} data={tableData(means, (r) => r[means.columns.indexOf("metric")] === metric)} legend={legend}>
-      <DotChart rows={rows} axis={metricAxis(metric, tool)} ariaLabel={`${title}. ${trendMeansText(rows)}. ${tests}`} />
+      <DotChart rows={rows} axis={{ ...axis, numbers }} ariaLabel={`${title}. ${trendMeansText(rows, (v) => meanText({ mean: v, points: [] }, axis.format, numbers))}. ${tests}`} />
     </ChartFrame>
   );
 }

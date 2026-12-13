@@ -5,6 +5,7 @@ import { paddedDomain } from "./chartModel";
 import { formatTick, tickDecimals, withUnit, type ValueFormat } from "./summaryModel";
 import s from "./charts.module.css";
 import { AXIS, FRAME, LABEL_GAP, MARK_R, MIN_WIDTH, SWATCH, TICKS } from "./chartMargins";
+import { tickText, type ChartNumbers } from "./board/dotScales";
 
 /** How a row's value is marked: a filled dot or an open dot (shape, not colour, carries the meaning). */
 export type Mark = "filled" | "hollow";
@@ -37,6 +38,8 @@ export interface DotAxis {
   domain?: [number, number];
   /** A vertical line at "no difference" (0 for δ, 1 for a fold change). */
   reference?: number;
+  /** The board's notation of a chart of values ("368 k", `chartNumbers`), its ticks written in it. */
+  numbers?: ChartNumbers;
 }
 
 /** A shaded stretch of the axis (Cliff's δ size zones). */
@@ -123,7 +126,7 @@ export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]
   const h = M.top + rows.length * rowH + M.bottom;
   const x = valueScale(rows, axis, left, right);
   const ticks = x.ticks(TICKS.value);
-  const decimals = tickDecimals(ticks, axis.format === "percent" ? 100 : 1);
+  const decimals = tickDecimals(ticks, (axis.format === "percent" ? 100 : 1) / (axis.numbers?.div ?? 1));
   const maxChars = Math.floor((left - 12) / CHAR_W);
   return (
     <div ref={ref} className={s.plot}>
@@ -135,7 +138,7 @@ export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]
           <g key={t}>
             <line className={s.grid} x1={x(t)} x2={x(t)} y1={M.top} y2={h - M.bottom} />
             <text className={s.tick} x={x(t)} y={h - M.bottom + AXIS.xLabelDrop} textAnchor="middle">
-              {formatTick(t, axis.format, decimals)}
+              {axis.numbers ? tickText(t, axis.format, decimals, axis.numbers) : formatTick(t, axis.format, decimals)}
             </text>
           </g>
         ))}

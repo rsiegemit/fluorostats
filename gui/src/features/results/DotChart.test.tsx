@@ -19,3 +19,21 @@ describe("a dot chart's notes", () => {
     expect(container.querySelector("svg")?.textContent ?? "").not.toMatch(/,\S/);
   });
 });
+
+describe("a dot chart in the board's notation (r14 walk-6 N4)", () => {
+  it("writes its ticks as the board does, \"100 k\", never \"100,000\"", () => {
+    const { container } = render(
+      <DotChart
+        ariaLabel="means"
+        axis={{ title: "AUC", format: "number", numbers: { div: 1e3, suffix: "k", decimals: -1 } }}
+        rows={[
+          { key: "a", label: "1. A", value: 120_000 },
+          { key: "b", label: "2. B", value: 480_000 },
+        ]}
+      />,
+    );
+    const ticks = [...container.querySelectorAll("text")].map((t) => t.textContent ?? "");
+    expect(ticks).toContain("200 k");
+    expect(ticks.join(" ")).not.toMatch(/\d{3},\d{3}/);
+  });
+});
