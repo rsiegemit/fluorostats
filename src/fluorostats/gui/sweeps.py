@@ -905,6 +905,23 @@ def _read_run(
     # nor has a full-depth window over stacks of different depths, which no single test compares
     depths = {"rho": None, **none, "reason": DEPTHS_DIFFER}
     trends = [t.model_copy(update=depths) if t.measure in differ else t for t in trends]
+    # nor a measure with the very values of one before it in the run's own column order:
+    # the run tested that one in its place (`stats.twins`, over the samples the trends read)
+    kept = _primary(per_sample)
+    kept = kept[kept[col].astype(str).isin(order)]
+    twin_of = stats.twins({m: kept[m] for m in kept.columns if m in measures})
+    trends = [
+        t.model_copy(
+            update={
+                "rho": None,
+                **none,
+                "reason": stats.SAME_VALUES_REASON.format(twin_of[t.measure]),
+            }
+        )
+        if t.measure in twin_of and t.measure not in differ
+        else t
+        for t in trends
+    ]
     q_of: dict[str, float | None] = {}
     for family in (
         [t for t in trends if t.measure not in separate],

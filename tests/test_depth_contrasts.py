@@ -492,7 +492,7 @@ def test_a_window_identical_to_an_earlier_one_is_tested_once():
 
 
 def test_a_full_depth_equal_to_the_last_window_is_tested_once_in_pairs_and_omnibus(tmp_path):
-    # Regression (walk-dextran r15 G-6, r15 correctness N4): every stack ends inside the
+    # Regression (r15 walk G-6, r15 correctness N4): every stack ends inside the
     # last window, so its full depth holds that window's very values: the full-depth tests
     # leave the BH family, listed "same values as" the last window, in contrasts.csv and
     # omnibus.csv alike

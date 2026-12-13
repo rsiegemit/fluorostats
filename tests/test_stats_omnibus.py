@@ -180,6 +180,15 @@ def test_the_interface_tests_the_samples_its_board_draws(tmp_path):
     assert (vf["n"], vf["n_groups"], vf["df"]) == (9, 3, 2)
     assert flat["p"] is None and flat["q"] is None and flat["reason"] == "all values tied"
     assert client.post("/api/stats/omnibus", json={"measures": []}).json() == []
+    # Regression (r15 correctness N4): an older run's board sends a measure with another's
+    # very values: tested once, as a run's own omnibus.csv lists it, and out of the family
+    other = {"measure": "m2", "groups": [[3, 1, 2], [6, 4, 5], [9, 8, 7]]}
+    sent = [measures[0], {**measures[0], "measure": "copy"}, other]
+    vf, copy, m2 = client.post("/api/stats/omnibus", json={"measures": sent}).json()
+    assert copy["p"] is None and copy["q"] is None and copy["h"] is None
+    assert copy["reason"] == "same values as vf" and copy["p_method"] == ""
+    want = sps.false_discovery_control([vf["p"], m2["p"]], method="bh")
+    assert [vf["q"], m2["q"]] == pytest.approx(list(want), rel=0, abs=1e-15)
 
 
 def test_too_few_conditions_or_samples_are_not_tested_and_say_why():
