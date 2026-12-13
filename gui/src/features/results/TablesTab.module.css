@@ -244,7 +244,8 @@
   color: var(--ink);
 }
 .sortButton:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: var(--focus-ring-inset);
+  outline-offset: -2px; /* inside the header cell, which clips anything outside it: forced colours draw focus with the outline alone */
 }
 th[aria-sort="ascending"] .sortButton,
 th[aria-sort="descending"] .sortButton {
