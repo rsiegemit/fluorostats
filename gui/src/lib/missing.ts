@@ -31,8 +31,9 @@ export const withNames = (message: string, known: readonly string[] = []): strin
     .reduce((m, p) => m.split(p).join(basename(p)), message)
     .replace(ABSOLUTE, "$1");
 
-/** A moved folder's chooser says, before Use, which folder the run will read: "Reads the stacks from “Copy B”." (r14 walk-3 R13-12) */
-export const readsFrom = (folder: string): string => `Reads the stacks from “${basename(folder)}”.`;
+/** A moved folder's chooser says, before Use, which folder the run will read: "Reads the stacks from “Copy B”." (r14 walk-3
+    R13-12); the Repeat dialog, after Use, with how many: "Reads the 6 stacks from “Copy B”." (r15 Live/Dead R13-12) */
+export const readsFrom = (folder: string, n?: number | null): string => `Reads the ${n ? `${n} ` : ""}stacks from “${basename(folder)}”.`;
 
 /** Whether a server error says the file or folder is not there (HTTP 404). */
 export const isMissing = (error: unknown): boolean => typeof error === "object" && error !== null && "status" in error && (error as { status: unknown }).status === 404;
