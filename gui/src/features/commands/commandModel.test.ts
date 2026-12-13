@@ -213,6 +213,34 @@ describe("command forms", () => {
     expect(note).toMatch(/is not ticked: its values are the same as another measure's in every sample/);
   });
 
+  it("starts Compare groups without a full depth over stacks of different depths, and says which pairs it tests (r14 walk-6 N2)", () => {
+    const t: Table = {
+      columns: ["group", "auc_absolute_0_100um", "auc_absolute_full", "window_covered_um_full", "voxel_z_um"],
+      rows: [
+        ["4h", 1, 10, 475.2, 4.8],
+        ["72h", 3, 30, 499.2, 4.8],
+      ],
+      truncated: false,
+    };
+    const asked = { group: "group", metrics: ["auc_absolute_0_100um", "auc_absolute_full"] };
+    const start = trendGiven(t, asked, "stats");
+    expect(start.metrics).toEqual(["auc_absolute_0_100um"]);
+    expect(untickedNote(asked, start, t, "stats")).toBe(
+      "Absolute AUC, full depth is not ticked: the stacks reach different depths, so full-depth values are compared only between conditions whose stacks reach one depth. Tick it to test those pairs.",
+    );
+    // the full depth alone (its card's Test): kept, and the dialog warns which pairs are tested
+    const alone = { group: "group", metrics: ["auc_absolute_full"] };
+    expect(trendGiven(t, alone, "stats").metrics).toEqual(["auc_absolute_full"]);
+    expect(untickedNote(alone, alone, t, "stats")).toBe(
+      "Absolute AUC, full depth: the stacks reach different depths, so full-depth values are compared only between conditions whose stacks reach one depth; the other pairs are listed as not tested.",
+    );
+    // another command, or stacks of one depth: as given, no note
+    expect(trendGiven(t, asked, "power")).toEqual(asked);
+    expect(untickedNote(alone, alone, t, "power")).toBeNull();
+    const one: Table = { ...t, rows: [["4h", 1, 10, 480, 4.8], ["72h", 3, 30, 475.2, 4.8]] };
+    expect(trendGiven(one, asked, "stats").metrics).toEqual(asked.metrics);
+  });
+
   it("names a run's label by what it did", () => {
     expect(jobLabel(figure, "/d/t.csv", figure.variants[0]!)).toBe("Make a figure (Box plot): t.csv");
     expect(jobLabel({ id: "stats", title: "Compare groups" }, "/d/t.csv")).toBe("Compare groups: t.csv");
