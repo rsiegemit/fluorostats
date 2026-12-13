@@ -87,7 +87,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const analyses = useMemo(() => catalog ?? [], [catalog]);
   const choice = useAnalysisChoice(analyses, setup);
   const { analysis, kind, manifestKind, sheetKind, blanksUsed } = choice;
-  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, analysis?.planes === "2d");
+  // the analyses that take blanks named where a fill leaves a blank out for want of one (`blankTakers`: r15 timecourse N6)
+  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, analysis?.planes === "2d", useMemo(() => analyses.filter((a) => a.uses_blank).map((a) => a.title), [analyses]));
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
   const { outputBase, setOutputBase, outputDir: outputIn } = useOutputFolder(kind);

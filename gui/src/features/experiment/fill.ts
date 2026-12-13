@@ -331,7 +331,7 @@ function nestedNote(names: string[], mode: NestMode): string {
  * Blanks are taken only for an analysis that `usesBlanks`, and only from names that say so (`isBlankName`):
  * otherwise, and for any "control", the stack is a sample (in a split folder, a lone "control" is its own condition).
  */
-export function conditionsFromFolders(root: Listing, subs: Listing[], mode: NestMode = "auto", truncated = false, usesBlanks = true): Filled {
+export function conditionsFromFolders(root: Listing, subs: Listing[], mode: NestMode = "auto", truncated = false, usesBlanks = true, blankTakers: readonly string[] = []): Filled {
   const blanksOf = usesBlanks ? namedBlanks : noBlanks;
   const notes: string[] = [];
   const byPath = new Map(subs.map((l) => [l.path, l]));
@@ -393,7 +393,7 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const marked = markLabels(conditions, [root, ...subs]);
   notes.push(...labelNotes(marked));
   const pictured = withPicturesLeftOut(withCopiesLeftOut(withAsideFiles(withControl(marked.conditions, root.path), unplaced), [root, ...subs]), [root, ...subs]);
-  if (unplaced.length) notes.push(asideNote(unplaced, usesBlanks));
+  if (unplaced.length) notes.push(asideNote(unplaced, usesBlanks, blankTakers));
   return { draft: pictured.draft, notes: [...notes, ...pictured.notes], ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
 }
 
@@ -446,11 +446,12 @@ function withPicturesLeftOut(draft: Draft, listings: readonly Listing[]): { draf
   };
 }
 
-/** The question the fill leaves about files named like blanks that belong to no condition. */
-function asideNote(paths: readonly string[], usesBlanks: boolean): string {
+/** The question the fill leaves about files named like blanks that belong to no condition; `takers`: the analyses that take blanks, named. */
+function asideNote(paths: readonly string[], usesBlanks: boolean, takers: readonly string[]): string {
   const one = paths.length === 1;
   const who = one ? basename(paths[0]!) : `${paths.length} files (${listed(paths.map(basename))})`;
-  const use = usesBlanks ? "" : `, or choose an analysis that takes blanks to use ${one ? "it" : "them"} as one`;
+  const which = takers.length ? ` (${listed(takers)})` : "";
+  const use = usesBlanks ? "" : `, or choose an analysis that takes blanks${which} to use ${one ? "it" : "them"} as one`;
   return `${who} ${one ? "is" : "are"} named like a blank and ${one ? "belongs" : "belong"} to no condition, so ${one ? "it is" : "they are"} left out of the run: put ${one ? "it" : "them"} back to measure ${one ? "it" : "them"} as a sample${use}.`;
 }
 

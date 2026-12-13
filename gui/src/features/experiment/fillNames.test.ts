@@ -70,6 +70,10 @@ describe("blanks in a fill", () => {
     expect(out.notes).toContain(
       "no dye.tif is named like a blank and belongs to no condition, so it is left out of the run: put it back to measure it as a sample, or choose an analysis that takes blanks to use it as one.",
     );
+    // the analyses that take blanks named, so the note says which to choose (r15 timecourse N6)
+    expect(conditionsFromFolders(flatRoot, [], "auto", false, false, ["Dye penetration with depth"]).notes).toContain(
+      "no dye.tif is named like a blank and belongs to no condition, so it is left out of the run: put it back to measure it as a sample, or choose an analysis that takes blanks (Dye penetration with depth) to use it as one.",
+    );
     // with blanks taken, it is every condition's blank, never left out
     expect(conditionsFromFolders(flatRoot, []).draft.leftOut).toBeUndefined();
     const r: Listing = { path: "/d", parent: null, entries: [e("/d", "A", "folder")] };
