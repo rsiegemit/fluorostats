@@ -17,6 +17,7 @@ import { basename, commonFolder, dirname } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
 import { isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
+import { useDataAsk } from "@/features/commands/useDataAsk";
 import { LivePanel, StoppedPanel } from "./JobPanels";
 import { partialRun } from "@/features/experiment/runProgress";
 import { runningHref } from "@/features/experiment/useSubmitRun";
@@ -32,6 +33,7 @@ import { strongestMeasures } from "./board/findings";
 import { RecordTab } from "./RecordTab";
 import { ScoreRun } from "./ScoreRun";
 import { BlankNotices } from "./BlankNotices";
+import { ChannelSetsNotice } from "./ChannelSetsNotice";
 import { ExtraFieldsNotice, FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
@@ -172,19 +174,19 @@ export function MovedRun({ job }: { job: Job }) {
   // the folder the run read, when it moved too: asked where it is now before anything starts (r13 walk-2 M1)
   const [moved, setMoved] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const { attempt, asking } = useDataAsk((e) => {
+    if (e instanceof ApiError && e.reason === "inputs_moved" && e.folder) setMoved(e.folder);
+    else setError(`The run did not start again: ${runErrorWords((e as Error).message)}`.replace(/([^.!?])$/, "$1."));
+  });
   const again = async (inputDir?: string) => {
     setBusy(true);
     setError(null);
-    try {
-      const next = await api.rerunJob(job.id, [], {}, inputDir);
+    await attempt(async (answer) => {
+      const next = await api.rerunJob(job.id, [], {}, inputDir, answer);
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       navigate(runningHref(next.id));
-    } catch (e) {
-      if (e instanceof ApiError && e.reason === "inputs_moved" && e.folder) setMoved(e.folder);
-      else setError(`The run did not start again: ${runErrorWords((e as Error).message)}`.replace(/([^.!?])$/, "$1."));
-    } finally {
-      setBusy(false);
-    }
+    });
+    setBusy(false);
   };
   return (
     <>
@@ -200,6 +202,7 @@ export function MovedRun({ job }: { job: Job }) {
             Run again
           </Button>
         </NoticeActions>
+        {asking}
         {error && <p role="alert">{error}</p>}
       </Notice>
       {moved && (
@@ -381,15 +384,19 @@ function RunNotices({ run }: { run: Run }) {
     warning && `${warning}${run.config ? "" : " The settings that made these tables are unknown."}`,
     unfinished && `This run's record is marked “${String(run.config!.status)}”, so some outputs may be missing.`,
   ].filter((n): n is string => typeof n === "string");
-  if (notes.length === 0) return null;
   return (
-    <div className={s.pad}>
-      {notes.map((n) => (
-        <Notice key={n} tone="warn">
-          {n}
-        </Notice>
-      ))}
-    </div>
+    <>
+      {notes.length > 0 && (
+        <div className={s.pad}>
+          {notes.map((n) => (
+            <Notice key={n} tone="warn">
+              {n}
+            </Notice>
+          ))}
+        </div>
+      )}
+      <ChannelSetsNotice run={run} className={s.pad} />
+    </>
   );
 }
 

@@ -106,6 +106,57 @@ describe("the countdown between items (r10 walk-1 M7)", () => {
   });
 });
 
+describe("an honest countdown when one item is much slower (r13 walk-1 M-e)", () => {
+  /** What a run shows each second, for items finishing at `finishes` (s), `workers` side by side. */
+  function shown(finishes: number[], workers = 1): string[] {
+    let anchor: ReturnType<typeof countdown> = null;
+    const out: string[] = [];
+    for (let now = 1; now < finishes[finishes.length - 1]!; now += 1) {
+      const done = finishes.filter((t) => t <= now).length;
+      anchor = countdown(anchor, done, finishes.length, now, now, { firstAt: done ? finishes[0]! : null, remembered: null, workers });
+      const left = leftAt(anchor, now);
+      out.push(left === null ? "" : fmtRemaining(left));
+    }
+    return out;
+  }
+  const seconds = (text: string) => (/about (\d+) s/.exec(text) ? Number(/about (\d+) s/.exec(text)![1]) : /about (\d+) min/.exec(text) ? 60 * Number(/about (\d+) min/.exec(text)![1]) : null);
+
+  // 15 stacks, most ~12 s each, one taking ~3 min (the bright-region run that said "a few seconds left" for 2½ min)
+  const steps = [12, 11, 13, 12, 180, 12, 11, 12, 13, 12, 11, 12, 12, 13, 40];
+  const finishes = steps.map((_, i) => steps.slice(0, i + 1).reduce((a, b) => a + b, 0));
+
+  it("never says 'a few seconds left' for long, and never grows back from it", () => {
+    const texts = shown(finishes);
+    let run = 0;
+    let longest = 0;
+    for (const t of texts) {
+      run = t === "a few seconds left" ? run + 1 : 0;
+      longest = Math.max(longest, run);
+    }
+    expect(longest).toBeLessThanOrEqual(10);
+    texts.forEach((t, i) => {
+      if (i > 0 && texts[i - 1] === "a few seconds left") expect(seconds(t) ?? 0).toBeLessThanOrEqual(5);
+    });
+  });
+
+  it("grows back only after saying it is taking longer than estimated", () => {
+    const texts = shown(finishes);
+    let last: number | null = null;
+    texts.forEach((t, i) => {
+      const s = seconds(t);
+      if (s !== null && last !== null && s > last) expect(texts[i - 1]).toBe("longer than estimated");
+      if (s !== null) last = s;
+      else if (t === "longer than estimated") last = null;
+    });
+    expect(texts).toContain("longer than estimated");
+  });
+
+  it("says a few seconds while the last stack finishes on time", () => {
+    const even = Array.from({ length: 6 }, (_, i) => (i + 1) * 10);
+    expect(shown(even).slice(-3)).toEqual(["a few seconds left", "a few seconds left", "a few seconds left"]);
+  });
+});
+
 describe("a cold run's time left (walk-1 M7, wave 12 re-check)", () => {
   it("only counts down while the countdown runs, second by second, through a slow first set of stacks", () => {
     // a cold start: the first set of 8 is slow (files read from disk for the first time), the rest twice as fast

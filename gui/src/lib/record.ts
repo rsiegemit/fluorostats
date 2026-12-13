@@ -1,6 +1,7 @@
 // run_config.json in plain words: what ran, with which settings, on which files,
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
+import { columnLabel } from "@/features/results/columnNames";
 import { ROLE, type Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
 import { commonFolder } from "./format";
@@ -49,6 +50,9 @@ export interface RecordView {
   conditions: Condition[];
   inputs: { label: string; paths: string[] }[];
   outputDir: string | null;
+  /** A repeat of another run at another value of one setting: that setting and value in words ("Sensitivity 1.3"),
+      and the results folder of the run it repeats; null for any other run (r13 walk-3 R13-7). */
+  sweep: { at: string; parent: string | null } | null;
   packages: [string, string][];
   readers: [string, boolean][];
   /** The recorded channel names, by index. */
@@ -178,6 +182,7 @@ const NOT_SETTINGS = new Set([
   "figure_labels", // the names the run's figures gave each condition: output, not a setting
   "mip_columns", // the projection columns a Live/Dead run wrote: output, not a setting
   "unmatched", // a scoring run's images with no partner: said with its scores (`pairingNote`), never as a setting
+  "sweep", // what a repeat changed and of which run: said in words with the run (`RecordView.sweep`)
   "tool",
   "status",
   "manifest",
@@ -444,11 +449,20 @@ function recordedFact(key: string, v: Json): Setting | null {
   return null;
 }
 
+/** A repeat's record (`sweeps.py`: its setting, value and parent) in words, as its form names the setting; null for none. */
+function sweepOf(v: unknown, describe: (key: string, v: Json) => Setting): RecordView["sweep"] {
+  if (!isObj(v) || typeof v.setting !== "string") return null;
+  const said = describe(v.setting, (v.value ?? null) as Json);
+  return { at: `${said.label} ${said.value}`, parent: str(v.parent) };
+}
+
 /** A table command's measures by their names, one from the next by ";" (a name may hold a comma), and a trend's test in words; null else. */
 function commandFact(config: Obj, key: string, v: Json): Setting | null {
   if (config.tool !== "stats") return null;
   if (key === "metrics" && Array.isArray(v)) return { key, label: "Measures", value: v.map((m) => metricInfo(String(m)).label).join("; ") };
   if (key === "analyses" && trendOnly(config)) return { key, label: "Tests", value: "A trend along the order of the groups" };
+  // the group column in the dialog's and Methods' words ("Condition"), never its file name "group" (r13 paper L1)
+  if (key === "group" && typeof v === "string") return { key, label: "Groups come from", value: columnLabel(v, null, false) };
   return null;
 }
 
@@ -470,7 +484,6 @@ export function readRecord(
   const describe = (key: string, v: Json) => describeSetting(key, v, params, channelNames);
   // a driver's copy of a setting the catalog shows is said once, by the catalog's name
   const twin = (key: string) => !!TWIN_OF[key] && params.has(TWIN_OF[key]!);
-
   const source: Obj = resolved ?? config;
   const settings = flatten(source)
     .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k) && !unusedIn(source, k))
@@ -509,6 +522,7 @@ export function readRecord(
     settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions))),
     conditions,
     inputs,
+    sweep: sweepOf(resolved?.sweep ?? config.sweep, describe),
     outputDir: str(filesRead.output_dir) ?? str(resolved?.output_dir) ?? str(config.output_dir) ?? str(config.output_path),
     packages: Object.entries(packages).map(([k, v]) => [k, String(v)] as [string, string]),
     readers: Object.entries(readers).map(([k, v]) => [k, v === true] as [string, boolean]),

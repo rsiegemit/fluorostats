@@ -42,6 +42,12 @@ export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | 
   return withUnitText(sigText(metric.format === "percent" ? v * 100 : v), metric);
 }
 
+/** A mean in its measure's format, as `valueText` but never kept whole as a count is: "216,000" beside "210,000" (r13 corr L6). */
+export function meanText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">): string {
+  if (!isFiniteNumber(v)) return "—";
+  return withUnitText(fmtSig(metric.format === "percent" ? v * 100 : v, undefined, false), metric);
+}
+
 /** A number already written in its measure's scale (a share as 0–100) followed by the measure's unit: "15.0 %", "36.5 µm". */
 export function withUnitText(n: string, metric: Pick<MetricSpec, "format" | "unit">): string {
   if (metric.format === "percent") return `${n}${THIN}%`;

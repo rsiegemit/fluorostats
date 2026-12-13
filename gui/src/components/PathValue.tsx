@@ -28,6 +28,8 @@ export function PathValue({ path, show = "name", className, elide = false }: { p
   // the tail keeps its separator, so a cut head reads "/Users/me/…/gui", never "…gui"
   const name = shown.slice(Math.max(0, shown.length - basename(shown).length - 1));
   const head = shown.slice(0, shown.length - name.length);
+  // each button names its item, so a list of paths (Settings' folders) never reads as identical "Copy path" buttons (r13 a11y L6)
+  const item = basename(path) || path;
   return (
     <span className={clsx(s.value, className)}>
       <span className={s.text} title={path} data-selectable="">
@@ -42,11 +44,11 @@ export function PathValue({ path, show = "name", className, elide = false }: { p
       </span>
       <span className={s.actions}>
         {host.revealLabel && (
-          <Button size="sm" variant="quiet" onClick={() => void host.reveal(path)}>
+          <Button size="sm" variant="quiet" aria-label={`${host.revealLabel}: ${item}`} onClick={() => void host.reveal(path)}>
             {host.revealLabel}
           </Button>
         )}
-        <Button size="sm" variant="quiet" onClick={() => void copy(path)}>
+        <Button size="sm" variant="quiet" aria-label={`${label("Copy path")}: ${item}`} onClick={() => void copy(path)}>
           {label("Copy path")}
         </Button>
       </span>

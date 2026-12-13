@@ -40,9 +40,10 @@ class MissingInput(ValueError):
 
     def __init__(self, folder: Path, what: str | None = None) -> None:
         super().__init__(
-            f"the {what} this run read in {folder} are no longer there: choose where that folder is now"
+            f"the {what} this run read in ‘{folder.name}’ are no longer there: choose where that "
+            "folder is now"
             if what
-            else f"the input folder {folder} is not there: choose where the stacks are now"
+            else f"the input folder ‘{folder.name}’ is not there: choose where the stacks are now"
         )
         self.folder = folder
 
@@ -62,10 +63,12 @@ def _stack_path(st: Any) -> str:
 
 def inputs(held: dict) -> tuple[list[str], list[str]]:
     """The stacks and blanks a run's ``held`` settings read (a manifest's groups, or a
-    folder run's experiment groups) by path."""
+    folder run's experiment groups) by path, each once (blanks shared by several groups
+    are one file read)."""
     groups = [g for g in held.get("groups") or [] if isinstance(g, dict)]
     stacks = [_stack_path(st) for g in groups for st in g.get("stacks") or []]
-    return stacks, [b for g in groups for b in _blanks(g)]
+    blanks = [b for g in groups for b in _blanks(g)]
+    return list(dict.fromkeys(stacks)), list(dict.fromkeys(blanks))
 
 
 def gone_folder(files: list[str], folders: list[str] = []) -> Path | None:
@@ -317,9 +320,11 @@ def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
     why = _record(folder).get("left_out_why")
     why = {str(k): str(v) for k, v in why.items()} if isinstance(why, dict) else {}
     notes = {"left_out": list(why), "left_out_why": why}
-    return repeat_run(
-        request, kind, held, str(folder), folder.name, body, beside=False, notes=notes
-    )
+    # the repeats are named by the run's own title, as its record gives it, never its folder's
+    # name (a script's "depth_surface_registered": r13 walk-1 M-k)
+    title = held.get("title")
+    name = title.strip() if isinstance(title, str) and title.strip() else folder.name
+    return repeat_run(request, kind, held, str(folder), name, body, beside=False, notes=notes)
 
 
 __all__ = ["MissingInput", "RecordRepeat", "moved", "record_spec", "recorded_options", "router"]

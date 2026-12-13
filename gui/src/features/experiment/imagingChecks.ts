@@ -19,7 +19,7 @@ export const zStackFor2d = (planes: number) =>
   `it is a z-stack of ${planes} planes, and this analysis measures single 2D images: choose an analysis of z-stacks, or save one plane or a projection of it first`;
 
 /** Why a single 2D image cannot be measured by an analysis of z-stacks. */
-const FLAT_FOR_3D = "it is a single 2D image, and this analysis measures z-stacks";
+export const FLAT_FOR_3D ="it is a single 2D image, and this analysis measures z-stacks";
 
 /** Whether a reason is only the file's shape: a 2D image under an analysis of z-stacks, or the other way round. */
 export const isPlanesReason = (why: string) => why === FLAT_FOR_3D || isZStackFor2d(why);

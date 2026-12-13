@@ -21,11 +21,13 @@ from fluorostats.gui.dataguard import (  # noqa: E402
     data_folder_of,
     dataset_roots,
     guard,
+    guard_new_outputs,
     input_folders,
     inside,
     manifest_paths,
     refusal,
     run_data_folders,
+    spec_folders,
     stack_folders,
 )
 from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
@@ -107,15 +109,15 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
     with pytest.raises(HTTPException) as e:
         guard(one, [], work, roots=[tmp_path])
     assert e.value.detail["message"].startswith("‘Sample C’ holds 1 table,")
-    # a results folder's tables are a run's, not data; its stacks (if any) would be
+    # a results folder's tables are a run's, not data; it is asked about as another run's
+    # results all the same (r13 walk-2 L8)
     run = tmp_path / "results" / "run1"
     run.mkdir(parents=True)
     (run / "run_config.json").write_text("{}")
     (run / "per_stack.csv").write_text("x\n")
-    guard(run, [], work, roots=[tmp_path])
-    (run / "mask.tif").write_bytes(b"")
-    with pytest.raises(HTTPException):
+    with pytest.raises(HTTPException) as e:
         guard(run / "again", [], work, roots=[tmp_path])
+    assert "which holds the results of another run," in e.value.detail["message"]
     # outside the roots nothing is looked at; the work folder and a confirmed folder pass
     guard(other / "out", [], work, roots=[tmp_path / "elsewhere"])
     guard(work / "jobs" / "1", [], work, roots=[tmp_path])
@@ -130,8 +132,8 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
 
 
 def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client, tmp_path):
-    """edge/conditions_1: the stacks lie in the one condition's folder, the folder above it is
-    their dataset (as the interface names it) and holds no stack itself: saving there asks."""
+    """edge/conditions_1: the stacks lie in one folder, their dataset (as the interface names it);
+    the folder above holds it and no stack itself: saving there asks."""
     _, _, p = client
     lib = tmp_path / "library"
     dataset = lib / "edge" / "conditions_1"
@@ -148,7 +150,8 @@ def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client
     ]
     out = str(dataset)
     run = {"kind": "domains", "manifest": manifest, "output_dir": out}
-    assert "a folder this run reads its data from" in _refused(c.post("/api/jobs", json=run))
+    # the one folder of stacks is the dataset; the folder holding it is asked about all the same
+    assert "holds the dataset ‘Only condition’" in _refused(c.post("/api/jobs", json=run))
     folder = {"kind": "quant3d", "input_dir": str(cond), "output_dir": str(dataset / "results")}
     _refused(c.post("/api/jobs", json=folder))
     assert sorted(x.name for x in dataset.iterdir()) == ["Only condition"]
@@ -289,9 +292,30 @@ def test_a_library_of_datasets_is_data_where_a_run_is_made_in_it(home):
     # a dataset in it is data all through; a folder of the library's own, beside them, is not
     _asked(home, library / "Dataset 3" / "results" / "run", library / "Dataset 3")
     _free(home, library / "results" / "cmp")
-    one = home / "Solo"  # one condition: a singular noun
+    one = home / "Solo"  # one folder of stacks: a dataset of its own, a singular noun
     _stacks(one / "Cond", "s.tif")
-    assert "which holds the condition ‘Cond’," in _asked(home, one / "x", one)
+    assert "which holds the dataset ‘Cond’," in _asked(home, one / "x", one)
+
+
+def test_another_runs_results_are_asked_about_and_a_folder_of_tables_is_no_dataset(home):
+    # Regression (r13 walk-2 L8): a results folder opened as its own root was not data, so a
+    # run was saved among another run's results silently; (L7) folders of results tables were
+    # named "datasets"
+    results = home / "Stats copy"
+    results.mkdir()
+    (results / "run_config.json").write_text("{}", encoding="utf-8")
+    (results / "pvalues.csv").write_text("a,p\n1,0.5\n", encoding="utf-8")
+    said = _asked(home, results / "new run", results)
+    assert said.startswith(
+        "‘new run’ is inside ‘Stats copy’, which holds the results of another run,"
+    )
+    outputs = home / "All results"
+    for name in ("first", "second"):
+        (outputs / name).mkdir(parents=True)
+        (outputs / name / "table.csv").write_text("a\n1\n", encoding="utf-8")
+    _stacks(outputs / "stacks")
+    said = _asked(home, outputs / "run", outputs)
+    assert "holds the dataset ‘stacks’ and the folders ‘first’ and ‘second’," in said
 
 
 def test_a_system_place_is_data_only_for_the_stacks_loose_in_it(home):
@@ -600,12 +624,10 @@ def test_folders_of_2d_images_are_data_in_every_format_the_app_reads(home, monke
     pictures = _stacks(home / "Pictures", *(f"shot {i}.png" for i in range(6)))
     assert "which holds 6 images," in _asked(home, pictures / "exp", pictures)
     _asked(home, pictures, pictures)
-    # a run's own figures are its results, not data; the stacks in it still are
+    # a run's own figures are its results, not data: it is asked about as another run's results
     run = _stacks(home / "Old run", "fig.png", "plot.jpg")
     (run / "run_config.json").write_text("{}")
-    _free(home, run / "again")
-    _stacks(run, "mask.tif")
-    _asked(home, run / "again", run)
+    assert "which holds the results of another run," in _asked(home, run / "again", run)
 
 
 def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):
@@ -665,3 +687,37 @@ def test_runs_and_saved_experiments_ask_before_a_folder_of_images(client):
     assert not (pngs / "e.json").exists()
     said = c.get("/api/data-folder", params={"path": str(pngs / "Drug")}).json()
     assert said == {"folder": str(pngs / "Drug"), "holds": "2 images"}
+
+
+def test_each_new_folder_of_a_repeat_or_rerun_is_asked_about_by_name(tmp_path):
+    """(r13 ood M1): a run agreed into a dataset spread its repeats and re-runs beside it."""
+    data = tmp_path / "Gel study"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(data / condition, "s.tif")
+    settings = GuiSettings.create([tmp_path], tmp_path / "work")
+    stack = str(data / "Ctrl" / "s.tif")
+    manifest = {"groups": [{"stacks": [{"path": stack}]}]}
+    assert (
+        spec_folders({"manifest": manifest})
+        == spec_folders(manifest)
+        == [(data / "Ctrl").resolve()]
+    )
+    assert spec_folders({"input_dir": str(data)}) == [data.resolve()]
+    assert spec_folders({"input": stack}) == [(data / "Ctrl").resolve(), data.resolve()]
+    news = [data / "run 2", data / "run 3", None]
+    with pytest.raises(HTTPException) as e:
+        guard_new_outputs(news, manifest, settings, confirmed=[str(data / "run")])
+    detail = e.value.detail
+    assert e.value.status_code == 409 and detail["reason"] == DATA_FOLDER
+    assert detail["outputs"] == [str((data / "run 2").resolve()), str((data / "run 3").resolve())]
+    with pytest.raises(HTTPException) as e:
+        guard_new_outputs(news, manifest, settings, confirmed=detail["outputs"][:1])
+    assert e.value.detail["outputs"] == detail["outputs"][1:]
+    guard_new_outputs(news, manifest, settings, confirmed=detail["outputs"])
+    guard_new_outputs([settings.workdir / "x", None], manifest, settings)  # the app's own runs
+    elsewhere = tmp_path / "scratch"
+    elsewhere.mkdir()
+    guard_new_outputs([elsewhere / "x"], {"input_dir": str(data)}, settings)
+    # a repeat on another folder reads that one too
+    with pytest.raises(HTTPException):
+        guard_new_outputs([elsewhere / "x"], {}, settings, reads=[elsewhere])

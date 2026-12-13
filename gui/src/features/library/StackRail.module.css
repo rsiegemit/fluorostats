@@ -48,6 +48,8 @@
   display: -webkit-box;
   /* at spaces and a name's own parts first (StackRail breakable); inside a word only when one alone is too wide */
   overflow-wrap: break-word;
+  /* a word too wide alone breaks between its syllables, with a hyphen ("immuno-staining"), never at any letter (r13 walk-2 L5) */
+  hyphens: auto;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
@@ -150,6 +152,7 @@
   max-width: 100%;
   overflow: hidden;
   overflow-wrap: anywhere;
+  hyphens: auto;
   text-align: center;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -157,7 +160,7 @@
 }
 .subhead {
   margin: var(--space-4) 0 var(--space-2);
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-xs);
   line-height: var(--leading-xs);
   letter-spacing: var(--tracking-title);

@@ -60,6 +60,8 @@ describe("BlankNotices", () => {
     const row = (group: string, stack: string, blank: number, depth: number) => ({ group, stack, blankDepth: blank, stackDepth: depth });
     expect(shortTitle([row("Gel A", "a1", 475.2, 480), row("Gel B", "b1", 475.2, 499.2), row("Gel B", "b1", 475.2, 499.2)])).toBe("The blanks are shallower than 2 of the stacks (by 4.8–24\u00a0µm)");
     expect(shortTitle([row("Gel A", "a1", 400, 480), row("Gel A", "a2", 400, 480)])).toBe("Gel A\u2019s blank is shallower than 2 of its stacks (by 80\u00a0µm)");
+    // blanks every condition shares are never one condition's (r13 paper N8)
+    expect(shortTitle([row("Gel A", "a2", 400, 480)], 6)).toBe("The shared blanks are shallower than 1 stack (by 80\u00a0µm)");
   });
 
   it("says a shortfall of 2 % or less in one quiet line, each stack named once", () => {
@@ -81,6 +83,12 @@ describe("BlankNotices", () => {
     expect(screen.getByText("The blank of Gel A was imaged at another size than 1 stack.")).toBeInTheDocument();
     const item = within(screen.getByRole("list", { name: "Stacks imaged at another size than their blank" })).getByRole("listitem");
     expect(item).toHaveTextContent("Gel A short 11024 × 1024 pixels; blank 512 × 512");
+  });
+
+  it("says conditions named by numbers as conditions (r13 walk-2 L19)", () => {
+    const sized = ["1", "2"].map((group) => ({ group, stack: `${group} a`, stack_yx: [1024, 1024], blank_yx: [512, 512] }));
+    render(<BlankNotices analyses={CATALOG} run={run({ tool: "depth", blank_size_differs: sized })} />);
+    expect(screen.getByText("The blanks of conditions 1 and 2 were imaged at another size than 2 stacks.")).toBeInTheDocument();
   });
 
   it("folds each notice to its title until Show opens it", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
 import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, censoredNote, censoredSamples, isBatch, pairingNote, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends, trendMeansText } from "./methodsModel";
-import { conditionScores, conditionScoreRows, seriesVerdict, pooledText } from "./scoreSeries";
+import { conditionScores, conditionScoreRows, noIntervalNote, seriesVerdict, pooledText } from "./scoreSeries";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -189,7 +189,16 @@ describe("validation", () => {
       ["Level 2", 0.4, 1],
       ["Level 3", 0.151, 2],
     ]);
-    expect(rows[0]!.note).toBe("0.883, n = 2 (no interval: fewer than 5 images)");
+    // why there is no interval is said once under the chart, never on every row (r13 walk-4)
+    expect(rows[0]!.note).toBe("0.883, n = 2");
+    expect(noIntervalNote(scores)).toBe("No interval for any condition: fewer than 5 images.");
+    expect(noIntervalNote(scores.map((c) => (c.condition === "Level 2" ? c : { ...c, why: "" })))).toBe("No interval for Level 2: fewer than 5 images.");
+    expect(noIntervalNote(scores.map((c) => ({ ...c, why: "" })))).toBe("");
+    // an ordered series is drawn along the board's ramp, so each condition keeps the board's colour (r13 walk-4 N3)
+    const ramp = (names: readonly string[]) => names.map((_, i) => `#00000${i}`);
+    expect(conditionScoreRows(scores, "f1", ["Level 1", "Level 2", "Level 3"], null, ramp).map((r) => r.color)).toEqual(["#000000", "#000001", "#000002"]);
+    const unordered = conditionScores({ ...SERIES, rows: SERIES.rows.map((r) => [String(r[0]).replace("Level 1", "Gel").replace("Level 2", "Foam").replace("Level 3", "Mesh"), ...r.slice(1)]) }, ["Gel", "Foam", "Mesh"]);
+    expect(conditionScoreRows(unordered, "f1", ["Gel", "Foam", "Mesh"], null, ramp).map((r) => r.color)).toEqual([undefined, undefined, undefined]);
     expect(pooledText(SERIES, 0.5)).toBe("Over every image together: F1 0.500 (95% CI 0.300 to 0.700) over 8 images at an overlap of 0.5; Dice 0.600 (0.500 to 0.700).");
   });
 
@@ -294,6 +303,8 @@ describe("trend", () => {
     // ρ beside its own q, never the ordered-trend test's
     expect(trendHeadline([{ ...t("a100", -0.442, 0.17), rhoQ: 0.082 }, t("a200", -0.2, 0.3)], label)).toContain("(Jonckheere–Terpstra q = 0.17; ρ −0.44, q = 0.082)");
     expect(trendHeadline([t("a200", -0.913, 0.001)], label)).toBeNull();
+    // a unit in parentheses is left out of the name, so the statistics' parentheses never follow another pair (r13 paper N14)
+    expect(trendHeadline([t("nn", -0.97, 0.001), t("x", 0.1, 0.5)], (m) => (m === "nn" ? "NN distance (µm)" : "Other"))).toMatch(/^Clear falling trend in NN distance \(Jonckheere/);
     expect(trendHeadline([t("a200", -0.913, 0.001), { ...t("x", 0, 1), rhoP: null, jtP: null }], label)).toBe("Clear falling trend in AUC 0–200 (Jonckheere–Terpstra q = 0.001; ρ −0.91, q = 0.001).");
     expect(trendHeadline([{ ...t("a200", -0.913, 0.001), jtQ: null, jtP: null }, t("x", 0.1, 0.5)], label)).toContain("(ρ −0.91, q = 0.001)");
     // a measure named mid-sentence reads in sentence case, never in Title Case (r12 S14)

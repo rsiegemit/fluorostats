@@ -12,8 +12,9 @@ describe("a command's results table", () => {
       ],
       truncated: false,
     };
-    render(<PlainTable table={long} tool="quant3d" />);
-    const cells = within(screen.getByRole("table")).getAllByRole("cell").map((c) => c.textContent);
+    render(<PlainTable table={long} caption="Per object" tool="quant3d" />);
+    // named for a screen reader's list of tables (r13 a11y L10)
+    const cells = within(screen.getByRole("table", { name: "Per object" })).getAllByRole("cell").map((c) => c.textContent);
     expect(cells).toContain("50.3 %");
     expect(cells).toContain("8,385");
     expect(cells).toContain("4.0×10⁻⁵");

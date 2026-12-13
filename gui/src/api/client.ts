@@ -5,6 +5,7 @@ import type {
   Analysis,
   AnalysisId,
   Command,
+  DataAnswer,
   DataFolder,
   DepthOut,
   FileFormat,
@@ -42,6 +43,8 @@ export class ApiError extends Error {
     readonly reason: string | null = null,
     /** The folder the refusal is about (the folder a run read, since moved: reason "inputs_moved"). */
     readonly folder: string | null = null,
+    /** The new folders a repeat or re-run would write among the user's data (reason "data_folder"), to agree to by name. */
+    readonly outputs: string[] = [],
   ) {
     super(message);
   }
@@ -69,6 +72,7 @@ async function fail(res: Response): Promise<never> {
   let problems: string[] = [];
   let reason: string | null = null;
   let folder: string | null = null;
+  let outputs: string[] = [];
   try {
     const body = await res.json();
     const detail = body?.detail;
@@ -77,6 +81,7 @@ async function fail(res: Response): Promise<never> {
       reason = detail.reason;
       message = String(detail.message ?? message);
       folder = typeof detail.folder === "string" ? detail.folder : null;
+      outputs = Array.isArray(detail.outputs) ? detail.outputs.filter((o: unknown): o is string => typeof o === "string") : [];
     } else if (detail?.problems) {
       problems = detail.problems;
       message = problems.join("\n");
@@ -84,7 +89,7 @@ async function fail(res: Response): Promise<never> {
   } catch {
     /* not JSON */
   }
-  throw new ApiError(res.status, message, problems, reason, folder);
+  throw new ApiError(res.status, message, problems, reason, folder, outputs);
 }
 
 async function get<T>(path: string, params: Record<string, string | number | boolean | undefined | null> = {}): Promise<T> {
@@ -212,9 +217,11 @@ export const api = {
   cancelJob: (id: string) => post<Job>(`/jobs/${id}/cancel`, {}),
   /** Repeat a run at other values of one setting (numbers, choices, or folders for `input_dir`): one linked run per value, each then scored as the run was when `score`. */
   /** Repeat job `id` at each of `values` of one setting, reading `input` when the folder it read moved. */
-  startSweep: (id: string, setting: string, values: (number | string)[], score = false, input?: string) => post<Job[]>(`/jobs/${id}/sweep`, { setting, values, score, ...(input && { input_dir: input }) }),
+  startSweep: (id: string, setting: string, values: (number | string)[], score = false, input?: string, answer: DataAnswer = {}) =>
+    post<Job[]>(`/jobs/${id}/sweep`, { setting, values, score, ...(input && { input_dir: input }), ...answer }),
   /** Run a job again without the stacks it could not measure (each by condition and file name, as failures.csv names them), with `settings` changed (e.g. saving its objects). */
-  rerunJob: (id: string, skip: { condition: string; file: string }[], settings: Record<string, unknown> = {}, inputDir?: string) => post<Job>(`/jobs/${id}/rerun`, { skip, settings, input_dir: inputDir }),
+  rerunJob: (id: string, skip: { condition: string; file: string }[], settings: Record<string, unknown> = {}, inputDir?: string, answer: DataAnswer = {}) =>
+    post<Job>(`/jobs/${id}/rerun`, { skip, settings, input_dir: inputDir, ...answer }),
   sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),
   /** Whether job `id` can be repeated on other folders, and whether what it read is still there (`input`: where its folder is now). */
   sweepFolder: (id: string, input?: string) => get<FolderSweep>(`/jobs/${id}/sweep/folder`, input ? { input } : undefined),

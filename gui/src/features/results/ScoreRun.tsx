@@ -8,6 +8,7 @@ import { dirname } from "@/lib/format";
 import { runningHref } from "@/features/experiment/useSubmitRun";
 import { Button, Dialog, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
+import { useDataAsk } from "@/features/commands/useDataAsk";
 import { TOOLS } from "./board/tools";
 import { parentRunOf } from "./board/runFacts";
 import s from "./RunView.module.css";
@@ -62,27 +63,25 @@ function useRunSaving(jobId: string | null) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { attempt, asking } = useDataAsk((e) => setError(`The run did not start again: ${(e as Error).message}.`));
   const again = async () => {
     if (!jobId) return;
     setBusy(true);
     setError(null);
-    try {
-      const job = await api.rerunJob(jobId, [], { save_labels: true });
+    await attempt(async (answer) => {
+      const job = await api.rerunJob(jobId, [], { save_labels: true }, undefined, answer);
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       navigate(runningHref(job.id));
-    } catch (e) {
-      setError(`The run did not start again: ${(e as Error).message}.`);
-    } finally {
-      setBusy(false);
-    }
+    });
+    setBusy(false);
   };
-  return { again, error, busy };
+  return { again, error, busy, asking };
 }
 
 /** Asked to score a 2D or 3D run that saved no label images: the way on, one click when this app ran it. */
 function NotSaved({ path, onClose }: { path: string; onClose: () => void }) {
   const job = useJobs().data?.find((j) => j.output_dir === path) ?? null;
-  const { again, error, busy } = useRunSaving(job?.id ?? null);
+  const { again, error, busy, asking } = useRunSaving(job?.id ?? null);
   return (
     <Dialog
       title={TOOLS.score.name}
@@ -105,6 +104,7 @@ function NotSaved({ path, onClose }: { path: string; onClose: () => void }) {
           ? `Scoring compares a run's objects, saved as label images, with true label images. Run it again with the same settings and “Save the objects as label images” on; then choose “${TITLE}” on the new run.`
           : `To score a segmentation against a ground truth, run the analysis again with “Save the objects as label images” on (under More settings), then choose “${TITLE}” on that run.`}
       </Notice>
+      {asking}
       {error && <p role="alert">{error}</p>}
     </Dialog>
   );

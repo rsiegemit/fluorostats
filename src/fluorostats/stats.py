@@ -377,6 +377,23 @@ def stratified_mann_whitney(
     return out
 
 
+# The most decimals `stat_text` adds to keep a p or q on its own side of `ALPHA`.
+_MAX_P_DECIMALS = 9
+
+
+def stat_text(v: float, digits: int = 4, style: str = "f") -> str:
+    """A p or q for the console, to ``digits`` decimals (``style`` "f") or significant
+    figures ("g"), with as many more as it takes never to round it onto or across
+    `ALPHA` ("0.04996", never "0.0500" for a value below it: r13 corr R1)."""
+    d = digits
+    while d < _MAX_P_DECIMALS:
+        shown = float(f"{v:.{d}{style}}")
+        if (shown < ALPHA) == (v < ALPHA) and (shown != ALPHA or v == ALPHA):
+            break
+        d += 1
+    return f"{v:.{d}{style}}"
+
+
 def significance_stars(p: float) -> str:
     """``***`` p < 0.001, ``**`` < 0.01, ``*`` < 0.05, else ``ns``."""
     if p < 0.001:
@@ -428,6 +445,9 @@ _PVALUE_COLUMNS = (
 SECONDARY_PAIRS_CORRECTION = (
     f"{BENJAMINI_HOCHBERG} FDR across the switched-on measures' tested rows"
 )
+# ... and its main family's, beside it: never "all tested rows" beside a second family
+# (r13 corr, r12 L3)
+MAIN_PAIRS_CORRECTION = f"{BENJAMINI_HOCHBERG} FDR across the main measures' tested rows"
 
 
 def compute_pvalues(
@@ -446,7 +466,11 @@ def compute_pvalues(
         return main
     more = _pair_table(df, extra).assign(correction=SECONDARY_PAIRS_CORRECTION)
     return pd.concat(
-        [main.assign(family="main"), more.assign(family="secondary")], ignore_index=True
+        [
+            main.assign(family="main", correction=MAIN_PAIRS_CORRECTION),
+            more.assign(family="secondary"),
+        ],
+        ignore_index=True,
     )
 
 
@@ -623,6 +647,7 @@ __all__ = [
     "flag_pseudo_replication",
     "pseudo_replicated",
     "significance_stars",
+    "stat_text",
     "describe",
     "REDUCERS",
     "reducer",

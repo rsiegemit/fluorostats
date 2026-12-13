@@ -9,12 +9,13 @@ import { asFinite, basename } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
-import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
+import { failedWhy, untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
 import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export { rejectedFits } from "./methodsDepth";
 export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
+import { secondaryNoun } from "./methodsOmnibus";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
@@ -37,7 +38,7 @@ function conditionsSentence(conditions: Condition[], measured = true, failed: re
     text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} ${fate}.`;
   }
   if (measured && failed.length) {
-    const why = [...new Set(failed.map((f) => f.error).filter(Boolean))];
+    const why = [...new Set(failed.map((f) => failedWhy(f.error)).filter(Boolean))];
     const n = failed.length;
     text += ` ${countWord(n)} additional ${n === 1 ? "field" : "fields"}${fileNames(failed.map((f) => f.file))} ${n === 1 ? "was" : "were"} recorded but could not be measured${why.length ? ` (${why.join("; ")})` : ""}.`;
   }
@@ -145,13 +146,14 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
   const listed = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
-  // the measures switched on for the run (`stats_omnibus.SECONDARY_NOUN`) form their own family, said as such; every family
-  // is named by its measures, so a reader can tell which is which, never "the 1 main measure" (r13 corr R4)
+  // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is (r13 walk-1 M-a); every family named by its measures, never "the 1 main measure" (r13 corr R4), with no parenthesis inside the sentence's own
   const switched = (f: CorrectionFamily) => /switched-on/i.test(f.correction ?? "");
-  const names = (f: CorrectionFamily) => (switched(f) ? `the ${f.metrics.length === 1 ? "measure" : `${f.metrics.length} measures`} switched on for this run (${listed(f)})` : listed(f));
+  const noun = (f: CorrectionFamily) => (switched(f) ? secondaryNoun(f.metrics, analysis) : "");
+  const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${listed(f)}` : listed(f));
   const across = corrected.map((f) => familyCorrection(f, ` of ${names(f)}`)).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
-  const single = singles.length ? `; ${list(singles.map(names))} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
+  const closed = singles.length && noun(singles[singles.length - 1]!) ? "," : "";
+  const single = singles.length ? `; ${list(singles.map(names))}${closed} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
   return `${across}${single}`;
 }
 
@@ -319,7 +321,8 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
-    censoredSentence(r.censored ?? null, windows.includes(windowTitle("full"))),
+    // the fit sentence counted the censored stacks when it read the fits: the rule only, never the count twice (r13 paper N5)
+    censoredSentence(r.censored ?? null, windows.includes(windowTitle("full")), rejectedPhrase(r.rejected, r.censored).includes("right-censored")),
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
@@ -530,7 +533,6 @@ function tilesPhrase(m: Obj): string {
   const reducer = str(m.tile_reducer);
   return grid ? ` (over a ${grid[1]} × ${grid[2]} grid of tiles${reducer ? `, each tile's ${reducer} coverage` : ""})` : "";
 }
-
 
 /** quant3d and quant2d: one folder of images, conditions from the folders. */
 function quantSentences(is3d: boolean): SentenceFn {

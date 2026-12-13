@@ -19,11 +19,11 @@ describe("a path as a value", () => {
     const name = screen.getByText("experiment.json");
     expect(name).toHaveAttribute("title", PATH);
     expect(screen.queryByText(PATH)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show in Finder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show in Finder: experiment.json" }));
     expect(fake.reveal).toHaveBeenCalledWith(PATH);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy path" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy path: experiment.json" })));
     expect(fake.copyText).toHaveBeenCalledWith(PATH);
-    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copied: experiment.json" })).toBeInTheDocument();
   });
 
   it("offers only Copy path where a path cannot be shown (the browser)", () => {
