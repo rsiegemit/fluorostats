@@ -934,7 +934,19 @@ def test_a_run_runs_again_without_the_stacks_it_could_not_measure(tmp_path, slee
     c.headers[TOKEN_HEADER] = settings.token
     manifest = {"manifest": domains_manifest(p), "params": {}}
     first = jobs.submit("domains", manifest, root / "results", "Exp")
-    r = c.post(f"/api/jobs/{first.id}/rerun", json={"skip": [{"condition": "B", "file": "b1.tif"}]})
+    skip_b1 = {"skip": [{"condition": "B", "file": "b1.tif"}]}
+    # (r13 ood M1) the first run's folder was agreed to; its new neighbour in the data is asked
+    # about, by name, and agreeing to the first run's folder never covers it
+    for agreed in ([], [str(root / "results")]):
+        r = c.post(f"/api/jobs/{first.id}/rerun", json={**skip_b1, "confirm_output": agreed})
+        assert r.status_code == 409 and r.json()["detail"]["reason"] == "data_folder", r.text
+        assert r.json()["detail"]["outputs"] == [str((root / "results 2").resolve())]
+    assert not (root / "results 2").exists() and len(jobs.list()) == 1
+    kept = c.post(f"/api/jobs/{first.id}/rerun", json={**skip_b1, "in_runs": True}).json()
+    assert Path(kept["output_dir"]).is_relative_to(settings.workdir)
+    jobs.cancel(kept["id"])
+    agreed = [r.json()["detail"]["outputs"][0]]
+    r = c.post(f"/api/jobs/{first.id}/rerun", json={**skip_b1, "confirm_output": agreed})
     assert r.status_code == 201, r.text
     again = r.json()
     spec = json.loads((jobs.dir(again["id"]) / "spec.json").read_text())

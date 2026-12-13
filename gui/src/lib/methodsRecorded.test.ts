@@ -81,7 +81,7 @@ describe("depth Methods on the windows' reach (FC4)", () => {
     const analysis = { id: "depth", input: "manifest", previewable: true, uses_blank: true, tested_metrics: [], params: [{ name: "auc_windows_um", default: [[0, 100], [0, 200], "full"] }] };
     const fitted = { ...depth([[0, 70], [0, 140], "full"], { shallowest: 144, deepest: 144 }), auc_windows_fitted_to_um: 144 };
     const text = methodsParagraph(fitted, [analysis as never]);
-    expect(text).toContain("The AUC windows (0–70 and 0–140 µm and the full profile) were fitted to the shallowest stack, 144 µm deep, as the default windows (0–100 and 0–200 µm) do not all lie within it.");
+    expect(text).toContain("The AUC windows (0–70 and 0–140 µm) were fitted to the shallowest stack, 144 µm deep, as the default windows (0–100 and 0–200 µm) do not all lie within it.");
     expect(text).not.toContain("reaches past");
     // an older run that records no fit says nothing of one, even with the same windows
     expect(methodsParagraph(depth([[0, 70], [0, 140], "full"], null), [analysis as never])).not.toContain("fitted to the shallowest");

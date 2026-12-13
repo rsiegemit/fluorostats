@@ -59,7 +59,7 @@ READ_ERRORS: tuple[type[Exception], ...] = (
 )
 
 
-def _record_calibration(meta: dict, axes: str, path: Path) -> None:
+def _record_calibration(meta: dict, axes: str, path: Path, planes: int | None = None) -> None:
     """Record which voxel axes came from the file and warn about defaulted ones.
 
     Loaders note the axes they read in ``meta["_read_axes"]``; every other axis
@@ -90,6 +90,10 @@ def _record_calibration(meta: dict, axes: str, path: Path) -> None:
     meta["voxel_size_source"] = ",".join(
         f"{a}:{noted.get(a) or ('file' if a in read else 'default')}" for a in axes
     )
+    if (
+        planes == 1
+    ):  # one plane has no z to calibrate: never said uncalibrated, as a 2D image is not
+        missing = [a for a in missing if a != "z"]
     if missing:
         sizes = (
             "lengths, areas, volumes and densities"
@@ -333,7 +337,7 @@ def load_volume(path: str | Path) -> tuple[np.ndarray, dict]:
     """
     path = Path(path)
     arr, meta = _read_volume(path)
-    _record_calibration(meta, "zyx", path)
+    _record_calibration(meta, "zyx", path, arr.shape[1])
     check_values(arr, path)
     return arr, meta
 
@@ -423,7 +427,7 @@ def read_volume_layout(path: str | Path) -> tuple[tuple[int, ...], dict]:
     if fmt is None or fmt.volume_layout is None:
         raise NotImplementedError(f"{path.name} is read with its pixels only")
     shape, meta = fmt.volume_layout(path)
-    _record_calibration(meta, "zyx", path)
+    _record_calibration(meta, "zyx", path, shape[1])
     return shape, meta
 
 

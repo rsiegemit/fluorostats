@@ -98,13 +98,16 @@ describe("command forms", () => {
     expect(tableContext(many, null).continuous).toEqual(["stack_index", "area", "manual_count", "volume_fraction"]);
   });
 
-  it("offers an area in pixels once in a run of uncalibrated files, its calibrated twin being in pixels too (r13 hc N2)", () => {
+  it("offers an area once, by its calibrated twin, which is in pixels too in a run of uncalibrated files (r13 hc N2, r13 ood M4)", () => {
     const areas: Table = {
       columns: ["condition", "mean_cluster_area_px", "mean_cluster_area_um2"],
       rows: [["A", 10, 10], ["A", 12, 12], ["B", 20, 20]],
       truncated: false,
     };
-    expect(tableContext(areas, "condition").numeric).toEqual(["mean_cluster_area_px", "mean_cluster_area_um2"]);
+    const calibrated: Table = { ...areas, rows: [["A", 10, 2.5], ["A", 12, 3], ["B", 20, 5]] };
+    expect(tableContext(calibrated, "condition").numeric).toEqual(["mean_cluster_area_um2"]);
+    const alone = { ...areas, columns: ["condition", "mean_cluster_area_px", "other_um2"] };
+    expect(tableContext(alone, "condition").numeric).toEqual(["mean_cluster_area_px", "other_um2"]);
     setPixelUnits(true);
     try {
       expect(tableContext(areas, "condition").numeric).toEqual(["mean_cluster_area_um2"]);

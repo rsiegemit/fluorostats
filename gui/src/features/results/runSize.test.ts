@@ -22,6 +22,9 @@ describe("a run's size in its header", () => {
     const table = { columns: ["file", "condition"], rows: [["1", "A"], ["3", "B"]], truncated: false };
     expect(runSize(config, table, "condition")).toBe("2 stacks in two conditions");
     expect(runSize(config, { ...table, rows: [["1", "A"]] }, "condition")).toBe("1 stack in one condition");
+    // a run of single 2D images counts images (r13 walk-4)
+    expect(runSize(config, { ...table, rows: [["1", "A"]] }, "condition", null, "image")).toBe("1 image in one condition");
+    expect(runSize(config, table, "condition", null, "image")).toBe("2 images in two conditions");
   });
 
   it("keeps a manifest's own stacks, and names none when the record has no conditions", () => {

@@ -82,7 +82,7 @@ export function StackTile({ stack, shortName, selected, lifted, slotBefore, uses
   const box = useRef<HTMLDivElement>(null);
   const extra = usesExtras && stack.role === ROLE.aux;
   const mark = missing ? "missing" : unreadable === undefined ? null : unfit ? "unmeasurable" : "unreadable";
-  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${file}. Double-click to open it in Explore.`;
+  const title = missing ? `${file} is missing: ${stack.path}` : unreadable !== undefined ? `${file} ${unfit ? "cannot be measured" : "cannot be read"}: ${unreadable}` : `${file}. Double-click to open it in Explore, or Shift+F10 for its menu.`;
   const onKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
     if (opensMenu(ev)) {
       ev.preventDefault();
@@ -104,7 +104,7 @@ export function StackTile({ stack, shortName, selected, lifted, slotBefore, uses
         tabIndex={0}
         aria-pressed={selected}
         aria-label={`${name}${extra ? ", extra field" : ""}${mark ? `, ${mark === "unmeasurable" ? "cannot be measured" : mark}` : ""}`}
-        aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
+        aria-keyshortcuts="Shift+F10 Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
         aria-describedby={mark === "unreadable" || mark === "unmeasurable" ? describedBy : undefined}
         title={title}
         className={clsx(s.pick, selected && s.selected, lifted && s.lifted)}
