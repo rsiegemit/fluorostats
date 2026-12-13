@@ -24,7 +24,6 @@ import { withSavedObjects } from "./savedObjects";
 import { withShortcuts } from "./shortcuts2d";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { otherPlanesAnalysis } from "./imagingChecks";
-import { switchTo } from "./unreadable";
 import type { MappedProblem } from "./problems";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
@@ -105,7 +104,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // Live/Dead's channels, checked from the stacks' metadata: the run would refuse them stack by stack
   const liveDead = useLiveDeadCheck(onlyRead(draft, readable), settings, !!analysis?.checks_live_dead);
   // the analysis of the other shape (single 2D images, or z-stacks) is offered where only the files' shape stands in the way
-  const mapped = useMemo(() => [...check.mapped, ...stackProblems(check.mapped, unreadableProblems(draft, unreadable, unfitPaths, analysis?.title, switchTo(otherPlanesAnalysis(analyses, analysis), setup.setAnalysisId))), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, analysis, analyses, setup.setAnalysisId, liveDead.problems]);
+  const mapped = useMemo(() => [...check.mapped, ...stackProblems(check.mapped, unreadableProblems(draft, unreadable, unfitPaths, analysis?.title, otherPlanesAnalysis(analyses, analysis)?.title)), ...liveDead.problems], [check.mapped, draft, unreadable, unfitPaths, analysis, analyses, liveDead.problems]);
   const out = useLeaveOut(draft, setup.dispatch);
   const { leaveOutUnreadable, leaveOutPaths } = useLeaveOutFiles(draft, out.leaveOut, unreadable, unfitPaths);
 

@@ -1,7 +1,6 @@
 // Stacks the server cannot read (not a TIFF, empty, truncated): known from their thumbnails
 // before the run, so a run never starts that would stop at the first of them.
 
-import type { Analysis, AnalysisId } from "@/api/types";
 import { basename, listed } from "@/lib/format";
 import { isPlanesReason } from "./imagingChecks";
 import type { Draft } from "./model";
@@ -61,18 +60,11 @@ function wholeText(condition: string, analysis: string | undefined, paths: reado
   return `Nothing in ${condition || "this condition"} can be measured${analysis ? ` by ${analysis}` : ""}: ${why}. ${on}`;
 }
 
-/** Another analysis offered in a condition's problem: its title, and choosing it. */
-export type SwitchTo = { title: string; use: () => void };
-
-/** `other` (an analysis) as a problem offers it: chosen by `choose`. */
-export const switchTo = (other: Pick<Analysis, "id" | "title"> | undefined, choose: (id: AnalysisId) => void): SwitchTo | undefined =>
-  other && { title: other.title, use: () => choose(other.id) };
-
 /** One problem per condition with stacks that cannot be read or measured (`unfit`): each file by name with why, and the one
     way on: leave them out; remove the blank when it alone leaves nothing to normalise to; when nothing in it can be
     measured by `analysis` (its title), the analysis that fits the files' shape (`fitting`) when only their shape stands
     in the way, else removing the condition. */
-export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string> = new Set(), analysis?: string, fitting?: SwitchTo): MappedProblem[] {
+export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string> = new Set(), analysis?: string, fitting?: string): MappedProblem[] {
   if (!reasons.size) return [];
   return draft.conditions.flatMap((c) => {
     const bad = c.stacks.filter((s) => reasons.has(s.path));
@@ -81,10 +73,11 @@ export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, st
     const blanks = c.blanks.length > 0;
     const blankless = blanks && paths.every((p) => blamesBlank(reasons.get(p)!));
     const whole = !blankless && new Set(paths).size === new Set(c.stacks.map((s) => s.path)).size;
-    const switchTo = whole && fitting && paths.every((p) => isPlanesReason(reasons.get(p)!)) ? fitting : undefined;
-    const text = blankless ? blanklessText([...new Set(paths)], reasons) : whole ? wholeText(c.name.trim(), analysis, [...new Set(paths)], reasons, blanks, switchTo?.title) : problemText(paths, reasons, unfit, blanks);
+    // the analysis of the files' shape is named here and offered once, by Run's notice (`BlockedNotice`), never per condition
+    const other = whole && paths.every((p) => isPlanesReason(reasons.get(p)!)) ? fitting : undefined;
+    const text = blankless ? blanklessText([...new Set(paths)], reasons) : whole ? wholeText(c.name.trim(), analysis, [...new Set(paths)], reasons, blanks, other) : problemText(paths, reasons, unfit, blanks);
     const base = { text, conditionId: c.id, conditionIds: [c.id], stackIds: bad.map((s) => s.id), blank: false, unreadable: true, unfit: bad.filter((s) => unfit.has(s.path)).length };
-    return [{ ...base, ...(whole ? { whole } : {}), ...(blankless ? { blankless } : {}), ...(switchTo ? { switchTo } : {}) }];
+    return [{ ...base, ...(whole ? { whole } : {}), ...(blankless ? { blankless } : {}) }];
   });
 }
 
