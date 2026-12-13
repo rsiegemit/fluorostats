@@ -212,6 +212,18 @@ const qText = (q: number | null) => (isFiniteNumber(q) ? boardQ(q, "q") : "not t
 /** Said once above a sweep: reading the best of several settings tried inflates false positives. */
 export const SWEEP_CAVEAT = "Settings tried after seeing the data are not independent tests: report the setting chosen before the experiment, and treat the others as a check on it.";
 
+/**
+ * What "Tested separately" says of the correction of the measures tested apart (`Sweep.separate`), from the tests a run
+ * made of them: a single test is corrected for nothing (q = p), never said to be (r15 Live/Dead R15-1).
+ */
+export function separateNote(sw: Pick<Sweep, "separate" | "contrasts" | "runs">): string {
+  const apart = new Set(sw.separate ?? []);
+  const value = (sw.runs.find((r) => r.parent) ?? sw.runs[0])?.value;
+  const n = sw.contrasts.filter((c) => c.value === value && apart.has(c.measure) && c.p !== null).length;
+  if (n === 1) return "Tested apart from the main measures: one test in each run, so no correction for multiple testing.";
+  return n > 1 ? `Corrected for multiple testing among themselves (${n} tests in each run), apart from the main measures, as the run tested them.` : "Corrected for multiple testing apart from the main measures, as the run tested them.";
+}
+
 /** Said where a trend is claimed: the sweep tests it itself, the run's board does not. */
 export const TREND_NOTE = "The trend is this sweep's own Spearman test along the conditions' order, not one of the board's tests.";
 
