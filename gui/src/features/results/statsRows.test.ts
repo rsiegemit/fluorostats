@@ -221,4 +221,14 @@ describe("a test chosen after the run (r8 cells N7)", () => {
     expect(testsVerdict([one], [])).toMatch(/^Clear: /);
     expect(effectRows([{ ...one, afterRun: true }], [])[0]!.note).toBe("Day 1 higher (large), q below 0.05 in a test chosen after the run, q = 0.035");
   });
+
+  it("says when the run made that very test itself, in its family of its own (r13 walk-3 L-e)", () => {
+    const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "" };
+    const own: Contrast = { ...one, a: "Day 5", b: "Day 1", delta: -0.71, family: "secondary" };
+    const text = testsVerdict([one], [], true, [], [own]);
+    expect(text).toContain("The run tested it itself (tested separately), with the same p: this repeats that test.");
+    expect(text).not.toContain("outside its own tests");
+    // another p (a filtered table): a test of its own, said so as before
+    expect(testsVerdict([one], [], true, [], [{ ...own, p: 0.2 }])).toContain("outside its own tests");
+  });
 });

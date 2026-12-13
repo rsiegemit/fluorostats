@@ -85,7 +85,7 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
           </p>
         </Part>
         <Part title="Read the results">
-          <p>Each run’s tables, statistics and charts, with the record of its settings and version for a methods section. From its tables, compare groups, plan a sample size or make a figure. Export ({mod("E")}) saves the tables; every chart saves as SVG or PNG.</p>
+          <p>Each run’s tables, statistics and charts, with the record of its settings and version for a methods section. From its tables, compare conditions, plan a sample size or make a figure. Export ({mod("E")}) saves the tables; every chart saves as SVG or PNG.</p>
         </Part>
         <DesktopParts mac={mac} />
         <Part title="Keys">

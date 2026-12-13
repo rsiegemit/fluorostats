@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, effectText, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
+import { captionLine, effectText, findingLead, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
 import { filesPerCondition, findingPair, pseudoReplicated } from "./findings";
+
+describe("a count's tied conditions (r13 paper N13)", () => {
+  it("say a whole mean of whole counts whole, never with decimals", () => {
+    const count: MetricSpec = { column: "n_components", label: "Separate pieces", format: "number", help: "" };
+    const one = (name: string, s: number) => group(name, s, [1, 1]);
+    expect(findingLead(count, [group("A", 0, [3, 3]), one("B", 1), one("C", 2), one("D", 3)], [])).toMatch(/^Highest in A, lowest in 3 conditions \(1\)/);
+    // samples that differ keep the mean's figures, as a measurement's
+    expect(findingLead(count, [group("A", 0, [3, 4]), one("B", 1), group("C", 2, [0, 2])], [])).toMatch(/^Highest in A, lowest in 2 conditions \(1\.00\)/);
+  });
+});
 
 describe("a run that counted time points as samples (r8 correctness M1)", () => {
   it("reads none of its tests as clear, and says what a test of its files could reach", () => {

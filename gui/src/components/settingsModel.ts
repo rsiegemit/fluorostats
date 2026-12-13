@@ -3,6 +3,7 @@
 
 import type { Param } from "@/api/types";
 import { metricInfo } from "@/lib/metrics";
+import { trendMinGroups } from "@/lib/trendMin";
 
 export type SettingValues = Record<string, unknown>;
 
@@ -135,6 +136,24 @@ export function columnOptions(p: Pick<Param, "name" | "kind">, table: TableConte
     return table.columns.filter((c) => !bookkeeping(c) && !flag(c) && !has(table.continuous, c) && !has(table.ids, c));
   }
   return table.columns.filter((c) => !metricInfo(c).bookkeeping);
+}
+
+/** The fewest groups a test of whether any group differs (Kruskal–Wallis) is run on (`table_stats`: two are a pair). */
+const OMNIBUS_MIN_GROUPS = 3;
+
+/**
+ * Why a test of a table's Tests list cannot run on it, in words ("needs 3 or more groups; this table has 2"): too few
+ * groups for a test across all of them or a trend, no second column grouping the samples for the tests within strata or
+ * of two factors; null when it can, or before the table is read (r13 walk-3 L-h).
+ */
+export function testUnfit(test: string, table: TableContext | undefined, group: unknown): string | null {
+  if (!table) return null;
+  const n = table.groups.length;
+  const fewest = test === "omnibus" ? OMNIBUS_MIN_GROUPS : test === "trend" ? trendMinGroups() : 0;
+  if (n > 0 && n < fewest) return `needs ${fewest} or more groups; this table has ${n}`;
+  const second = (table.groupable ?? []).filter((c) => c !== group);
+  if ((test === "stratified" || test === "srh") && table.groupable && second.length === 0) return "needs a second column that groups the samples; this table has none";
+  return null;
 }
 
 /** A column's name as a person reads it. */
