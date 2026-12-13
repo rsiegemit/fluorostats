@@ -18,7 +18,7 @@ from . import notes
 from ._numpy_compat import quiet_shape_setting
 from .distance import distance_transform
 from .metrics_3d import density_per_mm3
-from .segment import remove_small_labels
+from .segment import label_sizes, remove_small_labels
 from .spatial import DEFAULT_TILES, tile_point_density
 from .stats import coefficient_of_variation, gini
 
@@ -240,8 +240,8 @@ def object_volumes_voxels(labels: np.ndarray) -> np.ndarray:
     """Per-object volume in voxels (excluding background label 0)."""
     if labels.max() == 0:
         return np.array([], dtype=np.int64)
-    sizes = np.bincount(labels.ravel())[1:]
-    return sizes[sizes > 0].astype(np.int64)  # drop gaps from non-contiguous label images
+    sizes = label_sizes(labels, int(labels.max()))[1:]
+    return sizes[sizes > 0]  # drop gaps from non-contiguous label images
 
 
 def equivalent_diameters_um(
