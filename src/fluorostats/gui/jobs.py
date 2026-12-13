@@ -47,7 +47,7 @@ from ..report import (
     record_windows_fitted,
 )
 from ..validate_batch import label_files, prediction_root
-from .catalog import catalog
+from .catalog import catalog, inverted
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 from .dataguard import manifest_paths
 
@@ -246,7 +246,7 @@ def option_args(kind: str, params: dict[str, Any]) -> list[str]:
     ``--no-overlays``, flip back; a list is repeated for a repeatable option and
     spread over a several-value one). ValueError for a setting the command does not
     have or a value of the wrong shape."""
-    inverted = {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
+    flipped = inverted(kind)
     every = cli.commands[kind].params
     unknown = sorted(set(params) - {p.name for p in every})
     if unknown:
@@ -254,7 +254,7 @@ def option_args(kind: str, params: dict[str, Any]) -> list[str]:
     out: list[str] = []
     for p in every:  # the input, output folder and --overwrite are the GUI's own
         if p.name in params and isinstance(p, click.Option) and p.name not in OWN_OPTIONS:
-            out += _option(p, params[p.name], p.name in inverted)
+            out += _option(p, params[p.name], p.name in flipped)
     return out
 
 

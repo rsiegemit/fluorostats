@@ -164,7 +164,8 @@ def manifest_paths(manifest: dict[str, Any]) -> list[str]:
 OTHER_RUN = "the results of another run"
 
 
-def _count(n: int, thing: str) -> str:
+def counted(n: int, thing: str) -> str:
+    """``n`` things in words: "1 stack", "3 stacks"."""
     return f"{n} {thing}{'' if n == 1 else 's'}"
 
 
@@ -199,7 +200,7 @@ def holdings(folder: Path, tables: bool = True, headers: bool = True) -> str | N
     raw = sum(s in MICROSCOPE_SUFFIXES - fio.ALL_SUFFIXES for s in suffixes)
     held_tables = 0 if run or not tables else sum(s in TABLE_SUFFIXES for s in suffixes)
     kinds = ((stacks, "image stack"), (images, "image"), (raw, "microscope file"))
-    held = [_count(n, t) for n, t in (*kinds, (held_tables, "table")) if n]
+    held = [counted(n, t) for n, t in (*kinds, (held_tables, "table")) if n]
     return " and ".join(filter(None, (", ".join(held[:-1]), held[-1]))) if held else None
 
 
