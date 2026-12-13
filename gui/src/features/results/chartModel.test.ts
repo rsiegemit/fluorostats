@@ -92,6 +92,7 @@ describe("scatter", () => {
     expect(paddedDomain([0.1, 10])[0]).toBe(0);
     expect(paddedDomain([-5, 5])[0]).toBeLessThan(-5);
     expect(paddedDomain([])).toEqual([0, 1]);
+    expect(paddedDomain([15.4])[0]).toBe(0); // one value: from 0 (r15 quant walk S12)
   });
 });
 

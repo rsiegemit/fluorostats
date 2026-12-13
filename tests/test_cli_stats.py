@@ -359,3 +359,18 @@ def test_power_refuses_a_too_small_pilot_before_claiming_the_folder(table, tmp_p
     res = _run("power", table, "--output", tmp_path / "p", "--reference", "A")
     assert res.exit_code == 1 and "group 'B' has fewer than 2 measured values of m2" in res.output
     assert not (tmp_path / "p").exists()
+
+
+@pytest.mark.parametrize("codec", ["utf-16-le", "utf-16-be"])
+@pytest.mark.parametrize("sep", [",", "\t"])
+def test_stats_reads_a_utf16_table_as_its_utf8_twin(table, tmp_path, codec, sep):
+    # a UTF-16 table Excel saves (byte-order mark first) gives the same tests as the same table in UTF-8
+    bom = b"\xff\xfe" if codec == "utf-16-le" else b"\xfe\xff"
+    twin = tmp_path / "excel.csv"
+    twin.write_bytes(bom + pd.read_csv(table).to_csv(index=False, sep=sep).encode(codec))
+    for path, out in ((table, tmp_path / "a"), (twin, tmp_path / "b")):
+        res = _run("stats", path, "--output", out, "--metric", "m1", "--seed", 1)
+        assert res.exit_code == 0, res.output
+    pd.testing.assert_frame_equal(
+        pd.read_csv(tmp_path / "a" / "pairwise.csv"), pd.read_csv(tmp_path / "b" / "pairwise.csv")
+    )

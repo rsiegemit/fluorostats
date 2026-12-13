@@ -66,7 +66,7 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const predicted = useDepthPrecheck(analysis?.surface_check ? draft : null, settings, pictured.readable);
   const predictedKey = JSON.stringify([...predicted]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `predicted` is rebuilt every render; its content is the key
-  const unfit = useMemo(() => new Map([...unmeasurable(imaging, analysis), ...predicted]), [imaging, analysis, predictedKey]);
+  const unfit = useMemo(() => new Map([...unmeasurable(imaging, analysis, !!settings.planes), ...predicted]), [imaging, analysis, settings.planes, predictedKey]);
   const unreadable = useMemo(() => (unfit.size ? new Map([...reads.unreadable, ...unfit]) : reads.unreadable), [reads.unreadable, unfit]);
   const unfitPaths = useMemo(() => new Set(unfit.keys()), [unfit]);
   // of the stacks to measure (read, and fit for the analysis): how many have said how they were imaged so far

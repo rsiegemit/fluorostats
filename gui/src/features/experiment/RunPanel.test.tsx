@@ -333,15 +333,15 @@ describe("RunPanel: files that cannot be read", () => {
     const draft = { conditions: [{ ...OK_DRAFT.conditions[0]!, id: "c1", name: "Good A" }, { id: "c2", name: "Only broken", color: 1, blanks: [], stacks: [stack("x")] }], folder: null, control: null };
     const files = { text: "", conditionId: "c1", conditionIds: ["c1"], stackIds: ["b", "c"], blank: false, unreadable: true };
     const whole = { text: "", conditionId: "c2", conditionIds: ["c2"], stackIds: ["x"], blank: false, unreadable: true, whole: true };
-    const blocked = "Nothing in Only broken can be measured: remove it to run the rest. 2 files cannot be read. Leave them out to run the rest.";
+    const blocked = "Nothing in Only broken can be measured: leave it out to run the rest. 2 files cannot be read. Leave them out to run the rest.";
     const ex = { ...experiment(vi.fn(() => Promise.resolve()), draft), blocked, mapped: [files, whole], checklist: [{ key: "1", text: "", condition: { id: "c1", name: "Good A", color: "" } }], leaveOutUnreadable: leaveOut, out: { removeConditions } } as unknown as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    const broken = screen.getByText("Nothing in Only broken can be measured: remove it to run the rest.");
+    const broken = screen.getByText("Nothing in Only broken can be measured: leave it out to run the rest.");
     const unread = screen.getByText("2 files cannot be read. Leave them out to run the rest.");
     expect(broken).not.toBe(unread);
     // never "Show Good A" nor "Leave them out" beside the sentence about Only broken
-    expect(screen.queryByRole("button", { name: "Show Good A" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Remove Only broken" }));
+    expect(screen.queryByRole("button", { name: "See why in Good A" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Leave Only broken out" }));
     expect(removeConditions).toHaveBeenCalledWith(["c2"]);
     await userEvent.click(screen.getByRole("button", { name: "Leave them out" }));
     expect(leaveOut).toHaveBeenCalledWith(["b", "c"]);

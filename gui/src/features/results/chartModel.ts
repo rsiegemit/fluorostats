@@ -100,7 +100,8 @@ export function paddedDomain(values: readonly number[]): [number, number] {
   if (values.length === 0) return [0, 1];
   let [lo, hi] = extent(values);
   const pad = (hi - lo || Math.abs(hi) || 1) * DOMAIN_PAD.axis;
-  lo = lo >= 0 && lo - pad < 0 ? 0 : lo - pad;
+  // one value alone (a condition of one sample) has no spread to zoom in on: from 0 (r15 quant walk S12)
+  lo = lo >= 0 && (lo - pad < 0 || lo === hi) ? 0 : lo - pad;
   hi += pad;
   const d = scaleLinear().domain([lo, hi]).nice(TICKS.value).domain();
   return [d[0]!, d[1]!];

@@ -26,6 +26,9 @@ describe("Live/Dead stacks whose stains no channel name shows", () => {
     const dead = "no channel name shows a dead dye (channels: Calcein-AM, Ch2); taken by position, so it may be the wrong stain";
     expect(channelFlagWarnings({ channel_flags: [{ group: "A", stack: "a1", role: "primary", note: dead }] })[0]!.summary).toBe("1 stack counted in the statistics has no dead stain named");
     expect(channelFlagWarnings({})).toEqual([]);
+    // a run of single planes counts images (r15 Live/Dead R15-6)
+    const flat = { n_slices: { min: 1, max: 1 }, channel_flags: [{ group: "A", stack: "a1", role: "primary", note: dead }] };
+    expect(channelFlagWarnings(flat)[0]!.summary).toBe("1 image counted in the statistics has no dead stain named");
     expect(channelFlagWarnings(null)).toEqual([]);
   });
 });

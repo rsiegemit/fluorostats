@@ -8,7 +8,7 @@ import { type AnalysisId, ROLE, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
 import { asFinite, fmtValue, upperFirst } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
-import { deltaText, isClear, qText, sigText } from "./board/words";
+import { deltaText, isClear, qText, sigText, withFacts } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
 import { columnLabel } from "./columnNames";
@@ -267,8 +267,8 @@ export function summaryScoreRows(summary: Table): DotRow[] {
     const condition = str(summary, r, "condition");
     const [value, low, high] = [num(summary, r, "mean"), num(summary, r, "ci_low"), num(summary, r, "ci_high")];
     const n = num(summary, r, "n_images");
-    const why = str(summary, r, "ci_note");
-    return { key: `${str(summary, r, "measure")}-${condition}`, label: scoreLabel(str(summary, r, "measure")), sub: condition === ALL_IMAGES ? "All images" : condition, value, low, high, note: value === null ? "not measured" : `${fmtValue(value)}, n = ${n ?? "—"}${why ? ` (${why})` : ""}` };
+    // why a mean has no interval is said once under the chart (`summaryNoInterval`), never on every row (r15 quant walk S11)
+    return { key: `${str(summary, r, "measure")}-${condition}`, label: scoreLabel(str(summary, r, "measure")), sub: condition === ALL_IMAGES ? "All images" : condition, value, low, high, note: value === null ? "not measured" : `${fmtValue(value)}, n = ${n ?? "—"}` };
   });
 }
 
@@ -372,7 +372,7 @@ export function orderTested(found: readonly Trend[], label: (metric: string) => 
 
 /** "Spearman ρ +0.91, p = 0.0001; Jonckheere–Terpstra J 120 (z 3.2), p = 0.001; n = 20" for a trend. */
 export function trendText(tr: Trend): string {
-  if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
+  if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason.replace(/:\s*not a trend$/, ", not a trend")}` : "Not tested"; // one colon (r15 corr N3)
   // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 walk-5 L11)
   const rho = `Spearman ρ ${deltaText(tr.rho)}, ${qText(tr.rhoP, "p")}`;
   const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${tr.z === null ? "—" : fmtValue(tr.z, 2).replace(/^-/, "−")}), ${qText(tr.jtP, "p")}`; // z at two decimals in every row, never "z 1" beside "z 1.22" (r15 ood L3)
@@ -453,11 +453,11 @@ export function trendHeadline(found: readonly Trend[], labelOfColumn: (metric: s
   // each statistic with its own q, never ρ beside the other test's
   const facts = best.jtQ !== null ? `Jonckheere–Terpstra ${qText(best.jtQ)}; ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}` : `ρ ${rhoText(best.rho)}, ${qText(best.rhoQ)}`;
   const measures = tested.length === 1 ? "the 1 measure read as a trend" : `any of the ${tested.length} measures read as a trend`;
-  if (!isClearTrend(best)) return `No clear trend in ${measures}; the strongest is ${midSentence(labelOf(best.metric))} (${facts}).${unread}`;
-  const list = (trs: Trend[]) => trs.map((tr) => `${midSentence(labelOf(tr.metric))} (${qText(trendQ(tr))})`).join(", ");
+  if (!isClearTrend(best)) return `No clear trend in ${measures}; the strongest is ${withFacts(midSentence(labelOf(best.metric)), facts)}.${unread}`;
+  const list = (trs: Trend[]) => trs.map((tr) => withFacts(midSentence(labelOf(tr.metric)), qText(trendQ(tr)))).join(", ");
   const also = tested.slice(1).filter(isClearTrend);
   const not = tested.filter((tr) => !isClearTrend(tr));
-  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${midSentence(labelOf(best.metric))} (${facts})${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
+  return `Clear ${trendSign(best) > 0 ? "rising" : "falling"} trend in ${withFacts(midSentence(labelOf(best.metric)), facts)}${also.length ? `; also clear in ${list(also)}` : ""}${not.length ? `; not clear in ${list(not)}` : ""}.${unread}`;
 }
 
 /** "Penetration constant λ is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (…)." */

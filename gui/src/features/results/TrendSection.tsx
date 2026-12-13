@@ -4,7 +4,7 @@ import { isAnalysisKind } from "@/lib/runName";
 import { useJobs, useRun, useTable } from "@/api/hooks";
 import { Notice } from "@/components";
 import { dirname } from "@/lib/format";
-import { columnMetric, metricInfo } from "@/lib/metrics";
+import { axisTitle, columnMetric, metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { trendMinGroups } from "@/lib/trendMin";
 import { orderedSeries } from "@/features/commands/commandModel";
@@ -171,10 +171,20 @@ export function trendDirection(tr: Trend): string {
   return sign > 0 ? "Rises" : "Falls";
 }
 
+/** A measure's row in the trend table: its name with its unit, as the dialog and the chart's axis say it (r15 quant walk N-L3). */
+export const trendRowLabel = (metric: string, tool: AnalysisId | null) => axisTitle(metricInfo(metric, tool));
+
+/** A q in the trend table's columns: at least two significant figures, trailing zeros kept, so "0.030" stands beside
+    "0.032" (r15 quant walk N-L5); `statText`'s own figures near the clear level, and its scientific form, as given. */
+export function trendQText(v: number | null): string {
+  const t = statText(v);
+  return /^0\.0*[1-9]$|^[1-9]$/.test(t) ? Number(t).toPrecision(2) : t;
+}
+
 /** Each measure's trend in one row (measure, direction, the ordered-trend test's q, Spearman's ρ and its q, n): read
     under the answer in place of a sentence per measure. */
 function TrendTable({ found, labelOf }: { found: readonly Trend[]; labelOf: (metric: string) => string }) {
-  const q = (v: number | null) => (v === null ? "—" : statText(v));
+  const q = (v: number | null) => (v === null ? "—" : trendQText(v));
   return (
     <div className={tt.scroll} tabIndex={0} role="region" aria-label="Each measure">
       <table className={tt.table}>
@@ -229,7 +239,7 @@ function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Ta
       {/* one answer at verdict size; under it each measure in a row of a compact table, never a sentence each
           repeating the answer; a single measure's one sentence is its answer */}
       {headline ? (
-        <TrendTable found={found} labelOf={(m) => metricInfo(m, tool).label} />
+        <TrendTable found={found} labelOf={(m) => trendRowLabel(m, tool)} />
       ) : (
         <ul className={st.verdicts} aria-label="Each measure">
           {found.map((tr) => (

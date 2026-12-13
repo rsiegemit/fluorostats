@@ -392,6 +392,10 @@ def test_results_tables_and_raw_files(env):
     assert c.get("/api/run", params={"path": str(env["root"])}).status_code == 404
     raw = c.get("/api/raw", params={"path": f"{run}/table.csv", "download": True})
     assert raw.status_code == 200 and "attachment" in raw.headers["content-disposition"]
+    # saved under the interface's name for it, never the file's own (r15 quant walk N-L1)
+    named = {"path": f"{run}/table.csv", "download": True, "name": "../Gels — Per stack.csv"}
+    disposition = c.get("/api/raw", params=named).headers["content-disposition"]
+    assert "Gels%20%E2%80%94%20Per%20stack.csv" in disposition and ".." not in disposition
     assert c.get("/api/raw", params={"path": run}).status_code == 404
     assert len(c.get("/api/analyses").json()) == 5
 

@@ -63,7 +63,7 @@ function PartNotice({ part, id, ex, onLeftOut, offerOther }: { part: BlockedPart
       </Button>
     ) : part.kind === "whole" ? (
       <Button size="sm" aria-describedby={id} onClick={() => ex.out.removeConditions(part.ids)}>
-        {names.length === 1 ? `Remove ${names[0]}` : "Remove them"}
+        {names.length === 1 ? `Leave ${names[0]} out` : "Leave those conditions out"}
       </Button>
     ) : (
       <Button size="sm" aria-describedby={id} onClick={() => conditions.forEach((c) => c.blanks.forEach((path) => ex.dispatch({ type: "removeBlank", id: c.id, path })))}>
@@ -106,7 +106,8 @@ function OneNotice({ ex, onJump, onLeftOut }: BlockedProps) {
           )}
           {first && (
             <Button size="sm" onClick={() => onJump(first.id)} aria-describedby="run-blocked">
-              Show {first.name || "it"}
+              {/* the condition, at the note that says why it cannot run (r15 quant walk S14) */}
+              {`See why in ${first.name || "it"}`}
             </Button>
           )}
         </NoticeActions>

@@ -3,7 +3,7 @@ import type { Table } from "@/api/types";
 import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, censoredNote, censoredSamples, isBatch, pairingNote, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends, trendMeansText } from "./methodsModel";
 import { trendNumbers } from "./TrendSection";
 import { meanText } from "./board/dotScales";
-import { conditionScores, conditionScoreRows, noIntervalNote, seriesVerdict, pooledText } from "./scoreSeries";
+import { anyInterval, conditionScores, conditionScoreRows, noIntervalNote, seriesVerdict, pooledText, summaryNoInterval } from "./scoreSeries";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -140,7 +140,12 @@ describe("validation", () => {
       ["all", "f1", 3, 0.8, null, null, "no interval: fewer than 5 images"],
     ]);
     expect(batchVerdict(few, 0.5)).toBe("F1 0.800 (no interval: fewer than 5 images) over 3 images at an overlap of 0.5; Dice 0.900 (no interval: fewer than 5 images).");
-    expect(summaryScoreRows(few)[1]!.note).toBe("0.800, n = 3 (no interval: fewer than 5 images)");
+    // why there is no interval is said once under the chart, never on every row (r15 quant walk S11)
+    expect(summaryScoreRows(few)[1]!.note).toBe("0.800, n = 3");
+    expect(summaryNoInterval(few)).toBe("No score has an interval: fewer than 5 images.");
+    expect(summaryNoInterval(SERIES)).toBe("6 of the 8 scores have no interval: fewer than 5 images.");
+    expect(summaryNoInterval(SUMMARY)).toBe("");
+    expect([anyInterval(summaryScoreRows(few)), anyInterval(summaryScoreRows(SUMMARY))]).toEqual([false, true]);
     expect(batchVerdict(table("condition measure n_images mean ci_low ci_high".split(" "), [["all", "f1", 3, 0.8, null, null]]), 0.5)).toContain("(95% CI —)");
     const rows = summaryScoreRows(SUMMARY);
     expect(rows.map((r) => [r.label, r.sub ?? null, r.value, r.low, r.high])).toEqual([
@@ -262,6 +267,8 @@ describe("trend", () => {
     expect(trendText({ ...auc!, z: null })).toMatch(/\(z —\)/);
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
+    // one colon to a caption: the reason's own ": not a trend" reads as a comma (r15 corr N3)
+    expect(trendText({ ...flat!, reason: "values in 2 of the 4 ordered groups: not a trend" })).toBe("Not tested: values in 2 of the 4 ordered groups, not a trend");
   });
 
   it("answers in one line, calling a trend clear only when the ordered-trend test's q is below 0.05", () => {
@@ -324,6 +331,10 @@ describe("trend", () => {
     expect(trendHeadline([t("cv", 0.9, 0.001), t("frac", 0.2, 0.4)], titled)).toBe("Clear rising trend in nucleus volume CV (Jonckheere–Terpstra q = 0.001; ρ +0.90, q = 0.001); not clear in condensed nucleus fraction (q = 0.4).");
     // a name of a person, or a sentence-case label, as written
     expect(trendHeadline([t("ce", 0.9, 0.001), t("x", 0.2, 0.4)], (m) => (m === "ce" ? "Clark–Evans ratio" : "AUC 0–200"))).toMatch(/^Clear rising trend in Clark–Evans ratio .*; not clear in AUC 0–200/);
+    // a name that ends in its own parenthesis takes its statistics inside it, never "(…) (q …)" (r15 quant walk S9)
+    const named = (m: string) => (m === "ce" ? "Spacing pattern (Clark–Evans R)" : "NN distance");
+    expect(trendHeadline([t("nn", 0.9, 0.001), t("ce", 0.2, 0.029)], named)).toContain("also clear in spacing pattern (Clark–Evans R; q = 0.029).");
+    expect(trendHeadline([t("ce", 0.9, 0.001), t("nn", 0.2, 0.4)], named)).toMatch(/^Clear rising trend in spacing pattern \(Clark–Evans R; Jonckheere–Terpstra q = 0.001; ρ \+0.90, q = 0.001\); /);
   });
 
   it("leads with a fixed window, never the full depth, when both trend clearly", () => {

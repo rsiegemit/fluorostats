@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, readBytes } from "./client";
+import { api, ApiError, isDataFolderRefusal, readBytes } from "./client";
 
 function streamed(parts: number[][], length: boolean): Response {
   const body = new ReadableStream<Uint8Array>({
@@ -40,6 +40,17 @@ describe("a preview the server refuses (r14 walk-3 L-q)", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 422, message: "a.tif: no live or dead dye" });
     expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
+  });
+
+  it("asks the same of a stack it cannot read and of a run into its data: no failed request logged (r15 quant walk S4)", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "cannot read m.oif: its data folder is missing" }), { headers: { "X-Refusal-As-Answer": "422" } }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await api.meta("/d/m.oif").catch((e: unknown) => e)).toMatchObject({ status: 422, message: "cannot read m.oif: its data folder is missing" });
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
+    const detail = { reason: "data_folder", message: "Not started: its folder holds data.", folder: "/d" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail }), { headers: { "X-Refusal-As-Answer": "409" } })));
+    const err = await api.submitJob({} as never).catch((e: unknown) => e);
+    expect(isDataFolderRefusal(err)).toBe(true);
   });
 
   it("lists a folder since moved as gone the same way: a 404, as the app has always read it", async () => {

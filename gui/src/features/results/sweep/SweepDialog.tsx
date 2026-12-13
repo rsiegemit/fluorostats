@@ -32,6 +32,8 @@ interface Props {
       offers to choose where it is now (`onRelocate`), its picker opening beside this folder. */
   missing?: string | null;
   onRelocate?: (folder: string) => void;
+  /** Where the moved stacks were chosen to be read from now (`onRelocate`), and how many: said once chosen. */
+  relocated?: { folder: string; stacks: number | null } | null;
   /** The ground truth the run was last scored against (its repeats can be scored the same way); null when it was not scored. */
   truth: string | null;
   onClose: () => void;
@@ -98,7 +100,7 @@ function useValuesCheck(check: Props["check"], setting: string, values: readonly
   return { refused: why && `${why[0]!.toUpperCase()}${why.slice(1)}.`, checking: on && said.isPending };
 }
 
-export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, truth, onClose, onStart, check }: Props) {
+export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, relocated = null, truth, onClose, onStart, check }: Props) {
   const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
   const notSwept = notSweptText(analysis);
   const [setting, setSetting] = useState(defaultSetting(params));
@@ -113,8 +115,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
   const parsed = parseValues(text);
   const numbers = parsed.values.filter((v) => v !== current);
   const values: (number | string)[] = kind === "number" ? numbers : ticked;
-  const tooMany = kind !== "number" && ticked.length > MAX_VALUES ? `At most ${MAX_VALUES} at once.` : null;
-  const typed = kind === "number" ? (text.trim() ? parsed.error : null) : tooMany;
+  const typed = kind === "number" ? (text.trim() ? parsed.error : null) : ticked.length > MAX_VALUES ? `At most ${MAX_VALUES} at once.` : null;
   const asked = useValuesCheck(check, setting, kind === "number" && !typed ? numbers : []);
   const problem = typed ?? asked.refused;
   const named = (v: number | string) => (typeof v === "number" ? valueText(v) : kind === "folder" ? basename(v) : choiceName(param!, v));
@@ -143,6 +144,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
         <NotRepeatable refused={refused} missing={missing} onRelocate={onRelocate} />
       ) : (
         <div className={s.form}>
+          {relocated && <p className={s.note}>{readsFrom(relocated.folder, relocated.stacks)}</p>}
           <SettingField params={params} setting={setting} onSetting={choose} />
           {folderWhy && <p className={s.note}>Other folders are not offered: {folderWhy}.</p>}
           {notSwept && <p className={s.note}>{notSwept}</p>}

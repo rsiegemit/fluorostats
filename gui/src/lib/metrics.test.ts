@@ -27,6 +27,8 @@ describe("the metric dictionary", () => {
     // another table's stems: acronyms and dyes kept, short forms spelt out, the unit last in brackets
     expect(["nn_dist", "gfp_coverage", "dapi_mean", "nucleus_vol_um3_median"].map(humanise)).toEqual(["NN distance", "GFP coverage", "DAPI mean", "Nucleus volume median (µm³)"]);
     expect(humanise("density_per_mm3")).toBe("Density per mm³");
+    // a share's short form spelt out (r15 quant walk S9)
+    expect(humanise("condensed_nucleus_frac")).toBe("Condensed nucleus fraction");
     expect(humanise("pct")).toBe("%");
   });
 

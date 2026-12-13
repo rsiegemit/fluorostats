@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
 import { SINGLE_TEST } from "./copy";
-import { asFinite, basename } from "./format";
+import { asFinite, namesApart, listed } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
@@ -28,6 +28,8 @@ const EXACT_MAX_N = 50;
 const EXACT_SENTENCE = ` Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to ${EXACT_MAX_N} samples per comparison.`;
 /** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py (r14 hc R4). */
 const SEM_MIN_N = 3;
+/** `plots._BOX_MIN_N`: the fewest samples a box plot draws a box (median and quartiles) from; held equal by tests/test_literals.py (r15 hc G6). */
+const BOX_MIN_N = 5;
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
@@ -36,8 +38,7 @@ const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eig
 /** A count that starts a sentence ("Two", "12"). */
 export const countWord = (n: number) => WORDS[n] ?? String(n);
 
-export const list = (items: string[]) =>
-  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+export const list = listed;
 
 /** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
     comparisons (`tested`), only those it records a test of (λ with no accepted fit is not tested). */
@@ -277,8 +278,9 @@ function sizedBlankSentence(sized: readonly SizedBlank[]): string {
   return `${which}, the blank was imaged at another size${blank}; only its per-slice level was subtracted, so its size did not enter the result.`;
 }
 
-/** Up to three files by name, in parentheses (" (a.tif and b.tif)"); more are only counted. */
-export const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
+/** Up to three files by name, in parentheses (" (a.tif and b.tif)"), a name two share with its folder ("A/z.tif and B/z.tif"); more are only counted. */
+export const fileNames = (paths: readonly string[]) =>
+  paths.length <= 3 ? ` (${list(namesApart(paths))})` : "";
 
 /** Files measured as samples although their names look like blanks (no-dye controls), or "". */
 export function blankNamedSentence(r: RecordView): string {
@@ -408,13 +410,13 @@ function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
 }
 
 /** Live/Dead stacks whose channels no dye name identified, so were taken by position, and whether they entered the statistics; or "". */
-function byPositionSentence(flags: readonly ChannelFlag[]): string {
+function byPositionSentence(flags: readonly ChannelFlag[], noun = "stack"): string {
   if (flags.length === 0) return "";
   const n = flags.length;
   const names = n <= 3 ? ` (${list(flags.map((f) => f.stack))})` : "";
   const out = flags.filter((f) => !f.kept).length;
   const fate = out === n ? (n === 1 ? "it was kept out of the condition means and tests" : "they were kept out of the condition means and tests") : out === 0 ? (n === 1 ? "it was counted in the condition means and tests" : "they were counted in the condition means and tests") : `${countWord(out).toLowerCase()} of them ${out === 1 ? "was" : "were"} kept out of the condition means and tests`;
-  return `For ${n === 1 ? "one stack" : `${countWord(n).toLowerCase()} stacks`}${names}, no channel name identified the live or dead dye, so the channels were taken by position; ${fate}.`;
+  return `For ${n === 1 ? `one ${noun}` : `${countWord(n).toLowerCase()} ${noun}s`}${names}, no channel name identified the live or dead dye, so the channels were taken by position; ${fate}.`;
 }
 
 const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
@@ -455,7 +457,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
     `Live/Dead viability was quantified with ${versionPhrase(r)} using its viability analysis (${liveDeadChoice(r, live, dead)}).`,
     skippedSentence(r.skipped ?? []),
     // a preview (no conditions) says it in the sentence above: it has no stacks to name
-    (live !== null && dead !== null) || r.conditions.length === 0 ? "" : byPositionSentence(r.channelFlags),
+    (live !== null && dead !== null) || r.conditions.length === 0 ? "" : byPositionSentence(r.channelFlags, noun),
     attenuation
       ? `Before any measurement, every z slice of both channels was scaled so that its mean intensity matched a reference slice (${inProse(choiceWord(analysis, "attenuation_correction", attenuation))}), to correct for signal lost with depth.`
       : "",
@@ -464,8 +466,8 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
       ? "Live and dead area fractions and viability were also measured in every z slice of the thresholded stack, and averaged per condition (mean ± SEM) against depth from the first slice."
       : "",
     conditionsSentence(r.conditions, true, r.auxNotMeasured),
-    // plots.boxplot_by_condition: a box (median and quartiles) from 5 stacks, else the stacks and their mean
-    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots each condition's median and quartiles over its ${noun}s (for fewer than 5 ${noun}s, the ${noun}s and their mean)` : "", null, noun),
+    // plots.boxplot_by_condition: a box (median and quartiles) from BOX_MIN_N stacks, else the stacks and their mean
+    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots each condition's median and quartiles over its ${noun}s (for fewer than ${BOX_MIN_N} ${noun}s, the ${noun}s and their mean)` : "", null, noun),
   ];
 };
 
@@ -534,7 +536,7 @@ function quantSentences(is3d: boolean): SentenceFn {
     const found = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
     const skipped = r.skipped ?? [];
     const files = found === null ? null : found - skipped.length;
-    const unit = is3d ? "z-stacks" : "images";
+    const unit = `${is3d ? "z-stack" : "image"}${files === 1 ? "" : "s"}`; // "on 1 image" (r15 quant walk RG1)
     const skeleton = is3d && m.no_skeleton !== true;
     const branch = asFinite(m.min_branch_length);
     const prune = skeleton && m.prune === true && branch !== null ? ` (spurs shorter than ${pyG(branch)} µm pruned)` : "";

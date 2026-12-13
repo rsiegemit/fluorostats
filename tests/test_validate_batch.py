@@ -63,6 +63,9 @@ def test_batch_scores_every_matched_image_with_intervals(tmp_path):
     assert list(table.pred) == [f"{n}.tif" for n in TRUTHS]
     assert list(table.truth) == [f"{n}_mask.tif" for n in TRUTHS]
     assert set(table.condition) == {"worse"}  # images directly in the folder
+    # each image's progress line names its condition (r15 quant walk S11)
+    name = next(iter(TRUTHS))
+    assert f"  [worse] {name}.tif vs {name}_mask.tif: dice=" in res.output
     # each image's scores, by hand: its last object missed
     for row, centres in zip(table.itertuples(), TRUTHS.values()):
         n = len(centres)

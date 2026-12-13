@@ -267,3 +267,17 @@ describe("SettingsForm channel setting", () => {
     }
   });
 });
+
+describe("SettingsForm second factor", () => {
+  const FACTOR = { name: "factor", label: "Second factor", help: "", kind: "column", default: null, advanced: false } as unknown as Param;
+  const GROUP = { name: "group", label: "Groups come from", help: "", kind: "column", default: "group", advanced: false } as unknown as Param;
+  const table = { columns: ["group", "day"], numeric: [], groups: ["A", "B"], groupable: ["group", "day"], columnLabels: { group: "Condition" } };
+  it("never offers the group column, and says when nothing else is left (r15 Live/Dead R15-2)", () => {
+    const { rerender } = render(<SettingsForm params={[GROUP, FACTOR]} values={{ group: "group" }} onChange={() => {}} context={{ table }} />);
+    const options = () => Array.from(screen.getByLabelText("Second factor").querySelectorAll("option")).map((o) => o.textContent);
+    expect(options()).toEqual(["Not set", "day"]);
+    rerender(<SettingsForm params={[GROUP, FACTOR]} values={{ group: "group" }} onChange={() => {}} context={{ table: { ...table, columns: ["group"], groupable: ["group"] } }} />);
+    expect(screen.queryByLabelText("Second factor")).toBeNull();
+    expect(screen.getByText("Nothing to choose from.")).toBeInTheDocument();
+  });
+});

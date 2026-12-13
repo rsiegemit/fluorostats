@@ -1,7 +1,7 @@
 // Figures of a run folder: PNG/PDF pairs grouped by what they show.
 
 import type { RunFile } from "@/api/types";
-import { fileStem } from "@/lib/format";
+import { fileStem, listed } from "@/lib/format";
 import { humanise, metricInfo } from "@/lib/metrics";
 
 export interface Figure {
@@ -89,7 +89,7 @@ export function figureTitle(stem: string): string {
   // two plots of one measure (a bar chart and a box plot) never share a name: the kind is said
   const of = kind ? `, ${KIND_WORDS[kind]}` : "";
   const measure = metricInfo(measureKey).label;
-  const named = SUMMARY_TITLES[key] ?? (measure !== humanise(measureKey) ? measure : null);
+  const named = SUMMARY_TITLES[key] ?? (kind || measure !== humanise(measureKey) ? measure : null); // a plotted column the catalog lacks, in words (r15 quant walk N-L6)
   if (named) return `${named}${of}`;
   const liveDead = LIVEDEAD.test(key);
   const words = onceOver((kind ? measureKey : key).replace(LIVEDEAD, "").replace(/_/g, " ").trim());
@@ -254,6 +254,17 @@ export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<strin
     return { id: g.id, title: g.title, description: g.description, figures: sorted };
   }).filter((g) => g.figures.length > 0);
   return [...groups].sort((a, b) => LIST_ORDER.indexOf(a.id) - LIST_ORDER.indexOf(b.id));
+}
+
+/** What the Figures tab says of the measures switched on for the run that it drew no figure of (the run plots its own
+    measures only): their names, and where they are charted; "" when every one has a figure, or the run drew none at all
+    (r15 quant walk S13). */
+export function unplottedNote(switchedOn: readonly { column: string; label: string }[], files: readonly RunFile[]): string {
+  const stems = files.map((f) => fileStem(f.name.split("/").pop() ?? f.name));
+  const missing = stems.length ? switchedOn.filter((m) => !stems.some((s) => s === m.column || s.startsWith(`${m.column}_`) || s.endsWith(`_${m.column}`))) : [];
+  if (!missing.length) return "";
+  const names = missing.map((m) => m.label);
+  return `${missing.length === 1 ? "One measure" : `${missing.length} measures`} switched on for this run ${missing.length === 1 ? "has" : "have"} no figure here: ${listed(names)}. The Summary charts ${missing.length === 1 ? "it" : "them"}.`;
 }
 
 /** Lightbox navigation over the figures that have an image, wrapping. */

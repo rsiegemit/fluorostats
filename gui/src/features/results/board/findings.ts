@@ -13,7 +13,7 @@ import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
 import { SEPARATELY } from "@/lib/copy";
 import { pyG } from "@/lib/windows";
-import { SIG_FIGS, belowAlpha, chartDecimals, fmtSig } from "@/lib/format";
+import { SIG_FIGS, belowAlpha, chartDecimals, fmtSig, listed } from "@/lib/format";
 import { deltaSize, minimumP } from "../summaryModel";
 import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, meanText, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, strongestFirst, uText, valueText, withUnitText } from "./words";
 
@@ -73,6 +73,8 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   // one sample in every condition: said of them all, never of the one a test happened to name
   const sampled = groups.filter((g) => g.nPrimary > 0);
   if (sampled.length >= 2 && sampled.every((g) => g.n === 1 && g.nPrimary === 1)) return "every condition has one sample";
+  // one condition has nothing to compare with, however many samples it has: that is the reason (r15 quant walk S12)
+  if (!test && sampled.length < 2) return null;
   // the run's own reason, when it gave one in words, is the one reason said everywhere (its tables, Methods: L17)
   if (test?.reason && test.reason !== TIED && !test.reason.startsWith("n<")) return test.reason;
   const few = groups.find((g) => g.n < 2 && (!test || g.name === test.a || g.name === test.b));
@@ -156,7 +158,8 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
     // the others' values lie beyond the depths sampled: censored, so there is something to compare with, only not as a mean
     const beyond = censoredGroups(groups).filter((g) => g.n === 0);
     const rest = beyond.length ? `${capitalFirst(listText(beyond.map((g) => said(g.name))))} ${beyond.length === 1 ? "has" : "have"} no measured value to compare it with.` : "Nothing to compare it with.";
-    return [`Mean ${v(top)} in ${said(top.name)}, from ${samplesText(top.n)}. ${rest}`, censored].filter(Boolean).join(" ");
+    // a count's one whole value whole: "Mean 31", never "31.0" (r15 quant walk S12)
+    return [`Mean ${tiedMeanText([top], metric)} in ${said(top.name)}, from ${samplesText(top.n)}. ${rest}`, censored].filter(Boolean).join(" ");
   }
   const bottom = order[order.length - 1]!;
   // means equal as shown: no condition is higher, whatever the last digits say
@@ -233,9 +236,12 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
   const v = (g: StripGroup) => meanText(g.mean, metric);
   // conditions that share the highest or lowest mean as shown are counted, never one named for them all (paper L17)
-  const tied = (g: StripGroup) => order.filter((x) => v(x) === v(g));
+  // a tie is one at full precision; means that only read alike are named, the others said to be close (r15 quant walk S12)
+  const tied = (g: StripGroup) => order.filter((x) => x.mean === g.mean);
+  const close = (g: StripGroup) => order.filter((x) => x.mean !== g.mean && v(x) === v(g)).map((x) => said(x.name));
   const d = sentenceDecimals(metric, [top, bottom]);
-  const named = (g: StripGroup) => (tied(g).length > 1 ? `${tied(g).length} conditions (${tiedMeanText(tied(g), metric, d)})` : said(g.name));
+  const named = (g: StripGroup) =>
+    tied(g).length > 1 ? `${tied(g).length} conditions (${tiedMeanText(tied(g), metric, d)})` : close(g).length ? `${said(g.name)} (${meanText(g.mean, metric, d)}), with ${listText(close(g))} close` : said(g.name);
   // an untested pair of two says its means, never a direction no test stands behind (a 1 % difference: L18)
   const where =
     order.length > 2
@@ -258,7 +264,7 @@ export function leadHasQ(metric: Metric, groups: readonly StripGroup[], tests: r
 }
 
 /** "A, B and C". */
-const listText = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+const listText = listed;
 
 /** Between the statistics of a caption, listed on one line as a results sheet lists them. */
 const SEP = " · ";

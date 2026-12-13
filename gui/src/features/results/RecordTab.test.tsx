@@ -113,3 +113,17 @@ describe("a trend's Record (r12 paper L1)", () => {
     expect(two.has("factor")).toBe(true);
   });
 });
+
+describe("the Methods hint (r15 quant walk S5)", () => {
+  it("asks for imaging details on a run of images", () => {
+    renderRecord(depth(() => "/data/exp/blank.tif"));
+    expect(screen.getByRole("region", { name: "Methods paragraph" }).textContent).toContain("imaging details");
+  });
+
+  it("asks for none on a table run", () => {
+    renderRecord({ tool: "stats", status: "complete", table: "/t/means.csv", group: "group", analyses: ["pairs"], metrics: ["area_um2"], groups: ["A", "B"] });
+    const section = screen.getByRole("region", { name: "Methods paragraph" });
+    expect(section.textContent).toContain("Read it through before using it.");
+    expect(section.textContent).not.toContain("imaging details");
+  });
+});

@@ -75,7 +75,28 @@ def each_time_point(files: list[Path]) -> list[Path]:
     return out
 
 
-def reading_options(f):
+# What --planes says it does: a volume command reads unlabelled planes as z-slices
+# unless told otherwise; quant2d reads them as channels and refuses z-slices
+# (`io_canonical.image_axes`).
+PLANES_HELP = (
+    "What the planes of a file that does not name them are (a TIFF of a few "
+    "unlabelled planes): z-slices of one stack, or channels of one image. Unset: "
+    "z-slices, said in the run's notes (CAN AFFECT RESULTS)"
+)
+PLANES_HELP_2D = (
+    "What the planes of a file that does not name them are (a TIFF of a few "
+    "unlabelled planes): channels of one image, or z-slices of one stack, which a 2D "
+    "analysis refuses (measure it with quant3d). Unset: channels, said in the run's "
+    "notes (CAN AFFECT RESULTS)"
+)
+
+
+def image_reading_options(f):
+    """`reading_options` of quant2d, whose --planes reads unlabelled planes as channels."""
+    return reading_options(f, PLANES_HELP_2D)
+
+
+def reading_options(f, planes_help: str = PLANES_HELP):
     """--time-points, --pixel-size-um and --z-step-um, which every analysis command
     shares: how its files are read (`io.reading`), for the whole run and its worker
     processes. A manifest's own reading fields (`manifest.READING_FIELDS`) stand for the
@@ -134,9 +155,7 @@ def reading_options(f):
             "--planes",
             type=click.Choice(PLANES),
             default=None,
-            help="What the planes of a file that does not name them are (a TIFF of a few "
-            "unlabelled planes): z-slices of one stack, or channels of one image. Unset: "
-            "z-slices, said in the run's notes (CAN AFFECT RESULTS)",
+            help=planes_help,
         ),
     ]
     for option in reversed(options):
