@@ -47,6 +47,20 @@ from fluorostats.report import RECORDED_PACKAGES
 print(" ".join("--copy-metadata=" + p for p in RECORDED_PACKAGES))')"
 read -ra copy_metadata <<<"$copy_metadata"
 
+# A run records the commit of the code that made it, which it asks git for; the frozen
+# engine has no checkout, so the commit is written beside the package
+# (report._build_commit), with "-dirty" when tracked files differ from it.
+build_commit="$(git -C "$repo" rev-parse --short HEAD)" || {
+  echo "the engine is built from a git checkout, so its runs can name their commit" >&2
+  exit 1
+}
+[[ -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ]] || build_commit+="-dirty"
+commit_file="$(uvx "${build_env[@]}" --from pyinstaller python -c '
+from fluorostats.report import BUILD_COMMIT_FILE
+print(BUILD_COMMIT_FILE)')"
+mkdir -p "$work/build"
+printf '%s\n' "$build_commit" >"$work/build/$commit_file"
+
 # This checkout with every optional file reader (engine-env.sh), frozen with its
 # dependencies. Analyses start this same
 # executable (as `-c …`), so the whole package and its readers are collected, not only
@@ -65,6 +79,7 @@ uvx "${build_env[@]}" pyinstaller \
   --hidden-import matplotlib.backends.backend_pdf --hidden-import matplotlib.backends.backend_svg \
   --hidden-import matplotlib.backends.backend_ps --hidden-import matplotlib.backends.backend_pgf \
   --exclude-module tkinter --exclude-module pytest --exclude-module IPython \
+  --add-data "$work/build/$commit_file:fluorostats" \
   "${copy_metadata[@]}" \
   "$work/fluorostats_server.py"
 

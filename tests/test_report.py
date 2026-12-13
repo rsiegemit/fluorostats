@@ -132,6 +132,18 @@ def test_git_commit_is_none_outside_a_checkout_and_flags_local_changes(tmp_path,
     assert report._git_commit(tmp_path) == "abc1234-dirty"
 
 
+def test_a_frozen_engine_records_the_commit_it_was_built_from(tmp_path, monkeypatch):
+    # (r14 desktop D3) no checkout to ask git in: the build's commit file names it
+    assert report._build_commit(tmp_path) is None
+    (tmp_path / report.BUILD_COMMIT_FILE).write_text("\n", encoding="utf-8")
+    assert report._build_commit(tmp_path) is None
+    (tmp_path / report.BUILD_COMMIT_FILE).write_text("abc1234\n", encoding="utf-8")
+    assert report._build_commit(tmp_path) == "abc1234"
+    monkeypatch.setattr(report, "_git_commit", lambda _dir: None)
+    monkeypatch.setattr(report, "_build_commit", lambda _dir: "abc1234")
+    assert report.environment()["fluorostats_commit"] == "abc1234"
+
+
 def _raise(exc):
     def run(*args, **kwargs):
         raise exc
