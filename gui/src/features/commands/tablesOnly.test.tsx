@@ -222,6 +222,25 @@ describe("a table written elsewhere", () => {
   });
 });
 
+describe("a run's table opened on its own (r15 walk C-1)", () => {
+  it("shows a share in % under its % heading, as the run's tables do, never 100× too small", () => {
+    table.data = { columns: ["condition", "volume_fraction", "n_domains"], rows: [["A", 0.00112, 3], ["B", 0.0025, 4]], truncated: false, total: 2 };
+    table.isError = false;
+    table.error = null;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TablePage path="/d/domains_per_stack.csv" onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("columnheader", { name: /^Volume fraction \(%\)/ })).toBeTruthy();
+    const cells = screen.getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).toContain("0.112");
+    expect(cells).not.toContain("0.00112");
+    // text as written, counts as counted
+    expect(cells).toEqual(expect.arrayContaining(["A", "3"]));
+  });
+});
+
 describe("a table whose rows are all in one group (r15 paper G6)", () => {
   it("says every row is in that one group, never that no column names the groups", () => {
     const one: Table = { columns: ["grp", "value"], rows: [["only", 1.4], ["only", 2.7], ["only", 0.9]], truncated: false };

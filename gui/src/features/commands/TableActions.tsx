@@ -7,7 +7,7 @@ import type { CommandId, Table } from "@/api/types";
 import { Button, Dialog, Notice, Skeleton, type SettingValues } from "@/components";
 import { basename, upperFirst } from "@/lib/format";
 import { formatCell, typeColumns } from "@/features/results/tableModel";
-import { columnLabel } from "@/features/results/columnNames";
+import { cellText, columnLabel } from "@/features/results/columnNames";
 import { TOOLS } from "@/features/results/board/tools";
 import { CommandDialog } from "./CommandDialog";
 import { distinct, groupingColumns, tableContext } from "./commandModel";
@@ -62,7 +62,8 @@ function TablePreview({ table, limit }: { table: Table; limit?: number }) {
               <tr key={i}>
                 {columns.map((c) => (
                   <td key={c.index} className={c.type === "text" ? t.text : t.num}>
-                    {formatCell(r[c.index], c)}
+                    {/* a number as the run's tables show it, a share in % under its "%" heading; text as written */}
+                    {typeof r[c.index] === "number" ? cellText(r[c.index], c, null, undefined, (name) => r[table.columns.indexOf(name)]) : formatCell(r[c.index], c)}
                   </td>
                 ))}
               </tr>
