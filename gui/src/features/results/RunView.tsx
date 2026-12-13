@@ -23,6 +23,7 @@ import { runningHref } from "@/features/experiment/useSubmitRun";
 import { OpenRunFolder } from "./OpenRunFolder";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { runErrorWords } from "@/features/experiment/runErrors";
+import { MOVED_INPUT } from "@/lib/copy";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
@@ -202,7 +203,7 @@ export function MovedRun({ job }: { job: Job }) {
         {error && <p role="alert">{error}</p>}
       </Notice>
       {moved && (
-        <Notice title="The folder this run read has moved">
+        <Notice title={MOVED_INPUT}>
           <p>“{basename(moved)}” is no longer where the run read it. Choose where it is now to run it again.</p>
           <NoticeActions>
             <Button size="sm" variant="secondary" loading={busy} onClick={() => setPicking(true)}>
