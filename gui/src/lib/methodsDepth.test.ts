@@ -26,7 +26,7 @@ const twoStacks = (name: string, background?: string) => ({ name, ...(background
 
 describe("Methods on the λ pairs a depth run tested", () => {
   const run = { tool: "depth", status: "complete", _environment: env, resolved: { channel: 0, groups: ["A", "B", "C"].map((n) => twoStacks(n, "/d/blank.oib")) }, files_read: { stacks: [], backgrounds: ["/d/blank.oib"] } };
-  const censored = "some samples' λ lie beyond what their stack can measure (censored), so their order is not known";
+  const censored = "some samples' λ lie beyond what their stack can measure, so they are right-censored and their order is not known";
   const pair = (metric: string, p: number | null, reason = "", correction = "Benjamini-Hochberg FDR") => ({ metric, test: "Mann-Whitney U, two-sided", correction, p, reason });
   const auc = [0.01, 0.02, 0.03].map((p) => pair("auc_normalized_0_100", p));
   const lambda = (p: number | null) => pair("lambda_um", p, p === null ? censored : "", "Benjamini-Hochberg FDR (λ)");
@@ -38,6 +38,14 @@ describe("Methods on the λ pairs a depth run tested", () => {
 
   it("says a measure none of whose pairs was tested was not tested, with why", () => {
     expect(methodsParagraph(run, undefined, testedOf([...auc, lambda(null), lambda(null), lambda(null)]))).toContain(`Penetration constant λ was not tested (${censored}).`);
+  });
+
+  it("points to the censoring rule it has just stated rather than repeating it, with no nested parentheses (r14 walk-2 L-d)", () => {
+    const text = methodsParagraph(run, undefined, testedOf([...auc, lambda(0.04), lambda(null), lambda(null)]), [], { censored: 2 });
+    expect(text).toContain("a λ comparison involving a condition with censored stacks is not tested");
+    expect(text).toContain("Penetration constant λ was tested for 1 of the 3 pairs; the other 2 were not tested, as the censoring rule above says.");
+    expect(text).not.toContain(censored);
+    expect(text).not.toMatch(/\([^()]*\(/);
   });
 
   it("says nothing more when every pair was tested", () => {

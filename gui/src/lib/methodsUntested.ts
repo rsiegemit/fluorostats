@@ -38,14 +38,20 @@ export function untestedSentence(conditions: readonly Condition[]): string {
     : "No pair of conditions was tested: the run saved no tests (its table of comparisons is empty), so no p-value is reported.";
 }
 
-/** The measures a run tested only for some of its comparisons, or not at all, each with how many and why, after a space; or "". */
-export function untestedPairsSentence(untested: readonly Untested[] | undefined, analysis: Analysis | undefined): string {
+/** A right-censored measure's reason for not being tested (`depth_contrasts.LAMBDA_CENSORED`). */
+const CENSORED = /censored/;
+
+/** The measures a run tested only for some of its comparisons, or not at all, each with how many and why, after a space; or "".
+    `censoringSaid`: Methods has just stated the censoring rule, so a censored measure points to it rather than repeating it (r14 walk-2 L-d). */
+export function untestedPairsSentence(untested: readonly Untested[] | undefined, analysis: Analysis | undefined, censoringSaid = false): string {
   return (untested ?? [])
     .map((u) => {
       const info = metricInfo(u.metric, analysis?.id);
       const name = info.label.charAt(0).toUpperCase() + info.label.slice(1);
+      const said = censoringSaid && u.reasons.length > 0 && u.reasons.every((r) => CENSORED.test(r));
       // the tests' shorthand for a group below the minimum n ("n<2") in words, as the tables say it (r13 corr L5)
-      const why = u.reasons.length ? ` (${u.reasons.map((r) => r.replace(/\bn<(\d+)/g, (_, n: string) => `fewer than ${n === "2" ? "two" : n} samples with a value`)).join("; ")})` : "";
+      const reasons = u.reasons.map((r) => r.replace(/\bn<(\d+)/g, (_, n: string) => `fewer than ${n === "2" ? "two" : n} samples with a value`)).join("; ");
+      const why = said ? ", as the censoring rule above says" : u.reasons.length ? ` (${reasons})` : "";
       if (u.tested === 0) return `${name} was not tested${why}.`;
       const what = info.perWindow ? "comparisons" : "pairs";
       return `${name} was tested for ${u.tested} of the ${u.tested + u.untested} ${what}; the other ${u.untested} ${u.untested === 1 ? "was" : "were"} not tested${why}.`;
