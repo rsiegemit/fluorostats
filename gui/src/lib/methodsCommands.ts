@@ -103,7 +103,8 @@ export function refusedSentence(refused: readonly Refused[]): string {
   if (refused.length === 1) {
     const [{ metric, reason }] = refused as [Refused];
     const said = name(metric);
-    return `${said.charAt(0).toUpperCase()}${said.slice(1)} was not tested${reason ? `: ${reason}` : ""}.`;
+    // one colon to a sentence: a reason's own ("… groups: not a trend") reads as a comma after it (r13 corr L15)
+    return `${said.charAt(0).toUpperCase()}${said.slice(1)} was not tested${reason ? `: ${reason.replace(/: /g, ", ")}` : ""}.`;
   }
   return `Not tested: ${list(refused.map((r) => `${name(r.metric)}${r.reason ? ` (${r.reason})` : ""}`))}.`;
 }

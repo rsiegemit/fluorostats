@@ -76,6 +76,38 @@ test("Open a table… from the palette reaches every test on any CSV, and Run wa
   await expect(dialog).not.toContainText("--stratum");
 });
 
+// Regression (r13 paper R1): a table with no column of groups had every tool off, the agreement of two methods too
+test("a method comparison with no groups (one row per image, one column per method) is checked for agreement from Open a table…", async ({ page }) => {
+  test.setTimeout(JOB_TIMEOUT + 60_000);
+  await login(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox").fill("open a table");
+  await palette.getByRole("option").filter({ hasText: "Open a table…" }).click();
+  const open = page.getByRole("dialog", { name: "Open a table" });
+  await fileRow(open.getByRole("listbox"), "tables").click();
+  await fileRow(open.getByRole("listbox"), "per_image_methods.csv").click();
+  const opened = page.getByRole("region", { name: "per_image_methods.csv" });
+  await expect(opened.getByRole("heading", { level: 1, name: "per_image_methods.csv" })).toBeVisible();
+  // no groups to compare, said in words; the agreement of two methods (and a join) still on
+  await expect(opened.getByText("No groups to compare.")).toBeVisible();
+  for (const name of ["Compare conditions…", "Test a trend…", "Make a figure…", "Plan sample size…"]) await expect(opened.getByRole("button", { name })).toBeDisabled();
+  await expect(opened.getByRole("button", { name: "Add another table's columns…" })).toBeEnabled();
+  await opened.getByRole("button", { name: "Agree with another measure…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Agree with another measure" });
+  await dialog.getByRole("combobox", { name: "First method" }).selectOption("method_a");
+  await dialog.getByRole("combobox", { name: "Second method" }).selectOption("reference");
+  const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+  await dialog.getByRole("button", { name: "Run" }).click();
+  const body = (await submitted).postDataJSON() as { kind: string; input_file: string; params: Record<string, unknown> };
+  expect(body).toMatchObject({ kind: "agreement", input_file: path.join(dataRoot(), "tables", "per_image_methods.csv"), params: { method_a: "method_a", method_b: "reference" } });
+  await expect(page.getByRole("region", { name: "Run" }).locator("header")).toHaveAttribute("data-status", "succeeded", { timeout: JOB_TIMEOUT });
+  await expect(summary(page).getByRole("heading", { name: "Agree with another measure" })).toBeVisible();
+  const numbers = summary(page).getByRole("table", { name: "Agreement, with 95% confidence intervals" });
+  // every image: n 10, each estimate with its interval
+  await expect(numbers.getByRole("row").filter({ hasText: "All samples" })).toContainText(/10.*\(.+ to .+\)/);
+});
+
 test("the experiment being set up is offered again after a reload", async ({ page }) => {
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/prefs") && r.request().method() === "POST");
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);

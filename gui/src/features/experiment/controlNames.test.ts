@@ -35,7 +35,7 @@ describe("the control condition", () => {
 
   it("is asked for when no condition says it is", () => {
     expect(controlQuestion(withControl(["Day 1", "Day 5"].map(cond), "/d"))).toBe(
-      "No condition is named as the control (such as Control, WT, vehicle or 0 nM): choose one under Control condition to read the others against it and draw it in grey, or leave none.",
+      "No control condition. Choose one under Control condition, or leave none.",
     );
     expect(controlQuestion(withControl(["Control", "Drug"].map(cond), "/d"))).toBeNull();
     expect(controlQuestion(withControl(["Alone"].map(cond), "/d"))).toBeNull();

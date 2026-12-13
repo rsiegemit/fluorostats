@@ -9,7 +9,7 @@ import { asFinite, basename } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
-import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
+import { failedWhy, untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
 import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
@@ -38,7 +38,7 @@ function conditionsSentence(conditions: Condition[], measured = true, failed: re
     text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} ${fate}.`;
   }
   if (measured && failed.length) {
-    const why = [...new Set(failed.map((f) => f.error).filter(Boolean))];
+    const why = [...new Set(failed.map((f) => failedWhy(f.error)).filter(Boolean))];
     const n = failed.length;
     text += ` ${countWord(n)} additional ${n === 1 ? "field" : "fields"}${fileNames(failed.map((f) => f.file))} ${n === 1 ? "was" : "were"} recorded but could not be measured${why.length ? ` (${why.join("; ")})` : ""}.`;
   }

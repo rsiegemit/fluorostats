@@ -778,6 +778,45 @@ def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_o
     assert record["left_out_why"] == {left: "left out by you"}
 
 
+def test_running_again_a_run_whose_data_folder_moved_asks_where_it_is_first(env, tmp_path):
+    # Regression (r13 walk-2 M1): "Run again" of a run whose input folder had moved
+    # started a job that failed on the manifest's raw clauses, each path in full
+    settings = GuiSettings.create([tmp_path], tmp_path / "work2")
+    c = TestClient(create_app(settings), base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+    jobs = c.app.state.jobs
+    manifest_run = jobs.submit("domains", {"manifest": domains_manifest(env["paths"])}, None, "M")
+    finished(jobs, manifest_run.id)
+    blank = {"leave_out": [env["paths"]["blank"]]}
+    folder_run = jobs.submit("quant3d", {"input_dir": str(env["root"]), "params": blank}, None, "F")
+    finished(jobs, folder_run.id)
+    moved = env["root"].rename(tmp_path / "data moved")
+    for run in (manifest_run, folder_run):
+        r = c.post(f"/api/jobs/{run.id}/rerun", json={"skip": []})
+        assert r.status_code == 409, r.text
+        detail = r.json()["detail"]
+        assert detail["reason"] == "inputs_moved" and detail["folder"] == str(env["root"])
+    # nothing was started on the folder that is gone
+    assert len(jobs.list()) == 2
+    # the folder chosen that does not hold them is said by its name
+    wrong = c.post(
+        f"/api/jobs/{manifest_run.id}/rerun",
+        json={"skip": [], "input_dir": str(tmp_path / "work2")},
+    )
+    assert wrong.status_code == 422 and "not in “work2” either" in wrong.text
+    r = c.post(f"/api/jobs/{manifest_run.id}/rerun", json={"skip": [], "input_dir": str(moved)})
+    assert r.status_code == 201, r.text
+    held = json.loads((jobs.dir(r.json()["id"]) / "spec.json").read_text())["manifest"]
+    assert {g["background"] for g in held["groups"]} == {str(moved / "blank.tif")}
+    r = c.post(f"/api/jobs/{folder_run.id}/rerun", json={"skip": [], "input_dir": str(moved)})
+    assert r.status_code == 201, r.text
+    spec = json.loads((jobs.dir(r.json()["id"]) / "spec.json").read_text())
+    assert spec["input_dir"] == str(moved)
+    # the blank it left out is left out where it is now
+    assert spec["params"]["leave_out"] == [str(moved / "blank.tif")]
+    assert finished(jobs, r.json()["id"]).status == "succeeded"
+
+
 def test_a_finished_values_trend_is_counted_once_however_often_the_sweep_is_read(
     tmp_path, monkeypatch
 ):
@@ -838,6 +877,46 @@ def test_a_finished_values_trend_is_kept_for_the_next_launch(tmp_path, monkeypat
     blocked.write_text("")
     sweeps._batch_trend.cache_clear()
     assert sweeps.sweep_summary(parent, jobs, cache=blocked / "sub") == first and len(calls) == 3
+
+
+def test_a_sweep_opens_at_once_its_exact_trend_counts_made_in_the_background(tmp_path, monkeypatch):
+    # Regression (r13 corr M7): the first open of a new sweep waited on every value's exact
+    # count (118 s on a loaded machine); it now opens with a preview's p, labelled pending,
+    # and reads the exact count once it is made
+    import threading
+
+    gate = threading.Event()
+    counted = []
+    exact = {"rho": 0.9, "p": 0.001, "n": 6, "p_method": "exact", "p_bound": False}
+    quick = {"rho": 0.9, "p": 0.002, "n": 6, "p_method": stats_trend.SPEARMAN_PERMUTATION}
+
+    def batch(samples):
+        gate.wait(5)
+        counted.append(samples)
+        return exact
+
+    monkeypatch.setattr(sweeps, "_batch_trend", batch)
+    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples, max_work: quick)
+    parent = write_run(tmp_path / "run", ROWS3, {"threshold_scale": 1.0})
+    child = write_run(tmp_path / "rep", ROWS3, {"threshold_scale": 0.8})
+    jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
+    cache = tmp_path / "work" / sweeps.TREND_CACHE
+    first = sweeps.sweep_summary(parent, jobs, cache=cache, background=True)
+    assert first.pending and {t.method for t in first.trends} == {
+        "permutation, exact count pending"
+    }
+    # read again while the count runs: the same count is never started twice
+    assert sweeps.sweep_summary(parent, jobs, cache=cache, background=True).pending
+    gate.set()
+    sweeps._COUNTER.submit(lambda: None).result()  # the one counter has finished its queue
+    assert len(counted) == 1
+    done = sweeps.sweep_summary(parent, jobs, cache=cache, background=True)
+    assert not done.pending and {(t.p, t.method) for t in done.trends} == {(0.001, "exact")}
+    # a preview p that is already the batch count's own (exact, or scipy's t) is kept at once
+    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples, max_work: exact)
+    other = tmp_path / "work2"
+    assert not sweeps.sweep_summary(parent, jobs, cache=other, background=True).pending
+    assert len(list(other.glob("*.json"))) == 1 and len(counted) == 1
 
 
 def test_a_value_reads_its_runs_kruskal_wallis_tests(tmp_path):
