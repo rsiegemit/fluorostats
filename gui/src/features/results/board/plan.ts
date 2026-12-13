@@ -1,7 +1,7 @@
 // Plan sample size, in words: what the power command's curve says for one pair. The
 // curve (power_curve.csv) is the command's; this only reads it at the chosen chance.
 
-import { fmtPercent } from "@/lib/format";
+import { belowAlpha, fmtPercent } from "@/lib/format";
 import type { Fact } from "./compare";
 import { inProse, metricInfo } from "@/lib/metrics";
 import { minimumP, type MetricSpec, type StripGroup } from "../summaryModel";
@@ -122,7 +122,7 @@ export function planVerdict(points: readonly CurvePoint[], target: number): stri
  * exact p is 0.0079, above 0.0028, so no experiment that size can be clear." Null when every size can.
  */
 export function floorText(points: readonly CurvePoint[], alpha: number): string | null {
-  const blocked = points.filter((p) => minimumP(p.n, p.n) >= alpha);
+  const blocked = points.filter((p) => !belowAlpha(minimumP(p.n, p.n), alpha));
   if (!blocked.length) return null;
   const n = Math.max(...blocked.map((p) => p.n));
   return `With ${n} per condition${blocked.length > 1 ? " or fewer" : ""} the smallest exact p is ${statText(minimumP(n, n))}, not below ${statText(alpha)}, so no experiment that size can be clear, however large the difference.`;
@@ -156,7 +156,7 @@ export function planFacts(points: readonly CurvePoint[], target: number, nA: num
  * have the same number; nothing when they differ, since the curve is of equal sizes.
  */
 function chanceNow(points: readonly CurvePoint[], nA: number, nB: number, alpha: number): Fact[] {
-  if (minimumP(nA, nB) >= alpha) return [{ value: pct(0), label: `chance now: with ${nA} and ${nB} samples no test can reach p < ${statText(alpha)}` }];
+  if (!belowAlpha(minimumP(nA, nB), alpha)) return [{ value: pct(0), label: `chance now: with ${nA} and ${nB} samples no test can reach p < ${statText(alpha)}` }];
   const now = nA === nB ? points.find((p) => p.n === nA) : undefined;
   // a simulated chance, never an exact one: "about", with its Monte Carlo error (corr 15.2)
   return now ? [{ value: `about ${pct(now.power)}`, label: `chance now, with ${nA} samples each (${simulationError(now.power)})` }] : [];

@@ -214,6 +214,23 @@ MIN_N = 2
 # The significance level every verdict and test uses (a q below it is significant;
 # ``sig_q05`` keeps its name) and the coverage of every confidence interval.
 ALPHA = 0.05
+# A p or q this close to `ALPHA` (relative) is `ALPHA` itself: an exact 0.05, as Benjamini-
+# Hochberg makes of p = 1/70 over 7 measures at rank 2, is stored as 0.049999999999999996.
+ALPHA_REL_TOL = 1e-12
+
+
+def at_alpha(v: ArrayLike, alpha: float = ALPHA) -> np.ndarray:
+    """Whether each p or q is ``alpha`` itself, up to floating point (`ALPHA_REL_TOL`)."""
+    return np.isclose(np.asarray(v, dtype=float), alpha, rtol=ALPHA_REL_TOL, atol=0.0)
+
+
+def below_alpha(v: ArrayLike, alpha: float = ALPHA) -> np.ndarray:
+    """Whether each p or q is clear: below ``alpha`` and not ``alpha`` itself, the one rule
+    every verdict, table and count uses (a q of exactly 0.05 is not clear). NaN is not."""
+    a = np.asarray(v, dtype=float)
+    return (a < alpha) & ~at_alpha(a, alpha)
+
+
 # The names the tables write, spelled once. ASCII hyphens: the CSV text stays as it
 # has been; the interface renders the en dash (Mann–Whitney).
 MANN_WHITNEY_TEST = "Mann-Whitney U, two-sided"
@@ -373,7 +390,7 @@ def stratified_mann_whitney(
     out = pd.DataFrame(rows)
     if not out.empty:
         out["q"] = bh_fdr(out["p"].values)
-        out["sig_q05"] = out["q"] < ALPHA
+        out["sig_q05"] = below_alpha(out["q"].to_numpy())
     return out
 
 
@@ -388,7 +405,7 @@ def stat_text(v: float, digits: int = 4, style: str = "f") -> str:
     d = digits
     while d < _MAX_P_DECIMALS:
         shown = float(f"{v:.{d}{style}}")
-        if (shown < ALPHA) == (v < ALPHA) and (shown != ALPHA or v == ALPHA):
+        if below_alpha(shown) == below_alpha(v) and (shown != ALPHA or at_alpha(v)):
             break
         d += 1
     return f"{v:.{d}{style}}"
@@ -400,7 +417,7 @@ def significance_stars(p: float) -> str:
         return "***"
     if p < 0.01:
         return "**"
-    if p < ALPHA:
+    if below_alpha(p):
         return "*"
     return "ns"
 
@@ -655,6 +672,8 @@ __all__ = [
     "coefficient_of_variation",
     "cliffs_delta",
     "bh_fdr",
+    "at_alpha",
+    "below_alpha",
     "welch_t",
     "MIN_N",
     "mann_whitney",

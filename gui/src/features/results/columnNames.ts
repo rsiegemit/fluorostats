@@ -115,12 +115,8 @@ const COLUMN_WORDS: Record<string, string> = {
   power_at_max_n: "Power at the largest size tried",
   n_pilot_a: `${PILOT_SAMPLES} (first)`,
   n_pilot_b: `${PILOT_SAMPLES} (second)`,
-  // agreement of two methods
+  // agreement of two methods (its method_a/method_b and a/b only in its own tables: `agreementNamed`, r14 paper G1)
   subset: "Samples",
-  method_a: "First method",
-  method_b: "Second method",
-  a: "First method",
-  b: "Second method",
   difference: "Difference (first − second)",
   bias: "Bias",
   bias_ci_low: `Bias, ${CI_WORDS} CI from`,

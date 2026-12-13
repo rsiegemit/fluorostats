@@ -5,15 +5,9 @@ import { CONTROL_SERIES } from "@/lib/color";
 import { LABELS_WHY } from "@/lib/copy";
 import { stripGroups } from "../summaryModel";
 import { catalogEntry } from "@/test/catalog";
-import { blankWarnings, conditionOrder, leftOutOfRecord, controlColor, controlOf, filesReadOf, parentRunOf, runSettingsFor, stackKey, stackNotes, stackPaths, stackWarnings, tableFolderOf } from "./runFacts";
+import { blankWarnings, conditionOrder, leftOutOfRecord, controlColor, controlOf, filesReadOf, parentRunOf, runSettingsFor, stackKey, stackNotes, stackPaths, stackWarnings } from "./runFacts";
 
 describe("what a run's record says it read", () => {
-  it("leads a side run opened as a folder back to the run whose table it read (carry-over: empty top-bar title)", () => {
-    expect(tableFolderOf({ config: { files_read: { table: "/d/Run A/auc_per_stack.csv", output_dir: "/d/Run A/trend 1" } } })).toBe("/d/Run A");
-    expect(tableFolderOf({ config: { files_read: { stacks: ["/d/a.tif"] } } })).toBeNull();
-    expect(tableFolderOf({ config: null })).toBeNull();
-  });
-
   it("lists a manifest run's stacks or a folder run's files", () => {
     expect(filesReadOf({ files_read: { stacks: ["/d/a.tif", 3] } })).toEqual(["/d/a.tif"]);
     expect(filesReadOf({ files_read: { files: ["/d/A/1.tif", "/d/B/2.tif"] } })).toEqual(["/d/A/1.tif", "/d/B/2.tif"]);

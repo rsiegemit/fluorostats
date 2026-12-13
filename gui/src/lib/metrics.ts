@@ -6,7 +6,7 @@
 // (fluorostats.measures), so a figure names a measure as the board does.
 
 import type { AnalysisId, Scalar } from "@/api/types";
-import { asFinite, fmtFold, fmtPercent, fmtValue } from "./format";
+import { asFinite, fmtFold, fmtPercent, fmtValue, upperFirst } from "./format";
 import { windowTitle } from "./windows";
 import measureTable from "../../../src/fluorostats/measures.json";
 
@@ -93,7 +93,7 @@ export function humanise(key: string): string {
     .filter((_, i) => i !== at)
     .map((w) => WORDS[w.toLowerCase()] ?? UNITS[w.toLowerCase()] ?? w)
     .join(" ");
-  const text = words.charAt(0).toUpperCase() + words.slice(1);
+  const text = upperFirst(words);
   return unit ? (text ? `${text} (${unit})` : unit) : text;
 }
 

@@ -1,6 +1,6 @@
 // Number formatting shared by every view: one style for µm, %, fold-changes.
 
-import { ALPHA } from "./copy";
+import { ALPHA, ALPHA_REL_TOL } from "./copy";
 
 /** Whether `v` is a number other than NaN or ±Infinity. */
 export const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -26,8 +26,14 @@ const ZERO_P = "< 10⁻¹⁵";
 /** The most significant figures a p or q takes to stay on its own side of the clear level. */
 const MAX_P_FIGURES = 6;
 
+/** Whether a p or q is `level` itself, up to floating point: an exact 0.05 from Benjamini–Hochberg is stored as 0.049999999999999996 (r14 corr H-A). */
+export const atAlpha = (v: number, level = ALPHA): boolean => Math.abs(v - level) <= ALPHA_REL_TOL * level;
+
+/** Whether a p or q is below `level` and not `level` itself: the one rule wherever a result is called clear (a q of exactly 0.05 is not). */
+export const belowAlpha = (v: number, level = ALPHA): boolean => v < level && !atAlpha(v, level);
+
 /** Whether `shown` (a p or q as written) reads on the other side of the clear level from `v`, or as the level itself when `v` is not. */
-const crossesAlpha = (shown: number, v: number) => (shown === ALPHA ? v !== ALPHA : shown < ALPHA !== v < ALPHA);
+const crossesAlpha = (shown: number, v: number) => (shown === ALPHA ? !atAlpha(v) : belowAlpha(shown) !== belowAlpha(v));
 
 /**
  * A p or q value, the one rule app-wide (board, tables, sweeps, Methods): two significant figures in fixed
@@ -195,6 +201,10 @@ export const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\
 /** A file name without its extension (".ome.tif" counts as one): "dextran 1.oib" → "dextran 1".
     Any folder part is kept: "figures/a.png" → "figures/a". */
 export const fileStem = (name: string) => name.replace(/(\.ome)?\.[A-Za-z0-9]+$/, "");
+
+/** Words at the start of a sentence: a Latin lowercase first letter made capital ("area" → "Area"); a Greek letter,
+    symbol or digit kept as written, since capitals change what it names ("β-method", "µm", "ß") (r14 paper G2). */
+export const upperFirst = (text: string) => (/^[a-zà-öø-þ]/.test(text) ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text);
 
 /** Words in a list: "a", "a and b", "a, b and c". */
 export const listed = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
