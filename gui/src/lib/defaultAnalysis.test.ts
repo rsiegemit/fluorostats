@@ -3,7 +3,12 @@ import type { Analysis } from "@/api/types";
 import { datasetChannels, defaultAnalysis, holdsBlanks, rememberAnalysis } from "./defaultAnalysis";
 
 // as the catalog serves them: what each does is in its flags, which the rule reads (never the ids of the suited ones)
-const flags: Record<string, Partial<Analysis>> = { depth: { fits_windows: true }, viability: { found_classes: ["live", "dead"] } };
+const flags: Record<string, Partial<Analysis>> = {
+  quant3d: { general: true, planes: "3d" },
+  quant2d: { general: true, planes: "2d" },
+  depth: { fits_windows: true, planes: "3d" },
+  viability: { found_classes: ["live", "dead"], planes: "3d" },
+};
 const analyses = ["quant3d", "quant2d", "depth", "viability"].map((id) => ({ id, title: id, ...flags[id] }) as Analysis);
 
 describe("the analysis Explore and Experiment open on", () => {
@@ -15,6 +20,17 @@ describe("the analysis Explore and Experiment open on", () => {
     expect(defaultAnalysis(analyses, 1, ["Ch1"])?.id).toBe("quant2d");
     expect(defaultAnalysis(analyses)?.id).toBe("quant3d");
     expect(defaultAnalysis(analyses.filter((a) => a.id !== "viability"), 30, ["FITC", "PI"])?.id).toBe("quant3d");
+  });
+
+  it("finds the general analysis of each shape by the catalog's flags, whatever its id (r13 hc N4)", () => {
+    const renamed = [
+      { id: "any-first", title: "first", planes: null },
+      { id: "flat-general", title: "flat", general: true, planes: "2d" },
+      { id: "stack-general", title: "stack", general: true, planes: "3d" },
+    ] as unknown as Analysis[];
+    expect(defaultAnalysis(renamed, 1)?.id).toBe("flat-general");
+    expect(defaultAnalysis(renamed, 12)?.id).toBe("stack-general");
+    expect(defaultAnalysis(renamed.slice(0, 1), 1)?.id).toBe("any-first");
   });
 
   it("opens a one-channel z-stack with no-dye stacks beside it on Dye penetration with depth", () => {
