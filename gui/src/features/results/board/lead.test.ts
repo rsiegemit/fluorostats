@@ -152,6 +152,10 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
     expect(statCeil(0.012)).toBe("0.012");
     expect(statCeil(0.00041)).toBe("0.00041");
     expect(statCeil(0.000412)).toBe("0.00042");
+    // a bound in scientific form drops a trailing zero, as the fixed form does (r13 aes X10)
+    expect(statCeil(1e-5)).toBe("1×10⁻⁵");
+    expect(statCeil(1.96e-5)).toBe("2×10⁻⁵");
+    expect(statCeil(1.25e-5)).toBe("1.3×10⁻⁵");
     // a bound that would round up to the clear level while every value is below it takes one more digit (corr L1)
     expect(statCeil(0.04912)).toBe("0.0492");
     expect(statCeil(0.0495)).toBe("0.0495");
