@@ -52,7 +52,7 @@ export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
  * before and after it, and the unit's own text (" (µm)", ", %"), "" when the name says its unit already.
  */
 export function unitParts(label: string, unit: string | null | undefined): [string, string, string] {
-  // one form everywhere, the axis's: a name that ends in brackets takes its unit inside them, "Viability (by area, %)" (aes R2, huv N12)
+  // one form everywhere, the axis's: a name that ends in brackets takes its unit inside them, "Viability (by area, %)" (aes R2, ld N12)
   const full = labelWithUnit(label, unit);
   let head = 0;
   while (head < label.length && label[head] === full[head]) head++;

@@ -195,7 +195,7 @@ describe("which tables can be compared", () => {
   });
 });
 
-describe("a long table of condition summaries (huv N1, lead decision 6)", () => {
+describe("a long table of condition summaries (ld N1, lead decision 6)", () => {
   it("gives each row its own measure's scale, decimals and unit, and names the table", () => {
     TABLES["/run/long_group_summary.csv"] = {
       columns: ["group", "n", "metric", "mean", "sem"],

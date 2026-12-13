@@ -132,7 +132,7 @@ def test_compute_pvalues_leaves_out_unlabelled_rows_and_sorts_mixed_labels():
 
 
 def test_switched_on_measures_are_tested_in_their_own_labelled_family():
-    # Regression (paper 2, huv U-k): measures switched on for a run were never tested;
+    # Regression (paper 2, ld U-k): measures switched on for a run were never tested;
     # they are, corrected only among themselves, and the main family's q are unchanged
     rng = np.random.default_rng(4)
     df = pd.DataFrame({"condition": np.repeat(["a", "b", "c"], 5)})

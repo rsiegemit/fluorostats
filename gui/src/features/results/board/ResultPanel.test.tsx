@@ -36,7 +36,7 @@ describe("a panel head's unit", () => {
     expect(unitParts("Normalised AUC, 0–200 µm", "µm")).toEqual(["Normalised AUC", " (µm)", ", 0–200 µm"]);
     expect(unitParts("Viability (by area)", "%")).toEqual(["Viability (by area", ", %", ")"]);
     expect(unitParts("Network length", "µm")).toEqual(["Network length", " (µm)", ""]);
-    // an axis names the unit once: never "(by area) (%)" (huv L1)
+    // an axis names the unit once: never "(by area) (%)" (ld L1)
     expect(withUnit("Viability (by area)", "percent")).toBe("Viability (by area, %)");
     expect(withUnit("Viability (by area, %)", "percent")).toBe("Viability (by area, %)");
     expect(unitParts("Structures found", "")).toEqual(["Structures found", "", ""]);

@@ -92,7 +92,7 @@ describe("the board's last panel (r9 timecourse P30, cells A8)", () => {
     expect(boardSpans(none(6), 3)).toEqual([1, 1, 1, 1, 1, 1]);
   });
 
-  it("lays up to four panels two a row on a wide board, never a lone card beside a 2/3-wide hole (aes A18, huv A-d)", async () => {
+  it("lays up to four panels two a row on a wide board, never a lone card beside a 2/3-wide hole (aes A18, ld A-d)", async () => {
     const { boardColumns } = await import("../SummaryTab");
     expect(boardColumns(1680, 4)).toBe(2);
     expect(boardColumns(1680, 6)).toBe(3);

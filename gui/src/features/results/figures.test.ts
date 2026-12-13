@@ -8,7 +8,7 @@ const f = (name: string, kind: RunFile["kind"] = name.endsWith(".pdf") ? "pdf" :
   size: 10,
 });
 
-describe("a Live/Dead run's figures (aes 16, huv A-a, ud R19)", () => {
+describe("a Live/Dead run's figures (aes 16, ld A-a, ud R19)", () => {
   it("lists the box plots together, then each stack's image last, by condition, named by its sample alone", () => {
     const files = [f("Day_5_Gel_1_livedead.png"), f("fig_viability_box.png"), f("Day_1_Gel_1_livedead.png"), f("fig_live_frac_3d_box.png")];
     const names = new Map([
