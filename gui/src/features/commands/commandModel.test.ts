@@ -6,6 +6,7 @@ import { TEST_CATALOG } from "@/test/catalog";
 const FILES = fileLabels(TEST_CATALOG);
 import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, leavesExtraOut, orderedSeries, missingColumns, orderStart, referenceStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
 import { TOOLS } from "@/features/results/board/tools";
+import { metricInfo, setPixelUnits } from "@/lib/metrics";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -97,6 +98,22 @@ describe("command forms", () => {
     expect(tableContext(many, null).continuous).toEqual(["stack_index", "area", "manual_count", "volume_fraction"]);
   });
 
+  it("offers an area in pixels once in a run of uncalibrated files, its calibrated twin being in pixels too (r13 hc N2)", () => {
+    const areas: Table = {
+      columns: ["condition", "mean_cluster_area_px", "mean_cluster_area_um2"],
+      rows: [["A", 10, 10], ["A", 12, 12], ["B", 20, 20]],
+      truncated: false,
+    };
+    expect(tableContext(areas, "condition").numeric).toEqual(["mean_cluster_area_px", "mean_cluster_area_um2"]);
+    setPixelUnits(true);
+    try {
+      expect(tableContext(areas, "condition").numeric).toEqual(["mean_cluster_area_um2"]);
+      expect(metricInfo("mean_cluster_area_um2").unit).toBe(metricInfo("mean_cluster_area_px").unit);
+    } finally {
+      setPixelUnits(false);
+    }
+  });
+
   it("offers a table's columns, numeric columns and groups", () => {
     expect(tableContext(table, "group")).toMatchObject({ columns: table.columns, numeric: ["area", "count"], groups: ["B", "A"] });
     expect(tableContext(table, null).groups).toEqual([]);
@@ -122,7 +139,7 @@ describe("command forms", () => {
   });
 
   it("offers measures with values to test, and only columns that can name groups to group by", () => {
-    // Regression (tc P40, ood P40): a column with one value was a measure, and measures, notes and
+    // Regression (walk-5 P40, ood P40): a column with one value was a measure, and measures, notes and
     // per-sample reasons were offered as "Groups come from"
     const wide: Table = {
       columns: ["condition", "stack", "day", "area", "lone", "channel_note", "count_reason_live", "empty", "lambda_um", "n_slices"],
@@ -155,7 +172,7 @@ describe("command forms", () => {
   });
 
   it("never starts a trend ticked on a measure with censored samples, and says so", () => {
-    // Regression (corr M1.2, tc L10): λ beyond the stack was preselected beside the warning that its trend is not reliable
+    // Regression (corr M1.2, walk-5 L10): λ beyond the stack was preselected beside the warning that its trend is not reliable
     const depth: Table = {
       columns: ["group", "role", "auc_normalized_0_100um", "lambda_um", "lambda_censored"],
       rows: [
