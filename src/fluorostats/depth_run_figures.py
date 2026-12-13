@@ -88,7 +88,7 @@ def write_figures(
         out_norm, out_abs = out_dir / f"{AUC_NORMALIZED}{lab}", out_dir / f"{AUC_ABSOLUTE}{lab}"
         depth_figures.plot_auc(rows, colors, w, out_norm, use_normalized=True, unit=unit)
         depth_figures.plot_auc(rows, colors, w, out_abs, use_normalized=False, unit=unit)
-    # the signal left at each depth asked for, as the AUC windows are drawn (r14 paper L9)
+    # the signal left at each depth asked for, as the AUC windows are drawn
     for d in cfg.get("retention_depths_um", []):
         out_ret = out_dir / f"{RETENTION}{retention_column(d)}"
         depth_figures.plot_retention(rows, colors, d, out_ret, unit=unit)

@@ -343,7 +343,7 @@ def run(
     channel_names = _write_tables(out, [g["name"] for g in m["groups"]], jobs, results)
     report.write_run_config(
         out,
-        # the count it ran with, and whether the run chose it (r15 walk-6 L20)
+        # the count it ran with, and whether the run chose it
         {
             "manifest": Path(manifest_path),
             "workers": n_workers,
