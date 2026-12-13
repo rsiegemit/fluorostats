@@ -485,15 +485,18 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
             flag += (
                 f"  [too few slices for λ: {fit.n_points}, at least {depth.MIN_FIT_SLICES} needed]"
             )
-        print(
-            f"  [{r['group']}/{r['role']}] {r['stack']}: "
-            f"λ={fit.lambda_um:7.2f} µm  R²={fit.r_squared:.4f}{flag}"
-        )
+        # a λ with no value (censored, not fitted) is said by its flag, never printed as "nan" (r13 walk-6 L27)
+        lam = f"{fit.lambda_um:7.2f} µm" if np.isfinite(fit.lambda_um) else "    —"
+        print(f"  [{r['group']}/{r['role']}] {r['stack']}: λ={lam}  R²={fit.r_squared:.4f}{flag}")
     by_group = _lambda_by_group(rows)
     for g, vals in by_group.items():
         d = stats.describe(vals)
+        if not d["n"]:
+            print(f"  {g:8s} n=0  no measured λ (no accepted fit, or every λ beyond the stack)")
+            continue
+        sem = f"{d['sem']:5.2f}" if np.isfinite(d["sem"]) else "—"
         print(
-            f"  {g:8s} n={d['n']}  λ mean={d['mean']:7.2f} µm  SEM={d['sem']:5.2f}  "
+            f"  {g:8s} n={d['n']}  λ mean={d['mean']:7.2f} µm  SEM={sem}  "
             f"values={[round(v, 1) for v in vals]}"
         )
     above = sorted(

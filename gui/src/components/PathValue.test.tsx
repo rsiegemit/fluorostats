@@ -19,11 +19,11 @@ describe("a path as a value", () => {
     const name = screen.getByText("experiment.json");
     expect(name).toHaveAttribute("title", PATH);
     expect(screen.queryByText(PATH)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show in Finder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show in Finder: experiment.json" }));
     expect(fake.reveal).toHaveBeenCalledWith(PATH);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy path" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Copy path: experiment.json" })));
     expect(fake.copyText).toHaveBeenCalledWith(PATH);
-    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copied: experiment.json" })).toBeInTheDocument();
   });
 
   it("offers only Copy path where a path cannot be shown (the browser)", () => {
@@ -44,5 +44,8 @@ describe("a path as a value", () => {
     expect(elidedPath("/Users/someone/Library/Application Support/FluoroStats/runs")).toBe("/Users/…/runs");
     expect(elidedPath("C:\\Users\\someone\\Documents\\Experiments\\2026\\Gel study")).toBe("C:\\…\\Gel study");
     expect(elidedPath("/data/Gel study")).toBe("/data/Gel study");
+    // a list of folders cut alike, a short path too (r13 aes X17)
+    expect(elidedPath("/Users/me/Downloads/Projects/Gel", true)).toBe("/Users/…/Gel");
+    expect(elidedPath("/data/Gel study", true)).toBe("/data/Gel study");
   });
 });

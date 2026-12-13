@@ -3,13 +3,13 @@
 
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { apiClient, dataRoot, expect, login, runJob, test } from "./fixtures";
+import { apiClient, dataRoot, expect, login, panelAction, runJob, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 
 test("Test on an opened results folder writes to FluoroStats's runs, and a folder inside the data is asked about", async ({ page }) => {
   test.setTimeout(3 * JOB_TIMEOUT);
-  // the objects' main direction, an angle, is the switched-on measure a run leaves untested
+  // the objects' main direction is an angle: never ranked or tested (r13 corr M-new1), so a side run here is an agreement
   const params = { count_objects: true, object_shape: true };
   const made = await runJob({ kind: "quant2d", label: `E2E opened ${Date.now()}`, input_dir: path.join(dataRoot(), "cells2d"), params }, JOB_TIMEOUT);
   expect(made.status).toBe("succeeded");
@@ -22,13 +22,16 @@ test("Test on an opened results folder writes to FluoroStats's runs, and a folde
     const summary = page.getByRole("tabpanel", { name: "summary" });
     const direction = summary.getByRole("region", { name: /^Main object direction/ });
     await expect(direction).toBeVisible({ timeout: JOB_TIMEOUT });
-    await direction.getByRole("button", { name: /^Test/ }).first().click();
+    await expect(direction.getByText(/^An angle: not ranked or tested/)).toBeVisible();
+    await expect(direction.getByRole("button", { name: /^Test/ })).toHaveCount(0);
+    await panelAction(summary.getByRole("region", { name: /^Area fraction/ }), "Agree with another measure…");
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("textbox", { name: "Save in" })).toHaveValue("");
+    await dialog.getByRole("combobox", { name: "Second method" }).selectOption("n_components");
     const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
     const answered = page.waitForResponse((r) => r.url().endsWith("/api/jobs") && r.request().method() === "POST");
     await dialog.getByRole("button", { name: "Run" }).click();
-    expect((await submitted).postDataJSON()).toMatchObject({ kind: "stats", output_dir: null });
+    expect((await submitted).postDataJSON()).toMatchObject({ kind: "agreement", output_dir: null });
     const job = (await (await answered).json()) as { output_dir: string };
     // E2E_BASE/work: the server's work folder beside its data root (env.ts)
     expect(job.output_dir.startsWith(path.join(path.dirname(dataRoot()), "work") + path.sep)).toBe(true);
@@ -141,7 +144,7 @@ test("an opened results folder no job ran is repeated at other values among Fluo
     const refused = page.getByRole("dialog", { name: "Repeat “moved run” at other values" });
     // it says the folder moved and offers to choose where the stacks are now; nothing starts until the user has
     await expect(refused).toContainText("The folder this run read has moved");
-    await expect(refused).toContainText(/The input folder .*no such folder is not there: choose where the stacks are now\./);
+    await expect(refused).toContainText(/The input folder ‘no such folder’ is not there: choose where the stacks are now\./);
     await expect(refused.getByRole("button", { name: "Choose the folder…" })).toBeVisible();
     await expect(refused.getByRole("button", { name: "Start" })).toBeDisabled();
   } finally {

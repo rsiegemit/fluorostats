@@ -310,6 +310,11 @@ def safe_name(label: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", label).strip("_") or "stack"
 
 
+# the libraries whose versions a run records (beside fluorostats' own); the desktop
+# build copies each one's metadata into the frozen engine (build-sidecar.sh)
+RECORDED_PACKAGES = ("numpy", "scipy", "scikit-image", "tifffile", "pandas", "matplotlib", "skan")
+
+
 def environment() -> dict:
     """Package versions + optional-reader availability, for the reproducibility record.
 
@@ -326,7 +331,7 @@ def environment() -> dict:
     from . import __version__
 
     pkgs: dict[str, str | None] = {"fluorostats": __version__}
-    for p in ("numpy", "scipy", "scikit-image", "tifffile", "pandas", "matplotlib", "skan"):
+    for p in RECORDED_PACKAGES:
         try:
             pkgs[p] = _im.version(p)
         except _im.PackageNotFoundError:

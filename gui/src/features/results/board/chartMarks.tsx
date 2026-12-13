@@ -121,11 +121,12 @@ export function CensoredArrow({ g, bound, from, to, at, along, color, count = 1 
 /** What a hollow dot is, in a few words: one wording on the board's header and under a figure (r10 aesthetic 13). */
 export const EXTRA_KEY = "extra field, not in the means or tests";
 
-/** The key under an exported figure that draws extra fields: a hollow dot in the extra points' colour, and what it is (its caption says the rest). */
-export function Key({ x, y, color }: { x: number; y: number; color?: string }) {
+/** The key under an exported figure that draws extra fields: a hollow dot in the ink, a key for every condition's extra
+    fields, never one condition's colour (r13 walk-1 L-12), and what it is (its caption says the rest). */
+export function Key({ x, y }: { x: number; y: number }) {
   return (
     <g>
-      <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} style={color ? { stroke: color } : undefined} />
+      <circle className={s.keyDot} cx={x + R} cy={y - R + 1} r={R - 0.5} />
       <text className={s.key} x={x + KEY_TEXT} y={y}>
         {EXTRA_KEY}
       </text>
