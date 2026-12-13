@@ -18,11 +18,14 @@
 }
 .head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a widened title (user text spacing) never widens the panel past its column */
   gap: var(--space-2);
   padding: var(--space-6) var(--space-4) var(--space-4);
 }
 .titleLine {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
@@ -202,4 +205,24 @@
   min-height: var(--control-sm);
   white-space: normal;
   text-align: left;
+}
+
+/* A low window (1024 x 640): the footer's 40 % left the settings and Output a strip to scroll in, Save in out of
+   sight (r13 desktop X5). The column scrolls as one instead: the analysis, settings, Output, then the notes and Run. */
+@media (max-height: 699px) {
+  .panel {
+    overflow-y: auto;
+  }
+  .scroll {
+    flex: none;
+    overflow: visible;
+    padding-bottom: 0;
+    background: none;
+  }
+  .foot {
+    max-height: none;
+  }
+  .scope {
+    overflow: visible;
+  }
 }

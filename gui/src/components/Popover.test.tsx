@@ -39,6 +39,30 @@ describe("Menu", () => {
     expect(screen.getByRole("menuitemradio", { name: "Bananas" })).toHaveFocus();
   });
 
+  it("keeps a choice that does not fit in the arrow order, heard as unavailable, and choosing it does nothing (r13 a11y L9)", async () => {
+    const onChange = vi.fn();
+    render(
+      <Menu
+        label="Analysis"
+        value="a"
+        onChange={onChange}
+        items={[
+          { value: "a", label: "Apples" },
+          { value: "b", label: "Bananas (needs 2D images)", disabled: true },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Analysis: Apples" }));
+    await waitFor(() => expect(screen.getByRole("menuitemradio", { name: "Apples" })).toHaveFocus());
+    await userEvent.keyboard("{ArrowDown}");
+    const unfit = screen.getByRole("menuitemradio", { name: "Bananas (needs 2D images)" });
+    expect(unfit).toHaveFocus();
+    expect(unfit).toHaveAttribute("aria-disabled", "true");
+    await userEvent.keyboard("{Enter}");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+  });
+
   it("Escape and Tab close it back to its trigger", async () => {
     render(<Picker />);
     const trigger = screen.getByRole("button", { name: "Analysis: Bananas" });

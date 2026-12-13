@@ -92,6 +92,11 @@ describe("a trend's Record (r12 paper L1)", () => {
     for (const key of ["factor", "n_boot", "seed", "strata"]) expect(shown.has(key)).toBe(false);
   });
 
+  it("names its group column as the dialog and Methods do, never by the file's own word (r13 paper L1)", () => {
+    expect(new Map(readRecord({ ...trend, group: "group" })!.settings.map((s) => [s.key, s.value])).get("group")).toBe("Condition");
+    expect(new Map(readRecord(trend)!.settings.map((s) => [s.key, s.value])).get("group")).toBe("Time");
+  });
+
   it("keeps what a run of other tests reads", () => {
     const r = readRecord({ ...trend, analyses: ["pairs", "trend"] })!;
     expect(r.toolLabel).not.toBe("Test a trend");

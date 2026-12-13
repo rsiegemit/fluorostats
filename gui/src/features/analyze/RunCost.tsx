@@ -1,6 +1,7 @@
 import type { PreviewEstimate } from "@/api/types";
 import { Tooltip } from "@/components";
 import { estimateText } from "@/features/experiment/runEstimate";
+import { useHeaders } from "@/features/experiment/headers";
 import { useTreeStacks } from "@/features/jobs/useTreeStacks";
 import { looksLikeBlank } from "@/features/library/libraryModel";
 import { costLine, memoryText } from "./budgetText";
@@ -14,7 +15,10 @@ export function RunCost({ kind, estimate, planes = null }: { kind: string; estim
   const noun = planes === 1 ? "image" : "stack";
   // what a run would measure: the stacks a reader opens, never a blank, an empty file or one no reader opens
   const tree = useTreeStacks();
-  const stacks = tree.readable.filter((p) => !looksLikeBlank(p)).length;
+  const opened = tree.readable.filter((p) => !looksLikeBlank(p));
+  // and whose header reads, as Experiment counts them (`useHeaders`): a broken file opens no stack (r13 ood M6)
+  const headers = useHeaders(opened);
+  const stacks = opened.filter((p) => headers.get(p)?.state !== "unreadable").length;
   const unreadable = tree.paths.filter((p) => !looksLikeBlank(p)).length - stacks;
   const time = estimateText(kind, stacks);
   const count = stacks < 1 ? null : `${stacks} ${stacks === 1 ? noun : `${noun}s`}`;
@@ -32,11 +36,10 @@ export function RunCost({ kind, estimate, planes = null }: { kind: string; estim
   return (
     <Tooltip content={sentence} className={s.costTip}>
       <p className={s.cost}>
-        {/* the count stays whole; in a narrow inspector only what follows it is cut */}
+        {/* the count stays whole; what follows it shows whole or not at all, never cut ("29 stacks · 231 …": r13 aes X15) */}
         <span aria-hidden="true" className={s.costLine}>
           {count && <span className={s.costCount}>{count}</span>}
-          {count && rest && <span className={s.costCount}>{" · "}</span>}
-          {rest && <span className={s.costRest}>{rest}</span>}
+          {rest && <span className={s.costRest}>{count ? ` · ${rest}` : rest}</span>}
         </span>
         <span className="visually-hidden">{sentence}</span>
       </p>

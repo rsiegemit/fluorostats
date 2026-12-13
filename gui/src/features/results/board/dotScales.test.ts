@@ -30,6 +30,8 @@ describe("what each condition's count counts", () => {
     // a value beyond the depths sampled is censored at its bound, not a failed fit
     expect(countLines({ ...g(1, 0, 3), censoredAbove: 2, censorBound: 92.04 }, false, "no accepted fit")).toEqual(["1 of 4 samples", "2 > 92 µm (right-censored)", "1 no accepted fit"]);
     expect(countLines({ ...g(0, 0, 2), censoredAbove: 2, censorBound: null }, false, "no accepted fit")).toEqual(["0 of 2 samples", "2 > the stack (right-censored)"]);
+    // stacks of different depths: beyond their own depths, never a range read as one bound (r13 walk-2 L16)
+    expect(countLines({ ...g(0, 0, 3), censoredAbove: 3, censorBound: 139.2, censorBoundTop: 475.2 }, false)[1]).toBe("3 beyond their stacks' depths, 139–475 µm (right-censored)");
     // no usable volume is said as that, not as a value missing for no reason
     expect(countLines({ ...g(0, 0, 3), noVolume: 3 }, false)).toEqual(["0 of 3 samples", "3 no usable volume"]);
     expect(countLines({ ...g(1, 0, 2), noVolume: 1 }, false)).toEqual(["1 of 3 samples", "1 no usable volume", "1 no value"]);
@@ -84,8 +86,11 @@ describe("one notation and one precision per chart (D7: aes A8/A15, walk-5 L7, w
     // one prefix for the panel, never a value below 1 with it: thousands, since 51,200 and the first tick are below a million (r12 walk-2 L22)
     expect(sc.numbers.suffix).toBe("k");
     const means = groups.map((g) => meanText(g, "number", sc.numbers));
-    expect(means).toEqual(["368\u00a0k", "51\u00a0k", "1,150\u00a0k"]);
-    expect(sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers)).every((t) => t === "0" || t.endsWith("\u00a0k"))).toBe(true); // zero is "0", never "0 k"
+    // past 999 k a value is written in millions, never "1,150 k" (r13 walk-6 M6)
+    expect(means).toEqual(["368\u00a0k", "51\u00a0k", "1.15\u00a0M"]);
+    const ticks = sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers));
+    expect(ticks.every((t) => t === "0" || /\u00a0[kM]$/.test(t))).toBe(true); // zero is "0", never "0 k"
+    expect(ticks.filter((t) => t.endsWith("M"))).toEqual(sc.ticks.filter((t) => t >= 1e6).map((t) => `${t / 1e6}\u00a0M`));
     // millions when every mean and the first tick reach one
     const big = [grp("A", [3_000_000, 3_200_000]), grp("B", [8_000_000, 8_400_000])];
     const bs = dotScales(big, "number", 300, 200, { top: 10, right: 10, bottom: 10, left: 40 });
