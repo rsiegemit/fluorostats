@@ -195,6 +195,9 @@ describe("depth labels", () => {
 
   it("explains λ or why it is missing", () => {
     expect(lambdaText(depthOut.fit, 0.8).value).toBe("19.6");
+    // at the precision of the readout over it: "179", never "179.1" under "179 µm" (r15 timecourse L5)
+    const long = { ...depthOut.fit, lambda_um: 179.1 };
+    expect(lambdaText(long, 0.8).value).toBe(liveReadout("depth", { ...depthOut, fit: long }).find((r) => r.key === "lambda_um")!.value);
     const beyond = lambdaText({ lambda_um: null, I0: null, r_squared: 1, fit_ok: false, censored: "above", bound_um: 475 }, 0.8);
     expect(beyond).toEqual({ value: null, explanation: expect.stringMatching(/^λ lies beyond the depths sampled \(> 475 µm, right-censored\)/) });
     expect(beyond.explanation).not.toMatch(/single exponential/);

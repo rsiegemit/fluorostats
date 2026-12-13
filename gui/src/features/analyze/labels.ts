@@ -213,11 +213,11 @@ export function aucRows(out: Pick<DepthOut, "auc" | "windows">): AucRow[] {
     });
 }
 
-/** λ in words: the value when the fit holds, else why there is none. */
+/** λ in words: the value when the fit holds (as the readout over it gives it: r15 timecourse L5), else why there is none. */
 export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: string | null; explanation: string } {
   if (fit.fit_ok && fit.lambda_um !== null) {
     return {
-      value: fmtNumber(fit.lambda_um),
+      value: statRow("lambda_um", fit.lambda_um, "depth").value,
       explanation: `Depth over which the signal falls to 37 % (1/e). Exponential fit R² = ${fmtNumber(fit.r_squared, 3)}.`,
     };
   }
