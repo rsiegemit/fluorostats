@@ -339,7 +339,7 @@ def values_problem(kind: str, held: dict, param: Param, values: list[Value]) -> 
     if problems:
         return problems[0]
     if not values or len(values) > MAX_VALUES:
-        return f"give 1 to {MAX_VALUES} values the run does not have"
+        return f"Give 1 to {MAX_VALUES} values this run was not already run at."
     return None
 
 

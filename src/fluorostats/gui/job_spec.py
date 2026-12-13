@@ -23,7 +23,7 @@ from ..cli_paths import get_condition
 from ..manifest import READING_FIELDS, names_time_points
 from ..validate_batch import label_files, prediction_root
 from .catalog import catalog, inverted
-from .commands import COMMAND_KINDS, SECOND_INPUTS
+from .commands import COMMAND_KINDS, SECOND_INPUTS, commands
 from .dataguard import manifest_paths
 
 Kind = Literal[
@@ -52,6 +52,12 @@ def job_env(base: Mapping[str, str]) -> dict[str, str]:
         own = str(Path(__file__).resolve().parents[2])
         env["PYTHONPATH"] = os.pathsep.join(p for p in (own, base.get("PYTHONPATH")) if p)
     return env
+
+
+def title_of(kind: str) -> str:
+    """An analysis's or command's title, as the interface names it ("3D network and coverage")."""
+    titles = {a.id: a.title for a in catalog()} | {c.id: c.title for c in commands()}
+    return titles.get(kind, kind)
 
 
 def job_key(kind: str, spec: dict[str, Any], output_dir: Path | None) -> str:
@@ -276,5 +282,6 @@ __all__ = [
     "job_source",
     "option_args",
     "rerun_spec",
+    "title_of",
     "unique_output_dir",
 ]
