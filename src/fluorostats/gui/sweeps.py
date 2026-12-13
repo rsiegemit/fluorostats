@@ -212,14 +212,30 @@ def _analysis(kind: str) -> Analysis:
 
 
 def swept(p: Param) -> bool:
-    """Whether a run can be repeated at other values of ``p``: a number, or a choice
-    that changes how the samples are measured."""
-    return p.kind in NUMERIC or (p.kind == CHOICE and p.name not in NOT_SWEPT)
+    """Whether a run can be repeated at other values of ``p``: a number, a choice
+    that changes how the samples are measured, or a switch the catalog marks (`Param.sweep`)."""
+    return (
+        p.kind in NUMERIC
+        or (p.kind == CHOICE and p.name not in NOT_SWEPT)
+        or (p.kind == "boolean" and p.sweep)
+    )
+
+
+# a switch, swept as the choice of its two states (the GUI's `sweepModel.SWITCH` too)
+SWITCH = ["off", "on"]
+
+
+def _as_choice(p: Param) -> Param:
+    """A swept switch as a choice of `SWITCH`, so that it is repeated, named and read as
+    any choice is; any other setting as it is."""
+    if p.kind != "boolean":
+        return p
+    return p.model_copy(update={"kind": CHOICE, "choices": SWITCH, "choice_labels": {"off": "off", "on": "on"}})  # fmt: skip
 
 
 def sweep_param(kind: str, setting: str) -> Param:
     """The setting ``setting`` of analysis ``kind`` a run can be repeated at (a folder
-    analysis's folder too); ValueError otherwise."""
+    analysis's folder too; a switch as a choice, `_as_choice`); ValueError otherwise."""
     if kind not in MANIFEST_KINDS and kind not in GROUPED_KINDS:
         raise ValueError("only an analysis of conditions can be repeated")
     if setting == FOLDER and kind in GROUPED_KINDS:
@@ -227,23 +243,27 @@ def sweep_param(kind: str, setting: str) -> Param:
     found = [p for p in _analysis(kind).params if p.name == setting and swept(p)]
     if not found:
         raise ValueError(f"{setting} is not a setting this analysis can be repeated at")
-    return found[0]
+    return _as_choice(found[0])
 
 
 def setting_value(manifest: dict, param: Param) -> Any:
-    """``param``'s value in ``manifest`` (inside its group object when it has one), else its default."""
+    """``param``'s value in ``manifest`` (inside its group object when it has one), else its
+    default; a swept switch's as its state's name (`SWITCH`)."""
     holder = manifest.get(param.group, {}) if param.group else manifest
-    return holder.get(param.name, param.default) if isinstance(holder, dict) else param.default
+    v = holder.get(param.name, param.default) if isinstance(holder, dict) else param.default
+    return SWITCH[bool(v)] if param.choices == SWITCH else v
 
 
 def with_value(manifest: dict, param: Param, value: Value, parent: str) -> dict:
-    """``manifest`` at ``value`` of ``param``, recorded as a repeat of ``parent``."""
+    """``manifest`` at ``value`` of ``param``, recorded as a repeat of ``parent``; a swept
+    switch's state written as the switch (true or false), and recorded by its name."""
     v: Value = int(value) if param.kind == "integer" else value
+    held: Value | bool = value == SWITCH[1] if param.choices == SWITCH else v
     m = {k: x for k, x in manifest.items() if k not in ("output_dir", "sweep")}
     if param.group:
-        m[param.group] = {**(m.get(param.group) or {}), param.name: v}
+        m[param.group] = {**(m.get(param.group) or {}), param.name: held}
     else:
-        m[param.name] = v
+        m[param.name] = held
     return {**m, "sweep": {"setting": param.name, "value": v, "parent": parent}}
 
 
