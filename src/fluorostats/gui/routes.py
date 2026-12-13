@@ -236,6 +236,9 @@ class JobIn(BaseModel):
     # a folder analysis run on an experiment's conditions (quant3d/quant2d --conditions):
     # its groups as a manifest's (name, stacks [{path}], control, color)
     groups: list[dict[str, Any]] | None = None
+    # the folder the experiment was filled from: the run's dataset when it holds every
+    # stack, though they all lie in one condition's folder (r15 Live/Dead R15-11)
+    dataset: str | None = None
 
 
 def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
@@ -387,6 +390,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         "skipped": body.skipped,
         "left_out_why": body.left_out_why,
         "windows_fitted_um": body.windows_fitted_um,
+        "dataset": body.dataset,
     }
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)
 
@@ -480,6 +484,7 @@ def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
         "left_out": [*job.left_out, *gone],
         "skipped": [*job.skipped, *gone],
         "left_out_why": {**job.left_out_why, **dict.fromkeys(gone, RERUN_WHY)},
+        "dataset": job.source,
     }
     return jobs.submit(job.kind, again, requested, job.label, notes=notes)
 
