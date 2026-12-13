@@ -34,7 +34,7 @@ from pydantic import BaseModel
 
 from .. import parallel
 from ..gui_defaults import APP_NAME
-from ..manifest import READING_FIELDS
+from ..manifest import READING_FIELDS, names_time_points
 from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_left_out_why, record_skipped
 from ..report import record_windows_fitted
 from .catalog import catalog
@@ -141,6 +141,8 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
         # the folder it writes, so the run's record names it (resolved.output_dir), and how
         # it reads its files, so the experiment file runs again as it ran (r14 ood N2)
         reading = {k: _reading_value(k, params[k]) for k in READING_FIELDS if k in params}
+        if names_time_points(spec["manifest"]):  # each stack names its time point: no other reading
+            reading.pop("time_points", None)
         kept = {**spec["manifest"], **reading, "output_dir": str(output_dir)}
         manifest.write_text(json.dumps(kept, indent=2), encoding="utf-8")
         return [kind, str(manifest), "--output", str(output_dir), *option_args(kind, params)]
