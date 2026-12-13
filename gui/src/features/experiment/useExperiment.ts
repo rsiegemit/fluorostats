@@ -30,6 +30,7 @@ import type { MappedProblem } from "./problems";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
 import { useFieldScale } from "./useFieldScale";
+import { dataNoun } from "@/lib/sampleNoun";
 
 /**
  * The channels the settings are named by, as the stacks do ("Alexa Fluor 488"): the experiment's first stack; before a
@@ -160,7 +161,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),
     given: givenValues(choice.settings, [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [saved.settings, "the label images"], [settings, "the stacks' slices"]], fromExplore(setup, kind, overrides).tuned, overrides, fromExplore(setup, kind, overrides).from), // what the app set: never a change
     // named as the run is: the folder, the run and its zip agree; the time-lapse setting only where a stack has time points (r14 walk-6 L11)
-    unavailable, outputPreview: outputIn(check.title), timeLapse: [...imaging.values()].some((im) => (im.time_points ?? 1) > 1),
+    // "images" when every file read is a single plane, whatever the analysis (r15 ood L10)
+    noun: dataNoun(analysis, imaging), unavailable, outputPreview: outputIn(check.title), timeLapse: [...imaging.values()].some((im) => (im.time_points ?? 1) > 1),
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,
