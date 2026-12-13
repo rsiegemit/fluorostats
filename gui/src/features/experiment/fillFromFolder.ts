@@ -6,7 +6,7 @@ import { conditionsFromSheet, readSheet, type SheetReading, sheetsIn } from "./s
 import { basename } from "@/lib/format";
 
 /** The most folders one fill lists: a dataset is small, but a fill can be counted on any folder being browsed. */
-export const MAX_LISTINGS = 200;
+const MAX_LISTINGS = 200;
 
 /** A folder and the folders under it, `NEST_LEVELS` deep, never a network volume (it is read only when opened);
     `truncated` when a level deeper, or a folder past `MAX_LISTINGS`, was not read. */

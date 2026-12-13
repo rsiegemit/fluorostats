@@ -17,7 +17,7 @@ export const pooledText = (summary: Table, iou: number | null): string => {
 };
 
 /** One condition's mean F1 and Dice over its images (validation_summary.csv), each with its interval or why it has none. */
-export interface ConditionScore {
+interface ConditionScore {
   condition: string;
   n: number | null;
   f1: Estimate;

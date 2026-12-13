@@ -34,7 +34,7 @@ const KIND_LABEL: Record<EntryKind, string> = {
 /** How long typed letters keep adding to one type-ahead search in a list. */
 const TYPEAHEAD_MS = 500;
 
-export function KindIcon({ kind, size = ICON.size }: { kind: EntryKind; size?: IconSize }) {
+function KindIcon({ kind, size = ICON.size }: { kind: EntryKind; size?: IconSize }) {
   const Icon = ICONS[kind];
   return <Icon {...ICON} size={size} aria-hidden="true" className={clsx(s.icon, s[`k_${kind}`])} />;
 }

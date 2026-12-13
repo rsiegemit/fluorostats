@@ -57,7 +57,7 @@ const isMenu = (panel: HTMLElement) => panel.getAttribute("role") === "menu";
 
 /** What takes focus when a popover opens: a menu's checked item, else its first item; anything
     else's first control (never a field in its middle); the panel itself when it has none. */
-export function initialFocus(panel: HTMLElement): HTMLElement {
+function initialFocus(panel: HTMLElement): HTMLElement {
   if (isMenu(panel)) return panel.querySelector<HTMLElement>(`${ITEMS}[aria-checked='true']`) ?? panel.querySelector<HTMLElement>(ITEMS) ?? panel;
   return panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
 }
@@ -76,7 +76,7 @@ export function tabStops(panel: HTMLElement): HTMLElement[] {
 
 /** Whether Tab (or Shift+Tab when `back`) from `from` would leave `panel`: from its last stop
     forward, its first stop backward, or the panel itself. */
-export function tabsOut(panel: HTMLElement, from: HTMLElement, back: boolean): boolean {
+function tabsOut(panel: HTMLElement, from: HTMLElement, back: boolean): boolean {
   const stops = tabStops(panel);
   if (!stops.length || from === panel) return true;
   return from === (back ? stops[0] : stops[stops.length - 1]);
@@ -84,7 +84,7 @@ export function tabsOut(panel: HTMLElement, from: HTMLElement, back: boolean): b
 
 /** A menu's keys: ↑ ↓ move (wrapping), Home and End jump to the ends, letters jump to the next
     item that starts with them. Returns whether the key was the menu's. */
-export function menuKey(panel: HTMLElement, key: string, typed: string): boolean {
+function menuKey(panel: HTMLElement, key: string, typed: string): boolean {
   const items = [...panel.querySelectorAll<HTMLElement>(ITEMS)];
   if (!items.length) return false;
   const at = items.indexOf(document.activeElement as HTMLElement);

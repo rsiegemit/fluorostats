@@ -57,7 +57,7 @@ const APP_COMMANDS: Command[] = [
 ];
 
 /** The run Results shows (`job=` or `path=` in its address), as a query to carry on; null elsewhere or when Results shows the newest run. */
-export function runOnScreen(pathname: string, search: string): string | null {
+function runOnScreen(pathname: string, search: string): string | null {
   if (pathname !== "/results") return null;
   const params = new URLSearchParams(search);
   const job = params.get("job");

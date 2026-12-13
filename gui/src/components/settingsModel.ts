@@ -63,12 +63,12 @@ export function settingProblem(p: Param, value: unknown): string | null {
 }
 
 /** What the form knows about its input that a setting's need depends on: the input table's number of groups. */
-export interface ProblemContext {
+interface ProblemContext {
   groups?: number;
 }
 
 /** Why a setting the command cannot run without is missing, or null: a required one unset, or a reference group a table of many groups needs. */
-export function missingProblem(p: Param, value: unknown, context: ProblemContext = {}): string | null {
+function missingProblem(p: Param, value: unknown, context: ProblemContext = {}): string | null {
   if (!unset(value)) return null;
   if (p.required) return `Choose “${p.label}” before running.`;
   const above = p.needed_above_groups;

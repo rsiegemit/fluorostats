@@ -16,7 +16,7 @@ import { looksLikeBlank } from "@/lib/names";
 import { folderStacks } from "@/lib/stacks";
 
 
-export interface StageBarProps {
+interface StageBarProps {
   meta: StackMeta;
   flat: boolean;
   mode: ViewMode;

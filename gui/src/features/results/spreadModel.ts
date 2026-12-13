@@ -89,7 +89,7 @@ export function withConsensus(table: Table, columns: readonly string[]): { table
   return { table: { ...table, columns: [...table.columns, CONSENSUS], rows: table.rows.map((r, i) => [...r, score(values[i]!)]) }, used };
 }
 
-export interface Separation {
+interface Separation {
   column: string;
   /** How often a sample of one condition lies above one of the other, the larger way round (0.5: no better than chance, 1: apart). */
   auc: number | null;

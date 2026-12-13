@@ -20,7 +20,7 @@ const CARD_WAIT_MS = 15_000;
 
 /** Once the board has drawn the card with id `id`, scroll it into view and put focus on it, so the keyboard and a
     screen reader land where the eye does; nothing if it never comes (the measure is not on this run's board). */
-export function scrollToCard(id: string, waitMs = CARD_WAIT_MS): void {
+function scrollToCard(id: string, waitMs = CARD_WAIT_MS): void {
   const until = performance.now() + waitMs;
   const look = () => {
     const card = document.getElementById(id);

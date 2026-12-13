@@ -7,7 +7,7 @@ import { defaultChannels } from "@/app/store";
 import { channelRgb } from "./color";
 
 /** The header naming the channels of an all-channel thumbnail, in order (percent-encoded JSON). */
-export const CHANNELS_HEADER = "X-Channels";
+const CHANNELS_HEADER = "X-Channels";
 
 /** The share of a channel's pixels at or below its brightest drawn level: the rest saturate, so a sparse stain still shows. */
 const HIGHLIGHT = 0.995;
@@ -68,7 +68,7 @@ export const stageColours = (names: readonly string[]) => defaultChannels(names.
  * The picture of an all-channel thumbnail `blob` whose channels are `names`: painted, then
  * centre-cropped to a `size` px square JPEG data URL; null when the browser cannot draw it.
  */
-export async function paintThumb(blob: Blob, names: readonly string[], size: number): Promise<string | null> {
+async function paintThumb(blob: Blob, names: readonly string[], size: number): Promise<string | null> {
   if (typeof createImageBitmap === "undefined") return null;
   const bitmap = await createImageBitmap(blob);
   const read = document.createElement("canvas");
@@ -92,7 +92,7 @@ export async function paintThumb(blob: Blob, names: readonly string[], size: num
 }
 
 /** A thumbnail's JPEG quality: small to keep, sharp enough for a 96 px tile. */
-export const JPEG_QUALITY = 0.8;
+const JPEG_QUALITY = 0.8;
 
 let unload: AbortController | null = null;
 

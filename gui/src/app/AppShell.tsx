@@ -50,7 +50,7 @@ export function documentName(stackPath: string | null, folderPath: string | null
 }
 
 /** "19 Nov 2026" for a file time in seconds. */
-export const fileDate = (seconds: number) => fmtDate(new Date(seconds * 1000));
+const fileDate = (seconds: number) => fmtDate(new Date(seconds * 1000));
 
 /** The date of the open stack's file, from its folder's listing. */
 function useStackDate(stackPath: string | null): string | null {

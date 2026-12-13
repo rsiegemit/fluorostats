@@ -147,7 +147,7 @@ function useRunOnExperiment(analysis: Analysis, values: SettingValues, stackPath
 
 /** Said in place of a preview when the open stack is a blank (subtracted from the dye stacks, never measured: its own
     preview would only fail to normalise). */
-export const BLANK_OPEN = "This is a blank: it is subtracted from the dye stacks, not measured. Open a dye stack to see its profile.";
+const BLANK_OPEN = "This is a blank: it is subtracted from the dye stacks, not measured. Open a dye stack to see its profile.";
 
 function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyses: Analysis[]; analysis: Analysis }) {
   const comparing = useApp((st) => st.compare.length > 1);

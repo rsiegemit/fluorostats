@@ -13,14 +13,14 @@ import { listed } from "./format";
 
 /** One channel set a condition's stacks were measured on: "channel 2 of 3" (or "channel 2" when the stacks' channel
     count is unknown), the dye names it went by, and how many of the conditions' stacks. */
-export interface ChannelUse {
+interface ChannelUse {
   place: string;
   names: string[];
   stacks: number;
 }
 
 /** Conditions measured on the same channel sets, with those sets in the order first met. */
-export interface ChannelSet {
+interface ChannelSet {
   channels: ChannelUse[];
   conditions: string[];
 }

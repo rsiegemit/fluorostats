@@ -89,7 +89,7 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
 
 /** A depth run's full-depth comparisons it did not test because its stacks differ in depth (`depths differ`; the test
     across all conditions says its own refusal, `omnibusSentence`). */
-export interface DepthRefusals {
+interface DepthRefusals {
   pairs: number;
 }
 

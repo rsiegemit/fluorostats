@@ -138,7 +138,7 @@ function sizeNote(conditions: readonly ConditionStacks[]): BlankNote[] {
 }
 
 /** A condition's stacks and every blank it may take: its own and those it set aside. */
-export interface BlankChoice {
+interface BlankChoice {
   id: string;
   name: string;
   /** Its primary stacks, as read so far. */

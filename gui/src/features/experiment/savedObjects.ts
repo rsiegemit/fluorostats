@@ -23,7 +23,7 @@ export function withSavedObjects(settings: SettingValues, draft: Draft, params: 
 }
 
 /** The analyses whose runs can be scored against a ground truth, from the catalog: those that can save their objects as label images. */
-export const scorableIn = (catalog: readonly Pick<Analysis, "id" | "params">[] | undefined): string[] => (catalog ?? []).filter((a) => a.params.some((p) => p.name === SAVE_LABELS)).map((a) => a.id);
+const scorableIn = (catalog: readonly Pick<Analysis, "id" | "params">[] | undefined): string[] => (catalog ?? []).filter((a) => a.params.some((p) => p.name === SAVE_LABELS)).map((a) => a.id);
 
 /** `scorableIn` the app's catalog. */
 export const useScorable = () => scorableIn(useAnalyses().data);

@@ -86,7 +86,7 @@ export function pointsInPercent(t: Table): Table {
 
 /** agreement.csv's name for every sample together (`table_agreement.ALL`), and what the screen calls it. */
 const ALL_ROWS = "all rows";
-export const ALL_SAMPLES = "All samples";
+const ALL_SAMPLES = "All samples";
 const subsetWords = (s: string) => (s === ALL_ROWS ? ALL_SAMPLES : s);
 
 export function agreementRows(t: Table): Agreement[] {
@@ -512,16 +512,16 @@ const rankNumber = (v: number | null) => (v === null ? MISSING : sigText(v));
 /** What a ranked method's bias is, by the two readings the table gives: its one-sample t-test at the Bonferroni level
     across the methods (`unbiased` false: significant), and its 95% interval, which is not corrected (it can exclude 0 when
     the corrected test does not). */
-export type BiasFinding = "significant" | "ci" | "none";
+type BiasFinding = "significant" | "ci" | "none";
 
-export function biasFinding(t: Table, r: Scalar[]): BiasFinding {
+function biasFinding(t: Table, r: Scalar[]): BiasFinding {
   if (!isTrue(str(t, r, "unbiased"))) return "significant";
   const [lo, hi] = [num(t, r, "bias_ci_low"), num(t, r, "bias_ci_high")];
   return lo !== null && hi !== null && (lo > 0 || hi < 0) ? "ci" : "none";
 }
 
 /** A bias finding in words, as the ranking's table and notes say it. */
-export const BIAS_WORDS: Record<BiasFinding, string> = {
+const BIAS_WORDS: Record<BiasFinding, string> = {
   significant: "significant bias",
   ci: `bias detected by the ${CI_WORDS} CI only, not significant after Bonferroni`,
   none: "no bias detected",

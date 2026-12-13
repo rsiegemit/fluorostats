@@ -21,7 +21,7 @@ export interface Settings {
 }
 
 /** How far the depth can be stretched: true proportions, or a deep stack over a small field drawn deeper. */
-export const Z_STRETCHES = [1, 2, 5, 10] as const;
+const Z_STRETCHES = [1, 2, 5, 10] as const;
 
 interface Props {
   open: boolean;

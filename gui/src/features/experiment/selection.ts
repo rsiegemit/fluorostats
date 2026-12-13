@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import { flatStacks } from "./stackEdits";
 import type { Draft } from "./draft";
 
-export interface Selection {
+interface Selection {
   ids: string[];
   /** Where a Shift-click range starts. */
   anchor: string | null;

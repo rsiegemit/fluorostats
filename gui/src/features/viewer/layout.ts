@@ -50,7 +50,7 @@ export function orthoLayout(shape: Shape, voxel: Voxel): Layout {
   return { panes: [xy, xz, yz], width: xy.w + gap + yz.w, height: xy.h + gap + xz.h };
 }
 
-export interface Hit {
+interface Hit {
   pane: number;
   col: number;
   row: number;

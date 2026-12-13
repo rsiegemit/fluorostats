@@ -55,7 +55,7 @@ interface ActionsProps {
  * most (Compare, or Test for a measure the run did not test) as a word, every other in one
  * "⋯" menu. Both stay in place, quiet until the panel is hovered or focused.
  */
-export function PanelActions({ metric, groups, open, tested, onTest, samples, onTool, onFigure, onTrend, onAgree, onSamples }: ActionsProps) {
+function PanelActions({ metric, groups, open, tested, onTest, samples, onTool, onFigure, onTrend, onAgree, onSamples }: ActionsProps) {
   const runName = useRunSaveName();
   const lead = tested ? { tool: TOOLS.compare, on: open === "compare", run: () => onTool("compare") } : onTest ? { tool: TOOLS.test, on: false, run: onTest } : null;
   const items: ActionItem[] = [

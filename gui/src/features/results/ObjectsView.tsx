@@ -13,7 +13,7 @@ import s from "./SummaryTab.module.css";
 import x from "./extras.module.css";
 
 /** Words for a per-object table's things: "objects" (objects.csv) or "structures" (domains). */
-export interface ObjectWords {
+interface ObjectWords {
   /** Plural, in a sentence ("objects"). */
   things: string;
   /** The chart title's first word ("Object"). */

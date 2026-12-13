@@ -96,7 +96,7 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
 export const NO_TESTS: Tested = { test: "", families: [] };
 
 /** The recorded test in prose: "two-sided Mann–Whitney U" for the commands' "Mann-Whitney U, two-sided"; any other as written. */
-export function testWords(test: string): string {
+function testWords(test: string): string {
   const m = /^(.*?),\s*(two-sided|one-sided)$/.exec(test.trim());
   return testText(m ? `${m[2]} ${m[1]}` : test.trim());
 }
@@ -184,7 +184,7 @@ export const versionPhrase = (r: RecordView) =>
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 
 /** A channel by its place when it has no name: "first channel" for index 0 (the files count from 0, people from 1). */
-export const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
+const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
 
 /** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
 const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;

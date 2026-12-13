@@ -6,7 +6,7 @@ import { dirname, within } from "@/lib/format";
 import { datasetName, isAnalysisKind } from "@/lib/runName";
 import { recentFolders } from "./stackModel";
 
-export const CARDS_SHOWN = 6;
+const CARDS_SHOWN = 6;
 
 export interface RecentCard {
   path: string;

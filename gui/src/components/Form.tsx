@@ -76,7 +76,7 @@ export function Switch({ checked, onChange, label, showLabel, id, disabled }: Sw
   );
 }
 
-export interface SegmentOption<T extends string> {
+interface SegmentOption<T extends string> {
   value: T;
   label: ReactNode;
   /** A tooltip naming what the choice shows. */

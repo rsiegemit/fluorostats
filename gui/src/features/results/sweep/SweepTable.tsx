@@ -13,10 +13,10 @@ const HEAD_CHARS = 24;
 type Info = ReturnType<typeof metricInfo>;
 
 /** Whether a measure's means rest on different numbers of samples (a value or a condition with fewer): the cells that differ then say their n. */
-export const nVaries = (sweep: Sweep, measure: string) => new Set(sweep.means.filter((m) => m.measure === measure && m.mean !== null).map((m) => m.n)).size > 1;
+const nVaries = (sweep: Sweep, measure: string) => new Set(sweep.means.filter((m) => m.measure === measure && m.mean !== null).map((m) => m.n)).size > 1;
 
 /** The number of samples most of a measure's means rest on: a cell says its n only where it differs from it. */
-export function usualN(sweep: Sweep, measure: string): number | null {
+function usualN(sweep: Sweep, measure: string): number | null {
   const counts = new Map<number, number>();
   for (const m of sweep.means) if (m.measure === measure && m.mean !== null) counts.set(m.n, (counts.get(m.n) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null;

@@ -11,7 +11,7 @@ import { recheck } from "./thumbs";
 import s from "./ConditionRow.module.css";
 import type { Condition } from "./draft";
 
-export interface HeaderProps {
+interface HeaderProps {
   condition: Condition;
   isControl: boolean;
   dispatch: (a: Action) => void;

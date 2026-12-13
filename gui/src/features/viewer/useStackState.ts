@@ -18,7 +18,7 @@ export function useViewMode(flat: boolean) {
 
 /** Whether the analysis Explore shows measures along depth from the surface (a dye's penetration): its stacks open at
     their first slice, where the dye enters, never on a dark middle slice below its reach. */
-export function useDepthwise(): boolean {
+function useDepthwise(): boolean {
   const id = useAnalyze((st) => st.analysis);
   const { data: analyses } = useAnalyses();
   return !!analyses?.find((a) => a.id === id)?.fits_windows;

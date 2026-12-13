@@ -145,7 +145,7 @@ export interface Group<T extends PaletteItem> {
  * user asked to see whole (`whole`, by name) is never capped.
  */
 /** Rows a group shows before its "and N more" row: fewer with no query (every group in view), more for a query. */
-export const PALETTE_ROWS = { idle: 5, query: 8 } as const;
+const PALETTE_ROWS = { idle: 5, query: 8 } as const;
 
 export function groupRanked<T extends PaletteItem>(ranked: Ranked<T>[], query: string, whole: ReadonlySet<string> = new Set()): Group<T>[] {
   const groups = new Map<string, Ranked<T>[]>();

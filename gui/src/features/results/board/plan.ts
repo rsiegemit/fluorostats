@@ -34,7 +34,7 @@ const wouldGive = (v: number, only = "") => (v >= ALMOST_SURE ? `would almost ce
 
 
 /** The settings the power command is sent: the level a simulated test must reach, the experiments per size, the chance the answer is for. */
-export const PLAN_ALPHA = SIGNIFICANT;
+const PLAN_ALPHA = SIGNIFICANT;
 export const PLAN_N_BOOT = 1000;
 export const PLAN_TARGET = 0.8;
 

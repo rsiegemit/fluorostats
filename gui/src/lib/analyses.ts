@@ -79,7 +79,7 @@ export function summarySpec(tool: AnalysisId, catalog: readonly Analysis[] | und
   return perSample && comparisons ? { ...ANALYSES[tool].summary, ...files, perSample, comparisons } : null;
 }
 
-export interface AnalysisUi {
+interface AnalysisUi {
   summary: SummaryLayout;
   /** The live readout's columns, pinned beside the image while settings move. */
   readout: readonly string[];

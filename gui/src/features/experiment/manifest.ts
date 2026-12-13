@@ -16,7 +16,7 @@ import { orderedSeries } from "@/lib/series";
 export type ManifestKind = AnalysisId;
 
 /** The analyses a batch manifest describes, from the catalog, in its order. */
-export const manifestKinds = (analyses: readonly Analysis[]): ManifestKind[] => analyses.filter((a) => a.input === "manifest").map((a) => a.id);
+const manifestKinds = (analyses: readonly Analysis[]): ManifestKind[] => analyses.filter((a) => a.input === "manifest").map((a) => a.id);
 
 /** Whether an analysis runs from a batch manifest (catalog `input`). */
 export const isManifestAnalysis = (a: Analysis | undefined) => a?.input === "manifest";
@@ -94,7 +94,7 @@ function group(kind: ManifestKind, fields: readonly string[], c: Condition, colo
   return g;
 }
 
-export interface BuildInput {
+interface BuildInput {
   kind: ManifestKind;
   /** The analysis's catalog entry (its accepted group keys). */
   analysis: Analysis;
@@ -143,7 +143,7 @@ export function detectKind(m: Manifest, analyses: readonly Analysis[]): Manifest
   return found.length === 1 ? found[0]! : null;
 }
 
-export type KindResolution = { kind: ManifestKind } | { choices: ManifestKind[] };
+type KindResolution = { kind: ManifestKind } | { choices: ManifestKind[] };
 
 /**
  * The analysis of a manifest: from its keys when they say, else the one kind the
@@ -163,7 +163,7 @@ export async function resolveKind(
   return { choices: valid.length ? valid : kinds };
 }
 
-export interface Loaded {
+interface Loaded {
   kind: ManifestKind;
   draft: Draft;
   settings: Settings;

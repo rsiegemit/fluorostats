@@ -115,7 +115,7 @@ export function useTooltip(anchor: RefObject<HTMLElement>, content: ReactNode, p
 }
 
 /** A tooltip's words and, when the action has one, its keys ("Fit to window  F"). */
-export function TipText({ text, shortcut }: { text: ReactNode; shortcut?: ShortcutId }) {
+function TipText({ text, shortcut }: { text: ReactNode; shortcut?: ShortcutId }) {
   if (!shortcut) return <>{text}</>;
   return (
     <span className={s.withKeys}>

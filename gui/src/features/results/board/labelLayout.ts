@@ -120,7 +120,7 @@ export function nameLayout(names: readonly string[], band: number, px: number, c
   return { mode: "angled", lines, cut: lines.some((l, i) => l[0] !== names[i]), depth: longest * CHAR_EM * Math.sin((ANGLE * Math.PI) / 180) };
 }
 
-export interface CountOf {
+interface CountOf {
   n: number;
   nPrimary: number;
   nAux: number;

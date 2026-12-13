@@ -9,7 +9,7 @@ import { BASE_URL, E2E_BASE, TOKEN } from "./env";
 const TOKEN_HEADER = "X-Fluorostats-Token";
 
 /** Where the interface remembers the analysis chosen last (lib/defaultAnalysis.ts). */
-export const LAST_ANALYSIS_KEY = "fluorostats.lastAnalysis";
+const LAST_ANALYSIS_KEY = "fluorostats.lastAnalysis";
 
 export { expect };
 

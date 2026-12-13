@@ -55,7 +55,7 @@ export interface ScatterGroup {
   points: ScatterPoint[];
 }
 
-export interface ScatterColumns {
+interface ScatterColumns {
   x: string;
   y: string;
   /** The column naming each row's group, or null for one group of every row. */

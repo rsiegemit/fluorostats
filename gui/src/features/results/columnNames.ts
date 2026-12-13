@@ -157,7 +157,7 @@ export function shownScale(column: Column, tool: AnalysisId | null): number {
 }
 
 /** Another cell of the same row, by its column's name (a fit's R² beside its "Fit accepted"). */
-export type RowCell = (name: string) => Scalar | undefined;
+type RowCell = (name: string) => Scalar | undefined;
 
 /** Columns that are 1 or 0 for yes or no: a fit accepted, a window fully imaged. */
 const YES_NO = /^(lambda_fit_ok|window_complete(_.+)?)$/;

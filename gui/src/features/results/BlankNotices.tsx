@@ -52,7 +52,7 @@ const isRecord = (o: unknown): o is Record<string, unknown> => typeof o === "obj
 
 /** The extra fields a run recorded and did not measure (resolved.groups[].stacks with role "aux"), by path: of an
     analysis the catalog says records them unmeasured (`extras_unmeasured`; `cli_paths`: role "aux" in a --conditions file). */
-export function extrasNotMeasured(run: Pick<Run, "tool" | "config">, analyses: readonly Analysis[] | undefined): string[] {
+function extrasNotMeasured(run: Pick<Run, "tool" | "config">, analyses: readonly Analysis[] | undefined): string[] {
   const tool = isRecord(run.config) && typeof run.config.tool === "string" ? run.config.tool : run.tool;
   if (!tool || !analyses?.find((a) => a.id === tool)?.extras_unmeasured) return [];
   const resolved = isRecord(run.config) ? run.config.resolved : null;

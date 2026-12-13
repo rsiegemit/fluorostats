@@ -23,7 +23,7 @@ const SURROUNDINGS_SHARE = 1 / 4;
 const POOL_FROM_PX = 1024;
 
 /** What the sizes are fitted to: the narrowest field, its pixels across, and the coarsest pixel. */
-export interface FieldGeometry {
+interface FieldGeometry {
   fieldUm: number;
   fieldPx: number;
   pixelUm: number;

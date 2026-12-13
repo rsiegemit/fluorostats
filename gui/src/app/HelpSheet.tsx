@@ -57,7 +57,7 @@ function DesktopParts({ mac }: { mac: boolean }) {
 
 /** FluoroStats' own help, in the app: how the work goes from a folder of stacks to a figure. It needs no
     network, so it is there offline and on a machine that has never seen the project's page. */
-export function HelpSheet({ onClose }: { onClose: () => void }) {
+function HelpSheet({ onClose }: { onClose: () => void }) {
   const version = useHealth().data?.version;
   // keys as a menu writes them: ⌘O on a Mac, Ctrl+O elsewhere
   const mod = (key: string) => (isMac() ? `⌘${key}` : `Ctrl+${key}`);

@@ -15,7 +15,7 @@ export interface PreviewResult {
 /** A depth profile, rather than what a preview found in the stack (`PreviewOut`). */
 export const isProfile = (out: PreviewOut | DepthOut): out is DepthOut => "profile" in out;
 
-export interface PreviewState {
+interface PreviewState {
   /** Newest successful result (kept, dimmed, while the next one computes). */
   result: PreviewResult | null;
   /** The request that produced `result`. */
