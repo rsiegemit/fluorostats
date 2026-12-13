@@ -32,13 +32,13 @@ function domainReason(column: string, summary: Record<string, Scalar>): string |
 }
 
 /** A value and its unit as a row or tile shows them: a fold's "×" set as a unit, like "%" and "µm". */
-export function rowValue(info: MetricInfo, value: Scalar | undefined): { value: string; unit?: string } {
+function rowValue(info: MetricInfo, value: Scalar | undefined): { value: string; unit?: string } {
   const v = metricValue(info, value);
   return info.format === "fold" && v.value.endsWith("×") ? { value: v.value.slice(0, -1), unit: "×" } : v;
 }
 
 /** A summary column as a result row, in the metric dictionary's words. */
-export function statRow(column: string, value: Scalar | undefined, analysis: AnalysisId): StatRow {
+function statRow(column: string, value: Scalar | undefined, analysis: AnalysisId): StatRow {
   const info = metricInfo(column, analysis);
   return { key: column, label: info.label, ...rowValue(info, value), hint: info.help };
 }
@@ -144,7 +144,7 @@ const QUANT3D: { key: string; skeleton?: boolean }[] = [
 /** Descriptive keys already shown elsewhere (status bar, methods) rather than as results. */
 const QUANT3D_CONTEXT = new Set(["shape", "voxel_size_um", "voxel_size_source", "channel_used"]);
 
-export interface Quant3DView {
+interface Quant3DView {
   rows: StatRow[];
   skeleton: StatRow[];
   /** Keys this interface does not know yet, shown as they come. */
@@ -183,7 +183,7 @@ export function quant3dView(summary: Record<string, Scalar>): Quant3DView {
 
 // ---------------------------------------------------------------- depth
 
-export interface AucRow extends StatRow {
+interface AucRow extends StatRow {
   /** Set when the window reaches past the stack: what share of it was measured. */
   caveat?: string;
 }

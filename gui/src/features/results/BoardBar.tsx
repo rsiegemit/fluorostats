@@ -35,7 +35,7 @@ export function sameCountText(board: Pick<Board, "shown" | "groupsOf">): string 
 const SERIES_SHOWN = 4;
 
 /** "4 h → 12 h → 24 h", or for a long series its first and last with the count between. */
-export function seriesText(series: readonly string[]): string {
+function seriesText(series: readonly string[]): string {
   if (series.length <= SERIES_SHOWN) return series.join(" → ");
   return `${series[0]} → … → ${series[series.length - 1]} (${series.length} conditions)`;
 }

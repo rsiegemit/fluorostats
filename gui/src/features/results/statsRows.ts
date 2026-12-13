@@ -220,7 +220,7 @@ export function neededRows(rows: readonly SamplesNeeded[]): DotRow[] {
 }
 
 /** One Welch test, read treated against control: the difference of the means with its 95% interval, t and df. */
-export interface WelchEffect {
+interface WelchEffect {
   metric: string;
   a: string;
   b: string;

@@ -14,7 +14,7 @@ const TILE_TYPE = "application/x-fluorostats-tiles";
 const has = (ev: DragEvent, type: string) => Array.from(ev.dataTransfer.types).includes(type);
 
 /** Where a drop lands: before the stack at `index` of condition `id` (at the end when past it). */
-export interface Slot {
+interface Slot {
   id: string;
   index: number;
 }

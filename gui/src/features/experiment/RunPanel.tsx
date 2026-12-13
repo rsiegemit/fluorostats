@@ -356,7 +356,7 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
 }
 
 /** The stacks on other stains a channel sentence names (`groupedNotes` says one sentence per note), none for any other sentence. */
-export function notedStacks(odd: readonly OddChannels[], line: string): OddChannels[] {
+function notedStacks(odd: readonly OddChannels[], line: string): OddChannels[] {
   const notes = [...new Set(odd.map((o) => o.note))];
   const at = groupedNotes(odd).indexOf(line);
   return at < 0 ? [] : odd.filter((o) => o.note === notes[at]);
@@ -400,10 +400,10 @@ const UNFITTED = "The depth ranges are fitted to the stacks once they are added.
 
 /** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run.", or
     "1 question before the run." when Run asks one (r13 aes X6). */
-export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run.` : "1 question before the run.");
+const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run.` : "1 question before the run.");
 
 /** "Ready to run · 1 question first (stacks above the sample)." */
-export const dueText = (topics: readonly string[]) =>
+const dueText = (topics: readonly string[]) =>
   `Ready to run · ${topics.length === 1 ? "1 question" : `${topics.length} questions`} first (${listed(topics)}).`;
 
 /** The experiment is of another dataset than the one open and the user has not said which to keep (`DatasetSwitch`):

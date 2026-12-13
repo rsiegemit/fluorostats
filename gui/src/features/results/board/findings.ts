@@ -114,7 +114,7 @@ function claritySentence(hi: StripGroup, lo: StripGroup, t: Contrast | null): st
 }
 
 /** Names longer than this are shortened in the sentences (`shortName`): a headline never runs on for lines. */
-export const LONG_NAME = 40;
+const LONG_NAME = 40;
 /** A long condition name with its middle left out at word breaks (lib/distinctNames `middleTruncate`, aes A12: never "fibro…1 10 ng"); a short one as it is; either isolated when it is written right to left. */
 export const shortName = (name: string) => isolate(name.length <= LONG_NAME ? name : middleTruncate(name, LONG_NAME));
 
@@ -276,7 +276,7 @@ const RTL = /(?=[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Th
  * A right-to-left name set apart from the sentence around it (Unicode first-strong isolate),
  * so its value in brackets, "vs" and the numbers after it keep their places; any other name as it is.
  */
-export const isolate = (name: string) => (RTL.test(name) && !name.startsWith("\u2068") ? `\u2068${name}\u2069` : name);
+const isolate = (name: string) => (RTL.test(name) && !name.startsWith("\u2068") ? `\u2068${name}\u2069` : name);
 
 /**
  * One test as a results-sheet line, as a graphing app's results sheet lists it: "A vs B · δ +1.00 ·
@@ -348,7 +348,7 @@ const noTestsWhy = (groups: readonly StripGroup[]) => (groups.filter((g) => g.nP
 const rangeText = (ns: number[]) => (Math.min(...ns) === Math.max(...ns) ? `${ns[0]}` : `${Math.min(...ns)}–${Math.max(...ns)}`);
 
 /** A measure's test across all its conditions (Kruskal–Wallis, three or more), as the run's caveat reads it: its name and q. */
-export interface OverallTest {
+interface OverallTest {
   label: string;
   /** The measure's column: a user's own is named as shown, never lower-cased (`columnInProse`). */
   column?: string;

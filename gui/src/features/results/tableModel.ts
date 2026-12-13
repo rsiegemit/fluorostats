@@ -225,7 +225,7 @@ export function commandTarget(open: { path: string; name: string }, table: Table
 }
 
 /** How the figure command draws a table of test results: its kind and the columns it reads. */
-export interface FigurePreset {
+interface FigurePreset {
   variant: "forest" | "heatmap" | "lollipop";
   values: Record<string, string>;
 }

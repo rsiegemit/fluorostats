@@ -32,7 +32,7 @@ interface ActionsOf {
 }
 
 /** A tile's context-menu actions: what its buttons and double-click do, in one place for the keyboard and the pointer. */
-export function tileActions({ name, extra, usesExtras, openable, onOpen, onLeaveOut, onExtra }: ActionsOf): TileAction[] {
+function tileActions({ name, extra, usesExtras, openable, onOpen, onLeaveOut, onExtra }: ActionsOf): TileAction[] {
   return [
     ...(openable ? [{ key: "open", label: "Open in Explore", onSelect: onOpen }] : []),
     ...(usesExtras ? [{ key: "extra", label: extra ? "Count as a sample" : "Mark as an extra field", onSelect: () => onExtra(!extra) }] : []),

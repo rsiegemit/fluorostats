@@ -20,7 +20,7 @@ import { rootOf } from "@/lib/format";
 import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/lib/recent";
 import { folderStacks } from "@/lib/stacks";
 
-export type OpenTarget =
+type OpenTarget =
   | { kind: "stack" | "folder" | "run"; path: string }
   /** outside the readable folders; refused by the system (macOS privacy settings); its folder could not be
       listed; or listed, but neither a stack, a folder nor a run */
@@ -139,7 +139,7 @@ export function deniedHelp(path: string, platform: Platform, desktop: boolean): 
 }
 
 /** Say what to allow for a path the system refused, offering to open the System Settings pane where that is done. */
-export async function explainDenied(path: string): Promise<void> {
+async function explainDenied(path: string): Promise<void> {
   const help = deniedHelp(path, host.platform, host.desktop);
   const open = help.settings ? await host.confirm({ title: help.title, message: help.message, ok: "Open System Settings", cancel: "Not Now" }) : null;
   if (open === null) await host.notify(help.message);

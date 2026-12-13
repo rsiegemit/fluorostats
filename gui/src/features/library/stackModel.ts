@@ -67,7 +67,7 @@ export function contentsText(entries: readonly Entry[]): string {
   return "no stacks";
 }
 
-export interface RecentFolder {
+interface RecentFolder {
   path: string;
   name: string;
   /** Its stacks opened before, newest first. */

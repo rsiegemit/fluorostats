@@ -18,7 +18,7 @@ const DEPTH_CHECKED = ["channel", "surface", "n_surface", "reducer"] as const;
  * condition's blanks and the run's settings once the server has read it (`readable`), as the run would analyse it
  * (a profile with no signal at its surface once its blank is subtracted cannot be normalised).
  */
-export function useDepthPrecheck(draft: Draft | null, settings: SettingValues, readable: ReadonlySet<string>): Map<string, string> {
+function useDepthPrecheck(draft: Draft | null, settings: SettingValues, readable: ReadonlySet<string>): Map<string, string> {
   const stacks = draft ? draft.conditions.flatMap((c) => c.stacks.filter((st) => readable.has(st.path)).map((st) => ({ path: st.path, blanks: c.blanks }))) : [];
   const given = Object.fromEntries(DEPTH_CHECKED.flatMap((k) => (settings[k] === undefined || settings[k] === null || settings[k] === "" ? [] : [[k, settings[k]]])));
   const checks = useQueries({
@@ -111,7 +111,7 @@ export function useSkipped(paths: readonly string[], analysis: CheckedAnalysis |
 export const unusableWhy = (reason: string, unfit: boolean) => `${unfit ? "could not be measured" : "could not be read"}: ${reason.replace(/^[A-Za-z]*Error: /, "").replace(/[.\s]+$/, "")}`;
 
 /** Why a stack in the run twice was left out, read after its count in Methods ("45 duplicating a stack kept in the run"; r13 walk-2 L25). */
-export const DUPLICATE_WHY = "duplicating a stack kept in the run";
+const DUPLICATE_WHY = "duplicating a stack kept in the run";
 
 /** Leaving the experiment's stacks out of the run, each with an Undo (`leaveOutStacks`), each with why for the run's
     record: those that cannot be used, by id, each with its reason (`unreadable`, `unfit`); copies of others, by path. */

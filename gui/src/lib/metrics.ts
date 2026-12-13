@@ -208,7 +208,7 @@ export const measureValidityFilters = (metrics: readonly string[], columns: read
 const WINDOWED = /^(.+?)(, | at )(\d[\d.]*–\d[\d.]* (?:µm|px)|\d[\d.]* (?:µm|px)|full depth)$/;
 
 /** A depth window's label split into its measure and the window with its joint; null for any other label. */
-export const windowedParts = (label: string): { head: string; tail: string } | null => {
+const windowedParts = (label: string): { head: string; tail: string } | null => {
   const m = WINDOWED.exec(label);
   return m ? { head: m[1]!, tail: `${m[2]}${m[3]}` } : null;
 };

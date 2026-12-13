@@ -143,7 +143,7 @@ function checklistOf({ mapped, draft, validation }: RunState): ChecklistItem[] {
 
 /** Before the run: one condition alone is summarised and never compared; else the conditions a test needs a second sample
     for (none with two: nothing is tested), else null. */
-export const ONE_CONDITION = "One condition: each measure is summarised, nothing is compared.";
+const ONE_CONDITION = "One condition: each measure is summarised, nothing is compared.";
 
 function designNoteOf(draft: Draft): string | null {
   const measured = draft.conditions.map((c) => ({ name: c.name.trim(), n: c.stacks.filter((st) => st.role === ROLE.primary).length })).filter((c) => c.n > 0);

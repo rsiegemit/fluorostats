@@ -56,7 +56,7 @@ function useCaptionRoom(tiles: RefObject<HTMLDivElement | null>, compact: boolea
   return room;
 }
 
-export interface ConditionRowProps {
+interface ConditionRowProps {
   draft: Draft;
   condition: Condition;
   index: number;

@@ -45,7 +45,7 @@ function SpreadHelp({ spread, derived, median, each, timeFiles }: { spread: Grou
 }
 
 /** The sample count every condition shares, said once for the chart instead of on each row (r13 aes N11); null when they differ or one is unknown. */
-export function sharedCount(summary: GroupSummary): number | null {
+function sharedCount(summary: GroupSummary): number | null {
   const [first] = summary.points;
   return first && first.n !== null && summary.points.every((p) => p.n === first.n) ? first.n : null;
 }

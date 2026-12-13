@@ -20,7 +20,7 @@ const DEEP = "var(--brand-drop-deep)";
 const BAR_FILLS = ["var(--brand-blue)", "var(--brand-green)", "var(--brand-red)"] as const;
 
 export const MARK_SIZES = [16, 20, 24, 32] as const;
-export type MarkSize = (typeof MARK_SIZES)[number];
+type MarkSize = (typeof MARK_SIZES)[number];
 
 const GEOMETRY: Record<MarkSize, Geometry> = {
   16: {

@@ -54,7 +54,7 @@ export interface Margins {
   left: number;
 }
 
-export interface DotScales {
+interface DotScales {
   x: ScaleBand<string>;
   y: ScaleLinear<number, number>;
   ticks: number[];
@@ -78,7 +78,7 @@ export interface ChartNumbers {
 }
 
 /** A chart's numbers as they are, each mean in its own three figures: what a single value is written in. */
-export const PLAIN: ChartNumbers = { div: 1, suffix: "", decimals: -1 };
+const PLAIN: ChartNumbers = { div: 1, suffix: "", decimals: -1 };
 
 /** From this largest value a chart writes thousands ("k"), and from the next millions ("M"); the last: the least value
     the notation writes (millions down to 0.1 M, so "1.15 M" sits on a "1.5 M" axis, never "1,149 k" on "1,500 k": r13
@@ -192,7 +192,7 @@ export function boxOf(values: readonly number[]): { q1: number; median: number; 
 const plural = (n: number, noun: string) => `${n} ${n === 1 ? noun.replace(/s$/, "") : noun}`;
 
 /** Why a sample has no value, in the few words under its condition (the chart's key says it in full). */
-export const NO_VALUE = "no value";
+const NO_VALUE = "no value";
 
 /**
  * The count under a condition's name, one short fact per line so that neighbouring

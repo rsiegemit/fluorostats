@@ -43,7 +43,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 const hiddenWords = (path: string) =>
   path.split(/[\\/]/).some((part) => part.length > 1 && part.startsWith(".")) ? `, a hidden folder${host.revealLabel ? ` (${host.revealLabel} opens it)` : ""}` : "";
 
-export function SettingsSheet({ onClose }: { onClose: () => void }) {
+function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [single, setSingle] = useState(singleKeysOn);
   const roots = useRoots().data;
   const workdir = roots?.workdir ?? null;

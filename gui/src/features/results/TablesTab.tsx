@@ -178,7 +178,7 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
 const TEST_COLUMNS = new Set(["p", "q", "p_value", "q_value"]);
 
 /** What a table with no rows says: a table of tests with none in it, in words, as the board says it (r14 walk-1 N-5). */
-export const noRowsText = (columns: readonly { name: string }[]) =>
+const noRowsText = (columns: readonly { name: string }[]) =>
   columns.some((c) => TEST_COLUMNS.has(c.name)) ? "This run saved no tests between conditions: the table has its columns and no rows." : "The table has a header but no rows.";
 
 /** The columns hidden until the user chooses: empty, quiet and lifted ones; none in a table with no rows, which shows every
@@ -495,7 +495,7 @@ interface SortProps {
 
 /** A heading's words, sorting its column (ascending, descending, off) when pressed; with Option (Alt), ← and → narrow or widen it and Home gives it its own width. */
 /** How a test table's pairs read (as on Summary: the control or the earlier condition second): said once, as the Cliff's δ header's tooltip. */
-export const DELTA_READ = "δ > 0: first condition higher";
+const DELTA_READ = "δ > 0: first condition higher";
 
 /** A column header's tooltip: its name in the file, and for Cliff's δ which way it reads. */
 /** What a heading's tooltip adds to the file's own column name: how to read δ, what a sample short of its window is. */
@@ -503,7 +503,7 @@ const HEAD_READ: Record<string, string> = {
   cliffs_delta: DELTA_READ,
   n_partial: "samples whose stack ends before the window does, so their area covers only part of it",
 };
-export const headTitle = (name: string) => (HEAD_READ[name] ? `${name} · ${HEAD_READ[name]}` : name);
+const headTitle = (name: string) => (HEAD_READ[name] ? `${name} · ${HEAD_READ[name]}` : name);
 
 function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
   const hint = useId();

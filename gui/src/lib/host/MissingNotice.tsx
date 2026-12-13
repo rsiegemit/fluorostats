@@ -5,7 +5,7 @@ import { missingText } from "../missing";
 import s from "./SavedNotice.module.css";
 
 /** The event that names a file or folder the app could not reopen (its path in `detail`). */
-export const MISSING_EVENT = "fluorostats:missing";
+const MISSING_EVENT = "fluorostats:missing";
 
 /** Say, once, that `path` was not reopened because it is gone. */
 export const announceMissing = (path: string) => window.dispatchEvent(new CustomEvent<string>(MISSING_EVENT, { detail: path }));

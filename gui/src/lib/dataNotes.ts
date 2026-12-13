@@ -6,7 +6,7 @@
 import { listed, upperFirst, countWord, numberWord } from "./format";
 import { isObj } from "./record";
 
-export interface DataNote {
+interface DataNote {
   code: string;
   text: string;
 }

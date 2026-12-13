@@ -153,7 +153,7 @@ export function groupOrder(names: readonly string[], preferred: readonly string[
  * dictionary's `validWhen`, e.g. lambda_fit_ok) is not 1: the run's own summaries and
  * tests leave such a value out, and so does every chart.
  */
-export function validValue(table: Table, metric: string, mi = col(table, metric)): (r: Scalar[]) => number | null {
+function validValue(table: Table, metric: string, mi = col(table, metric)): (r: Scalar[]) => number | null {
   const vi = (() => {
     const valid = columnMetric(metric).info.validWhen;
     return valid ? col(table, valid) : -1;
@@ -428,7 +428,7 @@ export function parseFailures(table: Table): Failure[] {
 
 /** Where |δ| turns small, medium and large (Romano et al. 2006). */
 export const DELTA_THRESHOLDS = [0.147, 0.33, 0.474] as const;
-export type DeltaSize = "negligible" | "small" | "medium" | "large";
+type DeltaSize = "negligible" | "small" | "medium" | "large";
 
 /** The size of a Cliff's δ in words, by its absolute value. */
 export function deltaSize(delta: number): DeltaSize {

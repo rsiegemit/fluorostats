@@ -15,7 +15,7 @@ const JOB_OPTIONS = new Set(["workers", "time_points", "pixel_size_um", "z_step_
 /** Choices that regroup the samples rather than measure them another way: never compared over (`sweeps.NOT_SWEPT`). */
 const NOT_SWEPT = new Set(["condition_from"]);
 /** A folder analysis's folder, swept as a setting: the same analysis on other folders (`sweeps.FOLDER`). */
-export const FOLDER = "input_dir";
+const FOLDER = "input_dir";
 export const FOLDER_PARAM: Param = {
   name: FOLDER,
   label: "Folder",
@@ -118,7 +118,7 @@ export const nameOf = (sweep: Pick<Sweep, "names">, value: number): string => (s
 /** A condition's name in a sentence: "condition 2" for a bare number, a long name cut in its middle. */
 const conditionText = (name: string) => ellipsis(said(name), NAME_CHARS);
 
-export interface Reading {
+interface Reading {
   value: number;
   /** The value as people name it (`nameOf`). */
   name: string;
@@ -232,7 +232,7 @@ export function untestedText(sweep: Pick<Sweep, "untested" | "files" | "conditio
   return `No test is possible: ${sweep.untested}${files}.`;
 }
 
-export interface Verdict {
+interface Verdict {
   /** The conclusion at the run's own value, in a few words; null when there is none to test. */
   claim: string | null;
   /** Whether it holds at every value, every value having finished. */
@@ -243,7 +243,7 @@ export interface Verdict {
 }
 
 /** What else the verdict needs: the values still running (named), and why nothing is tested (`untestedText`). */
-export interface VerdictContext {
+interface VerdictContext {
   waiting?: readonly string[];
   untested?: string | null;
   /** How many conditions the sweep compares: two have a higher one, not a highest. */

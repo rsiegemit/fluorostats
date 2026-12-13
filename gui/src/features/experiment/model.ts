@@ -7,9 +7,7 @@ import { ROLE, type Role } from "@/api/types";
 import type { Condition, Draft, DraftStack, LeftOutStack } from "./draft";
 import { naturalCompare } from "@/lib/names";
 
-export { nextColor };
 
-export type { Role };
 
 /** What marking a stack as an extra field does, in one sentence (its tag's tooltip, the suggestion's answer). */
 export const EXTRA_FIELD_MEANING = "An extra field is another view of a sample: it is measured and shown as a hollow dot, but left out of the means and tests.";
@@ -19,7 +17,7 @@ export const emptyDraft = (): Draft => ({ conditions: [], folder: null, control:
 /** What a run records about its stacks beyond the manifest: possible extra fields still counted as samples (by label), the
     stacks left out (by path), and those of them left out because they cannot be read or measured (so the run's record
     says it is incomplete). */
-export interface RunNotes {
+interface RunNotes {
   flagged: string[];
   left_out: string[];
   skipped: string[];
@@ -30,9 +28,9 @@ export interface RunNotes {
 }
 
 /** Why a stack was left out when no step said otherwise: the user chose to. */
-export const LEFT_OUT_BY_YOU = "left out by you";
+const LEFT_OUT_BY_YOU = "left out by you";
 /** Why a stack known to be unreadable or unmeasurable was left out, when the step that left it out gave no reason of its own. */
-export const UNUSABLE_WHY = "could not be read or measured";
+const UNUSABLE_WHY = "could not be read or measured";
 
 /** `unusable`: the stacks known to be unreadable or unmeasurable (`useSkipped`). */
 export function runNotes(d: Draft, unusable: readonly string[] = []): RunNotes {
@@ -114,7 +112,7 @@ export function stackLabel(condition: Condition, stack: DraftStack, shared: Read
 export const stackName = (stack: DraftStack) => stack.label ?? fileStem(basename(stack.path));
 
 /** A condition name not used yet ("Condition 3"). */
-export function freshName(conditions: Condition[]): string {
+function freshName(conditions: Condition[]): string {
   const names = new Set(conditions.map((c) => c.name));
   let n = conditions.length + 1;
   while (names.has(`Condition ${n}`)) n += 1;

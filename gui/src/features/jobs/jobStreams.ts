@@ -13,7 +13,7 @@ export interface EventSourceLike {
 }
 
 /** Called with the stream's state so far (at once on subscribing) and the event that changed it. */
-export type StreamListener = (state: StreamState, event: JobEvent | null) => void;
+type StreamListener = (state: StreamState, event: JobEvent | null) => void;
 
 interface Entry {
   source: EventSourceLike;

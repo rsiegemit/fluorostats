@@ -1,7 +1,7 @@
 // The lists of stacks and datasets opened before, newest first, kept in the browser's storage.
 
 export const RECENT_KEY = "fluorostats.recentStacks";
-export const RECENT_MAX = 12;
+const RECENT_MAX = 12;
 /** The dataset folders opened as such (⌘O, a drop, Open With), newest first: Open Recent's Datasets. */
 export const RECENT_DATASETS_KEY = "fluorostats.recentDatasets";
 

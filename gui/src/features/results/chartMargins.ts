@@ -5,7 +5,7 @@
 /** The grid's step: --space-1. */
 export const GRID = 4;
 
-export interface Margins {
+interface Margins {
   top: number;
   right: number;
   bottom: number;

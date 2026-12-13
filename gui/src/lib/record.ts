@@ -20,7 +20,7 @@ const MISSED_KEYS = ["failures", "skipped"] as const;
     or Methods for those a rerun left out, names them), not that the run stopped with outputs missing. */
 export const namesMissed = (config: Record<string, unknown>): boolean => MISSED_KEYS.some((k) => Array.isArray(config[k]) && config[k].length > 0);
 
-export { isObj, str, type Json, type Obj } from "./jsonValues";
+export { isObj, str, type Obj } from "./jsonValues";
 export { type AutoLeftOut, type AutoLeftOutWhy, type SkippedFile, withoutLeftOut, withoutSkipped } from "./recordLeftOut";
 
 export interface Setting {
@@ -130,7 +130,7 @@ function pairOf<A extends string, B extends string>(v: unknown, a: A, b: B): Rec
 }
 
 /** The roles a Live/Dead channel note (`viability.channel_note`) says were taken by position: "no channel name shows a live or dead dye". */
-export const rolesOfNote = (note: string): string[] => ["live", "dead"].filter((role) => new RegExp(`shows an? (?:\\w+ or )?${role}\\b`).test(note));
+const rolesOfNote = (note: string): string[] => ["live", "dead"].filter((role) => new RegExp(`shows an? (?:\\w+ or )?${role}\\b`).test(note));
 
 /** A stack deeper than its blank (depth µm from the surface). */
 export interface ShortBlank {
@@ -267,7 +267,7 @@ export function settingValue(key: string, v: Json): string {
 }
 
 /** The analysis form's settings by name (to label a record as the form did). */
-export type ParamsByName = ReadonlyMap<string, Param>;
+type ParamsByName = ReadonlyMap<string, Param>;
 
 /** Channel settings whose empty value switches the measure off, not leaves the channel to the run. */
 const OFF_WHEN_EMPTY = new Set(["associate_channel"]);

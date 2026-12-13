@@ -102,7 +102,7 @@ export function toolFromAddress(
   return { open: null, figure: tool === "figure" ? column : null };
 }
 
-export type BoardState ={ status: "none" } | { status: "loading" } | { status: "error"; message: string; file: string } | { status: "ready"; args: BoardTables };
+type BoardState ={ status: "none" } | { status: "loading" } | { status: "error"; message: string; file: string } | { status: "ready"; args: BoardTables };
 
 /** The board of a finished analysis run: loads its per-sample table and tests. */
 export function useBoard(run: Run, tool: AnalysisId | null): BoardState {

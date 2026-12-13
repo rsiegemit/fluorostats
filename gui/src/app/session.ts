@@ -16,7 +16,7 @@ import type { Draft } from "@/features/experiment/draft";
 
 export const SESSION_KEY = "fluorostats.session.v1";
 
-export interface Session {
+interface Session {
   route?: string;
   stackPath?: string | null;
   folderPath?: string | null;

@@ -43,7 +43,7 @@ export function suggestExtras(stems: string[]): Map<string, string> {
 const KEEPER = /\b(?:better|best|final|redo|retake)\b/i;
 
 /** The fewest samples a condition keeps when its suggested extra fields are marked. */
-export const MIN_SAMPLES = 3;
+const MIN_SAMPLES = 3;
 
 /** A replicate word and its number at the end of a name ("Sample_A_rep1", "WT r2", "KO n3"). */
 const REPLICATE = /[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\p{Nd}+$/iu;

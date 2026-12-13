@@ -13,7 +13,7 @@ export const unbroken = (label: string) => keptRanges(label).replace(/ (\S{1,2})
 const keptRanges = (label: string) => label.replace(/(\d)\s*–\s*(\d)/g, "$1⁠–⁠$2").replace(/(\d) (\p{L}+)/gu, "$1 $2");
 
 /** The one reason every unmeasured row gives, when two or more are unmeasured for it: said once, under the numbers. */
-export function sharedReason(rows: readonly StatRow[]): string | null {
+function sharedReason(rows: readonly StatRow[]): string | null {
   const reasons = rows.filter((r) => r.value === MISSING).map((r) => r.reason ?? NOT_MEASURED);
   return reasons.length > 1 && reasons.every((r) => r === reasons[0]) ? reasons[0]! : null;
 }

@@ -21,7 +21,7 @@ export function displayValue(v: number, min: number, max: number, gamma: number)
 }
 
 /** A 256-entry lookup of `displayValue` for one channel. */
-export function lookup(min: number, max: number, gamma: number): Float32Array {
+function lookup(min: number, max: number, gamma: number): Float32Array {
   const lut = new Float32Array(256);
   for (let v = 0; v < 256; v++) lut[v] = displayValue(v, min, max, gamma);
   return lut;
@@ -60,7 +60,7 @@ export function composite(
   return out;
 }
 
-export interface ScaleBar {
+interface ScaleBar {
   um: number;
   px: number;
   label: string;

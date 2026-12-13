@@ -29,7 +29,7 @@ function useRunName(input: string): string | undefined {
   return job ? runLabel(job).title : undefined;
 }
 
-export interface CommandDialogProps {
+interface CommandDialogProps {
   command: CommandId;
   /** The table or stack it runs on. */
   input: string;

@@ -94,7 +94,7 @@ export function powerVerdict(rows: readonly SamplesNeeded[], target: number | nu
   return `${worst.needed}${fewer ? " or fewer" : ""} samples per group detect every difference in the pilot with ${pct(target)} power${fewer ? " (already at the smallest size tried)" : ""}.`;
 }
 
-export interface FigureGroup {
+interface FigureGroup {
   /** The file name without its extension, e.g. "box_area_fraction". */
   stem: string;
   /** The PNG to show, when one was written. */
