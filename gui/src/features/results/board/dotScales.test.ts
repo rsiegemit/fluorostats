@@ -67,10 +67,13 @@ describe("the dot chart's numbers", () => {
 describe("one notation and one precision per chart (D7: aes A8/A15, walk-5 L7, walk-2 L6/M6)", () => {
   const grp = (name: string, values: number[]): StripGroup => ({ name, series: 0, points: values.map((value, i) => ({ label: `${name} ${i}`, value, aux: false })), mean: values.reduce((a, v) => a + v, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
 
-  it("writes every mean of a chart to the decimals of its largest", () => {
+  it("writes every mean of a chart to three significant figures, as the headline writes it (r14 walk-2 L-e)", () => {
     const groups = [grp("A", [6.5, 6.9]), grp("B", [14.6, 14.8]), grp("C", [9.9, 10.1])];
     const n = chartNumbers(groups, "number");
-    expect(groups.map((g) => meanText(g, "number", n))).toEqual(["6.7", "14.7", "10.0"]);
+    expect(groups.map((g) => meanText(g, "number", n))).toEqual(["6.70", "14.7", "10.0"]);
+    // a full-depth AUC of 304 beside 92.8: never "93" beside a headline's "92.8"
+    const auc = [grp("A", [300, 308]), grp("B", [92.6, 93])];
+    expect(auc.map((g) => meanText(g, "number", chartNumbers(auc, "number")))).toEqual(["304", "92.8"]);
   });
 
   it("gives counts' means one decimal when any is a fraction, none when all are whole", () => {
@@ -87,7 +90,7 @@ describe("one notation and one precision per chart (D7: aes A8/A15, walk-5 L7, w
     expect(sc.numbers.suffix).toBe("k");
     const means = groups.map((g) => meanText(g, "number", sc.numbers));
     // past 999 k a value is written in millions, never "1,150 k" (r13 walk-6 M6)
-    expect(means).toEqual(["368\u00a0k", "51\u00a0k", "1.15\u00a0M"]);
+    expect(means).toEqual(["368\u00a0k", "51.2\u00a0k", "1.15\u00a0M"]);
     const ticks = sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers));
     expect(ticks.every((t) => t === "0" || /\u00a0[kM]$/.test(t))).toBe(true); // zero is "0", never "0 k"
     expect(ticks.filter((t) => t.endsWith("M"))).toEqual(sc.ticks.filter((t) => t >= 1e6).map((t) => `${t / 1e6}\u00a0M`));
@@ -97,7 +100,7 @@ describe("one notation and one precision per chart (D7: aes A8/A15, walk-5 L7, w
     expect(big.map((g) => meanText(g, "number", bs.numbers))).toEqual(["3.10\u00a0M", "8.20\u00a0M"]);
     expect(bs.ticks.filter((t) => t > 0).every((t) => t >= 1e6)).toBe(true);
     const k = [grp("A", [367_000.5, 368_541.3]), grp("B", [51_000.2, 51_396.6])];
-    expect(k.map((g) => meanText(g, "number", chartNumbers(k, "number")))).toEqual(["368\u00a0k", "51\u00a0k"]);
+    expect(k.map((g) => meanText(g, "number", chartNumbers(k, "number")))).toEqual(["368\u00a0k", "51.2\u00a0k"]);
   });
 });
 
