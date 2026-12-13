@@ -356,7 +356,7 @@ def quant3d(
     files = cli_measure.each_time_point(files)
     if not files:
         raise click.UsageError(f"No volume files found in {input_path}")
-    workers = parallel.resolve_workers(workers, files)
+    workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(
         output_path, "quant3d", overwrite, not no_overlays or save_labels
@@ -533,7 +533,7 @@ def quant2d(
             f"No image files found in {input_path} "
             f"(quant2d matches {sorted(iq_io.IMAGE_SUFFIXES)})."
         )
-    workers = parallel.resolve_workers(workers, files)
+    workers, workers_auto = parallel.resolve_workers(workers, files), workers == parallel.AUTO
     config = dict(locals())  # recorded in run_config.json once the run has succeeded
     previous = cli_paths.claim_output(
         output_path, "quant2d", overwrite, not no_overlays or save_labels

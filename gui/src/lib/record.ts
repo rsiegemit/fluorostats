@@ -17,7 +17,6 @@ const MISSED_KEYS = ["failures", "skipped"] as const;
     or Methods for those a rerun left out, names them), not that the run stopped with outputs missing. */
 export const namesMissed = (config: Record<string, unknown>): boolean => MISSED_KEYS.some((k) => Array.isArray(config[k]) && config[k].length > 0);
 
-
 export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 export type Obj = { [k: string]: Json };
 
@@ -220,6 +219,7 @@ const NOT_SETTINGS = new Set([
   "blank_shorter_than_stacks",
   "blank_size_differs",
   "notes", // what the run noted on its data: said as notes on the data and in Methods, never as a setting
+  "workers_auto", // the stacks at once the run chose (`--workers auto`): said with their count, "Automatic (8)" (r15 timecourse L20)
   "failures", // the files it could not measure: said as skipped, never as a setting
   "extra_fields_not_measured", // extra fields it could not measure: said in Methods, never as a setting
 ]);
@@ -583,7 +583,7 @@ export function readRecord(
     manifest: str(config.manifest),
     title: str(resolved?.title),
     // a folder run on the experiment's conditions (--conditions) took them from its sheet: "Condition comes from" did not apply
-    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions))).map((s) => (planar(config) ? { ...s, label: asImages(s.label) } : s)),
+    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions))).map((s) => ({ ...s, ...(planar(config) && { label: asImages(s.label) }), ...(s.key === "workers" && config.workers_auto === true && { value: `Automatic (${s.value})` }) })),
     conditions,
     inputs,
     sweep: sweepOf(resolved?.sweep ?? config.sweep, describe),

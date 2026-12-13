@@ -354,7 +354,12 @@ def run(
     )
     report.write_run_config(
         out,
-        {"manifest": Path(manifest_path), "workers": n_workers},
+        # the count it ran with, and whether the run chose it (r15 timecourse L20)
+        {
+            "manifest": Path(manifest_path),
+            "workers": n_workers,
+            "workers_auto": workers == parallel.AUTO,
+        },
         nested={
             "resolved": m,
             "files_read": _files_read(m, out),
