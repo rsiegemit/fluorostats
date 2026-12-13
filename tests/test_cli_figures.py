@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 from click.testing import CliRunner
 
-from fluorostats import cli_figures, plots, pubfig
+from fluorostats import cli_figures, pubfig, stats_plots
 from fluorostats.cli import cli
 from fluorostats.colors import board_colors
 
@@ -106,13 +106,13 @@ def test_size_and_compact_style_set_the_pixel_size(tmp_path, tables):
 
 def test_group_order_and_colours_reach_the_library(tmp_path, tables, monkeypatch):
     seen = {}
-    real = plots.condition_strip
+    real = stats_plots.condition_strip
 
     def spy(df, x_col, y_col, **kw):
         seen.update(kw, x_col=x_col, groups=set(df[x_col]))
         return real(df, x_col, y_col, **kw)
 
-    monkeypatch.setattr(plots, "condition_strip", spy)
+    monkeypatch.setattr(stats_plots, "condition_strip", spy)
     res = run(
         "figure", "strip", tables / "per_file.csv", "--output", tmp_path / "f",
         "--metric", "volume_fraction", "--order", "Hollow, Glass", "--width", 4, "--height", 3,
@@ -134,8 +134,10 @@ def test_group_order_and_colours_reach_the_library(tmp_path, tables, monkeypatch
 
 def test_options_left_out_take_the_library_defaults(tmp_path, tables, monkeypatch):
     seen = {}
-    real = plots.forest_plot
-    monkeypatch.setattr(plots, "forest_plot", lambda df, **kw: seen.update(kw) or real(df, **kw))
+    real = stats_plots.forest_plot
+    monkeypatch.setattr(
+        stats_plots, "forest_plot", lambda df, **kw: seen.update(kw) or real(df, **kw)
+    )
     res = run("figure", "forest", tables / "ci.csv", "--output", tmp_path / "f")
     assert res.exit_code == 0, res.output
     assert seen["center_col"] == "fold_change_median" and seen["reference"] == 1.0
@@ -188,9 +190,9 @@ def test_list_options_take_names_holding_a_comma_or_an_equals_sign_quoted():
 
 def test_a_quoted_order_and_colours_reach_the_library(tmp_path, monkeypatch):
     seen = {}
-    real = plots.condition_strip
+    real = stats_plots.condition_strip
     monkeypatch.setattr(
-        plots, "condition_strip", lambda *a, **kw: seen.update(kw) or real(*a, **kw)
+        stats_plots, "condition_strip", lambda *a, **kw: seen.update(kw) or real(*a, **kw)
     )
     t = tmp_path / "t.csv"
     pd.DataFrame({"group": ["1,5 mM", "x=y"] * 2, "v": [1.0, 2.0, 3.0, 4.0]}).to_csv(t, index=False)
