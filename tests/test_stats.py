@@ -227,6 +227,38 @@ def test_mann_whitney_does_not_test_a_group_of_one():
     assert mann_whitney([1.0, 2.0], [3.0, 4.0])["reason"] == ""
 
 
+def test_twins_name_the_first_measure_with_the_same_values_nan_equal_to_nan():
+    nan = float("nan")
+    values = {
+        "a": [1, 2, nan],
+        "b": [1.0, 2.0, nan],  # an int and a float column alike
+        "c": [1.0, 2.0, 3.0],
+        "d": [1, 2, None],
+        "e": [nan, nan, nan],
+        "f": [nan, nan, nan],
+    }
+    assert stats.twins(values) == {"b": "a", "d": "a", "f": "e"}
+
+
+def test_compute_pvalues_tests_a_twin_once():
+    # Regression (r15 correctness N4): a measure equal to an earlier one in every sample
+    # (n_junction_nodes == n_junctions) was tested twice and counted twice in BH
+    rng = np.random.default_rng(11)
+    df = pd.DataFrame({"condition": np.repeat(list("abc"), 4)})
+    df["m1"] = rng.normal(np.repeat([0.0, 1.0, 2.0], 4))
+    df["m2"] = rng.normal(size=12)
+    df["twin"] = df["m1"]
+    df["on"] = df["m1"]
+    t = stats.compute_pvalues(df, ["m1", "twin", "m2"], ["on"])
+    twin = t[t["metric"].isin(["twin", "on"])]
+    assert set(twin["reason"]) == {"same values as m1"}
+    assert twin[["p_value", "q_value", "cliffs_delta"]].isna().all().all()
+    assert set(twin["significance"]) == {""}
+    kept = t[t["metric"].isin(["m1", "m2"])]
+    want = sps.false_discovery_control(kept["p_value"].to_numpy(float), method="bh")
+    assert np.allclose(kept["q_value"].to_numpy(float), want, rtol=0, atol=1e-15)
+
+
 def test_mann_whitney_refuses_an_unknown_alternative():
     # Regression (S3): a misspelt alternative was swallowed into p = NaN.
     with pytest.raises(ValueError, match="alternative must be one of"):
@@ -421,7 +453,14 @@ def test_all_lists_every_public_function():
     }
     # plus the constants and the pooled/two-factor tests re-exported from stats_combine
     reexported = set(stats_combine.__all__)
-    constants = {"REDUCERS", "MIN_N", "MWU_METHODS", "MWU_METHOD_ENV", "EXACT_MAX_N"}
+    constants = {
+        "REDUCERS",
+        "MIN_N",
+        "MWU_METHODS",
+        "MWU_METHOD_ENV",
+        "EXACT_MAX_N",
+        "SAME_VALUES_REASON",
+    }
     assert set(stats.__all__) - constants == public | reexported
     assert all(getattr(stats, n) is getattr(stats_combine, n) for n in reexported)
 

@@ -48,7 +48,7 @@ Pairs follow the order in which the groups first appear in the table.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations, product
 from pathlib import Path
@@ -261,6 +261,14 @@ class Design:
         """Every pair of groups, in order of first appearance."""
         return list(combinations(self.groups, 2))
 
+    def twins(self) -> dict[str, str]:
+        """Each metric with the very values of one before it in every row of the groups
+        (`stats.twins`, the main metrics first), with that one: the same test, so every
+        analysis tests it once (r15 correctness N4)."""
+        labelled = self.df[self.df[self.group].isin(self.groups)]
+        main = [m for m in self.metrics if m not in self.apart]
+        return stats.twins({m: labelled[m] for m in [*main, *self.apart]})
+
 
 # A depth run's covered depth of each stack's full-depth window (`depth_tables`).
 FULL_COVERED = f"window_covered_um_{FULL_WINDOW}"
@@ -295,11 +303,34 @@ def _depth_refusal(d: Design) -> Callable[[dict], str]:
     return refuse
 
 
-def _with_bh(rows: list[dict], across: str, apart: Sequence[str] = ()) -> list[dict]:
+# A test's results, blanked on a row it does not run (`_with_bh`'s twins); its counts and
+# medians, which describe the samples, stay.
+TEST_RESULTS = ("statistic", "z", "H", "df", "p", "cliffs_delta", *WELCH_EFFECT)
+
+
+def _with_bh(
+    rows: list[dict],
+    across: str,
+    apart: Sequence[str] = (),
+    twin_of: Mapping[str, str] | None = None,
+) -> list[dict]:
     """``rows`` with BH ``q`` across them and the ``correction`` naming the family
     (its size counts the rows with a p-value, which `stats.bh_fdr` corrects). With
     ``apart`` (`Design.apart`), the rows of those metrics are a family of their own, and
-    every row names its ``family``; the main rows first."""
+    every row names its ``family``; the main rows first. A row of a metric in ``twin_of``
+    (`Design.twins`) that has no reason of its own is not tested: the same test as that
+    one's, listed for `stats.SAME_VALUES_REASON` and left out of the family."""
+    if twin_of:
+        rows = [
+            {
+                **r,
+                **dict.fromkeys((k for k in TEST_RESULTS if k in r), np.nan),
+                "reason": stats.SAME_VALUES_REASON.format(twin_of[r["metric"]]),
+            }
+            if r["metric"] in twin_of and not r.get("reason")
+            else r
+            for r in rows
+        ]
     if apart:
         main = [r for r in rows if r["metric"] not in apart]
         more = [r for r in rows if r["metric"] in apart]
@@ -315,7 +346,8 @@ def _with_bh(rows: list[dict], across: str, apart: Sequence[str] = ()) -> list[d
 
 def pairwise(d: Design) -> dict[str, pd.DataFrame]:
     """``pairwise.csv``: `mann_whitney_contrasts` over every metric and pair of groups,
-    one BH family."""
+    one BH family; a metric with the very values of one before it (`stats.twins`, the
+    main ones first) is listed not tested."""
 
     def entries(metrics):
         return [
@@ -326,9 +358,10 @@ def pairwise(d: Design) -> dict[str, pd.DataFrame]:
     across = "metric x group-pair tests"
     main = [m for m in d.metrics if m not in d.apart]
     refuse = _depth_refusal(d)
-    rows = mann_whitney_contrasts(entries(main), across=across, refuse=refuse)
+    twin_of = d.twins()
+    rows = mann_whitney_contrasts(entries(main), across, refuse, twin_of)
     if d.apart:
-        more = mann_whitney_contrasts(entries(d.apart), f"secondary {across}", refuse)
+        more = mann_whitney_contrasts(entries(d.apart), f"secondary {across}", refuse, twin_of)
         rows = [{**r, "family": "main"} for r in rows] + [
             {**r, "family": "secondary"} for r in more
         ]
@@ -375,7 +408,7 @@ def welch(d: Design) -> dict[str, pd.DataFrame]:
                 **{k: r[k] for k in WELCH_EFFECT},
             }
         )
-    welch_rows = _with_bh(rows, "metric x group-pair tests", d.apart)
+    welch_rows = _with_bh(rows, "metric x group-pair tests", d.apart, d.twins())
     cols = TWO_GROUP_COLUMNS + WELCH_EFFECT + d.family_columns()
     return {"welch.csv": pd.DataFrame(welch_rows)[cols]}
 
@@ -396,6 +429,7 @@ def stratified(d: Design) -> dict[str, pd.DataFrame]:
         tab.drop(columns=["q", "sig_q05"]).to_dict("records"),
         "stratum x metric x group-pair tests",
         d.apart,
+        d.twins(),
     )
     cols = (
         strata
@@ -427,7 +461,7 @@ def _stouffer(strat: pd.DataFrame, d: Design) -> pd.DataFrame:
             }
         )
     cols = "metric group_a group_b n_strata z p q strata test correction".split()
-    out = _with_bh(rows, "metric x group-pair tests", d.apart)
+    out = _with_bh(rows, "metric x group-pair tests", d.apart, d.twins())
     return pd.DataFrame(out)[cols + d.family_columns()]
 
 
@@ -441,7 +475,7 @@ def scheirer_ray_hare(d: Design) -> dict[str, pd.DataFrame]:
         res = stats.scheirer_ray_hare(d.df, m, d.group, d.factor)
         rows += [{"metric": m, **r, "n": n, "test": SRH_TEST} for r in res.to_dict("records")]
     cols = "metric source df H p q n test correction".split() + d.family_columns()
-    out = _with_bh(rows, "metric x source tests", d.apart)
+    out = _with_bh(rows, "metric x source tests", d.apart, d.twins())
     return {"scheirer_ray_hare.csv": pd.DataFrame(out)[cols]}
 
 
@@ -534,7 +568,8 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
             )
     spearman = [r for r in rows if r["test"].startswith("Spearman")]
     by_test = [spearman, [r for r in rows if not r["test"].startswith("Spearman")]]
-    tested = [r for family in by_test for r in _with_bh(family, "metrics", d.apart)]
+    twin_of = d.twins()
+    tested = [r for family in by_test for r in _with_bh(family, "metrics", d.apart, twin_of)]
     cols = "metric order n n_groups statistic z p q test correction reason".split()
     cols += d.family_columns()
     return {"trend.csv": pd.DataFrame(tested)[cols], "trend_means.csv": pd.DataFrame(means)}

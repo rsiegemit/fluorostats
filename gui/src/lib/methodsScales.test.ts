@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { methodsParagraph } from "./analyses";
-import { imagedAtPhrase, scalesSentence } from "./methodsScales";
+import { areaUnitSentence, imagedAtPhrase, pixelSizePhrase, scalesSentence } from "./methodsScales";
 
 const COLUMNS = ["file", "condition", "voxel_size_um"];
 const row = (size: string) => ["a.tif", "A", size];
@@ -35,5 +35,18 @@ describe("the pixel sizes and z-steps a folder run's samples were imaged at (r14
     const config = { tool: "quant3d", fluorostats_version: "1.0", input_dir: "/d", sigma: 1, min_size: 64 };
     const text = methodsParagraph(config, undefined, null, [], { imagedAt: "2 pixel sizes (0.621–3.98 µm)" });
     expect(text).toContain("The stacks were acquired at 2 pixel sizes (0.621–3.98 µm); the smoothing and the minimum object size are set in pixels and voxels");
+  });
+});
+
+describe("a 2D run's cluster areas in Methods (r15 paper N12)", () => {
+  it("states their unit and the pixel size the images record", () => {
+    expect(pixelSizePhrase(COLUMNS, [row("(1, 0.6213592, 0.6213592)"), row("(1, 0.621, 0.621)")])).toBe("0.621 µm");
+    expect(pixelSizePhrase(COLUMNS, [row("(1, 0.5, 0.5)"), row("(1, 1, 1)")])).toBe("0.5–1 µm");
+    expect(pixelSizePhrase(["file"], [["a.tif"]])).toBe("");
+    const config = { tool: "quant2d", fluorostats_version: "1.0", input_dir: "/d" };
+    expect(methodsParagraph(config, undefined, null, [], { pixelSize: "0.621 µm" })).toContain("Cluster areas are given in µm², from the pixel size the images record (0.621 µm).");
+    expect(methodsParagraph({ ...config, tool: "quant3d" }, undefined, null, [], { pixelSize: "0.621 µm" })).not.toContain("Cluster areas");
+    expect(areaUnitSentence("1 µm", true)).toBe("Cluster areas are given in px², as the images record no pixel size.");
+    expect(areaUnitSentence(undefined, false)).toBe("Cluster areas are given in µm².");
   });
 });
