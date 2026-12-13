@@ -18,7 +18,7 @@ import { JournalDots, namesCut } from "./JournalDots";
 import { boardColours, type Board } from "./useBoard";
 import { conditionFigureColors } from "@/lib/color";
 import { qText, runTest, strongestFirst } from "./words";
-import { TOOLS } from "./tools";
+import { TOOLS } from "@/lib/tools";
 import { inRun, useRunSaveName } from "../runSaveName";
 import s from "./FigureSheet.module.css";
 
@@ -38,7 +38,7 @@ async function exportFigure(svg: SVGSVGElement, title: string, format: FigureOpt
 const PAPER_PAD = 12;
 
 /** How much the preview of a figure `w` px wide shrinks to fit a board `room` px wide (1: it fits; never enlarged). */
-export const previewZoom = (w: number, room: number) => (room > 0 ? Math.min(1, room / (w + 2 * PAPER_PAD)) : 1);
+const previewZoom = (w: number, room: number) => (room > 0 ? Math.min(1, room / (w + 2 * PAPER_PAD)) : 1);
 
 /**
  * Its child drawn at `scale` by a transform (which every engine lays out alike, unlike

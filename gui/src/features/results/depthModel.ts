@@ -2,14 +2,13 @@
 // and how well each stack's exponential fit and surface detection went (auc_per_stack.csv).
 
 import { ROLE, type Scalar, type Table } from "@/api/types";
-import { asFinite, fmtNumber } from "@/lib/format";
+import { asFinite, fmtNumber, MISSING } from "@/lib/format";
 import { conditionSeries } from "@/lib/color";
 import { startsAboveGel } from "@/lib/depthSurface";
 import { shownUnits } from "@/lib/metrics";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
+import { col, primaryOnly, text } from "./tableCells";
 
-const col = (table: Table, name: string) => table.columns.indexOf(name);
-const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
 
 /**
  * A per-stack, per-depth table (depth_profiles_long.csv, viability_depth_per_stack.csv)
@@ -115,7 +114,7 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
 /** Whether a stack's fit was accepted, and if not, why (`depth.fit_penetration`'s rules): the fit did not
     converge, λ fell outside the depths sampled (longer than the stack or shorter than a step), or R² was below `threshold`. */
 export function fitVerdict(row: FitRow, threshold: number | null): string {
-  if (row.ok === null) return "—";
+  if (row.ok === null) return MISSING;
   if (row.ok) return "Yes";
   if (row.tooFewSlices) return `No: too few slices to fit λ (at least ${MIN_FIT_SLICES} are needed)`;
   if (row.r2 === null) return "No: the fit did not converge";
@@ -147,8 +146,7 @@ export function fitVerdictHelp(row: FitRow, threshold: number | null = null): st
  */
 export function firstSliceWarnings(surface: unknown, profiles: Table | null): { summary: string; detail: string }[] {
   if (surface !== "first_slice" || !profiles) return [];
-  const ri = col(profiles, "role");
-  const primaries = { ...profiles, rows: profiles.rows.filter((r) => ri < 0 || r[ri] !== ROLE.aux) };
+  const primaries = primaryOnly(profiles);
   const above = stackCurves(primaries, "raw_mean")
     .filter((c) => startsAboveGel(c.points.map((p) => p.mean)))
     .map((c) => c.name);
@@ -157,7 +155,7 @@ export function firstSliceWarnings(surface: unknown, profiles: Table | null): { 
   return [
     {
       summary: `${above.length} ${one ? "stack seems" : "stacks seem"} to start above the sample, measured from the first slice`,
-      detail: `${above.join(", ")}: ${one ? "its" : "their"} brightest slice lies well below the first, so ${one ? "its" : "their"} area under the curve also measures what is above the sample. Run again with the sample surface detected automatically to measure from the surface.`,
+      detail: `${above.join(", ")}: the brightest slice lies well below the first, so the area under the curve also counts what is above the sample. To measure from the surface, run again with the sample surface detected automatically.`,
     },
   ];
 }

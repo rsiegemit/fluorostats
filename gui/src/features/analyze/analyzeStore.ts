@@ -7,7 +7,7 @@ import type { SettingValues } from "@/components";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 
 /** Settings a finished run measured a stack with, opened from its board ("Open in Explore"). */
-export interface FromRun {
+interface FromRun {
   /** The run's name. */
   name: string;
   analysis: AnalysisId;

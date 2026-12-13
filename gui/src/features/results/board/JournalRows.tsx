@@ -11,13 +11,12 @@ import { seriesGlyph } from "../SeriesMark";
 import { jitter, tickDecimals, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { CensoredArrow, Dot, Key } from "./chartMarks";
-import { JOURNAL, boxOf, chartNumbers, colorOf, countLines, drawnValues, journalSides, meanText, missingValue, shareFloor, tickText, valuePad } from "./dotScales";
+import { JOURNAL, boxOf, chartNumbers, colorOf, countLines, drawnValues, journalSides, meanText, missingValue, shareFloor, tickText, valuePad, type DotOptions } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { CHAR_EM, countCaption, shortNames } from "./labelLayout";
 import { DOT_R } from "./meanLabels";
 import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
-import type { DotOptions } from "./JournalDots";
 import s from "./JournalDots.module.css";
 
 /** In ems of the chart's text: a row's height, the room between the names and the plot, and between the plot and the means. */

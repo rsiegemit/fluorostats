@@ -13,14 +13,14 @@ import { listed } from "./format";
 
 /** One channel set a condition's stacks were measured on: "channel 2 of 3" (or "channel 2" when the stacks' channel
     count is unknown), the dye names it went by, and how many of the conditions' stacks. */
-export interface ChannelUse {
+interface ChannelUse {
   place: string;
   names: string[];
   stacks: number;
 }
 
 /** Conditions measured on the same channel sets, with those sets in the order first met. */
-export interface ChannelSet {
+interface ChannelSet {
   channels: ChannelUse[];
   conditions: string[];
 }
@@ -90,7 +90,7 @@ function channelsWords(channels: readonly ChannelUse[]): string {
 }
 
 /** Why it matters, in plain words. */
-const WHY = "These conditions were imaged with different stain sets, so the same channel may not show the same thing: a difference between them may come from the stain, not the samples.";
+const WHY = "These conditions were imaged with different stain sets, so one channel may not show the same thing in each, and a difference between them may come from the stain, not the samples.";
 
 /** The sets in words: each group of conditions and only the channels its own stacks were measured on, then what that
     means; `lead` starts with "The conditions were measured on different channels or stains:" (Methods), which a notice

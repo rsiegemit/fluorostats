@@ -1,10 +1,10 @@
 import { useFiles, useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
-import { useHeaders } from "@/features/experiment/headers";
+import { useHeaders } from "./headers";
 import { useDatasetOf, useStacksUnder } from "@/features/jobs/useTreeStacks";
-import { isBlankName } from "@/features/library/libraryModel";
-import { datasetChannels, defaultAnalysis, holdsBlanks } from "./defaultAnalysis";
-import { dirname } from "./format";
+import { datasetChannels, defaultAnalysis, holdsBlanks } from "@/lib/defaultAnalysis";
+import { dirname } from "@/lib/format";
+import { isBlankName } from "@/lib/names";
 
 /** The dataset's stacks whose headers are read to find its usual channels: one request's worth. */
 const SAMPLED = 64;

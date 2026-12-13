@@ -3,7 +3,6 @@ import { ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import type { BlankAnswer } from "./blankQuestion";
 import { duplicatePaths } from "./Duplicates";
-import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
 import { NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
@@ -13,6 +12,7 @@ import { LABELS_WHY } from "@/lib/copy";
 const labelFiles = (ex: Experiment): string[] => flatStacks(ex.draft).flatMap(({ stack }) => (stack.labels ? [stack.path] : []));
 import { useFirstSliceAsk } from "./SurfaceQuestion";
 import { useImagingAsk } from "./ImagingQuestions";
+import type { Draft } from "./draft";
 
 /** Stacks that may be extra fields, still unanswered: Run asks once before counting them as samples. */
 const openSuggestions = (ex: Experiment) => (ex.sheetKind ? ex.counts.suggestions : 0);

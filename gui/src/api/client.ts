@@ -135,11 +135,11 @@ const askGet = async <T,>(path: string, params: Record<string, string | number>)
 const listing = async (path: string): Promise<Listing> => answered<Listing>(await fetch(`/api/files?${q({ path })}`, { credentials: "same-origin", headers: { [REFUSAL_HEADER]: "1" } }));
 
 /** URL of an API image (plane, projection, overlay) for an <img> or texture. */
-export const imageUrl = (path: string, params: Record<string, string | number | boolean | undefined | null>) =>
+const imageUrl = (path: string, params: Record<string, string | number | boolean | undefined | null>) =>
   `/api${path}?${q(params)}`;
 
 /** Bytes received so far, and the total when the server said it (Content-Length). */
-export type OnBytes = (loaded: number, total: number | null) => void;
+type OnBytes = (loaded: number, total: number | null) => void;
 
 /** A response's body, reporting progress while it streams in. */
 export async function readBytes(res: Response, onProgress?: OnBytes): Promise<Uint8Array> {
@@ -169,6 +169,8 @@ export const api = {
   roots: () => get<Roots>("/roots"),
   /** The desktop app: make the folders the user chose (its Open dialog, a drop) readable; the roots after. */
   grantRoots: (paths: string[]) => post<Roots>("/roots/grant", { paths }),
+  /** The desktop app: save remembered values (null removes one) in the engine's prefs file. */
+  savePrefs: (changes: Record<string, string | null>) => post<unknown>("/prefs", changes),
   files: (path: string) => listing(path),
   /** The dataset folder of the stack at `path`, by the engine's one rule (gui/datasets.py). */
   dataset: (path: string) => get<{ path: string }>("/dataset", { path }),

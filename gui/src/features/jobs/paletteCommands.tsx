@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Calculator, FileStack, FileText, FlaskConical, FolderOpen, GitCompareArrows, Image, Keyboard, LayoutGrid, Microscope, Play, Repeat, Settings, Sheet, Table2, Target, TrendingUp } from "lucide-react";
-import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { openSettings } from "@/app/SettingsSheet";
-import { pressShortcut } from "@/lib/host/appMenu";
+import { pressShortcut, OPEN_TABLE_ROUTE } from "@/lib/host/appMenu";
 import { ICON_LG } from "@/components/icon";
 import { useAnalyses, useJobs, useMeta, useRun, useTable } from "@/api/hooks";
 import { chartableMetrics, fileNamed } from "@/features/results/summaryModel";
@@ -15,28 +14,18 @@ import { metricInfo } from "@/lib/metrics";
 import { useApp } from "@/app/store";
 import { Badge } from "@/components";
 import { basename, dirname } from "@/lib/format";
-import { isBlankName } from "@/features/library/libraryModel";
 import { focusStageNext } from "@/lib/stageFocus";
 import { fmtWhen, resultsHref, runStart, sortJobs, jobStatusLabel, jobStatusTone } from "./jobModel";
-import { readRecent, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
+import type { Command, Go } from "./paletteModel";
 import { safeLocalStorage } from "@/lib/storage";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { datasetName } from "@/lib/runName";
 import { defaultRun, isSideRun, topRuns, useRunLabel, type RunLabel } from "./runLabel";
 import { useStacksUnder, useTreeStacks } from "./useTreeStacks";
 import { OPEN_RESULTS_FOLDER } from "@/lib/copy";
-import { TOOLS } from "@/features/results/board/tools";
-
-export interface Command extends PaletteItem {
-  icon: ReactNode;
-  run: () => void;
-  keys?: string[];
-  badge?: ReactNode;
-  /** Why it cannot be done here (an analysis of 2D images on a z-stack): listed, said, never run. */
-  disabled?: string;
-  /** Choosing it keeps the palette open (the "and N more" row). */
-  keepOpen?: boolean;
-}
+import { TOOLS } from "@/lib/tools";
+import { isBlankName } from "@/lib/names";
+import { readRecent, withRecent, writeRecent } from "@/lib/recent";
 
 const ICON = { ...ICON_LG, "aria-hidden": true } as const;
 
@@ -46,8 +35,6 @@ export const GO = [
   { key: "x", to: "/experiment", title: SHORTCUTS.goExperiment.label, icon: <LayoutGrid {...ICON} />, keywords: "conditions batch groups" },
   { key: "r", to: "/results", title: SHORTCUTS.goResults.label, icon: <Table2 {...ICON} />, keywords: "runs tables figures outputs" },
 ];
-
-export type Go = (to: string) => () => void;
 
 /** The app commands the desktop menu bar and the top bar hold, found here by name in the browser too. */
 const APP_COMMANDS: Command[] = [
@@ -70,7 +57,7 @@ const APP_COMMANDS: Command[] = [
 ];
 
 /** The run Results shows (`job=` or `path=` in its address), as a query to carry on; null elsewhere or when Results shows the newest run. */
-export function runOnScreen(pathname: string, search: string): string | null {
+function runOnScreen(pathname: string, search: string): string | null {
   if (pathname !== "/results") return null;
   const params = new URLSearchParams(search);
   const job = params.get("job");

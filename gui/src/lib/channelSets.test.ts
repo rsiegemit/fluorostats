@@ -5,7 +5,7 @@ import { methodsParagraph } from "./analyses";
 const COLUMNS = ["file", "condition", "shape", "channel_used", "volume_fraction"];
 const row = (condition: string, shape: string, used: string | number) => [`${condition}.tif`, condition, shape, used, 0.1];
 const rows = (condition: string, n: number, shape: string, used: string | number) => Array.from({ length: n }, () => row(condition, shape, used));
-const WHY = "These conditions were imaged with different stain sets, so the same channel may not show the same thing: a difference between them may come from the stain, not the samples.";
+const WHY = "These conditions were imaged with different stain sets, so one channel may not show the same thing in each, and a difference between them may come from the stain, not the samples.";
 
 // an immunostain (Alexa Fluor 405/488/568, measured on 488: channel 2 of 3) beside Live/Dead stains (Alexa Fluor 488/PI,
 // measured on 488: channel 1 of 2), one condition holding both, as a 3D-network run's table records them

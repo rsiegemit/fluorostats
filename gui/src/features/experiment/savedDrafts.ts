@@ -7,23 +7,23 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { loadPrefs, sendPrefs } from "@/lib/host/prefsStorage";
-import { freshIds } from "@/lib/host/session";
-import type { Draft } from "./model";
+import { freshIds } from "@/app/session";
 import { dataFolder } from "./naming";
+import type { Draft } from "./draft";
 
 /** The engine's key for every saved draft, as one JSON value. */
 export const DRAFTS_KEY = "fluorostats.experimentDrafts";
 /** The most datasets whose draft is kept; the oldest goes first. */
 export const MAX_SAVED_DRAFTS = 8;
 /** How long a draft waits after its last change before it is sent. */
-export const SAVE_DELAY_MS = 600;
+const SAVE_DELAY_MS = 600;
 
 /** One saved draft: the experiment as useExperimentSetup keeps it, and when it was saved. */
-export interface SavedDraft<K extends { draft: Draft } = { draft: Draft }> {
+interface SavedDraft<K extends { draft: Draft } = { draft: Draft }> {
   savedAt: number;
   kept: K;
 }
-export type SavedDrafts = Record<string, SavedDraft>;
+type SavedDrafts = Record<string, SavedDraft>;
 
 /** The stacks of a draft, every condition's. */
 const stackCount = (draft: Draft) => draft.conditions.reduce((n, c) => n + c.stacks.length, 0);

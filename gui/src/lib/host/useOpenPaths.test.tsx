@@ -3,8 +3,8 @@ import { act, renderHook } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { Entry, EntryKind, Listing } from "@/api/types";
 import { useApp } from "@/app/store";
-import { RECENT_DATASETS_KEY } from "@/features/jobs/paletteModel";
 import { useOpenPaths } from "./openPaths";
+import { RECENT_DATASETS_KEY } from "@/lib/recent";
 
 const { api } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), grantRoots: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));

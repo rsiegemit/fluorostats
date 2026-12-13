@@ -1,13 +1,13 @@
 import { renderHook } from "@testing-library/react";
 import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
-import type { Draft } from "./model";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import type { ExperimentSetup } from "./useExperimentSetup";
+import type { Draft } from "./draft";
 
 // Explore's rule, read from the stack at hand, and each filled stack's header (its planes)
 const { rule, meta } = vi.hoisted(() => ({ rule: vi.fn(), meta: vi.fn() }));
-vi.mock("@/lib/useDefaultAnalysis", () => ({ useDefaultAnalysis: rule }));
+vi.mock("./useDefaultAnalysis", () => ({ useDefaultAnalysis: rule }));
 vi.mock("@/api/hooks", () => ({ useMeta: meta }));
 
 const analysis = (id: string, planes: "2d" | "3d", over: Partial<Analysis> = {}): Analysis => ({ id, title: id, planes, general: true, params: [], ...over }) as unknown as Analysis;

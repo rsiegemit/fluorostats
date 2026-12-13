@@ -2,12 +2,14 @@
 // keyboard shortcut (lib/shortcuts.ts) presses that shortcut, so the menu and the keys
 // run the same handlers; the menu's accelerators are the shortcuts' keys.
 
-import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { APP_NAME } from "@/lib/appName";
 import { basename, dirname, fileStem } from "../format";
 import { isMac, SHORTCUTS, WORKSPACES, type ShortcutId } from "../shortcuts";
 import { CLOSE_WINDOW, ZOOM_KEYS } from "./menuKeys";
 import type { AppMenu, MenuCommand, MenuEntry, RecentGroup } from "./types";
+
+/** Where "Open a table…" (File menu, ⌘K) opens: Results, with the table picker over it. */
+export const OPEN_TABLE_ROUTE = "/results?table=1";
 
 /** A shortcut as a menu accelerator ("CmdOrCtrl+K"); none for keys a menu cannot carry (sequences, single keys). */
 export function accelerator(id: ShortcutId): string | undefined {
@@ -33,7 +35,7 @@ export function pressShortcut(id: ShortcutId, mac: boolean = isMac(), target: Ev
   );
 }
 
-export interface MenuActions {
+interface MenuActions {
   go: (to: string) => void;
   pickFolder: () => void;
   pickStack: () => void;
@@ -60,13 +62,13 @@ export interface MenuActions {
 }
 
 /** A folder in Open Recent, named as the start screen names it. */
-export interface RecentFolder {
+interface RecentFolder {
   path: string;
   label: string;
 }
 
 /** A run in Open Recent: its job, and its title as Results names it. */
-export interface RecentRun {
+interface RecentRun {
   id: string;
   title: string;
 }
@@ -75,7 +77,7 @@ export interface RecentRun {
 export const RECENT_SHOWN = 5;
 
 /** How Open Recent names a stack: "dextran 1 — Agar 1%", its condition folder telling apart stacks of one name. */
-export const recentLabel = (path: string) => `${fileStem(basename(path))} — ${basename(dirname(path))}`;
+const recentLabel = (path: string) => `${fileStem(basename(path))} — ${basename(dirname(path))}`;
 
 const shortcut = (id: ShortcutId, label: string, press: (id: ShortcutId) => void): MenuCommand => ({ id, label, accelerator: accelerator(id), run: () => press(id) });
 
@@ -90,7 +92,7 @@ function recentGroups(a: MenuActions): RecentGroup[] {
 }
 
 /** Help's keys in the menu bar: ⌘? (Ctrl+? elsewhere), "?" being Shift with "/". */
-export const HELP_ACCELERATOR = "CmdOrCtrl+Shift+/";
+const HELP_ACCELERATOR = "CmdOrCtrl+Shift+/";
 
 /** File, View and Help, and the app menu's Settings…; the rest of App, Edit and Window are the platform's own (lib/host/tauri.ts). */
 export function appMenu(a: MenuActions): AppMenu {
@@ -121,7 +123,7 @@ export function appMenu(a: MenuActions): AppMenu {
 }
 
 /** A menu-bar command with keys, as the keyboard sheet lists it: "View › Zoom In", ["mod", "="]. */
-export interface MenuShortcut {
+interface MenuShortcut {
   label: string;
   keys: string[];
 }

@@ -3,11 +3,11 @@ import type { Analysis } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { figureSeriesHex } from "@/lib/color";
 import { buildManifest, type ManifestKind } from "./manifest";
-import type { Draft } from "./model";
 import { dataFolder } from "./naming";
 import { defaultRunTitle } from "@/lib/runName";
 import { localProblems, mapProblems } from "./problems";
 import { useValidation } from "./useValidation";
+import type { Draft } from "./draft";
 
 interface ManifestInputs {
   manifestKind: ManifestKind | null;

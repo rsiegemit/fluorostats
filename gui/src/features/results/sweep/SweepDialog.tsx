@@ -5,12 +5,12 @@ import type { Analysis, DataAnswer, Param } from "@/api/types";
 import { Button, Dialog, Field, Notice, Select, Switch, TextInput } from "@/components";
 import { useDataAsk } from "@/features/commands/useDataAsk";
 import { FolderPicker } from "@/features/library/FolderPicker";
-import { naturalCompare } from "@/features/library/libraryModel";
 import { basename, dirname } from "@/lib/format";
 import { lastSeen, readsFrom } from "@/lib/missing";
 import { MOVED_INPUT } from "@/lib/copy";
 import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, notSweptText, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
 import s from "./Sweep.module.css";
+import { naturalCompare } from "@/lib/names";
 
 export const SWEEP_TITLE = "Repeat at other values…";
 

@@ -4,9 +4,10 @@ import { fileLabels } from "@/features/results/columnNames";
 import { TEST_CATALOG } from "@/test/catalog";
 
 const FILES = fileLabels(TEST_CATALOG);
-import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, listedMeasures, leavesExtraOut, orderedSeries, missingColumns, orderStart, referenceStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
-import { TOOLS } from "@/features/results/board/tools";
+import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, joinKeys, listedMeasures, leavesExtraOut, missingColumns, orderStart, referenceStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, untickedNote } from "./commandModel";
+import { TOOLS } from "@/lib/tools";
 import { setPixelUnits } from "@/lib/metrics";
+import { seriesNumbers, orderedSeries, trendOrder } from "@/lib/series";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,

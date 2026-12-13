@@ -3,9 +3,10 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { withUnit, type MetricSpec, type StripGroup } from "../summaryModel";
 import { metricInfo } from "@/lib/metrics";
-import { NoBreakRanges, ResultPanel, unitParts } from "./ResultPanel";
-import { TOOLS } from "./tools";
+import { ResultPanel } from "./ResultPanel";
+import { TOOLS } from "@/lib/tools";
 import type { Board } from "./useBoard";
+import { NoBreakRanges, unitParts } from "./MeasureName";
 
 // The dots need a laid-out width (jsdom has none): stand in for them.
 vi.mock("./JournalDots", () => ({ JournalDots: () => <svg role="img" aria-label="Dots per condition" /> }));

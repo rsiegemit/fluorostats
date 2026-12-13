@@ -4,12 +4,12 @@
 import type { Table } from "@/api/types";
 import { listed } from "./format";
 
-export interface StackChannels {
+interface StackChannels {
   label: string;
   names: readonly string[];
 }
 
-export interface ChannelOutlier {
+interface ChannelOutlier {
   label: string;
   names: readonly string[];
   /** The channel names most stacks have. */

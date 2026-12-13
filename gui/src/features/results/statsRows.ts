@@ -2,8 +2,8 @@
 // pair, Stouffer's pooled Z, Scheirer-Ray-Hare H per source, bootstrap intervals and
 // the samples a power plan needs. Every value is the table's own.
 
-import type { AnalysisId, Scalar, Table } from "@/api/types";
-import { asFinite, belowAlpha, fmtNumber, fmtPercent } from "@/lib/format";
+import type { AnalysisId, Table } from "@/api/types";
+import { belowAlpha, fmtNumber, fmtPercent, MISSING } from "@/lib/format";
 import { columnInProse, metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
@@ -13,15 +13,10 @@ import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, t
 import { CI_WORDS, SEPARATELY } from "@/lib/copy";
 import { inMeasures, overallText } from "./board/findings";
 import { reasonInWords } from "@/lib/sameValues";
+import { col, num, str } from "./tableCells";
 
-/** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
-export { SIGNIFICANT };
 export const significant = (q: number | null) => q !== null && belowAlpha(q, SIGNIFICANT);
 
-const col = (t: Table, name: string) => t.columns.indexOf(name);
-const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
-const at = (t: Table, r: Scalar[], name: string) => (col(t, name) < 0 ? null : asFinite(r[col(t, name)]));
-const str = (t: Table, r: Scalar[], name: string) => (col(t, name) < 0 ? "" : text(r[col(t, name)]));
 
 /** The Cliff's δ size zones, shaded darker as the difference grows (small, medium, large), on both sides of 0. */
 export const DELTA_ZONES: Zone[] = DELTA_THRESHOLDS.flatMap((from, k) => {
@@ -117,7 +112,7 @@ const overallWords = (differ: readonly OverallQ[], label: (metric: string) => st
 /** The measures and q of an omnibus.csv (`stats_omnibus.omnibus_table`): empty for any other table. */
 export function overallQs(t: Table | null | undefined): OverallQ[] {
   if (!t || col(t, "metric") < 0 || col(t, "q") < 0) return [];
-  return t.rows.map((r) => ({ metric: str(t, r, "metric"), q: at(t, r, "q") }));
+  return t.rows.map((r) => ({ metric: str(t, r, "metric"), q: num(t, r, "q") }));
 }
 
 /**
@@ -146,43 +141,43 @@ const SOURCE_WORDS = (source: string) => (source.includes(":") ? `${source.split
  */
 export function statisticRows(t: Table, kind: "stouffer" | "srh", tool: AnalysisId | null = null): DotRow[] {
   return t.rows.map((r, i) => {
-    const q = at(t, r, "q");
+    const q = num(t, r, "q");
     const sub = kind === "srh" ? SOURCE_WORDS(str(t, r, "source")) : `${str(t, r, "group_a")} vs ${str(t, r, "group_b")}`;
     return {
       key: `${str(t, r, "metric")}-${i}`,
       label: metricInfo(str(t, r, "metric"), tool).label,
       sub,
-      value: at(t, r, kind === "srh" ? "H" : "z"),
+      value: num(t, r, kind === "srh" ? "H" : "z"),
       mark: significant(q) ? "filled" : "hollow",
-      note: `${qText(at(t, r, "p"), "p")}, ${qText(q)}`,
+      note: `${qText(num(t, r, "p"), "p")}, ${qText(q)}`,
     };
   });
 }
 
 const level = (t: Table) => {
-  const ci = t.rows.length ? at(t, t.rows[0]!, "ci") : null;
+  const ci = t.rows.length ? num(t, t.rows[0]!, "ci") : null;
   // a confidence level as "95% CI" says it, never "95 %"
   return ci === null ? "" : `${fmtNumber(ci * 100, 0)}%`;
 };
 
 /** bootstrap_fold_change.csv: median(B) ÷ median(A) per measure and pair, with its bootstrap interval. */
 /** A fold change in `sigText`'s three significant figures ("2.25×", "0.787×"), "—" for none. */
-const foldText = (v: number | null) => (v === null ? "—" : `${sigText(v, true)}×`);
+const foldText = (v: number | null) => (v === null ? MISSING : `${sigText(v, true)}×`);
 
 export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
   const ci = level(t);
   return t.rows.map((r, i) => {
-    const [lo, hi] = [at(t, r, "ci_low"), at(t, r, "ci_high")];
+    const [lo, hi] = [num(t, r, "ci_low"), num(t, r, "ci_high")];
     return {
       key: `${str(t, r, "metric")}-${i}`,
       label: metricInfo(str(t, r, "metric"), tool).label,
       sub: `${str(t, r, "group_b")} ÷ ${str(t, r, "group_a")}`,
-      value: at(t, r, "fold_change_median"),
+      value: num(t, r, "fold_change_median"),
       low: lo,
       high: hi,
       // three significant figures with their trailing zeros, as the table and every other value: one precision for a
       // fold and its interval ("0.787× (0.563× to 1.30×)", never 0.79 beside 1.30) (r13 corr L7, r14 paper L13)
-      note: `${foldText(at(t, r, "fold_change_median"))} (${ci} interval ${foldText(lo)} to ${foldText(hi)})`,
+      note: `${foldText(num(t, r, "fold_change_median"))} (${ci} interval ${foldText(lo)} to ${foldText(hi)})`,
     };
   });
 }
@@ -196,16 +191,16 @@ export function meanForests(t: Table, order: readonly string[] = []): { metric: 
     rows: t.rows
       .filter((r) => str(t, r, "metric") === metric)
       .map((r) => {
-        const [lo, hi] = [at(t, r, "ci_low"), at(t, r, "ci_high")];
+        const [lo, hi] = [num(t, r, "ci_low"), num(t, r, "ci_high")];
         return {
           key: `${metric}-${str(t, r, "group")}`,
           label: str(t, r, "group"),
           series: groups.indexOf(str(t, r, "group")),
-          value: at(t, r, "mean"),
+          value: num(t, r, "mean"),
           low: lo,
           high: hi,
           // the interval at the table's own precision (three significant figures), never "0.003 to 0.004" (supp 4)
-          note: `n = ${fmtNumber(at(t, r, "n"), 0)}; ${numText(lo)} to ${numText(hi)}`,
+          note: `n = ${fmtNumber(num(t, r, "n"), 0)}; ${numText(lo)} to ${numText(hi)}`,
         };
       }),
   }));
@@ -225,7 +220,7 @@ export function neededRows(rows: readonly SamplesNeeded[]): DotRow[] {
 }
 
 /** One Welch test, read treated against control: the difference of the means with its 95% interval, t and df. */
-export interface WelchEffect {
+interface WelchEffect {
   metric: string;
   a: string;
   b: string;
@@ -243,7 +238,7 @@ export function welchEffects(t: Table, order: readonly string[] = [], control: s
   const before = controlSide(order, control);
   const neg = (v: number | null) => (v === null ? null : -v || 0);
   return t.rows.map((r) => {
-    const e = { metric: str(t, r, "metric"), a: str(t, r, "group_a"), b: str(t, r, "group_b"), difference: at(t, r, "mean_difference"), low: at(t, r, "ci_low"), high: at(t, r, "ci_high"), t: at(t, r, "statistic"), df: at(t, r, "df"), q: at(t, r, "q"), reason: reasonInWords(str(t, r, "reason"), str(t, r, "metric")) };
+    const e = { metric: str(t, r, "metric"), a: str(t, r, "group_a"), b: str(t, r, "group_b"), difference: num(t, r, "mean_difference"), low: num(t, r, "ci_low"), high: num(t, r, "ci_high"), t: num(t, r, "statistic"), df: num(t, r, "df"), q: num(t, r, "q"), reason: reasonInWords(str(t, r, "reason"), str(t, r, "metric")) };
     return before(e.a, e.b) ? { ...e, a: e.b, b: e.a, difference: neg(e.difference), low: neg(e.high), high: neg(e.low), t: neg(e.t) } : e;
   });
 }
@@ -271,7 +266,7 @@ export function welchForests(effects: readonly WelchEffect[]): { metric: string;
         low: e.low,
         high: e.high,
         mark: significant(e.q) ? "filled" : "hollow",
-        note: e.difference === null ? `not tested${e.reason ? ` (${e.reason})` : ""}` : `${qText(e.q)}; t = ${e.t === null ? "—" : sigText(e.t)}, df = ${e.df === null ? "—" : sigText(e.df)}`,
+        note: e.difference === null ? `not tested${e.reason ? ` (${e.reason})` : ""}` : `${qText(e.q)}; t = ${e.t === null ? MISSING : sigText(e.t)}, df = ${e.df === null ? MISSING : sigText(e.df)}`,
       })),
   }));
 }

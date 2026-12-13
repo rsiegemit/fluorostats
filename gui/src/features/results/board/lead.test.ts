@@ -3,9 +3,15 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { SAME_DEPTH, depthsAlike } from "@/lib/sameDepth";
-import { captionLine, comparesAcross, findingLead, findingPair, findingSentence, headlineTests, leadHasQ, mixedDepthNote, runCaveat, whyUntested } from "./findings";
+import { captionLine, comparesAcross, findingLead, findingPair, findingSentence, headlineTests, leadHasQ, mixedDepthNote, runCaveatParts, whyUntested } from "./findings";
 import { statCeil } from "./words";
 import { defaultPair } from "./compare";
+
+/** The run's caveat as its banner says it: the head, then why. */
+const caveat = (...args: Parameters<typeof runCaveatParts>) => {
+  const parts = runCaveatParts(...args);
+  return parts && [parts.head, parts.why].filter(Boolean).join(" ");
+};
 
 const metric: MetricSpec = { column: "m", label: "Network length", format: "number", unit: "µm", help: "" };
 const lambda: MetricSpec = { column: "lambda_um", label: "Penetration constant λ", unit: "µm", format: "number", help: "" };
@@ -160,7 +166,7 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
     expect(statCeil(0.04912)).toBe("0.0492");
     expect(statCeil(0.0495)).toBe("0.0495");
     expect(statCeil(0.052)).toBe("0.052");
-    expect(runCaveat([{ metric: "m", window: "", a: "A", b: "B", nA: 6, nB: 6, p: 0.2, q: 0.2, delta: 0.5, test: "", correction: "", reason: "" }], [{ label: "X", q: 0.004 }, { label: "Y", q: 0.0123 }])).toContain("largest q = 0.012");
+    expect(caveat([{ metric: "m", window: "", a: "A", b: "B", nA: 6, nB: 6, p: 0.2, q: 0.2, delta: 0.5, test: "", correction: "", reason: "" }], [{ label: "X", q: 0.004 }, { label: "Y", q: 0.0123 }])).toContain("largest q = 0.012");
   });
 });
 

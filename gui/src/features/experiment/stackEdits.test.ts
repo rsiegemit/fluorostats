@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { type Draft, emptyDraft, reducer, runNotes } from "./model";
+import { emptyDraft, reducer, runNotes } from "./model";
 import { flatStacks, keyboardMove } from "./stackEdits";
 import { slotAt } from "./useTileDrag";
+import type { Draft } from "./draft";
 
 /** Two conditions: A with a1 a2 a3, B with b1. */
 function draft(): Draft {

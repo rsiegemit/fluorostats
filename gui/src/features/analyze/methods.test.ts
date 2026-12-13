@@ -56,7 +56,7 @@ describe("the Analyze panel's methods", () => {
     const a = analysis("depth", []);
     const values = { channel: 1, surface: "first_slice", n_surface: 3, reducer: "median" };
     const before = methods(a, values, { ...ctx, blank: null });
-    expect(before).toContain("For each z-stack (TRITC), the median intensity of every slice was computed, taking the first slice as the sample surface, without blank subtraction.");
+    expect(before).toContain("For each z-stack (TRITC), the median intensity of every slice was computed, with the first slice taken as the sample surface, without blank subtraction.");
     expect(before).toContain("first 3 slices");
     expect(before).not.toContain("integrated over");
     expect(before).not.toContain("R² below");

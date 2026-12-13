@@ -10,10 +10,10 @@ import { pyG } from "@/lib/windows";
 import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes } from "@/lib/domainScale";
 import { basename, dirname, fileStem } from "@/lib/format";
-import { setPixelUnits, shownUnits } from "@/lib/metrics";
-import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
+import { shownUnits } from "@/lib/metrics";
+import { usePixelUnits } from "@/lib/usePixelUnits";
+import { useDefaultAnalysis } from "@/features/experiment/useDefaultAnalysis";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
-import { isBlankName } from "@/features/library/libraryModel";
 import { uncalibratedAxes } from "@/features/viewer/maths";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
@@ -40,6 +40,7 @@ import { APP_NAME } from "@/lib/appName";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { carriedSettings, exploreGiven, exploreParams, stackDefaults } from "./exploreDefaults";
 import { withoutFlatShortcuts } from "@/features/experiment/shortcuts2d";
+import { isBlankName } from "@/lib/names";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {
@@ -122,8 +123,7 @@ const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: 
     as a run of it does. An analysis of depth (`depthwise`) measures along z, so its z-step is the size that counts. */
 function useStackUnits(meta: StackMeta | undefined, depthwise = false): boolean {
   const uncalibrated = !!meta && uncalibratedAxes(meta.voxel_size_source).has(depthwise ? "z" : "x");
-  setPixelUnits(uncalibrated);
-  useEffect(() => () => setPixelUnits(false), []);
+  usePixelUnits(uncalibrated);
   return uncalibrated;
 }
 
@@ -147,7 +147,7 @@ function useRunOnExperiment(analysis: Analysis, values: SettingValues, stackPath
 
 /** Said in place of a preview when the open stack is a blank (subtracted from the dye stacks, never measured: its own
     preview would only fail to normalise). */
-export const BLANK_OPEN = "This is a blank: it is subtracted from the dye stacks, not measured. Open a dye stack to see its profile.";
+const BLANK_OPEN = "This is a blank: it is subtracted from the dye stacks, not measured. Open a dye stack to see its profile.";
 
 function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyses: Analysis[]; analysis: Analysis }) {
   const comparing = useApp((st) => st.compare.length > 1);

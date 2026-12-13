@@ -7,7 +7,7 @@ import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, Te
 import { basename, listed } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 import { RUNS_FOLDER } from "@/lib/copy";
-import { setPixelUnits } from "@/lib/metrics";
+import { usePixelUnits } from "@/lib/usePixelUnits";
 import { uncalibratedAxes } from "@/features/viewer/maths";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
@@ -68,8 +68,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
     as the run measures them and as Explore says them (r15 ood L4). */
 function useDepthInSlices(ex: Experiment) {
   const source = ex.meta?.data?.voxel_size_source;
-  setPixelUnits(!!ex.analysis?.fits_windows && !!source && uncalibratedAxes(source).has("z") && !ex.settings?.z_step_um);
-  useEffect(() => () => setPixelUnits(false), []);
+  usePixelUnits(!!ex.analysis?.fits_windows && !!source && uncalibratedAxes(source).has("z") && !ex.settings?.z_step_um);
 }
 
 /** The settings the form offers (`offeredSettings`, as Explore's): a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11), and no 2D shortcuts to compare on single planes (r15 ood L10). */
@@ -357,7 +356,7 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
 }
 
 /** The stacks on other stains a channel sentence names (`groupedNotes` says one sentence per note), none for any other sentence. */
-export function notedStacks(odd: readonly OddChannels[], line: string): OddChannels[] {
+function notedStacks(odd: readonly OddChannels[], line: string): OddChannels[] {
   const notes = [...new Set(odd.map((o) => o.note))];
   const at = groupedNotes(odd).indexOf(line);
   return at < 0 ? [] : odd.filter((o) => o.note === notes[at]);
@@ -401,10 +400,10 @@ const UNFITTED = "The depth ranges are fitted to the stacks once they are added.
 
 /** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run.", or
     "1 question before the run." when Run asks one (r13 aes X6). */
-export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run.` : "1 question before the run.");
+const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run.` : "1 question before the run.");
 
 /** "Ready to run · 1 question first (stacks above the sample)." */
-export const dueText = (topics: readonly string[]) =>
+const dueText = (topics: readonly string[]) =>
   `Ready to run · ${topics.length === 1 ? "1 question" : `${topics.length} questions`} first (${listed(topics)}).`;
 
 /** The experiment is of another dataset than the one open and the user has not said which to keep (`DatasetSwitch`):

@@ -6,10 +6,10 @@ import { seen, useThumb } from "./thumbs";
 import s from "./Thumb.module.css";
 
 /** A thumbnail's size: a stack's tile (--tile), or a row's (--control-sm). */
-export type ThumbSize = "tile" | "row";
+type ThumbSize = "tile" | "row";
 
 /** Why a stack has no picture: its file is gone, the file is there but cannot be read, or it was read and the analysis cannot measure it (a 2D image for an analysis of depth, a flat stack). */
-export type ThumbMark = "missing" | "unreadable" | "unmeasurable";
+type ThumbMark = "missing" | "unreadable" | "unmeasurable";
 
 const MARKS = {
   missing: { Icon: FileQuestion, word: "Missing" },

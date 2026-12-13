@@ -8,7 +8,7 @@ import { dirname } from "@/lib/format";
 import { viewWillChange } from "@/lib/focusRescue";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { ConditionHeader, unreadableNoteId } from "./ConditionHeader";
-import { type Action, type Condition, type Draft, experimentBlanks, stackName } from "./model";
+import { type Action, experimentBlanks, stackName } from "./model";
 import type { MappedProblem } from "./problems";
 import type { StackSelection } from "./selection";
 import { keyboardMove } from "./stackEdits";
@@ -20,6 +20,7 @@ import { ROLE } from "@/api/types";
 import { shownConditionNames, withoutCondition } from "./naming";
 import { canvasFont } from "@/lib/textFit";
 import { tileCaptions } from "./tileCaptions";
+import type { Condition, Draft } from "./draft";
 
 /** The tallest window whose tiles are compact, in CSS px, and its media query (ConditionRow.module.css, kept in step). */
 const COMPACT_MAX_HEIGHT = 899;
@@ -55,7 +56,7 @@ function useCaptionRoom(tiles: RefObject<HTMLDivElement | null>, compact: boolea
   return room;
 }
 
-export interface ConditionRowProps {
+interface ConditionRowProps {
   draft: Draft;
   condition: Condition;
   index: number;

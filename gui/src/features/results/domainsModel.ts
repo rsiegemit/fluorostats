@@ -3,18 +3,13 @@
 // surrounding gel against depth (domains_depth_partition.csv).
 
 import { scaleLinear } from "d3-scale";
-import { ROLE, type Scalar, type Table } from "@/api/types";
+import { type Scalar, type Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
 import { conditionSeries } from "@/lib/color";
 import { extent } from "./chartModel";
 import { dashFor, groupOrder, meanSem, type ProfileSeries } from "./summaryModel";
+import { col, isAux, text } from "./tableCells";
 
-const col = (table: Table, name: string) => table.columns.indexOf(name);
-const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
-const isAux = (table: Table, r: Scalar[]) => {
-  const i = col(table, "role");
-  return i >= 0 && r[i] === ROLE.aux;
-};
 /** Whether the medians count this structure or object: not in an extra field, not cut by the stack's edge. */
 const counted = (table: Table, r: Scalar[]) => {
   const ti = col(table, "truncated");

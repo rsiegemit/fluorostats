@@ -11,7 +11,7 @@
 export const TAB_CONTROLS = ["button", "a[href]", "summary", "input[type=checkbox]", "input[type=range]", "input[type=radio]"] as const;
 
 /** Those controls when they have no tabindex of their own and are not disabled. */
-export const UNTABBED = TAB_CONTROLS.map((c) => `${c}:not([tabindex]):not([disabled])`).join(", ");
+const UNTABBED = TAB_CONTROLS.map((c) => `${c}:not([tabindex]):not([disabled])`).join(", ");
 
 /** Whether this is a WebKit engine that is not Chromium's (Safari, WKWebView). */
 export const isPlainWebKit = (ua: string = typeof navigator === "undefined" ? "" : navigator.userAgent) => /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Firefox|FxiOS|CriOS/.test(ua);

@@ -4,13 +4,13 @@ import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 import type { Analysis } from "@/api/types";
-import type { Draft } from "./model";
 import type { ExperimentSetup } from "./useExperimentSetup";
 
 const { fillFromFolder } = vi.hoisted(() => ({ fillFromFolder: vi.fn() }));
 vi.mock("./fillFromFolder", () => ({ fillFromFolder }));
 
 import { useFillFromFolder } from "./useSetupSources";
+import type { Draft } from "./draft";
 
 const filled = (name: string, folder = "/d"): { draft: Draft; notes: string[] } => ({ draft: { conditions: [{ id: name, name, color: 0, blanks: [], stacks: [] }], folder, control: null }, notes: [] });
 

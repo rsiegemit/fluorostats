@@ -5,7 +5,7 @@
 export const SPEAK_EVERY_S = 5;
 
 /** The count last spoken, and when. */
-export interface Spoken {
+interface Spoken {
   done: number;
   at: number;
 }

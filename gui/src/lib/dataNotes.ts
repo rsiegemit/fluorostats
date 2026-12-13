@@ -3,10 +3,10 @@
 // a channel taken by position, saturated or NaN voxels. Said in the run's header, its
 // record and its Methods paragraph, never only in its log.
 
-import { listed, upperFirst } from "./format";
+import { listed, upperFirst, countWord, numberWord, count } from "./format";
 import { isObj } from "./record";
 
-export interface DataNote {
+interface DataNote {
   code: string;
   text: string;
 }
@@ -88,6 +88,7 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[], blanks: numb
   pixel_size_given: (n) => `${files(n)} measured with the pixel size given for the run`,
   time_points: (n, texts) => `${files(n, "time-lapse")}: ${maxOverTime(texts) ? "the maximum over time was measured" : "only the first time point was measured"}`,
   index_axis: (n) => `${files(n)} with several positions or steps: only the first was read`,
+  read_as_2d: (n) => `${files(n)} that could not be read as a stack, read as one 2D image`,
   channel_position: (n) => `${files(n)} measured on a channel taken by position, not by name`,
   saturated: (n) => `${files(n)} with saturated pixels`,
   nan: (n) => `${files(n)} with voxels that are not a number`,
@@ -98,7 +99,7 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[], blanks: numb
   cropped: (n, texts) => `${files(n)} cropped of a uniform border${mostCropped(texts)}`,
   blanks_common_depth: (_, texts) => `Blanks averaged over their common depth${commonDepth(texts)}`,
   planes_unsaid: (n, texts, blanks) => `${filesAndBlanks(n, blanks)} not saying whether ${n === 1 ? "its" : "their"} planes are z-slices or channels: read as ${planesAs(texts)}`,
-  time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample; the run's tables test them as independent (flagged); not tested here`,
+  time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample. The run's tables test them as independent (flagged); this view does not`,
   time_points_as_conditions: (n) => `${files(n)} in every time-point condition: the comparisons do not pair them`,
 };
 
@@ -122,16 +123,15 @@ export function recordNoteLines(config: unknown): string[] {
   });
 }
 
-const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 /** "Two files", "12 files", starting a sentence. */
-const Files = (n: number, kind = "") => `${WORDS[n] ?? n} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
+const Files = (n: number, kind = "") => `${countWord(n)} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
 const was = (n: number) => (n === 1 ? "was" : "were");
 
 /** The pixel size a run gave its uncalibrated files, as its note words it ("y 0.5 µm, x 0.5 µm"), or "". */
 const givenSize = (texts: readonly string[]) => /given for the run \(([^)]*)\)/.exec(texts[0] ?? "")?.[1] ?? "";
 
 /** "Six files and two blanks", starting a sentence. */
-const FilesAndBlanks = (n: number, blanks: number) => upperFirst(filesAndBlanks(n, blanks, (k) => WORDS[k]?.toLowerCase() ?? String(k)));
+const FilesAndBlanks = (n: number, blanks: number) => upperFirst(filesAndBlanks(n, blanks, numberWord));
 
 const SENTENCE: Record<string, (n: number, texts: readonly string[], blanks: number) => string> = {
   uncalibrated: (n, texts, blanks) =>
@@ -142,7 +142,8 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[], blanks: num
   pixel_size_given: (n, texts) => `${Files(n)} recorded no pixel size and ${was(n)} measured with the size given for the run${givenSize(texts) ? ` (${givenSize(texts)})` : ""}.`,
   time_points: (n, texts) => `${Files(n)} ${was(n)} ${n === 1 ? "a time-lapse" : "time-lapses"}; ${maxOverTime(texts) ? "the maximum over time at every voxel" : "only the first time point"} was measured.`,
   index_axis: (n) => `${Files(n)} held several positions or steps; only the first was read.`,
-  channel_position: (n) => `In ${files(n)}, no channel name showed which channel to measure; it was taken by its position.`,
+  read_as_2d: (n) => `${Files(n)} could not be read as a stack, so ${n === 1 ? "it was" : "each was"} read as one 2D image.`,
+  channel_position: (n) => `In ${count(n, "file", undefined, true)}, no channel name showed which channel to measure, so it was taken by position.`,
   saturated: (n) => `${Files(n)} had saturated pixels (at the largest value of the data type), so the brightest intensities are clipped.`,
   nan: (n) => `${Files(n)} held voxels that are not a number (masked, or outside a registered field); they were left out of intensity profiles and counted as background where the signal was segmented.`,
   negative: (n, texts) => (texts.some((t) => /set to 0/.test(t)) ? `In ${files(n)}, values below zero (signed data) were set to 0 before the depth profiles were measured.` : `${Files(n)} held values below zero (signed data).`),
@@ -152,7 +153,7 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[], blanks: num
   blanks_common_depth: (_, texts) => `Blanks of different depths were averaged slice by slice over their common depth${commonDepth(texts)}.`,
   planes_unsaid: (n, texts, blanks) => `${FilesAndBlanks(n, blanks)} did not say whether ${n === 1 ? "its" : "their"} planes were z-slices or channels; nothing was chosen, so they were read as ${planesAs(texts)}.`,
   time_points_as_samples: (n) =>
-    `The time points of ${n === 1 ? "one time-lapse file were" : `${n} time-lapse files were each`} counted as samples of one condition; they are repeated measures of the same sample, and the tests treated them as independent samples (pseudo-replication), so their p-values are too small.`,
+    `The time points of ${n === 1 ? "one time-lapse file were" : `${n} time-lapse files were each`} counted as samples of one condition. They are repeated measures of one sample, but the tests treated them as independent (pseudo-replication), so their p-values are too small.`,
   time_points_as_conditions: (n) =>
     `${Files(n)} ${was(n)} measured at each time point, time being the condition; the same samples were in every condition, and the comparisons between time points did not pair them.`,
 };

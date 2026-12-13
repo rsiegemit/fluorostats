@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Button, Popover, Tooltip, WarnMark } from "@/components";
 import { ICON_SM } from "@/components/icon";
 import { EXTRA_FIELD_MEANING } from "./model";
-import s from "./ConditionRow.module.css";
+import s from "./SuggestionMark.module.css";
 
 interface SuggestionMarkProps {
   /** The stack's name. */

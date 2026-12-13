@@ -5,9 +5,9 @@ import { Button, Field, Select } from "@/components";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { fmtWhen, runStart, sortJobs } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
-import { useScorable } from "@/features/results/ScoreRun";
 import { basename, dirname } from "@/lib/format";
 import s from "./Commands.module.css";
+import { useScorable } from "@/features/experiment/savedObjects";
 
 /** The app's finished 2D and 3D runs, but `exclude` (the run being scored), newest first: of the same analysis as it (a 3D
     run is never compared with a 2D one), those on the same images first, and among them those that saved their objects as

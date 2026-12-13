@@ -8,9 +8,9 @@ import { sizeGroups } from "./domainsModel";
 import { boardColour } from "./GroupSummarySection";
 import { boardColours } from "./board/useBoard";
 import { conditionColors } from "@/lib/color";
-import { trendMeans } from "./methodsModel";
 import { profileSeries, stripGroups } from "./summaryModel";
 import { lineSeries } from "./tableChartModel";
+import { trendMeans } from "./trendModel";
 
 // A run with a control named second: the board colours Control grey, A the first colour, B the second.
 const config: Run["config"] = {

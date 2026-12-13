@@ -11,7 +11,7 @@ import { isAnalysisKind } from "@/lib/runName";
 const MOVED_CHECK_MS = 60_000;
 
 /** The header's fact on a run whose input folder `missing` is gone. */
-export const movedFact = (missing: string) => `input moved: “${basename(missing)}” is no longer where this run read it`;
+const movedFact = (missing: string) => `input moved: “${basename(missing)}” is no longer where this run read it`;
 
 /** The folder a run of an analysis read, when it is gone: its job's (`job`), else its record's (`run` in `path`); null else. */
 export function useInputMoved(job: Job | null, run: Run | null, path: string, tool: string | null): string | null {

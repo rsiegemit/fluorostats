@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
-import { breadcrumbs, countsAsStack, filterEntries, isWorkFile, recallFolder, rememberFolder, rootOf, showsTables, sortEntries } from "./libraryModel";
+import { breadcrumbs, filterEntries, isWorkFile, recallFolder, rememberFolder, showsTables, sortEntries } from "./libraryModel";
+import { rootOf } from "@/lib/format";
+import { countsAsStack } from "@/lib/stacks";
 
 /** The folder the library shows: where it starts, how it moves, and its filtered listing. */
 export function useLibraryFolder(startFolder: string | null | undefined) {

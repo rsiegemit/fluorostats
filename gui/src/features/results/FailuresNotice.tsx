@@ -37,7 +37,7 @@ function useRerun(jobId: string | null) {
 const AUX_NOT_MEASURED = "extra_fields_not_measured";
 
 /** The extra fields a run could not measure, from its record: never in its statistics, so the run is complete without them. */
-export function auxNotMeasured(config: Run["config"]): Failure[] {
+function auxNotMeasured(config: Run["config"]): Failure[] {
   const list = (config as Record<string, unknown> | null | undefined)?.[AUX_NOT_MEASURED];
   if (!Array.isArray(list)) return [];
   return list.flatMap((f) => {

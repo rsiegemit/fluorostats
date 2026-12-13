@@ -1,13 +1,12 @@
 import type { AnalysisId, Job, Run, RunFile, Table } from "@/api/types";
-import { orderOf } from "./trendOrder";
+import { orderOf } from "@/lib/trendOrder";
 import { isAnalysisKind } from "@/lib/runName";
 import { useJobs, useRun, useTable } from "@/api/hooks";
 import { Notice } from "@/components";
-import { dirname } from "@/lib/format";
+import { dirname, MISSING } from "@/lib/format";
 import { axisTitle, columnMetric, metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { trendMinGroups } from "@/lib/trendMin";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { trendCorrectionText } from "./trendCorrection";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
@@ -17,11 +16,13 @@ import { comparesAcross, mixedDepthNote } from "./board/findings";
 import { chartNumbers, meanText, type ChartNumbers } from "./board/dotScales";
 import type { DotRow } from "./DotChart";
 import type { StripGroup, ValueFormat } from "./summaryModel";
-import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import { deltaText, isClear, statText } from "./board/words";
 import st from "./SummaryTab.module.css";
 import tt from "./TablesTab.module.css";
 import s from "./charts.module.css";
+import { orderedSeries } from "@/lib/series";
+import { metricAxis } from "./estimates";
+import { censoredNote, censoredSamples, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./trendModel";
 
 /** The conditions of the run whose table a stats run read: its order and control, so each keeps its colour from there. */
 export interface Conditions {
@@ -184,7 +185,7 @@ export function trendQText(v: number | null): string {
 /** Each measure's trend in one row (measure, direction, the ordered-trend test's q, Spearman's ρ and its q, n): read
     under the answer in place of a sentence per measure. */
 function TrendTable({ found, labelOf }: { found: readonly Trend[]; labelOf: (metric: string) => string }) {
-  const q = (v: number | null) => (v === null ? "—" : trendQText(v));
+  const q = (v: number | null) => (v === null ? MISSING : trendQText(v));
   return (
     <div className={tt.scroll} tabIndex={0} role="region" aria-label="Each measure">
       <table className={tt.table}>
@@ -215,9 +216,9 @@ function TrendTable({ found, labelOf }: { found: readonly Trend[]; labelOf: (met
               </th>
               <td>{trendDirection(tr)}</td>
               <td className={tt.num}>{q(tr.jtQ)}</td>
-              <td className={tt.num}>{tr.rho === null ? "—" : deltaText(tr.rho)}</td>
+              <td className={tt.num}>{tr.rho === null ? MISSING : deltaText(tr.rho)}</td>
               <td className={tt.num}>{q(tr.rhoQ)}</td>
-              <td className={tt.num}>{tr.n ?? "—"}</td>
+              <td className={tt.num}>{tr.n ?? MISSING}</td>
             </tr>
           ))}
         </tbody>

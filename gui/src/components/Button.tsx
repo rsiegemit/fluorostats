@@ -10,7 +10,7 @@ import s from "./Button.module.css";
  * primary: brass, 32 px, one per screen, only for the step that moves the work forward.
  * secondary: a raised button. quiet: text until hovered.
  */
-export type ButtonVariant = "primary" | "secondary" | "quiet";
+type ButtonVariant = "primary" | "secondary" | "quiet";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;

@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useFormats, useRoots } from "@/api/hooks";
 import type { FileFormat } from "@/api/types";
-import type { PickerMode } from "@/features/library/FolderPicker";
-import { rootOf } from "@/features/library/libraryModel";
 import { host } from "./index";
 import { GrantUnanswered, refusal, stackExtensions, useGrantChosen } from "./openPaths";
 import { safeLocalStorage } from "@/lib/storage";
 import type { FileFilter } from "./types";
+import type { PickerMode } from "./types";
+import { rootOf } from "@/lib/format";
 
 /** What the system's chooser asks for in each picker mode. */
 export function chooserFor(mode: PickerMode["kind"], formats: FileFormat[]): { folder: true } | { folder: false; filter: FileFilter; multiple: boolean } {
@@ -16,7 +16,7 @@ export function chooserFor(mode: PickerMode["kind"], formats: FileFormat[]): { f
 }
 
 /** The word on the chooser's button for a folder to put results in: it is chosen, not opened (r13 desktop R17). */
-export const CHOOSE_PROMPT = "Choose";
+const CHOOSE_PROMPT = "Choose";
 
 async function choose(title: string, mode: PickerMode, formats: FileFormat[], start: string | null | undefined): Promise<string[] | null> {
   const chooser = chooserFor(mode.kind, formats);
@@ -30,7 +30,7 @@ async function choose(title: string, mode: PickerMode, formats: FileFormat[], st
 }
 
 /** The folder a run's results were last put in from the system's chooser, remembered for the next. */
-export const LAST_OUTPUT_KEY = "fluorostats.lastOutputFolder";
+const LAST_OUTPUT_KEY = "fluorostats.lastOutputFolder";
 
 const inside = (path: string, folder: string) => path === folder || path.startsWith(`${folder.replace(/\/$/, "")}/`);
 

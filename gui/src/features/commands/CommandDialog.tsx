@@ -9,7 +9,7 @@ import { metricInfo } from "@/lib/metrics";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
 import { splitItems } from "@/lib/listItems";
-import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, guessGroupColumn, initialValues, jobLabel, joinKeys, listedMeasures, referenceStart, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups } from "./commandModel";
+import { baseFirstNote, censoredNote, colourColumnOf, commandHeading, drawableVariants, emptyGroups, figureLook, emptyGroupsNote, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, guessGroupColumn, initialValues, jobLabel, joinKeys, listedMeasures, referenceStart, leavesExtraOut, missingColumns, orderStart, rejectedOut, rowFilterStart, runColorsStart, sharedColumns, tableContext, tableName, trendGiven, untickedNote, withoutGroups, type ParentRun } from "./commandModel";
 import { errorInWords } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -22,17 +22,6 @@ import s from "./Commands.module.css";
 import { RUNS_FOLDER } from "@/lib/copy";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 
-/** The run a table belongs to: its folder, its control condition and its conditions in order (each keeps its colour). */
-export interface ParentRun {
-  path: string;
-  control: string | null;
-  order?: readonly string[];
-  /** The colour the user chose for the control, when not the default grey (`controlColor`). */
-  recolour?: string | null;
-  /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of material volume"). */
-  tool?: AnalysisId | null;
-}
-
 /** A run of this app (e.g. a run being scored) by its own name, not its folder's; undefined for any other input. */
 function useRunName(input: string): string | undefined {
   const runLabel = useRunLabel();
@@ -40,7 +29,7 @@ function useRunName(input: string): string | undefined {
   return job ? runLabel(job).title : undefined;
 }
 
-export interface CommandDialogProps {
+interface CommandDialogProps {
   command: CommandId;
   /** The table or stack it runs on. */
   input: string;

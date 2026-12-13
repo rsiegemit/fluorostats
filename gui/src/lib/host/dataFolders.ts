@@ -9,9 +9,6 @@ export function setDataFolders(folders: readonly (string | null | undefined)[]):
   known = [...new Set(folders.filter((f): f is string => !!f && f.trim() !== ""))];
 }
 
-/** The data folders known now. */
-export const dataFolders = (): readonly string[] => known;
-
 /** The header save_file reads them from (save.rs DATA_HEADER): percent-encoded paths joined by commas (a header value may hold no newline, and encodeURIComponent encodes every comma). */
 export const DATA_HEADER = "x-data-folders";
 

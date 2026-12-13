@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 
-export interface MenuState {
+interface MenuState {
   /** The screen's Run button is shown and disabled (nothing to run yet, or a problem to fix). */
   runBlocked: boolean;
   /** Experiment's "Save experiment…" can be used (conditions are set up). */

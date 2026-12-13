@@ -118,12 +118,30 @@ function metricInfoAsMeasured(column: string, analysis?: AnalysisId | null): Met
 }
 
 /** Whether the run shown measured files that record no pixel size (1 µm per pixel assumed): its lengths, areas and
-    densities are then in pixels, and every unit says so (`setPixelUnits`, set by the run's view while it shows). */
+    densities are then in pixels, and every unit says so. Each view that shows units holds its own answer
+    (`usePixelUnits`); the one mounted last decides, so a view leaving after the next one drew never resets it. */
 let inPixels = false;
+const held = new Map<string, boolean>();
+const settle = () => {
+  inPixels = [...held.values()].pop() ?? false;
+};
 
-/** Show every unit in pixels (a run of uncalibrated files) or as measured, until set again. */
+/** A view's answer, held until it lets go (`releasePixelUnits`): the newest view's answer is every unit's. */
+export function holdPixelUnits(view: string, on: boolean): void {
+  held.set(view, on);
+  settle();
+}
+
+/** A view that no longer shows lets go of its answer; the view before it decides again (µm when none is left). */
+export function releasePixelUnits(view: string): void {
+  held.delete(view);
+  settle();
+}
+
+/** Show every unit in pixels or as measured, whatever views held (a test's or a script's one switch). */
 export function setPixelUnits(on: boolean): void {
-  inPixels = on;
+  held.clear();
+  holdPixelUnits("set", on);
 }
 
 /** One of two twin columns of one measure ("mean_cluster_area_px" beside "…_um2") whose twin is shown in its place: the
@@ -190,7 +208,7 @@ export const measureValidityFilters = (metrics: readonly string[], columns: read
 const WINDOWED = /^(.+?)(, | at )(\d[\d.]*–\d[\d.]* (?:µm|px)|\d[\d.]* (?:µm|px)|full depth)$/;
 
 /** A depth window's label split into its measure and the window with its joint; null for any other label. */
-export const windowedParts = (label: string): { head: string; tail: string } | null => {
+const windowedParts = (label: string): { head: string; tail: string } | null => {
   const m = WINDOWED.exec(label);
   return m ? { head: m[1]!, tail: `${m[2]}${m[3]}` } : null;
 };

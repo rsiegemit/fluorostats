@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@/api/types";
-import { contentsText, folderStacks } from "./stackModel";
+import { contentsText } from "./stackModel";
+import { folderStacks } from "@/lib/stacks";
 
 const entry = (name: string, over: Partial<Entry> = {}): Entry => ({ name, path: `/d/${name}`, kind: "volume", size: 1, modified: 0, ...over }) as Entry;
 

@@ -60,7 +60,7 @@ describe("Score against ground truth on a run", () => {
   it("says an analysis that saves no label images cannot be scored, never to turn on a setting it lacks", () => {
     at("domains", "/results?score=1");
     expect(screen.getByText("Scoring is not available for this analysis.")).toBeInTheDocument();
-    expect(screen.getByText(/Only 3D network and coverage and 2D coverage can save their objects that way/)).toBeInTheDocument();
+    expect(screen.getByText(/Only “3D network and coverage” and “2D coverage” save their objects that way/)).toBeInTheDocument();
   });
 
   it("shows nothing on such a run unless scoring was asked for", () => {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
 import { censoredMeasures, trendDefaults, trendLeftOut } from "./trendDefaults";
-import { emptyGroupsNote, orderedSeries } from "./commandModel";
+import { emptyGroupsNote } from "./commandModel";
 import { takeTrendMin, trendMinGroups } from "@/lib/trendMin";
 import seriesCases from "../../../../tests/ordered_series_cases.json";
 import { CATALOG } from "@/test/catalog";
+import { orderedSeries } from "@/lib/series";
 
 describe("a dose or time series", () => {
   it("is the command line's (natural_order.ordered_series): the same names, in the same order", () => {

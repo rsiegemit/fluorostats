@@ -6,12 +6,12 @@ import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
 import { useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
-import { type Job, ROLE, type Run } from "@/api/types";
+import { type Job, type Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState, PathValue, type Tone } from "@/components";
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { runHeading, useRunLabel } from "@/features/jobs/runLabel";
 import { useKindLabel } from "@/lib/kindLabel";
-import { asFinite, basename, dirname } from "@/lib/format";
+import { asFinite, basename, dirname, MISSING } from "@/lib/format";
 import { channelUsed } from "@/lib/channelName";
 import { channelSets, channelSetsSentence } from "@/lib/channelSets";
 import { imagedAtPhrase, pixelSizePhrase } from "@/lib/methodsScales";
@@ -24,12 +24,13 @@ import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
 import { filesPerCondition } from "./board/findings";
 import { countsTimePoints } from "./board/useBoard";
-import { trends } from "./methodsModel";
 import type { Refused } from "@/lib/methodsCommands";
 import { RepeatButton } from "./sweep/RepeatButton";
 import { exportName, useRunSaveName } from "./runSaveName";
 import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
+import { primaryOnly } from "./tableCells";
+import { trends } from "./trendModel";
 
 /** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without
     one; `NO_TESTS` for a table that holds none (a header alone), so that Methods never claims a test the run did not save. */
@@ -87,8 +88,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
   const table = useTable(file?.path ?? null).data;
   // a table read only in part cannot be counted
   if (!spec || !table || table.truncated) return {};
-  const role = table.columns.indexOf("role");
-  const rows = table.rows.filter((r) => role < 0 || r[role] !== ROLE.aux);
+  const { rows } = primaryOnly(table);
   const at = table.columns.indexOf("lambda_censored");
   const group = table.columns.indexOf(spec.groupColumn);
   const counts = new Map<string, number>();
@@ -351,7 +351,7 @@ function ConditionsSection({ conditions, root }: { conditions: RecordView["condi
             <tr key={c.name}>
               <th scope="row">{c.name}</th>
               <td className={s.r}>{c.primary}</td>
-              <td className={s.r}>{c.aux || "—"}</td>
+              <td className={s.r}>{c.aux || MISSING}</td>
               <td>{shared ? <span className={s.muted}>Shared (see below)</span> : <Blanks paths={c.background} root={root} />}</td>
             </tr>
           ))}

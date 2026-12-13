@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { type Draft, makeStack } from "./model";
+import { makeStack } from "./model";
 import { acrossText, DuplicatesQuestion, placeDuplicates, useDuplicateQuestion, type DuplicateGroup } from "./Duplicates";
+import type { Draft } from "./draft";
 
 const draftOf = (conditions: Record<string, string[]>): Draft => ({
   folder: "/d",

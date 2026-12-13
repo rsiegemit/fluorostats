@@ -1,15 +1,12 @@
 import type { Job } from "@/api/types";
 import { isAnalysisId } from "@/lib/analyses";
-import { basename, commonFolder, fileStem } from "@/lib/format";
+import { basename, commonFolder, fileStem, within } from "@/lib/format";
 import { datasetName } from "@/lib/runName";
 
 /** The run that wrote a command's input: the listed run whose folder holds that file, or is that folder (a score of a
     run reads its whole folder, so its window is named after the run's data, never "output": r13 walk-4). */
 const parentRun = (source: string, jobs: readonly Job[]) =>
-  jobs.find((j) => {
-    const dir = j.output_dir?.replace(/[\\/]+$/, "");
-    return !!dir && (source.replace(/[\\/]+$/, "") === dir || source.startsWith(`${dir}/`) || source.startsWith(`${dir}\\`));
-  });
+  jobs.find((j) => !!j.output_dir && within(source, j.output_dir));
 
 /** The analysis run whose data a job's document is named after: itself, or for a command the run that wrote its
     table (through a table of a table too); null for a run that recorded no source or a command whose run is gone. */

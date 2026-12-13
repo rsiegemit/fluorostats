@@ -1,9 +1,9 @@
+import { naturalCompare } from "@/lib/names";
 // Which folder level of a nested dataset names its conditions ("replicate 1 / Drug X / 2024-01-15 / field_01"):
 // the one level whose names vary and read like treatments, while every other level reads like a replicate,
 // a batch or a date. When more than one level could, nothing is guessed: the deepest folders stay the
 // conditions and the user chooses the level.
 
-import { naturalCompare } from "@/features/library/libraryModel";
 
 /** A folder name that says which replicate, batch or day of imaging, not what was done: "replicate 2", "rep_3",
     "n1", "batch 4", "run 2", "plate 1", a bare number, or a date ("2024-01-15", "15.01.2024", "20240115"). */

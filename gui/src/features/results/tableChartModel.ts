@@ -8,6 +8,7 @@ import { conditionSeries } from "@/lib/color";
 import { metricInfo } from "@/lib/metrics";
 import { typeColumns } from "./tableModel";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
+import { col, text } from "./tableCells";
 
 export type ChartKind = "histogram" | "strip" | "scatter" | "line";
 
@@ -28,8 +29,6 @@ const ORDERED = /(^|_)(depth|z|n|ring|time|day|hour|window)(_|$)/i;
 /** Columns that count or number rows rather than measure them: not offered first. */
 const BOOKKEEPING = /^(n|n_.+|replicate|object|label|z_index|seed|n_boot|ci|df|alpha)$/i;
 
-const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
-const col = (table: Table, name: string | null) => (name === null ? -1 : table.columns.indexOf(name));
 
 /** The values of a column, as text, in order of first appearance. */
 export function distinct(table: Table, name: string): string[] {

@@ -6,16 +6,17 @@ import { CommandDialog } from "@/features/commands/CommandDialog";
 import type { Axis, StackMeta } from "@/api/types";
 import { ActionMenu, IconButton, Popover, Segmented, Switch, Tooltip, type ActionItem } from "@/components";
 import { useApp, type ViewMode } from "@/app/store";
-import { looksLikeBlank } from "@/features/library/libraryModel";
-import { folderStacks, positionText, stepStack } from "@/features/library/stackModel";
+import { positionText, stepStack } from "@/features/library/stackModel";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { DisplayPanel } from "./DisplayPanel";
 import { overlayKey, useFoundClassNames } from "./overlayDisplay";
 import s from "./StageBar.module.css";
+import { looksLikeBlank } from "@/lib/names";
+import { folderStacks } from "@/lib/stacks";
 
 
-export interface StageBarProps {
+interface StageBarProps {
   meta: StackMeta;
   flat: boolean;
   mode: ViewMode;

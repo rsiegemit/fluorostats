@@ -7,8 +7,8 @@ import { basename, dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
 import { host } from "@/lib/host";
 import type { ManifestKind } from "./manifest";
-import type { Draft } from "./model";
 import { dataFolder, defaultSavePath, SAVE_NAME } from "./naming";
+import type { Draft } from "./draft";
 
 /** `ask`: the server's question, naming the folder, when the path lies in the folders the stacks are read from. */
 export type SaveState = { open: false } | { open: true; path: string; busy: boolean; done: string | null; error: string | null; ask?: string | null };

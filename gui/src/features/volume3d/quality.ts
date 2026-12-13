@@ -15,7 +15,7 @@ export const QUALITY_SPEC: Record<Quality, { maxDim: number; steps: number }> = 
 };
 
 /** Fraction of the samples used while the view is moving. */
-export const INTERACTIVE_FRACTION = 0.4;
+const INTERACTIVE_FRACTION = 0.4;
 const MIN_STEPS = 64;
 
 /** Ray-march samples across the longest side for a level, fewer while interacting. */
@@ -25,10 +25,10 @@ export function stepsFor(quality: Quality, interactive: boolean): number {
 }
 
 /** Frame-time budget for a finished frame. */
-export const FRAME_BUDGET_MS = 40;
+const FRAME_BUDGET_MS = 40;
 
 /** Consecutive slow finished frames that trigger a drop (one slow frame can be a hiccup). */
-export const SLOW_FRAMES_TO_DROP = 2;
+const SLOW_FRAMES_TO_DROP = 2;
 
 export interface AdaptiveState {
   slowFrames: number;

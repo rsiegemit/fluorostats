@@ -4,18 +4,19 @@
 // what the interface writes for each analysis from the registry (lib/analyses).
 
 import { type Analysis, type AnalysisId, type Manifest, type ManifestGroup, ROLE } from "@/api/types";
-import { type Condition, type Draft, type DraftStack, makeStack, newId, sharedStems, stackLabel } from "./model";
+import { makeStack, newId, sharedStems, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
 import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
 import { CONDITION_COLOURS, CONTROL_SERIES, figureHexOf, figureRampStops, pickConditionColors } from "@/lib/color";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { colorAt } from "./stackEdits";
+import type { Condition, Draft, DraftStack } from "./draft";
+import { orderedSeries } from "@/lib/series";
 
 /** An analysis run from a batch manifest (catalog `input: "manifest"`). */
 export type ManifestKind = AnalysisId;
 
 /** The analyses a batch manifest describes, from the catalog, in its order. */
-export const manifestKinds = (analyses: readonly Analysis[]): ManifestKind[] => analyses.filter((a) => a.input === "manifest").map((a) => a.id);
+const manifestKinds = (analyses: readonly Analysis[]): ManifestKind[] => analyses.filter((a) => a.input === "manifest").map((a) => a.id);
 
 /** Whether an analysis runs from a batch manifest (catalog `input`). */
 export const isManifestAnalysis = (a: Analysis | undefined) => a?.input === "manifest";
@@ -93,7 +94,7 @@ function group(kind: ManifestKind, fields: readonly string[], c: Condition, colo
   return g;
 }
 
-export interface BuildInput {
+interface BuildInput {
   kind: ManifestKind;
   /** The analysis's catalog entry (its accepted group keys). */
   analysis: Analysis;
@@ -142,7 +143,7 @@ export function detectKind(m: Manifest, analyses: readonly Analysis[]): Manifest
   return found.length === 1 ? found[0]! : null;
 }
 
-export type KindResolution = { kind: ManifestKind } | { choices: ManifestKind[] };
+type KindResolution = { kind: ManifestKind } | { choices: ManifestKind[] };
 
 /**
  * The analysis of a manifest: from its keys when they say, else the one kind the
@@ -162,7 +163,7 @@ export async function resolveKind(
   return { choices: valid.length ? valid : kinds };
 }
 
-export interface Loaded {
+interface Loaded {
   kind: ManifestKind;
   draft: Draft;
   settings: Settings;

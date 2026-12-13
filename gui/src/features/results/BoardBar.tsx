@@ -5,9 +5,8 @@ import type { Job } from "@/api/types";
 import { dirname } from "@/lib/format";
 import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
 import { Button } from "@/components";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { trendDefaults } from "@/features/commands/trendDefaults";
-import { TOOLS } from "./board/tools";
+import { TOOLS } from "@/lib/tools";
 import { comparesAcross, headlineTests, runCaveatParts, testColumn } from "./board/findings";
 import { isSecondary } from "./board/words";
 import { EXTRA_KEY } from "./board/chartMarks";
@@ -17,6 +16,7 @@ import { countCaption } from "./board/labelLayout";
 const capitalFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
+import { orderedSeries } from "@/lib/series";
 
 /**
  * The count every panel's chart would say under its names, when it is one plain count for the whole board ("2 samples
@@ -35,7 +35,7 @@ export function sameCountText(board: Pick<Board, "shown" | "groupsOf">): string 
 const SERIES_SHOWN = 4;
 
 /** "4 h → 12 h → 24 h", or for a long series its first and last with the count between. */
-export function seriesText(series: readonly string[]): string {
+function seriesText(series: readonly string[]): string {
   if (series.length <= SERIES_SHOWN) return series.join(" → ");
   return `${series[0]} → … → ${series[series.length - 1]} (${series.length} conditions)`;
 }

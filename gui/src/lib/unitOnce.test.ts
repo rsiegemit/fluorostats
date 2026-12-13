@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { axisTitle, labelWithUnit, metricInfo } from "./metrics";
-import { columnLabel } from "@/features/results/columnNames";
+import { columnLabel } from "./columnLabel";
 
 describe("a measure's unit", () => {
   it("is written once: a window's own µm is not followed by (µm) again", () => {

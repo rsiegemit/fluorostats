@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StackHeader } from "@/api/types";
-import type { Draft } from "./model";
+import type { Draft } from "./draft";
 
 let headers = new Map<string, StackHeader>();
 vi.mock("./headers", () => ({ useHeaders: () => headers }));

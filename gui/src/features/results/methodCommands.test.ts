@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, censoredNote, censoredSamples, isBatch, pairingNote, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends, trendMeansText } from "./methodsModel";
 import { trendNumbers } from "./TrendSection";
 import { meanText } from "./board/dotScales";
 import { anyInterval, conditionScores, conditionScoreRows, noIntervalNote, seriesVerdict, pooledText, summaryNoInterval } from "./scoreSeries";
+import { estimateText } from "./estimates";
+import { agreementRows, agreementVerdict, biasRows, blandAltmanGroups, concordanceRows, correlationRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict } from "./agreementModel";
+import { apRows, objectCounts, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, pairingNote, validationVerdict } from "./scoringModel";
+import { censoredNote, censoredSamples, trendHeadline, trendMeans, trendText, trendVerdict, trends, trendMeansText } from "./trendModel";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -14,8 +17,8 @@ describe("censoredSamples", () => {
     expect(censoredSamples(t, ["auc_normalized_0_100um"])).toBe(0);
     expect(censoredSamples(t, undefined)).toBe(0);
     expect(censoredSamples(table(["lambda_um"], [[1]]), ["lambda_um"])).toBe(0);
-    expect(censoredNote(1)).toMatch(/^λ lies beyond the depths sampled in 1 sample of the table \(right-censored\): it has no λ/);
-    expect(censoredNote(3)).toContain("3 samples of the table (right-censored): they have no λ");
+    expect(censoredNote(1)).toMatch(/^In 1 sample of the table, λ lies beyond the depths sampled \(right-censored\), so it has no λ/);
+    expect(censoredNote(3)).toContain("In 3 samples of the table, λ lies beyond the depths sampled (right-censored), so they have no λ");
   });
   it("says λ was not tested as a trend when its row says why, never that its tests rest on the measured samples", () => {
     const note = censoredNote(15, "values in 2 of the 4 ordered groups: not a trend");
@@ -429,7 +432,7 @@ describe("several methods against one reference, and ratios", () => {
 
 describe("an agreement of two shares, and its colours", () => {
   it("is in percentage points, as every other screen shows a share", async () => {
-    const { inPoints, pointsInPercent } = await import("./methodsModel");
+    const { inPoints, pointsInPercent } = await import("./agreementModel");
     const e = (value: number) => ({ value, low: value - 0.01, high: value + 0.01 });
     const r = { subset: "All samples", a: "x", b: "y", n: 13, bias: e(-0.1504), lower: e(-0.429), upper: e(0.128), ccc: e(0.9), icc: e(0.9), pearson: 0.9, spearman: 0.9 };
     const p = inPoints(r);

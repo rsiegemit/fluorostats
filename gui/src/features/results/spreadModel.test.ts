@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { CONSENSUS, alignedRho, separations, spearman, spreadCorrelations, withConsensus } from "./spreadModel";
+import { CONSENSUS, separations, spearman, spreadCorrelations, withConsensus } from "./spreadModel";
 import { rhoNote } from "./SpreadSection";
+import { alignedRho } from "@/lib/clustering";
 
 describe("spread statistics against the Gini", () => {
   it("ranks with ties averaged, as scipy's spearmanr", () => {

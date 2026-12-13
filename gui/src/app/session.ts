@@ -6,16 +6,17 @@ import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "@/app/store";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
-import { newId, type Draft } from "@/features/experiment/model";
+import { newId } from "@/features/experiment/model";
 import { api } from "@/api/client";
-import { dirname } from "../format";
-import { isMissing } from "../missing";
-import { host } from "./index";
-import { announceMissing } from "./MissingNotice";
+import { dirname } from "@/lib/format";
+import { isMissing } from "@/lib/missing";
+import { host } from "@/lib/host";
+import { announceMissing } from "@/lib/host/MissingNotice";
+import type { Draft } from "@/features/experiment/draft";
 
 export const SESSION_KEY = "fluorostats.session.v1";
 
-export interface Session {
+interface Session {
   route?: string;
   stackPath?: string | null;
   folderPath?: string | null;

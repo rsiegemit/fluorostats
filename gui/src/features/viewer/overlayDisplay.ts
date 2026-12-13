@@ -21,7 +21,7 @@ export interface FoundClass {
 }
 
 /** A class the catalog says an analysis's preview outlines (`Analysis.found_classes`). */
-export type FoundClassName = NonNullable<Analysis["found_classes"]>[number];
+type FoundClassName = NonNullable<Analysis["found_classes"]>[number];
 
 const ONE_CLASS: FoundClass[] = [{ label: null, name: null, token: "--found" }];
 // Live in the pale green ink and dead in the magenta, as the live and dead dyes glow (calcein
@@ -52,7 +52,7 @@ export function useFoundClassNames(overlay: Pick<Overlay, "analysis"> | null): r
 }
 
 /** One entry of an outline key: its name and the CSS background of its swatch. */
-export interface KeyEntry {
+interface KeyEntry {
   name: string;
   swatch: string;
 }

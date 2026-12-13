@@ -22,7 +22,7 @@ export interface Shortcut {
   menu?: Key[];
 }
 
-export interface ShortcutGroup {
+interface ShortcutGroup {
   title: string;
   items: ShortcutId[];
 }
@@ -92,7 +92,7 @@ export const typingIn = (target: EventTarget | null) =>
 /** Where single-key shortcuts (letters, digits, + and −) act: the element carrying this attribute
     (the viewer, the stack rail) and everything inside it. Elsewhere a stray letter (speech input
     saying a word) changes nothing (WCAG 2.1.4). */
-export const SINGLE_KEY_SCOPE = "data-single-keys";
+const SINGLE_KEY_SCOPE = "data-single-keys";
 
 const SINGLE_KEYS_STORE = "fluorostats.singleKeys";
 

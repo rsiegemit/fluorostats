@@ -7,7 +7,7 @@ import { testedOf } from "./methods";
 describe("Methods on λ beyond the depths sampled", () => {
   it("says a λ comparison with a censored condition is not tested, as the tests do", () => {
     const text = censoredSentence(3);
-    expect(text).toContain("a λ comparison involving a condition with censored stacks is not tested (its order is unknown)");
+    expect(text).toContain("A λ comparison involving a condition with censored stacks was not tested, since their order is unknown");
     expect(text).toContain("λ was right-censored in three stacks.");
     expect(text).not.toContain("rest on the measured stacks alone");
   });
@@ -42,7 +42,7 @@ describe("Methods on the λ pairs a depth run tested", () => {
 
   it("points to the censoring rule it has just stated rather than repeating it, with no nested parentheses (r14 walk-2 L-d)", () => {
     const text = methodsParagraph(run, undefined, testedOf([...auc, lambda(0.04), lambda(null), lambda(null)]), [], { censored: 2 });
-    expect(text).toContain("a λ comparison involving a condition with censored stacks is not tested");
+    expect(text).toContain("A λ comparison involving a condition with censored stacks was not tested");
     expect(text).toContain("Penetration constant λ was tested for 1 of the 3 pairs; the other 2 were not tested, as the censoring rule above says.");
     expect(text).not.toContain(censored);
     expect(text).not.toMatch(/\([^()]*\(/);

@@ -11,7 +11,7 @@ import { sameDay } from "@/lib/dates";
 import { APP_NAME } from "@/lib/appName";
 import { DATASET_LAYOUT } from "@/lib/copy";
 
-export const FINAL_STATUSES: readonly JobStatus[] = ["succeeded", "failed", "cancelled", "interrupted"];
+const FINAL_STATUSES: readonly JobStatus[] = ["succeeded", "failed", "cancelled", "interrupted"];
 
 export const isFinal = (status: JobStatus) => FINAL_STATUSES.includes(status);
 export const isActive = (status: JobStatus) => status === "running" || status === "queued";
@@ -40,7 +40,7 @@ export const jobStatusLabel = (job: Pick<Job, "status"> & Partial<Pick<Job, "err
 export const jobStatusTone = (job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>): Tone => (isIncomplete(job) ? "warn" : statusTone(job.status));
 
 /** An incomplete run's stacks measured, of those it found (from its error); null for any other run. */
-export function measuredOf(job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>): { measured: number; found: number } | null {
+function measuredOf(job: Pick<Job, "status"> & Partial<Pick<Job, "error" | "record">>): { measured: number; found: number } | null {
   const m = isIncomplete(job) ? PARTIAL_ERROR.exec(job.error!) : null;
   return m ? { measured: Number(m[2]) - Number(m[1]), found: Number(m[2]) } : null;
 }
@@ -264,7 +264,7 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
 }
 
 /** A setting as a refusal can name it: its label, its option and its choices in words. */
-export type NamedSetting = { label: string; flag?: string | null; choice_labels?: Record<string, string> | null };
+type NamedSetting = { label: string; flag?: string | null; choice_labels?: Record<string, string> | null };
 
 /**
  * A command's refusal with every command-line option it names given as the setting's label

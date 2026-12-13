@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
-import { afterMarking, conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
+import { afterMarking, conditionSummary, countDraft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
 import { missingStacks, sheetSentence, saveWhyNot } from "./ExperimentSheet";
 import { runTitle } from "./runProgress";
 import { sampleNoun } from "@/lib/sampleNoun";
+import type { Draft } from "./draft";
 
 describe("a sample's name follows the analysis (r13 hc L-q)", () => {
   it("counts single 2D images as images, everywhere the experiment counts its samples", () => {

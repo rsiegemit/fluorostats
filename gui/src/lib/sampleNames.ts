@@ -1,0 +1,130 @@
+// Conditions read from a flat folder's file names: which stacks are replicates of one condition ("4h_1",
+// "4h_2"), which name another ("12 h (1)"), and which look like a sample's second field ("dextran 1_2").
+
+import { basename, fileStem } from "./format";
+import { looksLikeBlank, naturalCompare } from "./names";
+
+/**
+ * Why each stem looks like an extra field rather than a sample, keyed by stem: a short
+ * question that follows the stack's name ("dextran 1_2: second field of dextran 1?").
+ * - a numbered field ("field 2", "fov 3", "pos 2"; field 1 is the sample);
+ * - an underscore repeat ("dextran 1_2") of a sample that is there ("dextran 1"); numbered
+ *   replicates with no such sample ("4h_1", "4h_2", …) are samples, never extra fields;
+ * - another image of a numbered sample ("dextran 3 dim" beside "dextran 3"); when the other
+ *   image's name says it is the one to keep ("dextran 3 better", "best", "final", "redo", "retake"),
+ *   the plain sample is the extra field instead.
+ * Nothing is suggested when marking it all would leave fewer than three samples.
+ */
+export function suggestExtras(stems: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const have = new Set(stems.map((s) => s.toLowerCase()));
+  for (const stem of stems) {
+    const field = /\b(?:field|fov|pos(?:ition)?)[\s_-]*(\d+)\b/i.exec(stem);
+    if (field && Number(field[1]) > 1) {
+      out.set(stem, `field ${field[1]} of the same sample?`);
+      continue;
+    }
+    const under = /^(.*\S)_(\d+)$/.exec(stem);
+    if (under && Number(under[2]) > 1 && have.has(under[1]!.toLowerCase())) {
+      out.set(stem, `second field of ${under[1]}?`);
+      continue;
+    }
+    const sample = /^(\D*\d+)\b/.exec(stem)?.[1];
+    if (sample && sample.length < stem.length && have.has(sample.toLowerCase())) {
+      // a "better", "best", "final", "redo" or "retake" image is the one kept: the plain one is the extra field
+      const keeper = KEEPER.test(stem.slice(sample.length));
+      out.set(keeper ? (stems.find((st) => st.toLowerCase() === sample.toLowerCase()) ?? sample) : stem, keeper ? `an earlier image of ${stem}?` : `another field of ${sample}?`);
+    }
+  }
+  return stems.length - out.size < MIN_SAMPLES ? new Map() : out;
+}
+
+/** Words in a second image's name that mark it as the one kept (a suggestion: the user confirms it). */
+const KEEPER = /\b(?:better|best|final|redo|retake)\b/i;
+
+/** The fewest samples a condition keeps when its suggested extra fields are marked. */
+const MIN_SAMPLES = 3;
+
+/** A replicate word and its number at the end of a name ("Sample_A_rep1", "WT r2", "KO n3"). */
+const REPLICATE = /[\s_-]+(?:rep(?:licate)?|r|n)[\s_-]?\p{Nd}+$/iu;
+
+/** The words of a name that name its condition: without its replicate number
+    ("12 h (2)" → "12 h", "4h_3" → "4h", "Sample_A_rep1" → "Sample_A", "Hydrogel 14D middle new1" → "Hydrogel 14D middle new"). */
+export function groupOfStem(stem: string): string {
+  // one replicate number: "(2)" at the end, else a trailing number
+  const numbered = /\(\p{Nd}+\)\s*$/u.test(stem);
+  const rest = stem.replace(/\s*\(\p{Nd}+\)\s*$/u, "").replace(/\s+/g, " ").trim();
+  return numbered ? rest : rest.replace(REPLICATE, "").replace(/[\s_-]*\p{Nd}+$/u, "").trim();
+}
+
+/** A word after a name's replicate number ("1_3 deep2", "dextran 3 retake"): the name before it ("1_3"). */
+const AFTER_NUMBER = /^(.*\p{Nd})[\s_-]+\p{L}+\p{Nd}*$/u;
+
+/**
+ * Each sample's condition words (`groupOfStem`). A word after the replicate number ("1_3 deep2" beside "1_1",
+ * "1_2") notes how that one was imaged, not another condition: such a sample joins the group of the name before
+ * the word when other samples make that group. No word list decides it ("short fibre 1" stays "short fibre").
+ */
+export function sampleGroups(samples: readonly string[]): Map<string, string> {
+  const own = new Map(samples.map((p) => [p, groupOfStem(fileStem(basename(p)))]));
+  const bags = new Set([...own.values()].map(wordBag));
+  return new Map(
+    samples.map((p) => {
+      const before = AFTER_NUMBER.exec(fileStem(basename(p)))?.[1];
+      const joined = before ? groupOfStem(before) : "";
+      return [p, joined && bags.has(wordBag(joined)) ? joined : own.get(p)!];
+    }),
+  );
+}
+
+/** Names that hold the same words in any order are one group ("middle new" and "new middle"). */
+export const wordBag = (name: string) => name.toLowerCase().split(/\s+/).sort().join(" ");
+
+/** `samples` grouped by `key`, named by their first member's `name`, when that makes two or more groups of at least two stacks each; else null. */
+function groupsBy(samples: readonly string[], key: (p: string) => string, name: (p: string) => string): [string, string[]][] | null {
+  const groups = new Map<string, { name: string; paths: string[] }>();
+  for (const p of [...samples].sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))))) {
+    const k = key(p);
+    const g = groups.get(k);
+    groups.set(k, g ? { ...g, paths: [...g.paths, p] } : { name: name(p), paths: [p] });
+  }
+  const named = [...groups.values()].filter((g) => g.name);
+  if (named.length < 2 || named.length !== groups.size || named.some((g) => g.paths.length < 2)) return null;
+  return named.map((g): [string, string[]] => [g.name, g.paths]).sort(([a], [b]) => naturalCompare(a, b));
+}
+
+/** A name's words, split at spaces and underscores ("2024-03-01_WT_rep1" → "2024-03-01", "WT", "rep1"). */
+const wordsOf = (path: string) => fileStem(basename(path)).trim().split(/[\s_]+/);
+
+/** A word that says when, or which replicate, never what was done: a date, a replicate token, a bare number. */
+const NOT_CONDITION = /^(?:\p{Nd}{4}-\p{Nd}{2}-\p{Nd}{2}|\p{Nd}{8}|\p{Nd}{1,2}[./-]\p{Nd}{1,2}[./-]\p{Nd}{2,4}|(?:rep(?:licate)?|r|n)?\p{Nd}+)$/iu;
+
+/**
+ * The samples grouped by the first word place whose words name conditions: the first word ("Lab Gel Dextra" with
+ * "Lab Gel Dextran deep (1)": its material), unless every name has a date or number there
+ * ("2024-03-01_WT_rep1": the second word, WT). Null when no place makes two or more groups of two.
+ */
+function byWordPlace(samples: readonly string[]): [string, string[]][] | null {
+  const longest = Math.max(0, ...samples.map((p) => wordsOf(p).length));
+  for (let i = 0; i < longest; i += 1) {
+    const word = (p: string) => wordsOf(p)[i] ?? "";
+    if (samples.every((p) => NOT_CONDITION.test(word(p)))) continue;
+    const split = groupsBy(samples, (p) => word(p).toLowerCase(), word);
+    if (split) return split;
+  }
+  return null;
+}
+
+/**
+ * A flat folder's samples split into conditions by name ("4h_1…", "12 h (1)…", "1_3 deep"), the
+ * words in any order; failing that, by the words at one place of the names (`byWordPlace`). Only when
+ * that makes two or more conditions of at least two stacks each, else null.
+ */
+export function splitByName(samples: string[]): [string, string[]][] | null {
+  const groups = sampleGroups(samples);
+  const group = (p: string) => groups.get(p)!;
+  return groupsBy(samples, (p) => wordBag(group(p)), group) ?? byWordPlace(samples);
+}
+
+/** Whether a flat folder's stacks name two or more conditions ("Day 1 (1)", "Day 5 (1)", …), files that may be blanks aside. */
+export const splitsByName = (paths: readonly string[]) => splitByName(paths.filter((p) => !looksLikeBlank(p))) !== null;

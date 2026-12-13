@@ -5,7 +5,7 @@
 
 import type { Job } from "@/api/types";
 import { ANALYSES, isAnalysisId } from "./analyses";
-import { basename, isFiniteNumber, upperFirst } from "./format";
+import { basename, isFiniteNumber, upperFirst, MISSING } from "./format";
 import { fmtClock, fmtDate, fmtWeekday, sameDay } from "./dates";
 
 const capital = upperFirst;
@@ -97,7 +97,7 @@ const DAY = 86_400_000;
 
 /** A timestamp (seconds) as "today 00:14", "yesterday 22:58", "Mon 14:02" within a week, else "19 Nov 2026". */
 export function fmtWhen(seconds: number | null | undefined, now: Date = new Date()): string {
-  if (!isFiniteNumber(seconds)) return "—";
+  if (!isFiniteNumber(seconds)) return MISSING;
   const d = new Date(seconds * 1000);
   const time = fmtClock(d);
   if (sameDay(d, now)) return `today ${time}`;

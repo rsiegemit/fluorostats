@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Draft } from "./model";
 import { liveDeadProblems, sameChannelProblem, stainProblem } from "./liveDead";
+import type { Draft } from "./draft";
 
 const names = ["Alexa Fluor 488", "PI"];
 

@@ -63,15 +63,15 @@ export interface GivenValues {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Whether the person changed the setting: it differs from what the app gave it, else from its default. */
-export const isChanged = (p: Param, values: SettingValues, given?: GivenValues) =>
+const isChanged = (p: Param, values: SettingValues, given?: GivenValues) =>
   p.name in values && !same(values[p.name], given && p.name in given.values ? given.values[p.name] : p.default);
 
 /** Whether the app set the setting away from its default, and the person left it so. */
-export const isGiven = (p: Param, values: SettingValues, given?: GivenValues) =>
+const isGiven = (p: Param, values: SettingValues, given?: GivenValues) =>
   !!given && p.name in given.values && p.name in values && same(values[p.name], given.values[p.name]) && !same(values[p.name], p.default);
 
 /** Where the app's value of a setting came from, as "Set from …" says it. */
-export const givenFrom = (p: Param, given: GivenValues) => given.fromEach?.[p.name] ?? given.from;
+const givenFrom = (p: Param, given: GivenValues) => given.fromEach?.[p.name] ?? given.from;
 
 /** The most changed settings named before "and N more". */
 const NAMED = 2;
@@ -167,7 +167,7 @@ const ROW_CHARS = 32;
 
 /** Whether a menu's label and its longest choice share one row (`ROW_CHARS`): by its longest choice, not the one
     chosen, so the row keeps its layout as the choice changes, never jumping a line. */
-export function choiceFits(p: Param, value: unknown): boolean {
+function choiceFits(p: Param, value: unknown): boolean {
   const said = (c: string) => p.choice_labels?.[c] ?? (c || (p.choice_labels?.[""] ?? "None"));
   const longest = Math.max(said(String(value ?? "")).length, ...(p.choices ?? []).map((c) => said(c).length), p.default === null ? said("").length : 0);
   return p.label.length + longest <= ROW_CHARS;

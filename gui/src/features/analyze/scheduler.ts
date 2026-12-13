@@ -1,14 +1,14 @@
 // Live-preview scheduling: debounce changes, run one computation at a time, and
 // only ever report the result of the newest request.
 
-export interface SchedulerHandlers<Req, Res> {
+interface SchedulerHandlers<Req, Res> {
   run: (req: Req) => Promise<Res>;
   onStart: (req: Req) => void;
   onResult: (res: Res, req: Req) => void;
   onError: (err: unknown, req: Req) => void;
 }
 
-export interface PreviewScheduler<Req> {
+interface PreviewScheduler<Req> {
   /** Ask for a preview; it starts after the debounce (or now with `immediate`). */
   request: (req: Req, immediate?: boolean) => void;
   /** Forget pending and running work; a running result will be ignored. */

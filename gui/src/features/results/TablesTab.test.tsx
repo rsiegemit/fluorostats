@@ -5,7 +5,7 @@ import type { RunFile, Table } from "@/api/types";
 import { TEST_CATALOG } from "@/test/catalog";
 import { commandTarget, isGroupable, isResultsTable, resultFigure } from "./tableModel";
 import { TablesTab } from "./TablesTab";
-import { TOOLS } from "@/features/results/board/tools";
+import { TOOLS } from "@/lib/tools";
 
 const contrasts: Table = { columns: ["metric", "group_a", "group_b", "cliffs_delta", "q"], rows: [["volume_fraction", "Control", "Treated", 1, 0.09]], truncated: false };
 const perStack: Table = { columns: ["group", "stack", "volume_fraction"], rows: [["Control", "c1", 0.1], ["Control", "c2", 0.2], ["Treated", "t1", 0.3]], truncated: false };

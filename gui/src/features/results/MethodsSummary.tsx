@@ -6,23 +6,25 @@ import { metricInfo } from "@/lib/metrics";
 import { Button, EmptyState, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { useRunLabel } from "@/features/jobs/runLabel";
-import { basename } from "@/lib/format";
+import { basename, MISSING } from "@/lib/format";
 import { ChartFrame } from "./ChartFrame";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
-import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, pairingNote, biasRows, blandAltmanGroups, concordanceRows, inPoints, pointsInPercent, correlationRows, estimateText, isBatch, methodName, objectCounts, pairedRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedVerdict, scoreRows, signed, summaryScoreRows, validationVerdict, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
-import { columnLabel } from "./columnNames";
 import { useSourceConditions, type Conditions } from "./TrendSection";
 import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
 import { anyInterval, conditionScoreRows, conditionScores, noIntervalNote, pooledText, seriesVerdict, summaryNoInterval } from "./scoreSeries";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./charts.module.css";
-import { TOOLS } from "./board/tools";
+import { TOOLS } from "@/lib/tools";
 import { CI_WORDS } from "@/lib/copy";
 import { trendMinGroups } from "@/lib/trendMin";
+import { columnLabel } from "@/lib/columnLabel";
+import { estimateText, methodName, signed } from "./estimates";
+import { agreementRows, agreementVerdict, biasRows, blandAltmanGroups, concordanceRows, inPoints, pointsInPercent, correlationRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, type Agreement } from "./agreementModel";
+import { apByCondition, apRows, batchVerdict, pairingNote, isBatch, objectCounts, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, validationVerdict } from "./scoringModel";
 
 /** A chart's key: its dot, and its interval only when one is drawn (r15 quant walk S11). */
 const IntervalKey = ({ value, interval = true }: { value: string; interval?: boolean }) => (
@@ -64,7 +66,7 @@ function AgreementTable({ rows }: { rows: Agreement[] }) {
           {rows.map((r) => (
             <tr key={r.subset}>
               <th scope="row">{r.subset}</th>
-              {[String(r.n ?? "—"), ...[r.bias, r.lower, r.upper, r.ccc, r.icc].map(estimateText)].map((v, i) => (
+              {[String(r.n ?? MISSING), ...[r.bias, r.lower, r.upper, r.ccc, r.icc].map(estimateText)].map((v, i) => (
                 <td key={i} className={ct.r}>
                   {v}
                 </td>
@@ -186,7 +188,7 @@ function Scores({ table }: { table: Table }) {
   const c = objectCounts(table);
   const title = "Segmentation scores";
   const truth = c.tp !== null && c.fn !== null ? c.tp + c.fn : null;
-  const help = `1 is a perfect match. At an overlap of ${c.iou ?? "—"}: found ${c.tp ?? "—"} of ${truth ?? "—"} true objects, with ${c.fp ?? "—"} extra.`;
+  const help = `1 is a perfect match. At an overlap of ${c.iou ?? MISSING}: found ${c.tp ?? MISSING} of ${truth ?? MISSING} true objects, with ${c.fp ?? MISSING} extra.`;
   return (
     <ChartFrame title={title} help={help} data={tableData(table)}>
       <DotChart rows={rows} axis={{ title: "Score", format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />

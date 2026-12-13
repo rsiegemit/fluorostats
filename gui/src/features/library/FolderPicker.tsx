@@ -6,38 +6,22 @@ import { ICON, ICON_STRONG } from "@/components/icon";
 import type { Entry, EntryKind, FileFormat } from "@/api/types";
 import { useDataFolder, useFiles, useFormats, useRoots } from "@/api/hooks";
 import { Button, EmptyState, IconButton, InDialog, Notice, Skeleton } from "@/components";
-import { basename, dirname, listed as listWords } from "@/lib/format";
+import { basename, dirname, listed as listWords, rootOf, within } from "@/lib/format";
 import { middleTruncate } from "@/lib/distinctNames";
-import { within } from "@/lib/dataset";
 import { host } from "@/lib/host";
 import { NativePicker } from "@/lib/host/NativePicker";
 import { FileList } from "./FileList";
-import { breadcrumbs, FOLDER_UNLISTED, formatsText, isTableName, recallFolder, rememberFolder, rootOf, sortEntries } from "./libraryModel";
+import { breadcrumbs, FOLDER_UNLISTED, formatsText, isTableName, recallFolder, rememberFolder, sortEntries } from "./libraryModel";
 import s from "./FolderPicker.module.css";
 import { READABLE_FOLDERS, RUNS_FOLDER } from "@/lib/copy";
 import { APP_NAME } from "@/lib/appName";
+import type { PickerMode } from "@/lib/host/types";
 import { RUN_RECORD } from "@/lib/analyses";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 
-export type PickerMode = Mode;
-
-type Mode =
-  /** A folder: always the one in view (a click on a sub-folder only highlights it; a double-click or Enter opens it). */
-  /** `data`: the folder a run reads its data from, when choosing where it writes: never opened in, and said to be data. */
-  | { kind: "folder"; onPick: (path: string) => void; action?: string; summary?: (folder: string) => ReactNode; data?: string | null }
-  /** `noun`: what one is called (`sampleNoun`), "stack" when not given. */
-  | { kind: "stacks"; onPick: (paths: string[]) => void; noun?: string }
-  | { kind: "stack"; onPick: (path: string) => void }
-  /** One image or stack, 2D images included (e.g. a label image). */
-  | { kind: "file"; onPick: (path: string) => void }
-  /** One table (a CSV). */
-  | { kind: "table"; onPick: (path: string) => void }
-  /** A run folder (one holding run_config.json); the GUI's work folder is browsable too. */
-  | { kind: "run"; onPick: (path: string) => void };
-
 interface FolderPickerProps {
   title: string;
-  mode: Mode;
+  mode: PickerMode;
   /** Where to start; else the folder last browsed, else the first allowed folder. */
   start?: string | null;
   onCancel: () => void;
@@ -48,7 +32,7 @@ interface FolderPickerProps {
 }
 
 /** The entry kinds each mode lists. */
-const LISTED: Record<Mode["kind"], EntryKind[]> = {
+const LISTED: Record<PickerMode["kind"], EntryKind[]> = {
   folder: ["folder"],
   stacks: ["folder", "volume"],
   stack: ["folder", "volume"],
@@ -58,7 +42,7 @@ const LISTED: Record<Mode["kind"], EntryKind[]> = {
 };
 
 /** Whether a listed entry belongs in a mode's list (a table picker lists CSV files only). */
-const listed = (kind: Mode["kind"], e: Entry) => LISTED[kind].includes(e.kind) && (kind !== "table" || e.kind === "folder" || isTableName(e.name) || /\.txt$/i.test(e.name));
+const listed = (kind: PickerMode["kind"], e: Entry) => LISTED[kind].includes(e.kind) && (kind !== "table" || e.kind === "folder" || isTableName(e.name) || /\.txt$/i.test(e.name));
 
 const asFolder = (path: string, name = basename(path)): Entry => ({ name, path, kind: "folder", size: null, modified: 0, format: null, reader_missing: null });
 
@@ -77,7 +61,7 @@ function useRootList(runs: boolean) {
     Picking a run starts at the list of roots (folder null); going up from a root returns there
     whenever there is more than one folder to choose from. Choosing where a run is written (`writes`) starts at the
     folder last chosen, else at that list: never on a root, which is a dataset or a library of them. */
-function useBrowse(start: string | null | undefined, kind: Mode["kind"], data: string | null = null, writes = false) {
+function useBrowse(start: string | null | undefined, kind: PickerMode["kind"], data: string | null = null, writes = false) {
   const runs = kind === "run";
   const { roots, rootList } = useRootList(runs);
   // undefined: not placed yet; null: the list of allowed folders
@@ -210,9 +194,9 @@ function PickerPath({ browse: { atRoots, canUp, up, go, crumbs } }: { browse: Br
 }
 
 const noStacks = { title: "No stacks here", body: (formats?: FileFormat[]) => `Open a folder with z-stacks: ${formatsText(formats)}` };
-const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]) => string }> = {
+const EMPTY: Record<PickerMode["kind"], { title: string; body: (formats?: FileFormat[]) => string }> = {
   // said once: the title says there are none, the body only what follows (r13 walk-3 R13-15)
-  folder: { title: "No sub-folders", body: () => "You can still choose this folder." },
+  folder: { title: "No sub-folders", body: () => "Choose this folder anyway, or open another." },
   stacks: noStacks,
   stack: noStacks,
   file: noStacks,
@@ -220,7 +204,7 @@ const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]
   run: { title: "No results folders here", body: () => `A results folder is one a ${APP_NAME} run wrote, with its run record, or a folder of tables a script wrote.` },
 };
 
-const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", file: "Folders and images", table: "Folders and tables", run: "Folders and results" };
+const LIST_WHAT: Record<PickerMode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", file: "Folders and images", table: "Folders and tables", run: "Folders and results" };
 
 const HELD: [EntryKind, string][] = [["volume", "stack"], ["image", "image"], ["other", "other file"], ["manifest", "saved experiment"]];
 
@@ -234,7 +218,7 @@ function filesHeld(entries: Entry[]): string | null {
 }
 
 /** The folder's listing: loading, failed, empty or the keyboard-driven list. */
-function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOpen: (e: Entry) => void }) {
+function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: PickerMode; onOpen: (e: Entry) => void }) {
   const { folder, atRoots, pending, files, entries, ticked, tookFocus, canUp, up, nameOf } = browse;
   const { data: formats } = useFormats();
   if (!atRoots && files.isError)
@@ -281,7 +265,7 @@ const BUTTON_NAME = 28;
 const shortName = (folder: string) => middleTruncate(basename(folder), BUTTON_NAME, 4);
 
 /** The picker's buttons: what choosing means depends on the mode. */
-function PickerFoot({ browse: { target: folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
+function PickerFoot({ browse: { target: folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: PickerMode; onCancel: () => void }) {
   // tables written by a script, not by a FluoroStats run (no run record): said so, and they open as tables (r14 walk-1 M-l)
   // a folder inside the run's data, or any other the server calls data, stays choosable (the server asks first), but is never the suggested answer
   const inData = mode.kind === "folder" && !!folder && !!mode.data && within(folder, mode.data);

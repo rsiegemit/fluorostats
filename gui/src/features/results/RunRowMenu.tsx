@@ -8,7 +8,7 @@ import { ZIP_LABEL } from "./RunIndex";
 import { zipName } from "./runSaveName";
 import s from "@/features/library/FileList.module.css";
 
-export interface RunMenuItem {
+interface RunMenuItem {
   key: string;
   label: string;
   run: () => void;

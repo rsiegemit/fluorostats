@@ -3,11 +3,12 @@
 
 import type { Listing, Table } from "@/api/types";
 import { basename, fileStem, listed } from "@/lib/format";
-import { isBlankName, naturalCompare } from "@/features/library/libraryModel";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { colorAt } from "./stackEdits";
-import { type Condition, makeStack, newId } from "./model";
+import { makeStack, newId } from "./model";
 import { type Filled, withControl } from "./fill";
+import type { Condition } from "./draft";
+import { isBlankName, naturalCompare } from "@/lib/names";
+import { orderedSeries } from "@/lib/series";
 
 /** A file that may be a sample sheet. */
 const SHEET = /\.(?:csv|tsv|xlsx)$/i;

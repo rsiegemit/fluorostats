@@ -12,7 +12,7 @@ const typing = (el: Element | null) =>
   !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
 
 /** "?" opens the sheet from anywhere but a text field. */
-export function useShortcutsKey(open: () => void) {
+function useShortcutsKey(open: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "?" || !singleKeysOn() || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(document.activeElement)) return;
@@ -72,7 +72,7 @@ function Row({ shortcut }: { shortcut: Shortcut }) {
 }
 
 /** The keyboard shortcuts, listed from the one registry tooltips also read. */
-export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
+function ShortcutsSheet({ onClose }: { onClose: () => void }) {
   const [single, setSingle] = useState(singleKeysOn);
   const footer = (
     <span className={s.single}>

@@ -10,9 +10,8 @@ import { SEPARATELY } from "@/lib/copy";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
 import { boundSpan, correctionPhrase, deltaText, isSecondary, qText, samplesText, type TestFamily } from "./words";
-import { testText } from "../columnNames";
 import { WHISKER_IQR } from "./dotScales";
-import { sig3 } from "@/lib/format";
+import { sig3, testText } from "@/lib/format";
 
 /** The test a run of this app writes between two conditions, named when an older table did not: `stats.MANN_WHITNEY_TEST` as
     written (held equal by tests/test_literals.py), put in words by `testText` where it is shown. */

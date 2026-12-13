@@ -6,13 +6,14 @@ import { Check, X } from "lucide-react";
 import { ICON_SM_STRONG, ICON_STRONG } from "@/components/icon";
 import { IconButton, Tag } from "@/components";
 import { basename } from "@/lib/format";
-import { type DraftStack, EXTRA_FIELD_MEANING, stackName } from "./model";
+import { EXTRA_FIELD_MEANING, stackName } from "./model";
 import type { Modifiers } from "./selection";
 import { SuggestionMark } from "./SuggestionMark";
 import { Thumb } from "./Thumb";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
 import { ROLE } from "@/api/types";
+import type { DraftStack } from "./draft";
 
 const MOVE_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -31,7 +32,7 @@ interface ActionsOf {
 }
 
 /** A tile's context-menu actions: what its buttons and double-click do, in one place for the keyboard and the pointer. */
-export function tileActions({ name, extra, usesExtras, openable, onOpen, onLeaveOut, onExtra }: ActionsOf): TileAction[] {
+function tileActions({ name, extra, usesExtras, openable, onOpen, onLeaveOut, onExtra }: ActionsOf): TileAction[] {
   return [
     ...(openable ? [{ key: "open", label: "Open in Explore", onSelect: onOpen }] : []),
     ...(usesExtras ? [{ key: "extra", label: extra ? "Count as a sample" : "Mark as an extra field", onSelect: () => onExtra(!extra) }] : []),

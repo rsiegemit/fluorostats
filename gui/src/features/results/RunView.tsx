@@ -1,4 +1,4 @@
-import { setPixelUnits } from "@/lib/metrics";
+import { usePixelUnits } from "@/lib/usePixelUnits";
 import { PLACEHOLDER } from "./chartMargins";
 import { measuredInPixels } from "@/lib/dataNotes";
 import clsx from "clsx";
@@ -103,8 +103,8 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   const run = useRun(finished ? path : null);
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
   const kindLabel = useKindLabel();
-  // units go back to µm when the run's view goes (another run sets its own)
-  useEffect(() => () => setPixelUnits(false), []);
+  // a run of files with no pixel size: every unit below says pixels, not the 1 µm placeholder, while its view shows
+  usePixelUnits(!!run.data && measuredInPixels(run.data.config));
   // Viewing a run never changes the window's open dataset: the top bar names the run's own (`resultsDocumentName`),
   // and only an explicit open (Explore, the library, Fill from a folder) changes it (r14 walk-3 R13-8b).
 
@@ -119,8 +119,6 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   if (run.isPending) return layout(<Loading />);
   if (run.isError) return layout(<RunError error={run.error} job={job} path={path} />);
   if (!run.data) return layout(null);
-  // a run of files with no pixel size: every unit below says pixels, not the 1 µm placeholder (set before they draw)
-  setPixelUnits(measuredInPixels(run.data.config));
   // every save in its view is named after the run, as its header names it, never its folder (r14 desktop X18)
   return (
     <RunSaveName.Provider value={shownRunTitle(job, run.data, path, kindLabel)}>

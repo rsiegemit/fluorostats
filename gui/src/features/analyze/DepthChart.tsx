@@ -14,7 +14,7 @@ const BOX: ChartBox = { width: 316, height: 196, margin: frame(Y_GUTTER) };
 
 /** What the profile is normalised to (`n_surface`, the slices at the surface averaged), as Methods says it:
     "mean of the first 3 slices", "first slice", or "mean of the first slices" when the number is not known. */
-export const normalisedTo = (nSurface: number | null | undefined) =>
+const normalisedTo = (nSurface: number | null | undefined) =>
   nSurface === 1 ? "first slice" : `mean of the first ${typeof nSurface === "number" && nSurface > 1 ? `${nSurface} ` : ""}slices`;
 
 /** The surface slices a profile is normalised to on a stack of `slices`: `nSurface`, or one fewer than the stack has

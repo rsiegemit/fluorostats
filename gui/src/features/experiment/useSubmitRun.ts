@@ -7,7 +7,7 @@ import type { Analysis, AnalysisId, ChannelInfo, Job, JobIn, Manifest, Param } f
 import { distinctTitle } from "@/lib/runName";
 import type { SettingValues } from "@/components";
 import { folderGroups, type ManifestKind } from "./manifest";
-import { runNotes, type Draft } from "./model";
+import { runNotes } from "./model";
 import { commonFolder } from "./naming";
 import { viewWillChange } from "@/lib/focusRescue";
 import { mapProblems } from "./problems";
@@ -15,6 +15,7 @@ import { runErrorWords } from "./runErrors";
 import { makePlan, useRunPlans } from "./runPlan";
 import { forgetDraft } from "./savedDrafts";
 import { figureSeriesHex } from "@/lib/color";
+import type { Draft } from "./draft";
 
 /** The Running screen of a job (Experiment, while it runs). */
 export const runningHref = (jobId: string) => `/experiment?job=${encodeURIComponent(jobId)}`;

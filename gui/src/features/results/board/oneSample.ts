@@ -10,7 +10,7 @@ export function oneSampleEach(groups: readonly StripGroup[]): boolean {
   return sampled.length >= 2 && sampled.every((g) => g.nPrimary === 1);
 }
 
-export interface OneSampleRow {
+interface OneSampleRow {
   condition: string;
   /** The sample's label as the run wrote it ("" when the measure has none). */
   sample: string;

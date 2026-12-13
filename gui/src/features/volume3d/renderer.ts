@@ -36,7 +36,7 @@ export interface Theme {
   key: string;
 }
 
-export interface ChannelLook {
+interface ChannelLook {
   rgb: [number, number, number];
   window: Window;
 }

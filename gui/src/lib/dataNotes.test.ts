@@ -42,7 +42,7 @@ describe("an empty channel beside channels that vary", () => {
 describe("time points counted as samples, or time as the condition", () => {
   it("says the repeated measures in the header and in Methods", () => {
     const each = { notes: [{ code: "time_points_as_samples", text: "A/s1.tif: its 5 time points are 5 samples of one condition: pseudo-replication." }] };
-    expect(dataNoteWarnings(each)[0]!.summary).toBe("1 time-lapse file counted as several samples: repeated measures of one sample; the run's tables test them as independent (flagged); not tested here");
+    expect(dataNoteWarnings(each)[0]!.summary).toBe("1 time-lapse file counted as several samples: repeated measures of one sample. The run's tables test them as independent (flagged); this view does not");
     expect(dataNoteSentences(each)[0]).toContain("pseudo-replication");
     const byTime = { notes: [{ code: "time_points_as_conditions", text: "A/s1.tif: measured at a time point in each of 3 conditions." }, { code: "time_points_as_conditions", text: "A/s2.tif: measured at a time point in each of 3 conditions." }] };
     expect(dataNoteWarnings(byTime)[0]!.summary).toBe("2 files in every time-point condition: the comparisons do not pair them");
@@ -99,7 +99,7 @@ describe("what a run noted about its data", () => {
       "Two files recorded no pixel size or z-step; their lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres.",
       "One file was a time-lapse; only the first time point was measured.",
       "One file held voxels that are not a number (masked, or outside a registered field); they were left out of intensity profiles and counted as background where the signal was segmented.",
-      "In 1 file, no channel name showed which channel to measure; it was taken by its position.",
+      "In one file, no channel name showed which channel to measure, so it was taken by position.",
     ]);
     const given = {
       notes: [
@@ -111,6 +111,7 @@ describe("what a run noted about its data", () => {
         { code: "no_contrast", text: "c.tif: every voxel holds 0." },
         { code: "lossy", text: "d.jpg: a JPEG." },
         { code: "index_axis", text: "e.nd2: keeping only position 0 of 3." },
+        { code: "read_as_2d", text: "f.tif could not be read as a stack (ValueError: bad IFD); reading it as one 2D image." },
       ],
     };
     expect(dataNoteSentences(given)).toEqual([
@@ -121,8 +122,10 @@ describe("what a run noted about its data", () => {
       "One file held one value everywhere (no contrast).",
       "One lossily compressed JPEG file was measured; JPEG intensities are not those imaged.",
       "One file held several positions or steps; only the first was read.",
+      "One file could not be read as a stack, so it was read as one 2D image.",
     ]);
     expect(dataNoteWarnings(given).map((w) => w.summary)).toContain("2 time-lapse files: the maximum over time was measured");
+    expect(dataNoteWarnings(given).map((w) => w.summary)).toContain("1 file that could not be read as a stack, read as one 2D image");
     expect(dataNoteSentences({ notes: [{ code: "negative", text: "a.tif: values go down to -4, below zero." }] })).toEqual(["One file held values below zero (signed data)."]);
   });
 });

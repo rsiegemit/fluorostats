@@ -3,7 +3,7 @@ import { Button, Notice, NoticeActions } from "@/components";
 import { RUNS_FOLDER } from "@/lib/copy";
 
 /** One question for one rule: the desktop app's save sheet asks it in these words too (`save.rs`). */
-export const DATA_ASK_TITLE = "Save into your data?";
+const DATA_ASK_TITLE = "Save into your data?";
 
 /**
  * The server's question when a run would write into the data it reads (`text`, naming the folder): write into `folder`,
