@@ -101,6 +101,9 @@ export function statCeil(v: number | null): string {
   return statText(up(step));
 }
 
+/** A q as a chart's label and a panel's line write it: "q 0.0012", "q < 10⁻¹⁵", never "q" at a line's end (aes N10, r13 aes X7). */
+export const qLabel = (q: number | null) => `q\u00a0${statText(q)}`;
+
 /** "q = 0.094", "q = 7.6×10⁻¹¹" or "q < 10⁻¹⁵". */
 export const qText = (q: number | null, name = "q") => {
   const t = statText(q);

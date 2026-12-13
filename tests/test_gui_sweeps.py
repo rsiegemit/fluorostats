@@ -824,6 +824,46 @@ def test_a_finished_values_trend_is_kept_for_the_next_launch(tmp_path, monkeypat
     assert sweeps.sweep_summary(parent, jobs, cache=blocked / "sub") == first and len(calls) == 3
 
 
+def test_a_sweep_opens_at_once_its_exact_trend_counts_made_in_the_background(tmp_path, monkeypatch):
+    # Regression (r13 corr M7): the first open of a new sweep waited on every value's exact
+    # count (118 s on a loaded machine); it now opens with a preview's p, labelled pending,
+    # and reads the exact count once it is made
+    import threading
+
+    gate = threading.Event()
+    counted = []
+    exact = {"rho": 0.9, "p": 0.001, "n": 6, "p_method": "exact", "p_bound": False}
+    quick = {"rho": 0.9, "p": 0.002, "n": 6, "p_method": stats_trend.SPEARMAN_PERMUTATION}
+
+    def batch(samples):
+        gate.wait(5)
+        counted.append(samples)
+        return exact
+
+    monkeypatch.setattr(sweeps, "_batch_trend", batch)
+    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples, max_work: quick)
+    parent = write_run(tmp_path / "run", ROWS3, {"threshold_scale": 1.0})
+    child = write_run(tmp_path / "rep", ROWS3, {"threshold_scale": 0.8})
+    jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
+    cache = tmp_path / "work" / sweeps.TREND_CACHE
+    first = sweeps.sweep_summary(parent, jobs, cache=cache, background=True)
+    assert first.pending and {t.method for t in first.trends} == {
+        "permutation, exact count pending"
+    }
+    # read again while the count runs: the same count is never started twice
+    assert sweeps.sweep_summary(parent, jobs, cache=cache, background=True).pending
+    gate.set()
+    sweeps._COUNTER.submit(lambda: None).result()  # the one counter has finished its queue
+    assert len(counted) == 1
+    done = sweeps.sweep_summary(parent, jobs, cache=cache, background=True)
+    assert not done.pending and {(t.p, t.method) for t in done.trends} == {(0.001, "exact")}
+    # a preview p that is already the batch count's own (exact, or scipy's t) is kept at once
+    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples, max_work: exact)
+    other = tmp_path / "work2"
+    assert not sweeps.sweep_summary(parent, jobs, cache=other, background=True).pending
+    assert len(list(other.glob("*.json"))) == 1 and len(counted) == 1
+
+
 def test_a_value_reads_its_runs_kruskal_wallis_tests(tmp_path):
     # Regression (corr M2): a sweep ignored the test across all conditions, so a value
     # whose conditions differ overall with no clear pair read as "no difference"

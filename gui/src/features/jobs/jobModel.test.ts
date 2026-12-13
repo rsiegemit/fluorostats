@@ -1,3 +1,4 @@
+import { DATASET_LAYOUT } from "@/lib/copy";
 import type { Job, JobStatus } from "@/api/types";
 import {
   remainingSeconds,
@@ -191,7 +192,7 @@ describe("event stream", () => {
 
 describe("failure advice", () => {
   it("explains common failures in plain words", () => {
-    expect(failureAdvice({ status: "failed", error: "No volume files found in /x" })).toMatch(/folder that holds the stacks/);
+    expect(failureAdvice({ status: "failed", error: "No volume files found in /x" })).toBe(`Choose a folder that holds ${DATASET_LAYOUT}, and check that the stacks' file type is supported.`);
     expect(failureAdvice({ status: "failed", error: "File not found: a.oib" })).toMatch(/moved, renamed/);
     // a command's failure is fixed in its dialog, not in Experiment (M5)
     expect(failureAdvice({ status: "failed", error: "Missing option '--b'.", kind: "agreement" })).toMatch(/Change it where you set it up/);

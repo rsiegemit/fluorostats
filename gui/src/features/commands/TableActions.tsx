@@ -16,15 +16,18 @@ import t from "@/features/results/TablesTab.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 
 /** What can be run on a table: statistics (and a trend across ordered groups), sample-size planning, a figure,
-    the agreement of two methods, a join; `given` starts the command's settings. */
-export const TABLE_COMMANDS: { id: CommandId; key: string; text: string; icon: ReactNode; given?: SettingValues }[] = [
-  { id: "stats", key: "compare", text: `${TOOLS.compare.name}…`, icon: <Calculator {...ICON} /> },
-  { id: "stats", key: "trend", text: `${TOOLS.trend.name}…`, icon: <TrendingUp {...ICON} />, given: { analyses: ["trend"] } },
-  { id: "figure", key: "figure", text: `${TOOLS.figure.name}…`, icon: <ChartColumn {...ICON} /> },
-  { id: "power", key: "power", text: `${TOOLS.plan.name}…`, icon: <Users {...ICON} /> },
-  { id: "agreement", key: "agreement", text: `${TOOLS.agreement.name}…`, icon: <Scale {...ICON} /> },
+    the agreement of two methods, a join; `given` starts the command's settings. `needs` is what each asks of the
+    table's columns (how many hold numbers, how many name each row's group): a test, trend, plan or per-sample figure
+    needs groups to set apart; the agreement of two methods needs two measures of the same rows and no groups (one
+    row per image, one column per method); a join needs only rows, its shared key chosen with the other table. */
+export const TABLE_COMMANDS: { id: CommandId; key: string; text: string; icon: ReactNode; given?: SettingValues; needs: (numbers: number, groups: number) => boolean }[] = [
+  { id: "stats", key: "compare", text: `${TOOLS.compare.name}…`, icon: <Calculator {...ICON} />, needs: (n, g) => n > 0 && g > 0 },
+  { id: "stats", key: "trend", text: `${TOOLS.trend.name}…`, icon: <TrendingUp {...ICON} />, given: { analyses: ["trend"] }, needs: (n, g) => n > 0 && g > 0 },
+  { id: "figure", key: "figure", text: `${TOOLS.figure.name}…`, icon: <ChartColumn {...ICON} />, needs: (n, g) => n > 0 && g > 0 },
+  { id: "power", key: "power", text: `${TOOLS.plan.name}…`, icon: <Users {...ICON} />, needs: (n, g) => n > 0 && g > 0 },
+  { id: "agreement", key: "agreement", text: `${TOOLS.agreement.name}…`, icon: <Scale {...ICON} />, needs: (n) => n >= 2 },
   // e.g. manual counts beside a run's table, which Agreement of two methods then compares
-  { id: "join", key: "join", text: "Add another table's columns…", icon: <Columns3 {...ICON} /> },
+  { id: "join", key: "join", text: "Add another table's columns…", icon: <Columns3 {...ICON} />, needs: () => true },
 ];
 
 /** Rows shown before choosing what to run: enough to see the columns are read right. */
@@ -85,16 +88,22 @@ function TableBody({ path, limit }: { path: string; limit?: number }) {
 }
 
 /**
- * Why a table read cannot be analysed, in words, and so which tools stay off: an empty table (no rows or no columns), one
- * with no column of numbers, or one with no column naming each row's group (`groupingColumns`). Adding another table's
- * columns needs only rows. Null when every tool can run on it.
+ * Why a table read cannot run every tool, in words, and the keys of the tools it can (each command's `needs`): an
+ * empty table (no rows or no columns) runs none; one with no column of numbers only takes another table's columns;
+ * one with no column naming each row's group (`groupingColumns`) can still check two measures' agreement. Null when
+ * every tool can run on it.
  */
-export function tableProblem(table: Table): { why: string; join: boolean } | null {
-  if (table.columns.length === 0 || table.rows.length === 0) return { why: "This table is empty: it has no rows to analyse.", join: false };
-  const numbers = typeColumns(table).filter((c) => c.type === "number" && table.rows.some((r) => typeof r[c.index] === "number"));
-  if (!numbers.length) return { why: "This table has no column of numbers, so there is nothing to test or draw. Add another table's columns, or open a table of measurements.", join: true };
-  if (!groupingColumns(table).length) return { why: "This table has no column naming each row's group (a column of a few names, each shared by several rows), so there are no groups to compare. Add another table's columns that name them.", join: true };
-  return null;
+export function tableProblem(table: Table): { why: string; allowed: ReadonlySet<string> } | null {
+  if (table.columns.length === 0 || table.rows.length === 0) return { why: "This table is empty: it has no rows to analyse.", allowed: new Set() };
+  const numbers = typeColumns(table).filter((c) => c.type === "number" && table.rows.some((r) => typeof r[c.index] === "number")).length;
+  const groups = groupingColumns(table).length;
+  const allowed = new Set(TABLE_COMMANDS.filter((c) => c.needs(numbers, groups)).map((c) => c.key));
+  if (allowed.size === TABLE_COMMANDS.length) return null;
+  if (!numbers) return { why: "This table has no column of numbers, so there is nothing to test or draw. Add another table's columns, or open a table of measurements.", allowed };
+  const noGroups = "No column names each row's group (a column of a few names, each shared by several rows), so there are no groups to compare";
+  if (allowed.has("agreement"))
+    return { why: `${noGroups}. Two measures of the same rows (two methods, one row per image) can still be checked with ${TOOLS.agreement.name}; to compare groups, add another table's columns that name them.`, allowed };
+  return { why: `${noGroups}. Add another table's columns that name them.`, allowed };
 }
 
 /** What can be run on the table, each opening its settings; none until the table is read, and none it cannot run on (`tableProblem`), with why. */
@@ -103,10 +112,10 @@ function TableCommands({ path, onChoose }: { path: string; onChoose: (c: TableCo
   const problem = table ? tableProblem(table) : null;
   return (
     <>
-      {problem && <Notice title="Nothing to analyse yet">{problem.why}</Notice>}
+      {problem && <Notice title={problem.allowed.has("agreement") ? "No groups to compare" : "Nothing to analyse yet"}>{problem.why}</Notice>}
       <div className={s.actions}>
         {TABLE_COMMANDS.map((a) => (
-          <Button key={a.key} variant="secondary" icon={a.icon} onClick={() => onChoose(a)} disabled={!table || (!!problem && !(a.id === "join" && problem.join))}>
+          <Button key={a.key} variant="secondary" icon={a.icon} onClick={() => onChoose(a)} disabled={!table || (!!problem && !problem.allowed.has(a.key))}>
             {a.text}
           </Button>
         ))}
