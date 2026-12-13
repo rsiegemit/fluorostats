@@ -5,7 +5,7 @@ import { ICON } from "@/components/icon";
 import { useTable } from "@/api/hooks";
 import type { CommandId, Table } from "@/api/types";
 import { Button, Dialog, Notice, Skeleton, type SettingValues } from "@/components";
-import { basename } from "@/lib/format";
+import { basename, upperFirst } from "@/lib/format";
 import { formatCell, typeColumns } from "@/features/results/tableModel";
 import { columnLabel } from "@/features/results/columnNames";
 import { TOOLS } from "@/features/results/board/tools";
@@ -80,10 +80,11 @@ type TableCommand = (typeof TABLE_COMMANDS)[number];
 /** The table as read (or why it could not be), its first `limit` rows or all of them. */
 function TableBody({ path, limit }: { path: string; limit?: number }) {
   const table = useTable(path);
+  // the engine's words after its "cannot read <name>: ", which the title already says (r15 paper G5)
   if (table.isError)
     return (
       <Notice tone="error" title={`${basename(path)} could not be read`}>
-        {table.error.message}
+        {table.error.message.replace(/^cannot read [^:]+: /, "")}
       </Notice>
     );
   return table.data ? <TablePreview table={table.data} limit={limit} /> : <Skeleton height={PLACEHOLDER.table} />;
@@ -108,10 +109,15 @@ export function tableProblem(table: Table): { why: string; allowed: ReadonlySet<
   if (allowed.size === TABLE_COMMANDS.length) return null;
   if (!numbers) return { why: "This table has no column of numbers, so there is nothing to test or draw. Add another table's columns, or open a table of measurements.", allowed };
   if (groups > 0) return { why: "", allowed };
-  const noGroups = "No column names each row's group (a column of a few names, each shared by several rows), so there are no groups to compare";
+  // a column naming the one group every row is in does name the groups: there is one (r15 paper G6)
+  const one = typeColumns(table).find((c) => c.type === "text" && !ids.has(c.name) && table.rows.length > 1 && distinct(table, c.index).length === 1);
+  const noGroups = one
+    ? `Every row is in one group (${distinct(table, one.index)[0]}): there is nothing to compare`
+    : "No column names each row's group (a column of a few names, each shared by several rows), so there are no groups to compare";
+  const addGroups = one ? "" : "add another table's columns that name them";
   if (allowed.has("agreement"))
-    return { why: `${noGroups}. Two measures of the same rows (two methods, one row per image) can still be checked with ${TOOLS.agreement.name}; to compare groups, add another table's columns that name them.`, allowed };
-  return { why: `${noGroups}. Add another table's columns that name them.`, allowed };
+    return { why: `${noGroups}. Two measures of the same rows (two methods, one row per image) can still be checked with ${TOOLS.agreement.name}${addGroups && `; to compare groups, ${addGroups}`}.`, allowed };
+  return { why: `${noGroups}.${addGroups && ` ${upperFirst(addGroups)}.`}`, allowed };
 }
 
 /** Why a tool is off on a table that runs the others (it has groups): the agreement, short of a second measure; a trend,
@@ -122,9 +128,11 @@ const offWhy = (key: string): string | undefined =>
 /** The page's hint to check the table and choose what to do; none when nothing can be run on it (r13 ood L15), nor where a notice
     says what the table lacks (a column of numbers, a column of groups): never "One row per sample…" above "Nothing to analyse yet" (r14 ood L15). */
 function useTableHint(path: string): string | undefined {
-  const table = useTable(path).data;
+  const read = useTable(path);
+  const table = read.data;
   const problem = table ? tableProblem(table) : null;
-  return problem && (problem.allowed.size === 0 || problem.why) ? undefined : TABLE_HINT;
+  // nor above a table that could not be read (r15 paper G5)
+  return read.isError || (problem && (problem.allowed.size === 0 || problem.why)) ? undefined : TABLE_HINT;
 }
 
 /** What can be run on the table, each opening its settings; none until the table is read, and none it cannot run on (`tableProblem`), with why. */

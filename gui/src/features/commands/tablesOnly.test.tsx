@@ -203,6 +203,32 @@ describe("a table written elsewhere", () => {
     expect(screen.getByText("x.csv could not be read.")).toBeTruthy();
     expect(screen.getByRole("button", { name: `${TOOLS.compare.name}…` })).toBeDisabled();
   });
+
+  it("says a file of binary data could not be read as a table, and offers nothing, no hint either (r15 paper G5)", () => {
+    table.data = undefined;
+    table.isError = true;
+    table.error = new Error("cannot read corrupt.csv: corrupt.csv could not be read as a table: it is not text");
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TablePage path="/d/corrupt.csv" onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("corrupt.csv could not be read as a table: it is not text")).toBeTruthy();
+    expect(screen.queryByText(/cannot read/)).toBeNull();
+    expect(screen.queryByText(/check it reads right/)).toBeNull();
+    for (const c of TABLE_COMMANDS) expect(screen.getByRole("button", { name: c.text })).toBeDisabled();
+    table.isError = false;
+    table.error = null;
+  });
+});
+
+describe("a table whose rows are all in one group (r15 paper G6)", () => {
+  it("says every row is in that one group, never that no column names the groups", () => {
+    const one: Table = { columns: ["grp", "value"], rows: [["only", 1.4], ["only", 2.7], ["only", 0.9]], truncated: false };
+    expect(tableProblem(one)?.why).toBe("Every row is in one group (only): there is nothing to compare.");
+    const two: Table = { columns: ["grp", "a", "b"], rows: [["only", 1.4, 1.5], ["only", 2.7, 2.6], ["only", 0.9, 1.1]], truncated: false };
+    expect(tableProblem(two)?.why).toBe("Every row is in one group (only): there is nothing to compare. Two measures of the same rows (two methods, one row per image) can still be checked with Agree with another measure.");
+  });
 });
 
 describe("a table opened on its own page", () => {
