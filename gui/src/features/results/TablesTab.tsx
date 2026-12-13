@@ -123,7 +123,7 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
   // until the user sorts, the measures in the board's order (strongest first) and the conditions in the run's order (natural past it), as the board lists them
   const rows = useMemo(() => (data ? sortRows(measureRows(data, conditionRows(data, run?.order ?? []), measures), sort) : []), [data, sort, run?.order, measures]);
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
-  const hidden = useMemo(() => chosenHidden ?? new Set([...emptyColumns(columns, data?.rows ?? []), ...quietColumns(columns, data?.rows ?? []), ...lifted.map((c) => c.index)]), [chosenHidden, columns, lifted, data]);
+  const hidden = useMemo(() => chosenHidden ?? hiddenAtFirst(columns, data?.rows ?? [], lifted), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
   const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool));
   const methodId = useId();
@@ -168,6 +168,20 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
       )}
     </div>
   );
+}
+
+/** The columns of a table of tests (a p or q value): one with no rows is a run that saved no tests. */
+const TEST_COLUMNS = new Set(["p", "q", "p_value", "q_value"]);
+
+/** What a table with no rows says: a table of tests with none in it, in words, as the board says it (r14 walk-1 N-5). */
+export const noRowsText = (columns: readonly { name: string }[]) =>
+  columns.some((c) => TEST_COLUMNS.has(c.name)) ? "This run saved no tests between conditions: the table has its columns and no rows." : "The table has a header but no rows.";
+
+/** The columns hidden until the user chooses: empty, quiet and lifted ones; none in a table with no rows, which shows every
+    column it has, never "Columns 0 of 14" (r14 walk-1 N-5). */
+function hiddenAtFirst(columns: readonly Column[], rows: readonly Scalar[][], lifted: readonly Column[]): Set<number> {
+  if (rows.length === 0) return new Set();
+  return new Set([...emptyColumns(columns, rows), ...quietColumns(columns, rows), ...lifted.map((c) => c.index)]);
 }
 
 /** A number column is written with thousands grouped (12,345) once any of its values reaches this. */
@@ -379,7 +393,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
           ))}
         </tbody>
       </table>
-      {rows.length === 0 && <p className={s.noRows}>The table has a header but no rows.</p>}
+      {rows.length === 0 && <p className={s.noRows}>{noRowsText(visible)}</p>}
       {rows.length > shown && (
         <div className={s.more}>
           <Button variant="secondary" size="sm" onClick={onShowMore}>
