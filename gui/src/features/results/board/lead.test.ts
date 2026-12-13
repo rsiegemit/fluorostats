@@ -182,6 +182,8 @@ describe("why a measure has no test", () => {
   it("gives a reason for every untested panel: one condition, or a run with no tests (r9 IA1, CA1)", () => {
     expect(captionLine([], [h4])).toBe("Not tested: there is only one condition.");
     expect(captionLine([], [h4, h72])).toBe("Not tested: this run saved no tests between conditions.");
+    // one condition of one sample: the one condition is the reason, never its one sample (r15 quant walk S12)
+    expect(captionLine([], [group("Alpha", [1])])).toBe("Not tested: there is only one condition.");
   });
 });
 

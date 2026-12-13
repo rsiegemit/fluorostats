@@ -13,7 +13,7 @@ import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
 import { SEPARATELY } from "@/lib/copy";
 import { pyG } from "@/lib/windows";
-import { SIG_FIGS, belowAlpha, fmtSig, listed } from "@/lib/format";
+import { SIG_FIGS, belowAlpha, chartDecimals, fmtSig, listed } from "@/lib/format";
 import { deltaSize, minimumP } from "../summaryModel";
 import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, meanText, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, strongestFirst, uText, valueText, withUnitText } from "./words";
 
@@ -73,6 +73,8 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   // one sample in every condition: said of them all, never of the one a test happened to name
   const sampled = groups.filter((g) => g.nPrimary > 0);
   if (sampled.length >= 2 && sampled.every((g) => g.n === 1 && g.nPrimary === 1)) return "every condition has one sample";
+  // one condition has nothing to compare with, however many samples it has: that is the reason (r15 quant walk S12)
+  if (!test && sampled.length < 2) return null;
   // the run's own reason, when it gave one in words, is the one reason said everywhere (its tables, Methods: L17)
   if (test?.reason && test.reason !== TIED && !test.reason.startsWith("n<")) return test.reason;
   const few = groups.find((g) => g.n < 2 && (!test || g.name === test.a || g.name === test.b));
@@ -130,11 +132,18 @@ export const shortGroups = (groups: readonly StripGroup[]) => groups.map((g) => 
 export const shortTests = (tests: readonly Contrast[]) => tests.map((t) => ({ ...t, a: isolate(shortName(t.a)), b: isolate(shortName(t.b)) }));
 
 /** The mean tied conditions share: whole when every sample of theirs is the same whole count, "(1)" never "(1.00)" (r13 paper N13). */
-const tiedMeanText = (groups: readonly StripGroup[], metric: Metric) => {
+const tiedMeanText = (groups: readonly StripGroup[], metric: Metric, decimals?: number) => {
   const values = groups.flatMap((g) => g.points.map((p) => p.value));
   const one = values.length > 0 && values.every((x) => Number.isInteger(x) && x === values[0]);
-  return metric.format === "number" && one ? withUnitText(fmtSig(values[0]!, 0), metric) : meanText(groups[0]!.mean, metric);
+  return metric.format === "number" && one ? withUnitText(fmtSig(values[0]!, 0), metric) : meanText(groups[0]!.mean, metric, decimals);
 };
+
+/** One precision for the means a sentence names side by side: the decimals of the largest's three figures ("4.00 …
+    0.50"), never "4.00" beside "0.500" (r15 ood L3); a large largest keeps each its own (whole, rounded to three figures). */
+function sentenceDecimals(metric: Metric, groups: readonly StripGroup[]): number | undefined {
+  const d = chartDecimals(groups.map((g) => (metric.format === "percent" ? (g.mean ?? 0) * 100 : (g.mean ?? 0))));
+  return d > 0 ? d : undefined;
+}
 
 /** The panel's finding: where the means lie, then whether the difference is clear. */
 export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[]): string {
@@ -149,7 +158,8 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
     // the others' values lie beyond the depths sampled: censored, so there is something to compare with, only not as a mean
     const beyond = censoredGroups(groups).filter((g) => g.n === 0);
     const rest = beyond.length ? `${capitalFirst(listText(beyond.map((g) => said(g.name))))} ${beyond.length === 1 ? "has" : "have"} no measured value to compare it with.` : "Nothing to compare it with.";
-    return [`Mean ${v(top)} in ${said(top.name)}, from ${samplesText(top.n)}. ${rest}`, censored].filter(Boolean).join(" ");
+    // a count's one whole value whole: "Mean 31", never "31.0" (r15 quant walk S12)
+    return [`Mean ${tiedMeanText([top], metric)} in ${said(top.name)}, from ${samplesText(top.n)}. ${rest}`, censored].filter(Boolean).join(" ");
   }
   const bottom = order[order.length - 1]!;
   // means equal as shown: no condition is higher, whatever the last digits say
@@ -158,7 +168,8 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
     return [same, claritySentence(top, bottom, runTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
   }
   // a name that ends in brackets takes its value after a colon, never a second pair of brackets (L4)
-  const at = (g: StripGroup) => (/\)\s*$/.test(g.name) ? `${said(g.name)}: ${v(g)}` : `${said(g.name)} (${v(g)})`);
+  const shown = (g: StripGroup) => meanText(g.mean, metric, sentenceDecimals(metric, [top, bottom]));
+  const at = (g: StripGroup) => (/\)\s*$/.test(g.name) ? `${said(g.name)}: ${shown(g)}` : `${said(g.name)} (${shown(g)})`);
   // a censored condition may lie above any measured mean: never name a highest one then
   const lead = censored
     ? `Of the measured samples, the mean is ${order.length > 2 ? `highest in ${at(top)} and lowest in ${at(bottom)}` : `higher in ${at(top)} than in ${at(bottom)}`}, but which condition is highest is not known.`
@@ -225,14 +236,18 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
   const v = (g: StripGroup) => meanText(g.mean, metric);
   // conditions that share the highest or lowest mean as shown are counted, never one named for them all (paper L17)
-  const tied = (g: StripGroup) => order.filter((x) => v(x) === v(g));
-  const named = (g: StripGroup) => (tied(g).length > 1 ? `${tied(g).length} conditions (${tiedMeanText(tied(g), metric)})` : said(g.name));
+  // a tie is one at full precision; means that only read alike are named, the others said to be close (r15 quant walk S12)
+  const tied = (g: StripGroup) => order.filter((x) => x.mean === g.mean);
+  const close = (g: StripGroup) => order.filter((x) => x.mean !== g.mean && v(x) === v(g)).map((x) => said(x.name));
+  const d = sentenceDecimals(metric, [top, bottom]);
+  const named = (g: StripGroup) =>
+    tied(g).length > 1 ? `${tied(g).length} conditions (${tiedMeanText(tied(g), metric, d)})` : close(g).length ? `${said(g.name)} (${meanText(g.mean, metric, d)}), with ${listText(close(g))} close` : said(g.name);
   // an untested pair of two says its means, never a direction no test stands behind (a 1 % difference: L18)
   const where =
     order.length > 2
       ? `Highest in ${named(top)}, lowest in ${named(bottom)}`
       : !pairTest || pairTest.q === null
-        ? `Means ${v(top)} in ${said(top.name)} and ${v(bottom)} in ${said(bottom.name)}`
+        ? `Means ${meanText(top.mean, metric, d)} in ${said(top.name)} and ${meanText(bottom.mean, metric, d)} in ${said(bottom.name)}`
         : `${saidFirst(top.name)} higher`;
   const how = leadClarity(top, bottom, pairTest, overallQ, noneSaid, order.length > 2);
   // a measure switched on for the run is tested in a family of its own: its q is never read as one of the main measures'
@@ -466,7 +481,9 @@ export function gist(groups: readonly StripGroup[], tests: readonly Contrast[], 
   if (ran.length === 0) return tests.length > 0 && tests.every((t) => t.reason === TIED) ? (allZero(groups) ? "None in any sample" : "Every sample the same") : censoredGroups(groups).length ? "Not tested (censored)" : "Not tested";
   // no pair resolved, yet the conditions differ across all of them: never "No clear difference" beside a clear Kruskal–Wallis
   // values beyond the depths sampled: the test across all conditions is refused, so the measure is untested, never "No clear difference"
-  if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : censoredGroups(groups).length ? "Not tested (censored)" : "No clear difference";
+  // a pair tested beside censored conditions: its verdict, and who is censored, never "Not tested" (r15 ood N13)
+  const untestable = censoredGroups(groups);
+  if (!isClear(ran[0]!.q)) return isClear(overallQ) ? "Differ overall" : untestable.length ? `No clear difference; ${listText(untestable.map((g) => said(g.name)))} censored` : "No clear difference";
   const order = ranked(groups);
   const top = order[0];
   // "Highest" only among three or more: of two, one is higher

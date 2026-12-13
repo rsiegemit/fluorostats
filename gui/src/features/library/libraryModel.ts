@@ -7,8 +7,9 @@ import { basename, fileStem, listed } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base" });
-const TOKEN = /(\d+(?:\.\d+)?)|(\D+)/g;
-const tokens = (s: string) => Array.from(greekLetters(s).matchAll(TOKEN), (m) => (m[1] !== undefined ? Number(m[1]) : m[2]!));
+// a decimal comma is a decimal point ("0,5 µM"), an underscore a space, as a run orders names (r15 quant walk S15)
+const TOKEN = /(\d+(?:[.,]\d+)?)|(\D+)/g;
+const tokens = (s: string) => Array.from(greekLetters(s).matchAll(TOKEN), (m) => (m[1] !== undefined ? Number(m[1].replace(",", ".")) : m[2]!.replace(/_/g, " ")));
 
 // Greek letters spelled out, in the alphabet's order (`natural_order._GREEK`): "Alpha, Beta, Gamma, Delta" is a series, read as
 // its letters, as a run orders it (r14 ood L6); a short name in capitals is an abbreviation ("PI", propidium iodide), kept.
@@ -121,14 +122,14 @@ export const isStack = (e: Entry) => e.kind === "volume" || e.kind === "image";
 export const countsAsStack = (e: Entry) => isStack(e) && !e.derived && !e.labels;
 
 /** The stacks a folder's count leaves out as derived (`derived_from`: a picture saved again under a stack's name, or
-    an image named after a stack, taken for its preview), each with why, in words a left-out list can show ("a copy of
-    sample 1.tif, which is measured instead"); "a copy" only of a file of the same name. */
+    an image named after a stack, taken for its preview), each with why, in words a left-out list can show ("named as
+    sample 1.tif in another format, which is measured instead"), never "a copy", whose pixels may differ. */
 export function leftOutCopies(entries: readonly Entry[]): { path: string; why: string }[] {
   return entries
     .filter((e) => isStack(e) && e.derived)
     .map((e) => {
       const from = e.derived_from ?? entries.find((o) => o !== e && isStack(o) && !o.derived && fileStem(o.name) === fileStem(e.name))?.name;
-      const why = !from ? "taken for a preview of a stack beside it" : fileStem(from) === fileStem(e.name) ? `a copy of ${from}` : `taken by its name for a preview of ${from}`;
+      const why = !from ? "taken for a preview of a stack beside it" : fileStem(from) === fileStem(e.name) ? `named as ${from} in another format` : `taken by its name for a preview of ${from}`;
       return { path: e.path, why: `${why}, which is measured instead` };
     });
 }

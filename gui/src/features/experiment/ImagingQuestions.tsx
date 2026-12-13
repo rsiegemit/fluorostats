@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Notice, NoticeActions, TextInput } from "@/components";
 import type { Planes, StackHeader } from "@/api/types";
 import { filesAndBlanks } from "@/lib/dataNotes";
-import { useAnswerPlanes } from "@/features/analyze/PlanesQuestion";
+import { PLANES_WORDS, useAnswerPlanes } from "@/features/analyze/PlanesQuestion";
 import type { Imaging } from "./thumbs";
 import { filesKey, folderAnswers, rememberAnswers, type FolderAnswers, type SizeAnswer, type TimeAnswer } from "./imagingMemory";
 import { commonFolder } from "./naming";
@@ -16,14 +16,20 @@ export interface ImagingAsks {
       `blanks`: how many of the run's blanks record none too, counted apart (r15 desktop L15). */
   uncalibrated: { n: number; z: boolean; paths: string[]; blanks?: number };
   /** The files of a few planes that do not say whether they are z-slices or channels, the most planes one has, and their
-      paths: asked over every stack, also those an analysis cannot measure as read (r14 ood M5). */
-  planes?: { n: number; most: number; paths: string[] };
+      paths: asked over every stack, also those an analysis cannot measure as read (r14 ood M5). `paths` are those still
+      to answer, `all` every such file (an answer is the run's, so it goes for each), and `said` the answer every one of
+      them was given already (in Explore), which the run then takes without asking (r15 walk N15). */
+  planes?: { n: number; most: number; paths: string[]; all?: string[]; said?: Planes | null };
 }
 
-/** The files among `imaging` that do not say whether their planes are z-slices or channels (`unlabelled_planes`). */
+/** The files among `imaging` that do not say whether their planes are z-slices or channels (`unlabelled_planes`): those
+    not yet answered are asked about, unless answers given already differ (one run reads every file alike: all asked). */
 export function planesAsk(imaging: ReadonlyMap<string, Imaging>): NonNullable<ImagingAsks["planes"]> {
   const unnamed = [...imaging].filter(([, im]) => (im.unlabelled_planes ?? 0) > 0);
-  return { n: unnamed.length, most: Math.max(0, ...unnamed.map(([, im]) => im.unlabelled_planes ?? 0)), paths: unnamed.map(([p]) => p) };
+  const answers = new Set(unnamed.flatMap(([, im]) => im.planes ?? []));
+  const open = answers.size > 1 ? unnamed : unnamed.filter(([, im]) => !im.planes);
+  const said = !open.length && answers.size === 1 ? [...answers][0]! : null;
+  return { n: open.length, most: Math.max(0, ...open.map(([, im]) => im.unlabelled_planes ?? 0)), paths: open.map(([p]) => p), all: unnamed.map(([p]) => p), said };
 }
 
 /** How many of the blanks `paths` their headers say record no pixel size. */
@@ -97,7 +103,7 @@ export function useImagingAsk(ex: AskingExperiment) {
       planes: unnamed.length > 0 && !ex.settings?.planes, // never read as z silently: asked until answered
     },
     /** The remembered answers' settings, for a run that asks nothing. */
-    remembered: { ...(lapses.length ? timeSet(time, manifest) : {}), ...(asks.uncalibrated.n ? sizeSet(size) : {}) },
+    remembered: { ...(lapses.length ? timeSet(time, manifest) : {}), ...(asks.uncalibrated.n ? sizeSet(size) : {}), ...(asks.planes?.said && !ex.settings?.planes ? { planes: asks.planes.said } : {}) },
     time: (then: (set: Record<string, unknown>) => void, close: () => void) => ({
       ...asks.timeLapse,
       // time as the condition is offered to an analysis of the experiment's conditions, and first when every file has
@@ -129,7 +135,7 @@ export function useImagingAsk(ex: AskingExperiment) {
 function planesQuestion(ex: AskingExperiment, asks: ImagingAsks, planes: ReturnType<typeof useAnswerPlanes>, then: (set: Record<string, unknown>) => void) {
   const paths = asks.planes?.paths ?? [];
   const onAnswer = (answer: Planes) =>
-    void planes.answer(paths, answer).then((ok) => {
+    void planes.answer(asks.planes?.all ?? paths, answer).then((ok) => {
       if (!ok) return;
       ex.setSetting("planes", answer);
       then({ planes: answer });
@@ -148,6 +154,26 @@ function usePlanesAnswer(paths: readonly string[], said: unknown) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return planes;
+}
+
+/** Once the files' unnamed planes are answered (here or in Explore), what the run reads them as, with the other reading
+    a click away: the server reads every view of them again, and the run takes it (r15 walk N16). */
+export function PlanesSaid({ ex }: { ex: AskingExperiment }) {
+  const { answer, error } = useAnswerPlanes();
+  const all = ex.imagingAsks?.planes?.all ?? [];
+  const said = ex.settings?.planes ?? ex.imagingAsks?.planes?.said;
+  if (!all.length || (said !== "z" && said !== "channels")) return null;
+  const other: Planes = said === "z" ? "channels" : "z";
+  const change = () => void answer(all, other).then((ok) => ok && ex.setSetting("planes", other));
+  return (
+    <p className={s.context}>
+      <span id="planes-said-run">{`The unnamed planes of ${all.length === 1 ? "1 file are" : `${all.length} files are`} read as ${PLANES_WORDS[said]}.`}</span>{" "}
+      <Button size="sm" variant="quiet" onClick={change} aria-describedby="planes-said-run">
+        {`Read as ${PLANES_WORDS[other]}`}
+      </Button>
+      {error && <span role="alert"> {error}</span>}
+    </p>
+  );
 }
 
 /** The first answer of a question takes the focus when it shows, so the keyboard is where the choice is. */

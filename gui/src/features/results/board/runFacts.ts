@@ -214,7 +214,9 @@ export function channelFlagWarnings(config: Config): { summary: string; detail: 
   const line = (f: Record<string, unknown>) => `${String(f.group ?? "")} › ${String(f.stack ?? "")}: ${String(f.note ?? "")}`;
   const counted = flags.filter((f) => f.role !== ROLE.aux);
   const kept = flags.filter((f) => f.role === ROLE.aux);
-  const one = (n: number) => (n === 1 ? "stack" : "stacks");
+  // a run of single planes counts images, never stacks (r15 Live/Dead R15-6)
+  const noun = isObj(config?.n_slices) && config.n_slices.max === 1 ? "image" : "stack";
+  const one = (n: number) => (n === 1 ? noun : `${noun}s`);
   const stain = (of: Record<string, unknown>[]) => `no ${missingStains(of)} stain named`;
   return [
     ...(counted.length ? [{ summary: `${counted.length} ${one(counted.length)} counted in the statistics ${counted.length === 1 ? "has" : "have"} ${stain(counted)}`, detail: counted.map(line).join("; ") }] : []),

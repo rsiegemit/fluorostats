@@ -60,6 +60,10 @@ describe("mapProblem", () => {
     const p = mapProblem("group 'A': stack 'A b' role must be one of ('primary', 'aux'), got 'bad'", d);
     expect(p.stackIds).toEqual([]);
     expect(p.text).toBe("A b: role must be one of ('primary', 'aux'), got 'bad'");
+    // the whole message, its quotes kept, whatever follows the label (r15 Live/Dead R15-3)
+    const u = mapProblem("group 'A': stack 'a': unknown field 'time_point' (allowed: label, path, role)", d);
+    expect(u.text).toBe("a: unknown field 'time_point' (allowed: label, path, role)");
+    expect(u.stackIds).toEqual(a!.stacks.map((s) => s.id));
     const q = mapProblem("group 'A': stack 'a' role must be one of ('primary', 'aux'), got 'bad'", d);
     expect(q.stackIds).toEqual(a!.stacks.map((s) => s.id));
     expect(mapProblem("channel must be an integer", d)).toEqual({ text: "channel must be an integer", conditionId: null, conditionIds: [], stackIds: [], blank: false });

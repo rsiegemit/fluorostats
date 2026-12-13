@@ -10,6 +10,19 @@ describe("a count's tied conditions (r13 paper N13)", () => {
     expect(findingLead(count, [group("A", 0, [3, 3]), one("B", 1), one("C", 2), one("D", 3)], [])).toMatch(/^Highest in A, lowest in 3 conditions \(1\)/);
     // samples that differ keep the mean's figures, as a measurement's
     expect(findingLead(count, [group("A", 0, [3, 4]), one("B", 1), group("C", 2, [0, 2])], [])).toMatch(/^Highest in A, lowest in 2 conditions \(1\.00\)/);
+    // means that only read alike are no tie: the highest named, the other close (r15 quant walk S12)
+    const cv: MetricSpec = { column: "cv", label: "CV", format: "number", help: "" };
+    expect(findingLead(cv, [group("A", 0, [1.141, 1.141]), group("B", 1, [1.139, 1.139]), group("C", 2, [0.5, 0.5])], [])).toMatch(/^Highest in A \(1\.14\), with B close, lowest in C/);
+    // one condition's whole count, whole
+    expect(findingSentence(count, [group("A", 0, [31])], [])).toMatch(/^Mean 31 in A,/);
+  });
+
+  it("give the means of one sentence one precision (r15 ood L3)", () => {
+    const area: MetricSpec = { column: "area", label: "Area", format: "number", help: "" };
+    const at = (name: string, s: number, v: number) => group(name, s, [v - 0.001, v + 0.001]);
+    const four = [at("A", 0, 4), at("B", 1, 4), at("C", 2, 0.5), at("D", 3, 0.5)];
+    expect(findingLead(area, four, [])).toMatch(/^Highest in 2 conditions \(4\.00\), lowest in 2 conditions \(0\.50\)/);
+    expect(findingSentence(area, [at("A", 0, 4), at("B", 1, 2), at("C", 2, 0.5)], [])).toMatch(/^Highest in A \(4\.00\), lowest in C \(0\.50\)\./);
   });
 });
 
@@ -166,6 +179,8 @@ describe("finding sentences", () => {
     // values beyond the depths sampled cannot be ranked: the list says why there is no test (r10 desktop N17)
     const beyond = { ...group("72 h", 3, []), nPrimary: 3, censoredAbove: 3 };
     expect(gist([gel, beyond], [test("Gel A", "72 h", null, null)])).toBe("Not tested (censored)");
+    // one pair tested beside the censored condition: its verdict, never "Not tested" beside its effect (r15 ood N13)
+    expect(gist([gel, high, beyond], [test("Gel A", "Gel B 1.5%", 0.2, -0.78), test("Gel A", "72 h", null, null)])).toBe("No clear difference; 72 h censored");
     // a condition with no value at all (no accepted fit) is never passed over in silence
     const flat = { ...group("24 h", 3, []), nPrimary: 6 };
     expect(gist([gel, high, flat], [test("Gel A", "Gel B 1.5%", 0.01, -1)])).toBe("Highest measured in Gel B 1.5%, none in 24 h");

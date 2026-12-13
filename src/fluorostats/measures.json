@@ -1032,6 +1032,7 @@
   "2d": "2D",
   "3d": "3D",
   "dist": "distance",
-  "vol": "volume"
+  "vol": "volume",
+  "frac": "fraction"
  }
 }

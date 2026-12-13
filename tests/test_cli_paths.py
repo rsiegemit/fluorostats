@@ -5,15 +5,17 @@ import click
 import pytest
 
 from fluorostats.cli_paths import (
+    other_files,
     PICTURE,
-    find_samples,
     find_files,
     find_inputs,
+    find_samples,
     get_condition,
     leave_out,
     preview_of,
     raw_stacks,
 )
+from fluorostats.io import IMAGE_SUFFIXES
 
 
 def test_get_condition_grandparent(tmp_path):
@@ -141,6 +143,54 @@ def test_leave_out_refuses_a_file_that_is_not_an_input(tmp_path):
         leave_out(files, tmp_path / "in", [stray])
 
 
+def test_a_picture_named_after_a_raw_file_that_cannot_be_opened_is_measured(tmp_path, capsys):
+    # Regression (r15 quant walk G-new-1): a PNG named after an OIF copied without its
+    # data folder was dropped as its preview, so that sample was lost.
+    for f in ("lumen.oif", "lumen.png", "flow.oib", "flow.png", "gone.oif", "gone MIP.png"):
+        (tmp_path / f).write_bytes(b"x")
+    (tmp_path / "deep.oif").write_bytes(b"x")
+    (tmp_path / "deep.oif.files").mkdir()  # an OIF with its data folder opens
+    assert raw_stacks(tmp_path) == [tmp_path / "deep.oif", tmp_path / "flow.oib"]
+    found, left_out = find_inputs(tmp_path, IMAGE_SUFFIXES)
+    assert left_out == [tmp_path / "flow.png"]  # still the preview of the readable stack
+    assert {tmp_path / "lumen.png", tmp_path / "gone MIP.png"} <= set(found)
+    samples, _, auto = find_samples(tmp_path, volumes=False)
+    assert tmp_path / "lumen.png" in samples and tmp_path / "lumen.oif" in samples
+    assert [a["file"] for a in auto] == [str((tmp_path / "flow.png").resolve())]
+    out = capsys.readouterr().out
+    assert "Measured 2 picture(s) named after a raw file beside them that cannot be read" in out
+    assert "lumen.png (lumen.oif)" in out and "gone MIP.png (gone.oif)" in out
+
+
+def test_pictures_told_apart_by_a_replicate_letter_are_samples(tmp_path):
+    # Regression (r15 walk N12): "gel a.png" and "gel b.png" beside "gel c.tif" were left
+    # out as its previews, leaving one sample per condition.
+    for f in ("Ctrl gel a.png", "Ctrl gel b.png", "Ctrl gel c.tif", "Ctrl gel c MIP.png"):
+        (tmp_path / f).write_bytes(b"x")
+    for f in ("s ii.png", "s iv.tif", "x B2.png", "x A1.tif"):
+        (tmp_path / f).write_bytes(b"x")
+    found, left_out = find_inputs(tmp_path, IMAGE_SUFFIXES)
+    assert left_out == [tmp_path / "Ctrl gel c MIP.png"]
+    assert len(found) == 7
+
+
+def test_a_volume_run_records_a_stack_preview_it_left_out(tmp_path, capsys):
+    # Regression (r15 paper G8): a 3D run left a stack's preview PNG out with no record
+    # line, unlike a 2D run's PREVIEW reason.
+    # and a picture saved again under its name in another format (r15 walk N1 (copies))
+    for f in ("A/stack 1.tif", "A/stack 1.png", "A/other.png", "A/other.jpg"):
+        _touch(tmp_path / f).write_bytes(b"x")
+    samples, _, auto = find_samples(tmp_path, volumes=True)
+    assert samples == [tmp_path / "A" / "stack 1.tif"]
+    at = str((tmp_path / "A").resolve())
+    assert auto == [
+        {"file": f"{at}/other.jpg", "why": "copy", "kept": f"{at}/other.png"},
+        {"file": f"{at}/stack 1.png", "why": "preview"},
+        {"file": f"{at}/other.png", "why": "picture"},  # the copy kept: a picture, no z-stack
+    ]
+    assert "A/stack 1.png" in capsys.readouterr().out
+
+
 def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, capsys):
     """r15 hardcoded G8: a picture that is no stack's preview is said and recorded, never
     dropped in silence; a preview stays its stack's."""
@@ -151,8 +201,9 @@ def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, 
     found, _, auto = find_samples(tmp_path, volumes=True, label_mode="none")
     assert found == [a / "s1.oib"]
     loose = sorted(str(f.resolve()) for f in (a / "unrelated.png", tmp_path / "loose.jpg"))
-    assert sorted(e["file"] for e in auto) == loose
-    assert {e["why"] for e in auto} == {PICTURE}
+    # the loose pictures as pictures; the preview as its stack's (r15 paper G8)
+    assert sorted(e["file"] for e in auto if e["why"] == PICTURE) == loose
+    assert [e["file"] for e in auto if e["why"] != PICTURE] == [str((a / "s1.png").resolve())]
     said = capsys.readouterr().out
     assert "Left out 2 picture(s), single planes, not z-stacks" in said
     assert "A/unrelated.png" in said
@@ -162,3 +213,24 @@ def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, 
     # a 2D run measures pictures: none is left out as one
     as_2d = find_samples(tmp_path, volumes=False, echo=False, label_mode="none")[2]
     assert PICTURE not in {e["why"] for e in as_2d}
+
+
+def test_a_folder_run_says_which_files_it_passes_over(tmp_path, capsys):
+    """r15 walk N2: a sample sheet or notes beside the stacks are named on the console, never
+    passed over in silence; hidden files, a folder volume's or OIF's own files and an earlier
+    run's outputs are no such file."""
+    a = tmp_path / "A"
+    (a / "s1.oif.files").mkdir(parents=True)
+    (tmp_path / "old").mkdir()
+    for f in (a / "s1.oif", a / "s1.oif.files" / "s1.pty", a / "samples.csv", a / ".DS_Store"):
+        f.write_bytes(b"x")
+    for i in range(6):
+        (tmp_path / f"note{i}.txt").write_text("x")
+    (tmp_path / "old" / "run_config.json").write_text("{}")
+    (tmp_path / "old" / "per_file.csv").write_text("x")
+    others = other_files(tmp_path)
+    assert others == [a / "samples.csv", *(tmp_path / f"note{i}.txt" for i in range(6))]
+    find_samples(tmp_path, volumes=True, label_mode="none")
+    said = capsys.readouterr().out
+    assert "Not measured: 7 file(s) that are no image or stack: A/samples.csv, note0.txt" in said
+    assert "note3.txt and 2 more" in said

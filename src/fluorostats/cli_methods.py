@@ -350,7 +350,10 @@ def _score_folder(pred: Path, truth: Path, iou: float, pair_by: str = "name", ec
         )
         curves += [{**names, "iou_threshold": k, "ap": v} for k, v in per_threshold.items()]
         if echo:
-            report.print_stack_line(p_path.name, f"vs {t_path.name}: {_numbers(rows[-1])}")
+            # tagged by its condition: images of one name in several conditions are told apart
+            report.print_stack_line(
+                condition, f"{p_path.name} vs {t_path.name}: {_numbers(rows[-1])}"
+            )
     return pd.DataFrame(rows), pd.DataFrame(curves), lone_p, lone_t
 
 

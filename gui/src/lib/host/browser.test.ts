@@ -45,11 +45,13 @@ describe("the browser host", () => {
     vi.useFakeTimers();
     expect(await host.saveFile(new Blob(["x"]), "a.csv")).toBe("a.csv");
     expect(await host.saveUrl("/api/raw?path=b", "b.csv")).toBe("b.csv");
+    expect(await host.saveUrl("/api/raw?path=c&download=true", "Run — Per stack.csv")).toBe("Run — Per stack.csv");
     vi.runAllTimers();
     vi.useRealTimers();
     expect(clicked).toEqual([
       { href: "blob:1", download: "a.csv" },
       { href: "/api/raw?path=b", download: "b.csv" },
+      { href: "/api/raw?path=c&download=true&name=Run%20%E2%80%94%20Per%20stack.csv", download: "Run — Per stack.csv" },
     ]);
     expect(revoked).toHaveBeenCalledWith("blob:1");
     expect(document.querySelectorAll("a[download]")).toHaveLength(0);

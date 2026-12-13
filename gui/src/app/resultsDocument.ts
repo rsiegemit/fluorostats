@@ -1,6 +1,6 @@
 import type { Job } from "@/api/types";
 import { isAnalysisId } from "@/lib/analyses";
-import { basename, fileStem } from "@/lib/format";
+import { basename, commonFolder, fileStem } from "@/lib/format";
 import { datasetName } from "@/lib/runName";
 
 /** The run that wrote a command's input: the listed run whose folder holds that file, or is that folder (a score of a
@@ -37,7 +37,7 @@ export function resultsDataFolder(params: URLSearchParams, jobs: readonly Job[] 
     run's data's dataset (`dataset`, the engine's dataset folder of `resultsDataFolder`, once known; else that folder),
     a command whose run is gone by its file, a run that recorded no source by its own name; else a results folder
     opened from disk; null while nothing is open or the run is not yet listed. */
-export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[] | undefined, dataset: string | null = null, title: string | null = null): string | null {
+export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[] | undefined, dataset: string | null = null, title: string | null = null, read: string | null = null): string | null {
   const table = params.get("tablePath");
   if (table) return fileStem(basename(table));
   if (params.get("job")) {
@@ -48,8 +48,17 @@ export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[
     return job.source ? fileStem(basename(job.source)) : job.label || null;
   }
   const path = params.get("path");
-  // a folder opened from disk by its record's title, its folder's name only without one (r13 walk-1 M-k)
+  // a folder opened from disk by the dataset its record read, as a job's run is (`read`, `recordDataFolder`: r15 Live/Dead
+  // L-n), else its record's title, its folder's name only without either (r13 walk-1 M-k)
+  if (path && read) return datasetName(dataset ?? read);
   return path ? title || datasetName(path) : null;
+}
+
+/** The folder holding every stack a run's record says it read (`files_read.stacks`), or null when it names none. */
+export function recordDataFolder(config: Record<string, unknown> | null | undefined): string | null {
+  const read = config?.files_read;
+  const stacks = read && typeof read === "object" ? (read as { stacks?: unknown }).stacks : null;
+  return Array.isArray(stacks) ? commonFolder(stacks.filter((p): p is string => typeof p === "string")) : null;
 }
 
 /** The title a run's record gives it (a manifest run's `title`, at its top or in what it resolved), or null. */

@@ -18,7 +18,7 @@ import { ScoresSweep } from "./ScoresSweep";
 import { SweepTable } from "./SweepTable";
 import { valueText } from "../board/words";
 import { fmtSig, sigFigureDecimals } from "@/lib/format";
-import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
+import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 
@@ -87,7 +87,7 @@ export function SweepView({ path, order, control, jobs }: Props) {
       {apart.length > 0 && (
         <>
           <h2 className={s.leadTitle}>Tested separately</h2>
-          <p className={s.note}>Corrected for multiple testing apart from the main measures, as the run tested them.</p>
+          <p className={s.note}>{separateNote(sw)}</p>
           {apart.map(one)}
         </>
       )}

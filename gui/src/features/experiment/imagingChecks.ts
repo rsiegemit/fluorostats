@@ -42,7 +42,7 @@ export function otherPlanesAnalysis<A extends Pick<Analysis, "planes" | "input" 
 export function unmeasurable(imaging: ReadonlyMap<string, Imaging>, analysis: CheckedAnalysis | null | undefined, planesSaid = true): Map<string, string> {
   const out = new Map<string, string>();
   for (const [path, im] of imaging) {
-    const asked = !planesSaid && (im.unlabelled_planes ?? 0) > 0;
+    const asked = !planesSaid && (im.unlabelled_planes ?? 0) > 0 && !im.planes;
     if (asked && im.constant === null) continue;
     if (asked) out.set(path, `every voxel holds ${im.constant}, so there is no signal to measure`);
     else if (analysis?.planes === "3d" && im.shape[1] === 1) out.set(path, FLAT_FOR_3D);

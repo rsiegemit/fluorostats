@@ -85,6 +85,16 @@ function useGoOn(setStep: (step: Step | null) => void, check: { checking: boolea
   };
 }
 
+/** Run's question about channels no name says (r15 ood L22): the answer sets them for the run, then `then` goes on. */
+const rolesQuestion = (ex: Experiment, then: () => void) =>
+  ex.channelAsk && {
+    ask: ex.channelAsk,
+    onAnswer: (set: Record<string, number>) => {
+      Object.entries(set).forEach(([name, v]) => ex.setSetting(name, v));
+      then();
+    },
+  };
+
 /** Files that look like blanks among the copies (a blank copied into each condition): which are blanks comes before
     which copy to keep, so that question is asked first, before Run is pressed. */
 function blanksAmongCopies(ex: Experiment): boolean {
@@ -92,8 +102,8 @@ function blanksAmongCopies(ex: Experiment): boolean {
   return ex.duplicateQuestion.open && !!ex.blankAsk?.files.some((p) => copies.has(p));
 }
 
-type Step = "planes" | "labels" | "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
-const ORDER: readonly Step[] = ["planes", "labels", "extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
+type Step = "planes" | "labels" | "extras" | "blanks" | "channels" | "roles" | "time" | "calibration" | "noBlank" | "surface";
+const ORDER: readonly Step[] = ["planes", "labels", "extras", "blanks", "channels", "roles", "time", "calibration", "noBlank", "surface"];
 
 /** What each question is about, in a few words, for the footer's "Run asks 2 questions first (extra fields, …)". */
 const TOPICS: Record<Step, string> = {
@@ -102,6 +112,7 @@ const TOPICS: Record<Step, string> = {
   extras: "extra fields",
   blanks: "files named like blanks",
   channels: "channels",
+  roles: "which channel to measure",
   time: "time points",
   calibration: "pixel size",
   noBlank: "conditions without a blank",
@@ -154,7 +165,7 @@ export function useRunQuestions(ex: Experiment) {
   const firstSlice = useFirstSliceAsk(ex);
   const imaging = useImagingAsk(ex);
   const goOn = useGoOn(setStep, { checking: ex.checking, blocked: ex.blocked }, (from) => next(from));
-  const due: Record<Step, boolean> = { planes: imaging.due.planes, labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
+  const due: Record<Step, boolean> = { planes: imaging.due.planes, labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, roles: !!ex.channelAsk, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null, set: SettingValues = {}) => {
     setStep(null);
     // a folder analysis's run leaves the files chosen as blanks out of its samples (--leave-out); settings a question
@@ -204,7 +215,7 @@ export function useRunQuestions(ex: Experiment) {
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
     // keeping them all out would leave nothing to count: then counting them is the answer offered first
     channels: { odd, all: odd.length >= flatStacks(ex.draft).filter(({ stack }) => stack.role === ROLE.primary).length, onKeepOut: keepOutOdd, onRun: () => next("channels") },
-    noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
+    roles: rolesQuestion(ex, () => goOn("roles")), noBlank: { conditions: noBlank, onRun: () => next("noBlank"), onClose: () => setStep(null) },
     surface,
     // an answer changes the settings: the checks it starts settle first, so the questions they raise are never skipped
     time: imaging.time(() => goOn("time"), () => setStep(null)),

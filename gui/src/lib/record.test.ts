@@ -420,6 +420,8 @@ describe("methodsParagraph", () => {
     expect(methodsParagraph({ ...viability, channel_flags: [flag("a", "primary")] })).toContain("it was counted in the condition means and tests");
     const four = ["a", "b", "c", "d"].map((s) => flag(s, "aux"));
     expect(methodsParagraph({ ...viability, channel_flags: four })).toContain("For four stacks, no channel name");
+    // a run of single planes says images (r15 Live/Dead R15-6)
+    expect(methodsParagraph({ ...viability, n_slices: { min: 1, max: 1 }, channel_flags: four })).toContain("For four images, no channel name");
     expect(methodsParagraph({ ...viability, live_channel: 0, dead_channel: 1, resolved: { ...viability.resolved, live_channel: 0, dead_channel: 1 }, channel_flags: four })).not.toContain("taken by position");
   });
 
@@ -585,5 +587,13 @@ describe("methodsParagraph", () => {
 
   it("is empty without a record", () => {
     expect(methodsParagraph(null)).toBe("");
+  });
+});
+
+describe("how a run read unnamed planes, in the Record (r15 Live/Dead R15-7)", () => {
+  it("is one row, in words, though the manifest keeps it beside the record's own", () => {
+    const config = { tool: "viability", status: "complete", planes: "channels", resolved: { planes: "channels", groups: [{ name: "A", stacks: [{ label: "a", path: "/d/a.tif" }] }] } };
+    const rows = readRecord(config, CATALOG)!.settings.filter((r) => r.label === "Planes");
+    expect(rows.map((r) => r.value)).toEqual(["channels of one image"]);
   });
 });

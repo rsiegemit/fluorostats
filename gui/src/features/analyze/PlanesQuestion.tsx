@@ -1,7 +1,8 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import type { Planes, StackMeta } from "@/api/types";
+import type { Analysis, AnalysisId, Planes, StackMeta } from "@/api/types";
+import { analysisUnfit } from "./requests";
 import { Button, Notice, NoticeActions } from "@/components";
 import { recheck } from "@/features/experiment/thumbs";
 
@@ -51,26 +52,47 @@ export function PlanesQuestion({ n, planes, onAnswer, error = null }: { n: numbe
   );
 }
 
-const PLANES_WORDS: Record<Planes, string> = { z: "z-slices of one stack", channels: "channels of one image" };
+export const PLANES_WORDS: Record<Planes, string> = { z: "z-slices of one stack", channels: "channels of one image" };
 
 /** Explore's question on the open stack, while its planes are unnamed and unanswered; once answered, the answer with a
-    way to change it, which reads the stack and its previews again (r15 walk N16). */
-export function ExplorePlanes({ path, meta }: { path: string; meta: StackMeta | undefined }) {
+    way to change it, which reads the stack and its previews again (r15 walk N16). After either answer an analysis the
+    stack no longer fits gives way to one it does (`useRefitAfterPlanes`). */
+export function ExplorePlanes({ path, meta, analyses, analysis, choose }: { path: string; meta: StackMeta | undefined; analyses: readonly Analysis[]; analysis: Analysis; choose: (id: AnalysisId) => void }) {
   const { answer, error } = useAnswerPlanes();
+  const refit = useRefitAfterPlanes(analyses, analysis, meta, choose);
   const n = meta?.unlabelled_planes ?? 0;
+  const told = (planes: Planes) => void answer([path], planes).then((ok) => ok && refit(planes));
   if (!n) return null;
   const said = meta?.planes;
-  if (!said) return <PlanesQuestion n={1} planes={n} error={error} onAnswer={(planes) => void answer([path], planes)} />;
+  if (!said) return <PlanesQuestion n={1} planes={n} error={error} onAnswer={told} />;
   const other: Planes = said === "z" ? "channels" : "z";
   return (
     <Notice tone="info" title="Planes as you said">
       <span id="planes-said">{`Its ${n} planes are read as ${PLANES_WORDS[said]}.`}</span>
       {error && <span role="alert"> {error}</span>}
       <NoticeActions>
-        <Button size="sm" variant="quiet" onClick={() => void answer([path], other)} aria-describedby="planes-said">
+        <Button size="sm" variant="quiet" onClick={() => told(other)} aria-describedby="planes-said">
           {`Read as ${PLANES_WORDS[other]}`}
         </Button>
       </NoticeActions>
     </Notice>
   );
+}
+
+/**
+ * Once the open stack's planes are answered and it is read again: an analysis it no longer fits as read (3D network on
+ * channels of one image) gives way to the first that does, never kept selected with no word of why (r15 ood N19).
+ * Returns what the question's answer calls.
+ */
+export function useRefitAfterPlanes(analyses: readonly Analysis[], analysis: Analysis, meta: StackMeta | undefined, choose: (id: AnalysisId) => void) {
+  const [asked, setAsked] = useState<Planes | null>(null);
+  useEffect(() => {
+    if (!asked || !meta?.shape || meta.planes !== asked) return;
+    setAsked(null);
+    const [channels, slices] = meta.shape;
+    if (!analysisUnfit(analysis, slices, channels)) return;
+    const fits = analyses.find((a) => a.previewable && !analysisUnfit(a, slices, channels));
+    if (fits) choose(fits.id);
+  }, [asked, meta, analysis, analyses, choose]);
+  return setAsked;
 }

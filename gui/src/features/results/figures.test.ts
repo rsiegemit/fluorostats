@@ -1,5 +1,5 @@
 import type { RunFile } from "@/api/types";
-import { figureCaption, figureTitle, groupFigures, neighbour, sampleNames, savedName, sheetCaption } from "./figures";
+import { figureCaption, figureTitle, groupFigures, neighbour, sampleNames, savedName, sheetCaption, unplottedNote } from "./figures";
 
 const f = (name: string, kind: RunFile["kind"] = name.endsWith(".pdf") ? "pdf" : "image"): RunFile => ({
   name,
@@ -139,6 +139,14 @@ describe("figure titles and navigation", () => {
     // the signal left at a depth asked for, as its own figure (r14 paper L9)
     expect(figureTitle("fig_retention_240um")).toBe("Signal left at 240 µm");
     expect(figureTitle("fig_retention_12p5um")).toBe("Signal left at 12.5 µm");
+    // switched-on measures with no figure are named, never left out in silence (r15 quant walk S13)
+    const files = ["plots/volume_fraction_box.png", "plots/n_objects_bar.png"].map((name) => ({ name, path: `/r/${name}`, kind: "image" }) as RunFile);
+    const on = [{ column: "n_objects", label: "Objects counted" }, { column: "nn_dist_um", label: "NN distance (µm)" }, { column: "clark_evans_R", label: "Spacing pattern" }];
+    expect(unplottedNote(on, files)).toBe("2 measures switched on for this run have no figure here: NN distance (µm) and Spacing pattern. The Summary charts them.");
+    expect(unplottedNote(on.slice(0, 1), files)).toBe("");
+    expect(unplottedNote(on, [])).toBe("");
+    // a table column the catalog does not know, plotted, in words as its axis (r15 quant walk N-L6)
+    expect([figureTitle("strip_nn_dist_um"), figureTitle("nucleus_vol_cv_strip")]).toEqual(["NN distance (µm), dot plot", "Nucleus volume CV, dot plot"]);
     expect(figureTitle("figures/Gel A-Gel B_1_2_qc")).toBe("Gel A-Gel B 1 2 qc");
   });
 

@@ -25,7 +25,7 @@ def home(tmp_path, monkeypatch):
 def _files(folder: Path, *names: str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     for name in names:
-        (folder / name).write_bytes(b"")
+        (folder / name).write_bytes(b"\0")  # an empty file holds nothing (r15 ood N22)
     return folder
 
 

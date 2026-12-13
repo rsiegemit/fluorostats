@@ -21,12 +21,20 @@ from collections.abc import Iterable
 from pathlib import Path, PurePath
 from typing import Any
 
+import tifffile
 from fastapi import HTTPException
 
 from .. import io as fio
+from ..cli_paths import is_empty
 from ..gui_defaults import APP_NAME
 from ..report import RUN_RECORD
-from .datasets import TABLE_SUFFIXES, dataset_folder, is_home_or_system_place, sub_folders
+from .datasets import (
+    MICROSCOPE_SUFFIXES,
+    TABLE_SUFFIXES,
+    dataset_folder,
+    is_home_or_system_place,
+    sub_folders,
+)
 
 # The refusal's reason, for the interface to ask the user rather than only say no.
 DATA_FOLDER = "data_folder"
@@ -36,11 +44,7 @@ DATA_FOLDER = "data_folder"
 # folder of datasets is found at once, even behind hundreds of folders of something else.
 DEEP = 6
 LOOKED_AT = 2000
-# Files a microscope writes that the app cannot read (Imaris, LSM, slide scanners): a folder of
-# them is someone's data all the same.
-MICROSCOPE_SUFFIXES = frozenset(
-    {".ims", ".lsm", ".vsi", ".oir", ".zvi", ".lei", ".stk", ".dv", ".sld", ".ndpi", ".svs", ".scn"}
-)
+TIFF_SUFFIXES = frozenset({".tif", ".tiff"})
 
 
 def inside(path: PurePath, folder: PurePath) -> bool:
@@ -155,21 +159,36 @@ def _count(n: int, thing: str) -> str:
     return f"{n} {thing}{'' if n == 1 else 's'}"
 
 
-def holdings(folder: Path, tables: bool = True) -> str | None:
-    """What makes ``folder`` data whoever reads it, in words ("12 image stacks and 1 table"):
-    the image stacks, images (every other file the app reads: PNG, JPEG, BMP), microscope files
-    it cannot read and tables directly in it (no tables, unless ``tables``); a run's tables and
-    figures (beside its run record) are its results, not data. None when it holds none of them,
-    or cannot be listed."""
+def _plane(f: Path) -> bool:
+    """Whether the TIFF ``f`` holds one plane, a 2D image rather than a stack, by its header;
+    a file whose header cannot be read is not."""
     try:
-        files = [p.suffix.lower() for p in folder.iterdir() if p.is_file()]
+        with tifffile.TiffFile(f) as tif:
+            return len(tif.pages) == 1
+    except Exception:  # noqa: BLE001 - any file that cannot be read is counted as it is named
+        return False
+
+
+def holdings(folder: Path, tables: bool = True, headers: bool = True) -> str | None:
+    """What makes ``folder`` data whoever reads it, in words ("12 image stacks and 1 table"):
+    the image stacks, images (a TIFF of one plane, and every other file the app reads: PNG, JPEG,
+    BMP), microscope files it cannot read and tables directly in it (no tables, unless
+    ``tables``); a run's tables and figures (beside its run record) are its results, not data,
+    and an empty file (0 bytes) holds nothing (r15 ood N22). Without ``headers`` every TIFF counts
+    as a stack (no file is opened: whether a folder holds data at all). None when it holds none of
+    them, or cannot be listed."""
+    try:
+        files = [p for p in folder.iterdir() if p.is_file() and not is_empty(p)]
     except OSError:
         return None
     run = (folder / RUN_RECORD).is_file()
-    stacks = sum(s in fio.VOLUME_SUFFIXES for s in files)
-    images = 0 if run else sum(s in fio.ALL_SUFFIXES - fio.VOLUME_SUFFIXES for s in files)
-    raw = sum(s in MICROSCOPE_SUFFIXES - fio.ALL_SUFFIXES for s in files)
-    held_tables = 0 if run or not tables else sum(s in TABLE_SUFFIXES for s in files)
+    suffixes = [p.suffix.lower() for p in files]
+    planes = sum(headers and p.suffix.lower() in TIFF_SUFFIXES and _plane(p) for p in files)
+    stacks = sum(s in fio.VOLUME_SUFFIXES for s in suffixes) - planes
+    images = 0 if run else sum(s in fio.ALL_SUFFIXES - fio.VOLUME_SUFFIXES for s in suffixes)
+    images += 0 if run else planes
+    raw = sum(s in MICROSCOPE_SUFFIXES - fio.ALL_SUFFIXES for s in suffixes)
+    held_tables = 0 if run or not tables else sum(s in TABLE_SUFFIXES for s in suffixes)
     kinds = ((stacks, "image stack"), (images, "image"), (raw, "microscope file"))
     held = [_count(n, t) for n, t in (*kinds, (held_tables, "table")) if n]
     return " and ".join(filter(None, (", ".join(held[:-1]), held[-1]))) if held else None
@@ -185,7 +204,7 @@ def _data_kids(folder: Path) -> dict[Path, Path]:
             level = [(t, s) for t, sub in level if t not in found for s in sub_folders(sub)]
             level = level[:LOOKED_AT]
         for top, sub in level:
-            if top not in found and holdings(sub):
+            if top not in found and holdings(sub, headers=False):
                 found[top] = sub
     return found
 
@@ -234,7 +253,7 @@ def _holds_data_below(
         if _library(top, sub, tops, home):
             return "library"
         alone = sub != top and _unit(top, sub) == top and len(kids) == 1
-        return "dataset" if holdings(sub, tables=False) and not alone else "folder"
+        return "dataset" if holdings(sub, tables=False, headers=False) and not alone else "folder"
 
     nouns = {top: noun(top, sub) for top, sub in kids.items()}
     named = [
@@ -256,7 +275,11 @@ def _unit(top: Path, sub: Path) -> Path:
     """The highest folder from ``sub`` up to ``top`` that holds ``sub``'s data alone: a folder
     holding nothing but one folder of stacks ("Cond 1/rep") is that folder (r14 walk-2 L-b)."""
     unit = sub
-    while unit != top and holdings(unit.parent) is None and len(_data_kids(unit.parent)) == 1:
+    while (
+        unit != top
+        and holdings(unit.parent, headers=False) is None
+        and len(_data_kids(unit.parent)) == 1
+    ):
         unit = unit.parent
     return unit
 

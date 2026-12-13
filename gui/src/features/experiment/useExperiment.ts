@@ -21,7 +21,8 @@ import { useDuplicateQuestion } from "./Duplicates";
 import { fillStart, useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { withSavedObjects } from "./savedObjects";
-import { useShortcutSettings } from "./shortcuts2d";
+import { samplesNoun, useShortcutSettings } from "./shortcuts2d";
+import { hasTimeLapse, withTimeAnswer } from "./timeAnswer";
 import { commonChannels, useHeaders } from "./headers";
 import { useStacksUnder } from "@/features/jobs/useTreeStacks";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
@@ -30,6 +31,7 @@ import type { MappedProblem } from "./problems";
 import { useLiveDeadCheck } from "./useLiveDeadCheck";
 import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
 import { useFieldScale } from "./useFieldScale";
+import { channelAsk } from "./channelAsk";
 
 /**
  * The channels the settings are named by, as the stacks do ("Alexa Fluor 488"): the experiment's first stack; before a
@@ -112,7 +114,8 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && known.has(st.path)).map((st) => st.path));
   // z-stacks of several slices compare their 2D shortcuts with 3D (the methods paper's Fig 4a), where the analysis offers
   // it; single planes cannot (`unavailable`: shown off, with why)
-  const { settings, unavailable } = useShortcutSettings(saved.settings, choice.params, overrides, samples, imaging);
+  // a time-lapse answer only while a stack has time points: never carried to another dataset (r15 Live/Dead R15-8)
+  const { settings, unavailable } = useShortcutSettings(withTimeAnswer(saved.settings, imaging), choice.params, overrides, samples, imaging);
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   // every sample known to be readable (by its header), not only those pictured so far: Run waits for all their checks
@@ -155,12 +158,12 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
     checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || channelsPending || stackProgress.done < stackProgress.total,
     shallow, stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
-    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], firstChannels: meta.isError ? null : meta.data?.shape[0], settingsChannels, channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], firstChannels: meta.isError ? null : meta.data?.shape[0], firstPicture: meta.data?.picture, settingsChannels, channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),
     given: givenValues(choice.settings, [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [saved.settings, "the label images"], [settings, "the stacks' slices"]], fromExplore(setup, kind, overrides).tuned, overrides, fromExplore(setup, kind, overrides).from), // what the app set: never a change
     // named as the run is: the folder, the run and its zip agree; the time-lapse setting only where a stack has time points (r14 walk-6 L11)
-    unavailable, outputPreview: outputIn(check.title), timeLapse: [...imaging.values()].some((im) => (im.time_points ?? 1) > 1),
+    noun: samplesNoun(analysis, samples, imaging), channelAsk: channelAsk(choice.params, settings, settingsChannels), unavailable, outputPreview: outputIn(check.title), timeLapse: hasTimeLapse(imaging),
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -370,5 +370,15 @@ describe("when a sweep is read again", () => {
     expect(sweepJobs([parent, rep, { ...score, status: "running" }, other], "/runs/a")).not.toBe(before);
     // read from a repeat, the same jobs
     expect(sweepJobs([parent, rep, score, other], "/runs/b")).toBe(before);
+  });
+});
+
+describe("the measures a sweep shows as tested separately (r15 Live/Dead R15-1)", () => {
+  it("says a single test is corrected for nothing, and several are corrected among themselves", () => {
+    const base = sweep({ 1: [1, 2, 3], 1.5: [1, 2, 3] }, { 1: [0.9, 0.01], 1.5: [0.9, 0.01] });
+    const one = { ...base, separate: ["dead"], contrasts: [...base.contrasts, { value: 1.5, measure: "dead", group_a: "A", group_b: "B", cliffs_delta: 1, p: 0.03, q: 0.03 }] };
+    expect(separateNote(one)).toBe("Tested apart from the main measures: one test in each run, so no correction for multiple testing.");
+    const three = { ...base, separate: ["volume_fraction"] };
+    expect(separateNote(three)).toBe("Corrected for multiple testing among themselves (6 tests in each run), apart from the main measures, as the run tested them.");
   });
 });

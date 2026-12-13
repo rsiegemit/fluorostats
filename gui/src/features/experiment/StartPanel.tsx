@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Button, Tooltip } from "@/components";
 import { basename } from "@/lib/format";
 import { DATASET_LAYOUT } from "@/lib/copy";
+import { useAnalyses } from "@/api/hooks";
+import type { AnalysisId } from "@/api/types";
+import { sampleNoun } from "@/lib/sampleNoun";
 import { useApp } from "@/app/store";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -58,7 +61,18 @@ function useExperimentFolder(tunedOn: string | null): { folder: string | null; o
 }
 
 /** The saved draft to offer for `folder`: the dataset at hand's only, never another dataset's nor one of a library of them. */
+/** A saved draft's samples by its analysis's word: images for an analysis of single 2D images (r15 quant walk N-L4). */
+function useDraftNoun(kept: { analysisId?: AnalysisId | null } | undefined) {
+  return sampleNoun(useAnalyses().data?.find((a) => a.id === kept?.analysisId));
+}
+
+/** The draft to offer (`useSavedOffer`), and what its samples are called (`useDraftNoun`). */
 function useDraftOffer(folder: string | null, wanted: boolean) {
+  const offer = useSavedOffer(folder, wanted);
+  return [offer, useDraftNoun(offer?.kept as { analysisId?: AnalysisId | null } | undefined)] as const;
+}
+
+function useSavedOffer(folder: string | null, wanted: boolean) {
   const roots = useLibraryRoots();
   const saved = useSavedDrafts().data;
   return saved && wanted ? draftToOffer(saved, usableDataset(folder, roots), (f) => libraryFolder(f, roots)) : null;
@@ -91,14 +105,14 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
   const whole = useWholeExperiment(experimentFolder, opened, usesBlanks);
   const above = whole === experimentFolder ? null : whole;
   // with no dataset open, the latest draft: never the first root the pickers start in, which is no dataset at hand (r12)
-  const offer = useDraftOffer(experimentFolder, !!onContinue);
+  const [offer, noun] = useDraftOffer(experimentFolder, !!onContinue);
   // only the dataset the window has open: a folder guessed from a tuned stack is the user's to confirm
   useFillOnArrival(opened ? (above ?? experimentFolder) : null, !!offer, onFill);
   return (
     <div className={s.start}>
       {offer && onContinue && (
         <p className={s.lead}>
-          You were setting up an experiment on {basename(offer.folder)} ({draftSummary(offer.kept.draft)}).{" "}
+          You were setting up an experiment on {basename(offer.folder)} ({draftSummary(offer.kept.draft, noun)}).{" "}
           <Button size="sm" variant="primary" onClick={() => onContinue(restorable(offer))}>
             Continue it
           </Button>

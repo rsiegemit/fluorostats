@@ -29,6 +29,20 @@ describe("Methods on the stacks left out before a run", () => {
       "Two files (x.tif and y.tif) were left out of the analysis before it ran: 1 could not be read or measured; 1 by choice.",
     );
   });
+  it("says each reason with one colon to the sentence, in words for the count (r15 quant walk N-L2)", () => {
+    const why = { "/a/p.png": "could not be measured: a single picture, not a z-stack", "/a/q.png": "taken by its name for a preview of s.oib", "/a/r.png": "taken by its name for a preview of s.oib" };
+    expect(leftOutSentence(["/a/p.png"], why)).toBe("One file (p.png) was left out of the analysis before it ran: could not be measured, a single picture, not a z-stack.");
+    expect(leftOutSentence(["/a/p.png", "/a/q.png", "/a/r.png"], why)).toContain("; 2 taken by their names for a preview of s.oib.");
+  });
+  it("never says a file left out is measured in place of its copy (r15 quant walk RG1)", () => {
+    const why = { "/a/m.png": "a copy of m.oif, which is measured instead", "/a/m.oif": "could not be read: its data folder is missing", "/a/n.png": "a copy of n.oib, which is measured instead" };
+    const text = leftOutSentence(["/a/m.png", "/a/m.oif", "/a/n.png"], why);
+    expect(text).toContain("1 a copy of m.oif;");
+    expect(text).toContain("1 a copy of n.oib, which is measured instead");
+    // a picture named as another in another format: never said to be measured when that one is left out too (r15 walk G-2)
+    const named = { "/a/p.jpg": "named as p.bmp in another format, which is measured instead", "/a/p.bmp": "left out by you" };
+    expect(leftOutSentence(["/a/p.jpg", "/a/p.bmp"], named, "image")).toBe("Two images (p.jpg and p.bmp) were left out of the analysis before it ran: 1 named as p.bmp in another format; 1 by choice.");
+  });
 });
 
 describe("Methods on the files a folder run left out by itself", () => {
@@ -52,7 +66,8 @@ describe("Methods on the files a folder run left out by itself", () => {
     const text = methodsParagraph(auto);
     expect(text).toContain("One file (empty.png) of 0 bytes, with nothing to read, was left out.");
     expect(text).toContain("Two pictures (a.jpg and b.jpg) saved again under the same name in another format were left out, so that each picture was measured once, from one copy (a raw or lossless file before a JPEG).");
-    expect(text).toContain("One picture (p.png) beside a raw stack was left out as its preview; the raw stacks were measured.");
+    // never that the raw stack was measured: it may itself be left out (r15 quant walk RG1)
+    expect(text).toContain("One picture (p.png) beside a raw stack was left out as its preview, never as samples.");
     expect(text).toContain("One file (o.png) in an earlier run's output folder was left out.");
     expect(methodsParagraph(quant3d)).not.toContain("left out");
   });
@@ -71,7 +86,7 @@ describe("Methods on the files a folder run left out by itself", () => {
     const empty = { "/d/A/zero.tif": "could not be read: the file is empty (0 bytes)", "/d/B/zero.tif": "could not be read: the file is empty (0 bytes)" };
     const left = methodsParagraph({ ...twins, left_out_why: empty }, undefined, undefined, [], { leftOut: Object.keys(empty), leftOutWhy: empty });
     expect(left).not.toContain("of 0 bytes, with nothing to read");
-    expect(left).toContain("Two files (A/zero.tif and B/zero.tif) were left out of the analysis before it ran: could not be read: the file is empty (0 bytes).");
+    expect(left).toContain("Two files (A/zero.tif and B/zero.tif) were left out of the analysis before it ran: could not be read, the file is empty (0 bytes).");
     expect(left).not.toContain("/d/");
     const jobOnly = { ...quant3d, left_out_auto: [{ file: "/d/x/empty.tif", why: "empty" }] };
     expect(methodsParagraph(jobOnly, undefined, undefined, [], { leftOut: ["/d/x/empty.tif"] })).not.toContain("of 0 bytes");

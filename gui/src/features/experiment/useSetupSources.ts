@@ -10,6 +10,9 @@ import { basename, dirname } from "@/lib/format";
 import { DATASET_LAYOUT } from "@/lib/copy";
 import { type NestMode, nothingFound } from "./fill";
 import type { Draft } from "./model";
+
+/** A sentence as the middle of another: its first letter lowered, a format's capitals ("TIFF") kept. */
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 import { dataFolder } from "./naming";
 import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
@@ -68,7 +71,7 @@ export function useFillFromFolder(
         setInputDir(folder);
         setFolderPath(folder);
         setStarted(true);
-        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${nothingFound(out).toLowerCase()}. Choose the folder that holds ${DATASET_LAYOUT}.`);
+        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${lowerFirst(nothingFound(out))}. ${out.picturesOnly ? "Choose an analysis of 2D images, or a folder of stacks" : `Choose the folder that holds ${DATASET_LAYOUT}`}.`);
       } catch (e) {
         setStartError(`Could not read ${basename(folder)}: ${(e as Error).message}`);
       } finally {
