@@ -162,9 +162,9 @@ def viability_cmd(manifest, output_dir, overwrite, workers):
 @cli_measure.reading_options
 @cli_measure.workers_option
 def domains_cmd(manifest, output_dir, overwrite, workers):
-    """Tracer-enriched domain analysis from a JSON manifest.
+    """Bright regions in a material, from a JSON manifest.
 
-    Segments phase-separated inclusions brighter than the matrix around them
+    The GUI's "Bright regions in a material" (tracer-enriched domains). Segments phase-separated inclusions brighter than the matrix around them
     in soaked-tracer z-stacks (e.g. FITC-dextran in a hydrogel blend), grouped
     by condition: count, density, volume fraction, size, shape, depth and
     inside-vs-matrix enrichment, with QC overlays and 3D renders. See

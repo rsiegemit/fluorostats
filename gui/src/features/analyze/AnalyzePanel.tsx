@@ -137,8 +137,11 @@ const movedFrom = (values: SettingValues, own: SettingValues) => Object.keys({ .
 function useRunOnExperiment(analysis: Analysis, values: SettingValues, stackPath: string, blank: string | null, own: SettingValues) {
   const navigate = useNavigate();
   const setPendingRun = useApp((st) => st.setPendingRun);
+  const setFillOnArrival = useApp((st) => st.setFillOnArrival);
   return () => {
     setPendingRun({ analysis: analysis.id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath, changed: movedFrom(values, own) });
+    // the button sets the experiment up: an empty one fills from the dataset at hand, not a choice of three (r13 walk-1 M-g)
+    setFillOnArrival(true);
     navigate("/experiment");
   };
 }
