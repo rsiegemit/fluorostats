@@ -381,6 +381,30 @@ for (const viewport of [
   });
 }
 
+// long labels that differ only at their end are cut by the px their caption draws, in every engine: WebKit leaves the
+// computed `font` shorthand empty, which once measured every label in a 10 px font so none was cut (r13 walk-3 H1)
+test("long tile labels are cut apart by the width their caption draws at 1680×1050", async ({ page }) => {
+  await page.setViewportSize({ width: 1680, height: 1050 });
+  await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "named"))}`);
+  const long = "Replicate sample with a long name";
+  for (const n of [1, 2]) {
+    const field = condition(page, "Control").getByRole("textbox", { name: `Label for Control ${n}.tif` });
+    await field.fill(`${long} (${n})`);
+    await field.blur();
+  }
+  const texts: string[] = [];
+  for (const n of [1, 2]) {
+    const field = condition(page, "Control").getByRole("textbox", { name: `Label for Control ${n}.tif` });
+    const caption = field.locator("xpath=following-sibling::span[1]");
+    await expect(caption).toBeVisible();
+    await expect(caption).toHaveText(new RegExp(`….*\\(${n}\\)$`));
+    // drawn within its field, so the box's own ellipsis never cuts it again
+    expect(await caption.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    texts.push((await caption.textContent())!);
+  }
+  expect(texts[0]).not.toBe(texts[1]);
+});
+
 // the Output section's "Save in" names the runs folder in full and fits the notebook column, at both sizes
 for (const viewport of [
   { width: 1280, height: 800 },
