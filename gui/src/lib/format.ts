@@ -1,5 +1,7 @@
 // Number formatting shared by every view: one style for µm, %, fold-changes.
 
+import { ALPHA } from "./copy";
+
 /** Whether `v` is a number other than NaN or ±Infinity. */
 export const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -21,15 +23,25 @@ export const P_SCI_BELOW = 1e-4;
 /** A p of 0 is below what the test's arithmetic can tell from 0. */
 const ZERO_P = "< 10⁻¹⁵";
 
+/** The most significant figures a p or q takes to stay on its own side of the clear level. */
+const MAX_P_FIGURES = 6;
+
+/** Whether `shown` (a p or q as written) reads on the other side of the clear level from `v`, or as the level itself when `v` is not. */
+const crossesAlpha = (shown: number, v: number) => (shown === ALPHA ? v !== ALPHA : shown < ALPHA !== v < ALPHA);
+
 /**
  * A p or q value, the one rule app-wide (board, tables, sweeps, Methods): two significant figures in fixed
  * decimals ("0.0012", "0.5"), scientific only below 1×10⁻⁴, its mantissa's second figure kept ("2.0×10⁻⁵"); "—" when none.
+ * Never rounded onto or across the clear level: as many more figures as that takes ("0.0499", "0.0501", never "0.05"
+ * for a value that is not 0.05) (r13 corr R1).
  */
 export function fmtStat(v: number | null | undefined): string {
   if (!isFiniteNumber(v)) return "—";
   if (v === 0) return ZERO_P;
   if (Math.abs(v) < P_SCI_BELOW) return sciText(v, 1);
-  return String(Number(v.toPrecision(2)));
+  let figures = 2;
+  while (figures < MAX_P_FIGURES && crossesAlpha(Number(v.toPrecision(figures)), v)) figures += 1;
+  return String(Number(v.toPrecision(figures)));
 }
 
 /** A formatter to `digits` decimals; `pad` keeps trailing zeros ("51.0"), else they are dropped ("51").
