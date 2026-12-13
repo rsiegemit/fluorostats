@@ -31,6 +31,9 @@
   min-height: var(--control-lg);
   padding: var(--space-2) var(--space-3);
 }
+.row.top {
+  align-items: baseline; /* the label on the first folder's line */
+}
 .row + .row {
   border-top: 1px solid var(--line-soft);
 }
