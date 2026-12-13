@@ -58,6 +58,7 @@ def time_points_mode() -> str | int:
     mode = _time_points.get()
     if isinstance(mode, int):
         return mode
+    # exception CFG-3: worker processes inherit the run's reading choices through the environment
     return "max" if (mode or os.environ.get(TIME_POINTS_ENV)) == "max" else "first"
 
 
@@ -84,6 +85,7 @@ _planes: contextvars.ContextVar[str | None] = contextvars.ContextVar("planes", d
 def planes_mode() -> str | None:
     """What unlabelled planes are read as, when this thread (`planes`) or else the run
     says (`PLANES`); None when nobody said, and they are read as z."""
+    # exception CFG-3: worker processes inherit the run's reading choices through the environment
     mode = _planes.get() or os.environ.get(PLANES_ENV)
     return mode if mode in PLANES else None
 
