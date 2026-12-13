@@ -18,7 +18,7 @@ import { figureCommandColors } from "@/features/results/board/figure";
 import { TOOLS } from "@/features/results/board/tools";
 import type { ParentRun } from "./CommandDialog";
 import { type Quantity, quantitiesIn } from "./quantities";
-import { censoredRows, compareDefaults, trendDefaults, trendLeftOut, type LeftOut } from "./trendDefaults";
+import { censoredRows, compareDefaults, measuresName, trendDefaults, trendLeftOut, type LeftOut } from "./trendDefaults";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -576,8 +576,8 @@ function question(cmd: Pick<Command, "id">, values: SettingValues, labels: Recor
   const metrics = Array.isArray(values.metrics) ? values.metrics : [];
   const order = typeof values.order === "string" ? splitItems(values.order) : [];
   const series = trendOnly(values) && order.length >= 2 ? ` across ${order[0]} → ${order[order.length - 1]}` : null;
-  // a trend in several measures at once (the board's "Test a trend in all 4 measures") is named by its count and series
-  if (metrics.length > 1 && series) return `${metrics.length} measures${series}`;
+  // a trend in several measures at once is named by them (`measuresName`: else their count) and its series
+  if (metrics.length > 1 && series) return `${measuresName(metrics.map(name))}${series}`;
   // none ticked tests every measure: named by its series too, as any other trend, never by the table's file
   if (metrics.length === 0 && series) return `every measure${series}`;
   if (metrics.length !== 1) return null;

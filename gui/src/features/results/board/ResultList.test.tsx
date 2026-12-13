@@ -5,6 +5,9 @@ import { ResultList, testedElsewhere } from "./ResultList";
 import type { Board } from "./useBoard";
 import { trendGiven } from "@/features/commands/commandModel";
 
+// no trend run before: the offers read as on a fresh run
+vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useJobs: () => ({ data: [] }), useRuns: () => [] }));
+
 describe("a measure the run tested in other units (paper 15)", () => {
   it("is listed as tested in those units, never counted among the untested", () => {
     const area = metric("mean_cluster_area_um2", "Mean cluster area");
@@ -32,6 +35,7 @@ function board(over: Partial<Board>): Board {
     omnibusOf: () => undefined,
     testedNames: [],
     spec: { labelColumn: "label" },
+    run: { path: "/run", config: {} },
     table: { columns: [], rows: [] },
     toggle: vi.fn(),
     resetMeasures: vi.fn(),

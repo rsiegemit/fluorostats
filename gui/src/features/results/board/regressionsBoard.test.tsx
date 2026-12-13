@@ -198,4 +198,20 @@ describe("D4: 'Test these N' opens the trend for an ordered series, Compare grou
     done.jobs = [];
     done.runs = [];
   });
+
+  // r15 timecourse N1: after its trend ran, the results list still offered "Test a trend in the 2 untested" alone
+  it("leads from the results list to the trend of the untested once tested, and offers it again quietly", () => {
+    const trend = { id: "t2", kind: "stats", label: "Trend: x", status: "succeeded", created: 1, started: 1, finished: 2, source: "/run/per_stack.csv", output_dir: "/run/trend2" };
+    done.jobs = [trend];
+    done.runs = [{ path: "/run/trend2", tool: "stats", config: { metrics: [SHARE.column, COUNT.column] }, files: [] }];
+    render(
+      <MemoryRouter>
+        <ResultList board={board({ groupsOf: () => course as never })} onShow={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: /^See the trend tested/ })).toHaveAttribute("href", expect.stringContaining("t2"));
+    expect(screen.getByRole("button", { name: "Test again" })).toBeInTheDocument();
+    done.jobs = [];
+    done.runs = [];
+  });
 });

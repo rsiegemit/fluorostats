@@ -9,7 +9,9 @@ import { effectText, gist, strongestMeasures } from "./findings";
 import { SEPARATELY } from "@/lib/copy";
 import { isSecondary } from "./words";
 import { listNames } from "./conditionNames";
-import { trendTicked } from "../BoardBar";
+import { Link } from "react-router-dom";
+import { trendTicked, useLastTrend } from "../BoardBar";
+import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { compareDefaults } from "@/features/commands/trendDefaults";
 import { MeasureName, measureText, NoBreakRanges, panelId, TestSetup } from "./ResultPanel";
@@ -169,12 +171,14 @@ function MoreMeasures({ board, rest, onGo: go }: { board: Board; rest: MetricSpe
 function TestUntested({ board, listed }: { board: Board; listed: number }) {
   const [testing, setTesting] = useState(false);
   const testable = testableUntested(board);
-  if (!testable.length) return null;
   const trend = orderedSeries(board.groupsOf(board.spec.labelColumn).map((g) => g.name), board.control) !== null;
-  const what = trend ? "a trend in " : "";
   // a trend's dialog opens with the measures it ticks (`trendTicked`: never a full depth over stacks of different
   // depths), and the label counts those (r13 corr L3); Compare's never a full depth over stacks of different depths either (r14 walk-6 N3)
   const ticked = trend ? trendTicked(testable.map((m) => m.column), board.table) : compareDefaults(testable.map((m) => m.column), board.table);
+  // once its trend ran, the list leads to it as the bar does, testing again the quieter offer (r15 timecourse N1)
+  const last = useLastTrend(board.run.path, trend && testable.length ? ticked : null);
+  if (!testable.length) return null;
+  const what = trend ? "a trend in " : "";
   const chosen = testable.filter((m) => ticked.includes(m.column));
   // fewer testable than listed under Not tested (a censored λ), or than untested when the run tested none (a full depth
   // left unticked): said so, never "the 3 untested" under 4 (L16, L19, L23, r13 paper N3)
@@ -186,13 +190,18 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
   const which = !trend || chosen.length < 2 ? "" : chosen.length < untested ? ` (the ${chosen.length} of the ${untested} untested that can be compared)` : ` (the ${chosen.length} the run did not test)`;
   return (
     <>
+      {last && (
+        <Link className={s.more} to={resultsHref(last.id)}>
+          {`See the trend tested ${fmtWhen(runStart(last))}`}
+        </Link>
+      )}
       <button
         type="button"
         className={s.more}
         title={`${trend ? "Test a trend across the ordered conditions in" : `${TOOLS.compare.name} on`} these measures${which}, as a test of their own after the run: its q is corrected across them only`}
         onClick={() => setTesting(true)}
       >
-        <NoBreakRanges text={label} />
+        <NoBreakRanges text={last ? "Test again" : label} />
       </button>
       {testing && <TestSetup board={board} metrics={testable.map((m) => m.column)} trend={trend} onClose={() => setTesting(false)} />}
     </>

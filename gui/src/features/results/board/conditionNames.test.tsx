@@ -18,7 +18,7 @@ vi.mock("./JournalDots", () => ({
     return <svg role="img" aria-label="Dots per condition" />;
   },
 }));
-vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useAnalyses: () => ({ data: undefined }) }));
+vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useAnalyses: () => ({ data: undefined }), useJobs: () => ({ data: [] }), useRuns: () => [] }));
 
 const SOFT = "_stain_14D › Soft gel 14D stain middle";
 const STIFF = "_stain_14D › Stiff gel 14D stain middle";
@@ -121,6 +121,7 @@ function board(groups: StripGroup[], over: Partial<Board> = {}): Board {
     figure: null,
     control: null,
     spec: { labelColumn: "label" },
+    run: { path: "/run", config: {} },
     table: { columns: [], rows: [] },
     stacks: new Map(),
     tests,

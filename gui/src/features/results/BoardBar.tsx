@@ -153,12 +153,13 @@ export function testedMeasures(config: Record<string, unknown> | null | undefine
 
 /** The newest finished trend test run on one of this run's tables (a side run written beside it) that tested the very
     measures the board's offer ticks (`ticked`), or null: a trend of other measures (the results list's, of the untested)
-    is never the one this offer has tested (r14 paper T2). */
-function useLastTrend(path: string, ticked: readonly string[]): Job | null {
+    is never the one this offer has tested (r14 paper T2). The results list's offer asks the same of its own (r15
+    timecourse N1); `ticked` null: none asked. */
+export function useLastTrend(path: string, ticked: readonly string[] | null): Job | null {
   const jobs = useJobs().data ?? [];
   const trends = jobs
-    .filter((j) => j.kind === "stats" && j.status === "succeeded" && j.label.startsWith("Trend") && !!j.source && dirname(j.source) === path)
+    .filter((j) => ticked !== null && j.kind === "stats" && j.status === "succeeded" && j.label.startsWith("Trend") && !!j.source && dirname(j.source) === path)
     .sort((a, b) => runStart(b) - runStart(a));
   const records = useRuns(trends.map((j) => j.output_dir));
-  return trends.find((_, i) => testedMeasures(records[i]?.config, ticked)) ?? null;
+  return trends.find((_, i) => testedMeasures(records[i]?.config, ticked ?? [])) ?? null;
 }

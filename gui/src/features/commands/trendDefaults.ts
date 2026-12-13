@@ -69,3 +69,19 @@ export function compareDefaults(measures: readonly string[], table: Table | null
   const kept = measures.filter((m) => !out.has(m));
   return kept.length ? kept : [...measures];
 }
+
+/**
+ * The measures of a trend by name, so two trends of other measures read apart (r15 timecourse N1): windows of one measure
+ * once ("Absolute AUC, 0–100 and 0–200 µm"), two others joined ("A and B"); more than two others by their count.
+ */
+export function measuresName(names: readonly string[]): string {
+  const parts = names.map((n) => /^(.*), ([^,]+)$/.exec(n));
+  const head = parts[0]?.[1];
+  if (names.length > 1 && parts.every((p) => p && p[1] === head)) {
+    const tails = parts.map((p) => p![2]!);
+    const unit = / (\S+)$/.exec(tails[0]!)?.[1];
+    const bare = unit && tails.every((t) => t.endsWith(` ${unit}`)) ? tails.map((t, i) => (i < tails.length - 1 ? t.slice(0, -unit.length - 1) : t)) : tails;
+    return `${head}, ${bare.slice(0, -1).join(", ")} and ${bare[bare.length - 1]}`;
+  }
+  return names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.length} measures`;
+}
