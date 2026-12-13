@@ -44,5 +44,8 @@ describe("a path as a value", () => {
     expect(elidedPath("/Users/someone/Library/Application Support/FluoroStats/runs")).toBe("/Users/…/runs");
     expect(elidedPath("C:\\Users\\someone\\Documents\\Experiments\\2026\\Gel study")).toBe("C:\\…\\Gel study");
     expect(elidedPath("/data/Gel study")).toBe("/data/Gel study");
+    // a list of folders cut alike, a short path too (r13 aes X17)
+    expect(elidedPath("/Users/me/Downloads/Projects/Gel", true)).toBe("/Users/…/Gel");
+    expect(elidedPath("/data/Gel study", true)).toBe("/data/Gel study");
   });
 });
