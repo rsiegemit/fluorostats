@@ -10,6 +10,11 @@ describe("a count's tied conditions (r13 paper N13)", () => {
     expect(findingLead(count, [group("A", 0, [3, 3]), one("B", 1), one("C", 2), one("D", 3)], [])).toMatch(/^Highest in A, lowest in 3 conditions \(1\)/);
     // samples that differ keep the mean's figures, as a measurement's
     expect(findingLead(count, [group("A", 0, [3, 4]), one("B", 1), group("C", 2, [0, 2])], [])).toMatch(/^Highest in A, lowest in 2 conditions \(1\.00\)/);
+    // means that only read alike are no tie: the highest named, the other close (r15 quant walk S12)
+    const cv: MetricSpec = { column: "cv", label: "CV", format: "number", help: "" };
+    expect(findingLead(cv, [group("A", 0, [1.141, 1.141]), group("B", 1, [1.139, 1.139]), group("C", 2, [0.5, 0.5])], [])).toMatch(/^Highest in A \(1\.14\), with B close, lowest in C/);
+    // one condition's whole count, whole
+    expect(findingSentence(count, [group("A", 0, [31])], [])).toMatch(/^Mean 31 in A,/);
   });
 });
 
