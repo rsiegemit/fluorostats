@@ -640,6 +640,8 @@ def _depth_analysis() -> Analysis:
                 kind="choice",
                 default=_DEPTH["reducer"],
                 choices=list(depth.REDUCERS),
+                # in words as the Record says them, never "mean"/"median" (r13 walk-6 L10)
+                choice_labels={"mean": "Mean", "median": "Median"},
                 advanced=True,
             ),
             *_depth_run_params(),
