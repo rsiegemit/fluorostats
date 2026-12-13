@@ -494,7 +494,8 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
         <div ref={status} tabIndex={-1} aria-live="polite">
           <RunStatus ex={ex} of={q.of} topics={q.topics} onJump={onJump} onLeftOut={onLeftOut} />
         </div>
-        {!q.shown || ex.blocked ? notes : null}
+        {/* the standing notes once the check is final, never one by one under "Checking…" (r13 desktop X6) */}
+        {(!q.shown || ex.blocked) && !ex.checking ? notes : null}
         {!ex.blocked && <Question ex={ex} q={q} onJump={onJump} />}
         {q.shown && noted && (
           <details className={s.noteMore}>
