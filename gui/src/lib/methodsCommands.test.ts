@@ -46,6 +46,9 @@ describe("a command's Methods in words", () => {
     const trend = { ...stats, analyses: ["trend"], order: ["A", "B", "C"], groups: ["A", "B", "C"] };
     const refused = [{ metric: "lambda_um", reason: "the values of B and C lie beyond the depths sampled" }];
     expect(methodsParagraph(trend, undefined, null, [], { refused })).toContain("Penetration constant λ was not tested: the values of B and C lie beyond the depths sampled.");
+    // one colon to a sentence (r13 corr L15)
+    const gap = [{ metric: "lambda_um", reason: "values in 2 of the 4 ordered groups: not a trend" }];
+    expect(methodsParagraph(trend, undefined, null, [], { refused: gap })).toContain("Penetration constant λ was not tested: values in 2 of the 4 ordered groups, not a trend.");
     const two = [...refused, { metric: "auc_normalized_0_100um", reason: "" }];
     expect(methodsParagraph(trend, undefined, null, [], { refused: two })).toContain(
       "Not tested: penetration constant λ (the values of B and C lie beyond the depths sampled) and normalised AUC, 0–100 µm.",
