@@ -43,11 +43,22 @@ describe("the pairwise sentence lists the main measures once and names the switc
   const row = (metric: string, correction: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction, p: 0.01 });
   const main = "Benjamini-Hochberg FDR across all tested rows";
   const more = "Benjamini-Hochberg FDR across the switched-on measures' tested rows";
-  it("counts the main family and lists the switched-on one", () => {
+  it("names every family by its measures, the switched-on one as such, never 'the 1 measure' (r13 corr R4)", () => {
     const tested = testedOf([row("volume_fraction", main), row("euler_number", main), row("n_objects", more), row("n_objects", more)]);
     const record = { tool: "quant3d", resolved: { groups: [{ name: "A", stacks: stacks(2) }, { name: "B", stacks: stacks(2) }] } };
     const text = methodsParagraph(record, undefined, tested);
-    expect(text).toContain("across the 2 tests of the 2 main measures and, separately, Benjamini–Hochberg false-discovery-rate correction across the 2 tests of the 1 measure switched on for this run (");
+    expect(text).toContain("across the 2 tests of volume fraction and Euler number and, separately, Benjamini–Hochberg false-discovery-rate correction across the 2 tests of the measure switched on for this run (objects counted)");
+    expect(text).not.toMatch(/the 1 /);
+  });
+
+  it("tells two main families apart by name beside a switched-on one", () => {
+    const auc = "Benjamini-Hochberg FDR across window × condition pair";
+    const lambda = "Benjamini-Hochberg FDR across group pairs";
+    const tested = testedOf([row("auc_normalized_0_40um", auc), row("auc_normalized_0_40um", auc), row("lambda_um", lambda), row("retention_40um", more), row("retention_40um", more)]);
+    const record = { tool: "depth", resolved: { groups: [{ name: "A", stacks: stacks(2) }, { name: "B", stacks: stacks(2) }] } };
+    const text = methodsParagraph(record, undefined, tested);
+    expect(text).not.toMatch(/main measure|the 1 /);
+    expect(text).toMatch(/across the 2 tests of normalised AUC[^;]*; penetration constant λ was a single test, not corrected/);
   });
 });
 
