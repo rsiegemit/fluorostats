@@ -376,7 +376,7 @@ const blankChoices = (config: Obj, filesRead: Obj, resolved: Obj | null) => ({
   stackDepths: pairOf(config.stack_depth_um, "shallowest", "deepest"),
   windowsFittedTo: typeof config.auc_windows_fitted_to_um === "number" ? config.auc_windows_fitted_to_um : null,
   labelsLeftOut: strings(config.label_images_left_out),
-  autoLeftOut: autoLeftOutOf(config.left_out_auto),
+  autoLeftOut: autoLeftOutOf(config.left_out_auto, [...Object.keys(isObj(config.left_out_why) ? config.left_out_why : {}), ...strings(config.skipped)]),
   auxNotMeasured: (Array.isArray(config.extra_fields_not_measured) ? config.extra_fields_not_measured.filter(isObj) : []).map((f) => ({ file: str(f.file) ?? "", error: str(f.error) ?? "" })),
 });
 
@@ -384,19 +384,21 @@ const blankChoices = (config: Obj, filesRead: Obj, resolved: Obj | null) => ({
 export type AutoLeftOutWhy = "empty" | "copy" | "preview" | "earlier_output";
 const AUTO_WHYS: readonly string[] = ["empty", "copy", "preview", "earlier_output"] satisfies AutoLeftOutWhy[];
 
-/** A file a folder run left out by itself, why, and the copy it measured in its place (a copy only). */
+/** A file a folder run left out by itself, why, and the copy it measured in its place (a copy only); never one the user
+    left out (`left_out_why`) or the run could not measure (`skipped`): one story per file. */
 export interface AutoLeftOut {
   file: string;
   why: AutoLeftOutWhy;
   kept?: string;
 }
 
-function autoLeftOutOf(v: unknown): AutoLeftOut[] {
+function autoLeftOutOf(v: unknown, theirs: readonly string[]): AutoLeftOut[] {
+  const said = new Set(theirs.map(tail));
   return (Array.isArray(v) ? v.filter(isObj) : []).flatMap((e) => {
     const file = str(e.file);
     const why = str(e.why);
     const kept = str(e.kept);
-    return file && why && AUTO_WHYS.includes(why) ? [{ file, why: why as AutoLeftOutWhy, ...(kept ? { kept } : {}) }] : [];
+    return file && why && AUTO_WHYS.includes(why) && !said.has(tail(file)) ? [{ file, why: why as AutoLeftOutWhy, ...(kept ? { kept } : {}) }] : [];
   });
 }
 
@@ -425,15 +427,13 @@ function sizedBlanksOf(v: unknown): SizedBlank[] {
 /** A path's last two parts ("Glass 1D/a.oib"): a file the run recorded at its link's target still matches the path it was chosen by. */
 const tail = (p: string) => p.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
 
-/**
- * The record without the files the user left out of a folder run (the job's `left_out`: a file that
- * could not be read) among its --leave-out files, which the record keeps as blanks: those are said
- * as left out, never as blanks.
- */
+/** The record without the files the user left out of a folder run (the job's `left_out`: a file that could not be read)
+    among its --leave-out blanks and the files it left out by itself: those are said as left out by the user, once. */
 export function withoutLeftOut(config: Record<string, unknown> | null | undefined, leftOut: readonly string[] = []): Record<string, unknown> | null | undefined {
-  if (!isObj(config) || !leftOut.length || !Array.isArray(config.blanks_left_out)) return config;
+  if (!isObj(config) || !leftOut.length) return config;
   const gone = new Set(leftOut.map(tail));
-  return { ...config, blanks_left_out: config.blanks_left_out.filter((p) => typeof p !== "string" || !gone.has(tail(p))) };
+  const kept = (v: unknown) => (Array.isArray(v) ? v.filter((p) => !gone.has(tail(typeof p === "string" ? p : (str(isObj(p) ? p.file : null) ?? "")))) : v);
+  return { ...config, blanks_left_out: kept(config.blanks_left_out), left_out_auto: kept(config.left_out_auto) };
 }
 
 /** A file a run found and could not measure, as its failures.csv names it. */
