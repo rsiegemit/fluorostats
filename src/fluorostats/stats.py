@@ -21,7 +21,6 @@ domain-specific column names baked in.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import combinations
 from typing import Any
@@ -254,22 +253,37 @@ _ALTERNATIVES = ("two-sided", "less", "greater")
 # that. "scipy": scipy's own default (exact only without ties and with 8 or fewer
 # per group, else the normal approximation), the method before 0.10. With ties and
 # few samples the normal approximation gives p below the smallest p the sample sizes
-# allow (2 / C(n_x + n_y, n_x): 0.1 for 3 vs 3). The environment variable
-# FLUOROSTATS_MWU_METHOD sets the method for every caller that does not pass one.
+# allow (2 / C(n_x + n_y, n_x): 0.1 for 3 vs 3). An entry point sets the method for
+# every caller that does not pass one (`use_mwu_method`); the CLI reads it from the
+# environment variable FLUOROSTATS_MWU_METHOD.
 MWU_METHODS = ("exact", "scipy")
 MWU_METHOD_ENV = "FLUOROSTATS_MWU_METHOD"
+_MWU_DEFAULT = {"method": "exact"}  # the run's choice, set once by its entry point
 # Up to 50 values the permutation counts (at most C(50, 25), about 1.3e14) are exact in float64.
 EXACT_MAX_N = 50
 
 
 def mwu_method(method: str | None = None) -> str:
-    """The Mann–Whitney p method in force: ``method`` when given, else the
-    ``FLUOROSTATS_MWU_METHOD`` environment variable, else ``"exact"``. ValueError
-    for a name not in :data:`MWU_METHODS`."""
-    chosen = method if method is not None else os.environ.get(MWU_METHOD_ENV) or "exact"
+    """The Mann–Whitney p method in force: ``method`` when given, else the one the
+    entry point set (`use_mwu_method`), else ``"exact"``. ValueError for a name not in
+    :data:`MWU_METHODS`."""
+    chosen = method if method is not None else _MWU_DEFAULT["method"]
     if chosen not in MWU_METHODS:
         raise ValueError(f"Mann–Whitney method must be one of {MWU_METHODS}, got {chosen!r}")
     return chosen
+
+
+def use_mwu_method(method: str | None) -> None:
+    """Make ``method`` the Mann–Whitney p method of every call that names none (None or
+    "": ``"exact"``). ValueError for a name not in :data:`MWU_METHODS`."""
+    _MWU_DEFAULT["method"] = mwu_method(method or "exact")
+
+
+def method_record() -> dict:
+    """The p method as a run's record keeps it (`report.write_run_config`):
+    ``{"mwu_method": ...}`` when it is not the default ``"exact"``, else nothing."""
+    chosen = mwu_method()
+    return {} if chosen == "exact" else {"mwu_method": chosen}
 
 
 def _exact_rank_sum_p(xa: np.ndarray, ya: np.ndarray, alternative: str) -> float:
@@ -312,8 +326,8 @@ def mann_whitney(
     ``"test not computable"``: scipy returned NaN. ``alternative`` is
     ``"two-sided"``, ``"less"`` or ``"greater"``; anything else is a ValueError.
 
-    ``method`` is how p is computed (`mwu_method`; None reads the
-    ``FLUOROSTATS_MWU_METHOD`` environment variable). ``"exact"``, the default: the
+    ``method`` is how p is computed (`mwu_method`; None takes the one the entry point
+    set, `use_mwu_method`). ``"exact"``, the default: the
     exact permutation distribution, ties included, for up to :data:`EXACT_MAX_N`
     values in all, so p never falls below what the sample sizes allow; above that,
     scipy's normal approximation. ``"scipy"``: scipy's default, the method before
@@ -721,6 +735,8 @@ __all__ = [
     "MIN_N",
     "mann_whitney",
     "mwu_method",
+    "use_mwu_method",
+    "method_record",
     "MWU_METHODS",
     "MWU_METHOD_ENV",
     "EXACT_MAX_N",

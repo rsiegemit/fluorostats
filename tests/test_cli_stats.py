@@ -74,6 +74,20 @@ def test_stats_all_analyses_write_tables_lines_and_record(table, tmp_path):
     assert set(pd.read_csv(out / "trend.csv")["order"]) == {"C < A < B"}
 
 
+def test_stats_records_the_mann_whitney_method_the_environment_sets(table, tmp_path, monkeypatch):
+    # Regression (cycle engine #3): FLUOROSTATS_MWU_METHOD changed every p with no record.
+    monkeypatch.setitem(stats._MWU_DEFAULT, "method", "exact")  # the CLI sets it: put back
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")
+    assert _run("stats", table, "--output", tmp_path / "s").exit_code == 0
+    assert json.loads((tmp_path / "s" / "run_config.json").read_text())["mwu_method"] == "scipy"
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "")
+    assert _run("stats", table, "--output", tmp_path / "e").exit_code == 0
+    assert "mwu_method" not in json.loads((tmp_path / "e" / "run_config.json").read_text())
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "asymptotic")
+    res = _run("stats", table, "--output", tmp_path / "x")
+    assert res.exit_code == 2 and "FLUOROSTATS_MWU_METHOD: Mann–Whitney method" in res.output
+
+
 def test_stats_records_no_order_without_trend(table, tmp_path):
     res = _run("stats", table, "--output", tmp_path / "o")
     assert res.exit_code == 0, res.output
