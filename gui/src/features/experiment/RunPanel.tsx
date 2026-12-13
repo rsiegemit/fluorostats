@@ -434,8 +434,9 @@ export const dueText = (topics: readonly string[]) =>
     the run waits for the answer, so ⌘R never runs the other dataset's experiment unasked. */
 const switchWaits = (ex: Experiment) => !!ex.switchPending && !!ex.openDataset;
 
-/** The status line while the data question is open: never "Ready to run." under it. */
-export const DATA_ASK_STATUS = "The run did not start: it would write into the data it reads. Choose above where to keep its files.";
+/** The status line while the data question is open: never "Ready to run." under it; short, so it fits the footer at
+    1280 × 800, and true of any folder that holds data, read by the run or not (r13 walk-2 L6). */
+export const DATA_ASK_STATUS = "Not started: its folder holds data. Choose above where to keep its files.";
 
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
 interface RunStatusProps {
