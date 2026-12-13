@@ -71,9 +71,10 @@ export const EVERY_MEASURE = "*";
 /**
  * The measures a trend of the whole board tests: those on it the run tested, then those on it the user switched on
  * for the run (`optedIn`, such as the signal left at a depth), which are never left out; every one on it when the
- * run tested none.
+ * run tested none. An angle is never one: a rank trend of an angle means nothing (`circular`).
  */
-export function trendMetrics(shown: readonly MetricSpec[], tested: (column: string) => boolean, optedIn: ReadonlySet<string> = new Set()): string[] {
+export function trendMetrics(shownAll: readonly MetricSpec[], tested: (column: string) => boolean, optedIn: ReadonlySet<string> = new Set()): string[] {
+  const shown = shownAll.filter((m) => !m.circular);
   const own = shown.filter((m) => tested(m.column));
   if (!own.length) return shown.map((m) => m.column);
   return [...own, ...shown.filter((m) => !tested(m.column) && optedIn.has(m.column))].map((m) => m.column);

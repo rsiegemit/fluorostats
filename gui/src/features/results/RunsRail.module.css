@@ -50,12 +50,19 @@
   min-width: 0;
 }
 .name {
+  display: flex;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-weight: var(--weight-medium);
+  white-space: pre;
+}
+.head {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.tail {
+  flex: none;
 }
 .when {
   flex: none;

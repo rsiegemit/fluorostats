@@ -8,7 +8,7 @@ import { Button } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { trendDefaults } from "@/features/commands/trendDefaults";
 import { TOOLS } from "./board/tools";
-import { comparesAcross, headlineTests, mixedDepthNote, runCaveatParts, testColumn } from "./board/findings";
+import { comparesAcross, headlineTests, runCaveatParts, testColumn } from "./board/findings";
 import { isSecondary } from "./board/words";
 import { EXTRA_KEY } from "./board/chartMarks";
 import { countCaption } from "./board/labelLayout";
@@ -21,9 +21,11 @@ import s from "./SummaryTab.module.css";
 /**
  * The count every panel's chart would say under its names, when it is one plain count for the whole board ("2 samples
  * in each condition"): said once in the board's bar instead of under every panel (r12 aes N11); null when the panels'
- * counts differ or say more (a missing value, an extra field).
+ * counts differ or say more (a missing value, an extra field), or when the rows are time points of files, not samples
+ * (each panel then says "N time points of M files": r13 corr R3).
  */
 export function sameCountText(board: Pick<Board, "shown" | "groupsOf">): string | null {
+  if (board.shown.some((m) => board.groupsOf(m.column).some((g) => g.files !== undefined))) return null;
   const said = new Set(board.shown.map((m) => countCaption(board.groupsOf(m.column), m.missingWhy)));
   const [only] = [...said];
   return board.shown.length > 1 && said.size === 1 && only && /^\d+ samples? in each condition$/.test(only) ? only : null;
@@ -67,21 +69,22 @@ export function boardCaveat(board: Pick<Board, "all" | "shown" | "table" | "test
   // a measure switched on for the run is tested in a family of its own: never counted in the headline (lead decision 1)
   const main = headlineTests(board.tests, board.table).filter((t) => !isSecondary(t));
   const secondary = new Set(board.tests.filter(isSecondary).map(testColumn));
-  const overall = board.all.filter((m) => comparesAcross(board.table, m.column) && !secondary.has(m.column)).map((m) => ({ label: m.label, q: board.omnibusOf(m.column)?.q ?? null }));
+  const overall = board.all.filter((m) => comparesAcross(board.table, m.column) && !secondary.has(m.column)).map((m) => {
+    const o = board.omnibusOf(m.column);
+    return { label: m.label, q: o?.q ?? null, bound: !!o?.p_bound };
+  });
   return board.shown.length > 0 ? runCaveatParts(main, overall) : null;
 }
 
 /**
  * The board's one header line, over its panels: the run's caveat (its reason on request),
  * the ordered series with its trend test, the key to the hollow dot every chart below
- * may draw, and the note that a full-depth window spans stacks of different depths.
- * Said once here, never under each chart.
+ * may draw. Said once here, never under each chart; that a full-depth window spans stacks of different depths is the
+ * run's warning beside the board, said once on the screen (r13 aes X3).
  */
 export function BoardBar({ board }: { board: Board }) {
   const [why, setWhy] = useState(false);
   const caveat = boardCaveat(board);
-  // the full-depth windows' note, once for every panel of one (r10 aesthetic N25)
-  const depth = board.shown.map((m) => mixedDepthNote(board.table, m.column)).find(Boolean) ?? null;
   const series = orderedSeries(
     board.groupsOf(board.spec.labelColumn).map((g) => g.name),
     board.control,
@@ -91,10 +94,10 @@ export function BoardBar({ board }: { board: Board }) {
   const trend = series && metrics.length > 0 && !board.trend;
   const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
   const counted = sameCountText(board);
-  if (!caveat && !trend && !keyed && !depth && !counted) return null;
+  if (!caveat && !trend && !keyed && !counted) return null;
   return (
     <div className={s.bar}>
-      {(caveat || trend || keyed || depth || counted) && (
+      {(caveat || trend || keyed || counted) && (
         <div className={s.barLine}>
           {caveat && (
             <span className={s.barItem}>
@@ -116,7 +119,6 @@ export function BoardBar({ board }: { board: Board }) {
               </Button>
             </span>
           )}
-          {depth && <span className={s.barItem}>{depth}</span>}
           {counted && <span className={s.barItem}>{capitalFirst(counted)}</span>}
           {keyed && (
             <span className={s.barKey}>

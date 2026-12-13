@@ -105,8 +105,9 @@ def check_manifest(kind: str, manifest: dict[str, Any]) -> tuple[dict | None, li
 def blank_problems(kind: str, loaded: dict) -> list[str]:
     """Every blank of a driver-read depth manifest that the run would refuse
     (`depth_batch.load_blanks`, which reads them), so the run is refused before it
-    starts with each problem pinned to its condition; empty for other kinds."""
-    if kind != "depth":
+    starts with each problem pinned to its condition; empty for kinds the catalog
+    does not check against blanks (`blank_check`)."""
+    if not any(a.id == kind and a.blank_check for a in catalog()):
         return []
     try:
         _driver(kind).load_blanks(loaded["groups"], loaded)
