@@ -139,6 +139,8 @@ describe("figure titles and navigation", () => {
     // the signal left at a depth asked for, as its own figure (r14 paper L9)
     expect(figureTitle("fig_retention_240um")).toBe("Signal left at 240 µm");
     expect(figureTitle("fig_retention_12p5um")).toBe("Signal left at 12.5 µm");
+    // a table column the catalog does not know, plotted, in words as its axis (r15 quant walk N-L6)
+    expect([figureTitle("strip_nn_dist_um"), figureTitle("nucleus_vol_cv_strip")]).toEqual(["NN distance (µm), dot plot", "Nucleus volume CV, dot plot"]);
     expect(figureTitle("figures/Gel A-Gel B_1_2_qc")).toBe("Gel A-Gel B 1 2 qc");
   });
 
