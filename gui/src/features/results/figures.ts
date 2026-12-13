@@ -89,7 +89,7 @@ export function figureTitle(stem: string): string {
   // two plots of one measure (a bar chart and a box plot) never share a name: the kind is said
   const of = kind ? `, ${KIND_WORDS[kind]}` : "";
   const measure = metricInfo(measureKey).label;
-  const named = SUMMARY_TITLES[key] ?? (measure !== humanise(measureKey) ? measure : null);
+  const named = SUMMARY_TITLES[key] ?? (kind || measure !== humanise(measureKey) ? measure : null); // a plotted column the catalog lacks, in words (r15 quant walk N-L6)
   if (named) return `${named}${of}`;
   const liveDead = LIVEDEAD.test(key);
   const words = onceOver((kind ? measureKey : key).replace(LIVEDEAD, "").replace(/_/g, " ").trim());
