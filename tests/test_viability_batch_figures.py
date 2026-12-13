@@ -163,6 +163,7 @@ def test_stack_figure_names_say_the_condition_once_and_never_collide():
         [
             ("Staurosporine 1 µM", {"label": "Staurosporine 1 µM 1"}),
             ("Day 1", {"label": "S1"}),
+            ("Day 2", {"label": "S1"}),
             ("処理群", {"label": "処理群 1"}),
             ("対照组", {"label": "対照组 1"}),
         ]
@@ -170,9 +171,18 @@ def test_stack_figure_names_say_the_condition_once_and_never_collide():
     assert stems == [
         "Staurosporine_1_uM_1_livedead",
         "Day_1_S1_livedead",
+        "Day_2_S1_livedead",
         "1_livedead",
         "1_livedead_2",
     ]
+
+
+def test_stack_figures_are_named_as_the_run_names_its_samples():
+    # r15 Live/Dead A-a: "Day_1_Gel_1_day_1_livedead" for the sample the run calls "Gel 1 day (1)"
+    stems = viability_batch._figure_stems(
+        [("Day 1", {"label": "Gel 1 day (1)"}), ("Day 5", {"label": "Gel 5 days (1)"})]
+    )
+    assert stems == ["Gel_1_day_1_livedead", "Gel_5_days_1_livedead"]
 
 
 def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch):

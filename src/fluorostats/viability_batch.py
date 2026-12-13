@@ -454,22 +454,26 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     return row
 
 
-def _figure_stem(group: str, stack: dict) -> str:
-    """A stack's live/dead figure file name without extension: ``<group>_<label>_livedead``,
-    the group left out when the label already starts with it ("Day 1 (1)" in "Day 1"), and
-    µ written u so a dose keeps its unit ("1_uM", not "1_M")."""
-    label = stack["label"]
-    named = label if label.lower().startswith(group.lower()) else f"{group} {label}"
+def _figure_stem(group: str, stack: dict, alone: bool = False) -> str:
+    """A stack's live/dead figure file name without extension: ``<label>_livedead`` when
+    the run's labels tell its stacks apart (``alone``: the figures are named as the run
+    names its samples), else ``<group>_<label>_livedead``, the group left out when the
+    label already starts with it ("Day 1 (1)" in "Day 1"); µ written u so a dose keeps
+    its unit ("1_uM", not "1_M")."""
+    label = str(stack["label"])
+    named = label if alone or label.lower().startswith(group.lower()) else f"{group} {label}"
     return f"{safe_name(named.replace('µ', 'u').replace('μ', 'u'))}_livedead"
 
 
 def _figure_stems(jobs: list[tuple[str, dict]]) -> list[str]:
     """Each job's `_figure_stem`, a stem that came before taking "_2", "_3", …: names in a
     script a file name cannot hold ("処理群 1", "対照组 1" both "1") never overwrite each other."""
+    labels = [str(stack["label"]) for _, stack in jobs]
+    alone = len(set(labels)) == len(labels)  # every label its own sample's (r15 Live/Dead A-a)
     seen: dict[str, int] = {}
     stems = []
     for group, stack in jobs:
-        stem = _figure_stem(group, stack)
+        stem = _figure_stem(group, stack, alone)
         seen[stem] = seen.get(stem, 0) + 1
         stems.append(stem if seen[stem] == 1 else f"{stem}_{seen[stem]}")
     return stems
