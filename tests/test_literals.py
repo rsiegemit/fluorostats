@@ -144,6 +144,19 @@ def test_the_interfaces_trend_minimum_is_the_engines():
     assert shipped is not None and int(shipped[1]) == stats_trend.MIN_GROUPS
 
 
+def test_the_methods_exact_p_limit_and_whisker_minimum_are_the_engines():
+    # hardcoded r14 R3/R4: Methods says how far Mann-Whitney p is exact and below how many
+    # stacks a depth figure draws no whisker, from one constant each held equal here
+    from fluorostats import depth_figures, stats
+
+    methods = (REPO / "gui/src/lib/methods.ts").read_text(encoding="utf-8")
+    exact = re.search(r"const EXACT_MAX_N = (\d+);", methods)
+    sem = re.search(r"const SEM_MIN_N = (\d+);", methods)
+    assert exact is not None and int(exact[1]) == stats.EXACT_MAX_N
+    assert sem is not None and int(sem[1]) == depth_figures._SEM_MIN_N
+    assert "for up to 50 samples" not in methods and "fewer than 3 stacks" not in methods
+
+
 def test_the_figure_captions_fallback_test_is_the_engines():
     # hardcoded r13 L-m: an older table that names no test is captioned with the test this app writes
     from fluorostats import stats

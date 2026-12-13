@@ -19,6 +19,13 @@ export { rejectedFits } from "./methodsDepth";
 export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
 import { secondaryNoun } from "./secondaryNoun";
 
+/** `stats.EXACT_MAX_N`: Mann–Whitney p is exact up to this many samples per comparison; held equal by tests/test_literals.py (r14 hc R3). */
+const EXACT_MAX_N = 50;
+/** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to `EXACT_MAX_N` values. */
+const EXACT_SENTENCE = ` Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to ${EXACT_MAX_N} samples per comparison.`;
+/** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py (r14 hc R4). */
+const SEM_MIN_N = 3;
+
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
 
@@ -151,8 +158,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const measures = testedMetrics(analysis, tested);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
   const on = measures ? ` on ${measures}` : "";
-  // stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to EXACT_MAX_N values
-  const exact = " Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to 50 samples per comparison.";
+  const exact = EXACT_SENTENCE;
   const delta = "effect sizes are given as Cliff's δ.";
   if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${on} (Benjamini–Hochberg false-discovery-rate correction ${across}); ${delta}${exact}`;
   const fix = correctionWords(tested.families, analysis);
@@ -306,8 +312,8 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
-    // depth_figures: the profiles' band and each window's whisker are ± SEM (no whisker below 3 stacks)
-    statsSentence(r.conditions, analysis, "across windows", tested, "the run's figures each condition's mean ± SEM (no whisker for fewer than 3 stacks)", "the depth-profile chart shades each condition's mean ± SEM"),
+    // depth_figures: the profiles' band and each window's whisker are ± SEM (no whisker below SEM_MIN_N stacks)
+    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM"),
   ];
 };
 
@@ -568,7 +574,7 @@ function quantTestSentence(analysis: Analysis | undefined, tested: Tested | null
   const on = measures ? ` on ${measures}` : "";
   const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
-  const note = /mann.?whitney/i.test(test) ? " Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to 50 samples per comparison." : "";
+  const note = /mann.?whitney/i.test(test) ? EXACT_SENTENCE : "";
   return `Every pair of conditions was compared with ${fix ? `${test} tests${on} (${fix})` : `a ${test} test${on} (a single test, not corrected)`}; effect sizes are given as Cliff's δ.${note}${untestedPairsSentence(tested.untested, analysis)}`;
 }
 
