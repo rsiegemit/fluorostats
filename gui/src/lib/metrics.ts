@@ -235,6 +235,13 @@ export function inProse(label: string): string {
   return second && second === second.toUpperCase() && second !== second.toLowerCase() ? label : label.charAt(0).toLowerCase() + label.slice(1);
 }
 
+/** A measure named mid-sentence by its column: a label of the catalogue in prose ("penetration constant λ"); a column the
+    catalogue does not know (a user's own) as it is shown, its case never changed ("Fluorostats") (r15 paper RG2). */
+export function columnInProse(column: string, label: string): string {
+  const known = METRICS[column] || Object.keys(METRICS).some((k) => k.endsWith(`:${column}`)) || windowBase(column) || shellNumber(column) !== null;
+  return known ? inProse(label) : label;
+}
+
 /** A label that is not a noun (a place: "In the largest piece") by the noun phrase prose names it with (r14 hc R9). */
 const PROSE = new Map(Object.values(METRICS).flatMap((m) => (m.prose ? [[m.label, m.prose] as const] : [])));
 

@@ -163,6 +163,14 @@ def test_a_windows_encoded_table_and_a_plain_one_read_as_pandas_reads_them(tmp_p
         ValueError, match="^empty.csv is empty: it has no header row and no values$"
     ):
         table_io.read_table(empty)
+    # r15 paper G5: a file of binary data was read (as Latin-1) into a table of noise
+    binary = tmp_path / "corrupt.csv"
+    binary.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x01,\x02\n")
+    for read in (table_io.read_table, table_io.read_rows):
+        with pytest.raises(
+            ValueError, match="^corrupt.csv could not be read as a table: it is not text$"
+        ):
+            read(binary)
 
 
 @pytest.mark.parametrize(

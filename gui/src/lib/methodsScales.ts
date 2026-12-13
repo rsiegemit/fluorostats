@@ -29,6 +29,21 @@ export function imagedAtPhrase(columns: readonly string[], rows: readonly (reado
   return [pixel, step].filter(Boolean).join(" and ");
 }
 
+/** The pixel size a 2D run's images record, "0.621 µm", or its range, "0.5–1 µm"; "" when its table records none. */
+export function pixelSizePhrase(columns: readonly string[], rows: readonly (readonly Scalar[])[]): string {
+  const at = columns.indexOf("voxel_size_um");
+  const sizes = at < 0 ? [] : [...new Set(rows.map((r) => sizesOf(r[at])?.at(-1)).filter((v): v is number => v !== undefined).map(sig3))].sort((a, b) => a - b);
+  if (sizes.length === 0) return "";
+  return sizes.length === 1 ? `${sizes[0]} µm` : `${sizes[0]}–${sizes[sizes.length - 1]} µm`;
+}
+
+/** The unit a 2D run gives its cluster areas in, and the pixel size it took them from (r15 paper N12): px² for images that
+    record none (1 µm per pixel assumed, said with the data notes). */
+export function areaUnitSentence(pixel: string | undefined, inPixels: boolean): string {
+  if (inPixels) return "Cluster areas are given in px², as the images record no pixel size.";
+  return pixel ? `Cluster areas are given in µm², from the pixel size the images record (${pixel}).` : "Cluster areas are given in µm².";
+}
+
 /** The settings a run set in pixels or voxels, in words ("the smoothing and the minimum object size"). */
 function pixelSettings(m: Readonly<Record<string, unknown>>): string[] {
   const set = (v: unknown) => typeof v === "number" && v > 0;
