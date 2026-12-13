@@ -9,6 +9,15 @@ import type { Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
 
+describe("a depth run's profile tables (r13 walk-6 M5)", () => {
+  it("name every column in words, in the board's spelling, never the CSV's", () => {
+    const columns = ["raw_mean", "bg_subtracted", "normalized", "n_primary_stacks", "bg_subtracted_mean", "bg_subtracted_sem", "normalized_mean", "normalized_sem", "lambda_mean_um", "lambda_sem_um", "n_lambda_ok", "r_squared_mean", "n_partial"];
+    const labels = columns.map((c) => columnLabel(c, "depth"));
+    expect(labels).toEqual(["Raw mean intensity", "Background-subtracted intensity", "Intensity relative to the surface", "Stacks", "Background-subtracted intensity, mean", "Background-subtracted intensity, SEM", "Intensity relative to the surface, mean", "Intensity relative to the surface, SEM", "λ, mean (µm)", "λ, SEM (µm)", "Accepted λ fits", "Mean R² of accepted fits", "Stacks shorter than the window"]);
+    expect(labels.join(" ")).not.toMatch(/Normalized|Lambda|Bg /);
+  });
+});
+
 describe("a Live/Dead run's counting columns", () => {
   it("name the counting method and its reason in the settings' words, never the library's", () => {
     expect(cellText("cc", col("regime_method", "text"), "viability")).toBe("Separate objects");
@@ -22,14 +31,17 @@ describe("a Live/Dead run's counting columns", () => {
 });
 
 describe("a table column's decimals", () => {
-  it("follow the column's largest value, so 0.14 sits beside 2.31 rather than 0.143 beside 2.31", () => {
+  it("follow the column's smallest value, so no value reads coarser than the board writes it (r13 walk-6 M6b)", () => {
     const area = col("area_um2");
     const values = [0.143, 2.31, -1.2];
     const d = columnDecimals(values);
-    expect(d).toBe(2);
-    expect(values.map((v) => cellText(v, area, null, d))).toEqual(["0.14", "2.31", "−1.20"]);
-    expect(columnDecimals([12.5, 3.25])).toBe(1);
-    expect(columnDecimals([450, 3.25])).toBe(0);
+    expect(d).toBe(3);
+    expect(values.map((v) => cellText(v, area, null, d))).toEqual(["0.143", "2.310", "−1.200"]);
+    // 12 h stacks 89.9–91.0 beside a 101: one decimal, never "90"/"91"
+    expect([101.2, 89.94, 91.04].map((v) => cellText(v, area, null, columnDecimals([101.2, 89.94, 91.04])))).toEqual(["101.2", "89.9", "91.0"]);
+    expect(columnDecimals([12.5, 3.25])).toBe(2);
+    expect(columnDecimals([450, 3.25])).toBe(2);
+    expect(columnDecimals([450, 125])).toBe(0);
     expect(cellText(45818.2, area, null, 0)).toBe("45,818");
   });
 
