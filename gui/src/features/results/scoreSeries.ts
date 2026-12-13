@@ -1,7 +1,7 @@
 // A folder scored against its ground truth in several conditions (validation_summary.csv): each condition's F1 and
 // Dice in the conditions' order lead, the pooled scores after them. Pure functions; every number is the table's own.
 
-import { TREND_MIN_GROUPS } from "@/features/commands/commandModel";
+import { trendMinGroups } from "@/lib/trendMin";
 import type { Scalar, Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
 import { fmtValue } from "@/lib/format";
@@ -45,7 +45,6 @@ export function conditionScores(summary: Table, order: readonly string[] = []): 
 const score = (v: number | null) => fmtValue(v, 3);
 
 /** The fewest conditions a direction is said along: a trend's fewest groups (`stats_trend.MIN_GROUPS`). */
-const SERIES_MIN = TREND_MIN_GROUPS;
 
 /** The most conditions a sentence names one by one; the chart shows them all. */
 const MAX_SAID = 8;
@@ -68,7 +67,7 @@ export function seriesVerdict(scores: readonly ConditionScore[], iou: number | n
   const head = `F1 by condition, in order, at an overlap of ${iou ?? "—"}: ${said}.`;
   const values = named.map((c) => c.f1.value!);
   // a direction is said only along three or more conditions: two are one step, not a series
-  const way = named.length === scores.length && named.length >= SERIES_MIN ? steadyDirection(values) : 0;
+  const way = named.length === scores.length && named.length >= trendMinGroups() ? steadyDirection(values) : 0;
   if (way === 0) return head;
   const [first, last] = [named[0]!, named[named.length - 1]!];
   return `${head} F1 ${way < 0 ? "falls" : "rises"} at every step, from ${score(first.f1.value)} (${first.condition}) to ${score(last.f1.value)} (${last.condition}); this describes the scores and is not a test of a trend.`;

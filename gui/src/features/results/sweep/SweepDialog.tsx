@@ -6,6 +6,7 @@ import { Button, Dialog, Field, Notice, Select, Switch, TextInput } from "@/comp
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { basename, dirname } from "@/lib/format";
+import { MOVED_INPUT } from "@/lib/copy";
 import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
 import s from "./Sweep.module.css";
 
@@ -146,7 +147,7 @@ function NotRepeatable({ refused, missing, onRelocate }: { refused: string | nul
   if (refused && missing && onRelocate)
     return (
       <>
-        <Notice title="The folder this run read has moved">
+        <Notice title={MOVED_INPUT}>
           {why}
           <span className={s.relocate}>
             <Button size="sm" onClick={() => setPicking(true)}>
