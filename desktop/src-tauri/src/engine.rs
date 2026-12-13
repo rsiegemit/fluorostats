@@ -174,7 +174,8 @@ pub fn start(app: &AppHandle) {
             return;
         }
     };
-    ENGINE_GROUP.store(child.pid() as i32, Ordering::SeqCst);
+    let pid = child.pid() as i32;
+    ENGINE_GROUP.store(pid, Ordering::SeqCst);
     *engine.child.lock().unwrap() = Some(child);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -192,13 +193,15 @@ pub fn start(app: &AppHandle) {
                     eprintln!("{}", String::from_utf8_lossy(&line).trim_end())
                 }
                 CommandEvent::Terminated(_) => {
+                    if !release_group(&ENGINE_GROUP, pid) {
+                        break;
+                    }
                     let engine = app.state::<Engine>();
                     let (done, signal) = &*engine.exited;
                     *done.lock().unwrap() = true;
                     signal.notify_all();
                     engine.child.lock().unwrap().take();
                     engine.ended();
-                    ENGINE_GROUP.store(0, Ordering::SeqCst);
                     if !engine.quitting.load(Ordering::SeqCst) {
                         show_splash(&app, SPLASH_STOPPED, (!ready).then_some(WHY_NOT_READY));
                     }
@@ -208,6 +211,15 @@ pub fn start(app: &AppHandle) {
             }
         }
     });
+}
+
+/// Whether the engine `pid` is still the current one, marking then that none is. A restart
+/// kills an engine that ignored "stop" without waiting for its end, so that end can arrive
+/// after the next engine started; it must leave the new engine's child, flags and window alone.
+fn release_group(group: &AtomicI32, pid: i32) -> bool {
+    group
+        .compare_exchange(pid, 0, Ordering::SeqCst, Ordering::SeqCst)
+        .is_ok()
 }
 
 /// Ask the engine to stop, wait a moment for it to cancel its analyses, then make sure it is gone.
@@ -296,4 +308,18 @@ pub fn allow_navigation(app: &AppHandle, url: &Url) -> bool {
         let _ = app.opener().open_url(url.as_str(), None::<&str>);
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_replaced_engines_late_end_leaves_the_new_engine_alone() {
+        let group = AtomicI32::new(200); // the restart's new engine
+        assert!(!release_group(&group, 100)); // the old engine's end, arriving late
+        assert_eq!(group.load(Ordering::SeqCst), 200);
+        assert!(release_group(&group, 200));
+        assert_eq!(group.load(Ordering::SeqCst), 0);
+    }
 }
