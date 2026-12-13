@@ -163,7 +163,7 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
   );
 }
 
-/** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once (ld N15). */
+/** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once (walk-4 N15). */
 export const orientedNote = (swapped: number) =>
   `${swapped} ${swapped === 1 ? "row reads" : "rows read"} as the board does (the control or the earlier condition second); ${SAVE_VERB.toLowerCase()} CSV keeps the file's own order.`;
 
@@ -248,7 +248,7 @@ const COL_STEP = 8;
 const widthStyle = (w: number | undefined): CSSProperties | undefined => (w === undefined ? undefined : { width: w, minWidth: w, maxWidth: w });
 
 /** A long table's statistic columns (a condition summary's mean and SEM, a test's medians): each row's value is of the
-    measure its `metric` cell names, so its scale, decimals and unit are that measure's, never one for the column (ld N1). */
+    measure its `metric` cell names, so its scale, decimals and unit are that measure's, never one for the column (walk-4 N1). */
 const ROW_MEASURE_STAT = /^(mean|sem|sd|std|median|min|max|iqr)(_[ab])?$/;
 
 /** The measure whose value a cell holds: its own column's, or in a long table the row's `metric` (`ROW_MEASURE_STAT`). */

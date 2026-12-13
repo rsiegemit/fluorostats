@@ -125,7 +125,7 @@
   color: var(--ink-2);
 }
 /* A side analysis's answer in one line, above its method and charts (as Compare's verdict). */
-/* a verdict (trend, agreement) at the body's size, as a board card's finding reads (r10 timecourse P23, cells A-c) */
+/* a verdict (trend, agreement) at the body's size, as a board card's finding reads (r10 walk-5 P23, cells A-c) */
 /* a section's lead: body weight, as the board's leads (ld A-c): never a semibold paragraph */
 .verdict {
   max-width: 72ch;

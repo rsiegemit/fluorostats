@@ -158,7 +158,7 @@ function RunError({ error, job = null }: { error: Error; job?: Job | null }) {
 
 /**
  * A run this app ran whose results folder is no longer where it wrote it: said so, never "not a run", with the two
- * ways back: find the folder where it is now (opened from there), or run the job again from its own settings (r12 ext M2).
+ * ways back: find the folder where it is now (opened from there), or run the job again from its own settings (r12 walk-2 M2).
  */
 export function MovedRun({ job }: { job: Job }) {
   const navigate = useNavigate();

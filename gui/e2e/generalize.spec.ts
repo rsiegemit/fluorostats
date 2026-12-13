@@ -7,9 +7,9 @@ import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { dataRoot, expect, login, test } from "./fixtures";
 
-const TIMES = ["4h", "12 h", "24 h", "72 h"];
+const TIMES = ["2h", "8 h", "16 h", "48 h"];
 const condition = (page: Page, name: string) => page.getByRole("region", { name: `Condition ${name}` });
-const timecourse = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "timecourse"))}`;
+const series = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "Series A"))}`;
 
 /** Every part of `el` lies inside the window. */
 async function inWindow(page: Page, el: Locator) {
@@ -29,26 +29,26 @@ for (const viewport of [
     test.use({ viewport });
 
     test("a flat time course fills by name, each time point with the blank, and its menus open inside the window", async ({ page }) => {
-      await login(page, timecourse());
+      await login(page, series());
       for (const name of TIMES) await expect(condition(page, name)).toBeVisible();
       await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(TIMES.length);
       // numbered replicates are samples: nothing is suggested as an extra field
       await expect(page.getByRole("button", { name: /^Is .* an extra field\?/ })).toHaveCount(0);
-      await expect(condition(page, "4h").getByText("2 stacks", { exact: true })).toBeVisible();
+      await expect(condition(page, "2h").getByText("2 stacks", { exact: true })).toBeVisible();
 
       // the last condition's blank: its menu flips up rather than running off the window
-      const last = condition(page, "72 h");
-      const blank = last.getByRole("button", { name: "Blank of 72 h: Lab Gel no fluoro (1).tif" });
+      const last = condition(page, "48 h");
+      const blank = last.getByRole("button", { name: "Blank of 48 h: Lab Gel no fluoro (1).tif" });
       await blank.scrollIntoViewIfNeeded();
       await blank.click();
-      const menu = page.getByRole("dialog", { name: "Blank of 72 h" });
+      const menu = page.getByRole("dialog", { name: "Blank of 48 h" });
       await expect(menu).toBeVisible();
       await inWindow(page, menu.getByRole("button", { name: "Add another blank…" }));
       await inWindow(page, menu.getByRole("button", { name: "Use this blank for every condition" }));
       await page.keyboard.press("Escape");
 
       // the bulk bar sits at the foot of the window: "Move to" lists every condition above it
-      await last.getByRole("button", { name: "72 h (1)", exact: true }).click();
+      await last.getByRole("button", { name: "48 h (1)", exact: true }).click();
       const bar = page.getByRole("toolbar", { name: "Selected stacks" });
       await bar.getByRole("button", { name: /^Move to/ }).click();
       const items = page.getByRole("menu", { name: "Move to" }).getByRole("menuitemradio");
