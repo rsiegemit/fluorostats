@@ -158,7 +158,7 @@ def resolve_path(manifest_path: str | Path | None, value: str, *, check_cwd: boo
 def names_time_points(m: object) -> bool:
     """Whether a manifest (its parsed JSON) measures time points one by one: a stack names
     the ``time_point`` it measures, each time point a sample of its own. Its reading of
-    time-lapses (``time_points``) then says nothing of those stacks (r15 timecourse R15-1)."""
+    time-lapses (``time_points``) then says nothing of those stacks (r15 walk-6 R15-1)."""
     groups = m.get("groups") if isinstance(m, dict) else None
     return any(
         isinstance(st, dict) and "time_point" in st

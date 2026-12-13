@@ -128,7 +128,7 @@ describe("a group cut short", () => {
   });
 });
 
-// r15 timecourse L23: "blank" found only "Run an experiment"
+// r15 walk-6 L23: "blank" found only "Run an experiment"
 describe("the palette's blanks", () => {
   it("finds the analyses that take a blank, and the stacks named like one, by \"blank\"", () => {
     const depth = { id: "depth", title: "Dye penetration with depth", summary: "How deep the dye gets.", uses_blank: true, params: [], tested_metrics: [], optional_metrics: {} } as unknown as Analysis;

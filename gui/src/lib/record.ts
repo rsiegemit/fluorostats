@@ -219,7 +219,7 @@ const NOT_SETTINGS = new Set([
   "blank_shorter_than_stacks",
   "blank_size_differs",
   "notes", // what the run noted on its data: said as notes on the data and in Methods, never as a setting
-  "workers_auto", // the stacks at once the run chose (`--workers auto`): said with their count, "Automatic (8)" (r15 timecourse L20)
+  "workers_auto", // the stacks at once the run chose (`--workers auto`): said with their count, "Automatic (8)" (r15 walk-6 L20)
   "failures", // the files it could not measure: said as skipped, never as a setting
   "extra_fields_not_measured", // extra fields it could not measure: said in Methods, never as a setting
 ]);

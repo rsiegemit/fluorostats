@@ -8,7 +8,7 @@ const cols = typeColumns({ columns, rows: [row], truncated: false });
 const indexOf = new Map(columns.map((c, i) => [c, i]));
 const at = (name: string) => meanDecimals(cols[indexOf.get(name)!]!, row, indexOf, 1);
 
-// r15 timecourse R15-6: "λ, mean (µm) 126" beside "λ, SEM (µm) 19.66"
+// r15 walk-6 R15-6: "λ, mean (µm) 126" beside "λ, SEM (µm) 19.66"
 describe("a mean and its SEM read at one precision in a depth table", () => {
   it("a column with its unit after the statistic (lambda_sem_um) at its mean's decimals", () => {
     expect(at("lambda_mean_um")).toBe(0);

@@ -1,6 +1,6 @@
 import { readRecord } from "./record";
 
-// r15 timecourse L20: "Stacks at once 8" where the user left it Automatic
+// r15 walk-6 L20: "Stacks at once 8" where the user left it Automatic
 describe("the stacks a run measured at once", () => {
   const workers = { name: "workers", label: "Stacks at once", kind: "text" };
   const record = (config: Record<string, unknown>) => readRecord({ tool: "depth", resolved: { groups: [] }, ...config }, [{ id: "depth", title: "Dye", params: [workers] }] as never)!.settings;

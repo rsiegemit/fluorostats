@@ -7,7 +7,7 @@ const rule = (file: string, name: string) => {
   return [...css.matchAll(new RegExp(String.raw`^\.${name} \{([^}]*)\}`, "gm"))].map((m) => m[1]!).join("");
 };
 
-// r15 timecourse R15-5: "Gel  no dye (1).oib" shown with one space is not the file's name
+// r15 walk-6 R15-5: "Gel  no dye (1).oib" shown with one space is not the file's name
 describe("a file's name is shown with its spaces as they are", () => {
   it("in the Record's files read", () => {
     expect(rule("RecordTab.module.css", "path")).toMatch(/white-space:\s*(pre-wrap|break-spaces)/);

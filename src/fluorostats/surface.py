@@ -177,7 +177,7 @@ def surface_registered_profile(
 
 
 # A dye front whose depth differs across the field by more than this share of the stack's
-# depth is tilted (r15 timecourse L3: 0.35 on the one tilted stack of a 26-stack time
+# depth is tilted (r15 walk-6 L3: 0.35 on the one tilted stack of a 26-stack time
 # course, at most 0.09 on the others) ...
 TILT_SHARE = 0.2
 # ... in a profile that falls by at least this share of its peak: a blank, whose signal

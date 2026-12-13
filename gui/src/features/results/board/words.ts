@@ -60,7 +60,7 @@ export function withUnitText(n: string, metric: Pick<MetricSpec, "format" | "uni
 
 /** A sample's name without its condition's, which the row already gives: "Gel B 1% dextran 1" of Gel B 1% → "dextran 1";
     one rule whatever joins a number to it, the number as the Experiment's captions give it: "12 h (1)" and "4h_1" → "1"
-    (r15 timecourse P15). */
+    (r15 walk-6 P15). */
 export function sampleName(label: string, group: string): string {
   // after a space anything; after "_" or "-" a number only ("Gel-like 1" of Gel is no Gel sample "like 1")
   const joined = label.startsWith(group) ? /^(?: +(.+)|[_-]+(\(?\d.*))$/.exec(label.slice(group.length)) : null;

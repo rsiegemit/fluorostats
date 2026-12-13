@@ -9,7 +9,7 @@ const DEPTH = { id: "depth", title: "Dye penetration with depth", summary: "", i
 const show = (timePoints: number) =>
   render(<SettingsSection analysis={DEPTH} values={{}} onChange={vi.fn()} stackPath="/d/s.tif" blank={null} onBlankChange={vi.fn()} channels={[]} onReset={vi.fn()} timePoints={timePoints} />);
 
-// r15 timecourse L11: Explore offered "Time-lapse files" on a stack of one time point
+// r15 walk-6 L11: Explore offered "Time-lapse files" on a stack of one time point
 describe("Explore's settings", () => {
   it("offer how to read a time-lapse only for a stack that has time points", () => {
     const { unmount } = show(1);

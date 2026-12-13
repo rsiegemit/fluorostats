@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { jobLabel } from "./commandModel";
 
-// r15 timecourse N1: the results list's trend and the bar's both read "Trend: 2 measures across 4h → 72 h"
+// r15 walk-6 N1: the results list's trend and the bar's both read "Trend: 2 measures across 4h → 72 h"
 describe("a trend run of several measures", () => {
   const labels = { auc_absolute_0_100um: "Absolute AUC, 0–100 µm", auc_absolute_0_200um: "Absolute AUC, 0–200 µm", auc_normalized_0_100um: "Normalised AUC, 0–100 µm", lambda_um: "Penetration constant λ" };
   const of = (metrics: string[]) => jobLabel({ id: "stats", title: "Compare groups" }, "/d/run/auc_per_stack.csv", null, { analyses: ["trend"], metrics, order: "4 h, 12 h, 72 h" }, labels);

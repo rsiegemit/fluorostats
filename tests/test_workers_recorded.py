@@ -1,6 +1,6 @@
 """A run whose stacks-at-once was left to the run (``--workers auto``) says so in its
 record beside the count it chose, so the record reads "Automatic (8)", never a bare 8
-the user did not set (r15 timecourse L20)."""
+the user did not set (r15 walk-6 L20)."""
 
 from __future__ import annotations
 

@@ -402,7 +402,7 @@ export function effectText(tests: readonly Contrast[], groups: readonly StripGro
   const largest = Math.abs(ran[0]!.delta!);
   const effect = largest === 1 ? "samples don't overlap" : `${deltaSize(largest)} effect`;
   // the panel's pair was not tested (stacks of different depths, censored λ): the pair it is about is named (r13 walk-6 L15/L16);
-  // so too beside conditions whose values lie beyond the stack, which the row's words name (r15 timecourse L16)
+  // so too beside conditions whose values lie beyond the stack, which the row's words name (r15 walk-6 L16)
   return (pair && !own) || censoredGroups(groups).length ? `${ran[0]!.a} vs ${ran[0]!.b}: ${effect}` : effect;
 }
 

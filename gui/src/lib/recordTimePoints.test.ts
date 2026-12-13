@@ -4,7 +4,7 @@ const stack = (t: number) => ({ label: `s t${t}`, path: "/d/A/s.tif", time_point
 const time = { name: "time_points", label: "Time-lapse files", kind: "choice", choices: ["first", "max", "each"], choice_labels: { first: "First time point", max: "Maximum over time", each: "Each time point, as a sample" } };
 const catalog = [{ id: "depth", title: "Dye penetration with depth", params: [time] }] as never;
 
-// r15 timecourse R15-1: a run of every time point said "Time-lapse files: First time point". Its file now keeps no
+// r15 walk-6 R15-1: a run of every time point said "Time-lapse files: First time point". Its file now keeps no
 // reading of time-lapses (each stack names its time point) and its run_config says "each": the record says that.
 describe("a run of each time point of its time-lapses", () => {
   it("says so in its record, as its run_config does, never the form's first time point", () => {

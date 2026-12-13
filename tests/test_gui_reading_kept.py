@@ -98,7 +98,7 @@ def test_a_manifest_refuses_a_reading_it_cannot_take(tmp_path):
     assert ran.exit_code == 1 and "Error" in ran.output
 
 
-# r15 timecourse R15-1: a run of every time point (each stack naming its time_point) kept
+# r15 walk-6 R15-1: a run of every time point (each stack naming its time_point) kept
 # `time_points: "first"` from the form's default, so its record said "First time point"
 def test_a_run_of_each_time_point_says_so_in_its_file_and_record(tmp_path, monkeypatch):
     monkeypatch.setenv("PYTHONPATH", os.path.abspath(SRC))  # the job imports this checkout
