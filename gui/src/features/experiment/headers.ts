@@ -56,3 +56,19 @@ export function useHeaders(paths: readonly string[]): ReadonlyMap<string, StackH
   }, [key, all]);
   return useMemo(() => new Map((key ? key.split("\n") : []).flatMap((p) => (all.has(p) ? [[p, all.get(p)!] as const] : []))), [key, all]);
 }
+
+/**
+ * The channels most stacks of a dataset hold, by their headers (one stack imaged otherwise never stands for them), as the
+ * settings name channels; empty while none is read, or when no one channel list is held by more stacks than any other.
+ */
+export function commonChannels(headers: ReadonlyMap<string, StackHeader>): { index: number; name: string; display_min: number; display_max: number }[] {
+  const counts = new Map<string, number>();
+  for (const h of headers.values()) {
+    const key = h.state === "read" && h.channel_labels?.length ? JSON.stringify(h.channel_labels) : null;
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const ranked = [...counts].sort((a, b) => b[1] - a[1]);
+  const [top, next] = ranked;
+  if (!top || (next && next[1] === top[1])) return [];
+  return (JSON.parse(top[0]) as string[]).map((name, index) => ({ index, name, display_min: 0, display_max: 0 }));
+}
