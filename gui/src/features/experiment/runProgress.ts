@@ -79,11 +79,17 @@ export function readableLog(log: string): string {
     .map((line) => {
       const m = STACK_LINE.exec(line.replace(/\r$/, ""));
       if (!m) return line;
+      // an image scored against its truth (`cli_methods._score_folder`): which, never its raw scores, which its tables hold
+      const score = SCORE_LINE.exec(m[2]!.trim());
+      if (score) return `Scored ${m[1]} against ${score[1]}`;
       const [group, role] = m[1]!.split("/");
       return `Measured ${m[2]!.trim()} (${group}${role === ROLE.aux ? ", extra field" : ""})`;
     })
     .join("\n");
 }
+
+/** A scored image's line after its name: "vs truth.tif: dice=0.9, f1=…". */
+const SCORE_LINE = /^vs (.+?): dice=/;
 
 /** Whether the log has named this stack (its tag is its group, or "group/role"). */
 const named = (lines: { tag: string; label: string }[], st: PlannedStack) =>
