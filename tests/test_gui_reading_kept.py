@@ -69,11 +69,15 @@ def test_a_time_lapse_run_keeps_its_reading_and_runs_again_from_its_file(tmp_pat
     # an option given on the command line stands over the file's
     first = tmp_path / "first"
     args = ["depth", str(kept), "--output", str(first), "--workers", "1", "--time-points", "first"]
-    assert CliRunner().invoke(cli, args).exit_code == 0
+    assert CliRunner().invoke(cli, [*args, "--pixel-size-um", "0.25"]).exit_code == 0
     assert (first / "auc_per_stack.csv").read_bytes() != (
         cli_out / "auc_per_stack.csv"
     ).read_bytes()
-    assert "time_points" not in json.loads((first / "run_config.json").read_text())
+    record = json.loads((first / "run_config.json").read_text())
+    assert "time_points" not in record and record["pixel_size_um"] == 0.25
+    # and its experiment as recorded is the one that ran, so it runs again to these numbers
+    # (r15 correctness N5)
+    assert "time_points" not in record["resolved"] and record["resolved"]["pixel_size_um"] == 0.25
 
 
 def test_a_manifest_refuses_a_reading_it_cannot_take(tmp_path):

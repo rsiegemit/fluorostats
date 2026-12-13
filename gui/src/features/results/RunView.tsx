@@ -28,7 +28,7 @@ import { readsFrom } from "@/lib/missing";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
-import { groupFigures, sampleNames } from "./figures";
+import { groupFigures, sampleNames, unplottedNote } from "./figures";
 import { strongestMeasures } from "./board/findings";
 import { RecordTab } from "./RecordTab";
 import { ScoreRun } from "./ScoreRun";
@@ -287,6 +287,7 @@ function WithBoard({ tables, ...props }: FinishedProps & { tables: BoardTables }
       {...props}
       list={(showSummary) => <ResultList board={board} onShow={showSummary} />}
       measures={strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null).map((m) => m.column)}
+      switchedOn={board.all.filter((m) => board.optedIn.has(m.column))}
       summary={() => <SummaryTab board={board} />}
     />
   );
@@ -305,12 +306,14 @@ interface LayoutArgs extends FinishedProps {
   list?: (showSummary: () => void) => ReactNode;
   /** The board's measures in its order, which orders the Figures tab's summary figures. */
   measures?: readonly string[];
+  /** The measures switched on for the run (opt-in): the Figures tab names those it has no figure of. */
+  switchedOn?: readonly { column: string; label: string }[];
 }
 
 /** The runs whose figures are the app's own charts of their tables (a score, a test or a trend): no image files of their own. */
 const CHARTED: readonly CommandId[] = ["validate", "stats", "agreement"];
 
-function FinishedLayout({ run, path, runs, header, tool, command, summary, list, measures, exportMenu }: LayoutArgs) {
+function FinishedLayout({ run, path, runs, header, tool, command, summary, list, measures, switchedOn = [], exportMenu }: LayoutArgs) {
   const own = useState(false);
   const [asked, setTab] = useResultTab();
   // a run repeated at other values of a setting, or one of its repeats: its Sweep tab
@@ -367,7 +370,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
           <>
             {tab === "summary" && (charted ? <ChartTally.Provider value={tally.say}>{summary()}</ChartTally.Provider> : summary())}
             {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} measures={measures} />}
-            {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} files={figures} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} order={{ measures, conditions: conditionOrder(run.config) }} />)}
+            {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} files={figures} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} order={{ measures, conditions: conditionOrder(run.config) }} note={unplottedNote(switchedOn, figures)} />)}
             {tab === "record" && <RecordTab run={run} />}
             {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}
           </>

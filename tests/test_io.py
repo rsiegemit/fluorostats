@@ -274,7 +274,9 @@ def test_loaders_announce_discarded_axes(tmp_path):
 
     pz = tmp_path / "zstack.tif"
     tifffile.imwrite(pz, np.zeros((6, 8, 8), np.uint16))
-    with pytest.warns(RuntimeWarning, match="planes are treated as channels"):
+    with pytest.warns(
+        RuntimeWarning, match="6 planes are z-slices or channels; they are read as channels"
+    ):
         img, _ = load_image(pz)
     assert img.shape == (6, 8, 8)
 

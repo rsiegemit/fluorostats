@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Analysis } from "@/api/types";
-import { familyText } from "./columnNames";
+import { cellText, familyText } from "./columnNames";
 import { figureCaption } from "./board/figure";
 import type { Contrast, MetricSpec, StripGroup } from "./summaryModel";
 
@@ -19,6 +19,12 @@ describe("familyText", () => {
     expect(familyText("secondary")).toBe("Secondary (tested separately)");
     expect(familyText("main")).toBe("Main (corrected together)");
     expect(familyText("other")).toBe("other");
+  });
+  it("never says 'corrected together' of a family of one test (r15 paper T3)", () => {
+    expect(familyText("main", undefined, "auc_normalized_0_200um", "none (single test; q = p)")).toBe("Main");
+    expect(familyText("main", undefined, "auc_normalized_0_200um", "Benjamini-Hochberg FDR across 2 tests")).toBe("Main (corrected together)");
+    const row = (name: string) => ({ correction: "none (single test; q = p)", metric: "lambda_um" })[name];
+    expect(cellText("main", { name: "family", index: 0, type: "text", integer: false }, null, undefined, row)).toBe("Main");
   });
 });
 

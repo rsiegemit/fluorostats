@@ -21,12 +21,20 @@ from collections.abc import Iterable
 from pathlib import Path, PurePath
 from typing import Any
 
+import tifffile
 from fastapi import HTTPException
 
 from .. import io as fio
+from ..cli_paths import is_empty
 from ..gui_defaults import APP_NAME
 from ..report import RUN_RECORD
-from .datasets import TABLE_SUFFIXES, dataset_folder, is_home_or_system_place, sub_folders
+from .datasets import (
+    MICROSCOPE_SUFFIXES,
+    TABLE_SUFFIXES,
+    dataset_folder,
+    is_home_or_system_place,
+    sub_folders,
+)
 
 # The refusal's reason, for the interface to ask the user rather than only say no.
 DATA_FOLDER = "data_folder"
@@ -36,11 +44,7 @@ DATA_FOLDER = "data_folder"
 # folder of datasets is found at once, even behind hundreds of folders of something else.
 DEEP = 6
 LOOKED_AT = 2000
-# Files a microscope writes that the app cannot read (Imaris, LSM, slide scanners): a folder of
-# them is someone's data all the same.
-MICROSCOPE_SUFFIXES = frozenset(
-    {".ims", ".lsm", ".vsi", ".oir", ".zvi", ".lei", ".stk", ".dv", ".sld", ".ndpi", ".svs", ".scn"}
-)
+TIFF_SUFFIXES = frozenset({".tif", ".tiff"})
 
 
 def inside(path: PurePath, folder: PurePath) -> bool:
@@ -155,21 +159,36 @@ def _count(n: int, thing: str) -> str:
     return f"{n} {thing}{'' if n == 1 else 's'}"
 
 
-def holdings(folder: Path, tables: bool = True) -> str | None:
-    """What makes ``folder`` data whoever reads it, in words ("12 image stacks and 1 table"):
-    the image stacks, images (every other file the app reads: PNG, JPEG, BMP), microscope files
-    it cannot read and tables directly in it (no tables, unless ``tables``); a run's tables and
-    figures (beside its run record) are its results, not data. None when it holds none of them,
-    or cannot be listed."""
+def _plane(f: Path) -> bool:
+    """Whether the TIFF ``f`` holds one plane, a 2D image rather than a stack, by its header;
+    a file whose header cannot be read is not."""
     try:
-        files = [p.suffix.lower() for p in folder.iterdir() if p.is_file()]
+        with tifffile.TiffFile(f) as tif:
+            return len(tif.pages) == 1
+    except Exception:  # noqa: BLE001 - any file that cannot be read is counted as it is named
+        return False
+
+
+def holdings(folder: Path, tables: bool = True, headers: bool = True) -> str | None:
+    """What makes ``folder`` data whoever reads it, in words ("12 image stacks and 1 table"):
+    the image stacks, images (a TIFF of one plane, and every other file the app reads: PNG, JPEG,
+    BMP), microscope files it cannot read and tables directly in it (no tables, unless
+    ``tables``); a run's tables and figures (beside its run record) are its results, not data,
+    and an empty file (0 bytes) holds nothing (r15 ood N22). Without ``headers`` every TIFF counts
+    as a stack (no file is opened: whether a folder holds data at all). None when it holds none of
+    them, or cannot be listed."""
+    try:
+        files = [p for p in folder.iterdir() if p.is_file() and not is_empty(p)]
     except OSError:
         return None
     run = (folder / RUN_RECORD).is_file()
-    stacks = sum(s in fio.VOLUME_SUFFIXES for s in files)
-    images = 0 if run else sum(s in fio.ALL_SUFFIXES - fio.VOLUME_SUFFIXES for s in files)
-    raw = sum(s in MICROSCOPE_SUFFIXES - fio.ALL_SUFFIXES for s in files)
-    held_tables = 0 if run or not tables else sum(s in TABLE_SUFFIXES for s in files)
+    suffixes = [p.suffix.lower() for p in files]
+    planes = sum(headers and p.suffix.lower() in TIFF_SUFFIXES and _plane(p) for p in files)
+    stacks = sum(s in fio.VOLUME_SUFFIXES for s in suffixes) - planes
+    images = 0 if run else sum(s in fio.ALL_SUFFIXES - fio.VOLUME_SUFFIXES for s in suffixes)
+    images += 0 if run else planes
+    raw = sum(s in MICROSCOPE_SUFFIXES - fio.ALL_SUFFIXES for s in suffixes)
+    held_tables = 0 if run or not tables else sum(s in TABLE_SUFFIXES for s in suffixes)
     kinds = ((stacks, "image stack"), (images, "image"), (raw, "microscope file"))
     held = [_count(n, t) for n, t in (*kinds, (held_tables, "table")) if n]
     return " and ".join(filter(None, (", ".join(held[:-1]), held[-1]))) if held else None
@@ -185,7 +204,7 @@ def _data_kids(folder: Path) -> dict[Path, Path]:
             level = [(t, s) for t, sub in level if t not in found for s in sub_folders(sub)]
             level = level[:LOOKED_AT]
         for top, sub in level:
-            if top not in found and holdings(sub):
+            if top not in found and holdings(sub, headers=False):
                 found[top] = sub
     return found
 
@@ -205,15 +224,20 @@ def _named(noun: str, names: list[str]) -> str:
     return f"the {noun if len(quoted) == 1 else plural} {shown}"
 
 
-def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | None:
+def _holds_data_below(
+    out: Path, folder: Path, tops: tuple[Path, ...], home: Path, read: frozenset[Path] = frozenset()
+) -> str | None:
     """What ``folder`` holds in its sub-folders, in words ("the conditions “Ctrl” and “Drug”",
     "the datasets “A”, “B” and 45 more"), when that makes it data for ``out``: a dataset's root or a
     folder inside a dataset (as `dataset_folder` of a stack below it finds) is data all through; a
     library of datasets is data as the folder a run is made in (``out`` is it, or in it), not for a
-    results folder of its own further down. None when no sub-folder holds data."""
+    results folder of its own further down. Sub-folders the run ``read``s, two or more, are its
+    conditions, whatever else they may be. None when no sub-folder holds data."""
     kids = _data_kids(folder)
     if not kids:
         return None
+    if len(kids) > 1 and all(sub in read for sub in kids.values()):  # r15 depth walk L-b
+        return _named("condition", [top.name for top in sorted(kids)])
     dataset = _dataset_of(next(iter(kids.items())), tops, home)
     if not inside(folder, dataset) and folder not in (out, out.parent):
         return None
@@ -222,11 +246,14 @@ def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Pat
         return _named("condition" if conditions else "folder", [top.name for top in sorted(kids)])
 
     # a library of datasets: each sub-folder a dataset, or a library holding datasets of its own;
-    # a sub-folder of tables alone (another run's results) is a folder, never a dataset (r13 walk-2 L7)
+    # a sub-folder of tables alone (another run's results) is a folder, never a dataset (r13 walk-2 L7);
+    # so is one holding nothing but a chain of single folders down to its stacks, when nothing
+    # beside them tells a dataset from a condition (r15 depth walk L-b)
     def noun(top: Path, sub: Path) -> str:
         if _library(top, sub, tops, home):
             return "library"
-        return "dataset" if holdings(sub, tables=False) else "folder"
+        alone = sub != top and _unit(top, sub) == top and len(kids) == 1
+        return "dataset" if holdings(sub, tables=False, headers=False) and not alone else "folder"
 
     nouns = {top: noun(top, sub) for top, sub in kids.items()}
     named = [
@@ -248,7 +275,11 @@ def _unit(top: Path, sub: Path) -> Path:
     """The highest folder from ``sub`` up to ``top`` that holds ``sub``'s data alone: a folder
     holding nothing but one folder of stacks ("Cond 1/rep") is that folder (r14 walk-2 L-b)."""
     unit = sub
-    while unit != top and holdings(unit.parent) is None and len(_data_kids(unit.parent)) == 1:
+    while (
+        unit != top
+        and holdings(unit.parent, headers=False) is None
+        and len(_data_kids(unit.parent)) == 1
+    ):
         unit = unit.parent
     return unit
 
@@ -260,7 +291,9 @@ def _dataset_of(kid: tuple[Path, Path], tops: tuple[Path, ...], home: Path) -> P
     return dataset_folder(_unit(*kid) / "_", tops, home=home)
 
 
-def _held(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | None:
+def _held(
+    out: Path, folder: Path, tops: tuple[Path, ...], home: Path, read: frozenset[Path]
+) -> str | None:
     """What makes ``folder`` data for ``out``, in words, else None: the stacks and tables in it, or
     the data in its sub-folders (`_holds_data_below`). A system place directly in the home folder
     (Desktop, Downloads) holds datasets rather than being one: only stacks loose in it make it
@@ -270,16 +303,20 @@ def _held(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | 
         return OTHER_RUN
     if is_home_or_system_place(folder, home):
         return holdings(folder, tables=False)
-    return holdings(folder) or _holds_data_below(out, folder, tops, home)
+    return holdings(folder) or _holds_data_below(out, folder, tops, home, read)
 
 
-def data_holder(out: Path, roots: Iterable[Path]) -> tuple[Path, str] | None:
+def data_holder(
+    out: Path, roots: Iterable[Path], read: Iterable[Path] = ()
+) -> tuple[Path, str] | None:
     """The nearest folder that is ``out`` or holds it, within the ``roots`` (a root included,
     unless it is too wide), that is data (`_held`: it holds stacks or tables, or is a dataset's
-    root or a library of datasets), with what it holds; else None."""
+    root or a library of datasets), with what it holds (sub-folders the run ``read``s named as
+    its conditions); else None."""
     tops, home = tuple(real(r) for r in roots), real(Path.home())
+    reads = frozenset(real(f) for f in read)
     near = (f for f in (out, *out.parents) if any(inside(f, t) for t in tops) and not _broad(f))
-    return next(((f, held) for f in near if (held := _held(out, f, tops, home))), None)
+    return next(((f, held) for f in near if (held := _held(out, f, tops, home, reads))), None)
 
 
 def data_folder_of(out: PurePath, data: Iterable[PurePath], workdir: PurePath) -> PurePath | None:
@@ -340,8 +377,9 @@ def guard(
     target, work = real(out), real(workdir)
     if inside(target, work) or (confirmed and real(confirmed) == target):
         return
-    read = data_folder_of(target, [real(f) for f in data], work)
-    found = (read, None) if read else data_holder(target, roots)
+    folders = [real(f) for f in data]
+    read = data_folder_of(target, folders, work)
+    found = (read, None) if read else data_holder(target, roots, folders)
     if found is None:
         return
     folder, held = found

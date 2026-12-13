@@ -13,13 +13,13 @@ import { SIGNIFICANT } from "./board/words";
 export type { SummarySpec, ValueFormat };
 
 /** One charted column, in the metric dictionary's words. */
-export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format" | "help" | "circular" | "missingWhy"> {
+export interface MetricSpec extends Pick<MetricInfo, "label" | "unit" | "format" | "help" | "circular" | "missingWhy" | "digits"> {
   column: string;
 }
 
 
 
-const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help, circular: info.circular, missingWhy: info.missingWhy });
+const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec => ({ column, label, unit: info.unit, format: info.format, help: info.help, circular: info.circular, missingWhy: info.missingWhy, digits: info.digits });
 
 /** The Summary's metrics present in a run's per-sample table; a per-window metric once per window found. */
 export function metricsFor(tool: AnalysisId, columns: readonly string[]): MetricSpec[] {
@@ -349,6 +349,8 @@ export interface Contrast {
   stratum?: string;
   /** The correction family the run put the test in: "secondary" for a measure switched on for the run, tested apart from the main ones ("" or absent: the main family). */
   family?: string;
+  /** The column the run tested in this one's place, its values the same in every sample (not tested: `lib/sameValues`). */
+  sameAs?: string;
 }
 
 /**

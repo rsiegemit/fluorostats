@@ -160,9 +160,10 @@ describe("command forms", () => {
     const record = ["file", "shape", "voxel_size_um", "channel_used"];
     const imaged: Table = { ...wide, columns: [...wide.columns, ...record], rows: wide.rows.map((r, i) => [...r, `f${i % 2}.tif`, "(2, 64, 64)", "(1, 0.5, 0.5)", i % 2 ? "GFP" : "DAPI"]) };
     expect(tableContext(imaged, "condition").groupable).toEqual(["condition", "day"]);
-    // nor a sample-or-extra-field column, nor a check of the stack or the fit offered as a measure (r14 walk-1 L-19; the depth a window covers, the fit's surface intensity: r15 walk-6 P40)
-    const checks = ["role", "max_depth_um", "usable_depth_um", "usable_volume_mm3", "lambda_rmse", "window_covered_um_0_100um", "lambda_I0"];
-    const run: Table = { ...wide, columns: [...wide.columns, ...checks], rows: wide.rows.map((r, i) => [...r, i % 3 ? "primary" : "aux", 300 + i, 200 + i, 0.1 * i, 5 + i, 90 + i, 4000 + i]) };
+    // nor a sample-or-extra-field column, nor a check of the stack or the fit offered as a measure (r14 walk-1 L-19)
+    // nor how much of a depth window each stack covers (r15 paper N21), nor the fit's surface intensity (r15 walk-6 P40)
+    const checks = ["role", "max_depth_um", "usable_depth_um", "usable_volume_mm3", "lambda_rmse", "window_covered_um_0_100um", "window_covered_um_full", "lambda_I0"];
+    const run: Table = { ...wide, columns: [...wide.columns, ...checks], rows: wide.rows.map((r, i) => [...r, i % 3 ? "primary" : "aux", 300 + i, 200 + i, 0.1 * i, 5 + i, 100 - i, 400 + i, 4000 + i]) };
     const offered = tableContext(run, "condition");
     expect(offered.groupable).toEqual(["condition", "day"]);
     expect(offered.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
@@ -481,7 +482,7 @@ describe("join columns", () => {
     expect(followMeasures(fig, depth, { metric: [] }, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of material volume (%)" });
     expect(figureLook(fig, { metric: ["total_length_um"] })).toMatchObject({ percent: false, ylabel: "Network length (µm)" });
     expect(figureLook(fig, { metric: ["volume_fraction", "total_length_um"] })).toMatchObject({ percent: false, ylabel: "" });
-    expect(figureLook(fig, { metric: [] })).toEqual({});
+    expect(figureLook(fig, { metric: [] })).toEqual({ center: "mean" });
     expect(figureLook({ ...fig, id: "stats" }, { metric: ["volume_fraction"] })).toEqual({});
     // choosing another measure moves the look and the validity filter with it
     const before = { metric: ["lambda_um"], where: ["role=primary", "lambda_fit_ok=1"] };

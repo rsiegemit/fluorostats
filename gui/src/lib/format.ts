@@ -198,6 +198,10 @@ export function middlePath(path: string, max = PATH_CHARS): string {
 
 export const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? path;
 
+/** Files by name, a name another of them shares with its folder ("A/z.tif", "B/z.tif"), as the run's labels tell them apart. */
+export const namesApart = (paths: readonly string[]): string[] =>
+  paths.map((p) => (paths.filter((q) => basename(q) === basename(p)).length > 1 ? p.split(/[\\/]/).slice(-2).join("/") : basename(p)));
+
 /** A file name without its extension (".ome.tif" counts as one): "dextran 1.oib" → "dextran 1".
     Any folder part is kept: "figures/a.png" → "figures/a". */
 export const fileStem = (name: string) => name.replace(/(\.ome)?\.[A-Za-z0-9]+$/, "");
@@ -206,8 +210,8 @@ export const fileStem = (name: string) => name.replace(/(\.ome)?\.[A-Za-z0-9]+$/
     symbol or digit kept as written, since capitals change what it names ("β-method", "µm", "ß") (r14 paper G2). */
 export const upperFirst = (text: string) => (/^[a-zà-öø-þ]/.test(text) ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text);
 
-/** Words in a list: "a", "a and b", "a, b and c". */
-export const listed = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+/** Words in a list: "a", "a and b", "a, b and c"; with `word` "or", "a, b or c". The one English list join every view uses. */
+export const listed = (xs: readonly string[], word = "and") => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} ${word} ${xs[xs.length - 1]}`);
 
 /** The folder holding a path. */
 export const dirname = (path: string) => path.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "") || "/";

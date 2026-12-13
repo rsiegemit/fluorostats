@@ -8,9 +8,8 @@ import type { Page } from "@playwright/test";
 import { dataRoot, expect, fileRow, libraryList, login, openStack, showLibrary, showOtherFiles, test, waitForApi } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
-const TOKENS = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "styles", "tokens.css"), "utf8");
-/** A token's value in tokens.css (its first, light definition). */
-const token = (name: string) => new RegExp(`^\\s*${name}:\\s*([^;]+);`, "m").exec(TOKENS)![1]!.trim();
+/** The condition colours' one palette (src/fluorostats/condition_colors.json): the board's and every figure's. */
+const PALETTE = JSON.parse(readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "fluorostats", "condition_colors.json"), "utf8")) as { series: string[] };
 const runHeader = (page: Page) => page.getByRole("region", { name: "Run" }).locator("header");
 const summary = (page: Page) => page.getByRole("tabpanel", { name: "summary" });
 
@@ -84,7 +83,7 @@ test("Export panels from the viewer writes the grey projection of the open stack
   await expect(summary(page).getByRole("img", { name: "mip" })).toBeVisible();
 });
 
-test("a condition's chosen colour is the group colour the run is given, in its colour for paper", async ({ page }) => {
+test("a condition's chosen colour is the group colour the run is given, the one it has on screen", async ({ page }) => {
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);
   const control = page.getByRole("region", { name: "Condition Control" });
   await expect(control.getByRole("textbox", { name: "Name of Control" })).toHaveValue("Control");
@@ -92,7 +91,7 @@ test("a condition's chosen colour is the group colour the run is given, in its c
   const checked = page.waitForRequest((r) => {
     if (!r.url().endsWith("/api/manifests/validate")) return false;
     const groups = (r.postDataJSON() as { manifest: { groups: { name: string; color?: string }[] } }).manifest.groups;
-    return groups.find((g) => g.name === "Control")?.color === token("--fig-c-3"); // reddish purple on white (not the screen's --c-3)
+    return groups.find((g) => g.name === "Control")?.color === PALETTE.series[2]; // reddish purple, as on screen (figures follow the screen)
   });
   await control.getByRole("radiogroup", { name: "Colour of Control" }).getByRole("radio", { name: "Reddish purple" }).click();
   await checked;

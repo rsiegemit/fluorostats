@@ -11,6 +11,11 @@ describe("facts of a run beside its settings", () => {
     expect([by.get("conditions"), by.get("tile_grid"), by.has("min_branch_length")]).toEqual(["As set in the experiment (below)", "5 × 5", false]);
   });
 
+  it("hides an unused branch length beside the experiment's conditions too (r15 quant walk S7)", () => {
+    const r = readRecord({ tool: "quant3d", resolved: { groups: [], output_dir: "/o" }, prune: false, pruning: false, min_branch_length: 5 })!;
+    expect(r.settings.some((s) => s.key === "min_branch_length")).toBe(false);
+  });
+
   it("names a run of single planes' files images, and lists no setting that acts only across slices (r14 walk-3 R14-4)", () => {
     const config = (max: number) => ({ tool: "viability", resolved: { seg: { opening: "3d" }, shortcuts_2d: true, n_workers: 2, groups: [] }, files_read: { stacks: ["/d/a.tif"] }, n_slices: { min: 1, max } });
     const catalog = [{ id: "viability", title: "Live/Dead", params: [{ name: "n_workers", label: "Stacks at once", help: "", kind: "integer", default: 1 } as Param] }];
@@ -23,5 +28,11 @@ describe("facts of a run beside its settings", () => {
     const deep = readRecord(config(12))!;
     expect(deep.settings.map((s) => s.key)).toContain("shortcuts_2d");
     expect(deep.inputs.map((i) => i.label)).toEqual(["Stacks"]);
+  });
+
+  it("names a trend's measures corrected apart by their labels, never their column ids (r15 paper N25)", () => {
+    const catalog = [{ id: "stats", title: "Test a trend", params: [{ name: "secondary", label: "Measures corrected apart", help: "", kind: "metrics", default: [] } as unknown as Param] }];
+    const r = readRecord({ tool: "stats", secondary: ["retention_240um", "auc_normalized_0_200um"] }, catalog)!;
+    expect(r.settings.find((s) => s.key === "secondary")).toMatchObject({ label: "Measures corrected apart", value: "Signal left at 240 µm; Normalised AUC, 0–200 µm" });
   });
 });

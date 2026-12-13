@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { columnOptions } from "@/components/settingsModel";
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel, type FileLabels } from "@/features/results/columnNames";
-import { basename, upperFirst } from "@/lib/format";
+import { basename, upperFirst, listed } from "@/lib/format";
 import { joinItems, splitItems } from "@/lib/listItems";
 import { trendMinGroups } from "@/lib/trendMin";
 import { axisTitle, columnMetric, inProse, isKnownMeasure, isMeasureAnywhere, measureValidityFilters, metricInfo, twinShownInstead, validityFilters } from "@/lib/metrics";
@@ -208,11 +208,12 @@ const chosenMeasures = (values: SettingValues): string[] =>
 /**
  * A figure of measures drawn as the board draws them: the mean as the bar, a share in %,
  * the measure's name and unit as the value axis (the groups' axis is named when it is run,
- * `groupAxis`). Nothing for another command, or a figure with no measure chosen.
+ * `groupAxis`). Nothing for another command; only the mean for a figure with no measure chosen yet.
  */
 export function figureLook(cmd: Command, values: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const measures = Array.isArray(values.metric) ? values.metric.filter((m): m is string => typeof m === "string") : [];
-  if (cmd.id !== "figure" || measures.length === 0) return {};
+  if (cmd.id !== "figure") return {};
+  if (measures.length === 0) return { center: "mean" }; // the mean from the start, as drawn, never "Median" until a measure is ticked (r15 quant walk)
   const infos = measures.map((m) => metricInfo(m, tool));
   return { center: "mean", percent: infos.every((i) => i.format === "percent"), ylabel: infos.length === 1 ? axisTitle(infos[0]!) : "" };
 }
@@ -330,7 +331,7 @@ export function withoutGroups(values: SettingValues, groups: readonly string[]):
   return { ...values, order: joinItems(splitItems(values.order).filter((g) => !groups.includes(g))) };
 }
 
-const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+const andList = listed;
 
 /**
  * What the dialog says about the groups left out (`emptyGroups`): which, and why, in one
@@ -430,7 +431,7 @@ export function initialValues(cmd: Command, variant: Variant | null, columns: re
 }
 
 /** The distinct non-empty values of column `i`, as text, in order of first appearance. */
-function distinct(table: Table, i: number): string[] {
+export function distinct(table: Table, i: number): string[] {
   const out: string[] = [];
   if (i >= 0)
     for (const r of table.rows) {

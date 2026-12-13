@@ -60,6 +60,10 @@ function namesRole(name: string, role: RegExp, other: RegExp): boolean {
   return role.test(dye) || !other.test(dye);
 }
 
+/** Whether a channel's name shows a live dye, or a dead one, by the run's own rules. */
+export const namesLive = (name: string) => namesRole(name, LIVE_NAME, DEAD_NAME);
+export const namesDead = (name: string) => namesRole(name, DEAD_NAME, LIVE_NAME);
+
 /** The channel the run would take by position for a role no channel name shows, as `viability.live_dead_channels` guesses it. */
 function guessed(names: readonly string[], preferred: number, taken: number | null): number {
   const order = [...names.keys()].sort((a, b) => Number(a !== preferred) - Number(b !== preferred));

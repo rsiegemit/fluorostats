@@ -2,6 +2,7 @@
 // reworded for a biologist. Unknown messages pass through unchanged.
 
 import { lastSeen, missingText, shownName } from "@/lib/missing";
+import { listed } from "@/lib/format";
 import { windowProblem } from "@/lib/windows";
 import { type Draft, sharedStems, stackLabel } from "./model";
 
@@ -63,7 +64,7 @@ export function mapProblem(raw: string, draft: Draft): MappedProblem {
     const label = m[1]!;
     if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s, sharedStems(draft)) === label).map((s) => s.id);
     out.text = `Two samples are labelled “${label}”. Give each a different label.`;
-  } else if ((m = /^stack '(.*)' (.+)$/.exec(rest))) {
+  } else if ((m = /^stack '((?:[^']|'(?!:? ))*)':? (.+)$/.exec(rest))) {
     const label = m[1]!;
     if (condition) out.stackIds = condition.stacks.filter((s) => stackLabel(condition, s, sharedStems(draft)) === label).map((s) => s.id);
     out.text = `${label}: ${m[2]}`;
@@ -104,13 +105,13 @@ function groupMissing(problems: MappedProblem[]): MappedProblem[] {
     const missing = [...same.missing!, ...p.missing!];
     const names = missing.map(shownName);
     const where = lastSeen(missing[0]!);
-    const listed = `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+    const named = listed(names);
     out[out.indexOf(same)] = {
       ...same,
       stackIds: [...same.stackIds, ...p.stackIds],
       blank: same.blank || p.blank,
       missing,
-      text: `${missing.length} files are missing: ${listed}${where ? ` (last seen in ${where})` : ""}. Remove them, or add them again from where they are now.`,
+      text: `${missing.length} files are missing: ${named}${where ? ` (last seen in ${where})` : ""}. Remove them, or add them again from where they are now.`,
     };
   }
   return out;

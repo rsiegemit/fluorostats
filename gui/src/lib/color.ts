@@ -18,7 +18,7 @@ export function cssVar(name: string, root: Element | null = documentRoot()): str
 }
 
 /**
- * The condition colours in tokens.css, as slots, each with its name: after Okabe–Ito,
+ * The condition colours' tokens (set from condition_colors.json: lib/conditionTokens.ts), as slots, each with its name: after Okabe–Ito,
  * lifted for dark; the control's neutral grey (slot 6, where earlier drafts saved it); then
  * conditions 7 to 12.
  */
@@ -105,21 +105,17 @@ export const seriesHex = (root: Element | null = documentRoot()): string[] => SE
 /** The paper colour of series `i` (`figureSeriesHex` read once), repeating past the colours as `seriesVar` does. */
 export const figureHexOf = (paper: readonly string[], i: number): string => paper[slotOf(i)] ?? "";
 
-/** The figure palette in tokens.css, in the same order and hues: weighted for white paper, the control's darker grey. */
-const FIGURE_TOKENS = SERIES_TOKENS.map((t) => t.replace("--c-", "--fig-c-"));
+/** The hex value of every condition colour on paper, by slot: what a run's manifest gives matplotlib. The screen's: figures follow the screen (r15 desktop N5). */
+export const figureSeriesHex = (root: Element | null = documentRoot()): string[] => seriesHex(root);
 
-/** The hex value of every condition colour on paper, by slot: what a run's manifest gives matplotlib, whose figures are white. */
-export const figureSeriesHex = (root: Element | null = documentRoot()): string[] => FIGURE_TOKENS.map((name) => cssVar(name, root).toLowerCase());
+/** The stops of the ordered-series ramp (--ramp-1 to --ramp-4): gold, green, teal, blue. */
+export const RAMP_TOKENS = ["--ramp-1", "--ramp-2", "--ramp-3", "--ramp-4"] as const;
 
-/** The stops of the ordered-series ramp on screen (--ramp-1 to --ramp-4) and on paper (--fig-ramp-*): gold, green, teal, blue. */
-const RAMP_TOKENS = ["--ramp-1", "--ramp-2", "--ramp-3", "--ramp-4"] as const;
-const FIGURE_RAMP_TOKENS = RAMP_TOKENS.map((t) => t.replace("--ramp-", "--fig-ramp-"));
-
-/** The screen ramp's stops, read from the live stylesheet. */
+/** The ramp's stops, read from the live stylesheet. */
 export const rampStops = (root: Element | null = documentRoot()): string[] => RAMP_TOKENS.map((name) => cssVar(name, root).toLowerCase());
 
-/** The paper ramp's stops, read from the live stylesheet: what a manifest or a figure command gives matplotlib. */
-export const figureRampStops = (root: Element | null = documentRoot()): string[] => FIGURE_RAMP_TOKENS.map((name) => cssVar(name, root).toLowerCase());
+/** The ramp's stops a manifest or a figure command gives matplotlib: the screen's (figures follow the screen). */
+export const figureRampStops = (root: Element | null = documentRoot()): string[] => rampStops(root);
 
 const hex2 = (v: number) => Math.floor(v + 0.5).toString(16).padStart(2, "0");
 
@@ -161,6 +157,6 @@ export function pickConditionColors(names: readonly string[], ordered: boolean, 
 export const conditionColors = (names: readonly string[], ordered: boolean, control: string | null = null, root: Element | null = documentRoot()): string[] =>
   pickConditionColors(names, ordered, control, seriesHex(root), rampStops(root));
 
-/** Each condition's colour on white paper (`pickConditionColors` over the --fig-* tokens): what a manifest or a figure command gives matplotlib. */
+/** Each condition's colour in a figure: the board's (`conditionColors`), what a manifest or a figure command gives matplotlib. */
 export const conditionFigureColors = (names: readonly string[], ordered: boolean, control: string | null = null, root: Element | null = documentRoot()): string[] =>
   pickConditionColors(names, ordered, control, figureSeriesHex(root), figureRampStops(root));

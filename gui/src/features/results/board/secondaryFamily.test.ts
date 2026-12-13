@@ -49,9 +49,9 @@ describe("a measure switched on for the run, tested in the secondary family (wav
     expect(familyOf(tests, "viability").n).toBe(2);
   });
 
-  it("says a censored measure whose test across conditions was refused is not tested (ud N17)", () => {
+  it("says a censored measure whose test across conditions was refused by its pair's verdict and who is censored (ud N17, r15 ood N13)", () => {
     const censored = { ...group("Sample C", []), nPrimary: 3, censoredAbove: 3, censorBound: 475 };
-    expect(gist([...groups, censored], [row("lambda_um", 0.4, "")])).toBe("Not tested (censored)");
+    expect(gist([...groups, censored], [row("lambda_um", 0.4, "")])).toBe("No clear difference; Sample C censored");
     expect(gist(groups, [row("lambda_um", 0.4, "")])).toBe("No clear difference");
   });
 

@@ -224,7 +224,7 @@ FIELDS = (
 SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
 FIGURES_DIR = "figures"
 GROUP_FIELDS = ("name", "color", "control", "stacks")
-_STACK_FIELDS = ("label", "path", "role")
+_STACK_FIELDS = ("label", "path", "role", "time_point")
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
 # The values each numeric field accepts (``seg`` fields included).
 BOUNDS = {
@@ -454,22 +454,26 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     return row
 
 
-def _figure_stem(group: str, stack: dict) -> str:
-    """A stack's live/dead figure file name without extension: ``<group>_<label>_livedead``,
-    the group left out when the label already starts with it ("Day 1 (1)" in "Day 1"), and
-    µ written u so a dose keeps its unit ("1_uM", not "1_M")."""
-    label = stack["label"]
-    named = label if label.lower().startswith(group.lower()) else f"{group} {label}"
+def _figure_stem(group: str, stack: dict, alone: bool = False) -> str:
+    """A stack's live/dead figure file name without extension: ``<label>_livedead`` when
+    the run's labels tell its stacks apart (``alone``: the figures are named as the run
+    names its samples), else ``<group>_<label>_livedead``, the group left out when the
+    label already starts with it ("Day 1 (1)" in "Day 1"); µ written u so a dose keeps
+    its unit ("1_uM", not "1_M")."""
+    label = str(stack["label"])
+    named = label if alone or label.lower().startswith(group.lower()) else f"{group} {label}"
     return f"{safe_name(named.replace('µ', 'u').replace('μ', 'u'))}_livedead"
 
 
 def _figure_stems(jobs: list[tuple[str, dict]]) -> list[str]:
     """Each job's `_figure_stem`, a stem that came before taking "_2", "_3", …: names in a
     script a file name cannot hold ("処理群 1", "対照组 1" both "1") never overwrite each other."""
+    labels = [str(stack["label"]) for _, stack in jobs]
+    alone = len(set(labels)) == len(labels)  # every label its own sample's (r15 Live/Dead A-a)
     seen: dict[str, int] = {}
     stems = []
     for group, stack in jobs:
-        stem = _figure_stem(group, stack)
+        stem = _figure_stem(group, stack, alone)
         seen[stem] = seen.get(stem, 0) + 1
         stems.append(stem if seen[stem] == 1 else f"{stem}_{seen[stem]}")
     return stems
@@ -676,7 +680,10 @@ def run(
     flags = channel_flags(rows)
     _print_channel_flags(flags)
     count_seg = m["seg"].get("method", viab.DEFAULT_SEG_METHOD)  # counts use seg.method too
+    # the stacks at once it ran with, and whether the run chose them (r15 walk-6 L20)
+    auto = workers == parallel.AUTO
     params = {"manifest": Path(manifest_path), "count_seg_method": count_seg, "workers": n_workers}
+    params = {**params, "workers_auto": auto}
     nested: dict = {"resolved": m, "mip_columns": MIP_COLUMNS, "files_read": _files_read(m, out)}
     if drawn:  # only a run asked for figures records them, so other records are unchanged
         nested["figures"] = [str(p.relative_to(out)) for p in drawn]
@@ -900,8 +907,10 @@ def _print_contrast(rows: list[dict], groups: list[str], tests: list[dict]) -> N
     )
     _print_contrast_rows(rows, main)
     if len(main) < len(tests):
+        # the analysis's own secondary measure, as the CSV and the GUI name it, never "switched on"
+        apart = "measures" if len({c["metric"] for c in tests[len(main) :]}) > 1 else "measure"
         print(
-            f"\n=== Switched-on measures, tested separately; correction: {tests[-1]['correction']} ==="
+            f"\n=== Secondary {apart}, tested separately; correction: {tests[-1]['correction']} ==="
         )
         _print_contrast_rows(rows, tests[len(main) :])
 

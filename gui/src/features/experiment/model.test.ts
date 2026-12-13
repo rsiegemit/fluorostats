@@ -279,6 +279,10 @@ describe("summaries", () => {
     expect(conditionSummary(d.conditions[0]!, false, depth)).toBe("2 stacks and an extra field");
     expect(conditionSummary(d.conditions[0]!, true, live)).toBe("The control, 3 stacks");
     expect(conditionSummary(d.conditions[1]!, false, depth)).toBe("1 stack");
+    // files named like label images counted as such, never as stacks (r15 quant walk S6)
+    const labelled = { ...d.conditions[0]!, stacks: d.conditions[0]!.stacks.map((st, i) => (i === 0 ? { ...st, labels: true } : st)) };
+    expect(conditionSummary(labelled, false, live)).toBe("2 stacks and 1 label image");
+    expect(conditionSummary({ ...labelled, stacks: labelled.stacks.slice(0, 1) }, false, live)).toBe("1 label image");
     expect(conditionSummary({ ...d.conditions[1]!, stacks: [] }, false, depth)).toBe("No stacks yet");
     expect(conditionSummary({ ...d.conditions[1]!, stacks: [] }, true, depth)).toBe("The control, no stacks yet");
     const two = reducer(d, { type: "setRole", id: a!.id, stackId: d.conditions[0]!.stacks[1]!.id, role: "aux" });

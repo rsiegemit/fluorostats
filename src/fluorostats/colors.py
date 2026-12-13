@@ -5,6 +5,9 @@ Split from :mod:`fluorostats.pubfig`, which re-exports every name here.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from .natural_order import ordered_series
 
 # No matplotlib at import: the QC overlays take their colour from here, in worker processes
@@ -37,37 +40,29 @@ PALETTE = {
     "panel": "#FFFFFF",
 }
 
-# The board's condition colours on paper, by slot (gui/src/styles/tokens.css --fig-c-1 to
-# --fig-c-6, --fig-c-ctrl, --fig-c-7 to --fig-c-12; a test keeps the two equal): what a
-# figure of a run draws its conditions in when none was given a colour, so it matches the
-# board. Slot CONTROL_SLOT, the grey, is only ever the control's.
-FIGURE_SERIES = (
-    "#2084c7",
-    "#009e73",
-    "#cc79a7",
-    "#e17540",
-    "#ab9200",
-    "#558000",
-    "#464541",
-    "#be4147",
-    "#785418",
-    "#0d5428",
-    "#1c7278",
-    "#1b4995",
-    "#520018",
-)
-CONTROL_SLOT = 6
+# The board's condition colours, by slot, from condition_colors.json, which the interface
+# reads too (gui/src/lib/conditionTokens.ts sets them as --c-1 to --c-6, --c-ctrl, --c-7 to
+# --c-12): what a figure of a run draws its conditions in when none was given a colour, the
+# same colours the board shows (figures follow the screen). Slot CONTROL_SLOT, the grey, is
+# only ever the control's.
+_PALETTE = json.loads(Path(__file__).with_name("condition_colors.json").read_text(encoding="utf-8"))
+FIGURE_SERIES = tuple(_PALETTE["series"])
+CONTROL_SLOT = _PALETTE["control_slot"]
 # How many colours a condition other than the control can have. A run with more such
 # conditions draws every one of them in the first colour (`board_colors`, as the board:
 # gui/src/lib/color.ts `conditionColors`): their names tell them apart, never colours that
 # repeat, near-identical neighbours or hatches.
 CONDITION_COLOURS = len(FIGURE_SERIES) - 1
 
-# An ordered series of conditions (a dose or time series, `natural_order.ordered_series`) on
-# paper: a sequential ramp through these stops (gui/src/styles/tokens.css --fig-ramp-1 to
-# --fig-ramp-4, a test keeps the two equal), gold through green and teal to navy, every step
-# 3:1 or more on white, so the order reads from the colours as well as from the names.
-FIGURE_RAMP = ("#b07800", "#3d8a3e", "#137480", "#1d3f80")
+# An ordered series of conditions (a dose or time series, `natural_order.ordered_series`): a
+# sequential ramp through these stops (condition_colors.json, the board's --ramp-1 to
+# --ramp-4), gold through green and teal to blue, so the order reads from the colours as
+# well as from the names.
+FIGURE_RAMP = tuple(_PALETTE["ramp"])
+# The darker paper palette and ramp runs wrote into their manifests before the figures
+# followed the screen: a colour no one chose (`manifest_colors`), never drawn.
+_LEGACY_PAPER_SERIES = tuple(_PALETTE["legacy_paper_series"])
+_LEGACY_PAPER_RAMP = tuple(_PALETTE["legacy_paper_ramp"])
 
 # Every condition colour Experiment has written into a manifest by default, the current
 # figure palette and every earlier screen and paper palette (lowercase): a value old run
@@ -76,6 +71,7 @@ FIGURE_RAMP = ("#b07800", "#3d8a3e", "#137480", "#1d3f80")
 WRITTEN_BY_DEFAULT = frozenset(
     {
         *FIGURE_SERIES,
+        *_LEGACY_PAPER_SERIES,
         *(
             "#0072b2 #009c34 #03747b #075e1e #1b4995 #24662a #3584c9 #3ad8d8 #3d9bd1 #3f8fd6 "
             "#4d97fd #5a52d5 #5e5a54 #61b569 #673699 #7872fa #790531 #7c776f #804073 #809c5e "
@@ -167,13 +163,16 @@ def manifest_colors(groups) -> dict[str, str]:
     ordered series' ramp step, which Experiment writes too) is no choice either."""
     named = [g for g in groups if isinstance(g, dict) and isinstance(g.get("name"), str)]
     control = next((g["name"] for g in named if g.get("control") is True), None)
-    board = board_colors([g["name"] for g in named], control)
+    names = [g["name"] for g in named]
+    board = board_colors(names, control)
+    # an ordered series' step on the paper ramp runs wrote before the figures followed the screen
+    before = _drawn(names, control, _LEGACY_PAPER_SERIES, _LEGACY_PAPER_RAMP)
     return {
         g["name"]: g["color"]
         for g in named
         if isinstance(g.get("color"), str)
         and g["color"].strip().lower() not in WRITTEN_BY_DEFAULT
-        and g["color"].strip().lower() != board[g["name"]].lower()
+        and g["color"].strip().lower() not in (board[g["name"]].lower(), before[g["name"]])
     }
 
 
@@ -186,21 +185,23 @@ def board_colors(names, control: str | None = None, overrides: dict | None = Non
     names telling them apart (the board's `conditionColors`). A non-empty
     ``overrides[name]`` wins."""
     overrides, names = overrides or {}, list(names)
+    drawn = _drawn(names, control, FIGURE_SERIES, FIGURE_RAMP)
+    return {name: overrides.get(name) or drawn[name] for name in names}
+
+
+def _drawn(names: list, control: str | None, slots: tuple, ramp: tuple) -> dict:
+    """`board_colors` from the palette ``slots`` (the grey at `CONTROL_SLOT`) and ``ramp``."""
     series = ordered_series(names, control)
     others = [n for n in series or names if n != control]
-    categorical = FIGURE_SERIES[:CONTROL_SLOT] + FIGURE_SERIES[CONTROL_SLOT + 1 :]
+    categorical = slots[:CONTROL_SLOT] + slots[CONTROL_SLOT + 1 :]
     if series is not None:
-        steps = ordered_ramp(len(others))
+        steps = ramp_steps(ramp, len(others))
     elif len(others) > CONDITION_COLOURS:
         steps = [categorical[0]] * len(others)
     else:
         steps = list(categorical[: len(others)])
     drawn = dict(zip(others, steps))
-    out = {}
-    for name in names:
-        colour = FIGURE_SERIES[CONTROL_SLOT] if name == control else drawn[name]
-        out[name] = overrides.get(name) or colour
-    return out
+    return {name: slots[CONTROL_SLOT] if name == control else drawn[name] for name in names}
 
 
 def darken(color: str, amount: float = 0.2) -> str:

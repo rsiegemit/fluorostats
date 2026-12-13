@@ -15,7 +15,7 @@ import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { compareDefaults } from "@/features/commands/trendDefaults";
 import { MeasureName, measureText, NoBreakRanges, panelId, TestSetup } from "./ResultPanel";
-import { sameAsEarlier } from "../SummaryTab";
+import { sameAsEarlier, testedAs } from "../SummaryTab";
 import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
 import { TOOLS } from "./tools";
@@ -76,9 +76,10 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   const { title, note } = listTitle(board);
   const ordered = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null);
   // a measure with the very value of one above it in every sample (objects counted = separate pieces) takes that one's verdict
-  const same = sameAsEarlier(primaryRows(board.table), ordered);
   // by column: the board's usual measures are other objects than the same measures in `all`
   const rest = board.all.filter((m) => !board.shown.some((x) => x.column === m.column));
+  // those below the board too, so a measure folded under "N more measures" says it is the same as one above (r15 correctness N4)
+  const same = sameAsEarlier(primaryRows(board.table), [...ordered, ...rest], testedAs(board));
   const go = (column: string) => {
     onShow();
     reveal(column);
@@ -118,13 +119,13 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
         </>
       )}
       <TestUntested board={board} listed={untested.length} />
-      <MoreMeasures board={board} rest={rest} onGo={go} />
+      <MoreMeasures board={board} rest={rest} same={same} onGo={go} />
     </nav>
   );
 }
 
 /** The measures recorded but not on the board, folded under "N more measures": each one added with a click. */
-function MoreMeasures({ board, rest, onGo: go }: { board: Board; rest: MetricSpec[]; onGo: (column: string) => void }) {
+function MoreMeasures({ board, rest, same, onGo: go }: { board: Board; rest: MetricSpec[]; same: ReadonlyMap<string, MetricSpec>; onGo: (column: string) => void }) {
   const [more, setMore] = useState(false);
   return (
     <>
@@ -135,24 +136,28 @@ function MoreMeasures({ board, rest, onGo: go }: { board: Board; rest: MetricSpe
       )}
       {more && (
         <ul className={s.list} aria-label="Measures to add">
-          {rest.map((m) => (
-            <li key={m.column} className={s.item}>
-              <button
-                type="button"
-                data-go
-                className={s.row}
-                title={m.help || undefined}
-                aria-label={measureText(m)}
-                onClick={() => {
-                  board.toggle(m.column, true);
-                  go(m.column);
-                }}
-              >
-                <MeasureName metric={m} className={s.name} unitClass={s.unit} />
-              </button>
-              <Plus {...ICON} className={s.plus} aria-hidden="true" />
-            </li>
-          ))}
+          {rest.map((m) => {
+            const twin = same.get(m.column);
+            return (
+              <li key={m.column} className={s.item}>
+                <button
+                  type="button"
+                  data-go
+                  className={s.row}
+                  title={m.help || undefined}
+                  aria-label={twin ? `${measureText(m)} Same as ${twin.label}` : measureText(m)}
+                  onClick={() => {
+                    board.toggle(m.column, true);
+                    go(m.column);
+                  }}
+                >
+                  <MeasureName metric={m} className={s.name} unitClass={s.unit} />
+                  {twin && <> <span className={s.gist}>Same as {twin.label}</span></>}
+                </button>
+                <Plus {...ICON} className={s.plus} aria-hidden="true" />
+              </li>
+            );
+          })}
           <li>
             <button type="button" className={s.reset} onClick={board.resetMeasures}>
               Usual measures

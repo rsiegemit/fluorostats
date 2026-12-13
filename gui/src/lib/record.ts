@@ -2,13 +2,16 @@
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
 import { columnLabel } from "@/features/results/columnNames";
-import { ROLE, type Param } from "@/api/types";
+import { ROLE, type Param } from "@/api/types"; import { PLANES_WORDS } from "@/api/planes"; // prettier-ignore
 import { isBlankName } from "@/features/library/libraryModel";
 import { commonFolder, upperFirst } from "./format";
 import { kindLabel } from "./kindLabel";
+import { OMNIBUS_MIN } from "./omnibusMin";
 import { metricInfo, shownUnits } from "./metrics";
 import { TOOLS } from "@/features/results/board/tools";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
+import { isObj, str, type Json, type Obj } from "./jsonValues";
+import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
 const MISSED_KEYS = ["failures", "skipped"] as const;
@@ -17,11 +20,8 @@ const MISSED_KEYS = ["failures", "skipped"] as const;
     or Methods for those a rerun left out, names them), not that the run stopped with outputs missing. */
 export const namesMissed = (config: Record<string, unknown>): boolean => MISSED_KEYS.some((k) => Array.isArray(config[k]) && config[k].length > 0);
 
-export type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
-export type Obj = { [k: string]: Json };
-
-export const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
-export const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+export { isObj, str, type Json, type Obj } from "./jsonValues";
+export { type AutoLeftOut, type AutoLeftOutWhy, type SkippedFile, withoutLeftOut, withoutSkipped } from "./recordLeftOut";
 
 export interface Setting {
   key: string;
@@ -185,7 +185,7 @@ const UNITS: Record<string, string> = {
 const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smooth_sigma_um", "min_branch_length"]);
 
 /** How a run read its files (`manifest.READING_FIELDS`): a manifest may keep them, and the record has them beside it. */
-const READING = new Set(["time_points", "pixel_size_um", "z_step_um"]);
+const READING = new Set(["time_points", "pixel_size_um", "z_step_um", "planes"]);
 
 /** Keys that are not settings: identity, inputs, outputs, bookkeeping. */
 const NOT_SETTINGS = new Set([
@@ -256,7 +256,7 @@ export function settingValue(key: string, v: Json): string {
   if (typeof v === "number") return leaf === "downsample_xy" ? `${v}×` : withUnit(Number.isInteger(v) ? String(v) : pyG(v));
   // a tile grid as rows × columns ("5,5" → "5 × 5")
   if (leaf === "tile_grid" && typeof v === "string" && /^\s*\d+\s*,\s*\d+\s*$/.test(v)) return v.split(",").map((x) => x.trim()).join(" × ");
-  if (typeof v === "string") return v;
+  if (typeof v === "string") return leaf === "planes" ? (PLANES_WORDS[v] ?? v) : v;
   // an empty list (no retention depths asked for) is none, not a unit alone
   if (Array.isArray(v) && v.length === 0) return "None";
   if (leaf === "auc_windows_um" && Array.isArray(v)) {
@@ -296,6 +296,8 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   if (param.kind === "channel") value = channelText(v, channelNames, leaf);
   else if (param.kind === "boolean" && typeof v === "boolean") value = (param.invert ? !v : v) ? "On" : "Off";
   else if (param.kind === "choice" && typeof v === "string") value = param.choice_labels?.[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
+  // measures by their names, never their column ids ("Signal left at 240 µm", not "retention_240um") (r15 paper N25)
+  else if (param.kind === "metrics" && Array.isArray(v)) value = v.map((m) => metricInfo(String(m)).label).join("; ");
   else if (v === 0 && ZERO_IS_OFF.has(leaf)) value = "Off";
   else if (typeof v === "number" && param.unit) value = param.unit === "×" ? `${v}×` : `${v} ${param.unit}`;
   else value = settingValue(key, v);
@@ -376,29 +378,9 @@ const blankChoices = (config: Obj, filesRead: Obj, resolved: Obj | null) => ({
   stackDepths: pairOf(config.stack_depth_um, "shallowest", "deepest"),
   windowsFittedTo: typeof config.auc_windows_fitted_to_um === "number" ? config.auc_windows_fitted_to_um : null,
   labelsLeftOut: strings(config.label_images_left_out),
-  autoLeftOut: autoLeftOutOf(config.left_out_auto),
+  autoLeftOut: autoLeftOutOf(config.left_out_auto, [...Object.keys(isObj(config.left_out_why) ? config.left_out_why : {}), ...strings(config.skipped)]),
   auxNotMeasured: (Array.isArray(config.extra_fields_not_measured) ? config.extra_fields_not_measured.filter(isObj) : []).map((f) => ({ file: str(f.file) ?? "", error: str(f.error) ?? "" })),
 });
-
-/** Why a folder run left a file out by itself (`cli_paths`: EMPTY, COPY, PREVIEW, EARLIER_OUTPUT). */
-export type AutoLeftOutWhy = "empty" | "copy" | "preview" | "earlier_output";
-const AUTO_WHYS: readonly string[] = ["empty", "copy", "preview", "earlier_output"] satisfies AutoLeftOutWhy[];
-
-/** A file a folder run left out by itself, why, and the copy it measured in its place (a copy only). */
-export interface AutoLeftOut {
-  file: string;
-  why: AutoLeftOutWhy;
-  kept?: string;
-}
-
-function autoLeftOutOf(v: unknown): AutoLeftOut[] {
-  return (Array.isArray(v) ? v.filter(isObj) : []).flatMap((e) => {
-    const file = str(e.file);
-    const why = str(e.why);
-    const kept = str(e.kept);
-    return file && why && AUTO_WHYS.includes(why) ? [{ file, why: why as AutoLeftOutWhy, ...(kept ? { kept } : {}) }] : [];
-  });
-}
 
 function shortBlanksOf(v: unknown): ShortBlank[] {
   if (!Array.isArray(v)) return [];
@@ -420,39 +402,6 @@ function sizedBlanksOf(v: unknown): SizedBlank[] {
     const blankYX = sizeOf(r.blank_yx);
     return stackYX && blankYX ? [{ group: str(r.group) ?? "", stack: str(r.stack) ?? "", stackYX, blankYX }] : [];
   });
-}
-
-/** A path's last two parts ("Glass 1D/a.oib"): a file the run recorded at its link's target still matches the path it was chosen by. */
-const tail = (p: string) => p.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
-
-/**
- * The record without the files the user left out of a folder run (the job's `left_out`: a file that
- * could not be read) among its --leave-out files, which the record keeps as blanks: those are said
- * as left out, never as blanks.
- */
-export function withoutLeftOut(config: Record<string, unknown> | null | undefined, leftOut: readonly string[] = []): Record<string, unknown> | null | undefined {
-  if (!isObj(config) || !leftOut.length || !Array.isArray(config.blanks_left_out)) return config;
-  const gone = new Set(leftOut.map(tail));
-  return { ...config, blanks_left_out: config.blanks_left_out.filter((p) => typeof p !== "string" || !gone.has(tail(p))) };
-}
-
-/** A file a run found and could not measure, as its failures.csv names it. */
-export interface SkippedFile {
-  condition: string;
-  file: string;
-}
-
-/** The record without the stacks the run could not measure (`skipped`) among its conditions' stacks, so none is
-    counted among its condition's samples. A folder run's record lists files, not conditions: it is unchanged. */
-export function withoutSkipped(config: Record<string, unknown> | null | undefined, skipped: readonly SkippedFile[]): Record<string, unknown> | null | undefined {
-  if (!isObj(config) || !skipped.length) return config;
-  const gone = (group: string, path: unknown) => typeof path === "string" && skipped.some((s) => s.condition === group && s.file === (path.split(/[\\/]/).pop() ?? ""));
-  const trimmed = (o: unknown) => {
-    if (!isObj(o) || !Array.isArray(o.groups)) return o;
-    const groups = o.groups.map((g) => (isObj(g) && Array.isArray(g.stacks) ? { ...g, stacks: g.stacks.filter((st) => !(isObj(st) && gone(String(g.name ?? ""), st.path))) } : g));
-    return { ...o, groups };
-  };
-  return { ...config, resolved: trimmed(config.resolved), manifest: trimmed(config.manifest) };
 }
 
 /** An analysis or command as the catalogs serve it: what a record is labelled from. */
@@ -480,7 +429,7 @@ const unusedIn = (source: Obj, key: string) =>
 
 /** Each test a table command runs (`cli_stats --analysis`) in words; pairs of three or more groups are tested across all of them too. */
 const TEST_WORDS: Record<string, (groups: number) => string> = {
-  pairs: (n) => `every pair of groups (Mann–Whitney U)${n >= 3 ? ", and across all groups (Kruskal–Wallis)" : ""}`,
+  pairs: (n) => `every pair of groups (Mann–Whitney U)${n >= OMNIBUS_MIN ? ", and across all groups (Kruskal–Wallis)" : ""}`,
   omnibus: () => "across all groups at once (Kruskal–Wallis)",
   welch: () => "every pair of groups (Welch t-test)",
   stratified: () => "every pair within each stratum, pooled across strata (Stouffer)",
@@ -555,7 +504,7 @@ export function readRecord(
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
     for (const [key, v] of Object.entries(config)) {
       // a reading choice the manifest kept is recorded beside it too (`io.reading_record`): said once
-      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key) || (READING.has(key) && key in resolved)) continue;
+      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key) || unusedIn(config, key) || (READING.has(key) && key in resolved)) continue;
       settings.push(recordedFact(key, v) ?? describe(key, v));
     }
   }

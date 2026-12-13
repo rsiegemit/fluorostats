@@ -59,6 +59,8 @@ describe("what the run records about its stacks", () => {
     // a suggestion the user accepted is an extra field, not a flagged sample
     const accepted = reducer(flagged, { type: "setRoles", stackIds: [id(flagged, "a3")], role: "aux" });
     expect(runNotes(accepted).flagged).toEqual([]);
+    // the folder it was filled from names the run's dataset (r15 Live/Dead R15-11)
+    expect(runNotes({ ...accepted, folder: "/data/one" }).dataset).toBe("/data/one");
     expect(runNotes(emptyDraft())).toEqual({ flagged: [], left_out: [], skipped: [], left_out_why: {} });
   });
 

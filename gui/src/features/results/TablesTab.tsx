@@ -128,7 +128,7 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
   const hidden = useMemo(() => chosenHidden ?? hiddenAtFirst(columns, data?.rows ?? [], lifted), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
-  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool));
+  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool, undefined, (name) => data?.rows[0]?.[data.columns.indexOf(name)]));
   const methodId = useId();
 
   return (
@@ -357,14 +357,14 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
   // table each measure's rows of a statistic column apart (its own scale and size)
   const decimals = useMemo(() => {
     const numbers = visible.filter((c) => c.type === "number" && !c.integer);
-    const values = new Map<string, number[]>();
+    const values = new Map<string, { at: Column; vs: number[] }>();
     for (const c of numbers)
       for (const r of rows) {
         const at = cellColumn(c, r, metricAt);
         const v = r[c.index];
-        if (typeof v === "number") values.set(`${c.index}|${at.name}`, [...(values.get(`${c.index}|${at.name}`) ?? []), v * shownScale(at, tool)]);
+        if (typeof v === "number") values.set(`${c.index}|${at.name}`, { at, vs: [...(values.get(`${c.index}|${at.name}`)?.vs ?? []), v * shownScale(at, tool)] });
       }
-    return new Map([...values].map(([k, v]) => [k, tableDecimals(v)]));
+    return new Map([...values].map(([k, { at, vs }]) => [k, tableDecimals(vs, at, tool)]));
   }, [visible, rows, tool, metricAt]);
   const thousands = useMemo(() => new Set(visible.filter((c) => c.type === "number" && rows.some((r) => typeof r[c.index] === "number" && Math.abs(r[c.index] as number) >= GROUP_THOUSANDS_FROM)).map((c) => c.index)), [visible, rows]);
   const resize = (name: string, w: number | null) =>

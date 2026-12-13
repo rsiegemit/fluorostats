@@ -6,7 +6,7 @@ import { ICON, ICON_STRONG } from "@/components/icon";
 import type { Entry, EntryKind, FileFormat } from "@/api/types";
 import { useDataFolder, useFiles, useFormats, useRoots } from "@/api/hooks";
 import { Button, EmptyState, IconButton, InDialog, Notice, Skeleton } from "@/components";
-import { basename, dirname } from "@/lib/format";
+import { basename, dirname, listed as listWords } from "@/lib/format";
 import { middleTruncate } from "@/lib/distinctNames";
 import { within } from "@/lib/dataset";
 import { host } from "@/lib/host";
@@ -25,7 +25,8 @@ type Mode =
   /** A folder: always the one in view (a click on a sub-folder only highlights it; a double-click or Enter opens it). */
   /** `data`: the folder a run reads its data from, when choosing where it writes: never opened in, and said to be data. */
   | { kind: "folder"; onPick: (path: string) => void; action?: string; summary?: (folder: string) => ReactNode; data?: string | null }
-  | { kind: "stacks"; onPick: (paths: string[]) => void }
+  /** `noun`: what one is called (`sampleNoun`), "stack" when not given. */
+  | { kind: "stacks"; onPick: (paths: string[]) => void; noun?: string }
   | { kind: "stack"; onPick: (path: string) => void }
   /** One image or stack, 2D images included (e.g. a label image). */
   | { kind: "file"; onPick: (path: string) => void }
@@ -229,7 +230,7 @@ function filesHeld(entries: Entry[]): string | null {
   const said = HELD.map(([kind, noun]) => [entries.filter((e) => e.kind === kind).length, noun] as const)
     .filter(([n]) => n > 0)
     .map(([n, noun]) => `${n} ${noun}${n === 1 ? "" : "s"}`);
-  return said.length ? [said.slice(0, -1).join(", "), said[said.length - 1]].filter(Boolean).join(" and ") : null;
+  return said.length ? listWords(said) : null;
 }
 
 /** The folder's listing: loading, failed, empty or the keyboard-driven list. */
@@ -328,7 +329,7 @@ function PickerFoot({ browse: { target: folder, ticked, setTicked, volumes, file
       )}
       {mode.kind === "stacks" && (
         <Button variant="primary" disabled={!ticked.length} onClick={() => mode.onPick(ticked)}>
-          {ticked.length ? `Add ${ticked.length} ${ticked.length === 1 ? "stack" : "stacks"}` : "Choose stacks"}
+          {ticked.length ? `Add ${ticked.length} ${mode.noun ?? "stack"}${ticked.length === 1 ? "" : "s"}` : `Choose ${mode.noun ?? "stack"}s`}
         </Button>
       )}
       {scriptTables && folder && (

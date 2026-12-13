@@ -72,7 +72,16 @@ def test_imagej_xy_resolution_is_read_with_its_unit(tmp_path, unit, scale):
     vol, meta = io.load_volume(p)
     assert meta["voxel_size_um"] == pytest.approx((3.0 * scale, 0.25 * scale, 0.5 * scale))
     assert meta["voxel_size_source"] == "z:file,y:file,x:file"
-    img, imeta = io.load_image(p)
+    # a 2D image is one plane: a z-stack is refused as one (r15 hardcoded G9)
+    plane = tmp_path / "plane.tif"
+    tifffile.imwrite(
+        plane,
+        np.zeros((8, 8), np.uint16),
+        imagej=True,
+        resolution=(2.0, 4.0),
+        metadata={"unit": unit},
+    )
+    img, imeta = io.load_image(plane)
     assert imeta["voxel_size_um"] == pytest.approx((0.25 * scale, 0.5 * scale))
     assert imeta["voxel_size_source"] == "y:file,x:file"
 
@@ -80,13 +89,7 @@ def test_imagej_xy_resolution_is_read_with_its_unit(tmp_path, unit, scale):
 def test_imagej_resolution_without_a_unit_is_not_calibration(tmp_path):
     """No unit is ImageJ's uncalibrated 'pixel': the tags say nothing about µm."""
     p = tmp_path / "ij.tif"
-    tifffile.imwrite(
-        p,
-        np.zeros((3, 8, 8), np.uint16),
-        imagej=True,
-        resolution=(2.0, 4.0),
-        metadata={"axes": "ZYX"},
-    )
+    tifffile.imwrite(p, np.zeros((8, 8), np.uint16), imagej=True, resolution=(2.0, 4.0))
     with pytest.warns(RuntimeWarning, match="no y/x calibration"):
         img, imeta = io.load_image(p)
     assert imeta["voxel_size_um"] == (1.0, 1.0)
@@ -250,7 +253,10 @@ def test_ome_reading_the_first_of_several_series_is_announced(tmp_path):
     with pytest.warns(RuntimeWarning, match="two.ome.tif: reading the first of 2 series only"):
         vol, _ = io.load_volume(p)
     assert vol.shape == (1, 3, 8, 8) and vol.max() == 1
-    with pytest.warns(RuntimeWarning, match="the first of 2 series only"):
+    with (
+        pytest.warns(RuntimeWarning, match="the first of 2 series only"),
+        pytest.raises(ValueError, match="z-stack of 3 planes"),
+    ):
         io.load_image(p)
 
 
@@ -269,9 +275,9 @@ def test_2d_read_does_not_warn_about_the_z_spacing(tmp_path, kwargs):
     # Regression: load_image parsed the z spacing it then discards, and warned about it.
     p = tmp_path / "zstack.tif"
     tifffile.imwrite(p, np.zeros((5, 8, 8), np.uint16), resolution=(2.0, 2.0), **kwargs)
-    with warnings.catch_warnings(record=True) as rec:
+    with warnings.catch_warnings(record=True) as rec, pytest.raises(ValueError, match="z-stack"):
         warnings.simplefilter("always")
-        io.load_image(p)
+        io.load_image(p)  # refused as a z-stack (r15 hardcoded G9), and silent on its z spacing
     assert not [w for w in rec if "z voxel size" in str(w.message) or "spacing" in str(w.message)]
     with pytest.warns(RuntimeWarning, match="z voxel size|spacing"):
         io.load_volume(p)  # the volume read still says it
@@ -421,3 +427,15 @@ def test_a_header_read_refuses_what_a_load_refuses_and_leaves_other_formats_to_t
     for other in (tmp_path / "a.npy", tmp_path):  # a vendor format, a folder export
         with pytest.raises(NotImplementedError):
             io.read_volume_layout(other)
+
+
+def test_tifffiles_own_log_lines_never_reach_the_console_raw(tmp_path, capfd):
+    """r15 walk N2: "<tifffile.TiffPages @…> …" is said as the file's refusal, never raw."""
+    import logging
+
+    logging.getLogger("tifffile").error("<tifffile.TiffPages @8> invalid offset to first page")
+    bad = tmp_path / "bad.tif"
+    bad.write_bytes(b"II*\x00" + (99999).to_bytes(4, "little") + bytes(8))
+    with pytest.raises(ValueError, match="bad.tif: the file is truncated or damaged"):
+        io.load_volume(bad)
+    assert "tifffile" not in capfd.readouterr().err

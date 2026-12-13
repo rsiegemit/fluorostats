@@ -81,6 +81,17 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByText(/^2 more settings/)).toBeInTheDocument();
   });
 
+  it("offers no 2D shortcuts to compare when every file is a single plane (r15 ood L10)", () => {
+    const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true };
+    const CUTS = { name: "shortcuts_2d", label: "Compare 2D shortcuts with 3D", help: "", kind: "boolean", default: false, advanced: true };
+    const ex = (unavailable: Record<string, string>) => ({ ...experiment(vi.fn()), params: [DYE, CUTS], settings: {}, unavailable, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+    const { unmount } = render(<RunPanel ex={ex({ shortcuts_2d: "Needs z-stacks: every image here is a single plane." })} onJump={() => {}} />);
+    expect(screen.getByText(/^1 more setting/)).toBeInTheDocument();
+    unmount();
+    render(<RunPanel ex={ex({})} onJump={() => {}} />);
+    expect(screen.getByText(/^2 more settings/)).toBeInTheDocument();
+  });
+
   it("says before any stack is added that the depth ranges are fitted to the stacks then (r12 desktop N8)", () => {
     const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "", kind: "text", default: [[0, 200], "full"], advanced: true };
     const depth = (samples: number) =>
@@ -90,6 +101,20 @@ describe("RunPanel settings carried from Explore", () => {
     unmount();
     render(<RunPanel ex={depth(4)} onJump={() => {}} />);
     expect(screen.queryByText(/fitted to the stacks once/)).toBeNull();
+  });
+
+  it("says the depth ranges in px while the stacks record no z-step and none is given (r15 ood L4)", () => {
+    const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "Ranges below the surface in µm.", kind: "windows", default: [[0, 200], "full"] };
+    const depth = (source: string, settings: Record<string, unknown> = {}) =>
+      ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data: { voxel_size_source: source } }, params: [WINDOWS], settings: { auc_windows_um: [[0, 10], "full"], ...settings }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+    const { unmount } = render(<RunPanel ex={depth("z:default,y:default,x:default")} onJump={() => {}} />);
+    expect(screen.getByText("Ranges below the surface in px.")).toBeInTheDocument();
+    unmount();
+    const given = render(<RunPanel ex={depth("z:default,y:default,x:default", { z_step_um: "2" })} onJump={() => {}} />);
+    expect(screen.getByText("Ranges below the surface in µm.")).toBeInTheDocument();
+    given.unmount();
+    render(<RunPanel ex={depth("z:file,y:file,x:file")} onJump={() => {}} />);
+    expect(screen.getByText("Ranges below the surface in µm.")).toBeInTheDocument();
   });
 });
 
@@ -139,6 +164,12 @@ describe("RunPanel: standing notes", () => {
     expect(within(fold).getByText("First note.")).toBeInTheDocument();
   });
 
+  it("are notes on the images when every file is a single plane (r15 ood L10)", () => {
+    const ex = { ...experiment(vi.fn()), noun: "image", warning: "First note.", designNote: "Second note." } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText("2 notes on the images")).toBeInTheDocument();
+  });
+
   it("show one note as it is", () => {
     render(<RunPanel ex={{ ...experiment(vi.fn()), warning: "Only note." } as unknown as Experiment} onJump={() => {}} />);
     expect(screen.getByText("Only note.").closest("details")).toBeNull();
@@ -146,6 +177,21 @@ describe("RunPanel: standing notes", () => {
 });
 
 describe("RunPanel", () => {
+  it("asks which channel to measure when no name says, before running (r15 ood L22)", async () => {
+    const run = vi.fn(() => Promise.resolve());
+    const setSetting = vi.fn();
+    const ask = { settings: [{ name: "channel", label: "Channel to measure", guess: 1 }], channels: [{ index: 0, name: "C1" }, { index: 1, name: "C2" }] };
+    const ex = { ...experiment(run), counts: { conditions: 2, suggestions: 0 }, channelAsk: ask, setSetting } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText("Ready to run · 1 question first (which channel to measure).")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.getByRole("combobox", { name: "Channel to measure" })).toHaveValue("1");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Channel to measure" }), "0");
+    await userEvent.click(screen.getByRole("button", { name: "Use this channel" }));
+    expect(setSetting).toHaveBeenCalledWith("channel", 0);
+  });
+
   it("asks about possible extra fields before running, says the run waits on it, and moves focus to the answers", async () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
@@ -277,6 +323,26 @@ describe("RunPanel: files that cannot be read", () => {
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
     expect(screen.getByText(blocked)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Leave them out" }));
+    expect(leaveOut).toHaveBeenCalledWith(["b", "c"]);
+  });
+
+  it("gives a condition with nothing to measure and files that cannot be read each their own notice and answer (r15 ood N9)", async () => {
+    const leaveOut = vi.fn();
+    const removeConditions = vi.fn();
+    const draft = { conditions: [{ ...OK_DRAFT.conditions[0]!, id: "c1", name: "Good A" }, { id: "c2", name: "Only broken", color: 1, blanks: [], stacks: [stack("x")] }], folder: null, control: null };
+    const files = { text: "", conditionId: "c1", conditionIds: ["c1"], stackIds: ["b", "c"], blank: false, unreadable: true };
+    const whole = { text: "", conditionId: "c2", conditionIds: ["c2"], stackIds: ["x"], blank: false, unreadable: true, whole: true };
+    const blocked = "Nothing in Only broken can be measured: leave it out to run the rest. 2 files cannot be read. Leave them out to run the rest.";
+    const ex = { ...experiment(vi.fn(() => Promise.resolve()), draft), blocked, mapped: [files, whole], checklist: [{ key: "1", text: "", condition: { id: "c1", name: "Good A", color: "" } }], leaveOutUnreadable: leaveOut, out: { removeConditions } } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    const broken = screen.getByText("Nothing in Only broken can be measured: leave it out to run the rest.");
+    const unread = screen.getByText("2 files cannot be read. Leave them out to run the rest.");
+    expect(broken).not.toBe(unread);
+    // never "Show Good A" nor "Leave them out" beside the sentence about Only broken
+    expect(screen.queryByRole("button", { name: "See why in Good A" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Leave Only broken out" }));
+    expect(removeConditions).toHaveBeenCalledWith(["c2"]);
     await userEvent.click(screen.getByRole("button", { name: "Leave them out" }));
     expect(leaveOut).toHaveBeenCalledWith(["b", "c"]);
   });

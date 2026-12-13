@@ -61,7 +61,7 @@ def lab(tmp_path, monkeypatch):
 def _stacks(folder: Path, *names: str) -> list[Path]:
     folder.mkdir(parents=True, exist_ok=True)
     for name in names:
-        (folder / name).write_bytes(b"")
+        (folder / name).write_bytes(b"\0")
     return [folder / name for name in names]
 
 

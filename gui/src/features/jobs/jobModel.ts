@@ -45,11 +45,12 @@ export function measuredOf(job: Pick<Job, "status"> & Partial<Pick<Job, "error" 
   return m ? { measured: Number(m[2]) - Number(m[1]), found: Number(m[2]) } : null;
 }
 
-/** A run's stacks as every list says them: "13 stacks", or "12 of 13 stacks measured" for an incomplete run; null when unknown. */
-export function stacksText(job: Pick<Job, "status" | "total"> & Partial<Pick<Job, "error" | "record">>): string | null {
+/** A run's samples as every list says them, in its word for one (`sampleNoun`): "13 stacks", "6 images", or "12 of 13
+    stacks measured" for an incomplete run; null when unknown. */
+export function stacksText(job: Pick<Job, "status" | "total"> & Partial<Pick<Job, "error" | "record">>, noun = "stack"): string | null {
   const part = measuredOf(job);
-  if (part) return `${part.measured} of ${part.found} ${part.found === 1 ? "stack" : "stacks"} measured`;
-  return job.total ? `${job.total} ${job.total === 1 ? "stack" : "stacks"}` : null;
+  if (part) return `${part.measured} of ${part.found} ${noun}${part.found === 1 ? "" : "s"} measured`;
+  return job.total ? `${job.total} ${noun}${job.total === 1 ? "" : "s"}` : null;
 }
 
 /** Done stacks clamped to the total (the server's count may overshoot). */

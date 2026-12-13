@@ -3,6 +3,7 @@
 
 import { ROLE, type Table } from "@/api/types";
 import { columnMetric } from "@/lib/metrics";
+import { listed } from "@/lib/format";
 import { comparesAcross } from "@/features/results/board/findings";
 
 /** Each of `measures` with right-censored samples (beyond the depths sampled) among the table's counted rows, with those rows. */
@@ -81,7 +82,7 @@ export function measuresName(names: readonly string[]): string {
     const tails = parts.map((p) => p![2]!);
     const unit = / (\S+)$/.exec(tails[0]!)?.[1];
     const bare = unit && tails.every((t) => t.endsWith(` ${unit}`)) ? tails.map((t, i) => (i < tails.length - 1 ? t.slice(0, -unit.length - 1) : t)) : tails;
-    return `${head}, ${bare.slice(0, -1).join(", ")} and ${bare[bare.length - 1]}`;
+    return `${head}, ${listed(bare)}`;
   }
-  return names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.length} measures`;
+  return names.length === 2 ? listed(names) : `${names.length} measures`;
 }

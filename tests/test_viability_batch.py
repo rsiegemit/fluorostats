@@ -252,6 +252,8 @@ def test_count_segmentation_follows_seg_method(tmp_path, monkeypatch):
     out = viability_batch.run(_one_stack_manifest(tmp_path, seg={"method": "li", "min_size": 5}))
     cfg = json.loads((out / "run_config.json").read_text())
     assert seen == ["li"] and cfg["count_seg_method"] == "li"
+    # stacks at once given, never chosen by the run: the record says so (r15 walk-6 L20)
+    assert cfg["workers"] == 1 and cfg["workers_auto"] is False
 
 
 def test_two_group_contrast_reports_effect_size_and_bh(tmp_path, capsys):
