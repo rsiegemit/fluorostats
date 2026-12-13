@@ -20,7 +20,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .jobs import _OWN, GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind, option_args
+from .manifests import blank_problems, check_manifest, confine_manifest
 from .relocate import MissingInput, NotInChosen, gone_folder, inputs, moved, relocated
+from .results import inferred_tool
 from .security import confine
 from .sweeps import (
     IS_REPEAT,
@@ -51,12 +53,10 @@ def record_spec(
     manifest analysis's manifest, or a folder analysis's ``{input_dir, params[,
     groups]}`` as a job keeps them, read from ``input_dir`` when given (the folder it
     read, since moved). A record from before runs named their analysis has it read from
-    its tables (`routes.inferred_tool`). ValueError, in plain words, when it cannot be
+    its tables (`results.inferred_tool`). ValueError, in plain words, when it cannot be
     repeated: no readable record, not an analysis of conditions, itself a repeat, or an
     input that is missing (`MissingInput` for a folder run's folder) or cannot be read.
     HTTP 403 for an input outside ``readable``."""
-    from .routes import inferred_tool
-
     record = _record(folder)
     tool = record.get("tool") or inferred_tool(folder)
     if tool is None:
@@ -76,8 +76,6 @@ def _manifest(
 ) -> dict[str, Any]:
     """A manifest run's manifest as it resolved it, its stacks and blanks checked, read
     from ``input_dir`` when the folder that held them is gone (`relocated`)."""
-    from .routes import blank_problems, check_manifest, confine_manifest
-
     resolved = record.get("resolved")
     if not isinstance(resolved, dict) or not isinstance(resolved.get("groups"), list):
         raise ValueError(NOT_RECORDED)

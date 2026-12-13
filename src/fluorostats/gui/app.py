@@ -14,7 +14,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
 from ..gui_defaults import APP_NAME
-from . import datasets, duplicates, files, omnibus, prefs, preview, repeats, routes, stacks, sweeps
+from . import datasets, duplicates, files, manifests, omnibus, prefs, preview, repeats, results
+from . import routes, stacks, sweeps
 from .jobs import JobManager
 from .security import LocalOnlyMiddleware, without_cli_remedy
 from .settings import LOOPBACK, GuiSettings
@@ -81,6 +82,8 @@ def create_app(settings: GuiSettings) -> FastAPI:
         preview,
         prefs,
         routes,
+        manifests,
+        results,
         sweeps,
         repeats,
         omnibus,
