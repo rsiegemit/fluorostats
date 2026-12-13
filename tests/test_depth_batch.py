@@ -634,7 +634,7 @@ def test_surface_detect_matches_first_slice_under_axial_blur(tmp_path):
 def test_surface_detect_names_the_file_on_error(tmp_path):
     s0 = tmp_path / "tiny.tif"
     decay_stack(s0, yx=8)  # smaller than the 32 px surface block
-    with pytest.raises(ValueError, match="tiny.tif: block_px"):
+    with pytest.raises(ValueError, match="tiny.tif: the surface is found in squares of 32 pixels"):
         depth_batch.analyse_stack(s0, None, _cfg(surface="detect"))
 
 
