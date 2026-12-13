@@ -14,4 +14,8 @@ describe("the run's count, spoken", () => {
     expect(countSentence(1, 1)).toBe("1 of 1 stack measured");
     expect(countSentence(1, null)).toBe("1 stack measured");
   });
+  it("counts a 2D run's images as images (r15 hardcoded G4)", () => {
+    expect(countSentence(3, 21, "image")).toBe("3 of 21 images measured");
+    expect(countSentence(1, null, "image")).toBe("1 image measured");
+  });
 });

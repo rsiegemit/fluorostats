@@ -6,7 +6,7 @@ import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
-import { basename, fileStem } from "@/lib/format";
+import { basename, namesApart } from "@/lib/format";
 import { CONTROL_SERIES, cssVar, seriesHex } from "@/lib/color";
 import { LEGACY_PAPER_GREY } from "@/lib/conditionTokens";
 import { naturalCompare } from "@/features/library/libraryModel";
@@ -94,19 +94,9 @@ export function filesReadOf(config: Config): string[] {
 }
 
 /** A stack file as its folder and name: "/d/Sample B/stack 2_2.oib" → "Sample B/stack 2_2". */
-const shortStack = (path: string) =>
-  path
-    .split(/[\\/]/)
-    .filter(Boolean)
-    .slice(-2)
-    .join("/")
-    .replace(/\.[^./]+$/, "");
-
-/** Stack files by their names alone ("stack 2_2"); a name two of them share keeps its folder ("Sample B/stack 2_2") (r12 walk-4 L3). */
-const stackNames = (paths: readonly string[]): string[] => {
-  const stems = paths.map((p) => fileStem(basename(p)));
-  return paths.map((p, i) => (stems.filter((s) => s === stems[i]).length > 1 ? shortStack(p) : stems[i]!));
-};
+/** Files left out by their whole names ("stack 2_2.oib"), never without their format, so p.jpg and p.png stay two; a name
+    two of them share keeps its folder ("Sample B/stack 2_2.oib") (r12 walk-4 L3, r15 walk G-1). */
+const stackNames = namesApart;
 
 /**
  * What the run records about its stacks beyond the manifest (the job's `flagged` and

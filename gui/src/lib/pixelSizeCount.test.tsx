@@ -23,6 +23,13 @@ describe("files without a pixel size", () => {
     expect(dataNoteWarnings(plain)[0]!.summary).toMatch(/^6 files with no pixel size/);
   });
 
+  it("count the blanks apart in every note on files, the planes said nowhere too", () => {
+    const unsaid = (f: string) => ({ code: "planes_unsaid", text: `${f}: the file does not say whether its 3 planes are z-slices or channels; they are read as z-slices of one stack (nothing said otherwise).` });
+    const planes = { notes: [...samples, "A/blank.tif"].map(unsaid), files_read: run.files_read };
+    expect(dataNoteWarnings(planes)[0]!.summary).toBe("6 files and 1 blank not saying whether their planes are z-slices or channels: read as z-slices");
+    expect(dataNoteSentences(planes)[0]).toMatch(/^Six files and one blank did not say whether their planes/);
+  });
+
   it("are counted alike in the question before the run", () => {
     render(<CalibrationQuestion n={6} blanks={2} z onGive={() => {}} onPixels={() => {}} />);
     expect(screen.getByText(/^6 files and 2 blanks are without a pixel size/)).toBeInTheDocument();

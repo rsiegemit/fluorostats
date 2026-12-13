@@ -3,7 +3,9 @@
 
 import { useCallback } from "react";
 import type { Job } from "@/api/types";
+import { useAnalyses } from "@/api/hooks";
 import { useKindLabel } from "@/lib/kindLabel";
+import { sampleNoun } from "@/lib/sampleNoun";
 import { isAnalysisKind, runGist, runTitle, sideRunParts } from "@/lib/runName";
 import { runStart, runsToday, stacksText } from "./jobModel";
 
@@ -16,11 +18,11 @@ export interface RunLabel {
 /** A side run: a command run on another run's tables or stacks. */
 export const isSideRun = (job: Pick<Job, "kind">) => !isAnalysisKind(job.kind);
 
-/** `job`'s name and detail, given its kind's title. */
-export function runLabel(job: Job, kindTitle: string): RunLabel {
+/** `job`'s name and detail, given its kind's title and what one of its samples is called (`sampleNoun`). */
+export function runLabel(job: Job, kindTitle: string, noun = "stack"): RunLabel {
   if (isSideRun(job)) return sideRunParts(job.label, kindTitle);
   const title = runTitle(job, kindTitle);
-  const stacks = stacksText(job);
+  const stacks = stacksText(job, noun);
   return { title, detail: [runGist(title, job.kind, kindTitle), stacks].filter(Boolean).join(" · ") };
 }
 
@@ -28,10 +30,11 @@ export function runLabel(job: Job, kindTitle: string): RunLabel {
     A → C"), never its kind alone; a run's by its dataset (`runLabel`). */
 export const runHeading = (job: Job, kindTitle: string): string => (isSideRun(job) ? job.label || kindTitle : runLabel(job, kindTitle).title);
 
-/** `runLabel` bound to the catalogs' titles. */
+/** `runLabel` bound to the catalogs' titles and each analysis's word for a sample. */
 export function useRunLabel(): (job: Job) => RunLabel {
   const kindLabel = useKindLabel();
-  return useCallback((job: Job) => runLabel(job, kindLabel(job.kind)), [kindLabel]);
+  const { data: analyses } = useAnalyses();
+  return useCallback((job: Job) => runLabel(job, kindLabel(job.kind), sampleNoun(analyses?.find((a) => a.id === job.kind))), [kindLabel, analyses]);
 }
 
 export interface RunGroup {

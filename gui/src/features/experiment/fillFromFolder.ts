@@ -58,7 +58,10 @@ async function sheetFor(root: Listing, subs: readonly Listing[]): Promise<{ name
  * of single-plane pictures (2D coverage), pictures (PNG, JPEG) count as stacks too, never a preview saved beside a raw file.
  */
 export async function fillFromFolder(path: string, mode: NestMode = "auto", usesBlanks = true, images = false): Promise<Filled> {
-  const filled = await fillOnce(path, mode, usesBlanks, images);
+  const once = await fillOnce(path, mode, usesBlanks, images);
+  // no z-stack anywhere, yet single pictures (PNG, JPEG, BMP): filled as the images they are, for a 2D analysis (`pictures`)
+  const asPictures = !images && !once.draft.conditions.length ? await fillOnce(path, mode, usesBlanks, true) : null;
+  const filled = asPictures?.draft.conditions.length ? { ...asPictures, pictures: true } : once;
   // no condition says it is the control: the fill asks, never picks one
   const ask = controlQuestion(filled.draft);
   return ask ? { ...filled, notes: [...filled.notes, ask] } : filled;

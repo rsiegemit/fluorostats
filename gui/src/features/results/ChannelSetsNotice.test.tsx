@@ -22,6 +22,9 @@ describe("the board says when conditions were measured on different channels (r1
     render(<ChannelSetsNotice run={run} />);
     expect(screen.getByText("Conditions measured on different channels or stains.")).toBeInTheDocument();
     expect(screen.getByText(/Stained on channel 2 of 3 \(Alexa Fluor 488\); Dyed on channel 1 of 2 \(Alexa Fluor 568\)\./)).toBeInTheDocument();
+    // the title says it once: the body does not repeat it (r15 depth walk R1)
+    expect(screen.queryByText(/The conditions were measured on different channels/)).toBeNull();
+    expect(screen.getByText(/imaged with different stain sets, so the same channel may not show the same thing/)).toBeInTheDocument();
   });
 
   it("says nothing when they share one", () => {

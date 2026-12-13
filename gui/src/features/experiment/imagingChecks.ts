@@ -36,11 +36,16 @@ export function otherPlanesAnalysis<A extends Pick<Analysis, "planes" | "input" 
  * Why each stack cannot be measured by `analysis`, by path: a single 2D image for an analysis of
  * z-stacks (`planes` "3d"), a z-stack for an analysis of single 2D images ("2d"; no `planes`: either
  * shape), or a measured channel that holds one value everywhere (nothing to segment or normalise).
+ * While what a file's unnamed planes are is still asked (`planesSaid` false), its shape is no reason: the answer
+ * decides it, never a note stating it as fact beside the question (r15 walk N15).
  */
-export function unmeasurable(imaging: ReadonlyMap<string, Imaging>, analysis: CheckedAnalysis | null | undefined): Map<string, string> {
+export function unmeasurable(imaging: ReadonlyMap<string, Imaging>, analysis: CheckedAnalysis | null | undefined, planesSaid = true): Map<string, string> {
   const out = new Map<string, string>();
   for (const [path, im] of imaging) {
-    if (analysis?.planes === "3d" && im.shape[1] === 1) out.set(path, FLAT_FOR_3D);
+    const asked = !planesSaid && (im.unlabelled_planes ?? 0) > 0;
+    if (asked && im.constant === null) continue;
+    if (asked) out.set(path, `every voxel holds ${im.constant}, so there is no signal to measure`);
+    else if (analysis?.planes === "3d" && im.shape[1] === 1) out.set(path, FLAT_FOR_3D);
     else if (analysis?.planes === "2d" && im.shape[1] > 1) out.set(path, zStackFor2d(im.shape[1]));
     // a file named like a blank may well be flat (no dye): Run asks whether it is a blank, never this
     else if (im.constant !== null && !isBlankName(path)) out.set(path, `every voxel holds ${im.constant}, so there is no signal to measure`);

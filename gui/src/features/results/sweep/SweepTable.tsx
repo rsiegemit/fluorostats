@@ -1,6 +1,7 @@
 import type { Sweep } from "@/api/types";
 import type { metricInfo } from "@/lib/metrics";
 import { ellipsis } from "../board/labelLayout";
+import { reasonInWords } from "@/lib/sameValues";
 import { valueText } from "../board/words";
 import { conditionsWithValue, nameOf, partialTrend, pText, rhoText } from "./sweepModel";
 import s from "./Sweep.module.css";
@@ -26,7 +27,7 @@ export function trendCell(sweep: Sweep, measure: string, value: number, t: Sweep
   if (censored) return `— (${censored} beyond the depths sampled)`;
   if (partialTrend(sweep, measure, value)) return `— (${conditionsWithValue(sweep, measure, value).length} of ${sweep.conditions.length} conditions)`;
   // a full-depth window over stacks of different depths: not tested, as the run's own tests say (r13 walk-1 M-d)
-  if (t?.reason) return `— (not tested: ${t.reason})`;
+  if (t?.reason) return `— (not tested: ${reasonInWords(t.reason, measure)})`;
   if (!t || t.rho === null) return "—";
   // a measure the run did not test has its ρ read, with no p claimed for it
   if (t.p == null && t.q == null) return `${rhoText(t.rho)}, not tested in the run`;

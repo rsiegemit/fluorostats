@@ -150,6 +150,7 @@ def mann_whitney_contrasts(
     entries: Sequence[tuple[str, str, Mapping[str, Sequence[float]]]],
     across: str | None = None,
     refuse: Callable[[dict], str] | None = None,
+    twin_of: Mapping[str, str] | None = None,
 ) -> list[dict]:
     """Contrast rows for any driver: one per ``(metric, window, by_group)`` entry and
     pair of its groups (``by_group``: group name -> values; pairs in its order, so
@@ -161,45 +162,31 @@ def mann_whitney_contrasts(
     (empty when it does not apply). ``reason`` is `stats.mann_whitney`'s: empty when
     tested, else why p is NaN (e.g. "n<2": a group below `stats.MIN_N`, left out of
     the BH family). ``n_partial`` (values measured over only part of their window)
-    is 0 here; `contrasts` sets it for depth AUC rows. ``same_as`` names the earlier
-    entry (its window, else its metric) whose pair holds exactly the same values: the
-    same test (with `stats_omnibus.DROP_SAME_FROM_FAMILY`, its q that one's and not
-    counted in the family). A row ``refuse`` gives a reason for is listed not tested,
-    for that reason, and left out of the family. Rows have the `write_contrasts_csv`
-    columns.
+    is 0 here; `contrasts` sets it for depth AUC rows. A row ``refuse`` gives a reason
+    for is listed not tested, for that reason, and left out of the family. An entry
+    whose measure (its window, else its metric) is in ``twin_of`` (`stats.twins`: the
+    very values of an earlier one in every sample) names that one in ``same_as`` and,
+    when it could be tested, is not: the same test, listed for
+    `stats.SAME_VALUES_REASON` and left out of the family. Rows have the
+    `write_contrasts_csv` columns.
     """
     rows: list[dict] = []
-    first: dict[tuple, str] = {}
     for metric, window, bg in entries:
+        same_as = (twin_of or {}).get(window or metric, "")
         for a, b in combinations(bg, 2):
-            pair = {a: bg[a], b: bg[b]}
-            # the same values as an earlier test (a window the stacks fill alike)
-            key = tuple((g, tuple(map(repr, v))) for g, v in pair.items())
-            row = _mann_whitney_row(metric, window, pair)
-            if refuse is not None and (why := refuse(row)):
+            row = _mann_whitney_row(metric, window, {a: bg[a], b: bg[b]})
+            why = refuse(row) if refuse is not None else ""
+            if not why and not row["reason"] and same_as:
+                why = stats.SAME_VALUES_REASON.format(same_as)
+            if why:
                 row = {**row, "U": np.nan, "p": np.nan, "cliffs_delta": np.nan, "reason": why}
-            rows.append({**row, "same_as": first.get(key, "")})
-            first.setdefault(key, window or metric)
+            rows.append({**row, "same_as": same_as})
     if across is None:
         return [{**c, "q": c["p"], "correction": "none (single test; q = p)"} for c in rows]
-    drop = stats_omnibus.DROP_SAME_FROM_FAMILY
-    own = [np.nan if drop and c["same_as"] else c["p"] for c in rows]
-    qs = [float(q) for q in stats.bh_fdr(own)]
-    n_tested = sum(p == p for p in own)  # bh_fdr leaves NaN p out
+    qs = [float(q) for q in stats.bh_fdr([c["p"] for c in rows])]
+    n_tested = sum(c["p"] == c["p"] for c in rows)  # bh_fdr leaves NaN p out
     correction = family_correction(n_tested, across)
-    q_of = {
-        (c["window"] or c["metric"], c["group_a"], c["group_b"]): q
-        for c, q in zip(rows, qs)
-        if not c["same_as"]
-    }
-    return [
-        {
-            **c,
-            "q": q_of[(c["same_as"], c["group_a"], c["group_b"])] if drop and c["same_as"] else q,
-            "correction": correction,
-        }
-        for c, q in zip(rows, qs)
-    ]
+    return [{**c, "q": q, "correction": correction} for c, q in zip(rows, qs)]
 
 
 def by_group(rows: list[dict], groups: list[str], metric: str) -> dict[str, list[float]]:
@@ -219,17 +206,24 @@ def metric_contrasts(
     two groups. The domains and viability drivers' contrasts. The analysis's secondary
     measures (``secondary``, those not in ``metrics``; built in, never switched on by the
     run) follow in a family of their own, corrected among themselves, each row naming
-    its ``family``."""
-    main = _metric_family(rows, groups, metrics, "metrics")
+    its ``family``. A measure with the very values of one before it in every sample of
+    ``groups`` (`stats.twins`, the main measures first) is listed not tested."""
     extra = [m for m in dict.fromkeys(secondary) if m not in metrics]
+    sampled = [r for r in rows if r["group"] in groups]
+    twin_of = stats.twins({m: [r[m] for r in sampled] for m in [*metrics, *extra]})
+    main = _metric_family(rows, groups, metrics, "metrics", twin_of)
     if not extra or not main:
         return main
-    more = _metric_family(rows, groups, extra, "secondary measures")
+    more = _metric_family(rows, groups, extra, "secondary measures", twin_of)
     return [{**c, "family": "main"} for c in main] + [{**c, "family": "secondary"} for c in more]
 
 
 def _metric_family(
-    rows: list[dict], groups: list[str], metrics: Sequence[str], noun: str
+    rows: list[dict],
+    groups: list[str],
+    metrics: Sequence[str],
+    noun: str,
+    twin_of: Mapping[str, str],
 ) -> list[dict]:
     """`metric_contrasts` of one family, its correction naming its measures ``noun``."""
     entries = []
@@ -237,7 +231,7 @@ def _metric_family(
         bg = by_group(rows, groups, mk)
         entries += [(mk, "", {a: bg[a], b: bg[b]}) for a, b in combinations(groups, 2)]
     tested = [e for e in entries if all(e[2].values())]
-    return mann_whitney_contrasts(tested, across=across_pairs(noun, len(groups)))
+    return mann_whitney_contrasts(tested, across_pairs(noun, len(groups)), twin_of=twin_of)
 
 
 def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
@@ -251,16 +245,19 @@ def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
     window, group_a, group_b, n_a, n_b, U, p, q, cliffs_delta, test, correction, reason,
     n_partial. ``n_partial`` counts the tested stacks whose depth covers the window
     only partly (their AUC is over the covered part: see ``window_covered_um`` in
-    ``auc_per_stack.csv``); 0 for λ. The console summary prints these same rows;
-    `write_contrasts_csv` writes them.
+    ``auc_per_stack.csv``); 0 for λ. A window whose stacks hold the very values of a
+    window before it (`stats.twins`) is listed not tested, naming it. The console
+    summary prints these same rows; `write_contrasts_csv` writes them.
     """
     auc = [(AUC_METRIC, window_label(w), _auc_by_group(rows, w)) for w in windows]
     n_groups = max((len(bg) for _, _, bg in auc), default=0)
     by_label = {window_label(w): w for w in windows}
+    # each window's values, stack by stack (`_auc_by_group` keeps every primary stack)
+    twin_of = stats.twins({w: [v for g in bg.values() for v in g] for _, w, bg in auc})
     auc_rows = [
         {**c, "n_partial": _n_partial(rows, by_label[c["window"]], (c["group_a"], c["group_b"]))}
         for c in mann_whitney_contrasts(
-            auc, across=across_pairs("windows", n_groups), refuse=_full_refusal(rows)
+            auc, across_pairs("windows", n_groups), _full_refusal(rows), twin_of
         )
     ]
     main = auc_rows + _lambda_contrasts(rows)
@@ -439,14 +436,16 @@ def _pair(by_group: dict[str, list[float]], c: dict) -> dict[str, list[float]]:
 
 
 def print_auc_summary(
-    rows: list[dict], windows: list[tuple], parametric: bool, tests: list[dict]
+    rows: list[dict], windows: list[tuple], parametric: bool, tests: list[dict], unit: str = "µm"
 ) -> None:
     """Per-window normalised AUC by group; with two or more groups, the Mann–Whitney
-    contrasts of ``tests``, one per pair (each preceded by Welch when ``parametric``)."""
+    contrasts of ``tests``, one per pair (each preceded by Welch when ``parametric``).
+    Windows are said in ``unit`` (px when no stack gave a z-step)."""
     auc = [c for c in tests if c["metric"] == AUC_METRIC]
     for w in windows:
         by_group = _auc_by_group(rows, w)
-        print(f"\n=== AUC {window_title(w)} (normalised) ===")
+        title = window_title(w) if unit == "µm" else window_title(w).replace("µm", unit)
+        print(f"\n=== AUC {title} (normalised) ===")
         for g, vals in by_group.items():
             d = stats.describe(vals)
             print(
@@ -474,10 +473,17 @@ def print_auc_summary(
                 print(f"  ({which} only part of the window: {its} over the depth reached)")
 
 
-def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) -> None:
+def print_lambda_summary(
+    rows: list[dict], parametric: bool, tests: list[dict], unit: str = "µm"
+) -> None:
     """Per-group penetration constant λ and its Mann–Whitney contrasts from ``tests``,
-    one per pair of groups with accepted fits (Welch too when ``parametric``)."""
-    print("\n=== Penetration constant λ (single-exponential fit, absolute profile) ===")
+    one per pair of groups with accepted fits (Welch too when ``parametric``), λ in
+    ``unit`` (px when no stack gave a z-step)."""
+
+    def say(text: str) -> None:
+        print(text if unit == "µm" else text.replace("µm", unit))
+
+    say("\n=== Penetration constant λ (single-exponential fit, absolute profile) ===")
     for r in rows:
         fit = r["result"]["fit"]
         flag = "" if fit.fit_ok else "  [fit_ok=False]"
@@ -491,15 +497,15 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
             )
         # a λ with no value (censored, not fitted) is said by its flag, never printed as "nan" (r13 walk-6 L27)
         lam = f"{fit.lambda_um:7.2f} µm" if np.isfinite(fit.lambda_um) else "    —"
-        print(f"  [{r['group']}/{r['role']}] {r['stack']}: λ={lam}  R²={fit.r_squared:.4f}{flag}")
+        say(f"  [{r['group']}/{r['role']}] {r['stack']}: λ={lam}  R²={fit.r_squared:.4f}{flag}")
     by_group = _lambda_by_group(rows)
     for g, vals in by_group.items():
         d = stats.describe(vals)
         if not d["n"]:
-            print(f"  {g:8s} n=0  no measured λ (no accepted fit, or every λ beyond the stack)")
+            say(f"  {g:8s} n=0  no measured λ (no accepted fit, or every λ beyond the stack)")
             continue
         sem = f"{d['sem']:5.2f}" if np.isfinite(d["sem"]) else "—"
-        print(
+        say(
             f"  {g:8s} n={d['n']}  λ mean={d['mean']:7.2f} µm  SEM={sem}  "
             f"values={[round(v, 1) for v in vals]}"
         )
@@ -511,7 +517,7 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
         }
     )
     if above:
-        print(
+        say(
             f"  WARNING λ is longer than the stack in some stacks of {', '.join(above)}: "
             "right-censored, so their λ means (accepted fits only) are biased low and a "
             "λ ranking or trend is not reliable; compare the AUC, which is not censored."

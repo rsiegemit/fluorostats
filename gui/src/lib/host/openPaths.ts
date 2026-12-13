@@ -14,7 +14,7 @@ import { looksLikeBlank, naturalCompare, rootOf } from "@/features/library/libra
 import { folderStacks } from "@/features/library/stackModel";
 import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/features/jobs/paletteModel";
 import { safeLocalStorage } from "../storage";
-import { basename, dirname } from "../format";
+import { basename, dirname, listed } from "../format";
 import { host } from "./index";
 import type { Platform } from "./types";
 import { APP_NAME } from "@/lib/appName";
@@ -161,7 +161,7 @@ const rootWords = (root: string) => (/^(\/Users|\/home|[A-Za-z]:\\Users)[\\/][^\
 export function refusal(target: OpenTarget, roots: string[]): string | null {
   if (target.kind === "outside") {
     const names = roots.map(rootWords);
-    const where = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("");
+    const where = listed(names);
     return `“${basename(target.path)}” is outside ${where}; ${APP_NAME} can open files and folders only inside ${roots.length === 1 ? "it" : "those"}.`;
   }
   if (target.kind === "unsupported") return `${basename(target.path)} is not a stack or a folder ${APP_NAME} can open.`;

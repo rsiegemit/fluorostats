@@ -226,3 +226,18 @@ const ID_VIEWS = [
   "features/results/SummaryTab.tsx",
   "features/results/ProfileChart.tsx",
 ];
+
+describe("layout numbers in code are named (r15 hardcoded G10)", () => {
+  it("names the caption slack and the rail's separator length", () => {
+    const read = (p: string) => readFileSync(join(SRC, p), "utf8");
+    expect(read("features/experiment/tileCaptions.ts")).not.toMatch(/sample\.length\)\) \+ \d/);
+    expect(read("features/results/RunsRail.tsx")).not.toMatch(/dot \+ \d/);
+  });
+});
+
+describe("an English list is joined in one place (r15 hardcoded G7)", () => {
+  it("leaves the join of all but the last item to format.ts listed", () => {
+    const own = code.filter((p) => !p.endsWith(join("lib", "format.ts")));
+    expect(offenders(own, /slice\(0, -1\)\.join\(", "\)/)).toEqual([]);
+  });
+});

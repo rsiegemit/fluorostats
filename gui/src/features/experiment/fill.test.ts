@@ -404,4 +404,12 @@ describe("a single picture among a z-stack analysis's stacks (r14 walk-1 N-2)", 
     expect(as2d.draft.leftOut ?? []).toEqual([]);
     expect(as2d.draft.conditions.flatMap((c) => names(c.stacks))).toContain("snapshot.png");
   });
+
+  it("names pictures of one name in two conditions with their folder (r15 walk R3)", () => {
+    const [a, b] = [`${ROOT}/A`, `${ROOT}/B`];
+    const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "A", "folder"), e(ROOT, "B", "folder")] };
+    const sub = (dir: string): Listing => ({ path: dir, parent: ROOT, entries: [e(dir, "s1.tif"), e(dir, "s2.tif"), e(dir, "pic.bmp", "image")] });
+    const { notes } = conditionsFromFolders(top, [sub(a), sub(b)]);
+    expect(notes).toContain("2 pictures (A/pic.bmp and B/pic.bmp) are single pictures, not z-stacks, so this analysis cannot measure them: left out of the run.");
+  });
 });
