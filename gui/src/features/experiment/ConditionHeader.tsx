@@ -154,6 +154,12 @@ function UnreadableActions({ condition: c, problem, onLeaveOut, onRemove, onRemo
   );
   return (
     <NoticeActions>
+      {/* files of a shape the analysis does not measure: the analysis that does comes first */}
+      {problem.switchTo && (
+        <Button size="sm" onClick={problem.switchTo.use} aria-describedby={described}>
+          {`Use ${problem.switchTo.title}`}
+        </Button>
+      )}
       {answer}
       <Button size="sm" onClick={() => recheck(paths)} aria-describedby={unreadableNoteId(c.id)}>
         Check again

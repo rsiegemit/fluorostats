@@ -52,8 +52,8 @@ whose means sit among their own samples, to lay out mean values that could colli
 and a flat time course, its conditions only in the file names (numbered replicates,
 two spellings) and one blank beside them::
 
-    timecourse/{4h_1,4h_2,12 h (1),12 h (2),24 h (1),24 h (2),72 h (1),72 h (2)}.tif
-    timecourse/Lab Gel no fluoro (1).tif
+    Series A/{2h_1,2h_2,8 h (1),8 h (2),16 h (1),16 h (2),48 h (1),48 h (2)}.tif
+    Series A/Lab Gel no fluoro (1).tif
 
 and, for join, a run's per-stack table of 18 columns and manual counts of six of its
 eight stacks (sharing condition and stack)::
@@ -363,27 +363,27 @@ def make_crowd(root: Path) -> dict[str, str]:
     return paths
 
 
-TIMECOURSE = (
-    "4h_1",
-    "4h_2",
-    "12 h (1)",
-    "12 h (2)",
-    "24 h (1)",
-    "24 h (2)",
-    "72 h (1)",
-    "72 h (2)",
+SERIES = (
+    "2h_1",
+    "2h_2",
+    "8 h (1)",
+    "8 h (2)",
+    "16 h (1)",
+    "16 h (2)",
+    "48 h (1)",
+    "48 h (2)",
 )
 
 
-def make_timecourse(root: Path) -> dict[str, str]:
+def make_series(root: Path) -> dict[str, str]:
     """A flat folder of four time points, two stacks each, and a blank."""
-    folder = root / "timecourse"
+    folder = root / "Series A"
     folder.mkdir(parents=True)
     paths = {
-        "timecourse/blank": write_stack(folder / "Lab Gel no fluoro (1).tif", np.full(SHAPE, 100.0))
+        "series/blank": write_stack(folder / "Lab Gel no fluoro (1).tif", np.full(SHAPE, 100.0))
     }
-    for i, name in enumerate(TIMECOURSE):
-        paths[f"timecourse/{name}"] = write_stack(folder / f"{name}.tif", droplets(seed=70 + i))
+    for i, name in enumerate(SERIES):
+        paths[f"series/{name}"] = write_stack(folder / f"{name}.tif", droplets(seed=70 + i))
     return paths
 
 
@@ -504,7 +504,7 @@ def make_fixtures(dest: Path) -> dict[str, str]:
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
-    parts += (make_cells2d, make_join, make_timecourse, make_edge, make_many)
+    parts += (make_cells2d, make_join, make_series, make_edge, make_many)
     parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains)
     return {k: v for make in parts for k, v in make(dest).items()}
 

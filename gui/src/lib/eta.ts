@@ -71,7 +71,7 @@ export const leftAt = (anchor: EtaAnchor | null, now: number): number | null => 
  * when an item finishes (`anchor` is renewed then), and only the time since then is taken
  * off it. It holds at a few seconds rather than reach 0 while an item is still under way.
  * A new projection never puts the time left back up while the countdown still runs (30 s,
- * then 45 s, read as going backwards: r10 dextran M7); once it ran out (the work is slower
+ * then 45 s, read as going backwards: r10 walk-1 M7); once it ran out (the work is slower
  * than said), the new projection is taken as it is.
  */
 export function countdown(anchor: EtaAnchor | null, done: number, total: number | null, elapsed: number, now: number, pace: Pace = NO_PACE): EtaAnchor | null {

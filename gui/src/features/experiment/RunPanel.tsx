@@ -14,7 +14,7 @@ import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { checkingText, runTime } from "./runEstimate";
 import { unreadableIds } from "./runReadiness";
-import { isZStackFor2d } from "./imagingChecks";
+import { isPlanesReason, otherPlanesAnalysis } from "./imagingChecks";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
@@ -233,24 +233,23 @@ function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (con
   const first = ex.checklist.find((item) => item.condition)?.condition;
   // the stacks leaving out lets the rest run: never a whole condition, nor stacks that fail only for their blank
   const unreadable = unreadableIds(ex.mapped.filter((p) => !p.whole && !p.blankless));
-  // z-stacks under an analysis of single 2D images: the same measures of z-stacks are the other way on
-  const stacked = ex.analysis?.planes === "2d" && [...ex.unreadable.values()].some(isZStackFor2d);
-  const of3d = stacked ? ex.analyses.find((a) => a.planes === "3d" && a.input === ex.analysis?.input) : undefined;
+  // files of the other shape (z-stacks under an analysis of single 2D images, or the other way round): the analysis of their shape is the other way on
+  const fitting = ex.unreadable && [...ex.unreadable.values()].some(isPlanesReason) ? otherPlanesAnalysis(ex.analyses, ex.analysis) : undefined;
   return (
     <Notice>
       <span id="run-blocked">{ex.blocked}</span>
-      {(unreadable.length > 0 || first || of3d) && (
+      {(unreadable.length > 0 || first || fitting) && (
         <NoticeActions>
-          {of3d && (
+          {fitting && (
             <Button
               size="sm"
               aria-describedby="run-blocked"
               onClick={() => {
-                ex.setAnalysisId(of3d.id);
+                ex.setAnalysisId(fitting.id);
                 ex.clearSubmitError();
               }}
             >
-              {`Use ${of3d.title}`}
+              {`Use ${fitting.title}`}
             </Button>
           )}
           {unreadable.length > 0 && (
