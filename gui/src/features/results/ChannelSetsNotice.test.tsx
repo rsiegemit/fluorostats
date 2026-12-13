@@ -20,7 +20,7 @@ describe("the board says when conditions were measured on different channels (r1
       ],
     };
     render(<ChannelSetsNotice run={run} />);
-    expect(screen.getByText("Conditions measured on different channels.")).toBeInTheDocument();
+    expect(screen.getByText("Conditions measured on different channels or stains.")).toBeInTheDocument();
     expect(screen.getByText(/Stained on channel 2 of 3 \(Alexa Fluor 488\); Dyed on channel 1 of 2 \(Alexa Fluor 488\)\./)).toBeInTheDocument();
   });
 

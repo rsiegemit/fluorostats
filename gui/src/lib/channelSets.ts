@@ -1,12 +1,14 @@
 // Conditions whose stacks were measured on different channels (a channel at another place, or stacks with another
-// number of channels: an immunostain beside a Live/Dead stain), said on the board and in Methods, since a difference
-// between them may come from the stain rather than the sample (r13 walk-2 M4).
+// number of channels: an immunostain beside a Live/Dead stain) or with different stains at the same place (a channel
+// named for another dye), said on the board and in Methods, since a difference between them may come from the stain
+// rather than the sample (r13 walk-2 M4, r14 walk-2 L-a).
 
 import type { Scalar } from "@/api/types";
 import { channelUsed } from "./channelName";
 import { listed } from "./format";
 
-/** One way a condition's stacks were measured: the channel at its place of so many, and the names it went by. */
+/** One way a condition's stacks were measured: the channel at its place of so many, and the names it went by (a
+    different name at the same place is a different stain, so another set). */
 export interface ChannelSet {
   /** "channel 2 of 3", or "channel 2" when the stacks' channel count is unknown. */
   place: string;
@@ -47,12 +49,12 @@ export function channelSets(columns: readonly string[], rows: readonly (readonly
     byCondition.set(name, held);
   }
   const sets = new Map<string, ChannelSet>();
-  for (const [condition, { places, names }] of byCondition) {
-    const place = listed([...places]);
-    const set = sets.get(place) ?? { place, names: [], conditions: [] };
-    set.names = [...new Set([...set.names, ...names])];
-    set.conditions.push(condition);
-    sets.set(place, set);
+  for (const [condition, held] of byCondition) {
+    const place = listed([...held.places]);
+    const names = [...held.names].sort();
+    const key = JSON.stringify([place, names]);
+    const set = sets.get(key) ?? { place, names, conditions: [] };
+    sets.set(key, { ...set, conditions: [...set.conditions, condition] });
   }
   return sets.size > 1 ? [...sets.values()] : null;
 }
@@ -64,5 +66,5 @@ const conditionWords = (name: string) => (/^\d+$/.test(name.trim()) ? `condition
 export function channelSetsSentence(sets: readonly ChannelSet[] | null): string {
   if (!sets) return "";
   const parts = sets.map((s) => `${listed(s.conditions.map(conditionWords))} on ${s.place}${s.names.length ? ` (${listed(s.names)})` : ""}`);
-  return `The conditions were measured on different channels: ${parts.join("; ")}. A difference between conditions measured on different channels may come from the stain, not the samples.`;
+  return `The conditions were measured on different channels or stains: ${parts.join("; ")}. A difference between conditions measured on different channels or stains may come from the stain, not the samples.`;
 }
