@@ -65,9 +65,12 @@ export function dataFolder(draft: Draft): string | null {
 
 export const SAVE_NAME = "fluorostats experiment.json";
 
-export function defaultSavePath(draft: Draft, fallback: string | null): string | null {
-  const folder = dataFolder(draft) ?? fallback;
-  return folder ? joinPath(folder, SAVE_NAME) : null;
+/** Where "Save experiment" offers to write: the app's runs folder (`runs`), named after the dataset; never the dataset
+    or a folder of pictures, which hold data (the server asks before a save there, `dataguard`). */
+export function defaultSavePath(draft: Draft, runs: string | null): string | null {
+  const folder = dataFolder(draft);
+  const name = folder ? folder.split(/[\\/]/).filter(Boolean).pop() : undefined;
+  return runs ? joinPath(runs, name ? `${name} experiment.json` : SAVE_NAME) : null;
 }
 
 /** What may part a condition's name from the rest of a stack's: a space, a rule, a dot or a bracket. */

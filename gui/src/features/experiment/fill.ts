@@ -542,7 +542,8 @@ export function noteHolds(note: string, draft: Draft): boolean {
 /** The note `labelsNote` writes, whatever its count. */
 const LABELS_NOTE = /named like a label image or mask \(ground truth for scoring, not a sample\); Run asks whether to leave/;
 
-const CONTROL_QUESTION = "No condition is named as the control (such as Control, WT, vehicle or 0 nM): choose one under Control condition to read the others against it and draw it in grey, or leave none.";
+/** One line (r13 aes X5): the examples of a control's name are the Control condition select's help. */
+const CONTROL_QUESTION = "No control condition. Choose one under Control condition, or leave none.";
 
 /** When no condition says it is the control: a sentence asking for one (Run's settings choose it), else null. */
 export function controlQuestion(draft: Draft): string | null {

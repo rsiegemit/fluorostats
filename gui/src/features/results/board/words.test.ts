@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sampleName, sampleValue, sigText, uText, valueText, valueWithUnit } from "./words";
+import { qLabel, sampleName, sampleValue, sigText, uText, valueText, valueWithUnit } from "./words";
 import { meanText } from "./dotScales";
 import { cellText } from "../columnNames";
 
@@ -66,5 +66,12 @@ describe("a sample in a tooltip or table", () => {
     expect(valueWithUnit(36.54, { label: "Typical diameter", format: "number", unit: "µm" })).toBe("36.5 µm");
     expect(valueWithUnit(0.081, { label: "Share of gel volume", format: "percent" })).toBe("8.10 %");
     expect(valueWithUnit(null, { label: "Structures per mm³", format: "number" })).toBe("—");
+  });
+});
+
+describe("a q on a chart or a panel's line (r13 aes X7)", () => {
+  it("is written one way, its value never parted from it", () => {
+    expect(qLabel(0.0012)).toBe("q\u00a00.0012");
+    expect(qLabel(0)).toBe("q\u00a0< 10⁻¹⁵");
   });
 });
