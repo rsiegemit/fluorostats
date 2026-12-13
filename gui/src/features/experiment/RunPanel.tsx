@@ -27,6 +27,7 @@ import { SurfaceQuestion } from "./SurfaceQuestion";
 import { PlanesQuestion } from "@/features/analyze/PlanesQuestion";
 import { shallowWhy, type ShallowStacks } from "./useDepthWindows";
 import { BlankNoteList } from "./BlankNoteList";
+import { offeredSettings } from "./offeredSettings";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
 import s from "./RunPanel.module.css";
 import { dataFolder, shownConditionNames } from "./naming";
@@ -58,10 +59,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
 }
 
 /** The settings the form offers: a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11). */
-const offered = (ex: Experiment) => ex.params.filter((p) => (ex.manifestKind || p.name !== "condition_from") && (p.name !== TIME_POINTS || ex.timeLapse));
-
-/** The reading option of a time-lapse file (`cli_measure.reading_options`). */
-const TIME_POINTS = "time_points";
+const offered = (ex: Experiment) => offeredSettings(ex.params, { conditions: !!ex.manifestKind, timeLapse: ex.timeLapse });
 
 /** The analysis name with a quiet "Change" menu, and one sentence on what it measures. */
 function AnalysisHead({ ex }: { ex: Experiment }) {

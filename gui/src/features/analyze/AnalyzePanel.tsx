@@ -7,8 +7,8 @@ import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues, type SettingValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
 import { pyG } from "@/lib/windows";
-import { WINDOWS, fittedWindowsNote, referenceDepthUm, stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
-import { fieldOf, sizeNotes, withFieldScale } from "@/lib/domainScale";
+import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
+import { fieldOf, sizeNotes } from "@/lib/domainScale";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { setPixelUnits, shownUnits } from "@/lib/metrics";
 import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
@@ -38,7 +38,7 @@ import "./devHooks";
 import s from "./AnalyzePanel.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
-import { carriedShortcuts } from "@/features/experiment/shortcuts2d";
+import { carriedSettings, exploreGiven, exploreParams, stackDefaults } from "./exploreDefaults";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {
@@ -110,12 +110,6 @@ function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: bo
   );
 }
 
-/** The analysis's default settings for the open stack: a depth preview's AUC windows fit the shallowest stack of its
-    folder (`depthUm`; the open stack's own depth until that is known, `withDepthWindows`), each past the stack's
-    normalisation reference (`referenceDepthUm`), structure sizes its pixels
-    and field (`withFieldScale`). */
-const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined, depthUm: number | null) =>
-  withFieldScale(withDepthWindows(defaultValues(analysis.params), depthUm ?? (meta ? stackDepthUm(meta) : null), meta ? referenceDepthUm(meta) : 0), meta ? fieldOf(meta) : null);
 /** The catalog's AUC windows of `analysis`, or undefined for an analysis without them. */
 /** Where windows fitted to a folder came from, as "Set from …" says it. */
 const windowsFrom = (depthUm: number) => shownUnits(`the shallowest stack in this folder (${pyG(depthUm)} µm)`);
@@ -142,7 +136,7 @@ function useRunOnExperiment(analysis: Analysis, values: SettingValues, stackPath
   const setFillOnArrival = useApp((st) => st.setFillOnArrival);
   return () => {
     // the 2D shortcuts left off are not carried: the experiment's stacks decide them (r14 paper L4)
-    const carried = carriedShortcuts(values);
+    const carried = carriedSettings(values, own);
     setPendingRun({ analysis: analysis.id, settings: analysis.uses_blank ? { ...carried, blank } : carried, stackPath, changed: movedFrom(values, own) });
     // the button sets the experiment up: an empty one fills from the dataset at hand, not a choice of three (r13 walk-1 M-g)
     setFillOnArrival(true);
@@ -202,7 +196,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={ownBlank ? { ...analysis, uses_blank: false } : analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack", ...(windowsNote && folderDepth.depthUm !== null && { fromEach: { [WINDOWS]: windowsFrom(folderDepth.depthUm) } }) }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
+      <SettingsSection analysis={{ ...analysis, params: exploreParams(analysis, meta.data), ...(ownBlank && { uses_blank: false }) }} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={exploreGiven(analysis, meta.data, folderDepth.depthUm, windowsNote && folderDepth.depthUm !== null ? windowsFrom(folderDepth.depthUm) : null, WINDOWS)} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}
