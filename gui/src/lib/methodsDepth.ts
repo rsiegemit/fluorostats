@@ -23,12 +23,14 @@ export function shortBlankSentence(short: readonly ShortBlank[]): string {
 }
 
 /** How right-censored λ was treated, with how many stacks it applied to when the per-stack table was read; `full`: the run
-    has a full-depth window, which compares only stacks of one depth (`windowsReachSentence`). */
-export function censoredSentence(censored: number | null, full = false): string {
+    has a full-depth window, which compares only stacks of one depth (`windowsReachSentence`); `counted`: the count was said
+    already (`rejectedPhrase`), so the rule alone. */
+export function censoredSentence(censored: number | null, full = false, counted = false): string {
   const rule = `A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): such stacks have no λ value, and a λ comparison involving a condition with censored stacks is not tested (its order is unknown), so λ was compared only between conditions whose stacks were all measured; the AUC, which is not censored, compares them all${full ? " (the full-depth AUC only between stacks of one depth)" : ""}.`;
   // unknown (a preview, or a run whose table was not read): nothing said about stacks that may not exist
   if (censored === null) return "";
   if (censored === 0) return "No stack's λ lay beyond the depths sampled (none was right-censored).";
+  if (counted) return rule;
   return `${rule} λ was right-censored in ${countWord(censored).toLowerCase()} ${censored === 1 ? "stack" : "stacks"}.`;
 }
 
@@ -91,12 +93,13 @@ export interface DepthRefusals {
 
 /** The full-depth window's rule: areas compared only between stacks of one depth, and what the run left untested by it. */
 function fullDepthSentence(d: RecordView["stackDepths"], refused: DepthRefusals | null): string {
-  const rule = `Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or ${SAME_DEPTH * 100} % of the deeper stack)`;
+  // the stacks' span inside the rule's one parenthesis, never a second beside it (r13 paper N5)
+  const ruled = (span = "") => `Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or ${SAME_DEPTH * 100} % of the deeper stack${span})`;
+  const rule = ruled();
   const spans = d && d.deepest - d.shallowest > 0;
   if (refused && refused.pairs > 0) {
     const n = refused.pairs;
-    const span = spans ? ` (the stacks reach ${pyG(d.shallowest)}–${pyG(d.deepest)} µm)` : "";
-    return `${rule}${span}; ${n} full-depth ${n === 1 ? "comparison was" : "comparisons were"} not tested for that reason.`;
+    return `${ruled(spans ? `; the stacks reach ${pyG(d.shallowest)}–${pyG(d.deepest)} µm` : "")}; ${n} full-depth ${n === 1 ? "comparison was" : "comparisons were"} not tested for that reason.`;
   }
   // the run's tests not read (a preview, an older run): the span, when it is more than a slice's rounding
   if (!refused && d && d.deepest - d.shallowest > SAME_DEPTH * d.deepest) return `The full-depth window spans each stack's own depth (${pyG(d.shallowest)}–${pyG(d.deepest)} µm); ${rule.charAt(0).toLowerCase()}${rule.slice(1)}.`;
