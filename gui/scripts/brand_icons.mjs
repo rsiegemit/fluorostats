@@ -1,17 +1,18 @@
 // Regenerates the desktop app's icon set from the brand sources in gui/public/brand.
 //
-//   cd gui && node scripts/brand_icons.mjs [out-dir]     (default: ../brand/app-icon)
+//   cd gui && node scripts/brand_icons.mjs [out-dir]     (default: ../desktop/src-tauri/icons)
 //
 // 1. Renders app-icon.svg (the logo's mark on a rounded tile of its ground, macOS Big Sur
-//    grid: an 824 px tile in a 1024 px canvas) to the 1024 px master and a 512 px copy, with
-//    the Chromium Playwright already installs, so the PNGs match what a browser draws.
-// 2. Runs the Tauri CLI's `icon` command on the master for the files tauri.conf.json lists
-//    (set TAURI_CLI to a tauri binary to use a local one; otherwise npx fetches 2.13.0).
+//    grid: an 824 px tile in a 1024 px canvas) to a 1024 px master, with the Chromium
+//    Playwright already installs, so the PNGs match what a browser draws.
+// 2. Runs the Tauri CLI's `icon` command on the master and keeps the files tauri.conf.json
+//    lists, plus icon.png (set TAURI_CLI to a tauri binary to use a local one; otherwise npx
+//    fetches 2.13.0).
 // 3. Replaces the 16 and 32 px images with the hand-tuned small mark (app-icon-16.svg and
 //    favicon.svg), since the full droplet field turns to mush there: 32x32.png, icon.ico and,
 //    on macOS, icon.icns (rebuilt with iconutil from per-size renders of the vectors).
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +20,7 @@ import { chromium } from "@playwright/test";
 
 const GUI = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BRAND = join(GUI, "public", "brand");
-const OUT = resolve(process.argv[2] ?? join(GUI, "..", "brand", "app-icon"));
+const OUT = resolve(process.argv[2] ?? join(GUI, "..", "desktop", "src-tauri", "icons"));
 const MASTER = join(BRAND, "app-icon.svg");
 const SMALL = { 16: join(BRAND, "app-icon-16.svg"), 32: join(GUI, "public", "favicon.svg") };
 
@@ -63,10 +64,12 @@ function writeIco(path, entries) {
   writeFileSync(path, Buffer.concat([header, ...entries.map(([, png]) => png)]));
 }
 
-function tauriIcon(master) {
+/** The Tauri CLI's icon set for `master`, written to `dir`; only what the app bundles is kept. */
+function tauriIcon(master, dir) {
   const local = process.env.TAURI_CLI;
   const [cmd, args] = local ? [local, []] : ["npx", ["--yes", "@tauri-apps/cli@2.13.0"]];
-  execFileSync(cmd, [...args, "icon", master, "-o", OUT], { stdio: "inherit" });
+  execFileSync(cmd, [...args, "icon", master, "-o", dir], { stdio: "inherit" });
+  for (const name of ["128x128.png", "128x128@2x.png", "icon.png", "icon.icns"]) copyFileSync(join(dir, name), join(OUT, name));
 }
 
 async function main() {
@@ -76,12 +79,7 @@ async function main() {
     const sizes = [16, 24, 32, 48, 64, 128, 256, 512, 1024];
     await render(sizes.map((n) => [sourceFor(n), n, join(work, `${n}.png`)]));
     const png = (n) => readFileSync(join(work, `${n}.png`));
-    writeFileSync(join(OUT, "app-icon-1024.png"), png(1024));
-    writeFileSync(join(OUT, "app-icon-512.png"), png(512));
-
-    tauriIcon(join(OUT, "app-icon-1024.png"));
-    // the desktop app only: the mobile sets the CLI also writes are not shipped
-    for (const mobile of ["android", "ios"]) rmSync(join(OUT, mobile), { recursive: true, force: true });
+    tauriIcon(join(work, "1024.png"), join(work, "tauri"));
 
     writeFileSync(join(OUT, "32x32.png"), png(32));
     writeIco(join(OUT, "icon.ico"), [16, 24, 32, 48, 64, 256].map((n) => [n, png(n)]));
