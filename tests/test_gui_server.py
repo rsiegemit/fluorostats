@@ -189,14 +189,16 @@ def test_files_lists_and_classifies(env, monkeypatch):
     (root / "Viewer.app" / "Contents").mkdir(parents=True)  # an application, not data
     (root / "Plugin.bundle").mkdir()
     os.symlink(root / "missing", root / "dangling")
+    (root / "blank MIP.png").write_bytes((root / "image.png").read_bytes())
     listing = c.get("/api/files", params={"path": str(root)}).json()
     kinds = {e["name"]: e["kind"] for e in listing["entries"]}
     assert listing["parent"] is None
     assert kinds["A"] == "folder" and kinds["run1"] == "run"
     assert kinds["blank.tif"] == "volume" and kinds["image.png"] == "image"
-    # a PNG beside a raw stack is its preview: no analysis reads it (M4)
-    derived = {e["name"] for e in listing["entries"] if e["derived"]}
-    assert derived == {"image.png"}
+    # a PNG named after a raw stack beside it is its preview: no analysis reads it (M4);
+    # one named otherwise is a sample, whatever lies beside it (r14 walk-4 G1)
+    derived = {e["name"]: e["derived_from"] for e in listing["entries"] if e["derived"]}
+    assert derived == {"blank MIP.png": "blank.tif"}
     assert kinds["experiment.json"] == "manifest" and kinds["other.json"] == "other"
     assert kinds["broken.json"] == "other" and kinds["notes.txt"] == "other"
     assert ".hidden" not in kinds and "s.oif.files" not in kinds and "dangling" not in kinds
@@ -746,3 +748,13 @@ def test_an_analysis_of_single_2d_images_calls_its_samples_images():
     assert in_images("Stacks not measured, two stacks at once") == (
         "Images not measured, two images at once"
     )
+
+
+def test_the_2d_threshold_says_which_suits_separate_objects():
+    # r14 paper L5: the 2D default (Li) stays the CLI's; where it is chosen, the help says Otsu suits nuclei
+    from fluorostats.gui.catalog import catalog
+
+    flat = next(a for a in catalog() if a.id == "quant2d")
+    threshold = next(p for p in flat.params if p.name == "threshold")
+    assert threshold.default == "li"
+    assert "Otsu suits bright, separate objects such as nuclei" in threshold.help

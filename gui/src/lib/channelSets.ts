@@ -1,7 +1,8 @@
 // Conditions whose stacks were measured on different channels (a channel at another place, or stacks with another
 // number of channels: an immunostain beside a Live/Dead stain) or with different stains at the same place (a channel
 // named for another dye), said on the board and in Methods, since a difference between them may come from the stain
-// rather than the sample (r13 walk-2 M4, r14 walk-2 L-a).
+// rather than the sample (r13 walk-2 M4). Named channels are compared by name, so the same dye at another place is one
+// set and another dye at the same place is another; unnamed channels by place (r14 walk-2 L-a).
 
 import type { Scalar } from "@/api/types";
 import { channelUsed } from "./channelName";
@@ -31,12 +32,13 @@ function channelPlace(value: Scalar | undefined): number | null {
 
 /** The channel sets of a per-sample table (`channel_used`, `shape`, grouped by `groupColumn`) when its conditions were
     measured on more than one, each with its conditions in the order first met; null when every condition shares one,
-    or the table does not say. */
+    or the table does not say. When every stack's channel is named, a set is its names alone; otherwise its places. */
 export function channelSets(columns: readonly string[], rows: readonly (readonly Scalar[])[], groupColumn: string): ChannelSet[] | null {
   const [used, shape, group] = ["channel_used", "shape", groupColumn].map((c) => columns.indexOf(c)) as [number, number, number];
   if (used < 0 || group < 0) return null;
   // each condition's places (and counts) and the names its channel went by
   const byCondition = new Map<string, { places: Set<string>; names: Set<string> }>();
+  let allNamed = true;
   for (const r of rows) {
     const place = channelPlace(r[used]);
     if (place === null) continue;
@@ -46,17 +48,18 @@ export function channelSets(columns: readonly string[], rows: readonly (readonly
     held.places.add(`channel ${place + 1}${of === null ? "" : ` of ${of}`}`);
     const named = channelUsed(r[used]);
     if (named && !/^Channel \d+$/.test(named)) held.names.add(named);
+    else allNamed = false;
     byCondition.set(name, held);
   }
-  const sets = new Map<string, ChannelSet>();
+  const sets = new Map<string, { places: string[]; names: string[]; conditions: string[] }>();
   for (const [condition, held] of byCondition) {
-    const place = listed([...held.places]);
+    const places = [...held.places];
     const names = [...held.names].sort();
-    const key = JSON.stringify([place, names]);
-    const set = sets.get(key) ?? { place, names, conditions: [] };
-    sets.set(key, { ...set, conditions: [...set.conditions, condition] });
+    const key = JSON.stringify(allNamed ? names : listed(places));
+    const set = sets.get(key) ?? { places: [], names, conditions: [] };
+    sets.set(key, { names: [...new Set([...set.names, ...names])], places: [...new Set([...set.places, ...places])], conditions: [...set.conditions, condition] });
   }
-  return sets.size > 1 ? [...sets.values()] : null;
+  return sets.size > 1 ? [...sets.values()].map(({ places, names, conditions }) => ({ place: listed(places), names, conditions })) : null;
 }
 
 /** A condition in a sentence: a bare number as "condition 2", never a bare "2". */

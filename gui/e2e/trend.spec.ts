@@ -30,7 +30,7 @@ test("the board's trend tests every measure it tested, each with its own filter,
   await login(page, `/results?job=${encodeURIComponent(run.id)}`);
   const summary = page.getByRole("tabpanel", { name: "summary" });
   // the run tested one measure here, so the trend starts on it; λ is added in the dialog
-  const offer = summary.getByRole("button", { name: /^Test a trend( in all \d+ measures| in the \d+ (comparable )?measures)?$/ });
+  const offer = summary.getByRole("button", { name: /^Test a trend( in all \d+ measures| in \d+ measures| in the \d+ (compared |comparable )?measures)?$/ });
   await expect(offer).toBeVisible({ timeout: JOB_TIMEOUT });
   await offer.click();
   const dialog = page.getByRole("dialog", { name: /^(Test a trend|Trend across conditions)$/ }); // the trend tool's one name (board/tools.ts)

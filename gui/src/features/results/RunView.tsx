@@ -12,8 +12,7 @@ import { keys, useAnalyses, useJobs, useRun } from "@/api/hooks";
 import type { AnalysisId, CommandId, Job, Run, RunFile } from "@/api/types";
 import { Button, EmptyState, IconButton, Notice, NoticeActions, Skeleton, Tabs, tabPanelProps } from "@/components";
 import { isActive } from "@/features/jobs/jobModel";
-import { useApp } from "@/app/store";
-import { basename, commonFolder, dirname } from "@/lib/format";
+import { basename, dirname } from "@/lib/format";
 import { useModKey } from "@/lib/useModKey";
 import { isAnalysisId, methodsParagraph } from "@/lib/analyses";
 import { isCommandId } from "@/features/commands/commandModel";
@@ -38,7 +37,7 @@ import { ExtraFieldsNotice, FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
 import { ResultList } from "./board/ResultList";
-import { conditionOrder, controlOf, filesReadOf, parentRunOf, tableFolderOf } from "./board/runFacts";
+import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
 import { SweepView } from "./sweep/SweepView";
 import { RepeatButton } from "./sweep/RepeatButton";
 import { useBoard, useBoardState, type BoardTables } from "./board/useBoard";
@@ -101,21 +100,8 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
   // units go back to µm when the run's view goes (another run sets its own)
   useEffect(() => () => setPixelUnits(false), []);
-
-  // The top bar names the experiment: the folder every stack of this run came from, or, for a
-  // side run (a trend, a figure) of a run's table, every stack of that run.
-  const setFolderPath = useApp((st) => st.setFolderPath);
-  const jobs = useJobs().data ?? [];
-  // a side run opened as a folder (no job to say its parent): the run whose table it read, by that table's folder,
-  // when it is a run the app knows (never a request for a folder that may not be one)
-  const tableFolder = tableFolderOf(run.data);
-  const parentJob = jobs.find((j) => j.id === job?.parent && j.record) ?? jobs.find((j) => !!tableFolder && j.output_dir === tableFolder && j.record);
-  const parentRun = useRun(parentJob?.output_dir ?? null);
-  useEffect(() => {
-    const own = filesReadOf(run.data?.config ?? null);
-    const stacks = own.length ? own : filesReadOf(parentRun.data?.config ?? null);
-    if (stacks.length) setFolderPath(commonFolder(stacks));
-  }, [run.data, parentRun.data, setFolderPath]);
+  // Viewing a run never changes the window's open dataset: the top bar names the run's own (`resultsDocumentName`),
+  // and only an explicit open (Explore, the library, Fill from a folder) changes it (r14 walk-3 R13-8b).
 
   const header = <RunHeader job={job} path={path} run={run.data ?? null} tool={tool} />;
   const layout = (children: ReactNode) => (

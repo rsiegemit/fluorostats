@@ -135,6 +135,39 @@ def test_value_checks_say_saturated_nan_negative_and_flat(tmp_path):
     assert any("every voxel holds 9" in t for c, t in said if c == "no_contrast")
 
 
+def test_an_empty_channel_beside_channels_that_vary_is_no_file_without_contrast(tmp_path):
+    # an RGB picture whose blue is all 0: its green is measured as usual (r14 ood N3)
+    rgb = np.dstack(
+        [np.arange(64, dtype=np.uint8).reshape(8, 8)] * 2 + [np.zeros((8, 8), np.uint8)]
+    )
+    Image.fromarray(rgb).save(tmp_path / "pic.png")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        io.load_image(tmp_path / "pic.png")
+    said = [
+        (w.message.code, str(w.message).split("/", 1)[1])
+        for w in caught
+        if isinstance(w.message, DataNote) and w.message.code != "uncalibrated"
+    ]
+    assert said == [
+        (
+            "empty_channel",
+            "pic.png: channel 3 holds 0 at every pixel; the file's other channels vary, "
+            "so this says nothing of a measure of them.",
+        )
+    ]
+    # every channel flat: the file has no contrast, said of each channel, in pixels for an image
+    Image.fromarray(np.zeros((8, 8, 3), np.uint8)).save(tmp_path / "flat.png")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        io.load_image(tmp_path / "flat.png")
+    flat = [str(w.message).split("/", 1)[1] for w in caught if isinstance(w.message, DataNote)]
+    assert [t for t in flat if "no contrast" in t] == [
+        f"flat.png: channel {c}: every pixel holds 0: there is no contrast to measure."
+        for c in (1, 2, 3)
+    ]
+
+
 def test_rgb_pictures_name_their_channels_by_colour(tmp_path):
     rgb = np.dstack([np.full((8, 8), v, np.uint8) for v in (10, 20, 30)])
     Image.fromarray(rgb).save(tmp_path / "pic.png")

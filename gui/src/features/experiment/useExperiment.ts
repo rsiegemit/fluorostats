@@ -21,7 +21,7 @@ import { useDuplicateQuestion } from "./Duplicates";
 import { fillStart, useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { withSavedObjects } from "./savedObjects";
-import { withShortcuts } from "./shortcuts2d";
+import { useShortcutSettings } from "./shortcuts2d";
 import { commonChannels, useHeaders } from "./headers";
 import { useStacksUnder } from "@/features/jobs/useTreeStacks";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
@@ -103,8 +103,9 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // label images among the stacks: the run saves its objects as label images, so it can be scored against them
   const saved = useMemo(() => withSavedObjects(labelled, draft, choice.params, overrides), [labelled, draft, choice.params, overrides]);
   const samples = draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary && known.has(st.path)).map((st) => st.path));
-  // z-stacks of several slices compare their 2D shortcuts with 3D (the methods paper's Fig 4a), where the analysis offers it
-  const settings = useMemo(() => withShortcuts(saved.settings, choice.params, overrides, samples, imaging), [saved.settings, choice.params, overrides, samples.join("\n"), imaging]); // eslint-disable-line react-hooks/exhaustive-deps
+  // z-stacks of several slices compare their 2D shortcuts with 3D (the methods paper's Fig 4a), where the analysis offers
+  // it; single planes cannot (`unavailable`: shown off, with why)
+  const { settings, unavailable } = useShortcutSettings(saved.settings, choice.params, overrides, samples, imaging);
   const check = useExperimentManifest({ manifestKind, analysis, settings, draft, titleEdit, extras });
   // depth from the first slice of a stack that starts above the gel: Experiment says so before the run
   // every sample known to be readable (by its header), not only those pictured so far: Run waits for all their checks
@@ -151,7 +152,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),
     given: givenValues(choice.settings, [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [saved.settings, "the label images"], [settings, "the stacks' slices"]], fromExplore(setup, kind, overrides).tuned, overrides, fromExplore(setup, kind, overrides).from), // what the app set: never a change
-    outputPreview: outputIn(check.title), // named as the run is: the folder, the run and its zip agree
+    unavailable, outputPreview: outputIn(check.title), // named as the run is: the folder, the run and its zip agree
     // pickers start in the dataset open now (W65), else the experiment's own folder, else the first root
     startFolder: fillStart(openDataset, dataFolder(draft), firstRoot),
     showSheet: !!sheetKind && (setup.started || plan.counts.conditions > 0) && !setup.loading,

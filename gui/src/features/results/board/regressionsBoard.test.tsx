@@ -152,7 +152,7 @@ describe("D4: 'Test these N' opens the trend for an ordered series, Compare grou
 
   it("opens the stats dialog on the trend, with the untested measures ticked, for conditions that form a time course", () => {
     render(<ResultList board={board({ groupsOf: () => course as never })} onShow={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Test a trend in 2 measures" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test a trend in the 2 untested" }));
     expect(given()).toEqual({ command: "stats", given: { group: "group", metrics: [SHARE.column, COUNT.column], analyses: ["trend"] } });
   });
 

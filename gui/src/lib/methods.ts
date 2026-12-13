@@ -12,7 +12,7 @@ import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
 import { conditionsSentence, withTimePoints } from "./methodsConditions";
-import { autoLeftOutSentences } from "./methodsLeftOut";
+import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
 import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
@@ -118,19 +118,23 @@ const CORRECTIONS: [RegExp, string][] = [
 /** A recorded correction that corrected nothing. */
 const UNCORRECTED = /^\s*(none|uncorrected|no correction)\b/i;
 
-/** One family's correction over its `n` tests, in words: named when known, "not corrected" when none, else as recorded. */
-function familyCorrection(f: CorrectionFamily, of = ""): string {
+/** One family's correction over its `n` tests, in words: named when known (unless `said`, the family before named it), "not corrected" when none, else as recorded. */
+function familyCorrection(f: CorrectionFamily, of = "", said: string | null = null): string {
   const text = f.correction ?? "";
   if (UNCORRECTED.test(text)) return `not corrected for multiple tests${of ? ` (${of.trim()})` : ""}`;
   const named = CORRECTIONS.find(([re]) => re.test(text))?.[1];
-  return named ? `${named} across the ${f.n} tests${of}` : `${text.trim() || "a correction not recorded"}; ${f.n} tests${of}`;
+  return named ? `${named === said ? "" : `${named} `}across the ${f.n} tests${of}` : `${text.trim() || "a correction not recorded"}; ${f.n} tests${of}`;
 }
+
+/** The correction `familyCorrection` names for a family, or null. */
+const correctionName = (f: CorrectionFamily | undefined) => CORRECTIONS.find(([re]) => re.test(f?.correction ?? ""))?.[1] ?? null;
 
 /**
  * The correction in prose, from the families' sizes and each one's recorded correction (`CORRECTIONS`), or null when
- * every family is a single test (nothing to correct); several families are named one by one.
+ * every family is a single test (nothing to correct); several families are named one by one, the one main family as
+ * "these measures" when the sentence `named` its measures just before.
  */
-function correctionWords(families: readonly CorrectionFamily[], analysis: Analysis | undefined): string | null {
+function correctionWords(families: readonly CorrectionFamily[], analysis: Analysis | undefined, named = false): string | null {
   const corrected = families.filter((f) => f.n > 1);
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
@@ -138,8 +142,10 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is (r13 walk-1 M-a); every family named by its measures, never "the 1 main measure" (r13 corr R4), with no parenthesis inside the sentence's own
   const switched = (f: CorrectionFamily) => f.family === SECONDARY;
   const noun = (f: CorrectionFamily) => (switched(f) ? secondaryNoun(f.metrics, analysis) : "");
-  const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${listed(f)}` : listed(f));
-  const across = corrected.map((f) => familyCorrection(f, ` of ${names(f)}`)).join(" and, separately, ");
+  // the one main family's measures were named just before, as the measures tested (r14 walk-4: never listed twice)
+  const main = families.filter((f) => !switched(f));
+  const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${listed(f)}` : named && main.length === 1 && f === main[0] ? "these measures" : listed(f));
+  const across = corrected.map((f, i) => familyCorrection(f, ` of ${names(f)}`, correctionName(corrected[i - 1]))).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
   const closed = singles.length && noun(singles[singles.length - 1]!) ? "," : "";
   const single = singles.length ? `; ${list(singles.map(names))}${closed} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
@@ -150,7 +156,7 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
 /** The correction after the measures, in parentheses, or after a semicolon when the last measure ends in one ("viability (by area)") (r14 corr L-b). */
 const aside = (on: string, inner: string) => (on.endsWith(")") ? `${on}; ${inner}` : `${on} (${inner})`);
 
-function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = "", meansChart: string | null = null, noun = "stack"): string {
+function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = "", meansChart: string | null = null, noun = "stack", censoringSaid = false): string {
   if (conditions.length === 0) return "";
   // the condition tables give the SEM; the condition-means chart draws the SEM, or the SD worked back from it when
   // every condition has fewer than SD_BELOW_N samples (`smallSampleSpread`); an analysis with no such chart says what
@@ -168,13 +174,17 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const exact = EXACT_SENTENCE;
   const delta = "effect sizes are given as Cliff's δ.";
   if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${aside(on, `Benjamini–Hochberg false-discovery-rate correction ${across}`)}; ${delta}${exact}`;
-  const fix = correctionWords(tested.families, analysis);
+  const fix = correctionWords(tested.families, analysis, !!measures);
   const test = testWords(tested.test);
   const note = /mann.?whitney/i.test(test) ? exact : "";
-  const after = `${note}${untestedPairsSentence(tested?.untested, analysis)}`;
+  const after = `${note}${untestedPairsSentence(tested?.untested, analysis, censoringSaid)}`;
   if (!fix) return `${base} ${who} compared with a ${test} test${aside(on, SINGLE_TEST)}; ${delta}${after}`;
-  return `${base} ${who} compared with ${test} tests${aside(on, fix)}; ${delta}${after}`;
+  return `${base} ${who} compared with ${test} tests${corrections(tested, fix, on)}; ${delta}${after}`;
 }
+
+/** The correction after the tests: several families' name measures whose labels may close a parenthesis of their own
+    ("(Clark–Evans R)"), so they follow a comma, never inside the sentence's parenthesis (r14 walk-4). */
+const corrections = (tested: Tested, fix: string, on: string) => (tested.families.filter((f) => f.n > 1).length > 1 ? `${on}, with ${fix}` : aside(on, fix));
 
 export const versionPhrase = (r: RecordView) =>
   `fluorostats${r.version ? ` ${r.version}` : ""}${r.python ? ` (Python ${r.python})` : ""}`;
@@ -268,20 +278,6 @@ function sizedBlankSentence(sized: readonly SizedBlank[]): string {
 /** Up to three files by name, in parentheses (" (a.tif and b.tif)"); more are only counted. */
 export const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
 
-/** Files a folder run left out of its samples, chosen as blanks before the run, or "". */
-function blanksLeftOutSentence(paths: readonly string[]): string {
-  if (paths.length === 0) return "";
-  const n = paths.length;
-  return `${countWord(n)} ${n === 1 ? "file" : "files"}${fileNames(paths)} ${n === 1 ? "was" : "were"} chosen as ${n === 1 ? "a blank" : "blanks"} (no-dye control) and left out of the samples.`;
-}
-
-/** Files a folder run left out of its samples as label images or masks (ground truth), or "". */
-function labelsLeftOutSentence(paths: readonly string[]): string {
-  if (paths.length === 0) return "";
-  const n = paths.length;
-  return `${countWord(n)} ${n === 1 ? "file" : "files"}${fileNames(paths)} named as ${n === 1 ? "a label image or mask" : "label images or masks"} ${n === 1 ? "was" : "were"} left out of the samples.`;
-}
-
 /** Files measured as samples although their names look like blanks (no-dye controls), or "". */
 export function blankNamedSentence(r: RecordView): string {
   const n = r.blankNamedSamples.length;
@@ -305,6 +301,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const reducer = str(m.reducer);
   const nSurf = asFinite(m.n_surface);
   const r2 = asFinite(m.fit_r2_threshold);
+  const censoring = censoredSentence(r.censored ?? null, windows.includes(windowTitle("full")), rejectedPhrase(r.rejected, r.censored).includes("right-censored"));
   return [
     `Signal intensity against depth was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     skippedSentence(r.skipped ?? []),
@@ -315,12 +312,12 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
     // the fit sentence counted the censored stacks when it read the fits: the rule only, never the count twice (r13 paper N5)
-    censoredSentence(r.censored ?? null, windows.includes(windowTitle("full")), rejectedPhrase(r.rejected, r.censored).includes("right-censored")),
+    censoring,
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
     // depth_figures: the profiles' band and each window's whisker are ± SEM (no whisker below SEM_MIN_N stacks)
-    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM"),
+    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM", "stack", /not tested/.test(censoring)),
   ];
 };
 
@@ -582,10 +579,10 @@ function quantTestSentence(analysis: Analysis | undefined, tested: Tested | null
   if (tested.families.length === 0) return conditions.length >= 2 ? untestedSentence(conditions) : "";
   const measures = testedMetrics(analysis, tested);
   const on = measures ? ` on ${measures}` : "";
-  const fix = correctionWords(tested.families, analysis);
+  const fix = correctionWords(tested.families, analysis, !!measures);
   const test = testWords(tested.test);
   const note = /mann.?whitney/i.test(test) ? EXACT_SENTENCE : "";
-  return `Every pair of conditions was compared with ${fix ? `${test} tests${aside(on, fix)}` : `a ${test} test${aside(on, SINGLE_TEST)}`}; effect sizes are given as Cliff's δ.${note}${untestedPairsSentence(tested.untested, analysis)}`;
+  return `Every pair of conditions was compared with ${fix ? `${test} tests${corrections(tested, fix, on)}` : `a ${test} test${aside(on, SINGLE_TEST)}`}; effect sizes are given as Cliff's δ.${note}${untestedPairsSentence(tested.untested, analysis)}`;
 }
 
 export { depthSentences, domainsSentences, quantSentences, viabilitySentences };

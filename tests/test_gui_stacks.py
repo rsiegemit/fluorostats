@@ -196,6 +196,12 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     empty = c.get("/api/stack/thumb", params={"path": str(root / "empty µ.tif")})
     assert unquote(empty.headers["X-Unreadable"]) == "the file is empty (0 bytes)"
     assert c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")}).status_code == 404
+    # a damaged PNG (Pillow raises SyntaxError) is refused in words, never a 500 (r14 walk-4 G3)
+    (root / "damaged.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 4)
+    broken = c.get("/api/stack/thumb", params={"path": str(root / "damaged.png")})
+    assert broken.status_code == 204
+    reason = unquote(broken.headers["X-Unreadable"])
+    assert reason == "the file is damaged; its picture cannot be decoded"
 
 
 def test_a_refused_or_undecodable_stack_is_said_in_words(env, monkeypatch):

@@ -355,7 +355,7 @@ describe("a copy of a stack beside it", () => {
 
   it("is listed as left out, with why, when pictures are read as stacks (a 2D analysis)", () => {
     const dir = `${ROOT}/Gel A`;
-    const rgb: Entry = { ...e(dir, "s1_rgb.png", "image"), derived: true };
+    const rgb: Entry = { ...e(dir, "s1_rgb.png", "image"), derived: true, derived_from: "s1.tif" };
     const top: Listing = { path: ROOT, parent: null, entries: [e(ROOT, "Gel A", "folder"), e(ROOT, "Gel B", "folder")] };
     const gelA = withPictures({ path: dir, parent: ROOT, entries: [e(dir, "s1.tif"), rgb, e(dir, "s2.png", "image")] });
     const gelB = withPictures(listing(`${ROOT}/Gel B`, ["s1.tif", "s2.tif"]));
@@ -363,6 +363,6 @@ describe("a copy of a stack beside it", () => {
     expect(draft.conditions.flatMap((c) => names(c.stacks))).not.toContain("s1_rgb.png");
     expect(draft.conditions.flatMap((c) => names(c.stacks))).toContain("s2.png");
     expect(draft.leftOut).toEqual([rgb.path]);
-    expect(draft.leftOutWhy?.[rgb.path]).toBe("a copy of a stack beside it, which is measured instead");
+    expect(draft.leftOutWhy?.[rgb.path]).toBe("taken by its name for a preview of s1.tif, which is measured instead");
   });
 });

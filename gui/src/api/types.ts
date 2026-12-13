@@ -11,8 +11,8 @@ export interface Entry {
   modified: number;
   format: string | null;
   reader_missing: string | null;
-  /** An image beside a raw stack in its folder: a preview, which no analysis reads. */
-  derived?: boolean;
+  /** An image named after a raw stack beside it, or a picture saved again lossier: never read; `derived_from` names that file. */
+  derived?: boolean; derived_from?: string | null;
   /** Named like a label image or mask: ground truth to score a segmentation against, so Run asks before measuring it. */
   labels?: boolean;
   /** The image beside it that it labels: a folder run leaves it out of its samples unless told otherwise. */
@@ -485,8 +485,9 @@ export interface Sweep {
   /** A choice's or folder's name at each place (`SweepRun.value`); empty for a number setting. */
   names?: string[];
   conditions: string[];
-  /** The runs' main measures, as per-sample columns. */
+  /** The runs' measures, as per-sample columns; `separate`: those tested in a family of their own (shown under "Tested separately"). */
   measures: string[];
+  separate?: string[];
   runs: SweepRun[];
   /** `censored`: samples whose value lies beyond the depths sampled (right-censored λ), left out of `mean` and `n`. */
   means: { value: number; measure: string; condition: string; mean: number | null; sem: number | null; n: number; censored?: number }[];
@@ -536,8 +537,7 @@ export interface JobIn {
 
 /**
  * A stack's role in a manifest group (`manifest.ROLE_PRIMARY`, `ROLE_AUX`): a sample the tests
- * count, or an extra field measured and drawn beside them. Each analysis's allowed roles are its
- * catalog `roles`.
+ * count, or an extra field measured and drawn beside them. Each analysis's allowed roles are its catalog `roles`.
  */
 export const ROLE = { primary: "primary", aux: "aux" } as const;
 export type Role = (typeof ROLE)[keyof typeof ROLE];

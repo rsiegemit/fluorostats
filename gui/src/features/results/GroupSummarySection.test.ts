@@ -37,9 +37,9 @@ describe("condition means as the board draws them", () => {
     expect(new Set(board).size).toBe(3);
   });
 
-  it("writes every mean at the dots panels' one precision, and the sample count once when all agree (r13 aes N11, N12)", () => {
+  it("writes every mean at the dots panels' precision (three figures, as the headline), and the sample count once when all agree (r13 aes N11, N12)", () => {
     const rows = summaryRows(means([3, 3, 3]), metric("percent"));
-    expect(rows.map((r) => r.note)).toEqual(["6.8\u00a0% ± 1.1", "2.4\u00a0% ± 1.1", "10.3\u00a0% ± 1.1"]);
+    expect(rows.map((r) => r.note)).toEqual(["6.78\u00a0% ± 1.05", "2.43\u00a0% ± 1.05", "10.3\u00a0% ± 1.05"]);
     expect(summaryRows(means([3, 2, 3]), metric("percent"))[1]!.note).toMatch(/, 2 samples$/);
   });
 

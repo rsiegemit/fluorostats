@@ -219,7 +219,7 @@ export function methodsParagraph(
   // a manifest run's settings are its resolved manifest; a folder run on an experiment's conditions records its
   // settings at the top level and only its conditions under `resolved` ({groups})
   const m = isObj(measured.resolved) ? { ...measured, ...measured.resolved } : measured;
-  const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : commandSentences(r, measured);
+  const sentences = isAnalysisId(r.tool) ? ANALYSES[r.tool].methods(r, m, catalog?.find((a) => a.id === r.tool), tested) : commandSentences(r, measured, (facts.refused ?? []).map((x) => x.metric));
   // a run of files that record no pixel size measured every length in pixels: its sentences say so, never µm
   // the omnibus test across every condition, when the run recorded one (an older run has no omnibus table: nothing said)
   // the spatial statistics compared with one another (the Summary's "Do the spatial statistics agree?"), when it measured them
