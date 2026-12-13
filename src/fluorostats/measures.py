@@ -12,7 +12,7 @@ import json
 import re
 from pathlib import Path
 
-__all__ = ["axis_title", "humanise", "is_share", "label", "with_unit"]
+__all__ = ["axis_title", "circular_period", "humanise", "is_share", "label", "with_unit"]
 
 _TABLE = json.loads(Path(__file__).with_name("measures.json").read_text(encoding="utf-8"))
 _MEASURES: dict[str, dict] = _TABLE["measures"]
@@ -27,6 +27,13 @@ _SHELL = re.compile(r"^radial_fraction_shell_(\d+)$")
 _WINDOWED = re.compile(
     r"^(.+?)(, | at )(\d[\d.]*–\d[\d.]* (?:µm|px)|\d[\d.]* (?:µm|px)|full depth)$"
 )
+
+
+def circular_period(column: str) -> float | None:
+    """The period in degrees of a column that is an angle (180 for an axis, 360 for a
+    direction: ``circular`` in `measures.json`), None for any other column."""
+    period = _MEASURES.get(column, {}).get("circular")
+    return float(period) if period else None
 
 
 def _window_title(window: str) -> str:

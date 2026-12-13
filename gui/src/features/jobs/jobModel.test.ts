@@ -107,6 +107,10 @@ describe("progress", () => {
     expect(progressText({ ...job({ total: null, done: 3 }), kind: "stats" })).toBe("Working");
     expect(progressText({ ...job({ total: null, done: 30, status: "succeeded" }), kind: "power" })).toBe("");
     expect(progressText({ ...job({ total: 2, done: 1 }), kind: "domains" })).toBe("1 of 2 stacks");
+    // scoring a folder counts its images (r14 walk-4)
+    expect(progressText({ ...job({ total: 8, done: 3 }), kind: "validate" })).toBe("3 of 8 images scored");
+    expect(progressText({ ...job({ total: 1, done: 1, status: "succeeded" }), kind: "validate" })).toBe("1 of 1 image scored");
+    expect(progressText({ ...job({ total: null, done: 0 }), kind: "validate" })).toBe("Working");
   });
 
   it("uses the singular for one stack", () => {
@@ -198,6 +202,10 @@ describe("failure advice", () => {
     // a command's failure is fixed in its dialog, not in Experiment (M5)
     expect(failureAdvice({ status: "failed", error: "Missing option '--b'.", kind: "agreement" })).toMatch(/Change it where you set it up/);
     expect(failureAdvice({ status: "failed", error: "x", kind: "depth" })).toMatch(/in Experiment/);
+    // an error inside the app never sends the user to fix the data or settings (r14 corr L-e)
+    const internal = failureAdvice({ status: "failed", error: "FluoroStats stopped on an error of its own, not one in your data or settings. Run it again", kind: "quant2d" });
+    expect(internal).not.toMatch(/Fix it in Experiment|at fault/);
+    expect(internal).toMatch(/^Nothing in your data or settings needs changing/);
     expect(failureAdvice({ status: "failed", error: "MemoryError" })).toMatch(/out of memory/);
     expect(failureAdvice({ status: "failed", error: "boom" })).toMatch(/last lines of the log/);
     expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You stopped/);

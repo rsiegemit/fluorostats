@@ -62,6 +62,18 @@ def test_a_folder_chosen_in_the_app_becomes_readable_and_is_remembered(layout):
     assert again.get("/api/files", params={"path": str(gels)}).status_code == 200
 
 
+def test_a_root_moved_away_while_the_app_runs_is_no_longer_offered(layout):
+    """(r14 walk-2 L-i): the folder picker still offered a chosen folder after it had been moved."""
+    home, drive, other, work = layout
+    c = client_for(GuiSettings.create([home], work, desktop=True))
+    c.post("/api/roots/grant", json={"paths": [str(other)]})
+    assert str(other) in c.get("/api/roots").json()["roots"]
+    other.rename(other.with_name("Other drive moved"))
+    said = c.get("/api/roots").json()
+    assert str(other) not in said["roots"] and str(other) not in said["granted"]
+    assert said["roots"][0] == str(home)
+
+
 def test_remembered_folders_that_cannot_be_read_back_are_ignored(layout):
     import json
 

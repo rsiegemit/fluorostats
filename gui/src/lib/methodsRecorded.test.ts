@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { methodsParagraph } from "./analyses";
 import { readRecord } from "./record";
+import { CATALOG } from "@/test/catalog";
 
 const stacks = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `s${i + 1}`, path: `/d/s${i + 1}.tif` }));
 
@@ -56,6 +57,9 @@ describe("Methods say what each chart and figure draws (r10)", () => {
     const small = methodsParagraph(viability({}, 3));
     expect(small).toContain("the condition-means chart draws each mean ± SD (the SEM × √n, as every condition has fewer than 10 samples), the per-measure charts every stack's value.");
     expect(methodsParagraph(viability({}, 12))).toContain("the condition-means chart draws each mean ± SEM, the per-measure charts every stack's value.");
+    // a condition with no stack does not decide it, as on the chart (r14 corr M-A)
+    const empty = { ...viability({}, 3), resolved: { count_method: "cc", seg: { method: "otsu", opening: "ball" }, groups: [{ name: "A", stacks: stacks(3) }, { name: "B", stacks: [] }] } };
+    expect(methodsParagraph(empty)).toContain("the condition-means chart draws each mean ± SD (the SEM × √n");
     const drawn = methodsParagraph({ ...viability({}, 3), resolved: { ...(viability({}, 3).resolved as object), figures: true } });
     expect(drawn).toContain(", and the run's box plots each condition's median and quartiles over its stacks (for fewer than 5 stacks, the stacks and their mean).");
     expect(small).not.toContain("± SD in the condition charts");
@@ -127,5 +131,15 @@ describe("depth Methods on the windows' reach (FC4)", () => {
     for (const r of [depth([[0, 100], "full"], { shallowest: 300, deepest: 302 }), depth([[0, 100]], null)]) {
       expect(methodsParagraph(r)).not.toMatch(/shallowest stack|own depth/);
     }
+  });
+});
+
+describe("the correction after the measures (r14 corr L-b)", () => {
+  it("follows a semicolon, never a second parenthesis, when the last measure ends in one", () => {
+    const groups = [{ name: "A", stacks: stacks(3) }, { name: "B", stacks: stacks(3) }];
+    const analysis = { ...CATALOG.find((a) => a.id === "viability")!, tested_metrics: ["live_cov_frac", "viability_area"] };
+    const text = methodsParagraph({ tool: "viability", resolved: { count_method: "cc", seg: { method: "otsu", opening: "ball" }, groups } }, [analysis]);
+    expect(text).not.toMatch(/\) \(Benjamini/);
+    expect(text).toMatch(/viability \(by area\); Benjamini–Hochberg false-discovery-rate correction across [^;]+; effect sizes/);
   });
 });
