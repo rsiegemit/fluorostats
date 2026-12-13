@@ -7,7 +7,7 @@ from pathlib import Path
 import imageio.v3 as iio
 import numpy as np
 
-from .colors import FOUND_COLOR, FOUND_RGB  # noqa: F401  (FOUND_COLOR: domains figures)
+from .colors import FOUND_RGB
 
 # The colour a mask is drawn in over its image: what an analysis found, as on screen.
 MASK_OVERLAY_RGB: tuple[int, int, int] = (FOUND_RGB[0], FOUND_RGB[1], FOUND_RGB[2])

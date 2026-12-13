@@ -109,8 +109,6 @@ JT_TEST = "Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"
 # A small design's JT p is exact (`stats_trend.jonckheere_terpstra`), as the Mann–Whitney's.
 JT_EXACT_TEST = "Jonckheere-Terpstra, two-sided (exact permutation, ties included)"
 
-OMNIBUS_FILE = report.OMNIBUS_FILE
-
 TWO_GROUP_COLUMNS = (
     "metric group_a group_b n_a n_b statistic p q cliffs_delta test correction reason".split()
 )
@@ -378,7 +376,7 @@ def omnibus(d: Design) -> dict[str, pd.DataFrame]:
     main = [m for m in d.metrics if m not in d.apart]
     refused = {m: DEPTHS_DIFFER for m in d.metrics if depths_differ(d.df, m)}
     table = stats_omnibus.omnibus_table(d.df, main, d.group, refused=refused, secondary=d.apart)
-    return {OMNIBUS_FILE: table}
+    return {report.OMNIBUS_FILE: table}
 
 
 def welch(d: Design) -> dict[str, pd.DataFrame]:
@@ -578,8 +576,8 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
 # The analyses by name (`fluorostats stats --analysis`), each with the files it writes.
 ANALYSES: dict[str, tuple[Callable[[Design], dict[str, pd.DataFrame]], tuple[str, ...]]] = {
     # pairs writes omnibus.csv too with three or more groups
-    "pairs": (pairwise, ("pairwise.csv", OMNIBUS_FILE)),
-    "omnibus": (omnibus, (OMNIBUS_FILE,)),
+    "pairs": (pairwise, ("pairwise.csv", report.OMNIBUS_FILE)),
+    "omnibus": (omnibus, (report.OMNIBUS_FILE,)),
     "welch": (welch, ("welch.csv",)),
     "stratified": (stratified, ("stratified.csv", "stouffer.csv")),
     "srh": (scheirer_ray_hare, ("scheirer_ray_hare.csv",)),

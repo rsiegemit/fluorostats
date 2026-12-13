@@ -24,11 +24,14 @@ from .stats import coefficient_of_variation, reducer as _reducer
 # Tiles per side of the square grid the object and signal homogeneity analyses and the
 # point-pattern quadrats cut a field into (8 x 8, as the methods paper used it).
 DEFAULT_TILES = 8
+# Tiles (rows, columns) of the coverage-uniformity grid (quant2d and quant3d's --tile-grid),
+# as in earlier releases.
+DEFAULT_GRID = (5, 5)
 
 
 def tile_bounds(
     shape: tuple[int, int],
-    grid: tuple[int, int] = (5, 5),
+    grid: tuple[int, int] = DEFAULT_GRID,
 ) -> Iterator[tuple[int, int, int, int]]:
     """Yield ``(y0, y1, x0, x1)`` pixel bounds for each cell of a ``grid`` partition.
 
@@ -49,7 +52,7 @@ def tile_bounds(
 def tile_reduce(
     field: np.ndarray,
     func: Callable[[np.ndarray], float],
-    grid: tuple[int, int] = (5, 5),
+    grid: tuple[int, int] = DEFAULT_GRID,
 ) -> np.ndarray:
     """Apply ``func`` to each grid tile of a 2D ``field``; return a ``grid`` array.
 
@@ -69,7 +72,7 @@ def tile_reduce(
 def tile_point_density(
     points_yx: np.ndarray,
     shape: tuple[int, int],
-    grid: tuple[int, int] = (5, 5),
+    grid: tuple[int, int] = DEFAULT_GRID,
     per_area: bool = False,
     pixel_area: float = 1.0,
 ) -> np.ndarray:
@@ -193,7 +196,7 @@ def spatial_heterogeneity(grid: np.ndarray, connectivity: str = "rook") -> dict:
 
 
 def coverage_heterogeneity(
-    mask: np.ndarray, grid: tuple[int, int] = (5, 5), reducer: str = "mean"
+    mask: np.ndarray, grid: tuple[int, int] = DEFAULT_GRID, reducer: str = "mean"
 ) -> dict:
     """Spatial uniformity of a binary mask's coverage across a tile grid.
 
