@@ -425,7 +425,7 @@ export const dueText = (topics: readonly string[]) =>
 const switchWaits = (ex: Experiment) => !!ex.switchPending && !!ex.openDataset;
 
 /** The status line while the data question is open: never "Ready to run." under it. */
-export const DATA_ASK_STATUS = "The run did not start: it would write into the data it reads. Choose above where to keep its files.";
+export const DATA_ASK_STATUS = "The run did not start: it would write into a folder that holds data. Choose above where to keep its files.";
 
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
 interface RunStatusProps {
