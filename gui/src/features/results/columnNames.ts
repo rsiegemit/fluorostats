@@ -381,7 +381,10 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (n !== null && ["p", "q", "p_value", "q_value", "bias_p", "smallest_p"].includes(column.name)) return statText(n);
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
   // Mann–Whitney U counts pairs: a whole number or a half, never "2.00" beside "0"
-  if (n !== null && (column.name === "U" || column.name === "u")) return uText(n);  if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
+  if (n !== null && (column.name === "U" || column.name === "u")) return uText(n);
+  // so is a statistic column's Jonckheere–Terpstra J or U beside a ρ: "241", never "241.000" (r15 paper N24)
+  if (n !== null && column.name === "statistic" && /^(Jonckheere|Mann)/.test(String(row?.("test") ?? ""))) return uText(n);
+  if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
   // the tests' shorthand for a group below the minimum n ("n<2"), in words
   if (column.name === "reason" && typeof v === "string") return v.replace(/\bn<(\d+)/g, "fewer than $1 samples");
