@@ -210,10 +210,10 @@ function Picks({ legend, options, name, ticked, onTicked }: { legend: string; op
     <fieldset className={s.picks}>
       <legend className={s.legend}>{legend}</legend>
       {options.map((o) => (
-        <label key={o} className={s.pick} title={o}>
-          <input type="checkbox" checked={ticked.includes(o)} onChange={(e) => toggle(o, e.target.checked)} />
-          <span>{name(o)}</span>
-        </label>
+        // a switch each, as every other list of things to tick in a sheet (Compare's measures, Agree's "Also rank"): r13 aes X18
+        <div key={o} className={s.pick} title={o}>
+          <Switch label={name(o)} showLabel checked={ticked.includes(o)} onChange={(on) => toggle(o, on)} />
+        </div>
       ))}
     </fieldset>
   );

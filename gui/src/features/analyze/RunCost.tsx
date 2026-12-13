@@ -36,11 +36,10 @@ export function RunCost({ kind, estimate, planes = null }: { kind: string; estim
   return (
     <Tooltip content={sentence} className={s.costTip}>
       <p className={s.cost}>
-        {/* the count stays whole; in a narrow inspector only what follows it is cut */}
+        {/* the count stays whole; what follows it shows whole or not at all, never cut ("29 stacks · 231 …": r13 aes X15) */}
         <span aria-hidden="true" className={s.costLine}>
           {count && <span className={s.costCount}>{count}</span>}
-          {count && rest && <span className={s.costCount}>{" · "}</span>}
-          {rest && <span className={s.costRest}>{rest}</span>}
+          {rest && <span className={s.costRest}>{count ? ` · ${rest}` : rest}</span>}
         </span>
         <span className="visually-hidden">{sentence}</span>
       </p>
