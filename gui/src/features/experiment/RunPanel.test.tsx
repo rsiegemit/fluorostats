@@ -283,6 +283,17 @@ describe("RunPanel: files that cannot be read", () => {
   });
 });
 
+describe("RunPanel: notes on the stacks", () => {
+  it("shows them once the check is final, never one by one while it runs (r13 desktop X6)", () => {
+    const base = { ...experiment(vi.fn(() => Promise.resolve())), warning: "Sizes are fitted to the pixels." } as unknown as Experiment;
+    const { rerender } = render(<RunPanel ex={{ ...base, checking: true } as Experiment} onJump={() => {}} />);
+    expect(screen.getByText("Checking the experiment…")).toBeInTheDocument();
+    expect(screen.queryByText("Sizes are fitted to the pixels.")).toBeNull();
+    rerender(<RunPanel ex={base} onJump={() => {}} />);
+    expect(screen.getByText("Sizes are fitted to the pixels.")).toBeInTheDocument();
+  });
+});
+
 describe("RunPanel: files that look like blanks", () => {
   const folderStacks = [
     { path: "/d/Vehicle/Control 1.tif", condition: "Vehicle" },
