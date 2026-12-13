@@ -161,7 +161,7 @@
   flex: none;
   align-items: center;
   gap: var(--space-half);
-  /* inside the head's row, never past its edge (a negative margin overflowed every card by 8 px: dex A3) */
+  /* inside the head's row, never past its edge (a negative margin overflowed every card by 8 px: walk-1 A3) */
   --action-ink: var(--ink-2);
 }
 .panel:hover .actions,

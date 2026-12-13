@@ -6,14 +6,14 @@ import { dataRoot, expect, login, runJob, test } from "./fixtures";
 
 const JOB_TIMEOUT = 180_000;
 const TIMES: [string, string[]][] = [
-  ["4h", ["4h_1", "4h_2"]],
-  ["12 h", ["12 h (1)", "12 h (2)"]],
-  ["24 h", ["24 h (1)", "24 h (2)"]],
-  ["72 h", ["72 h (1)", "72 h (2)"]],
+  ["2h", ["2h_1", "2h_2"]],
+  ["8 h", ["8 h (1)", "8 h (2)"]],
+  ["16 h", ["16 h (1)", "16 h (2)"]],
+  ["48 h", ["48 h (1)", "48 h (2)"]],
 ];
 
-function timecourseManifest(): Record<string, unknown> {
-  const dir = path.join(dataRoot(), "timecourse");
+function seriesManifest(): Record<string, unknown> {
+  const dir = path.join(dataRoot(), "Series A");
   return {
     groups: TIMES.map(([name, stacks]) => ({
       name,
@@ -25,7 +25,7 @@ function timecourseManifest(): Record<string, unknown> {
 
 test("the board's trend tests every measure it tested, each with its own filter, and heads them with the strongest", async ({ page }) => {
   test.setTimeout(2 * JOB_TIMEOUT);
-  const run = await runJob({ kind: "depth", label: `E2E trend ${Date.now()}`, manifest: timecourseManifest() }, JOB_TIMEOUT);
+  const run = await runJob({ kind: "depth", label: `E2E trend ${Date.now()}`, manifest: seriesManifest() }, JOB_TIMEOUT);
   expect(run.status).toBe("succeeded");
   await login(page, `/results?job=${encodeURIComponent(run.id)}`);
   const summary = page.getByRole("tabpanel", { name: "summary" });

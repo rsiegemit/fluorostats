@@ -94,7 +94,7 @@ export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat)
   const k = format === "percent" ? 100 : 1;
   const largest = Math.max(0, ...drawnValues(groups).filter(Number.isFinite).map((v) => Math.abs(v * k)));
   // one prefix for the panel, and never a value below 1 with it ("80 k", never "0.080 M"): the largest prefix that
-  // every non-zero mean and the first tick above 0 reach (r12 ext L22)
+  // every non-zero mean and the first tick above 0 reach (r12 walk-2 L22)
   const firstTick = scaleLinear().domain([0, largest]).nice(TICKS.journal).ticks(TICKS.journal).find((t) => t > 0) ?? largest;
   const least = Math.min(firstTick, ...groups.flatMap((g) => (g.mean === null || g.mean === 0 ? [] : [Math.abs(g.mean * k)])));
   const [, div, suffix] = COMPACT.find(([at, by]) => largest >= at && least >= by) ?? [0, 1, ""];
@@ -133,7 +133,7 @@ export const spreadAt = (j: number, k: number, reach: number) => (k < 2 ? 0 : -r
 export const censoredText = (g: Pick<StripGroup, "name">, bound: number | null) => `${g.name}: ${boundText({ censorBound: bound })} (right-censored)`;
 
 /** `pitched`: the width the conditions' columns take at their widest pitch, when less than `w`: they are centred in the
-    chart, whose axis and gridlines still span all of `w`, so a chart fills its panel (r12 aes N5, ext L23). */
+    chart, whose axis and gridlines still span all of `w`, so a chart fills its panel (r12 aes N5, walk-2 L23). */
 export function dotScales(groups: readonly StripGroup[], format: ValueFormat, w: number, h: number, m: Margins, pitched = w): DotScales {
   const all = drawnValues(groups);
   const lo = Math.min(...all);

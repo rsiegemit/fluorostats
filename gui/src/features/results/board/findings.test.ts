@@ -295,7 +295,7 @@ describe("Plan sample size", () => {
     expect(planFacts(curve, 0.99, 4, 4)[0]!.value).toBe("over 8");
   });
 
-  it("says a chance of 99 % or more as almost certain, never about a 100 % chance (ext L4)", () => {
+  it("says a chance of 99 % or more as almost certain, never about a 100 % chance (walk-2 L4)", () => {
     const sure = [3, 4, 5].map((n, i) => ({ n, power: [0.4, 0.995, 1][i]! }));
     expect(planVerdict(sure, 0.8)).toBe("Four samples per condition would almost certainly (≥\u00a099\u00a0%) give a clear result, if the difference is as large as the one measured.");
   });

@@ -96,7 +96,7 @@ export function CensoringNote({ config, trend = null }: { config: Run["config"];
   const table = useTable(path).data;
   const notTested = censoredTrendReason(useTable(trend?.path ?? null).data) ?? undefined;
   const n = table ? censoredSamples(table, config?.metrics) : 0;
-  // inset as the board's notices are, so its icon starts on the content's edge (r10 timecourse L15)
+  // inset as the board's notices are, so its icon starts on the content's edge (r10 walk-5 L15)
   return n > 0 ? (
     <div className={st.noticeInset}>
       <Notice title="Some λ values lie beyond the stack">{censoredNote(n, notTested)}</Notice>

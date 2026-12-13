@@ -25,9 +25,9 @@ test.describe("Experiment follows the dataset opened in the desktop app", () => 
     await expect(condition(page, "Control")).toBeVisible();
     await expect(analysisOf(page)).toHaveText(EXPERIMENT_ANALYSIS);
     await workspace(page, "Explore").click();
-    await choose(page, path.join(dataRoot(), "timecourse"));
+    await choose(page, path.join(dataRoot(), "Series A"));
     await page.keyboard.press("ControlOrMeta+O");
-    await expect(documentName(page)).toHaveText("timecourse");
+    await expect(documentName(page)).toHaveText("Series A");
     // Explore settles the new dataset's own analysis, not the experiment's
     const picker = page.getByRole("complementary", { name: "Inspector" }).getByRole("combobox", { name: "Change analysis" });
     await expect(picker).toHaveValue("depth");
@@ -41,7 +41,7 @@ test.describe("Experiment follows the dataset opened in the desktop app", () => 
     await expect(analysisOf(page)).toHaveText(EXPERIMENT_ANALYSIS);
     await expect(page.getByText(/As tuned on .* in Explore/)).toHaveCount(0);
     await expect(condition(page, "Control")).toBeVisible();
-    await expect(condition(page, "72 h")).toHaveCount(0);
+    await expect(condition(page, "48 h")).toHaveCount(0);
     // keeping it keeps its analysis too, and the question is not asked again
     await page.getByRole("button", { name: "Keep this one" }).click();
     await expect(page.getByText("This experiment is from experiment.")).toHaveCount(0);
@@ -51,8 +51,8 @@ test.describe("Experiment follows the dataset opened in the desktop app", () => 
 
   test("starting from the open dataset takes its fill and its analysis together", async ({ page }) => {
     await openAnotherDataset(page);
-    await page.getByRole("button", { name: "Start from timecourse" }).click();
-    await expect(condition(page, "72 h")).toBeVisible();
+    await page.getByRole("button", { name: "Start from Series A" }).click();
+    await expect(condition(page, "48 h")).toBeVisible();
     await expect(analysisOf(page)).toHaveText("Dye penetration with depth");
   });
 });
