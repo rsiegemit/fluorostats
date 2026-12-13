@@ -582,7 +582,7 @@ def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch
 
     outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
     monkeypatch.setattr(sweeps, "run_record", lambda folder: {"tool": "quant3d"})
-    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    monkeypatch.setattr(sweeps, "analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     # six conditions of one sample each: a perfect order (exact p 2/720), yet no pairwise test
     groups = [f"d{i}" for i in range(6)]
     found = [0, 2, 1, 4, 3, 5]
@@ -628,7 +628,7 @@ def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
 
     outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
     monkeypatch.setattr(sweeps, "run_record", lambda folder: {"tool": "depth"})
-    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    monkeypatch.setattr(sweeps, "analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     groups = ["A", "A", "B", "C"]
     # full depth other than the window: never its twin (r15 correctness N4)
     table = {"group": groups, "role": "primary", "auc_normalized_full": [1.5, 2.5, 3.5, 4.5]}
@@ -680,7 +680,7 @@ def test_a_twins_trend_is_not_read_and_says_which_measure_was_tested(tmp_path, m
 
     outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
     monkeypatch.setattr(sweeps, "run_record", lambda folder: {"tool": "depth"})
-    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    monkeypatch.setattr(sweeps, "analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     values = [1.0, 2.0, 3.0, 4.0]
     table = {"group": ["A", "A", "B", "C"], "role": "primary"}
     table |= {"auc_normalized_0_100um": values, "auc_normalized_full": values}

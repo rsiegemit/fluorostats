@@ -48,7 +48,7 @@ from ..stats_trend import (
 )
 from ..table_stats import depths_differ
 from ..validate_batch import ALL_IMAGES
-from .catalog import Analysis, catalog
+from .catalog import analysis
 from .commands import commands
 from .dataguard import guard_new_outputs, manifest_paths
 from .forms import Param
@@ -210,10 +210,6 @@ class SummaryIn(BaseModel):
     order: list[str] | None = None
 
 
-def _analysis(kind: str) -> Analysis:
-    return next(a for a in catalog() if a.id == kind)
-
-
 def swept(p: Param) -> bool:
     """Whether a run can be repeated at other values of ``p``: a number, a choice
     that changes how the samples are measured, or a switch the catalog marks (`Param.sweep`)."""
@@ -243,7 +239,7 @@ def sweep_param(kind: str, setting: str) -> Param:
         raise ValueError("only an analysis of conditions can be repeated")
     if setting == FOLDER and kind in GROUPED_KINDS:
         return FOLDER_PARAM
-    found = [p for p in _analysis(kind).params if p.name == setting and swept(p)]
+    found = [p for p in analysis(kind).params if p.name == setting and swept(p)]
     if not found:
         raise ValueError(f"{setting} is not a setting this analysis can be repeated at")
     return _as_choice(found[0])
@@ -675,8 +671,8 @@ def measures_of(tool: str, columns: list[str]) -> list[str]:
     """The run's main measures as per-sample columns: its tested metrics, a depth
     run's normalised AUC once per window."""
     out = []
-    for m in _analysis(tool).tested_metrics:
-        if _analysis(tool).fits_windows and m == AUC_METRIC:  # an AUC per window
+    for m in analysis(tool).tested_metrics:
+        if analysis(tool).fits_windows and m == AUC_METRIC:  # an AUC per window
             out += [c for c in columns if c.startswith(f"{AUC_METRIC}_")]
         elif m in columns:
             out.append(m)
@@ -687,7 +683,7 @@ def separate_of(folder: Path, tool: str, columns: list[str], main: list[str]) ->
     """The run's measures tested in a family of their own (its comparisons table's
     ``secondary`` rows: an analysis's secondary measure, or one switched on for the run),
     as per-sample columns: a conclusion they reverse is shown too (r14 walk-3 R14-1)."""
-    f = folder / _analysis(tool).outputs["comparisons"]
+    f = folder / analysis(tool).outputs["comparisons"]
     tests = pd.read_csv(f, keep_default_na=False) if f.is_file() else pd.DataFrame()
     rows = tests[tests["family"] == "secondary"] if "family" in tests else tests.iloc[0:0]
     named = [
@@ -731,7 +727,7 @@ def _censored(per_sample: pd.DataFrame, measure: str, condition: str) -> int:
 def _per_sample(folder: Path) -> tuple[str, pd.DataFrame]:
     """A run's analysis and its per-sample table."""
     tool = str(run_record(folder).get("tool"))
-    return tool, pd.read_csv(folder / _analysis(tool).outputs["per_sample"])
+    return tool, pd.read_csv(folder / analysis(tool).outputs["per_sample"])
 
 
 def counts_time_points(record: dict) -> bool:
@@ -840,7 +836,7 @@ def _read_run(
     are corrected in a family of their own, as the run's tests of them are."""
     pseudo = counts_time_points(run_record(folder))
     tool, per_sample = _per_sample(folder)
-    outputs = _analysis(tool).outputs
+    outputs = analysis(tool).outputs
     col = _group_column(tool)
     if rename:
         per_sample = per_sample.assign(**{col: per_sample[col].astype(str).replace(rename)})
@@ -1064,7 +1060,7 @@ def sweep_summary(
     resolved = head.get("resolved") or {}
     settings = resolved if tool in MANIFEST_KINDS else head
     param = sweep_param(tool, str(children[0].sweep["setting"]))  # type: ignore[index]
-    per_sample = pd.read_csv(Path(parent) / _analysis(tool).outputs["per_sample"])
+    per_sample = pd.read_csv(Path(parent) / analysis(tool).outputs["per_sample"])
     groups = [str(g["name"]) for g in resolved.get("groups", [])] or list(
         dict.fromkeys(per_sample[_group_column(tool)].dropna().astype(str))
     )

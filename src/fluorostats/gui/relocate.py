@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .dataguard import group_paths
+from .dataguard import counted, group_paths
 from .security import confine
 
 
@@ -36,10 +36,6 @@ class NotInChosen(ValueError):
     def __init__(self, message: str, folder: Path) -> None:
         super().__init__(message)
         self.folder = folder
-
-
-def _count(n: int, noun: str) -> str:
-    return f"{n} {noun}{'s' * (n != 1)}"
 
 
 def inputs(held: dict) -> tuple[list[str], list[str]]:
@@ -88,8 +84,8 @@ def relocated(held: dict, readable: tuple[Path, ...], input_dir: str | None = No
             [b for b in blanks if not Path(b).exists()],
         )
         parts = [
-            _count(len(gone[0]), "stack") if gone[0] else "",
-            _count(len(gone[1]), "blank") if gone[1] else "",
+            counted(len(gone[0]), "stack") if gone[0] else "",
+            counted(len(gone[1]), "blank") if gone[1] else "",
         ]
         raise MissingInput(root, " and ".join(p for p in parts if p) or None)
     now = confine(input_dir, readable)
@@ -119,7 +115,7 @@ def relocated(held: dict, readable: tuple[Path, ...], input_dir: str | None = No
     still = [p for p in inputs(out)[0] + inputs(out)[1] if not Path(p).exists()]
     if still:
         raise NotInChosen(
-            f"{_count(len(still), 'file')} this run read {'is' if len(still) == 1 else 'are'} "
+            f"{counted(len(still), 'file')} this run read {'is' if len(still) == 1 else 'are'} "
             f"not in “{now.name}” either (first: {Path(still[0]).name}): choose another folder",
             root,
         )

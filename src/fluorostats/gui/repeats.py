@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from .. import domains_batch, viability_batch
 from ..cli import cli
 from ..manifest import DEPTH_FIELDS
-from .catalog import catalog, click_defaults
+from .catalog import click_defaults, inverted
 from .jobs import GROUPED_KINDS, MANIFEST_KINDS, OWN_OPTIONS, Job, Kind, option_args
 from .manifests import blank_problems, check_manifest, confine_manifest
 from .relocate import MissingInput, NotInChosen, gone_folder, inputs, moved, relocated
@@ -139,7 +139,7 @@ def recorded_options(kind: str, record: dict) -> dict[str, Any]:
     """The options a folder run's record holds that differ from the command's default,
     as the interface names them (a switch it shows inverted flipped back), and the
     files it left out (``blanks_left_out``, its --leave-out)."""
-    inverted = {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
+    flipped = inverted(kind)
     # as click resolves them: newer click holds a flag given no default as an unset marker
     defaults = click_defaults(kind)
     out: dict[str, Any] = {}
@@ -149,7 +149,7 @@ def recorded_options(kind: str, record: dict) -> dict[str, Any]:
         v = record[p.name]
         if v is None or v == defaults[p.name]:
             continue
-        out[str(p.name)] = (not v) if p.name in inverted else v
+        out[str(p.name)] = (not v) if p.name in flipped else v
     left = record.get("blanks_left_out")
     if isinstance(left, list) and left:
         out["leave_out"] = [str(f) for f in left]

@@ -873,6 +873,17 @@ def _optional(command: str) -> dict[str, list[str]]:
     return {k: list(v) for k, v in (counts | OPTIONAL_METRICS).items() if k in names}
 
 
+def analysis(kind: str) -> Analysis:
+    """The catalog's entry for analysis ``kind``; StopIteration for no analysis."""
+    return next(a for a in catalog() if a.id == kind)
+
+
+def inverted(kind: str) -> set[str]:
+    """The switches of ``kind`` the interface shows inverted ("Save overlay images" for
+    ``--no-overlays``); none for a command, which the catalog does not hold."""
+    return {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
+
+
 def catalog() -> list[Analysis]:
     """Every analysis the GUI offers, in the order the UI lists them: the general
     ones first, the ones made for one kind of experiment after."""
