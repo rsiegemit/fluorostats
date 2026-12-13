@@ -77,7 +77,7 @@ def quant_inputs(
 @click.group()
 @click.pass_context
 def cli(ctx):
-    """FluoroStats — Universal fluorescence microscopy image quantification."""
+    """FluoroStats: measure fluorescence microscopy images and compare conditions."""
     matplotlib.use("Agg")  # every command writes figures to files; none opens a window
     # what a run must disclose about its data, recorded in its run_config.json
     ctx.with_resource(notes.recording())
@@ -108,33 +108,32 @@ MANIFEST_COMMANDS = (
         "depth_batch",
         """Depth-penetration analysis from a JSON manifest.
 
-Compares how far a fluorescent probe penetrates a material across
-conditions: blank-subtracted and surface-normalised mean-intensity-vs-
-depth profiles plus AUC over one or more depth windows. Writes tidy CSVs
-(for Prism/replotting) and publication figures. See
-``fluorostats.depth_batch`` for the manifest schema.""",
+Compares how far a fluorescent probe penetrates a material in each condition:
+mean intensity against depth (blank-subtracted, and normalised to the surface)
+and the area under it in each depth window. Writes CSV tables and figures.
+Manifest fields: README, Depth-penetration profiling.""",
     ),
     (
         "viability",
         "viability_batch",
         """Live/Dead viability analysis from a JSON manifest.
 
-Quantifies two-channel Live/Dead z-stacks grouped by condition: area /
-coverage and count-based viability (cc/watershed/maxima consensus and
-spread), transparent regime detection, per-FOV cell density, and 2D-MIP-
-vs-3D coverage bias. Writes tidy CSVs. See ``fluorostats.viability_batch``
-for the manifest schema.""",
+Measures two-channel Live/Dead z-stacks grouped by condition: live and dead
+coverage, viability by area and by cell count (connected components, watershed
+and maxima, with their consensus and spread), the counting regime of each stack,
+cells per mm², and how far the 2D projection overstates 3D coverage. Writes CSV
+tables. Manifest fields: README, Live/Dead viability quantification.""",
     ),
     (
         "domains",
         "domains_batch",
         """Bright regions in a material, from a JSON manifest.
 
-The GUI's "Bright regions in a material" (tracer-enriched domains). Segments phase-separated inclusions brighter than the matrix around them
-in soaked-tracer z-stacks (e.g. FITC-dextran in a hydrogel blend), grouped
-by condition: count, density, volume fraction, size, shape, depth and
-inside-vs-matrix enrichment, with QC overlays and 3D renders. See
-``fluorostats.domains_batch`` for the manifest schema.""",
+Finds regions brighter than the material around them (tracer-enriched domains)
+in tracer-soaked z-stacks, e.g. FITC-dextran in a hydrogel blend, grouped by
+condition: count, density, volume fraction, size, shape, depth and enrichment
+inside vs outside, with QC overlays and 3D renders. Manifest fields: README,
+Tracer-enriched domains.""",
     ),
 )
 
@@ -164,7 +163,7 @@ for _spec in MANIFEST_COMMANDS:
 # ---------------------------------------------------------------------------
 
 
-@cli.command("gui")
+@cli.command("gui", short_help="Open the local interface in a browser")
 @click.option(
     "--root",
     "roots",
@@ -232,7 +231,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 # ---------------------------------------------------------------------------
 
 
-@cli.command()
+@cli.command(short_help="Measure a folder of z-stacks")
 @click.option(
     "--input",
     "input_dir",
@@ -259,14 +258,14 @@ def _run_driver(run, manifest: str, *args) -> Path:
     default=False,
     show_default=True,
     help="Prune short skeleton spurs before counting (field-standard branch/junction counts, "
-    "matching Fiji AnalyzeSkeleton / AngioTool / REAVER); off = raw skeleton (CAN AFFECT RESULTS)",
+    f"matching Fiji AnalyzeSkeleton / AngioTool / REAVER); off = raw skeleton {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--min-branch-length",
     type=click.FloatRange(min=0),
     default=skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM,
     show_default=True,
-    help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
+    help=f"Minimum branch length in µm for spur pruning when --prune is set {report.CHANGES_RESULTS}",
 )
 @cli_measure.object_options
 @cli_measure.save_labels_option
@@ -378,7 +377,7 @@ def quant3d(
 # ---------------------------------------------------------------------------
 
 
-@cli.command()
+@cli.command(short_help="Measure a folder of 2D images")
 @click.option(
     "--input",
     "input_dir",
@@ -397,35 +396,35 @@ def quant3d(
     type=click.Choice(segment.METHODS),
     default="li",
     show_default=True,
-    help="Threshold algorithm (CAN AFFECT RESULTS); see segment.binarize",
+    help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--threshold-scale",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
     show_default=True,
-    help="Scale threshold by this factor (lower=more sensitive; CAN AFFECT RESULTS)",
+    help=f"Scale threshold by this factor; lower = more sensitive {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--min-size",
     type=click.IntRange(min=0),
     default=64,
     show_default=True,
-    help="Remove objects smaller than this, in pixels (CAN AFFECT RESULTS)",
+    help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--sigma",
     type=click.FloatRange(min=0),
     default=1.0,
     show_default=True,
-    help="Gaussian blur sigma in pixels (CAN AFFECT RESULTS)",
+    help=f"Gaussian blur sigma in pixels {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--bg-radius",
     type=click.IntRange(min=0),
     default=15,
     show_default=True,
-    help="Background subtraction disk radius in pixels (0=off; CAN AFFECT RESULTS)",
+    help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--auto-crop/--no-auto-crop",
@@ -433,7 +432,7 @@ def quant3d(
     show_default=True,
     help="Crop constant padding the microscope software added at image edges; empty "
     "sample between objects is not cropped, a uniform dark margin beside dense sample "
-    "cannot be told from padding (the crop is reported) (CAN AFFECT RESULTS)",
+    f"cannot be told from padding (the crop is reported) {report.CHANGES_RESULTS}",
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")

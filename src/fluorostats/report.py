@@ -116,6 +116,8 @@ OBJECT_DIAMETERS = "eq_diameters_um"
 # could not measure, by one name each.
 OMNIBUS_FILE = "omnibus.csv"
 FAILURES_FILE = "failures.csv"
+# How --help marks an option: one that changes the results, and one that only adds columns.
+CHANGES_RESULTS, ADDS_COLUMNS = "(changes results)", "(adds columns; others unchanged)"
 # The folders a quant run writes beside its tables: the QC overlays, the comparison plots
 # (and pvalues.csv), and the label images ``--save-labels`` keeps.
 OVERLAYS_DIR = "overlays"

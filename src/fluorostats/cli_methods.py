@@ -53,7 +53,7 @@ def _claim(output_dir: Path, tool: str, owned: list[Path], inputs: list[Path], o
     return report.claim_output_dir(output_dir, tool, owned, overwrite)
 
 
-@click.command("agreement")
+@click.command("agreement", short_help="Agreement between two methods on the same samples")
 @table_argument
 @output_option
 @click.option("--a", "method_a", required=True, help="Column of the first method's values")
@@ -157,7 +157,7 @@ def agreement_cmd(table, output_dir, method_a, method_b, by, also, ratio, where,
 JOINED_TABLE = "joined.csv"
 
 
-@click.command("join")
+@click.command("join", short_help="Add another table's columns, matched by row")
 @table_argument
 @click.argument("other", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @output_option
@@ -232,7 +232,7 @@ def load_labels(path: Path) -> np.ndarray:
     return labels
 
 
-@click.command("validate")
+@click.command("validate", short_help="Segmentation accuracy against ground truth")
 @click.argument("pred", type=click.Path(exists=True, path_type=Path))
 @click.argument("truth", type=click.Path(exists=True, path_type=Path))
 @output_option

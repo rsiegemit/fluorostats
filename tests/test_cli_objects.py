@@ -109,7 +109,7 @@ def test_help_says_the_object_options_change_counts():
     for kind in ("quant2d", "quant3d"):
         text = " ".join(CliRunner().invoke(cli, [kind, "--help"]).output.split())
         assert "--count-objects Count the segmented objects" in text
-        assert "CHANGES THE COUNTS" in text.split("--split-min-distance-um", 1)[1]
+        assert report.CHANGES_RESULTS in text.split("--split-min-distance-um", 1)[1]
 
 
 def test_object_metrics_of_an_empty_mask():
