@@ -106,6 +106,8 @@ export interface TableContext {
 
 /** Settings naming the column whose values group the samples. */
 const GROUPINGS = new Set(["group", "factor", "by", "modality", "strata"]);
+/** The groupings read beside the group column (strata, a second factor): never the group column again. */
+const SECOND_GROUPINGS = new Set(["factor", "strata"]);
 /** Whether a setting names the columns that group the samples. */
 export const isGrouping = (name: string) => GROUPINGS.has(name);
 /** Agreement's settings naming the measures two methods made of each sample. */
@@ -131,9 +133,11 @@ export function columnOptions(p: Pick<Param, "name" | "kind">, table: TableConte
     return measures.filter((c) => !metricInfo(c).check && !has(table.ids, c) && !chosen.includes(c));
   }
   if (GROUPINGS.has(p.name)) {
-    if (table.groupable) return table.groupable.filter((c) => table.columns.includes(c) && !bookkeeping(c));
+    // a stratum or second factor is never the group column itself: within each condition, one condition (r14 walk-3 L-h)
+    const other = (c: string) => !SECOND_GROUPINGS.has(p.name) || c !== values.group;
+    if (table.groupable) return table.groupable.filter((c) => table.columns.includes(c) && !bookkeeping(c) && other(c));
     const flag = (c: string) => !!table.values?.[c]?.length && table.values[c]!.every((v) => /^(true|false)$/i.test(v));
-    return table.columns.filter((c) => !bookkeeping(c) && !flag(c) && !has(table.continuous, c) && !has(table.ids, c));
+    return table.columns.filter((c) => !bookkeeping(c) && !flag(c) && !has(table.continuous, c) && !has(table.ids, c) && other(c));
   }
   return table.columns.filter((c) => !metricInfo(c).bookkeeping);
 }
