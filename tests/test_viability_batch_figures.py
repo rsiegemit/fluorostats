@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fluorostats import report, viability, viability_batch
+from fluorostats import report, viability, viability_batch, viability_figures
 from fluorostats.pubfig import scalebar_length
 from test_viability_batch import _manifest
 
@@ -148,13 +148,13 @@ def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
     rng = np.random.default_rng(0)
     live, dead = rng.random((3, 64, 96)), rng.random((3, 64, 96))
     path = tmp_path / "s.png"
-    viability_batch._livedead_figure(live, dead, str(path), 0.65)
+    viability_figures.livedead_figure(live, dead, str(path), 0.65)
     assert iio.imread(path).shape[:2] == (64, 96)
     assert round(Image.open(path).info["dpi"][0]) == EXPORT_DPI  # the box plots' too
     assert scalebar_length(96 * 0.65, 0.2) == 10.0
     assert scalebar_length(1024 * 1.24, 0.2) == 200.0
     assert scalebar_length(800.0, 0.2) == 100.0
-    viability_batch._livedead_figure(live, dead, str(tmp_path / "u.png"), None)  # uncalibrated
+    viability_figures.livedead_figure(live, dead, str(tmp_path / "u.png"), None)  # uncalibrated
     assert (tmp_path / "u.png").is_file()
 
 
@@ -190,9 +190,9 @@ def test_stack_figures_are_named_as_the_run_names_its_samples():
 def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch):
     # aes A2: each figure over its own range washed a sparse stack out; one run, one range
     seen = []
-    real = viability_batch._livedead_figure
+    real = viability_figures.livedead_figure
     monkeypatch.setattr(
-        viability_batch, "_livedead_figure", lambda *a: seen.append(a[4]) or real(*a)
+        viability_figures, "livedead_figure", lambda *a: seen.append(a[4]) or real(*a)
     )
     viability_batch.run(_with(tmp_path, figures=True))
     assert len(seen) == 6 and len(set(seen)) == 1
@@ -227,7 +227,7 @@ def test_a_scale_bar_is_one_share_of_the_image_wide_whatever_its_pixels(monkeypa
     monkeypatch.setattr(pubfig, "scalebar", lambda *a, **kw: sizes.append(kw) or real(*a, **kw))
     for n in (800, 1024):
         live = np.zeros((1, 8, n))
-        viability_batch._livedead_figure(live, live, str(tmp_path / f"{n}.png"), 0.5)
+        viability_figures.livedead_figure(live, live, str(tmp_path / f"{n}.png"), 0.5)
     share = [kw["fontsize"] / (n / pubfig.EXPORT_DPI * 72) for kw, n in zip(sizes, (800, 1024))]
-    assert share[0] == pytest.approx(share[1]) == viability_batch._BAR_LABEL_SHARE
+    assert share[0] == pytest.approx(share[1]) == viability_figures.BAR_LABEL_SHARE
     assert sizes[1]["lw"] > sizes[0]["lw"]
