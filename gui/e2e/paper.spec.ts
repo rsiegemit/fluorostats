@@ -107,6 +107,27 @@ test("a method comparison with no groups (one row per image, one column per meth
   await expect(numbers.getByRole("row").filter({ hasText: "All samples" })).toContainText(/10.*\(.+ to .+\)/);
 });
 
+// Regression (r14 paper R2): a grouped table with one measure was told no column named its groups
+test("a grouped table with one measure opens with no notice, every group tool on and Agreement off with why", async ({ page }) => {
+  await login(page);
+  await page.keyboard.press("ControlOrMeta+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox").fill("open a table");
+  await palette.getByRole("option").filter({ hasText: "Open a table…" }).click();
+  const open = page.getByRole("dialog", { name: "Open a table" });
+  await fileRow(open.getByRole("listbox"), "tables").click();
+  await fileRow(open.getByRole("listbox"), "one_measure.csv").click();
+  const opened = page.getByRole("region", { name: "one_measure.csv" });
+  await expect(opened.getByRole("heading", { level: 1, name: "one_measure.csv" })).toBeVisible();
+  await expect(opened.getByText(/Nothing to analyse yet|No groups to compare|No column names/)).toHaveCount(0);
+  for (const name of ["Compare conditions…", "Test a trend…", "Make a figure…", "Plan sample size…", "Add another table's columns…"]) await expect(opened.getByRole("button", { name })).toBeEnabled();
+  const agree = opened.getByRole("button", { name: "Agree with another measure…" });
+  await expect(agree).toBeDisabled();
+  await expect(agree).toHaveAttribute("title", "Needs two measures of the same rows");
+  await opened.getByRole("button", { name: "Compare conditions…" }).click();
+  await expect(page.getByRole("dialog", { name: "Compare conditions" })).toBeVisible();
+});
+
 test("the experiment being set up is offered again after a reload", async ({ page }) => {
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/prefs") && r.request().method() === "POST");
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`);

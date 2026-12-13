@@ -16,6 +16,7 @@ and a three-condition folder for the folder analyses, one file of it not an imag
 and a per-sample results table for the table commands (statistics, figures)::
 
     tables/samples.csv: group (Control, Treated), sample, area_fraction, n_components
+    tables/one_measure.csv: condition (ctrl, treated), area
 
 and, for agreement, trend and segmentation scores, counts by two methods over a
 time course and a label image with its ground truth::
@@ -140,7 +141,15 @@ def make_table(root: Path) -> dict[str, str]:
         ]
     table = folder / "samples.csv"
     table.write_text("\n".join(rows) + "\n", encoding="utf-8")
-    return {"tables/samples": str(table)}
+    # two groups, one measure: every tool but the agreement of two measures
+    one = ["condition,area"] + [
+        f"{group},{base + 1.7 * i:.1f}"
+        for group, base in (("ctrl", 12.0), ("treated", 19.0))
+        for i in range(4)
+    ]
+    one_measure = folder / "one_measure.csv"
+    one_measure.write_text("\n".join(one) + "\n", encoding="utf-8")
+    return {"tables/samples": str(table), "tables/one_measure": str(one_measure)}
 
 
 def make_methods(root: Path) -> dict[str, str]:
