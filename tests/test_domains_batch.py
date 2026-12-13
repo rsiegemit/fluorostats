@@ -203,6 +203,16 @@ def test_manifest_validation_lists_problems(data, tmp_path, extra, msg):
         domains_batch.load_manifest(_manifest(data, tmp_path, **extra))
 
 
+def test_a_group_colour_matplotlib_cannot_draw_is_refused(data, tmp_path):
+    # cycle orch #2/#9: domains took any colour; the check is the one depth and Live/Dead use
+    path = _manifest(data, tmp_path)
+    m = json.loads(path.read_text())
+    m["groups"][0]["color"] = "blurple"
+    path.write_text(json.dumps(m))
+    with pytest.raises(ValueError, match="color 'blurple' is not a matplotlib colour"):
+        domains_batch.load_manifest(path)
+
+
 def test_channel_out_of_range_names_the_file(data, tmp_path):
     with pytest.raises(ValueError, match="ctrl0.tif: channel 3"):
         domains_batch.analyse_stack(data["ctrl"][0], 0.0, {

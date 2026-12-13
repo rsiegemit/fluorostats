@@ -154,6 +154,19 @@ def test_conditions_file_refuses_what_it_cannot_read(tmp_path, content, said):
     assert res.exit_code == 2 and said in " ".join(res.output.split())
 
 
+def test_a_bad_colour_in_conditions_is_refused_before_any_file_is_measured(tmp_path):
+    # cycle orch #2: every file was measured, then the plots died in matplotlib, leaving
+    # an "incomplete" record
+    make_dataset(tmp_path / "in", blob_2d)
+    groups = [{"name": "A", "color": "blurple", "stacks": [{"path": "in/Glass/s0.tif"}]}]
+    cond = _conditions(tmp_path / "c.json", groups)
+    out = tmp_path / "o"
+    args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(out)]
+    res = CliRunner().invoke(cli, [*args, "--conditions", str(cond)])
+    assert res.exit_code == 2 and "color 'blurple' is not a matplotlib colour" in res.output
+    assert not out.exists()
+
+
 def test_conditions_and_condition_from_are_not_given_together(tmp_path):
     make_dataset(tmp_path / "in", blob_2d)
     groups = [{"name": "A", "stacks": [{"path": "in/Glass/s0.tif"}]}]

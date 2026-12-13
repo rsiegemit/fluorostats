@@ -64,6 +64,7 @@ from typing import Any
 import numpy as np
 
 from . import domains, notes, objects, parallel, report, stats_omnibus, surface
+from .colors import color_problems
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import frame_of, load_volume
 from .manifest import (
@@ -160,7 +161,7 @@ def _validate(m: dict) -> None:
         )
     if not isinstance(m["figures"], bool):
         problems.append(f"figures must be true or false, got {m['figures']!r}")
-    problems += param_problems(m["params"])
+    problems += param_problems(m["params"]) + color_problems(m["groups"])
     problems += check_groups(
         m["groups"], roles=ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )

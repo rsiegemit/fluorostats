@@ -100,13 +100,13 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from matplotlib.colors import is_color_like
 
 from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
 from .io import READ_ERRORS, frame_of, load_volume
 from .manifest import ROLE_PRIMARY, check_depth, note_repeated_samples, require_groups
 from .manifest import resolve_paths, retention_depths
 from . import pubfig, report
+from .colors import color_problems
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
 from .depth_contrasts import write_omnibus_csv
 from .depth_tables import (
@@ -184,11 +184,7 @@ def load_manifest(path: Path) -> dict:
 
 def _validate(m: dict) -> None:
     """Check a depth manifest before any image is loaded; raise listing every problem."""
-    problems = check_depth(m)
-    for grp in m["groups"]:
-        c = grp.get("color") if isinstance(grp, dict) else None
-        if c is not None and not is_color_like(c):
-            problems.append(f"group {grp.get('name')!r}: color {c!r} is not a matplotlib colour")
+    problems = check_depth(m) + color_problems(m["groups"])
     if problems:
         raise ValueError("invalid depth manifest:\n  - " + "\n  - ".join(problems))
 
