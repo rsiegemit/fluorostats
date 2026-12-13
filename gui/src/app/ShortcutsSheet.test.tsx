@@ -80,6 +80,24 @@ describe("the shortcuts sheet", () => {
     expect(menu.getByText("View › Show Library")).toBeInTheDocument();
     desktop.mockRestore();
   });
+
+  it("calls ⌘? the Help menu's search in the Mac app, where macOS keeps it, and Help elsewhere (r13 desktop X4)", async () => {
+    const user = userEvent.setup();
+    const desktop = vi.spyOn(host, "desktop", "get").mockReturnValue(true);
+    const platform = vi.spyOn(host, "platform", "get").mockReturnValue("mac");
+    const { unmount } = render(<ShortcutsButton />);
+    await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+    const anywhere = within(screen.getByRole("region", { name: "Anywhere" }));
+    expect(anywhere.getByText("Search the Help menu")).toBeInTheDocument();
+    expect(anywhere.queryByText("Help")).toBeNull();
+    unmount();
+    platform.mockReturnValue("windows");
+    render(<ShortcutsButton />);
+    await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+    expect(within(screen.getByRole("region", { name: "Anywhere" })).getByText("Help")).toBeInTheDocument();
+    platform.mockRestore();
+    desktop.mockRestore();
+  });
 });
 
 describe("shortcut keys", () => {
