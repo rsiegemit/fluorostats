@@ -7,6 +7,8 @@ import asyncio
 import json
 import os
 import time
+from .. import validate
+from ..cli_methods import load_labels
 from pathlib import Path
 from typing import Any
 
@@ -159,9 +161,6 @@ def _refuse_intensity(paths: list[Path]) -> None:
     """ValueError naming the first of ``paths`` that is an intensity image, not labels
     (`validate.looks_like_intensity`): scoring one would count every bright patch as an
     object. A file the command cannot read is left to it to refuse."""
-    from .. import validate
-    from ..cli_methods import load_labels
-
     for path in paths:
         try:
             labels = load_labels(path)

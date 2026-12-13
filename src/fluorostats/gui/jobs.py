@@ -26,6 +26,9 @@ import sys
 import threading
 import time
 import uuid
+from ..cli import cli, quant_inputs
+from ..cli_paths import get_condition
+from ..validate_batch import label_files, prediction_root
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal
@@ -201,9 +204,6 @@ def _without(
         out = {**spec, "manifest": holder} if kind in MANIFEST_KINDS else holder
         groups = holder["groups"]
     else:
-        from ..cli import quant_inputs
-        from ..cli_paths import get_condition
-
         params = spec.get("params", {})
         before = list(params.get("leave_out") or [])
         mode = params.get("condition_from", "parent")
@@ -238,9 +238,6 @@ def option_args(kind: str, params: dict[str, Any]) -> list[str]:
     ``--no-overlays``, flip back; a list is repeated for a repeatable option and
     spread over a several-value one). ValueError for a setting the command does not
     have or a value of the wrong shape."""
-    from ..cli import cli
-    from .catalog import catalog
-
     inverted = {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
     every = cli.commands[kind].params
     unknown = sorted(set(params) - {p.name for p in every})
@@ -320,13 +317,9 @@ def count_stacks(kind: Kind, spec: dict[str, Any]) -> int | None:
         stacks = [st for g in spec["groups"] for st in g.get("stacks", [])]
         return sum(1 for st in stacks if st.get("role") != "aux")
     if kind == "validate" and spec.get("params", {}).get("batch"):
-        from ..validate_batch import label_files, prediction_root
-
         # the images it scores, each a line as it is scored: at most these
         return len(label_files(prediction_root(Path(spec["input"]))))
     if kind in GROUPED_KINDS:
-        from ..cli import quant_inputs
-
         try:
             params = spec.get("params", {})
             gone = params.get("leave_out") or []

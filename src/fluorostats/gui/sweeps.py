@@ -24,6 +24,10 @@ import json
 import math
 import re
 import threading
+from .. import io as fio
+from ..cli import quant_inputs
+from ..cli_paths import get_condition
+from .dataguard import manifest_paths
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Literal
@@ -295,10 +299,6 @@ def smallest_sizes(kind: str, held: dict) -> tuple[int, int] | None:
     """The fewest slices and fewest pixels across among the stacks the run read (its
     manifest's, its conditions', or its folder's), from their headers; None when none
     can be read so (`fio.read_volume_layout`)."""
-    from .. import io as fio
-    from ..cli import quant_inputs
-    from .dataguard import manifest_paths
-
     paths = [Path(p) for p in manifest_paths(held)]
     if not paths and isinstance(held.get("input_dir"), str) and kind in GROUPED_KINDS:
         params = held.get("params") or {}
@@ -377,9 +377,6 @@ def whole_folder(kind: str, held: dict) -> bool:
     groups = held.get("groups")
     if not groups:
         return True
-    from ..cli import quant_inputs
-    from ..cli_paths import get_condition
-
     params = held.get("params") or {}
     try:
         found = quant_inputs(
