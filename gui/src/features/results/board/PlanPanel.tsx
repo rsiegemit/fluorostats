@@ -10,6 +10,7 @@ import { Facts } from "./ComparePanel";
 import { PairPicker } from "./PairPicker";
 import { PlanCurve } from "./PlanCurve";
 import { floorText, PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, pilotCaveat, planCorrections, planFacts, planFailure, planNames, planVerdict, type PlanCorrection } from "./plan";
+import { listedAs } from "./conditionNames";
 import { WidePanel, type PanelContext } from "./ResultPanel";
 import { familyColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
 import { samplesText } from "./words";
@@ -31,6 +32,8 @@ function useCorrection(ctx: PanelContext): [PlanCorrection[], PlanCorrection, (i
 export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const { board, metric, groups } = ctx;
   const names = planNames(groups);
+  // the words name the conditions as the results list does (r14 desktop L3); the pickers keep them whole
+  const listed = listedAs(groups);
   // the pair Compare was last on (or its default), so the plan is for the pair just compared
   const pair = board.pairOf(metric.column);
   const setPair = (p: Pair | null) => board.setPair(metric.column, p);
@@ -40,15 +43,17 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const { copy, label } = useCopy();
   const a = groups.find((g) => g.name === pair?.a);
   const b = groups.find((g) => g.name === pair?.b);
+  // the pair in full, on hover, where its words leave out the start the conditions share
+  const whole = pair && (listed.as(pair.a) !== pair.a || listed.as(pair.b) !== pair.b) ? `${pair.a} against ${pair.b}` : undefined;
   const said = plan.status === "ready" ? planVerdict(plan.points, target) : null;
   const facts = plan.status === "ready" && a && b ? planFacts(plan.points, target, a.n, b.n, correction.alpha) : [];
   const sentence = [said, ...facts.map((f) => `${f.value}: ${f.label}.`), `A clear result here means ${correction.meaning}.`].filter(Boolean).join(" ");
 
   const left = (
     <>
-      <p className={s.finding}>
+      <p className={s.finding} title={whole}>
         {/* one line; what "clear" means under the correction is said beside its setting (r12 aes N4) */}
-        Chance of a clear result, by samples per condition, for {pair?.a ?? "one condition"} against {pair?.b ?? "another"}.
+        Chance of a clear result, by samples per condition, for {pair ? listed.as(pair.a) : "one condition"} against {pair ? listed.as(pair.b) : "another"}.
       </p>
       <PlanLeft plan={plan} target={target} />
       <p className={`${s.caption} ${s.whole}`}>Simulated by resampling the samples you have, {PLAN_N_BOOT} experiments per size.</p>
@@ -74,8 +79,8 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
         </Field>
       </div>
       {a && b && (
-        <p className={s.note}>
-          The estimate resamples {samplesText(a.n)} of {a.name} and {b.n} of {b.name}, so it is only as good as they are typical: a real difference smaller than the one measured needs more.
+        <p className={s.note} title={whole}>
+          The estimate resamples {samplesText(a.n)} of {listed.as(a.name)} and {b.n} of {listed.as(b.name)}, so it is only as good as they are typical: a real difference smaller than the one measured needs more.
           {pilotCaveat([a.n, b.n]) && ` ${pilotCaveat([a.n, b.n])}`}
         </p>
       )}

@@ -8,7 +8,7 @@ import type { MetricSpec } from "../summaryModel";
 import { effectText, gist, strongestMeasures } from "./findings";
 import { SEPARATELY } from "@/lib/copy";
 import { isSecondary } from "./words";
-import { withoutSharedPrefix } from "@/lib/distinctNames";
+import { listNames } from "./conditionNames";
 import { trendTicked } from "../BoardBar";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { compareDefaults } from "@/features/commands/trendDefaults";
@@ -206,10 +206,8 @@ function ShownItem({ board, metric: m, sameAs, apart = false, underSeparate = fa
   const tests = board.testsOf(m.column);
   const groups = board.groupsOf(m.column);
   const effect = effectText(tests, groups);
-  // the conditions by what tells them apart: a start every name shares ("_stain_14D › ") is left out of the gist,
-  // unless that leaves bare numbers ("Day 1", "Day 5" → "1", "5"), which would read as other names than the panels'
-  const cut = withoutSharedPrefix(groups.map((g) => g.name));
-  const short = cut.every((n) => /\p{L}/u.test(n)) ? cut : groups.map((g) => g.name);
+  // the conditions by what tells them apart (`listNames`), as the cards' sentences name them (r14 desktop L3)
+  const short = listNames(groups.map((g) => g.name));
   const named = groups.map((g, i) => ({ ...g, name: short[i]! }));
   const said = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : (testedElsewhere(board, m) ?? gist(named, tests, board.omnibusOf(m.column)?.q ?? null));
   // under the "Not tested" heading a row says only what the heading does not
