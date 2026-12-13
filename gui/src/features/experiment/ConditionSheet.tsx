@@ -9,7 +9,6 @@ import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
 import type { AnalysisId } from "@/api/types";
 import { usesExtras } from "./manifest";
-import { sampleNoun } from "@/lib/sampleNoun";
 import { useSelection } from "./selection";
 import type { Experiment } from "./useExperiment";
 import { useConditionDrag } from "./useConditionDrag";
@@ -65,7 +64,7 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
             usesBlanks={blanksUsed}
             noBlankSaid={noBlank}
             usesExtras={extras}
-            noun={sampleNoun(analysis)}
+            noun={ex.noun}
             // the others take their colour by run order, as Results and the run's figures draw them; the control's grey can change
             colorable={!!analysis?.group_fields.includes("color") && c.id === draft.control}
             hex={colors.get(c.id)}

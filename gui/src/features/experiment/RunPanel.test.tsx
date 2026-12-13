@@ -81,6 +81,17 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.getByText(/^2 more settings/)).toBeInTheDocument();
   });
 
+  it("offers no 2D shortcuts to compare when every file is a single plane (r15 ood L10)", () => {
+    const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true };
+    const CUTS = { name: "shortcuts_2d", label: "Compare 2D shortcuts with 3D", help: "", kind: "boolean", default: false, advanced: true };
+    const ex = (unavailable: Record<string, string>) => ({ ...experiment(vi.fn()), params: [DYE, CUTS], settings: {}, unavailable, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+    const { unmount } = render(<RunPanel ex={ex({ shortcuts_2d: "Needs z-stacks: every image here is a single plane." })} onJump={() => {}} />);
+    expect(screen.getByText(/^1 more setting/)).toBeInTheDocument();
+    unmount();
+    render(<RunPanel ex={ex({})} onJump={() => {}} />);
+    expect(screen.getByText(/^2 more settings/)).toBeInTheDocument();
+  });
+
   it("says before any stack is added that the depth ranges are fitted to the stacks then (r12 desktop N8)", () => {
     const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "", kind: "text", default: [[0, 200], "full"], advanced: true };
     const depth = (samples: number) =>
@@ -151,6 +162,12 @@ describe("RunPanel: standing notes", () => {
     const fold = screen.getByText("2 notes on the stacks").closest("details")!;
     expect(fold).not.toHaveAttribute("open");
     expect(within(fold).getByText("First note.")).toBeInTheDocument();
+  });
+
+  it("are notes on the images when every file is a single plane (r15 ood L10)", () => {
+    const ex = { ...experiment(vi.fn()), noun: "image", warning: "First note.", designNote: "Second note." } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText("2 notes on the images")).toBeInTheDocument();
   });
 
   it("show one note as it is", () => {

@@ -16,6 +16,7 @@ import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { checkingText, runTime } from "./runEstimate";
 import { BlockedNotice } from "./BlockedNotice";
+import { SHORTCUTS_2D } from "./shortcuts2d";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
@@ -67,8 +68,8 @@ function useDepthInSlices(ex: Experiment) {
   useEffect(() => () => setPixelUnits(false), []);
 }
 
-/** The settings the form offers: a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11). */
-const offered = (ex: Experiment) => ex.params.filter((p) => (ex.manifestKind || p.name !== "condition_from") && (p.name !== TIME_POINTS || ex.timeLapse));
+/** The settings the form offers: a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11), and no 2D shortcuts to compare on single planes (r15 ood L10). */
+const offered = (ex: Experiment) => ex.params.filter((p) => (ex.manifestKind || p.name !== "condition_from") && (p.name !== TIME_POINTS || ex.timeLapse) && !(p.name === SHORTCUTS_2D && ex.unavailable?.[SHORTCUTS_2D]));
 
 /** The reading option of a time-lapse file (`cli_measure.reading_options`). */
 const TIME_POINTS = "time_points";
@@ -283,7 +284,7 @@ function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: rea
       <ChannelNotes ex={ex} lines={acted} />
       {n > 1 && !inFold ? (
         <details className={s.noteMore}>
-          <summary>{`${n} notes on the stacks`}</summary>
+          <summary>{`${n} notes on the ${ex.noun ?? "stack"}s`}</summary>
           <div className={s.foldedNotes}>{notes}</div>
         </details>
       ) : (
@@ -473,7 +474,7 @@ function RunFooter({ ex: experiment, onJump }: { ex: Experiment; onJump: (condit
         {(!ex.blocked || q.shown === "planes") && <Question ex={ex} q={q} onJump={onJump} />}
         {q.shown && noted && (
           <details className={s.noteMore}>
-            <summary>Notes on the stacks</summary>
+            <summary>{`Notes on the ${ex.noun ?? "stack"}s`}</summary>
             <div className={s.foldedNotes}>
               <FooterNotes ex={ex} lines={lines} inFold />
             </div>
