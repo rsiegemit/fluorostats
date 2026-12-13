@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { MetricSpec } from "../summaryModel";
 import { ResultList, testedElsewhere } from "./ResultList";
@@ -118,6 +118,25 @@ describe("the results index", () => {
     const table = { columns: ["n_components", "n_objects"], rows: [[3, 3], [5, 5]] };
     render(<ResultList board={board({ shown: [PIECES, OBJECTS], all: [PIECES, OBJECTS], table } as never)} onShow={vi.fn()} />);
     expect(within(row("Objects counted")).getByText("Same as Separate pieces")).toBeInTheDocument();
+  });
+
+  it("names the measure the run tested in a twin's place, in any order, and says so under 'more measures' too (r15 correctness N4)", () => {
+    const JUNCTIONS = metric("n_junctions", "Junctions");
+    const NODES = metric("n_junction_nodes", "Junction nodes");
+    const table = { columns: ["volume_fraction", "n_junctions", "n_junction_nodes"], rows: [[1, 3, 3], [2, 5, 5], [3, 4, 4]] };
+    const t = (column: string, q: number | null, sameAs?: string) => ({ metric: column, window: "", a: "A", b: "B", nA: 3, nB: 3, p: q, q, delta: 1, test: "", correction: "", reason: sameAs ? "the same values …" : "", ...(sameAs ? { sameAs } : {}) });
+    const tests: Record<string, ReturnType<typeof t>[]> = { volume_fraction: [t("volume_fraction", 0.01)], n_junctions: [t("n_junctions", 0.4)], n_junction_nodes: [t("n_junction_nodes", null, "n_junctions")] };
+    const testsOf = (c: string) => tests[c] ?? [];
+    // the twin listed before the measure tested in its place: still the twin that says "Same as"
+    const { unmount } = render(<ResultList board={board({ shown: [SHARE, NODES, JUNCTIONS], all: [SHARE, NODES, JUNCTIONS], table, testsOf } as never)} onShow={vi.fn()} />);
+    expect(within(row("Junction nodes")).getByText("Same as Junctions")).toBeInTheDocument();
+    expect(within(row("Junctions")).queryByText(/Same as/)).toBeNull();
+    unmount();
+    // off the board, folded under "1 more measure"
+    render(<ResultList board={board({ shown: [SHARE, JUNCTIONS], all: [SHARE, JUNCTIONS, NODES], table, testsOf } as never)} onShow={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "1 more measure" }));
+    const more = screen.getByRole("list", { name: "Measures to add" });
+    expect(within(more).getByRole("button", { name: /^Junction nodes.*Same as Junctions$/ })).toBeInTheDocument();
   });
 
   it("lists a twin of an untested measure with it under Not tested, never ranked above it (r14 ood L21)", () => {

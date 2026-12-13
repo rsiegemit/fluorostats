@@ -3,7 +3,7 @@
 // the folders opened before.
 
 import type { Entry } from "@/api/types";
-import { basename, dirname, fileStem } from "@/lib/format";
+import { basename, dirname, fileStem, listed } from "@/lib/format";
 import { countsAsStack, isTableName, looksLikeBlank, naturalCompare } from "./libraryModel";
 
 /** The stacks of a folder listing: blanks first, then natural order by name. */
@@ -68,7 +68,7 @@ export function contentsText(entries: readonly Entry[]): string {
     ...(stacks.length - blanks ? [stacksText(stacks.length - blanks)] : []),
     ...(blanks ? [counted(blanks, "blank", "blanks")] : []),
   ];
-  if (parts.length) return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  if (parts.length) return listed(parts);
   return "no stacks";
 }
 

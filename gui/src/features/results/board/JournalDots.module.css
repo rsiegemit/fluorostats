@@ -178,7 +178,7 @@
   outline: var(--focus-outline);
 }
 
-/* An exported figure on light paper: black ink, the figure palette, text in em of the chosen size. */
+/* An exported figure on light paper: black ink, the conditions in their screen colours, text in em of the chosen size. */
 .figure {
   --ink: var(--fig-ink);
   --ink-2: var(--fig-muted);
@@ -186,19 +186,6 @@
   --line-soft: var(--fig-grid);
   --paper: var(--fig-paper);
   --accent: var(--fig-ink);
-  --c-ctrl: var(--fig-c-ctrl);
-  --c-1: var(--fig-c-1);
-  --c-2: var(--fig-c-2);
-  --c-3: var(--fig-c-3);
-  --c-4: var(--fig-c-4);
-  --c-5: var(--fig-c-5);
-  --c-6: var(--fig-c-6);
-  --c-7: var(--fig-c-7);
-  --c-8: var(--fig-c-8);
-  --c-9: var(--fig-c-9);
-  --c-10: var(--fig-c-10);
-  --c-11: var(--fig-c-11);
-  --c-12: var(--fig-c-12);
   background: var(--fig-paper);
   /* the exported figure's typeface (tokens.css) */
   font-family: var(--fig-font);

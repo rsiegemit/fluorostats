@@ -75,6 +75,11 @@ def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
         "missing": None,
     }
     data, beside = listing(env["root"]), listing(env["results"])
+    # its values are checked as they are typed, from its record (r15 ood N11)
+    check = {"path": str(folder), "setting": "enrich"}
+    said = c.post("/api/sweep/check", json={**check, "values": [-1]}).json()["problem"]
+    assert said == "-1 is below what brighter than surroundings by accepts"
+    assert c.post("/api/sweep/check", json={**check, "values": [1.3]}).json() == {"problem": None}
     r = c.post("/api/run/sweep", json={"path": str(folder), "setting": "enrich", "values": [1.3]})
     assert r.status_code == 201, r.text
     [child] = r.json()

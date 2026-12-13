@@ -3,7 +3,7 @@ import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { SettingValues } from "@/components";
 import { type CheckedAnalysis, imagingNotes, unmeasurable } from "./imagingChecks";
-import { imagingAsks, planesAsk } from "./ImagingQuestions";
+import { imagingAsks, planesAsk, uncalibratedBlanks } from "./ImagingQuestions";
 import type { Imaging, StackHeader } from "@/api/types";
 import { useHeaders } from "./headers";
 import { useImaging, useStackReads, useUnreadable } from "./thumbs";
@@ -66,7 +66,7 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const predicted = useDepthPrecheck(analysis?.surface_check ? draft : null, settings, pictured.readable);
   const predictedKey = JSON.stringify([...predicted]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `predicted` is rebuilt every render; its content is the key
-  const unfit = useMemo(() => new Map([...unmeasurable(imaging, analysis), ...predicted]), [imaging, analysis, predictedKey]);
+  const unfit = useMemo(() => new Map([...unmeasurable(imaging, analysis, !!settings.planes), ...predicted]), [imaging, analysis, settings.planes, predictedKey]);
   const unreadable = useMemo(() => (unfit.size ? new Map([...reads.unreadable, ...unfit]) : reads.unreadable), [reads.unreadable, unfit]);
   const unfitPaths = useMemo(() => new Set(unfit.keys()), [unfit]);
   // of the stacks to measure (read, and fit for the analysis): how many have said how they were imaged so far
@@ -81,7 +81,14 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const duplicates = useDuplicates(stackPaths);
   // time-lapses and files without a pixel size: Run asks what to measure, never assumes it
   // files that do not name their planes are asked about even when unfit as read: as channels they may well fit
-  const asks = useMemo(() => ({ ...imagingAsks(new Map([...imaging].filter(([p]) => !unfit.has(p)))), planes: planesAsk(imaging) }), [imaging, unfit]);
+  // the blanks without a pixel size too, counted apart as the run's header counts them (r15 desktop L15)
+  const blankPaths = [...new Set(draft?.conditions.flatMap((c) => c.blanks) ?? [])];
+  const blankHeaders = useHeaders(blankPaths);
+  const bareBlanks = uncalibratedBlanks(blankPaths, blankHeaders);
+  const asks = useMemo(() => {
+    const ask = imagingAsks(new Map([...imaging].filter(([p]) => !unfit.has(p))));
+    return { ...ask, uncalibrated: { ...ask.uncalibrated, blanks: bareBlanks }, planes: planesAsk(imaging) };
+  }, [imaging, unfit, bareBlanks]);
   // how many stacks the server has answered for, by header or picture: Run waits for all, never "ready" before
   const progress = { done: reads.answered.size, total: new Set(stackPaths).size };
   // the stacks known to be readable, by header or picture: the checks Run waits for start on these at once

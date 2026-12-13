@@ -476,7 +476,7 @@ def quant3d(
 @cli_options.coverage_tiling_options
 @cli_options.plot_look_options
 @_overwrite_option
-@cli_measure.reading_options
+@cli_measure.image_reading_options
 @cli_measure.workers_option
 def quant2d(
     input_dir,

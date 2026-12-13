@@ -81,6 +81,10 @@ describe("one notation and one precision per chart (D7: aes A8/A15, walk-5 L7, w
     expect(counts.map((g) => meanText(g, "number", chartNumbers(counts, "number")))).toEqual(["10.0", "6.5", "11.0"]);
     const whole = [grp("A", [10, 10]), grp("B", [6, 6])];
     expect(whole.map((g) => meanText(g, "number", chartNumbers(whole, "number")))).toEqual(["10", "6"]);
+    // past 100, three significant figures as every other mean (r15 quant walk S12)
+    const many = [grp("A", [2105, 2106]), grp("B", [996, 997])];
+    expect(many.map((g) => meanText(g, "number", chartNumbers(many, "number")))).toEqual(["2,110", "997"]);
+    expect(meanText(grp("A", [2105, 2106]), "number")).toBe("2,110");
   });
 
   it("writes a chart of large values in one compact notation, its ticks and means alike", () => {

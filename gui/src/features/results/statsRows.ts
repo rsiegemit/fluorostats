@@ -4,7 +4,7 @@
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { asFinite, belowAlpha, fmtNumber, fmtPercent } from "@/lib/format";
-import { inProse, metricInfo } from "@/lib/metrics";
+import { columnInProse, metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
 import { SECONDARY, SIGNIFICANT, deltaText, isSecondary, numText, qText, sigText } from "./board/words";
@@ -12,6 +12,7 @@ import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 import { CI_WORDS, SEPARATELY } from "@/lib/copy";
 import { inMeasures, overallText } from "./board/findings";
+import { reasonInWords } from "@/lib/sameValues";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
 export { SIGNIFICANT };
@@ -89,10 +90,12 @@ export function testsVerdict(tests: readonly Contrast[], metrics: readonly Metri
   const across = overall.filter((o) => o.q !== null);
   const differ = across.filter((o) => significant(o.q));
   const label = (metric: string) => metrics.find((m) => m.column === metric)?.label ?? metricInfo(metric).label;
-  const closest = `the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}`;
+  // pairs that share the smallest q are counted, one named for them, never one alone as the closest (r15 quant walk N-L7)
+  const tied = ran.filter((t) => t.q === ran[0]!.q).length;
+  const closest = tied > 1 ? `the closest: ${tied} pairs at ${qText(ran[0]!.q)}, e.g. ${testWords(ran[0]!, metrics)}` : `the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}`;
   // no pair resolved, yet the groups differ across all of them: the headline says so first, as the board's does (r9 S3)
   if (clear.length === 0 && differ.length) return `The groups differ overall ${inMeasures(overallWords(differ, label))}, but no single pair can be resolved (every pairwise q ≥ ${SIGNIFICANT}; ${closest}).${after}`;
-  const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear ${inMeasures(differ.map((o) => `${inProse(label(o.metric))} (${qText(o.q)})`).join(", "))}` : "none clear"}.` : "";
+  const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear ${inMeasures(differ.map((o) => `${columnInProse(o.metric, label(o.metric))} (${qText(o.q)})`).join(", "))}` : "none clear"}.` : "";
   if (clear.length === 0) return `No clear difference (every q ≥ ${SIGNIFICANT}; ${closest}).${kw}${after}`;
   // δ as the sentence and the table both read it (a against b): "1 lower than 3 (δ −1.00)", never "3 higher than 1 (δ −1.00)"
   const shown = clear.slice(0, VERDICT_TESTS).map((t) => `${testWords(t, metrics)} (Cliff's δ ${deltaText(t.delta)}, ${qText(t.q)})`);
@@ -109,7 +112,7 @@ export interface OverallQ {
 }
 
 /** "area (Kruskal–Wallis q = 0.004)", "NN distance and nucleus volume CV (Kruskal–Wallis, largest q 0.029)": named and worded as the board's headline (`overallText`, r13 walk-4 N5). */
-const overallWords = (differ: readonly OverallQ[], label: (metric: string) => string) => overallText(differ.map((o) => ({ label: label(o.metric), q: o.q })));
+const overallWords = (differ: readonly OverallQ[], label: (metric: string) => string) => overallText(differ.map((o) => ({ label: label(o.metric), column: o.metric, q: o.q })));
 
 /** The measures and q of an omnibus.csv (`stats_omnibus.omnibus_table`): empty for any other table. */
 export function overallQs(t: Table | null | undefined): OverallQ[] {
@@ -240,7 +243,7 @@ export function welchEffects(t: Table, order: readonly string[] = [], control: s
   const before = controlSide(order, control);
   const neg = (v: number | null) => (v === null ? null : -v || 0);
   return t.rows.map((r) => {
-    const e = { metric: str(t, r, "metric"), a: str(t, r, "group_a"), b: str(t, r, "group_b"), difference: at(t, r, "mean_difference"), low: at(t, r, "ci_low"), high: at(t, r, "ci_high"), t: at(t, r, "statistic"), df: at(t, r, "df"), q: at(t, r, "q"), reason: str(t, r, "reason") };
+    const e = { metric: str(t, r, "metric"), a: str(t, r, "group_a"), b: str(t, r, "group_b"), difference: at(t, r, "mean_difference"), low: at(t, r, "ci_low"), high: at(t, r, "ci_high"), t: at(t, r, "statistic"), df: at(t, r, "df"), q: at(t, r, "q"), reason: reasonInWords(str(t, r, "reason"), str(t, r, "metric")) };
     return before(e.a, e.b) ? { ...e, a: e.b, b: e.a, difference: neg(e.difference), low: neg(e.high), high: neg(e.low), t: neg(e.t) } : e;
   });
 }

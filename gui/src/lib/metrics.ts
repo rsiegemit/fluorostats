@@ -167,7 +167,8 @@ export const isKnownMeasure = (column: string): boolean => {
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
   if ((analysis && METRICS[`${analysis}:${column}`]) || METRICS[column]) return { info: metricInfo(column, analysis), window: null };
   const base = windowBase(column);
-  return base ? { info: METRICS[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
+  // in pixels as `metricInfo` reads a column (r15 desktop M1)
+  return base ? { info: inPixels ? pixelUnits(METRICS[base]!) : METRICS[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
 }
 
 /**
@@ -233,6 +234,13 @@ export function inProse(label: string): string {
   // a measure named after a person keeps the name's capital mid-sentence ("Euler number", "Clark–Evans R")
   if (EPONYM.test(label)) return label;
   return second && second === second.toUpperCase() && second !== second.toLowerCase() ? label : label.charAt(0).toLowerCase() + label.slice(1);
+}
+
+/** A measure named mid-sentence by its column: a label of the catalogue in prose ("penetration constant λ"); a column the
+    catalogue does not know (a user's own) as it is shown, its case never changed ("Fluorostats") (r15 paper RG2). */
+export function columnInProse(column: string, label: string): string {
+  const known = METRICS[column] || Object.keys(METRICS).some((k) => k.endsWith(`:${column}`)) || windowBase(column) || shellNumber(column) !== null;
+  return known ? inProse(label) : label;
 }
 
 /** A label that is not a noun (a place: "In the largest piece") by the noun phrase prose names it with (r14 hc R9). */

@@ -7,7 +7,10 @@ Neue) does not have; matplotlib would draw an empty box and warn. `make_drawable
 text a fallback chain of the installed fonts that have its missing glyphs
 (:data:`FALLBACK_FONTS`), and spells out a glyph no installed font has by its
 Unicode name ("[test tube]"). A text whose every glyph its own font has is left
-exactly as it is, so a figure without such text is unchanged.
+exactly as it is, so a figure without such text is unchanged. A right-to-left name
+(Hebrew, Arabic) is put in the order it is drawn (`visual_order`) only for a matplotlib
+that draws text in the order it is given; matplotlib 3.11 and later lay text out
+themselves (bidirectional order and Arabic joining), so it is given to them as written.
 """
 
 from __future__ import annotations
@@ -48,6 +51,16 @@ FALLBACK_FONTS = (
 # when no font draws them, as they say nothing alone.
 _SILENT = ("Mn", "Me", "Cf")
 
+# matplotlib 3.11 lays text out with libraqm (right-to-left order, Arabic joining): a name
+# reordered here would be reordered again, drawn backwards
+_LAYS_OUT = hasattr(FT2Font, "_layout")
+
+
+def _ordered(s: str) -> str:
+    """``s`` in the order matplotlib should be given it: as written when it lays text
+    out itself, else in visual order."""
+    return s if _LAYS_OUT else visual_order(s)
+
 
 def make_drawable(fig: Figure) -> None:
     """Give every text of ``fig`` whose font lacks some of its glyphs a fallback
@@ -82,14 +95,14 @@ def _respell(s: str, prop: FontProperties) -> tuple[str, list[str]]:
 
 
 def _fix(text: Text) -> bool:
-    """Make ``text`` drawable (`visual_order`, then `_respell`); whether its words had
+    """Make ``text`` drawable (`_ordered`, then `_respell`); whether its words had
     to change. A text made drawable already is left as it is (its order is visual)."""
     if text.get_usetex():
         return False
     s = text.get_text()
     if getattr(text, "_drawn_as", None) == s:
         return False
-    spelled, extra = _respell(visual_order(s), text.get_fontproperties())
+    spelled, extra = _respell(_ordered(s), text.get_fontproperties())
     if extra:
         text.set_fontfamily([*text.get_fontfamily(), *extra])
     text.set_text(spelled)
@@ -195,10 +208,10 @@ class _Spelled(Formatter):
         self.inner, self.prop = inner, prop
 
     def __call__(self, x, pos=None) -> str:
-        return _respell(visual_order(self.inner(x, pos)), self.prop)[0]
+        return _respell(_ordered(self.inner(x, pos)), self.prop)[0]
 
     def format_ticks(self, values) -> list[str]:
-        return [_respell(visual_order(s), self.prop)[0] for s in self.inner.format_ticks(values)]
+        return [_respell(_ordered(s), self.prop)[0] for s in self.inner.format_ticks(values)]
 
 
 def _spelled(c: str) -> str:

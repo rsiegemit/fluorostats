@@ -25,6 +25,9 @@ from fluorostats.natural_order import natural_key, natural_sorted
         # a metre is not a molar unit: reading order
         (["2 mm", "10 m"], ["2 mm", "10 m"]),
         (["0", "1", "2"], ["0", "1", "2"]),
+        # a decimal comma is a decimal point, an underscore a space (r15 quant walk S15)
+        (["dose 0,5 a", "Dose_1 a", "dose 0.1 a"], ["dose 0.1 a", "dose 0,5 a", "Dose_1 a"]),
+        (["dose 0,5µM", "Dose_1uM", "dose 0.1 µM"], ["dose 0.1 µM", "dose 0,5µM", "Dose_1uM"]),
         ([], []),
     ],
 )

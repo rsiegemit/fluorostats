@@ -82,37 +82,24 @@
      The first six, the grey included, are CIELAB ΔE ≥ 26 apart as seen and ≥ 15 under simulated
      deuteranopia and protanopia (Machado 2009). Each is ≥ 4.5:1 on --paper. The grey is light
      because a mid grey and the bluish green look alike to deuteranopes. The reddish purple never
-     meets --found: conditions are charted where no analysis outline is. Exported figures use the
-     same hue in each slot (--fig-c-*). */
-  --c-ctrl: #c9c4bb;
+     meets --found: conditions are charted where no analysis outline is. Figures follow the screen: every
+     figure draws each condition in its board colour. The values, --c-1 to --c-12, --c-ctrl and the ramp's
+     --ramp-1 to --ramp-4, live in src/fluorostats/condition_colors.json, the one palette the engine's figures
+     read too; lib/conditionTokens.ts sets them on the root before the interface shows. */
   /* The control's greys as runs before the palettes changed wrote them into their files: the screen grey and the paper
      grey (--fig-c-ctrl before its 2026-12 contrast check). Read from old run files to know a control, never drawn. */
   --legacy-control: #a39e95;
   --legacy-paper-grey: #5e5a54;
-  --c-1: #62b6e8;
-  --c-2: #2fb58a;
-  --c-3: #d58cb8;
-  --c-4: #e3743c;
-  --c-5: #e8dc5a;
-  --c-6: #b9e280;
   /* Conditions 7 to 12, past the six above (named in lib/color.ts SERIES), each a hue family of its own: coral, amber, green,
      aqua, blue, rose, set in the gaps between the first six (CIELAB hue ≥ 18° from every other
      slot, so no two read as one family). Each is ≥ 4.5:1 on --paper and CIELAB ΔE ≥ 10 from every
      other slot, the grey included, as seen and under simulated deuteranopia, protanopia and
-     tritanopia (Machado 2009), and 20 or more apart as seen. Past 12 conditions every one but the control takes --c-1: the names tell them apart (lib/color.ts MANY_SERIES). */
-  --c-7: #f7635e;
-  --c-8: #dea138;
-  --c-9: #009c34;
-  --c-10: #3ad8d8;
-  --c-11: #4d97fd;
-  --c-12: #f63075;
+     tritanopia (Machado 2009), and 20 or more apart as seen. Past 12 conditions every one but the control takes --c-1: the names tell them apart (lib/color.ts MANY_SERIES).
+     An ordered series of conditions (a dose or time course): a sequential ramp through four stops,
+     gold, green, teal and blue, every step between evenly in sRGB (lib/color.ts rampHex, colors.py
+     ordered_ramp), each step ≥ 6:1 on --paper. */
 
-  /* Exported figures: light paper. Dots, then text labels per condition. Each slot keeps its screen
-     hue (within 6° HSV) and is only darkened, so a condition is the same colour on the board and in
-     print, the yellow a dark yellow, never an ochre: every slot is ≥ 3:1 on white. Every pair, the
-     grey included, is CIELAB ΔE ≥ 12 apart under simulated deuteranopia, protanopia and tritanopia
-     (Machado 2009), and ΔE 2000 ≥ 20 apart as seen on white, so the yellow, the green and the brown
-     of an eight-condition figure never read as three olives (tests/test_run_figures_follow_board.py). */
+  /* Exported figures: light paper, the conditions in their screen colours. */
   --fig-paper: #ffffff;
   --fig-ink: #111111;
   --fig-grid: #e3e1dc;
@@ -120,32 +107,6 @@
   /* an effect-size heatmap's two ends (δ −1 and +1), the command's RdBu_r: blue below 0, red above, white at 0 */
   --fig-div-neg: #2166ac;
   --fig-div-pos: #b2182b;
-  --fig-c-ctrl: #464541;
-  --fig-c-1: #2084c7;
-  --fig-c-2: #009e73;
-  --fig-c-3: #cc79a7;
-  --fig-c-4: #e17540;
-  --fig-c-5: #ab9200;
-  --fig-c-6: #558000;
-  /* conditions 7 to 12 in print: the screen slot's hue, ≥ 3:1 on white, ΔE ≥ 10 from every other
-     slot as seen and under the three simulated deficiencies */
-  --fig-c-7: #be4147;
-  --fig-c-8: #785418;
-  --fig-c-9: #0d5428;
-  --fig-c-10: #1c7278;
-  --fig-c-11: #1b4995;
-  --fig-c-12: #520018;
-  /* An ordered series of conditions (a dose or time course): a sequential ramp through four stops,
-     gold, green, teal and blue, every step between evenly in sRGB (lib/color.ts rampHex, colors.py
-     ordered_ramp). On screen each step is ≥ 6:1 on --paper; in print ≥ 3:1 on white. */
-  --ramp-1: #e3bc4c;
-  --ramp-2: #86c66f;
-  --ramp-3: #45bcb4;
-  --ramp-4: #6a9ff0;
-  --fig-ramp-1: #b07800;
-  --fig-ramp-2: #3d8a3e;
-  --fig-ramp-3: #137480;
-  --fig-ramp-4: #1d3f80;
 
   /* Channel look-up colours: what each channel of a stack is painted in, on the image ground */
   --lut-green: #3fdc6a;

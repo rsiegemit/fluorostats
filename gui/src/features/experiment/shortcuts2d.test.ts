@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Imaging, Param } from "@/api/types";
-import { SHORTCUTS_2D, carriedShortcuts, shortcutSettings, shortcutsUnavailable, withShortcuts } from "./shortcuts2d";
+import { SHORTCUTS_2D, carriedShortcuts, samplesNoun, shortcutSettings, shortcutsUnavailable, withShortcuts, withoutFlatShortcuts } from "./shortcuts2d";
 
 // Regression (r14 paper L4): Set up the experiment carried Explore's shortcuts left off, which then read as the user's choice
 describe("Explore's settings carried to Experiment", () => {
@@ -8,6 +8,13 @@ describe("Explore's settings carried to Experiment", () => {
     expect(carriedShortcuts({ threshold: "otsu", [SHORTCUTS_2D]: false })).toEqual({ threshold: "otsu" });
     expect(carriedShortcuts({ threshold: "otsu" })).toEqual({ threshold: "otsu" });
     expect(carriedShortcuts({ threshold: "otsu", [SHORTCUTS_2D]: true })).toEqual({ threshold: "otsu", [SHORTCUTS_2D]: true });
+  });
+
+  it("are not offered in Explore on a single plane (r15 quant walk S14)", () => {
+    const analysis = { id: "viability", params: [{ name: SHORTCUTS_2D } as Param, { name: "channel" } as Param] };
+    expect(withoutFlatShortcuts(analysis, 1).params.map((p) => p.name)).toEqual(["channel"]);
+    expect(withoutFlatShortcuts(analysis, 12)).toBe(analysis);
+    expect(withoutFlatShortcuts(analysis, undefined)).toBe(analysis);
   });
 });
 
@@ -46,5 +53,16 @@ describe("the 2D shortcuts compared with 3D (r12 paper L4)", () => {
     expect(shortcutsUnavailable([PARAM], ["/d/p.tif", "/d/new.tif"], all)).toBeNull();
     expect(shortcutsUnavailable([], ["/d/p.tif"], all)).toBeNull();
     expect(shortcutSettings({}, [PARAM], undefined, ["/d/a.tif"], stacks)).toEqual({ [SHORTCUTS_2D]: true });
+  });
+});
+
+describe("what an experiment's samples are called (r15 Live/Dead R15-6)", () => {
+  it("is images when every one is a single plane, or for an analysis of 2D images", () => {
+    const of = (slices: number) => ({ shape: [2, slices, 8, 8] }) as unknown as Imaging;
+    const flat = new Map([["/d/a.tif", of(1)], ["/d/b.tif", of(1)]]);
+    expect(samplesNoun({ planes: null }, ["/d/a.tif", "/d/b.tif"], flat)).toBe("image");
+    expect(samplesNoun({ planes: null }, ["/d/a.tif", "/d/c.tif"], new Map([...flat, ["/d/c.tif", of(5)]]))).toBe("stack");
+    expect(samplesNoun({ planes: "2d" }, [], new Map())).toBe("image");
+    expect(samplesNoun({ planes: "3d" }, [], new Map())).toBe("stack");
   });
 });

@@ -21,7 +21,7 @@ export function runRowItems(job: Pick<Job, "id" | "output_dir" | "status">, name
   return [
     { key: "open", label: "Open", run: open },
     ...(revealLabel && job.output_dir ? [{ key: "reveal", label: revealLabel, run: () => void host.reveal(job.output_dir) }] : []),
-    ...(done ? [{ key: "zip", label: ZIP_LABEL, run: () => void downloadUrl(api.runZipUrl(job.output_dir), zipName(name)) }] : []),
+    ...(done ? [{ key: "zip", label: ZIP_LABEL, run: () => void downloadUrl(api.runZipUrl(job.output_dir, zipName(name)), zipName(name)) }] : []),
   ];
 }
 

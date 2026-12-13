@@ -11,6 +11,7 @@ data (`dataguard`).
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any, cast
@@ -19,9 +20,19 @@ import click
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .jobs import _OWN, GROUPED_KINDS, MANIFEST_KINDS, Job, Kind, option_args
+from .jobs import _OWN, GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind, option_args
 from .security import confine
-from .sweeps import IS_REPEAT, NOT_WHOLE, SweepIn, _record, repeat_run, whole_folder
+from .sweeps import (
+    IS_REPEAT,
+    NOT_WHOLE,
+    SweepIn,
+    _record,
+    repeat_run,
+    setting_value,
+    sweep_param,
+    values_problem,
+    whole_folder,
+)
 
 router = APIRouter(prefix="/api", tags=["sweeps"])
 
@@ -335,6 +346,45 @@ def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
     title = held.get("title")
     name = title.strip() if isinstance(title, str) and title.strip() else folder.name
     return repeat_run(request, kind, held, str(folder), name, body, beside=False, notes=notes)
+
+
+class SweepCheckIn(BaseModel):
+    setting: str
+    values: list[float | str]
+    # the run: its job's id, or (a run no job ran) its folder
+    job: str | None = None
+    path: str | None = None
+
+
+class SweepCheck(BaseModel):
+    # why the values cannot be run (a bound, the stacks' size), as Start would refuse them
+    problem: str | None = None
+
+
+@router.post("/sweep/check", response_model=SweepCheck)
+def check_sweep(request: Request, body: SweepCheckIn) -> SweepCheck:
+    """Whether the run (``job``, else the one in ``path``) can be repeated at ``values`` of
+    ``setting``, asked as they are typed: the refusal Start would meet, answered, so the
+    dialog never offers to start what is refused (r15 ood N11, L26). A run whose settings
+    cannot be read is left to Start, which says why."""
+    s = request.app.state.settings
+    try:
+        if body.job is not None:
+            jobs = request.app.state.jobs
+            job = jobs.get(body.job)
+            kind = job.kind if job else ""
+            kept = "manifest.json" if kind in MANIFEST_KINDS else SPEC_FILE
+            held = json.loads((jobs.dir(body.job) / kept).read_text(encoding="utf-8"))
+        else:
+            kind, held = record_spec(confine(body.path or "", s.readable), s.readable)
+        param = sweep_param(kind, body.setting)
+    except (OSError, ValueError, HTTPException):
+        return SweepCheck()
+    if param.kind == "folder":  # a folder's own refusals (none beside, gone) are Start's
+        return SweepCheck()
+    current = setting_value(held if kind in MANIFEST_KINDS else held.get("params", {}), param)
+    values = [v for v in dict.fromkeys(body.values) if current is None or v != current]
+    return SweepCheck(problem=values_problem(kind, held, param, values))
 
 
 __all__ = [

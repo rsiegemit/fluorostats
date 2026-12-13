@@ -78,6 +78,11 @@ describe("runs and their side runs", () => {
     expect(runLabel(job({ total: 1, label: "One" }), "Bright regions in a material").detail).toBe("Bright regions · 1 stack");
     expect(runLabel(plan, "Plan sample size")).toEqual({ title: "Plan sample size", detail: "Density, A against B" });
   });
+
+  it("counts a 2D run's samples as images (r15 hardcoded G4)", () => {
+    expect(runLabel(job({ total: 21, label: "Pictures" }), "2D coverage", "image").detail).toMatch(/ · 21 images$/);
+    expect(runLabel(job({ total: 1, label: "One" }), "2D coverage", "image").detail).toMatch(/ · 1 image$/);
+  });
 });
 
 // Regression (r14 paper L1): a trend's Record said "Title Trend" while its header said what the trend was of

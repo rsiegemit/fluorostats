@@ -13,7 +13,7 @@ import time
 import unicodedata
 import tempfile
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 from urllib.parse import quote
 
@@ -53,9 +53,10 @@ from .jobs import (
     rerun_spec,
 )
 from .preview import preview_fields
+from .refusals import RefusalRoute
 from .security import confine
 
-router = APIRouter(prefix="/api", tags=["analyses"])
+router = APIRouter(prefix="/api", tags=["analyses"], route_class=RefusalRoute)
 
 
 @router.get("/analyses", response_model=list[Analysis])
@@ -236,6 +237,9 @@ class JobIn(BaseModel):
     # a folder analysis run on an experiment's conditions (quant3d/quant2d --conditions):
     # its groups as a manifest's (name, stacks [{path}], control, color)
     groups: list[dict[str, Any]] | None = None
+    # the folder the experiment was filled from: the run's dataset when it holds every
+    # stack, though they all lie in one condition's folder (r15 Live/Dead R15-11)
+    dataset: str | None = None
 
 
 def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
@@ -387,6 +391,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         "skipped": body.skipped,
         "left_out_why": body.left_out_why,
         "windows_fitted_um": body.windows_fitted_um,
+        "dataset": body.dataset,
     }
     return request.app.state.jobs.submit(body.kind, spec, out, label, reuse=body.reuse, notes=notes)
 
@@ -480,6 +485,7 @@ def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
         "left_out": [*job.left_out, *gone],
         "skipped": [*job.skipped, *gone],
         "left_out_why": {**job.left_out_why, **dict.fromkeys(gone, RERUN_WHY)},
+        "dataset": job.source,
     }
     return jobs.submit(job.kind, again, requested, job.label, notes=notes)
 
@@ -680,15 +686,18 @@ def _unrecorded_run(folder: Path) -> Run:
 
 
 @router.get("/run/zip")
-def get_run_zip(request: Request, path: str) -> StreamingResponse:
-    """Every file a run folder lists (`run_files`), as one .zip download named after the
-    run (`zip_name`), its files in a folder of that name: never the "output" every run in
-    the app's runs folder is kept in."""
+def get_run_zip(request: Request, path: str, name: str = "") -> StreamingResponse:
+    """Every file a run folder lists (`run_files`), as one .zip download named ``name``
+    (the file name the interface's save sheet proposes) or else after the run
+    (`zip_name`), its files in a folder of that name less ".zip": one name for the file and
+    its folder, never the "output" every run in the app's runs folder is kept in."""
     folder = confine(path, request.app.state.settings.readable)
     if not (folder / RUN_RECORD).is_file() and inferred_tool(folder) is None:
         raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
     files, _ = run_files(folder)
-    name = zip_name(folder, request.app.state.jobs.list())
+    name = _UNSAFE.sub("-", name.removesuffix(".zip").strip())
+    if not name.strip("."):
+        name = zip_name(folder, request.app.state.jobs.list())
     spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
     with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
         for f in files:
@@ -818,11 +827,15 @@ def _read_table(p: Path, max_rows: int) -> Table:
 
 
 @router.get("/raw")
-def get_raw(request: Request, path: str, download: bool = False):
+def get_raw(request: Request, path: str, download: bool = False, name: str | None = None):
+    """The file at ``path``; with ``download``, saved as ``name`` (the interface's name for
+    it, "<run> — Per stack.csv"), else as the file's own name: a browser takes the
+    header's name over the link's (r15 quant walk N-L1)."""
     p = confine(path, request.app.state.settings.readable)
     if not p.is_file():
         raise HTTPException(404, f"{p} is not a file")
-    return FileResponse(p, filename=p.name if download else None)
+    saved = PurePath(name).name if name else p.name  # a name, never a path
+    return FileResponse(p, filename=saved if download else None)
 
 
 __all__ = ["check_manifest", "confine_manifest", "router", "run_files"]

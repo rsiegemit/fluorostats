@@ -346,9 +346,12 @@ test("Live/Dead z-stacks set up from Explore compare their 2D shortcuts with 3D 
   const run = side(page).getByRole("button", { name: /^Run the/ });
   await expect(run).toBeEnabled({ timeout: 15_000 });
   await run.click();
+  // no channel name says which is live and which dead: Run asks, at the run's guess (r15 ood L22)
+  await page.getByRole("button", { name: "Use these channels" }).click();
   const body = (await sent).postDataJSON() as { kind: string; manifest: Record<string, unknown> };
   expect(body.kind).toBe("viability");
   expect(body.manifest.shortcuts_2d).toBe(true);
+  expect([body.manifest.live_channel, body.manifest.dead_channel]).toEqual([0, 1]);
   await page.getByRole("button", { name: "Stop the run" }).click();
   await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
 });

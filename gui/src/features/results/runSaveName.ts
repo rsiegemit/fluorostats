@@ -26,8 +26,9 @@ const safe = (name: string) => name.replace(/[\\/:]/g, "-");
 /** `name` saved as part of run `runName`: "Gel run — Per stack.csv"; `name` alone when there is no run. */
 export const inRun = (runName: string, name: string) => (runName ? `${safe(runName)} — ${name}` : name);
 
-/** The .zip a run saves as: named after the run, so two runs' saves never collide (r14 desktop X18). */
-export const zipName = (runName: string) => `${safe(runName)}.zip`;
+/** The .zip a run saves as: named after the run, so two runs' saves never collide (r14 desktop X18); the server names the
+    folder inside it the same (`/run/zip?name=`, r15 desktop X18), so a character it would replace is replaced here too. */
+export const zipName = (runName: string) => `${runName.replace(/[\\/:*?"<>|]/g, "-")}.zip`;
 
 /** The name one of a run's files saves as: the run's name, then the file as the menu names it, then its own extension
     ("Gel run — Per stack.csv"), never the machine name (auc_per_stack.csv) out of its run (r13 desktop X3). */

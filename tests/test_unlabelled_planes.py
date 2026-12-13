@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import warnings
+from urllib.parse import unquote
 
 import numpy as np
 import pytest
@@ -36,15 +37,20 @@ def test_unlabelled_planes_are_z_until_said_and_marked_for_asking(tmp_path):
         warnings.simplefilter("always")
         arr, meta = io.load_volume(f)
     assert arr.shape == (1, 4, 32, 32) and meta["unlabelled_planes"] == 4
-    assert _said(caught) == [
-        "the file does not say whether its 4 planes are z-slices or channels; they are read "
-        "as z-slices of one stack (nothing said otherwise)."
-    ]
+    # named for its file and recorded, as every note on the data is (r15 correctness N2, walk N18)
+    [said] = _said(caught)
+    assert said.endswith(
+        "/q.tif: the file does not say whether its 4 planes are z-slices or channels; they are "
+        "read as z-slices of one stack (nothing said otherwise)."
+    )
     with warnings.catch_warnings(record=True) as caught, planes("channels"):
         warnings.simplefilter("always")
         arr, meta = io.load_volume(f)
     assert arr.shape == (4, 1, 32, 32) and meta["unlabelled_planes"] == 4
-    assert _said(caught)[0].endswith("they are read as channels, as asked.")
+    # an answer given is no note the run records, yet the console still names the file (r15 walk N18)
+    assert _said(caught)[0].endswith(
+        "/q.tif: the file does not say whether its 4 planes are z-slices or channels; they are read as channels, as asked."
+    )
     with warnings.catch_warnings(record=True) as caught, planes("z"):
         warnings.simplefilter("always")
         assert io.load_volume(f)[0].shape == (1, 4, 32, 32)
@@ -86,7 +92,7 @@ def test_the_gui_asks_and_reads_every_view_of_the_file_as_answered(tmp_path):
     meta = c.get("/api/stack/meta", params={"path": str(f)}).json()
     assert (meta["shape"][:2], meta["unlabelled_planes"], meta["planes"]) == ([1, 7], 7, None)
     head = c.post("/api/stack/headers", json={"paths": [str(f)]}).json()[0]
-    assert head["imaging"]["unlabelled_planes"] == 7
+    assert head["imaging"]["unlabelled_planes"] == 7 and head["imaging"]["planes"] is None
     said = c.post("/api/stack/planes", json={"paths": [str(f)], "planes": "channels"})
     assert said.status_code == 200 and said.json()["planes"] == "channels"
     meta = c.get("/api/stack/meta", params={"path": str(f)}).json()
@@ -94,6 +100,11 @@ def test_the_gui_asks_and_reads_every_view_of_the_file_as_answered(tmp_path):
     assert any("read as channels, as asked" in w for w in meta["warnings"])
     head = c.post("/api/stack/headers", json={"paths": [str(f)]}).json()[0]
     assert head["imaging"]["shape"][:2] == [7, 1]
+    # the answer rides with how the file was imaged, header and picture alike, so Run never
+    # asks again about a file answered in Explore (r15 walk N15)
+    assert head["imaging"]["planes"] == "channels"
+    thumb = c.get("/api/stack/thumb", params={"path": str(f)})
+    assert json.loads(unquote(thumb.headers["X-Imaging"]))["planes"] == "channels"
     refused = c.post("/api/stack/planes", json={"paths": [str(f)], "planes": "rows"})
     assert refused.status_code == 422
     outside = c.post("/api/stack/planes", json={"paths": [str(tmp_path)], "planes": "z"})

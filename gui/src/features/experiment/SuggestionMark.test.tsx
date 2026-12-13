@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
-import { extrasLine } from "./ConditionHeader";
+import { extrasLine, noneUsable } from "./ConditionHeader";
 import { SuggestionMark } from "./SuggestionMark";
 
 describe("a stack that may be an extra field", () => {
@@ -30,5 +30,15 @@ describe("a stack that may be an extra field", () => {
   it("is counted in one line under its condition", () => {
     expect(extrasLine(1)).toBe("One possible extra field");
     expect(extrasLine(2)).toBe("2 possible extra fields");
+  });
+});
+
+describe("a condition with no stack to use (r15 ood N8)", () => {
+  const stacks = [{ path: "/d/a.tif" }, { path: "/d/b.tif" }];
+  it("says the files read but cannot be measured, when that is why", () => {
+    expect(noneUsable(stacks, new Set(["/d/a.tif", "/d/b.tif"]))).toBe("No stack that can be measured");
+    expect(noneUsable(stacks, new Set(["/d/a.tif", "/d/b.tif"]), "image")).toBe("No image that can be measured");
+    expect(noneUsable(stacks, new Set(["/d/a.tif"]))).toBe("No stack that can be read or measured");
+    expect(noneUsable(stacks)).toBe("No stack that can be read");
   });
 });

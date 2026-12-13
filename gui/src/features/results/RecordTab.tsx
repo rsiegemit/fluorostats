@@ -14,7 +14,7 @@ import { useKindLabel } from "@/lib/kindLabel";
 import { asFinite, basename, dirname } from "@/lib/format";
 import { channelUsed } from "@/lib/channelName";
 import { channelSets, channelSetsSentence } from "@/lib/channelSets";
-import { imagedAtPhrase } from "@/lib/methodsScales";
+import { imagedAtPhrase, pixelSizePhrase } from "@/lib/methodsScales";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
@@ -81,7 +81,7 @@ function useRecordCatalogs() {
 
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
-function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "conditionFiles" | "fewestSlices" | "channelsUsed" | "mixedChannels" | "imagedAt"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "conditionFiles" | "fewestSlices" | "channelsUsed" | "mixedChannels" | "imagedAt" | "pixelSize"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
   const table = useTable(file?.path ?? null).data;
@@ -111,6 +111,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
     ...(usedChannels.channel.length ? { channelsUsed: usedChannels.channel } : {}),
     mixedChannels: channelSetsSentence(channelSets(table.columns, rows, spec.groupColumn)),
     imagedAt: imagedAtPhrase(table.columns, rows),
+    pixelSize: pixelSizePhrase(table.columns, rows),
     ...(usedChannels.live.length || usedChannels.dead.length || usedChannels.channel.length ? { usedChannels } : {}),
   };
 }
@@ -172,7 +173,7 @@ export function RecordTab({ run }: { run: Run }) {
           ))}
         </section>
       )}
-      <MethodsSection methods={methods} copied={copied} failed={failed} onCopy={() => void copy(methods)} />
+      <MethodsSection methods={methods} imaging={!TABLE_TOOLS.has(run.tool ?? "")} copied={copied} failed={failed} onCopy={() => void copy(methods)} />
       <div className={s.columns}>
         <RunSection run={run} record={record} job={job} />
         <SettingsSection settings={withChosenChannels(record.settings, usedChannels ?? null, record.channelFlags)} repeat={<RepeatButton job={job ?? undefined} run={run} />} />
@@ -185,7 +186,10 @@ export function RecordTab({ run }: { run: Run }) {
   );
 }
 
-function MethodsSection({ methods, copied, failed, onCopy }: { methods: string; copied: boolean; failed: boolean; onCopy: () => void }) {
+/** The commands that read a table, not images: their Methods asks for no imaging details (r15 quant walk S5). */
+const TABLE_TOOLS = new Set(["stats", "power", "figure", "agreement", "join"]);
+
+function MethodsSection({ methods, imaging, copied, failed, onCopy }: { methods: string; imaging: boolean; copied: boolean; failed: boolean; onCopy: () => void }) {
   return (
     <section className={s.methods} aria-labelledby="methods-title">
       <div className={s.head}>
@@ -205,7 +209,7 @@ function MethodsSection({ methods, copied, failed, onCopy }: { methods: string; 
       <p className={s.small}>
         {failed
           ? "Copying was blocked by the browser: select the paragraph and copy it by hand."
-          : "Written only from this run's record. Read it through, and add your imaging details (microscope, objective, dyes) before using it."}
+          : `Written only from this run's record. Read it through${imaging ? ", and add your imaging details (microscope, objective, dyes)" : ""} before using it.`}
       </p>
     </section>
   );

@@ -89,7 +89,7 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
     (other / "deeper").mkdir(parents=True)
     work.mkdir()
     for i in range(12):
-        (other / f"s{i}.tif").write_bytes(b"")
+        (other / f"s{i}.tif").write_bytes(b"\0")
     (other / "samples.csv").write_text("x\n")
     (other / "notes.txt").write_text("")
     for out in (other, other / "results", other / "deeper" / "run"):
@@ -105,7 +105,7 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
         assert str(tmp_path) not in detail["message"]
     one = tmp_path / "Sample C"
     one.mkdir()
-    (one / "plate.xlsx").write_bytes(b"")
+    (one / "plate.xlsx").write_bytes(b"\0")
     with pytest.raises(HTTPException) as e:
         guard(one, [], work, roots=[tmp_path])
     assert e.value.detail["message"].startswith("“Sample C” holds 1 table,")
@@ -121,7 +121,7 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
     # outside the roots nothing is looked at; the work folder and a confirmed folder pass
     guard(other / "out", [], work, roots=[tmp_path / "elsewhere"])
     guard(work / "jobs" / "1", [], work, roots=[tmp_path])
-    (work / "s.tif").write_bytes(b"")
+    (work / "s.tif").write_bytes(b"\0")
     guard(work / "jobs" / "1", [], work, roots=[tmp_path])
     guard(other / "out", [], work, confirmed=str(other / "out"), roots=[tmp_path])
     # the folder the run reads keeps its own words, before any folder it does not read
@@ -167,7 +167,7 @@ def test_a_catch_all_folder_in_home_is_not_a_dataset(tmp_path, monkeypatch):
     (downloads / "stray.csv").write_text("x\n")
     monkeypatch.setattr(Path, "home", lambda: home)
     guard(downloads / "Projects" / "results", [], work, roots=[home])
-    (downloads / "Projects" / "s.tif").write_bytes(b"")
+    (downloads / "Projects" / "s.tif").write_bytes(b"\0")
     with pytest.raises(HTTPException) as e:
         guard(downloads / "Projects" / "results", [], work, roots=[home])
     assert e.value.detail["folder"] == str((downloads / "Projects").resolve())
@@ -180,7 +180,7 @@ def test_a_dataset_kept_in_home_is_data_as_a_whole_and_the_catch_all_stays_exemp
     for place in ("Gel study", "Downloads"):
         for condition in ("Control", "Treated"):
             (home / place / condition).mkdir(parents=True)
-            (home / place / condition / "s.tif").write_bytes(b"")
+            (home / place / condition / "s.tif").write_bytes(b"\0")
     work.mkdir()
     monkeypatch.setattr(Path, "home", lambda: home)
     # the dataset a stack lies in is its folder of conditions, kept directly in home too: a
@@ -210,7 +210,7 @@ def home(tmp_path, monkeypatch):
 def _stacks(folder: Path, *names: str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     for name in names or ("s1.tif", "s2.tif"):
-        (folder / name).write_bytes(b"")
+        (folder / name).write_bytes(b"\0")
     return folder
 
 
@@ -236,7 +236,7 @@ def test_a_dataset_root_whose_conditions_are_folders_is_data_all_through(home):
     root = home / "Gel study"
     for condition in ("Ctrl", "Drug"):
         _stacks(root / condition)
-    (root / "slides.pptx").write_bytes(b"")
+    (root / "slides.pptx").write_bytes(b"\0")
     said = _asked(home, root, root)
     assert said.startswith("“Gel study” holds the conditions “Ctrl” and “Drug”, and FluoroStats")
     said = _asked(home, root / "FluoroStats depth 2026-12-11 125419 v0a5", root)
@@ -255,7 +255,7 @@ def test_a_dataset_of_many_conditions_without_a_stack_at_its_top_is_data(home, t
     root = tmp_path / "lab" / "Gel set"
     for i in range(1, 12):
         _stacks(root / f"Cond {i:02d}", "s.tif")
-    (root / "talk.pptx").write_bytes(b"")
+    (root / "talk.pptx").write_bytes(b"\0")
     out = root / "FluoroStats depth 2026-12-11 122204 lgzt"
     with pytest.raises(HTTPException) as e:
         guard(out, [], tmp_path / "work", roots=[tmp_path / "lab"])
@@ -396,6 +396,17 @@ def test_a_run_and_a_saved_experiment_ask_before_a_dataset_held_in_folders(tmp_p
     r = c.post("/api/jobs", json=run)
     assert r.status_code == 409 and r.json()["detail"]["folder"] == str(gel)
     assert not Path(mine).exists()
+    # asked as an answer, the question logs no failed request in the browser (r15 quant walk S4)
+    r = c.post("/api/jobs", json=run, headers={"X-Refusal-As-Answer": "1"})
+    assert r.status_code == 200 and r.headers["X-Refusal-As-Answer"] == "409"
+    assert r.json()["detail"]["folder"] == str(gel) and not Path(mine).exists()
+    (gel / "Ctrl" / "gone.oif").write_text("x")  # an OIF without its data folder
+    r = c.get(
+        "/api/stack/meta",
+        params={"path": str(gel / "Ctrl" / "gone.oif")},
+        headers={"X-Refusal-As-Answer": "1"},
+    )
+    assert r.status_code == 200 and r.headers["X-Refusal-As-Answer"] == "422"
     body = {"kind": "domains", "manifest": {"groups": []}, "path": str(lib / "set.json")}
     r = c.post("/api/manifests/save", json=body)  # the library itself: the picker's first root
     assert (
@@ -446,7 +457,7 @@ def test_the_data_folders_of_an_experiment_and_of_a_command(tmp_path):
     root = tmp_path / "Lab Gel Dextran"
     for c in ("A", "B"):
         (root / c).mkdir(parents=True)
-        (root / c / "s.tif").write_bytes(b"")
+        (root / c / "s.tif").write_bytes(b"\0")
     stacks = [root / "A" / "s.tif", root / "B" / "s.tif"]
     r = root.resolve()
     assert stack_folders(stacks) == [r / "A", r / "B", r]
@@ -635,12 +646,35 @@ def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):
     raw = home / "Raw"
     for condition in ("Ctrl", "Drug"):
         _stacks(raw / condition, "a.ims", "b.lsm")
-    assert "“Ctrl” and “Drug”, and FluoroStats never" in _asked(home, raw / "run", raw)
+    # (r15 ood N10) folders of them are the dataset's conditions, not datasets of their own
+    said = _asked(home, raw / "run", raw)
+    assert "holds the conditions “Ctrl” and “Drug”, and FluoroStats never" in said
     assert "holds 2 microscope files," in _asked(home, raw / "Ctrl" / "x", raw / "Ctrl")
     notes = _stacks(
         home / "Notes", "a.txt", "b.pdf"
     )  # nothing a microscope writes or the app reads
     _free(home, notes / "run")
+
+
+def test_empty_files_hold_nothing_and_a_one_plane_tiff_is_an_image(home):
+    """(r15 ood N22, L10): a 0-byte TIFF and PNG were counted as a stack and an image, and a 2D
+    TIFF was "1 image stack"."""
+    import numpy as np
+    import tifffile
+
+    zero = _stacks(home / "Zero" / "A", "s1.tif", "s2.tif", "s3.tif")
+    (zero / "empty.tif").write_bytes(b"")
+    (zero / "empty.png").write_bytes(b"")
+    assert "which holds 3 image stacks, and" in _asked(home, zero / "run", zero)
+    only_empty = home / "Blank"
+    only_empty.mkdir()
+    (only_empty / "a.tif").write_bytes(b"")
+    _free(home, only_empty / "run")
+    mixed = _stacks(home / "Mixed" / "Ctrl", "a.png", "b.png", "c.png")
+    tifffile.imwrite(mixed / "d.tif", np.zeros((8, 8), np.uint8))
+    assert "which holds 4 images, and" in _asked(home, mixed / "run", mixed)
+    tifffile.imwrite(mixed / "e.tif", np.zeros((5, 8, 8), np.uint8), photometric="minisblack")
+    assert "which holds 1 image stack and 4 images," in _asked(home, mixed / "run", mixed)
 
 
 def test_a_dataset_behind_many_folders_or_far_down_is_found(home):

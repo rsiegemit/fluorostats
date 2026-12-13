@@ -35,15 +35,17 @@ export function SettingsSection({ analysis, values, onChange, stackPath, blank, 
     <Section title="Settings" name="Analysis settings">
       {analysis.uses_blank && <BlankPicker stackPath={stackPath} value={blank} onChange={onBlankChange} dye={!!analysis.blank_is_dye} />}
       <SettingsForm params={params} values={values} onChange={onChange} channels={channels} onReset={onReset} given={given} />
-      <RunOnlyNote analysis={analysis} values={values} />
+      <RunOnlyNote analysis={analysis} values={values} own={given?.values} />
     </Section>
   );
 }
 
-/** The run-only settings moved from their defaults, named once under the form: the preview stays as it is for them. */
-function RunOnlyNote({ analysis, values }: { analysis: Analysis; values: SettingValues }) {
+/** The run-only settings moved from their defaults (the stack's own, `own`, where it set them: the 2D shortcuts on a
+    z-stack, the dye named from its channel), named once under the form: the preview stays as it is for them. */
+export function RunOnlyNote({ analysis, values, own = {} }: { analysis: Analysis; values: SettingValues; own?: SettingValues }) {
   if (!analysis.previewable) return null;
-  const moved = analysis.params.filter((p) => !previewTakes(analysis, p) && p.name in values && JSON.stringify(values[p.name]) !== JSON.stringify(p.default) && p.name !== "workers");
+  const start = (p: Analysis["params"][number]) => (p.name in own ? own[p.name] : p.default);
+  const moved = analysis.params.filter((p) => !previewTakes(analysis, p) && p.name in values && JSON.stringify(values[p.name]) !== JSON.stringify(start(p)) && p.name !== "workers");
   if (!moved.length) return null;
   return <Notice>{`${listed(moved.map((p) => p.label))} ${moved.length === 1 ? "applies" : "apply"} to the run only: this preview does not show ${moved.length === 1 ? "it" : "them"}.`}</Notice>;
 }

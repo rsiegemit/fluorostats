@@ -61,6 +61,17 @@ describe("a table column's decimals", () => {
     expect(cellText(0.00004, col("x"), null, undefined)).toBe(cellText(0.00004, col("x"), null));
   });
 
+  it("give an angle and its spread one decimal in every row, a mean near 0° too (r15 ood N14)", () => {
+    const mean = col("texture_orientation_deg_mean");
+    const sd = col("texture_orientation_deg_std");
+    const dm = tableDecimals([89.99557, 0.001597], mean, "quant2d");
+    const ds = tableDecimals([3.986789, 3.701198], sd, "quant2d");
+    expect([89.99557, 0.001597].map((v) => cellText(v, mean, "quant2d", dm))).toEqual(["90.0", "0.0"]);
+    expect([3.986789, 3.701198].map((v) => cellText(v, sd, "quant2d", ds))).toEqual(["4.0", "3.7"]);
+    expect(tableDecimals([4, 4], col("texture_orientation_deg_count"), "quant2d")).toBe(columnDecimals([4, 4]));
+    expect(tableDecimals([0.0016, 0.2], col("orientation_deg"), "quant2d")).toBe(1);
+  });
+
   it("keep p values, effect sizes and counts in their own forms", () => {
     expect(cellText(0.0312, col("p"), null, 1)).toBe(cellText(0.0312, col("p"), null));
     expect(cellText(7, col("n", "number", true), null, 2)).toBe("7");
@@ -307,5 +318,15 @@ describe("a depth fit's cells read with their row", () => {
   it("say whether a window was fully imaged as Yes or No", () => {
     const done = col("window_complete_0_200um", "number", true);
     expect([1, 0].map((v) => cellText(v, done, "depth"))).toEqual(["Yes", "No"]);
+  });
+});
+
+describe("a trend table's statistic column (r15 paper N24)", () => {
+  it("gives a Jonckheere–Terpstra J as the count it is beside a ρ at its decimals", () => {
+    const row = (test: string) => (name: string) => ({ test })[name];
+    const stat = col("statistic");
+    expect(cellText(241, stat, null, 3, row("Jonckheere-Terpstra, two-sided (exact permutation, ties included)"))).toBe("241");
+    expect(cellText(240.5, stat, null, 3, row("Jonckheere-Terpstra, two-sided (normal approximation, tie-corrected)"))).toBe("240.5");
+    expect(cellText(0.913, stat, null, 3, row("Spearman rank correlation, two-sided (exact permutation)"))).toBe("0.913");
   });
 });

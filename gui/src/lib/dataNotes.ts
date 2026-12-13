@@ -3,6 +3,7 @@
 // a channel taken by position, saturated or NaN voxels. Said in the run's header, its
 // record and its Methods paragraph, never only in its log.
 
+import { listed, upperFirst } from "./format";
 import { isObj } from "./record";
 
 export interface DataNote {
@@ -32,11 +33,29 @@ export function measuredInPixels(config: unknown): boolean {
 /** The file a note is about: its leading "folder/name.ext: " (`notes.about`), else the whole note. */
 const noteFile = (text: string) => /^([^:]+\.[A-Za-z0-9]+): /.exec(text)?.[1] ?? text;
 
-/** The notes by kind, each kind with how many files it names and its notes' texts, in the order first noted. */
-function byKind(config: unknown): { code: string; n: number; texts: string[] }[] {
+/** The blanks the run read (`files_read.backgrounds`), as its notes name a file: "folder/name.ext". */
+function blankFiles(config: unknown): Set<string> {
+  const read = isObj(config) && isObj(config.files_read) ? config.files_read : {};
+  const paths = Array.isArray(read.backgrounds) ? read.backgrounds.filter((p): p is string => typeof p === "string") : [];
+  return new Set(paths.map((p) => p.split(/[\\/]/).slice(-2).join("/")));
+}
+
+/** The notes by kind, each kind with how many files it names (`blanks` of them the run's blanks) and its notes' texts, in the order first noted. */
+function byKind(config: unknown): { code: string; n: number; blanks: number; texts: string[] }[] {
   const kinds = new Map<string, string[]>();
   for (const note of runDataNotes(config)) kinds.set(note.code, [...(kinds.get(note.code) ?? []), note.text]);
-  return [...kinds].map(([code, texts]) => ({ code, n: new Set(texts.map(noteFile)).size, texts }));
+  const blanks = blankFiles(config);
+  return [...kinds].map(([code, texts]) => {
+    const named = new Set(texts.map(noteFile));
+    return { code, n: named.size, blanks: [...named].filter((f) => blanks.has(f)).length, texts };
+  });
+}
+
+/** "6 files and 2 blanks", "6 files", "2 blanks": the files of `n` that are not blanks, and the blanks apart (r15 desktop L15). */
+export function filesAndBlanks(n: number, blanks: number, word: (n: number) => string = (k) => String(k)): string {
+  const plural = (k: number, one: string) => `${word(k)} ${one}${k === 1 ? "" : "s"}`;
+  const samples = n - blanks;
+  return [samples > 0 || blanks === 0 ? plural(samples, "file") : "", blanks > 0 ? plural(blanks, "blank") : ""].filter(Boolean).join(" and ");
 }
 
 /** "3 files", "1 time-lapse file". */
@@ -51,8 +70,12 @@ const commonDepth = (texts: readonly string[]) => {
 /** The empty channels the notes name, once each ("channel 3", "channels 1 and 3"): an unused channel, not a file with no contrast (r14 ood N3). */
 function emptyChannels(texts: readonly string[]): string {
   const at = [...new Set(texts.flatMap((t) => /: channel (\d+) holds /.exec(t)?.[1] ?? []))].sort((a, b) => Number(a) - Number(b));
-  return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${at.slice(0, -1).join(", ")} and ${at[at.length - 1]}` : "a channel";
+  return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${listed(at)}` : "a channel";
 }
+
+/** What a run's unlabelled planes were read as, as its notes say: "z-slices", "channels", or both. */
+const planesAs = (texts: readonly string[]) =>
+  [...new Set(texts.map((t) => (/read as channels/.test(t) ? "channels" : "z-slices")))].join(" or ");
 
 /** The largest share of an image the run's crop notes say was cropped ("up to 40 % of an image"), or "". */
 function mostCropped(texts: readonly string[]): string {
@@ -60,8 +83,8 @@ function mostCropped(texts: readonly string[]): string {
   return shares.length ? ` (up to ${Math.max(...shares)} % of an image)` : "";
 }
 
-const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> = {
-  uncalibrated: (n) => `${files(n)} with no pixel size: lengths, areas and densities are in pixels`,
+const SUMMARY: Record<string, (n: number, texts: readonly string[], blanks: number) => string> = {
+  uncalibrated: (n, _, blanks) => `${filesAndBlanks(n, blanks)} with no pixel size: lengths, areas and densities are in pixels`,
   pixel_size_given: (n) => `${files(n)} measured with the pixel size given for the run`,
   time_points: (n, texts) => `${files(n, "time-lapse")}: ${maxOverTime(texts) ? "the maximum over time was measured" : "only the first time point was measured"}`,
   index_axis: (n) => `${files(n)} with several positions or steps: only the first was read`,
@@ -74,13 +97,14 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> =
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
   cropped: (n, texts) => `${files(n)} cropped of a uniform border${mostCropped(texts)}`,
   blanks_common_depth: (_, texts) => `Blanks averaged over their common depth${commonDepth(texts)}`,
+  planes_unsaid: (n, texts, blanks) => `${filesAndBlanks(n, blanks)} not saying whether ${n === 1 ? "its" : "their"} planes are z-slices or channels: read as ${planesAs(texts)}`,
   time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample; the run's tables test them as independent (flagged); not tested here`,
   time_points_as_conditions: (n) => `${files(n)} in every time-point condition: the comparisons do not pair them`,
 };
 
 /** The notes as one warning per kind (how many files, and each note behind it); a kind this interface does not know is said as written. */
 export function dataNoteWarnings(config: unknown): { summary: string; detail: string }[] {
-  return byKind(config).map(({ code, n, texts }) => ({ summary: SUMMARY[code]?.(n, texts) ?? texts[0]!, detail: texts.join(" ") }));
+  return byKind(config).map(({ code, n, blanks, texts }) => ({ summary: SUMMARY[code]?.(n, texts, blanks) ?? texts[0]!, detail: texts.join(" ") }));
 }
 
 /** The most files a Record note names one by one; more are only counted. */
@@ -89,12 +113,12 @@ const MAX_FILES_NAMED = 8;
 /** The Record's notes on the data: each kind once, with the files it names ("2 files with no pixel size: … (A/s1.tif and
     B/s1.tif)."), never the per-file sentence repeated; a kind this interface does not know, as written. */
 export function recordNoteLines(config: unknown): string[] {
-  return byKind(config).map(({ code, n, texts }) => {
+  return byKind(config).map(({ code, n, blanks, texts }) => {
     const summary = SUMMARY[code];
     if (!summary) return texts.join(" ");
     const named = [...new Set(texts.map(noteFile))].filter((f) => !texts.includes(f));
-    const said = named.length && named.length <= MAX_FILES_NAMED ? ` (${named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`})` : "";
-    return `${summary(n, texts)}${said}.`;
+    const said = named.length && named.length <= MAX_FILES_NAMED ? ` (${listed(named)})` : "";
+    return `${summary(n, texts, blanks)}${said}.`;
   });
 }
 
@@ -106,12 +130,15 @@ const was = (n: number) => (n === 1 ? "was" : "were");
 /** The pixel size a run gave its uncalibrated files, as its note words it ("y 0.5 µm, x 0.5 µm"), or "". */
 const givenSize = (texts: readonly string[]) => /given for the run \(([^)]*)\)/.exec(texts[0] ?? "")?.[1] ?? "";
 
-const SENTENCE: Record<string, (n: number, texts: readonly string[]) => string> = {
-  uncalibrated: (n, texts) =>
+/** "Six files and two blanks", starting a sentence. */
+const FilesAndBlanks = (n: number, blanks: number) => upperFirst(filesAndBlanks(n, blanks, (k) => WORDS[k]?.toLowerCase() ?? String(k)));
+
+const SENTENCE: Record<string, (n: number, texts: readonly string[], blanks: number) => string> = {
+  uncalibrated: (n, texts, blanks) =>
     // a note naming the z axis ("no z/y/x calibration"): depths too are in slices, not micrometres
     texts.some((t) => /\bno (?:\w\/)*z(?:\/\w)* calibration/.test(t))
-      ? `${Files(n)} recorded no pixel size or z-step; ${n === 1 ? "its" : "their"} lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres.`
-      : `${Files(n)} recorded no pixel size; ${n === 1 ? "its" : "their"} lengths, areas and densities are in pixels (1 µm per pixel was assumed), not micrometres.`,
+      ? `${FilesAndBlanks(n, blanks)} recorded no pixel size or z-step; ${n === 1 ? "its" : "their"} lengths, depths, areas, volumes and densities are in pixels and slices (1 µm per pixel and per slice was assumed), not micrometres.`
+      : `${FilesAndBlanks(n, blanks)} recorded no pixel size; ${n === 1 ? "its" : "their"} lengths, areas and densities are in pixels (1 µm per pixel was assumed), not micrometres.`,
   pixel_size_given: (n, texts) => `${Files(n)} recorded no pixel size and ${was(n)} measured with the size given for the run${givenSize(texts) ? ` (${givenSize(texts)})` : ""}.`,
   time_points: (n, texts) => `${Files(n)} ${was(n)} ${n === 1 ? "a time-lapse" : "time-lapses"}; ${maxOverTime(texts) ? "the maximum over time at every voxel" : "only the first time point"} was measured.`,
   index_axis: (n) => `${Files(n)} held several positions or steps; only the first was read.`,
@@ -123,6 +150,7 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[]) => string> 
   lossy: (n) => `${Files(n, "lossily compressed JPEG")} ${was(n)} measured; JPEG intensities are not those imaged.`,
   cropped: (n, texts) => `Uniform borders were cropped from ${files(n)} before measuring${mostCropped(texts)}.`,
   blanks_common_depth: (_, texts) => `Blanks of different depths were averaged slice by slice over their common depth${commonDepth(texts)}.`,
+  planes_unsaid: (n, texts, blanks) => `${FilesAndBlanks(n, blanks)} did not say whether ${n === 1 ? "its" : "their"} planes were z-slices or channels; nothing was chosen, so they were read as ${planesAs(texts)}.`,
   time_points_as_samples: (n) =>
     `The time points of ${n === 1 ? "one time-lapse file were" : `${n} time-lapse files were each`} counted as samples of one condition; they are repeated measures of the same sample, and the tests treated them as independent samples (pseudo-replication), so their p-values are too small.`,
   time_points_as_conditions: (n) =>
@@ -131,5 +159,5 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[]) => string> 
 
 /** The Methods paragraph's sentences on the run's data, one per kind of note it knows. */
 export function dataNoteSentences(config: unknown): string[] {
-  return byKind(config).flatMap(({ code, n, texts }) => (SENTENCE[code] ? [SENTENCE[code](n, texts)] : []));
+  return byKind(config).flatMap(({ code, n, blanks, texts }) => (SENTENCE[code] ? [SENTENCE[code](n, texts, blanks)] : []));
 }

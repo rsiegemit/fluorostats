@@ -17,7 +17,7 @@ import scipy.stats as sps
 
 from . import measures, notes, stats
 from .io import OPTIONAL_READERS, reading_record
-from .manifest import names_time_points
+from .manifest import READING_FIELDS, names_time_points
 
 
 # The reported metrics, in CSV column order: the one list every consumer (the
@@ -501,6 +501,11 @@ def write_run_config(
         wrote = (config.get("files_read") or {}).get("output_dir")
         if isinstance(resolved, dict) and wrote:  # the folder written, not the manifest's default
             resolved["output_dir"] = wrote
+        if isinstance(resolved, dict):  # read as the run read, an option over the manifest's
+            read = reading_record()
+            for k in READING_FIELDS:
+                resolved.pop(k, None)
+            resolved.update({k: read[k] for k in READING_FIELDS if k in read})
     if noted := notes.recorded():  # what the run says of its data (`notes.DataNote`)
         config["notes"] = noted
     config["_environment"] = environment()

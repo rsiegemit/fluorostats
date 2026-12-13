@@ -21,7 +21,7 @@ import numpy as np
 import tifffile
 
 from . import notes
-from .io_canonical import canonical_layout, canonicalize_image, canonicalize_volume
+from .io_canonical import canonical_layout, canonicalize_image, canonicalize_volume, image_axes
 from .io_vendors import positional_names, valid_size, warn_first_only, warn_unread
 
 
@@ -39,6 +39,12 @@ def load_tiff_volume(path: Path) -> tuple[np.ndarray, dict]:
 # match what is there: a file cut short or damaged, which must not be read as a
 # smaller image.
 _DAMAGE_LOGS = ("invalid page offset", "corrupted")
+
+# tifffile's own log lines ("<tifffile.TiffPages @8> invalid offset to first page") never
+# reach the console raw: a read that needs them takes them (`_ThreadLog`) and says the
+# problem in plain words, and every other read of a file says it as the file's refusal.
+logging.getLogger("tifffile").addHandler(logging.NullHandler())
+logging.getLogger("tifffile").propagate = False
 
 
 class _ThreadLog(logging.Handler):
@@ -160,6 +166,7 @@ def load_tiff_image(path: Path) -> tuple[np.ndarray, dict]:
         "_read_axes": volume_meta.get("_read_axes", set()) - {"z"},
         "_axis_source": {a: s for a, s in volume_meta.get("_axis_source", {}).items() if a != "z"},
     }
+    axes = image_axes(axes, data.shape, _TIFF_INDEX_AXES, path.name)
     data, meta = canonicalize_image(data, meta, axes, _TIFF_INDEX_AXES)
     return data, meta
 

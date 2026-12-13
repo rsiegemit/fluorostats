@@ -5,7 +5,7 @@ import { trendMinGroups } from "@/lib/trendMin";
 import type { Scalar, Table } from "@/api/types";
 import { conditionColors, conditionSeries } from "@/lib/color";
 import { orderedSeries } from "@/features/commands/commandModel";
-import { fmtValue } from "@/lib/format";
+import { fmtValue, listed } from "@/lib/format";
 import type { DotRow } from "./DotChart";
 import { ALL_IMAGES, batchVerdict, num, str, type Estimate } from "./methodsModel";
 
@@ -75,7 +75,7 @@ export function seriesVerdict(scores: readonly ConditionScore[], iou: number | n
 }
 
 /** "a, b and c". */
-const list = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+const list = listed;
 
 /** One score of each condition as dot-chart rows, in the conditions' order, each in its run colour, with its interval. */
 export function conditionScoreRows(scores: readonly ConditionScore[], measure: "f1" | "dice", order: readonly string[], control: string | null, pick: (names: readonly string[], ordered: boolean, control: string | null) => string[] = conditionColors): DotRow[] {
@@ -88,6 +88,17 @@ export function conditionScoreRows(scores: readonly ConditionScore[], measure: "
     const color = c.condition === control ? "" : (ramp[i] ?? "");
     return { key: `${measure}-${c.condition}`, label: c.condition, series: colours[i], ...(color ? { color } : {}), value: e.value, low: e.low, high: e.high, note: e.value === null ? "not measured" : `${score(e.value)}, n = ${c.n ?? "—"}` };
   });
+}
+
+/** Whether any row of a chart has an interval drawn: its key names the interval only then (r15 quant walk S11). */
+export const anyInterval = (rows: readonly DotRow[]): boolean => rows.some((r) => r.low !== null && r.low !== undefined && r.high !== null && r.high !== undefined);
+
+/** Why a whole folder's mean scores (validation_summary.csv) have no interval, said once under their chart: "" when every one has one. */
+export function summaryNoInterval(summary: Table): string {
+  const notes = summary.rows.map((r) => str(summary, r, "ci_note")).filter(Boolean);
+  if (!notes.length) return "";
+  const why = [...new Set(notes.map((w) => w.replace(/^no interval:\s*/i, "")))].join("; ");
+  return notes.length === summary.rows.length ? `No score has an interval: ${why}.` : `${notes.length} of the ${summary.rows.length} scores have no interval: ${why}.`;
 }
 
 /** Why scores have no interval, said once under their chart rather than on every row: "" when every condition has one. */

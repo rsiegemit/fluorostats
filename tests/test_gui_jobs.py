@@ -392,6 +392,10 @@ def test_results_tables_and_raw_files(env):
     assert c.get("/api/run", params={"path": str(env["root"])}).status_code == 404
     raw = c.get("/api/raw", params={"path": f"{run}/table.csv", "download": True})
     assert raw.status_code == 200 and "attachment" in raw.headers["content-disposition"]
+    # saved under the interface's name for it, never the file's own (r15 quant walk N-L1)
+    named = {"path": f"{run}/table.csv", "download": True, "name": "../Gels — Per stack.csv"}
+    disposition = c.get("/api/raw", params=named).headers["content-disposition"]
+    assert "Gels%20%E2%80%94%20Per%20stack.csv" in disposition and ".." not in disposition
     assert c.get("/api/raw", params={"path": run}).status_code == 404
     assert len(c.get("/api/analyses").json()) == 5
 
@@ -481,6 +485,26 @@ def test_a_jobs_zip_is_named_after_the_run_and_its_day(env):
         assert {n.split("/")[0] for n in z.namelist()} == {
             "Compare groups - Per stack - Agar 2026-12-09"
         }
+
+
+def test_a_zip_saved_under_the_interfaces_name_holds_one_folder_of_that_name(env):
+    # the save sheet proposes the run's title; the folder inside is that name, not "… <day>"
+    # (r15 desktop X18)
+    c, run = env["client"], env["paths"]["run"]
+    _record_job(c, run, "Gel run", time.mktime((2026, 12, 9, 11, 29, 0, 0, 0, -1)))
+    r = c.get("/api/run/zip", params={"path": run, "name": "Gel run — Live-Dead viability.zip"})
+    header = r.headers["content-disposition"]
+    assert header.endswith("filename*=UTF-8''Gel%20run%20%E2%80%94%20Live-Dead%20viability.zip")
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert {n.split("/")[0] for n in z.namelist()} == {"Gel run — Live-Dead viability"}
+    # a name that would start a folder or leave the archive is one plain name
+    r = c.get("/api/run/zip", params={"path": run, "name": "../A/B: c.zip"})
+    assert r.headers["content-disposition"] == 'attachment; filename="..-A-B- c.zip"'
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert {n.split("/")[0] for n in z.namelist()} == {"..-A-B- c"}
+    # no name of a folder's own (".", ".."): the run's name, as without one
+    r = c.get("/api/run/zip", params={"path": run, "name": "...zip"})
+    assert r.headers["content-disposition"] == 'attachment; filename="Gel run 2026-12-09.zip"'
 
 
 def test_a_zip_name_outside_ascii_is_sent_both_ways(env):

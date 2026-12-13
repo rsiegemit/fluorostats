@@ -146,6 +146,8 @@ describe("the answer of a table's tests, first, in words", () => {
 
   it("says plainly when nothing is clear, with the closest test, and names a stratum", () => {
     expect(testsVerdict([c("area", "A", "B", 0.2, 0.5, "day 14")], metrics)).toBe("No clear difference (every q ≥ 0.05; the closest: Area · day 14, A higher than B, q = 0.2).");
+    // pairs tied on the smallest q are counted (r15 quant walk N-L7)
+    expect(testsVerdict([c("area", "A", "B", 0.14, 0.5), c("area", "C", "B", 0.14, 0.4), c("area", "C", "A", 0.3, 0.1)], metrics)).toContain("the closest: 2 pairs at q = 0.14, e.g. Area, A higher than B).");
     expect(testsVerdict([c("area", "A", "B", null, null)], metrics)).toBe("No comparison could be tested.");
   });
 
@@ -156,17 +158,26 @@ describe("the answer of a table's tests, first, in words", () => {
       { metric: "count", q: 0.5 },
     ];
     expect(testsVerdict(pairs, metrics, false, overall)).toBe(
-      "The groups differ overall in area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12).",
+      "The groups differ overall in Area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: 2 pairs at q = 0.12, e.g. Area, 1 lower than 3).",
     );
     // two measures differ: named, with the largest q, as the board's headline words it (r13 walk-4 N5)
-    expect(testsVerdict(pairs, metrics, false, [overall[0]!, { metric: "count", q: 0.029 }])).toMatch(/^The groups differ overall in area and count \(Kruskal–Wallis, largest q = 0\.029\), but/);
+    expect(testsVerdict(pairs, metrics, false, [overall[0]!, { metric: "count", q: 0.029 }])).toMatch(/^The groups differ overall in Area and Count \(Kruskal–Wallis, largest q = 0\.029\), but/);
     // nothing differs overall either: said as before, the across-groups test named once
-    expect(testsVerdict(pairs, metrics, false, [{ metric: "area", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12). Kruskal–Wallis across all groups: none clear.");
+    expect(testsVerdict(pairs, metrics, false, [{ metric: "area", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: 2 pairs at q = 0.12, e.g. Area, 1 lower than 3). Kruskal–Wallis across all groups: none clear.");
   });
 
   it("adds the test across all groups after the clear pairs", () => {
     const tests = [c("area", "1", "3", 0.043, -1)];
-    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in area (q = 0.01).");
+    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Area (q = 0.01).");
+  });
+
+  it("names a user's column as it is shown, and a catalogue measure in prose (r15 paper RG2)", () => {
+    const own: MetricSpec[] = [{ column: "fluorostats", label: "Fluorostats", format: "number", help: "" }];
+    const tests = [c("fluorostats", "1", "3", 0.043, -1)];
+    expect(testsVerdict(tests, own, false, [{ metric: "fluorostats", q: 0.0048 }])).toContain("Kruskal–Wallis across all groups: clear in Fluorostats (q = 0.0048).");
+    expect(testsVerdict([c("fluorostats", "1", "3", 0.12, -1)], own, false, [{ metric: "fluorostats", q: 0.0048 }])).toMatch(/^The groups differ overall in Fluorostats \(/);
+    const known: MetricSpec[] = [{ column: "volume_fraction", label: "Volume fraction", format: "percent", help: "" }];
+    expect(testsVerdict([c("volume_fraction", "1", "3", 0.043, -1)], known, false, [{ metric: "volume_fraction", q: 0.01 }])).toContain("clear in volume fraction (q = 0.01)");
   });
 });
 

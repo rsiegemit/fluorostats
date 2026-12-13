@@ -8,6 +8,7 @@ import { secondaryNoun } from "./secondaryNoun";
 import { SECONDARY } from "./families";
 import { inProse, metricInfo } from "./metrics";
 import { upperFirst } from "./format";
+import { reasonInWords } from "./sameValues";
 
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures
     of its main family had a p. */
@@ -41,7 +42,7 @@ function omnibusTestWords(test: string): { name: string; how: string } {
     Each measure in its analysis's (`tool`) words, as the pairs sentence names it (r13 corr L11). */
 export function omnibusSentence(o: Omnibus | null | undefined, tool: AnalysisId | null = null, analysis?: Analysis): string {
   if (!o) return "";
-  const refused = `${secondarySentence(o.secondary ?? [], tool, analysis)}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric, tool).label)} (${r.reason})`).join("; ")}.` : ""}`;
+  const refused = `${secondarySentence(o.secondary ?? [], tool, analysis)}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric, tool).label)} (${reasonInWords(r.reason, r.metric, tool)})`).join("; ")}.` : ""}`;
   if (o.n === 0) return refused.trim();
   const words = o.tests.map(omnibusTestWords);
   const hows = [...new Set(words.map((w) => w.how).filter(Boolean))];
@@ -59,6 +60,7 @@ function secondarySentence(metrics: readonly string[], tool: AnalysisId | null, 
   const names = list(metrics.map((m) => inProse(metricInfo(m, tool).label)));
   const one = metrics.length === 1;
   // one test has nothing to correct: never "corrected separately … (a single test, not corrected)" (r13 walk-1 M-a)
-  const fix = one ? "a single test, so no correction" : `Benjamini–Hochberg correction across these ${metrics.length} measures`;
+  // a count in the paragraph's one style: "these six measures", as "ten measures were also tested" (r15 quant walk N-L2)
+  const fix = one ? "a single test, so no correction" : `Benjamini–Hochberg correction across these ${countWord(metrics.length).toLowerCase()} measures`;
   return ` ${upperFirst(names)}, ${secondaryNoun(metrics, analysis)}, ${one ? "was" : "were"} tested across all conditions the same way, in a family of ${one ? "its" : "their"} own apart from the measures above (${fix}).`;
 }

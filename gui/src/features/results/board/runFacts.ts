@@ -6,8 +6,9 @@ import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
-import { basename, fileStem } from "@/lib/format";
-import { CONTROL_SERIES, cssVar, figureSeriesHex, seriesHex } from "@/lib/color";
+import { basename, namesApart } from "@/lib/format";
+import { CONTROL_SERIES, cssVar, seriesHex } from "@/lib/color";
+import { LEGACY_PAPER_GREY } from "@/lib/conditionTokens";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { LABELS_WHY } from "@/lib/copy";
@@ -57,9 +58,10 @@ export function controlOf(config: Config): string | null {
   return typeof marked?.name === "string" ? marked.name : null;
 }
 
-/** The control's default greys as Experiment writes them when the user keeps it: the paper grey (--fig-c-ctrl), the screen grey (--c-ctrl) runs wrote before, and the older ones. */
-// --legacy-control: the control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker; --legacy-paper-grey: the paper grey (--fig-c-ctrl) runs wrote before the figure palette's 2026-12 contrast check moved it (hc H-R1, L1)
-const controlGreys = () => [seriesHex()[CONTROL_SERIES], figureSeriesHex()[CONTROL_SERIES], cssVar("--legacy-control").toLowerCase(), cssVar("--legacy-paper-grey").toLowerCase()];
+/** The control's default greys as Experiment writes them when the user keeps it: the grey (--c-ctrl), and the older ones. */
+// --legacy-control: the control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker; --legacy-paper-grey: the paper grey runs wrote before the figure palette's 2026-12 contrast check moved it (hc H-R1, L1);
+// LEGACY_PAPER_GREY: the paper grey runs wrote before the figures followed the screen (r15 desktop N5)
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], LEGACY_PAPER_GREY, cssVar("--legacy-control").toLowerCase(), cssVar("--legacy-paper-grey").toLowerCase()];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null
@@ -92,19 +94,9 @@ export function filesReadOf(config: Config): string[] {
 }
 
 /** A stack file as its folder and name: "/d/Sample B/stack 2_2.oib" → "Sample B/stack 2_2". */
-const shortStack = (path: string) =>
-  path
-    .split(/[\\/]/)
-    .filter(Boolean)
-    .slice(-2)
-    .join("/")
-    .replace(/\.[^./]+$/, "");
-
-/** Stack files by their names alone ("stack 2_2"); a name two of them share keeps its folder ("Sample B/stack 2_2") (r12 walk-4 L3). */
-const stackNames = (paths: readonly string[]): string[] => {
-  const stems = paths.map((p) => fileStem(basename(p)));
-  return paths.map((p, i) => (stems.filter((s) => s === stems[i]).length > 1 ? shortStack(p) : stems[i]!));
-};
+/** Files left out by their whole names ("stack 2_2.oib"), never without their format, so p.jpg and p.png stay two; a name
+    two of them share keeps its folder ("Sample B/stack 2_2.oib") (r12 walk-4 L3, r15 walk G-1). */
+const stackNames = namesApart;
 
 /**
  * What the run records about its stacks beyond the manifest (the job's `flagged` and
@@ -222,7 +214,9 @@ export function channelFlagWarnings(config: Config): { summary: string; detail: 
   const line = (f: Record<string, unknown>) => `${String(f.group ?? "")} › ${String(f.stack ?? "")}: ${String(f.note ?? "")}`;
   const counted = flags.filter((f) => f.role !== ROLE.aux);
   const kept = flags.filter((f) => f.role === ROLE.aux);
-  const one = (n: number) => (n === 1 ? "stack" : "stacks");
+  // a run of single planes counts images, never stacks (r15 Live/Dead R15-6)
+  const noun = isObj(config?.n_slices) && config.n_slices.max === 1 ? "image" : "stack";
+  const one = (n: number) => (n === 1 ? noun : `${noun}s`);
   const stain = (of: Record<string, unknown>[]) => `no ${missingStains(of)} stain named`;
   return [
     ...(counted.length ? [{ summary: `${counted.length} ${one(counted.length)} counted in the statistics ${counted.length === 1 ? "has" : "have"} ${stain(counted)}`, detail: counted.map(line).join("; ") }] : []),

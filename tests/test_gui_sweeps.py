@@ -253,6 +253,17 @@ def test_a_value_the_stacks_cannot_hold_is_refused_in_words_before_any_run(env, 
         assert r.status_code == 422 and words in r.text, r.text
         assert "can be at most 23 here" in r.text
     assert len(jobs.list()) == 2  # nothing started
+    # (r15 ood N11, L26) asked as the values are typed: the same refusal, answered (200), nothing started
+    check = {"job": job.id, "setting": "n_surface"}
+    r = c.post("/api/sweep/check", json={**check, "values": [2, 50]})
+    assert r.status_code == 200 and "50 is more than the 24 slices" in r.json()["problem"]
+    assert c.post("/api/sweep/check", json={**check, "values": [2, 5]}).json()["problem"] is None
+    said = c.post("/api/sweep/check", json={**check, "values": []}).json()["problem"]
+    assert said.startswith("give 1 to")
+    for other in ({"job": "nope"}, {"job": job.id, "setting": "bogus"}, {"setting": "n_surface"}):
+        r = c.post("/api/sweep/check", json={**check, **other, "values": [2]})
+        assert r.status_code == 200 and r.json()["problem"] is None, other  # left to Start
+    assert len(jobs.list()) == 2
     jobs.cancel(job.id)
     # a folder run's stacks are its folder's; none read from its header: nothing is known
     folder = {"input_dir": str(env["root"]), "params": {"leave_out": [p["blank"]]}}
@@ -468,6 +479,11 @@ def test_a_folder_run_is_repeated_on_other_folders_against_each_folders_truth(en
     run = scored_run(c, folders["f00"], folders["f00"])
     values = [str(folders["f50"]), str(folders["f25"]), str(folders["f00"])]
     asked = {"setting": "input_dir", "values": values, "score": True}
+    # folders are checked by Start, never as typed (none is typed)
+    said = c.post(
+        "/api/sweep/check", json={"job": run.id, "setting": "input_dir", "values": values}
+    )
+    assert said.json() == {"problem": None}
     r = c.post(f"/api/jobs/{run.id}/sweep", json=asked)
     assert r.status_code == 201, r.text
     started = r.json()
@@ -614,7 +630,8 @@ def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
     monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "depth"})
     monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     groups = ["A", "A", "B", "C"]
-    table = {"group": groups, "role": "primary", "auc_normalized_full": [1.0, 2.0, 3.0, 4.0]}
+    # full depth other than the window: never its twin (r15 correctness N4)
+    table = {"group": groups, "role": "primary", "auc_normalized_full": [1.5, 2.5, 3.5, 4.5]}
     table |= {"auc_normalized_0_100um": [1.0, 2.0, 3.0, 4.0], "window_covered_um_full": depths}
     table |= {"voxel_z_um": z} if z else {}
     # an extra field of another depth is not a sample: it never decides the rule
@@ -651,6 +668,36 @@ def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
         assert full.rho is not None and full.p is not None and full.reason is None
     else:
         assert (full.rho, full.p, full.q, full.reason) == (None, None, None, sweeps.DEPTHS_DIFFER)
+
+
+def test_a_twins_trend_is_not_read_and_says_which_measure_was_tested(tmp_path, monkeypatch):
+    # Regression (r15 correctness N4): a window whose stacks hold the very values of the
+    # one before it in the run's columns is tested once by the run; its trend at a sweep
+    # value is not read either, and says why, as the run's tests do
+    import types
+
+    import pandas as pd
+
+    outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
+    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "depth"})
+    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    values = [1.0, 2.0, 3.0, 4.0]
+    table = {"group": ["A", "A", "B", "C"], "role": "primary"}
+    table |= {"auc_normalized_0_100um": values, "auc_normalized_full": values}
+    pd.DataFrame(table).to_csv(tmp_path / "per_sample.csv", index=False)
+    test = {"metric": "auc_normalized", "group_a": "A", "group_b": "B", "cliffs_delta": -1}
+    rows = [{**test, "window": "0_100um", "p": 0.3, "q": 0.3, "reason": ""}]
+    rows += [{**test, "window": "full", "p": None, "q": None, "reason": "same values as 0_100um"}]
+    pd.DataFrame(rows).to_csv(tmp_path / "tests.csv", index=False)
+    # the sweep's own order puts full depth first: the run's columns decide which is the twin
+    measures = ["auc_normalized_full", "auc_normalized_0_100um"]
+    trends = {
+        t.measure: t for t in sweeps._read_run(tmp_path, 1.0, ["A", "B", "C"], measures)["trends"]
+    }
+    first, twin = trends["auc_normalized_0_100um"], trends["auc_normalized_full"]
+    assert first.p is not None and first.q == first.p and first.reason is None
+    assert (twin.rho, twin.p, twin.q) == (None, None, None)
+    assert twin.reason == "same values as auc_normalized_0_100um"
 
 
 def write_run(folder: Path, rows: dict, settings: dict, **nested) -> Path:

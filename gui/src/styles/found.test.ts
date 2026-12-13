@@ -9,7 +9,8 @@ import { hexToRgb } from "../lib/color";
 
 const tokens = readFileSync(join(process.cwd(), "src/styles/tokens.css"), "utf8");
 const token = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(tokens)?.[1];
-const CONDITIONS = [...tokens.matchAll(/--c-(?:ctrl|\d+):\s*(#[0-9a-f]{6})/g)].map((m) => m[1]!);
+// the thirteen condition colours, from their one palette (lib/conditionTokens.ts sets them as --c-*)
+const CONDITIONS = (JSON.parse(readFileSync(join(process.cwd(), "../src/fluorostats/condition_colors.json"), "utf8")) as { series: string[] }).series;
 
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 // Machado, Oliveira & Fernandes (2009), severity 1, applied to linear RGB
@@ -37,7 +38,7 @@ const deltaE = (a: string, b: string, view: number[][]) => {
 describe("the found colours", () => {
   const found = [token("--found")!, token("--found-2")!];
 
-  it("are read from tokens.css beside all thirteen condition colours", () => {
+  it("are read from tokens.css, beside all thirteen condition colours", () => {
     expect(found.every(Boolean)).toBe(true);
     expect(CONDITIONS).toHaveLength(13);
   });

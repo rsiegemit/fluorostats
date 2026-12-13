@@ -22,7 +22,7 @@ vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/ho
 const metric = (column: string, label: string): MetricSpec => ({ column, label, unit: "", format: "number", help: "" }) as MetricSpec;
 const SHARE = metric("volume_fraction", "Share of gel volume");
 const COUNT = metric("n_domains", "Structures found");
-const LENGTH = metric("total_length", "Total length");
+const LENGTH = metric("total_length_um", "Total length");
 
 const group = (name: string, values: number[]) => ({
   name,

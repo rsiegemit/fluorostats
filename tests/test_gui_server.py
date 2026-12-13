@@ -190,6 +190,10 @@ def test_files_lists_and_classifies(env, monkeypatch):
     (root / "Plugin.bundle").mkdir()
     os.symlink(root / "missing", root / "dangling")
     (root / "blank MIP.png").write_bytes((root / "image.png").read_bytes())
+    # an OIF copied without its data folder cannot be opened: the picture of its name is
+    # a sample, never its copy (r15 quant walk G-new-1)
+    (root / "lone.oif").write_text("x")
+    (root / "lone.png").write_bytes((root / "image.png").read_bytes())
     listing = c.get("/api/files", params={"path": str(root)}).json()
     kinds = {e["name"]: e["kind"] for e in listing["entries"]}
     assert listing["parent"] is None

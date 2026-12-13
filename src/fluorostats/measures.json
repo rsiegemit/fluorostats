@@ -240,12 +240,12 @@
    "perWindow": true
   },
   "window_covered_um": {
-   "check": true,
    "label": "Depth covered",
    "unit": "µm",
    "format": "number",
    "help": "How much of this depth window the stack actually reaches.",
-   "perWindow": true
+   "perWindow": true,
+   "check": true
   },
   "window_complete": {
    "label": "Window fully imaged",
@@ -1033,6 +1033,7 @@
   "2d": "2D",
   "3d": "3D",
   "dist": "distance",
-  "vol": "volume"
+  "vol": "volume",
+  "frac": "fraction"
  }
 }
