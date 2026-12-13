@@ -38,6 +38,8 @@ describe("naturalCompare", () => {
     const sorted = ["Glass", "Agar 1.5%", "Agar 10%", "Agar 1%", "Agar 0.5%"].sort(naturalCompare);
     expect(sorted).toEqual(["Agar 0.5%", "Agar 1%", "Agar 1.5%", "Agar 10%", "Glass"]);
     expect(["dextran 1_2", "dextran 10", "dextran 2", "Dextran 1"].sort(naturalCompare)).toEqual(["Dextran 1", "dextran 1_2", "dextran 2", "dextran 10"]);
+    // a decimal comma is a decimal point, an underscore a space (r15 quant walk S15)
+    expect(["dose 0,5µM", "Dose_1uM", "dose 0.1 µM"].sort(naturalCompare)).toEqual(["dose 0.1 µM", "dose 0,5µM", "Dose_1uM"]);
   });
 
   it("reads Greek letters' names in the alphabet's order, as a run orders them (r14 ood L6)", () => {

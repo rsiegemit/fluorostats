@@ -21,9 +21,10 @@ from .stats_trend import MIN_GROUPS
 __all__ = ["natural_key", "natural_sorted", "ordered_series", "run_order"]
 
 # A number: its sign only where it cannot be a hyphen inside a word ("KO-1" is not -1),
-# an exponent only where no letter follows ("1e-3", not the "e" of "1exp").
+# an exponent only where no letter follows ("1e-3", not the "e" of "1exp"); a decimal
+# comma as a decimal point ("0,5 µM" is 0.5 µM).
 _NUMBER = re.compile(
-    r"(?<![^\s=(_:;,])[-−]?\d+(?:\.\d+)?(?:[eE][-+]?\d+(?![A-Za-z]))?|\d+(?:\.\d+)?"
+    r"(?<![^\s=(_:;,])[-−]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+(?![A-Za-z]))?|\d+(?:[.,]\d+)?"
 )
 
 # Units by kind, each as its size in the kind's base unit, and whether its spellings keep
@@ -49,7 +50,7 @@ _LEADING_TIME = re.compile(
 
 
 def _number(text: str) -> float:
-    return float(text.replace("−", "-"))
+    return float(text.replace("−", "-").replace(",", "."))
 
 
 # Greek letters spelled out, in the alphabet's order: "Alpha, Beta, Gamma, Delta" is a
@@ -78,18 +79,18 @@ _LETTERS = "αβγδεζηθικλμνξοπρστυφχψω"
 
 
 def natural_key(name: object) -> tuple:
-    """The reading-order key of one name: its text runs (ignoring case; a Greek letter's
-    name as the letter, `_greek`) and numbers (by value) in turn."""
+    """The reading-order key of one name: its text runs (ignoring case, an underscore as
+    a space; a Greek letter's name as the letter, `_greek`) and numbers (by value) in turn."""
     text = _greek(str(name))
     key: list[tuple[int, object]] = []
     at = 0
     for m in _NUMBER.finditer(text):
         if m.start() > at:
-            key.append((1, text[at : m.start()].casefold()))
+            key.append((1, text[at : m.start()].casefold().replace("_", " ")))
         key.append((0, _number(m.group())))
         at = m.end()
     if at < len(text):
-        key.append((1, text[at:].casefold()))
+        key.append((1, text[at:].casefold().replace("_", " ")))
     return tuple(key)
 
 

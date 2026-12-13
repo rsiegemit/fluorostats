@@ -7,8 +7,9 @@ import { basename, fileStem } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base" });
-const TOKEN = /(\d+(?:\.\d+)?)|(\D+)/g;
-const tokens = (s: string) => Array.from(greekLetters(s).matchAll(TOKEN), (m) => (m[1] !== undefined ? Number(m[1]) : m[2]!));
+// a decimal comma is a decimal point ("0,5 µM"), an underscore a space, as a run orders names (r15 quant walk S15)
+const TOKEN = /(\d+(?:[.,]\d+)?)|(\D+)/g;
+const tokens = (s: string) => Array.from(greekLetters(s).matchAll(TOKEN), (m) => (m[1] !== undefined ? Number(m[1].replace(",", ".")) : m[2]!.replace(/_/g, " ")));
 
 // Greek letters spelled out, in the alphabet's order (`natural_order._GREEK`): "Alpha, Beta, Gamma, Delta" is a series, read as
 // its letters, as a run orders it (r14 ood L6); a short name in capitals is an abbreviation ("PI", propidium iodide), kept.
