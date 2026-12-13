@@ -34,7 +34,7 @@ import numpy as np
 
 from . import notes
 from .objects import count_local_maxima, label_3d, watershed_split
-from .segment import binarize
+from .segment import binarize, label_sizes
 
 # Thresholding method used to segment a channel when none is given.
 DEFAULT_SEG_METHOD = "otsu"
@@ -325,7 +325,7 @@ def _estimate_regime(channel: np.ndarray, **seg) -> dict:
     fg, bg = ch[mask], ch[~mask]
     snr = float((fg.mean() - bg.mean()) / (bg.std() + 1e-9))
     labels, n_cc = label_3d(mask, min_size=COUNT_MIN_SIZE)
-    sizes = np.bincount(labels.ravel())[1:]
+    sizes = label_sizes(labels, n_cc)[1:]
     med = float(np.median(sizes)) if sizes.size else 0.0
     radius = (med / np.pi) ** 0.5 if ch.ndim == 2 else (med * 0.75 / np.pi) ** (1 / 3)
     n_pk = count_local_maxima(
@@ -630,11 +630,6 @@ def shortcut_fractions(
     }
 
 
-def _viability(n_live: float, n_dead: float) -> float:
-    total = n_live + n_dead
-    return float(n_live / total) if total > 0 else float("nan")
-
-
 def shortcut_viability(
     live: np.ndarray,
     dead: np.ndarray | None = None,
@@ -661,13 +656,13 @@ def shortcut_viability(
     sums = np.asarray(live, float).sum(axis=tuple(a for a in range(live.ndim) if a != z_axis))
 
     def plane(i: int) -> float:
-        return _viability(np.take(lm, i, axis=z_axis).sum(), np.take(dm, i, axis=z_axis).sum())
+        return live_ratio(np.take(lm, i, axis=z_axis).sum(), np.take(dm, i, axis=z_axis).sum())
 
     per_slice = [plane(i) for i in range(nz)]
     counted = [v for v in per_slice if v == v]
     return {
-        "viability_3d": _viability(float(lm.sum()), float(dm.sum())),
-        "viability_mip": _viability(
+        "viability_3d": live_ratio(float(lm.sum()), float(dm.sum())),
+        "viability_mip": live_ratio(
             float(lm.max(axis=z_axis).sum()), float(dm.max(axis=z_axis).sum())
         ),
         "viability_midplane": per_slice[nz // 2],
