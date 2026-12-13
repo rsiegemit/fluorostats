@@ -15,6 +15,7 @@ import { omnibusFromTable, useOmnibus } from "./omnibus";
 import { familyOf, isClear, isSecondary, testsOf, type TestFamily } from "./words";
 import { comparesAcross, filesPerCondition, findingPair, pseudoReplicated, strongestMeasures, testColumn } from "./findings";
 import { twinTests } from "./twinTests";
+import { reasonInWords, sameValuesColumn, sameValuesWords } from "@/lib/sameValues";
 
 /** A tool opened in place on one result's panel. */
 export type PanelTool = "compare" | "plan";
@@ -130,8 +131,15 @@ export const countsTimePoints = (run: Run) => Array.isArray(run.config?.notes) &
 
 /** The run's tests as every view reads them: treated against control; none read as clear when time points were counted as samples. */
 function readTests(args: BoardTables, order: string[], control: string | null, pseudo: boolean): Contrast[] {
-  const oriented = orientContrasts(args.tests, order, control);
+  const oriented = orientContrasts(args.tests, order, control).map((t) => sameValuesTest(t, args.tool));
   return pseudo ? pseudoReplicated(oriented, filesPerCondition(args.table, args.spec.groupColumn, args.spec.labelColumn)) : oriented;
+}
+
+/** A test the run left out for a measure before it with its very values (`sameValuesColumn`): that measure named, and its
+    reason in words; any other test as it is (r15 correctness N4). */
+function sameValuesTest(t: Contrast, tool: AnalysisId): Contrast {
+  const twin = sameValuesColumn(t.reason, t.metric, t.window !== "");
+  return twin ? { ...t, sameAs: twin, reason: sameValuesWords(twin, tool) } : t;
 }
 
 /** The unit each tested measure's name was tested in. */
@@ -231,7 +239,9 @@ export function useBoardState(args: BoardTables): Board {
   // the measures the run tested pairwise, each over the samples the board draws
   // (none when time points were counted as samples: the omnibus test would treat them as independent too)
   const tested = pseudo ? [] : all.filter((m) => testsHere(m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
-  const recorded = args.omnibusTable && !pseudo ? omnibusFromTable(args.omnibusTable) : null;
+  const fromFile = args.omnibusTable && !pseudo ? omnibusFromTable(args.omnibusTable) : null;
+  // a twin's reason in words, as its pairs' (`sameValuesTest`)
+  const recorded = fromFile && new Map([...fromFile].map(([c, o]) => [c, { ...o, reason: reasonInWords(o.reason, c, tool) }] as const));
   const omnibus = useOmnibus(args.perSamplePath, tested, recorded);
   const onBoard = withAdded(countedOffBoard(all, shown, tests, table, (c) => omnibus.get(c)?.q ?? null)).filter(worth);
   const { open, setOpen, figure, setFigure } = useAskedTool(onBoard, (c) => testsHere(c), (c) => omnibus.get(c)?.q ?? null);
