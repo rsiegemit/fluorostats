@@ -527,6 +527,20 @@ def _save(fig, out_base: Path, *, caption: str, names_on=None, legend_on=None, y
         tight_layout(fig, **_room(fig, note))
     if legend:
         _close_gap(fig, legend_on.get_legend(), note)
+        # the y title was fitted while the moved legend's room still stretched the plot;
+        # laid out again the plot is shorter, so a title now taller than it is wrapped
+        # until it fits the plot as finally laid out, or wrapping makes it no shorter (a
+        # word taller than the plot), when the last wrap is kept (r14 desktop G1)
+        while ylabel_on is not None:
+            label, said = ylabel_on.yaxis.label, ylabel_on.get_ylabel()
+            tall = label.get_window_extent(fig.canvas.get_renderer()).height
+            if not figure_fit.fit_ylabel(fig, ylabel_on):
+                break
+            if label.get_window_extent(fig.canvas.get_renderer()).height >= tall:
+                label.set_text(said)
+                break
+            tight_layout(fig, **_room(fig, note))
+            _close_gap(fig, legend_on.get_legend(), note)
     save_figure(
         fig,
         {

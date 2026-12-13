@@ -10,7 +10,6 @@ from __future__ import annotations
 from itertools import combinations
 from pathlib import Path
 
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -33,8 +32,6 @@ _ROW_IN = pubfig.ROW_IN
 _ROWS_FRAME_IN = 1.4
 # A rows figure's width, and a rows summary panel's, in inches.
 _ROWS_WIDTH_IN, _PANEL_ROWS_WIDTH_IN = 6.0, 3.6
-# matplotlib 3.10 lays a box plot on its side by ``orientation`` (``vert`` before it).
-_MPL_ORIENTATION = tuple(int(p) for p in matplotlib.__version__.split(".")[:2]) >= (3, 10)
 # Half the width of the line marking a condition's mean, in condition spacings.
 _MEAN_HALF = 0.25
 # The gap between a summary panel's title and its panels, in inches.
@@ -246,9 +243,7 @@ def _boxes(ax, data, colors, rows: bool) -> None:
     big = [i for i, d in enumerate(data) if every and len(d) >= _BOX_MIN_N]
     if big:
         median = {"color": PALETTE["ink"], "linewidth": 1.5}
-        side = (
-            ({"orientation": "horizontal"} if _MPL_ORIENTATION else {"vert": False}) if rows else {}
-        )
+        side = {"orientation": "horizontal"} if rows else {}
         bp = ax.boxplot(
             [data[i] for i in big],
             positions=[i + 1 for i in big],

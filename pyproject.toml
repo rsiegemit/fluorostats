@@ -8,7 +8,7 @@ version = "0.9.1"
 description = "Universal fluorescence microscopy image quantification — 2D coverage, 3D volume fraction, connectivity, skeleton, intensity morphometry, per-object metrics, annular/tube morphometry, network organisation, spatial heterogeneity, non-parametric statistics, bootstrap power, and 3D rendering"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
     {name = "Roy Siegelmann"},
 ]
@@ -18,7 +18,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -33,7 +32,7 @@ dependencies = [
     "tifffile>=2023.7",
     "imageio>=2.31",
     "imagecodecs>=2023.7",
-    "matplotlib>=3.8",
+    "matplotlib>=3.11",
     "pandas>=2.0",
     "skan>=0.12",
     "click>=8.1",
@@ -91,7 +90,7 @@ line-length = 100
 select = ["E4", "E7", "E9", "F"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 files = ["src/fluorostats"]
 ignore_missing_imports = true
 warn_unused_ignores = true

@@ -701,17 +701,6 @@ def test_strip_levels_follow_the_runs_natural_order():
     plt.close("all")
 
 
-def test_rows_box_plot_before_matplotlib_3_10_lies_on_its_side(monkeypatch):
-    monkeypatch.setattr(plots, "_MPL_ORIENTATION", False)
-    import warnings
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        ax = boxplot_by_condition(_many(10, per=6), "volume_fraction").axes[0]
-    assert ax.get_ylim()[0] > ax.get_ylim()[1] and len(ax.patches) == 10
-    plt.close("all")
-
-
 def test_rows_brackets_stand_beside_the_rows(tmp_path, kept_figure):
     rng = np.random.default_rng(0)
     names = [f"C{i}" for i in range(10)]
