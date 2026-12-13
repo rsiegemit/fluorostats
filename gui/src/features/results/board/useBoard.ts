@@ -239,10 +239,9 @@ export function useBoardState(args: BoardTables): Board {
   // the measures the run tested pairwise, each over the samples the board draws
   // (none when time points were counted as samples: the omnibus test would treat them as independent too)
   const tested = pseudo ? [] : all.filter((m) => testsHere(m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
-  const fromFile = args.omnibusTable && !pseudo ? omnibusFromTable(args.omnibusTable) : null;
-  // a twin's reason in words, as its pairs' (`sameValuesTest`)
-  const recorded = fromFile && new Map([...fromFile].map(([c, o]) => [c, { ...o, reason: reasonInWords(o.reason, c, tool) }] as const));
-  const omnibus = useOmnibus(args.perSamplePath, tested, recorded);
+  const recorded = args.omnibusTable && !pseudo ? omnibusFromTable(args.omnibusTable) : null;
+  // a twin's reason in words, as its pairs' (`sameValuesTest`): the run's own omnibus or one computed for an older run
+  const omnibus = new Map([...useOmnibus(args.perSamplePath, tested, recorded)].map(([c, o]) => [c, { ...o, reason: reasonInWords(o.reason, c, tool) }] as const));
   const onBoard = withAdded(countedOffBoard(all, shown, tests, table, (c) => omnibus.get(c)?.q ?? null)).filter(worth);
   const { open, setOpen, figure, setFigure } = useAskedTool(onBoard, (c) => testsHere(c), (c) => omnibus.get(c)?.q ?? null);
   return {
