@@ -144,15 +144,15 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   return `${across}${single}`;
 }
 
-/** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default. */
-function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = "", meansChart: string | null = null): string {
+/** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default; a sample is a `noun` ("image" for single-plane images). */
+function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = "", meansChart: string | null = null, noun = "stack"): string {
   if (conditions.length === 0) return "";
   // the condition tables give the SEM; the condition-means chart draws the SEM, or the SD worked back from it when
   // every condition has fewer than SD_BELOW_N samples (`smallSampleSpread`); an analysis with no such chart says what
   // draws its means (`meansChart`: a depth run's profiles shade ± SEM, r13 walk-6 M7); the board's per-measure charts draw every sample and no spread; the run's own figures as `figures` says
   const sd = conditions.every((c) => c.primary > 0 && c.primary < SD_BELOW_N);
   const chart = meansChart ?? `the condition-means chart draws each mean ${sd ? `± SD (the SEM × √n, as every condition has fewer than ${SD_BELOW_N} samples)` : "± SEM"}`;
-  const base = `Values are reported per stack and, per condition, as the mean with its SEM in the tables; ${chart}, the per-measure charts every stack's value${figures ? `, and ${figures}` : ""}.`;
+  const base = `Values are reported per ${noun} and, per condition, as the mean with its SEM in the tables; ${chart}, the per-measure charts every ${noun}'s value${figures ? `, and ${figures}` : ""}.`;
   if (conditions.length < 2) return base;
   if (tested && tested.families.length === 0) return `${base} ${untestedSentence(conditions)}`;
   const measures = testedMetrics(analysis, tested);
@@ -422,6 +422,8 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   const opening = str(seg.opening);
   // single planes (`n_slices`): nothing projected over depth, no 3D opening across slices
   const planes = r.slices && r.slices.max === 1 ? "all" : r.slices && r.slices.min === 1 ? "some" : "none";
+  // a run of single-plane images says images, never stacks
+  const noun = planes === "all" ? "image" : "stack";
   // coverage is on the projections, which every opening opens with disk(1) (segment.binarize); the choice reaches only the 3D mask (viability_2d_vs_3d)
   const disk = "a disk of radius 1 pixel";
   // the recorded value (segment.binarize's `opening`), never the menu's label: what the 3D masks of the live volume fraction were opened with
@@ -457,7 +459,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
       : "",
     conditionsSentence(r.conditions, true, r.auxNotMeasured),
     // plots.boxplot_by_condition: a box (median and quartiles) from 5 stacks, else the stacks and their mean
-    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? "the run's box plots each condition's median and quartiles over its stacks (for fewer than 5 stacks, the stacks and their mean)" : ""),
+    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots each condition's median and quartiles over its ${noun}s (for fewer than 5 ${noun}s, the ${noun}s and their mean)` : "", null, noun),
   ];
 };
 
