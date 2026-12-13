@@ -136,6 +136,9 @@ describe("figure titles and navigation", () => {
     expect(figureTitle("fig_auc_normalized_0_100um")).toBe("Normalised AUC, 0–100 µm");
     expect(figureTitle("figures/auc_absolute_0_200um")).toBe("Absolute AUC, 0–200 µm");
     expect(figureTitle("fig_lambda_um")).toBe("Penetration constant λ");
+    // the signal left at a depth asked for, as its own figure (r14 paper L9)
+    expect(figureTitle("fig_retention_240um")).toBe("Signal left at 240 µm");
+    expect(figureTitle("fig_retention_12p5um")).toBe("Signal left at 12.5 µm");
     expect(figureTitle("figures/Gel A-Gel B_1_2_qc")).toBe("Gel A-Gel B 1 2 qc");
   });
 
