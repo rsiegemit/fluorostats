@@ -198,6 +198,10 @@ export function middlePath(path: string, max = PATH_CHARS): string {
 
 export const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? path;
 
+/** Files by name, a name another of them shares with its folder ("A/z.tif", "B/z.tif"), as the run's labels tell them apart. */
+export const namesApart = (paths: readonly string[]): string[] =>
+  paths.map((p) => (paths.filter((q) => basename(q) === basename(p)).length > 1 ? p.split(/[\\/]/).slice(-2).join("/") : basename(p)));
+
 /** A file name without its extension (".ome.tif" counts as one): "dextran 1.oib" → "dextran 1".
     Any folder part is kept: "figures/a.png" → "figures/a". */
 export const fileStem = (name: string) => name.replace(/(\.ome)?\.[A-Za-z0-9]+$/, "");

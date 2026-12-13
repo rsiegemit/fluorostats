@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
 import { SINGLE_TEST } from "./copy";
-import { asFinite, basename } from "./format";
+import { asFinite, namesApart } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
@@ -277,7 +277,7 @@ function sizedBlankSentence(sized: readonly SizedBlank[]): string {
 
 /** Up to three files by name, in parentheses (" (a.tif and b.tif)"), a name two share with its folder ("A/z.tif and B/z.tif"); more are only counted. */
 export const fileNames = (paths: readonly string[]) =>
-  paths.length <= 3 ? ` (${list(paths.map((p, _, all) => (all.filter((q) => basename(q) === basename(p)).length > 1 ? p.split(/[\\/]/).slice(-2).join("/") : basename(p))))})` : "";
+  paths.length <= 3 ? ` (${list(namesApart(paths))})` : "";
 
 /** Files measured as samples although their names look like blanks (no-dye controls), or "". */
 export function blankNamedSentence(r: RecordView): string {
