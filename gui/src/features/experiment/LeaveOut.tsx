@@ -4,6 +4,7 @@ import { ICON } from "@/components/icon";
 import { ActionMenu, announce, Button, IconButton } from "@/components";
 import { land } from "@/lib/focusRescue";
 import { useModKey } from "@/lib/useModKey";
+import { leftOutNoun } from "@/lib/leftOutNoun";
 import { type Action, count, type Draft, leftOutHome, stackName } from "./model";
 import { flatStacks } from "./stackEdits";
 import s from "./BulkBar.module.css";
@@ -32,9 +33,11 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
   const leaveOut = (ids: string[], why?: string | Readonly<Record<string, string>>) => {
     const gone = flatStacks(draft).filter(({ stack }) => ids.includes(stack.id));
     if (!gone.length) return;
-    const text = gone.length === 1 ? `${stackName(gone[0]!.stack)} left out` : `${gone.length} stacks left out`;
-    setUndo({ draft, text, focus: `[data-stack="${CSS.escape(gone[0]!.stack.id)}"] [role="button"]` });
     const reasons = typeof why === "string" ? Object.fromEntries(ids.map((id) => [id, why])) : why;
+    // files that could not be read or measured are files, never stacks (r14 walk-1 N-3)
+    const noun = leftOutNoun(gone.map(({ stack }) => stack.path), Object.fromEntries(gone.flatMap(({ stack }) => (reasons?.[stack.id] ? [[stack.path, reasons[stack.id]!]] : []))));
+    const text = gone.length === 1 ? `${stackName(gone[0]!.stack)} left out` : `${gone.length} ${noun}s left out`;
+    setUndo({ draft, text, focus: `[data-stack="${CSS.escape(gone[0]!.stack.id)}"] [role="button"]` });
     dispatch({ type: "removeStacks", stackIds: ids, ...(reasons ? { why: reasons } : {}) });
   };
   /** Remove conditions in one step, one Undo for all: "Gel A removed, with its 2 stacks", or "7 conditions removed". */

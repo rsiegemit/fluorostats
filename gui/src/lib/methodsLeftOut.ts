@@ -1,6 +1,7 @@
 // Methods on the stacks left out of a run before it ran, with why each was.
 
 import { countWord, fileNames } from "./methods";
+import { leftOutNoun } from "./leftOutNoun";
 
 /** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
 export function leftOutSentence(paths: readonly string[] | undefined, why: Readonly<Record<string, string>> = {}): string {
@@ -18,7 +19,8 @@ export function leftOutSentence(paths: readonly string[] | undefined, why: Reado
   }
   const given = [...counts.keys()].filter((r) => r !== BY_CHOICE);
   const reasons = given.length === 0 ? "" : counts.size === 1 ? `: ${given[0]}` : `: ${[...counts].map(([r, k]) => `${k} ${r}`).join("; ")}`;
-  return `${countWord(n)} ${n === 1 ? "stack" : "stacks"}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran${reasons}.`;
+  const noun = leftOutNoun(paths, why);
+  return `${countWord(n)} ${n === 1 ? noun : `${noun}s`}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran${reasons}.`;
 }
 
 /** A stack left out with no reason recorded, beside others that have one. */
