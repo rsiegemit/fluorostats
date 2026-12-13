@@ -56,7 +56,7 @@ test.describe("a 2D run that measured every object's shape", () => {
     await chooseTable(page, "Per object");
     await page.getByRole("button", { name: "Analyse" }).click();
     await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitemcheckbox", { name: "Chart this table" }).click();
-    const chart = page.getByRole("region", { name: "Chart of objects.csv" });
+    const chart = page.getByRole("region", { name: "Chart of Per object" });
     // a per-object table opens as every object's diameter per condition
     await expect(chart.getByRole("img", { name: /^Diameter\. (Long|Round): mean .*, n = \d+; (Long|Round): mean/ })).toBeVisible();
     await chart.getByRole("combobox", { name: "Across" }).selectOption({ label: "Nothing: how the values spread" });

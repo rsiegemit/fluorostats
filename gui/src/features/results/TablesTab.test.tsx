@@ -79,7 +79,7 @@ describe("TablesTab", () => {
     const items = [...screen.getByRole("menu", { name: "Analyse" }).querySelectorAll("[role^='menuitem']")].map((i) => i.textContent);
     expect(items).toEqual([`${TOOLS.compare.name}…`, `${TOOLS.trend.name}…`, "Make a figure…", "Plan sample size…", "Agree with another measure…", "Add another table's columns…", "Chart this table"]);
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Chart this table" }));
-    expect(screen.getByRole("region", { name: "Chart of domains_per_stack.csv" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Chart of Per stack" })).toBeInTheDocument();
     await analyse();
     expect(screen.getByRole("menuitemcheckbox", { name: "Chart this table" })).toHaveAttribute("aria-checked", "true");
   });
@@ -105,7 +105,7 @@ describe("TablesTab", () => {
     const pick = screen.getByRole("combobox", { name: "Tables" });
     expect([...pick.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Per stack", "Per structure", "Per condition", "Comparisons", "pairwise.csv"]);
     await userEvent.selectOptions(pick, "/run/contrasts.csv");
-    expect(screen.getByLabelText("contrasts.csv table")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Comparisons table" })).toBeInTheDocument();
   });
 
   it("says a test and correction every row shares once above the table, in words, and leaves their columns out", () => {
