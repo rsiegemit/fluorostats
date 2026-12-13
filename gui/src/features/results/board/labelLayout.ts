@@ -6,6 +6,7 @@
 // lay out the same way. Where each mean's value goes is meanLabels.
 
 import { distinctNames, withoutSharedPrefix } from "@/lib/distinctNames";
+import { listNames } from "./conditionNames";
 
 /** Above this many conditions a dot chart turns on its side (JournalRows): names on rows read whole, never angled. */
 export const MOST_COLUMNS = 8;
@@ -106,12 +107,14 @@ export function nameLayout(names: readonly string[], band: number, px: number, c
   const countsFit = counts.every((lines) => lines.every((l) => width(l, countPx) <= band));
   if (countsFit && names.every((n) => width(n, px) <= room)) return { mode: "flat", lines: names.map((n) => [n]), cut: false, depth: 0 };
   const chars = Math.floor(room / (CHAR_EM * px));
-  if (countsFit && chars >= 5) {
-    const lines = names.map((n) => wrap(n, chars));
-    const cut = lines.some((l, i) => l.join(" ") !== names[i]);
-    // a cut word in a wrapped name reads worse than an angled whole name
-    if (!cut || chars >= 10) return { mode: "wrap", lines, cut, depth: Math.max(...lines.map((l) => l.length)) - 1 };
-  }
+  const wrapped = countsFit && chars >= 5 ? names.map((n) => wrap(n, chars)) : null;
+  const wrapCut = !wrapped || wrapped.some((l, i) => l.join(" ") !== names[i]);
+  // names that would be cut and share a long start are drawn without it, as the results list and the cards say them, so
+  // each keeps what tells it apart ("vehicle", never "Treatment with compound XYZ-1234…" beside "…A": r15 ood N20)
+  const rests = wrapCut ? listNames(names) : names;
+  if (rests.some((r, i) => r !== names[i])) return { ...nameLayout(rests, band, px, counts, countPx), cut: true };
+  // a cut word in a wrapped name reads worse than an angled whole name
+  if (wrapped && (!wrapCut || chars >= 10)) return { mode: "wrap", lines: wrapped, cut: wrapCut, depth: Math.max(...wrapped.map((l) => l.length)) - 1 };
   const lines = shortNames(names, ANGLED_CHARS).map((n) => [n]);
   const longest = Math.max(...lines.map((l) => l[0]!.length));
   return { mode: "angled", lines, cut: lines.some((l, i) => l[0] !== names[i]), depth: longest * CHAR_EM * Math.sin((ANGLE * Math.PI) / 180) };
