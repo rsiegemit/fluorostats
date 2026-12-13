@@ -268,10 +268,11 @@ export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
     },
     {
       key: "surface_censored_fraction",
-      label: "Field already inside the sample",
+      // never "already inside the sample" beside the surface's own slice left out as partly outside it (r15 timecourse L4)
+      label: metricInfo("surface_censored_fraction", "depth").label,
       value: percent(surface.surface_censored_fraction),
       unit: "%",
-      hint: "Share of the field where the stack starts at or below the surface, so the true surface was not imaged there.",
+      hint: "Share of the field where the surface lies in or above the first slice, so its true position was not imaged there.",
     },
   ];
 }
