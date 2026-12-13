@@ -4,7 +4,14 @@ using cli_paths end to end are tested in test_cli.py and test_cli_outputs.py).""
 import click
 import pytest
 
-from fluorostats.cli_paths import find_files, find_inputs, get_condition, leave_out
+from fluorostats.cli_paths import (
+    find_files,
+    find_inputs,
+    get_condition,
+    leave_out,
+    preview_of,
+    raw_stacks,
+)
 
 
 def test_get_condition_grandparent(tmp_path):
@@ -50,21 +57,54 @@ def test_find_inputs_leaves_out_previews_beside_raw_stacks_and_earlier_outputs(t
     mixed, pngs, old = tmp_path / "A", tmp_path / "B", tmp_path / "A" / "results"
     for d in (mixed, pngs, old / "overlays"):
         d.mkdir(parents=True)
-    for f in (mixed / "s1.oib", mixed / "s1.png", mixed / "s2 render.JPG", pngs / "p.png"):
-        f.write_bytes(b"")
+    for f in (mixed / "s1.oib", mixed / "s1.png", mixed / "s1 render.JPG", pngs / "p.png"):
+        f.write_bytes(b"x")
     (old / "run_config.json").write_text("{}")
     (old / "overlays" / "s1_overlay.png").write_bytes(b"")
     found, left_out = find_inputs(tmp_path, {".oib", ".png", ".jpg"})
     assert found == [mixed / "s1.oib", pngs / "p.png"]  # a folder of images only keeps them
     assert left_out == [
         old / "overlays" / "s1_overlay.png",
+        mixed / "s1 render.JPG",
         mixed / "s1.png",
-        mixed / "s2 render.JPG",
     ]
     # the input folder itself may be a run folder: only folders below it are earlier outputs
     (pngs / "run_config.json").write_text("{}")
     assert find_inputs(pngs, {".png"}) == ([pngs / "p.png"], [])
     assert find_inputs(tmp_path, {".oib"}) == ([mixed / "s1.oib"], [])
+
+
+def test_an_image_is_left_out_as_a_preview_only_when_named_after_a_stack_beside_it(tmp_path):
+    # Regression (r14 walk-4 G1): every PNG in a folder holding any volume-format file was
+    # left out as a copy of a stack, even beside an empty or an unrelated file.
+    empty, other, named = tmp_path / "A", tmp_path / "B", tmp_path / "C"
+    for d in (empty, other, named):
+        d.mkdir()
+    pngs = [empty / f"x{i}.png" for i in range(3)]
+    for f in pngs:
+        f.write_bytes(b"x")
+    (empty / "empty.tif").write_bytes(b"")  # no stack: nothing to be a preview of
+    assert find_inputs(empty, {".tif", ".png"}) == ([empty / "empty.tif", *pngs], [])
+    # samples saved in mixed formats (r14 walk-5 N1): numbered alike, none named after another
+    for f in ("day 3 1.tif", "day 3 2.png", "y0.png", "stack.tif", "s3.jpg", "s4.bmp"):
+        (other / f).write_bytes(b"x")
+    assert find_inputs(other, {".tif", ".png", ".jpg", ".bmp"})[1] == []
+    # a render named with the stack's first words, told apart by more than a number
+    for f in ("Gel A raw format.oib", "Gel A z-stack merge.png", "Gel A raw format MIP.jpg"):
+        (named / f).write_bytes(b"x")
+    (named / "Gel B.png").write_bytes(b"x")
+    stacks = raw_stacks(named)
+    assert stacks == [named / "Gel A raw format.oib"]
+    assert preview_of(named / "Gel A z-stack merge.png", stacks) == stacks[0]
+    assert preview_of(named / "Gel A raw format MIP.jpg", stacks) == stacks[0]
+    assert preview_of(named / "Gel B.png", stacks) is None  # one word in common
+    assert preview_of(named / "Gel A raw format.oib", stacks) is None  # not a picture
+    assert preview_of(named / "_.png", [tmp_path / "_.tif"]) is None  # no words to match
+    assert preview_of(named / "Gel A.png", stacks) is None  # its name begins the stack's
+    assert find_inputs(named, {".oib", ".png", ".jpg"})[0] == [
+        named / "Gel A raw format.oib",
+        named / "Gel B.png",
+    ]
 
 
 def _touch(path):

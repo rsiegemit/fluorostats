@@ -70,7 +70,7 @@ describe("the omnibus test the run wrote (omnibus.csv)", () => {
     rows: [
       ["auc_0_100", 18, 6, 12.53, 5, 0.0004, 0.0008, false, "Kruskal-Wallis H, tie-corrected (exact permutation p)", "Benjamini-Hochberg FDR across 2 measures", ""],
       ["auc_full", 18, 6, 15.1, 5, 1e-5, 4e-5, "True", "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)", "Benjamini-Hochberg FDR across 2 measures", ""],
-      ["lambda_um", 14, 5, null, 4, null, null, false, "", "Benjamini-Hochberg FDR across 2 measures", "some samples' λ lie beyond what their stack can measure (censored)"],
+      ["lambda_um", 14, 5, null, 4, null, null, false, "", "Benjamini-Hochberg FDR across 2 measures", "some samples' λ lie beyond what their stack can measure, so they are right-censored"],
     ],
     truncated: false,
   };
@@ -85,7 +85,7 @@ describe("the omnibus test the run wrote (omnibus.csv)", () => {
   it("keeps a measure the run did not test with its reason, never a number", () => {
     const lam = omnibusFromTable(table).get("lambda_um")!;
     expect(lam.p).toBeNull();
-    expect(omnibusText(lam)).toBe("Kruskal–Wallis across 5 conditions: not tested (some samples' λ lie beyond what their stack can measure (censored)).");
+    expect(omnibusText(lam)).toBe("Kruskal–Wallis across 5 conditions: not tested (some samples' λ lie beyond what their stack can measure, so they are right-censored).");
   });
 
   it("reads the χ² approximation, and nothing from a table without a metric column", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Imaging, Param } from "@/api/types";
-import { SHORTCUTS_2D, carriedShortcuts, withShortcuts } from "./shortcuts2d";
+import { SHORTCUTS_2D, carriedShortcuts, shortcutSettings, shortcutsUnavailable, withShortcuts } from "./shortcuts2d";
 
 // Regression (r14 paper L4): Set up the experiment carried Explore's shortcuts left off, which then read as the user's choice
 describe("Explore's settings carried to Experiment", () => {
@@ -31,5 +31,20 @@ describe("the 2D shortcuts compared with 3D (r12 paper L4)", () => {
     expect(withShortcuts({}, [PARAM], undefined, [], stacks)).toEqual({});
     expect(withShortcuts({}, [], undefined, ["/d/a.tif"], stacks)).toEqual({});
     expect(withShortcuts({ [SHORTCUTS_2D]: false }, [PARAM], { [SHORTCUTS_2D]: false }, ["/d/a.tif"], stacks)).toEqual({ [SHORTCUTS_2D]: false });
+  });
+
+  it("cannot be switched on when every image is a single plane, and are sent off then (r14 walk-3 R14-4)", () => {
+    const planes = new Map([
+      ["/d/p.tif", imaged(1)],
+      ["/d/q.tif", imaged(1)],
+    ]);
+    const all = new Map([...stacks, ...planes]);
+    expect(shortcutsUnavailable([PARAM], ["/d/p.tif", "/d/q.tif"], planes)).toMatch(/^Needs z-stacks/);
+    expect(shortcutSettings({ [SHORTCUTS_2D]: true }, [PARAM], { [SHORTCUTS_2D]: true }, ["/d/p.tif", "/d/q.tif"], planes)).toEqual({ [SHORTCUTS_2D]: false });
+    // a stack with depth among them, an image not read yet, or an analysis without the setting: offered as before
+    expect(shortcutsUnavailable([PARAM], ["/d/p.tif", "/d/a.tif"], all)).toBeNull();
+    expect(shortcutsUnavailable([PARAM], ["/d/p.tif", "/d/new.tif"], all)).toBeNull();
+    expect(shortcutsUnavailable([], ["/d/p.tif"], all)).toBeNull();
+    expect(shortcutSettings({}, [PARAM], undefined, ["/d/a.tif"], stacks)).toEqual({ [SHORTCUTS_2D]: true });
   });
 });
