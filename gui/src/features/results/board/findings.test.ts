@@ -166,6 +166,8 @@ describe("finding sentences", () => {
     // values beyond the depths sampled cannot be ranked: the list says why there is no test (r10 desktop N17)
     const beyond = { ...group("72 h", 3, []), nPrimary: 3, censoredAbove: 3 };
     expect(gist([gel, beyond], [test("Gel A", "72 h", null, null)])).toBe("Not tested (censored)");
+    // one pair tested beside the censored condition: its verdict, never "Not tested" beside its effect (r15 ood N13)
+    expect(gist([gel, high, beyond], [test("Gel A", "Gel B 1.5%", 0.2, -0.78), test("Gel A", "72 h", null, null)])).toBe("No clear difference; 72 h censored");
     // a condition with no value at all (no accepted fit) is never passed over in silence
     const flat = { ...group("24 h", 3, []), nPrimary: 6 };
     expect(gist([gel, high, flat], [test("Gel A", "Gel B 1.5%", 0.01, -1)])).toBe("Highest measured in Gel B 1.5%, none in 24 h");
