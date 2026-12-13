@@ -14,4 +14,12 @@ describe("each condition's one sample (paper supp 3)", () => {
     const row = screen.getByRole("row", { name: /Shape A/ });
     expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Shape A 1", "3", "−2"]);
   });
+
+  it("gives a fit's R² its two decimals in every row, 0.00 for a fit of no use, never −0.0000000536 beside 0.307 (r15 ood L7)", () => {
+    const r2: MetricSpec = { column: "lambda_r_squared", label: "Fit quality (R²)", unit: "", format: "number", help: "", digits: 2 };
+    const values = [0.307, -0.0000000536];
+    render(<OneSampleTable metrics={[r2]} groupsOf={() => [g("Alpha", values[0]!), g("Beta", values[1]!)]} />);
+    const cells = ["Alpha", "Beta"].map((name) => within(screen.getByRole("row", { name: new RegExp(name) })).getAllByRole("cell")[1]!.textContent);
+    expect(cells).toEqual(["0.31", "0.00"]);
+  });
 });
