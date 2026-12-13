@@ -120,9 +120,10 @@ export function stackStates(stacks: readonly PlannedStack[], log: string, status
   });
 }
 
-/** Time left as a readout: a number and its unit ("2" "min", "40" "s"); null before it can be judged. */
+/** Time left as a readout: a number and its unit ("2" "min", "40" "s"); null before it can be judged, or while the run
+    is slower than estimated (`OVERDUE`: no number is known until a stack finishes). */
 export function leftReadout(seconds: number | null): { value: string; unit: string } | null {
-  if (seconds === null) return null;
+  if (seconds === null || seconds < 0) return null;
   if (seconds < 60) return { value: String(Math.max(5, Math.round(seconds / 5) * 5)), unit: "s" };
   const min = Math.round(seconds / 60);
   return min < 60 ? { value: String(min), unit: "min" } : { value: (min / 60).toFixed(1), unit: "h" };

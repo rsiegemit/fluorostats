@@ -93,6 +93,7 @@ describe("the readouts", () => {
   it("say the time left as a number and a unit", () => {
     expect(leftReadout(null)).toBeNull();
     expect(leftReadout(2)).toEqual({ value: "5", unit: "s" });
+    expect(leftReadout(-1)).toBeNull(); // overdue: no number, the readout says "Longer than estimated"
     expect(leftReadout(43)).toEqual({ value: "45", unit: "s" });
     expect(leftReadout(150)).toEqual({ value: "3", unit: "min" });
     expect(leftReadout(5400)).toEqual({ value: "1.5", unit: "h" });
