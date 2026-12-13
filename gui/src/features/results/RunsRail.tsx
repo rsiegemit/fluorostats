@@ -5,7 +5,8 @@ import { ICON, ICON_LG } from "@/components/icon";
 import type { Job } from "@/api/types";
 import { Badge, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/components";
 import { fmtWhen, isActive, progress, progressText, runStart, jobStatusLabel, jobStatusTone } from "@/features/jobs/jobModel";
-import { groupRuns, useRunLabel } from "@/features/jobs/runLabel";
+import { groupRuns, runHeading, useRunLabel } from "@/features/jobs/runLabel";
+import { useKindLabel } from "@/lib/kindLabel";
 import { basename, dirname } from "@/lib/format";
 import { OpenRunFolder } from "./OpenRunFolder";
 import { opensMenu } from "@/features/experiment/TileMenu";
@@ -126,6 +127,7 @@ function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: b
   const p = progress(job);
   const { title, detail } = label(job);
   const { head, tail } = railTitle(title);
+  const kindLabel = useKindLabel();
   const active = isActive(job.status);
   const meta = [detail, active ? progressText(job) : null].filter(Boolean).join(" · ");
   const row = useRef<HTMLButtonElement>(null);
@@ -166,7 +168,7 @@ function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: b
         <span className={s.meta}>{meta}</span>
         {job.status === "running" && <ProgressLine fraction={p.fraction} className={s.bar} />}
       </button>
-      {menu && <RunRowMenu anchor={row} label={title} items={runRowItems(job, open)} onClose={() => setMenu(false)} />}
+      {menu && <RunRowMenu anchor={row} label={title} items={runRowItems(job, runHeading(job, kindLabel(job.kind)), open)} onClose={() => setMenu(false)} />}
     </>
   );
 }

@@ -476,6 +476,11 @@ def test_a_jobs_zip_is_named_after_the_run_and_its_day(env):
     assert r.headers["content-disposition"] == (
         'attachment; filename="Compare groups - Per stack - Agar 2026-12-09.zip"'
     )
+    # its files sit in a folder of the same name, never the run folder's own (r14 desktop X18)
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        assert {n.split("/")[0] for n in z.namelist()} == {
+            "Compare groups - Per stack - Agar 2026-12-09"
+        }
 
 
 def test_a_zip_name_outside_ascii_is_sent_both_ways(env):
