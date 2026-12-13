@@ -4,6 +4,7 @@ the conditions' order (its exact count made once and kept, `_kept_trend`) with t
 corrected over the measures, and a scored run's scores. `sweeps` assembles a sweep from them."""
 
 from __future__ import annotations
+
 import functools
 import hashlib
 import json
@@ -13,8 +14,10 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
+
 import pandas as pd
 from pydantic import BaseModel
+
 from .. import report, stats, stats_trend
 from ..cli_methods import BATCH_TABLES
 from ..depth_contrasts import AUC_METRIC, DEPTHS_DIFFER, LAMBDA_METRIC
@@ -29,7 +32,6 @@ from ..table_stats import depths_differ
 from ..validate_batch import ALL_IMAGES
 from .catalog import analysis
 from .jobs import GROUPED_KINDS
-
 
 SCORES = BATCH_TABLES[0]  # a scored run's means over all its images
 

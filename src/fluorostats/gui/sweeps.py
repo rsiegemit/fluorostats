@@ -19,8 +19,8 @@ already computed (Cliff's δ and q), Spearman's ρ along the conditions' order
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 from typing import Literal
 
 import pandas as pd
@@ -28,20 +28,21 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import report
-from ..natural_order import natural_sorted
 from ..depth_contrasts import DEPTHS_DIFFER
+from ..natural_order import natural_sorted
 from .catalog import analysis
 from .forms import Param
 from .jobs import MANIFEST_KINDS, Job
+from .security import confine
 from .sweep_read import (  # re-exported: callers import these from here
-    Mean,
     PENDING,
     PSEUDO_REPLICATED,
     STOPPED,
+    TREND_CACHE,
+    Mean,
     Score,
     SweepContrast,
     SweepOmnibus,
-    TREND_CACHE,
     Trend,
     files_per_condition,
     finished,
@@ -87,7 +88,6 @@ from .sweep_start import (  # re-exported: callers import these from here
     whole_folder,
     with_value,
 )
-from .security import confine
 
 router = APIRouter(prefix="/api", tags=["sweeps"])
 
