@@ -11,10 +11,6 @@ import { safeLocalStorage } from "./storage";
 
 const LAST_KEY = "fluorostats.lastAnalysis";
 
-/** The most general analyses: for a z-stack, and for a single plane. */
-const GENERAL_3D: AnalysisId = "quant3d";
-const GENERAL_2D: AnalysisId = "quant2d";
-
 /** Remember `id` as the analysis last chosen, for the next Analyze or Experiment that opens without one. */
 export function rememberAnalysis(id: AnalysisId) {
   try {
@@ -59,7 +55,8 @@ const looksLikePenetration = (planes: number | null, channels: readonly string[]
  * The analysis to open on: the one last chosen when the catalog still has it; else Live/Dead for a stack whose
  * `channels` name a live and a dead dye (Alexa Fluor 488 and PI); else Dye penetration with depth for a one-channel
  * z-stack with no-dye stacks beside it (`blanksBeside`, `holdsBlanks` of its folder); else, for a stack of one plane
- * (`planes` 1), 2D coverage; else 3D network and coverage; else the catalog's first.
+ * (`planes` 1), the catalog's general analysis of single 2D images; else its general analysis of z-stacks; else the
+ * catalog's first.
  */
 export function defaultAnalysis(analyses: readonly Analysis[], planes: number | null = null, channels: readonly string[] = [], blanksBeside = false): Analysis | undefined {
   const byId = (id: string | null) => (id ? analyses.find((a) => a.id === id) : undefined);
@@ -67,5 +64,6 @@ export function defaultAnalysis(analyses: readonly Analysis[], planes: number | 
   const countsLiveDead = analyses.find((a) => a.found_classes?.includes("live") && a.found_classes.includes("dead"));
   const fitsDepth = analyses.find((a) => a.fits_windows);
   const suited = namesLiveDead(channels) ? countsLiveDead : looksLikePenetration(planes, channels, blanksBeside) ? fitsDepth : undefined;
-  return byId(lastAnalysis()) ?? suited ?? byId(planes === 1 ? GENERAL_2D : GENERAL_3D) ?? byId(GENERAL_3D) ?? analyses[0];
+  const general = (shape: Analysis["planes"]) => analyses.find((a) => a.general && a.planes === shape);
+  return byId(lastAnalysis()) ?? suited ?? general(planes === 1 ? "2d" : "3d") ?? general("3d") ?? analyses[0];
 }

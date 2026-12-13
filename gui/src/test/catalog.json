@@ -38,6 +38,7 @@
   ],
   "trend_min_groups": 3,
   "saves_labels": true,
+  "general": true,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -262,6 +263,7 @@
   ],
   "trend_min_groups": 3,
   "saves_labels": true,
+  "general": true,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -477,6 +479,7 @@
   ],
   "trend_min_groups": 3,
   "saves_labels": false,
+  "general": false,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -631,6 +634,7 @@
   ],
   "trend_min_groups": 3,
   "saves_labels": false,
+  "general": false,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
@@ -775,6 +779,7 @@
   ],
   "trend_min_groups": 3,
   "saves_labels": false,
+  "general": false,
   "preview_fields": [
    "time_points",
    "pixel_size_um",
