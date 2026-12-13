@@ -80,9 +80,10 @@ pip install "fluorostats[all] @ git+https://github.com/rsiegemit/fluorostats.git
 
 TIFF, OME-TIFF, PNG, JPEG, and BMP are supported out of the box.
 
-`requirements.lock` pins the current tested environment; install it first with
-`pip install -r requirements.lock`. The published benchmark numbers were made
-with the v0.9.1 release (tag `v0.9.1`, DOI
+`desktop/engine-requirements.txt` pins one tested environment for Python 3.13: every
+extra, at the versions the desktop app ships, which the test suite runs on before each
+app build. Install it first with `pip install -r desktop/engine-requirements.txt`. The published
+benchmark numbers were made with the v0.9.1 release (tag `v0.9.1`, DOI
 [10.5281/zenodo.23461861](https://doi.org/10.5281/zenodo.23461861)), whose own
 `requirements.lock` reproduces them exactly.
 
