@@ -450,7 +450,9 @@ def run(
         # the stacks it could not measure (failures.csv): read, never among the results
         **({"failures": failures} if failures else {}),
     }
-    params = {"manifest": Path(manifest_path), "workers": n_workers}
+    # the count it ran with, and whether the run chose it (`--workers auto`: r15 timecourse L20)
+    auto = workers == parallel.AUTO
+    params = {"manifest": Path(manifest_path), "workers": n_workers, "workers_auto": auto}
     report.write_run_config(out_dir, params, nested, tool="depth")
     for line in report.stale_notices(previous):
         print(line)
