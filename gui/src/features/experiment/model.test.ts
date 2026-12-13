@@ -2,6 +2,22 @@ import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
 import { conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
 import { missingStacks, sheetSentence, saveWhyNot } from "./ExperimentSheet";
+import { runTitle } from "./runProgress";
+import { sampleNoun } from "@/lib/sampleNoun";
+
+describe("a sample's name follows the analysis (r13 hc L-q)", () => {
+  it("counts single 2D images as images, everywhere the experiment counts its samples", () => {
+    const noun = sampleNoun({ planes: "2d" });
+    expect(sampleNoun({ planes: "3d" })).toBe("stack");
+    expect(sampleNoun(undefined)).toBe("stack");
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "Dose 0" });
+    expect(conditionSummary(d.conditions[0]!, true, { blanks: false, extras: false, noun })).toBe("The control, no images yet");
+    d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/img_1.tif", "/d/img_2.tif", "/d/img_3.tif"] });
+    expect(conditionSummary(d.conditions[0]!, true, { blanks: false, extras: false, noun })).toBe("The control, 3 images");
+    expect(sheetSentence(d, { blanks: false, extras: false, noun })).toMatch(/^3 images, in one condition\./);
+    expect(runTitle({ status: "running", done: 1, total: 12 }, 12, noun)).toBe("Measuring 12 images");
+  });
+});
 
 const withTwo = (): Draft => {
   const d = reducer(emptyDraft(), { type: "addCondition", name: "Gelatin" });

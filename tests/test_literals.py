@@ -144,6 +144,24 @@ def test_the_interfaces_trend_minimum_is_the_engines():
     assert shipped is not None and int(shipped[1]) == stats_trend.MIN_GROUPS
 
 
+def test_the_figure_captions_fallback_test_is_the_engines():
+    # hardcoded r13 L-m: an older table that names no test is captioned with the test this app writes
+    from fluorostats import stats
+
+    figure = (REPO / "gui/src/features/results/board/figure.ts").read_text(encoding="utf-8")
+    test = re.search(r'const MANN_WHITNEY = "([^"]+)";', figure)
+    assert test is not None and test[1] == stats.MANN_WHITNEY_TEST
+
+
+def test_the_interfaces_trend_order_separator_is_the_engines():
+    # hardcoded r13 L-d: the interface reads trend.csv's `order` by the separator table_stats writes
+    from fluorostats import table_stats
+
+    reader = (REPO / "gui/src/features/results/methodsModel.ts").read_text(encoding="utf-8")
+    sep = re.search(r'export const ORDER_SEP = "([^"]+)";', reader)
+    assert sep is not None and sep[1] == table_stats.ORDER_SEP
+
+
 def test_the_interfaces_same_depth_rule_is_the_engines():
     # hardcoded r12 L8: the interface's one same-depth rule (lib/sameDepth.ts) mirrors
     # depth_contrasts' tolerance; its constants held equal here
@@ -200,7 +218,19 @@ def test_the_apps_runs_folder_is_named_alike_by_the_refusal_and_the_interface():
     from fluorostats.gui_defaults import APP_NAME
 
     assert "export const RUNS_FOLDER = `${APP_NAME} runs`;" in _copy_ts()
-    assert f"‘{APP_NAME} runs’" in RUN_REMEDY[1]
+    assert f"“{APP_NAME} runs”" in RUN_REMEDY[1]
+
+
+def test_the_servers_words_quote_names_as_the_interface_does():
+    # hardcoded r13 L-e: a name inside a message is in double curly quotes (“name”), as every screen
+    # quotes it; never single curly quotes beside them in one notice
+    found = [
+        f"{p.relative_to(SRC)}:{line}"
+        for p in sorted((SRC / "gui").glob("*.py"))
+        for line, s in _strings(p)
+        if "‘" in s or "’" in s
+    ]
+    assert found == []
 
 
 # Two people's names joined in a test's or a ratio's name are joined by an en dash in prose

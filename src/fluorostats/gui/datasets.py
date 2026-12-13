@@ -29,6 +29,8 @@ router = APIRouter(prefix="/api")
 DEPTH = 3
 LEVELS = 3
 MAX_FOLDERS = 64
+# the share of a folder's sub-folders that must be alike (each holding stacks) for it to be a dataset
+ALIKE_SHARE = 0.75
 # A table beside stacks is a sample sheet: its folder is a dataset by itself.
 TABLE_SUFFIXES = frozenset({".csv", ".tsv", ".xlsx", ".xls"})
 # The places the system (or a sync app) makes in a home folder, in the languages it names them
@@ -125,7 +127,7 @@ def _alike(up: Path, here: Path) -> bool:
         # a lone folder of stacks beside other folders (runs, notes) is a dataset kept in a project
         # folder; alone in its parent, it is that dataset's one condition
         lone = len(kids) == 1 and len(subs) > 1
-        return not lone and same * 4 >= len(kids) * 3 and not _holds_table(here)
+        return not lone and same >= ALIKE_SHARE * len(kids) and not _holds_table(here)
     if same != len(kids) or len(kids) < 2:
         return False
     inner = {tuple(p.name for p in sub_folders(sub) if shape(p)) for sub in kids}

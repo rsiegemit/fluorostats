@@ -370,13 +370,13 @@ def test_a_run_is_repeated_at_each_threshold_method_and_each_repeat_scored(env):
     # li (the default) is the run's own; each repeat is followed by its score, which waits for it
     assert [j["kind"] for j in started] == ["quant2d", "validate", "quant2d", "validate"]
     assert started[1]["after"] == started[0]["id"] and started[1]["total"] is None
-    assert started[0]["label"] == "Nuclei · Signal threshold Otsu (most stacks)"
+    assert started[0]["label"] == "Nuclei · Signal threshold Otsu (most images)"
     assert started[1]["label"] == f"Score against ground truth: {started[0]['label']}"
     assert started[1]["output_dir"] == started[0]["output_dir"] + "_scores"
     # Regression (walk-5 L13): named in words, as its job, never "run_threshold-otsu"
     assert (
         Path(started[0]["output_dir"]).name
-        == f"{Path(run.output_dir).name} · Signal threshold Otsu (most stacks)"
+        == f"{Path(run.output_dir).name} · Signal threshold Otsu (most images)"
     )
     for j in started:
         assert jobs.wait(j["id"], timeout=300).status == "succeeded", jobs.log(j["id"])[0]

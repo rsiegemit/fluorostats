@@ -108,7 +108,7 @@ def test_a_one_condition_grouped_run_never_writes_into_the_folder_it_was_filled_
     folder_job = {"kind": "quant3d", "input_dir": str(stacks[0].parent), "groups": groups}
     for out in (dataset, dataset / "FluoroStats quant3d 2026-12-11 085349 i2iz"):
         said = _asked(c.post("/api/jobs", json={**folder_job, "output_dir": str(out)}), dataset)
-        assert "‘Lab Gel One’" in said
+        assert "“Lab Gel One”" in said
     assert [p.name for p in dataset.iterdir()] == ["Only condition"]  # nothing written there
 
 

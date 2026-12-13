@@ -11,8 +11,9 @@ import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric, inProse, shownUnits } from "@/lib/metrics";
 import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
+import { SEPARATELY } from "@/lib/copy";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -81,7 +82,7 @@ export function whyUntested(groups: readonly StripGroup[], test: Contrast | null
   if (test?.reason === TIED) return allZero(groups) ? "every sample measured 0" : "every sample has the same value";
   if (test?.reason) return test.reason.startsWith("n<") ? "too few samples" : test.reason;
   // an older run's tests hold p but no q (no correction across its tests): its p said, never "could not be run"
-  if (test && test.p !== null && test.q === null) return `this older run recorded p ${statText(test.p)} but no q, so it is not read as clear or not`;
+  if (test && test.p !== null && test.q === null) return `this older run recorded ${qText(test.p, "p")} but no q, so it is not read as clear or not`;
   return test ? "the test could not be run" : null;
 }
 
@@ -166,7 +167,7 @@ const nText = (hi: StripGroup, lo: StripGroup) => `n = ${hi.n === lo.n ? hi.n : 
 function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean): string[] {
   if (!t || t.q === null) return [];
   const every = above(hi, lo);
-  const q = `q\u00a0${statText(t.q)}`; // never "q" at a line's end, its value on the next (aes N10)
+  const q = qText(t.q).replace(/ /g, "\u00a0"); // never "q" at a line's end, its value on the next (aes N10)
   if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
   // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q 0.1", whatever the
@@ -252,7 +253,7 @@ export const isolate = (name: string) => (RTL.test(name) && !name.startsWith("\u
  * the tables name each statistic in full).
  */
 const testText = (t: Contrast) =>
-  [`${said(t.a)} vs ${said(t.b)}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${uText(t.u)}`, `q ${statText(t.q)}`].filter(Boolean).join(SEP);
+  [`${said(t.a)} vs ${said(t.b)}`, `δ ${deltaText(t.delta)}`, t.u === undefined || t.u === null ? "" : `U ${uText(t.u)}`, qText(t.q)].filter(Boolean).join(SEP);
 
 /**
  * " · means ×0.212": the test's first condition's mean over its second's, read the way round its δ is (a fall is
@@ -289,11 +290,8 @@ export const saysNotMain = (caption: string) => caption.startsWith("Not tested: 
 export function captionLine(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[] = [], tested: readonly string[] = [], label?: string, testedUnits?: ReadonlyMap<string, string>, control: string | null = null): string {
   const line = mainCaption(fullTests, fullGroups, tested, label, testedUnits, control);
   // the measure's tests are the run's secondary family (switched on for it, corrected apart from the main measures)
-  return fullTests.some((t) => t.q !== null && isSecondary(t)) && !line.startsWith("Not tested") ? `Tested separately${SEP}${line}` : line;
+  return fullTests.some((t) => t.q !== null && isSecondary(t)) && !line.startsWith("Not tested") ? `${SEPARATELY.charAt(0).toUpperCase()}${SEPARATELY.slice(1)}${SEP}${line}` : line;
 }
-
-/** How a test of a measure switched on for the run is labelled: in its own correction family, apart from the main measures. */
-export const SEPARATELY = "tested separately";
 
 function mainCaption(fullTests: readonly Contrast[], fullGroups: readonly StripGroup[], tested: readonly string[], label: string | undefined, testedUnits: ReadonlyMap<string, string> | undefined, control: string | null): string {
   const tests = shortTests(fullTests);
@@ -345,7 +343,7 @@ const NAMED_OVERALL = 3;
 function overallText(clear: readonly OverallTest[]): string {
   if (clear.length === 1) return `${clear[0]!.label} (Kruskal–Wallis ${qText(clear[0]!.q)})`;
   const which = clear.length <= NAMED_OVERALL ? listText(clear.map((o, i) => (i === 0 ? o.label : inProse(o.label)))) : `${clear.length} measures`;
-  return `${which} (Kruskal–Wallis, largest q ${statText(Math.max(...clear.map((o) => o.q!)))})`;
+  return `${which} (Kruskal–Wallis, largest ${qText(Math.max(...clear.map((o) => o.q!)))})`;
 }
 
 /**
@@ -426,7 +424,7 @@ export function pseudoReplicated(tests: readonly Contrast[], files: ReadonlyMap<
     if (t.q === null) return t;
     const [fa, fb] = [files.get(t.a) ?? 0, files.get(t.b) ?? 0];
     const floor = minimumP(fa, fb);
-    const reach = fa && fb ? `: ${fa} and ${fb} independent files, whose own test cannot go below p ${statText(floor)}${floor >= SIGNIFICANT ? ", so none can be clear" : ""}` : "";
+    const reach = fa && fb ? `: ${fa} and ${fb} independent files, whose own test cannot go below ${qText(floor, "p")}${floor >= SIGNIFICANT ? ", so none can be clear" : ""}` : "";
     return { ...t, q: null, reason: `its time points were counted as samples, but they are repeated measures of one file${reach}` };
   });
 }

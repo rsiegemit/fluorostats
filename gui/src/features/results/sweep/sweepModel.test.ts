@@ -148,7 +148,7 @@ describe("whether a conclusion holds across the sweep", () => {
     expect(finishedText(3, [])).toBe("all 3 values");
     // Regression (supp 7): two values are "both", and a named value never takes a second pair of parentheses
     expect(finishedText(2, [])).toBe("both values");
-    expect(runText("Otsu (most stacks)", "", true)).toBe("Otsu (most stacks), the original run");
+    expect(runText("Otsu (most images)", "", true)).toBe("Otsu (most images), the original run");
     expect(runText("1.5", " ×", true)).toBe("1.5 × (the original run)");
     expect(runText("2", "", false)).toBe("2");
   });

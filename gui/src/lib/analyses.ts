@@ -91,7 +91,7 @@ export interface AnalysisUi {
   methods: SentenceFn;
 }
 
-/** A choice as the settings form names it, without its explanation: "Otsu (most stacks)" → "Otsu". */
+/** A choice as the settings form names it, without its explanation: "Otsu (most images)" → "Otsu". */
 function choiceName(params: readonly Param[], name: string, value: unknown): string | null {
   if (typeof value !== "string") return null;
   const label = params.find((p) => p.name === name)?.choice_labels?.[value];

@@ -19,7 +19,7 @@ const g = (name: string, values: number[], over: Partial<StripGroup> = {}): Stri
 
 describe("the omnibus test beside the pairwise tests", () => {
   it("is one short line, p and q as the caption gives them; H and how p was found on request (r9 aesthetic A3)", () => {
-    expect(omnibusText(o({}))).toBe("Kruskal–Wallis across 7 conditions · p 0.0013 · q 0.0041");
+    expect(omnibusText(o({}))).toBe("Kruskal–Wallis across 7 conditions · p = 0.0013 · q = 0.0041");
     expect(omnibusHow(o({}))).toBe("Kruskal–Wallis H = 21.8 (df 6), permutation p, seeded; q corrected across the measures (Benjamini–Hochberg).");
     expect(omnibusHow(o({ n_groups: 3, df: 2, h: 7.2, p_method: "exact" }))).toContain("exact permutation p");
     expect(omnibusHow(o({ p_method: "chi-squared approximation" }))).toContain("χ² approximation");

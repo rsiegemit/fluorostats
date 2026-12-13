@@ -1,5 +1,5 @@
 import { SIGNIFICANT, deltaText, isSecondary, statText } from "./board/words";
-import { SEPARATELY } from "./board/findings";
+import { SEPARATELY } from "@/lib/copy";
 import { contrastLabel, deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
 import { correctionText } from "./columnNames";
 import s from "./ContrastsTable.module.css";

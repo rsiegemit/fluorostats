@@ -8,9 +8,10 @@ import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
 import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
-import { CI_WORDS } from "@/lib/copy";
+import { CI_WORDS, SEPARATELY, SWITCHED_ON } from "@/lib/copy";
 import { windowTitle } from "@/lib/windows";
 import { testText } from "@/lib/methods";
+import { SECONDARY } from "@/lib/families";
 
 /** Power's pilot samples, each group's (n_pilot_a, n_pilot_b), and as one heading over both. */
 export const PILOT_SAMPLES = "Pilot samples";
@@ -226,7 +227,7 @@ export function voxelSourceText(v: string): string {
 }
 
 /** A test's correction family (`stats_omnibus` / `stats` `family`) in the board's words. */
-const FAMILY_WORDS: Record<string, string> = { main: "Main (corrected together)", secondary: "Switched on (tested separately)" };
+const FAMILY_WORDS: Record<string, string> = { main: "Main (corrected together)", [SECONDARY]: `${SWITCHED_ON.charAt(0).toUpperCase()}${SWITCHED_ON.slice(1)} (${SEPARATELY})` };
 
 /** The counting methods a Live/Dead run records (`viability._COUNTERS`), as its settings name them (`catalog.COUNT_LABELS`). */
 const COUNT_WORDS: Record<string, string> = { cc: "Separate objects", watershed: "Split touching cells", maxima: "Brightness peaks" };
@@ -386,10 +387,14 @@ export type FileLabels = Readonly<Record<string, string>>;
 
 /** Every table the catalog names: an analysis's by its `output_labels` (by role), a command's by its outputs' titles;
     where both name one file, the analysis's words. */
-export function fileLabels(catalog: readonly Pick<Analysis, "outputs" | "output_labels">[] | undefined, commands: readonly { outputs: readonly Pick<CommandOutput, "file" | "title">[] }[] = []): FileLabels {
+export function fileLabels(catalog: readonly Pick<Analysis, "id" | "outputs" | "output_labels">[] | undefined, commands: readonly { outputs: readonly Pick<CommandOutput, "file" | "title">[] }[] = [], tool: string | null = null): FileLabels {
   const ofCommands = commands.flatMap((c) => c.outputs.map((o) => [o.file, o.title] as const));
-  const ofAnalyses = (catalog ?? []).flatMap((a) => Object.entries(a.outputs).flatMap(([role, file]) => (a.output_labels?.[role] ? [[file, a.output_labels[role]] as const] : [])));
-  return Object.fromEntries([...ofCommands, ...ofAnalyses]);
+  const labelled = (a: Pick<Analysis, "outputs" | "output_labels">) => Object.entries(a.outputs).flatMap(([role, file]) => (a.output_labels?.[role] ? [[file, a.output_labels[role]] as const] : []));
+  // a file two analyses write ("per_file.csv": "Per stack", or "Per image" for single 2D images) takes the run's own
+  // analysis's words (`tool`), else the first analysis's in the catalog's order
+  const others = (catalog ?? []).filter((a) => a.id !== tool).reverse();
+  const own = (catalog ?? []).filter((a) => a.id === tool);
+  return Object.fromEntries([...ofCommands, ...others.flatMap(labelled), ...own.flatMap(labelled)]);
 }
 
 /** A run file in words: "Per stack", "Run settings" (`labels`, from `fileLabels`); any other file by its own name, without its folder. */

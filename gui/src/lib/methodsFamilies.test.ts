@@ -26,12 +26,12 @@ describe("the omnibus sentence corrects each family apart", () => {
     const text = omnibusSentence(o);
     expect(text).toContain("two measures were also tested");
     expect(text).toContain("across the 2 measures.");
-    expect(text).toContain("switched on for this run, were tested across all conditions the same way and corrected separately from the measures above (Benjamini–Hochberg correction across these 2 measures).");
+    expect(text).toContain("switched on for this run, were tested separately from the measures above, across all conditions the same way (Benjamini–Hochberg correction across these 2 measures).");
   });
 
   it("says a single switched-on measure was not corrected", () => {
     const text = omnibusSentence(omnibusOf([...rows.slice(0, 2), rows[3]!])!);
-    expect(text).toContain("was tested across all conditions the same way and corrected separately from the measures above (a single test, not corrected).");
+    expect(text).toContain("was tested separately from the measures above, across all conditions the same way (a single test, not corrected).");
   });
 
   it("reads a table with no family column as one family", () => {
@@ -40,11 +40,9 @@ describe("the omnibus sentence corrects each family apart", () => {
 });
 
 describe("the pairwise sentence lists the main measures once and names the switched-on family", () => {
-  const row = (metric: string, correction: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction, p: 0.01 });
-  const main = "Benjamini-Hochberg FDR across all tested rows";
-  const more = "Benjamini-Hochberg FDR across the switched-on measures' tested rows";
-  it("counts the main family and lists the switched-on one", () => {
-    const tested = testedOf([row("volume_fraction", main), row("euler_number", main), row("n_objects", more), row("n_objects", more)]);
+  const row = (metric: string, family: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction: "Benjamini-Hochberg FDR across the family's tested rows", p: 0.01, family });
+  it("counts the main family and lists the switched-on one, by the table's family column, never its correction's wording (r13 hc L-a)", () => {
+    const tested = testedOf([row("volume_fraction", "main"), row("euler_number", "main"), row("n_objects", "secondary"), row("n_objects", "secondary")]);
     const record = { tool: "quant3d", resolved: { groups: [{ name: "A", stacks: stacks(2) }, { name: "B", stacks: stacks(2) }] } };
     const text = methodsParagraph(record, undefined, tested);
     expect(text).toContain("across the 2 tests of the 2 main measures and, separately, Benjamini–Hochberg false-discovery-rate correction across the 2 tests of the 1 measure switched on for this run (");

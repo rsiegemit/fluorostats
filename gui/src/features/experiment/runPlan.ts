@@ -2,6 +2,7 @@
 // order with their conditions, and its settings as read-only rows. The server
 // streams only counts and log lines, so the page remembers the plan it sent.
 
+import { sampleNoun } from "@/lib/sampleNoun";
 import { create } from "zustand";
 import { type Analysis, type ChannelInfo, type Param, ROLE } from "@/api/types";
 import { formatWindows } from "@/lib/windows";
@@ -36,6 +37,8 @@ export interface RunPlan {
   channel: number;
   /** The run draws per-stack figures as it goes (domains), which a stop keeps. */
   figures: boolean;
+  /** What a sample of it is called (`sampleNoun`); absent in a plan kept from before. */
+  noun?: string;
 }
 
 /**
@@ -101,6 +104,7 @@ export function makePlan({ jobId, analysis, title, draft, settings, channels, gr
     control: draft.conditions.find((c) => c.id === draft.control)?.name ?? null,
     channel: typeof settings.channel === "number" ? settings.channel : 0,
     figures: !!analysis.stack_figures && settings.figures !== false,
+    noun: sampleNoun(analysis),
   };
 }
 

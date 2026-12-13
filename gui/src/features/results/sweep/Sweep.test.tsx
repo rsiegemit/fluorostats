@@ -111,7 +111,7 @@ describe("Repeat at other values", () => {
 
   it("repeats a run at other choices of a setting, the threshold method, each then scored", async () => {
     const onStart = vi.fn().mockResolvedValue(undefined);
-    const threshold = { name: "threshold", label: "Signal threshold", kind: "choice", default: "li", choices: ["otsu", "li", "triangle"], choice_labels: { otsu: "Otsu (most stacks)", li: "Li (fainter structures)" }, advanced: false, unit: null } as unknown as Param;
+    const threshold = { name: "threshold", label: "Signal threshold", kind: "choice", default: "li", choices: ["otsu", "li", "triangle"], choice_labels: { otsu: "Otsu (most images)", li: "Li (fainter structures)" }, advanced: false, unit: null } as unknown as Param;
     const quant = { ...domains, id: "quant2d", params: [threshold] } as Analysis;
     wrap(<SweepDialog analysis={quant} resolved={{}} of="this run" runName="Nuclei" folder={null} truth="/data/truth" onClose={vi.fn()} onStart={onStart} />);
     // the run's own choice is not offered again
@@ -119,9 +119,9 @@ describe("Repeat at other values", () => {
     expect(within(choices).queryByLabelText("Li (fainter structures)")).toBeNull();
     // Regression (walk L7): Start disabled with nothing ticked says why beside it
     expect(screen.getByText("This run uses Li (fainter structures). Tick at least one value to start.")).toBeInTheDocument();
-    fireEvent.click(within(choices).getByLabelText("Otsu (most stacks)"));
+    fireEvent.click(within(choices).getByLabelText("Otsu (most images)"));
     fireEvent.click(within(choices).getByLabelText("triangle"));
-    expect(screen.getByText("This run uses Li (fainter structures); this starts 2 linked runs, at Otsu (most stacks) and triangle.")).toBeInTheDocument();
+    expect(screen.getByText("This run uses Li (fainter structures); this starts 2 linked runs, at Otsu (most images) and triangle.")).toBeInTheDocument();
     expect(screen.getByText(/This run was scored against truth; each repeat is scored against it too/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start 2 runs" }));
     await waitFor(() => expect(onStart).toHaveBeenCalledWith("threshold", ["otsu", "triangle"], true));
@@ -219,7 +219,7 @@ describe("the Sweep view", () => {
   });
 
   it("names a choice sweep's values, and says which scores best against the ground truth", async () => {
-    const names = ["Otsu (most stacks)", "Li (fainter structures)", "Triangle"];
+    const names = ["Otsu (most images)", "Li (fainter structures)", "Triangle"];
     const scored: Sweep = {
       ...SWEEP,
       setting: "threshold",
@@ -242,14 +242,14 @@ describe("the Sweep view", () => {
     expect(screen.getByText("1 of 3 scores is still being computed.")).toBeInTheDocument();
     expect(screen.queryByText(/Highest at/)).toBeNull();
     expect(within(screen.getByRole("list", { name: "The runs of this sweep" })).getByText("Li (fainter structures), the original run")).toBeInTheDocument();
-    expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values \(Otsu \(most stacks\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
+    expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values \(Otsu \(most images\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
     // methods have no order between them: dots with their spread, never a line; the scores with their intervals drawn
-    expect(screen.getByRole("img", { name: /^Share of material volume at each signal threshold\. Otsu \(most stacks\), Gel: / })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /^Scores against the ground truth at each Signal threshold\. Otsu \(most stacks\): 0\.950 \(95% CI 0\.930–0\.970\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Share of material volume at each signal threshold\. Otsu \(most images\), Gel: / })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Scores against the ground truth at each Signal threshold\. Otsu \(most images\): 0\.950 \(95% CI 0\.930–0\.970\)/ })).toBeInTheDocument();
   });
 
   it("names the best score once every value is scored", async () => {
-    const names = ["Otsu (most stacks)", "Li (fainter structures)"];
+    const names = ["Otsu (most images)", "Li (fainter structures)"];
     const runs = [0, 1].map((value) => ({ value, path: `/runs/${value}`, job: `j${value}`, status: "succeeded", parent: value === 1, score: "succeeded" }));
     const scores = [
       { value: 0, measure: "f1", mean: 0.95, ci_low: 0.93, ci_high: 0.97, n: 8 },
@@ -257,7 +257,7 @@ describe("the Sweep view", () => {
     ];
     api.sweep.mockResolvedValue({ ...SWEEP, kind: "choice", names, label: "Signal threshold", runs, means: [], contrasts: [], trends: [], measures: [], scores });
     wrap(<SweepView path="/runs/1" order={order} control={null} jobs={[]} />);
-    expect(await screen.findByText(/Highest at Otsu \(most stacks\): 0\.950 \(95% CI 0\.930–0\.970\); the run's own Li \(fainter structures\): 0\.800 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Highest at Otsu \(most images\): 0\.950 \(95% CI 0\.930–0\.970\); the run's own Li \(fainter structures\): 0\.800 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
   });
 
   it("says why it cannot be read", async () => {

@@ -17,7 +17,7 @@ const wrap = ({ children }: { children: ReactNode }) => (
   </MemoryRouter>
 );
 const request = (outputDir: string | null) => ({ kind: "depth" as const, blocked: null, manifestKind: "depth" as const, manifest: null, title: "Run", outputDir, settings: {}, draft, analysis: undefined, channels: [] });
-const refusal = () => new ApiError(409, "‘FluoroStats depth …’ is inside ‘Gel set’, a folder this run reads its data from.", [], "data_folder");
+const refusal = () => new ApiError(409, "“FluoroStats depth …” is inside “Gel set”, a folder this run reads its data from.", [], "data_folder");
 const sent = (call: number) => submitJob.mock.calls[call]![0] as { output_dir: string | null; confirm_output: string | null };
 
 describe("a run's output folder inside its data", () => {

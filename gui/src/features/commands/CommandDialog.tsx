@@ -161,10 +161,10 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const [output, setOutput] = useState("");
   const { submit, submitting, error, ask, confirm, withRuns, dismiss } = useSubmitCommand(onClose);
   const inputName = useRunName(input);
-  const files = useFileLabels();
   const shared = useJoinColumns(cmd, table, values, change);
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
   const tool = toolOfTable(input, useAnalyses().data);
+  const files = useFileLabels(tool);
   // a measure is named alike in a pick list and a switch list ("Manual GT" in Agreement's two methods and in Also rank)
   const measureLabels = table ? Object.fromEntries(tableContext(table, null).numeric.map((c) => [c, metricInfo(c, tool).label])) : {};
   const columnLabels = shownLabels(columns, { ...measureLabels, ...pickerLabels(columns, tool) });
@@ -263,7 +263,7 @@ function OutputField({ value, onChange, data }: { value: string; onChange: (v: s
             title="Save this run in"
             // the folder chosen, else where the chooser was last; never opened in the folder the table is read from
             start={value.trim() || null}
-            mode={{ kind: "folder", action: "Save in", data, onPick: (path) => (setPicking(false), onChange(path)) }}
+            mode={{ kind: "folder", action: SAVE_IN, data, onPick: (path) => (setPicking(false), onChange(path)) }}
             onCancel={() => setPicking(false)}
           />
         </div>

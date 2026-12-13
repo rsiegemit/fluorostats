@@ -212,7 +212,7 @@ POWER_TEXT = {
     "where": _WHERE,
     "reference": Text(
         "Compare against",
-        "Each other group is compared with this one; with two groups, empty uses the first.",
+        "Each other group is compared with this one; with two groups, “First group” compares with the first.",
         kind="group",
         labels={"": "First group"},
         needed_above_groups=2,

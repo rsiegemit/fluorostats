@@ -45,10 +45,10 @@ const h72 = group("72 h", [50, 52, 54]);
 describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A2, r10 aesthetic 3)", () => {
   it("says where the means lie, how the samples sit and the pair's q, in one line of about 70 characters", () => {
     const clear = findingLead(metric, [h4, h12, h72], [test("4 h", "72 h", 0.0019, -1)]);
-    expect(plain(clear)).toBe("Highest in 72 h, lowest in 4 h · no overlap · clear, q 0.0019");
+    expect(plain(clear)).toBe("Highest in 72 h, lowest in 4 h · no overlap · clear, q = 0.0019");
     const two = findingLead(metric, [group("A", [1, 5, 9]), group("B", [2, 6, 10])], [test("A", "B", 0.7, -0.2)]);
-    expect(plain(two)).toBe("B higher · samples overlap · not clear (n = 3) · q 0.7");
-    expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)]))).toBe("72 h higher · no overlap · not resolved (n = 3), q 0.1");
+    expect(plain(two)).toBe("B higher · samples overlap · not clear (n = 3) · q = 0.7");
+    expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)]))).toBe("72 h higher · no overlap · not resolved (n = 3), q = 0.1");
     // untested: its means, never a direction no test stands behind
     expect(plain(findingLead(metric, [h4, h72], []))).toBe("Means 52.0 µm in 72 h and 11.0 µm in 4 h");
     // conditions tied at the lowest mean are counted, never one named for them all
@@ -59,14 +59,14 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
 
   it("names the sample size only when no test of so few samples could be clear", () => {
     const five = [group("A", [1, 2, 3, 4, 5]), group("B", [6, 7, 8, 9, 10])];
-    expect(plain(findingLead(metric, five, [{ ...test("A", "B", 0.06, -1), nA: 5, nB: 5 }]))).toBe("B higher · no overlap · not resolved, q 0.06");
-    expect(plain(findingLead(metric, [group("A", [1, 2]), group("B", [5, 6, 7])], [test("A", "B", 0.2, -1)]))).toBe("B higher · no overlap · not resolved (n = 3 and 2), q 0.2");
+    expect(plain(findingLead(metric, five, [{ ...test("A", "B", 0.06, -1), nA: 5, nB: 5 }]))).toBe("B higher · no overlap · not resolved, q = 0.06");
+    expect(plain(findingLead(metric, [group("A", [1, 2]), group("B", [5, 6, 7])], [test("A", "B", 0.2, -1)]))).toBe("B higher · no overlap · not resolved (n = 3 and 2), q = 0.2");
   });
 
   it("leaves 'not clear' to the board's header when it says so of every test (r10 aesthetic N26)", () => {
-    expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)], null, true))).toBe("72 h higher · no overlap · not resolved, q 0.1");
+    expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)], null, true))).toBe("72 h higher · no overlap · not resolved, q = 0.1");
     const two = [group("A", [1, 5, 9]), group("B", [2, 6, 10])];
-    expect(plain(findingLead(metric, two, [test("A", "B", 0.7, -0.2)], null, true))).toBe("B higher · samples overlap · q 0.7");
+    expect(plain(findingLead(metric, two, [test("A", "B", 0.7, -0.2)], null, true))).toBe("B higher · samples overlap · q = 0.7");
   });
 
   it("carries q whenever the pair it names was tested, so the panel needs no second statistics line", () => {
@@ -78,7 +78,7 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
 
   it("never calls a test chosen after the run clear: it is exploratory (carry-over cells N7)", () => {
     const after = { ...test("4 h", "72 h", 0.035, -1), afterRun: true };
-    expect(plain(findingLead(metric, [h4, h72], [after]))).toBe("72 h higher · no overlap · q 0.035, test chosen after the run");
+    expect(plain(findingLead(metric, [h4, h72], [after]))).toBe("72 h higher · no overlap · q = 0.035, test chosen after the run");
     expect(findingSentence(metric, [h4, h72], [after])).toContain("in a test chosen after the run (exploratory).");
     expect(findingSentence(metric, [h4, h72], [after])).not.toMatch(/clear difference/);
   });
@@ -141,10 +141,10 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
   it("never says 'not clear' while the conditions differ overall", () => {
     const groups = [group("A", [1, 2, 3]), group("B", [4, 5, 6]), group("C", [9, 10, 11])];
     const t: Contrast = { metric: "m", window: "", a: "C", b: "A", nA: 3, nB: 3, p: 0.1, q: 0.12, delta: 1, test: "", correction: "", reason: "" };
-    expect(plain(findingLead(metric, groups, [t], 0.0004))).toBe("Highest in C, lowest in A · no overlap · not resolved, q 0.12");
-    expect(plain(findingLead(metric, groups, [t], 0.0004, true))).toBe("Highest in C, lowest in A · no overlap · not resolved, q 0.12");
-    expect(plain(findingLead(metric, groups, [t], 0.3))).toBe("Highest in C, lowest in A · no overlap · not resolved (n = 3), q 0.12");
-    expect(plain(findingLead(metric, groups, [t]))).toBe("Highest in C, lowest in A · no overlap · not resolved (n = 3), q 0.12");
+    expect(plain(findingLead(metric, groups, [t], 0.0004))).toBe("Highest in C, lowest in A · no overlap · not resolved, q = 0.12");
+    expect(plain(findingLead(metric, groups, [t], 0.0004, true))).toBe("Highest in C, lowest in A · no overlap · not resolved, q = 0.12");
+    expect(plain(findingLead(metric, groups, [t], 0.3))).toBe("Highest in C, lowest in A · no overlap · not resolved (n = 3), q = 0.12");
+    expect(plain(findingLead(metric, groups, [t]))).toBe("Highest in C, lowest in A · no overlap · not resolved (n = 3), q = 0.12");
   });
 
   it("rounds a q bound up, never down (0.0123 is at most 0.013)", () => {
@@ -156,17 +156,17 @@ describe("a lead beside a clear test across all conditions (round-10 WALK MED)",
     expect(statCeil(0.04912)).toBe("0.0492");
     expect(statCeil(0.0495)).toBe("0.0495");
     expect(statCeil(0.052)).toBe("0.052");
-    expect(runCaveat([{ metric: "m", window: "", a: "A", b: "B", nA: 6, nB: 6, p: 0.2, q: 0.2, delta: 0.5, test: "", correction: "", reason: "" }], [{ label: "X", q: 0.004 }, { label: "Y", q: 0.0123 }])).toContain("largest q 0.012");
+    expect(runCaveat([{ metric: "m", window: "", a: "A", b: "B", nA: 6, nB: 6, p: 0.2, q: 0.2, delta: 0.5, test: "", correction: "", reason: "" }], [{ label: "X", q: 0.004 }, { label: "Y", q: 0.0123 }])).toContain("largest q = 0.012");
   });
 });
 
 describe("the caption's fold change reads the pair the way its δ does (r9 C5, paper 16)", () => {
   it("divides the first named condition's mean by the second's", () => {
     // the run tested 4 h against 72 h: δ −1.00, so the means are ×0.212, never an unsigned ×4.73
-    expect(plain(captionLine([test("4 h", "72 h", 0.01, -1)], [h4, h72]))).toBe("4 h vs 72 h · δ −1.00 · q 0.01 · means ×0.212");
-    expect(plain(captionLine([test("72 h", "4 h", 0.01, 1)], [h4, h72]))).toBe("72 h vs 4 h · δ +1.00 · q 0.01 · means ×4.73");
+    expect(plain(captionLine([test("4 h", "72 h", 0.01, -1)], [h4, h72]))).toBe("4 h vs 72 h · δ −1.00 · q = 0.01 · means ×0.212");
+    expect(plain(captionLine([test("72 h", "4 h", 0.01, 1)], [h4, h72]))).toBe("72 h vs 4 h · δ +1.00 · q = 0.01 · means ×4.73");
     // among three or more, the footer names its pair
-    expect(plain(captionLine([test("4 h", "72 h", 0.01, -1)], [h4, h12, h72]))).toBe("Highest vs lowest: 4 h vs 72 h · δ −1.00 · q 0.01 · means ×0.212");
+    expect(plain(captionLine([test("4 h", "72 h", 0.01, -1)], [h4, h12, h72]))).toBe("Highest vs lowest: 4 h vs 72 h · δ −1.00 · q = 0.01 · means ×0.212");
   });
 });
 
