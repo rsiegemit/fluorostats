@@ -49,6 +49,7 @@ from ..report import (
 from ..validate_batch import label_files, prediction_root
 from .catalog import catalog
 from .commands import COMMAND_KINDS, SECOND_INPUTS
+from .dataguard import manifest_paths
 
 Kind = Literal[
     "quant3d", "quant2d", "depth", "viability", "domains",
@@ -305,11 +306,7 @@ def job_source(kind: Kind, spec: dict[str, Any]) -> str | None:
         return str(spec["input"])
     if kind not in MANIFEST_KINDS:
         return str(spec["input_dir"])
-    paths: list[str] = []
-    for g in spec["manifest"].get("groups", []):
-        paths += [str(st["path"]) for st in g.get("stacks", []) if "path" in st]
-        blank = g.get("background")
-        paths += [str(b) for b in (blank if isinstance(blank, list) else [blank]) if b]
+    paths = [p for p in manifest_paths(spec["manifest"]) if p]
     return os.path.commonpath([os.path.dirname(p) for p in paths]) if paths else None
 
 

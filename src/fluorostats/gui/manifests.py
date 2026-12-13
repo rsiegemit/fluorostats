@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from ..manifest import resolve_paths
 from .catalog import catalog
 from .dataguard import (
+    group_paths,
     SAVE_REMEDY,
     data_holder,
     guard,
@@ -81,9 +82,7 @@ def confine_manifest(loaded: dict, allowed: tuple[Path, ...]) -> None:
     """HTTP 403 naming the first stack or blank of a driver-read manifest that lies
     outside ``allowed`` (a job must read only what the GUI may)."""
     for group in loaded["groups"]:
-        background = group.get("background") or []
-        blanks = [background] if isinstance(background, str) else list(background)
-        for path in [*(st["path"] for st in group["stacks"]), *blanks]:
+        for path in [p for part in group_paths(group) for p in part]:
             try:
                 confine(path, allowed)
             except HTTPException as e:

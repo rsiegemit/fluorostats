@@ -132,21 +132,32 @@ def run_data_folders(paths: Iterable[str | os.PathLike[str]]) -> list[Path]:
     return list(dict.fromkeys(folders))
 
 
+def group_paths(group: dict[str, Any], bare: bool = False) -> tuple[list[str], list[str]]:
+    """The stack paths (each stack ``{path}``; with ``bare``, also a path given alone, as a
+    folder run's conditions may) and the blank paths (``background``: one or a list) one
+    condition of an experiment names, however incomplete it is: the one reading of a
+    condition's files."""
+    stacks = group.get("stacks")
+    background = group.get("background")
+    blanks = [background] if isinstance(background, str) else background
+    listed = stacks if isinstance(stacks, list) else []
+    paths = [st.get("path") if isinstance(st, dict) else st if bare else None for st in listed]
+    return (
+        [p for p in paths if isinstance(p, str)],
+        [b for b in blanks if isinstance(b, str)] if isinstance(blanks, list) else [],
+    )
+
+
 def manifest_paths(manifest: dict[str, Any]) -> list[str]:
     """Every stack and blank path an experiment names, however incomplete it is."""
-    paths: list[str] = []
     groups = manifest.get("groups")
-    for g in groups if isinstance(groups, list) else []:
-        if not isinstance(g, dict):
-            continue
-        stacks = g.get("stacks")
-        for st in stacks if isinstance(stacks, list) else []:
-            if isinstance(st, dict) and isinstance(st.get("path"), str):
-                paths.append(st["path"])
-        background = g.get("background")
-        blanks = [background] if isinstance(background, str) else background
-        paths += [b for b in blanks if isinstance(b, str)] if isinstance(blanks, list) else []
-    return paths
+    return [
+        p
+        for g in (groups if isinstance(groups, list) else [])
+        if isinstance(g, dict)
+        for part in group_paths(g)
+        for p in part
+    ]
 
 
 # What a folder holding another run's results (its run record) holds, in words.
@@ -439,6 +450,7 @@ __all__ = [
     "holdings",
     "input_folders",
     "inside",
+    "group_paths",
     "manifest_paths",
     "real",
     "refusal",
