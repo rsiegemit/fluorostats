@@ -94,7 +94,10 @@ describe("statistics tables as rows", () => {
     expect(foldRows(t)[0]).toMatchObject({ sub: "Treated ÷ Control", value: 1.62, low: 1.38, high: 1.82, note: "1.62× (95% interval 1.38× to 1.82×)" });
     // trailing zeros kept, so a fold and its interval share one precision (r13 corr L7)
     const round = { ...t, rows: [["area_fraction", "Control", "Treated", 8, 8, 1.0951, 0.97, 1.5, 500, 0.95]] };
-    expect(foldRows(round)[0]!.note).toBe("1.10× (95% interval 0.97× to 1.50×)");
+    expect(foldRows(round)[0]!.note).toBe("1.10× (95% interval 0.970× to 1.50×)");
+    // three significant figures each, as the table writes them (r14 paper L13)
+    const sprout = { ...t, rows: [["area_fraction", "Control", "Treated", 8, 8, 0.7871, 0.5634, 1.3012, 500, 0.95]] };
+    expect(foldRows(sprout)[0]!.note).toBe("0.787× (95% interval 0.563× to 1.30×)");
   });
 
   it("splits the bootstrap means by measure, one row per group coloured by group", () => {

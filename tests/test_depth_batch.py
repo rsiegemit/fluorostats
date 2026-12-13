@@ -702,8 +702,9 @@ def test_figure_labels_say_the_default_signal_in_lower_case(
     monkeypatch.setattr(depth_batch.depth_figures, "plot_auc", lambda *a, **k: None)
     cfg = {"windows": [(0.0, 10.0)], "n_surface": 3, "fit_offset": False}
     depth_batch._write_figures([], {}, {}, cfg, sig, tmp_path, [{"name": "A"}])
-    assert seen[0][0].startswith(mean) and seen[0][1] == f"{sig} intensity against depth"
-    assert seen[1][1] == f"{normalised} against depth"
+    # the axis says the signal; no title over a saved figure (r14 paper L9)
+    assert seen[0][0].startswith(mean) and seen[0][1] is None
+    assert seen[1][0].startswith("Normalised intensity") and seen[1][1] is None
 
 
 @pytest.mark.parametrize(
@@ -744,6 +745,24 @@ def test_figures_of_stacks_without_a_z_step_measure_depth_in_pixels(monkeypatch,
     assert {k["unit"] for _, _, k in seen} == {"px"}
     retention = next(k for name, _, k in seen if name == "plot_retention_multiwindow")
     assert retention["ylabel"] == "Fraction retained (mean of the first 3 slices = 1)"
+
+
+def test_a_run_saves_a_figure_of_the_signal_left_at_each_depth_asked_for(monkeypatch, tmp_path):
+    # r14 paper L9
+    seen = []
+    for name in ("plot_depth_curves", "plot_auc", "plot_retention_multiwindow"):
+        monkeypatch.setattr(depth_batch.depth_figures, name, lambda *a, **k: None)
+    monkeypatch.setattr(
+        depth_batch.depth_figures, "plot_retention", lambda *a, **k: seen.append((a[2], a[3]))
+    )
+    cfg = {"windows": [(0.0, 10.0)], "n_surface": 3, "retention_depths_um": [240.0, 12.5]}
+    depth_batch._write_figures([], {}, {}, cfg, "Signal", tmp_path, [{"name": "A"}])
+    assert seen == [
+        (240.0, tmp_path / "fig_retention_240um"),
+        (12.5, tmp_path / "fig_retention_12p5um"),
+    ]
+    (tmp_path / "fig_retention_240um.png").write_bytes(b"x")
+    assert tmp_path / "fig_retention_240um.png" in depth_batch._owned_outputs(tmp_path)
 
 
 @pytest.mark.parametrize("workers", [1, 2])
