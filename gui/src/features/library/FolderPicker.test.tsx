@@ -73,6 +73,19 @@ describe("FolderPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open “stats 1”" }));
     expect(onPick).toHaveBeenCalledWith("/stats 1");
   });
+  it("says what a folder of images holds instead of calling it free to use (r13 ood L1)", async () => {
+    api.roots.mockResolvedValue({ roots: ["/lab"], workdir: "/work", start: "/lab" });
+    const ctrl = "/lab/pngs/Ctrl";
+    api.files.mockImplementation((p: string) =>
+      Promise.resolve({ path: p, parent: "/lab", entries: p === ctrl ? [entry(p, "a.png", "image"), entry(p, "b.png", "image"), entry(p, "notes.txt", "other")] : [] }),
+    );
+    api.dataFolder.mockResolvedValue({ folder: ctrl, holds: "2 images" });
+    wrap(<FolderPicker title="Save results in" start={ctrl} mode={{ kind: "folder", action: "Save in", onPick: () => {}, data: null }} onCancel={() => {}} />);
+    expect(await screen.findByText(/It holds 2 images and 1 other file, and no sub-folders\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/You can still use it/)).toBeNull();
+    expect(await screen.findByRole("note")).toHaveTextContent("“Ctrl” holds 2 images: FluoroStats asks before writing into it.");
+  });
+
   it("never opens where a run is written on a root or inside the data the run reads, and says so of a folder there", async () => {
     api.roots.mockResolvedValue({ roots: ["/lab"], workdir: "/work", start: "/lab" });
     api.files.mockImplementation((p: string) =>
