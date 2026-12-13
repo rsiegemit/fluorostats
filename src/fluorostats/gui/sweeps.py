@@ -34,9 +34,9 @@ from pydantic import BaseModel
 
 from .. import report, stats
 from ..cli_methods import BATCH_TABLES
-from ..depth import FULL_WINDOW
-from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC, depths_alike
+from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
 from ..manifest import ROLE_PRIMARY
+from ..table_stats import depths_differ
 from ..natural_order import natural_sorted
 from .. import stats_trend
 from ..stats_trend import (
@@ -713,17 +713,9 @@ def _depths_differ(rows: pd.DataFrame, measure: str) -> bool:
     """Whether ``measure`` is a full-depth window whose samples in ``rows`` reach
     different depths (`depth_contrasts.depths_alike` on each stack's covered depth and
     z-step): a deeper stack sums more, so its values do not compare and the run tests
-    none across them (r13 walk-1 M-d)."""
-    covered = f"window_covered_um_{FULL_WINDOW}"
-    if not measure.endswith(f"_{FULL_WINDOW}") or covered not in rows:
-        return False
-    depth = pd.to_numeric(rows[covered], errors="coerce")
-    z = (
-        pd.to_numeric(rows["voxel_z_um"], errors="coerce")
-        if "voxel_z_um" in rows
-        else depth * math.nan
-    )
-    return not depths_alike([(float(d), float(s)) for d, s in zip(depth, z) if d == d])
+    none across them (r13 walk-1 M-d); the one rule a side test applies too
+    (`table_stats.depths_differ`)."""
+    return depths_differ(rows, measure)
 
 
 def _per_sample(folder: Path) -> tuple[str, pd.DataFrame]:

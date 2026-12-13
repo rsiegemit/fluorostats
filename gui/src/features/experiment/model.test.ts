@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
+import { afterMarking, conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
 import { missingStacks, sheetSentence, saveWhyNot } from "./ExperimentSheet";
 import { runTitle } from "./runProgress";
 import { sampleNoun } from "@/lib/sampleNoun";
@@ -254,6 +254,15 @@ describe("reducer", () => {
     ]);
     const dismissed = reducer(one, { type: "dismissSuggestion", id, stackId: one.conditions[0]!.stacks[1]!.id });
     expect(countDraft(dismissed).suggestions).toBe(0);
+  });
+
+  it("never counts a file named like a blank, still to be asked about, as a sample left after marking (r14 walk-1 M-j)", () => {
+    let d = withTwo();
+    const id = d.conditions[0]!.id;
+    d = reducer(d, { type: "addStacks", id, paths: ["/x/s1.oib", "/x/s2.oib", "/x/s3.oib", "/x/s3 extra.oib", "/x/blank.oib"] });
+    d = { ...d, conditions: d.conditions.map((c) => (c.id === id ? { ...c, stacks: c.stacks.map((s) => ({ ...s, suggestion: s.path.includes("extra") ? "maybe" : null })) } : c)) };
+    expect(afterMarking(d).left).toEqual(["Gelatin with 4 samples"]);
+    expect(afterMarking(d, ["/x/blank.oib"])).toEqual({ left: ["Gelatin with 3 samples"], thin: false });
   });
 });
 
