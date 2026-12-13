@@ -171,9 +171,12 @@ describe("copies left out of a folder's stacks", () => {
     const raw = entry("sample 1.tif");
     const copy = { ...entry("sample 1.png", "image"), derived: true };
     const lone = { ...entry("other.jpg", "image"), derived: true };
-    expect(leftOutCopies([raw, copy, lone, entry("sample 2.tif")])).toEqual([
+    // a render named after a stack is said to be taken for its preview, never "a copy" (r14 walk-4 G1)
+    const render = { ...entry("sample 2 merge.png", "image"), derived: true, derived_from: "sample 2.tif" };
+    expect(leftOutCopies([raw, copy, lone, entry("sample 2.tif"), render])).toEqual([
       { path: "/data/sample 1.png", why: "a copy of sample 1.tif, which is measured instead" },
-      { path: "/data/other.jpg", why: "a copy of a stack beside it, which is measured instead" },
+      { path: "/data/other.jpg", why: "taken for a preview of a stack beside it, which is measured instead" },
+      { path: "/data/sample 2 merge.png", why: "taken by its name for a preview of sample 2.tif, which is measured instead" },
     ]);
     expect(leftOutCopies([raw])).toEqual([]);
   });
