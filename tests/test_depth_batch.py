@@ -9,7 +9,7 @@ import pytest
 import tifffile
 
 from depth_data import decay_stack, flat_stack
-from fluorostats import depth, depth_batch
+from fluorostats import depth, depth_batch, depth_run_figures
 from fluorostats.depth_batch import load_blank
 
 
@@ -713,7 +713,7 @@ def test_figure_labels_say_the_default_signal_in_lower_case(
     )
     monkeypatch.setattr(depth_batch.depth_figures, "plot_auc", lambda *a, **k: None)
     cfg = {"windows": [(0.0, 10.0)], "n_surface": 3, "fit_offset": False}
-    depth_batch._write_figures([], {}, {}, cfg, sig, tmp_path, [{"name": "A"}])
+    depth_run_figures.write_figures([], {}, {}, cfg, sig, tmp_path, [{"name": "A"}])
     # the axis says the signal; no title over a saved figure (r14 paper L9)
     assert seen[0][0].startswith(mean) and seen[0][1] is None
     assert seen[1][0].startswith("Normalised intensity") and seen[1][1] is None
@@ -739,7 +739,7 @@ def test_the_intensity_axis_says_blank_subtracted_only_where_a_blank_was_given(
     )
     monkeypatch.setattr(depth_batch.depth_figures, "plot_auc", lambda *a, **k: None)
     cfg = {"windows": [(0.0, 10.0)], "n_surface": 1, "fit_offset": False}
-    depth_batch._write_figures([], {}, {}, cfg, "Signal", tmp_path, groups)
+    depth_run_figures.write_figures([], {}, {}, cfg, "Signal", tmp_path, groups)
     assert seen[0][0] == f"Mean signal intensity {words}"
     assert seen[1][0] == "Normalised intensity (first slice = 1)"  # P13
     assert seen[0][1]["unit"] == "µm"
@@ -753,7 +753,7 @@ def test_figures_of_stacks_without_a_z_step_measure_depth_in_pixels(monkeypatch,
         )
     rows = [{"result": {"voxel_size_source": "z:default,y:default,x:default"}}]
     cfg = {"windows": [(0.0, 10.0), ("full",)], "n_surface": 3, "fit_offset": False}
-    depth_batch._write_figures(rows, {}, {}, cfg, "Signal", tmp_path, [{"name": "A"}])
+    depth_run_figures.write_figures(rows, {}, {}, cfg, "Signal", tmp_path, [{"name": "A"}])
     assert {k["unit"] for _, _, k in seen} == {"px"}
     retention = next(k for name, _, k in seen if name == "plot_retention_multiwindow")
     assert retention["ylabel"] == "Fraction retained (mean of the first 3 slices = 1)"
@@ -768,7 +768,7 @@ def test_a_run_saves_a_figure_of_the_signal_left_at_each_depth_asked_for(monkeyp
         depth_batch.depth_figures, "plot_retention", lambda *a, **k: seen.append((a[2], a[3]))
     )
     cfg = {"windows": [(0.0, 10.0)], "n_surface": 3, "retention_depths_um": [240.0, 12.5]}
-    depth_batch._write_figures([], {}, {}, cfg, "Signal", tmp_path, [{"name": "A"}])
+    depth_run_figures.write_figures([], {}, {}, cfg, "Signal", tmp_path, [{"name": "A"}])
     assert seen == [
         (240.0, tmp_path / "fig_retention_240um"),
         (12.5, tmp_path / "fig_retention_12p5um"),
