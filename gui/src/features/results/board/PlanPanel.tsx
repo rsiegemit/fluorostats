@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Field, ProgressLine, Select, Slider } from "@/components";
-import { progress } from "@/features/jobs/jobModel";
+import { progress, remainingText } from "@/features/jobs/jobModel";
+import { useJobs } from "@/api/hooks";
+import { useNow } from "@/features/jobs/useNow";
+import { useRunLabel } from "@/features/jobs/runLabel";
 import { useCopy } from "@/lib/useCopy";
 import type { Pair } from "./compare";
 import { Facts } from "./ComparePanel";
@@ -81,16 +84,29 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
 }
 
 /** The curve when the simulation has finished; until then one line on its progress (why it failed is the verdict). */
-function PlanLeft({ plan, target }: { plan: PlanState; target: number }) {
+export function PlanLeft({ plan, target }: { plan: PlanState; target: number }) {
   if (plan.status === "ready") return <PlanCurve points={plan.points} target={target} height={CURVE_HEIGHT} />;
   if (plan.status === "failed") return null;
   const p = plan.job ? progress(plan.job) : null;
+  const queued = plan.job?.status === "queued";
   return (
     <div className={s.waiting} role="status">
-      <span>
-        Simulating experiments of {Math.min(...PLAN_SIZES)} to {Math.max(...PLAN_SIZES)} samples per condition…
-      </span>
-      <ProgressLine fraction={p?.fraction ?? null} />
+      <span>{queued ? <Waiting /> : `Simulating experiments of ${Math.min(...PLAN_SIZES)} to ${Math.max(...PLAN_SIZES)} samples per condition…`}</span>
+      <ProgressLine fraction={queued ? null : (p?.fraction ?? null)} />
     </div>
+  );
+}
+
+/** While the simulation waits its turn: the run it waits for, by name, and how long that has left (r13 walk-2 M2). */
+function Waiting() {
+  const running = (useJobs().data ?? []).find((j) => j.status === "running");
+  const runLabel = useRunLabel();
+  const now = useNow();
+  if (!running) return <>Waiting for the run going now to finish…</>;
+  const left = remainingText(running, now);
+  return (
+    <>
+      Waiting for “{runLabel(running).title}” to finish{left ? ` (${left})` : ""}; the simulation starts then.
+    </>
   );
 }
