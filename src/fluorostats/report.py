@@ -111,6 +111,16 @@ PLOTS_DIR = "plots"
 LABELS_DIR = "labels"
 # The quant runs' one-figure summary of every measure, in PLOTS_DIR.
 SUMMARY_PANEL = "summary_panel.png"
+# The tables quant3d and quant2d write (`cli_quant`), by what each holds (the GUI reads
+# them by role).
+QUANT_OUTPUTS = {
+    "per_sample": "per_file.csv",
+    "group_summary": "per_condition.csv",
+    "comparisons": f"{PLOTS_DIR}/pvalues.csv",
+    "omnibus": f"{PLOTS_DIR}/{OMNIBUS_FILE}",
+    "failures": FAILURES_FILE,
+    "objects": "objects.csv",
+}
 
 # The per-file columns of the opt-in quant analyses, by option (`cli_objects`,
 # `cli_field`). Only runs that ask for an analysis write its columns, after the object
