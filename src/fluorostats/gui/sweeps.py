@@ -182,6 +182,9 @@ class Sweep(BaseModel):
     names: list[str] = []
     conditions: list[str]
     measures: list[str]
+    # those of ``measures`` the run tested in a family of their own (its secondary or
+    # switched-on measures): shown apart, under "Tested separately"
+    separate: list[str] = []
     runs: list[SweepRun]
     means: list[Mean]
     contrasts: list[SweepContrast]
@@ -657,6 +660,20 @@ def measures_of(tool: str, columns: list[str]) -> list[str]:
     return out
 
 
+def separate_of(folder: Path, tool: str, columns: list[str], main: list[str]) -> list[str]:
+    """The run's measures tested in a family of their own (its comparisons table's
+    ``secondary`` rows: an analysis's secondary measure, or one switched on for the run),
+    as per-sample columns: a conclusion they reverse is shown too (r14 walk-3 R14-1)."""
+    f = folder / _analysis(tool).outputs["comparisons"]
+    tests = pd.read_csv(f, keep_default_na=False) if f.is_file() else pd.DataFrame()
+    rows = tests[tests["family"] == "secondary"] if "family" in tests else tests.iloc[0:0]
+    named = [
+        f"{r['metric']}_{r['window']}" if r.get("window") else str(r["metric"])
+        for r in rows.to_dict("records")
+    ]
+    return [m for m in dict.fromkeys(named) if m in columns and m not in main]
+
+
 def _primary(per_sample: pd.DataFrame) -> pd.DataFrame:
     return per_sample[per_sample["role"] == ROLE_PRIMARY] if "role" in per_sample else per_sample
 
@@ -811,12 +828,14 @@ def _read_run(
     rename: dict[str, str] | None = None,
     cache: Path | None = None,
     background: bool = False,
+    separate: tuple[str, ...] = (),
 ) -> dict:
     """One value's means, contrasts and trends, from the tables its run wrote (its
     conditions renamed by ``rename``). A run that counted time points as samples has no
     test or trend read (pseudo-replication), only the files behind each condition. Only
     a trend whose p is read is counted exactly (`_kept_trend`, in the background with
-    ``background``); any other has its ρ alone."""
+    ``background``); any other has its ρ alone. The trends of the ``separate`` measures
+    are corrected in a family of their own, as the run's tests of them are."""
     pseudo = counts_time_points(_record(folder))
     tool, per_sample = _per_sample(folder)
     outputs = _analysis(tool).outputs
@@ -874,8 +893,14 @@ def _read_run(
     # nor has a full-depth window over stacks of different depths, which no single test compares
     depths = {"rho": None, **none, "reason": DEPTHS_DIFFER}
     trends = [t.model_copy(update=depths) if t.measure in differ else t for t in trends]
-    qs = stats.bh_fdr([math.nan if t.p is None else t.p for t in trends])
-    trends = [t.model_copy(update={"q": _num(q)}) for t, q in zip(trends, qs)]
+    q_of: dict[str, float | None] = {}
+    for family in (
+        [t for t in trends if t.measure not in separate],
+        [t for t in trends if t.measure in separate],
+    ):
+        qs = stats.bh_fdr([math.nan if t.p is None else t.p for t in family])
+        q_of.update({t.measure: _num(q) for t, q in zip(family, qs)})
+    trends = [t.model_copy(update={"q": q_of[t.measure]}) for t in trends]
     omnibus = _read_omnibus(folder, outputs.get("omnibus"), value, measures)
     if not pseudo:
         return {
@@ -1057,6 +1082,8 @@ def sweep_summary(
     ]
     runs.sort(key=lambda r: r.value)
     measures = measures_of(tool, list(per_sample.columns))
+    separate = separate_of(Path(parent), tool, list(per_sample.columns), measures)
+    measures += separate
     read = [
         r
         for r in runs
@@ -1069,7 +1096,7 @@ def sweep_summary(
         for r in read
     }
     conditions, rename = _series(kind, own_conditions, groups, order)
-    parts = [_read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path), cache, background) for r in read]  # fmt: skip
+    parts = [_read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path), cache, background, tuple(separate)) for r in read]  # fmt: skip
     scores = [
         s
         for r in runs
@@ -1080,7 +1107,7 @@ def sweep_summary(
     return Sweep(
         tool=tool, setting=param.name, label=param.label, unit=param.unit, parent=parent,
         kind=kind, names=names,  # type: ignore[arg-type]
-        conditions=conditions, measures=measures, runs=runs,
+        conditions=conditions, measures=measures, separate=separate, runs=runs,
         means=[m for p in parts for m in p["means"]],
         contrasts=[c for p in parts for c in p["contrasts"]],
         trends=[t for p in parts for t in p["trends"]],
