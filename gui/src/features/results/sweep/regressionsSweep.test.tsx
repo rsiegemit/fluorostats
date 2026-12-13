@@ -24,7 +24,7 @@ vi.mock("@/features/library/FolderPicker", () => ({
   ),
 }));
 
-const threshold = { name: "threshold", label: "Signal threshold", kind: "choice", default: "li", choices: ["otsu", "li", "triangle"], choice_labels: { otsu: "Otsu (most stacks)", li: "Li (fainter structures)" }, advanced: false, unit: null } as unknown as Param;
+const threshold = { name: "threshold", label: "Signal threshold", kind: "choice", default: "li", choices: ["otsu", "li", "triangle"], choice_labels: { otsu: "Otsu (most images)", li: "Li (fainter structures)" }, advanced: false, unit: null } as unknown as Param;
 const nuclei = { ...(catalog.find((a) => a.id === "quant2d") as Analysis), params: [threshold] } as Analysis;
 vi.mock("@/api/hooks", async (orig) => ({
   ...(await orig<typeof import("@/api/hooks")>()),
@@ -116,9 +116,9 @@ describe("D10: the Repeat dialog names the run's own value of the setting, not t
     const dialog = await screen.findByRole("dialog");
     const choices = within(dialog).getByRole("group", { name: "Choices" });
     expect(within(choices).getByLabelText("Li (fainter structures)")).toBeInTheDocument();
-    expect(within(choices).queryByLabelText("Otsu (most stacks)")).toBeNull();
+    expect(within(choices).queryByLabelText("Otsu (most images)")).toBeNull();
     fireEvent.click(within(choices).getByLabelText("Li (fainter structures)"));
-    expect(within(dialog).getByText(/^This run uses Otsu \(most stacks\); this starts 1 linked run, at Li \(fainter structures\)\./)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^This run uses Otsu \(most images\); this starts 1 linked run, at Li \(fainter structures\)\./)).toBeInTheDocument();
     expect(within(dialog).queryByText(/This run uses Li/)).toBeNull();
   });
 });

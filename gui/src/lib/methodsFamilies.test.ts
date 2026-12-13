@@ -54,7 +54,8 @@ describe("the omnibus sentence corrects each family apart", () => {
 });
 
 describe("the pairwise sentence lists the main measures once and names the switched-on family", () => {
-  const row = (metric: string, correction: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction, p: 0.01 });
+  // the switched-on family is read from the table's family column, never from its correction's wording (r13 hc L-a)
+  const row = (metric: string, correction: string) => ({ metric, test: "Mann-Whitney U, two-sided", correction, p: 0.01, family: correction === more ? "secondary" : "main" });
   const main = "Benjamini-Hochberg FDR across all tested rows";
   const more = "Benjamini-Hochberg FDR across the switched-on measures' tested rows";
   it("names every family by its measures, the switched-on one as such, never 'the 1 measure' (r13 corr R4)", () => {

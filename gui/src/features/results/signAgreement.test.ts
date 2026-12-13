@@ -44,6 +44,6 @@ describe("Cliff's δ on a run that wrote a pair the other way round", () => {
     expect(at(0, "cliffs_delta")).toBe("+1.00");
     // the panel's caption reads the same pair the same way
     const caption = captionLine(board.slice(0, 1), [group("Control", 6, [1, 2, 3]), group("Treated", 0, [7, 8, 9, 10])]);
-    expect(caption).toBe("Treated vs Control · δ +1.00 · U 0 · q 0.03 · means ×4.25");
+    expect(caption).toBe("Treated vs Control · δ +1.00 · U 0 · q = 0.03 · means ×4.25");
   });
 });

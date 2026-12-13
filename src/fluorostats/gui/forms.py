@@ -105,7 +105,7 @@ class Text(NamedTuple):
 
 
 THRESHOLD_LABELS = {
-    "otsu": "Otsu (most stacks)",
+    "otsu": "Otsu (most images)",
     "li": "Li (fainter structures)",
     "isodata": "IsoData",
     "triangle": "Triangle (sparse signal)",

@@ -9,6 +9,7 @@ import { LeftOutList, UndoBar } from "./LeaveOut";
 import { ConditionRow } from "./ConditionRow";
 import type { AnalysisId } from "@/api/types";
 import { usesExtras } from "./manifest";
+import { sampleNoun } from "@/lib/sampleNoun";
 import { useSelection } from "./selection";
 import type { Experiment } from "./useExperiment";
 import { useConditionDrag } from "./useConditionDrag";
@@ -26,7 +27,7 @@ export function jumpToCondition(id: string) {
 
 /** The conditions, each a row of stack tiles, with the bulk bar while stacks are selected. */
 export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: AnalysisId }) {
-  const { draft, dispatch, mapped, blanksUsed, startFolder, analysis } = ex;
+  const { draft, dispatch, mapped, blanksUsed, startFolder, analysis, out } = ex;
   const colors = useMemo(() => draftColors(draft, conditionColors, (i) => seriesHex()[i] ?? ""), [draft]);
   const extras = usesExtras(sheetKind);
   const selection = useSelection(draft);
@@ -34,7 +35,6 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
   const move = useConditionDrag(dispatch);
   const [said, announce] = useState("");
   const { clear } = selection;
-  const { out } = ex;
   // no condition has a blank: one sentence over the sheet, not the same one under every row
   const noBlank = blanksUsed && draft.conditions.length > 1 && draft.conditions.every((c) => c.stacks.length > 0 && !c.blanks.length);
   const leaveOut = (ids: string[]) => {
@@ -63,6 +63,7 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
             usesBlanks={blanksUsed}
             noBlankSaid={noBlank}
             usesExtras={extras}
+            noun={sampleNoun(analysis)}
             // the others take their colour by run order, as Results and the run's figures draw them; the control's grey can change
             colorable={!!analysis?.group_fields.includes("color") && c.id === draft.control}
             hex={colors.get(c.id)}

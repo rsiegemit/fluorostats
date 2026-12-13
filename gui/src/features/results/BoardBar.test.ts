@@ -54,7 +54,7 @@ describe("the run's headline reads the main family only (lead decision 1, corr H
 
   it("names up to three main measures, at the cards' rounding", () => {
     const b = board([test("Volume fraction", 0.2), test("Euler number", 0.2), test("extra", 0.3, "secondary")], { "Volume fraction": 0.0123, "Euler number": 0.01349, extra: 0.001 });
-    expect(boardCaveat(b as never)?.head).toContain("differ overall in volume fraction and Euler number (Kruskal–Wallis, largest q 0.013)");
+    expect(boardCaveat(b as never)?.head).toContain("differ overall in volume fraction and Euler number (Kruskal–Wallis, largest q = 0.013)");
   });
 });
 

@@ -1,2 +1,5 @@
-# The tools the engine is built with, locked beside its libraries (lock-engine.sh).
+# The tools the engine is built with, locked beside its libraries (lock-engine.sh): the
+# freezer, and what the suite build-sidecar.sh runs first needs (test-engine-deps.sh).
 pyinstaller
+pytest
+httpx

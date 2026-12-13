@@ -10,11 +10,12 @@ export function useSummarySpec(tool: AnalysisId | null): SummarySpec | null {
   return tool ? summarySpec(tool, catalog) : null;
 }
 
-/** A run's tables in words, as the analysis and command catalogs name them (`fileLabels`; none until they are read). */
-export function useFileLabels(): FileLabels {
+/** A run's tables in words, as the analysis and command catalogs name them, its own analysis's (`tool`) first
+    (`fileLabels`; none until they are read). */
+export function useFileLabels(tool: string | null = null): FileLabels {
   const { data: catalog } = useAnalyses();
   const { data: commands } = useCommandCatalog();
-  return useMemo(() => fileLabels(catalog, commands), [catalog, commands]);
+  return useMemo(() => fileLabels(catalog, commands, tool), [catalog, commands, tool]);
 }
 
 /**

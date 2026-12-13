@@ -36,6 +36,8 @@ describe("the settings sheet", () => {
     act(() => openSettings());
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
     expect(await screen.findByTitle("/home/me/.fluorostats/gui")).toHaveTextContent("/home/me/.fluorostats/gui");
+    // the runs folder's default is a hidden folder: said, so the folder the screens name is found on disk (r13 hc L-f)
+    expect(screen.getByText(/^Runs saved in “FluoroStats runs” go here, a hidden folder/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.keyDown(window, { key: ",", metaKey: true, ctrlKey: true });

@@ -5,13 +5,16 @@ import type { Draft } from "./model";
 import { useAnalysisChoice } from "./useAnalysisChoice";
 import type { ExperimentSetup } from "./useExperimentSetup";
 
-// Explore's rule, read from the stack at hand: a single 2D image opens on the analysis of single planes; no stack on the general one
-const { rule } = vi.hoisted(() => ({ rule: vi.fn() }));
+// Explore's rule, read from the stack at hand, and each filled stack's header (its planes)
+const { rule, meta } = vi.hoisted(() => ({ rule: vi.fn(), meta: vi.fn() }));
 vi.mock("@/lib/useDefaultAnalysis", () => ({ useDefaultAnalysis: rule }));
+vi.mock("@/api/hooks", () => ({ useMeta: meta }));
 
-const analysis = (id: string, planes: "2d" | "3d"): Analysis => ({ id, title: id, planes, params: [] }) as unknown as Analysis;
+const analysis = (id: string, planes: "2d" | "3d", over: Partial<Analysis> = {}): Analysis => ({ id, title: id, planes, general: true, params: [], ...over }) as unknown as Analysis;
 const FOR_3D = analysis("for-3d", "3d");
 const FOR_2D = analysis("for-2d", "2d");
+const DEPTH = analysis("depth-like", "3d", { general: false, fits_windows: true });
+const CATALOG = [FOR_3D, FOR_2D, DEPTH];
 
 const draftOf = (paths: string[]): Draft => ({
   folder: "/d",
@@ -22,29 +25,40 @@ const draftOf = (paths: string[]): Draft => ({
 const setupOf = (draft: Draft, setAnalysisId = vi.fn()): ExperimentSetup =>
   ({ draft, analysisId: null, setAnalysisId, tunedOn: null, overrides: {}, setOverrides: vi.fn() }) as unknown as ExperimentSetup;
 
+/** A stack's header: one plane for "img" files, 12 for the rest. */
+const planesOf = (path: string | null) => (path ? { data: { shape: [1, path.includes("img") ? 1 : 12, 64, 64] }, isError: false } : { data: undefined, isError: false });
+
 beforeEach(() => {
+  window.localStorage.clear();
   useApp.setState({ stackPath: null, pendingRun: null });
-  rule.mockImplementation((_: readonly Analysis[], path: string | null) => ({ analysis: path ? FOR_2D : FOR_3D, settled: true }));
+  // the full rule on the open stack picks the depth analysis (blanks beside it); with none, the general one
+  rule.mockImplementation((_: readonly Analysis[], path: string | null) => ({ analysis: path ? DEPTH : FOR_3D, settled: true }));
+  meta.mockImplementation(planesOf);
 });
 
 describe("the analysis Experiment opens on with no stack open in Explore (r13 hc N3)", () => {
-  it("shows the general default before a fill but keeps none, so the filled stacks decide", () => {
+  it("shows the general default before a fill but keeps none, then opens a folder of 2D images on the 2D analysis", () => {
     const setAnalysisId = vi.fn();
-    const { result, rerender } = renderHook(({ setup }) => useAnalysisChoice([FOR_3D, FOR_2D], setup), { initialProps: { setup: setupOf(draftOf([]), setAnalysisId) } });
+    const { result, rerender } = renderHook(({ setup }) => useAnalysisChoice(CATALOG, setup), { initialProps: { setup: setupOf(draftOf([]), setAnalysisId) } });
     expect(result.current.kind).toBe("for-3d");
     expect(setAnalysisId).not.toHaveBeenCalled();
-    // filled with single 2D images: the first of them is the stack at hand
     rerender({ setup: setupOf(draftOf(["/d/img_1.tif", "/d/img_2.tif"]), setAnalysisId) });
-    expect(rule).toHaveBeenLastCalledWith([FOR_3D, FOR_2D], "/d/img_1.tif");
+    expect(meta).toHaveBeenLastCalledWith("/d/img_1.tif");
     expect(result.current.kind).toBe("for-2d");
-    expect(setAnalysisId).toHaveBeenCalledTimes(1);
     const keep = setAnalysisId.mock.calls[0]![0] as (current: string | null) => string;
     expect(keep(null)).toBe("for-2d");
   });
 
-  it("reads the stack open in Explore before the experiment's own", () => {
+  it("decides a filled folder by its planes alone, never by blanks or channels a stack open in Explore would", () => {
+    const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/c1.tif"]))));
+    expect(result.current.kind).toBe("for-3d");
+  });
+
+  it("reads the stack open in Explore by the full rule, the experiment's own stacks not at all", () => {
     useApp.setState({ stackPath: "/e/open.tif" });
-    renderHook(() => useAnalysisChoice([FOR_3D, FOR_2D], setupOf(draftOf(["/d/img_1.tif"]))));
-    expect(rule).toHaveBeenLastCalledWith([FOR_3D, FOR_2D], "/e/open.tif");
+    const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/img_1.tif"]))));
+    expect(rule).toHaveBeenLastCalledWith(CATALOG, "/e/open.tif");
+    expect(meta).toHaveBeenLastCalledWith(null);
+    expect(result.current.kind).toBe("depth-like");
   });
 });

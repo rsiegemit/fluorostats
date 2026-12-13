@@ -115,8 +115,8 @@ fn show_splash(app: &AppHandle, state: &str, why: Option<&str>) {
         app.get_webview_window(crate::MAIN_WINDOW),
         splash_url(app, state, why),
     ) {
-        // the splash names no document
-        let _ = window.set_title(crate::APP_TITLE);
+        // the splash names no document: the running build's name alone
+        let _ = window.set_title(&app.package_info().name);
         #[cfg(target_os = "macos")]
         end_sheet(&window);
         let _ = window.navigate(url);

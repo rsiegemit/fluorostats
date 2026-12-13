@@ -43,7 +43,7 @@ export function RunningView({ run, onBack, onResults }: RunningViewProps) {
       <div className={ws.scroller}>
         <header className={ws.head}>
           <div className={ws.titleBlock}>
-            <h1 className={ws.title}>{runTitle(job, stacks.length)}</h1>
+            <h1 className={ws.title}>{runTitle(job, stacks.length, plan?.noun)}</h1>
             <p className={ws.sub}>{partial ? partialSentence(partial) : sentenceOf(job.status, job.error)}</p>
           </div>
           <div className={ws.headActions}>

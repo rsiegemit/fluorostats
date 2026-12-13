@@ -48,7 +48,7 @@ export async function rootsFor(paths: string[], desktop: boolean, roots: string[
       return (await grant(paths)).roots;
     } catch (e) {
       if (refusedGrant(e)) return roots;
-      if (attempt > 0) throw new GrantUnanswered(`${APP_NAME} could not open ‘${basename(paths[0] ?? "")}’: its engine did not answer. Open it again.`);
+      if (attempt > 0) throw new GrantUnanswered(`${APP_NAME} could not open “${basename(paths[0] ?? "")}”: its engine did not answer. Open it again.`);
     }
     await new Promise((resolve) => setTimeout(resolve, retryMs));
   }
@@ -112,12 +112,12 @@ export function deniedHelp(path: string, platform: Platform, desktop: boolean): 
   const name = basename(path);
   const title = `Allow ${APP_NAME} to read ${name}`;
   if (platform !== "mac") {
-    return { title, message: `The system did not let ${APP_NAME} read ‘${name}’. Check that your account may open it, then open it again.`, settings: null };
+    return { title, message: `The system did not let ${APP_NAME} read “${name}”. Check that your account may open it, then open it again.`, settings: null };
   }
   if (!desktop) {
     return {
       title,
-      message: `macOS did not let ${APP_NAME} read ‘${name}’. In System Settings › Privacy & Security › Files and Folders, allow the app you started ${APP_NAME} from (Terminal, say), then open it again.`,
+      message: `macOS did not let ${APP_NAME} read “${name}”. In System Settings › Privacy & Security › Files and Folders, allow the app you started ${APP_NAME} from (Terminal, say), then open it again.`,
       settings: null,
     };
   }
@@ -126,13 +126,13 @@ export function deniedHelp(path: string, platform: Platform, desktop: boolean): 
     const item = folder ? `${folder} Folder` : "Removable Volumes (Network Volumes for a shared drive)";
     return {
       title: folder ? `Allow ${APP_NAME} to read ${folder}` : title,
-      message: `macOS hasn't let ${APP_NAME} read ${folder ? `your ${folder} folder` : `‘${name}’`}. In System Settings › Privacy & Security › Files and Folders, turn on ${item} under ${APP_NAME}, then open ‘${name}’ again.`,
+      message: `macOS hasn't let ${APP_NAME} read ${folder ? `your ${folder} folder` : `“${name}”`}. In System Settings › Privacy & Security › Files and Folders, turn on ${item} under ${APP_NAME}, then open “${name}” again.`,
       settings: FILES_AND_FOLDERS,
     };
   }
   return {
     title,
-    message: `macOS hasn't let ${APP_NAME} read ‘${name}’. In System Settings › Privacy & Security › Full Disk Access, turn on ${APP_NAME}, then open ‘${name}’ again.`,
+    message: `macOS hasn't let ${APP_NAME} read “${name}”. In System Settings › Privacy & Security › Full Disk Access, turn on ${APP_NAME}, then open “${name}” again.`,
     settings: FULL_DISK_ACCESS,
   };
 }
@@ -155,17 +155,17 @@ export function chooseTarget(targets: OpenTarget[]): OpenTarget | null {
 }
 
 /** A readable folder as the reader knows it: a home folder by that name (never the account's name), else its own name. */
-const rootWords = (root: string) => (/^(\/Users|\/home|[A-Za-z]:\\Users)[\\/][^\\/]+[\\/]?$/.test(root) ? "your home folder" : `‘${basename(root)}’`);
+const rootWords = (root: string) => (/^(\/Users|\/home|[A-Za-z]:\\Users)[\\/][^\\/]+[\\/]?$/.test(root) ? "your home folder" : `“${basename(root)}”`);
 
 /** Why a path cannot be opened, in words; null when it can. */
 export function refusal(target: OpenTarget, roots: string[]): string | null {
   if (target.kind === "outside") {
     const names = roots.map(rootWords);
     const where = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("");
-    return `‘${basename(target.path)}’ is outside ${where}; ${APP_NAME} can open files and folders only inside ${roots.length === 1 ? "it" : "those"}.`;
+    return `“${basename(target.path)}” is outside ${where}; ${APP_NAME} can open files and folders only inside ${roots.length === 1 ? "it" : "those"}.`;
   }
   if (target.kind === "unsupported") return `${basename(target.path)} is not a stack or a folder ${APP_NAME} can open.`;
-  if (target.kind === "unreadable") return `‘${basename(target.path)}’ could not be read. Check that it is still there, then open it again.`;
+  if (target.kind === "unreadable") return `“${basename(target.path)}” could not be read. Check that it is still there, then open it again.`;
   if (target.kind === "denied") return deniedHelp(target.path, host.platform, host.desktop).message;
   return null;
 }
