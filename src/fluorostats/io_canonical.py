@@ -22,12 +22,14 @@ from . import notes
 from .notes import DataNote
 
 __all__ = [
+    "NOT_2D",
     "PLANES_ENV",
     "TIME_POINTS_ENV",
     "TIME_POINT",
     "canonical_layout",
     "canonicalize_volume",
     "canonicalize_image",
+    "image_axes",
     "planes",
     "planes_mode",
     "squeeze_singleton_dims",
@@ -192,14 +194,13 @@ def _padded_names(names: list[str], n_channels: int) -> list[str]:
 _UNLABELLED_AXES = "QI"
 
 
-def _unlabelled_axis(
-    axes: str, shape: tuple[int, ...], index_axes: dict[str, str]
-) -> tuple[str, int]:
-    """``axes`` with its one unlabelled axis named (announced): Z, or C when the
-    planes are channels (`planes_mode`) and no axis is C or S already; and its length,
-    when that axis is the only one, is longer than 1, and Y and X are labelled but Z is
-    not. Otherwise ``axes`` unchanged and 0 (two unlabelled axes are left to the shape
-    rule)."""
+# The note kind (`notes.CODES`) of unlabelled planes read as nobody said.
+PLANES_UNSAID = "planes_unsaid"
+
+
+def _lone_unlabelled(axes: str, shape: tuple[int, ...], index_axes: dict[str, str]) -> int | None:
+    """The index of ``axes``' one unlabelled axis, when it is the only one, is longer
+    than 1, and Y and X are labelled but Z is not; otherwise None."""
     unlabelled = [i for i, a in enumerate(axes) if a in _UNLABELLED_AXES and a not in index_axes]
     if (
         len(unlabelled) != 1
@@ -208,14 +209,61 @@ def _unlabelled_axis(
         or "Z" in axes
         or not {"Y", "X"} <= set(axes)
     ):
+        return None
+    return unlabelled[0]
+
+
+# A z-stack given to a 2D image read (`io.load_image`), refused rather than cut to one
+# plane or read as channels.
+NOT_2D = (
+    "{name} is a z-stack of {n} planes, not a 2D image; measure it with the 3D network "
+    "and coverage analysis, or export one plane."
+)
+
+
+def image_axes(axes: str, shape: tuple[int, ...], index_axes: dict[str, str], name: str) -> str:
+    """``axes`` of a file read as a 2D image (`canonicalize_image`): its one unlabelled
+    plane axis named C, the planes read as channels (announced unless `planes_mode`
+    says so). A z-stack ``name`` is refused (ValueError, `NOT_2D`): Z labelled with
+    more than one plane, or unlabelled planes the run says are z-slices."""
+    i = _lone_unlabelled(axes, shape, index_axes)
+    n = shape[i] if i is not None else dict(zip(axes, shape)).get("Z", 1)
+    mode = planes_mode()
+    if (i is None and n > 1) or (i is not None and mode == "z"):
+        raise ValueError(NOT_2D.format(name=name, n=n))
+    if i is None or {"C", "S"} & set(axes):
+        return axes
+    if mode is None:  # recorded, so the board and Methods say it (`PLANES_UNSAID`)
+        notes.note(
+            f"the file does not say whether its {n} planes are z-slices or channels; "
+            "they are read as channels of one image (nothing said otherwise). If it is "
+            "a z-stack, measure it with the 3D network and coverage analysis.",
+            PLANES_UNSAID,
+            stacklevel=3,
+        )
+    return axes[:i] + "C" + axes[i + 1 :]
+
+
+def _unlabelled_axis(
+    axes: str, shape: tuple[int, ...], index_axes: dict[str, str]
+) -> tuple[str, int]:
+    """``axes`` with its one unlabelled axis named (announced): Z, or C when the
+    planes are channels (`planes_mode`) and no axis is C or S already; and its length,
+    when that axis is the only one, is longer than 1, and Y and X are labelled but Z is
+    not. Otherwise ``axes`` unchanged and 0 (two unlabelled axes are left to the shape
+    rule)."""
+    i = _lone_unlabelled(axes, shape, index_axes)
+    if i is None:
         return axes, 0
-    i, mode = unlabelled[0], planes_mode()
+    mode = planes_mode()
     as_channels = mode == "channels" and not {"C", "S"} & set(axes)
     said = "channels, as asked" if as_channels else "z-slices of one stack"
-    unasked = "" if mode else " (nothing said otherwise)"
+    text = f"the file does not say whether its {shape[i]} planes are z-slices or channels; "
+    # a reading nobody chose is recorded (`PLANES_UNSAID`): the board and Methods say it
     notes.warn(
-        f"the file does not say whether its {shape[i]} planes are z-slices or channels; "
-        f"they are read as {said}{unasked}.",
+        f"{text}they are read as {said}."
+        if mode
+        else DataNote(f"{text}they are read as {said} (nothing said otherwise).", PLANES_UNSAID),
         RuntimeWarning,
         stacklevel=4,
     )

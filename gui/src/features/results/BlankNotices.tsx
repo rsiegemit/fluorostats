@@ -32,7 +32,9 @@ const autoWhy = (e: AutoLeftOut): string =>
       ? `a copy in another format; ${e.kept ? basename(e.kept) : "its other copy"} measured`
       : e.why === "preview"
         ? "a preview beside its raw stack"
-        : "in an earlier run's output folder";
+        : e.why === "picture"
+          ? "a single picture, not a z-stack"
+          : "in an earlier run's output folder";
 
 function AutoList({ left }: { left: readonly AutoLeftOut[] }) {
   return (
@@ -189,7 +191,7 @@ export function BlankNotices({ run, analyses, leftOut, className }: { run: Run; 
       )}
       {auto.length > 0 && (
         <Folded tone="info" title={`${plural(auto.length, "file", "files")} in the folder left out by the run itself`}>
-          <p>Not measured as samples: an empty file has nothing to read, a picture saved again in another format is measured once, from its raw or lossless copy, and a preview is measured as its raw stack.</p>
+          <p>Not measured as samples: an empty file has nothing to read, a picture saved again in another format is measured once, from its raw or lossless copy, a preview is measured as its raw stack, and a single picture is no z-stack.</p>
           <AutoList left={auto} />
         </Folded>
       )}
