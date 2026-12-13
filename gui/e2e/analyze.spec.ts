@@ -50,7 +50,7 @@ test("Bright regions in a material previews on b1: 2 structures, their share of 
   // the channel by its dye, or "first channel" when the file names none; never "channel 0"
   await expect(methods).toContainText(/Each z-stack \([^)]+\)/);
   await expect(methods).not.toContainText("channel 0");
-  await expect(methods).toContainText("enrichment threshold 1.5×");
+  await expect(methods).toContainText("brighter than surroundings by 1.5×");
   await expect(panel.getByRole("button", { name: "Copy methods" })).toBeVisible();
 
   // The foot with Set up the experiment stays above the structure table's sticky header as it scrolls under it.
@@ -73,7 +73,7 @@ test("changing Brighter than surroundings by re-runs the preview with the new va
   await enrich.press("Enter");
   await rerun;
   await expect(panel.getByRole("slider", { name: "Brighter than surroundings by" })).toHaveValue("3");
-  await expect(panel.getByText(/Regions brighter than the material around them/)).toContainText("enrichment threshold 3×");
+  await expect(panel.getByText(/Regions brighter than the material around them/)).toContainText("brighter than surroundings by 3×");
   await expect(panel.getByText(PREVIEW_DONE)).toBeVisible({ timeout: 30_000 });
   await expect(stat(readout(page), "Structures found")).toHaveText(/^Structures found\s*\d+$/);
   // One sentence says what the change did, with the old and new values.

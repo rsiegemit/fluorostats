@@ -71,14 +71,20 @@ export function boardSpans(full: readonly boolean[], cols: number): number[] {
   return spans;
 }
 
-/** Each measure whose value equals that of a measure before it in every row of `table`, with that measure. */
-export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map<string, MetricSpec> {
+/**
+ * Each measure whose value equals that of a measure before it in every row of `table`, with that measure; first the one the
+ * run itself tested in its place (`ranAs`, the column its tests name: `Contrast.sameAs`), so the board and the run's tables
+ * name the same measure, whatever order the board lists them in (r15 correctness N4).
+ */
+export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[], ranAs: (column: string) => string | null = () => null): Map<string, MetricSpec> {
   const values = (column: string) => {
     const i = table.columns.indexOf(column);
     return i < 0 ? null : table.rows.map((r) => r[i] ?? null);
   };
   const out = new Map<string, MetricSpec>();
   metrics.forEach((m, i) => {
+    const ran = metrics.find((e) => e.column === ranAs(m.column));
+    if (ran) return void out.set(m.column, ran);
     const mine = values(m.column);
     if (!mine || mine.every((v) => v === null)) return;
     const twin = metrics.slice(0, i).find((e) => !out.has(e.column) && values(e.column)?.every((v, k) => v === mine[k]));
@@ -86,6 +92,9 @@ export function sameAsEarlier(table: Table, metrics: readonly MetricSpec[]): Map
   });
   return out;
 }
+
+/** The column the run tested in a measure's place, its very values in every sample (`Contrast.sameAs`), or null. */
+export const testedAs = (board: Pick<Board, "testsOf">) => (column: string) => board.testsOf(column).find((t) => t.sameAs)?.sameAs ?? null;
 
 /** Whether a measure has anything to draw or say on a panel: a value, a value beyond the depths sampled, or a test that ran (never a panel only to say it has no value). */
 export const hasPanel = (groups: readonly StripGroup[], tests: readonly Contrast[]) => tests.some((t) => t.q !== null) || groups.some((g) => g.points.length > 0 || (g.censoredAbove ?? 0) > 0);
@@ -115,7 +124,7 @@ export function SummaryTab({ board }: { board: Board }) {
     cols,
   );
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
-  const same = sameAsEarlier(primaryRows(board.table), panels);
+  const same = sameAsEarlier(primaryRows(board.table), panels, testedAs(board));
   // the view open below the board, also opened by the figure sheet's link to the effect-size charts
   const [view, setView] = useState<string | null>(null);
   const showTests = () => {

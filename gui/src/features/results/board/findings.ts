@@ -8,7 +8,7 @@
 // clear, with its q.
 
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { columnMetric, inProse, shownUnits } from "@/lib/metrics";
+import { columnInProse, columnMetric, inProse, shownUnits } from "@/lib/metrics";
 import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
 import { SEPARATELY } from "@/lib/copy";
@@ -344,6 +344,8 @@ const rangeText = (ns: number[]) => (Math.min(...ns) === Math.max(...ns) ? `${ns
 /** A measure's test across all its conditions (Kruskal–Wallis, three or more), as the run's caveat reads it: its name and q. */
 export interface OverallTest {
   label: string;
+  /** The measure's column: a user's own is named as shown, never lower-cased (`columnInProse`). */
+  column?: string;
   q: number | null;
   /** Whether q is an upper bound (no random arrangement reached H): said "q ≤", as its panel says it. */
   bound?: boolean;
@@ -373,8 +375,9 @@ export const inMeasures = (text: string): string => (/^in\b/i.test(text) ? text 
 
 export function overallText(clear: readonly OverallTest[]): string {
   const qWords = (o: OverallTest) => (o.bound ? `q ≤ ${statCeil(o.q)}` : qText(o.q));
-  if (clear.length === 1) return `${inProse(clear[0]!.label)} (Kruskal–Wallis ${qWords(clear[0]!)})`;
-  const which = clear.length <= NAMED_OVERALL ? listText(clear.map((o) => inProse(o.label))) : `${clear.length} measures`;
+  const named = (o: OverallTest) => (o.column === undefined ? inProse(o.label) : columnInProse(o.column, o.label));
+  if (clear.length === 1) return `${named(clear[0]!)} (Kruskal–Wallis ${qWords(clear[0]!)})`;
+  const which = clear.length <= NAMED_OVERALL ? listText(clear.map(named)) : `${clear.length} measures`;
   const largest = clear.reduce((a, b) => (b.q! > a.q! || (b.q === a.q && b.bound) ? b : a));
   return `${which} (Kruskal–Wallis, largest ${qWords(largest)})`;
 }

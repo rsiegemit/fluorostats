@@ -14,10 +14,11 @@ import { ORDER_SEP } from "@/features/results/trendOrder";
 const MAX_NAMED = 8;
 
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-/** The measures in prose; names with commas of their own ("normalised AUC, 0–100 µm") are kept apart by semicolons. */
+/** The measures in prose; three or more names with commas of their own ("normalised AUC, 0–100 µm") are kept apart by
+    semicolons, two by "and" alone (r15 paper N22). */
 const measureWords = (v: unknown) => {
   const names = strs(v).map((c) => inProse(metricInfo(c).label));
-  return names.some((n) => n.includes(",")) && names.length > 1 ? `${names.slice(0, -1).join("; ")}; and ${names[names.length - 1]}` : list(names);
+  return names.some((n) => n.includes(",")) && names.length > 2 ? `${names.slice(0, -1).join("; ")}; and ${names[names.length - 1]}` : list(names);
 };
 const fileWord = (v: unknown) => (str(v) ? `“${basename(str(v)!)}”` : "a table");
 

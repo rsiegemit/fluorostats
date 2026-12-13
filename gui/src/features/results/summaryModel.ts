@@ -349,6 +349,8 @@ export interface Contrast {
   stratum?: string;
   /** The correction family the run put the test in: "secondary" for a measure switched on for the run, tested apart from the main ones ("" or absent: the main family). */
   family?: string;
+  /** The column the run tested in this one's place, its values the same in every sample (not tested: `lib/sameValues`). */
+  sameAs?: string;
 }
 
 /**

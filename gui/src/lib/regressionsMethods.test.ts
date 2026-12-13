@@ -41,3 +41,16 @@ describe("D7 residual: records written before the fix", () => {
     expect(text).not.toContain("were fitted to the shallowest stack");
   });
 });
+
+// r15 depth walk G-7: on stacks that record no pixel size, the default windows (set in µm) are applied as the same
+// numbers in pixels; Methods called them "0–100 and 0–200 px" as if the defaults were pixels.
+describe("G-7: the default windows of a run in pixels", () => {
+  it("are said as their numbers, applied in pixels here, never as pixel defaults", () => {
+    const files = ["/d/s0", "/d/s1"];
+    const notes = files.map((f) => ({ code: "uncalibrated", text: `${f.slice(3)}.tif: no z/y/x calibration found in the file; assuming 1.0 µm per pixel on that axis.` }));
+    const run = { ...depth([[0, 7], [0, 14], "full"], { shallowest: 19, deepest: 19 }, 19), notes, files_read: { files } };
+    const text = methodsParagraph(run, [analysis]);
+    expect(text).toContain("The AUC windows (0–7 and 0–14 px) were fitted to the shallowest stack, 19 px deep, as the default windows (0–100 and 0–200, in pixels here) do not all lie within it.");
+    expect(text).not.toContain("0–200 px");
+  });
+});
