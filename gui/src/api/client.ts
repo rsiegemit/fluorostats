@@ -169,6 +169,8 @@ export const api = {
   roots: () => get<Roots>("/roots"),
   /** The desktop app: make the folders the user chose (its Open dialog, a drop) readable; the roots after. */
   grantRoots: (paths: string[]) => post<Roots>("/roots/grant", { paths }),
+  /** The desktop app: save remembered values (null removes one) in the engine's prefs file. */
+  savePrefs: (changes: Record<string, string | null>) => post<unknown>("/prefs", changes),
   files: (path: string) => listing(path),
   /** The dataset folder of the stack at `path`, by the engine's one rule (gui/datasets.py). */
   dataset: (path: string) => get<{ path: string }>("/dataset", { path }),

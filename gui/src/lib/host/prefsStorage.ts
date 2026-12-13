@@ -3,6 +3,8 @@
 // new port each launch, and a webview keeps storage per origin. Reads are from memory
 // (loaded once before the interface starts); writes go to the engine shortly after.
 
+import { api } from "@/api/client";
+
 const FLUSH_MS = 200;
 
 type Changes = Record<string, string | null>;
@@ -11,10 +13,13 @@ export class PrefsStorage implements Storage {
   private values: Map<string, string>;
   private pending: Changes = {};
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private warned = false;
 
+  /** `onFail` is told once when a save fails; the changes are kept and sent again with the next one (ERR-2). */
   constructor(
     initial: Record<string, string>,
     private readonly send: (changes: Changes) => Promise<unknown>,
+    private readonly onFail: (error: unknown) => void = () => undefined,
   ) {
     this.values = new Map(Object.entries(initial));
   }
@@ -54,7 +59,15 @@ export class PrefsStorage implements Storage {
     this.timer = null;
     const changes = this.pending;
     this.pending = {};
-    return Object.keys(changes).length ? this.send(changes).catch(() => undefined) : Promise.resolve();
+    if (!Object.keys(changes).length) return Promise.resolve();
+    return this.send(changes).then(
+      () => undefined,
+      (error: unknown) => {
+        this.pending = { ...changes, ...this.pending };
+        if (!this.warned) this.onFail(error);
+        this.warned = true;
+      },
+    );
   }
 
   private queue(changes: Changes): void {
@@ -73,10 +86,4 @@ export async function loadPrefs(): Promise<Record<string, string>> {
   }
 }
 
-export const sendPrefs = (changes: Changes) =>
-  fetch("/api/prefs", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(changes),
-  });
+export const sendPrefs = (changes: Changes) => api.savePrefs(changes);
