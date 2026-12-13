@@ -10,8 +10,8 @@ describe("StructureTable", () => {
       within(screen.getByRole("row", { name: new RegExp(`^Structure ${label}\\b`) }))
         .getAllByRole("cell")
         .map((c) => c.textContent);
-    expect(cells(1).slice(0, 3)).toEqual(["147", "20.0", "2.11×"]);
-    expect(cells(2).slice(0, 3)).toEqual(["80", "20.0", "2.10×"]);
-    expect(cells(3).slice(0, 3)).toEqual(["80", "20.0", "1.90×"]);
+    expect(cells(1).slice(0, 3)).toEqual(["146.7", "20.0", "2.11×"]);
+    expect(cells(2).slice(0, 3)).toEqual(["80.0", "20.0", "2.10×"]);
+    expect(cells(3).slice(0, 3)).toEqual(["80.0", "20.0", "1.90×"]);
   });
 });

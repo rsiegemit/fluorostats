@@ -109,8 +109,11 @@ export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat)
 
 /** A number in a chart's notation: "368 k", "51.2 k", "4.5". */
 const inNotation = (v: number, n: ChartNumbers, decimals: number) =>
-  // zero is "0" in any notation, never "0 k" or "0.0 M" (aes N8)
-  v === 0 && n.suffix ? "0" : `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
+  // zero is "0" in any notation, never "0 k" or "0.0 M" (aes N8); past 999 k in millions to three figures, never "1,149 k" (r13 walk-6 M6)
+  v === 0 && n.suffix ? "0" : n.suffix === "k" && Math.abs(v) >= 1e6 ? `${millions(v)}\u00a0M` : `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
+
+/** `v` in millions to three significant figures, no trailing zeros: "1.15", "1", "1.2". */
+const millions = (v: number) => Number((v / 1e6).toPrecision(3)).toLocaleString("en-US", { maximumFractionDigits: 2 }).replace(/^-/, "−");
 
 /** Value (y) and condition (x) scales over every drawn value; zero is kept when nothing is negative. */
 /** The least share of a value's size an axis spans: samples that agree to the third digit (59.001, 59.009) read as one level, never as ticks of 58.995…59.010. */
