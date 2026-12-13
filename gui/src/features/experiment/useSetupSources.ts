@@ -26,11 +26,14 @@ export interface Nesting {
   folders?: boolean;
 }
 
+const NO_TAKERS: readonly string[] = [];
+
 /** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read),
     blanks taken by name only when the analysis `usesBlanks`. Choosing an analysis that does the other before the filled
     conditions are changed fills them again, so blanks come and go with the analysis; so do pictures (PNG, JPEG), taken
-    as stacks by an analysis of single-plane pictures (`images`). */
-export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit }: ExperimentSetup, usesBlanks: boolean, images = false) {
+    as stacks by an analysis of single-plane pictures (`images`). `blankTakers`: the analyses that take blanks, named
+    where a fill leaves out a blank for want of one. */
+export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit }: ExperimentSetup, usesBlanks: boolean, images = false, blankTakers: readonly string[] = NO_TAKERS) {
   const setFolderPath = useApp((st) => st.setFolderPath);
   const [nesting, setNesting] = useState<Nesting | null>(null);
   const [last, setLast] = useState<{ folder: string; mode: NestMode; usesBlanks: boolean; images: boolean; draft: Draft } | null>(null);
@@ -42,7 +45,7 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
       setLoading(`Reading ${basename(folder)}…`);
       setStartError(null);
       try {
-        const out = await fillFromFolder(folder, mode, usesBlanks, images);
+        const out = await fillFromFolder(folder, mode, usesBlanks, images, blankTakers);
         setLast({ folder, mode, usesBlanks, images, draft: out.draft });
         // a run name typed for another dataset's stacks never carries into these: they get their own (r13 walk-3 L-c)
         const was = dataFolder(before.current);
@@ -67,7 +70,7 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
         setLoading(null);
       }
     },
-    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, usesBlanks, images],
+    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, usesBlanks, images, blankTakers],
   );
   // the conditions were filled for an analysis that does the other with blanks (or pictures), and are unchanged since:
   // filled again, and `updating` until then, so Run waits for them

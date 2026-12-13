@@ -57,8 +57,8 @@ async function sheetFor(root: Listing, subs: readonly Listing[]): Promise<{ name
  * (`keepBlanksImagedLike`): the blanks are read first, and the stacks only when they differ. With `images`, for an analysis
  * of single-plane pictures (2D coverage), pictures (PNG, JPEG) count as stacks too, never a preview saved beside a raw file.
  */
-export async function fillFromFolder(path: string, mode: NestMode = "auto", usesBlanks = true, images = false): Promise<Filled> {
-  const filled = await fillOnce(path, mode, usesBlanks, images);
+export async function fillFromFolder(path: string, mode: NestMode = "auto", usesBlanks = true, images = false, blankTakers: readonly string[] = []): Promise<Filled> {
+  const filled = await fillOnce(path, mode, usesBlanks, images, blankTakers);
   // no condition says it is the control: the fill asks, never picks one
   const ask = controlQuestion(filled.draft);
   return ask ? { ...filled, notes: [...filled.notes, ask] } : filled;
@@ -68,7 +68,7 @@ export async function fillFromFolder(path: string, mode: NestMode = "auto", uses
     (`derived`) is read as one too, so the fill lists it as a left-out copy with why (`withCopiesLeftOut`), never in silence. */
 export const withPictures = (l: Listing): Listing => ({ ...l, entries: l.entries.map((e) => (e.kind === "image" ? { ...e, kind: "volume" } : e)) });
 
-async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean, images: boolean): Promise<Filled> {
+async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean, images: boolean, blankTakers: readonly string[]): Promise<Filled> {
   const listed = await listTree(path);
   const { root, subs, truncated } = images ? { ...listed, root: withPictures(listed.root), subs: listed.subs.map(withPictures) } : listed;
   const sheet = await sheetFor(root, subs);
@@ -76,7 +76,7 @@ async function fillOnce(path: string, mode: NestMode, usesBlanks: boolean, image
   // a sheet that names every stack's condition is the experiment's own word: the fill follows it unless told otherwise
   const whole = !!sheet && sheet.stacks.every((p) => sheet.reading.conditions.has(p));
   if (sheet && (mode === "sheet" || (mode === "auto" && whole))) return { ...conditionsFromSheet(root.path, sheet.stacks, sheet.reading, sheet.name, usesBlanks), folders };
-  const fromFolders = { ...conditionsFromFolders(root, subs, mode === "sheet" ? "auto" : mode, truncated, usesBlanks), folders };
+  const fromFolders = { ...conditionsFromFolders(root, subs, mode === "sheet" ? "auto" : mode, truncated, usesBlanks, blankTakers), folders };
   // a sample sheet that names the stacks' conditions is offered beside what the folders made
   const filled = sheet ? { ...fromFolders, sheet: sheet.name, notes: [...fromFolders.notes, `${sheet.name} names a condition for each stack.`] } : fromFolders;
   const several = filled.draft.conditions.filter((c) => c.blanks.length > 1);
