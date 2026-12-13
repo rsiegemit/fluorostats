@@ -15,6 +15,7 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export { rejectedFits } from "./methodsDepth";
 export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
+import { secondaryNoun } from "./methodsOmnibus";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
@@ -145,13 +146,15 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
   const listed = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
-  // the measures switched on for the run (`stats_omnibus.SECONDARY_NOUN`) form their own family, said as such; every family
-  // is named by its measures, so a reader can tell which is which, never "the 1 main measure" (r13 corr R4)
+  // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is (r13 walk-1 M-a); every family named by its
+  // measures, never "the 1 main measure" (r13 corr R4), with no parenthesis inside the sentence's own
   const switched = (f: CorrectionFamily) => /switched-on/i.test(f.correction ?? "");
-  const names = (f: CorrectionFamily) => (switched(f) ? `the ${f.metrics.length === 1 ? "measure" : `${f.metrics.length} measures`} switched on for this run (${listed(f)})` : listed(f));
+  const noun = (f: CorrectionFamily) => (switched(f) ? secondaryNoun(f.metrics, analysis) : "");
+  const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${listed(f)}` : listed(f));
   const across = corrected.map((f) => familyCorrection(f, ` of ${names(f)}`)).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
-  const single = singles.length ? `; ${list(singles.map(names))} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
+  const closed = singles.length && noun(singles[singles.length - 1]!) ? "," : "";
+  const single = singles.length ? `; ${list(singles.map(names))}${closed} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
   return `${across}${single}`;
 }
 
@@ -531,7 +534,6 @@ function tilesPhrase(m: Obj): string {
   const reducer = str(m.tile_reducer);
   return grid ? ` (over a ${grid[1]} × ${grid[2]} grid of tiles${reducer ? `, each tile's ${reducer} coverage` : ""})` : "";
 }
-
 
 /** quant3d and quant2d: one folder of images, conditions from the folders. */
 function quantSentences(is3d: boolean): SentenceFn {

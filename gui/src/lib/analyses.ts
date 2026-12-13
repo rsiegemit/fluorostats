@@ -152,7 +152,8 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
       metrics: ["viability_area", "live_cov_frac", "dead_cov_frac", "live_density_permm2"],
     },
     readout: ["viability_area", "live_cov_frac", "live_density_permm2"],
-    overlay: () => "Live and dead cells (maximum projection)",
+    // short enough for the channel popover (r13 aes X14): the preview says it measures the maximum projection
+    overlay: () => "Live and dead cells",
     // a stack on other stains is kept out of the statistics as an extra field (still measured and listed)
     extras: true,
     noun: "Live/Dead viability",
@@ -223,7 +224,7 @@ export function methodsParagraph(
   // the omnibus test across every condition, when the run recorded one (an older run has no omnibus table: nothing said)
   // the spatial statistics compared with one another (the Summary's "Do the spatial statistics agree?"), when it measured them
   const spatial = spatialAgreementSentence(r, m, catalog?.find((a) => a.id === r.tool));
-  const analysis = [...sentences, facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
+  const analysis = [...sentences, facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null, catalog?.find((a) => a.id === r.tool)), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
   // why each was left out: as the job says, else as the run's record does (`left_out_why`)
   const recordedWhy = isObj(config) && isObj(config.left_out_why) ? (config.left_out_why as Record<string, string>) : {};
   const notes = [leftOutSentence(r.leftOut, facts.leftOutWhy ?? recordedWhy), ...dataNoteSentences(config), blankNamedSentence(r)];

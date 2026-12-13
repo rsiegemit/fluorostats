@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
 import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, censoredNote, censoredSamples, isBatch, pairingNote, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends, trendMeansText } from "./methodsModel";
-import { conditionScores, conditionScoreRows, seriesVerdict, pooledText } from "./scoreSeries";
+import { conditionScores, conditionScoreRows, noIntervalNote, seriesVerdict, pooledText } from "./scoreSeries";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -189,7 +189,16 @@ describe("validation", () => {
       ["Level 2", 0.4, 1],
       ["Level 3", 0.151, 2],
     ]);
-    expect(rows[0]!.note).toBe("0.883, n = 2 (no interval: fewer than 5 images)");
+    // why there is no interval is said once under the chart, never on every row (r13 walk-4)
+    expect(rows[0]!.note).toBe("0.883, n = 2");
+    expect(noIntervalNote(scores)).toBe("No interval for any condition: fewer than 5 images.");
+    expect(noIntervalNote(scores.map((c) => (c.condition === "Level 2" ? c : { ...c, why: "" })))).toBe("No interval for Level 2: fewer than 5 images.");
+    expect(noIntervalNote(scores.map((c) => ({ ...c, why: "" })))).toBe("");
+    // an ordered series is drawn along the board's ramp, so each condition keeps the board's colour (r13 walk-4 N3)
+    const ramp = (names: readonly string[]) => names.map((_, i) => `#00000${i}`);
+    expect(conditionScoreRows(scores, "f1", ["Level 1", "Level 2", "Level 3"], null, ramp).map((r) => r.color)).toEqual(["#000000", "#000001", "#000002"]);
+    const unordered = conditionScores({ ...SERIES, rows: SERIES.rows.map((r) => [String(r[0]).replace("Level 1", "Gel").replace("Level 2", "Foam").replace("Level 3", "Mesh"), ...r.slice(1)]) }, ["Gel", "Foam", "Mesh"]);
+    expect(conditionScoreRows(unordered, "f1", ["Gel", "Foam", "Mesh"], null, ramp).map((r) => r.color)).toEqual([undefined, undefined, undefined]);
     expect(pooledText(SERIES, 0.5)).toBe("Over every image together: F1 0.500 (95% CI 0.300 to 0.700) over 8 images at an overlap of 0.5; Dice 0.600 (0.500 to 0.700).");
   });
 

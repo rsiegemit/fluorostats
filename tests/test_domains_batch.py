@@ -217,7 +217,8 @@ def test_cli_domains_runs_and_reports_manifest_errors(data, tmp_path):
     runner = CliRunner()
     good = runner.invoke(cli, ["domains", str(_manifest(data, tmp_path, figures=False))])
     assert good.exit_code == 0, good.output
-    assert "Done. Outputs in" in good.output
+    # where the outputs went is said once, by the driver (r13 walk-2 L30)
+    assert good.output.count("Outputs") == 1 and "Done." in good.output
     bad = runner.invoke(cli, ["domains", str(_manifest(data, tmp_path, surface="x"))])
     assert bad.exit_code == 1 and "surface must be one of" in bad.output
 
