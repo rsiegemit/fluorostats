@@ -160,12 +160,29 @@ def test_a_picture_named_after_a_raw_file_that_cannot_be_opened_is_measured(tmp_
     assert "lumen.png (lumen.oif)" in out and "gone MIP.png (gone.oif)" in out
 
 
+def test_pictures_told_apart_by_a_replicate_letter_are_samples(tmp_path):
+    # Regression (r15 walk N12): "gel a.png" and "gel b.png" beside "gel c.tif" were left
+    # out as its previews, leaving one sample per condition.
+    for f in ("Ctrl gel a.png", "Ctrl gel b.png", "Ctrl gel c.tif", "Ctrl gel c MIP.png"):
+        (tmp_path / f).write_bytes(b"x")
+    for f in ("s ii.png", "s iv.tif", "x B2.png", "x A1.tif"):
+        (tmp_path / f).write_bytes(b"x")
+    found, left_out = find_inputs(tmp_path, IMAGE_SUFFIXES)
+    assert left_out == [tmp_path / "Ctrl gel c MIP.png"]
+    assert len(found) == 7
+
+
 def test_a_volume_run_records_a_stack_preview_it_left_out(tmp_path, capsys):
     # Regression (r15 paper G8): a 3D run left a stack's preview PNG out with no record
     # line, unlike a 2D run's PREVIEW reason.
-    for f in ("A/stack 1.tif", "A/stack 1.png", "A/other.png"):
+    # and a picture saved again under its name in another format (r15 walk N1 (copies))
+    for f in ("A/stack 1.tif", "A/stack 1.png", "A/other.png", "A/other.jpg"):
         _touch(tmp_path / f).write_bytes(b"x")
     samples, _, auto = find_samples(tmp_path, volumes=True)
     assert samples == [tmp_path / "A" / "stack 1.tif"]
-    assert auto == [{"file": str((tmp_path / "A" / "stack 1.png").resolve()), "why": "preview"}]
+    at = str((tmp_path / "A").resolve())
+    assert auto == [
+        {"file": f"{at}/other.jpg", "why": "copy", "kept": f"{at}/other.png"},
+        {"file": f"{at}/stack 1.png", "why": "preview"},
+    ]
     assert "A/stack 1.png" in capsys.readouterr().out

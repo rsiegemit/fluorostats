@@ -207,12 +207,16 @@ def find_samples(
     )
     empty = [f for f in derived if is_empty(f)]
     derived = [f for f in derived if f not in empty]
-    if volumes:  # a stack's preview picture is no volume: said and recorded all the same
-        derived += [f for f in find_inputs(root, IMAGE_ONLY_SUFFIXES)[1] if _is_preview(f)]
+    pictures: list[Path] = []
+    if (
+        volumes
+    ):  # a stack's preview, or a picture's copy, is no volume: said and recorded all the same
+        pictures, dropped = find_inputs(root, IMAGE_ONLY_SUFFIXES)
+        derived += [f for f in dropped if not is_empty(f)]
     # a picture beside a raw stack is its preview (said above); elsewhere, a lossier copy
     copies = {
         f: kept
-        for f, kept in same_picture(found + derived).items()
+        for f, kept in same_picture(found + derived + pictures).items()
         if f in derived and preview_of(f, raw_stacks(f.parent)) is None
     }
     derived = [f for f in derived if f not in copies]
@@ -355,9 +359,10 @@ def preview_of(image: Path, stacks: Iterable[Path]) -> Path | None:
     """The stack of ``stacks`` (`raw_stacks`, beside it) that ``image`` (a PNG, JPEG or
     BMP) is a preview of, by name: one whose name begins the image's ("s1.oib" for
     "s1 MIP.png"), else the one sharing most of its first words, at least two, and told
-    from it by more than a number ("gel A raw.oib" for "gel A merge.png", never
-    "day 3 1.tif" for "day 3 2.png"). None when no stack is so named: the image is
-    a sample, measured, whatever else lies beside it."""
+    from it by more than a replicate's number, letter or roman numeral (`_replicate`:
+    "gel A raw.oib" for "gel A merge.png", never "day 3 1.tif" for "day 3 2.png" nor
+    "gel c.tif" for "gel a.png"). None when no stack is so named: the image is a sample,
+    measured, whatever else lies beside it."""
     if image.suffix.lower() not in IMAGE_ONLY_SUFFIXES:
         return None
     words = _words(image)
@@ -369,10 +374,21 @@ def preview_of(image: Path, stacks: Iterable[Path]) -> Path | None:
         n = next((i for i, (a, b) in enumerate(zip(words, other)) if a != b), None)
         if n is None or n < 2:  # one name begins the other's, or fewer than two in common
             return 0
-        return 0 if words[n].isdigit() and other[n].isdigit() else n
+        return 0 if _replicate(words[n]) and _replicate(other[n]) else n
 
     best = max(stacks, key=shared, default=None)
     return best if best is not None and shared(best) else None
+
+
+# A replicate's own word in a name: a number, one or two letters ("a", "B2") or a roman
+# numeral ("ii", "iv").
+_REPLICATE = re.compile(r"\d+|[^\W\d_]{1,2}\d*|[ivx]+", re.IGNORECASE)
+
+
+def _replicate(word: str) -> bool:
+    """Whether ``word`` (`_words`) may name a replicate: names told apart by such words
+    are samples of one series, not a stack and its preview (r15 walk N12)."""
+    return _REPLICATE.fullmatch(word) is not None
 
 
 # Lossily compressed formats: their pixels are not the ones imaged.
