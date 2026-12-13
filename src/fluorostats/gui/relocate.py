@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .dataguard import group_paths
 from .security import confine
 
 
@@ -41,22 +42,13 @@ def _count(n: int, noun: str) -> str:
     return f"{n} {noun}{'s' * (n != 1)}"
 
 
-def _blanks(group: dict) -> list[str]:
-    background = group.get("background") or []
-    return [background] if isinstance(background, str) else [str(b) for b in background]
-
-
-def _stack_path(st: Any) -> str:
-    return str(st.get("path") if isinstance(st, dict) else st)
-
-
 def inputs(held: dict) -> tuple[list[str], list[str]]:
     """The stacks and blanks a run's ``held`` settings read (a manifest's groups, or a
     folder run's experiment groups) by path, each once (blanks shared by several groups
     are one file read)."""
     groups = [g for g in held.get("groups") or [] if isinstance(g, dict)]
-    stacks = [_stack_path(st) for g in groups for st in g.get("stacks") or []]
-    blanks = [b for g in groups for b in _blanks(g)]
+    stacks = [p for g in groups for p in group_paths(g, bare=True)[0]]
+    blanks = [b for g in groups for b in group_paths(g)[1]]
     return list(dict.fromkeys(stacks)), list(dict.fromkeys(blanks))
 
 
@@ -113,7 +105,7 @@ def relocated(held: dict, readable: tuple[Path, ...], input_dir: str | None = No
                 {**st, "path": move(st.get("path"))} if isinstance(st, dict) else move(st)
                 for st in g.get("stacks") or []
             ],
-            **({"background": [move(b) for b in _blanks(g)] if isinstance(g.get("background"), list) else move(g["background"])} if g.get("background") else {}),
+            **({"background": [move(b) for b in group_paths(g)[1]] if isinstance(g.get("background"), list) else move(g["background"])} if g.get("background") else {}),
         }
         for g in held.get("groups") or []
     ]  # fmt: skip
