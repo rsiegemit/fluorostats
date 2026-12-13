@@ -98,7 +98,7 @@ describe("describeRun", () => {
     const p = { text: "x", conditionId: draft.conditions[0]!.id, conditionIds: [draft.conditions[0]!.id], stackIds: ["s2"], blank: false, unreadable: true };
     const name = draft.conditions[0]!.name;
     expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, blankless: true }] })).blocked).toBe(`The blank of ${name} leaves no signal to normalise to: remove it to run.`);
-    expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, whole: true }] })).blocked).toBe(`Nothing in ${name} can be measured: remove it to run the rest.`);
+    expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, whole: true }] })).blocked).toBe(`Nothing in ${name} can be measured: leave it out to run the rest.`);
   });
 
   it("holds a folder analysis back, naming the file, until a file it cannot read is left out", () => {

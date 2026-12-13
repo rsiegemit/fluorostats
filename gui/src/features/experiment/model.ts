@@ -407,6 +407,10 @@ export interface Uses {
 /** "3 stacks", "3 stacks and an extra field", "3 stacks and 2 extra fields". Without
     extra fields in the analysis every stack counts as a stack. */
 export function stacksSentence(stacks: DraftStack[], uses: Uses): string {
+  // a file named like a label image is counted as one, never as a stack (r15 quant walk S6)
+  const labels = stacks.filter((s) => s.labels).length;
+  const rest = stacks.filter((s) => !s.labels);
+  if (labels) return rest.length ? `${stacksSentence(rest, uses)} and ${count(labels, "label image")}` : count(labels, "label image");
   const extras = uses.extras ? stacks.filter((s) => s.role === ROLE.aux).length : 0;
   const main = count(stacks.length - extras, uses.noun ?? "stack");
   if (!extras) return main;

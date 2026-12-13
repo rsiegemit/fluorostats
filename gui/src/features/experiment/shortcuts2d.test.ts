@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Imaging, Param } from "@/api/types";
-import { SHORTCUTS_2D, carriedShortcuts, shortcutSettings, shortcutsUnavailable, withShortcuts } from "./shortcuts2d";
+import { SHORTCUTS_2D, carriedShortcuts, shortcutSettings, shortcutsUnavailable, withShortcuts, withoutFlatShortcuts } from "./shortcuts2d";
 
 // Regression (r14 paper L4): Set up the experiment carried Explore's shortcuts left off, which then read as the user's choice
 describe("Explore's settings carried to Experiment", () => {
@@ -8,6 +8,13 @@ describe("Explore's settings carried to Experiment", () => {
     expect(carriedShortcuts({ threshold: "otsu", [SHORTCUTS_2D]: false })).toEqual({ threshold: "otsu" });
     expect(carriedShortcuts({ threshold: "otsu" })).toEqual({ threshold: "otsu" });
     expect(carriedShortcuts({ threshold: "otsu", [SHORTCUTS_2D]: true })).toEqual({ threshold: "otsu", [SHORTCUTS_2D]: true });
+  });
+
+  it("are not offered in Explore on a single plane (r15 quant walk S14)", () => {
+    const analysis = { id: "viability", params: [{ name: SHORTCUTS_2D } as Param, { name: "channel" } as Param] };
+    expect(withoutFlatShortcuts(analysis, 1).params.map((p) => p.name)).toEqual(["channel"]);
+    expect(withoutFlatShortcuts(analysis, 12)).toBe(analysis);
+    expect(withoutFlatShortcuts(analysis, undefined)).toBe(analysis);
   });
 });
 

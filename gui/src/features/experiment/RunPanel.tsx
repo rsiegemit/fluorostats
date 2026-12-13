@@ -275,7 +275,8 @@ function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (con
           )}
           {first && (
             <Button size="sm" onClick={() => onJump(first.id)} aria-describedby="run-blocked">
-              Show {first.name || "it"}
+              {/* the condition, at the note that says why it cannot run (r15 quant walk S14) */}
+              {`See why in ${first.name || "it"}`}
             </Button>
           )}
         </NoticeActions>
