@@ -11,6 +11,7 @@ import { ellipsis } from "@/features/results/board/labelLayout";
 import { forestLog, forestRows, heatmapGrid, type ForestRow, type HeatGrid } from "./figurePreviewModel";
 import s from "./FigurePreview.module.css";
 import { CI_WORDS } from "@/lib/copy";
+import { sig3 } from "@/lib/format";
 
 /** The kinds this preview draws. */
 export const PREVIEWED = new Set(["forest", "heatmap"]);
@@ -75,7 +76,7 @@ function Forest({ rows, log, reference, title }: { rows: ForestRow[]; log: boole
         <line className={s.axis} x1={left} x2={W - PAD} y1={rows.length * ROW + PAD} y2={rows.length * ROW + PAD} />
         {x.ticks(log ? 3 : 5).map((t) => (
           <text key={t} className={s.tick} x={x(t)} y={rows.length * ROW + PAD + TICK_DY} textAnchor="middle">
-            {String(Number(t.toPrecision(3)))}
+            {String(sig3(t))}
           </text>
         ))}
         <text className={s.label} x={(left + W) / 2} y={h - CAP} textAnchor="middle">{`${title} (${CI_WORDS} CI)`}</text>

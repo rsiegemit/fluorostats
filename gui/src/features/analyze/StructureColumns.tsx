@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, CircleDashed } from "lucide-react";
 import { ICON_SM } from "@/components/icon";
-import { fmtFold } from "@/lib/format";
+import { fmtFold, sig3 } from "@/lib/format";
 import { columnDecimals } from "@/features/results/columnNames";
 import type { Structure, StructureSortKey } from "./labels";
 import s from "./Results.module.css";
@@ -15,7 +15,7 @@ export interface StructureSort {
 /** `v` with exactly `decimals` decimals (a column's own, `columnDecimals`), or three significant figures without. */
 function fixed(v: number | null, decimals: number | undefined): string {
   if (v === null || !Number.isFinite(v)) return "—";
-  if (decimals === undefined) return Number(v.toPrecision(3)).toLocaleString("en-US");
+  if (decimals === undefined) return sig3(v).toLocaleString("en-US");
   return v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 

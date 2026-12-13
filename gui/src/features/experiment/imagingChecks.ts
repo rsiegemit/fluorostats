@@ -3,7 +3,7 @@
 // stack), stacks imaged at different pixel sizes or with different channels, which
 // the run would compare without a word, and a channel that stands near its noise.
 
-import { basename, listed } from "@/lib/format";
+import { basename, listed, sig3 } from "@/lib/format";
 import { isBlankName } from "@/features/library/libraryModel";
 import type { Analysis } from "@/api/types";
 import type { Imaging } from "./thumbs";
@@ -49,7 +49,7 @@ export function unmeasurable(imaging: ReadonlyMap<string, Imaging>, analysis: Ch
 }
 
 /** A pixel size as people read it: three significant figures ("0.828", "3.98"). */
-const um = (v: number) => String(Number(v.toPrecision(3)));
+const um = (v: number) => String(sig3(v));
 
 /** "3.98 µm (1 stack: a.oib)", or "0.828 µm (6 stacks)". */
 const sizeGroup = (size: string, names: readonly string[]) => `${size} µm (${names.length === 1 ? `1 stack: ${names[0]}` : `${names.length} stacks`})`;

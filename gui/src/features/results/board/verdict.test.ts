@@ -58,7 +58,7 @@ describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4
       { label: "Normalised AUC, 0–40 µm", q: 1e-5, bound: true },
       { label: "In the largest piece", q: 1e-5, bound: true },
     ];
-    expect(runCaveatParts(pairs, bound)?.head).toMatch(/^The conditions differ overall in normalised AUC, 0–40 µm and in the largest piece \(Kruskal–Wallis, largest q ≤ 1×10⁻⁵\)/);
+    expect(runCaveatParts(pairs, bound)?.head).toMatch(/^The conditions differ overall in normalised AUC, 0–40 µm and share of signal in the largest piece \(Kruskal–Wallis, largest q ≤ 1×10⁻⁵\)/);
     expect(runCaveatParts(pairs, [bound[0]!])?.head).toMatch(/in normalised AUC, 0–40 µm \(Kruskal–Wallis q ≤ 1×10⁻⁵\)/);
     expect(runCaveatParts(pairs, [{ label: "Volume fraction", q: 0.01 }, { label: "Length", q: 0.001, bound: true }])?.head).toMatch(/largest q = 0\.01\)/);
   });

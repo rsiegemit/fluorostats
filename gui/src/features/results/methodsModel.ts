@@ -391,9 +391,10 @@ export function trendVerdict(tr: Trend, label: string): string {
   const rho = `Spearman ρ ${deltaText(tr.rho)}${jt ? `, ${qText(tr.rhoQ)}` : ""}`;
   const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, ${rho}, n = ${tr.n ?? "—"}`;
   if (partialTrend(tr)) return `${label}: no trend along the whole order can be read. ${coverText(tr)} (${facts}).`;
-  // a measure named by a preposition ("In the largest piece") is not preceded by another "in"
-  if (!isClear(q) || sign === 0) return `No clear trend ${/^in\b/i.test(label) ? "" : "in "}${inProse(label)} along the order (${facts}).`;
-  return `${label} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
+  // a measure as a noun ("share of signal in the largest piece"); a column named by a preposition is not preceded by another "in"
+  const noun = inProse(label);
+  if (!isClear(q) || sign === 0) return `No clear trend ${/^in\b/i.test(noun) ? "" : "in "}${noun} along the order (${facts}).`;
+  return `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
 /** A measure named mid-sentence: in prose, and a name in Title Case (every word capitalised, as a table's column may be:

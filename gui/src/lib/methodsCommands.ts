@@ -1,13 +1,14 @@
 // The Methods sentences of a command run on a table or a stack (Compare groups, a trend, agreement, scoring a
 // segmentation, sample size, joining tables, a figure, a projection): what its record (run_config.json) states.
 
-import { asFinite, basename } from "./format";
+import { asFinite, basename, sig3 } from "./format";
 import { fallbackSentence, list, versionPhrase } from "./methods";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { str, type Obj, type RecordView } from "./record";
 import { columnLabel } from "@/features/results/columnNames";
 import { pyG } from "./windows";
 import { CI_WORDS } from "@/lib/copy";
+import { ORDER_SEP } from "@/features/results/trendOrder";
 
 /** The most groups a sentence names one by one. */
 const MAX_NAMED = 8;
@@ -74,7 +75,7 @@ function statsAnalysisWords(name: string, c: Obj): string {
     case "bootstrap":
       return `percentile-bootstrap ${CI_WORDS} intervals${boots !== null ? ` (${boots} resamples${asFinite(c.seed) !== null ? `, seed ${asFinite(c.seed)}` : ""})` : ""} of the ratio of the groups' medians and of each group's mean`;
     case "trend":
-      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(" < ") : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test (two-sided, exact permutation p with ties included where the design allows, else a seeded permutation), each corrected across the measures (Benjamini–Hochberg)`;
+      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(ORDER_SEP) : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test (two-sided, exact permutation p with ties included where the design allows, else a seeded permutation), each corrected across the measures (Benjamini–Hochberg)`;
     default:
       return name;
   }
@@ -144,7 +145,7 @@ export function commandSentences(r: RecordView, c: Obj): string[] {
       const target = asFinite(c.target);
       const boots = asFinite(c.n_boot);
       return [
-        `Sample size was estimated with ${v} by resampling the table ${from}${str(c.reference) ? `, against the reference group “${str(c.reference)}”` : ""}${strs(c.metrics).length ? `, for ${measureWords(c.metrics)}` : ""}: the power (the share of resampled experiments in which a two-sided Mann–Whitney U test gave p below ${alpha !== null ? String(Number(alpha.toPrecision(3))) : "α"}${c.fdr === true ? " after Benjamini–Hochberg correction across the measures" : ""}) at ${ns ? `n = ${ns.split(",").join(", ")}` : "each n"} per group${boots !== null ? `, from ${boots} resamples` : ""}${target !== null ? `, read against a target of ${pyG(target * 100)}%` : ""}.`,
+        `Sample size was estimated with ${v} by resampling the table ${from}${str(c.reference) ? `, against the reference group “${str(c.reference)}”` : ""}${strs(c.metrics).length ? `, for ${measureWords(c.metrics)}` : ""}: the power (the share of resampled experiments in which a two-sided Mann–Whitney U test gave p below ${alpha !== null ? String(sig3(alpha)) : "α"}${c.fdr === true ? " after Benjamini–Hochberg correction across the measures" : ""}) at ${ns ? `n = ${ns.split(",").join(", ")}` : "each n"} per group${boots !== null ? `, from ${boots} resamples` : ""}${target !== null ? `, read against a target of ${pyG(target * 100)}%` : ""}.`,
       ];
     }
     case "join": {

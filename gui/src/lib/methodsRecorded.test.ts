@@ -24,6 +24,13 @@ describe("Live/Dead Methods on single planes (C1/P44/S18)", () => {
     expect(text).not.toMatch(/maximum-projected|projections|\(3d|3D \(/i);
   });
 
+  it("calls a sample an image, never a stack, on single-plane images (r14 hc L-q)", () => {
+    const text = methodsParagraph(viability({ n_slices: { min: 1, max: 1 }, resolved: { ...viability({}).resolved as object, figures: true } }));
+    expect(text).toContain("Values are reported per image and, per condition,");
+    expect(text).toContain("over its images (for fewer than 5 images, the images and their mean)");
+    expect(text).not.toMatch(/\bstacks?\b/i);
+  });
+
   it("says stacks are projected and single planes used as they are, when a run has both", () => {
     const text = methodsParagraph(viability({ n_slices: { min: 1, max: 12 } }));
     expect(text).toContain("Each channel was maximum-projected over depth (single-plane images were used as they are) and segmented");

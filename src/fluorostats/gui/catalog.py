@@ -23,6 +23,7 @@ from .. import viability_batch
 from ..cli import QUANT3D_TESTED
 from ..cli_quant import QUANT_OUTPUTS
 from ..cli import cli as _cli
+from ..point_patterns import MIN_POINTS
 from ..manifest import (
     CHANNEL_BOUND,
     DEPTH_BOUNDS,
@@ -247,8 +248,8 @@ QUANT_TEXT: dict[str, Text] = {
         "Measure clustering of objects",
         "The classical statistics of how the objects' centres lie, clustered, random or "
         "regular: Morisita's index, quadrat variance, lacunarity, Ripley's L and "
-        "Clark–Evans; none for a field of fewer than 10 objects, too few for a pattern. "
-        "Counts objects.",
+        f"Clark–Evans; none for a field of fewer than {MIN_POINTS} objects, too few for a "
+        "pattern. Counts objects.",
     ),
     "radial_centre": Text(
         "Position around a centre",
