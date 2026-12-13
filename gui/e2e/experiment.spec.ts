@@ -27,18 +27,8 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
   await expect(side(page).getByRole("heading", { level: 2, name: "Bright regions in a material" })).toBeVisible();
   await expect(side(page).getByText("As tuned on c1.tif in Explore")).toHaveCount(0);
 
-  // Fill from the experiment folder: one condition per sub-folder, the one named Control first as the control.
-  await page.getByRole("button", { name: "Fill from a folder" }).click();
-  const picker = page.getByRole("group", { name: "Folder holding the conditions" });
-  const folders = picker.getByRole("listbox", { name: "Folders in experiment" });
-  await expect(folders).toBeVisible();
-  // what the fill will make is counted before it is confirmed
-  await expect(picker.getByText("2 conditions, 4 stacks", { exact: true })).toBeVisible();
-  // a click on a sub-folder only highlights it: the button still fills from the folder in view
-  await fileRow(folders, "Control").click();
-  await expect(picker.getByRole("listbox", { name: "Folders in experiment" })).toBeVisible();
-  await picker.getByRole("button", { name: "Fill from “experiment”" }).click();
-
+  // Set up the experiment sets it up (r13 walk-1 M-g): filled from the open dataset, one condition per sub-folder, the
+  // one named Control first as the control, never a choice of three buttons first.
   for (const [name, files, summary] of [
     ["Control", ["c1", "c2"], "The control, 2 stacks"],
     ["Treated", ["t1", "t2"], "2 stacks"],
@@ -84,6 +74,27 @@ test("Set up the experiment from Explore fills two conditions from a folder, run
     return [style.boxShadow, style.outlineStyle];
   });
   expect(ring).toEqual(["none", "none"]);
+});
+
+test("reached by its tab, an empty experiment offers its ways in, and the folder picker counts before it fills", async ({ page }) => {
+  await login(page);
+  await openStack(page, ["experiment", "Control"], "c1.tif");
+  await page.getByRole("banner").getByRole("link", { name: "Experiment" }).click();
+  await expect(page).toHaveURL(/\/experiment$/);
+  // nothing is filled unasked: Set up the experiment was not chosen
+  await expect(page.getByRole("button", { name: "Fill from experiment" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(0);
+  await page.getByRole("button", { name: "Fill from a folder" }).click();
+  const picker = page.getByRole("group", { name: "Folder holding the conditions" });
+  const folders = picker.getByRole("listbox", { name: "Folders in experiment" });
+  await expect(folders).toBeVisible();
+  // what the fill will make is counted before it is confirmed
+  await expect(picker.getByText("2 conditions, 4 stacks", { exact: true })).toBeVisible();
+  // a click on a sub-folder only highlights it: the button still fills from the folder in view
+  await fileRow(folders, "Control").click();
+  await expect(picker.getByRole("listbox", { name: "Folders in experiment" })).toBeVisible();
+  await picker.getByRole("button", { name: "Fill from “experiment”" }).click();
+  await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
 });
 
 test("Stop the run from the keyboard keeps focus on the screen, on a heading", async ({ page }) => {
@@ -296,14 +307,13 @@ test("a folder analysis lists the channels of the folder's stacks and runs the o
   await inspector.getByRole("button", { name: "Set up the experiment" }).click();
   await expect(page).toHaveURL(/\/experiment$/);
 
-  // Before a folder is chosen the carried channel is shown as itself, never as "Automatic".
+  // The carried channel is shown as itself, never as "Automatic".
   const channel = side(page).getByRole("combobox", { name: "Channel to measure" });
   await expect(channel).toHaveValue("1");
   // The experiment the run reads: its stacks' channels are listed, by the names Explore gave them.
-  // the tuned stack's dataset (its folder of condition folders) is offered, never one condition alone
+  // Set up the experiment fills from the tuned stack's dataset (its folder of condition folders), never one condition alone
   await expect(page.getByRole("heading", { level: 1, name: "Conditions" })).toBeVisible();
-  await page.getByRole("button", { name: "Fill from livedead" }).click();
-  await expect(page.getByRole("region", { name: /^Condition / }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Condition Day1" })).toBeVisible();
   await expect(channel.locator("option")).toHaveText(names);
   // the channel the run sends is the one shown, and the one tuned
   await expect(channel).toHaveValue("1");
