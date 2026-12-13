@@ -97,8 +97,8 @@ ANALYSIS_LABELS = {
 _CI = f"{table_stats.CI:.0%}"
 # Each stats analysis's tables in words, in the order `table_stats.ANALYSES` writes them.
 STATS_OUTPUT_TITLES: dict[str, tuple[str, ...]] = {
-    "pairs": ("Every pair of groups", "Across all groups"),
-    "omnibus": ("Across all groups",),
+    "pairs": ("Every pair of conditions", "Across all conditions"),
+    "omnibus": ("Across all conditions",),
     "welch": (ANALYSIS_LABELS["welch"],),
     "stratified": ("Within each stratum", "Pooled across strata (Stouffer)"),
     "srh": (ANALYSIS_LABELS["srh"],),
@@ -195,6 +195,13 @@ STATS_TEXT = {
         kind="order",
         needs="analyses=trend",
         required=True,
+    ),
+    "secondary": Text(
+        "Measures corrected apart",
+        "Set from the run: a measure it tested in a family of its own is corrected apart "
+        "here too, so the other measures' q-values stay those of the run.",
+        kind="metrics",
+        fixed=True,
     ),
     "n_boot": Text(
         "Resamples",

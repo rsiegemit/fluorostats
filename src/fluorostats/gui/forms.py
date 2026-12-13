@@ -115,7 +115,7 @@ THRESHOLD_LABELS = {
     "consensus": "Consensus of methods",
 }
 OPENING_LABELS = {
-    "ball": "3D (removes structures thinner than 3 slices)",
+    "ball": "3D (below 3 slices)",
     "disk": "Per slice",
     "none": "Off",
 }
@@ -144,7 +144,12 @@ SEGMENTATION_TEXT: dict[str, Text] = {
         True,
         unit="px",
     ),
-    "opening": Text("Speck removal", "Clean-up after thresholding.", True, labels=OPENING_LABELS),
+    "opening": Text(
+        "Speck removal",
+        "Clean-up after thresholding: 3D removes structures thinner than 3 slices; per slice removes specks within each slice.",
+        True,
+        labels=OPENING_LABELS,
+    ),
 }
 
 

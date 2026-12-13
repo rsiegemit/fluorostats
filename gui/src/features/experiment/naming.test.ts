@@ -41,13 +41,14 @@ describe("naming", () => {
     expect(commonFolder([])).toBeNull();
   });
 
-  it("saves beside the data", () => {
+  it("saves among the app's runs, named after the dataset, never into the data (r13 ood H1)", () => {
     expect(defaultSavePath(emptyDraft(), null)).toBeNull();
-    expect(defaultSavePath(emptyDraft(), "/root")).toBe("/root/fluorostats experiment.json");
+    expect(defaultSavePath(emptyDraft(), "/work")).toBe("/work/fluorostats experiment.json");
     let d = reducer(emptyDraft(), { type: "addCondition", name: "A" });
     d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/A/1.oib", "/d/A/2.oib"] });
     expect(dataFolder(d)).toBe("/d/A");
-    expect(defaultSavePath({ ...d, folder: "/d" }, "/root")).toBe("/d/fluorostats experiment.json");
+    expect(defaultSavePath(d, "/work")).toBe("/work/A experiment.json");
+    expect(defaultSavePath({ ...d, folder: "/home/me/Pictures" }, "/work")).toBe("/work/Pictures experiment.json");
   });
 });
 
@@ -92,6 +93,13 @@ describe("shownConditionNames", () => {
     expect(withoutSharedWords(["sample", "sample 2"])).toEqual(["sample", "sample 2"]);
     expect(withoutSharedWords(["a1", "a2"])).toEqual(["a1", "a2"]);
     expect(withoutSharedWords(["only one"])).toEqual(["only one"]);
+  });
+
+  it("drops the shared words of most captions when one, such as a blank, starts otherwise (r13 walk-1 tiles)", () => {
+    expect(withoutSharedWords(["dextran 1", "dextran 2", "control"])).toEqual(["1", "2", "control"]);
+    // never two alike after the cut
+    expect(withoutSharedWords(["dextran control", "dextran 2", "control"])).toEqual(["dextran control", "dextran 2", "control"]);
+    expect(withoutSharedWords(["a 1", "b 2", "c 3"])).toEqual(["a 1", "b 2", "c 3"]);
   });
 
   it("names a stack with its condition once, never twice", () => {

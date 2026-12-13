@@ -62,10 +62,12 @@ def _stack_path(st: Any) -> str:
 
 def inputs(held: dict) -> tuple[list[str], list[str]]:
     """The stacks and blanks a run's ``held`` settings read (a manifest's groups, or a
-    folder run's experiment groups) by path."""
+    folder run's experiment groups) by path, each once (blanks shared by several groups
+    are one file read)."""
     groups = [g for g in held.get("groups") or [] if isinstance(g, dict)]
     stacks = [_stack_path(st) for g in groups for st in g.get("stacks") or []]
-    return stacks, [b for g in groups for b in _blanks(g)]
+    blanks = [b for g in groups for b in _blanks(g)]
+    return list(dict.fromkeys(stacks)), list(dict.fromkeys(blanks))
 
 
 def gone_folder(files: list[str], folders: list[str] = []) -> Path | None:
@@ -128,6 +130,10 @@ def relocated(held: dict, readable: tuple[Path, ...], input_dir: str | None = No
     out = {**held, **({"groups": groups} if "groups" in held else {})}
     if folder_read:
         out["input_dir"] = move(recorded)
+    params = held.get("params")
+    if isinstance(params, dict) and isinstance(params.get("leave_out"), list):
+        # a folder run's files left out lay in the folder too (r13 walk-2 M1)
+        out["params"] = {**params, "leave_out": [move(f) for f in params["leave_out"]]}
     still = [p for p in inputs(out)[0] + inputs(out)[1] if not Path(p).exists()]
     if still:
         raise ValueError(

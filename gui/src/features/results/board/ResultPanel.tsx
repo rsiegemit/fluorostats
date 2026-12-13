@@ -6,7 +6,7 @@ import { ICON_LG } from "@/components/icon";
 import { ActionMenu, defaultValues, type ActionItem } from "@/components";
 import { useApp } from "@/app/store";
 import { useAnalyses } from "@/api/hooks";
-import { labelWithUnit } from "@/lib/metrics";
+import { ANGLE_NOT_RANKED, labelWithUnit } from "@/lib/metrics";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { dirname } from "@/lib/format";
 import { downloadBlob } from "@/lib/download";
@@ -25,6 +25,7 @@ import { CommandDialog } from "@/features/commands/CommandDialog";
 import { trendMinGroups } from "@/lib/trendMin";
 import { PANEL_CHART_H, TOOLS } from "./tools";
 import { parentRunOf, runSettingsFor, stackKey } from "./runFacts";
+import { isSecondary } from "./words";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
@@ -178,6 +179,15 @@ export interface PanelContext {
 /** A panel's place on the board as the CSS its grid orders by (Board.module.css, .panel and .expansion), and the columns it spans. */
 const atStyle = (index: number, span = 1) => ({ "--at": index, "--span": span }) as CSSProperties;
 
+/**
+ * The board's measures the run tested in a family of their own (a secondary measure, one switched on for the run): a test
+ * or trend of them on its table corrects them apart too, so the main measures' q stay the run's (r13 walk-1 M-c).
+ */
+export function apart(board: Pick<Board, "all" | "testsOf">): { secondary?: string[] } {
+  const own = board.all.filter((m) => board.testsOf(m.column).some(isSecondary)).map((m) => m.column);
+  return own.length ? { secondary: own } : {};
+}
+
 /** A trend of one measure across the conditions: Compare groups with its trend test, set up on this run's per-sample table. */
 export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly string[] }) {
   return (
@@ -185,7 +195,7 @@ export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly
       command="stats"
       input={board.perSamplePath}
       run={parentRunOf(board.run)}
-      given={{ group: board.spec.groupColumn, metrics: [...metrics], analyses: ["trend"] }}
+      given={{ group: board.spec.groupColumn, metrics: [...metrics], analyses: ["trend"], ...apart(board) }}
       onClose={() => board.setTrend(null)}
     />
   );
@@ -198,7 +208,7 @@ export function TestSetup({ board, metrics, trend = false, onClose }: { board: B
       command="stats"
       input={board.perSamplePath}
       run={parentRunOf(board.run)}
-      given={{ group: board.spec.groupColumn, metrics: [...metrics], ...(trend && { analyses: ["trend"] }) }}
+      given={{ group: board.spec.groupColumn, metrics: [...metrics], ...(trend && { analyses: ["trend"] }), ...apart(board) }}
       onClose={onClose}
     />
   );
@@ -222,8 +232,9 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
   const groups = board.groupsOf(metric.column);
   const tests = board.testsOf(metric.column);
   const tested = tests.some((t) => t.q !== null);
-  // a measure the run did not test (e.g. a quant run's object counts): a side run of Compare groups tests it
-  const testable = tests.length === 0 && groups.filter((g) => g.n >= 2).length >= 2;
+  // a measure the run did not test (e.g. a quant run's object counts): a side run of Compare groups tests it; never an
+  // angle, which no rank test or trend reads (r13 corr M-new1)
+  const testable = !metric.circular && tests.length === 0 && groups.filter((g) => g.n >= 2).length >= 2;
   const setTool = (t: PanelTool) => board.setOpen(t === open ? null : { column: metric.column, tool: t });
   const actions = (
     <>
@@ -236,7 +247,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
         samples={samples}
         onTool={setTool}
         onFigure={() => board.setFigure(metric.column)}
-        onTrend={groups.filter((g) => g.n > 0).length >= trendMin ? () => board.setTrend(metric.column) : undefined}
+        onTrend={!metric.circular && groups.filter((g) => g.n > 0).length >= trendMin ? () => board.setTrend(metric.column) : undefined}
         onAgree={board.all.length >= 2 ? () => setAgreeing(true) : undefined}
         onSamples={() => setSamples(!samples)}
       />
@@ -299,10 +310,11 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
   const plotted = groups.some((g) => g.points.length > 0);
   // the lead gives its pair's q: the statistics behind it on hover, never a second line saying it again
   const inLead = leadHasQ(metric, groups, tests);
-  const lead = findingLead(metric, groups, tests, o?.q ?? null, boardCaveat(board) !== null);
+  // an angle is never ranked "highest / lowest" (r13 corr M-new1)
+  const lead = metric.circular ? ANGLE_NOT_RANKED : findingLead(metric, groups, tests, o?.q ?? null, boardCaveat(board) !== null);
   return (
     <>
-      <Lead lead={lead} full={findingSentence(metric, groups, tests)} groups={groups} title={[inLead ? caption : "", longNames(groups)].filter(Boolean).join("\n") || undefined} />
+      <Lead lead={lead} full={metric.circular ? ANGLE_NOT_RANKED : findingSentence(metric, groups, tests)} groups={groups} title={[inLead ? caption : "", longNames(groups)].filter(Boolean).join("\n") || undefined} />
       {!plotted ? null : metric.circular ? (
         // an angle: a rose, so that 179° sits beside 1°
         <RoseOnly groups={angleGroups(groups)} period={metric.circular} title={metric.label} things="samples" />

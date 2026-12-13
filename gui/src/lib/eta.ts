@@ -15,6 +15,10 @@ const CAP = 0.95;
 const FEW_SECONDS = 5;
 /** The least a countdown shows while work is under way: never 0, since the item under way is not done (well under FEW_SECONDS). */
 const LEAST_LEFT = 1;
+/** The seconds left of a run slower than its estimate said (`leftAt`): no number, as none is known until an item finishes. */
+export const OVERDUE = -1;
+/** What a run slower than its estimate says in place of a time. */
+export const OVERDUE_TEXT = "longer than estimated";
 
 /** What a projection of a run's items rests on besides its count: when the first item was seen
     finish (s into the run; null when it finished before anyone watched), the seconds per item
@@ -56,15 +60,29 @@ export function projectRemaining(done: number, total: number | null, elapsed: nu
   return Math.max(own, remembered);
 }
 
-/** A projection made when an item finished: `left` seconds, at time `at`, after `done` items. */
+/** A projection made when an item finished: `left` seconds, at time `at`, after `done` items; `last` when no item is
+    left to start (the last ones are under way). */
 export interface EtaAnchor {
   done: number;
   at: number;
   left: number;
+  last?: boolean;
 }
 
-/** The seconds an anchor leaves at `now`, never below a few (the item under way is not done yet). */
-export const leftAt = (anchor: EtaAnchor | null, now: number): number | null => (anchor ? Math.max(LEAST_LEFT, anchor.left - (now - anchor.at)) : null);
+/**
+ * The seconds an anchor leaves at `now`, never below a few (the item under way is not done yet), or `OVERDUE` once
+ * the countdown ran out and the work is plainly slower than said: with items still to start as soon as it reaches a
+ * few seconds (more must still run, so "a few seconds left" would hold for minutes and then grow back: r13 walk-1
+ * M-e), with only the last under way (or a projection of a few seconds to begin with) a few seconds after it reached
+ * none. A countdown grows back only from `OVERDUE`, which said why, never from "a few seconds left" held for long.
+ */
+export function leftAt(anchor: EtaAnchor | null, now: number): number | null {
+  if (!anchor) return null;
+  const left = anchor.left - (now - anchor.at);
+  // a projection of a few seconds to begin with (quick items) may say so until it ran out
+  const holds = anchor.last || anchor.left < FEW_SECONDS;
+  return left < (holds ? -FEW_SECONDS : FEW_SECONDS) ? OVERDUE : Math.max(LEAST_LEFT, left);
+}
 
 /**
  * Seconds left, counting down between items rather than up: the projection is made once,
@@ -79,7 +97,8 @@ export function countdown(anchor: EtaAnchor | null, done: number, total: number 
   const left = projectRemaining(done, total, elapsed, pace);
   if (left === null) return null;
   const running = leftAt(anchor, now);
-  return { done, at: now, left: running !== null && running > LEAST_LEFT ? Math.min(left, running) : left };
+  const last = total !== null && done >= total - Math.max(1, Math.min(pace.workers ?? 1, total));
+  return { done, at: now, left: running !== null && running > LEAST_LEFT ? Math.min(left, running) : left, last };
 }
 
 
@@ -90,8 +109,9 @@ export function estimate(elapsed: number, expected: number | null): { fraction: 
   return { fraction: Math.min(CAP, Math.max(0, elapsed / expected)), remaining: left > 0 ? left : null };
 }
 
-/** "about 4 min left", "about 20 s left", "a few seconds left". */
+/** "about 4 min left", "about 20 s left", "a few seconds left"; "longer than estimated" for `OVERDUE`. */
 export function fmtRemaining(seconds: number): string {
+  if (seconds < 0) return OVERDUE_TEXT;
   if (seconds < FEW_SECONDS) return "a few seconds left";
   if (seconds < 60) return `about ${Math.round(seconds / FEW_SECONDS) * FEW_SECONDS} s left`;
   const min = Math.round(seconds / 60);

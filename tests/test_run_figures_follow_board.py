@@ -144,6 +144,16 @@ def test_a_manifest_colour_counts_only_when_chosen_by_hand():
     drawn = colors.board_colors(names, None, colors.manifest_colors(groups))
     assert drawn == colors.board_colors(names) and set(drawn.values()) == {colors.FIGURE_SERIES[0]}
     assert set(colors.WRITTEN_BY_DEFAULT) >= set(colors.FIGURE_SERIES)
+    # an ordered series Experiment wrote along the board's ramp: the board's own colours, no choice
+    days = ["Day 0", "Day 1", "Day 2", "Day 3"]
+    ramp = colors.ordered_ramp(3)
+    series = [
+        {"name": "Day 0", "control": True, "color": colors.FIGURE_SERIES[colors.CONTROL_SLOT]}
+    ]
+    series += [{"name": d, "color": c.upper()} for d, c in zip(days[1:], ramp)]
+    assert colors.manifest_colors(series) == {}
+    # a step of a series of another length is no step of this one: kept as written (the first stop is every series')
+    assert colors.manifest_colors(series[:3]) == {"Day 2": ramp[1].upper()}
 
 
 def test_run_order_puts_a_base_before_its_doses_as_the_board_does():

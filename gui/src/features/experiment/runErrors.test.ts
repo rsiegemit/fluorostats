@@ -18,6 +18,21 @@ describe("why a run stopped, in the app's words", () => {
     expect(runErrorWords("middle.oib is not a stack in Gel")).toBe("middle.oib is not a stack in Gel. Set up the experiment again from that folder.");
   });
 
+  it("says a manifest's files that are gone as how many and their folder's name, never its clauses or paths (r13 walk-2 M1)", () => {
+    const error = [
+      "invalid depth manifest:",
+      "- group 'A': background /private/tmp/w/Gel copy/A blank.oib does not exist",
+      "- group 'A': stack /private/tmp/w/Gel copy/A/a 1.oib does not exist",
+      "- group 'B': stack /private/tmp/w/Gel copy/B/b 1.oib does not exist",
+    ].join("\n");
+    expect(runErrorWords(error)).toBe("3 files the run needs are no longer in “Gel copy”: the folder was moved or renamed.");
+    expect(runErrorWords("invalid domains manifest:\n- group 'A': stack /d/a.tif does not exist")).toBe("1 file the run needs is no longer in “d”: the folder was moved or renamed.");
+    // any other problem, plainly and with names only
+    expect(runErrorWords("invalid viability manifest:\n- group 'A' has no stacks\n- group 'B': stack /d/x/b.tif does not exist")).toBe(
+      "1 file the run needs is no longer in “x”: the folder was moved or renamed. group 'A' has no stacks.",
+    );
+  });
+
   it("never shows an option or a whole path, whatever the refusal", () => {
     const said = runErrorWords("Invalid value for '--input': Directory '/Users/x/data/run 1' does not exist.");
     expect(said).toBe("Directory “run 1” does not exist.");

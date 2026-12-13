@@ -1,4 +1,4 @@
-import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtValue, isFiniteNumber, asFinite } from "./format";
+import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -10,6 +10,27 @@ describe("one p and q style everywhere", () => {
     expect(fmtStat(7.59e-11)).toBe("7.6×10⁻¹¹");
     expect(fmtStat(0)).toBe("< 10⁻¹⁵");
     expect(fmtStat(null)).toBe("—");
+  });
+  it("never rounds a p or q onto or across the clear level 0.05: a clear one reads below it, an unclear one above it (r13 corr R1)", () => {
+    expect(fmtStat(0.0499)).toBe("0.0499");
+    expect(fmtStat(0.0498834)).toBe("0.0499");
+    expect(fmtStat(0.04995)).toBe("0.04995");
+    expect(fmtStat(0.049999)).toBe("0.049999");
+    expect(fmtStat(0.0501)).toBe("0.0501");
+    expect(fmtStat(0.0504)).toBe("0.0504");
+    expect(fmtStat(0.0512)).toBe("0.051");
+    expect(fmtStat(0.05)).toBe("0.05");
+    expect(fmtStat(0.0494)).toBe("0.049");
+  });
+  it("rounds a whole-number mean to three figures as any other, a count kept exact (r13 corr L6)", () => {
+    expect(fmtSig(216005, undefined, false)).toBe("216,000");
+    expect(fmtSig(210443.5, undefined, false)).toBe("210,000");
+    expect(fmtSig(3581)).toBe("3,581");
+  });
+  it("draws no other level, so a p near 0.01 or 0.001 keeps its two figures", () => {
+    expect(fmtStat(0.00996)).toBe("0.01");
+    expect(fmtStat(0.000996)).toBe("0.001");
+    expect(fmtStat(0.0101)).toBe("0.01");
   });
 });
 

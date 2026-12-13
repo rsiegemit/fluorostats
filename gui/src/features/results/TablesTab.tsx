@@ -9,7 +9,7 @@ import { isMac } from "@/lib/shortcuts";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
-import { commandTarget, conditionRows, liftedColumns, nextSort, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
+import { commandTarget, conditionRows, liftedColumns, measureRows, nextSort, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, quietColumns, shownScale } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
@@ -26,7 +26,8 @@ const TABLE_SEGMENTS = 4;
 
 /** Every CSV of the run: pick one, sort, choose columns, chart it, download. */
 /** `run`: the run these tables are of, for the side runs the Analyse menu starts. */
-export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?: AnalysisId | null; run?: ParentRun }) {
+/** `measures`: the board's measures in its order (strongest first), which a table of tests lists its rows in. */
+export function TablesTab({ files, tool = null, run, measures = [] }: { files: RunFile[]; tool?: AnalysisId | null; run?: ParentRun; measures?: readonly string[] }) {
   const [chosen, setChosen] = useState<string | null>(null);
   // A table of test results (contrasts.csv) cannot be compared again: the commands then run on the per-sample table.
   const spec = useSummarySpec(tool);
@@ -36,7 +37,7 @@ export function TablesTab({ files, tool = null, run }: { files: RunFile[]; tool?
   const file = files.find((f) => f.path === chosen) ?? tests ?? files[0] ?? null;
   if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
   const picker = <TablePicker files={files} chosen={file} onChoose={setChosen} tool={tool} />;
-  return <DataTable key={file.path} file={file} tool={tool} perSample={perSample} run={run} picker={picker} />;
+  return <DataTable key={file.path} file={file} tool={tool} perSample={perSample} run={run} picker={picker} measures={measures} />;
 }
 
 /**
@@ -102,7 +103,7 @@ function TableSelect({ files, chosen, onChoose, tool }: { files: RunFile[]; chos
   );
 }
 
-function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool: AnalysisId | null; perSample: string | null; run?: ParentRun; picker: ReactNode }) {
+function DataTable({ file, tool, perSample, run, picker, measures }: { file: RunFile; tool: AnalysisId | null; perSample: string | null; run?: ParentRun; picker: ReactNode; measures: readonly string[] }) {
   const table = useTable(file.path);
   const [sort, setSort] = useState<Sort | null>(null);
   // until the user chooses, columns with no value at all (or nothing to say, `quietColumns`) start hidden, and so do the method columns
@@ -114,8 +115,8 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
   const oriented = useMemo(() => (table.data ? orientTable(table.data, run?.order ?? [], run?.control ?? null) : null), [table.data, run?.order, run?.control]);
   const data = oriented?.table;
   const columns = useMemo(() => (data ? numeratorFirst(typeColumns(data)) : []), [data]);
-  // until the user sorts, the conditions in the run's order (natural past it), as the board lists them
-  const rows = useMemo(() => (data ? sortRows(conditionRows(data, run?.order ?? []), sort) : []), [data, sort, run?.order]);
+  // until the user sorts, the measures in the board's order (strongest first) and the conditions in the run's order (natural past it), as the board lists them
+  const rows = useMemo(() => (data ? sortRows(measureRows(data, conditionRows(data, run?.order ?? []), measures), sort) : []), [data, sort, run?.order, measures]);
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
   const hidden = useMemo(() => chosenHidden ?? new Set([...emptyColumns(columns, data?.rows ?? []), ...quietColumns(columns, data?.rows ?? []), ...lifted.map((c) => c.index)]), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
@@ -267,8 +268,35 @@ export function cellUnit(c: Column, at: Column, tool: AnalysisId | null): string
   return info.format === "percent" ? "%" : info.format === "fold" ? "×" : (info.unit ?? "");
 }
 
-/** A correction cell short enough for its column ("BH across 2 windows"), its words in full on hover (aes A7). */
-export const shortCorrection = (text: string) => text.replace(/^Benjamini–Hochberg FDR\b/, "BH");
+/** A correction cell short enough for its column ("BH, 3 tests", "None, single test"), its words in full on hover (aes A7, r13 aes A7). */
+export function shortCorrection(text: string): string {
+  const bh = /^Benjamini–Hochberg(?: FDR)?(?: across (\d+) (\w+))?/.exec(text);
+  if (bh) return bh[1] ? `BH, ${bh[1]} ${bh[2]}` : "BH";
+  if (/^none \(single test/i.test(text)) return "None, single test";
+  return /^none\b/i.test(text) ? "None" : text;
+}
+
+/** A correction family cell in a word ("Main", "Switched on"), its words in full on hover (r13 aes A7). */
+export const shortFamily = (text: string) => text.replace(/\s*\(.*\)$/, "");
+
+/** The scroll box's right edge fades while columns lie beyond it, so a table cut at the window reads as one that scrolls (r13 aes A7). */
+function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => void] {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [more, setMore] = useState(false);
+  const check = useCallback(() => {
+    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  }, [el]);
+  useLayoutEffect(() => {
+    if (!el) return;
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [el, check]);
+  return [setEl, more, check];
+}
 
 /** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (ld L-m). */
 const grouped = (text: string) => text.replace(/^(−?)(\d)(\d{3})(?=$|\.|\s)/, "$1$2,$3");
@@ -278,6 +306,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore,
   // by column name, so a width outlives hiding or sorting; a new file starts at natural widths
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
   const metricAt = columns.find((c) => c.name === "metric" && c.type === "text")?.index ?? null;
+  const [scrollRef, moreRight, checkMore] = useMoreRight();
   const indexOf = useMemo(() => new Map(columns.map((c) => [c.name, c.index])), [columns]);
   // named as the table chooser names it (a11y L5)
   const label = fileLabel(file.name, useFileLabels(tool));
@@ -303,7 +332,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore,
       return next;
     });
   return (
-    <div className={s.scroll} tabIndex={0} aria-label={`${file.name} table`}>
+    <div ref={scrollRef} className={clsx(s.scroll, moreRight && s.moreRight)} tabIndex={0} aria-label={`${file.name} table`} onScroll={checkMore}>
       <table className={s.table} aria-label={label} aria-describedby={describedBy}>
         <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} widths={widths} onResize={resize} />
         <tbody>
@@ -315,7 +344,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore,
                 const cell = (name: string) => (indexOf.has(name) ? row[indexOf.get(name)!] : undefined);
                 const raw = cellText(row[c.index], at, tool, decimals.get(`${c.index}|${at.name}`), cell);
                 const both = thousands.has(c.index) ? grouped(raw) : raw;
-                const text = unit && both !== "—" ? `${both}\u00a0${unit}` : c.name === "correction" ? shortCorrection(both) : both;
+                const text = unit && both !== "—" ? `${both}\u00a0${unit}` : c.name === "correction" ? shortCorrection(both) : c.name === "family" ? shortFamily(both) : both;
                 return (
                   <td key={c.index} style={widthStyle(widths.get(c.name))} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? both : undefined)}>
                     {text}

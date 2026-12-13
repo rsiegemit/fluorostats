@@ -43,4 +43,18 @@ describe("the board's trend", () => {
     expect(trendMetrics(shown, tested)).toEqual(["auc_0_100", "auc_0_200"]);
     expect(trendMetrics(shown.slice(1, 3), () => false)).toEqual(["auc_0_100", "auc_0_200"]);
   });
+
+  it("never ticks a measure tested in its own family with the main ones, so one correction never spans both (r13 walk-4 N4)", () => {
+    const shown = [m("volume_fraction"), m("objects_per_mm3"), m("euler_number")];
+    const apart = (c: string) => c === "objects_per_mm3";
+    expect(trendMetrics(shown, () => true, new Set(), apart)).toEqual(["volume_fraction", "euler_number"]);
+    // with only switched-on measures tested, those are the trend's
+    expect(trendMetrics(shown.slice(1, 2), () => true, new Set(), apart)).toEqual(["objects_per_mm3"]);
+  });
+
+  it("never tests an angle for a trend, switched on or not, as the run never ranks one (r13 corr M-new1)", () => {
+    const angle = { column: "object_mean_orientation_deg", circular: 180 } as MetricSpec;
+    expect(trendMetrics([m("area"), angle], (c) => c === "area", new Set([angle.column]))).toEqual(["area"]);
+    expect(trendMetrics([m("area"), angle], () => false)).toEqual(["area"]);
+  });
 });

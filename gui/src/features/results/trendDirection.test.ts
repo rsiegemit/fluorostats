@@ -14,7 +14,7 @@ describe("a stats run on a depth table whose stacks reach different depths", () 
     };
     const out = notComparable(t, ["auc_normalized_0_100um", "auc_normalized_full"]);
     expect(out.notComparable).toEqual(["auc_normalized_full"]);
-    expect(out.depthNote).toMatch(/^The full depth spans 475–499\sµm/);
+    expect(out.depthNote).toMatch(/^The full depth spans 475.2–499.2\sµm/);
     expect(notComparable(t, ["auc_normalized_0_100um"])).toEqual({});
     expect(notComparable(t, []).notComparable).toEqual(["auc_normalized_full", "window_covered_um_full"]); // none chosen: every column
     expect(notComparable(null, [])).toEqual({});
@@ -28,6 +28,10 @@ describe("why a censored measure's trend was not tested", () => {
     expect(censoredTrendReason(untested)).toBe("values in 2 of the 4 ordered groups");
     expect(censoredTrendReason({ ...untested, rows: [["lambda_um", "Spearman", 0.2, ""]] })).toBeNull();
     expect(censoredTrendReason(null)).toBeNull();
+  });
+  it("reads the table API's empty cell (\"\") as no p, as the server sends it (r13 corr M6)", () => {
+    const api = { columns: ["metric", "test", "p", "reason"], rows: [["lambda_um", "Spearman", "", "values in 2 of the 4 ordered groups: not a trend"], ["auc_normalized_0_100um", "Spearman", 0.01, ""]], truncated: false };
+    expect(censoredTrendReason(api)).toBe("values in 2 of the 4 ordered groups: not a trend");
   });
 });
 

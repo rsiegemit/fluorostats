@@ -19,9 +19,9 @@ import { useSaveExperiment } from "./useSaveExperiment";
 import s from "./ExperimentWorkspace.module.css";
 
 /** The experiment column: what it is and its actions, the save row, and the conditions (or where to start). */
-export function ExperimentSheet({ ex, firstRoot, libraryToggle }: { ex: Experiment; firstRoot: string | null; libraryToggle?: ReactNode }) {
+export function ExperimentSheet({ ex, runsFolder, libraryToggle }: { ex: Experiment; runsFolder: string | null; libraryToggle?: ReactNode }) {
   const [refill, setRefill] = useState(false);
-  const { save, setSave, doSave, toggle } = useSaveExperiment(ex.manifestKind, ex.manifest, ex.draft, firstRoot);
+  const { save, setSave, doSave, toggle } = useSaveExperiment(ex.manifestKind, ex.manifest, ex.draft, runsFolder);
   // ⌘S and File › Save Experiment… open the save row, as the header's button does
   const canSave = ex.showSheet && ex.counts.conditions > 0;
   useMenuFlag("canSave", canSave);

@@ -14,9 +14,9 @@ import { dataFolder, defaultSavePath, SAVE_NAME } from "./naming";
 export type SaveState = { open: false } | { open: true; path: string; busy: boolean; done: string | null; error: string | null; ask?: string | null };
 
 /** The "Save experiment" row: its state, and writing the manifest to the chosen path.
-    `fallbackFolder` is where the path starts when the stacks give no folder. A folder the
+    `runsFolder` (the app's runs) is where the path starts, never the data. A folder the
     stacks are read from is written only once the user agrees (`doSave(true)`). */
-export function useSaveExperiment(manifestKind: ManifestKind | null, manifest: Manifest | null, draft: Draft, fallbackFolder: string | null) {
+export function useSaveExperiment(manifestKind: ManifestKind | null, manifest: Manifest | null, draft: Draft, runsFolder: string | null) {
   const queryClient = useQueryClient();
   const [save, setSave] = useState<SaveState>({ open: false });
 
@@ -45,7 +45,7 @@ export function useSaveExperiment(manifestKind: ManifestKind | null, manifest: M
     }
   };
   const toggle = () =>
-    host.desktop ? void saveNative() : setSave(save.open ? { open: false } : { open: true, path: defaultSavePath(draft, fallbackFolder) ?? "", busy: false, done: null, error: null });
+    host.desktop ? void saveNative() : setSave(save.open ? { open: false } : { open: true, path: defaultSavePath(draft, runsFolder) ?? "", busy: false, done: null, error: null });
 
   return { save, setSave, doSave, toggle };
 }

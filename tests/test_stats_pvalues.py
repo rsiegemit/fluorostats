@@ -141,7 +141,9 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family():
     main = stats.compute_pvalues(df, ["m1", "m2"])
     both = stats.compute_pvalues(df, ["m1", "m2"], secondary=["extra1", "extra2", "m1", "absent"])
     first = both[both["family"] == "main"].drop(columns="family").reset_index(drop=True)
-    pd.testing.assert_frame_equal(first, main)
+    # its correction names the main measures beside the second family (r13 corr, r12 L3)
+    assert set(first["correction"]) == {stats.MAIN_PAIRS_CORRECTION}
+    pd.testing.assert_frame_equal(first.drop(columns="correction"), main.drop(columns="correction"))
     extra = both[both["family"] == "secondary"]
     assert list(dict.fromkeys(extra["metric"])) == ["extra1", "extra2"]
     alone = stats.compute_pvalues(df, ["extra1", "extra2"])

@@ -107,6 +107,11 @@
 .tab:hover {
   color: var(--ink);
 }
+/* the ring inside the tab: the bar's edges would clip one drawn around it (r13 aes X21) */
+.tab:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+  outline-offset: calc(-2 * var(--space-half));
+}
 .tabOn {
   color: var(--ink);
   font-weight: var(--weight-medium);

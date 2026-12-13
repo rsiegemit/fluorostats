@@ -71,7 +71,7 @@ describe("AUC windows the user set", () => {
     expect(deepWindowNotes({ auc_windows_um: [[0, 100], [0, 200], "full"] }, stacks)).toEqual([
       "The 0–100 µm window reaches past 1 stack (A s1): its area covers only its own depth, so it is not comparable with deeper stacks.",
       "The 0–200 µm window reaches past 2 stacks (A s1, B s1): their area covers only their own depth, so it is not comparable with deeper stacks.",
-      "The full-depth area spans 92–480 µm across stacks: each covers its own depth, so it is not comparable between stacks; compare a fixed window instead.",
+      "The full-depth area spans 92–480 µm across stacks: each covers its own depth, so full-depth areas are compared only between stacks that reach one depth (within one z-step or 1 % of the deeper); a fixed window compares them all.",
     ]);
     expect(deepWindowNotes({ auc_windows_um: [[0, 50]] }, stacks)).toEqual([]);
     const many = Array.from({ length: 5 }, (_, i) => ({ name: `s${i}`, depthUm: 10 }));
@@ -109,12 +109,16 @@ describe("AUC windows the user set", () => {
     const full = (depths: number[], step = 4.8) =>
       ({ columns: ["group", "stack", "role", "voxel_z_um", "window_covered_um_full"], rows: depths.map((d, i) => ["A", `s${i}`, "primary", step, d]) }) as unknown as Table;
     expect(windowReachWarnings(full([139, 475.2, 470]))).toEqual([
-      { summary: "The full-depth area spans 139–475.2 µm across stacks", detail: "Each stack's full-depth area covers its own depth, so it is not comparable between stacks; compare a fixed window instead." },
+      {
+        summary: "The full-depth area spans 139–475 µm across stacks",
+        detail:
+          "Each stack's full-depth area covers its own depth, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (within one z-step or 1 % of the deeper), never across all conditions at once; compare a fixed window instead.",
+      },
     ]);
     // one z-step apart (a slice more or less) is one depth, as the run's tests decide (depth_contrasts.same_depth)
     expect(windowReachWarnings(full([475.2, 480]))).toEqual([]);
     // two z-steps and over 1 % apart: the run refuses the full-depth comparison, so the warning says so first
-    expect(windowReachWarnings(full([477.5, 480, 482.5], 2.5))[0]?.summary).toBe("The full-depth area spans 477.5–482.5 µm across stacks");
+    expect(windowReachWarnings(full([477.5, 480, 482.5], 2.5))[0]?.summary).toBe("The full-depth area spans 478–483 µm across stacks");
     // an extra field's depth is never compared
     const aux = full([475.2, 480]);
     expect(windowReachWarnings({ ...aux, rows: [...aux.rows, ["A", "x", "aux", 4.8, 200]] } as unknown as Table)).toEqual([]);
@@ -125,7 +129,7 @@ describe("AUC windows the user set", () => {
       { name: "B s1", depthUm: 475.2 },
     ];
     expect(deepWindowNotes({ auc_windows_um: [[0, 100], "full"] }, stacks)).toEqual([
-      "The full-depth area spans 139–475.2 µm across stacks: each covers its own depth, so it is not comparable between stacks; compare a fixed window instead.",
+      "The full-depth area spans 139–475 µm across stacks: each covers its own depth, so full-depth areas are compared only between stacks that reach one depth (within one z-step or 1 % of the deeper); a fixed window compares them all.",
     ]);
     expect(deepWindowNotes({ auc_windows_um: [[0, 100]] }, stacks)).toEqual([]);
   });

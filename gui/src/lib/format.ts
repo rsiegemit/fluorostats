@@ -1,5 +1,7 @@
 // Number formatting shared by every view: one style for µm, %, fold-changes.
 
+import { ALPHA } from "./copy";
+
 /** Whether `v` is a number other than NaN or ±Infinity. */
 export const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -21,15 +23,25 @@ export const P_SCI_BELOW = 1e-4;
 /** A p of 0 is below what the test's arithmetic can tell from 0. */
 const ZERO_P = "< 10⁻¹⁵";
 
+/** The most significant figures a p or q takes to stay on its own side of the clear level. */
+const MAX_P_FIGURES = 6;
+
+/** Whether `shown` (a p or q as written) reads on the other side of the clear level from `v`, or as the level itself when `v` is not. */
+const crossesAlpha = (shown: number, v: number) => (shown === ALPHA ? v !== ALPHA : shown < ALPHA !== v < ALPHA);
+
 /**
  * A p or q value, the one rule app-wide (board, tables, sweeps, Methods): two significant figures in fixed
  * decimals ("0.0012", "0.5"), scientific only below 1×10⁻⁴, its mantissa's second figure kept ("2.0×10⁻⁵"); "—" when none.
+ * Never rounded onto or across the clear level: as many more figures as that takes ("0.0499", "0.0501", never "0.05"
+ * for a value that is not 0.05) (r13 corr R1).
  */
 export function fmtStat(v: number | null | undefined): string {
   if (!isFiniteNumber(v)) return "—";
   if (v === 0) return ZERO_P;
   if (Math.abs(v) < P_SCI_BELOW) return sciText(v, 1);
-  return String(Number(v.toPrecision(2)));
+  let figures = 2;
+  while (figures < MAX_P_FIGURES && crossesAlpha(Number(v.toPrecision(figures)), v)) figures += 1;
+  return String(Number(v.toPrecision(figures)));
 }
 
 /** A formatter to `digits` decimals; `pad` keeps trailing zeros ("51.0"), else they are dropped ("51").
@@ -81,14 +93,15 @@ export const sigFigureDecimals = (v: number): number => {
  * The one style for a measured value everywhere a result is said or drawn: three significant figures ("0.0123", "4.56",
  * "45.6"), from 100 a whole number rounded to three figures and grouped ("368", "51,200", "368,000", "1,150,000"), never
  * "1.15 M" beside full numbers; a whole number (a count) exact ("3,581"); from a billion "1.15×10⁹"; the real minus. `decimals` fixes the decimals instead (one
- * precision for every value of a chart: `chartDecimals`).
+ * precision for every value of a chart: `chartDecimals`). `count` false: the value is never a count (a mean), so a whole
+ * one is rounded as any other ("216,000" beside "210,000", never "216,005": r13 corr L6).
  */
-export function fmtSig(v: number, decimals?: number): string {
+export function fmtSig(v: number, decimals?: number, count = true): string {
   const a = Math.abs(v);
   if (a >= SIG_SCI) return sciText(v, 2);
   const d = decimals ?? sigFigureDecimals(v);
   // a whole number (a count) stays exact; any other is rounded to its three figures
-  const shown = decimals === undefined && a >= 100 && !Number.isInteger(v) ? Number(v.toPrecision(3)) : v;
+  const shown = decimals === undefined && a >= 100 && !(count && Number.isInteger(v)) ? Number(v.toPrecision(3)) : v;
   return realMinus(new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: a >= 1000 }).format(shown)).replace(/^−(0(\.0+)?)$/, "$1");
 }
 

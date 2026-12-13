@@ -334,10 +334,8 @@ export interface Trend {
   missing?: string[];
 }
 
-/** How trend.csv's `order` joins the groups a measure's tests ran over, first to last (`table_stats`: "A < B < C"). */
+/** How trend.csv's `order` joins the groups a trend's tests ran over ("A < B < C", `table_stats.ORDER_SEP`), and those groups first to last (none when no order is recorded). */
 export const ORDER_SEP = " < ";
-
-/** The groups a trend's tests ran over, first to last; none for a trend with no order recorded. */
 export const orderOf = (tr: Pick<Trend, "order">): string[] => (tr.order ? tr.order.split(ORDER_SEP) : []);
 
 /** trend.csv (two rows per measure, one per test) as one trend per measure; `groups` (trend_means.csv's, in order) names
@@ -474,9 +472,10 @@ function partialText(trs: readonly Trend[], labelOf: (metric: string) => string)
 
 /**
  * trend_means.csv: per measure, each group's mean ± SEM in its order, each in its colour
- * in the run the table came from (its conditions' `order` and `control`), not its place here.
+ * in the run the table came from (its conditions' `order` and `control`), not its place here; `colour` gives a condition the
+ * board's colour (its ramp step in an ordered series: r13 walk-6 M1), else it keeps its series token.
  */
-export function trendMeans(t: Table, order: readonly string[] = [], control: string | null = null): { metric: string; rows: DotRow[] }[] {
+export function trendMeans(t: Table, order: readonly string[] = [], control: string | null = null, colour: (name: string) => string | undefined = () => undefined): { metric: string; rows: DotRow[] }[] {
   const out = new Map<string, DotRow[]>();
   const sorted = [...t.rows].sort((x, y) => (num(t, x, "position") ?? 0) - (num(t, y, "position") ?? 0));
   const groups = [...new Set(sorted.map((r) => str(t, r, "group")))];
@@ -485,10 +484,12 @@ export function trendMeans(t: Table, order: readonly string[] = [], control: str
     const metric = str(t, r, "metric");
     const mean = num(t, r, "mean");
     const sem = num(t, r, "sem");
+    const color = colour(str(t, r, "group"));
     const row: DotRow = {
       key: `${metric}-${str(t, r, "group")}`,
       label: `${num(t, r, "position") ?? ""}. ${str(t, r, "group")}`,
       series: colours[groups.indexOf(str(t, r, "group"))],
+      ...(color && { color }),
       value: mean,
       low: mean !== null && sem !== null ? mean - sem : null,
       high: mean !== null && sem !== null ? mean + sem : null,

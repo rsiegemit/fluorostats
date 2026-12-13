@@ -8,6 +8,7 @@ import { ChartFrame } from "./ChartFrame";
 import { trendMinGroups } from "@/lib/trendMin";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
+import { boardColour } from "./GroupSummarySection";
 import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
 import { comparesAcross, mixedDepthNote } from "./board/findings";
 import { censoredNote, censoredSamples, metricAxis, orderOf, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
@@ -85,7 +86,9 @@ export function DepthNote({ conditions, tool }: { conditions: Conditions; tool: 
 export function censoredTrendReason(trend: Table | null | undefined): string | null {
   if (!trend) return null;
   const at = (name: string) => trend.columns.indexOf(name);
-  const row = trend.rows.find((r) => !!columnMetric(String(r[at("metric")] ?? "")).info.censored && (r[at("p")] === null || r[at("p")] === undefined) && String(r[at("reason")] ?? "") !== "");
+  // the table API sends an empty cell as "" (r13 corr M6), a hand-built table may hold null
+  const blank = (v: unknown) => v === null || v === undefined || v === "";
+  const row = trend.rows.find((r) => !!columnMetric(String(r[at("metric")] ?? "")).info.censored && blank(r[at("p")]) && !blank(r[at("reason")]));
   return row ? String(row[at("reason")]) : null;
 }
 
@@ -106,7 +109,7 @@ export function CensoringNote({ config, trend = null }: { config: Run["config"];
 
 /** One measure's group means in their order, each ± its SEM, with the trend tests above the plot. */
 function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; metric: string; trend: Trend; tool: AnalysisId | null; conditions: Conditions }) {
-  const rows = trendMeans(means, conditions.order, conditions.control).find((m) => m.metric === metric)?.rows ?? [];
+  const rows = trendMeans(means, conditions.order, conditions.control, boardColour(conditions.order, conditions.control, conditions.controlColor ?? null)).find((m) => m.metric === metric)?.rows ?? [];
   const title = `${metricInfo(metric, tool).label}: means in order`;
   const tests = trendText(trend);
   const legend = (
