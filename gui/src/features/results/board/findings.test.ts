@@ -208,6 +208,12 @@ describe("finding sentences", () => {
     expect(effectText([test("Gel B 0.5%", "Gel A", 0.01, 1)], [gel, low, high])).toBe("Gel B 0.5% vs Gel A: samples don't overlap");
   });
 
+  it("names the pair beside conditions whose values lie beyond the stack, which the row names first (r15 timecourse L16)", () => {
+    const beyond = { ...group("72 h", 3, []), nPrimary: 3, censoredAbove: 3 };
+    // the one pair tested is the panel's own (the two with a value), yet the row's words are of 72 h
+    expect(effectText([test("Gel B 0.5%", "Gel A", 0.01, 1)], [gel, low, beyond])).toBe("Gel B 0.5% vs Gel A: samples don't overlap");
+  });
+
   it("gives an older run's p when it recorded no q, never 'could not be run' (r8 injection N10)", () => {
     const old = { ...test("Gel A", "Gel B 1.5%", 0.4, -1), q: null, p: 0.00004 };
     expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p = 4.0×10⁻⁵ but no q, so it is not read as clear or not.");
