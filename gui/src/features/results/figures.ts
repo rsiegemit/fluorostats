@@ -256,6 +256,18 @@ export function groupFigures(files: readonly RunFile[], names: ReadonlyMap<strin
   return [...groups].sort((a, b) => LIST_ORDER.indexOf(a.id) - LIST_ORDER.indexOf(b.id));
 }
 
+/** What the Figures tab says of the measures switched on for the run that it drew no figure of (the run plots its own
+    measures only): their names, and where they are charted; "" when every one has a figure, or the run drew none at all
+    (r15 quant walk S13). */
+export function unplottedNote(switchedOn: readonly { column: string; label: string }[], files: readonly RunFile[]): string {
+  const stems = files.map((f) => fileStem(f.name.split("/").pop() ?? f.name));
+  const missing = stems.length ? switchedOn.filter((m) => !stems.some((s) => s === m.column || s.startsWith(`${m.column}_`) || s.endsWith(`_${m.column}`))) : [];
+  if (!missing.length) return "";
+  const names = missing.map((m) => m.label);
+  const list = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${missing.length === 1 ? "One measure" : `${missing.length} measures`} switched on for this run ${missing.length === 1 ? "has" : "have"} no figure here: ${list}. The Summary charts ${missing.length === 1 ? "it" : "them"}.`;
+}
+
 /** Lightbox navigation over the figures that have an image, wrapping. */
 export function neighbour(count: number, index: number, delta: 1 | -1): number {
   return count === 0 ? -1 : (index + delta + count) % count;

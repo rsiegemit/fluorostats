@@ -17,7 +17,7 @@ import s from "./FiguresTab.module.css";
  * the chosen one large on paper beside it, with its files; Enlarge opens the lightbox.
  * ↑ / ↓ step through the list.
  */
-export function FiguresTab({ files, names, order }: { files: RunFile[]; names?: ReadonlyMap<string, string>; order?: FigureOrder }) {
+export function FiguresTab({ files, names, order, note = "" }: { files: RunFile[]; names?: ReadonlyMap<string, string>; order?: FigureOrder; note?: string }) {
   const groups = groupFigures(files, names, order);
   const all = groups.flatMap((g) => g.figures);
   const viewable = all.filter((f) => f.image);
@@ -35,7 +35,10 @@ export function FiguresTab({ files, names, order }: { files: RunFile[]; names?: 
     setAt(next);
     list.current?.querySelectorAll<HTMLElement>("[data-figure]")[next]?.focus();
   };
+  // the switched-on measures the run drew no figure of, named above the figures (r15 quant walk S13)
   return (
+    <>
+    {note && <p className={s.none}>{note}</p>}
     <div ref={browser} className={s.browser}>
       <nav
         ref={list}
@@ -63,6 +66,7 @@ export function FiguresTab({ files, names, order }: { files: RunFile[]; names?: 
         />
       )}
     </div>
+    </>
   );
 }
 
