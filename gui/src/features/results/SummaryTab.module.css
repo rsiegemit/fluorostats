@@ -38,6 +38,11 @@
   gap: var(--space-1) var(--space-6);
   min-height: var(--control-sm);
 }
+.barText {
+  max-width: 72ch;
+  margin: 0;
+  text-wrap: pretty;
+}
 .barItem {
   display: inline-flex;
   flex-wrap: wrap;
