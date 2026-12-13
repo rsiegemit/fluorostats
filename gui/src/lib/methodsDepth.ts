@@ -93,13 +93,14 @@ export interface DepthRefusals {
 
 /** The full-depth window's rule: areas compared only between stacks of one depth, and what the run left untested by it. */
 function fullDepthSentence(d: RecordView["stackDepths"], refused: DepthRefusals | null): string {
-  // the stacks' span inside the rule's one parenthesis, never a second beside it (r13 paper N5)
-  const ruled = (span = "") => `Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or ${SAME_DEPTH * 100} % of the deeper stack${span})`;
-  const rule = ruled();
+  // the stacks' span, when given, in the rule's one parenthesis, never a second one beside it (r13 corr L10)
+  const ruleWith = (more = "") => `Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or ${SAME_DEPTH * 100} % of the deeper stack${more})`;
+  const rule = ruleWith();
   const spans = d && d.deepest - d.shallowest > 0;
   if (refused && refused.pairs > 0) {
     const n = refused.pairs;
-    return `${ruled(spans ? `; the stacks reach ${pyG(d.shallowest)}–${pyG(d.deepest)} µm` : "")}; ${n} full-depth ${n === 1 ? "comparison was" : "comparisons were"} not tested for that reason.`;
+    const span = spans ? `; the stacks reach ${pyG(d.shallowest)}–${pyG(d.deepest)} µm` : "";
+    return `${ruleWith(span)}; ${n} full-depth ${n === 1 ? "comparison was" : "comparisons were"} not tested for that reason.`;
   }
   // the run's tests not read (a preview, an older run): the span, when it is more than a slice's rounding
   if (!refused && d && d.deepest - d.shallowest > SAME_DEPTH * d.deepest) return `The full-depth window spans each stack's own depth (${pyG(d.shallowest)}–${pyG(d.deepest)} µm); ${rule.charAt(0).toLowerCase()}${rule.slice(1)}.`;
