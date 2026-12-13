@@ -24,7 +24,7 @@ import { pressShortcut } from "@/lib/host/appMenu";
 import { openSettings, SettingsHost } from "./SettingsSheet";
 import { HelpHost } from "./HelpSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
-import { recordTitle, resultsDataFolder, resultsDocumentName } from "./resultsDocument";
+import { recordTitle, resultsDataFolder, resultsDocumentName, recordDataFolder } from "./resultsDocument";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
 
@@ -70,12 +70,13 @@ function useDocumentName(stack: string | null, folder: string | null): { name: s
   const params = new URLSearchParams(search);
   // the dataset of the run's data, by the engine's rule (a file name under the folder stands for its stacks): a
   // one-condition run read its condition's folder, and is named after the dataset holding it
-  const read = onResults ? resultsDataFolder(params, jobs) : null;
-  const { data: runDataset } = useDataset(read ? `${read}/_` : null);
-  // a results folder opened from disk is named by its record's title
+  // a results folder opened from disk is named by the dataset its record read, else by its record's title
   const opened = onResults && !params.get("job") && !params.get("tablePath") ? params.get("path") : null;
   const { data: openedRun } = useRun(opened);
-  const run = onResults ? resultsDocumentName(params, jobs, runDataset?.path ?? null, recordTitle(openedRun?.config)) : null;
+  const recorded = opened ? recordDataFolder(openedRun?.config) : null;
+  const read = onResults ? (resultsDataFolder(params, jobs) ?? recorded) : null;
+  const { data: runDataset } = useDataset(read ? `${read}/_` : null);
+  const run = onResults ? resultsDocumentName(params, jobs, runDataset?.path ?? null, recordTitle(openedRun?.config), recorded) : null;
   if (run) return { name: run, run: true };
   return { name: dataset && !browsedElsewhere(dataset, folder) ? datasetName(dataset) : documentName(null, folder), run: false };
 }

@@ -1,5 +1,5 @@
 import type { Job } from "@/api/types";
-import { recordTitle, resultsDataFolder, resultsDocumentName } from "./resultsDocument";
+import { recordDataFolder, recordTitle, resultsDataFolder, resultsDocumentName } from "./resultsDocument";
 
 const job = (id: string, kind: string, source: string | null, label = `Run ${id}`, output_dir = `/runs/${id}`) => ({ id, kind, source, label, output_dir }) as unknown as Job;
 const at = (query: string) => new URLSearchParams(query);
@@ -47,6 +47,12 @@ describe("the Results title", () => {
     const title = recordTitle({ tool: "depth", resolved: { title: " Dye penetration: Gel A vs Gel B " } });
     expect(resultsDocumentName(at("path=/disk/depth_surface_registered"), jobs, null, title)).toBe("Dye penetration: Gel A vs Gel B");
     expect(recordTitle({ title: "Top" })).toBe("Top");
+    // a record that names the stacks it read is named by their dataset, as its job's run is, though they moved since (r15 Live/Dead L-n)
+    const read = recordDataFolder({ files_read: { stacks: ["/data/Copy LD/A/a1.tif", "/data/Copy LD/B/b1.tif"] } });
+    expect(read).toBe("/data/Copy LD");
+    expect(resultsDocumentName(at("path=/out/Copy run results"), jobs, null, "Copy run", read)).toBe("Copy LD");
+    expect(resultsDocumentName(at("path=/out/Copy run results"), jobs, "/data/Copy LD", "Copy run", "/data/Copy LD/A")).toBe("Copy LD");
+    expect(recordDataFolder({ files_read: {} })).toBeNull();
     expect([recordTitle({ resolved: { title: "" } }), recordTitle(null), recordTitle({ resolved: 3 })]).toEqual([null, null, null]);
   });
   it("names a one-condition run after its dataset, never its condition's folder, once the engine has said which", () => {
