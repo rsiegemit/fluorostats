@@ -445,6 +445,9 @@ _PVALUE_COLUMNS = (
 SECONDARY_PAIRS_CORRECTION = (
     f"{BENJAMINI_HOCHBERG} FDR across the switched-on measures' tested rows"
 )
+# ... and its main family's, beside it: never "all tested rows" beside a second family
+# (r13 corr, r12 L3)
+MAIN_PAIRS_CORRECTION = f"{BENJAMINI_HOCHBERG} FDR across the main measures' tested rows"
 
 
 def compute_pvalues(
@@ -463,7 +466,11 @@ def compute_pvalues(
         return main
     more = _pair_table(df, extra).assign(correction=SECONDARY_PAIRS_CORRECTION)
     return pd.concat(
-        [main.assign(family="main"), more.assign(family="secondary")], ignore_index=True
+        [
+            main.assign(family="main", correction=MAIN_PAIRS_CORRECTION),
+            more.assign(family="secondary"),
+        ],
+        ignore_index=True,
     )
 
 
