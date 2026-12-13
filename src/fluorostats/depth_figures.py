@@ -23,23 +23,11 @@ from .depth import window_label, window_title
 from .depth_tables import retention_column
 from .io import axis_sources
 from .manifest import ROLE_PRIMARY
+from .plots import DOT_S, MEAN_HALF, SEM_MIN_N, dot_spacing, swarm
 from .pubfig import EXPORT_DPI, PALETTE, ROW_IN, lighten, save_figure, tight_layout
 
-# A whisker needs this many stacks; with fewer the spread is not worth one (as `plots`).
-_SEM_MIN_N = 3
-# How far a group's dots spread either side of its place, in group spacings.
-_SPREAD = 0.2
-# Half the width of the line marking a group's mean, in group spacings.
-_MEAN_HALF = 0.28
 # Headroom above the highest point of the retention figure, as a share of it.
 _HEADROOM = 1.08
-# A dot's area in points², and its diameter in inches: dots nearer than this along the value
-# axis would overlap, so only those are set apart (`_swarm`).
-_DOT_S = 36
-_DOT_IN = _DOT_S**0.5 / 72
-# The share of a figure's height (or width, in rows) its plot takes, near enough to tell
-# which dots overlap.
-_PLOT_SHARE = 0.7
 # The figure sizes, in inches: depth curves; a few groups' AUC; the room a figure of rows
 # keeps for its frame and its width; the retention figure's frame and width per window.
 _CURVES_IN = (4.6, 3.6)
@@ -49,8 +37,8 @@ _RETENTION_FRAME_IN, _RETENTION_WINDOW_IN, _RETENTION_ROWS_WINDOW_IN = 1.6, 1.3,
 # The fewest of a group's fits that must be accepted for its model curve to stand for it.
 _MODEL_SHARE = 0.5
 # What the marks are, said once under each plot (the Methods says the same: mean ± SEM, no
-# whisker under `_SEM_MIN_N` stacks).
-_CAPTION_DOTS = f"Line: mean ± SEM (no whisker under {_SEM_MIN_N} stacks)"
+# whisker under `SEM_MIN_N` stacks).
+_CAPTION_DOTS = f"Line: mean ± SEM (no whisker under {SEM_MIN_N} stacks)"
 # Past `CONDITION_COLOURS` groups the depth curves are a small panel per group: at most
 # this many panels across, each this many inches square, in a frame this many inches wide.
 _PANEL_COLS = 6
@@ -254,59 +242,29 @@ def _lambda_note(agg: dict, fits: list, unit: str) -> str:
     return f"\n  no λ fit accepted (0/{n})" if fits else ""
 
 
-def _swarm(values: list[float], near: float) -> np.ndarray:
-    """A beeswarm: each dot's offset from its group's place, 0 unless a dot already placed
-    lies within ``near`` along the value axis and beside it, then the nearest free step
-    either side, within ±`_SPREAD` (values in order, so a rerun draws the same figure)."""
-    step = _SPREAD / 4
-    tries = [0.0] + [k * sign * step for k in range(1, 5) for sign in (1, -1)]
-    out = np.zeros(len(values))
-    placed: list[tuple[float, float]] = []
-    for i in np.argsort(values, kind="stable"):
-        v = values[i]
-
-        def free(x: float) -> bool:
-            return all(abs(v - pv) >= near or abs(x - px) >= step * 0.9 for px, pv in placed)
-
-        x = next((t for t in tries if free(t)), tries[-1])
-        out[i] = x
-        placed.append((x, v))
-    return out
-
-
-def _near(values, length_in: float) -> float:
-    """How close two values may be along a value axis ``length_in`` long before their dots
-    overlap: a dot's diameter in data units, the axis spanning the values and 0."""
-    finite = [v for v in values if np.isfinite(v)]
-    if not finite:
-        return 0.0
-    span = max(max(finite), 0.0) - min(min(finite), 0.0)
-    return span * _DOT_IN / (length_in * _PLOT_SHARE)
-
-
 def _dots_and_mean(
     ax, at: float, vals: list[float], c: str, rows: bool, half: float, near: float, extra=()
 ) -> None:
     """A group's values as dots around ``at`` (set apart only where they would overlap,
-    `_swarm`), its ``extra`` fields as open circles (not in the mean), its mean as an ink line
-    ``half`` wide either side, and its SEM as a whisker from `_SEM_MIN_N` values."""
+    `plots.swarm`), its ``extra`` fields as open circles (not in the mean), its mean as an ink line
+    ``half`` wide either side, and its SEM as a whisker from `SEM_MIN_N` values."""
     d = stats.describe(vals)  # NaN values (a window past the stack) are dropped
     kept = [v for v in vals if np.isfinite(v)]
     more = [v for v in extra if np.isfinite(v)]
     if not kept and not more:
         return
-    offsets = _swarm(kept + more, near) * (half / _MEAN_HALF)
+    offsets = swarm(kept + more, near) * (half / MEAN_HALF)
 
     def put(a, b):
         return (b, a) if rows else (a, b)
 
     if more:
         pos = at + offsets[len(kept) :]
-        ax.scatter(*put(pos, more), facecolors="none", edgecolors=c, s=_DOT_S, lw=1, zorder=3)
+        ax.scatter(*put(pos, more), facecolors="none", edgecolors=c, s=DOT_S, lw=1, zorder=3)
     if not kept:
         return
     pos = at + offsets[: len(kept)]
-    ax.scatter(*put(pos, kept), color=c, edgecolors=PAPER, s=_DOT_S, lw=0.7, zorder=3)
+    ax.scatter(*put(pos, kept), color=c, edgecolors=PAPER, s=DOT_S, lw=0.7, zorder=3)
     ax.plot(
         *put([at - half, at + half], [d["mean"]] * 2),
         color=PALETTE["ink"],
@@ -314,7 +272,7 @@ def _dots_and_mean(
         zorder=4,
         gid="mean",
     )
-    if len(kept) >= _SEM_MIN_N:
+    if len(kept) >= SEM_MIN_N:
         err = {"xerr" if rows else "yerr": d["sem"]}
         ax.errorbar(
             *put(at, d["mean"]), fmt="none", ecolor=PALETTE["ink"], capsize=3, lw=1, zorder=4, **err
@@ -379,11 +337,11 @@ def _plot_dots(rows: list[dict], colors: dict[str, str], value, value_title: str
     size = rows_size if rows_layout else _AUC_IN
     fig, ax = plt.subplots(figsize=size)
     every = [value(r["result"]) for r in rows if r["group"] in colors]
-    near = _near(every, size[0] if rows_layout else size[1])
+    near = dot_spacing(every, size[0] if rows_layout else size[1])
     for i, g in enumerate(groups):
         vals = _primary_values(rows, g, value)
         extra = _primary_values(rows, g, value, primary=False)
-        _dots_and_mean(ax, i, vals, colors[g], rows_layout, _MEAN_HALF, near, extra)
+        _dots_and_mean(ax, i, vals, colors[g], rows_layout, MEAN_HALF, near, extra)
     if rows_layout:
         shown, said = figure_fit.short_names(groups, figure_fit.ROW_CHARS)
         ax.set_yticks(range(len(groups)), shown)
@@ -429,7 +387,9 @@ def plot_retention_multiwindow(
     width = 0.8 / max(len(groups), 1)
     size = (_RETENTION_FRAME_IN + _RETENTION_WINDOW_IN * len(windows), _AUC_IN[1])
     fig, ax = plt.subplots(figsize=size)
-    near = _near([_retained(r["result"]["auc"][lab]) for r in rows for lab in labels], size[1])
+    near = dot_spacing(
+        [_retained(r["result"]["auc"][lab]) for r in rows for lab in labels], size[1]
+    )
     top = 1.0
     for gi, g in enumerate(groups):
         offset = (gi - (len(groups) - 1) / 2) * width
@@ -441,7 +401,7 @@ def plot_retention_multiwindow(
             _dots_and_mean(ax, x[wi] + offset, fr, colors[g], False, width * 0.4, near, extra)
             d = stats.describe(fr)
             top = np.nanmax([top, *fr, *extra, d["mean"] + np.nan_to_num(d["sem"])])
-        ax.scatter([], [], color=colors[g], edgecolors=PAPER, s=_DOT_S, label=g)  # legend key
+        ax.scatter([], [], color=colors[g], edgecolors=PAPER, s=DOT_S, label=g)  # legend key
     ax.set_xticks(x, [in_unit(window_title(w), unit) for w in windows])
     ax.set_ylabel(ylabel)
     if title:
@@ -469,13 +429,15 @@ def _retention_rows(
     for ax, w in zip(axes[0], windows):
         lab = window_label(w)
         top = 1.0
-        near = _near([_retained(r["result"]["auc"][lab]) for r in rows], _RETENTION_ROWS_WINDOW_IN)
+        near = dot_spacing(
+            [_retained(r["result"]["auc"][lab]) for r in rows], _RETENTION_ROWS_WINDOW_IN
+        )
         for gi, g in enumerate(groups):
             fr = _primary_values(rows, g, lambda res, lab=lab: _retained(res["auc"][lab]))
             extra = _primary_values(
                 rows, g, lambda res, lab=lab: _retained(res["auc"][lab]), primary=False
             )
-            _dots_and_mean(ax, gi, fr, colors[g], True, _MEAN_HALF, near, extra)
+            _dots_and_mean(ax, gi, fr, colors[g], True, MEAN_HALF, near, extra)
             top = np.nanmax([top, *fr, *extra])
         ax.set_xlim(0, top * _HEADROOM)
         ax.set_title(in_unit(window_title(w), unit))

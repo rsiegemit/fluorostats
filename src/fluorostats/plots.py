@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from . import figure_fit, measures, pubfig, stats
-from .colors import INK, board_colors
+from .colors import INK, PAPER, board_colors
 from .natural_order import run_order
 from .pubfig import PALETTE, save_figure, tight_layout
 
@@ -23,7 +23,7 @@ from .pubfig import PALETTE, save_figure, tight_layout
 # as its dots and its mean, as the board draws every condition.
 _BOX_MIN_N = 5
 # An error bar needs this many values; with fewer the spread is not worth a whisker.
-_SEM_MIN_N = 3
+SEM_MIN_N = 3
 # The widest a one-measure figure runs: a journal's two-column width (the board's too).
 _MAX_WIDTH_IN = pubfig.COLUMN_MM["two"] / pubfig.MM_PER_INCH
 # Each condition's height when the conditions are listed in rows, in inches.
@@ -32,8 +32,16 @@ _ROW_IN = pubfig.ROW_IN
 _ROWS_FRAME_IN = 1.4
 # A rows figure's width, and a rows summary panel's, in inches.
 _ROWS_WIDTH_IN, _PANEL_ROWS_WIDTH_IN = 6.0, 3.6
-# Half the width of the line marking a condition's mean, in condition spacings.
-_MEAN_HALF = 0.25
+# The one dot style of every dot, box and bar plot (these and `depth_figures`'): a
+# condition's mean line is this half-width either side, in condition spacings; its dots
+# spread at most `_SPREAD` either side; a dot's area in points² and its diameter in inches
+# (dots nearer than that along the value axis are set apart, `swarm`); the share of a
+# figure's height (or width, in rows) its plot takes, near enough to tell which overlap.
+MEAN_HALF = 0.28
+_SPREAD = 0.2
+DOT_S = 36
+_DOT_IN = DOT_S**0.5 / 72
+_PLOT_SHARE = 0.7
 # The gap between a summary panel's title and its panels, in inches.
 _TITLE_GAP_IN = 0.15
 # The resolution of a run's box, bar and summary PNGs: the publication one every figure a
@@ -83,25 +91,52 @@ def jitter(rng: np.random.Generator, n: int) -> np.ndarray:
     return rng.uniform(-0.05, 0.05, n)
 
 
-def _jittered_points(ax, x, data, rows: bool = False, colors=None) -> None:
-    """Each condition's values as dots spread ±0.05 around its ``x`` (seeded, so a rerun
-    draws the same figure): black, or in ``colors`` (one per condition) edged in ink."""
-    rng = np.random.default_rng(42)
+def swarm(values: list[float], near: float) -> np.ndarray:
+    """A beeswarm: each dot's offset from its group's place, 0 unless a dot already placed
+    lies within ``near`` along the value axis and beside it, then the nearest free step
+    either side, within ±`_SPREAD` (values in order, so a rerun draws the same figure)."""
+    step = _SPREAD / 4
+    tries = [0.0] + [k * sign * step for k in range(1, 5) for sign in (1, -1)]
+    out = np.zeros(len(values))
+    placed: list[tuple[float, float]] = []
+    for i in np.argsort(values, kind="stable"):
+        v = values[i]
+
+        def free(x: float) -> bool:
+            return all(abs(v - pv) >= near or abs(x - px) >= step * 0.9 for px, pv in placed)
+
+        x = next((t for t in tries if free(t)), tries[-1])
+        out[i] = x
+        placed.append((x, v))
+    return out
+
+
+def dot_spacing(values, length_in: float) -> float:
+    """How close two values may be along a value axis ``length_in`` long before their dots
+    overlap: a dot's diameter in data units, the axis spanning the values and 0."""
+    finite = [v for v in values if np.isfinite(v)]
+    if not finite:
+        return 0.0
+    span = max(max(finite), 0.0) - min(min(finite), 0.0)
+    return span * _DOT_IN / (length_in * _PLOT_SHARE)
+
+
+def _points(ax, x, data, rows: bool = False, colors=None) -> None:
+    """Each condition's values as dots around its ``x``, set apart only where they would
+    overlap (`swarm`, so a rerun draws the same figure): ink, or in ``colors`` (one per
+    condition), edged in paper."""
+    length = ax.get_figure().get_size_inches()[0 if rows else 1]
+    near = dot_spacing([v for d in data for v in d], length)
     for i, (xi, d) in enumerate(zip(x, data)):
-        look = (
-            {"color": INK, "alpha": 0.7}
-            if colors is None
-            else {"color": colors[i], "edgecolors": PALETTE["ink"], "linewidths": 0.4}
-        )
-        ax.scatter(
-            *_put(rows, np.full(len(d), xi) + jitter(rng, len(d)), d), s=20, zorder=3, **look
-        )
+        c = INK if colors is None else colors[i]
+        at = xi + swarm(list(d), near)
+        ax.scatter(*_put(rows, at, d), color=c, edgecolors=PAPER, s=DOT_S, lw=0.7, zorder=3)
 
 
 def _mean_line(ax, at: float, mean: float, rows: bool) -> None:
     """A condition's mean as a short ink line across its dots."""
     ax.plot(
-        *_put(rows, [at - _MEAN_HALF, at + _MEAN_HALF], [mean, mean]),
+        *_put(rows, [at - MEAN_HALF, at + MEAN_HALF], [mean, mean]),
         color=PALETTE["ink"],
         lw=2,
         zorder=4,
@@ -118,9 +153,9 @@ def _floor(data) -> float:
 
 def _whiskers(data, means, sems) -> np.ndarray:
     """Each condition's (below, above) error-bar lengths: its SEM, none (NaN) under
-    `_SEM_MIN_N` values, the lower one held at the measure's floor (`_floor`)."""
+    `SEM_MIN_N` values, the lower one held at the measure's floor (`_floor`)."""
     floor = _floor(data)
-    sem = np.array([s if len(d) >= _SEM_MIN_N else np.nan for d, s in zip(data, sems)])
+    sem = np.array([s if len(d) >= SEM_MIN_N else np.nan for d, s in zip(data, sems)])
     below = np.minimum(sem, np.asarray(means, dtype=float) - floor)
     return np.vstack([below, sem])
 
@@ -142,7 +177,7 @@ def _bars_with_points(ax, x, data, means, sems, colors, rows: bool = False) -> N
         error_kw={"linewidth": 1.2},
         **err,
     )
-    _jittered_points(ax, x, data, rows)
+    _points(ax, x, data, rows)
     _zero_base(ax, rows, data, means)
 
 
@@ -256,11 +291,9 @@ def _boxes(ax, data, colors, rows: bool) -> None:
         for patch, i in zip(bp["boxes"], big):
             patch.set_facecolor(colors[i])
             patch.set_alpha(0.6)
-        _jittered_points(ax, [i + 1 for i in big], [data[i] for i in big], rows)
+        _points(ax, [i + 1 for i in big], [data[i] for i in big], rows)
     small = [i for i, d in enumerate(data) if len(d) and i not in big]
-    _jittered_points(
-        ax, [i + 1 for i in small], [data[i] for i in small], rows, [colors[i] for i in small]
-    )
+    _points(ax, [i + 1 for i in small], [data[i] for i in small], rows, [colors[i] for i in small])
     for i in small:
         _mean_line(ax, i + 1, float(np.mean(data[i])), rows)
 
