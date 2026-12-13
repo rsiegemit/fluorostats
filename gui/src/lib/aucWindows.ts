@@ -103,7 +103,8 @@ function depthSpread(stacks: readonly (readonly [number, number])[]): string | n
 /** The sentence on a full-depth window over stacks of different depths, or none. */
 function fullNote(windows: readonly unknown[], stacks: readonly (readonly [number, number])[]): string[] {
   const spread = windows.includes("full") ? depthSpread(stacks) : null;
-  return spread ? [`The full-depth area spans ${spread} µm across stacks: each covers its own depth, so it is not comparable between stacks; compare a fixed window instead.`] : [];
+  // never "not comparable between stacks": the run compares full-depth areas between stacks of one depth (r13 corr L9)
+  return spread ? [`The full-depth area spans ${spread} µm across stacks: each covers its own depth, so full-depth areas are compared only between stacks that reach one depth (${SAME_DEPTH_RULE}); a fixed window compares them all.`] : [];
 }
 
 /**

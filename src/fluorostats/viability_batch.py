@@ -885,6 +885,6 @@ def _print_contrast_rows(rows: list[dict], tests: list[dict]) -> None:
         fold = float(np.mean(b) / np.mean(a)) if np.mean(a) else float("nan")
         print(
             f"  {c['metric']:<26} {c['group_a']} vs {c['group_b']}: U={c['U']:.0f}, "
-            f"p={c['p']:.4g}, q={c['q']:.4g}, delta={c['cliffs_delta']:+.2f}, "
+            f"p={stats.stat_text(c['p'], 4, 'g')}, q={stats.stat_text(c['q'], 4, 'g')}, delta={c['cliffs_delta']:+.2f}, "
             f"fold={fold:.2f}x (n={c['n_a']},{c['n_b']})"
         )
