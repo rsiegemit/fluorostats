@@ -524,7 +524,7 @@ export function readRecord(
     inputs,
     sweep: sweepOf(resolved?.sweep ?? config.sweep, describe),
     outputDir: str(filesRead.output_dir) ?? str(resolved?.output_dir) ?? str(config.output_dir) ?? str(config.output_path),
-    packages: Object.entries(packages).map(([k, v]) => [k, String(v)] as [string, string]),
+    packages: Object.entries(packages).map(([k, v]) => [k, v === null || v === undefined ? "not recorded" : String(v)] as [string, string]),
     readers: Object.entries(readers).map(([k, v]) => [k, v === true] as [string, boolean]),
     channelNames,
     blanked: backgrounds || conditions.some((c) => c.background.length > 0),
