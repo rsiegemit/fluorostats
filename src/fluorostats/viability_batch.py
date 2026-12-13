@@ -224,7 +224,7 @@ FIELDS = (
 SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
 FIGURES_DIR = "figures"
 GROUP_FIELDS = ("name", "color", "control", "stacks")
-_STACK_FIELDS = ("label", "path", "role")
+_STACK_FIELDS = ("label", "path", "role", "time_point")
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")
 # The values each numeric field accepts (``seg`` fields included).
 BOUNDS = {
