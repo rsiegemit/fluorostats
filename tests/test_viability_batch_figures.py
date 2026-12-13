@@ -199,7 +199,9 @@ def test_box_plots_are_of_the_compared_measures_and_the_switched_on_family_print
     )
     viability_batch.run(_with(tmp_path))
     printed = capsys.readouterr().out
-    main, apart = printed.split("=== Switched-on measures, tested separately; correction: ")
+    # r15 paper N26: the built-in dead coverage is the secondary measure, never "switched on"
+    assert "Switched-on" not in printed
+    main, apart = printed.split("=== Secondary measure, tested separately; correction: ")
     assert "Mann–Whitney U" in main and "dead_cov_frac" not in main.split("===")[-1]
     assert apart.startswith("none (single test; q = p) ===") and "dead_cov_frac" in apart
 
