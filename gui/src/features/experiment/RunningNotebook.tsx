@@ -1,7 +1,7 @@
 import { StopRun } from "@/features/jobs/StopRun";
 import { useEffect, useRef } from "react";
 import { announce, ProgressLine, Stat } from "@/components";
-import { fmtRemaining } from "@/lib/eta";
+import { fmtRemaining, OVERDUE_TEXT } from "@/lib/eta";
 import { landOnView } from "@/lib/focusRescue";
 import { isActive } from "@/features/jobs/jobModel";
 import { useCancelJob } from "@/features/jobs/useCancelJob";
@@ -24,8 +24,8 @@ function useProgressAnnouncements(done: number, total: number | null, left: numb
   }, [done, total, left, now, active]);
 }
 
-/** The two big numbers: stacks measured, read as the sentence the live region says ("8 of 29 stacks measured"), and the time left; "Starting…" alone before there is a time. */
-function Readout({ measured, total, time, starting }: { measured: number; total: number | null; time: { value: string; unit: string } | null; starting: boolean }) {
+/** The two big numbers: stacks measured, read as the sentence the live region says ("8 of 29 stacks measured"), and the time left; "Starting…" alone before there is a time, "Longer than estimated" while the run is slower than said. */
+function Readout({ measured, total, time, starting, overdue = false }: { measured: number; total: number | null; time: { value: string; unit: string } | null; starting: boolean; overdue?: boolean }) {
   return (
     <div className={s.readout}>
       <div role="group" aria-label={countSentence(measured, total)}>
@@ -47,10 +47,10 @@ function Readout({ measured, total, time, starting }: { measured: number; total:
           </span>
         </div>
       ) : (
-        starting && (
+        (starting || overdue) && (
           <div>
             <span className={s.number}>
-              <span className={s.unit}>Starting…</span>
+              <span className={s.unit}>{starting ? "Starting…" : `${OVERDUE_TEXT.charAt(0).toUpperCase()}${OVERDUE_TEXT.slice(1)}`}</span>
             </span>
           </div>
         )
@@ -77,7 +77,7 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
       <div className={s.scroll} tabIndex={0} role="region" aria-label="This run">
         <section className={s.head} aria-label="Progress">
           <h2 className={s.title}>{analysisTitle}</h2>
-          <Readout measured={measured} total={total} time={active ? time : null} starting={starting} />
+          <Readout measured={measured} total={total} time={active ? time : null} starting={starting} overdue={active && left !== null && left < 0} />
           {/* only a run under way waits on an unknown total: a finished one's bar is full, or empty, never a still segment */}
           <ProgressLine fraction={starting ? null : (p.fraction ?? (active ? null : job?.status === "succeeded" ? 1 : 0))} active={active} label="Stacks measured" className={s.bar} />
         </section>
