@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { useDataset, useFiles, useJobs } from "@/api/hooks";
+import { useDataset, useFiles, useJobs, useRun } from "@/api/hooks";
 import { browsedElsewhere, datasetOf } from "@/lib/dataset";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
@@ -24,7 +24,7 @@ import { pressShortcut } from "@/lib/host/appMenu";
 import { openSettings, SettingsHost } from "./SettingsSheet";
 import { HelpHost } from "./HelpSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
-import { resultsDataFolder, resultsDocumentName } from "./resultsDocument";
+import { recordTitle, resultsDataFolder, resultsDocumentName } from "./resultsDocument";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
 
@@ -72,7 +72,10 @@ function useDocumentName(stack: string | null, folder: string | null): { name: s
   // one-condition run read its condition's folder, and is named after the dataset holding it
   const read = onResults ? resultsDataFolder(params, jobs) : null;
   const { data: runDataset } = useDataset(read ? `${read}/_` : null);
-  const run = onResults ? resultsDocumentName(params, jobs, runDataset?.path ?? null) : null;
+  // a results folder opened from disk is named by its record's title
+  const opened = onResults && !params.get("job") && !params.get("tablePath") ? params.get("path") : null;
+  const { data: openedRun } = useRun(opened);
+  const run = onResults ? resultsDocumentName(params, jobs, runDataset?.path ?? null, recordTitle(openedRun?.config)) : null;
   if (run) return { name: run, run: true };
   return { name: dataset && !browsedElsewhere(dataset, folder) ? datasetName(dataset) : documentName(null, folder), run: false };
 }
