@@ -252,6 +252,9 @@ describe("fillSummary", () => {
     const one = listing("/data/one", ["a.oib", "b.oib"]);
     expect(fillSummary(conditionsFromFolders(one, []))).toBe("1 condition, 2 stacks");
     expect(fillSummary(conditionsFromFolders(listing("/data/none", ["notes"], "other"), []))).toBe("No stacks here or in its sub-folders");
+    // a folder of pictures an analysis of stacks cannot read says what it holds (r15 Live/Dead R15-4)
+    const pngs = listing("/data/png", ["Ctl_1.png", "Ctl_2.png", "Dead_1.png"], "image");
+    expect(fillSummary(conditionsFromFolders(pngs, []))).toBe("3 single pictures (PNG, JPEG) here, and this analysis reads TIFF, OIB, CZI, LIF or ND2 files");
   });
 });
 

@@ -175,6 +175,9 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     meta = c.get("/api/stack/meta", params={"path": env["paths"]["image"]}).json()
     assert meta["shape"][1] == 1 and meta["voxel_size_um"][0] == 1.0
     assert any("calibration" in w for w in meta["warnings"])  # shown to the user, not just logged
+    # a picture only a 2D analysis reads: Live/Dead is greyed for it (r15 Live/Dead R15-4)
+    assert meta["picture"] is True
+    assert c.get("/api/stack/meta", params={"path": env["paths"]["a1"]}).json()["picture"] is False
     a1 = env["paths"]["a1"]
     assert c.get("/api/stack/plane", params={"path": a1, "index": 999}).status_code == 400
     no_channel = c.get("/api/stack/plane", params={"path": a1, "channel": 5})
