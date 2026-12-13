@@ -9,7 +9,7 @@ import { naturalCompare } from "@/features/library/libraryModel";
 import { basename, dirname } from "@/lib/format";
 import { lastSeen } from "@/lib/missing";
 import { MOVED_INPUT } from "@/lib/copy";
-import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
+import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, notSweptText, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
 import s from "./Sweep.module.css";
 
 export const SWEEP_TITLE = "Repeat at other values…";
@@ -88,6 +88,7 @@ function useStart(onStart: Props["onStart"], onClose: () => void) {
 /** Choose one setting (a number, a choice such as the threshold method, or a folder run's folder) and its values: one linked run per value, same everything else. */
 export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, truth, onClose, onStart }: Props) {
   const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
+  const notSwept = notSweptText(analysis);
   const [setting, setSetting] = useState(defaultSetting(params));
   const [text, setText] = useState("");
   const [ticked, setTicked] = useState<string[]>([]);
@@ -130,6 +131,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
         <div className={s.form}>
           <SettingField params={params} setting={setting} onSetting={choose} />
           {folderWhy && <p className={s.note}>Other folders are not offered: {folderWhy}.</p>}
+          {notSwept && <p className={s.note}>{notSwept}</p>}
           {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} error={text.trim() !== "" ? parsed.error : null} />}
           {kind === "choice" && param && <Picks legend="Choices" options={(param.choices ?? []).filter((c) => c !== current)} name={(c) => choiceName(param, c)} ticked={ticked} onTicked={setTicked} />}
           {kind === "folder" && <FolderValues siblings={siblings} ticked={ticked} onTicked={setTicked} />}

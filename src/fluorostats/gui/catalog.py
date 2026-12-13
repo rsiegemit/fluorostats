@@ -576,6 +576,7 @@ def _depth_run_params() -> list[Param]:
             kind="boolean",
             default=_DEPTH["fit_offset"],
             advanced=True,
+            sweep=True,
         ),
         Param(
             name="fit_r2_threshold",
