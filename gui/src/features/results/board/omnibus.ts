@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import type { Omnibus, Scalar, Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
 import type { StripGroup } from "../summaryModel";
-import { censoredWho, primaryValues, statCeil, statText } from "./words";
+import { censoredWho, primaryValues, qText, statCeil } from "./words";
 
 /** The fewest conditions an omnibus test is for: two are the pairwise test itself. */
 export const OMNIBUS_MIN = 3;
@@ -36,7 +36,7 @@ export function omnibusRefusal(groups: readonly StripGroup[]): string | null {
 }
 
 /**
- * "Kruskal–Wallis across 7 conditions · p 0.0013 · q 0.0041": one line, as the caption gives a pair's test (its H and
+ * "Kruskal–Wallis across 7 conditions · p = 0.0013 · q = 0.0041": one line, as the caption gives a pair's test (its H and
  * how p was found in `omnibusHow`). Why it was not tested when it was not; null with fewer than three conditions.
  */
 export function omnibusText(o: Omnibus | undefined, groups: readonly StripGroup[] = []): string | null {
@@ -47,8 +47,8 @@ export function omnibusText(o: Omnibus | undefined, groups: readonly StripGroup[
   if (o.p === null || o.h === null) return `${across}: not tested${o.reason ? ` (${o.reason})` : ""}.`;
   // no random arrangement reached H: p is at most 1 / (arrangements + 1), its q at most its value too
   // a bound is rounded up, never down, so it stays true
-  const [at, text] = o.p_bound ? [" ≤ ", statCeil] : [" ", statText];
-  return [across, `p${at}${text(o.p)}`, `q${at}${text(o.q)}`].join(" · ");
+  const [p, q] = o.p_bound ? [`p ≤ ${statCeil(o.p)}`, `q ≤ ${statCeil(o.q)}`] : [qText(o.p, "p"), qText(o.q)];
+  return [across, p, q].join(" · ");
 }
 
 /** The test behind the line, for its tooltip: H, its degrees of freedom, how p was found and the correction. */

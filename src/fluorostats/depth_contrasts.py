@@ -512,14 +512,14 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
             "right-censored, so their λ means (accepted fits only) are biased low and a "
             "λ ranking or trend is not reliable; compare the AUC, which is not censored."
         )
-    lam = [c for c in tests if c["metric"] == LAMBDA_METRIC]
-    if not lam:
+    lam_tests = [c for c in tests if c["metric"] == LAMBDA_METRIC]
+    if not lam_tests:
         _print_skipped(len(by_group), " with an accepted λ fit")
         return
     # each λ pair with its q, as contrasts.csv has it (r13 corr L14): BH across the pairs
     # tested, a single test's q its p
-    n_tested = sum(c["p"] == c["p"] for c in lam)
-    for c in lam:
+    n_tested = sum(c["p"] == c["p"] for c in lam_tests)
+    for c in lam_tests:
         if parametric:
             _print_welch("Welch t-test (parametric, requested) on λ,", _pair(by_group, c))
         q = (

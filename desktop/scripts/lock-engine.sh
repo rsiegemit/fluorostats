@@ -6,16 +6,18 @@
 #
 #   desktop/scripts/lock-engine.sh
 #
-# Needs: uv. The lock is universal (every platform's markers kept), for Python 3.13.
+# Needs: uv. The lock is universal (every platform's markers kept), for the engine's Python
+# (shell.env ENGINE_PYTHON).
 set -euo pipefail
 
 desktop="$(cd "$(dirname "$0")/.." && pwd)"
 repo="$(dirname "$desktop")"
+source "$desktop/shell.env"
 cd "$repo"
 # the freezer is pinned with the libraries it freezes
 uv pip compile pyproject.toml desktop/scripts/engine-tools.in \
   --extra gui --extra all \
-  --python-version 3.13 --universal --quiet \
+  --python-version "$ENGINE_PYTHON" --universal --quiet \
   --custom-compile-command "desktop/scripts/lock-engine.sh" \
   -o desktop/engine-requirements.txt
 echo "wrote $desktop/engine-requirements.txt"

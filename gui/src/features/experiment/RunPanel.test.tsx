@@ -471,7 +471,7 @@ describe("RunPanel: an output folder inside the data", () => {
       outputBase: "/lab/Gel set",
       outputPreview: "/lab/Gel set/FluoroStats domains 2026-12-11 082203 1iqn",
       warning: "A standing note on the stacks.",
-      dataAsk: "‘FluoroStats domains …’ is inside ‘Gel set’, a folder this run reads its data from.",
+      dataAsk: "“FluoroStats domains …” is inside “Gel set”, a folder this run reads its data from.",
       setOutputBase,
       clearSubmitError: vi.fn(),
       confirmDataFolder,

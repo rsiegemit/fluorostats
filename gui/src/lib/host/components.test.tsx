@@ -102,7 +102,7 @@ describe("NativePicker", () => {
     await settle();
     expect(onPick).not.toHaveBeenCalled();
     expect(refused).toHaveBeenCalled();
-    expect(fake.notify).toHaveBeenCalledWith("‘usb’ is outside your home folder; FluoroStats can open files and folders only inside it.");
+    expect(fake.notify).toHaveBeenCalledWith("“usb” is outside your home folder; FluoroStats can open files and folders only inside it.");
   });
 
   it("says so when the engine does not answer, never cancelling without a word (r13 desktop N2)", async () => {
@@ -118,7 +118,7 @@ describe("NativePicker", () => {
       expect(grantRoots).toHaveBeenCalledTimes(2);
       expect(onPick).not.toHaveBeenCalled();
       expect(cancelled).toHaveBeenCalled();
-      expect(fake.notify).toHaveBeenCalledWith("FluoroStats could not open ‘Lab drive’: its engine did not answer. Open it again.");
+      expect(fake.notify).toHaveBeenCalledWith("FluoroStats could not open “Lab drive”: its engine did not answer. Open it again.");
     } finally {
       grantRoots.mockReset();
       vi.useRealTimers();

@@ -25,8 +25,6 @@ export interface MappedProblem {
   whole?: boolean;
   /** They fail only because the condition's blank leaves no signal to normalise to: removing the blank is the answer. */
   blankless?: boolean;
-  /** Nothing in it can be measured only for the files' shape: this analysis measures them, offered before removing the condition. */
-  switchTo?: { title: string; use: () => void };
 }
 
 const GROUP_PREFIX = /^group '((?:[^']|'(?!:))*)': /;

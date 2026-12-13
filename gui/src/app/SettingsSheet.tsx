@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { create } from "zustand";
 import { useRoots } from "@/api/hooks";
+import { host } from "@/lib/host";
 import { Dialog, PathValue, Switch, useOneSheet } from "@/components";
 import { setSingleKeys, singleKeysOn } from "@/lib/shortcuts";
 import { useModKey } from "@/lib/useModKey";
@@ -37,6 +38,11 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The settings FluoroStats has: whether single keys act, where it keeps its own runs, and the folders it may read. */
+/** A folder the file browser hides (a name in its path starts with a dot, as the runs folder's default does): said, with
+    the host's way to it, so a folder the screens call by name is found on disk; nothing for a folder in plain sight. */
+const hiddenWords = (path: string) =>
+  path.split(/[\\/]/).some((part) => part.length > 1 && part.startsWith(".")) ? `, a hidden folder${host.revealLabel ? ` (${host.revealLabel} opens it)` : ""}` : "";
+
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [single, setSingle] = useState(singleKeysOn);
   const roots = useRoots().data;
@@ -65,7 +71,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             <Row
               label={RUNS_FOLDER}
               control={<PathValue className={s.path} path={workdir} show="path" />}
-              hint={`Runs saved in “${RUNS_FOLDER}” go here. A run can be saved in any folder instead, from Experiment’s “Save in”.`}
+              hint={`Runs saved in “${RUNS_FOLDER}” go here${hiddenWords(workdir)}. A run can be saved in any folder instead, from Experiment’s “Save in”.`}
             />
             {/* every folder it reads under the one label, never a row with an empty name */}
             {(roots?.roots ?? []).length > 0 && (
