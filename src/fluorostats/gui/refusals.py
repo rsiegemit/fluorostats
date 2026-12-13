@@ -1,8 +1,9 @@
 """Refusals the app expects, answered rather than failed.
 
 A request that expects a refusal as an answer (a preview of a stack the analysis cannot
-read, the listing of a recent folder since moved) asks for it with `REFUSAL_HEADER`: the
-refusal (HTTP 404 or 422) then comes as HTTP 200 ``{"detail": …}`` marked with that
+read, the listing of a recent folder since moved, a stack's header that cannot be read, a
+run asked to write into its data) asks for it with `REFUSAL_HEADER`: the refusal (HTTP
+404, 409 or 422) then comes as HTTP 200 ``{"detail": …}`` marked with that
 header, so the browser logs no failed request for what is no fault (r14 walk-3 L-q).
 Without the header a refusal keeps its status, as before.
 """
@@ -16,8 +17,9 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 REFUSAL_HEADER = "X-Refusal-As-Answer"
-# what an expected refusal is: a thing not there, or data the request cannot be done on
-ANSWERED = (404, 422)
+# what an expected refusal is: a thing not there, a question to ask first (a run's output
+# in its data: `dataguard`), or data the request cannot be done on
+ANSWERED = (404, 409, 422)
 
 
 class RefusalRoute(APIRoute):
