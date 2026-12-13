@@ -305,7 +305,7 @@ describe("command forms", () => {
     expect(followMeasures(stats, depth, before, { ...before, group: "role" })).toEqual({ ...before, group: "role" });
     expect(followMeasures(figure, depth, before, { ...before, metrics: ["auc"] })).toEqual({ ...before, metrics: ["auc"] });
     // the dialog says what the filter leaves out, in the measure's own words
-    expect(rejectedOut(before)).toEqual(["Rows where penetration constant λ has no accepted fit are left out, as in the run’s own tests."]);
+    expect(rejectedOut(before)).toEqual(["Rows where penetration constant λ has no accepted fit are left out, as in the run's own tests."]);
     expect(rejectedOut({ metrics: ["lambda_um"], where: [] })).toEqual([]);
   });
 
@@ -318,7 +318,7 @@ describe("command forms", () => {
     const after = followMeasures(stats, depth, before, { ...before, metrics: ["auc", "lambda_um"] });
     expect([after.where, after.measure_where]).toEqual([["role=primary"], ["lambda_um:lambda_fit_ok=1"]]);
     expect(followMeasures(stats, depth, after, { ...after, metrics: ["auc"] }).measure_where).toEqual([]);
-    expect(rejectedOut(after)).toEqual(["Rows where penetration constant λ has no accepted fit are left out of its tests, as in the run’s own; the other measures keep them."]);
+    expect(rejectedOut(after)).toEqual(["Rows where penetration constant λ has no accepted fit are left out of its tests, as in the run's own; the other measures keep them."]);
   });
 
   it("names a score by what was scored, the run by its own name", () => {

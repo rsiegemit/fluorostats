@@ -227,6 +227,12 @@ describe("a test chosen after the run (r8 cells N7)", () => {
     expect(effectRows([{ ...one, afterRun: true }], [])[0]!.note).toBe("Day 1 higher (large), q below 0.05 in a test chosen after the run, q = 0.035");
   });
 
+  it("says on the Tests chart that a measure was tested separately, as its table row does (r14 walk-3 R13-10)", () => {
+    const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "", family: "secondary" };
+    expect(effectRows([one], [])[0]!.note).toMatch(/q = 0\.035 · tested separately$/);
+    expect(effectRows([{ ...one, family: "main" }], [])[0]!.note).not.toMatch(/separately/);
+  });
+
   it("says when the run made that very test itself, in its family of its own (r13 walk-3 L-e)", () => {
     const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "" };
     const own: Contrast = { ...one, a: "Day 5", b: "Day 1", delta: -0.71, family: "secondary" };

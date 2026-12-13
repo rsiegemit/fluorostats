@@ -73,6 +73,8 @@ describe("a run's tables in words", () => {
     expect(columnLabel("cliffs_delta", "domains")).toBe("Cliff's δ");
     // a share is shown in % everywhere, tables as on the board
     expect(columnLabel("volume_fraction", "domains")).toBe("Share of material volume (%)");
+    // a name that ends in its own qualifier takes the unit inside it, as the board writes it (r14 walk-3 N12)
+    expect(columnLabel("viability_area", "viability")).toBe("Viability (by area, %)");
     expect(cellText(0.0604, col("live_cov_frac"), "viability")).toBe("6.04");
     expect(cellText(null, col("live_cov_frac"), "viability")).toBe("—");
     expect(columnLabel("eq_diameter_um", "domains")).toMatch(/\(µm\)$/);
