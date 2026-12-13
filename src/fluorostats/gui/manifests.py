@@ -16,9 +16,9 @@ from pydantic import BaseModel
 from ..manifest import resolve_paths
 from .catalog import catalog
 from .dataguard import (
-    group_paths,
     SAVE_REMEDY,
     data_holder,
+    group_paths,
     guard,
     inside,
     manifest_paths,
