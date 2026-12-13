@@ -33,6 +33,11 @@ The analyses, by name (:data:`ANALYSES`), and the tables they return:
   test (`stats_trend`), each BH-FDR across the metrics; ``trend_means.csv``: each
   group's mean and SEM by its position in the order.
 
+A depth run's table (one with ``window_covered_um_full``) follows the run's same-depth
+rule: a full-depth measure is tested only between groups whose stacks reach one depth
+(`depths_differ`), any other pair listed not tested (``reason`` "depths differ") and
+left out of the BH family, and its test across all groups refused, as the run's own.
+
 Measures named ``secondary`` (an analysis's secondary measure, or one switched on for the
 run) are corrected in a family of their own in every table, apart from the others, and
 each row then names its ``family`` ("main" or "secondary"), as a run's own tables do.
@@ -52,8 +57,9 @@ import numpy as np
 import pandas as pd
 
 from . import report, stats, stats_omnibus, stats_trend
+from .depth import FULL_WINDOW
 from .items import split_items
-from .depth_contrasts import family_correction, mann_whitney_contrasts
+from .depth_contrasts import DEPTHS_DIFFER, depths_alike, family_correction, mann_whitney_contrasts
 from .table_io import read_table
 
 # Columns that identify a row rather than measure it, so a default metric list leaves
@@ -256,6 +262,39 @@ class Design:
         return list(combinations(self.groups, 2))
 
 
+# A depth run's covered depth of each stack's full-depth window (`depth_tables`).
+FULL_COVERED = f"window_covered_um_{FULL_WINDOW}"
+
+
+def depths_differ(rows: pd.DataFrame, measure: str) -> bool:
+    """Whether ``measure`` is a full-depth window whose stacks in ``rows`` (those with a
+    value of it) reach different depths (`depth_contrasts.depths_alike` on each stack's
+    covered depth and z-step): a deeper stack sums more, so their values do not compare
+    and the depth run tests none across them. False for a table without the depth column."""
+    if not str(measure).endswith(f"_{FULL_WINDOW}") or FULL_COVERED not in rows:
+        return False
+    if measure in rows:
+        rows = rows[pd.to_numeric(rows[measure], errors="coerce").notna()]
+    depth = pd.to_numeric(rows[FULL_COVERED], errors="coerce")
+    z = (
+        pd.to_numeric(rows["voxel_z_um"], errors="coerce")
+        if "voxel_z_um" in rows
+        else depth * np.nan
+    )
+    return not depths_alike([(float(a), float(b)) for a, b in zip(depth, z) if a == a])
+
+
+def _depth_refusal(d: Design) -> Callable[[dict], str]:
+    """`mann_whitney_contrasts`' ``refuse`` of a side test: a full-depth pair whose stacks
+    differ in depth (`depths_differ`), as the depth run refuses it."""
+
+    def refuse(c: dict) -> str:
+        pair = d.df[d.df[d.group].isin([c["group_a"], c["group_b"]])]
+        return DEPTHS_DIFFER if depths_differ(pair, c["metric"]) else ""
+
+    return refuse
+
+
 def _with_bh(rows: list[dict], across: str, apart: Sequence[str] = ()) -> list[dict]:
     """``rows`` with BH ``q`` across them and the ``correction`` naming the family
     (its size counts the rows with a p-value, which `stats.bh_fdr` corrects). With
@@ -286,9 +325,10 @@ def pairwise(d: Design) -> dict[str, pd.DataFrame]:
 
     across = "metric x group-pair tests"
     main = [m for m in d.metrics if m not in d.apart]
-    rows = mann_whitney_contrasts(entries(main), across=across)
+    refuse = _depth_refusal(d)
+    rows = mann_whitney_contrasts(entries(main), across=across, refuse=refuse)
     if d.apart:
-        more = mann_whitney_contrasts(entries(d.apart), across=f"secondary {across}")
+        more = mann_whitney_contrasts(entries(d.apart), f"secondary {across}", refuse)
         rows = [{**r, "family": "main"} for r in rows] + [
             {**r, "family": "secondary"} for r in more
         ]
@@ -303,16 +343,23 @@ def omnibus(d: Design) -> dict[str, pd.DataFrame]:
     """``omnibus.csv``: `stats_omnibus.omnibus_table`, the Kruskal–Wallis test of each
     metric across every group, BH-FDR across the metrics."""
     main = [m for m in d.metrics if m not in d.apart]
-    return {OMNIBUS_FILE: stats_omnibus.omnibus_table(d.df, main, d.group, secondary=d.apart)}
+    refused = {m: DEPTHS_DIFFER for m in d.metrics if depths_differ(d.df, m)}
+    table = stats_omnibus.omnibus_table(d.df, main, d.group, refused=refused, secondary=d.apart)
+    return {OMNIBUS_FILE: table}
 
 
 def welch(d: Design) -> dict[str, pd.DataFrame]:
     """``welch.csv``: `stats.welch_t` over every metric and pair of groups, one BH
     family, with Cliff's δ beside it."""
     rows = []
+    refuse = _depth_refusal(d)
     for m, (a, b) in product(d.metrics, d.pairs()):
         va, vb = d.values(a, m), d.values(b, m)
         r = stats.welch_t(va, vb)
+        delta = stats.cliffs_delta(va, vb)
+        if why := refuse({"metric": m, "group_a": a, "group_b": b}):
+            r = {**r, **dict.fromkeys(("t", "p", *WELCH_EFFECT), np.nan), "reason": why}
+            delta = np.nan
         rows.append(
             {
                 "metric": m,
@@ -322,7 +369,7 @@ def welch(d: Design) -> dict[str, pd.DataFrame]:
                 "n_b": r["n_y"],
                 "statistic": r["t"],
                 "p": r["p"],
-                "cliffs_delta": stats.cliffs_delta(va, vb),
+                "cliffs_delta": delta,
                 "test": WELCH_TEST,
                 "reason": r["reason"],
                 **{k: r[k] for k in WELCH_EFFECT},

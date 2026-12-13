@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { RUN_RECORD, toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 import commandColumns from "@/test/commandColumns.json";
-import { bootstrapPhrase, cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, quietColumns, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
+import { SCIENTIFIC, tableDecimals, bootstrapPhrase, cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, quietColumns, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
 import { numeratorFirst, type Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
@@ -50,6 +50,14 @@ describe("a table column's decimals", () => {
     expect(columnDecimals([0.00004, 0.00007])).toBeUndefined();
     expect(columnDecimals([2e8, 5])).toBeUndefined();
     expect(columnDecimals([])).toBeUndefined();
+    // a column of small values some of them tiny: all in one scientific style, never "6.70×10⁻⁴" beside "0.00157" (r14 walk-6 L25)
+    const sem = { name: "normalized_sem", index: 0, type: "number", integer: false } as const;
+    const d = tableDecimals([0.00067, 0.00157, 0.0123]);
+    expect(d).toBe(SCIENTIFIC);
+    expect([0.00067, 0.00157, 0].map((v) => cellText(v, sem, null, d))).toEqual(["6.70×10⁻⁴", "1.57×10⁻³", "0"]);
+    // otherwise as before
+    expect(tableDecimals([12.5, 3.25])).toBe(2);
+    expect(tableDecimals([0.0004, 12])).toBeUndefined();
     expect(cellText(0.00004, col("x"), null, undefined)).toBe(cellText(0.00004, col("x"), null));
   });
 
@@ -65,6 +73,8 @@ describe("a run's tables in words", () => {
     expect(columnLabel("cliffs_delta", "domains")).toBe("Cliff's δ");
     // a share is shown in % everywhere, tables as on the board
     expect(columnLabel("volume_fraction", "domains")).toBe("Share of material volume (%)");
+    // a name that ends in its own qualifier takes the unit inside it, as the board writes it (r14 walk-3 N12)
+    expect(columnLabel("viability_area", "viability")).toBe("Viability (by area, %)");
     expect(cellText(0.0604, col("live_cov_frac"), "viability")).toBe("6.04");
     expect(cellText(null, col("live_cov_frac"), "viability")).toBe("—");
     expect(columnLabel("eq_diameter_um", "domains")).toMatch(/\(µm\)$/);
@@ -85,6 +95,9 @@ describe("a run's tables in words", () => {
     expect(cellText("full", col("window", "text"), "depth")).toBe("full depth");
     expect(cellText("Benjamini-Hochberg FDR across 18 window x group-pair tests", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 18 tests (window × condition pair)");
     expect(cellText("Benjamini-Hochberg FDR across 6 switched-on measure x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (switched-on measure × condition pair)");
+    // an analysis's built-in secondary family, as the engine names it (r14 walk-1 N-1)
+    expect(cellText("Benjamini-Hochberg FDR across 6 secondary measure x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (secondary measure × condition pair)");
+    expect(cellText("Benjamini-Hochberg FDR across 1 secondary measure", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 1 secondary measure");
     // one noun for a pair (r13 corr, r12 L9)
     expect(cellText("Benjamini-Hochberg FDR across 6 group pairs", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 6 condition pairs");
   });

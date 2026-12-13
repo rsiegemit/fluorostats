@@ -31,6 +31,7 @@ import { groupFigures, sampleNames } from "./figures";
 import { strongestMeasures } from "./board/findings";
 import { RecordTab } from "./RecordTab";
 import { ScoreRun } from "./ScoreRun";
+import { ScriptTables } from "./ScriptTables";
 import { BlankNotices } from "./BlankNotices";
 import { ChannelSetsNotice } from "./ChannelSetsNotice";
 import { ExtraFieldsNotice, FailuresNotice } from "./FailuresNotice";
@@ -112,7 +113,7 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   if (job && isActive(job.status)) return layout(<LivePanel job={job} />);
   if (job && !finished) return layout(<StoppedPanel job={job} />);
   if (run.isPending) return layout(<Loading />);
-  if (run.isError) return layout(<RunError error={run.error} job={job} />);
+  if (run.isError) return layout(<RunError error={run.error} job={job} path={path} />);
   if (!run.data) return layout(null);
   // a run of files with no pixel size: every unit below says pixels, not the 1 µm placeholder (set before they draw)
   setPixelUnits(measuredInPixels(run.data.config));
@@ -128,16 +129,22 @@ function Loading() {
   );
 }
 
-function RunError({ error, job = null }: { error: Error; job?: Job | null }) {
+function RunError({ error, job = null, path }: { error: Error; job?: Job | null; path: string }) {
   const gone = error instanceof ApiError && error.status === 404;
   return (
     <div className={s.pad}>
       {gone && job ? (
         <MovedRun job={job} />
       ) : gone ? (
-        <Notice tone="error" title={`No ${APP_NAME} results here`}>
-          This folder has no run record ({RUN_RECORD}), so a {APP_NAME} run did not write it, or stopped first. Open the folder a run wrote its tables into; tables a script wrote open one at a time with “Open a table…” from Search in the top bar.
-        </Notice>
+        // a folder of tables a script wrote opens as its tables (r14 walk-1 M-l); any other is not a results folder
+        <ScriptTables
+          path={path}
+          fallback={
+            <Notice tone="error" title={`No ${APP_NAME} results here`}>
+              This folder has no run record ({RUN_RECORD}) and no tables, so a {APP_NAME} run did not write it, or stopped first. Open the folder a run wrote its tables into.
+            </Notice>
+          }
+        />
       ) : (
         <Notice tone="error" title="These results could not be read">
           {error.message}. If the folder was moved or deleted, open it again from its new place.

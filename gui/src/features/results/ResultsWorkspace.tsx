@@ -165,7 +165,7 @@ function RunPane({ jobId, job, path, loading, rail, browsing, newest }: RunPaneP
           </p>
         ) : (
           <p className={v.oneLine}>
-            No runs yet. Run an experiment, or open an earlier run’s folder from All runs.{" "}
+            No runs yet. Run an experiment, or open an earlier run's folder from All runs.{" "}
             <button type="button" className={v.lineAction} onClick={() => navigate("/experiment")}>
               {SHORTCUTS.goExperiment.label}
             </button>

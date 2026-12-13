@@ -20,7 +20,7 @@ import { useAnalyze } from "./analyzeStore";
 import { MethodsNote } from "./MethodsNote";
 import { analyzeRecord } from "./methods";
 import { PreviewHeader } from "./PreviewHeader";
-import { buildPreviewRequest, stackMismatch } from "./requests";
+import { buildPreviewRequest, dyeMismatch, stackMismatch } from "./requests";
 import { PreviewSurfaceHint } from "./SurfaceHint";
 import { ResultsSection } from "./ResultsSection";
 import { RegionNote } from "./RegionNote";
@@ -171,7 +171,9 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   // opened from a run whose condition had several blanks: their mean, as the run subtracted it (until the blank is changed here)
   const ofRun = fromRun?.analysis === id && fromRun.stack === stackPath ? fromRun : null;
   const runBlanks = ofRun?.blanks ?? [];
-  const mismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0]);
+  const shapeMismatch = stackMismatch(analysis, basename(stackPath), meta.isError ? null : meta.data?.shape[1], meta.data?.shape[0]);
+  // a viability of stains that are none is never computed: why is said instead (r14 walk-2 L-c)
+  const mismatch = shapeMismatch === null && meta.data ? dyeMismatch(analysis, basename(stackPath), namesByIndex(meta.data.channels), values) : shapeMismatch;
   const ownBlank = analysis.uses_blank && isBlankName(stackPath);
   const request = withRegion(blankSettled && budget.settled && folderDepth.settled && mismatch === null && !ownBlank ? buildPreviewRequest(analysis, values, stackPath, blank, runBlanks) : null, budget.region);
   const preview = useAnalysisPreview(request, `${stackPath}\n${id}`, analysis, budget.seconds, meta.data ? { slices: meta.data.shape[1], zStepUm: meta.data.voxel_size_um[0] } : null);

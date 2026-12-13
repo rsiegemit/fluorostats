@@ -14,7 +14,7 @@ describe("Methods on the stacks left out before a run", () => {
     const copies = many(45, "b");
     const why = Object.fromEntries([...unreadable.map((p) => [p, "could not be read or measured"]), ...copies.map((p) => [p, "duplicating a stack kept in the run"])]);
     expect(leftOutSentence([...unreadable, ...copies], why)).toBe(
-      "46 stacks were left out of the analysis before it ran: 1 could not be read or measured; 45 duplicating a stack kept in the run.",
+      "46 files were left out of the analysis before it ran: 1 could not be read or measured; 45 duplicating a stack kept in the run.",
     );
   });
   it("names one reason once, and adds none for a stack left out by choice", () => {
@@ -26,7 +26,7 @@ describe("Methods on the stacks left out before a run", () => {
   });
   it("counts the stacks without a reason apart from those with one", () => {
     expect(leftOutSentence(["/a/x.tif", "/a/y.tif"], { "/a/x.tif": "could not be read or measured" })).toBe(
-      "Two stacks (x.tif and y.tif) were left out of the analysis before it ran: 1 could not be read or measured; 1 by choice.",
+      "Two files (x.tif and y.tif) were left out of the analysis before it ran: 1 could not be read or measured; 1 by choice.",
     );
   });
 });

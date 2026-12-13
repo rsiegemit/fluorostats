@@ -109,8 +109,8 @@ interface SettingsFormProps {
   params: Param[];
   values: SettingValues;
   onChange: (name: string, value: unknown) => void;
-  /** The open stack's channels, for "channel" settings. */
-  channels?: ChannelInfo[];
+  /** The open stack's channels, for "channel" settings; null while their names are read (never a stand-in "Channel 1": r14 walk-1 N-4). */
+  channels?: ChannelInfo[] | null;
   /** The input table and the palette, for column and colour settings. */
   context?: FieldContext;
   /** Put every setting back to its default; offered while the person has changed any. */
@@ -189,12 +189,24 @@ function ChoiceRow({ param: p, value, onChange, note, stacked }: { param: Param;
   );
 }
 
+/** What a channel setting reads while the stack's channel names are read. */
+export const CHANNELS_READING = "Reading the channel names…";
+
 /** The stack's channels by name; a value they do not hold (a channel carried from another
-    stack, or one named) is listed as itself, so the form never shows another channel than the one sent. */
-function ChannelRow({ param: p, value, onChange, channels, note, stacked }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string; stacked: boolean }) {
+    stack, or one named) is listed as itself, so the form never shows another channel than the one sent. While the names are
+    read (`channels` null), the channel chosen reads so, never a stand-in "Channel 1" (r14 walk-1 N-4). */
+function ChannelRow({ param: p, value, onChange, channels, note, stacked }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; note?: string; stacked: boolean }) {
   const id = `setting-${p.name}`;
-  const listed = channels.length ? channels.map((c) => ({ value: String(c.index), name: c.name })) : [{ value: "0", name: "Channel 1" }];
   const current = value === null || value === undefined || value === "" ? "" : String(value);
+  if (channels === null)
+    return (
+      <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={!stacked}>
+        <Select quiet id={id} value={current} disabled onChange={() => undefined}>
+          <option value={current}>{CHANNELS_READING}</option>
+        </Select>
+      </Field>
+    );
+  const listed = channels.length ? channels.map((c) => ({ value: String(c.index), name: c.name })) : [{ value: "0", name: "Channel 1" }];
   const extra = current !== "" && !listed.some((c) => c.value === current) ? { value: current, name: typeof value === "number" ? `Channel ${value + 1}` : current } : null;
   // a carried channel number takes its place among the others; a name comes last
   const options = !extra ? listed : typeof value === "number" ? [...listed, extra].sort((a, b) => Number(a.value) - Number(b.value)) : [...listed, extra];
@@ -220,7 +232,7 @@ function ChannelRow({ param: p, value, onChange, channels, note, stacked }: { pa
   );
 }
 
-function SettingRow({ param: p, value, onChange, channels, note, standard, stacked = false, off }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string; standard?: unknown; stacked?: boolean; off?: string }) {
+function SettingRow({ param: p, value, onChange, channels, note, standard, stacked = false, off }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[] | null; note?: string; standard?: unknown; stacked?: boolean; off?: string }) {
   const id = `setting-${p.name}`;
   if (p.kind === "number" || p.kind === "integer") {
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
