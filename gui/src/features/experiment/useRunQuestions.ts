@@ -199,7 +199,8 @@ export function useRunQuestions(ex: Experiment) {
     ...countsOf(due),
     press,
     labels: { files: labels, onLeaveOut: () => answerLabels(true), onMeasure: () => answerLabels(false) },
-    extras: { n: extras, onMark: markExtras, onRun: () => next("extras") },
+    // the files named like blanks, their question still unanswered: never counted as samples by this one (r14 walk-1 M-j)
+    extras: { n: extras, blankNamed: due.blanks && blanks ? blanks.files : [], onMark: markExtras, onRun: () => next("extras") },
     blanks: blanks && { question: blanks, onAnswer: answerBlanks },
     // keeping them all out would leave nothing to count: then counting them is the answer offered first
     channels: { odd, all: odd.length >= flatStacks(ex.draft).filter(({ stack }) => stack.role === ROLE.primary).length, onKeepOut: keepOutOdd, onRun: () => next("channels") },
