@@ -72,6 +72,9 @@ test.describe("a scored 2D run", () => {
     await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "cells2d"))}`);
     await page.getByRole("button", { name: /^Analysis: / }).click();
     await page.getByRole("menuitemradio", { name: "2D coverage" }).click();
+    // a condition of 2D images takes more images, never stacks (r14 hc R6)
+    await expect(page.getByRole("button", { name: /^Add images to / }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Add stacks to / })).toHaveCount(0);
     const side = page.getByRole("complementary", { name: "Analysis and run" });
     await side.getByRole("combobox", { name: "Signal threshold" }).selectOption("otsu");
     await side.getByRole("textbox", { name: "Run name" }).fill(label);

@@ -155,14 +155,14 @@ export function ConditionRow(p: ConditionRowProps) {
       <Tiles {...p} onAdd={() => setPicker(picker === "stacks" ? null : "stacks")} adding={picker === "stacks"} />
       {picker && (
         <div className={s.picker}>
-          <ConditionPicker kind={picker} condition={c} dispatch={dispatch} start={start} onClose={() => setPicker(null)} />
+          <ConditionPicker kind={picker} condition={c} dispatch={dispatch} start={start} noun={p.noun ?? "stack"} onClose={() => setPicker(null)} />
         </div>
       )}
     </section>
   );
 }
 
-function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable, unfit }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
+function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, announce, onLeaveOut, onAdd, adding, problems, unreadable, unfit, noun = "stack" }: ConditionRowProps & { onAdd: () => void; adding: boolean }) {
   const slot = drag.slot?.id === c.id ? drag.slot.index : null;
   const addRef = useRef<HTMLDivElement>(null);
   const alone = useAloneOnRow(addRef);
@@ -212,11 +212,11 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
         </div>
       ))}
       <div ref={addRef} className={clsx(s.tile, alone && s.addRow, slot !== null && slot >= c.stacks.length && s.slotBefore)}>
-        <button type="button" className={s.add} aria-expanded={adding} aria-label={`Add stacks to ${c.name || "this condition"}`} onClick={onAdd}>
+        <button type="button" className={s.add} aria-expanded={adding} aria-label={`Add ${noun}s to ${c.name || "this condition"}`} onClick={onAdd}>
           <Plus {...ICON_LG} aria-hidden="true" />
         </button>
         <span className={s.addText}>
-          <span className={s.addLong}>Add stacks</span>
+          <span className={s.addLong}>Add {noun}s</span>
           {/* a compact tile has room for the verb alone; the button names the condition in full */}
           <span className={s.addShort} aria-hidden="true">
             Add
@@ -269,10 +269,12 @@ interface PickerProps {
   condition: Condition;
   dispatch: (a: Action) => void;
   start: string | null;
+  /** What a sample is called (`sampleNoun`). */
+  noun: string;
   onClose: () => void;
 }
 
-function ConditionPicker({ kind, condition: c, dispatch, start, onClose }: PickerProps) {
+function ConditionPicker({ kind, condition: c, dispatch, start, noun, onClose }: PickerProps) {
   const name = c.name || "this condition";
   const pickBlank = (path: string) => {
     dispatch({ type: "addBlank", id: c.id, path });
@@ -283,5 +285,5 @@ function ConditionPicker({ kind, condition: c, dispatch, start, onClose }: Picke
     onClose();
   };
   if (kind === "blank") return <FolderPicker title={`Blank for ${name}`} start={start} mode={{ kind: "stack", onPick: pickBlank }} onCancel={onClose} />;
-  return <FolderPicker title={`Add stacks to ${name}`} start={start} mode={{ kind: "stacks", onPick: pickStacks }} onCancel={onClose} />;
+  return <FolderPicker title={`Add ${noun}s to ${name}`} start={start} mode={{ kind: "stacks", onPick: pickStacks }} onCancel={onClose} />;
 }
