@@ -451,6 +451,20 @@ def test_a_channel_is_named_by_its_dye_else_by_its_number_from_one(names, c, lab
     assert channel_label(names, c) == label
 
 
+def test_a_channel_named_only_by_a_number_is_named_as_the_interface_names_it():
+    # cycle lib #6 (SIN-2): one placeholder rule (dyes.json), held to the cases the
+    # interface's lib/dyes.test.ts reads too
+    import json
+
+    from fluorostats.gui.stacks import channel_label
+
+    cases = json.loads((Path(__file__).parent / "dyes_cases.json").read_text(encoding="utf-8"))
+    assert len(cases["placeholders"]) > 10
+    for case in cases["placeholders"]:
+        expected = "Channel 2" if case["placeholder"] else case["name"]
+        assert channel_label(["DAPI", case["name"]], 1) == expected, case["name"]
+
+
 def test_headers_say_which_stacks_can_be_read_and_how_without_reading_them(env, monkeypatch):
     """Experiment's Run waits for every stack's header (`POST /api/stack/headers`), not its
     picture: the same imaging the picture says, the all-zero value left unknown."""

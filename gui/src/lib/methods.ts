@@ -21,6 +21,7 @@ export { rejectedFits } from "./methodsDepth";
 export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
 import { secondaryNoun } from "./secondaryNoun";
 import { exactMaxN } from "./omnibusMin";
+import { isPlaceholderChannel } from "./channelName";
 
 /** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to the catalog's `exact_max_n` values (r14 hc R3). */
 const exactSentence = () => ` Mann–Whitney p-values are exact, from the permutation distribution of the ranks with ties included, for comparisons of up to ${exactMaxN()} samples.`;
@@ -185,14 +186,10 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seven
 /** A channel by its place when it has no name: "first channel" for index 0 (the files count from 0, people from 1). */
 const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
 
-/** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
-const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
-const isPlaceholder = (name: string) => PLACEHOLDER.test(name.trim());
-
 /** " (FITC)" by the channel's recorded name; " (first channel)" when no name, or only a placeholder, was recorded; " (FITC, chosen automatically)" by the names a run that chose it itself measured (`chosen`); "" else. */
 function channelPhrase(ch: number | null, name: string | null | undefined, chosen: readonly string[] = []): string {
   if (ch === null) return chosen.length ? ` (${listed([...chosen])}, chosen automatically)` : "";
-  return name && !isPlaceholder(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
+  return name && !isPlaceholderChannel(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
 }
 
 /** The depth run's dye name for figures when the user gave one: the analysis's own default ("Signal") names nothing. */
@@ -333,7 +330,7 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
 /** A channel as the interface names it: its recorded name, else its number counted from 1. */
 const channelWord = (r: RecordView, i: number) => {
   const name = (r.channelNames[i] ?? "").trim();
-  return name && !PLACEHOLDER.test(name) ? name : String(i + 1);
+  return name && !isPlaceholderChannel(name) ? name : String(i + 1);
 };
 
 /** How the live and dead channels were chosen, for the Methods' first sentence: as set, by their channel names (a dye, a
@@ -377,7 +374,7 @@ function guessedWord(r: RecordView, roles: readonly ("live" | "dead")[]): string
   return known.length === roles.length ? ` (${known.join("; ")})` : "";
 }
 
-/** The channel each role was taken from by position, when every flag records the same one: " (channel 1, named “C1”)"; "" when not known. */
+/** The channel each role was taken from by position, when every flag records the same one: " (channel 1, named “Hoechst”)"; "" when not known. */
 function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
   const at = (role: "live" | "dead") => {
     const seen = new Set(r.channelFlags.map((f) => f.taken?.[role]));
@@ -386,9 +383,8 @@ function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
   };
   const named = (i: number) => {
     const name = (r.channelNames[i] ?? "").trim();
-    // the interface's stand-in for a channel the file did not name ("Channel 1") names nothing more than its place
-    const standIn = new RegExp(`^channel\\s*0*${i + 1}$`, "i").test(name);
-    return `channel ${i + 1}${name && !standIn ? `, named “${name}”` : ""}`;
+    // a name that only numbers the channel (a reader's "C1", the interface's "Channel 1") names nothing more than its place
+    return `channel ${i + 1}${name && !isPlaceholderChannel(name) ? `, named “${name}”` : ""}`;
   };
   const known = roles.flatMap((role) => (at(role) === null ? [] : [`${roles.length === 2 ? `${role}: ` : ""}${named(at(role)!)}`]));
   return known.length === roles.length ? ` (${known.join("; ")})` : "";

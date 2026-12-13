@@ -144,7 +144,8 @@ describe("quant3dView", () => {
     expect(v.rows[0]).toMatchObject({ value: "3.6", unit: "%" });
     expect(v.skeleton).toEqual([]);
     expect(v.other).toEqual([]);
-    expect(v.channel).toBe("Ch1");
+    // a reader's "Ch1" only numbers the channel: named by its place, as the menus name it (cycle lib #6)
+    expect(v.channel).toBe("Channel 1");
   });
 
   it("names the channel measured as the menus do: its name, else Channel N counted from 1", () => {
