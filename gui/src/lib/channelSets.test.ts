@@ -17,15 +17,24 @@ describe("conditions measured on different channels (r13 walk-2 M4)", () => {
     const sets = channelSets(COLUMNS, rows, "condition");
     expect(sets).toEqual([
       { place: "channel 2 of 3", names: ["Alexa Fluor 488"], conditions: ["Stained"] },
-      { place: "channel 1 of 2", names: ["Alexa Fluor 488", "FITC"], conditions: ["Dye A", "Dye B"] },
+      { place: "channel 1 of 2", names: ["Alexa Fluor 488"], conditions: ["Dye A"] },
+      { place: "channel 1 of 2", names: ["Alexa Fluor 488", "FITC"], conditions: ["Dye B"] },
     ]);
     expect(channelSetsSentence(sets)).toBe(
-      "The conditions were measured on different channels: Stained on channel 2 of 3 (Alexa Fluor 488); Dye A and Dye B on channel 1 of 2 (Alexa Fluor 488 and FITC). A difference between conditions measured on different channels may come from the stain, not the samples.",
+      "The conditions were measured on different channels or stains: Stained on channel 2 of 3 (Alexa Fluor 488); Dye A on channel 1 of 2 (Alexa Fluor 488); Dye B on channel 1 of 2 (Alexa Fluor 488 and FITC). A difference between conditions measured on different channels or stains may come from the stain, not the samples.",
     );
   });
 
+  it("flags a different stain at the same place, keyed by the channel's name as well as its place (r14 walk-2 L-a)", () => {
+    const rows = [row("Live", "(2, 40, 64, 64)", "0 (Calcein)"), row("Immuno", "(2, 40, 64, 64)", "0 (Alexa Fluor 488)"), row("Immuno 2", "(2, 40, 64, 64)", "0 (Alexa Fluor 488)")];
+    expect(channelSets(COLUMNS, rows, "condition")).toEqual([
+      { place: "channel 1 of 2", names: ["Calcein"], conditions: ["Live"] },
+      { place: "channel 1 of 2", names: ["Alexa Fluor 488"], conditions: ["Immuno", "Immuno 2"] },
+    ]);
+  });
+
   it("says nothing when every condition shares one channel, or the table does not say", () => {
-    const one = [row("A", "(2, 4, 8, 8)", "0 (FITC)"), row("B", "(2, 4, 8, 8)", "0 (Alexa Fluor 488)")];
+    const one = [row("A", "(2, 4, 8, 8)", "0 (FITC)"), row("B", "(2, 4, 8, 8)", "0 (FITC)")];
     expect(channelSets(COLUMNS, one, "condition")).toBeNull();
     expect(channelSets(["file", "condition"], [["a", "A"]], "condition")).toBeNull();
     expect(channelSetsSentence(null)).toBe("");
@@ -35,7 +44,7 @@ describe("conditions measured on different channels (r13 walk-2 M4)", () => {
     const cols = ["condition", "channel_used"];
     const sets = channelSets(cols, [["1", 0], ["2", "1"], ["2", "x"]], "condition");
     expect(channelSetsSentence(sets)).toBe(
-      "The conditions were measured on different channels: condition 1 on channel 1; condition 2 on channel 2. A difference between conditions measured on different channels may come from the stain, not the samples.",
+      "The conditions were measured on different channels or stains: condition 1 on channel 1; condition 2 on channel 2. A difference between conditions measured on different channels or stains may come from the stain, not the samples.",
     );
   });
 

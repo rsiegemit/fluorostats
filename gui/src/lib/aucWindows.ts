@@ -9,6 +9,7 @@ import type { StackMeta, Table } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { pyG, windowTitle } from "./windows";
+import { sig3 } from "./format";
 
 /** The setting that holds the windows. */
 export const WINDOWS = "auc_windows_um";
@@ -96,7 +97,7 @@ function depthSpread(stacks: readonly (readonly [number, number])[]): string | n
   const finite = stacks.filter(([d]) => Number.isFinite(d));
   if (!finite.length || depthsAlike(finite)) return null;
   const depths = finite.map(([d]) => d);
-  const fig3 = (v: number) => pyG(Number(v.toPrecision(3)));
+  const fig3 = (v: number) => pyG(sig3(v));
   return `${fig3(Math.min(...depths))}–${fig3(Math.max(...depths))}`;
 }
 

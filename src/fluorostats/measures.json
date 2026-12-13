@@ -1,5 +1,5 @@
 {
- "_about": "Every output column in a biologist's words: label, unit, format (number; percent, a fraction shown x100 as %; fold, a ratio shown with x) and help, keyed by the column names the runs write ('<analysis>:<column>' where an analysis writes a column under a name another uses for something else). Read by the interface's metrics.ts and by fluorostats.measures (the command line's figure labels), so both name a measure alike. 'units' and 'words' spell the parts of a column name no entry knows.",
+ "_about": "Every output column in a biologist's words: label (and prose, its noun phrase mid-sentence where the label is not one), unit, format (number; percent, a fraction shown x100 as %; fold, a ratio shown with x) and help, keyed by the column names the runs write ('<analysis>:<column>' where an analysis writes a column under a name another uses for something else). Read by the interface's metrics.ts and by fluorostats.measures (the command line's figure labels), so both name a measure alike. 'units' and 'words' spell the parts of a column name no entry knows.",
  "measures": {
   "n_domains": {
    "label": "Structures found",
@@ -133,6 +133,7 @@
   },
   "mean_domain": {
    "label": "Inside structures",
+   "prose": "intensity inside structures",
    "format": "number",
    "help": "Mean intensity (less the blank, when there is one) inside structures at this depth."
   },
@@ -539,6 +540,7 @@
   },
   "largest_component_fraction": {
    "label": "In the largest piece",
+   "prose": "share of signal in the largest piece",
    "format": "percent",
    "help": "Share of all signal in the single largest connected object; near 100 % means one network."
   },

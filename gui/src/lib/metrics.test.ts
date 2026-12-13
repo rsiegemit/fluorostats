@@ -1,4 +1,5 @@
 import { columnMetric, humanise, inProse, metricInfo, metricValue, shellNumber } from "./metrics";
+import measureTable from "../../../src/fluorostats/measures.json";
 
 describe("the metric dictionary", () => {
   it("gives one wording per column, wherever it is shown", () => {
@@ -88,6 +89,19 @@ describe("the metric dictionary", () => {
   it("puts labels inside a sentence, keeping acronyms", () => {
     expect(inProse("Penetration constant λ")).toBe("penetration constant λ");
     expect(inProse("AUC")).toBe("AUC");
+    // a label that is a place is named by its noun phrase (r14 hc R9)
+    expect(inProse("In the largest piece")).toBe("share of signal in the largest piece");
+    expect(inProse(metricInfo("mean_domain").label)).toBe("intensity inside structures");
     expect(inProse("3D (removes)")).toBe("3D (removes)");
+  });
+});
+
+describe("a measure named mid-sentence", () => {
+  it("is a noun phrase: a label that starts with a preposition gives its prose, which does not (r14 hc R9)", () => {
+    const PREPOSITION = /^(in|inside|at|on|of|per|from|with|within|around|near|along|across|beyond|below|above|by|to|for|under|over|between|into|through|outside)\b/i;
+    const measures = Object.values(measureTable.measures as Record<string, { label: string; prose?: string }>);
+    expect(measures.filter((m) => PREPOSITION.test(m.label) && !m.prose).map((m) => m.label)).toEqual([]);
+    expect(measures.filter((m) => m.prose && PREPOSITION.test(m.prose)).map((m) => m.prose)).toEqual([]);
+    expect(measures.filter((m) => PREPOSITION.test(inProse(m.label))).map((m) => m.label)).toEqual([]);
   });
 });

@@ -22,6 +22,8 @@ export type ValueFormat = "number" | "percent" | "fold";
 
 export interface MetricInfo {
   label: string;
+  /** The measure as a noun mid-sentence, where its label is not one ("In the largest piece": "share of signal in the largest piece"). */
+  prose?: string;
   unit?: string;
   format: ValueFormat;
   /** Decimals to show (fewest that make sense when absent). */
@@ -222,11 +224,16 @@ export const ANGLE_NOT_RANKED = "An angle: not ranked or tested (179° and 1° l
 
 /** A label inside a sentence: "Penetration constant λ" → "penetration constant λ"; acronyms stay ("AUC"). */
 export function inProse(label: string): string {
+  const prose = PROSE.get(label);
+  if (prose) return prose;
   const second = label.charAt(1);
   // a measure named after a person keeps the name's capital mid-sentence ("Euler number", "Clark–Evans R")
   if (EPONYM.test(label)) return label;
   return second && second === second.toUpperCase() && second !== second.toLowerCase() ? label : label.charAt(0).toLowerCase() + label.slice(1);
 }
+
+/** A label that is not a noun (a place: "In the largest piece") by the noun phrase prose names it with (r14 hc R9). */
+const PROSE = new Map(Object.values(METRICS).flatMap((m) => (m.prose ? [[m.label, m.prose] as const] : [])));
 
 const EPONYM = /^(Euler|Clark|Gini|Ripley|Morisita|Pearson|Spearman|Cliff|Mann|Feret|Shannon|Jonckheere|Welch|Hill|Otsu|Li|Gaussian|Fiji|Moran|Hessian|Sholl)\b/;
 
