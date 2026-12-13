@@ -456,8 +456,7 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
         raise HTTPException(404, f"no job {job_id}")
     try:
         sweep_param(parent.kind, body.setting)
-        kept = "manifest.json" if parent.kind in MANIFEST_KINDS else SPEC_FILE
-        held = json.loads((jobs.dir(job_id) / kept).read_text(encoding="utf-8"))
+        held = jobs.held(parent)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except OSError as e:
@@ -604,9 +603,8 @@ def folder_sweep(request: Request, job_id: str, input: str | None = None) -> Fol
     job = jobs.get(job_id)
     if job is None:
         raise HTTPException(404, f"no job {job_id}")
-    kept = "manifest.json" if job.kind in MANIFEST_KINDS else SPEC_FILE
     try:
-        held = json.loads((jobs.dir(job_id) / kept).read_text(encoding="utf-8"))
+        held = jobs.held(job)
     except (OSError, ValueError):
         return FolderSweep(folder=None, why="this run's settings are gone")
     try:
