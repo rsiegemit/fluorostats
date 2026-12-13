@@ -33,6 +33,7 @@ import { filesPerCondition } from "./board/findings";
 import { blankWarnings, channelFlagWarnings, conditionOrder, filesReadOf, leftOutOfRecord, stackPaths, stackWarnings } from "./board/runFacts";
 import { dataNoteWarnings } from "@/lib/dataNotes";
 import { fileLabel } from "./columnNames";
+import { useInputMoved } from "./inputMoved";
 import { useFileLabels } from "./hooks";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { exportName, shownRunTitle, useRunSaveName, zipName } from "./runSaveName";
@@ -185,7 +186,8 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   // a run of single 2D images counts its files as images, never stacks (r13 walk-4), as does one whose every file was a
   // single plane (r14 walk-3 R14-4)
   const noun = useAnalyses().data?.find((a) => a.id === tool)?.planes === "2d" || (!!run?.config && planar(run.config)) ? "image" : "stack";
-  const facts = [job ? null : folderFact(title, path), gist, runSize(run?.config ?? null, perSample.table, perSample.group, perSample.label, noun), status, timing].filter((f): f is string => !!f);
+  const moved = useInputMoved(job, run, path, tool);
+  const facts = [job ? null : folderFact(title, path), gist, runSize(run?.config ?? null, perSample.table, perSample.group, perSample.label, noun), status, timing, moved].filter((f): f is string => !!f);
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);
   const odd = perSample.table && !unnamed.length ? channelTableWarning(perSample.table) : null;
