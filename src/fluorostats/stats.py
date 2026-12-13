@@ -186,7 +186,9 @@ def welch_t(x: Sequence[float] | np.ndarray, y: Sequence[float] | np.ndarray) ->
     Parametric, so not this package's default (see `mann_whitney`); provided for
     descriptive contrasts that name it. Returns ``t``, ``p``, ``n_x``, ``n_y`` and
     ``reason``: empty when tested, ``"n<2"`` when a group has fewer than
-    :data:`MIN_N` values (``t`` and ``p`` NaN, not tested); and the effect the test is
+    :data:`MIN_N` values (``t`` and ``p`` NaN, not tested), ``"no variance in either
+    group"`` when both groups are constant and ``"test not computable"`` when scipy's p
+    is not finite (both with ``t`` and ``p`` NaN); and the effect the test is
     about: ``mean_difference`` (mean x − mean y), its 95% confidence interval
     ``ci_low``/``ci_high`` and the Welch-Satterthwaite ``df`` (NaN when not tested).
     Values are passed to scipy unchanged, so NaN propagates into the result.
@@ -196,14 +198,22 @@ def welch_t(x: Sequence[float] | np.ndarray, y: Sequence[float] | np.ndarray) ->
     if min(len(x), len(y)) < MIN_N:
         effect = dict.fromkeys(("mean_difference", "ci_low", "ci_high", "df"), nan)
         return {"t": nan, "p": nan, **n, **effect, "reason": f"n<{MIN_N}"}
-    t, p = sps.ttest_ind(x, y, equal_var=False)
     xa, ya = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     vx, vy = xa.var(ddof=1) / xa.size, ya.var(ddof=1) / ya.size
-    diff, se = float(xa.mean() - ya.mean()), float(np.sqrt(vx + vy))
-    df = float((vx + vy) ** 2 / (vx**2 / (xa.size - 1) + vy**2 / (ya.size - 1)))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t, p = sps.ttest_ind(xa, ya, equal_var=False)
+        diff, se = float(xa.mean() - ya.mean()), float(np.sqrt(vx + vy))
+        df = float((vx + vy) ** 2 / (vx**2 / (xa.size - 1) + vy**2 / (ya.size - 1)))
     half = float(sps.t.ppf(0.975, df)) * se
     effect = {"mean_difference": diff, "ci_low": diff - half, "ci_high": diff + half, "df": df}
-    return {"t": float(t), "p": float(p), **n, **effect, "reason": ""}
+    reason = ""
+    if vx == 0 and vy == 0:  # t = ±inf and p = 0 would call two constants significant
+        reason = "no variance in either group"
+    elif not np.isfinite(p):
+        reason = "test not computable"
+    if reason:
+        t = p = nan
+    return {"t": float(t), "p": float(p), **n, **effect, "reason": reason}
 
 
 # The fewest values per group a two-group test is run on: a group of one has no spread.
