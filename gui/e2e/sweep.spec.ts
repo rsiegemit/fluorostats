@@ -50,6 +50,13 @@ test("a run repeated at two other values shows each measure against the setting"
   await tab(page, "Sweep").click();
   await expect(tabPanel(page).getByRole("list", { name: "The runs of this sweep" }).getByText("2 ×", { exact: true })).toBeVisible();
 
+  // Regression (r13 walk-3 R13-7): the repeat's record says in words what it changed, and names the run it repeats
+  await tab(page, "Record").click();
+  const about = tabPanel(page).locator("dl").first();
+  await expect(about).toContainText(/Repeated at\s*Brighter than surroundings by 2/);
+  await expect(about).toContainText(`Repeat of${LABEL}`);
+  await expect(tabPanel(page)).not.toContainText("(sweep)");
+
   // Regression (r13 walk-3 L9): the Runs list keeps each repeat's value, its title fitted by the width its row draws
   await page.getByRole("banner").getByRole("button", { name: /^Runs/ }).click();
   for (const value of ["1.3", "2"]) {
