@@ -11,12 +11,11 @@ import { resultsHref } from "@/features/jobs/jobModel";
 import { conditionColors, conditionSeries } from "@/lib/color";
 import { axisTitle, labelWithUnit, metricInfo } from "@/lib/metrics";
 import { isAnalysisId } from "@/lib/analyses";
-import { valueText } from "../board/words";
 import { DotChart, type DotRow } from "../DotChart";
 import { ProfileChart, type LegendItem, type XAxis } from "../ProfileChart";
 import type { ProfileSeries } from "../summaryModel";
 import { ScoresSweep } from "./ScoresSweep";
-import { SweepTable } from "./SweepTable";
+import { SweepTable, sweepNumber } from "./SweepTable";
 import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
@@ -208,8 +207,9 @@ function categoryRows(sweep: Sweep, measure: string, values: readonly number[], 
       const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
       if (!mn || mn.mean === null) return [];
       const sem = mn.sem ?? null;
-      const spread = sem === null ? "" : ` ± ${valueText(sem, info)}`;
-      return [{ key: `${value}-${c}`, label: nameOf(sweep, value), sub: c, series: colours[i], value: mn.mean, low: sem === null ? null : mn.mean - sem, high: sem === null ? null : mn.mean + sem, note: `${valueText(mn.mean, info)}${spread} (n = ${mn.n})` }];
+      // a mean and its SEM at one precision, the SEM without a share's unit, as the Means band writes them (r14 walk-3 R14-6)
+      const spread = sem === null ? "" : ` ± ${sweepNumber(sweep, measure, value, sem, info, false)}`;
+      return [{ key: `${value}-${c}`, label: nameOf(sweep, value), sub: c, series: colours[i], value: mn.mean, low: sem === null ? null : mn.mean - sem, high: sem === null ? null : mn.mean + sem, note: `${sweepNumber(sweep, measure, value, mn.mean, info)}${spread} (n = ${mn.n})` }];
     }),
   );
 }
