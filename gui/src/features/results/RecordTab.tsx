@@ -18,7 +18,7 @@ import { imagedAtPhrase } from "@/lib/methodsScales";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
-import { readRecord, withChosenChannels, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
+import { planar, readRecord, withChosenChannels, withoutLeftOut, type RecordView, type SkippedFile } from "@/lib/record";
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
@@ -115,6 +115,12 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
   };
 }
 
+/** What a run's files are called: "image" for a run of single 2D images, as its header counts them (r14 ood L10), else "stack". */
+function useFileNoun(run: Run): string {
+  const twoD = useAnalyses().data?.find((a) => a.id === run.tool)?.planes === "2d" || (!!run.config && planar(run.config));
+  return twoD ? "image" : "stack";
+}
+
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
 export function RecordTab({ run }: { run: Run }) {
   const { catalog, labelled } = useRecordCatalogs();
@@ -124,7 +130,7 @@ export function RecordTab({ run }: { run: Run }) {
   const record = readRecord(config, labelled);
   const { usedChannels, ...perSample } = usePerSampleFacts(run);
   const methods = methodsParagraph(config, catalog, useRecordedTest(run), useSkipped(run), { leftOut: job?.left_out ?? [], ...(job?.left_out_why ? { leftOutWhy: job.left_out_why } : {}), omnibus: useRecordedOmnibus(run), refused: useRefused(run), ...perSample });
-  const notes = job ? stackNotes(job) : [];
+  const notes = stackNotes(job ?? {}, useFileNoun(run));
   // what the run noted about its data (no pixel size, a time-lapse, a channel taken by position…), as its header says it
   const dataNotes = recordNoteLines(config);
   const { copy, copied, failed } = useCopy();
