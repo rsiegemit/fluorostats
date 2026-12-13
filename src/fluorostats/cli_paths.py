@@ -207,6 +207,8 @@ def find_samples(
     )
     empty = [f for f in derived if is_empty(f)]
     derived = [f for f in derived if f not in empty]
+    if volumes:  # a stack's preview picture is no volume: said and recorded all the same
+        derived += [f for f in find_inputs(root, IMAGE_ONLY_SUFFIXES)[1] if _is_preview(f)]
     # a picture beside a raw stack is its preview (said above); elsewhere, a lossier copy
     copies = {
         f: kept
@@ -234,6 +236,7 @@ def find_samples(
     found, labels = ground_truth.split_labels(found, label_mode)
     if echo:
         _say_labels(root, found, labels, label_mode)
+        _say_unopened(root, found)
     auto = [{"file": str(f.resolve()), "why": EMPTY} for f in empty]
     auto += [
         {"file": str(f.resolve()), "why": COPY, "kept": str(kept.resolve())}
@@ -256,6 +259,18 @@ def _is_preview(f: Path) -> bool:
     """Whether a file `find_inputs` left out as derived is a preview of a raw stack beside
     it (`preview_of`), else it is in an earlier run's output folder."""
     return preview_of(f, raw_stacks(f.parent)) is not None
+
+
+def _say_unopened(root: Path, samples: list[Path]) -> None:
+    """Name the pictures among ``samples`` measured although named after a raw file
+    beside them, because that file cannot be opened (`_unopened_namesakes`)."""
+    pairs = [(f, shut[0]) for f in samples if (shut := _unopened_namesakes(f))]
+    if pairs:
+        said = ", ".join(f"{f.relative_to(root).as_posix()} ({raw.name})" for f, raw in pairs)
+        click.echo(
+            f"Measured {len(pairs)} picture(s) named after a raw file beside them that "
+            f"cannot be read, so each picture is measured in its place: {said}"
+        )
 
 
 def _say_labels(root: Path, samples: list[Path], labels: list[Path], mode: str) -> None:
@@ -306,13 +321,30 @@ def find_files(
 
 
 def raw_stacks(folder: Path) -> list[Path]:
-    """The raw stacks in ``folder``: its non-empty files of a volume format, which the
-    PNG, JPEG or BMP images named after them are previews of (`preview_of`)."""
-    return sorted(
-        p
-        for p in folder.iterdir()
-        if p.suffix.lower() in VOLUME_SUFFIXES and p.is_file() and p.stat().st_size > 0
-    )
+    """The raw stacks in ``folder``: its files of a volume format that can be opened
+    (`opens`), which the PNG, JPEG or BMP images named after them are previews of
+    (`preview_of`). A picture named after a raw file that cannot be opened is no
+    preview: it is measured, never dropped for a file that is not."""
+    return sorted(p for p in folder.iterdir() if p.suffix.lower() in VOLUME_SUFFIXES and opens(p))
+
+
+def opens(f: Path) -> bool:
+    """Whether the file ``f`` can be opened, as far as its folder shows: not empty, and an
+    OIF with its data folder "<name>.oif.files" beside it (`is_companion_folder`)."""
+    if not f.is_file() or f.stat().st_size == 0:
+        return False
+    owns = f.suffix.lower() in _COMPANION_FOLDER_OWNERS
+    return not owns or f.with_name(f"{f.name}.files").is_dir()
+
+
+def _unopened_namesakes(f: Path) -> list[Path]:
+    """The raw files beside the picture ``f`` it is named after that cannot be opened
+    (`opens`): its picture is measured in their place."""
+    if f.suffix.lower() not in IMAGE_ONLY_SUFFIXES:
+        return []
+    beside = [p for p in f.parent.iterdir() if p.suffix.lower() in VOLUME_SUFFIXES]
+    shut = [p for p in beside if p.is_file() and not opens(p)]
+    return [p for p in shut if preview_of(f, [p]) is not None]
 
 
 def _words(f: Path) -> list[str]:
@@ -359,9 +391,10 @@ def _picture_rank(f: Path) -> int:
 def same_picture(files: Iterable[Path]) -> dict[Path, Path]:
     """The files that repeat another of ``files`` in the same folder under the same
     name in another format (a.png beside a.jpg), each mapped to the copy measured in
-    its place (`_picture_rank`: lossless before lossy)."""
+    its place (`_picture_rank`: lossless before lossy). A file that cannot be opened
+    (`opens`) is nobody's copy, and none is its."""
     by_name: dict[tuple[Path, str], list[Path]] = {}
-    for f in files:
+    for f in (f for f in files if f.is_dir() or opens(f)):
         by_name.setdefault((f.parent, _stem(f).casefold()), []).append(f)
     copies = {}
     for group in (g for g in by_name.values() if len(g) > 1):

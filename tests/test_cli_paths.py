@@ -7,11 +7,13 @@ import pytest
 from fluorostats.cli_paths import (
     find_files,
     find_inputs,
+    find_samples,
     get_condition,
     leave_out,
     preview_of,
     raw_stacks,
 )
+from fluorostats.io import IMAGE_SUFFIXES
 
 
 def test_get_condition_grandparent(tmp_path):
@@ -137,3 +139,33 @@ def test_leave_out_refuses_a_file_that_is_not_an_input(tmp_path):
     stray = _touch(tmp_path / "elsewhere" / "blank.tif")
     with pytest.raises(click.UsageError, match="is not one of the files found in"):
         leave_out(files, tmp_path / "in", [stray])
+
+
+def test_a_picture_named_after_a_raw_file_that_cannot_be_opened_is_measured(tmp_path, capsys):
+    # Regression (r15 quant walk G-new-1): a PNG named after an OIF copied without its
+    # data folder was dropped as its preview, so that sample was lost.
+    for f in ("lumen.oif", "lumen.png", "flow.oib", "flow.png", "gone.oif", "gone MIP.png"):
+        (tmp_path / f).write_bytes(b"x")
+    (tmp_path / "deep.oif").write_bytes(b"x")
+    (tmp_path / "deep.oif.files").mkdir()  # an OIF with its data folder opens
+    assert raw_stacks(tmp_path) == [tmp_path / "deep.oif", tmp_path / "flow.oib"]
+    found, left_out = find_inputs(tmp_path, IMAGE_SUFFIXES)
+    assert left_out == [tmp_path / "flow.png"]  # still the preview of the readable stack
+    assert {tmp_path / "lumen.png", tmp_path / "gone MIP.png"} <= set(found)
+    samples, _, auto = find_samples(tmp_path, volumes=False)
+    assert tmp_path / "lumen.png" in samples and tmp_path / "lumen.oif" in samples
+    assert [a["file"] for a in auto] == [str((tmp_path / "flow.png").resolve())]
+    out = capsys.readouterr().out
+    assert "Measured 2 picture(s) named after a raw file beside them that cannot be read" in out
+    assert "lumen.png (lumen.oif)" in out and "gone MIP.png (gone.oif)" in out
+
+
+def test_a_volume_run_records_a_stack_preview_it_left_out(tmp_path, capsys):
+    # Regression (r15 paper G8): a 3D run left a stack's preview PNG out with no record
+    # line, unlike a 2D run's PREVIEW reason.
+    for f in ("A/stack 1.tif", "A/stack 1.png", "A/other.png"):
+        _touch(tmp_path / f).write_bytes(b"x")
+    samples, _, auto = find_samples(tmp_path, volumes=True)
+    assert samples == [tmp_path / "A" / "stack 1.tif"]
+    assert auto == [{"file": str((tmp_path / "A" / "stack 1.png").resolve()), "why": "preview"}]
+    assert "A/stack 1.png" in capsys.readouterr().out
