@@ -183,9 +183,30 @@ SATURATED_FRACTION = 1e-3
 def check_values(arr: np.ndarray, path: Path) -> None:
     """Note what an analysis cannot see in a loaded array (`notes.DataNote`): channels
     with saturated pixels (`SATURATED_FRACTION` at the data type's maximum), voxels that
-    are not a number, values below zero, and a channel holding one value everywhere."""
-    for c, channel in enumerate(arr):
-        _check_channel(channel, f"{path.name}: channel {c + 1}" if len(arr) > 1 else path.name)
+    are not a number, values below zero, and one value everywhere: a file with no contrast
+    when every channel holds one, else an empty channel beside channels that vary (an RGB
+    picture's unused blue), which says nothing of a measure of the others (r14 ood N3)."""
+    named = [
+        f"{path.name}: channel {c + 1}" if len(arr) > 1 else path.name for c in range(len(arr))
+    ]
+    flat = [_check_channel(channel, which) for channel, which in zip(arr, named)]
+    site = "voxel" if arr.ndim > 3 else "pixel"
+    for which, value in zip(named, flat):
+        if value is None:
+            continue
+        if all(v is not None for v in flat):
+            notes.note(
+                f"{which}: every {site} holds {value:g}: there is no contrast to measure.",
+                "no_contrast",
+                stacklevel=3,
+            )
+        else:
+            notes.note(
+                f"{which} holds {value:g} at every {site}; the file's other channels vary, "
+                "so this says nothing of a measure of them.",
+                "empty_channel",
+                stacklevel=3,
+            )
 
 
 def value_range(arr: np.ndarray) -> tuple[float, float]:
@@ -202,7 +223,9 @@ def value_range(arr: np.ndarray) -> tuple[float, float]:
     return (lo, hi) if lo <= hi else (math.nan, math.nan)
 
 
-def _check_channel(channel: np.ndarray, which: str) -> None:
+def _check_channel(channel: np.ndarray, which: str) -> float | None:
+    """Note saturated, missing and negative values; the one value ``channel`` holds
+    everywhere, else None."""
     if channel.dtype.kind in "ui":
         top = np.iinfo(channel.dtype).max
         # plane by plane: a comparison of a whole channel would copy it
@@ -225,12 +248,7 @@ def _check_channel(channel: np.ndarray, which: str) -> None:
     lo, hi = value_range(channel)
     if lo < 0:
         notes.note(f"{which}: values go down to {lo:g}, below zero.", "negative", stacklevel=4)
-    if lo == hi:
-        notes.note(
-            f"{which}: every voxel holds {lo:g}: there is no contrast to measure.",
-            "no_contrast",
-            stacklevel=4,
-        )
+    return lo if lo == hi else None
 
 
 class Frame(type(Path())):  # type: ignore[misc]
