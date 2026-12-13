@@ -203,6 +203,8 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     assert (
         gone.status_code == 204 and unquote(gone.headers["X-Unreadable"]) == "it is no longer there"
     )
+    # a path outside the folders it may read is still refused outright
+    assert c.get("/api/stack/thumb", params={"path": "/etc/hosts"}).status_code == 403
     # a damaged PNG (Pillow raises SyntaxError) is refused in words, never a 500 (r14 walk-4 G3)
     (root / "damaged.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 4)
     broken = c.get("/api/stack/thumb", params={"path": str(root / "damaged.png")})
