@@ -172,7 +172,7 @@ export function RecordTab({ run }: { run: Run }) {
           ))}
         </section>
       )}
-      <MethodsSection methods={methods} copied={copied} failed={failed} onCopy={() => void copy(methods)} />
+      <MethodsSection methods={methods} imaging={!TABLE_TOOLS.has(run.tool ?? "")} copied={copied} failed={failed} onCopy={() => void copy(methods)} />
       <div className={s.columns}>
         <RunSection run={run} record={record} job={job} />
         <SettingsSection settings={withChosenChannels(record.settings, usedChannels ?? null, record.channelFlags)} repeat={<RepeatButton job={job ?? undefined} run={run} />} />
@@ -185,7 +185,10 @@ export function RecordTab({ run }: { run: Run }) {
   );
 }
 
-function MethodsSection({ methods, copied, failed, onCopy }: { methods: string; copied: boolean; failed: boolean; onCopy: () => void }) {
+/** The commands that read a table, not images: their Methods asks for no imaging details (r15 quant walk S5). */
+const TABLE_TOOLS = new Set(["stats", "power", "figure", "agreement", "join"]);
+
+function MethodsSection({ methods, imaging, copied, failed, onCopy }: { methods: string; imaging: boolean; copied: boolean; failed: boolean; onCopy: () => void }) {
   return (
     <section className={s.methods} aria-labelledby="methods-title">
       <div className={s.head}>
@@ -205,7 +208,7 @@ function MethodsSection({ methods, copied, failed, onCopy }: { methods: string; 
       <p className={s.small}>
         {failed
           ? "Copying was blocked by the browser: select the paragraph and copy it by hand."
-          : "Written only from this run's record. Read it through, and add your imaging details (microscope, objective, dyes) before using it."}
+          : `Written only from this run's record. Read it through${imaging ? ", and add your imaging details (microscope, objective, dyes)" : ""} before using it.`}
       </p>
     </section>
   );
