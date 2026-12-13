@@ -8,7 +8,7 @@ import { Button } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { trendDefaults } from "@/features/commands/trendDefaults";
 import { TOOLS } from "./board/tools";
-import { comparesAcross, headlineTests, mixedDepthNote, runCaveatParts, testColumn } from "./board/findings";
+import { comparesAcross, headlineTests, runCaveatParts, testColumn } from "./board/findings";
 import { isSecondary } from "./board/words";
 import { EXTRA_KEY } from "./board/chartMarks";
 import { countCaption } from "./board/labelLayout";
@@ -74,14 +74,12 @@ export function boardCaveat(board: Pick<Board, "all" | "shown" | "table" | "test
 /**
  * The board's one header line, over its panels: the run's caveat (its reason on request),
  * the ordered series with its trend test, the key to the hollow dot every chart below
- * may draw, and the note that a full-depth window spans stacks of different depths.
- * Said once here, never under each chart.
+ * may draw. Said once here, never under each chart; that a full-depth window spans stacks of different depths is the
+ * run's warning beside the board, said once on the screen (r13 aes X3).
  */
 export function BoardBar({ board }: { board: Board }) {
   const [why, setWhy] = useState(false);
   const caveat = boardCaveat(board);
-  // the full-depth windows' note, once for every panel of one (r10 aesthetic N25)
-  const depth = board.shown.map((m) => mixedDepthNote(board.table, m.column)).find(Boolean) ?? null;
   const series = orderedSeries(
     board.groupsOf(board.spec.labelColumn).map((g) => g.name),
     board.control,
@@ -91,10 +89,10 @@ export function BoardBar({ board }: { board: Board }) {
   const trend = series && metrics.length > 0 && !board.trend;
   const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
   const counted = sameCountText(board);
-  if (!caveat && !trend && !keyed && !depth && !counted) return null;
+  if (!caveat && !trend && !keyed && !counted) return null;
   return (
     <div className={s.bar}>
-      {(caveat || trend || keyed || depth || counted) && (
+      {(caveat || trend || keyed || counted) && (
         <div className={s.barLine}>
           {caveat && (
             <span className={s.barItem}>
@@ -116,7 +114,6 @@ export function BoardBar({ board }: { board: Board }) {
               </Button>
             </span>
           )}
-          {depth && <span className={s.barItem}>{depth}</span>}
           {counted && <span className={s.barItem}>{capitalFirst(counted)}</span>}
           {keyed && (
             <span className={s.barKey}>
