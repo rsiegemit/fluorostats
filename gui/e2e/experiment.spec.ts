@@ -458,8 +458,11 @@ for (const viewport of [
     expect(await output.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     // in view at the column's end, above the footer and its notes, once the checks are done
     await expect(page.getByText("Checking the experiment…")).toHaveCount(0);
-    await saveIn.scrollIntoViewIfNeeded();
-    await expect(saveIn).toBeInViewport({ ratio: 1 });
+    // scrolled to again while the notes, shown once the check is final, still grow the footer
+    await expect(async () => {
+      await saveIn.scrollIntoViewIfNeeded();
+      await expect(saveIn).toBeInViewport({ ratio: 1, timeout: 1_000 });
+    }).toPass();
     await page.screenshot({ path: info.outputPath(`save-in-${viewport.width}.png`) });
   });
 }
