@@ -14,6 +14,9 @@ already computed (Cliff's δ and q), Spearman's ρ along the conditions' order
 (`stats_trend.spearman_trend`), its p corrected over the measures
 (Benjamini–Hochberg), per value, and each scored run's scores over all its images. A
 λ beyond the depths sampled (right-censored) is counted apart, never in a mean.
+
+Starting a sweep is `sweep_start`'s, reading each of its runs back `sweep_read`'s; this
+module assembles them into the one table (and re-exports both modules' names).
 """
 
 from __future__ import annotations
