@@ -49,10 +49,10 @@ test("Compare groups on a table picked in the library runs the statistics and sh
   expect(body.params).toEqual({ group: "group", metrics: ["area_fraction"], analyses: ["pairs", "welch"] }); // bootstrap settings only with bootstrap
 
   await expect(runHeader(page).getByRole("heading", { level: 1 })).toHaveText("Compare conditions: Area fraction");
-  await expect(summary(page).getByRole("heading", { name: "Every pair of groups" })).toBeVisible();
+  await expect(summary(page).getByRole("heading", { name: "Every pair of conditions" })).toBeVisible();
   await expect(summary(page).getByRole("heading", { name: "Welch t-test (parametric)" })).toBeVisible();
   // Treated always covers more than Control, read treated against control: Cliff's δ is +1.
-  const pairs = summary(page).getByRole("region", { name: "Every pair of groups" });
+  const pairs = summary(page).getByRole("region", { name: "Every pair of conditions" });
   await expect(pairs.getByRole("row").filter({ hasText: "Area fraction" })).toContainText(/\+1(?!\d)/);
   // Welch's test answers with the difference of the means and its interval, not δ
   const welch = summary(page).getByRole("region", { name: "Welch t-test (parametric)" });
