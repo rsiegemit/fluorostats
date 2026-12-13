@@ -127,9 +127,11 @@ export interface GroupSummary {
 
 /**
  * A condition mean's note: "1542 ± 210, 3 samples" (which spread it is, SD or SEM, the chart's subtitle says once: aes N12);
- * with no spread (one sample) the "±" part is left out, "1542 (1 sample)", never "± —".
+ * with no spread (one sample) the "±" part is left out, "1542 (1 sample)", never "± —". No count when every condition
+ * has the same (the chart's subtitle says it once: r13 aes N11).
  */
-export function meanNote(mean: string, spread: string | null, count: string): string {
+export function meanNote(mean: string, spread: string | null, count?: string): string {
+  if (count === undefined) return spread === null ? mean : `${mean} ± ${spread}`;
   return spread === null ? `${mean} (${count})` : `${mean} ± ${spread}, ${count}`;
 }
 
