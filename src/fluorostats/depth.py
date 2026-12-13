@@ -291,12 +291,15 @@ class PenetrationFit:
     bound_um: float | None = None
 
 
-def _exp_decay(z, I0, lam):
-    return I0 * np.exp(-z / lam)
-
-
-def _exp_decay_offset(z, I0, lam, c):
+def _exp_decay(z, I0, lam, c=0.0):
+    """The decay model; curve_fit fits ``c`` only when its ``p0`` has three values."""
     return I0 * np.exp(-z / lam) + c
+
+
+def _unfitted(n: int, censored: str = "") -> PenetrationFit:
+    """The record of a profile of ``n`` points given no λ: every fitted value NaN."""
+    nan = float("nan")
+    return PenetrationFit(nan, nan, None, nan, nan, n, fit_ok=False, censored=censored)
 
 
 def _initial_guess(z: np.ndarray, y: np.ndarray, n: int) -> tuple[float, float]:
@@ -331,9 +334,9 @@ def _fit_exponential(z, y, offset: bool, i0_guess: float, lam_guess: float):
         c_guess = float(np.min(y))
         p0 = [max(i0_guess - c_guess, i0_guess * 0.5) / s, lam_guess, c_guess / s]
         bounds = ([0.0, 1e-9, -np.inf], [np.inf, np.inf, np.inf])
-        popt, _ = curve_fit(_exp_decay_offset, z, y / s, p0=p0, bounds=bounds, maxfev=20000)
+        popt, _ = curve_fit(_exp_decay, z, y / s, p0=p0, bounds=bounds, maxfev=20000)
         i0, lam, c = float(popt[0]) * s, float(popt[1]), float(popt[2]) * s
-        return _exp_decay_offset(z, i0, lam, c), i0, lam, c
+        return _exp_decay(z, i0, lam, c), i0, lam, c
     p0 = [i0_guess / s, lam_guess]
     bounds = ([0.0, 1e-9], [np.inf, np.inf])
     popt, _ = curve_fit(_exp_decay, z, y / s, p0=p0, bounds=bounds, maxfev=20000)
@@ -448,16 +451,7 @@ def fit_penetration_depth(
             f"{'3' if offset else '2'}-parameter model, got {n}"
         )
     if n < MIN_FIT_SLICES:  # a 2- or 3-parameter curve through so few points fits anything
-        return PenetrationFit(
-            lambda_um=float("nan"),
-            I0=float("nan"),
-            offset=None,
-            r_squared=float("nan"),
-            rmse=float("nan"),
-            n_points=n,
-            fit_ok=False,
-            censored=TOO_FEW_SLICES,
-        )
+        return _unfitted(n, TOO_FEW_SLICES)
 
     order = np.argsort(z)
     z, y = z[order], y[order]
@@ -466,15 +460,7 @@ def fit_penetration_depth(
     try:
         model, i0_fit, lam_fit, c_fit = _fit_exponential(z, y, offset, i0_guess, lam_guess)
     except (RuntimeError, ValueError):
-        return PenetrationFit(
-            lambda_um=float("nan"),
-            I0=float("nan"),
-            offset=None,
-            r_squared=float("nan"),
-            rmse=float("nan"),
-            n_points=n,
-            fit_ok=False,
-        )
+        return _unfitted(n)
 
     r_squared, rmse = _fit_quality(y, model)
 
@@ -500,22 +486,9 @@ def fit_penetration_depth(
     elif fits_well and np.isfinite(lam_fit) and lam_fit < min_step_um:
         censored, bound = "below", min_step_um
     if not lambda_in_range:
-        lam_fit = float("nan")
-        i0_fit = float("nan")
-        if c_fit is not None:
-            c_fit = float("nan")
-
-    return PenetrationFit(
-        lambda_um=lam_fit,
-        I0=i0_fit,
-        offset=c_fit,
-        r_squared=r_squared,
-        rmse=rmse,
-        n_points=n,
-        fit_ok=fit_ok,
-        censored=censored,
-        bound_um=bound,
-    )
+        lam_fit = i0_fit = float("nan")
+        c_fit = None if c_fit is None else float("nan")
+    return PenetrationFit(lam_fit, i0_fit, c_fit, r_squared, rmse, n, fit_ok, censored, bound)
 
 
 def auc_depth(
