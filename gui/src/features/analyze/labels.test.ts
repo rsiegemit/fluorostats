@@ -1,7 +1,7 @@
 import type { DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { depthChartModel, depthPoints, nearestIndex, surfaceReference } from "./depthGeometry";
 import { channelUsed } from "@/lib/channelName";
-import { setPixelUnits } from "@/lib/metrics";
+import { metricInfo, setPixelUnits } from "@/lib/metrics";
 import { aucRows, besideReadout, diffuseCaution, domainStats, lambdaText, liveReadout, measuredRows, positionCaveat, quant3dView, sliceOf, sortStructures, structurePoints, surfaceRows, toStructures, uniqueWarnings } from "./labels";
 
 const found = (summary: Record<string, Scalar>) => ({ summary }) as PreviewOut;
@@ -212,6 +212,10 @@ describe("depth labels", () => {
 
   it("states surface facts only when the surface was detected", () => {
     expect(surfaceRows(depthOut.surface)!.map((r) => r.value)).toEqual(["12.5", "25"]);
+    // never "already inside the sample 100 %" beside the slice it lies in left out as partly outside (r15 timecourse L4)
+    const share = surfaceRows(depthOut.surface)![1]!;
+    expect(`${share.label} ${share.hint}`).not.toMatch(/inside the sample/);
+    expect(share.label).toBe(metricInfo("surface_censored_fraction", "depth").label);
     expect(surfaceRows({ surface_mode: "first_slice", surface_offset_um: null, surface_censored_fraction: null })).toBeNull();
   });
 

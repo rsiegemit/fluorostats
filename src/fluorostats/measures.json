@@ -304,9 +304,9 @@
    "help": "How far below the first slice the detected sample surface lies, on average."
   },
   "surface_censored_fraction": {
-   "label": "Field already inside the sample",
+   "label": "Surface at or above the first slice",
    "format": "percent",
-   "help": "Share of the field where the stack starts already inside the sample: the sample's surface lies at or above the first slice there, so it was not imaged and depth 0 is the first slice. 100 % means the stack starts inside the sample everywhere (start the stack higher to image the surface); blank when the surface was not detected (first-slice mode).",
+   "help": "Share of the field where the sample's surface lies in or above the first slice, so its true position was not imaged there. 100 % means it does everywhere (start the stack higher to image the surface); blank when the surface was not detected (first-slice mode).",
    "recordedOnly": true
   },
   "voxel_z_um": {
