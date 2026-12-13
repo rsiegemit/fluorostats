@@ -6,7 +6,7 @@
 import { orderOf } from "./trendOrder";
 import { type AnalysisId, ROLE, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
-import { asFinite, fmtValue } from "@/lib/format";
+import { asFinite, fmtValue, upperFirst } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, isClear, qText, sigText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
@@ -394,7 +394,7 @@ export function trendVerdict(tr: Trend, label: string): string {
   // a measure as a noun ("share of signal in the largest piece"); a column named by a preposition is not preceded by another "in"
   const noun = inProse(label);
   if (!isClear(q) || sign === 0) return `No clear trend ${/^in\b/i.test(noun) ? "" : "in "}${noun} along the order (${facts}).`;
-  return `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
+  return `${upperFirst(noun)} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
 /** A measure named mid-sentence: in prose, and a name in Title Case (every word capitalised, as a table's column may be:

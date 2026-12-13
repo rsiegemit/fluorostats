@@ -7,6 +7,7 @@ import { countWord, list } from "./methods";
 import { secondaryNoun } from "./secondaryNoun";
 import { SECONDARY } from "./families";
 import { inProse, metricInfo } from "./metrics";
+import { upperFirst } from "./format";
 
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures
     of its main family had a p. */
@@ -58,5 +59,5 @@ function secondarySentence(metrics: readonly string[], tool: AnalysisId | null, 
   const one = metrics.length === 1;
   // one test has nothing to correct: never "corrected separately … (a single test, not corrected)" (r13 walk-1 M-a)
   const fix = one ? "a single test, so no correction" : `Benjamini–Hochberg correction across these ${metrics.length} measures`;
-  return ` ${names.charAt(0).toUpperCase()}${names.slice(1)}, ${secondaryNoun(metrics, analysis)}, ${one ? "was" : "were"} tested across all conditions the same way, in a family of ${one ? "its" : "their"} own apart from the measures above (${fix}).`;
+  return ` ${upperFirst(names)}, ${secondaryNoun(metrics, analysis)}, ${one ? "was" : "were"} tested across all conditions the same way, in a family of ${one ? "its" : "their"} own apart from the measures above (${fix}).`;
 }

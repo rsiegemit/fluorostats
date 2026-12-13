@@ -202,6 +202,10 @@ export const basename = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\
     Any folder part is kept: "figures/a.png" → "figures/a". */
 export const fileStem = (name: string) => name.replace(/(\.ome)?\.[A-Za-z0-9]+$/, "");
 
+/** Words at the start of a sentence: a Latin lowercase first letter made capital ("area" → "Area"); a Greek letter,
+    symbol or digit kept as written, since capitals change what it names ("β-method", "µm", "ß") (r14 paper G2). */
+export const upperFirst = (text: string) => (/^[a-zà-öø-þ]/.test(text) ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text);
+
 /** Words in a list: "a", "a and b", "a, b and c". */
 export const listed = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
