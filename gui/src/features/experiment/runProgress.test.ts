@@ -13,6 +13,8 @@ describe("the log as read on the Running screen", () => {
     expect(readableLog("  [Alginate 1%] Alginate 1% d2\r\n")).toBe("Measured Alginate 1% d2 (Alginate 1%)\n");
     // an image scored against its truth, without its raw scores (r14 walk-4)
     expect(readableLog("  [s 1.tif] vs s 1 labels.tif: dice=0.9035, f1=0.9231, precision=0.9474, recall=0.9, mAP=0.6601\n")).toBe("Scored s 1.tif against s 1 labels.tif\n");
+    // tagged by its condition, so images of one name in several conditions are told apart (r15 quant walk S11)
+    expect(readableLog("  [Level 2] s 1.tif vs s 1 labels.tif: dice=0.9, f1=0.9\n")).toBe("Level 2: scored s 1.tif against s 1 labels.tif\n");
   });
 
   it("leaves out Python's own warnings from tearing its worker processes down, never the analysis's", () => {
