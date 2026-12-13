@@ -21,9 +21,9 @@ import { BoardOrientation, useBoardOrientation } from "./board/JournalDots";
 import { OneSampleTable } from "./board/SamplesTable";
 import { oneSampleEach } from "./board/oneSample";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
-import { strongestMeasures } from "./board/findings";
+import { filesPerCondition, strongestMeasures } from "./board/findings";
 import { isSecondary } from "./board/words";
-import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
+import { EVERY_MEASURE, countsTimePoints, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 
@@ -152,9 +152,11 @@ export function SummaryTab({ board }: { board: Board }) {
 function moreViews(board: Board): MoreView[] {
   const { run, tool, spec, table, order, control } = board;
   const all = [...board.shown, ...board.all.filter((m) => !board.shown.some((s) => s.column === m.column))];
+  // a time-lapse whose time points were counted as samples: the means are of time points, of so many files (r14 corr M-C)
+  const timeFiles = countsTimePoints(run) ? filesPerCondition(table, spec.groupColumn, spec.labelColumn) : null;
   return [
     { key: "profiles", label: "Depth profiles", node: spec.profiles && fileNamed(run.files, spec.profiles) && <ProfilesSection run={run} spec={spec} order={order} control={control} /> },
-    { key: "means", label: "Means", node: <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} /> },
+    { key: "means", label: "Means", node: <GroupSummarySection run={run} tool={tool} spec={spec} order={order} control={control} timeFiles={timeFiles} /> },
     { key: "fit", label: "Fit quality", node: <FitSection table={table} order={order} config={run.config} /> },
     { key: "sizes", label: "Structures", node: <SizesSection run={run} tool={tool} spec={spec} order={order} control={control} /> },
     { key: "partition", label: "Inside vs around", node: <PartitionSection run={run} spec={spec} order={order} control={control} /> },

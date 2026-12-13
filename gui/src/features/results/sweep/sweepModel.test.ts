@@ -327,7 +327,7 @@ describe("a sweep of choices or folders, and its scores", () => {
     const pending = { ...named, runs: named.runs.map((r, i) => ({ ...r, score: i === 2 ? "queued" : "succeeded" })) };
     expect(bestScore({ ...pending, scores: [score(0, 0.9), score(1, 0.7)] }, "f1", 1)).toBeNull();
     expect(bestScore({ ...named, scores: [score(0, 0.9, 0.85, 0.95), score(1, 0.7, 0.6, 0.8)] }, "f1", 1)).toBe(
-      "Highest at Otsu: 0.900 (95% CI 0.850–0.950); the run's own Li: 0.700 (95% CI 0.600–0.800). Their 95% intervals do not overlap.",
+      "Highest at Otsu: 0.900 (95% CI 0.850 to 0.950); the run's own Li: 0.700 (95% CI 0.600 to 0.800). Their 95% intervals do not overlap.",
     );
     expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.85)] }, "f1", 1)).toBe("Highest at Otsu: 0.900; the run's own Li: 0.850. Their 95% intervals overlap: these images do not tell the two apart.");
     expect(bestScore({ ...named, scores: [score(0, 0.9), score(1, 0.9)] }, "f1", 1)).toBe("Highest at Otsu and Li: 0.900.");

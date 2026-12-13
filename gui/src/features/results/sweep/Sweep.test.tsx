@@ -264,7 +264,7 @@ describe("the Sweep view", () => {
     expect(screen.getByText(/The conclusion \(High 1\.5% highest; trend along the conditions' order ρ > 0\) holds at all 3 values \(Otsu \(most images\), Li \(fainter structures\) and Triangle\)/)).toBeInTheDocument();
     // methods have no order between them: dots with their spread, never a line; the scores with their intervals drawn
     expect(screen.getByRole("img", { name: /^Share of material volume at each signal threshold\. Otsu \(most images\), Gel: / })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /^Scores against the ground truth at each Signal threshold\. Otsu \(most images\): 0\.950 \(95% CI 0\.930–0\.970\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Scores against the ground truth at each Signal threshold\. Otsu \(most images\): 0\.950 \(95% CI 0\.930 to 0\.970\)/ })).toBeInTheDocument();
   });
 
   it("names the best score once every value is scored", async () => {
@@ -276,7 +276,7 @@ describe("the Sweep view", () => {
     ];
     api.sweep.mockResolvedValue({ ...SWEEP, kind: "choice", names, label: "Signal threshold", runs, means: [], contrasts: [], trends: [], measures: [], scores });
     wrap(<SweepView path="/runs/1" order={order} control={null} jobs={[]} />);
-    expect(await screen.findByText(/Highest at Otsu \(most images\): 0\.950 \(95% CI 0\.930–0\.970\); the run's own Li \(fainter structures\): 0\.800 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Highest at Otsu \(most images\): 0\.950 \(95% CI 0\.930 to 0\.970\); the run's own Li \(fainter structures\): 0\.800 .* Their 95% intervals do not overlap\./)).toBeInTheDocument();
   });
 
   it("says why it cannot be read", async () => {

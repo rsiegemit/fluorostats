@@ -18,6 +18,13 @@ function choosing(role: Role): RegExp {
 const LIVE_DYES = choosing("live");
 const DEAD_DYES = choosing("dead");
 
+/** Every section's patterns of a role (dyes, filter sets, words, laser lines, colours): what the engine takes a channel by. */
+const anyFor = (role: Role) => new RegExp(Object.values(dyeTable[role] as Record<string, unknown>).flatMap((p) => (Array.isArray(p) ? (p as string[]) : [])).join("|"), "i");
+const ANY_FOR = { live: anyFor("live"), dead: anyFor("dead") };
+
+/** Whether a channel name says `role` by any section the engine reads, so the engine would not take that role by position. */
+export const namesRole = (role: Role, name: string): boolean => ANY_FOR[role].test(name);
+
 /** True when one channel is named for a live dye and another for a dead dye (Alexa Fluor 488 and PI). */
 export function namesLiveDead(names: readonly string[]): boolean {
   const live = names.findIndex((n) => LIVE_DYES.test(n));

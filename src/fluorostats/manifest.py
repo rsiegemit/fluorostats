@@ -358,6 +358,32 @@ ROLE_PRIMARY = "primary"
 ROLE_AUX = "aux"
 STACK_ROLES = (ROLE_PRIMARY, ROLE_AUX)
 
+# How a run reads its files (`cli_measure.reading_options`), which a manifest may keep so
+# the experiment it saves runs again to the same numbers (r14 ood N2); a command-line
+# option given overrides it. "each" is no manifest's: a stack names its time_point.
+READING_FIELDS = ("time_points", "pixel_size_um", "z_step_um")
+READ_TIME_POINTS = ("first", "max")
+
+
+def reading_problems(m: dict) -> list[str]:
+    """Problems with a manifest's reading fields (`READING_FIELDS`)."""
+    problems = []
+    if "time_points" in m and m["time_points"] not in READ_TIME_POINTS:
+        problems.append(f"time_points must be one of {READ_TIME_POINTS}, got {m['time_points']!r}")
+    for k in READING_FIELDS[1:]:
+        if k in m and not (is_number(m[k]) and m[k] > 0):
+            problems.append(f"{k} must be a positive number (µm), got {m[k]!r}")
+    return problems
+
+
+def reading_of(m: object) -> dict:
+    """The reading fields of a manifest (its parsed JSON) that are valid, by name; the
+    others are left to its driver's check, which names them."""
+    if not isinstance(m, dict):
+        return {}
+    return {k: m[k] for k in READING_FIELDS if k in m and not reading_problems({k: m[k]})}
+
+
 # Depth manifests (`depth_batch`): every field a manifest, group and stack may have
 # (anything else is refused).
 DEPTH_FIELDS = (
@@ -375,6 +401,7 @@ DEPTH_FIELDS = (
     "output_dir",
     "groups",
     "sweep",
+    *READING_FIELDS,
 )
 SURFACE_MODES = ("first_slice", "detect")
 DEPTH_GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
@@ -440,7 +467,7 @@ def check_depth(m: dict) -> list[str]:
     problems = unknown_keys("manifest", known, DEPTH_FIELDS)
     if "auc_window_um" in m:
         problems.append("'auc_window_um' was removed; use 'auc_windows_um': [[z0, z1]]")
-    problems += channel_problems(m["channel"]) + sweep_problems(m)
+    problems += channel_problems(m["channel"]) + sweep_problems(m) + reading_problems(m)
     reducers = tuple(REDUCERS)
     if m["reducer"] not in reducers:
         problems.append(f"reducer must be one of {reducers}, got {m['reducer']!r}")

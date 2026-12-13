@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardCaveat, sameCountText, trendButtonText, trendTicked } from "./BoardBar";
+import { boardCaveat, sameCountText, testedMeasures, trendButtonText, trendTicked } from "./BoardBar";
 import type { MetricSpec, StripGroup } from "./summaryModel";
 import { TOOLS } from "./board/tools";
 import type { Contrast } from "./summaryModel";
@@ -15,6 +15,17 @@ describe("the board's trend offer (corr L2, paper 5, walk-5 L9, S8, aes N15)", (
   it("says the measures the run compared, apart from the results list's trend in the untested", () => {
     expect(trendButtonText(2, true)).toBe("Test a trend in the 2 compared measures");
     expect(trendButtonText(1, true)).toBe(TOOLS.trend.name);
+  });
+
+  // Regression (r14 paper T2, time-course walk N1): the header linked "See the trend tested" to the results list's trend of other measures
+  it("counts a trend run as this offer's only when it tested the measures the offer ticks", () => {
+    const ticked = ["auc_normalized_0_100um", "auc_normalized_0_200um"];
+    expect(testedMeasures({ metrics: ["auc_normalized_0_200um", "auc_normalized_0_100um"] }, ticked)).toBe(true);
+    expect(testedMeasures({ metrics: ["auc_absolute_0_100um", "auc_absolute_0_200um"] }, ticked)).toBe(false);
+    expect(testedMeasures({ metrics: ["auc_normalized_0_100um"] }, ticked)).toBe(false);
+    expect(testedMeasures({ metrics: [] }, ticked)).toBe(true); // none named: every measure
+    expect(testedMeasures(null, ticked)).toBe(false);
+    expect(testedMeasures({}, ticked)).toBe(false);
   });
 
   it("is the trend tool's one name for a single measure", () => {

@@ -13,6 +13,7 @@ output folder, reports) are in `cli`.
 from __future__ import annotations
 
 import functools
+import json
 import os
 import sys
 from pathlib import Path
@@ -24,6 +25,7 @@ import tifffile
 from . import cli_field, cli_objects, cli_paths, notes, parallel
 from . import io as iq_io
 from .io_canonical import TIME_POINTS_ENV
+from .manifest import reading_of
 from . import domains, metrics_2d, metrics_3d, objects, preprocess, qc, report, segment
 from . import skeleton, spatial
 
@@ -76,7 +78,9 @@ def each_time_point(files: list[Path]) -> list[Path]:
 def reading_options(f):
     """--time-points, --pixel-size-um and --z-step-um, which every analysis command
     shares: how its files are read (`io.reading`), for the whole run and its worker
-    processes. The run's notes (`notes.DataNote`) say what they changed."""
+    processes. A manifest's own reading fields (`manifest.READING_FIELDS`) stand for the
+    options not given, so a saved experiment runs again as it ran (r14 ood N2). The
+    run's notes (`notes.DataNote`) say what they changed."""
 
     @functools.wraps(f)
     def run(*args, time_points, pixel_size_um, z_step_um, **kwargs):
@@ -85,6 +89,16 @@ def reading_options(f):
                 "--time-points each is for the folder analyses; in a manifest, give each "
                 "stack the time point it measures (time_point, counted from 0)"
             )
+        if "manifest" in kwargs:
+            ctx = click.get_current_context()
+            unset = {
+                k: v
+                for k, v in _manifest_reading(kwargs["manifest"]).items()
+                if ctx.get_parameter_source(k) is click.core.ParameterSource.DEFAULT
+            }
+            time_points = unset.get("time_points", time_points)
+            pixel_size_um = unset.get("pixel_size_um", pixel_size_um)
+            z_step_um = unset.get("z_step_um", z_step_um)
         with iq_io.reading(time_points, pixel_size_um, z_step_um):
             return f(*args, **kwargs)
 
@@ -119,6 +133,16 @@ def reading_options(f):
     for option in reversed(options):
         run = option(run)
     return run
+
+
+def _manifest_reading(path: str) -> dict:
+    """A manifest file's valid reading fields (`manifest.reading_of`); none when it cannot
+    be read as JSON, which its driver then reports."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return reading_of(json.load(fh))
+    except (OSError, ValueError):
+        return {}
 
 
 def quantify_files(

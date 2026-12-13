@@ -20,7 +20,7 @@ import { metricInfo } from "@/lib/metrics";
 import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 import { exportName } from "./RunIndex";
-import { dirname } from "@/lib/format";
+import { dirname, sigFigureDecimals } from "@/lib/format";
 
 const PAGE = 300;
 /** The most tables the toolbar shows side by side as segments; more are chosen from a pop-up button. */
@@ -173,9 +173,10 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
 /** A number column is written with thousands grouped (12,345) once any of its values reaches this. */
 const GROUP_THOUSANDS_FROM = 10_000;
 
-/** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once (walk-4 N15). */
-export const orientedNote = (swapped: number) =>
-  `${swapped} ${swapped === 1 ? "row reads" : "rows read"} as the board does (the control or the earlier condition second); ${SAVE_VERB.toLowerCase()} CSV keeps the file's own order.`;
+/** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once,
+    of how many rows (walk-4 N15, r14 walk-2 L-g). */
+export const orientedNote = (swapped: number, of = swapped) =>
+  `${swapped}${of > swapped ? ` of ${of.toLocaleString("en-US")}` : ""} ${swapped === 1 && of === 1 ? "row reads" : "rows read"} as the board does (the control or the earlier condition second); ${SAVE_VERB.toLowerCase()} CSV keeps the file's own order.`;
 
 /** One line above the table: the parameters every row shares (wrapping, never cut: a11y L5), then the table's shape. */
 function TableCaption({ id, said, rows, columns, swapped }: { id: string; said: string[]; rows: number; columns: number; swapped: number }) {
@@ -183,7 +184,7 @@ function TableCaption({ id, said, rows, columns, swapped }: { id: string; said: 
   return (
     <>
       <TableLine id={id} method={method} rows={rows} columns={columns} />
-      {swapped > 0 && <p className={s.oriented}>{orientedNote(swapped)}</p>}
+      {swapped > 0 && <p className={s.oriented}>{orientedNote(swapped, rows)}</p>}
     </>
   );
 }
@@ -307,6 +308,20 @@ function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => vo
   return [setEl, more, check];
 }
 
+/**
+ * A condition summary's mean and the statistics beside it (its SEM, SD, median…) at the decimals of the row's mean as the
+ * board writes it, three figures ("6.38 % · 1.21 %", "34.8 % · 1.1 %"): never a spread finer than its mean, nor a mean
+ * other than the board's (r14 walk-3 R14-6). A long table's `mean`, `sem`… or a wide one's `<measure>_mean`, `_sem`…;
+ * undefined for any other cell, or a mean of 0 or too small or large for fixed decimals. `scale`: the shown scale (100 for %).
+ */
+export function meanDecimals(c: Column, row: readonly Scalar[], indexOf: ReadonlyMap<string, number>, scale: number): number | undefined {
+  const wide = /^(.+)_(mean|sem|sd|std|median|min|max)$/.exec(c.name);
+  const meanAt = indexOf.get(/^(mean|sem|sd|std|median|min|max)$/.test(c.name) ? "mean" : wide ? `${wide[1]}_mean` : "");
+  const mean = meanAt === undefined ? null : row[meanAt];
+  const a = typeof mean === "number" ? Math.abs(mean * scale) : 0;
+  return a >= 1e-3 && a < 1e7 ? sigFigureDecimals(a) : undefined;
+}
+
 /** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (ld L-m). */
 const grouped = (text: string) => text.replace(/^(−?)(\d)(\d{3})(?=$|\.|\s)/, "$1$2,$3");
 
@@ -351,7 +366,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
                 const at = cellColumn(c, row, metricAt);
                 const unit = cellUnit(c, at, tool);
                 const cell = (name: string) => (indexOf.has(name) ? row[indexOf.get(name)!] : undefined);
-                const raw = cellText(row[c.index], at, tool, decimals.get(`${c.index}|${at.name}`), cell, analysis);
+                const raw = cellText(row[c.index], at, tool, meanDecimals(c, row, indexOf, shownScale(at, tool)) ?? decimals.get(`${c.index}|${at.name}`), cell, analysis);
                 const both = thousands.has(c.index) ? grouped(raw) : raw;
                 const text = unit && both !== "—" ? `${both}\u00a0${unit}` : c.name === "correction" ? shortCorrection(both) : c.name === "family" ? shortFamily(both) : both;
                 return (
