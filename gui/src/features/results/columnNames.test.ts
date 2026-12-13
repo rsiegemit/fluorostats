@@ -159,9 +159,9 @@ describe("a run's tables in words", () => {
   });
 
   it("names a command's tables by its catalog titles, an analysis's words first", () => {
-    const commands = [{ outputs: [{ file: "pairwise.csv", title: "Every pair of groups", analysis: "pairs" }, { file: "contrasts.csv", title: "Other words", analysis: null }] }];
+    const commands = [{ outputs: [{ file: "pairwise.csv", title: "Every pair of conditions", analysis: "pairs" }, { file: "contrasts.csv", title: "Other words", analysis: null }] }];
     const labels = fileLabels(TEST_CATALOG, commands);
-    expect(fileLabel("pairwise.csv", labels)).toBe("Every pair of groups");
+    expect(fileLabel("pairwise.csv", labels)).toBe("Every pair of conditions");
     expect(fileLabel("contrasts.csv", labels)).toBe("Comparisons");
     expect(fileLabels(undefined, undefined)).toEqual({});
   });
