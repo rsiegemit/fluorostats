@@ -198,7 +198,11 @@ def test_two_d_image_is_one_slice_and_errors_are_clear(env):
     (root / "empty µ.tif").write_bytes(b"")
     empty = c.get("/api/stack/thumb", params={"path": str(root / "empty µ.tif")})
     assert unquote(empty.headers["X-Unreadable"]) == "the file is empty (0 bytes)"
-    assert c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")}).status_code == 404
+    # a file gone has no picture either, said without a 404 in the console (r15 Live/Dead L-q)
+    gone = c.get("/api/stack/thumb", params={"path": str(root / "nope.tif")})
+    assert (
+        gone.status_code == 204 and unquote(gone.headers["X-Unreadable"]) == "it is no longer there"
+    )
     # a damaged PNG (Pillow raises SyntaxError) is refused in words, never a 500 (r14 walk-4 G3)
     (root / "damaged.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 4)
     broken = c.get("/api/stack/thumb", params={"path": str(root / "damaged.png")})
