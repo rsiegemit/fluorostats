@@ -80,6 +80,8 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
         </Menu>
       </div>
       {ex.analysis && <p className={s.summary}>{ex.analysis.summary}</p>}
+      {/* first in the column, under what the run measures: never below the fold of a short window (r13 walk-3 L-a) */}
+      <RunNameField ex={ex} />
     </section>
   );
 }
@@ -92,7 +94,7 @@ function ControlRow({ ex }: { ex: Experiment }) {
   const at = conditions.findIndex((c) => c.id === control);
   const shown = at >= 0 && conditions[at]!.name ? shownConditionNames(conditions.map((c) => c.name))[at] : undefined;
   return (
-    <Field label="Control condition" help="The condition the others are read against (not the blank, which is a background image): each result gives its strongest test against it, Compare and Plan open on it, and it is drawn in grey.">
+    <Field label="Control condition" help="The condition the others are read against, such as Control, WT, vehicle or 0 nM (not the blank, which is a background image): each result gives its strongest test against it, Compare and Plan open on it, and it is drawn in grey.">
       <Menu
         label="Control"
         value={ex.draft.control ?? none}
@@ -146,7 +148,7 @@ function RunNameField({ ex }: { ex: Experiment }) {
   );
 }
 
-/** The run's name, and where results go: the app's runs folder (`RUNS_FOLDER`), or one the user picks. */
+/** Where results go: the app's runs folder (`RUNS_FOLDER`), or one the user picks. */
 function ResultsLocation({ ex }: { ex: Experiment }) {
   const [pickOut, setPickOut] = useState(false);
   const { outputBase, setOutputBase, outputPreview } = ex;
@@ -155,7 +157,6 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
       <h3 id="exp-output" className={s.h}>
         Output
       </h3>
-      <RunNameField ex={ex} />
       <Field label="Save in">
         <Segmented
           label="Save results in"
@@ -297,14 +298,18 @@ const noteCount = (ex: Experiment, lines: readonly string[]) =>
 
 /** The footer's standing notes: a warning, memory, channel sentences the channel question doesn't already say, and the
     blanks' notes. Two or more fold under one line ("3 notes on the stacks"), so the footer never covers the settings and
-    the place results go; the questions about copies and empty conditions always show, as they hold the run back. */
+    the place results go; the questions about copies and empty conditions always show, as they hold the run back, and
+    so does a sentence with its own remedy (a window reaching past shallow stacks, stacks on other stains). */
 function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: readonly string[]; inFold?: boolean }) {
-  const n = noteCount(ex, lines);
-  const notes = <StandingNotes ex={ex} lines={lines} />;
+  const acted = inFold || ex.blocked ? [] : lines.filter((line) => ex.shallow.some((sh) => sh.text === line) || notedStacks(ex.oddChannels ?? [], line).length > 0);
+  const rest = lines.filter((line) => !acted.includes(line));
+  const n = noteCount(ex, rest);
+  const notes = <StandingNotes ex={ex} lines={rest} />;
   return (
     <>
       {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
+      <ChannelNotes ex={ex} lines={acted} />
       {n > 1 && !inFold ? (
         <details className={s.noteMore}>
           <summary>{`${n} notes on the stacks`}</summary>
@@ -323,19 +328,23 @@ function StandingNotes({ ex, lines }: { ex: Experiment; lines: readonly string[]
       {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
       {ex.designNote && !ex.blocked && <Notice>{ex.designNote}</Notice>}
       {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
-      {lines.map((line) => (
-        <ChannelNote
-          key={line}
-          line={line}
-          stacks={notedStacks(ex.oddChannels ?? [], line)}
-          shallow={ex.shallow.find((sh) => sh.text === line)}
-          onLeaveOut={(ids) => ex.out.leaveOut(ids, NO_DYE_WHY)}
-          onLeaveShallow={(sh) => ex.out.leaveOut(sh.ids, shallowWhy(sh.window))}
-        />
-      ))}
+      <ChannelNotes ex={ex} lines={lines} />
       <BlankNoteList notes={ex.blankNotes ?? []} onSwap={(blanks) => ex.dispatch({ type: "useBlanks", blanks })} />
     </>
   );
+}
+
+function ChannelNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }) {
+  return lines.map((line) => (
+    <ChannelNote
+      key={line}
+      line={line}
+      stacks={notedStacks(ex.oddChannels ?? [], line)}
+      shallow={ex.shallow.find((sh) => sh.text === line)}
+      onLeaveOut={(ids) => ex.out.leaveOut(ids, NO_DYE_WHY)}
+      onLeaveShallow={(sh) => ex.out.leaveOut(sh.ids, shallowWhy(sh.window))}
+    />
+  ));
 }
 
 /** The channel and imaging sentences the footer shows: each once, and none the question about stacks on other channels says itself. */
@@ -386,7 +395,8 @@ function ChannelNote({ line, stacks, shallow, onLeaveOut, onLeaveShallow }: { li
         <>
           {" "}
           <Button variant="quiet" size="sm" className={s.noteButton} onClick={() => onLeaveShallow(shallow)}>
-            {shallow.ids.length === 1 ? `Leave out the stack shallower than ${shallow.window} µm` : `Leave out the ${shallow.ids.length} stacks shallower than ${shallow.window} µm`}
+            {/* the sentence names the window and the stacks: the remedy stays short enough for one line of the column */}
+            {shallow.ids.length === 1 ? "Leave this stack out" : `Leave these ${shallow.ids.length} stacks out`}
           </Button>
         </>
       )}
@@ -412,9 +422,9 @@ export function tuneContext(tunedOn: string, holds: boolean, unfitted: boolean):
 /** Said of an analysis of depth before any stack is added, with no tune to say it with. */
 const UNFITTED = "The depth ranges are fitted to the stacks once they are added.";
 
-/** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run, below.", or
-    "One question before the run, below." when Run asks one. */
-export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run, below.` : "One question before the run, below.");
+/** A whole sentence for the status line (a screen reader reads it alone): "Question 2 of 3 before the run.", or
+    "1 question before the run." when Run asks one (r13 aes X6). */
+export const questionCount = (of: { at: number; total: number }) => (of.total > 1 ? `Question ${of.at} of ${of.total} before the run.` : "1 question before the run.");
 
 /** "Ready to run · 1 question first (stacks above the sample)." */
 export const dueText = (topics: readonly string[]) =>
@@ -424,8 +434,9 @@ export const dueText = (topics: readonly string[]) =>
     the run waits for the answer, so ⌘R never runs the other dataset's experiment unasked. */
 const switchWaits = (ex: Experiment) => !!ex.switchPending && !!ex.openDataset;
 
-/** The status line while the data question is open: never "Ready to run." under it. */
-export const DATA_ASK_STATUS = "The run did not start: it would write into the data it reads. Choose above where to keep its files.";
+/** The status line while the data question is open: never "Ready to run." under it; short, so it fits the footer at
+    1280 × 800, and true of any folder that holds data, read by the run or not (r13 walk-2 L6). */
+export const DATA_ASK_STATUS = "Not started: its folder holds data. Choose above where to keep its files.";
 
 /** The footer's status line: checking, why Run waits, that a question comes first, or how long the run takes. */
 interface RunStatusProps {

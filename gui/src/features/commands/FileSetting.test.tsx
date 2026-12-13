@@ -67,8 +67,8 @@ describe("FileSetting", () => {
   it("says why no run can be chosen yet", async () => {
     api.jobs.mockResolvedValue([job("c", "No labels", { labels: false })]);
     wrap(<FileSetting param={AGAINST} folder value={undefined} onChange={() => {}} start="/data" />);
-    expect(await screen.findByText(/None of these runs saved its objects as label images/)).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Or one of your runs" })).toBeDisabled();
+    expect(await screen.findByText(/^No other run saved its objects as label images/)).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Or one of your runs" })).toBeNull();
   });
 
   it("says how to make a run to compare with when there is none", async () => {

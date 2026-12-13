@@ -20,7 +20,7 @@ import { byDataset, recentCards, type RecentCard } from "./recentModel";
 import { RecentRuns } from "@/features/results/RecentRuns";
 import { host } from "@/lib/host";
 import s from "./RecentScreen.module.css";
-import { READABLE_FOLDERS } from "@/lib/copy";
+import { DATASET_LAYOUT, READABLE_FOLDERS } from "@/lib/copy";
 import { middleTruncate } from "@/lib/distinctNames";
 
 const STACKS_SHOWN = 6;
@@ -182,7 +182,7 @@ export function RecentScreen({ onBrowse }: { onBrowse: (path: string | null) => 
         </Tooltip>
       </div>
       {/* the first launch: what FluoroStats does with a folder, in the order the workspaces go */}
-      {recent.length === 0 && cards.length === 0 && <p className={s.firstRun}>Open the folder that holds your stacks: one sub-folder per condition, or stacks named by condition (A_1, A_2, B_1).</p>}
+      {recent.length === 0 && cards.length === 0 && <p className={s.firstRun}>{`Open the folder that holds your stacks: ${DATASET_LAYOUT}.`}</p>}
       {host.desktop && <p className={s.dropHint}>Or drop a dataset folder or a stack anywhere on this window.</p>}
       {cards.length > 0 && (
         <>

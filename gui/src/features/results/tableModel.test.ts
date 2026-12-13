@@ -1,5 +1,6 @@
 import type { Table } from "@/api/types";
-import { conditionRows, formatCell, formatNumber, nextSort, sortRows, typeColumns } from "./tableModel";
+import { conditionRows, formatCell, formatNumber, measureRows, nextSort, sortRows, typeColumns } from "./tableModel";
+import { shortCorrection, shortFamily } from "./TablesTab";
 
 const table: Table = {
   columns: ["group", "n", "volume_fraction", "truncated", "empty"],
@@ -93,5 +94,42 @@ describe("a table's rows before the user sorts", () => {
     expect(conditionRows(t, []).map((r) => r[1])).toEqual([1, 5, 3, 2, 4]);
     expect(conditionRows(t, ["Ctrl"]).map((r) => r[1])).toEqual([4, 1, 5, 3, 2]);
     expect(conditionRows({ columns: ["x"], rows: [["b"], ["a"]], truncated: false }, []).map((r) => r[0])).toEqual(["b", "a"]);
+  });
+});
+
+describe("a table of tests in the board's order (r13 aes N14)", () => {
+  const tests: Table = {
+    columns: ["metric", "window", "group_a", "q"],
+    rows: [
+      ["live_coverage", "", "B", 0.2],
+      ["auc", "full", "B", 0.5],
+      ["viability", "", "B", 0.01],
+      ["auc", "0_100um", "B", 0.3],
+      ["dead", "", "B", 0.9],
+      ["viability", "", "C", 0.02],
+    ],
+    truncated: false,
+  };
+  it("lists each measure's rows where the board shows its panel, one off the board after them", () => {
+    const rows = measureRows(tests, tests.rows, ["viability", "auc_0_100um", "live_coverage", "auc_full"]);
+    expect(rows.map((r) => `${r[0]} ${r[1]} ${r[2]}`)).toEqual(["viability  B", "viability  C", "auc 0_100um B", "live_coverage  B", "auc full B", "dead  B"]);
+  });
+  it("keeps a table with no measure column, or no board, as it is", () => {
+    expect(measureRows(table, table.rows, ["volume_fraction"])).toEqual(table.rows);
+    expect(measureRows(tests, tests.rows, [])).toEqual(tests.rows);
+  });
+});
+
+describe("a correction and its family in a word, whole on hover (r13 aes A7)", () => {
+  it("shortens the correction to its method and count", () => {
+    expect(shortCorrection("Benjamini–Hochberg FDR across 3 measures")).toBe("BH, 3 measures");
+    expect(shortCorrection("Benjamini–Hochberg across 6 tests (measure × condition pair)")).toBe("BH, 6 tests");
+    expect(shortCorrection("none (single test; q = p)")).toBe("None, single test");
+    expect(shortCorrection("none (alpha per metric)")).toBe("None");
+    expect(shortCorrection("Holm")).toBe("Holm");
+  });
+  it("names a family by its first words", () => {
+    expect(shortFamily("Main (corrected together)")).toBe("Main");
+    expect(shortFamily("Switched on (tested separately)")).toBe("Switched on");
   });
 });

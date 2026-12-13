@@ -16,7 +16,7 @@ import { fileNamed } from "./summaryModel";
 import { columnLabel } from "./columnNames";
 import { useSourceConditions, type Conditions } from "./TrendSection";
 import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
-import { conditionScoreRows, conditionScores, pooledText, seriesVerdict } from "./scoreSeries";
+import { conditionScoreRows, conditionScores, noIntervalNote, pooledText, seriesVerdict } from "./scoreSeries";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./charts.module.css";
@@ -266,8 +266,9 @@ function SeriesScores({ summary, perImage, run, scored, iou }: { summary: Table;
   const scores = conditionScores(summary, conditions.order);
   const order = scores.map((c) => c.condition);
   const [f1, dice] = [conditionScoreRows(scores, "f1", order, conditions.control), conditionScoreRows(scores, "dice", order, conditions.control)];
+  const missing = noIntervalNote(scores);
   const chart = (title: string, rows: typeof f1, column: string) => (
-    <ChartFrame title={title} help={`Each condition's mean ${columnLabel(column, null)} over its images, in the conditions' order; the line through it is its ${CI_WORDS} bootstrap interval, when it has enough images for one.`} data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
+    <ChartFrame title={title} help={`Each condition's mean ${columnLabel(column, null)} over its images, in the conditions' order; the line through it is its ${CI_WORDS} bootstrap interval, when it has enough images for one.${missing ? ` ${missing}` : ""}`} data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
       <DotChart rows={rows} axis={{ title: columnLabel(column, null), format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
     </ChartFrame>
   );

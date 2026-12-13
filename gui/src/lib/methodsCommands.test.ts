@@ -46,6 +46,9 @@ describe("a command's Methods in words", () => {
     const trend = { ...stats, analyses: ["trend"], order: ["A", "B", "C"], groups: ["A", "B", "C"] };
     const refused = [{ metric: "lambda_um", reason: "the values of B and C lie beyond the depths sampled" }];
     expect(methodsParagraph(trend, undefined, null, [], { refused })).toContain("Penetration constant λ was not tested: the values of B and C lie beyond the depths sampled.");
+    // one colon to a sentence (r13 corr L15)
+    const gap = [{ metric: "lambda_um", reason: "values in 2 of the 4 ordered groups: not a trend" }];
+    expect(methodsParagraph(trend, undefined, null, [], { refused: gap })).toContain("Penetration constant λ was not tested: values in 2 of the 4 ordered groups, not a trend.");
     const two = [...refused, { metric: "auc_normalized_0_100um", reason: "" }];
     expect(methodsParagraph(trend, undefined, null, [], { refused: two })).toContain(
       "Not tested: penetration constant λ (the values of B and C lie beyond the depths sampled) and normalised AUC, 0–100 µm.",
@@ -138,5 +141,9 @@ describe("the λ fits in Methods", () => {
     expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 0, of: 4 } })).toContain("were rejected; every stack's fit was accepted.");
     expect(methodsParagraph(depth, undefined, null, [], { censored: 13 })).toContain("λ was right-censored in 13 stacks.");
     expect(methodsParagraph(depth, undefined, null, [], { censored: 1 })).toContain("λ was right-censored in one stack.");
+    // read with the fits, the censored stacks are counted once (r13 paper N5)
+    const both = methodsParagraph(depth, undefined, null, [], { rejected: { n: 3, of: 26 }, censored: 13 });
+    expect(both).toContain("3 of 26 stacks had no accepted fit, and 13 more had λ beyond the stack (right-censored).");
+    expect(both).not.toContain("λ was right-censored in");
   });
 });
