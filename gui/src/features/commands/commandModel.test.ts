@@ -160,6 +160,12 @@ describe("command forms", () => {
     const record = ["file", "shape", "voxel_size_um", "channel_used"];
     const imaged: Table = { ...wide, columns: [...wide.columns, ...record], rows: wide.rows.map((r, i) => [...r, `f${i % 2}.tif`, "(2, 64, 64)", "(1, 0.5, 0.5)", i % 2 ? "GFP" : "DAPI"]) };
     expect(tableContext(imaged, "condition").groupable).toEqual(["condition", "day"]);
+    // nor a sample-or-extra-field column, nor a check of the stack or the fit offered as a measure (r14 walk-1 L-19)
+    const checks = ["role", "max_depth_um", "usable_depth_um", "usable_volume_mm3", "lambda_rmse"];
+    const run: Table = { ...wide, columns: [...wide.columns, ...checks], rows: wide.rows.map((r, i) => [...r, i % 3 ? "primary" : "aux", 300 + i, 200 + i, 0.1 * i, 5 + i]) };
+    const offered = tableContext(run, "condition");
+    expect(offered.groupable).toEqual(["condition", "day"]);
+    expect(offered.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
   });
 
   it("never offers a count with no value, or a measured count as the groups", () => {

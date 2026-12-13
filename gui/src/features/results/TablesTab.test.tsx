@@ -11,7 +11,8 @@ const contrasts: Table = { columns: ["metric", "group_a", "group_b", "cliffs_del
 const perStack: Table = { columns: ["group", "stack", "volume_fraction"], rows: [["Control", "c1", 0.1], ["Control", "c2", 0.2], ["Treated", "t1", 0.3]], truncated: false };
 const perObject: Table = { columns: ["group", "stack", "label", "eq_diameter_um"], rows: [["Control", "c1", 1, 30], ["Control", "c1", 2, 31], ["Treated", "t1", 1, 40]], truncated: false };
 const summary: Table = { columns: ["group", "metric", "mean", "sem"], rows: [["Control", "volume_fraction", 0.15, 0.05], ["Treated", "volume_fraction", 0.3, 0]], truncated: false };
-const TABLES: Record<string, Table> = { "/run/contrasts.csv": contrasts, "/run/domains_per_stack.csv": perStack, "/run/domains_per_domain.csv": perObject, "/run/pairwise.csv": contrasts, "/run/domains_group_summary.csv": summary };
+const noTests: Table = { columns: ["metric", "group_a", "group_b", "n_a", "n_b", "U", "p", "q", "cliffs_delta", "test", "correction", "reason"], rows: [], truncated: false };
+const TABLES: Record<string, Table> = { "/run/none/contrasts.csv": noTests, "/run/contrasts.csv": contrasts, "/run/domains_per_stack.csv": perStack, "/run/domains_per_domain.csv": perObject, "/run/pairwise.csv": contrasts, "/run/domains_group_summary.csv": summary };
 
 // The commands run on whatever path they are given; show it instead of opening a dialog.
 vi.mock("@/features/commands/CommandDialog", () => ({
@@ -89,6 +90,13 @@ describe("TablesTab", () => {
     render(<TablesTab files={[file("contrasts.csv")]} tool="domains" run={{ path: "/run", order: ["Treated", "Control"], control: "Control" }} />);
     expect(screen.getByRole("button", { name: /^Cliff's δ/ })).toHaveAttribute("title", "cliffs_delta · δ > 0: first condition higher");
     expect(screen.queryByText(/reads as on Summary/)).not.toBeInTheDocument();
+  });
+
+  it("says a table of tests with no rows is a run that saved no tests, every column shown (r14 walk-1 N-5)", () => {
+    render(<TablesTab files={[{ ...file("contrasts.csv"), path: "/run/none/contrasts.csv" }]} tool="domains" />);
+    expect(screen.getByText("This run saved no tests between conditions: the table has its columns and no rows.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Columns" })).toBeInTheDocument();
+    expect(screen.queryByText(/header but no rows/)).toBeNull();
   });
 
   it("names a table without its format", () => {

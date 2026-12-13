@@ -476,8 +476,9 @@ const MIN_MEASURED = 2;
 /** The most levels a column of whole numbers (a day, a batch) has to be offered as groups. */
 const MAX_NUMBER_LEVELS = 12;
 /** Columns of a run's tables that say something about each sample in words, never a group: a channel's note, why a count was not
-    made, and the record of each sample's file and how it was imaged (its file, size, voxel size, channel; r14 walk-4). */
-const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason|file|path|shape|voxel_size_um|voxel_size_source|channel_used|auto_crop_box)$/;
+    made, and the record of each sample's file and how it was imaged (its file, size, voxel size, channel; r14 walk-4), and
+    whether a row is a sample or an extra field (`role`), which a row filter keeps, never a group (r14 walk-1 L-19). */
+const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason|file|path|shape|voxel_size_um|voxel_size_source|channel_used|auto_crop_box|role)$/;
 
 /**
  * The columns that can name each sample's group ("Groups come from", "Also within each", a second factor): a text
