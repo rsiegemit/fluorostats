@@ -98,8 +98,18 @@ describe("a trend's Record (r12 paper L1)", () => {
   });
 
   it("keeps what a run of other tests reads", () => {
-    const r = readRecord({ ...trend, analyses: ["pairs", "trend"] })!;
+    const r = readRecord({ ...trend, analyses: ["bootstrap", "trend"] })!;
     expect(r.toolLabel).not.toBe("Test a trend");
     expect(r.settings.some((s) => s.key === "n_boot")).toBe(true);
+  });
+
+  it("says a run of pairs' tests in words, without the settings no test of it read (r14 walk-4)", () => {
+    const r = readRecord({ ...trend, factor: "Batch", analyses: ["pairs"], groups: ["A", "B", "C"] })!;
+    const shown = new Map(r.settings.map((s) => [s.key, s.value]));
+    expect(shown.get("analyses")).toBe("Every pair of groups (Mann–Whitney U), and across all groups (Kruskal–Wallis)");
+    for (const key of ["factor", "n_boot", "seed", "strata"]) expect(shown.has(key)).toBe(false);
+    const two = new Map(readRecord({ ...trend, analyses: ["pairs", "srh"], factor: "Batch", groups: ["A", "B"] })!.settings.map((s) => [s.key, s.value]));
+    expect(two.get("analyses")).toBe("Every pair of groups (Mann–Whitney U); two factors on ranks (Scheirer–Ray–Hare)");
+    expect(two.has("factor")).toBe(true);
   });
 });
