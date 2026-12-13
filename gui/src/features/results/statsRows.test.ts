@@ -153,8 +153,10 @@ describe("the answer of a table's tests, first, in words", () => {
       { metric: "count", q: 0.5 },
     ];
     expect(testsVerdict(pairs, metrics, false, overall)).toBe(
-      "The groups differ overall in Area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12).",
+      "The groups differ overall in area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12).",
     );
+    // two measures differ: named, with the largest q, as the board's headline words it (r13 walk-4 N5)
+    expect(testsVerdict(pairs, metrics, false, [overall[0]!, { metric: "count", q: 0.029 }])).toMatch(/^The groups differ overall in area and count \(Kruskal–Wallis, largest q = 0\.029\), but/);
     // nothing differs overall either: said as before, the across-groups test named once
     expect(testsVerdict(pairs, metrics, false, [{ metric: "area", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12). Kruskal–Wallis across all groups: none clear.");
   });

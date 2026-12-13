@@ -15,12 +15,14 @@ const REASONS: Record<string, string> = {
 export const notTested = (t: Contrast) => REASONS[t.reason] ?? (t.reason ? `not tested: ${t.reason}` : "not tested");
 
 /** The tests between conditions with what p, q and Cliff's δ mean, in plain words; a pair column when several pairs were tested. */
-export function ContrastsTable({ tests, metrics }: { tests: Contrast[]; metrics: readonly MetricSpec[] }) {
+/** `caption` names the table for a screen reader's list of tables, never "table, table" (r13 a11y L10). */
+export function ContrastsTable({ tests, metrics, caption }: { tests: Contrast[]; metrics: readonly MetricSpec[]; caption: string }) {
   const pairs = new Set(tests.map((t) => `${t.a}\u0000${t.b}`)).size > 1;
   return (
     <div className={s.wrap}>
       <div className={s.scroll}>
         <table className={s.table}>
+          <caption className="visually-hidden">{caption}</caption>
           <ContrastsHead pairs={pairs} />
           <tbody>
             {tests.map((t, i) => (

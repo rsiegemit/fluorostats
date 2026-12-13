@@ -77,14 +77,22 @@ test.describe("the keyboard", () => {
     await expect(help).toBeFocused();
   });
 
-  test("focus never falls to the page: Set up the experiment, then Fill, each land on the new screen's heading", async ({ page }) => {
+  test("focus never falls to the page: Set up the experiment, which fills it, lands on the conditions' heading", async ({ page }) => {
     await login(page);
     await openStack(page, ["experiment", "Control"], "c1.tif");
     await page.getByRole("button", { name: "Set up the experiment" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/experiment$/);
+    // the button sets the experiment up: filled from the open dataset (r13 walk-1 M-g), focus on its heading
+    await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);
+    await expect(page.getByRole("heading", { level: 1, name: "Conditions" })).toBeFocused();
+  });
+
+  test("focus never falls to the page: Fill from the start line lands on the conditions' heading", async ({ page }) => {
+    await login(page);
+    await openStack(page, ["experiment", "Control"], "c1.tif");
+    await page.getByRole("banner").getByRole("link", { name: "Experiment" }).click();
     const fill = page.getByRole("button", { name: "Fill from experiment" });
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await fill.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("region", { name: /^Condition / })).toHaveCount(2);

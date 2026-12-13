@@ -21,11 +21,13 @@ from fluorostats.gui.dataguard import (  # noqa: E402
     data_folder_of,
     dataset_roots,
     guard,
+    guard_new_outputs,
     input_folders,
     inside,
     manifest_paths,
     refusal,
     run_data_folders,
+    spec_folders,
     stack_folders,
 )
 from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
@@ -685,3 +687,37 @@ def test_runs_and_saved_experiments_ask_before_a_folder_of_images(client):
     assert not (pngs / "e.json").exists()
     said = c.get("/api/data-folder", params={"path": str(pngs / "Drug")}).json()
     assert said == {"folder": str(pngs / "Drug"), "holds": "2 images"}
+
+
+def test_each_new_folder_of_a_repeat_or_rerun_is_asked_about_by_name(tmp_path):
+    """(r13 ood M1): a run agreed into a dataset spread its repeats and re-runs beside it."""
+    data = tmp_path / "Gel study"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(data / condition, "s.tif")
+    settings = GuiSettings.create([tmp_path], tmp_path / "work")
+    stack = str(data / "Ctrl" / "s.tif")
+    manifest = {"groups": [{"stacks": [{"path": stack}]}]}
+    assert (
+        spec_folders({"manifest": manifest})
+        == spec_folders(manifest)
+        == [(data / "Ctrl").resolve()]
+    )
+    assert spec_folders({"input_dir": str(data)}) == [data.resolve()]
+    assert spec_folders({"input": stack}) == [(data / "Ctrl").resolve(), data.resolve()]
+    news = [data / "run 2", data / "run 3", None]
+    with pytest.raises(HTTPException) as e:
+        guard_new_outputs(news, manifest, settings, confirmed=[str(data / "run")])
+    detail = e.value.detail
+    assert e.value.status_code == 409 and detail["reason"] == DATA_FOLDER
+    assert detail["outputs"] == [str((data / "run 2").resolve()), str((data / "run 3").resolve())]
+    with pytest.raises(HTTPException) as e:
+        guard_new_outputs(news, manifest, settings, confirmed=detail["outputs"][:1])
+    assert e.value.detail["outputs"] == detail["outputs"][1:]
+    guard_new_outputs(news, manifest, settings, confirmed=detail["outputs"])
+    guard_new_outputs([settings.workdir / "x", None], manifest, settings)  # the app's own runs
+    elsewhere = tmp_path / "scratch"
+    elsewhere.mkdir()
+    guard_new_outputs([elsewhere / "x"], {"input_dir": str(data)}, settings)
+    # a repeat on another folder reads that one too
+    with pytest.raises(HTTPException):
+        guard_new_outputs([elsewhere / "x"], {}, settings, reads=[elsewhere])

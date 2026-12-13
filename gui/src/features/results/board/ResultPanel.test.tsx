@@ -101,13 +101,13 @@ describe("a board panel", () => {
   it("offers a test of a measure the run did not test (a quant run's object counts), and Compare once it was tested", () => {
     // the run's tests cover the network measures only: n_objects has none
     const { unmount } = render(<ResultPanel board={board()} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
-    expect(screen.getByRole("button", { name: "Test the conditions on this measure" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Test the conditions on Objects counted" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Compare conditions/ })).toBeNull();
     unmount();
     const tested = { ...board(), testsOf: () => [{ a: "Control", b: "Treated", q: 0.2, p: 0.2, delta: 1 }] } as unknown as Board;
     render(<ResultPanel board={tested} metric={metric({ column: "n_objects", label: "Objects counted" })} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("button", { name: "Compare conditions on Objects counted" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Test the conditions on this measure" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Test the conditions on/ })).toBeNull();
   });
 
   it("says the Kruskal–Wallis test across three or more conditions read with no control, in one line (r10 aesthetic 3)", () => {
@@ -129,7 +129,7 @@ describe("a board panel", () => {
   it("offers no test where too few samples leave nothing to compare", () => {
     const one = { ...board(), groupsOf: () => [group("Control", 6, [2]), group("Treated", 0, [9])] } as unknown as Board;
     render(<ResultPanel board={one} metric={metric({ column: "n_objects" })} />, { wrapper: MemoryRouter });
-    expect(screen.queryByRole("button", { name: "Test the conditions on this measure" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Test the conditions on/ })).toBeNull();
   });
 
   it("offers the agreement with another measure only when the run has one", () => {

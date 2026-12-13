@@ -2,7 +2,7 @@
 // before the run, so a run never starts that would stop at the first of them.
 
 import { basename, listed } from "@/lib/format";
-import { isPlanesReason } from "./imagingChecks";
+import { FLAT_FOR_3D, isPlanesReason, isZStackFor2d } from "./imagingChecks";
 import type { Draft } from "./model";
 import type { MappedProblem } from "./problems";
 
@@ -31,6 +31,24 @@ const said = (reason: string, blanks: boolean) =>
 /** Why `n` files cannot run, of which `unfit` were read but cannot be measured: "cannot be read", "cannot be measured", or "cannot be used" for both. */
 export const unusable = (n: number, unfit: number) => (unfit === 0 ? "cannot be read" : unfit === n ? "cannot be measured" : "cannot be used");
 
+/** A z-stack's plane count in its `zStackFor2d` reason; null for any other reason. */
+const planesOf = (why: string) => (isZStackFor2d(why) ? Number(/z-stack of (\d+) planes/.exec(why)![1]) : null);
+
+/** Several files, each with why: those refused only for their shape (z-stacks under an analysis of single images, single
+    images under one of z-stacks) said once for all of them, never the same reason file by file (r13 walk-4 N6); the rest
+    each by name with its own. */
+function whyEach(named: readonly { name: string; why: string }[]): string {
+  const stacks = named.filter((f) => planesOf(f.why) !== null);
+  const planes = named.filter((f) => f.why === FLAT_FOR_3D);
+  const rest = named.filter((f) => !stacks.includes(f) && !planes.includes(f));
+  const parts = [
+    stacks.length > 1 && `${listed(stacks.map((f) => f.name))} are z-stacks (${listed(stacks.map((f) => String(planesOf(f.why))))} planes), and this analysis measures single 2D images: choose an analysis of z-stacks, or save one plane or a projection of each first`,
+    planes.length > 1 && `${listed(planes.map((f) => f.name))} are single 2D images, and this analysis measures z-stacks`,
+    ...[...(stacks.length === 1 ? stacks : []), ...(planes.length === 1 ? planes : []), ...rest].map((f) => `${f.name} (${flat(f.why)})`),
+  ].filter((p): p is string => !!p);
+  return parts.length > 1 && (stacks.length > 1 || planes.length > 1) ? parts.join("; ") : listed(parts);
+}
+
 /** The files that cannot be used, each by name with why, and the one way on: "cannot be read" (the server could
     not read it), "cannot be measured" when every one was read but is `unfit` (a 2D image, a flat stack). */
 function problemText(paths: readonly string[], reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string>, blanks: boolean): string {
@@ -38,7 +56,7 @@ function problemText(paths: readonly string[], reasons: ReadonlyMap<string, stri
   const verb = unusable(paths.length, paths.filter((p) => unfit.has(p)).length);
   return named.length === 1
     ? `${named[0]!.name} ${verb}: ${named[0]!.why}. Leave it out to run the rest.`
-    : `${named.length} files ${verb}: ${listed(named.map((f) => `${f.name} (${flat(f.why)})`))}. Leave them out to run the rest.`;
+    : `${named.length} files ${verb}: ${whyEach(named)}. Leave them out to run the rest.`;
 }
 
 /** The files that fail only for their condition's blank: each by name, why, and the blank as the one way on. */
@@ -55,7 +73,7 @@ function blanklessText(paths: readonly string[], reasons: ReadonlyMap<string, st
     shape (`fitting`, when their shape is all that stands in the way), else removing the condition. */
 function wholeText(condition: string, analysis: string | undefined, paths: readonly string[], reasons: ReadonlyMap<string, string>, blanks: boolean, fitting?: string): string {
   const named = paths.map((p) => ({ name: basename(p), why: said(reasons.get(p)!, blanks) }));
-  const why = named.length === 1 ? `${named[0]!.name}: ${named[0]!.why}` : listed(named.map((f) => `${f.name} (${flat(f.why)})`));
+  const why = named.length === 1 ? `${named[0]!.name}: ${named[0]!.why}` : whyEach(named);
   const on = fitting ? `Measure ${named.length === 1 ? "it" : "them"} with ${fitting}, or remove the condition.` : "Remove the condition.";
   return `Nothing in ${condition || "this condition"} can be measured${analysis ? ` by ${analysis}` : ""}: ${why}. ${on}`;
 }

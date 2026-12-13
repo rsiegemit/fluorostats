@@ -50,10 +50,14 @@ function stackProblems(checked: readonly MappedProblem[], stacks: MappedProblem[
   return stacks.filter((p) => !(p.blankless && blankSaid.has(p.conditionId)));
 }
 
-/** The blank Explore subtracted where the experiment was tuned (`UsedBlank`): chosen there, or left to its default; null without a tune. */
-function useExploreBlank(tunedOn: string | null): UsedBlank | null {
+/** The blank Explore subtracted where the experiment was tuned (`UsedBlank`), or on the stack open there when the settings
+    came over unchanged (its blank is no setting, so no tune is recorded: r13 walk-1 M-h): chosen there, or left to its
+    default; null with no stack. */
+export function useExploreBlank(tunedOn: string | null): UsedBlank | null {
   const chosen = useAnalyze((st) => st.blanks);
-  const folder = tunedOn ? dirname(tunedOn) : null;
+  const openStack = useApp((st) => st.stackPath);
+  const stack = tunedOn ?? openStack;
+  const folder = stack ? dirname(stack) : null;
   return folder === null ? null : { folder, path: chosen[folder] };
 }
 

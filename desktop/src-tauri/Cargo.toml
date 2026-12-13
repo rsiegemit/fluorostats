@@ -38,8 +38,9 @@ block2 = "0.6"
 # close.rs: route Quit through the app delegate's applicationShouldTerminate:
 objc2 = "0.6"
 # engine.rs: end a sheet left over the window when the engine stops (and the snapshot feature); close.rs: the app's delegate
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSString"] }
+# choose.rs: the Open sheet for a folder to put results in, its button saying Choose
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSApplication", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSError", "NSGeometry", "NSString", "NSURL"] }
 # finished.rs: macOS's notifications
 objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "UNNotificationContent", "UNNotificationRequest", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 

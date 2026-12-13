@@ -64,7 +64,9 @@ def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
     m = domains_manifest(p)
     m["groups"][0]["stacks"].append({"label": "a2", "path": p["a2"]})
     m["groups"][1]["stacks"].append({"label": "b3", "path": p["b3"]})
-    folder = run_elsewhere(env, {"kind": "domains", "manifest": m}, "Gel run")
+    # named by its record's title, never the folder a script wrote it to (r13 walk-1 M-k)
+    m["title"] = "Gel run"
+    folder = run_elsewhere(env, {"kind": "domains", "manifest": m}, "registered_output")
     c = client([env["root"], env["results"]], env["tmp"] / "work")
     assert c.get("/api/run/repeat", params={"path": str(folder)}).json() == {
         "why": None,
@@ -104,6 +106,11 @@ def test_a_manifest_run_whose_data_moved_asks_for_the_folder_once(env):
     said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
     assert said["missing"] == str(env["root"])
     assert said["why"].startswith("the 2 stacks and 1 blank this run read in ")
+    # a folder that does not hold them keeps the way to choose another (r13 walk-6 M3)
+    empty = env["tmp"] / "empty"
+    empty.mkdir()
+    wrong = c.get("/api/run/repeat", params={"path": str(folder), "input": str(empty)}).json()
+    assert wrong["missing"] == str(env["root"]) and wrong["why"].endswith("choose another folder")
     now = c.get("/api/run/repeat", params={"path": str(folder), "input": str(moved)}).json()
     assert now["why"] is None and now["missing"] is None
     body = {"path": str(folder), "setting": "enrich", "values": [1.3], "input_dir": str(moved)}
@@ -215,7 +222,7 @@ def test_a_run_that_cannot_be_repeated_says_why(env):
         write_record(res / "manifest", tool="domains", resolved=resolved): "gone.tif",
         write_record(
             res / "folder gone", tool="quant3d", input_dir=str(res / "nowhere")
-        ): "nowhere is not there: choose where the stacks are now",
+        ): "“nowhere” is not there: choose where the stacks are now",
         write_record(
             res / "grouped",
             tool="quant3d",
@@ -271,7 +278,10 @@ def test_an_older_run_whose_folder_moved_is_repeated_on_the_folder_chosen_now(en
     (folder / "per_file.csv").write_text("file,condition,volume_fraction\n")
     c = client([env["root"], env["results"], env["tmp"]], env["tmp"] / "work")
     said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
-    assert said["why"] == f"the input folder {gone} is not there: choose where the stacks are now"
+    assert (
+        said["why"]
+        == f"the input folder “{gone.name}” is not there: choose where the stacks are now"
+    )
     assert said["missing"] == str(gone)
     moved = {"path": str(folder), "input": str(env["root"])}
     now = c.get("/api/run/repeat", params=moved).json()

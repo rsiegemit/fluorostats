@@ -32,8 +32,9 @@ export function WithTable({ file, children }: { file: RunFile; children: (t: Tab
   return <>{children(table.data)}</>;
 }
 
-/** A results table as written, without the columns that repeat one fact on every row (named below it). */
-export function PlainTable({ table, tool = null }: { table: Table; tool?: AnalysisId | null }) {
+/** A results table as written, without the columns that repeat one fact on every row (named below it); `caption` names it
+    for a screen reader's list of tables (r13 a11y L10). */
+export function PlainTable({ table, caption, tool = null }: { table: Table; caption: string; tool?: AnalysisId | null }) {
   const same = (c: string) => new Set(table.rows.map((r) => r[table.columns.indexOf(c)])).size === 1;
   const repeated = ["test", "correction", "method", "agg", "ci", "seed", "n_boot"].filter((c) => table.columns.includes(c) && same(c));
   const cols = numeratorFirst(typeColumns(table)).filter((c) => !repeated.includes(c.name));
@@ -46,6 +47,7 @@ export function PlainTable({ table, tool = null }: { table: Table; tool?: Analys
     <div className={ct.wrap}>
       <div className={ct.scroll}>
         <table className={ct.table}>
+          <caption className="visually-hidden">{caption}</caption>
           <thead>
             <tr>
               {cols.map((c) => (

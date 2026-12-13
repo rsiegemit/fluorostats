@@ -75,7 +75,19 @@ describe("checks across an experiment's stacks", () => {
     const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "Flat", color: 0, blanks: [], stacks: [stack("a", "/d/Flat/a.png"), stack("b", "/d/Flat/b.png")] }] };
     const [p] = unreadableProblems(draft, reasons, new Set(reasons.keys()), "Dye penetration with depth");
     expect(p!.text).toBe(
-      "Nothing in Flat can be measured by Dye penetration with depth: a.png (it is a single 2D image, and this analysis measures z-stacks) and b.png (it is a single 2D image, and this analysis measures z-stacks). Remove the condition.",
+      "Nothing in Flat can be measured by Dye penetration with depth: a.png and b.png are single 2D images, and this analysis measures z-stacks. Remove the condition.",
+    );
+    // z-stacks under an analysis of single images: the reason said once, with each one's planes (r13 walk-4 N6)
+    const deep = new Map(["/d/Flat/a.oib", "/d/Flat/b.oib", "/d/Flat/c.oib"].map((p, i) => [p, zStackFor2d([10, 11, 28][i]!)]));
+    const stacks = { ...draft, conditions: [{ ...draft.conditions[0]!, stacks: [...deep.keys()].map((p, i) => stack(`z${i}`, p)) }] };
+    expect(unreadableProblems(stacks, deep, new Set(deep.keys()), "2D coverage")[0]!.text).toBe(
+      "Nothing in Flat can be measured by 2D coverage: a.oib, b.oib and c.oib are z-stacks (10, 11 and 28 planes), and this analysis measures single 2D images: choose an analysis of z-stacks, or save one plane or a projection of each first. Remove the condition.",
+    );
+    // with a file of another reason, each group once, in turn
+    const mixed = new Map([...reasons, ["/d/Flat/z.tif", "every voxel holds 0, so there is no signal to measure"]]);
+    const some = { ...draft, conditions: [{ ...draft.conditions[0]!, stacks: [...draft.conditions[0]!.stacks, stack("z", "/d/Flat/z.tif"), stack("g", "/d/Flat/good.tif")] }] };
+    expect(unreadableProblems(some, mixed, new Set(mixed.keys()))[0]!.text).toBe(
+      "3 files cannot be measured: a.png and b.png are single 2D images, and this analysis measures z-stacks; z.tif (every voxel holds 0, so there is no signal to measure). Leave them out to run the rest.",
     );
     expect(p).toMatchObject({ whole: true, unreadable: true });
     expect(p!.blankless).toBeUndefined();

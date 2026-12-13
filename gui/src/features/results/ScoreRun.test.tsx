@@ -74,7 +74,7 @@ describe("Score against ground truth on a run", () => {
     at("quant3d", "/results?score=1");
     expect(screen.getByText("This run did not save its objects.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Run again, saving the objects" }));
-    expect(api.rerunJob).toHaveBeenCalledWith("j1", [], { save_labels: true });
+    expect(api.rerunJob).toHaveBeenCalledWith("j1", [], { save_labels: true }, undefined, {});
     expect((await screen.findByTestId("where")).textContent).toBe("?job=j2");
   });
 

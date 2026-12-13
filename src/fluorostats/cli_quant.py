@@ -34,7 +34,7 @@ _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
 _OMNIBUS = Path(QUANT_OUTPUTS["omnibus"])
 
 
-def report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title, look) -> None:
+def report_and_plot(rows, output_path, mode, metrics, no_plots, look) -> None:
     """Write per-file + per-condition CSVs, echo the summary, then plots/p-values."""
     df = report.write_per_file_csv(rows, output_path / QUANT_OUTPUTS["per_sample"], mode=mode)
     summary = report.write_per_condition_csv(
@@ -49,16 +49,16 @@ def report_and_plot(rows, output_path, mode, metrics, no_plots, summary_title, l
     click.echo("\n--- Per-condition summary ---")
     click.echo(summary.to_string(index=False))
 
-    _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, look)
+    _write_plots_and_pvalues(df, metrics, output_path, no_plots, look)
 
 
-def _write_plots_and_pvalues(df, metrics, output_path, no_plots, summary_title, look):
+def _write_plots_and_pvalues(df, metrics, output_path, no_plots, look):
     """Shared quant2d/quant3d tail: per-metric plots, summary panel, p-values.
 
     Draws only when plots are enabled and there is more than one condition.
     """
     if not no_plots and len(df["condition"].unique()) > 1:
-        draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, summary_title, look)
+        draw_plots_and_pvalues(df, metrics, output_path / _PVALUES.parent, look)
 
 
 def paths_from(input_path: Path, conditions: Path | None) -> Path | None:
@@ -143,7 +143,7 @@ def finish(output_path: Path, config: dict, previous: list[Path], tool: str, fai
 _PLAIN_LOOK = {"plot_order": None, "plot_colors": None, "plot_percent": False}
 
 
-def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOOK) -> None:
+def draw_plots_and_pvalues(df, metrics, plot_dir, look=_PLAIN_LOOK) -> None:
     """Draw the per-metric plots, the summary panel and pvalues.csv into ``plot_dir``,
     in the house figure theme, in the order, colours and scale ``look`` asks for (the
     tests use the measured values)."""
@@ -174,7 +174,6 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, summary_title, look=_PLAIN_LOO
         shown,
         metrics,
         plot_dir / report.SUMMARY_PANEL,
-        title=summary_title,
         show_pvalues=has_replicates and not stats.pseudo_replicated(),
         pvalues=pvals,
         labels=labels,

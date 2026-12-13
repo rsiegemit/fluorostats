@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
+import clsx from "clsx";
 import { create } from "zustand";
 import { useRoots } from "@/api/hooks";
 import { host } from "@/lib/host";
@@ -13,9 +14,10 @@ export const useSettingsSheet = create<{ open: boolean }>(() => ({ open: false }
 export const openSettings = () => useSettingsSheet.setState({ open: true });
 
 /** One setting on a grouped list, as macOS Settings lays it out: its name at the left, its control at the right, a line of help under both. */
-function Row({ label, control, hint, id }: { label: ReactNode; control: ReactNode; hint?: ReactNode; id?: string }) {
+/** `top`: its label on its first line, beside a control of several lines (a list of folders: r13 aes X17). */
+function Row({ label, control, hint, id, top = false }: { label: ReactNode; control: ReactNode; hint?: ReactNode; id?: string; top?: boolean }) {
   return (
-    <div className={s.row}>
+    <div className={clsx(s.row, top && s.top)}>
       <span className={s.label} id={id}>
         {label}
       </span>
@@ -74,11 +76,12 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             {/* every folder it reads under the one label, never a row with an empty name */}
             {(roots?.roots ?? []).length > 0 && (
               <Row
+                top
                 label="Reads from"
                 control={
                   <span className={s.paths}>
                     {(roots?.roots ?? []).map((root) => (
-                      <PathValue key={root} className={s.path} path={root} show="path" />
+                      <PathValue key={root} className={s.path} path={root} show="path" elide />
                     ))}
                   </span>
                 }

@@ -35,6 +35,9 @@ describe("SettingsForm choices", () => {
     const AXIS = { name: "axis", label: "Axis", help: "", kind: "choice", default: "z", choices: ["z", "y"], choice_labels: { z: "Depth", y: "Height" }, advanced: false } as unknown as Param;
     rerender(<SettingsForm params={[AXIS]} values={{ axis: "y" }} onChange={() => {}} />);
     expect(screen.getByLabelText("Axis").closest(".field")).toHaveClass("inline");
+    // one layout for every menu of a form: a short one goes under its label too when another must (r13 aes N16)
+    rerender(<SettingsForm params={[AXIS, FROM]} values={{ axis: "y", condition_from: "name" }} onChange={() => {}} />);
+    expect(screen.getByLabelText("Axis").closest(".field")).not.toHaveClass("inline");
   });
 });
 

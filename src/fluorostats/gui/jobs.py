@@ -25,7 +25,7 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal
 
@@ -376,6 +376,13 @@ class JobManager:
 
     def dir(self, job_id: str) -> Path:
         return self.root / job_id
+
+    def free_output(self, requested: Path, taken: Iterable[Path] = ()) -> Path:
+        """The folder `submit` writes for ``requested`` now (`unique_output_dir`), not one of
+        ``taken`` either: what the data guard asks about is the very folder written."""
+        with self._lock:
+            pending = {j.output_dir for j in self._jobs.values() if j.status not in FINAL}
+        return unique_output_dir(requested, pending | {str(t) for t in taken})
 
     def submit(
         self,

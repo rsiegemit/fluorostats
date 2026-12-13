@@ -72,7 +72,8 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
   const isDefault = Array.isArray(defaults) && JSON.stringify(defaults) === JSON.stringify(windows);
   if (r.windowsFittedTo !== null && !isDefault) {
     const shown = Array.isArray(defaults) ? list(defaults.map(bounds).filter((b): b is [number, number] => b !== null).map(range)) : "";
-    const ranges = numeric.length ? ` (${list(numeric.map(range))} µm${windows.some((w) => windowLabelOf(w) === "full") ? " and the full profile" : ""})` : "";
+    // the full profile is never fitted: only the windows with an end are (r13 walk-2 L24)
+    const ranges = numeric.length ? ` (${list(numeric.map(range))} µm)` : "";
     sentences.push(`The AUC windows${ranges} were fitted to the shallowest stack, ${pyG(r.windowsFittedTo)} µm deep, as the default windows${shown ? ` (${shown} µm)` : ""} do not all lie within it.`);
   } else if (d) {
     const past = numeric.filter((b) => b[1] > d.shallowest).map((b) => `${range(b)} µm`);

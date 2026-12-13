@@ -270,7 +270,7 @@ function JournalColumns(props: Props) {
             {caption}
           </text>
         )}
-        {keyed && <Key x={m.left} y={height - 0.6 * em} color={colorOf(groups.find((g) => g.nAux > 0))} />}
+        {keyed && <Key x={m.left} y={height - 0.6 * em} />}
         {pair && bracket !== null && <Bracket pair={pair} sc={sc} label={bracket} />}
       </svg>
       {tip && <DotTip tip={tip} metric={metric} path={props.stackOf?.(tip.point.label, tip.group)} onOpen={props.onOpen} onClose={() => setTip(null)} />}
