@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTable } from "@/api/hooks";
 import { type AnalysisId, ROLE, type Run, type Table } from "@/api/types";
 import { Segmented, Skeleton } from "@/components";
-import { fmtNumber, fmtPercent, MISSING } from "@/lib/format";
+import { fmtNumber, fmtPercent, MISSING, withoutAside } from "@/lib/format";
 import { inProse, metricInfo, metricValue } from "@/lib/metrics";
 import { PROFILE_VIEWS, StackProfiles, type ProfileView } from "./DepthSections";
 import { PairedChart } from "./PairedChart";
@@ -87,7 +87,7 @@ export function ViabilitySection({ table: all, tool, order, control }: { table: 
 
 type ShortcutView = "viability" | "coverage";
 /** A measure's name from the dictionary without its qualifier: "Viability (3D, voxelwise)" → "Viability". */
-const bare = (column: string) => metricInfo(column).label.replace(/\s*\(.*\)$/, "");
+const bare = (column: string) => withoutAside(metricInfo(column).label);
 const SHORTCUT_VIEWS: { value: ShortcutView; label: string }[] = [
   { value: "viability", label: bare("viability_3d") },
   { value: "coverage", label: bare("live_cov_frac") },

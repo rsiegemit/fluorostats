@@ -2,7 +2,7 @@
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
 import { ROLE, type Param } from "@/api/types"; import { PLANES_WORDS } from "@/api/planes"; // prettier-ignore
-import { commonFolder, upperFirst } from "./format";
+import { commonFolder, upperFirst, withoutAside } from "./format";
 import { kindLabel } from "./kindLabel";
 import { OMNIBUS_MIN } from "./omnibusMin";
 import { metricInfo, shownUnits } from "./metrics";
@@ -287,7 +287,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   const leaf = key.split(".").pop() ?? key;
   const param = params?.get(leaf);
   const chosen = params?.get(CHOICE_OF[leaf] ?? "")?.choice_labels?.[typeof v === "string" ? v : ""];
-  if (!param && chosen) return { key, label: settingLabel(key, params), value: chosen.replace(/\s*\(.*\)$/, "") };
+  if (!param && chosen) return { key, label: settingLabel(key, params), value: withoutAside(chosen) };
   if (!param) {
     const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames, leaf) : settingValue(key, v);
     return { key, label: settingLabel(key, params), value };

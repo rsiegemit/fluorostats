@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
 import { SINGLE_TEST, SD_BELOW_N } from "./copy";
-import { asFinite, countWord, fileNames, listed, testText } from "./format";
+import { asFinite, countWord, fileNames, listed, testText, withoutAside } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
@@ -210,7 +210,7 @@ const channelOf = (r: RecordView, m: Obj) => {
 /** A choice in words, as the settings form names it, without its explanation: "Otsu (most images)" → "Otsu". */
 function choiceWord(analysis: Analysis | undefined, name: string, value: string): string {
   const label = analysis?.params.find((p) => p.name === name)?.choice_labels?.[value];
-  return label ? label.replace(/\s*\(.*\)$/, "") : value;
+  return label ? withoutAside(label) : value;
 }
 
 /** The bright-region settings by the names the settings form and the Record give them (`catalog.DOMAIN_SETTINGS`), for
