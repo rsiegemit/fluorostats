@@ -56,6 +56,13 @@ describe("a board panel", () => {
     expect(screen.getByRole("img", { name: /^Texture direction\. Control: 3 samples, most between/ })).toBeInTheDocument();
   });
 
+  it("never ranks an angle highest or lowest, nor offers a test or trend of it (r13 corr M-new1)", () => {
+    render(<ResultPanel board={board()} metric={metric({ column: "texture_orientation_deg", label: "Texture direction", unit: "°", circular: 180 })} />, { wrapper: MemoryRouter });
+    expect(screen.getAllByText(/An angle: not ranked or tested/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Highest|lowest/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Test/ })).toBeNull();
+  });
+
   it("draws the rose's control in the colour the user chose for it", () => {
     const chosen = [{ ...GROUPS[0]!, color: "#123456" }, GROUPS[1]!];
     const b = { ...board(), groupsOf: () => chosen } as Board;

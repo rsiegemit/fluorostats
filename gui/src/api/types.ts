@@ -217,6 +217,8 @@ export interface Analysis {
   optional_metrics?: Record<string, string[]>;
   /** Metrics the run tests in their own family, apart from the main ones (Live/Dead's dead coverage). */
   secondary_metrics?: string[];
+  /** Whether those are the analysis's own secondary measures, tested in every run, rather than measures switched on for one. */
+  secondary_built_in?: boolean;
   /** The most general analysis for its planes (`planes`), opened when the data suits no other. */
   general?: boolean;
   /** The top-level keys its batch manifest accepts ([] for folder analyses). */
@@ -490,7 +492,7 @@ export interface Sweep {
   means: { value: number; measure: string; condition: string; mean: number | null; sem: number | null; n: number; censored?: number }[];
   contrasts: { value: number; measure: string; group_a: string; group_b: string; cliffs_delta: number | null; p: number | null; q: number | null }[];
   /** `q`: the trend's p corrected over the run's measures at that value (Benjamini–Hochberg). */
-  trends: { value: number; measure: string; rho: number | null; p: number | null; q?: number | null; n: number; method?: string | null }[];
+  trends: { value: number; measure: string; rho: number | null; p: number | null; q?: number | null; n: number; method?: string | null; reason?: string | null }[];
   /** Each value's Kruskal–Wallis test of a measure across all conditions, from its run's omnibus.csv (three or more conditions). */
   omnibus?: { value: number; measure: string; h: number | null; p: number | null; q: number | null; p_bound?: boolean }[];
   /** Each scored run's scores against its ground truth. */
@@ -498,6 +500,8 @@ export interface Sweep {
   /** Why no test or trend of the sweep is read (time points counted as samples), and the independent files behind each condition then. */
   untested?: string | null;
   files?: Record<string, number>;
+  /** A value's exact trend count is still being made: its trend is a preview's meanwhile (labelled), and the sweep is read again. */
+  pending?: boolean;
 }
 
 export interface JobIn {

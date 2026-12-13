@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, effectText, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
+import { captionLine, effectText, findingLead, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
 import { filesPerCondition, findingPair, pseudoReplicated } from "./findings";
+
+describe("a count's tied conditions (r13 paper N13)", () => {
+  it("say a whole mean of whole counts whole, never with decimals", () => {
+    const count: MetricSpec = { column: "n_components", label: "Separate pieces", format: "number", help: "" };
+    const one = (name: string, s: number) => group(name, s, [1, 1]);
+    expect(findingLead(count, [group("A", 0, [3, 3]), one("B", 1), one("C", 2), one("D", 3)], [])).toMatch(/^Highest in A, lowest in 3 conditions \(1\)/);
+    // samples that differ keep the mean's figures, as a measurement's
+    expect(findingLead(count, [group("A", 0, [3, 4]), one("B", 1), group("C", 2, [0, 2])], [])).toMatch(/^Highest in A, lowest in 2 conditions \(1\.00\)/);
+  });
+});
 
 describe("a run that counted time points as samples (r8 correctness M1)", () => {
   it("reads none of its tests as clear, and says what a test of its files could reach", () => {
@@ -79,7 +89,7 @@ describe("finding sentences", () => {
   it("sets a right-to-left name apart, so its value in brackets stays after it", () => {
     // Regression (OOD naming/multilingual): "Highest in (9042) مجموعة المعالجة" — the bracket ran into the Arabic name
     const arabic = group("مجموعة المعالجة", 1, [9000, 9084]);
-    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9,042) than in Gel A (18.0).");
+    expect(findingSentence(metric, [gel, arabic], [])).toBe("Higher mean in ⁨مجموعة المعالجة⁩ (9,040) than in Gel A (18.0).");
     expect(findingSentence(metric, [gel, low], [])).not.toMatch(/[⁨⁩]/); // a left-to-right name is left as it is
   });
 
@@ -306,6 +316,8 @@ describe("Plan sample size", () => {
       "The simulation could not run: group 'Gel B 0.5%' has fewer than 2 measured values of penetration constant λ (n=1); a pilot needs at least 2 per group.",
     );
     expect(planFailure("", lambda)).toBe("The simulation could not run.");
+    // every other column a reason names is in words too, never a raw column name
+    expect(planFailure("group 'A' has fewer than 2 measured values of lambda_um (n=0), some_extra_count (n=0).", lambda)).not.toMatch(/some_extra_count/);
   });
 
   it("gives the chance now only for the sizes there are: none the exact test can't reach, none read at other sizes", () => {

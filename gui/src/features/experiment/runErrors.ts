@@ -2,7 +2,7 @@
 // option or a whole path, and what to do in Experiment.
 
 import { liveDeadText, listedNames } from "@/features/analyze/errors";
-import { basename } from "@/lib/format";
+import { basename, commonFolder } from "@/lib/format";
 
 /** "is not among the stacks…": a file the run was told about and did not find. */
 const notFound = (path: string) => `${basename(path)} is not among the stacks the run found in its folder. Check it is still there, then run again.`;
@@ -28,9 +28,31 @@ function plain(error: string): string {
     .trim();
 }
 
+/** A problem in a manifest that names a file no longer there ("group 'A': stack /x/a.oib does not exist"). */
+const GONE = /(?:stack|background) (.+) does not exist$/;
+
+/** A manifest the engine refused ("invalid depth manifest:", then one "- …" line per problem): the files the run needs
+    that are gone said as how many and the folder they were in, by its name; any other problem said plainly (r13 walk-2 M1). */
+function manifestWords(text: string): string | null {
+  const m = /^invalid \w+ manifest:\s*([\s\S]*)$/.exec(text);
+  if (!m) return null;
+  const problems = m[1]!
+    .split(/\n\s*-\s+/)
+    .map((p) => p.replace(/^-\s+/, "").trim())
+    .filter(Boolean);
+  const gone = problems.map((p) => GONE.exec(p)?.[1]).filter((p): p is string => !!p);
+  const others = problems.filter((p) => !GONE.test(p)).map((p) => plain(p).replace(/([^.!?])$/, "$1."));
+  const folder = commonFolder(gone);
+  const where = folder ? `in “${basename(folder)}”` : "where the run read it";
+  const said = gone.length ? `${gone.length} file${gone.length === 1 ? "" : "s"} the run needs ${gone.length === 1 ? "is" : "are"} no longer ${where}: the folder was moved or renamed.` : "";
+  return [said, ...others].filter(Boolean).join(" ");
+}
+
 /** `error` (a job's, after "Error:") as the running view says it. */
 export function runErrorWords(error: string): string {
   const text = error.trim();
+  const manifest = manifestWords(text);
+  if (manifest) return manifest;
   for (const [pattern, say] of KNOWN) {
     const m = pattern.exec(text);
     if (m) return say(...m.slice(1));

@@ -12,6 +12,7 @@ import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobM
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { asFinite, basename } from "@/lib/format";
 import { channelUsed } from "@/lib/channelName";
+import { channelSets, channelSetsSentence } from "@/lib/channelSets";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
@@ -75,7 +76,7 @@ function useRecordCatalogs() {
 
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
-function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices" | "channelsUsed"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices" | "channelsUsed" | "mixedChannels"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
   const table = useTable(file?.path ?? null).data;
@@ -101,6 +102,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
     conditions: [...counts],
     fewestSlices: counted.length ? Math.min(...counted) : null,
     ...(usedChannels.channel.length ? { channelsUsed: usedChannels.channel } : {}),
+    mixedChannels: channelSetsSentence(channelSets(table.columns, rows, spec.groupColumn)),
     ...(usedChannels.live.length || usedChannels.dead.length || usedChannels.channel.length ? { usedChannels } : {}),
   };
 }
@@ -202,6 +204,18 @@ function runStatus(record: RecordView, job: Job | undefined, skipped: boolean): 
   return skipped ? { label: "Incomplete", tone: "warn" } : { label: statusLabel("succeeded"), tone: "ok" };
 }
 
+/** A repeat in words: the value it ran at, and the run it repeats by its name (its folder, to copy, when that run is not listed). */
+function SweepFacts({ sweep }: { sweep: NonNullable<RecordView["sweep"]> }) {
+  const parent = useJobs().data?.find((j) => j.output_dir === sweep.parent);
+  const runName = useRunLabel();
+  return (
+    <>
+      <Fact label="Repeated at">{sweep.at}</Fact>
+      {sweep.parent && <Fact label="Repeat of">{parent ? runName(parent).title : <PathValue path={sweep.parent} />}</Fact>}
+    </>
+  );
+}
+
 function RunSection({ run, record, job }: { run: Run; record: RecordView; job: Job | undefined }) {
   const recordFile = fileNamed(run.files, RUN_RECORD);
   const failures = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null)?.failures;
@@ -222,6 +236,7 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
         </Fact>
         {/* the run's one name, as the rail and its header give it; a folder this app did not run by its record */}
         {(job || record.title) && <Fact label="Title">{job ? runName(job).title : record.title}</Fact>}
+        {record.sweep && <SweepFacts sweep={record.sweep} />}
         <Fact label={`${APP_NAME} version`}>{record.version ?? "not recorded"}</Fact>
         {record.commit && <Fact label="Source revision">{record.commit}</Fact>}
         {record.python && <Fact label="Python">{record.python}</Fact>}

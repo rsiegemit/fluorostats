@@ -151,7 +151,8 @@ def condition_groups(
     if unnamed:  # a count, and the first few by name: never a wall of paths in the run's log
         n = len(unnamed)
         first = listed(unnamed[:UNNAMED_LISTED]) + (", …" if n > UNNAMED_LISTED else "")
-        click.echo(f"{n} file(s) in the folder are in no condition, so not measured: {first}")
+        files = f"{n} file{'s' * (n != 1)} in the folder {'are' if n != 1 else 'is'}"
+        click.echo(f"{files} in no condition, so not measured: {first}")
     return [f for f, _ in of], {_at(f): c for f, c in of}, recorded
 
 

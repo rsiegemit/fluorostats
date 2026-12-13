@@ -214,6 +214,12 @@ export function metricValue(info: MetricInfo, v: Scalar | undefined): { value: s
   return { value: fmtValue(x, info.digits), unit: info.unit };
 }
 
+/**
+ * What a panel says of an angle (`circular`) in place of a ranking or a test: never ranked, compared or tested for a
+ * trend, as the run leaves it untested (`report._NOT_RANKED`: 179° and 1° lie close, ranked far apart) (r13 corr M-new1).
+ */
+export const ANGLE_NOT_RANKED = "An angle: not ranked or tested (179° and 1° lie close)";
+
 /** A label inside a sentence: "Penetration constant λ" → "penetration constant λ"; acronyms stay ("AUC"). */
 export function inProse(label: string): string {
   const second = label.charAt(1);

@@ -54,7 +54,7 @@ describe("the run's headline reads the main family only (lead decision 1, corr H
 
   it("names up to three main measures, at the cards' rounding", () => {
     const b = board([test("Volume fraction", 0.2), test("Euler number", 0.2), test("extra", 0.3, "secondary")], { "Volume fraction": 0.0123, "Euler number": 0.01349, extra: 0.001 });
-    expect(boardCaveat(b as never)?.head).toContain("differ overall in Volume fraction and Euler number (Kruskal–Wallis, largest q = 0.013)");
+    expect(boardCaveat(b as never)?.head).toContain("differ overall in volume fraction and Euler number (Kruskal–Wallis, largest q = 0.013)");
   });
 });
 
@@ -71,5 +71,10 @@ describe("a count every panel shares (r12 aes N11)", () => {
     expect(sameCountText(board({ a: [g("A", 2), g("B", 2)], b: [g("A", 2), g("B", 3)] }))).toBeNull();
     expect(sameCountText(board({ a: [g("A", 2, 1), g("B", 2)], b: [g("A", 2, 1), g("B", 2)] }))).toBeNull();
     expect(sameCountText(board({ a: [g("A", 2), g("B", 2)] }))).toBeNull();
+  });
+
+  it("is left to each panel when the rows are time points of files, never called samples (r13 corr R3)", () => {
+    const lapse = (name: string) => ({ ...g(name, 10), files: 2 });
+    expect(sameCountText(board({ a: [lapse("A"), lapse("B")], b: [lapse("A"), lapse("B")] }))).toBeNull();
   });
 });

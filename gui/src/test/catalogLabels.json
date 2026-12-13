@@ -706,6 +706,12 @@
     "invert": false
    },
    {
+    "name": "secondary",
+    "label": "Measures corrected apart",
+    "kind": "metrics",
+    "invert": false
+   },
+   {
     "name": "n_boot",
     "label": "Resamples",
     "kind": "integer",

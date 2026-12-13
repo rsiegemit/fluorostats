@@ -37,3 +37,6 @@ export const SEPARATELY = "tested separately";
 
 /** The correction of a family of one test. */
 export const SINGLE_TEST = "a single test, not corrected";
+
+/** The title of the question a run whose input folder moved asks before it runs again (Repeat, Run again). */
+export const MOVED_INPUT = "The folder this run read has moved";

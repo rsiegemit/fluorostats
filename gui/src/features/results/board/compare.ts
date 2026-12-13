@@ -4,7 +4,7 @@
 
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
 import { eachText, notTestedText, shortGroups, shortTests, whyUntested } from "./findings";
-import { above, deltaOf, deltaText, higherOf, isClear, runTest, qText, said, saidFirst, samplesText, statText, strongestFirst, valueText, type TestFamily, familyText } from "./words";
+import { above, deltaOf, deltaText, higherOf, isClear, meanText, runTest, qText, said, saidFirst, samplesText, statText, strongestFirst, type TestFamily, familyText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 
@@ -39,12 +39,12 @@ export function verdict(metric: Metric, fullA: StripGroup, fullB: StripGroup, fu
   const t = runTest(tests, a.name, b.name);
   const [hi, lo] = a.mean >= b.mean ? [a, b] : [b, a];
   // means equal as shown: neither is higher
-  if (valueText(hi.mean, metric) === valueText(lo.mean, metric)) {
+  if (meanText(hi.mean, metric) === meanText(lo.mean, metric)) {
     const tail = t && t.q !== null ? ", and the samples overlap." : `. ${notTestedText(whyUntested([a, b], t))}`;
-    return `${saidFirst(a.name)} and ${said(b.name)} have the same mean (${valueText(a.mean, metric)})${tail}`;
+    return `${saidFirst(a.name)} and ${said(b.name)} have the same mean (${meanText(a.mean, metric)})${tail}`;
   }
   const every = above(hi, lo);
-  const means = `(${valueText(hi.mean, metric)} against ${valueText(lo.mean, metric)})`;
+  const means = `(${meanText(hi.mean, metric)} against ${meanText(lo.mean, metric)})`;
   if (t && isClear(t.q)) return every ? `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample.` : `${saidFirst(hi.name)} is higher than ${said(lo.name)} ${means}.`;
   if (!t || t.q === null) return `${saidFirst(hi.name)} has the higher mean ${means}. ${notTestedText(whyUntested([a, b], t))}`;
   if (every) return `Every ${said(hi.name)} sample is above every ${said(lo.name)} sample, but with ${eachText(hi, lo)} the difference isn't clear.`;
@@ -67,7 +67,7 @@ function deltaLabel(t: Contrast): string {
 /** The three facts: the means, Cliff's δ and q (with p before correcting across the measure's `family`). */
 export function compareFacts(metric: Metric, a: StripGroup, b: StripGroup, tests: readonly Contrast[], family: TestFamily): Fact[] {
   const t = chosenWay(runTest(tests, a.name, b.name), a.name);
-  const facts: Fact[] = [{ value: valueText(a.mean, metric), label: `mean in ${said(a.name)}, against ${valueText(b.mean, metric)} in ${said(b.name)}` }];
+  const facts: Fact[] = [{ value: meanText(a.mean, metric), label: `mean in ${said(a.name)}, against ${meanText(b.mean, metric)} in ${said(b.name)}` }];
   if (!t) return facts;
   facts.push({ value: deltaText(t.delta), label: deltaLabel(t) });
   const before = family.n > 1 ? `before the Benjamini–Hochberg correction over ${familyText(family)}` : "from a single test";

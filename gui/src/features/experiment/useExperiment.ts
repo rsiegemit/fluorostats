@@ -22,6 +22,8 @@ import { fillStart, useOpenDataset } from "./openDataset";
 import { useLeaveOutFiles, useSkipped, useStackChecks } from "./useStackChecks";
 import { withSavedObjects } from "./savedObjects";
 import { withShortcuts } from "./shortcuts2d";
+import { commonChannels, useHeaders } from "./headers";
+import { useStacksUnder } from "@/features/jobs/useTreeStacks";
 import { onlyRead, readableDraft, unreadableProblems } from "./unreadable";
 import { otherPlanesAnalysis } from "./imagingChecks";
 import type { MappedProblem } from "./problems";
@@ -30,12 +32,16 @@ import { useDepthWindows, useSignalLabel } from "./useDepthWindows";
 import { useFieldScale } from "./useFieldScale";
 
 /**
- * The metadata the settings name channels by, as the stacks do ("Alexa Fluor 488"): the experiment's first stack, else
+ * The channels the settings are named by, as the stacks do ("Alexa Fluor 488"): the experiment's first stack; before a
+ * fill, those most of the open dataset's stacks hold (never one odd stack last seen in Explore: r13 walk-3 I-o), else
  * the stack the settings were tuned on (or the one open in Explore), never "Channel 1" for the same channel.
  */
-function useSettingsMeta(setup: ExperimentSetup, firstStack: string | null) {
+function useSettingsChannels(setup: ExperimentSetup, firstStack: string | null, dataset: string | null) {
   const openStack = useApp((st) => st.stackPath);
-  return useMeta(firstStack ?? setup.tunedOn ?? openStack);
+  const under = useStacksUnder(firstStack ? null : dataset);
+  const common = commonChannels(useHeaders(firstStack ? [] : under.readable));
+  const meta = useMeta(firstStack ?? setup.tunedOn ?? openStack);
+  return !firstStack && common.length ? common : (meta.data?.channels ?? []);
 }
 
 /** The stacks' problems, without those that fail only for a blank the check already names (`checked`): said once, by the blank's own problem. */
@@ -88,7 +94,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   // the first stack's channels, asked for once the server has read it: never of a file it cannot read
   const firstStack = stackPaths.find((p) => readable.has(p)) ?? null;
   const meta = useMeta(firstStack);
-  const settingsMeta = useSettingsMeta(setup, firstStack);
+  const settingsChannels = useSettingsChannels(setup, firstStack, openDataset);
   const labelled = useSignalLabel(!!analysis?.fits_windows, fitted, meta.data?.channels, overrides, choice.params);
   // label images among the stacks: the run saves its objects as label images, so it can be scored against them
   const saved = useMemo(() => withSavedObjects(labelled, draft, choice.params, overrides), [labelled, draft, choice.params, overrides]);
@@ -137,7 +143,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
     // every stack read (or said unreadable) and the copies looked for: never "ready" before
     checking: plan.checking || surfaceChecking || duplicatesPending || windowsPending || channelsPending || stackProgress.done < stackProgress.total,
     shallow, stackProgress, openDataset, blocked, settings, mapped, unreadable, unfitPaths, out, leaveOutUnreadable, duplicateQuestion, leaveOutPaths, imagingAsks,
-    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels: settingsMeta.data?.channels ?? [], channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
+    analyses, fill, nesting, apply, meta, firstSlices: meta.isError ? null : meta.data?.shape[1], settingsChannels, channelNotes: [...channelNotes, ...deep, ...sized, ...(saved.note ? [saved.note] : [])], oddChannels, memoryNote, blankNotes, aboveGel, blankAsk, outputBase, setOutputBase, effectiveInput,
     // "As tuned on …" only for the analysis tuned, and never once its settings are reset
     tuneHolds: tuneHolds(overrides, setup.tuned), tuneLine: tuneShown(setup.tunedOn, setup.tunedFor, kind, overrides),
     given: givenValues(choice.settings, [[windowed, "the stacks' depth"], [fitted, "the stacks' field"], [labelled, "the channel's name"], [saved.settings, "the label images"], [settings, "the stacks' slices"]], fromExplore(setup, kind, overrides).tuned, overrides, fromExplore(setup, kind, overrides).from), // what the app set: never a change
