@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Job, Param, Sweep } from "@/api/types";
 import { CATALOG as catalog } from "@/test/catalog";
-import { bestScore, finishedText, inSentence, listValues, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
+import { bestScore, finishedText, inSentence, missingRuns, nameOf, parseValues, partialTrend, pText, unchangedBySetting, progressText, readings, runSettings, runText, scoringText, separateNote, settingValue, sweepable, sweepJobs, SWEEP_CAVEAT, TREND_NOTE, untestedText, valueText, verdict, waitingFor } from "./sweepModel";
 
 const order = ["Gel", "Low 0.5%", "Mid 1%", "High 1.5%"];
 
@@ -41,9 +41,6 @@ describe("a sweep's values and settings", () => {
   it("writes values as people do", () => {
     expect(valueText(2)).toBe("2");
     expect(valueText(0.30000000000000004)).toBe("0.3");
-    expect(listValues([1.3, 1.5, 2])).toBe("1.3, 1.5 and 2");
-    expect(listValues([2])).toBe("2");
-    expect(listValues([])).toBe("");
   });
   it("offers the number settings of an analysis of conditions, a folder analysis's too, never the job's workers", () => {
     const domains = catalog.find((a) => a.id === "domains") as unknown as Analysis;

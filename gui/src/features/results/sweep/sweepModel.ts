@@ -112,9 +112,6 @@ export function listNames(names: readonly string[]): string {
   return listed(names);
 }
 
-/** "1.3, 1.5 and 2". */
-export const listValues = (values: readonly number[]) => listNames(values.map(valueText));
-
 /** A value of the sweep as people name it: the number, or the choice's or folder's name at that place. */
 export const nameOf = (sweep: Pick<Sweep, "names">, value: number): string => (sweep.names?.length ? (sweep.names[value] ?? valueText(value)) : valueText(value));
 

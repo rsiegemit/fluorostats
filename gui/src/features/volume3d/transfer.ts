@@ -23,25 +23,6 @@ export function channelWindow(ch: Pick<ChannelDisplay, "min" | "max" | "gamma">)
   return { lo, hi, gamma: ch.gamma > 0 ? ch.gamma : 1 };
 }
 
-/** Displayed brightness 0–1 of a texture value ``v`` (0–1) under window ``w``. */
-export function applyWindow(v: number, w: Window): number {
-  const t = Math.min(Math.max((v - w.lo) / (w.hi - w.lo), 0), 1);
-  return t ** w.gamma;
-}
-
-/** Opacity of one sample in translucent mode: a smoothstep ramp scaled by density,
-    so faint haze stays clear and bright structure turns solid smoothly. */
-export function sampleAlpha(brightness: number, density: number): number {
-  const b = Math.min(Math.max(brightness, 0), 1);
-  return b * b * (3 - 2 * b) * density;
-}
-
-/** Opacity of a sample taken at ``step`` when ``alpha`` was defined for ``refStep``
-    (keeps the look independent of the step count). */
-export function correctAlpha(alpha: number, step: number, refStep: number): number {
-  const a = Math.min(Math.max(alpha, 0), 0.9999);
-  return 1 - (1 - a) ** (step / refStep);
-}
 
 /** The RGB of a channel's colour map. */
 export const channelRgb = (ch: Pick<ChannelDisplay, "color">) => lutRgb(ch.color);

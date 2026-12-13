@@ -126,9 +126,6 @@ export const shareFloor = (format: ValueFormat, lo: number, pad: number) => (lo 
 export const drawnValues = (groups: readonly StripGroup[]) =>
   groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean]), ...(g.censoredBounds ?? []).filter((b): b is number => b !== null)]);
 
-/** The `j`th of `k` marks spread evenly across `±reach` px about their line (0 for one alone). */
-export const spreadAt = (j: number, k: number, reach: number) => (k < 2 ? 0 : -reach + (2 * reach * j) / (k - 1));
-
 /** One censored sample's arrow, in words: "12 h: > 475 µm (right-censored)" (its own stack's bound, or "> the stack"). */
 export const censoredText = (g: Pick<StripGroup, "name">, bound: number | null) => `${g.name}: ${boundText({ censorBound: bound })} (right-censored)`;
 
@@ -206,10 +203,10 @@ export const NO_VALUE = "no value";
  * value and why ("1 no value", "2 no accepted fit").
  * The chart's key says what an extra field and a missing value are.
  */
-export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun = "samples"): string[] {
+export function countLines(g: StripGroup, control: boolean, why = NO_VALUE): string[] {
   const lacking = Math.max(0, g.nPrimary - g.n); // samples counted that have no value
   // time points counted as samples are said as what they are: time points of their files (r10 correctness L3)
-  const unit = g.files === undefined ? noun : "time points";
+  const unit = g.files === undefined ? "samples" : "time points";
   const of = g.files === undefined ? "" : ` of ${plural(g.files, "files")}`;
   const counted = `${lacking ? `${g.n} of ${plural(g.nPrimary, unit)}` : plural(g.n, unit)}${of}`;
   const short = g.short ? `${g.short} extra stop short` : "";
