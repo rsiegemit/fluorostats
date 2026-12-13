@@ -111,6 +111,13 @@ describe("whether a conclusion holds across the sweep", () => {
     // no test across all conditions (two conditions, or none written): no conclusion, as before
     expect(verdict(readings(s, "volume_fraction"), 1.5, true).claim).toBeNull();
   });
+  it("says a run that tested nothing has no conclusion, never that no pair differs clearly (r13 walk-1 L-10)", () => {
+    const s = sweep({ 1.3: [1, 2, 3, 4], 1.5: [1, 2, 3, 5], 2: [0, 1, 2, 3] }, { 1.3: [0.1, 0.6], 1.5: [0.1, 0.6], 2: [0.1, 0.6] });
+    const untested = { ...s, contrasts: s.contrasts.map((c) => ({ ...c, p: null, q: null })), trends: s.trends.map((t) => ({ ...t, p: null, q: null })) };
+    const v = verdict(readings(untested, "volume_fraction"), 1.5, true);
+    expect(v.sentence).toMatch(/^This run tested no pairs, so there is no conclusion to test\./);
+    expect(v.sentence).not.toMatch(/differs clearly|not tested\)/);
+  });
   it("never reads a value with no test across all conditions as one where they do not differ", () => {
     // Regression (r11 R5b): a repeat that crashed wrote no Kruskal–Wallis test, and the verdict said the conditions
     // "do not differ clearly overall" there, with no p

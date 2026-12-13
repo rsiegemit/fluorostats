@@ -1,4 +1,5 @@
 import type { AnalysisId, Job, Run, RunFile, Table } from "@/api/types";
+import { orderOf } from "./trendOrder";
 import { isAnalysisKind } from "@/lib/runName";
 import { useJobs, useRun, useTable } from "@/api/hooks";
 import { Notice } from "@/components";
@@ -11,7 +12,7 @@ import { DotChart, KeyItem } from "./DotChart";
 import { boardColour } from "./GroupSummarySection";
 import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
 import { comparesAcross, mixedDepthNote } from "./board/findings";
-import { censoredNote, censoredSamples, metricAxis, orderOf, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
+import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import { deltaText, isClear, statText } from "./board/words";
 import st from "./SummaryTab.module.css";
 import tt from "./TablesTab.module.css";
@@ -208,7 +209,7 @@ function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Ta
         Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).
       </p>
       {means && found.map((tr) => <TrendChart key={tr.metric} means={means} metric={tr.metric} trend={tr} tool={tool} conditions={conditions} />)}
-      <PlainTable table={tests} tool={tool} />
+      <PlainTable table={tests} caption="Trend tests of each measure" tool={tool} />
     </>
   );
 }

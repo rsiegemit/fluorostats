@@ -157,7 +157,7 @@ def test_the_interfaces_trend_order_separator_is_the_engines():
     # hardcoded r13 L-d: the interface reads trend.csv's `order` by the separator table_stats writes
     from fluorostats import table_stats
 
-    reader = (REPO / "gui/src/features/results/methodsModel.ts").read_text(encoding="utf-8")
+    reader = (REPO / "gui/src/features/results/trendOrder.ts").read_text(encoding="utf-8")
     sep = re.search(r'export const ORDER_SEP = "([^"]+)";', reader)
     assert sep is not None and sep[1] == table_stats.ORDER_SEP
 

@@ -295,6 +295,9 @@ describe("summaries", () => {
     const labelled = { ...d, conditions: d.conditions.map((c) => ({ ...c, stacks: c.stacks.map((st, i) => (i === 2 ? { ...st, labels: true } : st)) })) };
     expect(sheetSentence(labelled, uses)).toBe("4 stacks and 2 label images from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(labelled, uses, 0, 0, 0, asked)).toBe("2 stacks, 2 label images and 2 files named like blanks from Lab Gel Dextran, in two conditions.");
+    // extra fields beside files named like blanks: one list, never "… and … and …" (r13 walk-1 L-31)
+    const extra = reducer(d, { type: "setRole", id: a!.id, stackId: d.conditions[0]!.stacks[1]!.id, role: "aux" });
+    expect(sheetSentence(extra, { blanks: false, extras: true }, 0, 0, 0, asked)).toBe("3 stacks, an extra field and 2 files named like blanks from Lab Gel Dextran, in two conditions.");
     expect(sheetSentence(d, uses, 0, 1)).toBe("6 stacks, and a file that cannot be read, from Lab Gel Dextran, in two conditions.");
     // readable files the analysis cannot measure (a 2D image for a z-stack analysis, a blank image) are said so
     expect(sheetSentence(d, uses, 0, 2, 2)).toBe("6 stacks, and 2 files that cannot be measured, from Lab Gel Dextran, in two conditions.");

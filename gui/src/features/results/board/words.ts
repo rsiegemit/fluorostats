@@ -21,8 +21,8 @@ export const capitalFirst = (text: string) => text.replace(/^condition /, "Condi
 /** `said` at the start of a sentence. */
 export const saidFirst = (name: string) => capitalFirst(said(name));
 
-/** The one number style for a measured value (lib/format `fmtSig`): three significant figures, "368,000" never "1.15 M" beside full numbers. */
-export const sigText = (v: number): string => fmtSig(v);
+/** The one number style for a measured value (lib/format `fmtSig`): three significant figures, "368,000" never "1.15 M" beside full numbers; `measured`: whole numbers too. */
+export const sigText = (v: number, measured = false): string => fmtSig(v, undefined, !measured);
 
 /**
  * Mann–Whitney U as the statistic is: a count of pairs, a whole number, or a half when samples
@@ -40,7 +40,8 @@ export const numText = (v: number | null | undefined): string => (isFiniteNumber
 /** A measured value in its measure's format: "309", "15.0 %", "1.68 ×", "36.5 µm". */
 export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">): string {
   if (!isFiniteNumber(v)) return "—";
-  return withUnitText(sigText(metric.format === "percent" ? v * 100 : v), metric);
+  // a measure with a unit is never a count: its whole values are rounded as any other (r13 walk-6 M6)
+  return withUnitText(sigText(metric.format === "percent" ? v * 100 : v, !!metric.unit), metric);
 }
 
 /** A mean in its measure's format, as `valueText` but never kept whole as a count is: "216,000" beside "210,000" (r13 corr L6). */
@@ -69,7 +70,7 @@ export function valueWithUnit(v: number | null, metric: Pick<MetricSpec, "format
 /** One sample's value: a whole number as one ("72 pieces", never "72.0", r9 C6), any other in `valueWithUnit`'s style. */
 export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit" | "label">): string {
   const text = valueWithUnit(v, metric);
-  return metric.format === "number" && Number.isInteger(v) ? text.replace(/^(−?[\d,]+)\.0+(?=\D|$)/, "$1") : text;
+  return metric.format === "number" && !metric.unit && Number.isInteger(v) ? text.replace(/^(−?[\d,]+)\.0+(?=\D|$)/, "$1") : text;
 }
 
 /** A censoring bound as said: "475", or "139–475" when the censored samples' stacks reach different depths (never only the shallowest). */

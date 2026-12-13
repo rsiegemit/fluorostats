@@ -333,6 +333,48 @@ def guard(
     raise HTTPException(409, {"reason": DATA_FOLDER, "message": message, "folder": str(folder)})
 
 
+def spec_folders(spec: dict[str, Any]) -> list[Path]:
+    """The data folders a job's ``spec`` reads (`stack_folders` of its manifest's or conditions'
+    stacks, the folder it analyses, the table or run a command reads and that run's data); a
+    manifest given as the spec itself reads as one too."""
+    manifest = spec.get("manifest")
+    paths = manifest_paths(manifest if isinstance(manifest, dict) else spec)
+    folders = stack_folders(paths)
+    if isinstance(spec.get("input_dir"), str):
+        folders.append(real(spec["input_dir"]))
+    if isinstance(spec.get("input"), str):
+        folders += input_folders([spec["input"]]) + run_data_folders([spec["input"]])
+    return list(dict.fromkeys(f for f in folders if not _broad(f)))
+
+
+def guard_new_outputs(
+    outs: Iterable[Path | None],
+    spec: dict[str, Any],
+    settings: Any,
+    confirmed: Iterable[str] = (),
+    reads: Iterable[Path] = (),
+) -> None:
+    """`guard` for each new folder a repeat or a re-run of a run (its ``spec``; and the folders
+    it ``reads`` besides) writes, beside the run's own: agreeing to that one folder never agrees to
+    its new neighbours. HTTP 409 names the first that is data, and lists (``outputs``) every one
+    the user must agree to, unless each is one the user ``confirmed``."""
+    data = spec_folders(spec) + [real(f) for f in reads]
+    data += dataset_roots(data, settings.browsable, tuple(settings.granted))
+    agreed = {real(c) for c in confirmed}
+    asked: list[tuple[Path, HTTPException]] = []
+    for out in outs:
+        if out is None or real(out) in agreed:
+            continue
+        try:
+            guard(out, data, settings.workdir, roots=settings.readable)
+        except HTTPException as e:
+            asked.append((real(out), e))
+    if asked:
+        first: Any = asked[0][1].detail  # the dict `guard` raises
+        detail = {**first, "outputs": [str(out) for out, _ in asked]}
+        raise HTTPException(409, detail)
+
+
 __all__ = [
     "DATA_FOLDER",
     "RUN_REMEDY",
@@ -341,6 +383,7 @@ __all__ = [
     "data_holder",
     "dataset_roots",
     "guard",
+    "guard_new_outputs",
     "holdings",
     "input_folders",
     "inside",
@@ -348,5 +391,6 @@ __all__ = [
     "real",
     "refusal",
     "run_data_folders",
+    "spec_folders",
     "stack_folders",
 ]

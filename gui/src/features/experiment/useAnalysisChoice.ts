@@ -1,26 +1,30 @@
 import { useEffect, useMemo } from "react";
+import { useMeta } from "@/api/hooks";
 import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { defaultValues } from "@/components";
+import { defaultAnalysis } from "@/lib/defaultAnalysis";
 import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
 import { isGroupedAnalysis, isManifestAnalysis } from "./manifest";
 import type { ExperimentSetup } from "./useExperimentSetup";
 
 /**
  * The analysis Experiment opens on before one is chosen, decided once by Explore's rule (`defaultAnalysis`) from the
- * stack at hand (the one tuned on, or open in Explore, else the experiment's first stack once it is filled) and then
- * kept: stacks read later never switch the analysis shown. With no stack at hand the general default is shown but not
- * kept, so a dataset filled afterwards (all single 2D images, say) still decides.
+ * stack at hand (the one tuned on, or open in Explore) and then kept: stacks read later never switch the analysis shown.
+ * With neither, the experiment's first stack once it is filled decides by its planes alone (a folder of single 2D
+ * images opens on the general analysis of 2D images); until then the general default is shown but not kept.
  */
 function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnalysisId, tunedOn, draft }: ExperimentSetup) {
   const openStack = useApp((st) => st.stackPath);
   const pending = useApp((st) => !!st.pendingRun);
-  const firstFilled = draft.conditions.flatMap((c) => c.stacks)[0]?.path ?? null;
-  const atHand = tunedOn ?? openStack ?? firstFilled;
+  const atHand = tunedOn ?? openStack;
   // Explore's rule and reads, the same hook: planes, channels, and no-dye stacks beside it
   const found = useDefaultAnalysis(analyses, analysisId ? null : atHand).analysis;
-  const opening = !pending ? found : undefined;
-  const id = analysisId || !atHand ? null : (opening?.id ?? null);
+  const filled = !atHand && !analysisId ? (draft.conditions.flatMap((c) => c.stacks)[0]?.path ?? null) : null;
+  const meta = useMeta(filled);
+  const byPlanes = filled && (meta.data || meta.isError) ? defaultAnalysis(analyses, meta.data?.shape[1] ?? null) : undefined;
+  const opening = !pending ? (byPlanes ?? found) : undefined;
+  const id = analysisId || !(atHand || byPlanes) ? null : (opening?.id ?? null);
   useEffect(() => {
     // an analysis chosen meanwhile (or carried from Explore) is never replaced
     if (id) setAnalysisId((current) => current ?? id);

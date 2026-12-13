@@ -40,12 +40,22 @@ export function KindIcon({ kind, size = ICON.size }: { kind: EntryKind; size?: I
 
 /**
  * A row's mark: a stack or picture shows its own channels (the thumbnail the rail and Home
- * already made), never one glyph repeated down the list; with none yet, the mark's room stays
- * empty. Folders, runs and files keep their kind's glyph.
+ * already made), never one glyph repeated down the list; with none yet, its kind's glyph.
+ * Folders, runs and files keep their kind's glyph.
  */
 function RowMark({ entry, thumb }: { entry: Entry; thumb: string | undefined }) {
-  if (entry.kind !== "volume" && entry.kind !== "image") return <KindIcon kind={entry.kind} />;
-  return <span className={s.thumb}>{thumb && <img src={thumb} alt="" draggable={false} />}</span>;
+  // every mark in one box, so every name starts on one edge; a picture not made yet shows its kind meanwhile (r13 aes X16)
+  if (!isStack(entry) || !thumb)
+    return (
+      <span className={s.mark}>
+        <KindIcon kind={entry.kind} />
+      </span>
+    );
+  return (
+    <span className={s.thumb}>
+      <img src={thumb} alt="" draggable={false} />
+    </span>
+  );
 }
 
 /** Asks for a stack row's picture once the row scrolls into view (at once where that cannot be watched): every row

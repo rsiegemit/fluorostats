@@ -47,7 +47,7 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     const clear = findingLead(metric, [h4, h12, h72], [test("4 h", "72 h", 0.0019, -1)]);
     expect(plain(clear)).toBe("Highest in 72 h, lowest in 4 h · no overlap · clear, q = 0.0019 for highest vs lowest");
     const two = findingLead(metric, [group("A", [1, 5, 9]), group("B", [2, 6, 10])], [test("A", "B", 0.7, -0.2)]);
-    expect(plain(two)).toBe("B higher · samples overlap · not clear (n = 3) · q = 0.7");
+    expect(plain(two)).toBe("B higher · samples overlap · not resolved (n = 3), q = 0.7");
     expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)]))).toBe("72 h higher · no overlap · not resolved (n = 3), q = 0.1");
     // untested: its means, never a direction no test stands behind
     expect(plain(findingLead(metric, [h4, h72], []))).toBe("Means 52.0 µm in 72 h and 11.0 µm in 4 h");
@@ -63,10 +63,10 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     expect(plain(findingLead(metric, [group("A", [1, 2]), group("B", [5, 6, 7])], [test("A", "B", 0.2, -1)]))).toBe("B higher · no overlap · not resolved (n = 3 and 2), q = 0.2");
   });
 
-  it("leaves 'not clear' to the board's header when it says so of every test (r10 aesthetic N26)", () => {
+  it("says a pair that is not clear one way, 'not resolved', leaving 'not clear' to the board's header (r10 aesthetic N26, r13 walk-2 L18)", () => {
     expect(plain(findingLead(metric, [h4, h72], [test("4 h", "72 h", 0.1, -1)], null, true))).toBe("72 h higher · no overlap · not resolved, q = 0.1");
     const two = [group("A", [1, 5, 9]), group("B", [2, 6, 10])];
-    expect(plain(findingLead(metric, two, [test("A", "B", 0.7, -0.2)], null, true))).toBe("B higher · samples overlap · q = 0.7");
+    expect(plain(findingLead(metric, two, [test("A", "B", 0.7, -0.2)], null, true))).toBe("B higher · samples overlap · not resolved, q = 0.7");
   });
 
   it("carries q whenever the pair it names was tested, so the panel needs no second statistics line", () => {
@@ -83,19 +83,19 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
     expect(findingSentence(metric, [h4, h72], [after])).not.toMatch(/clear difference/);
   });
 
-  it("names the highest measurable condition and the censored ones by their bound (λ beyond the stack)", () => {
+  it("says the measurable means with their n, never a ranking, and the censored ones by their bound (λ beyond the stack; r13 walk-2 L17)", () => {
     const beyond = (name: string) => group(name, [], { nPrimary: 6, censoredAbove: 6, censorBound: 475 });
     const lead = findingLead(lambda, [group("4 h", [80, 90]), group("12 h", [150, 160]), beyond("24 h"), beyond("72 h")], []);
-    expect(plain(lead)).toBe("Highest measurable in 12 h (155 µm) · 24 h and 72 h beyond 475 µm (censored)");
+    expect(plain(lead)).toBe("Means of the measurable: 12 h 155 µm (2), 4 h 85.0 µm (2) · 24 h and 72 h beyond 475 µm (censored)");
     expect(plain(findingLead(lambda, [group("4 h", [80, 90]), beyond("24 h")], []))).toBe("Measurable only in 4 h (85.0 µm) · 24 h beyond 475 µm (censored)");
     // only some of a condition's samples beyond: said by their count (r10 correctness L1)
     const some = group("24 h", [300], { nPrimary: 3, censoredAbove: 2, censorBound: 475 });
-    expect(plain(findingLead(lambda, [group("4 h", [80, 90]), some], []))).toBe("Highest measurable in 24 h (300 µm) · 2 of 3 24 h samples beyond 475 µm (censored)");
+    expect(plain(findingLead(lambda, [group("4 h", [80, 90]), some], []))).toBe("Means of the measurable: 24 h 300 µm (1), 4 h 85.0 µm (2) · 2 of 3 24 h samples beyond 475 µm (censored)");
   });
 
   it("gives the bound as a range when the censored stacks reach different depths (r9 FC2)", () => {
     const mixed = group("24 h", [], { nPrimary: 3, censoredAbove: 3, censorBound: 139, censorBoundTop: 475 });
-    expect(plain(findingLead(lambda, [group("4 h", [80, 90]), group("12 h", [100, 120]), mixed], []))).toBe("Highest measurable in 12 h (110 µm) · 24 h beyond 139–475 µm (censored)");
+    expect(plain(findingLead(lambda, [group("4 h", [80, 90]), group("12 h", [100, 120]), mixed], []))).toBe("Means of the measurable: 12 h 110 µm (2), 4 h 85.0 µm (2) · 24 h beyond their stacks' depths, 139–475 µm (censored)");
   });
 
   it("never says the means are biased low when the censored condition has no measured sample (r9 FI6)", () => {
