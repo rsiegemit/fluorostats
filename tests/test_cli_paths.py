@@ -5,6 +5,7 @@ import click
 import pytest
 
 from fluorostats.cli_paths import (
+    other_files,
     PICTURE,
     find_samples,
     find_files,
@@ -162,3 +163,24 @@ def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, 
     # a 2D run measures pictures: none is left out as one
     as_2d = find_samples(tmp_path, volumes=False, echo=False, label_mode="none")[2]
     assert PICTURE not in {e["why"] for e in as_2d}
+
+
+def test_a_folder_run_says_which_files_it_passes_over(tmp_path, capsys):
+    """r15 walk N2: a sample sheet or notes beside the stacks are named on the console, never
+    passed over in silence; hidden files, a folder volume's or OIF's own files and an earlier
+    run's outputs are no such file."""
+    a = tmp_path / "A"
+    (a / "s1.oif.files").mkdir(parents=True)
+    (tmp_path / "old").mkdir()
+    for f in (a / "s1.oif", a / "s1.oif.files" / "s1.pty", a / "samples.csv", a / ".DS_Store"):
+        f.write_bytes(b"x")
+    for i in range(6):
+        (tmp_path / f"note{i}.txt").write_text("x")
+    (tmp_path / "old" / "run_config.json").write_text("{}")
+    (tmp_path / "old" / "per_file.csv").write_text("x")
+    others = other_files(tmp_path)
+    assert others == [a / "samples.csv", *(tmp_path / f"note{i}.txt" for i in range(6))]
+    find_samples(tmp_path, volumes=True, label_mode="none")
+    said = capsys.readouterr().out
+    assert "Not measured: 7 file(s) that are no image or stack: A/samples.csv, note0.txt" in said
+    assert "note3.txt and 2 more" in said

@@ -427,3 +427,15 @@ def test_a_header_read_refuses_what_a_load_refuses_and_leaves_other_formats_to_t
     for other in (tmp_path / "a.npy", tmp_path):  # a vendor format, a folder export
         with pytest.raises(NotImplementedError):
             io.read_volume_layout(other)
+
+
+def test_tifffiles_own_log_lines_never_reach_the_console_raw(tmp_path, capfd):
+    """r15 walk N2: "<tifffile.TiffPages @…> …" is said as the file's refusal, never raw."""
+    import logging
+
+    logging.getLogger("tifffile").error("<tifffile.TiffPages @8> invalid offset to first page")
+    bad = tmp_path / "bad.tif"
+    bad.write_bytes(b"II*\x00" + (99999).to_bytes(4, "little") + bytes(8))
+    with pytest.raises(ValueError, match="bad.tif: the file is truncated or damaged"):
+        io.load_volume(bad)
+    assert "tifffile" not in capfd.readouterr().err
