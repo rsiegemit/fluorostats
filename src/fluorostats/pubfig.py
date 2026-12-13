@@ -384,6 +384,15 @@ def fill_mask(ax: plt.Axes, mask: np.ndarray, rgb: Sequence[float], alpha: float
     ax.imshow(ov, interpolation="nearest")
 
 
+def scalebar_length(extent_um: float, share: float = 1 / 3) -> float:
+    """The longest round scale bar (1, 2 or 5 × a power of ten, in µm) at most ``share``
+    of ``extent_um``, so a bar stays inside the image or box it labels: the one rule of
+    every figure's scale bar (a third of a 3D render's box; a fifth of a Live/Dead image)."""
+    most = extent_um * share
+    power = 10.0 ** np.floor(np.log10(most))
+    return float(max(m * power for m in (1, 2, 5) if m * power <= most))
+
+
 def scalebar(
     ax: plt.Axes,
     length_px: float,

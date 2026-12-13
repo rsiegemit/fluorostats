@@ -17,9 +17,9 @@ from skimage.segmentation import find_boundaries
 
 from .domains import DomainSegmentation
 from .figure_fit import fit_width
-from .pubfig import save_figure, tight_layout
+from .pubfig import save_figure, scalebar_length, tight_layout
 from .qc import FOUND_COLOR
-from .render3d import render_isosurface, scalebar_length
+from .render3d import render_isosurface
 
 FOUND_RGBA = to_rgba(FOUND_COLOR)
 # The QC overlay: two panels a row, each this many inches square, labelled in type that

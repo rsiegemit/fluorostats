@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from fluorostats import report, viability, viability_batch
+from fluorostats.pubfig import scalebar_length
 from test_viability_batch import _manifest
 
 
@@ -150,9 +151,9 @@ def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
     viability_batch._livedead_figure(live, dead, str(path), 0.65)
     assert iio.imread(path).shape[:2] == (64, 96)
     assert round(Image.open(path).info["dpi"][0]) == EXPORT_DPI  # the box plots' too
-    assert viability_batch._bar_um(96 * 0.65) == 10.0
-    assert viability_batch._bar_um(1024 * 1.24) == 200.0
-    assert viability_batch._bar_um(800.0) == 100.0
+    assert scalebar_length(96 * 0.65, 0.2) == 10.0
+    assert scalebar_length(1024 * 1.24, 0.2) == 200.0
+    assert scalebar_length(800.0, 0.2) == 100.0
     viability_batch._livedead_figure(live, dead, str(tmp_path / "u.png"), None)  # uncalibrated
     assert (tmp_path / "u.png").is_file()
 
