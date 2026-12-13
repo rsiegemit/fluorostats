@@ -72,11 +72,12 @@ const COUNT_REASON = /^(count_reason_(live|dead)|regime_reason)$/;
 
 /** Why a counting method suits an image (`viability.choose_count_method`'s reason), in the settings' words, not the library's. */
 export function countReasonText(v: string): string {
-  const clean = /^clean \(SNR ([\d.]+)\) and crowded \(peaks\/CC ([\d.]+)\)$/.exec(v);
-  if (clean) return `Clean (signal-to-noise ${clean[1]}) and crowded (${clean[2]} bright peaks per blob): bright peaks count crowded cells`;
-  const low = /^low SNR \(([\d.]+)\)\s*[—-]\s*CC is noise-robust$/.exec(v);
+  // the engine's reasons as it writes them now, and as runs before it wrote them ("peaks/CC", "robust CC")
+  const clean = /^clean \(SNR ([\d.]+)\) and crowded \((?:peaks\/CC ([\d.]+)\)|([\d.]+) peaks per piece\): intensity peaks counted)$/.exec(v);
+  if (clean) return `Clean (signal-to-noise ${clean[1]}) and crowded (${clean[2] ?? clean[3]} bright peaks per blob): bright peaks count crowded cells`;
+  const low = /^low SNR \(([\d.]+)\)(?:\s*[—-]\s*CC is noise-robust|: connected pieces counted, which noise does not split)$/.exec(v);
   if (low) return `Low signal-to-noise (${low[1]}): separate blobs resist noise`;
-  const robust = /^defaulting to robust CC \(SNR ([\d.]+), crowding ([\d.]+)\)$/.exec(v);
+  const robust = /^(?:defaulting to robust CC|connected pieces counted) \(SNR ([\d.]+), crowding ([\d.]+)(?:: neither clean and crowded nor noisy)?\)$/.exec(v);
   if (robust) return `Separate blobs suit this image: signal-to-noise ${robust[1]}, crowding ${robust[2]}`;
   return v === "no cells detected" ? "No cells found" : v;
 }
