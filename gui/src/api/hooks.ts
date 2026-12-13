@@ -1,10 +1,10 @@
 // React Query hooks for the read-only API. Mutations and previews live with the
 // features that call them.
 
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { host } from "@/lib/host";
 import { api } from "./client";
-import type { AnalysisId, CommandId, Job } from "./types";
+import type { AnalysisId, CommandId, Job, Run } from "./types";
 
 export const keys = {
   roots: ["roots"] as const,
@@ -28,7 +28,8 @@ export const keys = {
 
 export const useHealth = () => useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: Infinity });
 
-export const useRoots = () => useQuery({ queryKey: keys.roots, queryFn: api.roots, staleTime: Infinity });
+/** The readable roots; `fresh`: asked again on mount (a picker, so a root moved away since is no longer offered: r14 walk-2 L-i). */
+export const useRoots = (fresh = false) => useQuery({ queryKey: keys.roots, queryFn: api.roots, staleTime: Infinity, ...(fresh ? { refetchOnMount: "always" as const } : {}) });
 
 export const useFiles = (path: string | null) =>
   useQuery({ queryKey: keys.files(path ?? ""), queryFn: () => api.files(path!), enabled: !!path });
@@ -88,6 +89,10 @@ export const useJobs = () => useQuery({ queryKey: keys.jobs, queryFn: api.jobs, 
 
 export const useRun = (path: string | null) =>
   useQuery({ queryKey: keys.run(path ?? ""), queryFn: () => api.run(path!), enabled: !!path });
+
+/** Several runs' records at once, in the order of `paths` (each undefined until read). */
+export const useRuns = (paths: readonly string[]): (Run | undefined)[] =>
+  useQueries({ queries: paths.map((p) => ({ queryKey: keys.run(p), queryFn: () => api.run(p) })) }).map((q) => q.data);
 
 /** A run table, every row of it: charts and their counts are drawn from all of them, never from the first few thousand. */
 export const useTable = (path: string | null) =>

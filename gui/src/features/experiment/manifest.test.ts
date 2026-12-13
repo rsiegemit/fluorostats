@@ -66,7 +66,7 @@ describe("buildManifest", () => {
         background: "/d/Gelatin/control.oib",
         stacks: [
           { label: "Gelatin dextran 1", path: "/d/Gelatin/dextran 1.oib", role: "primary" },
-          { label: "dextran 2", path: "/d/Gelatin/dextran 2.oib", role: "primary" },
+          { label: "Gelatin dextran 2", path: "/d/Gelatin/dextran 2.oib", role: "primary" },
         ],
       },
       {
@@ -75,7 +75,7 @@ describe("buildManifest", () => {
         background: ["/d/A/control.oib", "/d/A/control 2.oib"],
         stacks: [
           { label: "Alginate 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
-          { label: "dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
+          { label: "Alginate 1% dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
         ],
       },
     ]);
@@ -102,14 +102,14 @@ describe("buildManifest", () => {
           name: "Gelatin",
           stacks: [
             { label: "Gelatin dextran 1", path: "/d/Gelatin/dextran 1.oib", role: "primary" },
-            { label: "dextran 2", path: "/d/Gelatin/dextran 2.oib", role: "primary" },
+            { label: "Gelatin dextran 2", path: "/d/Gelatin/dextran 2.oib", role: "primary" },
           ],
         },
         {
           name: "Alginate 1%",
           stacks: [
             { label: "Alginate 1% dextran 1", path: "/d/A/dextran 1.oib", role: "primary" },
-            { label: "dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
+            { label: "Alginate 1% dextran 1_2", path: "/d/A/dextran 1_2.oib", role: "aux" },
           ],
         },
       ],

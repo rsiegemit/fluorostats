@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GroupSummary } from "./chartModel";
 import type { StripGroup } from "./summaryModel";
-import { boardColour, summaryRows } from "./GroupSummarySection";
+import { boardColour, spreadCaption, summaryRows } from "./GroupSummarySection";
 import { boardColours } from "./board/useBoard";
 import { SERIES_COUNT, pickConditionColors } from "@/lib/color";
 import type { MetricSpec } from "./summaryModel";
@@ -42,5 +42,13 @@ describe("condition means as the board draws them", () => {
     expect(rows.map((r) => r.note)).toEqual(["6.78\u00a0% ± 1.05", "2.43\u00a0% ± 1.05", "10.3\u00a0% ± 1.1"]);
     // a spread never takes more decimals than its mean (r14 walk-3 R14-6)
     expect(summaryRows(means([3, 2, 3]), metric("percent"))[1]!.note).toMatch(/, 2 samples$/);
+  });
+
+  it("counts a time-lapse counted by time point as time points of its files, never as samples (r14 corr M-C)", () => {
+    const files = new Map([["A", 2], ["B", 2]]);
+    expect(spreadCaption("SD", true, 10, files)).toBe("Mean ± SD and median of 10 time points (2 files) each");
+    expect(spreadCaption("SD", false, 10, new Map([["A", 2], ["B", 3]]))).toBe("Mean ± SD of 10 time points each");
+    expect(spreadCaption("SEM", false, 3)).toBe("Mean ± SEM of 3 samples each");
+    expect(summaryRows(means([3, 2, 3]), metric("percent"), undefined, files)[1]!.note).toMatch(/, 2 time points$/);
   });
 });

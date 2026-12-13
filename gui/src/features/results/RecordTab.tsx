@@ -14,6 +14,7 @@ import { useKindLabel } from "@/lib/kindLabel";
 import { asFinite, basename, dirname } from "@/lib/format";
 import { channelUsed } from "@/lib/channelName";
 import { channelSets, channelSetsSentence } from "@/lib/channelSets";
+import { imagedAtPhrase } from "@/lib/methodsScales";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
@@ -21,6 +22,8 @@ import { readRecord, withChosenChannels, withoutLeftOut, type RecordView, type S
 import { fileNamed, parseContrasts, parseFailures } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import { stackNotes } from "./board/runFacts";
+import { filesPerCondition } from "./board/findings";
+import { countsTimePoints } from "./board/useBoard";
 import { trends } from "./methodsModel";
 import type { Refused } from "@/lib/methodsCommands";
 import { RepeatButton } from "./sweep/RepeatButton";
@@ -78,7 +81,7 @@ function useRecordCatalogs() {
 
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
-function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices" | "channelsUsed" | "mixedChannels"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "conditionFiles" | "fewestSlices" | "channelsUsed" | "mixedChannels" | "imagedAt"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
   const table = useTable(file?.path ?? null).data;
@@ -102,9 +105,12 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
     censored: at < 0 ? null : rows.filter((r) => r[at] === "above").length,
     rejected: rejectedFits(table.columns, rows),
     conditions: [...counts],
+    // a time-lapse counted by time point: the files those time points are of (r14 corr M-C)
+    ...(countsTimePoints(run) && group >= 0 ? { conditionFiles: [...filesPerCondition(table, spec.groupColumn, spec.labelColumn)] } : {}),
     fewestSlices: counted.length ? Math.min(...counted) : null,
     ...(usedChannels.channel.length ? { channelsUsed: usedChannels.channel } : {}),
     mixedChannels: channelSetsSentence(channelSets(table.columns, rows, spec.groupColumn)),
+    imagedAt: imagedAtPhrase(table.columns, rows),
     ...(usedChannels.live.length || usedChannels.dead.length || usedChannels.channel.length ? { usedChannels } : {}),
   };
 }

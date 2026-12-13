@@ -94,7 +94,10 @@ describe("statistics tables as rows", () => {
     expect(foldRows(t)[0]).toMatchObject({ sub: "Treated ÷ Control", value: 1.62, low: 1.38, high: 1.82, note: "1.62× (95% interval 1.38× to 1.82×)" });
     // trailing zeros kept, so a fold and its interval share one precision (r13 corr L7)
     const round = { ...t, rows: [["area_fraction", "Control", "Treated", 8, 8, 1.0951, 0.97, 1.5, 500, 0.95]] };
-    expect(foldRows(round)[0]!.note).toBe("1.10× (95% interval 0.97× to 1.50×)");
+    expect(foldRows(round)[0]!.note).toBe("1.10× (95% interval 0.970× to 1.50×)");
+    // three significant figures each, as the table writes them (r14 paper L13)
+    const sprout = { ...t, rows: [["area_fraction", "Control", "Treated", 8, 8, 0.7871, 0.5634, 1.3012, 500, 0.95]] };
+    expect(foldRows(sprout)[0]!.note).toBe("0.787× (95% interval 0.563× to 1.30×)");
   });
 
   it("splits the bootstrap means by measure, one row per group coloured by group", () => {
@@ -163,7 +166,7 @@ describe("the answer of a table's tests, first, in words", () => {
 
   it("adds the test across all groups after the clear pairs", () => {
     const tests = [c("area", "1", "3", 0.043, -1)];
-    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in Area (q = 0.01).");
+    expect(testsVerdict(tests, metrics, false, [{ metric: "area", q: 0.01 }, { metric: "count", q: 0.3 }])).toBe("Clear: Area, 1 lower than 3 (Cliff's δ −1.00, q = 0.043). Kruskal–Wallis across all groups: clear in area (q = 0.01).");
   });
 });
 
@@ -238,5 +241,22 @@ describe("a test chosen after the run (r8 cells N7)", () => {
     expect(text).not.toContain("outside its own tests");
     // another p (a filtered table): a test of its own, said so as before
     expect(testsVerdict([one], [], true, [], [{ ...own, p: 0.2 }])).toContain("outside its own tests");
+  });
+
+  const t = (metric: string, window: string, p: number | null, q: number | null): Contrast => ({ metric, window, a: "B", b: "A", nA: 3, nB: 3, p, q, delta: 1, test: "", correction: "", reason: p === null ? "depths differ" : "" });
+
+  it("counts the correction family from the whole table, and names those it leaves out of the answer (r14 walk-6 N3)", () => {
+    const table = [t("auc", "0_100um", 0.1, 0.15), t("auc", "0_200um", 1, 1), t("auc", "full", 0.1, 0.15)];
+    const text = testsVerdict(table.slice(0, 2), [], true, [], [], table);
+    expect(text).toContain("These 3 tests were chosen after the run, outside its own tests, so q is corrected across these 3 only (1 of them, a full depth over stacks of different depths, is not read here)");
+    expect(text).not.toContain("these 2");
+    // nothing left out: as before
+    expect(testsVerdict(table.slice(0, 2), [], true)).toContain("q is corrected across these 2 only:");
+  });
+
+  it("never says no comparison could be tested above tested rows it leaves out (r14 walk-6 N2)", () => {
+    const table = [t("auc", "full", 0.001, 0.003), t("auc", "full", null, null)];
+    expect(testsVerdict([], [], true, [], [], table)).toBe("None of these is answered here: full-depth values do not compare across stacks of different depths (see the table).");
+    expect(testsVerdict([], [], true, [], [], [table[1]!])).toBe("No comparison could be tested.");
   });
 });

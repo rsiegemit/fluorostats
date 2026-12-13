@@ -302,6 +302,25 @@ def test_a_value_is_written_where_the_setting_lives():
     assert sweeps.setting_value({"params": {"enrich": 2}}, nested) == 2
 
 
+def test_a_switch_the_catalog_marks_is_swept_off_and_on(tmp_path):
+    """(r14 walk-2 L-j): a depth run could not be repeated without its background floor."""
+    floor = sweeps.sweep_param("depth", "fit_offset")
+    assert floor.kind == "choice" and floor.choices == sweeps.SWITCH
+    assert sweeps.check_value(floor, "on") is None and sweeps.check_value(floor, True) is not None
+    m = sweeps.with_value({"groups": []}, floor, "on", "/p")
+    assert m["fit_offset"] is True and m["sweep"] == {"setting": "fit_offset", "value": "on", "parent": "/p"}  # fmt: skip
+    assert sweeps.with_value({}, floor, "off", "/p")["fit_offset"] is False
+    assert sweeps.setting_value({"fit_offset": True}, floor) == "on"
+    assert sweeps.setting_value({}, floor) == "off"  # the default
+    assert sweeps._places(floor, ["off", "on"]) == ("choice", ["off", "on"], ["off", "on"])
+    assert sweeps.repeat_folder(tmp_path / "run", floor, "on").name.endswith(
+        "Fit a background floor on"
+    )
+    # a switch the catalog does not mark is never swept (Welch t-tests change no measure)
+    with pytest.raises(ValueError, match="not a setting this analysis can be repeated at"):
+        sweeps.sweep_param("depth", "parametric")
+
+
 def test_the_sweep_record_is_checked_and_recorded(tmp_path):
     ok = {"sweep": {"setting": "enrich", "value": 1.3, "parent": "/runs/a"}}
     assert manifest.sweep_problems({}) == []

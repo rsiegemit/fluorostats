@@ -20,9 +20,27 @@ import c from "./charts.module.css";
 /** The section's name, which the depth profiles' view of the same means takes too. */
 export const CONDITION_MEANS = "Condition means";
 
-/** What the chart draws, in a few words ("Mean ± SD", "Mean ± SD of 3 samples each" when every condition has as many); how an SD worked back from the run's SEM was found is its tooltip (r10 aesthetic 18). */
-function SpreadHelp({ spread, derived, median, each }: { spread: GroupSummary["spread"]; derived: boolean; median: boolean; each: number | null }) {
-  const text = `Mean ± ${spread}${median ? " and median" : ""}${each === null ? "" : ` of ${samplesText(each)} each`}`;
+/** The files each condition's time points are of, when a time-lapse's time points were counted as samples; null otherwise. */
+type TimeFiles = ReadonlyMap<string, number> | null;
+
+/** A count of what each mean is of: samples, or the time points of a time-lapse counted as samples (r14 corr M-C). */
+const ofText = (n: number, timeFiles: TimeFiles) => (timeFiles ? `${n} time point${n === 1 ? "" : "s"}` : samplesText(n));
+
+/** The files every condition's time points are of, when they share one count ("2 files"); "" otherwise. */
+function sharedFiles(timeFiles: TimeFiles): string {
+  const counts = new Set(timeFiles?.values() ?? []);
+  const [n] = [...counts];
+  return counts.size === 1 && n !== undefined ? ` (${n} file${n === 1 ? "" : "s"})` : "";
+}
+
+/** What the chart draws, in a few words ("Mean ± SD", "Mean ± SD of 3 samples each" when every condition has as many, "of 10 time
+    points (2 files) each" for a time-lapse counted by time point). */
+export const spreadCaption = (spread: GroupSummary["spread"], median: boolean, each: number | null, timeFiles: TimeFiles = null) =>
+  `Mean ± ${spread}${median ? " and median" : ""}${each === null ? "" : ` of ${ofText(each, timeFiles)}${sharedFiles(timeFiles)} each`}`;
+
+/** `spreadCaption`; how an SD worked back from the run's SEM was found is its tooltip (r10 aesthetic 18). */
+function SpreadHelp({ spread, derived, median, each, timeFiles }: { spread: GroupSummary["spread"]; derived: boolean; median: boolean; each: number | null; timeFiles: TimeFiles }) {
+  const text = spreadCaption(spread, median, each, timeFiles);
   return derived ? <span title="SD worked out as the run's SEM × √n">{text}</span> : <>{text}</>;
 }
 
@@ -51,7 +69,7 @@ const FLOORED: readonly MetricSpec["format"][] = ["percent", "fold"];
  * table has one), in `colour` (the board's colour of each condition: r13 aes X1). Every mean and spread in the one
  * notation and precision of the dots panels (`chartNumbers`: "6.8 % ± 1.1" beside "10.3 %", r13 aes N12); a spread without the unit, which follows its mean's.
  */
-export function summaryRows(summary: GroupSummary, m: MetricSpec, colour: (name: string) => string | undefined = () => undefined): DotRow[] {
+export function summaryRows(summary: GroupSummary, m: MetricSpec, colour: (name: string) => string | undefined = () => undefined, timeFiles: TimeFiles = null): DotRow[] {
   const inChart = summaryNumbers(summary, m);
   const each = sharedCount(summary);
   return summary.points.map((p) => {
@@ -68,13 +86,13 @@ export function summaryRows(summary: GroupSummary, m: MetricSpec, colour: (name:
       lowClipped: clipped,
       high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
       median: p.median,
-      note: meanNote(p.mean === null ? "—" : withUnitText(inChart(p.mean), m), p.spread === null ? null : inChart(p.spread, p.mean), each !== null ? undefined : p.n === null ? "samples unknown" : samplesText(p.n)),
+      note: meanNote(p.mean === null ? "—" : withUnitText(inChart(p.mean), m), p.spread === null ? null : inChart(p.spread, p.mean), each !== null ? undefined : p.n === null ? "samples unknown" : ofText(p.n, timeFiles)),
     };
   });
 }
 
 /** Each condition's mean ± spread of one measure, from the run's own condition summary table, the measure picked from a menu. */
-export function GroupSummarySection({ run, tool, spec, order, control }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null }) {
+export function GroupSummarySection({ run, tool, spec, order, control, timeFiles = null }: { run: Run; tool: AnalysisId; spec: SummarySpec; order: string[]; control: string | null; timeFiles?: TimeFiles }) {
   const file = spec.groupSummary ? fileNamed(run.files, spec.groupSummary) : null;
   const table = useTable(file?.path ?? null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -95,7 +113,7 @@ export function GroupSummarySection({ run, tool, spec, order, control }: { run: 
       ) : !summary ? (
         <p className={s.lede}>{file.name} holds no condition means.</p>
       ) : (
-        <SummaryChart summary={summary} all={all} tool={tool} onChoose={setChosen} colour={boardColour(order, control, controlColor(run.config))} />
+        <SummaryChart summary={summary} all={all} tool={tool} onChoose={setChosen} colour={boardColour(order, control, controlColor(run.config))} timeFiles={timeFiles} />
       )}
     </section>
   );
@@ -107,10 +125,10 @@ export function boardColour(order: readonly string[], control: string | null, re
   return (name) => coloured.find((g) => g.name === name)?.color || undefined;
 }
 
-function SummaryChart({ summary: written, all, tool, onChoose, colour }: { summary: GroupSummary; all: GroupSummary[]; tool: AnalysisId; onChoose: (m: string) => void; colour: (name: string) => string | undefined }) {
+function SummaryChart({ summary: written, all, tool, onChoose, colour, timeFiles }: { summary: GroupSummary; all: GroupSummary[]; tool: AnalysisId; onChoose: (m: string) => void; colour: (name: string) => string | undefined; timeFiles: TimeFiles }) {
   const summary = smallSampleSpread(written);
   const m = columnSpec(tool, summary.metric);
-  const rows = summaryRows(summary, m, colour);
+  const rows = summaryRows(summary, m, colour, timeFiles);
   const median = summary.points.some((p) => p.median !== null);
   // the data table in the chart's numbers: a mean and its spread at one precision, the spread without a share's unit
   const inChart = summaryNumbers(summary, m);
@@ -124,7 +142,7 @@ function SummaryChart({ summary: written, all, tool, onChoose, colour }: { summa
     <ChartFrame
       title={m.label}
       titleShown={false}
-      help={<SpreadHelp spread={summary.spread} derived={summary !== written} median={median} each={sharedCount(summary)} />}
+      help={<SpreadHelp spread={summary.spread} derived={summary !== written} median={median} each={sharedCount(summary)} timeFiles={timeFiles} />}
       data={data}
       controls={
         <Field label="Measure">

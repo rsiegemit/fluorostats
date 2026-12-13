@@ -221,6 +221,35 @@ def test_run_recording_warnings_returns_the_value_or_the_error_with_warnings():
     assert not [w for w in caught if str(w.message).startswith("item ")]
 
 
+class _Unpicklable(UserWarning):
+    def __reduce__(self):
+        raise TypeError("cannot pickle")
+
+
+def _warn_holding_a_file(path):
+    # an unclosed file's ResourceWarning carries the file as its source, which cannot be pickled
+    handle = open(path, "rb")  # noqa: SIM115
+    warnings.warn("unclosed file", ResourceWarning, source=handle)
+    warnings.warn(_Unpicklable("a message no process can receive"))
+    handle.close()
+    raise ValueError(f"{path}: the file cannot be read")
+
+
+def test_a_workers_warnings_reach_the_parent_whatever_they_hold(tmp_path):
+    # r14 corr H-B: a warning holding an open file failed the whole run under several workers
+    import pickle
+
+    bad = tmp_path / "bad.png"
+    bad.write_bytes(b"x")
+    ok, error, caught = parallel.run_recording_warnings(_warn_holding_a_file, (bad,))
+    assert not ok and isinstance(error, ValueError)
+    pickle.loads(pickle.dumps((ok, error, caught)))
+    assert [str(w.message) for w in caught] == ["unclosed file", "a message no process can receive"]
+    assert all(w.source is None for w in caught)
+    with pytest.raises(ValueError, match="cannot be read"):
+        parallel.map_stacks(_warn_holding_a_file, [(bad,), (bad,)], 2, lambda i: None)
+
+
 def test_map_slices_matches_the_plain_loop_with_and_without_threads():
     planes = np.random.default_rng(0).random((6, 32, 32))
 

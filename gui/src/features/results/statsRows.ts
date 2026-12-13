@@ -3,15 +3,15 @@
 // the samples a power plan needs. Every value is the table's own.
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
-import { asFinite, belowAlpha, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
-import { metricInfo } from "@/lib/metrics";
+import { asFinite, belowAlpha, fmtNumber, fmtPercent } from "@/lib/format";
+import { inProse, metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
 import { SECONDARY, SIGNIFICANT, deltaText, isSecondary, numText, qText, sigText } from "./board/words";
 import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 import { CI_WORDS, SEPARATELY } from "@/lib/copy";
-import { overallText } from "./board/findings";
+import { inMeasures, overallText } from "./board/findings";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
 export { SIGNIFICANT };
@@ -66,17 +66,24 @@ function sameAsOwn(ran: readonly Contrast[], own: readonly Contrast[]): Contrast
 /**
  * A table's tests answered first, in words: each clear difference (q < 0.05) with the condition
  * that is higher, its Cliff's δ and q; how many are not clear; or, when none is, the closest test.
+ * `table`: every test of the table, `tests` among them the ones the answer reads (never a full depth over stacks of
+ * different depths): the correction family is the table's, and those left out are said so.
  */
-export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false, overall: readonly OverallQ[] = [], own: readonly Contrast[] = []): string {
+export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false, overall: readonly OverallQ[] = [], own: readonly Contrast[] = [], table: readonly Contrast[] = tests): string {
   const ran = tests.filter((t) => t.q !== null).sort((x, y) => x.q! - y.q!);
-  if (ran.length === 0) return "No comparison could be tested.";
+  // the tests BH corrected together: every one of the table with a q, read in the answer or not (r14 walk-6 N3)
+  const family = Math.max(ran.length, table.filter((t) => t.q !== null).length);
+  const unread = family - ran.length;
+  // tested rows the answer leaves out are never "could not be tested" above them (r14 walk-6 N2)
+  if (ran.length === 0) return unread ? "None of these is answered here: full-depth values do not compare across stacks of different depths (see the table)." : "No comparison could be tested.";
+  const notRead = unread ? ` (${unread} of them, ${unread === 1 ? "a full depth" : "full depths"} over stacks of different depths, ${unread === 1 ? "is" : "are"} not read here)` : "";
   // a test chosen after seeing a run's results is not one of its tests: its q is corrected across this run's tests only,
   // unless the run made that very test itself, which is then said (r13 walk-3 L-e)
   const again = afterRun ? sameAsOwn(ran, own) : null;
   const after = again
     ? ` The run tested ${ran.length === 1 ? "it" : "these"} itself${again.every((t) => t.family === SECONDARY) ? " (tested separately)" : ""}, with the same p: this repeats ${ran.length === 1 ? "that test" : "those tests"}.`
     : afterRun
-      ? ` ${ran.length === 1 ? "This is a single test" : `These ${ran.length} tests were`} chosen after the run, outside its own tests, so ${ran.length === 1 ? "its q is its p" : `q is corrected across these ${ran.length} only`}: read ${ran.length === 1 ? "it" : "them"} as a lead to confirm, not as a finding.`
+      ? ` ${family === 1 ? "This is a single test" : `These ${family} tests were`} chosen after the run, outside its own tests, so ${family === 1 ? "its q is its p" : `q is corrected across these ${family} only${notRead}`}: read ${ran.length === 1 ? "it" : "them"} as a lead to confirm, not as a finding.`
       : "";
   const clear = ran.filter((t) => significant(t.q));
   const across = overall.filter((o) => o.q !== null);
@@ -84,8 +91,8 @@ export function testsVerdict(tests: readonly Contrast[], metrics: readonly Metri
   const label = (metric: string) => metrics.find((m) => m.column === metric)?.label ?? metricInfo(metric).label;
   const closest = `the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}`;
   // no pair resolved, yet the groups differ across all of them: the headline says so first, as the board's does (r9 S3)
-  if (clear.length === 0 && differ.length) return `The groups differ overall in ${overallWords(differ, label)}, but no single pair can be resolved (every pairwise q ≥ ${SIGNIFICANT}; ${closest}).${after}`;
-  const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear in ${differ.map((o) => `${label(o.metric)} (${qText(o.q)})`).join(", ")}` : "none clear"}.` : "";
+  if (clear.length === 0 && differ.length) return `The groups differ overall ${inMeasures(overallWords(differ, label))}, but no single pair can be resolved (every pairwise q ≥ ${SIGNIFICANT}; ${closest}).${after}`;
+  const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear ${inMeasures(differ.map((o) => `${inProse(label(o.metric))} (${qText(o.q)})`).join(", "))}` : "none clear"}.` : "";
   if (clear.length === 0) return `No clear difference (every q ≥ ${SIGNIFICANT}; ${closest}).${kw}${after}`;
   // δ as the sentence and the table both read it (a against b): "1 lower than 3 (δ −1.00)", never "3 higher than 1 (δ −1.00)"
   const shown = clear.slice(0, VERDICT_TESTS).map((t) => `${testWords(t, metrics)} (Cliff's δ ${deltaText(t.delta)}, ${qText(t.q)})`);
@@ -156,6 +163,9 @@ const level = (t: Table) => {
 };
 
 /** bootstrap_fold_change.csv: median(B) ÷ median(A) per measure and pair, with its bootstrap interval. */
+/** A fold change in `sigText`'s three significant figures ("2.25×", "0.787×"), "—" for none. */
+const foldText = (v: number | null) => (v === null ? "—" : `${sigText(v, true)}×`);
+
 export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
   const ci = level(t);
   return t.rows.map((r, i) => {
@@ -167,8 +177,9 @@ export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
       value: at(t, r, "fold_change_median"),
       low: lo,
       high: hi,
-      // two decimals with their trailing zeros, as the strip plot writes a fold ("1.10×", "1.50×"): r13 corr L7
-      note: `${fmtFold(at(t, r, "fold_change_median"), 2, true)} (${ci} interval ${fmtFold(lo, 2, true)} to ${fmtFold(hi, 2, true)})`,
+      // three significant figures with their trailing zeros, as the table and every other value: one precision for a
+      // fold and its interval ("0.787× (0.563× to 1.30×)", never 0.79 beside 1.30) (r13 corr L7, r14 paper L13)
+      note: `${foldText(at(t, r, "fold_change_median"))} (${ci} interval ${foldText(lo)} to ${foldText(hi)})`,
     };
   });
 }

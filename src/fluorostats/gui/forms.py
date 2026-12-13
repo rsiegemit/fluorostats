@@ -81,6 +81,9 @@ class Param(BaseModel):
     # the command-line option it sets ("--stratum"), so that a refusal naming it can be
     # shown with the setting's label instead; None for an argument
     flag: str | None = None
+    # a switch a run can be repeated with off and on (`sweeps.swept`): one that changes how
+    # the same measures are found, so the two runs compare (a fit's background floor)
+    sweep: bool = False
 
 
 class Text(NamedTuple):
