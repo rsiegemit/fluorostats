@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 from matplotlib.colors import to_hex
 
-from fluorostats import colors, depth_figures, figure_fit, measures, plots, pubfig, qc
+from fluorostats import colors, depth_figures, figure_fit, measures, plots, pubfig, qc, stats_plots
 from fluorostats.natural_order import run_order
 
 TOKENS = Path(__file__).resolve().parents[1] / "gui" / "src" / "styles" / "tokens.css"
@@ -213,13 +213,13 @@ def test_conditions_past_the_colours_share_the_first_and_the_control_is_grey(tmp
 
 def test_tables_figures_name_their_axes_as_the_board_does():
     df = pd.DataFrame({"x": ["a", "b"], "r": ["clark_evans_R", "live_cov_frac"], "d": [0.1, -0.2]})
-    fig = plots.effect_size_heatmap(df, row_col="r", col_col="x", value_col="d")
+    fig = stats_plots.effect_size_heatmap(df, row_col="r", col_col="x", value_col="d")
     labels = [t.get_text() for t in fig.axes[0].get_yticklabels()]
     assert labels == ["Spacing pattern (Clark–Evans R)", "Live coverage"]
     ci = pd.DataFrame(
         {"label": ["a"], "fold_change_median": [2.0], "ci_low": [1.5], "ci_high": [3]}
     )
-    assert plots.forest_plot(ci).axes[0].get_xlabel() == "Fold change median (95% CI)"
+    assert stats_plots.forest_plot(ci).axes[0].get_xlabel() == "Fold change median (95% CI)"
 
 
 def test_a_too_tall_y_title_wraps_and_one_that_fits_stays():

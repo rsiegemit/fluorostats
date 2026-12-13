@@ -15,7 +15,7 @@ from pathlib import Path
 import click
 import pandas as pd
 
-from . import cli_options, plots, pubfig, report, stats, table_power, table_stats
+from . import cli_options, pubfig, report, stats, stats_plots, table_power, table_stats
 from .table_io import read_table
 
 STATS_OUTPUTS = tuple(dict.fromkeys(f for _, fs in table_stats.ANALYSES.values() for f in fs)) + (
@@ -347,7 +347,7 @@ def power_cmd(
         need = "not reached" if pd.isna(r["n_required"]) else f"n={r['n_required']}"
         click.echo(f"{r['metric']} ({r['group_b']} vs {r['group_a']}): power {target} {need}")
     pubfig.apply_style("house")
-    plots.power_curve_plot(curve, output_dir / "power_curve.png", target)
+    stats_plots.power_curve_plot(curve, output_dir / "power_curve.png", target)
     params = {"group": group_col, "reference": pairs[0][0], "ns": ns, "alpha": alpha}
     params.update(fdr=fdr, target=target, n_boot=n_boot, seed=seed)
     nested = {"metrics": metric_list, "groups": groups, "where": list(where), "rows_used": len(df)}

@@ -31,6 +31,7 @@ from . import (
     preprocess,
     pubfig,
     report,
+    stats_plots,
     table_stats,
 )
 from . import io as iq_io
@@ -152,7 +153,7 @@ def _groups(df: pd.DataFrame, o: dict) -> tuple[pd.DataFrame, list[str], dict]:
 
 def _heatmap(df, o, title, figsize):
     _need(df, [o["rows"]], numeric=[o["value"]])
-    fig = plots.effect_size_heatmap(
+    fig = stats_plots.effect_size_heatmap(
         df,
         row_col=o["rows"],
         col_col=o["columns"],
@@ -170,7 +171,7 @@ def _forest(df, o, title, figsize):
     log = not o["linear"]
     if log and (df[values] <= 0).any().any():
         raise click.UsageError("a log axis needs values above 0: pass --linear")
-    fig = plots.forest_plot(
+    fig = stats_plots.forest_plot(
         df,
         label_col=o["label"],
         center_col=o["value"],
@@ -228,7 +229,7 @@ def _strip(df, o, title, figsize):
     out = []
     for metric in o["metric"]:
         ax = plt.subplots(figsize=figsize)[1] if figsize else None
-        ax = plots.condition_strip(
+        ax = stats_plots.condition_strip(
             df, o["group"], metric, ax=ax, palette=palette, order=order, center=o["center"]
         )
         ax.set_xlabel(o["xlabel"] or measures.label(o["group"]))
@@ -273,7 +274,7 @@ def _modality(df, o, title, figsize):
     df, order, palette = _groups(df, o)
     df = _scaled(df, o)
     _need(df, [o["modality"]])
-    fig = plots.modality_panel(
+    fig = stats_plots.modality_panel(
         df,
         list(o["metric"]),
         modality_col=o["modality"],
@@ -286,7 +287,11 @@ def _modality(df, o, title, figsize):
     return [("modality", fig)]
 
 
-_HEAT, _FOREST, _MODALITY = plots.effect_size_heatmap, plots.forest_plot, plots.modality_panel
+_HEAT, _FOREST, _MODALITY = (
+    stats_plots.effect_size_heatmap,
+    stats_plots.forest_plot,
+    stats_plots.modality_panel,
+)
 _CI = {
     "label": (_FOREST, "label_col"),
     "value": (_FOREST, "center_col"),
@@ -317,7 +322,7 @@ KINDS: dict[str, tuple[Callable, dict]] = {
     ),
     "forest": (_forest, {**_CI, "reference": (_FOREST, "reference"), "linear": None}),
     "lollipop": (_lollipop, {**_CI, "colors": None}),
-    "strip": (_strip, {**_GROUPED, **_AXES, "center": (plots.condition_strip, "center")}),
+    "strip": (_strip, {**_GROUPED, **_AXES, "center": (stats_plots.condition_strip, "center")}),
     "box": (_box, {**_GROUPED, **_AXES}),
     "modality": (_modality, {**_GROUPED, "modality": (_MODALITY, "modality_col")}),
 }
