@@ -204,7 +204,8 @@ export function columnLabel(name: string, tool: AnalysisId | null, percent = tru
     return summary.stat === "count" ? label : columnLabel(summary.measure, tool, percent).replace(metricInfo(summary.measure, tool).label, label);
   }
   const info = metricInfo(name, tool);
-  if (info.format === "percent") return percent ? `${info.label} (%)` : info.label;
+  // one form of a name with its unit, as the board says it: "Viability (by area, %)", never "(by area) (%)" (r14 walk-3 N12)
+  if (info.format === "percent") return percent ? labelWithUnit(info.label, "%") : info.label;
   return info.format === "number" ? labelWithUnit(info.label, info.unit) : info.label;
 }
 

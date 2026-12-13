@@ -41,7 +41,7 @@ function caption(sweep: Sweep, measure: string, ordered: boolean, varies: boolea
   if (!ordered || sweep.untested) return `Mean per condition${n}`;
   const methods = trendMethods(sweep, measure);
   const how = methods.length ? `, p ${methods.join(" or ")}` : "";
-  return `Mean per condition${n}; Spearman’s ρ along the conditions’ order, this sweep’s own test, not one of the board’s (q corrected over the run’s measures${how})`;
+  return `Mean per condition${n}; Spearman's ρ along the conditions' order, this sweep's own test, not one of the board's (q corrected over the run's measures${how})`;
 }
 
 /** Each value's mean per condition and, for an ordered series, its trend: the numbers the chart draws. */
