@@ -306,6 +306,8 @@ describe("Plan sample size", () => {
       "The simulation could not run: group 'Gel B 0.5%' has fewer than 2 measured values of penetration constant λ (n=1); a pilot needs at least 2 per group.",
     );
     expect(planFailure("", lambda)).toBe("The simulation could not run.");
+    // every other column a reason names is in words too, never a raw column name
+    expect(planFailure("group 'A' has fewer than 2 measured values of lambda_um (n=0), some_extra_count (n=0).", lambda)).not.toMatch(/some_extra_count/);
   });
 
   it("gives the chance now only for the sizes there are: none the exact test can't reach, none read at other sizes", () => {
