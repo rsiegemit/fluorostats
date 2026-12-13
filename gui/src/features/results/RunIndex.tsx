@@ -10,6 +10,7 @@ import { host } from "@/lib/host";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { keys, useAnalyses, useJobs, useTable } from "@/api/hooks";
 import { isAnalysisId, summarySpec } from "@/lib/analyses";
+import { planar } from "@/lib/record";
 import { channelTableWarning } from "@/lib/channels";
 import { windowReachWarnings } from "@/lib/aucWindows";
 import { fileNamed } from "./summaryModel";
@@ -181,8 +182,9 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
-  // a run of single 2D images counts its files as images, never stacks (r13 walk-4)
-  const noun = useAnalyses().data?.find((a) => a.id === tool)?.planes === "2d" ? "image" : "stack";
+  // a run of single 2D images counts its files as images, never stacks (r13 walk-4), as does one whose every file was a
+  // single plane (r14 walk-3 R14-4)
+  const noun = useAnalyses().data?.find((a) => a.id === tool)?.planes === "2d" || (!!run?.config && planar(run.config)) ? "image" : "stack";
   const facts = [job ? null : folderFact(title, path), gist, runSize(run?.config ?? null, perSample.table, perSample.group, perSample.label, noun), status, timing].filter((f): f is string => !!f);
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);

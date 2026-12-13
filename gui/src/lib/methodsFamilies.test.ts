@@ -27,7 +27,7 @@ describe("the omnibus sentence corrects each family apart", () => {
     expect(o.secondary).toEqual(["retention_40um", "retention_60um"]);
     const text = omnibusSentence(o);
     expect(text).toContain("two measures were also tested");
-    expect(text).toContain("across the 2 measures.");
+    expect(text).toContain("across these measures.");
     expect(text).toContain("the measures switched on for this run, were tested across all conditions the same way, in a family of their own apart from the measures above (Benjamini–Hochberg correction across these 2 measures).");
   });
 
@@ -63,8 +63,14 @@ describe("the pairwise sentence lists the main measures once and names the switc
     const tested = testedOf([row("volume_fraction", main), row("euler_number", main), row("n_objects", more), row("n_objects", more)]);
     const record = { tool: "quant3d", resolved: { groups: [{ name: "A", stacks: stacks(2) }, { name: "B", stacks: stacks(2) }] } };
     const text = methodsParagraph(record, undefined, tested);
-    expect(text).toContain("across the 2 tests of volume fraction and Euler number and, separately, Benjamini–Hochberg false-discovery-rate correction across the 2 tests of the measure switched on for this run, objects counted)");
+    // the correction named once, and after a comma: a label's own parenthesis never closes the sentence's (r14 walk-4)
+    expect(text).toContain(
+      "tests, with Benjamini–Hochberg false-discovery-rate correction across the 2 tests of volume fraction and Euler number and, separately, across the 2 tests of the measure switched on for this run, objects counted; effect sizes",
+    );
     expect(text).not.toMatch(/the 1 /);
+    // named as the measures tested just before, the main family is not listed again
+    const named = methodsParagraph(record, [{ id: "quant3d", params: [], tested_metrics: ["volume_fraction", "euler_number"] } as unknown as Analysis], tested);
+    expect(named).toContain("tests on volume fraction and Euler number, with Benjamini–Hochberg false-discovery-rate correction across the 2 tests of these measures and, separately,");
   });
 
   it("tells two main families apart by name beside a switched-on one", () => {

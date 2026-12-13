@@ -721,3 +721,22 @@ def test_each_new_folder_of_a_repeat_or_rerun_is_asked_about_by_name(tmp_path):
     # a repeat on another folder reads that one too
     with pytest.raises(HTTPException):
         guard_new_outputs([elsewhere / "x"], {}, settings, reads=[elsewhere])
+
+
+def test_a_condition_kept_in_one_replicate_folder_is_named_a_condition(home):
+    """(r14 walk-2 L-b): library → dataset → condition → one replicate folder named each condition
+    of a dataset in the library a library, and the datasets in it libraries."""
+    library = home / "Experiments"
+    for dataset in ("Gel study", "Other work"):
+        for condition in ("Ctrl", "Drug"):
+            _stacks(library / dataset / condition / "rep", "s.tif")
+    said = _asked(home, library / "Gel study" / "run", library / "Gel study")
+    assert "which holds the conditions “Ctrl” and “Drug”," in said
+    said = _asked(home, library / "run", library)
+    assert "which holds the datasets “Gel study” and “Other work”," in said
+    # each condition's replicates in folders of their own: still asked, never named a library
+    for dataset in ("Gel study", "Other work"):
+        for condition in ("Ctrl", "Drug"):
+            _stacks(library / dataset / condition / "rep 2", "s.tif")
+    said = _asked(home, library / "Gel study" / "run", library / "Gel study")
+    assert "library" not in said
