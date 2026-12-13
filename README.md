@@ -1124,8 +1124,8 @@ Files: `isosurface.*`, `voxels.*`, `isosurface.obj|stl`.
 ```bash
 pip install -e ".[dev]"
 pytest --cov=fluorostats          # the suite runs at 100% line coverage
-ruff check src tests benchmarks examples
-ruff format --check src tests
+ruff check src tests benchmarks examples scripts gui/scripts desktop/scripts desktop/sidecar
+ruff format --check src tests scripts
 mypy                              # configured in pyproject.toml
 ```
 
