@@ -27,6 +27,7 @@ test("Test on an opened results folder writes to FluoroStats's runs, and a folde
     await panelAction(summary.getByRole("region", { name: /^Area fraction/ }), "Agree with another measure…");
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("textbox", { name: "Save in" })).toHaveValue("");
+    await dialog.getByRole("combobox", { name: "Second method" }).selectOption("n_components");
     const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
     const answered = page.waitForResponse((r) => r.url().endsWith("/api/jobs") && r.request().method() === "POST");
     await dialog.getByRole("button", { name: "Run" }).click();
