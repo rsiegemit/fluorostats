@@ -30,6 +30,15 @@ describe("the values Experiment set rather than the person", () => {
     expect(fromExplore({ tunedOn: null, tunedFor: "depth", tuned: own }, null, own).tuned).toBeNull();
   });
 
+  it("counts the channel's name as given over a default Explore carried, never as a change (r13 desktop N1)", () => {
+    // Explore hands every value of its analysis over, the dye's default name among them; the fill then names the dye
+    const carried = { ...chosen };
+    const labelled = { ...chosen, signal_label: "Alexa Fluor 488" };
+    const given = givenValues(chosen, [[labelled, "the channel's name"]], carried, carried, "the stack in Explore");
+    expect(given?.values.signal_label).toBe("Alexa Fluor 488");
+    expect(given?.fromEach).toEqual({ signal_label: "the channel's name" });
+  });
+
   it("is nothing when nothing was set for the person", () => {
     expect(givenValues(chosen, [[chosen, "the stacks' depth"]], null, undefined)).toBeUndefined();
   });
