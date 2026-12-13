@@ -14,6 +14,7 @@ import { defaultPair, type Pair } from "./compare";
 import { omnibusFromTable, useOmnibus } from "./omnibus";
 import { familyOf, isSecondary, testsOf, type TestFamily } from "./words";
 import { filesPerCondition, findingPair, pseudoReplicated, strongestMeasures } from "./findings";
+import { twinTests } from "./twinTests";
 
 /** A tool opened in place on one result's panel. */
 export type PanelTool = "compare" | "plan";
@@ -200,13 +201,15 @@ export function useBoardState(args: BoardTables): Board {
   const control = controlOf(run.config);
   const pseudo = countsTimePoints(run);
   const tests = readTests(args, order, control, pseudo);
+  // a measure in µm² takes the tests the run made of its twin in pixels, when one pixel size makes them the same (`twinTests`)
+  const testsHere = (column: string) => (testsOf(tests, column).length ? testsOf(tests, column) : twinTests(tests, table, column));
   const all = chartableMetrics(tool, table);
   const optional = useAnalyses().data?.find((a) => a.id === tool)?.optional_metrics;
   const { shown, choose, toggle } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, optional));
   const groupsOf = boardGroups(args, order, control, pseudo);
   const labelGroups = groupsOf(spec.labelColumn);
   // a measure the run neither tested nor measured in any sample is no result: off the board, the list and "Test" (r9 S10)
-  const worth = (m: MetricSpec) => testsOf(tests, m.column).length > 0 || groupsOf(m.column).some((g) => g.n > 0 || (g.censoredAbove ?? 0) > 0);
+  const worth = (m: MetricSpec) => testsHere(m.column).length > 0 || groupsOf(m.column).some((g) => g.n > 0 || (g.censoredAbove ?? 0) > 0);
   const [pairs, setPairs] = useState<ReadonlyMap<string, Pair | null>>(new Map());
   // ?trend=1 (the palette's "Trend across conditions"), or ?tool=trend as every other tool is asked for (r12 ood L4),
   // opens it on every measure the run tested
@@ -214,10 +217,10 @@ export function useBoardState(args: BoardTables): Board {
   const [trend, setTrend] = useState<string | null>(() => (params.get("trend") || params.get("tool") === TREND_TOOL ? EVERY_MEASURE : null));
   // the measures the run tested pairwise, each over the samples the board draws
   // (none when time points were counted as samples: the omnibus test would treat them as independent too)
-  const tested = pseudo ? [] : all.filter((m) => testsOf(tests, m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
+  const tested = pseudo ? [] : all.filter((m) => testsHere(m.column).length > 0).map((m) => ({ column: m.column, groups: groupsOf(m.column) }));
   const recorded = args.omnibusTable && !pseudo ? omnibusFromTable(args.omnibusTable) : null;
   const omnibus = useOmnibus(args.perSamplePath, tested, recorded);
-  const { open, setOpen, figure, setFigure } = useAskedTool(shown.filter(worth), (c) => testsOf(tests, c), (c) => omnibus.get(c)?.q ?? null);
+  const { open, setOpen, figure, setFigure } = useAskedTool(shown.filter(worth), (c) => testsHere(c), (c) => omnibus.get(c)?.q ?? null);
   return {
     ...args,
     tests,
@@ -232,7 +235,7 @@ export function useBoardState(args: BoardTables): Board {
     optedIn: new Set(optInColumns(table.columns, run.config, optional)),
     testedNames: [...new Set(tests.filter((t) => t.p !== null && !isSecondary(t)).map((t) => contrastLabel(t, all)))],
     testedUnits: testedUnitsOf(tests, all),
-    testsOf: (column) => testsOf(tests, column),
+    testsOf: (column) => testsHere(column),
     omnibusOf: (column) => omnibus.get(column),
     groupsOf,
     minN: labelGroups.length ? smallestN(labelGroups) : Infinity,
@@ -242,7 +245,7 @@ export function useBoardState(args: BoardTables): Board {
       pairs.has(column)
         ? pairs.get(column)!
         : defaultPair(
-            testsOf(tests, column),
+            testsHere(column),
             groupsOf(column).map((g) => g.name),
             control,
             findingPair(groupsOf(column)),
