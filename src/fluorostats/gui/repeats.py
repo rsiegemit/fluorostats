@@ -12,6 +12,10 @@ data (`dataguard`).
 from __future__ import annotations
 
 import json
+from .. import domains_batch, viability_batch
+from ..cli import cli
+from ..manifest import DEPTH_FIELDS
+from .catalog import catalog, click_defaults
 from pathlib import Path
 from typing import Any, cast
 
@@ -93,10 +97,8 @@ def _manifest(
 
 def manifest_fields(kind: str) -> tuple[str, ...]:
     """The fields a ``kind`` manifest may hold, as its driver checks them."""
-    from .. import domains_batch, manifest, viability_batch
-
     known = {
-        "depth": manifest.DEPTH_FIELDS,
+        "depth": DEPTH_FIELDS,
         "domains": domains_batch.FIELDS,
         "viability": viability_batch.FIELDS,
     }
@@ -138,9 +140,6 @@ def recorded_options(kind: str, record: dict) -> dict[str, Any]:
     """The options a folder run's record holds that differ from the command's default,
     as the interface names them (a switch it shows inverted flipped back), and the
     files it left out (``blanks_left_out``, its --leave-out)."""
-    from ..cli import cli
-    from .catalog import catalog, click_defaults
-
     inverted = {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
     # as click resolves them: newer click holds a flag given no default as an unset marker
     defaults = click_defaults(kind)
