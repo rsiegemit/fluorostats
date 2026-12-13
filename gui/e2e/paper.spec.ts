@@ -54,7 +54,7 @@ test.describe("a 2D run that saved its objects as label images", () => {
   });
 });
 
-test("Open a table… from the palette reaches every test on any CSV, and Run waits for the stratum", async ({ page }) => {
+test("Open a table… from the palette reaches the tests any CSV can run, greying those it cannot with why", async ({ page }) => {
   await login(page);
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
@@ -69,10 +69,9 @@ test("Open a table… from the palette reaches every test on any CSV, and Run wa
   await expect(page.getByRole("dialog", { name: "counts.csv" })).toHaveCount(0);
   await opened.getByRole("button", { name: "Compare conditions…" }).click();
   const dialog = page.getByRole("dialog", { name: "Compare conditions" });
-  await dialog.getByRole("switch", { name: /Within each stratum/ }).check();
-  await expect(dialog.getByText("Choose “Compare within each” before running.")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Run" })).toBeDisabled();
-  await expect(dialog.getByRole("switch", { name: /Two factors \(Scheirer–Ray–Hare\)/ })).toBeVisible();
+  // one column of groups: the tests within strata and of two factors are greyed with why, never offered to fail (r13 walk-3 L-h)
+  for (const name of [/^Within each stratum.*: needs a second column that groups the samples/, /^Two factors \(Scheirer–Ray–Hare\): needs a second column/]) await expect(dialog.getByRole("switch", { name })).toBeDisabled();
+  await expect(dialog.getByRole("switch", { name: /^Trend across ordered groups/ })).toBeEnabled();
   await expect(dialog).not.toContainText("--stratum");
 });
 
