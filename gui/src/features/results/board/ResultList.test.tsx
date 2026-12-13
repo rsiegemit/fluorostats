@@ -145,6 +145,22 @@ describe("the results index", () => {
     expect(trendGiven(table, asked).metrics).toEqual(["auc_normalized_0_100um", "n_objects"]);
   });
 
+  it("counts in its Compare offer only the measures Compare opens ticked, never a full depth over stacks of different depths (r14 walk-6 N3)", () => {
+    const g = (name: string) => ({ name, series: 0, points: [], mean: 1, n: 3, nPrimary: 3, nAux: 0, missing: 0 });
+    const table = {
+      columns: ["group", "role", "auc_absolute_0_100um", "auc_absolute_full", "window_covered_um_full", "voxel_z_um", "n_objects"],
+      rows: [
+        ["Gel A", "primary", 1, 10, 475.2, 4.8, 3],
+        ["Gel B", "primary", 3, 30, 499.2, 4.8, 6],
+      ],
+      truncated: false,
+    };
+    const measures = [metric("auc_absolute_0_100um", "Absolute AUC, 0–100 µm"), metric("auc_absolute_full", "Absolute AUC, full depth"), metric("n_objects", "Objects counted")];
+    render(<ResultList board={board({ control: null, shown: measures, all: measures, table, groupsOf: () => [g("Gel A"), g("Gel B")] as never } as never)} onShow={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /^Test the/ })).toHaveAccessibleName("Test the 2 that can be tested");
+    expect(trendGiven(table, { metrics: measures.map((m) => m.column) }, "stats").metrics).toEqual(["auc_absolute_0_100um", "n_objects"]);
+  });
+
   it("names each measure with its unit as its panel does, the unit apart (r10 aesthetic 12)", () => {
     const depth = { ...metric("lambda_um", "Penetration constant λ"), unit: "µm" };
     render(<ResultList board={board({ shown: [depth], all: [depth] })} onShow={vi.fn()} />);

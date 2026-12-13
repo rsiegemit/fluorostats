@@ -163,6 +163,7 @@ from .table_stats import OMNIBUS_FILE
 from .depth_tables import common_grid
 from .manifest import (
     CHANNEL_BOUND,
+    READING_FIELDS,
     ROLE_PRIMARY,
     STACK_ROLES,
     NON_NEGATIVE,
@@ -171,6 +172,7 @@ from .manifest import (
     is_int,
     not_strings,
     note_repeated_samples,
+    reading_problems,
     require_groups,
     resolve_paths,
     sweep_problems,
@@ -216,6 +218,7 @@ THREE_D_COLUMNS = frozenset(
 FIELDS = (
     "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
     "attenuation_correction", "figures", "shortcuts_2d", "output_dir", "groups", "sweep",
+    *READING_FIELDS,
 )  # fmt: skip
 # The opt-in switches (each off by default: the tables are then unchanged).
 SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
@@ -283,7 +286,7 @@ def load_manifest(path: Path) -> dict:
 def _validate(m: dict) -> None:
     """Check a viability manifest before any image is loaded; raise listing every problem."""
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
-    problems += sweep_problems(m)
+    problems += sweep_problems(m) + reading_problems(m)
     for key in ("live_channel", "dead_channel"):
         v = m[key]
         if v is not None and (not is_int(v) or not BOUNDS[key].accepts(v)):

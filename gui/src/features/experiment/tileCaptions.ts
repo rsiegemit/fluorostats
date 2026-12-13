@@ -1,0 +1,41 @@
+// A condition's tile captions: each stack's name cut to the px its tile draws, apart from its neighbours'.
+
+import { distinctNames, fitNames } from "@/lib/distinctNames";
+import { textMeasurer } from "@/lib/textFit";
+import { withoutSharedWords } from "./naming";
+
+/** The room a caption has: its px and the font it is drawn in (null before the tiles are laid out). */
+type Room = { width: number; font: string } | null;
+
+/** About as many characters of a caption as a tile shows: on its 96 px tile, and on the 56 px tile of a short window. */
+const TILE_CHARS = 14;
+const COMPACT_TILE_CHARS = 6;
+
+/** Whether every one of `names` fits the caption's px whole (`room`, measured as drawn); by `TILE_CHARS` before layout. */
+function wholeFit(names: readonly string[], room: Room): boolean {
+  const ctx = room ? textMeasurer() : null;
+  if (!room || !ctx) return names.every((n) => n.length <= TILE_CHARS);
+  ctx.font = room.font;
+  return names.every((n) => ctx.measureText(n).width <= room.width);
+}
+
+/** The tiles' captions, cut by the px each draws so none is cut again by its box's ellipsis (long, unicode and numeric
+    names). A compact tile drops the words every stack of the row shares first; a full tile keeps whole names that fit,
+    else drops them too, so a cut keeps what tells the names apart ("deep", "(1)") rather than the start they all share
+    ("Dext…deep", "Dextra…(1)") (r14 paper L18). */
+export function tileCaptions(own: readonly string[], room: Room, compact: boolean): string[] {
+  const shortened = compact || !wholeFit(own, room) ? withoutSharedWords(own) : own;
+  return fittedCaptions(shortened, room, compact ? COMPACT_TILE_CHARS : TILE_CHARS);
+}
+
+/** `names` cut to the px the caption has (`room`), measured as drawn; by `chars` characters before it is laid out. */
+function fittedCaptions(names: readonly string[], room: Room, chars: number): string[] {
+  const ctx = room ? textMeasurer() : null;
+  if (!room || !ctx) return distinctNames(names, chars);
+  ctx.font = room.font;
+  const fits = (s: string) => ctx.measureText(s).width <= room.width;
+  // from about as many characters as the width holds, so only a few lengths are tried
+  const sample = "abcdefghijklmnopqrstuvwxyz 0123456789_";
+  const start = Math.min(Math.max(0, ...names.map((n) => n.length)), Math.ceil(room.width / (ctx.measureText(sample).width / sample.length)) + 2);
+  return fitNames(names, start, fits);
+}

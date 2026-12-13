@@ -139,14 +139,15 @@ export function sharedStems(d: Draft): Set<string> {
   return new Set([...paths].filter(([, p]) => p.size > 1).map(([stem]) => stem));
 }
 
-/** The label a stack carries in the manifest and the results: its file stem when no other file in the run has it
-    (`shared`: `sharedStems`), else its condition and stem, the condition once when the file is already named after it
-    ("Gelatin 1 day (1)", "4h_2"). */
+/** The label a stack carries in the manifest and the results, one rule for every stack of a run: its file stem when no
+    two files in the run share one (`shared`: `sharedStems`), else its condition and stem, for every stack alike, never
+    some with their condition and some without (r14 walk-1 L-7); the condition once when the file is already named
+    after it ("Gelatin 1 day (1)", "4h_2"). */
 export function stackLabel(condition: Condition, stack: DraftStack, shared: ReadonlySet<string>): string {
   if (stack.label) return stack.label;
   if (stack.timePoint !== undefined) return `${stackLabel(condition, { ...stack, timePoint: undefined }, shared)} t${stack.timePoint + 1}`;
   const stem = fileStem(basename(stack.path));
-  if (!shared.has(foldStem(stem))) return stem;
+  if (shared.size === 0) return stem;
   const name = condition.name.trim().toLowerCase();
   // named after it: the condition, then a break ("4h_2", "Gelatin 1 day (1)"), not a longer word ("a1" in "A")
   const rest = stem.slice(name.length);
@@ -264,9 +265,11 @@ const acceptSuggestions = (d: Draft): Draft => ({
 });
 
 /** What marking every suggested extra field leaves each condition that has one: "4 h with 1 sample", and whether any keeps fewer than three. */
-export function afterMarking(d: Draft): { left: string[]; thin: boolean } {
+export function afterMarking(d: Draft, blankNamed: readonly string[] = []): { left: string[]; thin: boolean } {
+  // a file named like a blank, its question still to come, is never counted as a sample here (r14 walk-1 M-j)
+  const asked = new Set(blankNamed);
   const affected = d.conditions.filter((c) => c.stacks.some((s) => s.suggestion));
-  const kept = affected.map((c) => c.stacks.filter((s) => s.role === ROLE.primary && !s.suggestion).length);
+  const kept = affected.map((c) => c.stacks.filter((s) => s.role === ROLE.primary && !s.suggestion && !asked.has(s.path)).length);
   return { left: affected.map((c, i) => `${c.name} with ${count(kept[i]!, "sample")}`), thin: kept.some((n) => n < 3) };
 }
 

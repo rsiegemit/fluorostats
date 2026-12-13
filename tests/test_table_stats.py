@@ -575,3 +575,88 @@ def test_a_secondary_measure_not_analysed_adds_no_family_column():
     d = Design(_table(), "group", ["A", "B", "C"], ["m1", "m2"], secondary=("m3",))
     assert d.apart == [] and d.family_columns() == []
     assert "family" not in table_stats.pairwise(d)["pairwise.csv"].columns
+
+
+# ---------------------------------------------------------------------------
+# a depth run's full-depth window over stacks of different depths
+# ---------------------------------------------------------------------------
+
+
+def _depth_table(depths=None) -> pd.DataFrame:
+    """A depth run's per-stack table: A and B reach 480 µm, C reaches 499.2 µm (four
+    z-steps deeper), every stack in 4.8 µm steps; both windows rise with the group."""
+    depths = depths or {"A": 480.0, "B": 480.0, "C": 499.2}
+    rows = [
+        {
+            "group": g,
+            "role": "primary",
+            "voxel_z_um": 4.8,
+            "window_covered_um_full": depth,
+            "auc_absolute_0_100um": 10.0 * gi + i,
+            "auc_absolute_full": 100.0 * gi + depth + i,
+        }
+        for gi, (g, depth) in enumerate(depths.items())
+        for i in range(5)
+    ]
+    return pd.DataFrame(rows)
+
+
+def _depth_design(df: pd.DataFrame) -> Design:
+    metrics = ["auc_absolute_0_100um", "auc_absolute_full"]
+    return Design(df, "group", list(pd.unique(df["group"])), metrics)
+
+
+def test_a_full_depth_pair_is_tested_only_over_stacks_of_one_depth():
+    """The run's same-depth rule (`depth_contrasts.same_depth`), pair by pair: a side
+    test of a full depth tests A vs B (one depth) and refuses the pairs with C, as the
+    depth run does, out of the BH family (r14 walk-6 N2)."""
+    out = table_stats.pairwise(_depth_design(_depth_table()))["pairwise.csv"]
+    full = out[out["metric"] == "auc_absolute_full"].set_index(["group_a", "group_b"])
+    assert full.loc[("A", "B"), "p"] == full.loc[("A", "B"), "p"]
+    assert full.loc[("A", "B"), "reason"] == ""
+    for pair in (("A", "C"), ("B", "C")):
+        assert np.isnan(full.loc[pair, "p"]) and np.isnan(full.loc[pair, "statistic"])
+        assert full.loc[pair, "reason"] == table_stats.DEPTHS_DIFFER
+    # the fixed window compares across every stack: all its pairs tested
+    assert out[out["metric"] == "auc_absolute_0_100um"]["p"].notna().all()
+    assert set(out["correction"]) == {"Benjamini-Hochberg FDR across 4 metric x group-pair tests"}
+
+
+def test_a_full_depth_across_all_groups_is_refused_when_depths_differ():
+    """The test across all groups of a full depth over stacks of different depths is
+    refused, as the depth run's omnibus.csv refuses it; the fixed window is tested."""
+    out = table_stats.omnibus(_depth_design(_depth_table()))[table_stats.OMNIBUS_FILE]
+    by = out.set_index("metric")
+    assert np.isnan(by.loc["auc_absolute_full", "p"])
+    assert table_stats.DEPTHS_DIFFER in by.loc["auc_absolute_full", "reason"]
+    assert by.loc["auc_absolute_0_100um", "p"] == by.loc["auc_absolute_0_100um", "p"]
+
+
+def test_welch_refuses_a_full_depth_pair_of_different_depths():
+    out = table_stats.welch(_depth_design(_depth_table()))["welch.csv"]
+    full = out[out["metric"] == "auc_absolute_full"].set_index(["group_a", "group_b"])
+    assert full.loc[("A", "B"), "p"] == full.loc[("A", "B"), "p"]
+    assert np.isnan(full.loc[("A", "C"), "p"])
+    assert np.isnan(full.loc[("A", "C"), "mean_difference"])
+    assert full.loc[("A", "C"), "reason"] == table_stats.DEPTHS_DIFFER
+
+
+def test_stacks_of_one_depth_test_every_full_depth_pair():
+    """Within one z-step every stack is one depth: nothing refused, the table as before."""
+    df = _depth_table({"A": 480.0, "B": 475.2, "C": 480.0})
+    out = table_stats.pairwise(_depth_design(df))["pairwise.csv"]
+    assert out["p"].notna().all() and set(out["reason"]) == {""}
+    assert table_stats.depths_differ(df, "auc_absolute_full") is False
+
+
+def test_depths_differ_reads_only_a_full_depth_with_its_depth_column():
+    df = _depth_table()
+    assert table_stats.depths_differ(df, "auc_absolute_full") is True
+    assert table_stats.depths_differ(df, "auc_absolute_0_100um") is False
+    no_depth = df.drop(columns="window_covered_um_full")
+    assert table_stats.depths_differ(no_depth, "auc_absolute_full") is False
+    # an unknown z-step: the 1 % rule alone (19.2 µm of 499.2 is more than 1 %)
+    assert table_stats.depths_differ(df.drop(columns="voxel_z_um"), "auc_absolute_full") is True
+    # a stack with no value of the measure is not one of its stacks
+    unvalued = df.assign(auc_absolute_full=df["auc_absolute_full"].where(df["group"] != "C"))
+    assert table_stats.depths_differ(unvalued, "auc_absolute_full") is False

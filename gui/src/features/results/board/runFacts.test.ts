@@ -68,24 +68,28 @@ describe("what a run says about the stacks it counted and left out", () => {
     // a stack that could not be read or measured is a warning with its reason; one left out by choice a plain note (r10 aesthetic 16)
     expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif"], skipped: ["/x/b.tif"] })).toEqual([
       { summary: "1 stack left out", detail: ["a"], chosen: true },
-      { summary: "1 stack left out (could not be read or measured)", detail: ["b"] },
+      { summary: "1 file left out (could not be read or measured)", detail: ["b"] },
     ]);
     // a job that recorded why: each stack with its reason, one a line
     const why = { "/x/a.tif": "no live or dead dye", "/x/b.tif": "could not be read: not a TIFF file", "/x/c.tif": "left out by you" };
     expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif", "/x/c.tif"], skipped: ["/x/b.tif"], left_out_why: why })).toEqual([
       { summary: "2 stacks left out", detail: ["a (no live or dead dye)", "c (left out by you)"], chosen: true },
-      { summary: "1 stack left out (could not be read or measured)", detail: ["Could not be read: not a TIFF file:", "b"] },
+      { summary: "1 file left out (could not be read or measured)", detail: ["Could not be read: not a TIFF file:", "b"] },
     ]);
     // a run opened from its record alone: the stacks are the record's reasons'
     expect(stackWarnings({ left_out_why: { "/x/a.tif": "left out by you" } })).toEqual([{ summary: "1 stack left out", detail: ["Left out by you:", "a"], chosen: true }]);
     // label images are counted as such, their names one a line; a run of single images counts images (r13 walk-4 N7)
     const labels = ["/d/A/labels_0.tif", "/d/A/labels_1.tif", "/d/B/labels_0.tif"];
     expect(stackWarnings({ left_out: labels, left_out_why: Object.fromEntries(labels.map((p) => [p, LABELS_WHY])) })).toEqual([{ summary: "3 label images left out", detail: ["A/labels_0", "labels_1", "B/labels_0"], chosen: true }]);
-    expect(stackWarnings({ skipped: ["/d/x.oif"] }, "image")).toEqual([{ summary: "1 image left out (could not be read or measured)", detail: ["x"] }]);
+    expect(stackWarnings({ skipped: ["/d/x.oif"] }, "image")).toEqual([{ summary: "1 file left out (could not be read or measured)", detail: ["x"] }]);
     // reasons shared by some: together, each file with its own
     const mixed = { "/x/a.tif": "left out by you", "/x/b.tif": "no live or dead dye", "/x/c.tif": "left out by you" };
     expect(stackWarnings({ left_out: ["/x/a.tif", "/x/b.tif", "/x/c.tif"], left_out_why: mixed })[0]!.detail).toEqual(["a (left out by you)", "c (left out by you)", "b (no live or dead dye)"]);
     expect(stackWarnings({})).toEqual([]);
+    // files left out because they could not be read or measured are files, never stacks (r14 walk-1 N-3)
+    const damaged = { "/x/corrupt.tif": "could not be read: cut short or damaged", "/x/snap.png": "could not be measured: a single picture, not a z-stack" };
+    expect(stackWarnings({ left_out: Object.keys(damaged), left_out_why: damaged })[0]!.summary).toBe("2 files left out");
+    expect(stackNotes({ left_out: Object.keys(damaged), left_out_why: damaged })).toEqual(["2 files were left out: corrupt, snap."]);
     // a run no job ran: its record's reasons and the stacks it could not measure
     expect(leftOutOfRecord({ left_out_why: { "/x/a.tif": "left out by you", "/x/n.tif": 3 }, skipped: ["/x/b.tif", 4] })).toEqual({ left_out_why: { "/x/a.tif": "left out by you" }, skipped: ["/x/b.tif"] });
     expect(leftOutOfRecord(null)).toEqual({ left_out_why: {}, skipped: [] });

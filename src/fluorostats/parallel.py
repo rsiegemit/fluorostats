@@ -17,6 +17,7 @@ import contextvars
 import math
 import multiprocessing
 import os
+import pickle
 import signal
 import threading
 import warnings
@@ -219,8 +220,24 @@ def run_recording_warnings(fn: Callable[..., Any], a: tuple) -> tuple[bool, Any,
             value = fn(*a)
         # exception ERR-2: the error is not swallowed; the parent raises it (_unwrap)
         except Exception as e:
-            return False, e, list(caught)
-    return True, value, list(caught)
+            return False, e, portable(caught)
+    return True, value, portable(caught)
+
+
+def portable(caught: list[warnings.WarningMessage]) -> list[warnings.WarningMessage]:
+    """``caught`` as a worker process can send it back: each warning's message, category
+    and place, never its ``source`` or ``file`` (an unclosed file's ResourceWarning holds
+    the open file, which cannot be pickled: one would fail the whole run, r14 corr H-B),
+    and a message that cannot be pickled as its text."""
+    out = []
+    for w in caught:
+        message = w.message
+        try:
+            pickle.dumps(message)
+        except Exception:  # exception ERR-2: an object no process can receive, sent as text
+            message = str(w.message)
+        out.append(warnings.WarningMessage(message, w.category, w.filename, w.lineno))
+    return out
 
 
 def init_worker(threads: int | None) -> None:

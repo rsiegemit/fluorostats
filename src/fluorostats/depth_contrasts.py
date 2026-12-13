@@ -216,14 +216,15 @@ def metric_contrasts(
     two-sided Mann–Whitney (`mann_whitney_contrasts`; ``window`` empty) on each
     metric's non-NaN values, a pair with an empty group skipped, BH-FDR across the
     whole metric × pair grid (two groups: across the metrics). None with fewer than
-    two groups. The domains and viability drivers' contrasts. The measures the run
-    switched on (``secondary``, those not in ``metrics``) follow in a family of their
-    own, corrected among themselves, each row naming its ``family``."""
+    two groups. The domains and viability drivers' contrasts. The analysis's secondary
+    measures (``secondary``, those not in ``metrics``; built in, never switched on by the
+    run) follow in a family of their own, corrected among themselves, each row naming
+    its ``family``."""
     main = _metric_family(rows, groups, metrics, "metrics")
     extra = [m for m in dict.fromkeys(secondary) if m not in metrics]
     if not extra or not main:
         return main
-    more = _metric_family(rows, groups, extra, "switched-on measures")
+    more = _metric_family(rows, groups, extra, "secondary measures")
     return [{**c, "family": "main"} for c in main] + [{**c, "family": "secondary"} for c in more]
 
 
@@ -350,6 +351,7 @@ _CONTRAST_COLUMNS = [
 ]
 
 
+# no parenthesis inside: it is said in one (r14 corr L-b)
 LAMBDA_CENSORED = (
     "some samples' λ lie beyond what their stack can measure, "
     "so they are right-censored and their order is not known"
@@ -378,7 +380,9 @@ def write_omnibus_csv(out: Path, rows: list[dict], windows: list[tuple]) -> bool
     refused = {LAMBDA_METRIC: LAMBDA_CENSORED} if censored else {}
     if depth.FULL in windows and _depths_differ(rows):
         refused[f"{AUC_METRIC}_{window_label(depth.FULL)}"] = DEPTHS_DIFFER
-    return stats_omnibus.write_omnibus_csv(out, per, metrics, refused, secondary)
+    return stats_omnibus.write_omnibus_csv(
+        out, per, metrics, refused, secondary, stats_omnibus.SWITCHED_ON_NOUN
+    )
 
 
 def write_contrasts_csv(out: Path, tests: list[dict]) -> None:

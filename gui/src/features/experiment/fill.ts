@@ -5,7 +5,7 @@
 // natural order.
 
 import { type Entry, type Listing, ROLE } from "@/api/types";
-import { basename, fileStem, listed } from "@/lib/format";
+import { basename, dirname, fileStem, listed } from "@/lib/format";
 import { isBlankName, isLabelName, isLoneControl, leftOutCopies, looksLikeBlank, mayBeBlankName, naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries, seriesNumbers } from "@/features/commands/commandModel";
 import { type Condition, type Draft, count, makeStack, newId } from "./model";
@@ -348,8 +348,8 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   const level = levels ? (levelOf(mode) ?? guessed) : null;
   if (levels && level !== null && level < levels.length) {
     const marked = markLabels(levelConditions(leaves, level, sharedBlanks, blanksOf), [root, ...subs]);
-    const notes = [levelNote(levels, level, guessed !== null), ...labelNotes(marked)];
-    return { draft: withCopiesLeftOut(withControl(marked.conditions, root.path), [root, ...subs]), notes, nested: `level-${level}`, levels, ...(truncated ? { truncated } : {}) };
+    const { draft, notes: pictures } = withPicturesLeftOut(withCopiesLeftOut(withControl(marked.conditions, root.path), [root, ...subs]), [root, ...subs]);
+    return { draft, notes: [levelNote(levels, level, guessed !== null), ...labelNotes(marked), ...pictures], nested: `level-${level}`, levels, ...(truncated ? { truncated } : {}) };
   }
   const read = mode === "group" ? "group" : "split";
 
@@ -383,17 +383,32 @@ export function conditionsFromFolders(root: Listing, subs: Listing[], mode: Nest
   } else if (!conditions.length && topVolumes.length) {
     conditions.push(conditionFrom(basename(root.path), 0, topVolumes, [], blanksOf));
   } else {
-    const ignored = topVolumes.filter((p) => !sharedBlanks.includes(p));
-    if (ignored.length && conditions.length)
-      notes.push(
-        `${ignored.length === 1 ? basename(ignored[0]!) : `${ignored.length} stacks`} beside the condition folders ${ignored.length === 1 ? "was" : "were"} left out.`,
-      );
+    const loose = topVolumes.filter((p) => !sharedBlanks.includes(p));
+    // files beside the one folder that holds others are a condition of their own, as Explore counts them (r14 ood N5)
+    const own = loose.length && conditions.length === 1 && !nested.length ? conditionFrom(basename(root.path), 1, loose, sharedBlanks, blanksOf) : null;
+    if (own) conditions.push(own);
+    if (loose.length && conditions.length) notes.push(looseNote(loose, own ? conditions[0]!.name : null, own?.name ?? ""));
   }
   const marked = markLabels(conditions, [root, ...subs]);
   notes.push(...labelNotes(marked));
-  const draft = withCopiesLeftOut(withAsideFiles(withControl(marked.conditions, root.path), unplaced), [root, ...subs]);
+  const pictured = withPicturesLeftOut(withCopiesLeftOut(withAsideFiles(withControl(marked.conditions, root.path), unplaced), [root, ...subs]), [root, ...subs]);
   if (unplaced.length) notes.push(asideNote(unplaced, usesBlanks));
-  return { draft, notes, ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
+  return { draft: pictured.draft, notes: [...notes, ...pictured.notes], ...(nested.length ? { nested: read } : {}), ...(levels ? { levels } : {}), ...(truncated ? { truncated } : {}) };
+}
+
+/** What became of the files beside the condition folders: a condition of their own (`own`) beside the one folder (`folder`),
+    else left out, as they are in none of them. */
+function looseNote(loose: readonly string[], folder: string | null, own: string): string {
+  const one = loose.length === 1;
+  const what = one ? basename(loose[0]!) : `${loose.length} ${filesNoun(loose)}`;
+  if (folder !== null) return `${what} beside the folder ${folder} ${one ? "is" : "are"} a condition of ${one ? "its" : "their"} own, “${own}”.`;
+  return `${what} beside the condition folders ${one ? "was" : "were"} left out: ${one ? "it is" : "they are"} in none of them.`;
+}
+
+/** "images" for pictures (PNG, JPEG, BMP: one plane each), "stacks" for files that may hold z-stacks, "files" for both. */
+function filesNoun(paths: readonly string[]): string {
+  const pictures = paths.filter((p) => /\.(png|jpe?g|bmp)$/i.test(p)).length;
+  return pictures === paths.length ? "images" : pictures ? "files" : "stacks";
 }
 
 /** Why the fill left out a file named like a blank that belongs to no condition, for the run's record. */
@@ -416,6 +431,32 @@ function withCopiesLeftOut(draft: Draft, listings: readonly Listing[]): Draft {
     leftOut: [...(draft.leftOut ?? []), ...copies.map((c) => c.path)],
     leftOutStacks: [...(draft.leftOutStacks ?? []), ...copies.map((c) => ({ stack: makeStack(c.path), from: null }))],
     leftOutWhy: { ...draft.leftOutWhy, ...Object.fromEntries(copies.map((c) => [c.path, c.why])) },
+  };
+}
+
+/** Why the fill left out a single picture (PNG, JPEG…) found among the stacks of a z-stack analysis, for the run's record:
+    it holds no z-stack (r14 walk-1 N-2). An analysis of single pictures reads them as its samples (`withPictures`). */
+export const PICTURE_WHY = "could not be measured: a single picture, not a z-stack";
+
+/** `draft` with the single pictures in the folders read listed as left out, each with why (`PICTURE_WHY`): none is dropped
+    without a word. A picture saved from a raw stack beside it (`derived`) is no sample, and a label image is asked about
+    apart: neither is listed. */
+function withPicturesLeftOut(draft: Draft, listings: readonly Listing[]): { draft: Draft; notes: string[] } {
+  const pictures = listings.flatMap((l) => l.entries).filter((e) => e.kind === "image" && !e.derived && !e.label_of && !e.labels).map((e) => e.path);
+  if (!pictures.length || !draft.conditions.length) return { draft, notes: [] };
+  const one = pictures.length === 1;
+  const who = one ? basename(pictures[0]!) : `${pictures.length} pictures (${listed(pictures.map(basename))})`;
+  const note = `${who} ${one ? "is a single picture" : "are single pictures"}, not ${one ? "a z-stack" : "z-stacks"}, so this analysis cannot measure ${one ? "it" : "them"}: left out of the run.`;
+  // each from the condition its folder made, when one did
+  const home = (p: string) => draft.conditions.find((c) => c.stacks.some((st) => dirname(st.path) === dirname(p)));
+  return {
+    draft: {
+      ...draft,
+      leftOut: [...(draft.leftOut ?? []), ...pictures],
+      leftOutStacks: [...(draft.leftOutStacks ?? []), ...pictures.map((p) => ({ stack: makeStack(p), from: home(p)?.id ?? null, ...(home(p) ? { fromName: home(p)!.name } : {}) }))],
+      leftOutWhy: { ...draft.leftOutWhy, ...Object.fromEntries(pictures.map((p) => [p, PICTURE_WHY])) },
+    },
+    notes: [note],
   };
 }
 

@@ -16,7 +16,8 @@ import { EVERY_MEASURE, type Board } from "./useBoard";
 vi.mock("@/features/commands/CommandDialog", () => ({
   CommandDialog: ({ command, given }: { command: string; given?: Record<string, unknown> }) => <p data-testid="dialog">{JSON.stringify({ command, given })}</p>,
 }));
-vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useJobs: () => ({ data: [] }) }));
+const { done } = vi.hoisted(() => ({ done: { jobs: [] as unknown[], runs: [] as unknown[] } }));
+vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useJobs: () => ({ data: done.jobs }), useRuns: () => done.runs }));
 
 const metric = (column: string, label: string): MetricSpec => ({ column, label, unit: "", format: "number", help: "" }) as MetricSpec;
 const SHARE = metric("volume_fraction", "Share of gel volume");
@@ -174,5 +175,27 @@ describe("D4: 'Test these N' opens the trend for an ordered series, Compare grou
     expect(screen.getByText(/May form an ordered series: 1 day → 2 days → 3 days/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Test a trend/ }));
     expect(setTrend).toHaveBeenCalledWith(EVERY_MEASURE);
+  });
+
+  // Regression (r14 paper T2, time-course walk N1): a trend of other measures (the results list's) read as this offer's
+  it("leads to a trend tested before only when it tested the measures the bar's offer ticks", () => {
+    const trend = { id: "t1", kind: "stats", label: "Trend: x", status: "succeeded", created: 1, started: 1, finished: 2, source: "/run/per_stack.csv", output_dir: "/run/trend" };
+    const bar = () =>
+      render(
+        <MemoryRouter>
+          <BoardBar board={board({ groupsOf: () => course as never, testsOf: (c: string) => (c === SHARE.column ? [pair(SHARE.column, "1 day", "3 days", 0.3)] : []) })} />
+        </MemoryRouter>,
+      );
+    done.jobs = [trend];
+    done.runs = [{ path: "/run/trend", tool: "stats", config: { metrics: [COUNT.column] }, files: [] }];
+    const { unmount } = bar();
+    expect(screen.queryByRole("link", { name: /^See the trend tested/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Test a trend/ })).toBeInTheDocument();
+    unmount();
+    done.runs = [{ path: "/run/trend", tool: "stats", config: { metrics: [SHARE.column] }, files: [] }];
+    bar();
+    expect(screen.getByRole("link", { name: /^See the trend tested/ })).toBeInTheDocument();
+    done.jobs = [];
+    done.runs = [];
   });
 });

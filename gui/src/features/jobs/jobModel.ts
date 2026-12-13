@@ -248,6 +248,8 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
     return `A file the run needs was moved, renamed or is on a drive that is not connected. ${side ? "Check the files where you set it up" : "Check the paths in Experiment"} and run again.`;
   }
   if (/memory/i.test(error)) return "The computer ran out of memory. Close other programs, or run fewer stacks at a time.";
+  // an error inside the app (`gui.jobs.INTERNAL_ERROR`): never sent to fix the data or settings it just cleared (r14 corr L-e)
+  if (/an error of its own/i.test(error)) return "Nothing in your data or settings needs changing: run it again, and if it stops on the same error, report it with the log below.";
   if (job.kind === "validate") {
     // `validate_batch`'s refusals when no image found its truth
     if (/no label image in .* (could be paired with|has) a ground truth/i.test(error)) {
