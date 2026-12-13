@@ -67,7 +67,7 @@ describe("Repeat at other values", () => {
     expect(screen.getByText(/This run uses 1\.5; this starts 2 linked runs, at 1\.3 and 2\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start 2 runs" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("1000 is above what it accepts");
-    expect(onStart).toHaveBeenCalledWith("enrich", [1.3, 2], false);
+    expect(onStart).toHaveBeenCalledWith("enrich", [1.3, 2], false, {});
     fireEvent.click(screen.getByRole("button", { name: "Start 2 runs" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
@@ -125,7 +125,7 @@ describe("Repeat at other values", () => {
     expect(screen.getByText("This run uses Li (fainter structures); this starts 2 linked runs, at Otsu (most stacks) and triangle.")).toBeInTheDocument();
     expect(screen.getByText(/This run was scored against truth; each repeat is scored against it too/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start 2 runs" }));
-    await waitFor(() => expect(onStart).toHaveBeenCalledWith("threshold", ["otsu", "triangle"], true));
+    await waitFor(() => expect(onStart).toHaveBeenCalledWith("threshold", ["otsu", "triangle"], true, {}));
   });
 
   it("repeats a folder run on the folders beside the one it read, scored against each folder's own truth", async () => {
@@ -146,7 +146,7 @@ describe("Repeat at other values", () => {
     expect(screen.getByText(/each folder is scored against its own ground truth/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Score each repeat against the ground truth" }));
     fireEvent.click(screen.getByRole("button", { name: "Start 2 runs" }));
-    await waitFor(() => expect(onStart).toHaveBeenCalledWith("input_dir", ["/bench/c25", "/bench/c75"], false));
+    await waitFor(() => expect(onStart).toHaveBeenCalledWith("input_dir", ["/bench/c25", "/bench/c75"], false, {}));
   });
 
   it("says when no folder lies beside the run's, or they cannot be listed", async () => {
@@ -203,8 +203,9 @@ describe("the Sweep view", () => {
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
     expect(await screen.findByRole("columnheader", { name: "Gel, n = 2" })).toBeInTheDocument();
     expect(screen.queryByText(/\(n = 2\)/)).toBeNull();
-    // every other condition's head gives its n too, never one condition's alone (r13 walk-3 L-i)
-    for (const c of order.slice(1)) expect(screen.getAllByRole("columnheader", { name: new RegExp(`^${c.replace(".", "\\.")}, n = \\d+$`) }).length).toBeGreaterThan(0);
+    // every other condition's head says its n too, never some and not others (r13 paper N19)
+    const heads = screen.getAllByRole("columnheader").slice(1).filter((h) => h.textContent !== "Trend ρ");
+    for (const h of heads) expect(h.textContent).toMatch(/, n = \d+$/);
   });
 
   it("says n per value where it varies, and runs a value that did not finish again", async () => {
@@ -218,7 +219,7 @@ describe("the Sweep view", () => {
     expect(screen.getByText(/^7\.69\s% \(n = 1\)$/)).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Legend" })).getByText("Gel (n varies, see the table)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Run the missing value" }));
-    await waitFor(() => expect(api.startSweep).toHaveBeenCalledWith("p", "enrich", [2], false));
+    await waitFor(() => expect(api.startSweep).toHaveBeenCalledWith("p", "enrich", [2], false, undefined, {}));
   });
 
   it("names a choice sweep's values, and says which scores best against the ground truth", async () => {

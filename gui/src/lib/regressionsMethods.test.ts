@@ -22,7 +22,7 @@ const depth = (windows: unknown[], depths: { shallowest: number; deepest: number
 describe("D7: Methods says the AUC windows were fitted only when the run's fit changed them", () => {
   it("says they were fitted, to what depth, and why, when the record holds a fit that changed the windows", () => {
     const text = methodsParagraph(depth([[0, 70], [0, 140], "full"], { shallowest: 144, deepest: 144 }, 144), [analysis]);
-    expect(text).toContain("The AUC windows (0–70 and 0–140 µm and the full profile) were fitted to the shallowest stack, 144 µm deep, as the default windows (0–100 and 0–200 µm) do not all lie within it.");
+    expect(text).toContain("The AUC windows (0–70 and 0–140 µm) were fitted to the shallowest stack, 144 µm deep, as the default windows (0–100 and 0–200 µm) do not all lie within it.");
   });
 
   it("says nothing of a fit for default windows that lie within every stack, when no fit was recorded", () => {

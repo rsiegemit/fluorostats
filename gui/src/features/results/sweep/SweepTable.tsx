@@ -48,14 +48,13 @@ function caption(sweep: Sweep, measure: string, ordered: boolean, varies: boolea
 export function SweepTable({ sweep, measure, values, info, ordered }: { sweep: Sweep; measure: string; values: number[]; info: Info; ordered: boolean }) {
   const varies = nVaries(sweep, measure);
   const usual = usualN(sweep, measure);
-  // a condition whose n is the same at every value says it once, in its head, never on each row
-  const steadyN = (c: string) => {
+  // a condition whose n is the same at every value says it once, in its head, never on each row; when n differs anywhere
+  // every such head says it, the usual n too, never some conditions' n and not others' (r13 paper N19)
+  const ownN = (c: string) => {
     const ns = new Set(sweep.means.filter((x) => x.measure === measure && x.condition === c && x.mean !== null).map((x) => x.n));
-    return ns.size === 1 ? [...ns][0]! : null;
+    const [n] = [...ns];
+    return varies && ns.size === 1 ? n! : null;
   };
-  // once one condition's head gives its n, every steady one's does: never n beside one condition and not the other (r13 walk-3 L-i)
-  const headsN = varies && sweep.conditions.some((c) => steadyN(c) !== null && steadyN(c) !== usual);
-  const ownN = (c: string) => (headsN ? steadyN(c) : null);
   const cell = (value: number, c: string) => {
     const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
     const beyond = mn?.censored ? `${mn.censored} beyond the depths sampled` : "";
