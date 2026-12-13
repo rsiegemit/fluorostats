@@ -5,6 +5,7 @@ cli_project and cli_render)."""
 from __future__ import annotations
 
 import functools
+import importlib
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -97,84 +98,65 @@ def formats():
 
 
 # ---------------------------------------------------------------------------
-# depth — probe-penetration / permeability analysis (manifest driven)
+# depth, viability, domains: the manifest-driven analyses
 # ---------------------------------------------------------------------------
 
+# Each manifest command: its name, its driver module (whose ``run`` it calls) and its help.
+MANIFEST_COMMANDS = (
+    (
+        "depth",
+        "depth_batch",
+        """Depth-penetration analysis from a JSON manifest.
 
-@cli.command("depth")
-@click.argument("manifest", type=click.Path(exists=True))
-@_manifest_output_option
-@_overwrite_option
-@cli_measure.reading_options
-@cli_measure.workers_option
-def depth_cmd(manifest, output_dir, overwrite, workers):
-    """Depth-penetration analysis from a JSON manifest.
+Compares how far a fluorescent probe penetrates a material across
+conditions: blank-subtracted and surface-normalised mean-intensity-vs-
+depth profiles plus AUC over one or more depth windows. Writes tidy CSVs
+(for Prism/replotting) and publication figures. See
+``fluorostats.depth_batch`` for the manifest schema.""",
+    ),
+    (
+        "viability",
+        "viability_batch",
+        """Live/Dead viability analysis from a JSON manifest.
 
-    Compares how far a fluorescent probe penetrates a material across
-    conditions: blank-subtracted and surface-normalised mean-intensity-vs-
-    depth profiles plus AUC over one or more depth windows. Writes tidy CSVs
-    (for Prism/replotting) and publication figures. See
-    ``fluorostats.depth_batch`` for the manifest schema.
-    """
-    from . import depth_batch  # on use: the other commands never load the batch driver
+Quantifies two-channel Live/Dead z-stacks grouped by condition: area /
+coverage and count-based viability (cc/watershed/maxima consensus and
+spread), transparent regime detection, per-FOV cell density, and 2D-MIP-
+vs-3D coverage bias. Writes tidy CSVs. See ``fluorostats.viability_batch``
+for the manifest schema.""",
+    ),
+    (
+        "domains",
+        "domains_batch",
+        """Bright regions in a material, from a JSON manifest.
 
-    # the driver says where its outputs went: said once (r13 walk-2 L30)
-    _run_driver(depth_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo("Done.")
-
-
-# ---------------------------------------------------------------------------
-# viability — Live/Dead viability analysis (manifest driven)
-# ---------------------------------------------------------------------------
-
-
-@cli.command("viability")
-@click.argument("manifest", type=click.Path(exists=True))
-@_manifest_output_option
-@_overwrite_option
-@cli_measure.reading_options
-@cli_measure.workers_option
-def viability_cmd(manifest, output_dir, overwrite, workers):
-    """Live/Dead viability analysis from a JSON manifest.
-
-    Quantifies two-channel Live/Dead z-stacks grouped by condition: area /
-    coverage and count-based viability (cc/watershed/maxima consensus and
-    spread), transparent regime detection, per-FOV cell density, and 2D-MIP-
-    vs-3D coverage bias. Writes tidy CSVs. See ``fluorostats.viability_batch``
-    for the manifest schema.
-    """
-    from . import viability_batch  # on use: the other commands never load the batch driver
-
-    # the driver says where its outputs went: said once (r13 walk-2 L30)
-    _run_driver(viability_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo("Done.")
+The GUI's "Bright regions in a material" (tracer-enriched domains). Segments phase-separated inclusions brighter than the matrix around them
+in soaked-tracer z-stacks (e.g. FITC-dextran in a hydrogel blend), grouped
+by condition: count, density, volume fraction, size, shape, depth and
+inside-vs-matrix enrichment, with QC overlays and 3D renders. See
+``fluorostats.domains_batch`` for the manifest schema.""",
+    ),
+)
 
 
-# ---------------------------------------------------------------------------
-# domains — tracer-enriched domain segmentation (manifest driven)
-# ---------------------------------------------------------------------------
+def _manifest_command(name: str, module: str, doc: str) -> None:
+    """Register ``fluorostats <name> MANIFEST``: the ``module`` driver's ``run``, imported
+    on use, so the other commands never load it. The driver says where its outputs went."""
+
+    @cli.command(name, help=doc)
+    @click.argument("manifest", type=click.Path(exists=True))
+    @_manifest_output_option
+    @_overwrite_option
+    @cli_measure.reading_options
+    @cli_measure.workers_option
+    def command(manifest, output_dir, overwrite, workers):
+        driver = importlib.import_module(f".{module}", __package__)
+        _run_driver(driver.run, manifest, output_dir, overwrite, workers)
+        click.echo("Done.")
 
 
-@cli.command("domains")
-@click.argument("manifest", type=click.Path(exists=True))
-@_manifest_output_option
-@_overwrite_option
-@cli_measure.reading_options
-@cli_measure.workers_option
-def domains_cmd(manifest, output_dir, overwrite, workers):
-    """Bright regions in a material, from a JSON manifest.
-
-    The GUI's "Bright regions in a material" (tracer-enriched domains). Segments phase-separated inclusions brighter than the matrix around them
-    in soaked-tracer z-stacks (e.g. FITC-dextran in a hydrogel blend), grouped
-    by condition: count, density, volume fraction, size, shape, depth and
-    inside-vs-matrix enrichment, with QC overlays and 3D renders. See
-    ``fluorostats.domains_batch`` for the manifest schema.
-    """
-    from . import domains_batch  # on use: the other commands never load the batch driver
-
-    # the driver says where its outputs went: said once (r13 walk-2 L30)
-    _run_driver(domains_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo("Done.")
+for _spec in MANIFEST_COMMANDS:
+    _manifest_command(*_spec)
 
 
 # ---------------------------------------------------------------------------
