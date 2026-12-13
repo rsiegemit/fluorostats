@@ -47,7 +47,10 @@ def test_unlabelled_planes_are_z_until_said_and_marked_for_asking(tmp_path):
         warnings.simplefilter("always")
         arr, meta = io.load_volume(f)
     assert arr.shape == (4, 1, 32, 32) and meta["unlabelled_planes"] == 4
-    assert _said(caught)[0].endswith("they are read as channels, as asked.")
+    # an answer given is no note the run records, yet the console still names the file (r15 walk N18)
+    assert _said(caught)[0].endswith(
+        "/q.tif: the file does not say whether its 4 planes are z-slices or channels; they are read as channels, as asked."
+    )
     with warnings.catch_warnings(record=True) as caught, planes("z"):
         warnings.simplefilter("always")
         assert io.load_volume(f)[0].shape == (1, 4, 32, 32)

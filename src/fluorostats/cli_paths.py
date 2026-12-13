@@ -238,6 +238,11 @@ def find_samples(
     if pictures and echo:
         names = ", ".join(f.relative_to(root).as_posix() for f in pictures)
         click.echo(f"Left out {len(pictures)} picture(s), single planes, not z-stacks: {names}")
+    others = other_files(root) if echo else []
+    if others:
+        shown = ", ".join(f.relative_to(root).as_posix() for f in others[:_OTHERS_SHOWN])
+        more = f" and {len(others) - _OTHERS_SHOWN} more" if len(others) > _OTHERS_SHOWN else ""
+        click.echo(f"Not measured: {len(others)} file(s) that are no image or stack: {shown}{more}")
     found, labels = ground_truth.split_labels(found, label_mode)
     if echo:
         _say_labels(root, found, labels, label_mode)
@@ -252,6 +257,35 @@ def find_samples(
     ]
     auto += [{"file": str(f.resolve()), "why": PICTURE} for f in pictures]
     return found, labels, auto
+
+
+# The most of the other files in a folder run (`other_files`) the console names; more are counted.
+_OTHERS_SHOWN = 5
+
+
+def other_files(root: Path) -> list[Path]:
+    """The files under ``root`` no analysis reads (a sample sheet, notes, a CSV), so a
+    folder run says it passed them over: never a hidden file, nor one inside a folder
+    volume, an OIF's companion folder or an earlier run's output folder."""
+    entries = sorted(root.rglob("*"))
+    skipped = [
+        d
+        for d in entries
+        if d.is_dir()
+        and (
+            is_companion_folder(d)
+            or (d / report.RUN_RECORD).is_file()
+            or any(f.probe(d) for f in DIRECTORY_FORMATS)
+        )
+    ]
+    return [
+        f
+        for f in entries
+        if f.is_file()
+        and f.suffix.lower() not in IMAGE_SUFFIXES | VOLUME_SUFFIXES
+        and not any(part.startswith(".") for part in f.relative_to(root).parts)
+        and not any(f.is_relative_to(d) for d in skipped)
+    ]
 
 
 def is_empty(f: Path) -> bool:
