@@ -6,6 +6,7 @@ import { Popover } from "@/components";
 import { basename, dirname } from "@/lib/format";
 import type { Action } from "./model";
 import s from "./ConditionRow.module.css";
+import bl from "./BlankLine.module.css";
 import type { Condition } from "./draft";
 
 interface BlankLineProps {
@@ -38,33 +39,33 @@ export function BlankLine({ condition: c, pool, dispatch, over, drop, onChoose }
   const close = () => setShown(null);
   const names = namesOf(shown ?? []);
   return (
-    <div className={clsx(s.blankLine, over && s.blankOver)} {...drop}>
-      <span className={s.blankLabel}>Blank</span>
+    <div className={clsx(s.blankLine, over && bl.blankOver)} {...drop}>
+      <span className={bl.blankLabel}>Blank</span>
       {/* no picture of the blank: a no-dye image at row size reads as a dark smudge; its name says which it is */}
-      <button ref={trigger} type="button" className={s.blankPick} aria-haspopup="dialog" aria-expanded={!!shown} aria-label={`Blank of ${name}: ${label}`} onClick={() => (shown ? close() : open())}>
+      <button ref={trigger} type="button" className={bl.blankPick} aria-haspopup="dialog" aria-expanded={!!shown} aria-label={`Blank of ${name}: ${label}`} onClick={() => (shown ? close() : open())}>
         <span>{label}</span>
         <ChevronDown {...ICON} aria-hidden="true" />
       </button>
       {shown && (
-        <Popover anchor={trigger} onClose={close} label={`Blank of ${name}`} className={s.blankMenu}>
+        <Popover anchor={trigger} onClose={close} label={`Blank of ${name}`} className={bl.blankMenu}>
           {shown.length > 0 && (
-            <fieldset className={s.blankSet}>
-              <legend className={s.blankLegend}>{`Subtracted from ${name}`}</legend>
+            <fieldset className={bl.blankSet}>
+              <legend className={bl.blankLegend}>{`Subtracted from ${name}`}</legend>
               {shown.map((b, i) => (
-                <label key={b} className={s.blankItem} title={b}>
+                <label key={b} className={bl.blankItem} title={b}>
                   <input
                     type="checkbox"
                     checked={c.blanks.includes(b)}
                     onChange={(ev) => dispatch(ev.target.checked ? { type: "addBlank", id: c.id, path: b } : { type: "removeBlank", id: c.id, path: b })}
                   />
-                  <span className={s.blankName}>{names[i]}</span>
+                  <span className={bl.blankName}>{names[i]}</span>
                 </label>
               ))}
             </fieldset>
           )}
           <button
             type="button"
-            className={s.blankChoose}
+            className={bl.blankChoose}
             onClick={() => {
               close();
               onChoose();
@@ -75,7 +76,7 @@ export function BlankLine({ condition: c, pool, dispatch, over, drop, onChoose }
           {c.blanks.length > 0 && (
             <button
               type="button"
-              className={s.blankChoose}
+              className={bl.blankChoose}
               onClick={() => {
                 close();
                 dispatch({ type: "blanksToAll", id: c.id });
