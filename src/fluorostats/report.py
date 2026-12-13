@@ -349,7 +349,8 @@ def environment() -> dict:
     ``packages["fluorostats"]`` is the version of the code that ran
     (``fluorostats.__version__``, not an installed distribution's), and
     ``fluorostats_commit`` its git commit when it runs from a checkout (see
-    `_git_commit`), else None. (The resolved per-file ``voxel_size_um`` is
+    `_git_commit`), else the commit a frozen engine was built from (`_build_commit`),
+    else None. (The resolved per-file ``voxel_size_um`` is
     recorded per row in ``per_file.csv``.)
     """
     import importlib.metadata as _im
@@ -358,6 +359,7 @@ def environment() -> dict:
 
     from . import __version__
 
+    here = Path(__file__).parent
     pkgs: dict[str, str | None] = {"fluorostats": __version__}
     for p in RECORDED_PACKAGES:
         try:
@@ -368,9 +370,22 @@ def environment() -> dict:
     return {
         "python": platform.python_version(),
         "packages": pkgs,
-        "fluorostats_commit": _git_commit(Path(__file__).parent),
+        "fluorostats_commit": _git_commit(here) or _build_commit(here),
         "optional_readers": readers,
     }
+
+
+# the file holding the commit a frozen engine was built from, which build-sidecar.sh
+# writes beside the package: the engine has no checkout to ask git in
+BUILD_COMMIT_FILE = "_build_commit.txt"
+
+
+def _build_commit(package_dir: Path) -> str | None:
+    """The commit recorded in ``package_dir``'s `BUILD_COMMIT_FILE`; None without one."""
+    try:
+        return (package_dir / BUILD_COMMIT_FILE).read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
 
 
 def _git_commit(package_dir: Path) -> str | None:
