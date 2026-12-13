@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTable } from "@/api/hooks";
 import { type AnalysisId, ROLE, type Run, type Table } from "@/api/types";
 import { Segmented, Skeleton } from "@/components";
-import { fmtNumber, fmtPercent } from "@/lib/format";
+import { fmtNumber, fmtPercent, MISSING } from "@/lib/format";
 import { inProse, metricInfo, metricValue } from "@/lib/metrics";
 import { PROFILE_VIEWS, StackProfiles, type ProfileView } from "./DepthSections";
 import { PairedChart } from "./PairedChart";
@@ -215,7 +215,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
                 <td className={t.r}>{metricValue(metricInfo("regime_snr"), r.snr).value}</td>
                 <td className={t.r}>{metricValue(metricInfo("regime_crowding"), r.crowding).value}</td>
                 <td className={t.r}>{fmtPercent(r.spread, 1, true)}</td>
-                {reasons && <td className={t.text}>{r.reason ? countReasonText(r.reason) : "—"}</td>}
+                {reasons && <td className={t.text}>{r.reason ? countReasonText(r.reason) : MISSING}</td>}
               </tr>
             ))}
           </tbody>

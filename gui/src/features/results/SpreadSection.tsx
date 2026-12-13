@@ -8,7 +8,7 @@ import { scatterGroups } from "./chartModel";
 import { countedRows } from "./domainsModel";
 import { columnSpec, type SummarySpec } from "./summaryModel";
 import { CONSENSUS, separations, spearman, spreadCorrelations, withConsensus, type SpreadCorrelation } from "./spreadModel";
-import { asFinite } from "@/lib/format";
+import { asFinite, MISSING } from "@/lib/format";
 import { rhoText } from "./board/words";
 import st from "./SummaryTab.module.css";
 import { alignedRho } from "@/lib/clustering";
@@ -95,7 +95,7 @@ function Separation({ table, tool, spec, order, reference, others }: Omit<Props,
   const title = `How well each tells ${groups[0]} from ${groups[1]}`;
   const rows: DotRow[] = found.map((c) => ({ key: c.column, label: metricInfo(c.column, tool).label, value: c.auc, note: c.auc === null ? "no samples in one condition" : `AUC ${c.auc.toFixed(3)}, n = ${c.n}` }));
   return (
-    <ChartFrame title={title} help="The area under the ROC curve: how often a sample of one condition lies beyond one of the other, the larger way round. 0.5 is chance, 1 tells every pair apart." data={{ columns: ["Statistic", "AUC", "Samples"], rows: found.map((c) => [metricInfo(c.column, tool).label, c.auc === null ? "—" : c.auc.toFixed(3), c.n]) }}>
+    <ChartFrame title={title} help="The area under the ROC curve: how often a sample of one condition lies beyond one of the other, the larger way round. 0.5 is chance, 1 tells every pair apart." data={{ columns: ["Statistic", "AUC", "Samples"], rows: found.map((c) => [metricInfo(c.column, tool).label, c.auc === null ? MISSING : c.auc.toFixed(3), c.n]) }}>
       <DotChart rows={rows} axis={{ title: "AUC", format: "number", domain: [0.5, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
     </ChartFrame>
   );

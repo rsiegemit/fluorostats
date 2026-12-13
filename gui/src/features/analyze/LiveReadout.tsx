@@ -2,9 +2,8 @@ import clsx from "clsx";
 import { Skeleton } from "@/components";
 import type { StatRow } from "./labels";
 import s from "./AnalyzePanel.module.css";
+import { MISSING } from "@/lib/format";
 
-/** What a formatter gives for a value it does not have. */
-const NONE = "—";
 /** What a number not measured says when the analysis gave no reason. */
 const NOT_MEASURED = "Not measured on this stack.";
 
@@ -15,7 +14,7 @@ const keptRanges = (label: string) => label.replace(/(\d)\s*–\s*(\d)/g, "$1⁠
 
 /** The one reason every unmeasured row gives, when two or more are unmeasured for it: said once, under the numbers. */
 export function sharedReason(rows: readonly StatRow[]): string | null {
-  const reasons = rows.filter((r) => r.value === NONE).map((r) => r.reason ?? NOT_MEASURED);
+  const reasons = rows.filter((r) => r.value === MISSING).map((r) => r.reason ?? NOT_MEASURED);
   return reasons.length > 1 && reasons.every((r) => r === reasons[0]) ? reasons[0]! : null;
 }
 
@@ -30,7 +29,7 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
             <dt className={s.liveLabel}>{unbroken(r.label)}</dt>
             <dd className={s.liveValue}>
               {/* while the preview computes, a value not yet had is a placeholder bar, as Results shows, not a verdict */}
-              {r.value === NONE ? (
+              {r.value === MISSING ? (
                 computing ? (
                   <>
                     <Skeleton width="4em" />
@@ -41,7 +40,7 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
                   // keeps its line; why is said in words under the label
                   <>
                     <span className={s.liveNone} data-none="" aria-hidden="true">
-                      {NONE}
+                      {MISSING}
                     </span>
                     <span className="visually-hidden">Not measured</span>
                   </>
@@ -50,7 +49,7 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
                 r.value
               )}
               {/* a real space, so the value reads and copies as "22.4 µm", as Stat writes it */}
-              {r.unit && r.value !== NONE && (
+              {r.unit && r.value !== MISSING && (
                 <>
                   {" "}
                   <span className={s.liveUnit}>{r.unit}</span>
@@ -58,7 +57,7 @@ export function LiveReadout({ rows, computing }: { rows: StatRow[]; computing: b
               )}
             </dd>
             {/* why it is not measured, under the label (the cell stacks bottom-up: this comes last on screen) */}
-            {r.value === NONE && !computing && !shared && <dd className={s.liveReason}>{r.reason ?? NOT_MEASURED}</dd>}
+            {r.value === MISSING && !computing && !shared && <dd className={s.liveReason}>{r.reason ?? NOT_MEASURED}</dd>}
           </div>
         ))}
       </dl>

@@ -12,7 +12,7 @@ import { chartNumbers, meanText } from "./board/dotScales";
 import { controlColor } from "./board/runFacts";
 import { boardColours } from "./board/useBoard";
 import { samplesText, withUnitText } from "./board/words";
-import { sigFigureDecimals } from "@/lib/format";
+import { sigFigureDecimals, MISSING } from "@/lib/format";
 import { columnSpec, fileNamed, type MetricSpec, type StripGroup, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import c from "./charts.module.css";
@@ -86,7 +86,7 @@ export function summaryRows(summary: GroupSummary, m: MetricSpec, colour: (name:
       lowClipped: clipped,
       high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
       median: p.median,
-      note: meanNote(p.mean === null ? "—" : withUnitText(inChart(p.mean), m), p.spread === null ? null : inChart(p.spread, p.mean), each !== null ? undefined : p.n === null ? "samples unknown" : ofText(p.n, timeFiles)),
+      note: meanNote(p.mean === null ? MISSING : withUnitText(inChart(p.mean), m), p.spread === null ? null : inChart(p.spread, p.mean), each !== null ? undefined : p.n === null ? "samples unknown" : ofText(p.n, timeFiles)),
     };
   });
 }
@@ -132,11 +132,11 @@ function SummaryChart({ summary: written, all, tool, onChoose, colour, timeFiles
   const median = summary.points.some((p) => p.median !== null);
   // the data table in the chart's numbers: a mean and its spread at one precision, the spread without a share's unit
   const inChart = summaryNumbers(summary, m);
-  const shown = (v: number | null, of: number | null = null, unit = true) => (v === null ? "—" : unit ? withUnitText(inChart(v, of), m) : inChart(v, of));
+  const shown = (v: number | null, of: number | null = null, unit = true) => (v === null ? MISSING : unit ? withUnitText(inChart(v, of), m) : inChart(v, of));
   const axis = (m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label);
   const data = {
     columns: ["Condition", "n", "Mean", summary.spread, ...(median ? ["Median"] : [])],
-    rows: summary.points.map((p) => [p.group, p.n ?? "—", shown(p.mean), shown(p.spread, p.mean, false), ...(median ? [shown(p.median)] : [])]),
+    rows: summary.points.map((p) => [p.group, p.n ?? MISSING, shown(p.mean), shown(p.spread, p.mean, false), ...(median ? [shown(p.median)] : [])]),
   };
   return (
     <ChartFrame

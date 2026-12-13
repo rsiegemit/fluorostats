@@ -4,7 +4,7 @@ import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import type { AnalysisId, CommandId, CommandOutput, Run, RunFile, Table } from "@/api/types";
 import { useAnalyses, useCommandCatalog, useCommandOutputs, useRun, useTable } from "@/api/hooks";
-import { dirname } from "@/lib/format";
+import { dirname, MISSING } from "@/lib/format";
 import { useSummarySpec } from "./hooks";
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
@@ -163,7 +163,7 @@ function SamplesNeededTable({ rows }: { rows: SamplesNeeded[] }) {
               <th scope="row">{seriesName({ metric: r.metric, pair: r.pair, points: [] }, false)}</th>
               <td>{r.pair}</td>
               <td className={ct.r}>{r.pilot}</td>
-              <td className={ct.r}>{r.needed !== null ? neededText(r).replace(/ per group$/, "") : `more than ${r.maxN ?? "—"} (power ${r.powerAtMax === null ? "—" : Math.round(r.powerAtMax * 100)} % there)`}</td>
+              <td className={ct.r}>{r.needed !== null ? neededText(r).replace(/ per group$/, "") : `more than ${r.maxN ?? MISSING} (power ${r.powerAtMax === null ? MISSING : Math.round(r.powerAtMax * 100)} % there)`}</td>
             </tr>
           ))}
         </tbody>

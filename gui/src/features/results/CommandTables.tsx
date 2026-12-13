@@ -12,6 +12,7 @@ import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 import { columnLabel } from "@/lib/columnLabel";
+import { MISSING, unitAfter } from "@/lib/format";
 
 /** A results table's own cells (optionally only some rows) as a chart's data table. */
 export function tableData(table: Table, keep: (row: Table["rows"][number]) => boolean = () => true) {
@@ -43,7 +44,7 @@ export function PlainTable({ table, caption, tool = null }: { table: Table; capt
   const first = (c: string) => table.rows[0]?.[table.columns.indexOf(c)];
   const boot = bootstrapPhrase(Object.fromEntries(repeated.filter((c) => BOOTSTRAP.includes(c)).map((c) => [c, first(c)])));
   const each = boot ? repeated.filter((c) => !BOOTSTRAP.includes(c)) : repeated;
-  const facts = [...each.map((c) => `${columnLabel(c, tool)}: ${cellText(first(c), { name: c, index: 0, type: "text", integer: false }, tool) || "—"}`), ...(boot ? [boot] : [])];
+  const facts = [...each.map((c) => `${columnLabel(c, tool)}: ${cellText(first(c), { name: c, index: 0, type: "text", integer: false }, tool) || MISSING}`), ...(boot ? [boot] : [])];
   return (
     <div className={ct.wrap}>
       <div className={ct.scroll}>
@@ -68,7 +69,7 @@ export function PlainTable({ table, caption, tool = null }: { table: Table; capt
                   const text = cellText(r[c.index], at, tool, undefined, (name) => r[table.columns.indexOf(name)]);
                   return (
                     <td key={c.name} className={c.type === "number" ? ct.r : c.type === "text" ? ct.text : undefined}>
-                      {unit && text !== "—" ? `${text}\u00a0${unit}` : text}
+                      {unitAfter(text, unit)}
                     </td>
                   );
                 })}

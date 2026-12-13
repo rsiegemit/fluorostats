@@ -6,7 +6,7 @@ import type { AnalysisId, DepthOut, PreviewOut, Scalar } from "@/api/types";
 import { ANALYSES } from "@/lib/analyses";
 import { FULL_WINDOW } from "@/lib/windows";
 import { channelUsed } from "@/lib/channelName";
-import { asFinite, fmtNumber, fmtPercent } from "@/lib/format";
+import { asFinite, fmtNumber, fmtPercent, MISSING } from "@/lib/format";
 import { humanise, metricInfo, metricValue, shownUnits, twinShownInstead, type MetricInfo } from "@/lib/metrics";
 
 export interface StatRow {
@@ -172,7 +172,7 @@ export function quant3dView(summary: Record<string, Scalar>): Quant3DView {
   const skeletonMeasured = present.some((q) => q.skeleton && summary[q.key] !== null);
   const other = Object.entries(summary)
     .filter(([k]) => !known.has(k) && !QUANT3D_CONTEXT.has(k))
-    .map(([k, v]) => ({ key: k, label: humanise(k), value: typeof v === "number" ? fmtNumber(v) : v === null ? "—" : String(v) }));
+    .map(([k, v]) => ({ key: k, label: humanise(k), value: typeof v === "number" ? fmtNumber(v) : v === null ? MISSING : String(v) }));
   return {
     rows: present.filter((q) => !q.skeleton).map(toRow),
     skeleton: skeletonMeasured ? present.filter((q) => q.skeleton).map(toRow) : [],
@@ -339,7 +339,7 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
   return ANALYSES[kind].readout.map((column) => {
     const info = metricInfo(column, kind);
     // a stack of one value: no number is measured, and each row says why, never an area of a flat line
-    if (flat) return { key: column, label: info.perWindow && first ? `${info.label}, ${shownUnits(first.title)}` : info.label, value: "—", reason: flat, hint: info.help };
+    if (flat) return { key: column, label: info.perWindow && first ? `${info.label}, ${shownUnits(first.title)}` : info.label, value: MISSING, reason: flat, hint: info.help };
     // λ beyond the depths sampled is right-censored, not missing: its bound, never "Not measured"
     if (column === "lambda_um" && depth?.fit.censored === "above") {
       const bound = depth.fit.bound_um;
@@ -350,10 +350,10 @@ export function liveReadout(kind: AnalysisId, out: PreviewOut | DepthOut | null)
       const domain = domainReason(column, values);
       if (domain) return { ...row, reason: domain };
       // λ not measured says why (cells U2: a cell stack, a flat profile), from the server's words
-      const reason = column === "lambda_um" && depth && (!depth.fit.fit_ok || row.value === "—") ? depth.fit.reason : undefined;
+      const reason = column === "lambda_um" && depth && (!depth.fit.fit_ok || row.value === MISSING) ? depth.fit.reason : undefined;
       if (reason) return { ...row, reason: sentenceOf(reason) };
       // a number the stack gave none for: the analysis's own reason for the stack (no structure in the usable depth)
-      return row.value === "—" && said ? { ...row, reason: said } : row;
+      return row.value === MISSING && said ? { ...row, reason: said } : row;
     }
     const value = first ? values[`${column}_${first.label}`] : null;
     return { key: column, label: first ? `${info.label}, ${shownUnits(first.title)}` : info.label, ...rowValue(info, value), hint: info.help };

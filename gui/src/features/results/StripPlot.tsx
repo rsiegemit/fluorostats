@@ -3,7 +3,7 @@ import { NO_SAMPLE_VALUE } from "./board/words";
 import { useState } from "react";
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
-import { fmtFold, fmtPercent, fmtValue } from "@/lib/format";
+import { fmtFold, fmtPercent, fmtValue, MISSING } from "@/lib/format";
 import { chartWidth, useWidth } from "./hooks";
 import { ChartActions } from "./ChartFrame";
 import { extent } from "./chartModel";
@@ -21,7 +21,7 @@ const UNDER = { name: 17, count: 33, swatchGap: 5 } as const;
 
 /** A value in its measure's format, in the one style of the board's tables: "51.7 %" beside "44.0 %", "2.90×" beside "2.11×", three significant figures (a count stays whole). */
 export function formatValue(v: number | null, format: MetricSpec["format"], unit?: string): string {
-  if (v === null) return "—";
+  if (v === null) return MISSING;
   if (format === "percent") return fmtPercent(v, 1, true);
   if (format === "fold") return fmtFold(v, 2, true);
   const n = fmtValue(v);

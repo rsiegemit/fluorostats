@@ -3,7 +3,7 @@
 // the samples a power plan needs. Every value is the table's own.
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
-import { asFinite, belowAlpha, fmtNumber, fmtPercent } from "@/lib/format";
+import { asFinite, belowAlpha, fmtNumber, fmtPercent, MISSING } from "@/lib/format";
 import { columnInProse, metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
@@ -167,7 +167,7 @@ const level = (t: Table) => {
 
 /** bootstrap_fold_change.csv: median(B) ÷ median(A) per measure and pair, with its bootstrap interval. */
 /** A fold change in `sigText`'s three significant figures ("2.25×", "0.787×"), "—" for none. */
-const foldText = (v: number | null) => (v === null ? "—" : `${sigText(v, true)}×`);
+const foldText = (v: number | null) => (v === null ? MISSING : `${sigText(v, true)}×`);
 
 export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
   const ci = level(t);
@@ -271,7 +271,7 @@ export function welchForests(effects: readonly WelchEffect[]): { metric: string;
         low: e.low,
         high: e.high,
         mark: significant(e.q) ? "filled" : "hollow",
-        note: e.difference === null ? `not tested${e.reason ? ` (${e.reason})` : ""}` : `${qText(e.q)}; t = ${e.t === null ? "—" : sigText(e.t)}, df = ${e.df === null ? "—" : sigText(e.df)}`,
+        note: e.difference === null ? `not tested${e.reason ? ` (${e.reason})` : ""}` : `${qText(e.q)}; t = ${e.t === null ? MISSING : sigText(e.t)}, df = ${e.df === null ? MISSING : sigText(e.df)}`,
       })),
   }));
 }
