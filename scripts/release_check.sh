@@ -52,15 +52,28 @@ skip() {  # skip NAME WHY: a step that could not run counts as not passed
   printf '%-28s SKIP: %s\n' "$1" "$2"
 }
 
+# The development environment: a fresh uv environment holding this checkout (editable)
+# with its dev extra, at what pyproject.toml allows, so the suite, the Fig 6 guard, the
+# end-to-end server and the dev smoke run on supported libraries (a system python3.13 may
+# hold an older matplotlib than pyproject.toml requires). A venv of its own, not `uv run`:
+# the steps need one interpreter path, and `uv run --with` layers onto whatever venv it
+# finds. ${repo} is braced: zsh reads "$repo[dev]" as a subscript (desktop/scripts/engine-env.sh).
+dev_env="$logs/dev-env"
+dev_python="$dev_env/bin/python"
+{ uv venv -q --python 3.13 "$dev_env" && uv pip install -q --python "$dev_python" -e "${repo}[dev]"; } || {
+  echo "could not build the development environment with uv" >&2
+  exit 1
+}
+
 head="$(git rev-parse --short HEAD)"  # the commit checked, named again in the table
 echo "release check of $head ($(git rev-parse --abbrev-ref HEAD)); logs in $logs"
 started=$(date +%s)
 
 step "ruff" bash -c 'ruff check src tests benchmarks examples gui/scripts scripts && ruff format --check src tests scripts'
 step "mypy" uvx --python 3.13 --with-editable '.[gui]' mypy==2.4.0 src/fluorostats
-step "pytest (100% coverage)" python3.13 -m pytest -q -p no:cacheprovider --cov=fluorostats --cov-fail-under=100
+step "pytest (100% coverage)" "$dev_python" -m pytest -q -p no:cacheprovider --cov=fluorostats --cov-fail-under=100
 if [[ -f "$papers/benchmarks/check_fig6.py" ]]; then
-  step "fig6 guard" bash -c "cd '$papers/..' && python3.13 methods_paper/benchmarks/check_fig6.py | tee /dev/stderr | grep -q 'ALL CHECKS PASSED'"
+  step "fig6 guard" bash -c "cd '$papers/..' && '$dev_python' methods_paper/benchmarks/check_fig6.py | tee /dev/stderr | grep -q 'ALL CHECKS PASSED'"
 else
   skip "fig6 guard" "no methods_paper/benchmarks/check_fig6.py (set FLUOROSTATS_METHODS_PAPER)"
 fi
@@ -69,8 +82,8 @@ step "tsc" bash -c 'cd gui && npx tsc -b'
 step "eslint" bash -c 'cd gui && npx eslint src e2e'
 step "vitest" bash -c 'cd gui && npx vitest run --maxWorkers=2 --minWorkers=1'
 step "build" bash -c 'cd gui && npm run build'
-step "playwright (all)" bash -c "cd gui && FLUOROSTATS_E2E_BASE='$e2e_base' FLUOROSTATS_E2E_PORT='$port' FLUOROSTATS_PYTHON=python3.13 CI=1 npx playwright test --workers=2"
-step "real-data smoke (dev)" python3.13 scripts/release_smoke.py --label dev --summary "$logs/smoke-dev.json"
+step "playwright (all)" bash -c "cd gui && FLUOROSTATS_E2E_BASE='$e2e_base' FLUOROSTATS_E2E_PORT='$port' FLUOROSTATS_PYTHON='$dev_python' CI=1 npx playwright test --workers=2"
+step "real-data smoke (dev)" "$dev_python" scripts/release_smoke.py --label dev --summary "$logs/smoke-dev.json"
 step "real-data smoke (engine)" scripts/release_engine_smoke.sh --summary "$logs/smoke-engine.json"
 
 total=$(( $(date +%s) - started ))

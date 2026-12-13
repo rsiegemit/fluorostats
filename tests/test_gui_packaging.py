@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import ast
-import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -19,13 +18,9 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def _package_data() -> list[str]:
-    """``[tool.setuptools.package-data] fluorostats`` from pyproject.toml (no TOML
-    reader needed: Python 3.10 has none in the standard library)."""
-    text = (REPO / "pyproject.toml").read_text()
-    section = text.split("[tool.setuptools.package-data]", 1)[1].split("\n[", 1)[0]
-    match = re.search(r"^fluorostats\s*=\s*(\[.*?\])", section, re.M | re.S)
-    assert match, "no package-data entry for fluorostats"
-    return ast.literal_eval(match.group(1))
+    """``[tool.setuptools.package-data] fluorostats`` from pyproject.toml."""
+    with open(REPO / "pyproject.toml", "rb") as f:
+        return tomllib.load(f)["tool"]["setuptools"]["package-data"]["fluorostats"]
 
 
 def test_wheel_and_sdist_include_the_built_interface():
