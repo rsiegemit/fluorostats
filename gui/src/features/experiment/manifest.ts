@@ -7,7 +7,8 @@ import { type Analysis, type AnalysisId, type Manifest, type ManifestGroup, ROLE
 import { type Condition, type Draft, type DraftStack, makeStack, newId, sharedStems, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
 import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
-import { CONDITION_COLOURS, CONTROL_SERIES, figureHexOf } from "@/lib/color";
+import { CONDITION_COLOURS, CONTROL_SERIES, figureHexOf, figureRampStops, pickConditionColors } from "@/lib/color";
+import { orderedSeries } from "@/features/commands/commandModel";
 import { colorAt } from "./stackEdits";
 
 /** An analysis run from a batch manifest (catalog `input: "manifest"`). */
@@ -26,17 +27,31 @@ export const isGroupedAnalysis = (a: Analysis | undefined) => a?.input === "fold
     measured stacks (not the files `leaveOut` names), then its extra fields as `role: "aux"` (the run
     records them and does not measure them, `cli_paths.condition_groups`), its paper colour and
     whether it is the control; a condition left with no sample is dropped. */
-export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly string[] = []): ManifestGroup[] {
+export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly string[] = [], ramp: readonly string[] = figureRampStops()): ManifestGroup[] {
   const gone = new Set(leaveOut);
   const shared = sharedStems(draft);
-  return draft.conditions.flatMap((c) => {
+  const groups = draft.conditions.flatMap((c) => {
     const kept = c.stacks.filter((st) => !gone.has(st.path));
     const samples = kept.filter((st) => st.role === ROLE.primary).map((st) => ({ label: stackLabel(c, st, shared), path: st.path, ...timePointOf(st) }));
     if (!samples.length) return [];
     const extras = kept.filter((st) => st.role === ROLE.aux).map((st) => ({ label: stackLabel(c, st, shared), path: st.path, role: ROLE.aux, ...timePointOf(st) }));
-    const color = groupColor(draft, c, colors);
-    return [{ name: c.name.trim(), color, ...(c.id === draft.control ? { control: true } : {}), stacks: [...samples, ...extras] }];
+    return [{ c, extras, samples }];
   });
+  const color = groupColors(draft, groups.map((g) => g.c), colors, ramp);
+  return groups.map(({ c, samples, extras }) => ({ name: c.name.trim(), color: color(c), ...(c.id === draft.control ? { control: true } : {}), stacks: [...samples, ...extras] }));
+}
+
+/**
+ * Each condition's colour as written into the run's groups, over the conditions the run measures (`conditions`): an ordered
+ * series (a dose or time course) along the board's ramp on paper (`ramp`), so the spec, the board and the figures give a
+ * condition one colour (r13 walk-4 N3); else, and for the control, `groupColor`.
+ */
+function groupColors(draft: Draft, conditions: readonly Condition[], colors: string[], ramp: readonly string[]): (c: Condition) => string {
+  const names = conditions.map((c) => c.name.trim());
+  const control = conditions.find((c) => c.id === draft.control)?.name.trim() ?? null;
+  const series = new Set(names).size === names.length ? orderedSeries(names, control) : null;
+  const hex = series ? pickConditionColors(series, true, control, colors, ramp) : [];
+  return (c) => (series && c.id !== draft.control ? hex[series.indexOf(c.name.trim())] : "") || groupColor(draft, c, colors);
 }
 
 /** The colour a condition's group is written with: its own, or past CONDITION_COLOURS conditions besides the control
@@ -87,20 +102,23 @@ export interface BuildInput {
   title: string;
   /** Hex colour of each series index (matplotlib reads hex, not CSS variables). */
   colors: string[];
+  /** Hex stops of the paper ramp an ordered series is drawn along (`figureRampStops`). */
+  ramp?: readonly string[];
   /** Keys a loaded manifest carried that the GUI does not edit; kept as they were. */
   extras?: Record<string, unknown>;
 }
 
 /** The manifest the batch driver reads for this draft. */
-export function buildManifest({ kind, analysis, draft, settings, title, colors, extras = {} }: BuildInput): Manifest {
+export function buildManifest({ kind, analysis, draft, settings, title, colors, ramp = figureRampStops(), extras = {} }: BuildInput): Manifest {
   const fromSettings = manifestKeys(analysis);
   const keep = Object.fromEntries(Object.entries(extras).filter(([k]) => k !== "groups" && k !== "title" && !fromSettings.includes(k)));
   const shared = sharedStems(draft);
+  const color = groupColors(draft, draft.conditions.filter((c) => c.stacks.length > 0), colors, ramp);
   return {
     title,
     ...keep,
     ...settingsPart(analysis, settings, extras),
-    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, groupColor(draft, c, colors), c.id === draft.control, shared)),
+    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, color(c), c.id === draft.control, shared)),
   };
 }
 
