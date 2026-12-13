@@ -176,12 +176,12 @@ def test_a_folder_run_counts_the_files_its_command_reads(tmp_path):
     # Regression (M3): folder runs showed "0 of 0 stacks" for the whole run.
     (tmp_path / "A").mkdir()
     for name in ("s1.tif", "s1.png", "s2.tif"):  # the PNG is a preview of s1.tif
-        (tmp_path / "A" / name).write_bytes(b"")
+        (tmp_path / "A" / name).write_bytes(b"x")
     assert count_stacks("quant3d", {"input_dir": str(tmp_path)}) == 2
     assert count_stacks("quant2d", {"input_dir": str(tmp_path)}) == 2
     assert count_stacks("quant2d", {"input_dir": str(tmp_path / "gone")}) == 0
     # a file named like a blank counts unless the run leaves it out
-    (tmp_path / "A" / "blank.tif").write_bytes(b"")
+    (tmp_path / "A" / "blank.tif").write_bytes(b"x")
     assert count_stacks("quant3d", {"input_dir": str(tmp_path)}) == 3
     blank = str(tmp_path / "A" / "blank.tif")
     assert (

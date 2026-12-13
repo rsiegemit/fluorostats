@@ -356,6 +356,9 @@ const NAMED_OVERALL = 3;
  * rounded as each panel rounds it, so the header and the cards say one number (paper M1). A bound keeps its "≤" and is
  * rounded up as the panel rounds it (r13 corr R2); every label reads in prose, as it follows "in" (r13 corr R5).
  */
+/** "in <measures>" after "differ overall": never "in in" when the first measure is itself a place ("in separate pieces") (r14 corr R1). */
+export const inMeasures = (text: string): string => (/^in\b/i.test(text) ? text : `in ${text}`);
+
 export function overallText(clear: readonly OverallTest[]): string {
   const qWords = (o: OverallTest) => (o.bound ? `q ≤ ${statCeil(o.q)}` : qText(o.q));
   if (clear.length === 1) return `${inProse(clear[0]!.label)} (Kruskal–Wallis ${qWords(clear[0]!)})`;
@@ -373,7 +376,7 @@ export function runCaveatParts(tests: readonly Contrast[], overall: readonly Ove
   if (ran.length === 0 || ran.some((t) => isClear(t.q))) return null;
   const clear = overall.filter((o) => isClear(o.q));
   const head = clear.length
-    ? `The conditions differ overall in ${overallText(clear)}, but no single pair can be resolved at this sample size (every pairwise q ≥ ${SIGNIFICANT}).`
+    ? `The conditions differ overall ${inMeasures(overallText(clear))}, but no single pair can be resolved at this sample size (every pairwise q ≥ ${SIGNIFICANT}).`
     : `No difference in this run is clear (every q ≥ ${SIGNIFICANT}).`;
   const sized = ran.filter((t) => t.nA !== null && t.nB !== null);
   const ns = sized.flatMap((t) => [t.nA!, t.nB!]);

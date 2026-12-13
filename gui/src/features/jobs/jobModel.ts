@@ -60,9 +60,12 @@ export function progress(job: Pick<Job, "done" | "total">): { done: number; tota
 }
 
 /** "2 of 12 stacks", "1 stack analysed", "Waiting to start"; a table or stack command
-    (`kind` not an analysis) counts no stacks: "Simulating" for a plan, else "Working". */
+    (`kind` not an analysis) counts no stacks: "Simulating" for a plan, else "Working"; scoring a folder of
+    segmentations counts its images: "3 of 8 images scored" (r14 walk-4). */
 export function progressText(job: Pick<Job, "done" | "total" | "status"> & { kind?: string }): string {
   if (job.status === "queued") return "Waiting to start";
+  const scored = progress(job);
+  if (job.kind === "validate" && scored.total !== null) return `${scored.done} of ${scored.total} ${scored.total === 1 ? "image" : "images"} scored`;
   if (job.kind && !isAnalysisKind(job.kind)) return job.status !== "running" ? "" : job.kind === "power" ? "Simulating" : "Working";
   const { done, total } = progress(job);
   if (total !== null) {
@@ -245,6 +248,8 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
     return `A file the run needs was moved, renamed or is on a drive that is not connected. ${side ? "Check the files where you set it up" : "Check the paths in Experiment"} and run again.`;
   }
   if (/memory/i.test(error)) return "The computer ran out of memory. Close other programs, or run fewer stacks at a time.";
+  // an error inside the app (`gui.jobs.INTERNAL_ERROR`): never sent to fix the data or settings it just cleared (r14 corr L-e)
+  if (/an error of its own/i.test(error)) return "Nothing in your data or settings needs changing: run it again, and if it stops on the same error, report it with the log below.";
   if (job.kind === "validate") {
     // `validate_batch`'s refusals when no image found its truth
     if (/no label image in .* (could be paired with|has) a ground truth/i.test(error)) {
