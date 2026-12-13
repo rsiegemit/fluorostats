@@ -12,7 +12,7 @@ the app then fails on the user's data. This runs the same small exercise twice:
 
 The check exits non-zero, naming what is missing, when the frozen engine cannot read a
 fixture, save a figure, import a module the source install used or record a library's
-version in a run's record, or when a worker process of it would not use the lasting
+version or commit in a run's record, or when a worker process of it would not use the lasting
 matplotlib cache under WORK/cache (build-sidecar.sh names it, as the app does): a worker
 that re-indexes the fonts costs seconds per run.
 """
@@ -149,11 +149,13 @@ def codec_modules() -> list[str]:
 
 def recorded_versions() -> list[str]:
     """Every library version a run records (report.environment), none missing: the
-    frozen engine reads them from metadata the freezer copies only when asked."""
+    frozen engine reads them from metadata the freezer copies only when asked; and the
+    commit of the code, which it reads from the file build-sidecar.sh writes."""
     from fluorostats.report import environment
 
-    packages = environment()["packages"]
-    return [f"a run records no version of {p}" for p, v in packages.items() if v is None]
+    env = environment()
+    missing = [f"a run records no version of {p}" for p, v in env["packages"].items() if v is None]
+    return missing + ([] if env["fluorostats_commit"] else ["a run records no commit"])
 
 
 def import_all(names: list[str]) -> list[str]:
