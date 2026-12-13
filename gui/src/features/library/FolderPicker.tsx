@@ -1,4 +1,4 @@
-import { failureText } from "@/lib/missing";
+import { failureText, isMissing } from "@/lib/missing";
 import { useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { Check, CornerLeftUp, X } from "lucide-react";
@@ -6,7 +6,7 @@ import { ICON, ICON_STRONG } from "@/components/icon";
 import type { Entry, EntryKind, FileFormat } from "@/api/types";
 import { useDataFolder, useFiles, useFormats, useRoots } from "@/api/hooks";
 import { Button, EmptyState, IconButton, InDialog, Notice, Skeleton } from "@/components";
-import { basename } from "@/lib/format";
+import { basename, dirname } from "@/lib/format";
 import { middleTruncate } from "@/lib/distinctNames";
 import { within } from "@/lib/dataset";
 import { host } from "@/lib/host";
@@ -94,12 +94,21 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"], data: s
   const files = useFiles(folder ?? null);
   const root = folder ? rootOf(folder, rootList) ?? folder : null;
   const [tookFocus, setTookFocus] = useState(false);
+  // the sub-folder the cursor is on: what "Use" means before it is opened (r14 walk-3 R13-13)
+  const [pointed, setPointed] = useState<string | null>(null);
   const go = (p: string | null) => {
     setTookFocus(true);
     setFolder(p);
     setTicked([]);
+    setPointed(null);
     if (p && !runs) rememberFolder(p);
   };
+  // a place to start that is no longer there (a folder moved or renamed) opens at the nearest one above it that is,
+  // never in a folder that cannot be listed (r14 walk-3 R13-13)
+  const gone = !tookFocus && !!folder && files.isError && isMissing(files.error);
+  useEffect(() => {
+    if (gone && folder && dirname(folder) !== folder && rootOf(dirname(folder), rootList)) setFolder(dirname(folder));
+  }, [gone, folder, rootList]);
   const parent = files.data?.parent ?? null;
   const toRoots = runs || rootList.length > 1;
   const canUp = toRoots ? !!folder : !!parent;
@@ -118,7 +127,9 @@ function useBrowse(start: string | null | undefined, kind: Mode["kind"], data: s
 
   // the folder browsed is itself a results folder (a root that is one, or one opened): it can be opened from inside
   const isRun = !atRoots && !!files.data?.entries.some((e) => e.name === RUN_RECORD);
-  return { folder, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs, isRun, nameOf };
+  // what a folder chooser's Use takes: the sub-folder chosen in the list, else the folder open; none while it cannot be listed
+  const target = kind === "folder" ? (pointed ?? (files.isError ? null : folder ?? null)) : (folder ?? null);
+  return { folder, target, atRoots, pending, ticked, setTicked, files, tookFocus, go, canUp, up, entries, volumes, crumbs, isRun, nameOf, pointed, setPointed };
 }
 
 type Browse = ReturnType<typeof useBrowse>;
@@ -257,6 +268,7 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
       onBack={canUp ? up : undefined}
       autoFocus={tookFocus}
       mark={(e) => (mode.kind === "stacks" && ticked.includes(e.path) ? <Check {...ICON_STRONG} className={s.tick} aria-label="Chosen" /> : null)}
+      onPoint={(e) => browse.setPointed(mode.kind === "folder" && e.kind === "folder" ? e.path : null)}
     />
   );
 }
@@ -267,7 +279,7 @@ const BUTTON_NAME = 28;
 const shortName = (folder: string) => middleTruncate(basename(folder), BUTTON_NAME, 4);
 
 /** The picker's buttons: what choosing means depends on the mode. */
-function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
+function PickerFoot({ browse: { target: folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
   // tables written by a script, not by a FluoroStats run (no run record): said so, and they open as tables (r14 walk-1 M-l)
   // a folder inside the run's data, or any other the server calls data, stays choosable (the server asks first), but is never the suggested answer
   const inData = mode.kind === "folder" && !!folder && !!mode.data && within(folder, mode.data);
