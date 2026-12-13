@@ -137,7 +137,7 @@ describe("Repeat at other values", () => {
     wrap(<SweepDialog analysis={undefined} resolved={null} of="this run" runName="Nuclei" folder="/bench/c00" truth="/bench/c00" onClose={vi.fn()} onStart={onStart} />);
     expect(screen.getByRole("combobox", { name: "Setting" })).toHaveValue("input_dir");
     const folders = await screen.findByRole("group", { name: "Folders beside the one this run read" });
-    expect(within(folders).getAllByRole("checkbox").map((c) => c.parentElement?.textContent)).toEqual(["c25", "c75"]);
+    expect(within(folders).getAllByRole("switch").map((c) => c.parentElement?.textContent)).toEqual(["c25", "c75"]);
     expect(api.files).toHaveBeenCalledWith("/bench");
     fireEvent.click(within(folders).getByLabelText("c75"));
     fireEvent.click(within(folders).getByLabelText("c25"));
