@@ -630,6 +630,7 @@ def test_gui_help_names_the_default_workdir_the_interface_uses():
 
 def test_every_table_an_analysis_writes_is_named_in_words():
     # the interface names a run's tables by these, never by their file names
+    from fluorostats.gui.catalog import in_images
     from fluorostats.gui.routes import get_analyses
 
     named: dict[str, str] = {}
@@ -638,8 +639,9 @@ def test_every_table_an_analysis_writes_is_named_in_words():
         for role, file in a.outputs.items():
             words = a.output_labels[role]
             assert words and words != file and "_" not in words, (a.id, role)
-            # one file name, one name in words, whichever analysis wrote it
-            assert named.setdefault(file, words) == words, file
+            # one file name, one name in words, whichever analysis wrote it (a 2D analysis
+            # says "image" where a 3D one says "stack")
+            assert in_images(named.setdefault(file, words)) == in_images(words), file
 
 
 def test_the_catalog_says_what_each_analysis_does_by_flags_not_by_id(env):
