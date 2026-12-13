@@ -7,7 +7,7 @@ import { shownUnits } from "@/lib/metrics";
 import { DepthChart } from "./DepthChart";
 import { depthPoints } from "./depthGeometry";
 import { ScatterChart } from "@/features/results/ScatterChart";
-import { aucRows, besideReadout, constantText, diffuseCaution, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
+import { SURFACE_SLICE_NOTE, aucRows, besideReadout, constantText, diffuseCaution, domainStats, lambdaText, measuredRows, quant3dView, structurePoints, surfaceRows, toStructures } from "./labels";
 import { StatList } from "./StatList";
 import { StructureTable } from "./StructureTable";
 import { isProfile, type PreviewResult } from "./usePreview";
@@ -126,6 +126,7 @@ function DepthResults({ out, nSurface }: { out: DepthOut; nSurface?: number | nu
       <div className={s.block}>
         <h4 className={s.subhead}>Sample surface</h4>
         {surface ? <StatList rows={surface} label="Sample surface" /> : <p className={s.note}>Depth is measured from the first slice of the stack.</p>}
+        {surface && <p className={s.note}>{SURFACE_SLICE_NOTE}</p>}
       </div>
       <Disclosure summary={`Profile values (${out.profile.depth_um.length} slices)`}>
         <div className={s.tableScroll}>
