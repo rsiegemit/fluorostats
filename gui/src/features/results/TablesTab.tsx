@@ -330,8 +330,9 @@ function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => vo
  * undefined for any other cell, or a mean of 0 or too small or large for fixed decimals. `scale`: the shown scale (100 for %).
  */
 export function meanDecimals(c: Column, row: readonly Scalar[], indexOf: ReadonlyMap<string, number>, scale: number): number | undefined {
-  const wide = /^(.+)_(mean|sem|sd|std|median|min|max)$/.exec(c.name);
-  const meanAt = indexOf.get(/^(mean|sem|sd|std|median|min|max)$/.test(c.name) ? "mean" : wide ? `${wide[1]}_mean` : "");
+  // a unit after the statistic too ("lambda_sem_um" beside "lambda_mean_um": r15 timecourse R15-6)
+  const wide = /^(.+)_(mean|sem|sd|std|median|min|max)(_um)?$/.exec(c.name);
+  const meanAt = indexOf.get(/^(mean|sem|sd|std|median|min|max)$/.test(c.name) ? "mean" : wide ? `${wide[1]}_mean${wide[3] ?? ""}` : "");
   const mean = meanAt === undefined ? null : row[meanAt];
   const a = typeof mean === "number" ? Math.abs(mean * scale) : 0;
   return a >= 1e-3 && a < 1e7 ? sigFigureDecimals(a) : undefined;
