@@ -3,7 +3,7 @@
 // the samples a power plan needs. Every value is the table's own.
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
-import { asFinite, belowAlpha, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
+import { asFinite, belowAlpha, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
@@ -155,6 +155,9 @@ const level = (t: Table) => {
 };
 
 /** bootstrap_fold_change.csv: median(B) ÷ median(A) per measure and pair, with its bootstrap interval. */
+/** A fold change in `sigText`'s three significant figures ("2.25×", "0.787×"), "—" for none. */
+const foldText = (v: number | null) => (v === null ? "—" : `${sigText(v, true)}×`);
+
 export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
   const ci = level(t);
   return t.rows.map((r, i) => {
@@ -166,8 +169,9 @@ export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
       value: at(t, r, "fold_change_median"),
       low: lo,
       high: hi,
-      // two decimals with their trailing zeros, as the strip plot writes a fold ("1.10×", "1.50×"): r13 corr L7
-      note: `${fmtFold(at(t, r, "fold_change_median"), 2, true)} (${ci} interval ${fmtFold(lo, 2, true)} to ${fmtFold(hi, 2, true)})`,
+      // three significant figures with their trailing zeros, as the table and every other value: one precision for a
+      // fold and its interval ("0.787× (0.563× to 1.30×)", never 0.79 beside 1.30) (r13 corr L7, r14 paper L13)
+      note: `${foldText(at(t, r, "fold_change_median"))} (${ci} interval ${foldText(lo)} to ${foldText(hi)})`,
     };
   });
 }
