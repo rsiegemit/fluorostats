@@ -1,5 +1,6 @@
+import { isClear } from "@/lib/format";
 import { describe, expect, it } from "vitest";
-import { isClear, qLabel, sampleName, statCeil, sampleValue, sigText, uText, valueText, valueWithUnit } from "./words";
+import { qLabel, sampleName, statCeil, sampleValue, sigText, uText, valueText, valueWithUnit } from "./words";
 import { meanText } from "./dotScales";
 import { cellText } from "../columnNames";
 

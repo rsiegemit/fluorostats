@@ -4,9 +4,9 @@
 import { orderOf } from "@/lib/trendOrder";
 import { type Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
-import { fmtValue, upperFirst, MISSING, realMinus } from "@/lib/format";
+import { fmtValue, upperFirst, MISSING, realMinus, isClear } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
-import { deltaText, isClear, qText, withFacts, rhoText } from "./board/words";
+import { deltaText, qText, withFacts, rhoText } from "./board/words";
 import type { DotRow } from "./DotChart";
 import { trendMinGroups } from "@/lib/trendMin";
 import { reasonInWords } from "@/lib/sameValues";

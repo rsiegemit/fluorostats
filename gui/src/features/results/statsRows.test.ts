@@ -1,6 +1,7 @@
 import type { Contrast, MetricSpec } from "./summaryModel";
 import type { Table } from "@/api/types";
-import { DELTA_ZONES, effectRows, foldRows, meanForests, neededRows, significant, statisticRows, rowsVerdict, testsVerdict, welchEffects, welchForests, welchVerdict } from "./statsRows";
+import { DELTA_ZONES, effectRows, foldRows, meanForests, neededRows, statisticRows, rowsVerdict, testsVerdict, welchEffects, welchForests, welchVerdict } from "./statsRows";
+import { isClear } from "@/lib/format";
 import { deltaSize, deltaWords, parseContrasts } from "./summaryModel";
 
 describe("Cliff's δ sizes", () => {
@@ -53,7 +54,7 @@ describe("effect-size rows", () => {
     expect(rows[0]!.note).toBe("Treated higher (large), a clear difference, q = 0.04");
     expect(rows[2]!.note).toMatch(/^not tested: a condition has fewer than two samples/);
     expect(rows[0]!.sub).toBeUndefined(); // one pair: the chart's help names it
-    expect(significant(0.05)).toBe(false);
+    expect(isClear(0.05)).toBe(false);
   });
 
   it("names the pair on each row when several pairs were tested", () => {

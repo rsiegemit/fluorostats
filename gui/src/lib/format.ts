@@ -32,6 +32,9 @@ export const atAlpha = (v: number, level = ALPHA): boolean => Math.abs(v - level
 /** Whether a p or q is below `level` and not `level` itself: the one rule wherever a result is called clear (a q of exactly 0.05 is not). */
 export const belowAlpha = (v: number, level = ALPHA): boolean => v < level && !atAlpha(v, level);
 
+/** Whether `q` is a clear result: a number below the significance level (`belowAlpha`; a q of exactly 0.05, however stored, is not). */
+export const isClear = (q: number | null): boolean => isFiniteNumber(q) && belowAlpha(q);
+
 /** Whether `shown` (a p or q as written) reads on the other side of the clear level from `v`, or as the level itself when `v` is not. */
 const crossesAlpha = (shown: number, v: number) => (shown === ALPHA ? !atAlpha(v) : belowAlpha(shown) !== belowAlpha(v));
 
