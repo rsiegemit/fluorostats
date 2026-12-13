@@ -1,5 +1,6 @@
 """Tests for fluorostats.depth_contrasts (the depth driver's two-group statistics)."""
 
+import dataclasses
 import json
 from pathlib import Path
 
@@ -122,6 +123,20 @@ def test_printed_summary_is_the_contrasts_rows(capsys):
     ) in text
     assert text.count("Welch") == 1 and "Welch t-test (parametric, requested) on λ," in text
     assert "[a/primary] a9: λ=  50.00 µm  R²=0.9900  [fit_ok=False]" in text
+
+
+def test_printed_lambda_never_reads_nan(capsys):
+    # Regression (r13 walk-6 L27): a censored stack printed "λ=    nan µm" and a group
+    # with no measured λ "λ mean=    nan µm SEM=  nan"
+    beyond = _row("c", 0, 1.0, float("nan"), fit_ok=False)
+    fit = beyond["result"]["fit"]
+    beyond["result"]["fit"] = dataclasses.replace(fit, censored="above", bound_um=475.2)
+    one = _row("d", 0, 1.0, 7.0)
+    depth_contrasts.print_lambda_summary([*ROWS, beyond, one], False, [])
+    text = capsys.readouterr().out
+    assert "nan" not in text
+    assert "[c/primary] c0: λ=    —  R²=0.9900  [fit_ok=False]  [λ > 475.2 µm" in text
+    assert "d        n=1  λ mean=   7.00 µm  SEM=—" in text
 
 
 @pytest.mark.parametrize("n_groups,which", [(0, "s"), (1, "")])
