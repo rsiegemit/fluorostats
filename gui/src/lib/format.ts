@@ -94,7 +94,8 @@ const sigDecimals = (v: number) => {
 };
 
 /** The real minus sign, for a value's text. */
-const realMinus = (text: string) => text.replace(/^-/, "−");
+/** A number's text with the real minus sign ("−0.079"); a value that rounds to zero has no sign ("-0.00" → "0.00"). */
+export const realMinus = (text: string) => (/^-0(\.0+)?$/.test(text) ? text.slice(1) : text.replace(/^-/, "−"));
 
 /** From here a value is written in scientific notation ("1.15×10⁹"): a whole number of ten digits or more reads as none. */
 const SIG_SCI = 1e9;
@@ -125,7 +126,7 @@ export function fmtSig(v: number, decimals?: number, count = true): string {
   const d = decimals ?? sigFigureDecimals(v);
   // a whole number (a count) stays exact; any other is rounded to its three figures
   const shown = decimals === undefined && a >= 100 && !(count && Number.isInteger(v)) ? sig3(v) : v;
-  return realMinus(new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: a >= 1000 }).format(shown)).replace(/^−(0(\.0+)?)$/, "$1");
+  return realMinus(new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: a >= 1000 }).format(shown));
 }
 
 /** One precision for every value of a chart or column (`fmtSig`'s decimals): the three significant figures of the largest. */

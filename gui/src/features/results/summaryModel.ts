@@ -4,7 +4,7 @@
 import { type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
-import { asFinite, belowAlpha } from "@/lib/format";
+import { asFinite, belowAlpha, realMinus } from "@/lib/format";
 import { columnMetric, DEPTH_ONLY, labelWithUnit, metricInfo, shownUnits, twinShownInstead, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 import { ALPHA } from "@/lib/copy";
@@ -87,7 +87,7 @@ export function tickDecimals(ticks: readonly number[], scale = 1): number {
 /** An axis tick in a metric's format at a fixed number of decimals, without its unit (the axis title has it once: `withUnit`). */
 export function formatTick(v: number, format: ValueFormat, decimals: number): string {
   const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-  return nf.format(format === "percent" ? v * 100 : v).replace(/^-/, "−");
+  return realMinus(nf.format(format === "percent" ? v * 100 : v));
 }
 
 /** An axis title with the unit its ticks leave out: "Viability (%)", "Fold change (×)"; unchanged when it already says it. */

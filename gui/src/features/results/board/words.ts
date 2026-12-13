@@ -4,7 +4,7 @@
 
 import { ALPHA, SINGLE_TEST } from "@/lib/copy";
 import { SECONDARY } from "@/lib/families";
-import { P_SCI_BELOW, belowAlpha, fmtSig, fmtStat, fmtValue, isFiniteNumber, sciText, sig3, MISSING } from "@/lib/format";
+import { P_SCI_BELOW, belowAlpha, fmtSig, fmtStat, fmtValue, isFiniteNumber, sciText, sig3, MISSING, realMinus } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
@@ -12,7 +12,6 @@ import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 const THIN = "\u00a0";
 const MINUS = "−";
 
-const minus = (text: string) => text.replace(/^-/, MINUS);
 
 /** A condition's name as a sentence says it: a name that is only a number ("2", "1.5 %") reads as "condition 2", never "Every 2 sample". */
 export const said = (name: string) => (/^[\s\p{Nd}.,%+−-]+$/u.test(name) && /\p{Nd}/u.test(name) ? `condition ${name.trim()}` : name);
@@ -31,7 +30,7 @@ export const sigText = (v: number, measured = false): string => fmtSig(v, undefi
  */
 export function uText(u: number): string {
   if (!Number.isInteger(2 * u)) return sigText(u);
-  return minus(new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1, useGrouping: Math.abs(u) >= 1000 }).format(u));
+  return realMinus(new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 1, useGrouping: Math.abs(u) >= 1000 }).format(u));
 }
 
 /** `sigText`, or "—" for a missing value. */
@@ -78,7 +77,7 @@ export function valueWithUnit(v: number | null, metric: Pick<MetricSpec, "format
     decimals at them (a fit's R² "0.31", "0.00", never "−0.0000000536" beside "0.307": r15 ood L7), any other in
     `valueWithUnit`'s style. */
 export function sampleValue(v: number, metric: Pick<MetricSpec, "format" | "unit" | "label" | "digits">): string {
-  if (metric.format === "number" && metric.digits !== undefined) return withUnitText(fmtValue(v, metric.digits).replace(/^-(?=[0.]+$)/, "").replace(/^-/, "−"), metric);
+  if (metric.format === "number" && metric.digits !== undefined) return withUnitText(realMinus(fmtValue(v, metric.digits)), metric);
   const text = valueWithUnit(v, metric);
   return metric.format === "number" && !metric.unit && Number.isInteger(v) ? text.replace(/^(−?[\d,]+)\.0+(?=\D|$)/, "$1") : text;
 }
