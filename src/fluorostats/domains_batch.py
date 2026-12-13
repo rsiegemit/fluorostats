@@ -68,6 +68,7 @@ from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import frame_of, load_volume
 from .manifest import (
     AT_LEAST_ONE,
+    READING_FIELDS,
     ROLE_PRIMARY,
     STACK_ROLES,
     CHANNEL_BOUND,
@@ -77,6 +78,7 @@ from .manifest import (
     is_int,
     not_strings,
     note_repeated_samples,
+    reading_problems,
     require_groups,
     resolve_paths,
     surface_problems,
@@ -96,7 +98,7 @@ DEFAULTS: dict[str, Any] = {
 }
 FIELDS = (
     "title", "channel", "surface", "downsample_xy", "params", "large_diameter_um",
-    "figures", "output_dir", "groups", "sweep",
+    "figures", "output_dir", "groups", "sweep", *READING_FIELDS,
 )  # fmt: skip
 GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
 _STACK_FIELDS = ("label", "path", "role", "time_point")
@@ -149,7 +151,7 @@ def _validate(m: dict) -> None:
     """Check a domains manifest before any image is loaded; raise listing every problem."""
     problems = unknown_keys("manifest", m, FIELDS) + not_strings(m, ("title", "output_dir"))
     problems += channel_problems(m["channel"]) + surface_problems(m["surface"])
-    problems += sweep_problems(m)
+    problems += sweep_problems(m) + reading_problems(m)
     if not is_int(m["downsample_xy"]) or not BOUNDS["downsample_xy"].accepts(m["downsample_xy"]):
         problems.append(f"downsample_xy must be a positive integer, got {m['downsample_xy']!r}")
     if not BOUNDS["large_diameter_um"].accepts(m["large_diameter_um"]):

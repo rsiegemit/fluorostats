@@ -127,6 +127,19 @@ def given_voxel_size() -> dict[str, float | None]:
     return {"z": size(Z_STEP_ENV), "y": xy, "x": xy}
 
 
+def reading_record() -> dict:
+    """How this run reads its files, as its record keeps it (`report.write_run_config`):
+    a time-lapse read other than at its first time point, and a pixel size or z-step
+    given for files without one; nothing for a run read as the files say (r14 ood N2)."""
+    mode = os.environ.get(TIME_POINTS_ENV, "first")
+    given = given_voxel_size()
+    return {
+        **({"time_points": mode} if mode != "first" else {}),
+        **({"pixel_size_um": given["y"]} if given["y"] is not None else {}),
+        **({"z_step_um": given["z"]} if given["z"] is not None else {}),
+    }
+
+
 def given_size(
     meta: dict, pixel_size_um: float | None, z_step_um: float | None
 ) -> tuple[dict, str | None]:
