@@ -411,7 +411,7 @@ for (const [zoom, viewport, phoneWide] of [
           main.scrollTop = main.scrollHeight;
         });
         await expect(notice).not.toBeInViewport({ timeout: 1_000 });
-      }).toPass();
+      }).toPass({ timeout: 30_000 });
       // the tab bar stays pinned; nothing else above the results does
       await expect(tabs).toBeInViewport();
       const box = (await tabs.boundingBox())!;
