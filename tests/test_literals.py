@@ -135,6 +135,15 @@ def test_the_interfaces_levels_are_stats():
     assert ci is not None and float(ci[1]) == stats.CI
 
 
+def test_the_interfaces_trend_minimum_is_the_engines():
+    # hardcoded r13 N5: the value the interface holds until the catalog is read is the engine's
+    from fluorostats import stats_trend
+
+    mirror = (REPO / "gui/src/lib/trendMin.ts").read_text(encoding="utf-8")
+    shipped = re.search(r"const SHIPPED_TREND_MIN = (\d+);", mirror)
+    assert shipped is not None and int(shipped[1]) == stats_trend.MIN_GROUPS
+
+
 def test_the_interfaces_same_depth_rule_is_the_engines():
     # hardcoded r12 L8: the interface's one same-depth rule (lib/sameDepth.ts) mirrors
     # depth_contrasts' tolerance; its constants held equal here
