@@ -429,12 +429,15 @@ export const PICTURE_WHY = "could not be measured: a single picture, not a z-sta
     apart: neither is listed. */
 function withPicturesLeftOut(draft: Draft, listings: readonly Listing[]): { draft: Draft; notes: string[] } {
   const pictures = listings.flatMap((l) => l.entries).filter((e) => e.kind === "image" && !e.derived && !e.label_of && !e.labels).map((e) => e.path);
-  if (!pictures.length || !draft.conditions.length) return { draft, notes: [] };
+  // a preview or copy of a file beside it is no sample, and said so all the same (r15 walk N1 (copies), paper G8)
+  const saved = draft.conditions.length ? listings.flatMap((l) => l.entries).filter((e) => e.kind === "image" && e.derived).map((e) => e.path) : [];
+  const said = saved.length ? [`${saved.length === 1 ? basename(saved[0]!) : `${saved.length} pictures (${listed(saved.map(basename))})`} ${saved.length === 1 ? "is a preview or copy of a file beside it" : "are previews or copies of files beside them"}: left out of the run.`] : [];
+  if (!pictures.length || !draft.conditions.length) return { draft, notes: said };
   const one = pictures.length === 1;
   const who = one ? basename(pictures[0]!) : `${pictures.length} pictures (${listed(pictures.map(basename))})`;
   const note = `${who} ${one ? "is a single picture" : "are single pictures"}, not ${one ? "a z-stack" : "z-stacks"}, so this analysis cannot measure ${one ? "it" : "them"}: left out of the run.`;
-  // each from the condition its folder made, when one did
-  const home = (p: string) => draft.conditions.find((c) => c.stacks.some((st) => dirname(st.path) === dirname(p)));
+  // each from the condition its folder made (named after it), when one did; never one that only shares the folder (r15 walk R15-2)
+  const home = (p: string) => draft.conditions.find((c) => c.name === basename(dirname(p)) && c.stacks.some((st) => dirname(st.path) === dirname(p)));
   return {
     draft: {
       ...draft,
@@ -442,7 +445,7 @@ function withPicturesLeftOut(draft: Draft, listings: readonly Listing[]): { draf
       leftOutStacks: [...(draft.leftOutStacks ?? []), ...pictures.map((p) => ({ stack: makeStack(p), from: home(p)?.id ?? null, ...(home(p) ? { fromName: home(p)!.name } : {}) }))],
       leftOutWhy: { ...draft.leftOutWhy, ...Object.fromEntries(pictures.map((p) => [p, PICTURE_WHY])) },
     },
-    notes: [note],
+    notes: [note, ...said],
   };
 }
 
@@ -479,7 +482,7 @@ function labelNotes(marked: { n: number; unplaced: string[] }): string[] {
 
 /** The note on stacks named like label images or masks: kept, and asked about at Run. */
 export const labelsNote = (n: number) =>
-  `${n === 1 ? "One stack is" : `${n} stacks are`} named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave ${n === 1 ? "it" : "them"} out.`;
+  `${n === 1 ? "One file is" : `${n} files are`} named like a label image or mask (ground truth for scoring, not a sample); Run asks whether to leave ${n === 1 ? "it" : "them"} out.`;
 
 /**
  * Each condition holding several blanks keeps those imaged like most of its stacks (`blanksImagedLike`: a 30-slice
