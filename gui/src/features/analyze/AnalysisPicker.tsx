@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { ICON } from "@/components/icon";
 import type { Analysis, AnalysisId } from "@/api/types";
 import { Tooltip } from "@/components";
-import { channelMismatch, sliceMismatch } from "./requests";
+import { analysisUnfit } from "./requests";
 import s from "./AnalyzePanel.module.css";
 
 /** The notebook's title, the chosen analysis, with a quiet "Change" menu at its right.
@@ -10,7 +10,7 @@ import s from "./AnalyzePanel.module.css";
 export function AnalysisPicker({ analyses, value, onChange, slices, channels }: { analyses: Analysis[]; value: AnalysisId; onChange: (id: AnalysisId) => void; slices?: number | null; channels?: number | null }) {
   const current = analyses.find((a) => a.id === value);
   // an analysis of depth on a single 2D image (or 2D coverage on a z-stack, Live/Dead on one channel) is greyed with why, never offered to fail later
-  const unfit = (a: Analysis) => (a.id === value ? null : sliceMismatch(a, "", slices) ? (slices === 1 ? "needs a z-stack" : "needs 2D images") : channelMismatch(a, "", channels) ? "needs two channels" : null);
+  const unfit = (a: Analysis) => (a.id === value ? null : analysisUnfit(a, slices, channels));
   return (
     <div className={s.head}>
       <Tooltip content={current?.summary} placement="bottom" className={s.titleTip}>

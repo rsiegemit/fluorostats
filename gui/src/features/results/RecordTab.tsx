@@ -133,7 +133,7 @@ export function RecordTab({ run }: { run: Run }) {
   if (!record && typeof warning === "string" && warning) {
     return (
       <EmptyState title="The record could not be read">
-        {warning} The settings and version that made these results are unknown; the tables and figures are still the run’s own.
+        {warning} The settings and version that made these results are unknown; the tables and figures are still the run's own.
       </EmptyState>
     );
   }

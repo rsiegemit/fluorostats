@@ -220,8 +220,8 @@ function Picks({ legend, options, name, ticked, onTicked }: { legend: string; op
 }
 
 function FolderValues({ siblings, ticked, onTicked }: { siblings: ReturnType<typeof useSiblings>; ticked: string[]; onTicked: (v: string[]) => void }) {
-  if (siblings.error) return <p className={s.error}>The folders beside this run’s folder could not be listed: {siblings.error.message}</p>;
-  if (siblings.loading) return <p className={s.note}>Listing the folders beside this run’s folder…</p>;
+  if (siblings.error) return <p className={s.error}>The folders beside this run's folder could not be listed: {siblings.error.message}</p>;
+  if (siblings.loading) return <p className={s.note}>Listing the folders beside this run's folder…</p>;
   if (!siblings.folders.length) return <p className={s.note}>There is no other folder beside the one this run read.</p>;
   return <Picks legend="Folders beside the one this run read" options={siblings.folders} name={basename} ticked={ticked} onTicked={onTicked} />;
 }

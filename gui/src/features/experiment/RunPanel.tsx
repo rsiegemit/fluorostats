@@ -1,4 +1,4 @@
-import { sliceMismatch } from "@/features/analyze/requests";
+import { analysisUnfit } from "@/features/analyze/requests";
 import { useEffect, useRef, useState } from "react";
 import { FolderSearch } from "lucide-react";
 import { ICON } from "@/components/icon";
@@ -44,7 +44,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             {ex.tuneLine && <p className={s.context}>{tuneContext(ex.tuneLine, ex.tuneHolds, !!ex.analysis?.fits_windows && !ex.counts.samples)}</p>}
             {/* never the catalog's ranges shown as if they were the stacks' (r12 desktop N8) */}
             {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
-            <SettingsForm params={ex.manifestKind ? ex.params : ex.params.filter((p) => p.name !== "condition_from")} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} />
+            <SettingsForm params={offered(ex)} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} />
             {/* one condition is read against nothing: no control to choose */}
             {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
           </section>
@@ -56,6 +56,12 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
   );
 }
 
+/** The settings the form offers: a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11). */
+const offered = (ex: Experiment) => ex.params.filter((p) => (ex.manifestKind || p.name !== "condition_from") && (p.name !== TIME_POINTS || ex.timeLapse));
+
+/** The reading option of a time-lapse file (`cli_measure.reading_options`). */
+const TIME_POINTS = "time_points";
+
 /** The analysis name with a quiet "Change" menu, and one sentence on what it measures. */
 function AnalysisHead({ ex }: { ex: Experiment }) {
   return (
@@ -66,8 +72,9 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
           label="Analysis"
           value={ex.analysis?.id ?? ""}
           items={ex.analyses.map((a) => {
-            // an analysis of depth on 2D pictures (or 2D coverage on z-stacks) is greyed with why, never offered to fail later
-            const unfit = a.id !== ex.analysis?.id && sliceMismatch(a, "", ex.firstSlices) ? (ex.firstSlices === 1 ? "needs a z-stack" : "needs 2D images") : null;
+            // an analysis of depth on 2D pictures (or 2D coverage on z-stacks, Live/Dead on one channel) is greyed with why,
+            // never offered to fail later: Explore's rule (r14 walk-6 N5)
+            const unfit = a.id === ex.analysis?.id ? null : analysisUnfit(a, ex.firstSlices, ex.firstChannels);
             return { value: a.id, label: unfit ? `${a.title} (${unfit})` : a.title, disabled: !!unfit };
           })}
           onChange={(id) => {
