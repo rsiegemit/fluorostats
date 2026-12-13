@@ -61,7 +61,7 @@ describe("a sample in a tooltip or table", () => {
     expect(sampleName("Gel B 1%", "Gel B 1%")).toBe("Gel B 1%");
   });
 
-  // r15 timecourse P15: "(1), 12 h" beside "4h_1, 4h": one rule for every way a file adds its number
+  // r15 walk-6 P15: "(1), 12 h" beside "4h_1, 4h": one rule for every way a file adds its number
   it("drops it whatever joins the number to it, and gives that number as the Experiment's captions do", () => {
     expect(sampleName("12 h (1)", "12 h")).toBe("1");
     expect(sampleName("4h_1", "4h")).toBe("1");

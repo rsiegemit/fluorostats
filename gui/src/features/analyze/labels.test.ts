@@ -195,7 +195,7 @@ describe("depth labels", () => {
 
   it("explains λ or why it is missing", () => {
     expect(lambdaText(depthOut.fit, 0.8).value).toBe("19.6");
-    // at the precision of the readout over it: "179", never "179.1" under "179 µm" (r15 timecourse L5)
+    // at the precision of the readout over it: "179", never "179.1" under "179 µm" (r15 walk-6 L5)
     const long = { ...depthOut.fit, lambda_um: 179.1 };
     expect(lambdaText(long, 0.8).value).toBe(liveReadout("depth", { ...depthOut, fit: long }).find((r) => r.key === "lambda_um")!.value);
     const beyond = lambdaText({ lambda_um: null, I0: null, r_squared: 1, fit_ok: false, censored: "above", bound_um: 475 }, 0.8);
@@ -212,7 +212,7 @@ describe("depth labels", () => {
 
   it("states surface facts only when the surface was detected", () => {
     expect(surfaceRows(depthOut.surface)!.map((r) => r.value)).toEqual(["12.5", "25"]);
-    // never "already inside the sample 100 %" beside the slice it lies in left out as partly outside (r15 timecourse L4)
+    // never "already inside the sample 100 %" beside the slice it lies in left out as partly outside (r15 walk-6 L4)
     const share = surfaceRows(depthOut.surface)![1]!;
     expect(`${share.label} ${share.hint}`).not.toMatch(/inside the sample/);
     expect(share.label).toBe(metricInfo("surface_censored_fraction", "depth").label);

@@ -175,7 +175,7 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
   // a trend's dialog opens with the measures it ticks (`trendTicked`: never a full depth over stacks of different
   // depths), and the label counts those (r13 corr L3); Compare's never a full depth over stacks of different depths either (r14 walk-6 N3)
   const ticked = trend ? trendTicked(testable.map((m) => m.column), board.table) : compareDefaults(testable.map((m) => m.column), board.table);
-  // once its trend ran, the list leads to it as the bar does, testing again the quieter offer (r15 timecourse N1)
+  // once its trend ran, the list leads to it as the bar does, testing again the quieter offer (r15 walk-6 N1)
   const last = useLastTrend(board.run.path, trend && testable.length ? ticked : null);
   if (!testable.length) return null;
   const what = trend ? "a trend in " : "";

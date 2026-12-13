@@ -134,7 +134,7 @@ describe("TablesTab", () => {
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
   });
 
-  // r15 timecourse N7: the cell is the smaller U, the file's U is of the first condition: the heading says which
+  // r15 walk-6 N7: the cell is the smaller U, the file's U is of the first condition: the heading says which
   it("heads a comparisons table's U as the smaller of the two, as its cells give it", () => {
     TABLES["/run/u.csv"] = { columns: ["metric", "group_a", "group_b", "n_a", "n_b", "U", "q"], rows: [["volume_fraction", "A", "B", 6, 8, 36, 0.01]], truncated: false };
     render(<TablesTab files={[file("u.csv")]} tool="domains" />);

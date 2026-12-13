@@ -354,7 +354,7 @@ def run(
     )
     report.write_run_config(
         out,
-        # the count it ran with, and whether the run chose it (r15 timecourse L20)
+        # the count it ran with, and whether the run chose it (r15 walk-6 L20)
         {
             "manifest": Path(manifest_path),
             "workers": n_workers,

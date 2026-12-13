@@ -98,7 +98,7 @@
 /* breaks at the slashes (<wbr>), and inside a name only when one alone is too wide */
 .path {
   overflow-wrap: anywhere;
-  /* a file's name as it is: two spaces stay two (r15 timecourse R15-5) */
+  /* a file's name as it is: two spaces stay two (r15 walk-6 R15-5) */
   white-space: break-spaces;
 }
 /* the blanks every condition shares, once under the conditions table */

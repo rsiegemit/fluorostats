@@ -88,7 +88,7 @@
   display: flex;
   min-width: 0;
   overflow: hidden;
-  /* on one line, its spaces as the file has them: two stay two (r15 timecourse R15-5) */
+  /* on one line, its spaces as the file has them: two stay two (r15 walk-6 R15-5) */
   white-space: pre;
 }
 /* a long name is cut in its middle: its start ellipsised, its end (what tells like names apart) kept */

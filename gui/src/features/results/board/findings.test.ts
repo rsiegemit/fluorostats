@@ -208,7 +208,7 @@ describe("finding sentences", () => {
     expect(effectText([test("Gel B 0.5%", "Gel A", 0.01, 1)], [gel, low, high])).toBe("Gel B 0.5% vs Gel A: samples don't overlap");
   });
 
-  it("names the pair beside conditions whose values lie beyond the stack, which the row names first (r15 timecourse L16)", () => {
+  it("names the pair beside conditions whose values lie beyond the stack, which the row names first (r15 walk-6 L16)", () => {
     const beyond = { ...group("72 h", 3, []), nPrimary: 3, censoredAbove: 3 };
     // the one pair tested is the panel's own (the two with a value), yet the row's words are of 72 h
     expect(effectText([test("Gel B 0.5%", "Gel A", 0.01, 1)], [gel, low, beyond])).toBe("Gel B 0.5% vs Gel A: samples don't overlap");

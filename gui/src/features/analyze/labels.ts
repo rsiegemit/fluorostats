@@ -213,7 +213,7 @@ export function aucRows(out: Pick<DepthOut, "auc" | "windows">): AucRow[] {
     });
 }
 
-/** λ in words: the value when the fit holds (as the readout over it gives it: r15 timecourse L5), else why there is none. */
+/** λ in words: the value when the fit holds (as the readout over it gives it: r15 walk-6 L5), else why there is none. */
 export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: string | null; explanation: string } {
   if (fit.fit_ok && fit.lambda_um !== null) {
     return {
@@ -268,7 +268,7 @@ export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
     },
     {
       key: "surface_censored_fraction",
-      // never "already inside the sample" beside the surface's own slice left out as partly outside it (r15 timecourse L4)
+      // never "already inside the sample" beside the surface's own slice left out as partly outside it (r15 walk-6 L4)
       label: metricInfo("surface_censored_fraction", "depth").label,
       value: percent(surface.surface_censored_fraction),
       unit: "%",

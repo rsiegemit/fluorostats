@@ -71,7 +71,7 @@ export function compareDefaults(measures: readonly string[], table: Table | null
 }
 
 /**
- * The measures of a trend by name, so two trends of other measures read apart (r15 timecourse N1): windows of one measure
+ * The measures of a trend by name, so two trends of other measures read apart (r15 walk-6 N1): windows of one measure
  * once ("Absolute AUC, 0–100 and 0–200 µm"), two others joined ("A and B"); more than two others by their count.
  */
 export function measuresName(names: readonly string[]): string {

@@ -565,7 +565,7 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         )
         notes += blank_notes
     r = _run(depth_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes)
-    if tilted := surface.tilt_note(st.data[body.channel], st.meta):  # r15 timecourse L3
+    if tilted := surface.tilt_note(st.data[body.channel], st.meta):  # r15 walk-6 L3
         notes.append(tilted)
     fit = r["fit"]
     lo, hi = value_range(st.data[body.channel])
