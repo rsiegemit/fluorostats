@@ -253,10 +253,12 @@ def test_a_worker_draws_its_figures_and_sends_back_only_their_paths(data, tmp_pa
         "channel": 0, "surface": "detect", "downsample_xy": 2,
         "params": PARAMS, "large_diameter_um": 50.0,
     }  # fmt: skip
-    drawn = domains_batch._analyse_for_run(data["dom"][0], 100.0, cfg, tmp_path / "figs", "B 0")
+    drawn = domains_batch._analyse_for_run(
+        data["dom"][0], 100.0, cfg, tmp_path / "figs", "B_0", "B 0"
+    )
     assert [p.name for p in drawn["figures"]] == ["B_0_qc.png", "B_0_3d.png"]
     assert all(p.is_file() for p in drawn["figures"])
-    plain = domains_batch._analyse_for_run(data["dom"][0], 100.0, cfg, None, "B 0")
+    plain = domains_batch._analyse_for_run(data["dom"][0], 100.0, cfg, None, "B_0", "B 0")
     assert "figures" not in plain
     for res in (drawn, plain):
         assert {"seg", "volume"}.isdisjoint(res)  # the arrays stay in the worker
@@ -270,3 +272,22 @@ def test_a_worker_draws_its_figures_and_sends_back_only_their_paths(data, tmp_pa
 def test_a_stack_says_once_why_its_region_measures_are_empty(usable, n, why):
     said = domains_batch._not_measured_why(usable, n)
     assert said.startswith(why) and bool(said) == bool(why)
+
+
+def test_figures_of_groups_that_share_a_stack_label_never_overwrite(data, tmp_path):
+    # cycle orch #1: group A's "1" and group B's "1" wrote one figure pair between them
+    m = {
+        "params": PARAMS,
+        "output_dir": str(tmp_path / "out"),
+        "groups": [
+            {"name": "A", "stacks": [{"label": "1", "path": data["ctrl"][0]}]},
+            {"name": "B", "stacks": [{"label": "1", "path": data["dom"][0]}]},
+        ],
+    }
+    p = tmp_path / "m.json"
+    p.write_text(json.dumps(m))
+    out = domains_batch.run(p, workers=2)
+    figs = sorted(f.name for f in (out / "figures").iterdir())
+    assert figs == ["A_1_3d.png", "A_1_qc.png", "B_1_3d.png", "B_1_qc.png"]
+    labels = json.loads((out / "run_config.json").read_text())["figure_labels"]
+    assert labels == {"A_1": "1", "B_1": "1"}
