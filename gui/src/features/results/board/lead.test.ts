@@ -109,7 +109,7 @@ describe("a panel's lead: one line, the full sentence on request (r9 aesthetic A
 describe("a full-depth window over stacks of different depths (r9 FI2/FC1)", () => {
   it("says the window spans different depths, so its values do not compare", () => {
     const table = { columns: ["role", "window_covered_um_full"], rows: [["primary", 139.2], ["primary", 475.2], ["aux", 50]] };
-    expect(plain(mixedDepthNote(table, "auc_normalized_full") ?? "")).toBe("The full depth spans 139–475 µm across the samples, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (within one z-step or 1 % of the deeper), and not across all conditions at once.");
+    expect(plain(mixedDepthNote(table, "auc_normalized_full") ?? "")).toBe("The full depth spans 139.2–475.2 µm across the samples, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (within one z-step or 1 % of the deeper), and not across all conditions at once.");
     expect(mixedDepthNote(table, "auc_normalized_0_100um")).toBeNull();
     expect(mixedDepthNote({ columns: ["window_covered_um_full"], rows: [[475], [475.2]] }, "auc_normalized_full")).toBeNull();
   });
