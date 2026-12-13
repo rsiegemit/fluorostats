@@ -91,6 +91,14 @@ describe("the Analyze panel's methods", () => {
     expect(text).not.toMatch(/reference slice|every z slice/);
   });
 
+  it("says live and dead channels named only by a laser line are a guess, as a run does (r14 ood L5)", () => {
+    const a = analysis("viability", []);
+    const out = { id: "p", seconds: 0, scale: 1, summary: { imaged_as_only: { live: "488 nm", dead: "561 nm" } }, warnings: [] } as unknown as PreviewOut;
+    const text = methods(a, {}, { ...ctx, channelNames: ["488 nm", "561 nm"], result: { kind: "viability", out } as never });
+    expect(text).toContain("live and dead channels taken by their laser line or colour");
+    expect(text).not.toContain("identified by their channel names");
+  });
+
   it("states viability's attenuation correction when it is on, and never a per-depth measurement the preview does not make", () => {
     const params = [
       param({ name: "depth_profile", kind: "boolean", default: false }),

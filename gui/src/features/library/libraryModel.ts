@@ -8,7 +8,13 @@ import { APP_NAME } from "@/lib/appName";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base" });
 const TOKEN = /(\d+(?:\.\d+)?)|(\D+)/g;
-const tokens = (s: string) => Array.from(s.matchAll(TOKEN), (m) => (m[1] !== undefined ? Number(m[1]) : m[2]!));
+const tokens = (s: string) => Array.from(greekLetters(s).matchAll(TOKEN), (m) => (m[1] !== undefined ? Number(m[1]) : m[2]!));
+
+// Greek letters spelled out, in the alphabet's order (`natural_order._GREEK`): "Alpha, Beta, Gamma, Delta" is a series, read as
+// its letters, as a run orders it (r14 ood L6); a short name in capitals is an abbreviation ("PI", propidium iodide), kept.
+const GREEK = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega".split(" ");
+const GREEK_WORD = new RegExp(`(?<![\\p{L}])(${GREEK.join("|")})(?![\\p{L}])`, "giu");
+const greekLetters = (s: string) => s.replace(GREEK_WORD, (word) => (word.length <= 3 && word === word.toUpperCase() ? word : "αβγδεζηθικλμνξοπρστυφχψω"[GREEK.indexOf(word.toLowerCase())]!));
 
 /** Natural order with decimals: "Gel A 0.5%" < "Gel A 1%" < "Gel A 1.5%", "dextran 2" <
     "dextran 10", case ignored; a name that is the start of another comes first. */
