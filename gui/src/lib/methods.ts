@@ -544,7 +544,7 @@ function quantSentences(is3d: boolean): SentenceFn {
       ...autoLeftOutSentences(r.autoLeftOut),
       segmentationSentence(m, analysis, is3d),
       is3d
-        ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity${tilesPhrase(m)} were measured per stack.`
+        ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune},` : ""} and coverage uniformity${tilesPhrase(m)} were measured per stack.`
         : `Area fraction, cluster size and coverage uniformity${tilesPhrase(m)} were measured per image.`,
       objectSentence(m, is3d),
       extrasSentence(r, m, is3d),
