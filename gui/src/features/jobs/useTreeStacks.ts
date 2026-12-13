@@ -1,37 +1,33 @@
 // The stacks of the dataset in hand, for the palette to find by name: the open stack's
-// experiment folder (its grandparent) and each condition folder in it, or the folder the
+// dataset (`useDatasetOf`) and each condition folder in it, or the folder the
 // library shows. Listings are the library's own (cached) queries.
 
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys, useDataset, useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
-import { dirname, within } from "@/lib/format";
-import { datasetOf, openedHolding } from "@/lib/dataset";
+import { within } from "@/lib/format";
+import { openedHolding } from "@/lib/dataset";
 import { safeLocalStorage } from "@/lib/storage";
 import { readRecent, RECENT_DATASETS_KEY } from "@/lib/recent";
 import { folderStacks } from "@/lib/stacks";
 
 
 
-/** The dataset folder of a stack: the engine's (`useDataset`: the nearest folder whose sub-folders are alike, never a
-    parent of unlike datasets); while it is asked or if it cannot answer, the folder the user opened that holds it
-    (`openedHolding`), else `datasetOf`, from the library roots and the stacks beside it. The window's title,
-    Experiment's "is open now" and the palette all name this one. */
+/** The dataset folder of a stack: the engine's (`useDataset`, the one rule: the nearest folder whose sub-folders are
+    alike, never a parent of unlike datasets); while it is asked or if it cannot answer, the folder the user opened
+    that holds it (`openedHolding`), else null (cycle lib #9). The window's title, Experiment's "is open now" and the
+    palette all name this one. */
 export function useDatasetOf(stack: string | null): string | null {
   const engine = useDataset(stack).data?.path;
-  const roots = useRoots().data;
-  const beside = useFiles(stack ? dirname(stack) : null).data;
   if (!stack) return null;
-  if (engine) return engine;
-  const opened = openedHolding(stack, readRecent(safeLocalStorage(), RECENT_DATASETS_KEY));
-  return opened ?? datasetOf(stack, roots?.roots ?? [], beside ? folderStacks(beside.entries).map((e) => e.path) : null, roots?.granted);
+  return engine ?? openedHolding(stack, readRecent(safeLocalStorage(), RECENT_DATASETS_KEY));
 }
 
 export function useTreeStacks(): { root: string | null; paths: string[]; readable: string[]; pending: boolean } {
   const stack = useApp((st) => st.stackPath);
   const folder = useApp((st) => st.folderPath);
-  // the stack's dataset (`datasetOf`): never a library root's unrelated stacks
+  // the stack's dataset (`useDatasetOf`): never a library root's unrelated stacks
   const dataset = useDatasetOf(stack);
   const root = stack ? dataset : folder;
   return useStacksUnder(root);
