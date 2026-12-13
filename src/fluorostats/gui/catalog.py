@@ -8,6 +8,8 @@ command line runs. Only the labels and explanations are authored here.
 
 from __future__ import annotations
 
+import re
+
 import click
 
 import inspect
@@ -99,9 +101,23 @@ class Analysis(BaseModel):
 
     @model_validator(mode="after")
     def _name_outputs(self) -> Analysis:
-        """Name every table in words: a role with no words fails here, at import."""
-        self.output_labels = {role: OUTPUT_LABELS[role] for role in self.outputs}
+        """Name every table in words: a role with no words fails here, at import. An
+        analysis of single 2D images calls its samples images, never stacks (`in_images`):
+        its tables and its "at once" setting."""
+        words = in_images if self.planes == "2d" else str
+        self.output_labels = {role: words(OUTPUT_LABELS[role]) for role in self.outputs}
+        self.params = [
+            p.model_copy(update={"label": words(p.label), "help": words(p.help)})
+            if p.name == "workers"
+            else p
+            for p in self.params
+        ]
         return self
+
+
+def in_images(text: str) -> str:
+    """Words about stacks said of single 2D images: "Per stack" → "Per image"."""
+    return re.sub(r"\b([Ss])tack(s?)\b", lambda m: f"{'I' if m[1] == 'S' else 'i'}mage{m[2]}", text)
 
 
 # What each kind of table a run writes holds, in words (`Analysis.outputs` roles): the

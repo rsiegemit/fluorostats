@@ -223,7 +223,7 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
   const panel = useRef<HTMLDivElement>(null);
   const { copy, copied } = useCopy();
   const files = (run?.files ?? []).filter((f) => f.kind === "table" || f.kind === "record").slice(0, 8);
-  const labels = useFileLabels();
+  const labels = useFileLabels(run?.tool ?? null);
   // the menu bar's Export Tables… (⌘E) opens this menu, so it is dimmed while there is none
   useMenuFlag("canExport", run !== null);
   useModKey("e", () => setOpen((o) => !o));

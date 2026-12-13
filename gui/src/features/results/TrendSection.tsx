@@ -10,7 +10,7 @@ import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
 import { comparesAcross, mixedDepthNote } from "./board/findings";
-import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
+import { censoredNote, censoredSamples, metricAxis, orderOf, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import { deltaText, isClear, statText } from "./board/words";
 import st from "./SummaryTab.module.css";
 import tt from "./TablesTab.module.css";
@@ -126,7 +126,7 @@ function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; 
     (Jonckheere–Terpstra; Spearman's when it alone ran) is clear, else why there is none to read. */
 export function trendDirection(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return "Not tested";
-  const ran = tr.order ? tr.order.split(" < ").length : 0;
+  const ran = orderOf(tr).length;
   if ((tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? ran) < trendMinGroups()) return `Not read: ${tr.nGroups ?? ran} of ${ran + (tr.missing?.length ?? 0)} groups`;
   const [q, sign] = tr.jtQ !== null ? [tr.jtQ, tr.z ?? 0] : [tr.rhoQ, tr.rho ?? 0];
   if (!isClear(q) || sign === 0) return "No clear trend";

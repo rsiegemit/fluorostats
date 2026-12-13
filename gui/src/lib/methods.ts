@@ -5,6 +5,8 @@
 // `methodsParagraph` there joins them.
 
 import type { Analysis } from "@/api/types";
+import { SWITCHED_ON } from "./copy";
+import { SECONDARY } from "./families";
 import { asFinite, basename } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
@@ -63,6 +65,8 @@ export interface CorrectionFamily {
   n: number;
   /** The correction as the run recorded it (the table's `correction`). */
   correction?: string;
+  /** The family as the run recorded it (the table's `family`): `SECONDARY` for the measures switched on for the run. */
+  family?: string;
 }
 
 /** The test a run's comparisons table records, and its correction families. */
@@ -79,13 +83,7 @@ export interface Tested {
 const DEPTHS_DIFFER = /\bdepths differ\b/;
 
 /** A comparisons row, as far as Methods reads it. */
-interface TestRow {
-  metric: string;
-  test: string;
-  correction: string;
-  p: number | null;
-  reason?: string;
-}
+type TestRow = { metric: string; test: string; correction: string; p: number | null; reason?: string; family?: string };
 
 /**
  * What a run's comparisons record for Methods: the first test named, and the families the
@@ -98,8 +96,8 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
   if (!first) return null;
   const families = new Map<string, CorrectionFamily>();
   for (const r of rows.filter((x) => x.p !== null)) {
-    const key = JSON.stringify([r.test, r.correction]);
-    const f = families.get(key) ?? { metrics: [], n: 0, correction: r.correction };
+    const key = JSON.stringify([r.test, r.correction, r.family ?? ""]);
+    const f = families.get(key) ?? { metrics: [], n: 0, correction: r.correction, ...(r.family ? { family: r.family } : {}) };
     families.set(key, { ...f, metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
   }
   const untested = untestedOf(rows);
@@ -147,10 +145,11 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   const listed = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
   // the measures switched on for the run (`stats_omnibus.SECONDARY_NOUN`) form their own family: the main measures, listed
   // where the sentence names what was compared, are counted, never listed twice
-  const switched = (f: CorrectionFamily) => /switched-on/i.test(f.correction ?? "");
+  const switched = (f: CorrectionFamily) => f.family === SECONDARY;
   const anySwitched = families.some(switched);
-  const count = (f: CorrectionFamily, what: string) => `${f.metrics.length === 1 ? `the 1 ${what.replace("measures", "measure")}` : `the ${f.metrics.length} ${what}`}`;
-  const names = (f: CorrectionFamily) => (!anySwitched ? listed(f) : switched(f) ? `${count(f, "measures switched on for this run")} (${listed(f)})` : count(f, "main measures"));
+  const count = (f: CorrectionFamily, one: string, many: string) => (f.metrics.length === 1 ? `the 1 ${one}` : `the ${f.metrics.length} ${many}`);
+  const names = (f: CorrectionFamily) =>
+    !anySwitched ? listed(f) : switched(f) ? `${count(f, `measure ${SWITCHED_ON}`, `measures ${SWITCHED_ON}`)} (${listed(f)})` : count(f, "main measure", "main measures");
   const across = corrected.map((f) => familyCorrection(f, ` of ${names(f)}`)).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
   const single = singles.length ? `; ${list(singles.map(names))} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
@@ -212,7 +211,7 @@ const channelOf = (r: RecordView, m: Obj) => {
   return { ch, name: ch === null ? null : r.channelNames[ch] };
 };
 
-/** A choice in words, as the settings form names it, without its explanation: "Otsu (most stacks)" → "Otsu". */
+/** A choice in words, as the settings form names it, without its explanation: "Otsu (most images)" → "Otsu". */
 function choiceWord(analysis: Analysis | undefined, name: string, value: string): string {
   const label = analysis?.params.find((p) => p.name === name)?.choice_labels?.[value];
   return label ? label.replace(/\s*\(.*\)$/, "") : value;

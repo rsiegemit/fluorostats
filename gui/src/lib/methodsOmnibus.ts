@@ -1,8 +1,9 @@
 // The Methods sentence on a run's test across all its conditions at once (its omnibus.csv): the main family, the
 // measures switched on for the run in a family of their own, and the measures it did not test.
 
-import { SINGLE_TEST } from "./copy";
+import { SEPARATELY, SINGLE_TEST, SWITCHED_ON } from "./copy";
 import { countWord, list } from "./methods";
+import { SECONDARY } from "./families";
 import { inProse, metricInfo } from "./metrics";
 
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures
@@ -15,9 +16,6 @@ export interface Omnibus {
   /** The measures switched on for the run (family `secondary`) it tested: corrected among themselves, apart from the main family. */
   secondary?: string[];
 }
-
-/** omnibus.csv's family of the measures a run switched on (`stats_omnibus.omnibus_table`). */
-const SECONDARY = "secondary";
 
 /** An omnibus.csv's rows as Methods reads them; null for a table that tested no measure and refused none (an older run has none at all). */
 export function omnibusOf(rows: readonly { test: string; p: number | null; metric?: string; reason?: string; family?: string }[]): Omnibus | null {
@@ -55,5 +53,5 @@ function secondarySentence(metrics: readonly string[]): string {
   const names = list(metrics.map((m) => inProse(metricInfo(m).label)));
   const one = metrics.length === 1;
   const fix = one ? SINGLE_TEST : `Benjamini–Hochberg correction across these ${metrics.length} measures`;
-  return ` ${names.charAt(0).toUpperCase()}${names.slice(1)}, switched on for this run, ${one ? "was" : "were"} tested across all conditions the same way and corrected separately from the measures above (${fix}).`;
+  return ` ${names.charAt(0).toUpperCase()}${names.slice(1)}, ${SWITCHED_ON}, ${one ? "was" : "were"} ${SEPARATELY} from the measures above, across all conditions the same way (${fix}).`;
 }

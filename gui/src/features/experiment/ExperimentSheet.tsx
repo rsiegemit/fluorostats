@@ -7,6 +7,7 @@ import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
 import { count, type Draft, stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
+import { sampleNoun } from "@/lib/sampleNoun";
 import { DatasetSwitch } from "./DatasetSwitch";
 import type { MappedProblem } from "./problems";
 import { SaveForm } from "./SaveForm";
@@ -66,7 +67,7 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
   const control = draft.conditions.length > 1 ? draft.conditions.find((c) => c.id === draft.control) : undefined;
   const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
   const gone = draft.leftOutStacks?.length ?? 0;
-  const out = gone ? ` ${gone === 1 ? "One stack is" : `${gone} stacks are`} left out, listed below.` : "";
+  const out = gone ? ` ${gone === 1 ? `One ${uses.noun ?? "stack"} is` : `${gone} ${uses.noun ?? "stack"}s are`} left out, listed below.` : "";
   return `${control ? `${lead} ${control.name || "The first"} is the control.` : lead}${out}`;
 }
 
@@ -78,7 +79,7 @@ const unfitCount = (ex: Experiment) => ex.draft.conditions.reduce((n, c) => n + 
 
 const subtitleOf = (ex: Experiment) =>
   ex.sheetKind && ex.showSheet
-    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
+    ? sheetSentence(readableDraft(ex.draft, ex.unreadable), { blanks: ex.blanksUsed, extras: usesExtras(ex.sheetKind), noun: sampleNoun(ex.analysis) }, missingStacks(ex.mapped), unreadableIds(ex.mapped).length, unfitCount(ex), ex.blankAsk?.files ?? [])
     : null;
 
 /** Why "Save experiment…" is dimmed, or null when it is not. */

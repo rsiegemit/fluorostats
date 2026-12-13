@@ -42,7 +42,7 @@ test("Test on an opened results folder writes to FluoroStats's runs, and a folde
       expect(refused.status()).toBe(409);
       const detail = ((await refused.json()) as { detail: { reason: string; message: string } }).detail;
       expect(detail.reason).toBe("data_folder");
-      expect(detail.message).toContain("‘mine’ is inside ‘results’, a folder this run reads its data from");
+      expect(detail.message).toContain("“mine” is inside “results”, a folder this run reads its data from");
       expect(readdirSync(results)).toEqual(["spread run"]);
     } finally {
       await api.dispose();

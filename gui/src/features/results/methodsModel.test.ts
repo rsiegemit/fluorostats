@@ -244,7 +244,7 @@ describe("trend", () => {
     ]);
     const [auc, flat] = trends(t);
     expect(auc).toMatchObject({ metric: "auc", order: "4h < 12h", n: 20, rho: 0.91, rhoP: 0.0001, rhoQ: 0.0002, j: 120, z: 3.2, jtP: 0.0012, jtQ: 0.0024 });
-    expect(trendText(auc!)).toBe("Spearman ρ +0.91, p 0.0001; Jonckheere–Terpstra J 120 (z 3.20), p 0.0012; n = 20");
+    expect(trendText(auc!)).toBe("Spearman ρ +0.91, p = 0.0001; Jonckheere–Terpstra J 120 (z 3.20), p = 0.0012; n = 20");
     expect(trendText(flat!)).toBe("Not tested: every value is the same");
     expect(trendText({ ...flat!, reason: "" })).toBe("Not tested");
   });

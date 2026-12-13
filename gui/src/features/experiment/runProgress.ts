@@ -143,12 +143,12 @@ export function partialRun(job: Pick<Job, "status"> & Partial<Pick<Job, "error" 
 }
 
 /** The screen's title: "Measuring 15 stacks", "Measured 15 stacks", "Measured 16 of 17 stacks", "Stopped after 6 of 15 stacks". */
-export function runTitle(job: Pick<Job, "status" | "done" | "total"> & Partial<Pick<Job, "error" | "record">>, planned: number): string {
+export function runTitle(job: Pick<Job, "status" | "done" | "total"> & Partial<Pick<Job, "error" | "record">>, planned: number, noun = "stack"): string {
   const { done, total } = progress(job);
   const n = total ?? planned;
-  const stacks = `${n} ${n === 1 ? "stack" : "stacks"}`;
+  const stacks = `${n} ${n === 1 ? noun : `${noun}s`}`;
   const partial = partialRun(job);
-  if (partial) return `Measured ${partial.of - partial.failed} of ${partial.of} stacks`;
+  if (partial) return `Measured ${partial.of - partial.failed} of ${partial.of} ${noun}s`;
   switch (job.status) {
     case "queued":
       return `Waiting to measure ${stacks}`;

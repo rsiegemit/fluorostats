@@ -280,7 +280,7 @@ function highestAcross(rs: readonly Reading[], base: Reading, waiting: readonly 
 export const finishedText = (n: number, waiting: readonly string[]) => (waiting.length ? `the ${n} values finished so far` : n === 2 ? "both values" : `all ${n} values`);
 
 /** A run of the sweep as its list names it: its value, and for the run repeated "the original run", never in a second
-    pair of parentheses ("Otsu (most stacks), the original run"). */
+    pair of parentheses ("Otsu (most images), the original run"). */
 export function runText(name: string, unit: string, parent: boolean): string {
   const text = `${name}${unit}`;
   if (!parent) return text;

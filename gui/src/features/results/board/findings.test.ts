@@ -11,7 +11,7 @@ describe("a run that counted time points as samples (r8 correctness M1)", () => 
     const clear: Contrast = { metric: "volume_fraction", window: "", a: "B", b: "A", nA: 10, nB: 10, p: 0.0004, q: 0.0019, delta: 1, test: "", correction: "", reason: "" };
     const [t] = pseudoReplicated([clear], files);
     expect(t!.q).toBeNull();
-    expect(t!.reason).toBe("its time points were counted as samples, but they are repeated measures of one file: 2 and 2 independent files, whose own test cannot go below p 0.33, so none can be clear");
+    expect(t!.reason).toBe("its time points were counted as samples, but they are repeated measures of one file: 2 and 2 independent files, whose own test cannot go below p = 0.33, so none can be clear");
     expect(captionLine([t!], [group("A", 0, [1, 2]), group("B", 1, [5, 6])])).toMatch(/^Not tested: its time points were counted as samples/);
     expect(filesPerCondition({ columns: ["stack", "group"], rows: [["s1_t1", "A"], ["s1_t2", "A"], ["s2_t1", "A"]] }, "group", "stack").get("A")).toBe(2);
   });
@@ -67,7 +67,7 @@ describe("finding sentences", () => {
     expect(s).toBe("Higher mean in Gel B 1.5% (309) than in Gel A (18.0). Every Gel B 1.5% sample is above every Gel A sample, a clear difference.");
     const mixed = findingSentence(metric, [gel, low, overlap], [test("Gel B 1%", "Gel A", 0.03, 0.6)]);
     expect(mixed).toBe("Highest in Gel B 1% (200), lowest in Gel A (18.0). The difference is clear.");
-    expect(plain(captionLine([test("Gel B 1.5%", "Gel A", 0.012, 1)], [gel, high]))).toContain("q 0.012");
+    expect(plain(captionLine([test("Gel B 1.5%", "Gel A", 0.012, 1)], [gel, high]))).toContain("q = 0.012");
   });
 
   it("writes a bracketed name's value after a colon, never two pairs of brackets", () => {
@@ -125,10 +125,10 @@ describe("finding sentences", () => {
 
   it("captions the strongest test as the run wrote it, on one results-sheet line, and gives a gist for the list", () => {
     const tests = [test("Gel A", "Gel B 1.5%", 0.094, -1), test("Gel A", "Gel B 1%", 0.45, -0.4)];
-    expect(plain(captionLine(tests))).toBe("Gel A vs Gel B 1.5% · δ −1.00 · q 0.094");
-    expect(plain(captionLine([test("A", "B", 0.5, 0)]))).toBe("A vs B · δ 0.00 · q 0.5");
+    expect(plain(captionLine(tests))).toBe("Gel A vs Gel B 1.5% · δ −1.00 · q = 0.094");
+    expect(plain(captionLine([test("A", "B", 0.5, 0)]))).toBe("A vs B · δ 0.00 · q = 0.5");
     // a right-to-left name is set apart, so "vs" and the numbers keep their places beside it
-    expect(captionLine([test("ג׳ל א", "B", 0.5, 0)])).toBe("\u2068ג׳ל א\u2069 vs B · δ 0.00 · q 0.5");
+    expect(captionLine([test("ג׳ל א", "B", 0.5, 0)])).toBe("\u2068ג׳ל א\u2069 vs B · δ 0.00 · q = 0.5");
     expect(captionLine([], [gel, high])).toBe("Not tested: this run saved no tests between conditions.");
     expect(captionLine([test("Gel A", "Gel B 1%", null, null)], [group("Gel A", 6, [18]), overlap])).toBe("Not tested: Gel A has one sample, and a test needs at least two in each condition.");
     expect(captionLine([test("Gel A", "Gel B 1%", null, null)])).toBe("Not tested: too few samples.");
@@ -143,7 +143,7 @@ describe("finding sentences", () => {
     for (const side of fibro.split("…")) for (const w of side.split(/[\s,]+/).filter(Boolean)) expect(whole.has(w), w).toBe(true);
     expect(shortName("Gel A")).toBe("Gel A");
     const caption = captionLine([test(long, "Gel A", 0.01, 1)]);
-    expect(plain(caption)).toBe(`${shown} vs Gel A · δ +1.00 · q 0.01`);
+    expect(plain(caption)).toBe(`${shown} vs Gel A · δ +1.00 · q = 0.01`);
     expect(longNames([group(long, 0, [1]), gel])).toBe(long);
     expect(longNames([gel])).toBeUndefined();
     // samples there, but none with a value (a fit that failed on each): said as it is
@@ -175,13 +175,13 @@ describe("finding sentences", () => {
   it("captions the pair the finding names, highest against lowest, even when another pair ties on q", () => {
     // the sentence says "Highest in Gel B 1.5%, lowest in Gel A": the caption is that pair, its δ as the run's tables give it
     const ties = [test("Gel B 0.5%", "Gel B 1.5%", 0.094, -1), test("Gel A", "Gel B 1.5%", 0.094, -1)];
-    expect(plain(captionLine(ties, [gel, low, high]))).toBe("Highest vs lowest: Gel A vs Gel B 1.5% · δ −1.00 · q 0.094 · means ×0.0583");
+    expect(plain(captionLine(ties, [gel, low, high]))).toBe("Highest vs lowest: Gel A vs Gel B 1.5% · δ −1.00 · q = 0.094 · means ×0.0583");
     // with the run's U, and no fold change across a sign
     const withU = [{ ...test("Gel A", "Gel B 1.5%", 0.0012, -1), u: 0 }];
-    expect(plain(captionLine(withU, [gel, high]))).toBe("Gel A vs Gel B 1.5% · δ −1.00 · U 0 · q 0.0012 · means ×0.0583");
-    expect(plain(captionLine(withU, [{ ...gel, mean: -1 }, high]))).toBe("Gel A vs Gel B 1.5% · δ −1.00 · U 0 · q 0.0012");
+    expect(plain(captionLine(withU, [gel, high]))).toBe("Gel A vs Gel B 1.5% · δ −1.00 · U 0 · q = 0.0012 · means ×0.0583");
+    expect(plain(captionLine(withU, [{ ...gel, mean: -1 }, high]))).toBe("Gel A vs Gel B 1.5% · δ −1.00 · U 0 · q = 0.0012");
     // the finding's pair was not tested: the strongest pair, named as such
-    expect(plain(captionLine([test("Gel B 0.5%", "Gel B 1.5%", 0.2, -0.5)], [gel, low, high]))).toBe("Strongest pair: Gel B 0.5% vs Gel B 1.5% · δ −0.50 · q 0.2");
+    expect(plain(captionLine([test("Gel B 0.5%", "Gel B 1.5%", 0.2, -0.5)], [gel, low, high]))).toBe("Strongest pair: Gel B 0.5% vs Gel B 1.5% · δ −0.50 · q = 0.2");
   });
 
   it("says why a measure has no test in a few words", () => {
@@ -198,7 +198,7 @@ describe("finding sentences", () => {
 
   it("gives an older run's p when it recorded no q, never 'could not be run' (r8 injection N10)", () => {
     const old = { ...test("Gel A", "Gel B 1.5%", 0.4, -1), q: null, p: 0.00004 };
-    expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p 4.0×10⁻⁵ but no q, so it is not read as clear or not.");
+    expect(captionLine([old], [gel, high])).toBe("Not tested: this older run recorded p = 4.0×10⁻⁵ but no q, so it is not read as clear or not.");
   });
 
   it("never says a measure is not a main one when the run tested its name in other units (r8: Mean cluster area)", () => {
@@ -258,7 +258,7 @@ describe("Compare conditions", () => {
     ]);
     // the same pair chosen the other way round: δ of the first chosen against the second
     expect(compareFacts(metric, high, gel, tests, { n: 18, ofRun: true })[1]!.value).toBe("+1.00");
-    expect(plain(captionLine(tests.slice(0, 1)))).toBe("Gel B 1.5% vs Gel A · δ +1.00 · q 0.094");
+    expect(plain(captionLine(tests.slice(0, 1)))).toBe("Gel B 1.5% vs Gel A · δ +1.00 · q = 0.094");
     expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[1]!.label).toBe("Cliff's δ of Gel B 1% against Gel A: no clear tendency");
     expect(compareFacts(metric, overlap, gel, tests, { n: 1, ofRun: true })[2]!.label).toBe("p = 0.6 from a single test");
   });
