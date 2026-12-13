@@ -132,6 +132,8 @@ def test_the_interfaces_levels_are_stats():
     alpha = re.search(r"export const ALPHA = ([\d.]+);", copy)
     ci = re.search(r"export const CI_LEVEL = ([\d.]+);", copy)
     assert alpha is not None and float(alpha[1]) == stats.ALPHA
+    tol = re.search(r"export const ALPHA_REL_TOL = ([\d.e-]+);", copy)
+    assert tol is not None and float(tol[1]) == stats.ALPHA_REL_TOL
     assert ci is not None and float(ci[1]) == stats.CI
 
 

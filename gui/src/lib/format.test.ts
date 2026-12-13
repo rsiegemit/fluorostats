@@ -1,4 +1,4 @@
-import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite } from "./format";
+import { atAlpha, basename, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -21,6 +21,17 @@ describe("one p and q style everywhere", () => {
     expect(fmtStat(0.0512)).toBe("0.051");
     expect(fmtStat(0.05)).toBe("0.05");
     expect(fmtStat(0.0494)).toBe("0.049");
+  });
+  it("reads a q of exactly 0.05, however floating point stores it, as the level itself and not clear (r14 corr H-A)", () => {
+    // Benjamini–Hochberg of p = 1/70 over 7 measures at rank 2
+    const q = ((1 / 70) * 7) / 2;
+    expect(q).toBeLessThan(0.05);
+    expect(atAlpha(q)).toBe(true);
+    expect(belowAlpha(q)).toBe(false);
+    expect(fmtStat(q)).toBe("0.05");
+    expect(belowAlpha(0.0499)).toBe(true);
+    expect(belowAlpha(0.0501)).toBe(false);
+    expect(belowAlpha(0.01, 0.01)).toBe(false);
   });
   it("rounds a whole-number mean to three figures as any other, a count kept exact (r13 corr L6)", () => {
     expect(fmtSig(216005, undefined, false)).toBe("216,000");

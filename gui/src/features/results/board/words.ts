@@ -4,7 +4,7 @@
 
 import { ALPHA, SINGLE_TEST } from "@/lib/copy";
 import { SECONDARY } from "@/lib/families";
-import { P_SCI_BELOW, fmtSig, fmtStat, isFiniteNumber, sciText } from "@/lib/format";
+import { P_SCI_BELOW, belowAlpha, fmtSig, fmtStat, isFiniteNumber, sciText } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
@@ -104,7 +104,7 @@ export function statCeil(v: number | null): string {
   const up = (s: number) => Math.ceil(v / s - 1e-9) * s;
   // a bound rounded up to the clear level or past it while every value is below it takes one more digit
   // ("q ≤ 0.0492", never "q ≤ 0.05" for values that are all clear)
-  if (v < ALPHA && up(step) >= ALPHA) return String(Number(up(step / 10).toPrecision(3)));
+  if (belowAlpha(v) && up(step) >= ALPHA) return String(Number(up(step / 10).toPrecision(3)));
   // a rounded bound drops a trailing zero as the fixed form does: "≤ 1×10⁻⁵", never "≤ 1.0×10⁻⁵" (r13 aes X10)
   return up(step) < P_SCI_BELOW ? sciText(up(step), 1, true) : statText(up(step));
 }
@@ -128,11 +128,11 @@ export function deltaText(d: number | null): string {
 /** Spearman's ρ in the one style for a signed statistic, as Cliff's δ: two decimals, signed ("+0.91", "−0.70"); every ρ on screen (hc M3). */
 export const rhoText = deltaText;
 
-/** Whether `q` is a clear result: q < 0.05 and nothing else. */
 /** The one level below which a q (or p) is a clear result, everywhere a result is called clear. */
 export const SIGNIFICANT = ALPHA;
 
-export const isClear = (q: number | null): boolean => isFiniteNumber(q) && q < SIGNIFICANT;
+/** Whether `q` is a clear result: q < 0.05 and nothing else (a q of exactly 0.05, however stored, is not). */
+export const isClear = (q: number | null): boolean => isFiniteNumber(q) && belowAlpha(q, SIGNIFICANT);
 
 /** A condition's samples that count (extra fields left out). */
 export const primaryValues = (g: StripGroup): number[] => g.points.filter((p) => !p.aux).map((p) => p.value);
