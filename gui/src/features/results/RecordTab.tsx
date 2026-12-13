@@ -27,7 +27,7 @@ import { countsTimePoints } from "./board/useBoard";
 import { trends } from "./methodsModel";
 import type { Refused } from "@/lib/methodsCommands";
 import { RepeatButton } from "./sweep/RepeatButton";
-import { exportName } from "./RunIndex";
+import { exportName, useRunSaveName } from "./runSaveName";
 import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
 
@@ -232,6 +232,7 @@ function SweepFacts({ sweep }: { sweep: NonNullable<RecordView["sweep"]> }) {
 
 function RunSection({ run, record, job }: { run: Run; record: RecordView; job: Job | undefined }) {
   const recordFile = fileNamed(run.files, RUN_RECORD);
+  const runName = useRunSaveName(run.path || (recordFile ? dirname(recordFile.path) : ""));
   const failures = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null)?.failures;
   const status = runStatus(record, job, !!failures && !!fileNamed(run.files, failures));
   const kindLabel = useKindLabel();
@@ -267,7 +268,7 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
         </Fact>
       </dl>
       {recordFile && (
-        <SaveLink className={s.download} href={api.rawUrl(recordFile.path, true)} filename={exportName(run.path || dirname(recordFile.path), "record", RUN_RECORD)}>
+        <SaveLink className={s.download} href={api.rawUrl(recordFile.path, true)} filename={exportName(runName, "record", RUN_RECORD)}>
           <Download {...ICON} aria-hidden="true" />
           {SAVE_VERB} record (JSON)
         </SaveLink>
