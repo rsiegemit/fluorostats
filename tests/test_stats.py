@@ -451,10 +451,13 @@ def test_all_lists_every_public_function():
         for n, f in inspect.getmembers(stats, inspect.isfunction)
         if f.__module__ == stats.__name__ and not n.startswith("_")
     }
-    # plus the constants and the pooled/two-factor tests re-exported from stats_combine
-    reexported = set(stats_combine.__all__)
+    # plus the constants, and what stats re-exports: the pooled/two-factor tests
+    # (stats_combine), the descriptive summaries and the bootstrap intervals
+    from fluorostats import stats_bootstrap, stats_describe
+
+    moved = (stats_combine, stats_describe, stats_bootstrap)
+    reexported = {n for m in moved for n in m.__all__}
     constants = {
-        "REDUCERS",
         "MIN_N",
         "MWU_METHODS",
         "MWU_METHOD_ENV",
@@ -462,7 +465,7 @@ def test_all_lists_every_public_function():
         "SAME_VALUES_REASON",
     }
     assert set(stats.__all__) - constants == public | reexported
-    assert all(getattr(stats, n) is getattr(stats_combine, n) for n in reexported)
+    assert all(getattr(stats, n) is getattr(m, n) for m in moved for n in m.__all__)
 
 
 def test_bootstrap_mean_ci_drops_nan_like_the_fold_change_bootstrap():

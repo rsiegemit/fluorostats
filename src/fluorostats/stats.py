@@ -8,12 +8,14 @@ A pragmatic non-parametric toolkit:
   - `welch_t` — Welch's t-test, for contrasts that explicitly ask for it.
   - `stratified_mann_whitney` — per-stratum tests + BH-FDR across strata.
   - `bootstrap_fold_change_ci` — distribution-free fold-change interval.
-  - `bootstrap_mean_ci` — percentile-bootstrap interval for a mean.
+  - `bootstrap_mean_ci` — percentile-bootstrap interval for a mean (both defined in
+    `stats_bootstrap`).
   - `stouffer_combine` — meta-analytic Z-pooling across independent tests
     (defined in `stats_combine`, as is `scheirer_ray_hare`).
   - `scheirer_ray_hare` — non-parametric 2-way ANOVA on ranks.
   - `gini`, `coefficient_of_variation` — dispersion summaries used by the
-    homogeneity metrics (`morphometry`, `objects`, `spatial`, `ring`).
+    homogeneity metrics (`morphometry`, `objects`, `spatial`, `ring`), defined in
+    `stats_describe` with `describe` and the `REDUCERS`.
 
 All functions return plain dicts or :class:`pandas.DataFrame` — no
 domain-specific column names baked in.
@@ -21,7 +23,7 @@ domain-specific column names baked in.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from itertools import combinations
 from typing import Any
 
@@ -31,101 +33,13 @@ from numpy.typing import ArrayLike
 from scipy import stats as sps
 
 from . import notes
-
-
-# ---------------------------------------------------------------------------
-# Descriptive summaries
-# ---------------------------------------------------------------------------
-
-
-def describe(values: ArrayLike, axis: int | None = None) -> dict:
-    """``{"n", "mean", "sd", "sem"}`` of the non-NaN values; NaN where undefined.
-
-    NaN entries are dropped and ``n`` counts what remains. The mean is NaN for
-    n = 0; the sample SD (ddof=1) and SEM are NaN for n < 2, because a single value
-    has no measured spread (0.0 would claim a precision nobody measured).
-
-    With ``axis`` the same summary is taken along that axis of an array (e.g. per
-    depth over a ``(stacks, depths)`` array with ``axis=0``) and each entry is an
-    array; without it, of all values, as scalars.
-    """
-    if axis is not None:
-        return _describe_along(np.asarray(values, dtype=float), axis)
-    a = np.asarray(values, dtype=float).ravel()
-    a = a[~np.isnan(a)]
-    n = int(a.size)
-    nan = float("nan")
-    sd = float(a.std(ddof=1)) if n > 1 else nan
-    return {
-        "n": n,
-        "mean": float(a.mean()) if n else nan,
-        "sd": sd,
-        "sem": sd / float(np.sqrt(n)) if n > 1 else nan,
-    }
-
-
-def _describe_along(a: np.ndarray, axis: int) -> dict:
-    """`describe` along ``axis``: the same rules per position, as arrays, without warnings."""
-    valid = ~np.isnan(a)
-    n = valid.sum(axis=axis)
-    undefined = np.full(n.shape, np.nan)
-    mean = np.divide(np.where(valid, a, 0.0).sum(axis=axis), n, out=undefined.copy(), where=n > 0)
-    dev = np.where(valid, a - np.expand_dims(mean, axis), 0.0)
-    sd = np.sqrt(np.divide((dev**2).sum(axis=axis), n - 1, out=undefined.copy(), where=n > 1))
-    sem = np.divide(sd, np.sqrt(n), out=undefined.copy(), where=n > 1)
-    return {"n": n, "mean": mean, "sd": sd, "sem": sem}
-
-
-# Location statistics selectable by name: `depth`'s per-slice reducer and the
-# bootstrap fold-change aggregate. One registry, so both accept the same names.
-REDUCERS: dict[str, Callable[..., Any]] = {"mean": np.mean, "median": np.median}
-
-
-def reducer(name: str, what: str = "reducer") -> Callable[..., Any]:
-    """The :data:`REDUCERS` function called ``name``; ValueError naming the parameter
-    ``what`` and the valid names otherwise."""
-    if not isinstance(name, str) or name not in REDUCERS:
-        names = " or ".join(repr(k) for k in REDUCERS)
-        raise ValueError(f"{what} must be {names}, got {name!r}")
-    return REDUCERS[name]
+from .stats_bootstrap import CI, bootstrap_fold_change_ci, bootstrap_mean_ci
+from .stats_describe import REDUCERS, coefficient_of_variation, describe, gini, reducer
 
 
 # ---------------------------------------------------------------------------
 # Effect sizes
 # ---------------------------------------------------------------------------
-
-
-def gini(values: ArrayLike) -> float:
-    """Gini coefficient of a 1D array (0 = perfectly even, -> 1 = concentrated).
-
-    Negative inputs are shifted to be non-negative; an all-zero array is 0.0 and
-    an empty one NaN.
-    """
-    v: np.ndarray = np.asarray(values, dtype=float).ravel()
-    if v.size == 0:
-        return float("nan")
-    v = v - v.min() if v.min() < 0 else v
-    if v.sum() == 0:
-        return 0.0
-    v = np.sort(v)
-    n = v.size
-    cum = np.cumsum(v)
-    return float((n + 1 - 2 * cum.sum() / cum[-1]) / n)
-
-
-def coefficient_of_variation(values: np.ndarray, ddof: int = 0) -> float:
-    """Coefficient of variation ``std(ddof) / mean``.
-
-    Every caller in the package (the homogeneity metrics in `morphometry`,
-    `objects`, `ring` and `spatial`) takes the CV over every tile of the image:
-    the whole population of tiles, not a sample drawn from one, so they use
-    ``ddof=0``. ``ddof`` stays a parameter for a caller whose values are a sample
-    (``ddof=1``). NaN when there are ``<= ddof`` values or the mean is 0.
-    """
-    v = np.asarray(values, dtype=float).ravel()
-    if v.size <= ddof or v.mean() == 0:
-        return float("nan")
-    return float(v.std(ddof=ddof) / v.mean())
 
 
 def cliffs_delta(x: np.ndarray, y: np.ndarray) -> float:
@@ -244,7 +158,6 @@ def below_alpha(v: ArrayLike, alpha: float = ALPHA) -> np.ndarray:
 # has been; the interface renders the en dash (Mann–Whitney).
 MANN_WHITNEY_TEST = "Mann-Whitney U, two-sided"
 BENJAMINI_HOCHBERG = "Benjamini-Hochberg"
-CI = 0.95
 _ALTERNATIVES = ("two-sided", "less", "greater")
 
 # How `mann_whitney` computes p. "exact" (the default): the exact permutation
@@ -612,105 +525,6 @@ def _pair_test(a: np.ndarray, b: np.ndarray) -> dict:
     return {"p_value": res["p"], "cliffs_delta": res["cliffs_delta"], "reason": res["reason"]}
 
 
-# ---------------------------------------------------------------------------
-# Bootstrap confidence intervals
-# ---------------------------------------------------------------------------
-
-
-def bootstrap_fold_change_ci(
-    x: np.ndarray,
-    y: np.ndarray,
-    n_boot: int = 5000,
-    ci: float = CI,
-    agg: str = "median",
-    seed: int = 0,
-) -> dict:
-    """Distribution-free CI for the ``agg(y) / agg(x)`` ratio.
-
-    Bootstraps both groups with replacement, recomputes the ratio, and
-    returns the median and central-CI quantiles.
-
-    ``agg`` is a :data:`REDUCERS` name. Returns dict with keys: fold_change_median,
-    ci_low, ci_high, n_boot.
-    """
-    func = reducer(agg, "agg")
-    _check_bootstrap(n_boot, ci)
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
-    x = x[~np.isnan(x)]
-    y = y[~np.isnan(y)]
-    if x.size == 0 or y.size == 0:
-        return {
-            "fold_change_median": float("nan"),
-            "ci_low": float("nan"),
-            "ci_high": float("nan"),
-            "n_boot": 0,
-        }
-    rng = np.random.default_rng(seed)
-    bx = rng.choice(x, size=(n_boot, x.size), replace=True)
-    by = rng.choice(y, size=(n_boot, y.size), replace=True)
-    ax = func(bx, axis=1)
-    ay = func(by, axis=1)
-    eps = np.finfo(float).tiny
-    n_zero = int((ax == 0).sum())
-    if n_zero:
-        notes.warn(
-            f"bootstrap_fold_change_ci: agg(x) was 0 in {n_zero} of {n_boot} resamples; "
-            "those ratios divide by the smallest float, so the interval is not "
-            "meaningful.",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-    fc = ay / np.where(ax == 0, eps, ax)
-    lo_q = (1 - ci) / 2
-    hi_q = 1 - lo_q
-    return {
-        "fold_change_median": float(np.median(fc)),
-        "ci_low": float(np.quantile(fc, lo_q)),
-        "ci_high": float(np.quantile(fc, hi_q)),
-        "n_boot": int(n_boot),
-    }
-
-
-def bootstrap_mean_ci(
-    x: np.ndarray,
-    n_boot: int = 10_000,
-    ci: float = CI,
-    seed: int = 0,
-    rng: np.random.Generator | None = None,
-) -> dict:
-    """Mean with a percentile-bootstrap confidence interval.
-
-    Resamples ``x`` with replacement ``n_boot`` times (all draws in one block, so
-    the result is fixed by the generator) and returns ``{"mean", "ci_low",
-    "ci_high"}``. The generator is ``default_rng(seed)`` unless ``rng`` is given;
-    pass one ``rng`` to draw several intervals from a single stream. NaNs are
-    dropped first; raises ValueError when no value remains.
-    """
-    _check_bootstrap(n_boot, ci)
-    x = np.asarray(x, float)
-    x = x[~np.isnan(x)]
-    if x.size == 0:
-        raise ValueError("bootstrap_mean_ci needs at least one non-NaN value")
-    rng = np.random.default_rng(seed) if rng is None else rng
-    idx = rng.integers(0, len(x), (n_boot, len(x)))
-    means = x[idx].mean(1)
-    lo = (100 - 100 * ci) / 2  # exactly 2.5 for ci=0.95
-    return {
-        "mean": float(x.mean()),
-        "ci_low": float(np.percentile(means, lo)),
-        "ci_high": float(np.percentile(means, 100 - lo)),
-    }
-
-
-def _check_bootstrap(n_boot: int, ci: float) -> None:
-    """ValueError naming the parameter unless ``n_boot >= 1`` and ``0 < ci < 1``."""
-    if n_boot < 1:
-        raise ValueError(f"n_boot must be at least 1, got {n_boot!r}")
-    if not 0 < ci < 1:
-        raise ValueError(f"ci must be in (0, 1), got {ci!r}")
-
-
 from fluorostats.stats_combine import scheirer_ray_hare, stouffer_combine  # noqa: E402
 
 
@@ -743,6 +557,7 @@ __all__ = [
     "stratified_mann_whitney",
     "bootstrap_fold_change_ci",
     "bootstrap_mean_ci",
+    "CI",
     "stouffer_combine",
     "scheirer_ray_hare",
 ]
