@@ -20,11 +20,10 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 export { rejectedFits } from "./methodsDepth";
 export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
 import { secondaryNoun } from "./secondaryNoun";
+import { exactMaxN } from "./omnibusMin";
 
-/** `stats.EXACT_MAX_N`: Mann–Whitney p is exact up to this many samples per comparison; held equal by tests/test_literals.py (r14 hc R3). */
-const EXACT_MAX_N = 50;
-/** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to `EXACT_MAX_N` values. */
-const EXACT_SENTENCE = ` Mann–Whitney p-values are exact, from the permutation distribution of the ranks with ties included, for comparisons of up to ${EXACT_MAX_N} samples.`;
+/** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to the catalog's `exact_max_n` values (r14 hc R3). */
+const exactSentence = () => ` Mann–Whitney p-values are exact, from the permutation distribution of the ranks with ties included, for comparisons of up to ${exactMaxN()} samples.`;
 /** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py (r14 hc R4). */
 const SEM_MIN_N = 3;
 /** `plots._BOX_MIN_N`: the fewest samples a box plot draws a box (median and quartiles) from; held equal by tests/test_literals.py (r15 hc G6). */
@@ -163,7 +162,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const measures = testedMetrics(analysis, tested);
   const [who, across] = conditions.length === 2 ? ["The two conditions were", correction] : ["Every pair of conditions was", `${correction} and pairs`];
   const on = measures ? ` on ${measures}` : "";
-  const exact = EXACT_SENTENCE;
+  const exact = exactSentence();
   const delta = "effect sizes are given as Cliff's δ.";
   if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${aside(on, `Benjamini–Hochberg false-discovery-rate correction ${across}`)}; ${delta}${exact}`;
   const fix = correctionWords(tested.families, analysis, !!measures);
@@ -571,7 +570,7 @@ function quantTestSentence(analysis: Analysis | undefined, tested: Tested | null
   const on = measures ? ` on ${measures}` : "";
   const fix = correctionWords(tested.families, analysis, !!measures);
   const test = testWords(tested.test);
-  const note = /mann.?whitney/i.test(test) ? EXACT_SENTENCE : "";
+  const note = /mann.?whitney/i.test(test) ? exactSentence() : "";
   return `Every pair of conditions was compared with ${fix ? `${test} tests${corrections(tested, fix, on)}` : `a ${test} test${aside(on, SINGLE_TEST)}`}; effect sizes are given as Cliff's δ.${note}${untestedPairsSentence(tested.untested, analysis)}`;
 }
 

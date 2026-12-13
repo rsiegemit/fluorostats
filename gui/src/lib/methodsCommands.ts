@@ -9,6 +9,7 @@ import { pyG } from "./windows";
 import { CI_WORDS } from "@/lib/copy";
 import { ORDER_SEP } from "./trendOrder";
 import { columnLabel } from "./columnLabel";
+import { chi2MinSize, exactMaxN, omnibusMinGroups } from "./omnibusMin";
 
 /** The most groups a sentence names one by one. */
 const MAX_NAMED = 8;
@@ -79,7 +80,7 @@ function statsAnalysisWords(name: string, c: Obj, untested: readonly string[] = 
     case "pairs":
       return "two-sided Mann–Whitney U tests between every pair of groups with Cliff's δ as the effect size, Benjamini–Hochberg false-discovery-rate correction across every measure and pair";
     case "omnibus":
-      return "a Kruskal–Wallis test of each measure across all the groups at once (exact or seeded permutation p; the χ² approximation only above 50 values with at least 5 in every group), Benjamini–Hochberg-corrected across the measures";
+      return `a Kruskal–Wallis test of each measure across all the groups at once (exact or seeded permutation p; the χ² approximation only above ${exactMaxN()} values with at least ${chi2MinSize()} in every group), Benjamini–Hochberg-corrected across the measures`;
     case "welch":
       return `Welch's t-tests (parametric) of the difference of the means, with its ${CI_WORDS} confidence interval`;
     case "stratified":
@@ -99,7 +100,7 @@ function statsAnalysisWords(name: string, c: Obj, untested: readonly string[] = 
 function statsAnalyses(c: Obj): string[] {
   const asked = strs(c.analyses);
   const groups = strs(c.groups).length;
-  return asked.includes("pairs") && !asked.includes("omnibus") && groups >= 3 ? [...asked.slice(0, asked.indexOf("pairs") + 1), "omnibus", ...asked.slice(asked.indexOf("pairs") + 1)] : asked;
+  return asked.includes("pairs") && !asked.includes("omnibus") && groups >= omnibusMinGroups() ? [...asked.slice(0, asked.indexOf("pairs") + 1), "omnibus", ...asked.slice(asked.indexOf("pairs") + 1)] : asked;
 }
 
 /** A measure a stats run asked for but did not test (its results' reason, as trend.csv gives it; "" when none). */

@@ -5,11 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Omnibus, Scalar, Table } from "@/api/types";
 import { asFinite, listed, P_SCI_BELOW, sciText, sig3, MISSING } from "@/lib/format";
-import { OMNIBUS_MIN } from "@/lib/omnibusMin";
+import { omnibusMinGroups } from "@/lib/omnibusMin";
 import type { StripGroup } from "../summaryModel";
 import { censoredWho, primaryValues, qText, statCeil } from "./words";
-
-export { OMNIBUS_MIN };
 
 /** A measure's conditions as the test reads them: each one's primary samples, the conditions with none left out. */
 export const omnibusGroups = (groups: readonly StripGroup[]): number[][] => groups.map(primaryValues).filter((v) => v.length > 0);
@@ -28,7 +26,7 @@ const listText = listed;
 export function omnibusRefusal(groups: readonly StripGroup[]): string | null {
   const censored = groups.filter((g) => (g.censoredAbove ?? 0) > 0);
   const sized = omnibusGroups(groups);
-  if (sized.length + censored.filter((g) => g.n === 0).length < OMNIBUS_MIN) return null;
+  if (sized.length + censored.filter((g) => g.n === 0).length < omnibusMinGroups()) return null;
   if (censored.length) return `${NOT_TESTED}: the values of ${listText(censoredWho(censored, "samples"))} lie beyond the depths sampled (censored), so they cannot be ranked.`;
   if (sized.every((v) => v.length === 1)) return `${NOT_TESTED}: every condition has one sample.`;
   if (sized.filter((v) => v.length >= 2).length < 2) return `${NOT_TESTED}: fewer than two conditions have two samples.`;
@@ -42,7 +40,7 @@ export function omnibusRefusal(groups: readonly StripGroup[]): string | null {
 export function omnibusText(o: Omnibus | undefined, groups: readonly StripGroup[] = []): string | null {
   const refused = omnibusRefusal(groups);
   if (refused) return refused;
-  if (!o || o.n_groups < OMNIBUS_MIN) return null;
+  if (!o || o.n_groups < omnibusMinGroups()) return null;
   const across = `Kruskal–Wallis across ${o.n_groups} conditions`;
   if (o.p === null || o.h === null) return `${across}: not tested${o.reason ? ` (${o.reason})` : ""}.`;
   // no random arrangement reached H: p is at most 1 / (arrangements + 1), its q at most its value too
@@ -104,7 +102,7 @@ export function useOmnibus(key: string, measures: readonly { column: string; gro
     : measures
         .filter((m) => !omnibusRefusal(m.groups))
         .map((m) => ({ measure: m.column, groups: omnibusGroups(m.groups) }))
-        .filter((m) => m.groups.length >= OMNIBUS_MIN);
+        .filter((m) => m.groups.length >= omnibusMinGroups());
   const query = useQuery({
     queryKey: ["omnibus", key, sent],
     queryFn: () => api.omnibus(sent),
