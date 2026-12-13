@@ -82,7 +82,9 @@ def test_rgb_z_stack_unlabelled_axis_is_taken_as_z(tmp_path):
     # shape rule, which read it as C=6, Z=16, Y=16, X=3.
     p = tmp_path / "rgb_stack.tif"
     tifffile.imwrite(p, _rgb_stack(6), photometric="rgb")
-    with pytest.warns(RuntimeWarning, match="assuming the unlabelled axis of length 6 is z"):
+    with pytest.warns(
+        RuntimeWarning, match="its 6 planes are z-slices or channels; they are read as z-slices"
+    ):
         arr, meta = load_volume(p)
     assert arr.shape == (3, 6, 16, 16)
     assert [arr[c].mean() for c in range(3)] == [10, 20, 30]
@@ -95,7 +97,9 @@ def test_planar_rgb_z_stack_unlabelled_axis_is_taken_as_z(tmp_path):
     tifffile.imwrite(
         p, _rgb_stack(12).transpose(0, 3, 1, 2), photometric="rgb", planarconfig="separate"
     )
-    with pytest.warns(RuntimeWarning, match="unlabelled axis of length 12 is z"):
+    with pytest.warns(
+        RuntimeWarning, match="its 12 planes are z-slices or channels; they are read as z-slices"
+    ):
         arr, _ = load_volume(p)
     assert arr.shape == (3, 12, 16, 16)
     assert [arr[c].mean() for c in range(3)] == [10, 20, 30]
@@ -104,7 +108,9 @@ def test_planar_rgb_z_stack_unlabelled_axis_is_taken_as_z(tmp_path):
 def test_plain_z_stack_says_z_was_assumed(tmp_path):
     p = tmp_path / "plain.tif"
     tifffile.imwrite(p, np.zeros((5, 16, 16), np.uint16), photometric="minisblack")
-    with pytest.warns(RuntimeWarning, match="unlabelled axis of length 5 is z"):
+    with pytest.warns(
+        RuntimeWarning, match="its 5 planes are z-slices or channels; they are read as z-slices"
+    ):
         arr, _ = load_volume(p)
     assert arr.shape == (1, 5, 16, 16)
 

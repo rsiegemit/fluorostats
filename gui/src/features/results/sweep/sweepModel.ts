@@ -11,7 +11,7 @@ import { CI_WORDS } from "@/lib/copy";
 
 
 /** The settings of a manifest run that are options of its command, never swept. */
-const JOB_OPTIONS = new Set(["workers", "time_points", "pixel_size_um", "z_step_um"]);
+const JOB_OPTIONS = new Set(["workers", "time_points", "pixel_size_um", "z_step_um", "planes"]);
 /** Choices that regroup the samples rather than measure them another way: never compared over (`sweeps.NOT_SWEPT`). */
 const NOT_SWEPT = new Set(["condition_from"]);
 /** A folder analysis's folder, swept as a setting: the same analysis on other folders (`sweeps.FOLDER`). */
