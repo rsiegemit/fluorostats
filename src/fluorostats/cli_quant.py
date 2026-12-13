@@ -21,8 +21,7 @@ from . import (
     stats,
     stats_omnibus,
 )
-
-from .report import QUANT_OUTPUTS  # re-exported: the GUI's catalog reads it from here
+from .report import QUANT_OUTPUTS  # importable from here, where quant runs write them
 
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
 _OMNIBUS = Path(QUANT_OUTPUTS["omnibus"])

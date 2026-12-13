@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from ..colors import OKABE
@@ -54,7 +55,7 @@ from .jobs import (
 )
 from .preview import preview_fields
 from .refusals import RefusalRoute
-from .security import confine
+from .security import confine, within
 
 router = APIRouter(prefix="/api", tags=["analyses"], route_class=RefusalRoute)
 
@@ -92,8 +93,16 @@ def _driver(kind: str) -> Any:
 
 def check_manifest(kind: str, manifest: dict[str, Any]) -> tuple[dict | None, list[str]]:
     """The manifest as the batch driver reads it (defaults filled, paths resolved) and
-    every problem the driver finds in it (None and the problems when it would not run)."""
+    every problem the driver finds in it (None and the problems when it would not run). A
+    manifest sent here has no folder of its own to resolve a relative path against (the check
+    and the run would each use another), so every stack and blank is named by its whole path."""
     mod = _driver(kind)
+    relative = [p for p in manifest_paths(manifest) if not Path(p).expanduser().is_absolute()]
+    if relative:
+        return None, [
+            f"“{p}” is not a whole path: name each stack and blank by its full path"
+            for p in relative
+        ]
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "manifest.json"
         p.write_text(json.dumps(manifest), encoding="utf-8")
@@ -383,7 +392,13 @@ def submit_job(request: Request, body: JobIn) -> Job:
             spec["groups"] = _folder_groups(body, folder, s.readable)
         data = [folder]
     data += dataset_roots(data, s.browsable, tuple(s.granted))  # a one-condition dataset's too
-    guard(out, data, s.workdir, body.confirm_output, roots=s.readable)
+    # what the data guard asks about is the very folder written (`free_output`), as for a
+    # re-run; agreeing to the folder asked for agrees to the one written for it
+    written = request.app.state.jobs.free_output(out) if out else None
+    agreed = body.confirm_output
+    if out and agreed and real(agreed) == real(out):
+        agreed = str(written)
+    guard(written, data, s.workdir, agreed, roots=s.readable)
     label = body.label or body.kind
     notes = {
         "flagged": body.flagged,
@@ -512,8 +527,9 @@ EVENTS_HEARTBEAT_S = 15.0
 @router.get("/jobs/{job_id}/events")
 async def job_events(request: Request, job_id: str, interval: float = Query(0.25, ge=0.1, le=5)):
     """Server-sent events: ``log`` (new console text) and ``job`` (state), until the
-    job ends; a comment line every `EVENTS_HEARTBEAT_S` when nothing else was sent."""
-    _job(request, job_id)
+    job ends; a comment line every `EVENTS_HEARTBEAT_S` when nothing else was sent. The
+    jobs' lock and the log file are waited on in a worker thread, never the event loop."""
+    await run_in_threadpool(_job, request, job_id)
     jobs = request.app.state.jobs
 
     async def stream():
@@ -521,8 +537,8 @@ async def job_events(request: Request, job_id: str, interval: float = Query(0.25
         while True:
             # state before log: a job is final only after its last line is written,
             # so the log read after a final state is complete
-            job = jobs.get(job_id)
-            text, offset = jobs.log(job_id, offset)
+            job = await run_in_threadpool(jobs.get, job_id)
+            text, offset = await run_in_threadpool(jobs.log, job_id, offset)
             state = job.model_dump_json()
             said = bool(text) or state != last
             if text:
@@ -701,7 +717,9 @@ def get_run_zip(request: Request, path: str, name: str = "") -> StreamingRespons
     spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
     with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
         for f in files:
-            archive.write(f.path, arcname=str(Path(name) / f.name))
+            # what /raw refuses (a link out of the readable folders) is never zipped either
+            if within(Path(os.path.realpath(f.path)), request.app.state.settings.readable):
+                archive.write(f.path, arcname=str(Path(name) / f.name))
     spool.seek(0)
 
     def chunks():

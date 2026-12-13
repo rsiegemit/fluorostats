@@ -118,12 +118,12 @@ def choose_threshold_method(arr: np.ndarray) -> dict:
         method, reason = (
             "li",
             (
-                f"Otsu keeps only {otsu_f:.4f} of pixels while Li finds {li_f:.4f} "
-                f"— dim/sparse foreground Otsu misses"
+                f"Otsu keeps {otsu_f:.4f} of the pixels and Li {li_f:.4f}: the foreground "
+                "is too dim or sparse for Otsu, so Li is used"
             ),
         )
     else:
-        method, reason = "otsu", (f"Otsu foreground {otsu_f:.4f} plausible (skew {skew:.1f})")
+        method, reason = "otsu", f"Otsu keeps {otsu_f:.4f} of the pixels (skew {skew:.1f})"
     return {"method": method, "reason": reason, "skew": skew, "fractions": fracs}
 
 

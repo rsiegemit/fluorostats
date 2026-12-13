@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from . import notes
+from .io_canonical import PLANES
 from .depth import FULL_WINDOW, parse_window, window_label
 from .stats import REDUCERS
 
@@ -376,7 +377,6 @@ STACK_ROLES = (ROLE_PRIMARY, ROLE_AUX)
 # option given overrides it. "each" is no manifest's: a stack names its time_point.
 READING_FIELDS = ("time_points", "pixel_size_um", "z_step_um", "planes")
 READ_TIME_POINTS = ("first", "max")
-READ_PLANES = ("z", "channels")
 
 
 def reading_problems(m: dict) -> list[str]:
@@ -384,8 +384,8 @@ def reading_problems(m: dict) -> list[str]:
     problems = []
     if "time_points" in m and m["time_points"] not in READ_TIME_POINTS:
         problems.append(f"time_points must be one of {READ_TIME_POINTS}, got {m['time_points']!r}")
-    if "planes" in m and m["planes"] not in READ_PLANES:
-        problems.append(f"planes must be one of {READ_PLANES}, got {m['planes']!r}")
+    if "planes" in m and m["planes"] not in PLANES:
+        problems.append(f"planes must be one of {PLANES}, got {m['planes']!r}")
     for k in ("pixel_size_um", "z_step_um"):
         if k in m and not (is_number(m[k]) and m[k] > 0):
             problems.append(f"{k} must be a positive number (µm), got {m[k]!r}")

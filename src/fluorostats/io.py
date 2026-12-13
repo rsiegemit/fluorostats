@@ -31,10 +31,9 @@ from __future__ import annotations
 
 import contextlib
 import functools
-import math
 import os
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, TypeVar, cast
 
@@ -52,6 +51,7 @@ from .io_canonical import (
     time_points,
 )
 from .io_vendors import READER_EXTRAS
+from .qc import SATURATED_FRACTION, check_values, value_range  # noqa: F401  (io's API)
 
 T = TypeVar("T")
 
@@ -127,6 +127,7 @@ def given_voxel_size() -> dict[str, float | None]:
     """The voxel size the run gives for uncalibrated axes, by axis (None: not given)."""
 
     def size(name: str) -> float | None:
+        # exception CFG-3: worker processes inherit the run's reading choices through the environment
         text = os.environ.get(name, "")
         return float(text) if text else None
 
@@ -138,6 +139,7 @@ def reading_record() -> dict:
     """How this run reads its files, as its record keeps it (`report.write_run_config`):
     a time-lapse read other than at its first time point, what unlabelled planes were
     said to be, and a pixel size or z-step given for files without one; nothing for a run read as the files say (r14 ood N2)."""
+    # exception CFG-3: worker processes inherit the run's reading choices through the environment
     mode = os.environ.get(TIME_POINTS_ENV, "first")
     given = given_voxel_size()
     planes = os.environ.get(PLANES_ENV)
@@ -196,6 +198,7 @@ def reading(
         PIXEL_SIZE_ENV: None if pixel_size_um is None else repr(float(pixel_size_um)),
         Z_STEP_ENV: None if z_step_um is None else repr(float(z_step_um)),
     }
+    # exception CFG-3: worker processes inherit the run's reading choices through the environment
     before = {k: os.environ.get(k) for k in wanted}
     os.environ.update({k: v for k, v in wanted.items() if v is not None})
     try:
@@ -206,82 +209,6 @@ def reading(
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
-
-
-# A channel with at least this fraction of its pixels at the largest value its data
-# type holds is saturated: its brightest structures are clipped.
-SATURATED_FRACTION = 1e-3
-
-
-def check_values(arr: np.ndarray, path: Path) -> None:
-    """Note what an analysis cannot see in a loaded array (`notes.DataNote`): channels
-    with saturated pixels (`SATURATED_FRACTION` at the data type's maximum), voxels that
-    are not a number, values below zero, and one value everywhere: a file with no contrast
-    when every channel holds one, else an empty channel beside channels that vary (an RGB
-    picture's unused blue), which says nothing of a measure of the others (r14 ood N3)."""
-    named = [
-        f"{path.name}: channel {c + 1}" if len(arr) > 1 else path.name for c in range(len(arr))
-    ]
-    flat = [_check_channel(channel, which) for channel, which in zip(arr, named)]
-    site = "voxel" if arr.ndim > 3 else "pixel"
-    for which, value in zip(named, flat):
-        if value is None:
-            continue
-        if all(v is not None for v in flat):
-            notes.note(
-                f"{which}: every {site} holds {value:g}: there is no contrast to measure.",
-                "no_contrast",
-                stacklevel=3,
-            )
-        else:
-            notes.note(
-                f"{which} holds {value:g} at every {site}; the file's other channels vary, "
-                "so this says nothing of a measure of them.",
-                "empty_channel",
-                stacklevel=3,
-            )
-
-
-def value_range(arr: np.ndarray) -> tuple[float, float]:
-    """The lowest and highest value of ``arr``, voxels that are not a number left out
-    ((nan, nan) when every one is NaN). Read plane by plane, so it warns of nothing and
-    touches no warning filter (not thread-safe, and requests run in threads), and it
-    never holds a mask of the whole array."""
-    if arr.dtype.kind != "f":
-        return float(arr.min()), float(arr.max())
-    lo, hi = math.inf, -math.inf
-    for plane in arr.reshape(-1, *arr.shape[-2:]) if arr.ndim > 1 else [arr]:
-        if not np.isnan(plane).all():
-            lo, hi = min(lo, float(np.nanmin(plane))), max(hi, float(np.nanmax(plane)))
-    return (lo, hi) if lo <= hi else (math.nan, math.nan)
-
-
-def _check_channel(channel: np.ndarray, which: str) -> float | None:
-    """Note saturated, missing and negative values; the one value ``channel`` holds
-    everywhere, else None."""
-    if channel.dtype.kind in "ui":
-        top = np.iinfo(channel.dtype).max
-        # plane by plane: a comparison of a whole channel would copy it
-        share = sum(np.count_nonzero(plane == top) for plane in channel) / channel.size
-        if share >= SATURATED_FRACTION:
-            notes.note(
-                f"{which}: {share:.2%} of the pixels are at {top}, the largest value the "
-                "file's data type holds: they are saturated, so the brightest intensities "
-                "are clipped.",
-                "saturated",
-                stacklevel=4,
-            )
-    elif channel.dtype.kind == "f" and (missing := sum(np.isnan(p).sum() for p in channel)):
-        notes.note(
-            f"{which}: {missing / channel.size:.2%} of the voxels are not a number (NaN: "
-            "masked, or outside a registered field).",
-            "nan",
-            stacklevel=4,
-        )
-    lo, hi = value_range(channel)
-    if lo < 0:
-        notes.note(f"{which}: values go down to {lo:g}, below zero.", "negative", stacklevel=4)
-    return lo if lo == hi else None
 
 
 class Frame(type(Path())):  # type: ignore[misc]
@@ -350,7 +277,8 @@ def load_auto(path: str | Path) -> tuple[np.ndarray, dict]:
     """Auto-detect format and load as volume or image.
 
     PNG/JPG/BMP load straight as 2D. Other formats try volume loading
-    first and fall back to 2D on any error (or when the volume has Z=1).
+    first and fall back to 2D when the volume read fails as a read does
+    (`READ_ERRORS`; recorded as a ``read_as_2d`` note) or the volume has Z=1.
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -360,13 +288,11 @@ def load_auto(path: str | Path) -> tuple[np.ndarray, dict]:
 
     try:
         arr, meta = _read_volume(path)
-    except Exception as exc:
-        # A genuine volume-read failure (not a format we recognise as 2D) should not
-        # be silently retried as a 2D read — surface it so a real error is visible.
-        notes.warn(
-            f"load_volume failed for {path.name} ({type(exc).__name__}: {exc}); "
-            "falling back to a 2D image read.",
-            RuntimeWarning,
+    except READ_ERRORS as exc:  # a reader bug or MemoryError is raised, not read as 2D
+        notes.note(
+            f"{path.name} could not be read as a stack ({type(exc).__name__}: {exc}); "
+            "reading it as one 2D image.",
+            "read_as_2d",
             stacklevel=2,
         )
         return load_image(path)
@@ -515,17 +441,13 @@ def _load_keyence_volume(path: Path) -> tuple[np.ndarray, dict]:
 
 
 def _load_npy_volume(path: Path) -> tuple[np.ndarray, dict]:
-    data = np.load(str(path))
-    meta: dict = {"voxel_size_um": (1.0, 1.0, 1.0), "channel_names": [], "format": "numpy"}
-    data, meta = canonicalize_volume(data, meta)
-    return data, meta
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "channel_names": [], "format": "numpy"}
+    return canonicalize_volume(np.load(str(path)), meta)
 
 
 def _load_npy_image(path: Path) -> tuple[np.ndarray, dict]:
-    data = np.load(str(path))
-    meta: dict = {"voxel_size_um": (1.0, 1.0), "channel_names": [], "format": "numpy"}
-    data, meta = canonicalize_image(data, meta)
-    return data, meta
+    meta = {"voxel_size_um": (1.0, 1.0), "channel_names": [], "format": "numpy"}
+    return canonicalize_image(np.load(str(path)), meta)
 
 
 # ---------------------------------------------------------------------------
@@ -578,42 +500,32 @@ class Format:
     volume_layout: Callable[[Path], tuple[tuple[int, ...], dict]] | None = None
 
 
+_TIFF = Format(
+    "TIFF / OME-TIFF",
+    io_tiff.load_tiff_volume,
+    io_tiff.load_tiff_image,
+    volume_meta=io_tiff.read_tiff_volume_meta,
+    volume_layout=io_tiff.read_tiff_volume_layout,
+)
+_JPEG = Format("JPEG", None, _load_standard_image)
+_OLYMPUS = Format(
+    "Olympus FluoView (OIB)",
+    io_vendors.load_olympus_volume,
+    None,
+    "oiffile",
+    READER_EXTRAS["oiffile"],
+    volume_layout=io_vendors.read_olympus_volume_layout,
+)
 FORMATS: dict[str, Format] = {
-    ".tif": Format(
-        "TIFF / OME-TIFF",
-        io_tiff.load_tiff_volume,
-        io_tiff.load_tiff_image,
-        volume_meta=io_tiff.read_tiff_volume_meta,
-        volume_layout=io_tiff.read_tiff_volume_layout,
-    ),
-    ".tiff": Format(
-        "TIFF / OME-TIFF",
-        io_tiff.load_tiff_volume,
-        io_tiff.load_tiff_image,
-        volume_meta=io_tiff.read_tiff_volume_meta,
-        volume_layout=io_tiff.read_tiff_volume_layout,
-    ),
+    ".tif": _TIFF,
+    ".tiff": _TIFF,
     ".png": Format("PNG", None, _load_standard_image),
-    ".jpg": Format("JPEG", None, _load_standard_image),
-    ".jpeg": Format("JPEG", None, _load_standard_image),
+    ".jpg": _JPEG,
+    ".jpeg": _JPEG,
     ".bmp": Format("BMP", None, _load_standard_image),
     ".npy": Format("NumPy array", _load_npy_volume, _load_npy_image),
-    ".oib": Format(
-        "Olympus FluoView (OIB)",
-        io_vendors.load_olympus_volume,
-        None,
-        "oiffile",
-        READER_EXTRAS["oiffile"],
-        volume_layout=io_vendors.read_olympus_volume_layout,
-    ),
-    ".oif": Format(
-        "Olympus FluoView (OIF)",
-        io_vendors.load_olympus_volume,
-        None,
-        "oiffile",
-        READER_EXTRAS["oiffile"],
-        volume_layout=io_vendors.read_olympus_volume_layout,
-    ),
+    ".oib": _OLYMPUS,
+    ".oif": replace(_OLYMPUS, description="Olympus FluoView (OIF)"),
     ".czi": Format(
         "Zeiss ZEN (CZI)", io_vendors.load_czi_volume, None, "czifile", READER_EXTRAS["czifile"]
     ),

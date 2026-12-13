@@ -419,6 +419,22 @@ def test_a_run_downloads_whole_as_one_zip(env):
     assert c.get("/api/run/zip", params={"path": "/"}).status_code in (400, 403)
 
 
+def test_a_run_zip_never_follows_a_link_out_of_the_readable_folders(env, tmp_path):
+    """(cycle server #2) A link inside a run folder to a file outside every readable folder
+    is refused by /raw, so the .zip leaves it out too."""
+    c, run = env["client"], env["paths"]["run"]
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "s.txt").write_text("secret\n")
+    os.symlink(outside / "s.txt", os.path.join(run, "link.txt"))
+    os.symlink(os.path.join(run, "table.csv"), os.path.join(run, "inside.csv"))
+    assert c.get("/api/raw", params={"path": os.path.join(run, "link.txt")}).status_code == 403
+    with zipfile.ZipFile(io.BytesIO(c.get("/api/run/zip", params={"path": run}).content)) as z:
+        names = {n.split("/", 1)[1] for n in z.namelist()}
+    # a link within the readable folders is kept
+    assert "link.txt" not in names and "inside.csv" in names and "table.csv" in names
+
+
 def test_a_run_records_its_flagged_and_left_out_stacks(env):
     """Possible extra fields counted as samples, and stacks left out, are part of the run's record."""
     c, p = env["client"], env["paths"]
@@ -628,6 +644,35 @@ def test_manifest_stacks_and_blanks_must_lie_in_the_roots(env, tmp_path):
     r = c.post("/api/jobs", json={"kind": "domains", "manifest": m})
     assert r.status_code == 403 and "'A'" in r.json()["detail"] and "outside.tif" in r.text
     assert c.get("/api/jobs").json() == []  # nothing was queued
+
+
+def test_a_slow_submit_never_holds_up_the_other_requests(tmp_path, sleeper, monkeypatch):
+    """(cycle server #4) Counting a job's stacks and workers reads every stack's header, for
+    seconds on a network share: done while the jobs' lock was held, it stalled every
+    request that asks for a job (the progress streams, the jobs list)."""
+    import threading
+
+    from fluorostats.gui import jobs as gui_jobs
+
+    jm = JobManager(tmp_path / "w", max_jobs=0, python=sleeper)  # nothing starts
+    counting, done = threading.Event(), threading.Event()
+
+    def slow(kind, spec):
+        counting.set()
+        done.wait(10)
+        return 1
+
+    monkeypatch.setattr(gui_jobs, "count_workers", slow)
+    submit = threading.Thread(target=jm.submit, args=("quant3d", {"input_dir": "x"}, None, "a"))
+    submit.start()
+    assert counting.wait(10)
+    listing = threading.Thread(target=jm.list)
+    listing.start()
+    listing.join(2)
+    stalled = listing.is_alive()
+    done.set()
+    submit.join(10)
+    assert not stalled and [j.label for j in jm.list()] == ["a"]
 
 
 def test_jobs_to_one_output_folder_get_distinct_folders(tmp_path, sleeper):

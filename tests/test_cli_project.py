@@ -40,7 +40,10 @@ def test_default_panels_and_their_outputs(tmp_path, stack):
     for panel in panels:
         assert_figure(out, panel)
     assert not (out / "livedead.png").exists()
-    written = [line.removeprefix("Wrote ") for line in res.output.splitlines()]
+    lines = res.output.splitlines()
+    # a 2-channel stack with no channel names: which one was taken is said (ERR-2)
+    assert sum("taken by position" in line for line in lines) == 1
+    written = [line.removeprefix("Wrote ") for line in lines if line.startswith("Wrote ")]
     assert written == [str(out / f"{p}.{e}") for p in panels for e in MAGIC] + [
         str(out / "run_config.json")
     ]

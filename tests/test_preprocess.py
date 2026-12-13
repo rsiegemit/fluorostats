@@ -315,3 +315,16 @@ def test_green_channel_index_warns_only_when_guessing_by_position():
 def test_denoise_refuses_other_than_2d_or_3d(shape):
     with pytest.raises(ValueError, match=r"2D \(Y, X\) image or a 3D \(Z, Y, X\)"):
         preprocess.denoise(np.zeros(shape))
+
+
+def test_the_signal_channel_names_are_read_from_dyes_json():
+    # cycle engine #15: one vocabulary of channel names, shared with the interface.
+    import json
+    from pathlib import Path
+
+    from fluorostats import preprocess
+
+    table = json.loads((Path(preprocess.__file__).with_name("dyes.json")).read_text("utf-8"))
+    assert preprocess._GREEN_PATTERNS.pattern == "|".join(table["signal"])
+    names = ["Alexa Fluor 488 Phalloidin", "DAPI"]  # by name, not position (1)
+    assert preprocess.green_channel_index(names, 2) == 0

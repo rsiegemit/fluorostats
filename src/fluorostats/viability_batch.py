@@ -156,7 +156,6 @@ from .io import axis_sources, frame_of, load_volume
 from . import stats_omnibus
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .colors import manifest_colors
-from .table_stats import OMNIBUS_FILE
 from .manifest import ROLE_PRIMARY, STACK_ROLES  # noqa: F401  (STACK_ROLES: read from here)
 from . import parallel, report
 from . import viability as viab
@@ -222,7 +221,7 @@ OUTPUT_FILES = {
     "group_summary": "viability_group_summary.csv",
     "comparisons": "contrasts.csv",
     # written only with three or more groups (`stats_omnibus.write_omnibus_csv`)
-    "omnibus": OMNIBUS_FILE,
+    "omnibus": report.OMNIBUS_FILE,
     "stack_depth_profiles": "viability_depth_per_stack.csv",
     "depth_profiles": "viability_depth_group.csv",
     # written only when a stack was skipped (module docstring)
