@@ -4,7 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import { methodsParagraph } from "./analyses";
-import type { Analysis } from "@/api/types";
+import type { Analysis, Table } from "@/api/types";
+import { trendCorrectionText } from "@/features/results/trendCorrection";
 import { omnibusOf, omnibusSentence, testedOf } from "./methods";
 
 const KW = "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)";
@@ -79,11 +80,45 @@ describe("the pairwise sentence lists the main measures once and names the switc
 
 describe("a trend side run says which measure it corrected apart (r13 walk-1 M-c)", () => {
   const record = { tool: "stats", table: "/d/per_stack.csv", analyses: ["trend"], order: ["A", "B", "C"], metrics: ["volume_fraction", "median_eq_diameter_um"] };
-  it("names the secondary measure's own family", () => {
-    expect(methodsParagraph({ ...record, secondary: ["median_eq_diameter_um"] })).toContain("Typical diameter was corrected in a family of its own, apart from the other measures, as in the run the table came from.");
+  // Regression (r14 paper T1): one measure in each family is a single test, q = p, as trend.csv says, never "corrected"
+  it("names the secondary measure's own family, and a single test in each as not corrected", () => {
+    const text = methodsParagraph({ ...record, secondary: ["median_eq_diameter_um"] });
+    expect(text).toContain("Typical diameter was tested in a family of its own, apart from the other measures, as in the run the table came from.");
+    expect(text).toContain("each a single test in its family, so not corrected (q = p)");
+    expect(text).not.toMatch(/corrected across the measures|corrected in a family/);
   });
-  it("says nothing of it for a run with one family", () => {
+  it("corrects the main measures across them when there are two or more", () => {
+    const text = methodsParagraph({ ...record, metrics: [...record.metrics, "volume_fraction_2"], secondary: ["median_eq_diameter_um"] });
+    expect(text).toContain("each corrected across the measures (Benjamini–Hochberg)");
+    expect(text).toContain("Typical diameter was tested in a family of its own");
+    expect(methodsParagraph({ ...record, metrics: [...record.metrics, "n_objects"], secondary: ["median_eq_diameter_um", "n_objects"] })).toContain("were corrected in a family of their own");
+  });
+  it("says nothing of it for a run with one family, and a lone measure is a single test", () => {
     expect(methodsParagraph(record)).not.toMatch(/family of its own/);
+    expect(methodsParagraph(record)).toContain("each corrected across the measures (Benjamini–Hochberg)");
+    expect(methodsParagraph({ ...record, metrics: ["volume_fraction"] })).toContain("a single test, so not corrected (q = p)");
+  });
+  it("counts only the measures it tested (one it could not leaves the other alone in its family)", () => {
+    const text = methodsParagraph(record, undefined, null, [], { refused: [{ metric: "median_eq_diameter_um", reason: "values in 2 of the 3 ordered groups: not a trend" }] });
+    expect(text).toContain("a single test, so not corrected (q = p)");
+  });
+});
+
+describe("the trend board says how q stands to p, from trend.csv (r14 paper T1)", () => {
+  const SINGLE = "none (single test; q = p)";
+  const BH = "Benjamini-Hochberg FDR across 2 metrics";
+  const table = (corrections: string[], family = false): Table => ({
+    columns: ["metric", "p", "q", "correction", ...(family ? ["family"] : [])],
+    rows: corrections.map((c, i) => [`m${i}`, 0.01, 0.01, c, ...(family ? [i ? "secondary" : "main"] : [])]),
+    truncated: false,
+  });
+  it("says each family is a single test when every test is one", () => {
+    expect(trendCorrectionText(table([SINGLE, SINGLE], true))).toBe("each is a single test in its family, so q = p (not corrected)");
+    expect(trendCorrectionText(table([SINGLE]))).toBe("each is a single test, so q = p (not corrected)");
+  });
+  it("says Benjamini–Hochberg across the measures when every family holds several, and both when they differ", () => {
+    expect(trendCorrectionText(table([BH, BH]))).toBe("q corrects each test across the measures (Benjamini–Hochberg)");
+    expect(trendCorrectionText(table([BH, BH, SINGLE], true))).toMatch(/of its family \(Benjamini–Hochberg\); a family of a single test is not corrected \(q = p\)$/);
   });
 });
 
