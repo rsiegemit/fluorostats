@@ -209,6 +209,17 @@ const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]
 
 const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", file: "Folders and images", table: "Folders and tables", run: "Folders and results" };
 
+const HELD: [EntryKind, string][] = [["volume", "stack"], ["image", "image"], ["other", "other file"], ["manifest", "saved experiment"]];
+
+/** What files a folder of no sub-folders holds, in words ("3 images and 1 other file"), or null when none: a folder of
+    images is never called empty (the server says whether it asks first, `useDataFolder`). */
+function filesHeld(entries: Entry[]): string | null {
+  const said = HELD.map(([kind, noun]) => [entries.filter((e) => e.kind === kind).length, noun] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, noun]) => `${n} ${noun}${n === 1 ? "" : "s"}`);
+  return said.length ? [said.slice(0, -1).join(", "), said[said.length - 1]].filter(Boolean).join(" and ") : null;
+}
+
 /** The folder's listing: loading, failed, empty or the keyboard-driven list. */
 function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOpen: (e: Entry) => void }) {
   const { folder, atRoots, pending, files, entries, ticked, tookFocus, canUp, up, nameOf } = browse;
@@ -230,6 +241,8 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
       </div>
     );
   if (entries.length === 0 && mode.kind === "run" && browse.isRun) return <EmptyState title="This is a results folder">It holds the {RUN_RECORD} a run wrote: open it below.</EmptyState>;
+  const held = mode.kind === "folder" ? filesHeld(files.data?.entries ?? []) : null;
+  if (entries.length === 0 && held) return <EmptyState title="No folders inside">{`It holds ${held}, and no sub-folders.`}</EmptyState>;
   if (entries.length === 0) return <EmptyState title={EMPTY[mode.kind].title}>{EMPTY[mode.kind].body(formats)}</EmptyState>;
   return (
     <FileList
