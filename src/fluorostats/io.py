@@ -345,7 +345,8 @@ def load_auto(path: str | Path) -> tuple[np.ndarray, dict]:
     """Auto-detect format and load as volume or image.
 
     PNG/JPG/BMP load straight as 2D. Other formats try volume loading
-    first and fall back to 2D on any error (or when the volume has Z=1).
+    first and fall back to 2D when the volume read fails as a read does
+    (`READ_ERRORS`; recorded as a ``read_as_2d`` note) or the volume has Z=1.
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -355,13 +356,11 @@ def load_auto(path: str | Path) -> tuple[np.ndarray, dict]:
 
     try:
         arr, meta = _read_volume(path)
-    except Exception as exc:
-        # A genuine volume-read failure (not a format we recognise as 2D) should not
-        # be silently retried as a 2D read — surface it so a real error is visible.
-        notes.warn(
-            f"load_volume failed for {path.name} ({type(exc).__name__}: {exc}); "
-            "falling back to a 2D image read.",
-            RuntimeWarning,
+    except READ_ERRORS as exc:  # a reader bug or MemoryError is raised, not read as 2D
+        notes.note(
+            f"{path.name} could not be read as a stack ({type(exc).__name__}: {exc}); "
+            "reading it as one 2D image.",
+            "read_as_2d",
             stacklevel=2,
         )
         return load_image(path)
