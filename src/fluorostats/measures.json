@@ -26,6 +26,7 @@
   },
   "usable_volume_mm3": {
    "label": "Analysed material volume",
+   "check": true,
    "unit": "mm³",
    "format": "number",
    "help": "Volume of material with enough signal to analyse; counts and densities are per this volume."
@@ -181,6 +182,7 @@
   },
   "usable_depth_um": {
    "label": "Usable depth",
+   "check": true,
    "unit": "µm",
    "format": "number",
    "help": "Deepest slice with enough signal to analyse."
@@ -260,6 +262,7 @@
   },
   "lambda_rmse": {
    "label": "Fit error (RMSE)",
+   "check": true,
    "format": "number",
    "help": "Typical distance between the profile and the exponential fit, in intensity units."
   },
@@ -282,6 +285,7 @@
   },
   "max_depth_um": {
    "label": "Depth imaged",
+   "check": true,
    "unit": "µm",
    "format": "number",
    "help": "Depth of the deepest slice below the surface."
