@@ -418,10 +418,11 @@ for (const viewport of [
 test("long tile labels are cut apart by the width their caption draws at 1680×1050", async ({ page }) => {
   await page.setViewportSize({ width: 1680, height: 1050 });
   await login(page, `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "named"))}`);
-  const long = "Replicate sample with a long name";
+  // the words both share at their start go first (r14 paper L18); what is left is still too long, and is cut
+  const long = "replicate sample with a long name";
   for (const n of [1, 2]) {
     const field = condition(page, "Control").getByRole("textbox", { name: `Label for Control ${n}.tif` });
-    await field.fill(`${long} (${n})`);
+    await field.fill(`Gel ${n === 1 ? "first" : "second"} ${long} (${n})`);
     await field.blur();
   }
   const texts: string[] = [];
@@ -429,7 +430,7 @@ test("long tile labels are cut apart by the width their caption draws at 1680×1
     const field = condition(page, "Control").getByRole("textbox", { name: `Label for Control ${n}.tif` });
     const caption = field.locator("xpath=following-sibling::span[1]");
     await expect(caption).toBeVisible();
-    await expect(caption).toHaveText(new RegExp(`….*\\(${n}\\)$`));
+    await expect(caption).toHaveText(new RegExp(`^${n === 1 ? "first" : "second"}.*…`));
     // drawn within its field, so the box's own ellipsis never cuts it again
     expect(await caption.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     texts.push((await caption.textContent())!);
