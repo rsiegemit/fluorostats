@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react";
 import type { MetricSpec, StripGroup } from "../summaryModel";
-import { BoardOrientation, JournalDots, namesCut, useBoardOrientation } from "./JournalDots";
+import { BoardOrientation, COUNTS_SAID, JournalDots, namesCut, useBoardOrientation } from "./JournalDots";
 
 const metric = { column: "density_per_mm3", label: "Structures per mm³", unit: "", format: "number", help: "" } as MetricSpec;
 const group = (name: string, series: number, values: number[]): StripGroup => ({
@@ -233,5 +233,16 @@ describe("a board's charts (r13 aes X4)", () => {
       </BoardOrientation.Provider>,
     );
     expect(layouts(container)).toEqual(["columns"]);
+  });
+});
+
+describe("a column chart's counts (r13 aes N11)", () => {
+  it("leaves out the count the board's header says once, never under each name", () => {
+    const texts = (c: HTMLElement) => [...c.querySelectorAll("text")].map((t) => t.textContent);
+    const said = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} options={COUNTS_SAID} />);
+    expect(texts(said.container).some((t) => /^3 samples/.test(t ?? ""))).toBe(false);
+    said.unmount();
+    const own = render(<JournalDots metric={metric} groups={groups} control={null} height={300} width={400} />);
+    expect(texts(own.container).some((t) => /^3 samples/.test(t ?? ""))).toBe(true);
   });
 });
