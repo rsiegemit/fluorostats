@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Tooltip } from "@/components";
 import { basename } from "@/lib/format";
 import { DATASET_LAYOUT } from "@/lib/copy";
@@ -64,6 +64,25 @@ function useDraftOffer(folder: string | null, wanted: boolean) {
   return saved && wanted ? draftToOffer(saved, usableDataset(folder, roots), (f) => libraryFolder(f, roots)) : null;
 }
 
+/**
+ * Fill from `folder` (the dataset at hand) once, when Explore's Set up the experiment brought the user here: the button
+ * says it sets the experiment up, so it does (r13 walk-1 M-g). Not when an experiment saved earlier is offered (the
+ * user chooses between them), nor with no dataset at hand (the buttons stay); the folder may be found a moment after
+ * arrival, and leaving the panel before then drops the wish.
+ */
+function useFillOnArrival(folder: string | null, offered: boolean, onFill: (folder: string) => void) {
+  const asked = useApp((st) => st.fillOnArrival);
+  const setAsked = useApp((st) => st.setFillOnArrival);
+  useEffect(() => () => setAsked(false), [setAsked]);
+  useEffect(() => {
+    if (!asked || offered || !folder) return;
+    setAsked(false);
+    onFill(folder);
+    // once, when the folder is known: the fill itself replaces this panel
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, offered, folder]);
+}
+
 /** The ways into an empty experiment: one line and the buttons. */
 export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, usesBlanks }: StartPanelProps) {
   const [picking, setPicking] = useState(false);
@@ -73,6 +92,8 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
   const above = whole === experimentFolder ? null : whole;
   // with no dataset open, the latest draft: never the first root the pickers start in, which is no dataset at hand (r12)
   const offer = useDraftOffer(experimentFolder, !!onContinue);
+  // only the dataset the window has open: a folder guessed from a tuned stack is the user's to confirm
+  useFillOnArrival(opened ? (above ?? experimentFolder) : null, !!offer, onFill);
   return (
     <div className={s.start}>
       {offer && onContinue && (

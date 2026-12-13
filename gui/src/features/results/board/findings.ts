@@ -12,6 +12,7 @@ import { columnMetric, inProse, shownUnits } from "@/lib/metrics";
 import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
 import { pyG } from "@/lib/windows";
+import { fmtSig } from "@/lib/format";
 import { deltaSize, minimumP } from "../summaryModel";
 import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, meanText, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText, withUnitText } from "./words";
 
@@ -124,6 +125,13 @@ export function longNames(groups: readonly Pick<StripGroup, "name">[]): string |
 export const shortGroups = (groups: readonly StripGroup[]) => groups.map((g) => ({ ...g, name: isolate(shortName(g.name)) }));
 export const shortTests = (tests: readonly Contrast[]) => tests.map((t) => ({ ...t, a: isolate(shortName(t.a)), b: isolate(shortName(t.b)) }));
 
+/** The mean tied conditions share: whole when every sample of theirs is the same whole count, "(1)" never "(1.00)" (r13 paper N13). */
+const tiedMeanText = (groups: readonly StripGroup[], metric: Metric) => {
+  const values = groups.flatMap((g) => g.points.map((p) => p.value));
+  const one = values.length > 0 && values.every((x) => Number.isInteger(x) && x === values[0]);
+  return metric.format === "number" && one ? withUnitText(fmtSig(values[0]!, 0), metric) : meanText(groups[0]!.mean, metric);
+};
+
 /** The panel's finding: where the means lie, then whether the difference is clear. */
 export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[], fullTests: readonly Contrast[]): string {
   const groups = shortGroups(fullGroups);
@@ -161,23 +169,23 @@ const nText = (hi: StripGroup, lo: StripGroup) => `n = ${hi.n === lo.n ? hi.n : 
 
 /**
  * How the lead's pair sits, after where the means lie, its q last: "no overlap · clear, q 0.0019", "samples overlap ·
- * not clear · q 0.34"; [] untested. "Not clear" is left to the board's header when it says so of every test (`noneSaid`),
- * and names the sample size when no test of so few samples could be clear.
+ * not resolved, q 0.34"; [] untested. The sample size is named when no test of so few samples could be clear, unless the
+ * board's header says no test is (`noneSaid`) or the test across all conditions is clear.
  */
-function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean): string[] {
+function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean, ofPair = false): string[] {
   if (!t || t.q === null) return [];
   const every = above(hi, lo);
-  const q = `q\u00a0${statText(t.q)}`; // never "q" at a line's end, its value on the next (aes N10)
+  // never "q" at a line's end, its value on the next (aes N10); with more than two conditions the q is the highest and
+  // lowest pair's, said so beside the test across all of them and its own q (r13 walk-1 M-f)
+  const q = `q\u00a0${statText(t.q)}${ofPair ? " for highest vs lowest" : ""}`;
   if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
   // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q 0.1", whatever the
   // test across all conditions says ("differ overall" is the rail's word); the sample size when no test of it can be clear
   const few = minimumP(hi.n, lo.n) >= SIGNIFICANT ? ` (${nText(hi, lo)})` : "";
-  if (every) return ["no overlap", `not resolved${noneSaid || isClear(overallQ) ? "" : few}, ${q}`];
-  // the pair is not resolved, but the test across all conditions is clear: never "not clear" beside it
-  if (isClear(overallQ)) return ["samples overlap", `not resolved, ${q}`];
-  if (noneSaid) return ["samples overlap", q];
-  return ["samples overlap", `not clear${few}`, q];
+  // one template for every pair that is not clear, overlapping or not (r13 walk-2 L18): "not resolved, q 0.22", never
+  // "not clear" (the board's header says that of every test: r10 aesthetic N26)
+  return [every ? "no overlap" : "samples overlap", `not resolved${noneSaid || isClear(overallQ) ? "" : few}, ${q}`];
 }
 
 /** "24 h and 72 h beyond 475 µm (censored)": the censored conditions by their bound, the same one for all or else the depths sampled. */
@@ -186,7 +194,9 @@ function beyondText(metric: Metric, censored: readonly StripGroup[]): string {
   const his = censored.map((g) => g.censorBoundTop ?? g.censorBound ?? null);
   const known = los.every((b): b is number => b !== null);
   const bound = known ? boundSpan(Math.min(...los), Math.max(...(his as number[])), (v) => valueText(v, metric)) : "the depths sampled";
-  return `${listText(censoredWho(censored, "samples"))} beyond ${bound} (censored)`;
+  // stacks of different depths: beyond their own depths, never a range read as one bound (r13 walk-2 L16)
+  const where = bound.includes("–") ? `their stacks' depths, ${bound}` : bound;
+  return `${listText(censoredWho(censored, "samples"))} beyond ${where} (censored)`;
 }
 
 /**
@@ -205,12 +215,14 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   if (order.length === 1) return censored.length ? `Measurable only in ${at(order[0]!)}${beyond}` : findingSentence(metric, fullGroups, fullTests);
   const [top, bottom] = [order[0]!, order[order.length - 1]!];
   if (meanText(top.mean, metric) === meanText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
-  if (censored.length) return `Highest measurable in ${at(top)}${beyond}`;
+  // censored values leave the measure untested: the measurable means, each with its n, never a ranking no test stands
+  // behind (r13 walk-2 L17)
+  if (censored.length) return `Means of the measurable: ${order.map((g) => `${said(g.name)} ${meanText(g.mean, metric)} (${g.n})`).join(", ")}${beyond}`;
   const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
   const v = (g: StripGroup) => meanText(g.mean, metric);
   // conditions that share the highest or lowest mean as shown are counted, never one named for them all (paper L17)
   const tied = (g: StripGroup) => order.filter((x) => v(x) === v(g));
-  const named = (g: StripGroup) => (tied(g).length > 1 ? `${tied(g).length} conditions (${v(g)})` : said(g.name));
+  const named = (g: StripGroup) => (tied(g).length > 1 ? `${tied(g).length} conditions (${tiedMeanText(tied(g), metric)})` : said(g.name));
   // an untested pair of two says its means, never a direction no test stands behind (a 1 % difference: L18)
   const where =
     order.length > 2
@@ -218,7 +230,7 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
       : !pairTest || pairTest.q === null
         ? `Means ${v(top)} in ${said(top.name)} and ${v(bottom)} in ${said(bottom.name)}`
         : `${saidFirst(top.name)} higher`;
-  const how = leadClarity(top, bottom, pairTest, overallQ, noneSaid);
+  const how = leadClarity(top, bottom, pairTest, overallQ, noneSaid, order.length > 2);
   // a measure switched on for the run is tested in a family of its own: its q is never read as one of the main measures'
   const apart = how.length && pairTest && isSecondary(pairTest) ? [SEPARATELY] : [];
   return [where, ...how, ...apart].filter(Boolean).join(SEP);
@@ -346,7 +358,7 @@ const NAMED_OVERALL = 3;
  * rounded as each panel rounds it, so the header and the cards say one number (paper M1). A bound keeps its "≤" and is
  * rounded up as the panel rounds it (r13 corr R2); every label reads in prose, as it follows "in" (r13 corr R5).
  */
-function overallText(clear: readonly OverallTest[]): string {
+export function overallText(clear: readonly OverallTest[]): string {
   const qWords = (o: OverallTest) => (o.bound ? `≤ ${statCeil(o.q)}` : statText(o.q));
   if (clear.length === 1) return `${inProse(clear[0]!.label)} (Kruskal–Wallis ${clear[0]!.bound ? `q ${qWords(clear[0]!)}` : qText(clear[0]!.q)})`;
   const which = clear.length <= NAMED_OVERALL ? listText(clear.map((o) => inProse(o.label))) : `${clear.length} measures`;
@@ -379,11 +391,14 @@ export function effectText(tests: readonly Contrast[], groups: readonly StripGro
   // the pair the panel's finding is about (highest against lowest), so the list never says "don't overlap" beside a panel that says they do
   const pair = findingPair(groups);
   const headline = pair ? runTest(tests, pair.a, pair.b) : null;
-  const deltas = (headline && headline.q !== null && headline.delta !== null ? [headline] : tests.filter((t) => t.q !== null && t.delta !== null)).map((t) => Math.abs(t.delta!));
-  if (!deltas.length) return "";
+  const own = headline && headline.q !== null && headline.delta !== null;
+  const ran = (own ? [headline] : tests.filter((t) => t.q !== null && t.delta !== null)).sort((x, y) => Math.abs(y.delta!) - Math.abs(x.delta!));
+  if (!ran.length) return "";
   // in words, as the panel explains Cliff's δ: the largest it can be is samples that never overlap
-  const largest = Math.max(...deltas);
-  return largest === 1 ? "samples don't overlap" : `${deltaSize(largest)} effect`;
+  const largest = Math.abs(ran[0]!.delta!);
+  const effect = largest === 1 ? "samples don't overlap" : `${deltaSize(largest)} effect`;
+  // the panel's pair was not tested (stacks of different depths, censored λ): the pair it is about is named (r13 walk-6 L15/L16)
+  return pair && !own ? `${ran[0]!.a} vs ${ran[0]!.b}: ${effect}` : effect;
 }
 
 /**

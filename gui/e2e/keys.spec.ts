@@ -90,6 +90,17 @@ test("Enter updates the preview, and ⌘O opens the library", async ({ page }) =
   await expect(page.getByRole("dialog", { name: "Library" })).toBeVisible();
 });
 
+test("⌘? opens Help and ? alone the keyboard shortcuts, pressed as real keys (r13 desktop X4)", async ({ page }) => {
+  await openStack(page, ["B"], "b1.tif");
+  await page.locator("body").press("ControlOrMeta+Shift+Slash");
+  const help = page.getByRole("dialog", { name: "FluoroStats Help" });
+  await expect(help).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help).toHaveCount(0);
+  await page.locator("body").press("Shift+Slash");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+});
+
 test("⌘-click in the rail compares stacks side by side at one depth and zoom; Escape ends it", async ({ page }) => {
   await openStack(page, ["B"], "b1.tif");
   // the preview in, b1 has settled on its plane with the most found (slice 7), which the comparison keeps

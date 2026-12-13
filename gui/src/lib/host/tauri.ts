@@ -127,7 +127,7 @@ export function dispositionName(header: string | null): string {
 }
 
 /** The shell's commands, as desktop/shell.env names them (CMD_*; tests/test_gui_desktop.py holds them to one set). */
-const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine", takeOpened: "take_opened", zoom: "zoom_window", finished: "run_finished" } as const;
+const IPC = { save: "save_file", busy: "set_busy", restart: "restart_engine", takeOpened: "take_opened", zoom: "zoom_window", finished: "run_finished", choose: "choose_folder" } as const;
 /** The shell's word that paths wait to be opened (opened.rs OPEN_PATHS_EVENT). */
 const OPEN_PATHS_EVENT = "open-paths";
 /** The header save_file reads the file's name from (save.rs NAME_HEADER). */
@@ -150,6 +150,13 @@ async function thenRefocus<T>(value: Promise<T>): Promise<T> {
   }
 }
 
+/** The system's folder chooser; one to put something in says so on the Mac's sheet ("Choose", choose.rs), whose
+    dialog plugin's button only says "Open". */
+async function pickFolder(platform: Platform, options: Parameters<Host["pickFolder"]>[0]): Promise<string | null> {
+  if (options?.prompt && platform === "mac") return thenRefocus(invoke<string | null>(IPC.choose, { title: options.title ?? "", start: options.start ?? null, prompt: options.prompt }));
+  return picked(await thenRefocus(open({ directory: true, title: options?.title, defaultPath: options?.start ?? undefined })));
+}
+
 export function tauriHost(): Host {
   const platform = platformOf();
   let storage: PrefsStorage | undefined;
@@ -167,7 +174,7 @@ export function tauriHost(): Host {
       window.addEventListener("pagehide", () => void storage?.flush());
     },
     storage: () => storage,
-    pickFolder: async (options) => picked(await thenRefocus(open({ directory: true, title: options?.title, defaultPath: options?.start ?? undefined }))),
+    pickFolder: (options) => pickFolder(platform, options),
     pickFiles: async ({ title, filter, multiple, start }) => {
       const chosen = await thenRefocus(open({ title, multiple: !!multiple, defaultPath: start ?? undefined, filters: [filter] }));
       return chosen === null ? null : [chosen].flat();

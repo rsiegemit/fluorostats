@@ -117,6 +117,13 @@ function stepColour(order: readonly string[], control: string | null): (name: st
   return (name) => coloured.find((g) => g.name === name)?.color || undefined;
 }
 
+/** "3 of 12 stacks", the samples counted as Methods counts them, and the extra fields apart: "(and 1 of 3 extra fields)" (r13 walk-1 L-5). */
+export function ofStacks(some: readonly { aux: boolean }[], all: readonly { aux: boolean }[]): string {
+  const [n, of] = [some.filter((r) => !r.aux).length, all.filter((r) => !r.aux).length];
+  const [x, ofX] = [some.filter((r) => r.aux).length, all.filter((r) => r.aux).length];
+  return `${n} of ${of} stack${of === 1 ? "" : "s"}${x ? ` (and ${x} of ${ofX} extra field${ofX === 1 ? "" : "s"})` : ""}`;
+}
+
 /** Each stack's exponential fit (λ, R², accepted or not) and surface detection, flagging stacks whose fit failed. */
 export function FitSection({ table, order, config }: { table: Table; order: string[]; config: Run["config"] }) {
   const rows = fitRows(table, order);
@@ -136,13 +143,13 @@ export function FitSection({ table, order, config }: { table: Table; order: stri
         {threshold !== null ? ` (R² at least ${fmtNumber(threshold)})` : ""} and gives a sensible λ; otherwise λ is left blank for that stack.
       </p>
       {beyond.length > 0 && (
-        <Notice title={`λ lies beyond the stack in ${beyond.length} of ${rows.length} stacks`}>
+        <Notice title={`λ lies beyond the stack in ${ofStacks(beyond, rows)}`}>
           {beyond.map((r) => r.stack).join(", ")}: the signal falls too little over the stack to measure λ, so it is longer than the stack is deep (right-censored, not missing). Compare
           the AUC, which is not censored.
         </Notice>
       )}
       {failed.length > 0 && (
-        <Notice tone="warn" title={`The fit was rejected for ${failed.length} of ${rows.length} stacks`}>
+        <Notice tone="warn" title={`The fit was rejected for ${ofStacks(failed, rows)}`}>
           {failed.map((r) => r.stack).join(", ")}: no λ for these stacks, so λ is summarised from the other stacks only. Their AUC is unaffected.
         </Notice>
       )}

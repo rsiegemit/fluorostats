@@ -54,8 +54,8 @@ export const mosaicCount = (pictures: number) => (pictures >= 4 ? 4 : Math.min(p
     named alike ("Run results statistics 2", "… 3") keep the end that tells them apart. */
 const CARD_NAME_CHARS = 30;
 
-/** Up to four pictures of a folder's stacks (`mosaicCount`), each in its place as it is drawn; breathing while the
-    first is drawn; a folder's mark when it holds no stack to picture. */
+/** Up to four pictures of a folder's stacks (`mosaicCount`), each in its place as it is drawn; the folder's mark until
+    then (breathing while the first is drawn), and when it holds no stack to picture. */
 function Mosaic({ paths, waiting, results = false }: { paths: string[]; waiting: boolean; results?: boolean }) {
   const thumbs = useThumbs();
   const drawn = [...new Set(paths)].map((p) => thumbs[p]).filter((t): t is string => !!t);
@@ -63,7 +63,9 @@ function Mosaic({ paths, waiting, results = false }: { paths: string[]; waiting:
   if (pictures.length === 0)
     return (
       <span className={waiting ? s.markWaiting : s.mark} aria-hidden="true">
-        {!waiting && (results ? <ChartColumn {...ICON_XL} className={s.folderGlyph} /> : <Folder {...ICON_XL} className={s.folderGlyph} />)}
+        {/* the folder's mark while its pictures are looked for too: a folder that never yields one (an edge case, a
+            file no reader opens) is never an empty square (r13 aes N22) */}
+        {results ? <ChartColumn {...ICON_XL} className={s.folderGlyph} /> : <Folder {...ICON_XL} className={s.folderGlyph} />}
       </span>
     );
   return (
@@ -87,7 +89,7 @@ function useAnyPending(paths: readonly string[]): boolean {
 function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrowse: (path: string) => void; peek?: boolean }) {
   const openStack = useApp((st) => st.openStack);
   const thumbs = useThumbs();
-  const { data } = useFiles(peek ? card.path : null);
+  const { data, isError: gone } = useFiles(peek ? card.path : null);
   const own = data ? folderStacks(data.entries) : [];
   // a dataset holds condition folders, not stacks: its pictures come from its first condition, and a
   // folder of datasets (analyses side by side, each with its conditions) from the first one's first condition
@@ -109,7 +111,7 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   useThumbsOf(first);
   const shown = [...card.opened, ...first, ...inside];
   // breathing until the folders it looks into are read and its first pictures drawn, never a blank tile
-  const waiting = useAnyPending(shown) || (peek && !data) || (!!sub && !inSub) || (!!deeper && !inDeeper) || (!!deepest && !inDeepest);
+  const waiting = useAnyPending(shown) || (peek && !data && !gone) || (!!sub && !inSub) || (!!deeper && !inDeeper) || (!!deepest && !inDeepest);
   const opened = card.opened.length ? `, ${card.opened.length} opened before` : "";
   const open = () => {
     const last = card.opened[0];
@@ -123,7 +125,8 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
         <Mosaic paths={shown} waiting={waiting} results={!!data && isResultsFolder(data.entries)} />
         <span className={s.cardText}>
           <span className={s.cardName}>{middleTruncate(card.name, CARD_NAME_CHARS)}</span>
-          <span className={s.cardDetail}>{[card.context, data ? `${contentsText(data.entries)}${opened}` : null].filter(Boolean).join(" · ") || " "}</span>
+          {/* a folder that moved says so on its tile, before it is clicked (r13 walk-3 R13-11) */}
+          <span className={s.cardDetail}>{[card.context, gone ? "Missing: moved or renamed" : data ? `${contentsText(data.entries)}${opened}` : null].filter(Boolean).join(" · ") || " "}</span>
         </span>
       </button>
     </li>

@@ -265,18 +265,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* one line: a part that does not fit wraps to a second line, which is never shown */
 .costLine {
   display: flex;
+  flex-wrap: wrap;
   min-width: 0;
+  max-height: var(--leading-sm);
+  overflow: hidden;
 }
-.costCount {
+.costCount,
+.costRest {
   flex: none;
   white-space: pre;
-}
-.costRest {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* notes under the settings: the inspector's inset, nothing when empty */
 .gutter {

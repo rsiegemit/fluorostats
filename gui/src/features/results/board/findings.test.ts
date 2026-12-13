@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
-import { captionLine, effectText, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
+import { captionLine, effectText, findingLead, findingSentence, gist, longNames, runCaveat, runCaveatParts, shortName } from "./findings";
 import { filesPerCondition, findingPair, pseudoReplicated } from "./findings";
+
+describe("a count's tied conditions (r13 paper N13)", () => {
+  it("say a whole mean of whole counts whole, never with decimals", () => {
+    const count: MetricSpec = { column: "n_components", label: "Separate pieces", format: "number", help: "" };
+    const one = (name: string, s: number) => group(name, s, [1, 1]);
+    expect(findingLead(count, [group("A", 0, [3, 3]), one("B", 1), one("C", 2), one("D", 3)], [])).toMatch(/^Highest in A, lowest in 3 conditions \(1\)/);
+    // samples that differ keep the mean's figures, as a measurement's
+    expect(findingLead(count, [group("A", 0, [3, 4]), one("B", 1), group("C", 2, [0, 2])], [])).toMatch(/^Highest in A, lowest in 2 conditions \(1\.00\)/);
+  });
+});
 
 describe("a run that counted time points as samples (r8 correctness M1)", () => {
   it("reads none of its tests as clear, and says what a test of its files could reach", () => {
@@ -17,7 +27,7 @@ describe("a run that counted time points as samples (r8 correctness M1)", () => 
   });
 });
 import { compareFacts, defaultPair, otherPairs, smallSampleNote, verdict } from "./compare";
-import { planCorrections, planFacts, planFailure, planVerdict } from "./plan";
+import { planCorrections, planFacts, planFailure, planVerdict, simulationError } from "./plan";
 import { deltaText, qText, statText, testsOf, valueText } from "./words";
 
 const metric: MetricSpec = { column: "density_per_mm3", label: "Structures per mm³", format: "number", help: "" };
@@ -194,6 +204,8 @@ describe("finding sentences", () => {
     const tests = [test("Gel B 1.5%", "Gel A", 0.3, 0.6), test("Gel B 0.5%", "Gel A", 0.01, 1)];
     expect(effectText(tests, [gel, low, high])).toBe("large effect");
     expect(effectText(tests)).toBe("samples don't overlap");
+    // the panel's pair (highest vs lowest) not tested: the pair the effect is of is named (r13 walk-6 L16)
+    expect(effectText([test("Gel B 0.5%", "Gel A", 0.01, 1)], [gel, low, high])).toBe("Gel B 0.5% vs Gel A: samples don't overlap");
   });
 
   it("gives an older run's p when it recorded no q, never 'could not be run' (r8 injection N10)", () => {
@@ -423,5 +435,13 @@ describe("a panel's sentences with a name written right to left", () => {
     const sentence = findingSentence(share, [group(name, 0, [1, 2, 3]), group("Gel", 1, [5, 6, 7])], []);
     expect(sentence).toContain(`\u2068${name}\u2069 (`);
     expect(shortName("Gel 2 mm")).toBe("Gel 2 mm");
+  });
+});
+
+describe("a simulated chance's error (r13 walk-6 L21)", () => {
+  it("says every or no simulated experiment found it, never ± 0.0 points", () => {
+    expect(simulationError(1)).toBe("found in all of 1,000 simulated experiments");
+    expect(simulationError(0)).toBe("found in none of 1,000 simulated experiments");
+    expect(simulationError(0.2)).toBe("± 2.5 points of 1,000 simulated experiments");
   });
 });

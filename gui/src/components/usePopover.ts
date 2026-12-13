@@ -47,7 +47,8 @@ export function usePopoverPosition(anchor: RefObject<HTMLElement>, panel?: RefOb
 /** `el` when it matches `selector`, else the first element inside it that does. */
 const selfOrInside = (el: HTMLElement | null, selector: string) => (el?.matches(selector) ? el : el?.querySelector<HTMLElement>(selector));
 
-const ITEMS = "[role^='menuitem']:not(:disabled):not([aria-disabled='true'])";
+/** A menu's items the arrows move through: one natively disabled is skipped; one `aria-disabled` stays, to be heard with why. */
+const ITEMS = "[role^='menuitem']:not(:disabled)";
 const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex='0']";
 /** How long typed letters keep adding to one type-ahead search. */
 const TYPEAHEAD_MS = 500;

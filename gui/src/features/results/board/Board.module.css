@@ -138,6 +138,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  text-wrap: pretty; /* never one word alone on its second line (r13 aes X12) */
 }
 /* A tool's caption under its chart: a sentence that must be read whole, so it wraps. */
 .caption.whole {

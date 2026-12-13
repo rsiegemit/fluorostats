@@ -127,11 +127,14 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
   const shown = shownParams(params, values);
   const basic = shown.filter((p) => !p.advanced);
   const advanced = shown.filter((p) => p.advanced);
+  // one layout for every menu of the form: each under its label when any one's label and longest choice overflow a
+  // row, never some beside and some under theirs (r13 aes N16)
+  const stacked = shown.some((p) => p.kind === "choice" && !choiceFits(p, values[p.name]));
   const row = (p: Param) =>
     isExtra(p) ? (
       <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
-      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} stacked={stacked} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
     );
   return (
     <div className={s.form}>
@@ -160,14 +163,18 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     pair puts the choice under its label, whole, rather than cutting it ("Folder the file is in", "All methods, with…"). */
 const ROW_CHARS = 32;
 
-function ChoiceRow({ param: p, value, onChange, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; note?: string }) {
-  const id = `setting-${p.name}`;
-  const key = String(value ?? "");
+/** Whether a menu's label and its longest choice share one row (`ROW_CHARS`): by its longest choice, not the one
+    chosen, so the row keeps its layout as the choice changes, never jumping a line. */
+export function choiceFits(p: Param, value: unknown): boolean {
   const said = (c: string) => p.choice_labels?.[c] ?? (c || (p.choice_labels?.[""] ?? "None"));
-  // by its longest choice, not the one chosen: the row keeps its layout as the choice changes, never jumping a line
-  const longest = Math.max(said(key).length, ...(p.choices ?? []).map((c) => said(c).length), p.default === null ? said("").length : 0);
+  const longest = Math.max(said(String(value ?? "")).length, ...(p.choices ?? []).map((c) => said(c).length), p.default === null ? said("").length : 0);
+  return p.label.length + longest <= ROW_CHARS;
+}
+
+function ChoiceRow({ param: p, value, onChange, note, stacked }: { param: Param; value: unknown; onChange: (v: unknown) => void; note?: string; stacked: boolean }) {
+  const id = `setting-${p.name}`;
   return (
-    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={p.label.length + longest <= ROW_CHARS}>
+    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={!stacked}>
       <Select quiet id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}>
         {p.default === null && <option value="">{p.choice_labels?.[""] ?? "None"}</option>}
         {(p.choices ?? []).map((c) => (
@@ -182,7 +189,7 @@ function ChoiceRow({ param: p, value, onChange, note }: { param: Param; value: u
 
 /** The stack's channels by name; a value they do not hold (a channel carried from another
     stack, or one named) is listed as itself, so the form never shows another channel than the one sent. */
-function ChannelRow({ param: p, value, onChange, channels, note }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string }) {
+function ChannelRow({ param: p, value, onChange, channels, note, stacked }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string; stacked: boolean }) {
   const id = `setting-${p.name}`;
   const listed = channels.length ? channels.map((c) => ({ value: String(c.index), name: c.name })) : [{ value: "0", name: "Channel 1" }];
   const current = value === null || value === undefined || value === "" ? "" : String(value);
@@ -190,7 +197,7 @@ function ChannelRow({ param: p, value, onChange, channels, note }: { param: Para
   // a carried channel number takes its place among the others; a name comes last
   const options = !extra ? listed : typeof value === "number" ? [...listed, extra].sort((a, b) => Number(a.value) - Number(b.value)) : [...listed, extra];
   return (
-    <Field label={p.label} help={p.help} htmlFor={id} note={note}>
+    <Field label={p.label} help={p.help} htmlFor={id} note={note} inline={!stacked}>
       <Select
         quiet
         id={id}
@@ -211,7 +218,7 @@ function ChannelRow({ param: p, value, onChange, channels, note }: { param: Para
   );
 }
 
-function SettingRow({ param: p, value, onChange, channels, note, standard }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string; standard?: unknown }) {
+function SettingRow({ param: p, value, onChange, channels, note, standard, stacked = false }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string; standard?: unknown; stacked?: boolean }) {
   const id = `setting-${p.name}`;
   if (p.kind === "number" || p.kind === "integer") {
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
@@ -227,8 +234,8 @@ function SettingRow({ param: p, value, onChange, channels, note, standard }: { p
       </Field>
     );
   }
-  if (p.kind === "choice") return <ChoiceRow param={p} value={value} onChange={onChange} note={note} />;
-  if (p.kind === "channel") return <ChannelRow param={p} value={value} onChange={onChange} channels={channels} note={note} />;
+  if (p.kind === "choice") return <ChoiceRow param={p} value={value} onChange={onChange} note={note} stacked={stacked} />;
+  if (p.kind === "channel") return <ChannelRow param={p} value={value} onChange={onChange} channels={channels} note={note} stacked={stacked} />;
   const problem = settingProblem(p, value);
   return (
     <div>

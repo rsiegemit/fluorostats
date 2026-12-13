@@ -87,6 +87,27 @@ describe("the start line follows the dataset open now", () => {
     expect(screen.queryByRole("button", { name: "Fill from lab" })).toBeNull();
   });
 
+  it("fills from the open dataset on arrival from Set up the experiment, once (r13 walk-1 M-g)", async () => {
+    stackOf(`${LAB}/Cells/Day 1 (1).tif`);
+    useApp.setState({ folderPath: `${LAB}/Cells`, fillOnArrival: true });
+    const onFill = vi.fn();
+    start({ onFill });
+    await waitFor(() => expect(onFill).toHaveBeenCalledWith(`${LAB}/Cells`));
+    await settle();
+    expect(onFill).toHaveBeenCalledTimes(1);
+    expect(useApp.getState().fillOnArrival).toBe(false);
+  });
+
+  it("offers the buttons and fills nothing when reached by its tab", async () => {
+    stackOf(`${LAB}/Cells/Day 1 (1).tif`);
+    useApp.setState({ folderPath: `${LAB}/Cells`, fillOnArrival: false });
+    const onFill = vi.fn();
+    start({ onFill });
+    expect(await screen.findByRole("button", { name: "Fill from Cells" })).toBeInTheDocument();
+    await settle();
+    expect(onFill).not.toHaveBeenCalled();
+  });
+
   it("fills from the dataset open, not the one the settings were tuned on", async () => {
     // Regression (r9 H1): Experiment kept offering the previous dataset's fill
     stackOf(`${LAB}/Cells/Day 1 (1).tif`);

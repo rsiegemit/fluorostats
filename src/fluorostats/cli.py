@@ -118,8 +118,9 @@ def depth_cmd(manifest, output_dir, overwrite, workers):
     """
     from . import depth_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(depth_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo(f"Done. Outputs in {out}/")
+    # the driver says where its outputs went: said once (r13 walk-2 L30)
+    _run_driver(depth_batch.run, manifest, output_dir, overwrite, workers)
+    click.echo("Done.")
 
 
 # ---------------------------------------------------------------------------
@@ -144,8 +145,9 @@ def viability_cmd(manifest, output_dir, overwrite, workers):
     """
     from . import viability_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(viability_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo(f"Done. Outputs in {out}/")
+    # the driver says where its outputs went: said once (r13 walk-2 L30)
+    _run_driver(viability_batch.run, manifest, output_dir, overwrite, workers)
+    click.echo("Done.")
 
 
 # ---------------------------------------------------------------------------
@@ -160,9 +162,9 @@ def viability_cmd(manifest, output_dir, overwrite, workers):
 @cli_measure.reading_options
 @cli_measure.workers_option
 def domains_cmd(manifest, output_dir, overwrite, workers):
-    """Tracer-enriched domain analysis from a JSON manifest.
+    """Bright regions in a material, from a JSON manifest.
 
-    Segments phase-separated inclusions brighter than the matrix around them
+    The GUI's "Bright regions in a material" (tracer-enriched domains). Segments phase-separated inclusions brighter than the matrix around them
     in soaked-tracer z-stacks (e.g. FITC-dextran in a hydrogel blend), grouped
     by condition: count, density, volume fraction, size, shape, depth and
     inside-vs-matrix enrichment, with QC overlays and 3D renders. See
@@ -170,8 +172,9 @@ def domains_cmd(manifest, output_dir, overwrite, workers):
     """
     from . import domains_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(domains_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo(f"Done. Outputs in {out}/")
+    # the driver says where its outputs went: said once (r13 walk-2 L30)
+    _run_driver(domains_batch.run, manifest, output_dir, overwrite, workers)
+    click.echo("Done.")
 
 
 # ---------------------------------------------------------------------------
@@ -397,7 +400,6 @@ def quant3d(
             "3d",
             list(QUANT3D_TESTED),
             no_plots,
-            "3D quantification summary",
             cli_quant.plot_look(config, groups),
         )
     cli_quant.finish(output_path, config, previous, "quant3d", failures, len(files))
@@ -569,7 +571,6 @@ def quant2d(
             "2d",
             list(report.METRICS_2D),
             no_plots,
-            "2D coverage summary",
             cli_quant.plot_look(config, groups),
         )
     cli_quant.finish(output_path, config, previous, "quant2d", failures, len(files))

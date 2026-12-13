@@ -25,6 +25,18 @@
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
+/* below 1280 px the pill says "Running" alone, its time left and the runs beside it kept for a screen reader: with
+   them the top bar overflowed a 1024 px window, cutting the Settings button (r13 walk-2 L12) */
+@media (max-width: 1279px) {
+  .left,
+  .more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
 /* a narrow window (a 1280 px window at 200 % zoom and up): the ring alone, its words kept for a screen reader */
 @media (max-width: 999px) {
   .trigger {

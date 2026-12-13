@@ -40,10 +40,20 @@ class MissingInput(ValueError):
 
     def __init__(self, folder: Path, what: str | None = None) -> None:
         super().__init__(
-            f"the {what} this run read in {folder} are no longer there: choose where that folder is now"
+            f"the {what} this run read in ‘{folder.name}’ are no longer there: choose where that "
+            "folder is now"
             if what
-            else f"the input folder {folder} is not there: choose where the stacks are now"
+            else f"the input folder ‘{folder.name}’ is not there: choose where the stacks are now"
         )
+        self.folder = folder
+
+
+class NotInChosen(ValueError):
+    """What the run read is not in the folder the user chose for the one gone
+    (``folder``) either: they can choose another, never a dead end (r13 walk-6 M3)."""
+
+    def __init__(self, message: str, folder: Path) -> None:
+        super().__init__(message)
         self.folder = folder
 
 
@@ -62,10 +72,12 @@ def _stack_path(st: Any) -> str:
 
 def inputs(held: dict) -> tuple[list[str], list[str]]:
     """The stacks and blanks a run's ``held`` settings read (a manifest's groups, or a
-    folder run's experiment groups) by path."""
+    folder run's experiment groups) by path, each once (blanks shared by several groups
+    are one file read)."""
     groups = [g for g in held.get("groups") or [] if isinstance(g, dict)]
     stacks = [_stack_path(st) for g in groups for st in g.get("stacks") or []]
-    return stacks, [b for g in groups for b in _blanks(g)]
+    blanks = [b for g in groups for b in _blanks(g)]
+    return list(dict.fromkeys(stacks)), list(dict.fromkeys(blanks))
 
 
 def gone_folder(files: list[str], folders: list[str] = []) -> Path | None:
@@ -134,9 +146,10 @@ def relocated(held: dict, readable: tuple[Path, ...], input_dir: str | None = No
         out["params"] = {**params, "leave_out": [move(f) for f in params["leave_out"]]}
     still = [p for p in inputs(out)[0] + inputs(out)[1] if not Path(p).exists()]
     if still:
-        raise ValueError(
+        raise NotInChosen(
             f"{_count(len(still), 'file')} this run read {'is' if len(still) == 1 else 'are'} "
-            f"not in “{now.name}” either (first: {Path(still[0]).name})"
+            f"not in “{now.name}” either (first: {Path(still[0]).name}): choose another folder",
+            root,
         )
     return out
 
@@ -284,7 +297,7 @@ def record_repeat(request: Request, path: str, input: str | None = None) -> Reco
     folder = confine(path, s.readable)
     try:
         kind, held = record_spec(folder, s.readable, input)
-    except MissingInput as e:
+    except (MissingInput, NotInChosen) as e:
         return RecordRepeat(why=str(e), missing=str(e.folder))
     except ValueError as e:
         return RecordRepeat(why=str(e))
@@ -317,9 +330,19 @@ def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
     why = _record(folder).get("left_out_why")
     why = {str(k): str(v) for k, v in why.items()} if isinstance(why, dict) else {}
     notes = {"left_out": list(why), "left_out_why": why}
-    return repeat_run(
-        request, kind, held, str(folder), folder.name, body, beside=False, notes=notes
-    )
+    # the repeats are named by the run's own title, as its record gives it, never its folder's
+    # name (a script's "depth_surface_registered": r13 walk-1 M-k)
+    title = held.get("title")
+    name = title.strip() if isinstance(title, str) and title.strip() else folder.name
+    return repeat_run(request, kind, held, str(folder), name, body, beside=False, notes=notes)
 
 
-__all__ = ["MissingInput", "RecordRepeat", "moved", "record_spec", "recorded_options", "router"]
+__all__ = [
+    "MissingInput",
+    "NotInChosen",
+    "RecordRepeat",
+    "moved",
+    "record_spec",
+    "recorded_options",
+    "router",
+]

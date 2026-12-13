@@ -43,12 +43,22 @@ test("a run repeated at two other values shows each measure against the setting"
   if (await noPair.count()) await expect(noPair).toHaveText(/^No pair of conditions differs clearly at this run's own value \((the two conditions|the highest mean against the lowest), q [=<] [^;)]+(; Kruskal–Wallis q [=<] [^;)]+)?\)/);
   await expect(panel.getByText(/Settings tried after seeing the data are not independent tests/)).toBeVisible();
   await expect(share.getByRole("table").getByRole("row")).toHaveCount(4);
+  // as wide as its numbers, never spread over the panel (r13 walk-3 N7)
+  const [tableBox, shareBox] = [await share.getByRole("table").boundingBox(), await share.boundingBox()];
+  expect(tableBox!.width).toBeLessThan(shareBox!.width * 0.75);
 
   // a repeat opens from the list, and has the Sweep tab too
   await runs.getByRole("link", { name: "2 ×" }).click();
   await expect(page.getByRole("region", { name: "Run" }).locator("header").getByRole("heading", { level: 1 })).toHaveText(`${LABEL} · Brighter than surroundings by 2`);
   await tab(page, "Sweep").click();
   await expect(tabPanel(page).getByRole("list", { name: "The runs of this sweep" }).getByText("2 ×", { exact: true })).toBeVisible();
+
+  // Regression (r13 walk-3 R13-7): the repeat's record says in words what it changed, and names the run it repeats
+  await tab(page, "Record").click();
+  const about = tabPanel(page).locator("dl").first();
+  await expect(about).toContainText(/Repeated at\s*Brighter than surroundings by 2/);
+  await expect(about).toContainText(`Repeat of${LABEL}`);
+  await expect(tabPanel(page)).not.toContainText("(sweep)");
 
   // Regression (r13 walk-3 L9): the Runs list keeps each repeat's value, its title fitted by the width its row draws
   await page.getByRole("banner").getByRole("button", { name: /^Runs/ }).click();

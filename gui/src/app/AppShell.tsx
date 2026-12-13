@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { useDataset, useFiles, useJobs } from "@/api/hooks";
+import { useDataset, useFiles, useJobs, useRun } from "@/api/hooks";
 import { browsedElsewhere, datasetOf } from "@/lib/dataset";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { JobsIndicator } from "@/features/jobs/JobsIndicator";
@@ -24,7 +24,7 @@ import { pressShortcut } from "@/lib/host/appMenu";
 import { openSettings, SettingsHost } from "./SettingsSheet";
 import { HelpHost } from "./HelpSheet";
 import { ShortcutsButton } from "./ShortcutsSheet";
-import { resultsDataFolder, resultsDocumentName } from "./resultsDocument";
+import { recordTitle, resultsDataFolder, resultsDocumentName } from "./resultsDocument";
 import { useApp } from "./store";
 import s from "./AppShell.module.css";
 
@@ -72,7 +72,10 @@ function useDocumentName(stack: string | null, folder: string | null): { name: s
   // one-condition run read its condition's folder, and is named after the dataset holding it
   const read = onResults ? resultsDataFolder(params, jobs) : null;
   const { data: runDataset } = useDataset(read ? `${read}/_` : null);
-  const run = onResults ? resultsDocumentName(params, jobs, runDataset?.path ?? null) : null;
+  // a results folder opened from disk is named by its record's title
+  const opened = onResults && !params.get("job") && !params.get("tablePath") ? params.get("path") : null;
+  const { data: openedRun } = useRun(opened);
+  const run = onResults ? resultsDocumentName(params, jobs, runDataset?.path ?? null, recordTitle(openedRun?.config)) : null;
   if (run) return { name: run, run: true };
   return { name: dataset && !browsedElsewhere(dataset, folder) ? datasetName(dataset) : documentName(null, folder), run: false };
 }
@@ -166,6 +169,8 @@ export function AppShell() {
           its controls ("deep": the document's name and the empty bar around it too; macOS: its buttons sit in it) */}
       <header className={s.topbar} data-tauri-drag-region="deep">
         <Document />
+        {/* links, kept so on purpose (r13 desktop X15): each workspace is its own page and address (⌘1–⌘3 and Back go
+            there), marked aria-current="page"; tabs would promise a tab panel on this page and arrow keys between them */}
         <nav className={s.modes} aria-label="Workspaces">
           {WORKSPACES.map((w) => (
             <NavLink key={w.to} to={w.to} end={w.end} className={({ isActive }) => clsx(s.mode, isActive && s.modeOn)}>
