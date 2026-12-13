@@ -97,3 +97,29 @@ def test_only_the_desktop_app_grants_and_never_a_whole_disk_or_a_missing_folder(
     assert app.post("/api/roots/grant", json={"paths": [str(drive / "nope")]}).status_code == 404
     assert app.post("/api/roots/grant", json={"paths": ["a\x00b"]}).status_code == 400
     assert app.get("/api/files", params={"path": str(drive)}).status_code == 403
+
+
+def test_a_page_cannot_grant_itself_a_folder_through_the_remembered_state(layout, tmp_path):
+    """(cycle server #1) A grant is the app's Open dialog or a drop, never a value a page
+    writes: keys outside the interface's own are refused, and a whole disk saved by hand
+    is not granted at the next launch."""
+    import json
+
+    from fluorostats.gui import files
+    from fluorostats.gui.prefs import PREFS_FILE
+
+    home, drive, _, work = layout
+    c = client_for(GuiSettings.create([home], work, desktop=True))
+    for key in (files.GRANTED_KEY, "other"):
+        r = c.post("/api/prefs", json={key: json.dumps([tmp_path.anchor])})
+        assert r.status_code == 422 and key in r.text
+        assert c.post("/api/prefs", json={key: None}).status_code == 422
+    assert not (work / PREFS_FILE).exists()
+    # a prefs.json edited by hand still never grants a whole disk
+    saved = json.dumps([tmp_path.anchor, str(drive)])
+    (work / PREFS_FILE).write_text(json.dumps({files.GRANTED_KEY: saved}))
+    again = client_for(GuiSettings.create([home], work, desktop=True))
+    assert again.get("/api/roots").json()["granted"] == [str(drive)]
+    assert again.get("/api/files", params={"path": tmp_path.anchor}).status_code == 403
+    # the page never sees the engine's own keys
+    assert files.GRANTED_KEY not in again.get("/api/prefs").json()
