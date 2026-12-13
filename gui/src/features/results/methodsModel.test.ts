@@ -288,8 +288,10 @@ describe("trend", () => {
     const [bare] = trends(old);
     expect(trendVerdict(bare!, "Penetration constant λ")).toMatch(/^Penetration constant λ: no trend along the whole order can be read\. The tests covered 2 of the 2 groups/);
     expect(trendVerdict(bare!, "Penetration constant λ")).not.toMatch(/No clear trend/);
-    // a measure named by a preposition takes no second "in"
-    expect(trendVerdict({ ...clear, jtQ: 0.5, rhoQ: 0.5 }, "In the largest piece")).toMatch(/^No clear trend in the largest piece along the order/);
+    // a measure whose label is a place is named by its noun (r14 hc R9); a column named by a preposition takes no second "in"
+    expect(trendVerdict({ ...clear, jtQ: 0.5, rhoQ: 0.5 }, "In the largest piece")).toMatch(/^No clear trend in share of signal in the largest piece along the order/);
+    expect(trendVerdict(clear, "In the largest piece")).toMatch(/^Share of signal in the largest piece rises along the order/);
+    expect(trendVerdict({ ...clear, jtQ: 0.5, rhoQ: 0.5 }, "In the core")).toMatch(/^No clear trend in the core along the order/);
     const [three] = trends(table(t.columns, [["auc", "a < b < c", 9, 3, 0.9, null, 0.001, 0.001, "Spearman", "BH", null]]), ["a", "b", "c", "d"]);
     expect(trendVerdict(three!, "AUC")).toContain("The tests covered 3 of the 4 groups (a, b, c); d had no value, so it was left out (");
   });
