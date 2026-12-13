@@ -8,7 +8,7 @@ import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
 import { basename, namesApart } from "@/lib/format";
 import { CONTROL_SERIES, cssVar, seriesHex } from "@/lib/color";
-import { LEGACY_PAPER_GREY } from "@/lib/conditionTokens";
+import { LEGACY_GREYS } from "@/lib/conditionTokens";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { LABELS_WHY } from "@/lib/copy";
@@ -60,8 +60,8 @@ export function controlOf(config: Config): string | null {
 
 /** The control's default greys as Experiment writes them when the user keeps it: the grey (--c-ctrl), and the older ones. */
 // --legacy-control: the control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker; --legacy-paper-grey: the paper grey runs wrote before the figure palette's 2026-12 contrast check moved it (hc H-R1, L1);
-// LEGACY_PAPER_GREY: the paper grey runs wrote before the figures followed the screen (r15 desktop N5)
-const controlGreys = () => [seriesHex()[CONTROL_SERIES], LEGACY_PAPER_GREY, cssVar("--legacy-control").toLowerCase(), cssVar("--legacy-paper-grey").toLowerCase()];
+// LEGACY_GREYS: the greys of the palettes runs wrote before (condition_colors.json `legacy`)
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], ...LEGACY_GREYS, cssVar("--legacy-control").toLowerCase(), cssVar("--legacy-paper-grey").toLowerCase()];
 
 /**
  * The colour the user chose for the control, when it is not the default grey; null

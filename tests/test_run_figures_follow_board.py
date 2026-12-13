@@ -41,9 +41,9 @@ def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
     assert got == {"a": colors.FIGURE_SERIES[0], "ctrl": grey, "b": colors.FIGURE_SERIES[1]}
     # names that form no series ("c0", "c1", … would: a number glued to one letter is a level)
     letters = [f"c{chr(97 + i // 26)}{chr(97 + i % 26)}" for i in range(30)]
-    twelve = colors.board_colors([*letters[:12], "ctrl"], "ctrl")
-    assert len(set(twelve.values())) == 13  # twelve conditions and a control: all distinct
-    assert twelve[letters[6]] == colors.FIGURE_SERIES[7]  # the grey is only ever the control's
+    ten = colors.board_colors([*letters[:10], "ctrl"], "ctrl")
+    assert len(set(ten.values())) == 11  # ten conditions and a control: all distinct
+    assert ten[letters[6]] == colors.FIGURE_SERIES[7]  # the grey is only ever the control's
     # past the colours every condition other than the control takes the first colour, its
     # name telling it apart: no near-identical neighbours, never the grey, no hatches
     # (gui/src/lib/color.ts conditionColors)
@@ -55,7 +55,7 @@ def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
     cases = json.loads(
         (Path(__file__).parent / "condition_colors_cases.json").read_text(encoding="utf-8")
     )
-    assert {len(c["names"]) for c in cases["cases"]} >= {4, 12, 13, 30}
+    assert {len(c["names"]) for c in cases["cases"]} >= {4, 10, 11, 30}
     for case in cases["cases"]:
         got = colors.board_colors(case["names"], case["control"])
         assert [got[n] for n in case["names"]] == case["colors"]
@@ -66,12 +66,39 @@ def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
     assert colors.board_colors(["a"], None, {"a": "#123456"}) == {"a": "#123456"}
 
 
-def test_the_ordered_ramp_is_the_boards():
+def test_the_figure_palette_keeps_every_pair_apart_on_white_paper():
+    # ΔE 2000 >= 20 between every two of the ten colours and the grey on white: no two
+    # olives or ochres in one legend (the CIE 1976 distance passed pairs that read alike)
+    from skimage.color import deltaE_ciede2000, rgb2lab
+
+    lab = rgb2lab(np.array([[to_rgb_255(h) for h in colors.FIGURE_SERIES]]) / 255)[0]
+    pairs = [(a, b) for a in range(len(lab)) for b in range(a + 1, len(lab))]
+    gaps = {(a, b): float(deltaE_ciede2000(lab[a], lab[b])) for a, b in pairs}
+    assert min(gaps.values()) >= 20, min(gaps.items(), key=lambda kv: kv[1])
+
+
+def to_rgb_255(hex_colour: str) -> list[int]:
+    return [int(hex_colour[i : i + 2], 16) for i in (1, 3, 5)]
+
+
+def lum(hex_colour: str) -> float:
+    c = np.array(to_rgb_255(hex_colour)) / 255
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return float(c @ [0.2126, 0.7152, 0.0722])
+
+
+def test_every_condition_colour_reads_on_white_paper():
+    # 3:1 or more on white, the yellow included: no dot fades into the page
+    assert all(1.05 / (lum(h) + 0.05) >= 3 for h in colors.FIGURE_SERIES), colors.FIGURE_SERIES
+
+
+def test_the_ordered_ramp_is_the_boards_and_reads_on_paper():
     assert colors.ordered_ramp(4) == list(colors.FIGURE_RAMP)
     assert colors.ordered_ramp(1) == [colors.FIGURE_RAMP[0]] and colors.ordered_ramp(0) == []
     seven = colors.ordered_ramp(7)
     assert seven[0] == colors.FIGURE_RAMP[0] and seven[-1] == colors.FIGURE_RAMP[-1]
     assert seven[2] == colors.FIGURE_RAMP[1] and len(set(seven)) == 7  # through every stop
+    assert all(1.05 / (lum(h) + 0.05) >= 3 for h in colors.ordered_ramp(30))
     # the board computes the same steps (gui/src/lib/color.test.ts reads the same cases)
     cases = json.loads((Path(__file__).parent / "ramp_cases.json").read_text(encoding="utf-8"))
     for n, steps in cases["steps"].items():
@@ -100,7 +127,8 @@ def test_an_ordered_series_takes_the_ramp_in_its_order_the_control_grey():
 
 
 def test_a_manifest_colour_counts_only_when_chosen_by_hand():
-    old_cycle = [colors.FIGURE_SERIES[i % 12 + (i % 12 >= colors.CONTROL_SLOT)] for i in range(30)]
+    k = colors.CONDITION_COLOURS
+    old_cycle = [colors.FIGURE_SERIES[i % k + (i % k >= colors.CONTROL_SLOT)] for i in range(30)]
     groups = [{"name": f"Cond {i + 1}", "color": c} for i, c in enumerate(old_cycle)]
     groups += [
         {"name": "Mine", "color": "#123456"},
@@ -109,7 +137,7 @@ def test_a_manifest_colour_counts_only_when_chosen_by_hand():
         "not a group",
     ]
     assert colors.manifest_colors(groups) == {"Mine": "#123456"}
-    # thirty conditions an earlier Experiment wrote in a 12-colour cycle: the board's one now
+    # thirty conditions an earlier Experiment wrote cycling through the colours: the board's one now
     names = [g["name"] for g in groups[:30]]
     drawn = colors.board_colors(names, None, colors.manifest_colors(groups))
     assert drawn == colors.board_colors(names) and set(drawn.values()) == {colors.FIGURE_SERIES[0]}

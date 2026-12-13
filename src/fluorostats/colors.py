@@ -42,7 +42,7 @@ PALETTE = {
 
 # The board's condition colours, by slot, from condition_colors.json, which the interface
 # reads too (gui/src/lib/conditionTokens.ts sets them as --c-1 to --c-6, --c-ctrl, --c-7 to
-# --c-12): what a figure of a run draws its conditions in when none was given a colour, the
+# --c-10): what a figure of a run draws its conditions in when none was given a colour, the
 # same colours the board shows (figures follow the screen). Slot CONTROL_SLOT, the grey, is
 # only ever the control's.
 _PALETTE = json.loads(Path(__file__).with_name("condition_colors.json").read_text(encoding="utf-8"))
@@ -59,10 +59,9 @@ CONDITION_COLOURS = len(FIGURE_SERIES) - 1
 # --ramp-4), gold through green and teal to blue, so the order reads from the colours as
 # well as from the names.
 FIGURE_RAMP = tuple(_PALETTE["ramp"])
-# The darker paper palette and ramp runs wrote into their manifests before the figures
-# followed the screen: a colour no one chose (`manifest_colors`), never drawn.
-_LEGACY_PAPER_SERIES = tuple(_PALETTE["legacy_paper_series"])
-_LEGACY_PAPER_RAMP = tuple(_PALETTE["legacy_paper_ramp"])
+# The palettes earlier runs wrote into their manifests (the darker paper one, then the
+# lighter screen one): a colour no one chose (`manifest_colors`), never drawn.
+_LEGACY = [(tuple(p["series"]), tuple(p["ramp"])) for p in _PALETTE["legacy"]]
 
 # Every condition colour Experiment has written into a manifest by default, the current
 # figure palette and every earlier screen and paper palette (lowercase): a value old run
@@ -71,7 +70,7 @@ _LEGACY_PAPER_RAMP = tuple(_PALETTE["legacy_paper_ramp"])
 WRITTEN_BY_DEFAULT = frozenset(
     {
         *FIGURE_SERIES,
-        *_LEGACY_PAPER_SERIES,
+        *(h for series, _ in _LEGACY for h in series),
         *(
             "#0072b2 #009c34 #03747b #075e1e #1b4995 #24662a #3584c9 #3ad8d8 #3d9bd1 #3f8fd6 "
             "#4d97fd #5a52d5 #5e5a54 #61b569 #673699 #7872fa #790531 #7c776f #804073 #809c5e "
@@ -158,21 +157,22 @@ def ramp_steps(hexes, n: int) -> list[str]:
 def manifest_colors(groups) -> dict[str, str]:
     """The colours a manifest's ``groups`` were given by hand: each group's ``color``
     unless it is one Experiment writes by default (`WRITTEN_BY_DEFAULT`), so a condition
-    keeps the board's colour (and a run past twelve conditions, or an ordered series,
+    keeps the board's colour (and a run past ten conditions, or an ordered series,
     the board's rule) unless someone chose one. The board's own colour for a group (an
     ordered series' ramp step, which Experiment writes too) is no choice either."""
     named = [g for g in groups if isinstance(g, dict) and isinstance(g.get("name"), str)]
     control = next((g["name"] for g in named if g.get("control") is True), None)
     names = [g["name"] for g in named]
     board = board_colors(names, control)
-    # an ordered series' step on the paper ramp runs wrote before the figures followed the screen
-    before = _drawn(names, control, _LEGACY_PAPER_SERIES, _LEGACY_PAPER_RAMP)
+    # an ordered series' step on a ramp earlier runs wrote
+    before = [_drawn(names, control, series, ramp) for series, ramp in _LEGACY]
     return {
         g["name"]: g["color"]
         for g in named
         if isinstance(g.get("color"), str)
         and g["color"].strip().lower() not in WRITTEN_BY_DEFAULT
-        and g["color"].strip().lower() not in (board[g["name"]].lower(), before[g["name"]])
+        and g["color"].strip().lower()
+        not in (board[g["name"]].lower(), *(b[g["name"]] for b in before))
     }
 
 
