@@ -108,6 +108,15 @@ FAILURES_FILE = "failures.csv"
 # (and pvalues.csv), and the label images ``--save-labels`` keeps.
 OVERLAYS_DIR = "overlays"
 PLOTS_DIR = "plots"
+# The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
+QUANT_OUTPUTS = {
+    "per_sample": "per_file.csv",
+    "group_summary": "per_condition.csv",
+    "comparisons": f"{PLOTS_DIR}/pvalues.csv",
+    "omnibus": f"{PLOTS_DIR}/{OMNIBUS_FILE}",
+    "failures": FAILURES_FILE,
+    "objects": "objects.csv",
+}
 LABELS_DIR = "labels"
 # The quant runs' one-figure summary of every measure, in PLOTS_DIR.
 SUMMARY_PANEL = "summary_panel.png"
