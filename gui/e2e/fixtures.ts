@@ -215,3 +215,9 @@ export async function focusShows(page: Page, target: Locator, pad = 6): Promise<
   const after = await page.screenshot({ clip, animations: "disabled" });
   return !before.equals(after);
 }
+
+/** A run's result view tab (Summary, Tables, Figures, Record), by name. */
+export const resultTab = (page: Page, name: RegExp) => page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name });
+
+/** The open result view. */
+export const resultPanel = (page: Page) => page.getByRole("region", { name: "Run" }).getByRole("tabpanel");

@@ -5,13 +5,12 @@
 
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { chooseTable, dataRoot, expect, focusShows, login, runExperimentJob, test, violations } from "./fixtures";
+import { chooseTable, dataRoot, expect, focusShows, login, runExperimentJob, test, violations, resultTab } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 
 const experiment = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`;
 const side = (page: Page) => page.getByRole("complementary", { name: "Analysis and run" });
-const resultTab = (page: Page, name: RegExp) => page.getByRole("tablist", { name: "Result views" }).getByRole("tab", { name });
 
 async function chooseAnalysis(page: Page, name: string): Promise<void> {
   await side(page).getByRole("button", { name: /^Analysis: / }).click();
