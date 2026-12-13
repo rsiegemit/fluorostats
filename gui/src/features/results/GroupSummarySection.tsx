@@ -12,6 +12,7 @@ import { chartNumbers, meanText } from "./board/dotScales";
 import { controlColor } from "./board/runFacts";
 import { boardColours } from "./board/useBoard";
 import { samplesText, withUnitText } from "./board/words";
+import { sigFigureDecimals } from "@/lib/format";
 import { columnSpec, fileNamed, type MetricSpec, type StripGroup, type SummarySpec } from "./summaryModel";
 import s from "./SummaryTab.module.css";
 import c from "./charts.module.css";
@@ -31,12 +32,15 @@ export function sharedCount(summary: GroupSummary): number | null {
   return first && first.n !== null && summary.points.every((p) => p.n === first.n) ? first.n : null;
 }
 
-/** The one notation and precision of a summary's means and spreads (`chartNumbers`): the decimals of their standard errors,
-    as the board and the tables write them ("6.4 % ± 3.2", never "6.38 %" beside a board's "6.4": r14 walk-3 R14-6). */
+/** The one notation of a summary's means and spreads (`chartNumbers`): each mean as the board writes it, and its spread
+    (`of` its mean) at that mean's decimals, never more ("10.3 % ± 1.1", never "± 1.05": r14 walk-3 R14-6). */
 function summaryNumbers(summary: GroupSummary, m: MetricSpec) {
-  const sems = summary.points.map((p) => (p.spread === null ? null : summary.spread === "SEM" ? p.spread : p.n ? p.spread / Math.sqrt(p.n) : null));
-  const numbers = chartNumbers(summary.points.map((p) => ({ mean: p.mean, points: [] }) as unknown as StripGroup), m.format, sems);
-  return (v: number) => meanText({ mean: v, points: [] }, m.format, numbers);
+  const numbers = chartNumbers(summary.points.map((p) => ({ mean: p.mean, points: [] }) as unknown as StripGroup), m.format);
+  const k = (m.format === "percent" ? 100 : 1) / numbers.div;
+  return (v: number, of: number | null = null) => {
+    const decimals = numbers.decimals >= 0 || of === null ? numbers.decimals : sigFigureDecimals(of * k);
+    return meanText({ mean: v, points: [] }, m.format, { ...numbers, decimals });
+  };
 }
 
 /** A measure that cannot go below 0 (a share, a fold change): its mean − spread is cut there, never a negative share drawn (r10 injection N7). */
@@ -64,7 +68,7 @@ export function summaryRows(summary: GroupSummary, m: MetricSpec, colour: (name:
       lowClipped: clipped,
       high: p.mean !== null && p.spread !== null ? p.mean + p.spread : null,
       median: p.median,
-      note: meanNote(p.mean === null ? "—" : withUnitText(inChart(p.mean), m), p.spread === null ? null : inChart(p.spread), each !== null ? undefined : p.n === null ? "samples unknown" : samplesText(p.n)),
+      note: meanNote(p.mean === null ? "—" : withUnitText(inChart(p.mean), m), p.spread === null ? null : inChart(p.spread, p.mean), each !== null ? undefined : p.n === null ? "samples unknown" : samplesText(p.n)),
     };
   });
 }
@@ -110,11 +114,11 @@ function SummaryChart({ summary: written, all, tool, onChoose, colour }: { summa
   const median = summary.points.some((p) => p.median !== null);
   // the data table in the chart's numbers: a mean and its spread at one precision, the spread without a share's unit
   const inChart = summaryNumbers(summary, m);
-  const shown = (v: number | null, unit = true) => (v === null ? "—" : unit ? withUnitText(inChart(v), m) : inChart(v));
+  const shown = (v: number | null, of: number | null = null, unit = true) => (v === null ? "—" : unit ? withUnitText(inChart(v, of), m) : inChart(v, of));
   const axis = (m.format === "number" ? labelWithUnit(m.label, m.unit) : m.label);
   const data = {
     columns: ["Condition", "n", "Mean", summary.spread, ...(median ? ["Median"] : [])],
-    rows: summary.points.map((p) => [p.group, p.n ?? "—", shown(p.mean), shown(p.spread, false), ...(median ? [shown(p.median)] : [])]),
+    rows: summary.points.map((p) => [p.group, p.n ?? "—", shown(p.mean), shown(p.spread, p.mean, false), ...(median ? [shown(p.median)] : [])]),
   };
   return (
     <ChartFrame

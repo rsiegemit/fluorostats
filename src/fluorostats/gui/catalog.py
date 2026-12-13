@@ -313,6 +313,11 @@ QUANT_TEXT: dict[str, Text] = {
 # 2D coverage reads single-slice images: its specks and signal are pixels, not voxels.
 QUANT2D_TEXT: dict[str, Text] = {
     **{k: t for k, t in QUANT_TEXT.items() if k != "z_step_um"},  # a 2D image has no z
+    # which threshold suits what, said where it is chosen; the default itself is the CLI's
+    "threshold": QUANT_TEXT["threshold"]._replace(
+        help="How bright counts as signal. Li, the default, keeps faint, spread signal such "
+        "as a network; Otsu suits bright, separate objects such as nuclei."
+    ),
     "threshold_scale": QUANT_TEXT["threshold_scale"]._replace(
         help="Multiplies the automatic threshold: below 1 counts fainter pixels as signal."
     ),

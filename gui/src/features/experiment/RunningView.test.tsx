@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Job } from "@/api/types";
 import { readableLog } from "./runProgress";
 import { RunningView } from "./RunningView";
-import type { RunningJob } from "./useRunningJob";
+import { finishedWords, type RunningJob } from "./useRunningJob";
 
 const job = (over: Partial<Job> = {}): Job =>
   ({ id: "j1", kind: "quant3d", label: "Again, saving the objects", status: "running", created: 0, started: 1, finished: null, returncode: null, output_dir: "/o", total: 3, done: 1, error: null, ...over }) as Job;
@@ -21,6 +21,13 @@ describe("the Running screen of a run set up elsewhere", () => {
   it("lists nothing before a stopped run named any", () => {
     render(<RunningView run={run({ job: job({ status: "cancelled" }) })} onBack={() => {}} onResults={() => {}} />);
     expect(screen.queryByRole("table", { name: "Stacks" })).toBeNull();
+  });
+});
+
+describe("the run's end, announced", () => {
+  it("counts its samples in the run's own word", () => {
+    expect(finishedWords(1, "image")).toBe("Run finished: 1 image measured. Results are open.");
+    expect(finishedWords(3, "stack")).toBe("Run finished: 3 stacks measured. Results are open.");
   });
 });
 

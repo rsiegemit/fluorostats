@@ -176,8 +176,8 @@ describe("the Sweep view", () => {
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(4);
     expect(within(table).getAllByText("+0.86, q = 0.0006")).toHaveLength(3);
-    // the board's precision: the decimals of the SEMs (1.0 points: 1/15 is 6.7 %, never 6.67 % beside a board's 6.7: r14 walk-3 R14-6)
-    expect(within(table).getAllByText(/^6\.7\s%$/)).toHaveLength(1);
+    // the board's precision: three significant figures (1/15 is 6.67 %, not 7 %)
+    expect(within(table).getAllByText(/^6\.67\s%$/)).toHaveLength(1);
     expect(within(table).getByText(/this sweep’s own test, not one of the board’s/)).toBeInTheDocument();
     // a number setting is a line per condition, its name kept in case inside a sentence
     expect(screen.getByRole("img", { name: /against “Brighter than surroundings by” for Gel/ })).toBeInTheDocument();
@@ -231,7 +231,7 @@ describe("the Sweep view", () => {
     const parent = { id: "p", output_dir: "/runs/a" } as Job;
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[parent]} />);
     expect(await screen.findByText("2 of 3 runs have finished; the run at 2 did not finish, so that value is missing.")).toBeInTheDocument();
-    expect(screen.getByText(/^7\.7\s% \(n = 1\)$/)).toBeInTheDocument();
+    expect(screen.getByText(/^7\.69\s% \(n = 1\)$/)).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Legend" })).getByText("Gel (n varies, see the table)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Run the missing value" }));
     await waitFor(() => expect(api.startSweep).toHaveBeenCalledWith("p", "enrich", [2], false, undefined, {}));

@@ -8,6 +8,13 @@ import type { SettingValues } from "@/components";
 /** The setting that also reads each stack from its middle slice, its brightest slice and the mean of its slices. */
 export const SHORTCUTS_2D = "shortcuts_2d";
 
+/** Explore's settings as a tune carries them to Experiment: the 2D shortcuts only when switched on, never left off, which a
+    single stack never needs: the experiment's stacks decide it (`withShortcuts`) (r14 paper L4). */
+export function carriedShortcuts(values: SettingValues): SettingValues {
+  const { [SHORTCUTS_2D]: shortcuts, ...rest } = values;
+  return shortcuts === true ? { ...rest, [SHORTCUTS_2D]: true } : rest;
+}
+
 /** Why the 2D shortcuts cannot be compared with 3D: every one of `paths` is known (`imaging`) to be a single plane, which
     has no 3D reading to flatten (r14 walk-3 R14-4); null where the analysis has no such setting or a stack has depth. */
 export function shortcutsUnavailable(params: readonly Param[], paths: readonly string[], imaging: ReadonlyMap<string, Imaging>): string | null {

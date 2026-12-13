@@ -7,7 +7,7 @@ import { ANALYSES } from "@/lib/analyses";
 import { FULL_WINDOW } from "@/lib/windows";
 import { channelUsed } from "@/lib/channelName";
 import { asFinite, fmtNumber, fmtPercent } from "@/lib/format";
-import { humanise, metricInfo, metricValue, shownUnits, type MetricInfo } from "@/lib/metrics";
+import { humanise, metricInfo, metricValue, shownUnits, twinShownInstead, type MetricInfo } from "@/lib/metrics";
 
 export interface StatRow {
   key: string;
@@ -304,7 +304,8 @@ export function measuredRows(summary: Record<string, Scalar>, analysis: Analysis
   return Object.entries(summary)
     .filter(([k, v]) => {
       const info = metricInfo(k, analysis);
-      return typeof v === "number" && !info.bookkeeping && info.help !== ""; // an unknown column has no help
+      // an unknown column has no help; an area in pixels and in µm² is one measure, shown once (`twinShownInstead`)
+      return typeof v === "number" && !info.bookkeeping && info.help !== "" && !twinShownInstead(k, Object.keys(summary));
     })
     .map(([k, v]) => (cautions[k] ? { ...statRow(k, v, analysis), caution: cautions[k] } : statRow(k, v, analysis)));
 }

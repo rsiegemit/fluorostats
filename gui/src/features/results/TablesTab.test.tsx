@@ -214,7 +214,7 @@ describe("a long table of condition summaries (walk-4 N1, lead decision 6)", () 
     expect(cells).toContain("12,426");
   });
 
-  it("writes a measure's means at its SEMs' precision, as the board does (r14 walk-3 R14-6)", () => {
+  it("writes each mean as the board does and its SEM at the mean's decimals, never finer (r14 walk-3 R14-6)", () => {
     TABLES["/run/coverage_group_summary.csv"] = {
       columns: ["group", "n", "metric", "mean", "sem"],
       rows: [
@@ -226,7 +226,7 @@ describe("a long table of condition summaries (walk-4 N1, lead decision 6)", () 
     };
     render(<TablesTab files={[file("coverage_group_summary.csv")]} tool="quant3d" />);
     const cells = within(screen.getByRole("table")).getAllByRole("cell").map((c) => c.textContent);
-    expect(cells).toEqual(expect.arrayContaining(["6.4\u00a0%", "1.2\u00a0%", "34.8\u00a0%", "1.1\u00a0%", "216", "23"]));
-    expect(cells).not.toContain("6.38\u00a0%");
+    expect(cells).toEqual(expect.arrayContaining(["6.38\u00a0%", "1.21\u00a0%", "34.8\u00a0%", "1.1\u00a0%", "216", "23"]));
+    expect(cells).not.toContain("1.05\u00a0%");
   });
 });

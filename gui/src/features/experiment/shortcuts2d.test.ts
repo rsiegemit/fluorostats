@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Imaging, Param } from "@/api/types";
-import { SHORTCUTS_2D, shortcutSettings, shortcutsUnavailable, withShortcuts } from "./shortcuts2d";
+import { SHORTCUTS_2D, carriedShortcuts, shortcutSettings, shortcutsUnavailable, withShortcuts } from "./shortcuts2d";
+
+// Regression (r14 paper L4): Set up the experiment carried Explore's shortcuts left off, which then read as the user's choice
+describe("Explore's settings carried to Experiment", () => {
+  it("carry the 2D shortcuts only when switched on", () => {
+    expect(carriedShortcuts({ threshold: "otsu", [SHORTCUTS_2D]: false })).toEqual({ threshold: "otsu" });
+    expect(carriedShortcuts({ threshold: "otsu" })).toEqual({ threshold: "otsu" });
+    expect(carriedShortcuts({ threshold: "otsu", [SHORTCUTS_2D]: true })).toEqual({ threshold: "otsu", [SHORTCUTS_2D]: true });
+  });
+});
 
 const PARAM = { name: SHORTCUTS_2D, label: "Compare 2D shortcuts with 3D", help: "", kind: "boolean", default: false } as Param;
 const imaged = (slices: number): Imaging => ({ shape: [2, slices, 64, 64], voxel_um: [1, 1, 1], calibrated: true, channels: [], constant: null });
