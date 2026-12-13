@@ -24,6 +24,10 @@ export function runLabel(job: Job, kindTitle: string): RunLabel {
   return { title, detail: [runGist(title, job.kind, kindTitle), stacks].filter(Boolean).join(" · ") };
 }
 
+/** `job`'s one name as its header gives it: a side run's in full, with what it ran on ("Trend: 2 measures across
+    A → C"), never its kind alone; a run's by its dataset (`runLabel`). */
+export const runHeading = (job: Job, kindTitle: string): string => (isSideRun(job) ? job.label || kindTitle : runLabel(job, kindTitle).title);
+
 /** `runLabel` bound to the catalogs' titles. */
 export function useRunLabel(): (job: Job) => RunLabel {
   const kindLabel = useKindLabel();
