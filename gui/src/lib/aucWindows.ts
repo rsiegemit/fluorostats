@@ -9,7 +9,7 @@ import type { StackMeta, Table } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { pyG, windowTitle } from "./windows";
-import { sig3 } from "./format";
+import { sig3, listed as listWords } from "./format";
 
 /** The setting that holds the windows. */
 export const WINDOWS = "auc_windows_um";
@@ -72,7 +72,7 @@ export function fittedWindowsNote(catalog: unknown, values: SettingValues, depth
   const fit = windowsForDepth(catalog, depthUm);
   if (depthUm === null || fit === catalog || JSON.stringify(windows) !== JSON.stringify(fit) || !Array.isArray(fit)) return null;
   const ranges = fit.filter((w): w is number[] => Array.isArray(w)).map((w) => `${pyG(w[0]!)}–${pyG(w[1]!)}`);
-  const said = ranges.length > 1 ? `${ranges.slice(0, -1).join(", ")} and ${ranges.at(-1)}` : ranges.join("");
+  const said = listWords(ranges);
   return `The AUC windows (${said} µm) fit the shallowest stack in this folder, ${pyG(depthUm)} µm deep; Experiment fits them to the shallowest stack it runs on.`;
 }
 

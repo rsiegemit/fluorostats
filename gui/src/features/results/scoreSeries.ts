@@ -5,7 +5,7 @@ import { trendMinGroups } from "@/lib/trendMin";
 import type { Scalar, Table } from "@/api/types";
 import { conditionColors, conditionSeries } from "@/lib/color";
 import { orderedSeries } from "@/features/commands/commandModel";
-import { fmtValue } from "@/lib/format";
+import { fmtValue, listed } from "@/lib/format";
 import type { DotRow } from "./DotChart";
 import { ALL_IMAGES, batchVerdict, num, str, type Estimate } from "./methodsModel";
 
@@ -75,7 +75,7 @@ export function seriesVerdict(scores: readonly ConditionScore[], iou: number | n
 }
 
 /** "a, b and c". */
-const list = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+const list = listed;
 
 /** One score of each condition as dot-chart rows, in the conditions' order, each in its run colour, with its interval. */
 export function conditionScoreRows(scores: readonly ConditionScore[], measure: "f1" | "dice", order: readonly string[], control: string | null, pick: (names: readonly string[], ordered: boolean, control: string | null) => string[] = conditionColors): DotRow[] {

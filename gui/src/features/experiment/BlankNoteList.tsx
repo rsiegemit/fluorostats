@@ -1,9 +1,9 @@
 import { Button, Notice } from "@/components";
+import { listed } from "@/lib/format";
 import type { BlankNote } from "./stackChecks";
 import s from "./RunPanel.module.css";
 
 /** "1 no fluo2", "1 no fluo2 and 2 no fluoro 100". */
-const listed = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /** What a depth run will say of its blanks, one note per kind; the blanks a note groups open on request. Blanks that end
     above their stacks, when deeper ones were set aside, are swapped for them in one click (`onSwap`). */

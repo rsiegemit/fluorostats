@@ -6,7 +6,7 @@ import { ICON, ICON_STRONG } from "@/components/icon";
 import type { Entry, EntryKind, FileFormat } from "@/api/types";
 import { useDataFolder, useFiles, useFormats, useRoots } from "@/api/hooks";
 import { Button, EmptyState, IconButton, InDialog, Notice, Skeleton } from "@/components";
-import { basename, dirname } from "@/lib/format";
+import { basename, dirname, listed as listWords } from "@/lib/format";
 import { middleTruncate } from "@/lib/distinctNames";
 import { within } from "@/lib/dataset";
 import { host } from "@/lib/host";
@@ -230,7 +230,7 @@ function filesHeld(entries: Entry[]): string | null {
   const said = HELD.map(([kind, noun]) => [entries.filter((e) => e.kind === kind).length, noun] as const)
     .filter(([n]) => n > 0)
     .map(([n, noun]) => `${n} ${noun}${n === 1 ? "" : "s"}`);
-  return said.length ? [said.slice(0, -1).join(", "), said[said.length - 1]].filter(Boolean).join(" and ") : null;
+  return said.length ? listWords(said) : null;
 }
 
 /** The folder's listing: loading, failed, empty or the keyboard-driven list. */
