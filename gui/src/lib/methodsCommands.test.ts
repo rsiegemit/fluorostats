@@ -76,7 +76,7 @@ describe("the omnibus test in Methods", () => {
     const omnibus = omnibusOf([row("a", 0.01, "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)"), row("b", 0.2, "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)")]);
     const text = methodsParagraph(quant, undefined, null, [], { omnibus });
     expect(text).toContain(
-      "Across all conditions at once, two measures were also tested with a tie-corrected Kruskal–Wallis H test (permutation p: 100,000 random arrangements, seed 0), with Benjamini–Hochberg false-discovery-rate correction across the 2 measures.",
+      "Across all conditions at once, two measures were also tested with a tie-corrected Kruskal–Wallis H test (permutation p: 100,000 random arrangements, seed 0), with Benjamini–Hochberg false-discovery-rate correction across them.",
     );
   });
 

@@ -27,7 +27,7 @@ describe("the omnibus sentence corrects each family apart", () => {
     expect(o.secondary).toEqual(["retention_40um", "retention_60um"]);
     const text = omnibusSentence(o);
     expect(text).toContain("two measures were also tested");
-    expect(text).toContain("across the 2 measures.");
+    expect(text).toContain("false-discovery-rate correction across them.");
     expect(text).toContain("the measures switched on for this run, were tested across all conditions the same way, in a family of their own apart from the measures above (Benjamini–Hochberg correction across these 2 measures).");
   });
 
