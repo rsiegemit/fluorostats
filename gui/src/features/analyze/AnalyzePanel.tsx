@@ -37,6 +37,7 @@ import "./devHooks";
 import s from "./AnalyzePanel.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
+import { carriedShortcuts } from "@/features/experiment/shortcuts2d";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {
@@ -139,7 +140,9 @@ function useRunOnExperiment(analysis: Analysis, values: SettingValues, stackPath
   const setPendingRun = useApp((st) => st.setPendingRun);
   const setFillOnArrival = useApp((st) => st.setFillOnArrival);
   return () => {
-    setPendingRun({ analysis: analysis.id, settings: analysis.uses_blank ? { ...values, blank } : values, stackPath, changed: movedFrom(values, own) });
+    // the 2D shortcuts left off are not carried: the experiment's stacks decide them (r14 paper L4)
+    const carried = carriedShortcuts(values);
+    setPendingRun({ analysis: analysis.id, settings: analysis.uses_blank ? { ...carried, blank } : carried, stackPath, changed: movedFrom(values, own) });
     // the button sets the experiment up: an empty one fills from the dataset at hand, not a choice of three (r13 walk-1 M-g)
     setFillOnArrival(true);
     navigate("/experiment");

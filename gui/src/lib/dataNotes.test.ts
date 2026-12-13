@@ -27,6 +27,18 @@ describe("borders cropped before measuring", () => {
   });
 });
 
+describe("an empty channel beside channels that vary", () => {
+  it("is not a file with no contrast, and names the channel once (r14 ood N3)", () => {
+    const blue = (f: string) => ({ code: "empty_channel", text: `${f}: channel 3 holds 0 at every pixel; the file's other channels vary, so this says nothing of a measure of them.` });
+    const rgb = { notes: [blue("Ctrl/a.png"), blue("Ctrl/b.png")] };
+    expect(dataNoteWarnings(rgb)[0]!.summary).toBe("2 files with channel 3 holding one value everywhere, beside channels that vary");
+    expect(recordNoteLines(rgb)[0]).not.toMatch(/no contrast/);
+    const two = { notes: [blue("a.png"), { ...blue("b.png"), text: "b.png: channel 1 holds 7 at every pixel; …" }] };
+    expect(dataNoteWarnings(two)[0]!.summary).toMatch(/^2 files with channels 1 and 3 holding/);
+    expect(dataNoteSentences(rgb)).toEqual([]);
+  });
+});
+
 describe("time points counted as samples, or time as the condition", () => {
   it("says the repeated measures in the header and in Methods", () => {
     const each = { notes: [{ code: "time_points_as_samples", text: "A/s1.tif: its 5 time points are 5 samples of one condition: pseudo-replication." }] };

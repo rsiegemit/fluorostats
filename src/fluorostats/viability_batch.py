@@ -19,6 +19,7 @@ the quantitative viability readouts the library exposes, from one JSON config:
     MASK (the stack is segmented in 3D, then max-projected), so ``live_frac_mip``
     is not ``live_cov_frac``, which segments the intensity MIP. Both are kept;
     `MIP_COLUMNS` (also written to run_config.json) states which column is which.
+    A single-plane image has none of these (`THREE_D_COLUMNS` are NaN for it).
 
 Coverage is a fraction in [0, 1] (``live_cov_frac``, ``dead_cov_frac``).
 
@@ -194,6 +195,23 @@ MIP_COLUMNS = {
     "(viability.viability_2d_vs_3d; overestimate_mip = live_frac_mip "
     "/ live_frac_3d)",
 }
+# Readouts that compare a stack's 3D segmentation with its 2D shortcuts (a projection, the
+# middle or brightest slice): a single plane has no 3D reading to flatten, so its are NaN
+# (not applicable), never a copy of its one plane (a projection "overstating" by 1.00x).
+THREE_D_COLUMNS = frozenset(
+    {
+        "live_frac_mip",
+        "live_frac_3d",
+        "overestimate_mip",
+        "live_frac_midplane",
+        "live_frac_brightest",
+        "viability_3d",
+        "viability_mip",
+        "viability_midplane",
+        "viability_brightest",
+        "viability_mean_slices",
+    }
+)
 # Every field a manifest, group, stack and seg block may have (anything else is refused).
 FIELDS = (
     "title", "live_channel", "dead_channel", "seg", "count_method", "depth_profile",
@@ -380,6 +398,23 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     bias = viab.viability_2d_vs_3d(live, **seg)  # MIP vs full 3D
     shortcuts = viab.shortcut_fractions(live, **seg) if cfg.get("shortcuts_2d") else None
     viabilities = viab.shortcut_viability(live, dead, **seg) if shortcuts else {}
+    three_d = {
+        # 2D vs full-3D coverage bias; this MIP projects the 3D mask (MIP_COLUMNS)
+        "live_frac_mip": bias["live_fraction_mip"],
+        "live_frac_3d": bias["live_fraction_3d"],
+        "overestimate_mip": bias["overestimate_mip"],
+        **(
+            {
+                "live_frac_midplane": shortcuts["live_fraction_midplane"],
+                "live_frac_brightest": shortcuts["live_fraction_brightest"],
+                **viabilities,
+            }
+            if shortcuts
+            else {}
+        ),
+    }
+    if nz == 1:  # one plane: not applicable (THREE_D_COLUMNS)
+        three_d = dict.fromkeys(three_d, float("nan"))
     if cfg.get("figure"):  # the projections, drawn once every stack's are known
         calibrated = "x:default" not in str(meta.get("voxel_size_source", ""))
         np.savez(cfg["figure"], live=live_mip, dead=dead_mip, px=px if calibrated else np.nan)
@@ -398,19 +433,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         "live_cov_frac": area["live_fraction"],
         "dead_cov_frac": area["dead_fraction"],
         "viability_area": area["viability"],
-        # 2D vs full-3D coverage bias; this MIP projects the 3D mask (MIP_COLUMNS)
-        "live_frac_mip": bias["live_fraction_mip"],
-        "live_frac_3d": bias["live_fraction_3d"],
-        "overestimate_mip": bias["overestimate_mip"],
-        **(
-            {
-                "live_frac_midplane": shortcuts["live_fraction_midplane"],
-                "live_frac_brightest": shortcuts["live_fraction_brightest"],
-                **viabilities,
-            }
-            if shortcuts
-            else {}
-        ),
+        **three_d,
         # regime detection (live channel)
         "regime_snr": regime["snr"],
         "regime_crowding": regime["crowding"],
@@ -852,6 +875,8 @@ def _print_summary(rows: list[dict], groups: list[str], tests: list[dict]) -> No
     measured = {r["group"] for r in rows}  # a group of aux stacks only has no mean
     by_group = {g: _describe(rows, g, key_metrics) for g in groups if g in measured}
     for i, mk in enumerate(key_metrics):
+        if not any(d["n"][i] for d in by_group.values()):  # a 3D readout of single planes only
+            continue
         parts = [
             f"{g}: {d['mean'][i]:.3g}±{d['sem'][i]:.2g} (n={int(d['n'][i])})"
             for g, d in by_group.items()

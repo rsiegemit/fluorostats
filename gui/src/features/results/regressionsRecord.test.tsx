@@ -93,7 +93,7 @@ describe("D1: Methods names the Kruskal-Wallis test an image run saved across al
     TABLES["/run/plots/omnibus.csv"] = table(head, [["volume_fraction", 12, 4, 9, 3, 0.001, 0.002, "permutation", KW, "Benjamini-Hochberg FDR across 2 measures", ""], ["n_components", 12, 4, 7, 3, 0.01, 0.02, "permutation", KW, "Benjamini-Hochberg FDR across 2 measures", ""]]);
     const text = methods({ tool: "quant3d", config: quant, files: [{ ...file("omnibus.csv"), path: "/run/plots/omnibus.csv", name: "plots/omnibus.csv" }] });
     expect(text).toContain("Across all conditions at once, two measures were also tested with a tie-corrected Kruskal–Wallis H test");
-    expect(text).toContain("Benjamini–Hochberg false-discovery-rate correction across them");
+    expect(text).toContain("Benjamini–Hochberg false-discovery-rate correction across these measures");
   });
 
   it("says nothing of it for a run that wrote no omnibus table", () => {

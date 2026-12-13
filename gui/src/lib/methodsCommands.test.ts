@@ -35,6 +35,12 @@ describe("a command's Methods in words", () => {
     expect(methodsParagraph({ ...stats, groups: ["1", "2"] })).toContain("groups from the column “Condition”: “1” and “2”");
   });
 
+  it("counts many groups before their column, never in a parenthesis inside the sentence's own (r14 walk-4)", () => {
+    const text = methodsParagraph({ ...stats, groups: Array.from({ length: 30 }, (_, i) => `G${i}`) });
+    expect(text).toContain("30 groups from the column “Condition”");
+    expect(text).not.toContain("))");
+  });
+
   it("describes the Kruskal–Wallis test a Compare groups of three or more groups writes (round-10 tables-only HIGH)", () => {
     const kw = /Kruskal–Wallis test of each measure across all the groups/;
     expect(methodsParagraph({ ...stats, groups: ["A", "B", "C"] })).toMatch(kw);
@@ -76,7 +82,7 @@ describe("the omnibus test in Methods", () => {
     const omnibus = omnibusOf([row("a", 0.01, "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)"), row("b", 0.2, "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)")]);
     const text = methodsParagraph(quant, undefined, null, [], { omnibus });
     expect(text).toContain(
-      "Across all conditions at once, two measures were also tested with a tie-corrected Kruskal–Wallis H test (permutation p: 100,000 random arrangements, seed 0), with Benjamini–Hochberg false-discovery-rate correction across them.",
+      "Across all conditions at once, two measures were also tested with a tie-corrected Kruskal–Wallis H test (permutation p: 100,000 random arrangements, seed 0), with Benjamini–Hochberg false-discovery-rate correction across these measures.",
     );
   });
 

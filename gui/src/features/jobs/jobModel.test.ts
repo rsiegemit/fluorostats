@@ -107,6 +107,10 @@ describe("progress", () => {
     expect(progressText({ ...job({ total: null, done: 3 }), kind: "stats" })).toBe("Working");
     expect(progressText({ ...job({ total: null, done: 30, status: "succeeded" }), kind: "power" })).toBe("");
     expect(progressText({ ...job({ total: 2, done: 1 }), kind: "domains" })).toBe("1 of 2 stacks");
+    // scoring a folder counts its images (r14 walk-4)
+    expect(progressText({ ...job({ total: 8, done: 3 }), kind: "validate" })).toBe("3 of 8 images scored");
+    expect(progressText({ ...job({ total: 1, done: 1, status: "succeeded" }), kind: "validate" })).toBe("1 of 1 image scored");
+    expect(progressText({ ...job({ total: null, done: 0 }), kind: "validate" })).toBe("Working");
   });
 
   it("uses the singular for one stack", () => {

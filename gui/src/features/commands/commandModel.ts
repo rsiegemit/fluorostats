@@ -11,7 +11,7 @@ import { fileLabel, type FileLabels } from "@/features/results/columnNames";
 import { basename, upperFirst } from "@/lib/format";
 import { joinItems, splitItems } from "@/lib/listItems";
 import { trendMinGroups } from "@/lib/trendMin";
-import { axisTitle, columnMetric, inProse, isKnownMeasure, isMeasureAnywhere, measureValidityFilters, metricInfo, pixelTwinShown, validityFilters } from "@/lib/metrics";
+import { axisTitle, columnMetric, inProse, isKnownMeasure, isMeasureAnywhere, measureValidityFilters, metricInfo, twinShownInstead, validityFilters } from "@/lib/metrics";
 import { conditionSeries, figureRampStops, rampHex } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
 import { figureCommandColors } from "@/features/results/board/figure";
@@ -453,7 +453,7 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
   const named = (c: { index: number; name: string; type: string }) => c.type === "text" && c.name !== groupColumn && table.rows.length > 2 && levels(c) === table.rows.length;
   const ids = typed.filter((c) => ID_COLUMN.test(c.name) || (c.integer && counting(c)) || named(c)).map((c) => c.name);
   // a check of the image or the fit (signal-to-noise, crowding, a fit's R²) is no measure of the sample: never offered to test
-  const sampleMeasure = (c: { name: string }) => !columnMetric(c.name).info.check && !pixelTwinShown(c.name, table.columns);
+  const sampleMeasure = (c: { name: string }) => !columnMetric(c.name).info.check && !twinShownInstead(c.name, table.columns);
   return { columns: table.columns, numeric: numbers.filter(measured).filter(sampleMeasure).map((c) => c.name), groups, values, continuous, ids, groupable: groupingColumns(table, groupColumn) };
 }
 
@@ -461,8 +461,9 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
 const MIN_MEASURED = 2;
 /** The most levels a column of whole numbers (a day, a batch) has to be offered as groups. */
 const MAX_NUMBER_LEVELS = 12;
-/** Columns of a run's tables that say something about each sample in words, never a group: a channel's note, why a count was not made. */
-const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason)$/;
+/** Columns of a run's tables that say something about each sample in words, never a group: a channel's note, why a count was not
+    made, and the record of each sample's file and how it was imaged (its file, size, voxel size, channel; r14 walk-4). */
+const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason|file|path|shape|voxel_size_um|voxel_size_source|channel_used|auto_crop_box)$/;
 
 /**
  * The columns that can name each sample's group ("Groups come from", "Also within each", a second factor): a text
