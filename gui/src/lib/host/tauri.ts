@@ -18,6 +18,9 @@ import { loadPrefs, PrefsStorage, sendPrefs } from "./prefsStorage";
 import { DATA_HEADER, dataFoldersHeader } from "./dataFolders";
 import type { AppMenu, Host, MenuCommand, MenuEntry, Platform } from "./types";
 
+/** Said once when the engine refuses or cannot take a change of the remembered settings. */
+const PREFS_UNSAVED = "Your settings could not be saved. They are kept while the app is open and saved again with your next change; if the app closes first, they are lost.";
+
 const REVEAL: Record<Platform, string> = { mac: "Show in Finder", windows: "Show in Explorer", linux: "Show in Files" };
 
 type Predefined = PredefinedMenuItemOptions["item"];
@@ -171,7 +174,7 @@ export function tauriHost(): Host {
     platform,
     revealLabel: REVEAL[platform],
     ready: async () => {
-      storage = new PrefsStorage(await loadPrefs(), sendPrefs);
+      storage = new PrefsStorage(await loadPrefs(), sendPrefs, () => void message(PREFS_UNSAVED, { title: APP_NAME, kind: "error" }));
       listenZoomKeys(platform === "mac");
       window.addEventListener("pagehide", () => void storage?.flush());
     },

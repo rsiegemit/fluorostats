@@ -38,6 +38,24 @@ describe("PrefsStorage", () => {
     await expect(store.flush()).resolves.toBeUndefined();
     expect(store.getItem("a")).toBe("1");
   });
+
+  it("says once when a save fails and sends the kept changes again with the next one (cycle lib #21)", async () => {
+    const send = vi.fn(async (_: Record<string, string | null>): Promise<unknown> => Promise.reject(new Error("401")));
+    const onFail = vi.fn();
+    const store = new PrefsStorage({}, send, onFail);
+    store.setItem("a", "1");
+    await store.flush();
+    store.setItem("b", "2");
+    await store.flush();
+    expect(onFail).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenLastCalledWith({ a: "1", b: "2" });
+    send.mockResolvedValueOnce(undefined);
+    store.setItem("c", "3");
+    await store.flush();
+    expect(send).toHaveBeenLastCalledWith({ a: "1", b: "2", c: "3" });
+    await store.flush(); // nothing left once it was saved
+    expect(send).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("loading and sending", () => {
