@@ -24,8 +24,8 @@ export function spatialAgreementSentence(r: RecordView, m: Obj, analysis: Analys
   const conditions = r.conditions.length || r.counted?.length || 0;
   const apart = conditions === 2 ? ` How well ${name(reference)} and each statistic tell the two conditions apart was given as the area under the ROC curve (0.5 is chance, 1 separates every pair of samples).` : "";
   return (
-    `The spatial statistics were compared with one another over the samples: Spearman's rank correlation (ρ) of each of ${listed(others.map(name))} against ${name(reference)}, ` +
-    `over the samples with both values (at least three), and of ${name(reference)} against their consensus (each sample's mean z-score over the statistics, each turned so that higher is more clustered).` +
+    `The spatial statistics were compared with one another over the samples with both values (at least three): Spearman's rank correlation (ρ) of each of ${listed(others.map(name))} against ${name(reference)}, ` +
+    `and of ${name(reference)} against their consensus. The consensus is each sample's mean z-score over the statistics, each turned so that higher is more clustered.` +
     `${turned}${apart} These comparisons are descriptive: no p-value was computed for them, and they enter no correction.`
   );
 }

@@ -20,7 +20,7 @@ describe("structure sizes fitted to the stacks' pixels and field", () => {
     expect(v).toMatchObject({ min_diameter_um: 0.8, split_min_distance_um: 0.64, large_diameter_um: 2, smooth_sigma_um: [0.2, 0.3, 0.3], downsample_xy: 1, enrich: 1.5 });
     expect(v.background_sigma_um).toBe(3.2); // at most a quarter of the field
     expect(wideStructureNote(v, g, "Smallest structure")).toBeNull();
-    expect(sizeNotes(PARAMS, DEFAULTS, v, g)).toEqual(["Sizes are fitted to the pixels (0.1 µm) and field (12.8 µm across): Smallest structure 0.8 µm. Set it to the size of what you look for."]);
+    expect(sizeNotes(PARAMS, DEFAULTS, v, g)).toEqual(["Smallest structure is set to 0.8 µm to fit the pixel size (0.1 µm) and the 12.8 µm field. Set it to the size of the structures you are looking for."]);
   });
 
   it("scales up for coarse pixels (a millimetre scan), never below a few pixels across", () => {

@@ -434,7 +434,7 @@ describe("methodsParagraph", () => {
     expect(all).toContain("(live and dead channels taken by position, as no channel name showed a live or dead dye)");
     expect(all).not.toContain("identified by their channel names");
     // some stacks by name, some by position
-    expect(methodsParagraph({ ...run(3), channel_flags: flags(1) })).toContain("(live and dead channels identified by their channel names except in the stacks named below, taken by position)");
+    expect(methodsParagraph({ ...run(3), channel_flags: flags(1) })).toContain("(live and dead channels identified by their channel names, except in the stacks named below, where they were taken by position)");
     expect(methodsParagraph(run(2))).toContain("(live and dead channels identified by their channel names)");
     // one channel set, the other found: said apart
     expect(methodsParagraph({ ...run(2, { live_channel: 4 }), channel_flags: flags(2) })).toContain("(live channel 5, dead channel taken by position, as no channel name showed a dead dye)");
@@ -552,10 +552,10 @@ describe("methodsParagraph", () => {
 
   it("states an object count, and its split, when the run counted objects", () => {
     const counted = methodsParagraph({ ...quant3d, count_objects: true, split_min_distance_um: 0 });
-    expect(counted).toContain("Objects were counted as connected regions of the segmented signal, and reported as their number, density per mm³ and their median equivalent-sphere diameter.");
+    expect(counted).toContain("Objects were counted as connected regions of the segmented signal and reported as count, density per mm³ and median equivalent-sphere diameter.");
     const split = methodsParagraph({ ...quant3d, tool: "quant2d", count_objects: false, split_min_distance_um: 4 });
     expect(split).toContain("touching objects first split by a distance-transform watershed (split distance 4 µm)");
-    expect(split).toContain("density per mm² and their median equivalent-circle diameter");
+    expect(split).toContain("density per mm² and median equivalent-circle diameter");
   });
 
   it("names the tested metrics from the catalog in the metric dictionary's words", () => {

@@ -30,7 +30,7 @@ function NotScorable({ onClose }: { onClose: () => void }) {
       }
     >
       <Notice title="Scoring is not available for this analysis">
-        Scoring compares a run&apos;s objects, saved as label images, with true label images. Only 3D network and coverage and 2D coverage can save their objects that way, so this
+        Scoring compares a run&apos;s objects, saved as label images, with true label images. Only “3D network and coverage” and “2D coverage” save their objects that way, so this
         analysis cannot be scored. To score a segmentation, run one of those on the same data with “Save the objects as label images” on (under More settings).
       </Notice>
     </Dialog>

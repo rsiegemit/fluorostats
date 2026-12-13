@@ -155,7 +155,7 @@ export function firstSliceWarnings(surface: unknown, profiles: Table | null): { 
   return [
     {
       summary: `${above.length} ${one ? "stack seems" : "stacks seem"} to start above the sample, measured from the first slice`,
-      detail: `${above.join(", ")}: ${one ? "its" : "their"} brightest slice lies well below the first, so ${one ? "its" : "their"} area under the curve also measures what is above the sample. Run again with the sample surface detected automatically to measure from the surface.`,
+      detail: `${above.join(", ")}: the brightest slice lies well below the first, so the area under the curve also counts what is above the sample. To measure from the surface, run again with the sample surface detected automatically.`,
     },
   ];
 }

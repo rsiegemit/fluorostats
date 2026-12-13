@@ -46,7 +46,7 @@ describe("blank subtraction, per condition", () => {
   });
 
   it("states the surface the depth analysis used, the first slice when the record names none", () => {
-    expect(methodsParagraph(run([group("Glass")]))).toContain("taking the first slice as the sample surface");
+    expect(methodsParagraph(run([group("Glass")]))).toContain("with the first slice taken as the sample surface");
     expect(methodsParagraph(run([group("Glass")], "detect"))).toContain("detected locally across the field");
   });
 });

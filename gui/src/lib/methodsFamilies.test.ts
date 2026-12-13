@@ -28,12 +28,12 @@ describe("the omnibus sentence corrects each family apart", () => {
     const text = omnibusSentence(o);
     expect(text).toContain("two measures were also tested");
     expect(text).toContain("across these measures.");
-    expect(text).toContain("the measures switched on for this run, were tested across all conditions the same way, in a family of their own apart from the measures above (Benjamini–Hochberg correction across these two measures).");
+    expect(text).toContain("the measures switched on for this run, were tested across all conditions the same way, in a family of their own apart from the measures above (Benjamini–Hochberg false-discovery-rate correction across these two measures).");
   });
 
   it("says a single switched-on measure needed no correction, never 'corrected … not corrected'", () => {
     const text = omnibusSentence(omnibusOf([...rows.slice(0, 2), rows[3]!])!);
-    expect(text).toContain("the measure switched on for this run, was tested across all conditions the same way, in a family of its own apart from the measures above (a single test, so no correction).");
+    expect(text).toContain("the measure switched on for this run, was tested across all conditions the same way, in a family of its own apart from the measures above (a single test, not corrected).");
     expect(text).not.toMatch(/corrected separately/);
   });
 

@@ -17,7 +17,7 @@ describe("a depth run measured from the first slice of stacks that start above t
     const [w, ...more] = firstSliceWarnings("first_slice", profiles);
     expect(more).toEqual([]);
     expect(w!.summary).toBe("1 stack seems to start above the sample, measured from the first slice");
-    expect(w!.detail).toMatch(/^late \(A\): its brightest slice lies well below the first/);
+    expect(w!.detail).toMatch(/^late \(A\): the brightest slice lies well below the first/);
   });
 
   it("says nothing with the surface detected, or before the profiles are read", () => {

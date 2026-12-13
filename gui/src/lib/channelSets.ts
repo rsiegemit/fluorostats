@@ -90,7 +90,7 @@ function channelsWords(channels: readonly ChannelUse[]): string {
 }
 
 /** Why it matters, in plain words. */
-const WHY = "These conditions were imaged with different stain sets, so the same channel may not show the same thing: a difference between them may come from the stain, not the samples.";
+const WHY = "These conditions were imaged with different stain sets, so one channel may not show the same thing in each, and a difference between them may come from the stain, not the samples.";
 
 /** The sets in words: each group of conditions and only the channels its own stacks were measured on, then what that
     means; `lead` starts with "The conditions were measured on different channels or stains:" (Methods), which a notice

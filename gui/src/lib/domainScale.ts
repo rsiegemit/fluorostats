@@ -105,5 +105,5 @@ export function sizeNotes(params: readonly Param[], raw: SettingValues, values: 
 /** "Sizes are fitted to the pixels (0.5 µm) and field (64 µm across): Smallest structure 4 µm. …" when `withFieldScale` changed them, else null. */
 export function scaledNote(before: SettingValues, after: SettingValues, g: FieldGeometry | null, label: string): string | null {
   if (g === null || before === after) return null;
-  return `Sizes are fitted to the pixels (${fmtNumber(g.pixelUm)} µm) and field (${fmtNumber(g.fieldUm)} µm across): ${label} ${fmtNumber(num(after.min_diameter_um))} µm. Set it to the size of what you look for.`;
+  return `${label} is set to ${fmtNumber(num(after.min_diameter_um))} µm to fit the pixel size (${fmtNumber(g.pixelUm)} µm) and the ${fmtNumber(g.fieldUm)} µm field. Set it to the size of the structures you are looking for.`;
 }
