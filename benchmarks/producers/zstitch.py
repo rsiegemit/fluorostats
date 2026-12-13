@@ -2,8 +2,11 @@
 
 ``stitch_planes`` follows Cellpose's ``stitch3D`` rule; ``drop_short`` removes
 objects spanning fewer than ``min_planes`` z planes (the short fragments a 2D model
-leaves at the defocused top and bottom of a nucleus).
+leaves at the defocused top and bottom of a nucleus). Tested in
+``tests/test_benchmark_zstitch.py``.
 """
+# exception REU-3: only the deep-learning baselines of the benchmarks stitch 2D model
+# output into 3D; the library has no 2D-model path, so the linker stays here.
 from __future__ import annotations
 
 import numpy as np
