@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import type { Analysis, Run } from "@/api/types";
 import { Notice } from "@/components";
 import { basename, dirname, fmtNumber, listed, sig3 } from "@/lib/format";
-import { readRecord, withoutLeftOut, type ShortBlank, type SizedBlank } from "@/lib/record";
+import { readRecord, withoutLeftOut, type AutoLeftOut, type ShortBlank, type SizedBlank } from "@/lib/record";
 import { said, sampleName } from "./board/words";
 import x from "./extras.module.css";
 
@@ -18,6 +18,29 @@ function FileList({ label, paths, why }: { label: string; paths: string[]; why: 
         <li key={p}>
           <span className={x.file}>{shortPath(p)}</span>
           <span>{why}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Why the run left a file out by itself, beside the file (r14 corr M-D, H-B). */
+const autoWhy = (e: AutoLeftOut): string =>
+  e.why === "empty"
+    ? "empty (0 bytes): nothing to read"
+    : e.why === "copy"
+      ? `a copy in another format; ${e.kept ? basename(e.kept) : "its other copy"} measured`
+      : e.why === "preview"
+        ? "a preview beside its raw stack"
+        : "in an earlier run's output folder";
+
+function AutoList({ left }: { left: readonly AutoLeftOut[] }) {
+  return (
+    <ul className={x.failures} aria-label="Files the run left out by itself">
+      {left.map((e) => (
+        <li key={e.file}>
+          <span className={x.file}>{shortPath(e.file)}</span>
+          <span>{autoWhy(e)}</span>
         </li>
       ))}
     </ul>
@@ -143,9 +166,9 @@ function ShortNote({ short }: { short: ShortBlank[] }) {
  */
 export function BlankNotices({ run, analyses, leftOut, className }: { run: Run; analyses: readonly Analysis[] | undefined; leftOut?: readonly string[]; className?: string }) {
   const record = readRecord(withoutLeftOut(run.config, leftOut));
-  const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short, sizedBlanks: sized, labelsLeftOut: labels } = record ?? { blanksLeftOut: [], blankNamedSamples: [], shortBlanks: [], sizedBlanks: [], labelsLeftOut: [] };
+  const { blanksLeftOut: left, blankNamedSamples: kept, shortBlanks: short, sizedBlanks: sized, labelsLeftOut: labels, autoLeftOut: auto } = record ?? { blanksLeftOut: [], blankNamedSamples: [], shortBlanks: [], sizedBlanks: [], labelsLeftOut: [], autoLeftOut: [] };
   const extras = extrasNotMeasured(run, analyses);
-  if (left.length + kept.length + short.length + sized.length + labels.length + extras.length === 0) return null;
+  if (left.length + kept.length + short.length + sized.length + labels.length + auto.length + extras.length === 0) return null;
   const shortList = (
     <ul className={x.failures} aria-label="Stacks deeper than their blank">
       {eachOnce(short).map((b) => (
@@ -162,6 +185,12 @@ export function BlankNotices({ run, analyses, leftOut, className }: { run: Run; 
         <Folded tone="info" title={`${plural(labels.length, "file", "files")} left out as ${labels.length === 1 ? "a label image or mask" : "label images or masks"}`}>
           <p>Named like ground truth for scoring a segmentation, so not measured as samples. If one is a sample, run the analysis again and measure it.</p>
           <FileList label="Files left out as label images" paths={labels} why="left out as a label image" />
+        </Folded>
+      )}
+      {auto.length > 0 && (
+        <Folded tone="info" title={`${plural(auto.length, "file", "files")} in the folder left out by the run itself`}>
+          <p>Not measured as samples: an empty file has nothing to read, a picture saved again in another format is measured once, from its raw or lossless copy, and a preview is measured as its raw stack.</p>
+          <AutoList left={auto} />
         </Folded>
       )}
       {extras.length > 0 && (

@@ -102,6 +102,14 @@ describe("the spread of a few samples", () => {
     expect(got.spread).toBe("SD");
     expect(got.points.map((p) => p.spread)).toEqual([1, null]);
   });
+  it("is decided by the conditions with a value: a condition of 0 samples does not keep the SEM (r14 corr M-A)", () => {
+    const got = smallSampleSpread({ metric: "m", spread: "SEM", points: [point(3, 747), point(0, null), point(0, null)] });
+    expect(got.spread).toBe("SD");
+    expect(got.points[0]!.spread).toBeCloseTo(747 * Math.sqrt(3));
+    expect(got.points.slice(1).map((p) => p.spread)).toEqual([null, null]);
+    const none = { metric: "m", spread: "SEM" as const, points: [point(0, null)] };
+    expect(smallSampleSpread(none)).toBe(none);
+  });
   it("stays as written for large samples, an unknown n, or a table that gives SD already", () => {
     const big = { metric: "m", spread: "SEM" as const, points: [point(4, 0.5), point(12, 0.2)] };
     expect(smallSampleSpread(big)).toBe(big);
@@ -143,6 +151,9 @@ describe("condition summaries as the run wrote them", () => {
       truncated: false,
     };
     expect(groupSummaries(table)).toEqual([{ metric: "area_fraction", spread: "SD", points: [{ group: "A", series: 0, n: 3, mean: 0.2, spread: 0.02, median: 0.21 }] }]);
+    // an angle is never drawn as a mean ± SD on a straight axis (r14 corr M-B)
+    const angles: Table = { ...table, columns: [...table.columns, "object_mean_orientation_deg_mean", "texture_orientation_deg_mean"], rows: [["A", 3, 0.2, 0.02, 0.21, null, 0, 15]] };
+    expect(groupSummaries(angles).map((s) => s.metric)).toEqual(["area_fraction"]);
   });
 
   it("finds no summaries in another layout", () => {

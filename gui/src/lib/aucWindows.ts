@@ -97,9 +97,11 @@ function depthSpread(stacks: readonly (readonly [number, number])[]): string | n
   const finite = stacks.filter(([d]) => Number.isFinite(d));
   if (!finite.length || depthsAlike(finite)) return null;
   const depths = finite.map(([d]) => d);
-  const fig3 = (v: number) => pyG(sig3(v));
-  return `${fig3(Math.min(...depths))}–${fig3(Math.max(...depths))}`;
+  return depthSpanText(Math.min(...depths), Math.max(...depths));
 }
+
+/** A span of stack depths to three figures, "475–499": the board's and Methods' one form (r14 corr L-c). */
+export const depthSpanText = (shallowest: number, deepest: number) => `${pyG(sig3(shallowest))}–${pyG(sig3(deepest))}`;
 
 /** The sentence on a full-depth window over stacks of different depths, or none. */
 function fullNote(windows: readonly unknown[], stacks: readonly (readonly [number, number])[]): string[] {

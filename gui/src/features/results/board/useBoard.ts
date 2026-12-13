@@ -126,7 +126,7 @@ export function useBoard(run: Run, tool: AnalysisId | null): BoardState {
 export type BoardTables = Pick<Board, "run" | "tool" | "spec" | "table" | "perSamplePath" | "tests"> & { omnibusTable?: Table | null };
 
 /** Whether a run counted a time-lapse's time points as samples (its notes say so). */
-const countsTimePoints = (run: Run) => Array.isArray(run.config?.notes) && run.config.notes.some((n) => (n as { code?: unknown } | null)?.code === "time_points_as_samples");
+export const countsTimePoints = (run: Run) => Array.isArray(run.config?.notes) && run.config.notes.some((n) => (n as { code?: unknown } | null)?.code === "time_points_as_samples");
 
 /** The run's tests as every view reads them: treated against control; none read as clear when time points were counted as samples. */
 function readTests(args: BoardTables, order: string[], control: string | null, pseudo: boolean): Contrast[] {

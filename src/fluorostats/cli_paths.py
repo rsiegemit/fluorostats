@@ -113,7 +113,10 @@ def condition_groups(
             role = st.get("role", ROLE_PRIMARY)
             if role not in STACK_ROLES:
                 raise refuse(f"a stack of {name} has an unknown role {role}")
-            f = found.get((source.parent / raw).resolve())
+            where = (source.parent / raw).resolve()
+            f = found.get(where)
+            if f is None and is_empty(where):
+                continue  # left out before (`find_samples`: nothing to read), and said there
             if f is None:
                 raise refuse(f"{raw} is not one of the files found to measure")
             t = st.get("time_point")
@@ -181,20 +184,29 @@ def leave_out(
     return [f for f in files if f not in left], left
 
 
+# Why `find_samples` left a file out by itself (`left_out_auto` in run_config.json, each
+# with the file and, for a copy, the file measured in its place).
+EMPTY, COPY, PREVIEW, EARLIER_OUTPUT = "empty", "copy", "preview", "earlier_output"
+
+
 def find_samples(
     root: Path, volumes: bool, echo: bool = True, label_mode: str = "beside"
-) -> tuple[list[Path], list[Path]]:
-    """``(samples, label images left out)``: the files a quant command measures under
-    ``root`` (`find_inputs`: volumes, folder volumes included, or 2D images; never a
-    preview or an earlier output), less the label images or masks ``label_mode`` leaves
-    out (`ground_truth.split_labels`: by default those with the image they label beside
-    them). With ``echo`` it names on the console the files it left out, and the files
-    named like label images that it measures."""
+) -> tuple[list[Path], list[Path], list[dict[str, str]]]:
+    """``(samples, label images left out, left out by itself)``: the files a quant
+    command measures under ``root`` (`find_inputs`: volumes, folder volumes included, or
+    2D images; never an empty file, a preview or an earlier output), less the label
+    images or masks ``label_mode`` leaves out (`ground_truth.split_labels`: by default
+    those with the image they label beside them). The third item records each file it
+    left out by itself, ``{"file", "why"}`` (`EMPTY`, `COPY` with ``"kept"``, `PREVIEW`
+    or `EARLIER_OUTPUT`), for the run's record. With ``echo`` it names on the console
+    the files it left out, and the files named like label images that it measures."""
     found, derived = (
         find_inputs(root, VOLUME_SUFFIXES, DIRECTORY_FORMATS)
         if volumes
         else find_inputs(root, IMAGE_SUFFIXES)
     )
+    empty = [f for f in derived if is_empty(f)]
+    derived = [f for f in derived if f not in empty]
     # a picture beside a raw stack is its preview (said above); elsewhere, a lossier copy
     copies = {
         f: kept
@@ -202,6 +214,9 @@ def find_samples(
         if f in derived and preview_of(f, raw_stacks(f.parent)) is None
     }
     derived = [f for f in derived if f not in copies]
+    if empty and echo:
+        names = ", ".join(f.relative_to(root).as_posix() for f in empty)
+        click.echo(f"Left out {len(empty)} empty file(s) (0 bytes), with nothing to read: {names}")
     if derived and echo:
         names = ", ".join(f.relative_to(root).as_posix() for f in derived)
         click.echo(
@@ -219,7 +234,28 @@ def find_samples(
     found, labels = ground_truth.split_labels(found, label_mode)
     if echo:
         _say_labels(root, found, labels, label_mode)
-    return found, labels
+    auto = [{"file": str(f.resolve()), "why": EMPTY} for f in empty]
+    auto += [
+        {"file": str(f.resolve()), "why": COPY, "kept": str(kept.resolve())}
+        for f, kept in copies.items()
+    ]
+    auto += [
+        {"file": str(f.resolve()), "why": PREVIEW if _is_preview(f) else EARLIER_OUTPUT}
+        for f in derived
+    ]
+    return found, labels, auto
+
+
+def is_empty(f: Path) -> bool:
+    """Whether ``f`` is a file of 0 bytes: nothing to read, whatever its format (a
+    folder volume is not a file)."""
+    return f.is_file() and f.stat().st_size == 0
+
+
+def _is_preview(f: Path) -> bool:
+    """Whether a file `find_inputs` left out as derived is a preview of a raw stack beside
+    it (`preview_of`), else it is in an earlier run's output folder."""
+    return preview_of(f, raw_stacks(f.parent)) is not None
 
 
 def _say_labels(root: Path, samples: list[Path], labels: list[Path], mode: str) -> None:
@@ -339,14 +375,17 @@ def find_inputs(
 ) -> tuple[list[Path], list[Path]]:
     """`find_files` without the images derived from raw data: ``(inputs, left out)``.
 
-    Left out are the files inside an earlier output folder under ``root`` (one that
+    Left out are the empty files (0 bytes: `is_empty`, nothing to read), the files
+    inside an earlier output folder under ``root`` (one that
     holds a ``run_config.json``: its overlays and plots) and the PNG, JPEG or BMP
     images named after a raw stack beside them (`preview_of`: a microscope's preview or
     an exported render of it), so a preview is never measured beside its own stack, and
     a picture saved again under its name in another format (`same_picture`), so it is
     measured once, from its lossless copy.
     """
-    found = find_files(root, suffixes, directory_formats)
+    listed = find_files(root, suffixes, directory_formats)
+    empty = [f for f in listed if is_empty(f)]
+    found = [f for f in listed if f not in set(empty)]
     stacks: dict[Path, list[Path]] = {}
 
     def derived(f: Path) -> bool:
@@ -361,7 +400,7 @@ def find_inputs(
 
     left_out = [f for f in found if derived(f)]
     left_out += same_picture(f for f in found if f not in set(left_out))
-    return [f for f in found if f not in set(left_out)], left_out
+    return [f for f in found if f not in set(left_out)], empty + left_out
 
 
 def sample_stem(fpath: Path) -> str:

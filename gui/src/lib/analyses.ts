@@ -215,7 +215,7 @@ export function methodsParagraph(
   // the stacks left out before the run are said as left out, never as blanks its --leave-out recorded (`withoutLeftOut`)
   const measured = withoutSkipped(withoutLeftOut(config, facts.leftOut), failed);
   const read = readRecord(measured, catalog);
-  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, fewestSlices: facts.fewestSlices ?? null, rejected: facts.rejected ?? null, counted: facts.conditions ?? [], channelsUsed: facts.channelsUsed ?? [] };
+  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, fewestSlices: facts.fewestSlices ?? null, rejected: facts.rejected ?? null, counted: facts.conditions ?? [], countedFiles: facts.conditionFiles ?? [], channelsUsed: facts.channelsUsed ?? [] };
   if (!r || !isObj(measured)) return "";
   // a manifest run's settings are its resolved manifest; a folder run on an experiment's conditions records its
   // settings at the top level and only its conditions under `resolved` ({groups})
@@ -246,6 +246,8 @@ export interface RunFacts {
   rejected?: { n: number; of: number } | null;
   /** Each condition's n from the per-sample table (primary rows), for a run whose record does not list its conditions. */
   conditions?: readonly (readonly [string, number])[];
+  /** Each condition's files, when the run counted a time-lapse's time points as samples (`conditions` then counts time points). */
+  conditionFiles?: readonly (readonly [string, number])[];
   /** The channels a 2D or 3D run measured when it chose them itself, by name (its per-sample table's `channel_used`). */
   channelsUsed?: readonly string[];
   /** Conditions measured on different channels, in a sentence (`channelSets`), for Methods to say; "" when one channel. */

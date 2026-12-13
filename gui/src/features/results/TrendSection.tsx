@@ -91,7 +91,8 @@ export function censoredTrendReason(trend: Table | null | undefined): string | n
   // the table API sends an empty cell as "" (r13 corr M6), a hand-built table may hold null
   const blank = (v: unknown) => v === null || v === undefined || v === "";
   const row = trend.rows.find((r) => !!columnMetric(String(r[at("metric")] ?? "")).info.censored && blank(r[at("p")]) && !blank(r[at("reason")]));
-  return row ? String(row[at("reason")]) : null;
+  // the banner says "not tested as a trend" itself: the reason's own ": not a trend" is not said twice in its parenthesis (r14 corr L-b)
+  return row ? String(row[at("reason")]).replace(/:\s*not a trend$/, "") : null;
 }
 
 /** A stats run's note on λ values beyond the depths sampled in its source table (right-censored, so left out of its tests); none when there are none.

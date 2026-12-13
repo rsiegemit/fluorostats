@@ -230,6 +230,9 @@ describe("the run's caveat", () => {
     // the board says the headline and gives the reason on request
     expect(runCaveatParts([t(3, 5, 0.094)])).toEqual({ head: "No difference in this run is clear (every q ≥ 0.05).", why: "The tests compare 3–5 samples per condition, so the smallest p any can reach before correction is 0.0357." });
     expect(runCaveatParts([t(6, 6, 0.3)])).toEqual({ head: "No difference in this run is clear (every q ≥ 0.05).", why: "" });
+    // a measure named as a place is never preceded by a second "in" (r14 corr R1); a q of exactly 0.05 is not clear (r14 corr H-A)
+    const overall = [{ label: "in separate pieces", q: 0.01 }, { label: "Coverage", q: 0.02 }, { label: "Other", q: ((1 / 70) * 7) / 2 }];
+    expect(runCaveatParts([t(6, 6, 0.3)], overall)!.head).toBe("The conditions differ overall in separate pieces and coverage (Kruskal–Wallis, largest q = 0.02), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).");
   });
 });
 
