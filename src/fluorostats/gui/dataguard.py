@@ -190,11 +190,15 @@ def _data_kids(folder: Path) -> dict[Path, Path]:
     return found
 
 
+# the most names a notice lists before it counts the rest
+NAMES_SHOWN = 3
+
+
 def _named(noun: str, names: list[str]) -> str:
-    """ "the conditions ‘Ctrl’ and ‘Drug’": at most three names, then how many more."""
-    quoted = [f"‘{name}’" for name in names]
-    if len(quoted) > 3:
-        shown = f"{', '.join(quoted[:3])} and {len(quoted) - 3} more"
+    """ "the conditions “Ctrl” and “Drug”": at most `NAMES_SHOWN` names, then how many more."""
+    quoted = [f"“{name}”" for name in names]
+    if len(quoted) > NAMES_SHOWN:
+        shown = f"{', '.join(quoted[:NAMES_SHOWN])} and {len(quoted) - NAMES_SHOWN} more"
     else:
         shown = " and ".join(filter(None, (", ".join(quoted[:-1]), quoted[-1])))
     plural = f"{noun[:-1]}ies" if noun.endswith("y") else f"{noun}s"
@@ -202,8 +206,8 @@ def _named(noun: str, names: list[str]) -> str:
 
 
 def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | None:
-    """What ``folder`` holds in its sub-folders, in words ("the conditions ‘Ctrl’ and ‘Drug’",
-    "the datasets ‘A’, ‘B’ and 45 more"), when that makes it data for ``out``: a dataset's root or a
+    """What ``folder`` holds in its sub-folders, in words ("the conditions “Ctrl” and “Drug”",
+    "the datasets “A”, “B” and 45 more"), when that makes it data for ``out``: a dataset's root or a
     folder inside a dataset (as `dataset_folder` of a stack below it finds) is data all through; a
     library of datasets is data as the folder a run is made in (``out`` is it, or in it), not for a
     results folder of its own further down. None when no sub-folder holds data."""
@@ -270,12 +274,12 @@ def data_folder_of(out: PurePath, data: Iterable[PurePath], workdir: PurePath) -
 
 
 # Who reads the folder, and what to do instead: for a run's output folder, and for a
-# saved experiment's file. A run's is asked from Experiment ("Save in") and from a command's
-# dialog ("Output folder"), so its remedy names the answer the question offers, whichever asked
-# ("Keep in “<app> runs”", `gui/src/lib/copy.ts` RUNS_FOLDER), not the field.
+# saved experiment's file. A run's is asked from Experiment's and a command dialog's "Save in",
+# so its remedy names the answer the question offers ("Keep the files in “<app> runs”",
+# `gui/src/lib/copy.ts` RUNS_FOLDER), not the field; names are quoted as the interface quotes them.
 RUN_REMEDY = (
     "this run",
-    f"Keep the files in ‘{APP_NAME} runs’, choose a folder outside your data, or confirm "
+    f"Keep the files in “{APP_NAME} runs”, choose a folder outside your data, or confirm "
     "that you want them there.",
 )
 SAVE_REMEDY = (
@@ -293,12 +297,12 @@ def refusal(
     reader, instead = remedy
     if held:
         why = (
-            f"‘{name}’ holds {held},"
+            f"“{name}” holds {held},"
             if out == folder
-            else f"‘{name}’ is inside ‘{other}’, which holds {held},"
+            else f"“{name}” is inside “{other}”, which holds {held},"
         )
     else:
-        where = f"‘{name}’ is" if out == folder else f"‘{name}’ is inside ‘{other}’,"
+        where = f"“{name}” is" if out == folder else f"“{name}” is inside “{other}”,"
         why = f"{where} a folder {reader} reads its data from,"
     return f"{why} and {APP_NAME} never writes into your data without asking. {instead}"
 

@@ -92,7 +92,7 @@ describe("FolderPicker", () => {
     api.files.mockImplementation((p: string) =>
       Promise.resolve(p === "/lab" ? { path: p, parent: null, entries: [entry(p, "Gel set", "folder"), entry(p, "out", "folder")] } : { path: p, parent: "/lab", entries: [] }),
     );
-    api.dataFolder.mockImplementation((p: string) => Promise.resolve(p === "/lab" ? { folder: "/lab", holds: "the datasets ‘Gel set’ and ‘out’" } : { folder: null, holds: null }));
+    api.dataFolder.mockImplementation((p: string) => Promise.resolve(p === "/lab" ? { folder: "/lab", holds: "the datasets “Gel set” and “out”" } : { folder: null, holds: null }));
     // the folder last browsed is the dataset itself (Fill went there): still not where the output picker opens
     sessionStorage.setItem("fluorostats.library.folder", "/lab/Gel set");
     const onPick = vi.fn();
@@ -103,7 +103,7 @@ describe("FolderPicker", () => {
     fireEvent.doubleClick(within(roots).getByRole("option", { name: /lab/ }));
     const lab = await screen.findByRole("listbox", { name: "Folders in lab" });
     // a folder the server calls data stays choosable (it asks first), but is never the suggested answer
-    expect(await screen.findByRole("note")).toHaveTextContent("“lab” holds the datasets ‘Gel set’ and ‘out’: FluoroStats asks before writing into it.");
+    expect(await screen.findByRole("note")).toHaveTextContent("“lab” holds the datasets “Gel set” and “out”: FluoroStats asks before writing into it.");
     expect(screen.getByRole("button", { name: "Save in “lab”" })).not.toHaveClass("primary");
     fireEvent.doubleClick(within(lab).getByRole("option", { name: /Gel set/ }));
     await screen.findByText("No sub-folders");
@@ -123,9 +123,9 @@ describe("FolderPicker", () => {
     expect(screen.queryByRole("note")).toBeNull();
     unmount();
     // inside another dataset: named, with what it holds
-    api.dataFolder.mockResolvedValue({ folder: "/lab/Gel set", holds: "the conditions ‘Ctrl’ and ‘Drug’" });
+    api.dataFolder.mockResolvedValue({ folder: "/lab/Gel set", holds: "the conditions “Ctrl” and “Drug”" });
     wrap(<FolderPicker title="Save results in" start="/lab/results" mode={{ kind: "folder", action: "Save in", onPick: () => {}, data: null }} onCancel={() => {}} />);
-    expect(await screen.findByRole("note")).toHaveTextContent("“results” is inside “Gel set”, which holds the conditions ‘Ctrl’ and ‘Drug’: FluoroStats asks before writing into it.");
+    expect(await screen.findByRole("note")).toHaveTextContent("“results” is inside “Gel set”, which holds the conditions “Ctrl” and “Drug”: FluoroStats asks before writing into it.");
     expect(screen.getByRole("button", { name: "Save in “results”" })).not.toHaveClass("primary");
   });
 

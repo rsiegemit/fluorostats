@@ -69,10 +69,10 @@ def test_guard_refuses_inside_or_equal_with_a_plain_remedy(tmp_path):
         assert detail["reason"] == DATA_FOLDER and detail["folder"] == str(data.resolve())
         assert "never writes into your data without asking" in detail["message"]
         # the answer the question offers, by the name the interface gives the app's own folder
-        assert f"Keep the files in ‘{APP_NAME} runs’, choose a folder" in detail["message"]
+        assert f"Keep the files in “{APP_NAME} runs”, choose a folder" in detail["message"]
         assert str(tmp_path) not in detail["message"]  # names, never whole paths
-    assert refusal(PurePosixPath("/d/x"), PurePosixPath("/d/x")).startswith("‘x’ is a folder")
-    assert refusal(PurePosixPath("/d/x/y"), PurePosixPath("/d/x")).startswith("‘y’ is inside ‘x’,")
+    assert refusal(PurePosixPath("/d/x"), PurePosixPath("/d/x")).startswith("“x” is a folder")
+    assert refusal(PurePosixPath("/d/x/y"), PurePosixPath("/d/x")).startswith("“y” is inside “x”,")
     # a sibling, the app's own folder, no output at all, and a folder the user confirmed pass
     guard(tmp_path / "Lab Gel Dextran results", [data], work)
     guard(work / "jobs" / "1" / "output", [data, tmp_path], work)
@@ -98,17 +98,17 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
         detail = e.value.detail
         assert detail["reason"] == DATA_FOLDER and detail["folder"] == str(other.resolve())
         held = "holds 12 image stacks and 1 table, and FluoroStats never writes into your data"
-        assert "‘Sample B’" in detail["message"] and held in detail["message"]
+        assert "“Sample B”" in detail["message"] and held in detail["message"]
         assert "reads its data from" not in detail["message"]
         if out != other:
-            assert f"‘{out.name}’ is inside ‘Sample B’, which holds" in detail["message"]
+            assert f"“{out.name}” is inside “Sample B”, which holds" in detail["message"]
         assert str(tmp_path) not in detail["message"]
     one = tmp_path / "Sample C"
     one.mkdir()
     (one / "plate.xlsx").write_bytes(b"")
     with pytest.raises(HTTPException) as e:
         guard(one, [], work, roots=[tmp_path])
-    assert e.value.detail["message"].startswith("‘Sample C’ holds 1 table,")
+    assert e.value.detail["message"].startswith("“Sample C” holds 1 table,")
     # a results folder's tables are a run's, not data; it is asked about as another run's
     # results all the same (r13 walk-2 L8)
     run = tmp_path / "results" / "run1"
@@ -151,7 +151,7 @@ def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client
     out = str(dataset)
     run = {"kind": "domains", "manifest": manifest, "output_dir": out}
     # the one folder of stacks is the dataset; the folder holding it is asked about all the same
-    assert "holds the dataset ‘Only condition’" in _refused(c.post("/api/jobs", json=run))
+    assert "holds the dataset “Only condition”" in _refused(c.post("/api/jobs", json=run))
     folder = {"kind": "quant3d", "input_dir": str(cond), "output_dir": str(dataset / "results")}
     _refused(c.post("/api/jobs", json=folder))
     assert sorted(x.name for x in dataset.iterdir()) == ["Only condition"]
@@ -238,16 +238,16 @@ def test_a_dataset_root_whose_conditions_are_folders_is_data_all_through(home):
         _stacks(root / condition)
     (root / "slides.pptx").write_bytes(b"")
     said = _asked(home, root, root)
-    assert said.startswith("‘Gel study’ holds the conditions ‘Ctrl’ and ‘Drug’, and FluoroStats")
+    assert said.startswith("“Gel study” holds the conditions “Ctrl” and “Drug”, and FluoroStats")
     said = _asked(home, root / "FluoroStats depth 2026-12-11 125419 v0a5", root)
     assert said.startswith(
-        "‘FluoroStats depth 2026-12-11 125419 v0a5’ is inside ‘Gel study’, which "
+        "“FluoroStats depth 2026-12-11 125419 v0a5” is inside “Gel study”, which "
     )
-    assert "which holds the conditions ‘Ctrl’ and ‘Drug’, and FluoroStats never writes" in said
+    assert "which holds the conditions “Ctrl” and “Drug”, and FluoroStats never writes" in said
     _asked(home, root / "results" / "run 1", root)  # anywhere inside the dataset
     _asked(home, root / "Ctrl" / "run", root / "Ctrl")  # the nearest folder that holds stacks
     _stacks(root / "Only", "s.tif")
-    assert "the conditions ‘Ctrl’, ‘Drug’ and ‘Only’," in _asked(home, root / "x", root)
+    assert "the conditions “Ctrl”, “Drug” and “Only”," in _asked(home, root / "x", root)
 
 
 def test_a_dataset_of_many_conditions_without_a_stack_at_its_top_is_data(home, tmp_path):
@@ -260,7 +260,7 @@ def test_a_dataset_of_many_conditions_without_a_stack_at_its_top_is_data(home, t
     with pytest.raises(HTTPException) as e:
         guard(out, [], tmp_path / "work", roots=[tmp_path / "lab"])
     message = e.value.detail["message"]
-    assert "which holds the conditions ‘Cond 01’, ‘Cond 02’, ‘Cond 03’ and 8 more," in message
+    assert "which holds the conditions “Cond 01”, “Cond 02”, “Cond 03” and 8 more," in message
     assert e.value.detail["folder"] == str(root.resolve())
 
 
@@ -272,10 +272,10 @@ def test_nested_layouts_are_data_down_to_the_folders_holding_stacks(home):
             for day in ("day 1", "day 2"):
                 _stacks(root / rep / condition / day)
     said = _asked(home, root / "FluoroStats depth", root)
-    assert "which holds the folders ‘rep 1’ and ‘rep 2’," in said
+    assert "which holds the folders “rep 1” and “rep 2”," in said
     # inside the dataset, the nearest folder that holds data is named, whatever it is called
     rep = root / "rep 1"
-    assert "which holds the folders ‘Ctrl’ and ‘Drug’," in _asked(home, rep / "run", rep)
+    assert "which holds the folders “Ctrl” and “Drug”," in _asked(home, rep / "run", rep)
     _asked(home, rep / "Ctrl" / "run", rep / "Ctrl")
     _asked(home, rep / "Ctrl" / "day 1" / "run", rep / "Ctrl" / "day 1")
 
@@ -287,14 +287,14 @@ def test_a_library_of_datasets_is_data_where_a_run_is_made_in_it(home):
         for condition in ("Ctrl", f"Dose {i}"):
             _stacks(library / f"Dataset {i}" / condition)
     said = _asked(home, library / "FluoroStats depth", library)
-    assert "which holds the datasets ‘Dataset 0’, ‘Dataset 1’, ‘Dataset 2’ and 2 more," in said
-    assert _asked(home, library, library).startswith("‘Experiments’ holds the datasets ‘Dataset 0’")
+    assert "which holds the datasets “Dataset 0”, “Dataset 1”, “Dataset 2” and 2 more," in said
+    assert _asked(home, library, library).startswith("“Experiments” holds the datasets “Dataset 0”")
     # a dataset in it is data all through; a folder of the library's own, beside them, is not
     _asked(home, library / "Dataset 3" / "results" / "run", library / "Dataset 3")
     _free(home, library / "results" / "cmp")
     one = home / "Solo"  # one folder of stacks: a dataset of its own, a singular noun
     _stacks(one / "Cond", "s.tif")
-    assert "which holds the dataset ‘Cond’," in _asked(home, one / "x", one)
+    assert "which holds the dataset “Cond”," in _asked(home, one / "x", one)
 
 
 def test_another_runs_results_are_asked_about_and_a_folder_of_tables_is_no_dataset(home):
@@ -307,7 +307,7 @@ def test_another_runs_results_are_asked_about_and_a_folder_of_tables_is_no_datas
     (results / "pvalues.csv").write_text("a,p\n1,0.5\n", encoding="utf-8")
     said = _asked(home, results / "new run", results)
     assert said.startswith(
-        "‘new run’ is inside ‘Stats copy’, which holds the results of another run,"
+        "“new run” is inside “Stats copy”, which holds the results of another run,"
     )
     outputs = home / "All results"
     for name in ("first", "second"):
@@ -315,7 +315,7 @@ def test_another_runs_results_are_asked_about_and_a_folder_of_tables_is_no_datas
         (outputs / name / "table.csv").write_text("a\n1\n", encoding="utf-8")
     _stacks(outputs / "stacks")
     said = _asked(home, outputs / "run", outputs)
-    assert "holds the dataset ‘stacks’ and the folders ‘first’ and ‘second’," in said
+    assert "holds the dataset “stacks” and the folders “first” and “second”," in said
 
 
 def test_a_system_place_is_data_only_for_the_stacks_loose_in_it(home):
@@ -327,7 +327,7 @@ def test_a_system_place_is_data_only_for_the_stacks_loose_in_it(home):
     _asked(home, desktop / "Lab Gel Own" / "run", desktop / "Lab Gel Own")
     _stacks(desktop, *(f"loose {i}.tif" for i in range(6)))
     said = _asked(home, desktop / "FluoroStats depth", desktop)
-    assert said.startswith("‘FluoroStats depth’ is inside ‘Desktop’, which holds 6 image stacks,")
+    assert said.startswith("“FluoroStats depth” is inside “Desktop”, which holds 6 image stacks,")
     _asked(home, desktop, desktop)
     schreibtisch = home / "Schreibtisch"  # the same place, by its name in another language
     _stacks(schreibtisch / "Versuch" / "Kontrolle")
@@ -399,7 +399,7 @@ def test_a_run_and_a_saved_experiment_ask_before_a_dataset_held_in_folders(tmp_p
     body = {"kind": "domains", "manifest": {"groups": []}, "path": str(lib / "set.json")}
     r = c.post("/api/manifests/save", json=body)  # the library itself: the picker's first root
     assert (
-        r.status_code == 409 and "holds the dataset ‘Gel study’," in r.json()["detail"]["message"]
+        r.status_code == 409 and "holds the dataset “Gel study”," in r.json()["detail"]["message"]
     )
     assert not (lib / "set.json").exists()
     saved = c.post("/api/manifests/save", json={**body, "confirm_output": str(lib)})
@@ -421,9 +421,9 @@ def test_the_folder_chooser_is_told_which_folders_are_data(tmp_path):
         return r.json()
 
     gel = lib / "Gel study"
-    assert said(gel) == {"folder": str(gel), "holds": "the conditions ‘Ctrl’ and ‘Drug’"}
+    assert said(gel) == {"folder": str(gel), "holds": "the conditions “Ctrl” and “Drug”"}
     assert said(gel / "Ctrl") == {"folder": str(gel / "Ctrl"), "holds": "2 image stacks"}
-    assert said(lib) == {"folder": str(lib), "holds": "the dataset ‘Gel study’"}
+    assert said(lib) == {"folder": str(lib), "holds": "the dataset “Gel study”"}
     assert said(lib / "scratch") == {"folder": None, "holds": None}
     assert said(settings.workdir) == {"folder": None, "holds": None}  # the app's own runs
     assert c.get("/api/data-folder", params={"path": str(tmp_path)}).status_code >= 400
@@ -493,7 +493,7 @@ def test_a_side_run_on_an_opened_results_folder_never_writes_beside_it_unasked(c
     pd.DataFrame({"condition": ["A", "A", "B", "B"], "auc": [1.0, 1.1, 2.0, 2.1]}).to_csv(table)
     body = {"kind": "stats", "input_file": str(table), "params": {"metrics": ["auc"]}}
     beside = str(run.parent / "depth run statistics")
-    assert "‘depth run statistics’ is inside ‘results’" in _refused(
+    assert "“depth run statistics” is inside “results”" in _refused(
         c.post("/api/jobs", json={**body, "output_dir": beside})
     )
     _refused(c.post("/api/jobs", json={**body, "output_dir": str(run / "stats")}))
@@ -531,7 +531,7 @@ def test_runs_and_saved_experiments_ask_before_writing_into_their_data(client):
             json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "A")},
         )
     )
-    assert other.startswith("‘A’ is inside ‘data’, a folder this run reads its data from")
+    assert other.startswith("“A” is inside “data”, a folder this run reads its data from")
     save = {"kind": "domains", "manifest": manifest, "path": str(root / "mine.json")}
     said = _refused(c.post("/api/manifests/save", json=save))
     assert "a folder this experiment reads its data from" in said
@@ -594,7 +594,7 @@ def test_a_command_on_a_runs_table_never_writes_into_the_runs_data_unasked(clien
     (run / "run_config.json").write_text(json.dumps(config))
     body = {"kind": "stats", "input_file": str(table), "params": {"metrics": ["dead"]}}
     into = str(root / "cmp")
-    assert "‘cmp’ is inside ‘data’" in _refused(
+    assert "“cmp” is inside “data”" in _refused(
         c.post("/api/jobs", json={**body, "output_dir": into})
     )
     _refused(c.post("/api/jobs", json={**body, "output_dir": str(root / "A")}))
@@ -612,7 +612,7 @@ def test_folders_of_2d_images_are_data_in_every_format_the_app_reads(home, monke
     root = home / "Gel images"
     for condition in ("Ctrl", "Drug"):
         _stacks(root / condition, f"{condition}_1.png", f"{condition}_2.png", f"{condition}_3.png")
-    assert "which holds the conditions ‘Ctrl’ and ‘Drug’," in _asked(home, root / "run", root)
+    assert "which holds the conditions “Ctrl” and “Drug”," in _asked(home, root / "run", root)
     said = _asked(home, root / "Ctrl" / "run", root / "Ctrl")
     assert "which holds 3 images," in said
     for suffix in (".jpg", ".jpeg", ".bmp", ".JPG"):
@@ -635,7 +635,7 @@ def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):
     raw = home / "Raw"
     for condition in ("Ctrl", "Drug"):
         _stacks(raw / condition, "a.ims", "b.lsm")
-    assert "‘Ctrl’ and ‘Drug’, and FluoroStats never" in _asked(home, raw / "run", raw)
+    assert "“Ctrl” and “Drug”, and FluoroStats never" in _asked(home, raw / "run", raw)
     assert "holds 2 microscope files," in _asked(home, raw / "Ctrl" / "x", raw / "Ctrl")
     notes = _stacks(
         home / "Notes", "a.txt", "b.pdf"
@@ -650,7 +650,7 @@ def test_a_dataset_behind_many_folders_or_far_down_is_found(home):
         (many / f"a{k:03d}").mkdir(parents=True)
     for condition in ("Ctrl", "Drug"):
         _stacks(many / "zz dataset" / condition, "s.tif")
-    assert "which holds the dataset ‘zz dataset’," in _asked(home, many / "run", many)
+    assert "which holds the dataset “zz dataset”," in _asked(home, many / "run", many)
     deep = home / "Deep"
     for condition in ("Ctrl", "Drug"):
         _stacks(deep / "l1" / "l2" / "l3" / "l4" / condition, "s.tif")
@@ -665,11 +665,11 @@ def test_a_library_inside_a_folder_is_named_as_a_library(home):
         _stacks(top / "lib" / "ds two" / condition, "s.tif")
         _stacks(top / "pngs" / condition, "s.png")
     said = _asked(home, top / "run", top)
-    assert "which holds the dataset ‘pngs’ and the library ‘lib’," in said
+    assert "which holds the dataset “pngs” and the library “lib”," in said
     for condition in ("Ctrl", "Drug"):
         _stacks(top / "lib2" / "ds" / condition, "s.tif")
     said = _asked(home, top / "run", top)
-    assert "which holds the dataset ‘pngs’ and the libraries ‘lib’ and ‘lib2’," in said
+    assert "which holds the dataset “pngs” and the libraries “lib” and “lib2”," in said
 
 
 def test_runs_and_saved_experiments_ask_before_a_folder_of_images(client):
@@ -680,7 +680,7 @@ def test_runs_and_saved_experiments_ask_before_a_folder_of_images(client):
     for condition in ("Ctrl", "Drug"):
         _stacks(pngs / condition, "1.png", "2.png")
     run = {"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(pngs / "Ctrl" / "r")}
-    assert "‘r’ is inside ‘Ctrl’, which holds 2 images," in _refused(c.post("/api/jobs", json=run))
+    assert "“r” is inside “Ctrl”, which holds 2 images," in _refused(c.post("/api/jobs", json=run))
     assert not (pngs / "Ctrl" / "r").exists()
     save = {"kind": "domains", "manifest": domains_manifest(p), "path": str(pngs / "e.json")}
     _refused(c.post("/api/manifests/save", json=save))

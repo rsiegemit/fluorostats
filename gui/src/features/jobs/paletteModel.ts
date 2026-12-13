@@ -109,7 +109,7 @@ export function wordsMatch(query: string, text: string, whole = false): Match | 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return { score: 0, indices: [] };
   const t = ` ${text.toLowerCase().replace(/[\s/\\_\-.()[\],;:]+/g, " ")} `;
-  return words.every((w) => t.includes(whole ? ` ${w} ` : ` ${w}`)) ? { score: 60 + words.join("").length * 6, indices: [] } : null;
+  return words.every((w) => t.includes(whole ? ` ${w} ` : ` ${w}`)) ? { score: SCORE.substring.base + words.join("").length * SCORE.substring.perChar, indices: [] } : null;
 }
 
 /**

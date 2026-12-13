@@ -22,7 +22,7 @@ function plain(error: string): string {
   return error
     .replace(/^Invalid value for '[^']*':\s*/, "")
     .replace(/\[((?:\s*(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*,?)+)\]/g, (_, list: string) => listedNames(list).join(", "))
-    .replace(/'(\/[^']*)'/g, (_, p: string) => `‘${basename(p)}’`)
+    .replace(/'(\/[^']*)'/g, (_, p: string) => `“${basename(p)}”`)
     .replace(/(^|\s)(\/[^\s:,;]+)/g, (_, space: string, p: string) => `${space}${basename(p)}`)
     .replace(/--[a-z][a-z-]*\s*/g, "")
     .trim();

@@ -160,6 +160,9 @@ describe("a run's tables in words", () => {
     expect(fileLabel("objects.csv", labels)).toBe("Per object");
     expect(fileLabel("domains_per_stack.csv", labels)).toBe("Per stack");
     expect(fileLabel("per_file.csv", labels)).toBe("Per stack");
+    // a file an analysis of single 2D images writes too: its run calls its samples images (r13 hc L-q)
+    expect(fileLabel("per_file.csv", fileLabels(TEST_CATALOG, [], "quant2d"))).toBe("Per image");
+    expect(fileLabel("per_file.csv", fileLabels(TEST_CATALOG, [], "quant3d"))).toBe("Per stack");
     expect(fileLabel("domains_group_summary.csv", labels)).toBe("Per condition");
     expect(fileLabel("domains_depth_partition.csv", labels)).toBe("Depth profile");
     expect(fileLabel("contrasts.csv", labels)).toBe("Comparisons");

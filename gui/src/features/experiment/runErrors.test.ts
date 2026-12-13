@@ -35,7 +35,7 @@ describe("why a run stopped, in the app's words", () => {
 
   it("never shows an option or a whole path, whatever the refusal", () => {
     const said = runErrorWords("Invalid value for '--input': Directory '/Users/x/data/run 1' does not exist.");
-    expect(said).toBe("Directory ‘run 1’ does not exist.");
+    expect(said).toBe("Directory “run 1” does not exist.");
     expect(runErrorWords("two conditions --conditions /a/b.json: two groups are named 日 1")).toBe("Two conditions are named 日 1: rename one in Experiment and run again.");
     expect(runErrorWords("")).toBe("");
   });

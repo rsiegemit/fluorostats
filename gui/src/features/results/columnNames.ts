@@ -8,9 +8,10 @@ import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
 import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
-import { CI_WORDS, PROFILE_AXES } from "@/lib/copy";
+import { CI_WORDS, PROFILE_AXES, SEPARATELY, SWITCHED_ON } from "@/lib/copy";
 import { windowTitle } from "@/lib/windows";
 import { testText } from "@/lib/methods";
+import { SECONDARY } from "@/lib/families";
 
 /** Power's pilot samples, each group's (n_pilot_a, n_pilot_b), and as one heading over both. */
 export const PILOT_SAMPLES = "Pilot samples";
@@ -240,7 +241,21 @@ export function voxelSourceText(v: string): string {
 }
 
 /** A test's correction family (`stats_omnibus` / `stats` `family`) in the board's words. */
-const FAMILY_WORDS: Record<string, string> = { main: "Main (corrected together)", secondary: "Switched on (tested separately)" };
+const FAMILY_WORDS: Record<string, string> = { main: "Main (corrected together)" };
+
+/** "Switched on for this run" as a family's name. */
+const SWITCHED = `${SWITCHED_ON.charAt(0).toUpperCase()}${SWITCHED_ON.slice(1)}`;
+
+/**
+ * The secondary family of a row's measure (`metric`) as Methods names it (`secondaryNoun`): the analysis's own secondary
+ * measure (`secondary_built_in`), or one switched on for the run; "Secondary" when the analysis is not known yet.
+ */
+export function familyText(v: string, analysis?: Analysis, metric?: Scalar): string {
+  if (v !== SECONDARY) return FAMILY_WORDS[v] ?? v;
+  if (!analysis) return `Secondary (${SEPARATELY})`;
+  const own = analysis.secondary_built_in === true && typeof metric === "string" && (analysis.secondary_metrics ?? []).includes(metric);
+  return own ? `Secondary measure (${SEPARATELY})` : `${SWITCHED} (${SEPARATELY})`;
+}
 
 /** The counting methods a Live/Dead run records (`viability._COUNTERS`), as its settings (`catalog.COUNT_LABELS`) and its
     measures ("Live cells (separate blobs)") name them: one name per method (r13 walk-3 R13-6). */
@@ -346,7 +361,7 @@ function validityText(column: Column, tool: AnalysisId | null, row: RowCell | un
 
 /** A cell as the table shows it. `decimals` (`columnDecimals`): the fixed decimals of its column's measured values;
     `row`: the other cells of its row, for a cell whose words depend on them (a fit's flag and its λ). */
-export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null, decimals?: number, row?: RowCell): string {
+export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null, decimals?: number, row?: RowCell, analysis?: Analysis): string {
   const n = typeof v === "number" && Number.isFinite(v) ? v : null;
   if (n !== null && column.name === "lambda_fit_ok") return fitAcceptedText(n, row);
   if (n !== null && YES_NO.test(column.name)) return n === 1 ? "Yes" : "No";
@@ -366,7 +381,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (COUNT_REASON.test(column.name) && typeof v === "string") return countReasonText(v);
   if (column.name === "test" && typeof v === "string") return testText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
-  if (column.name === "family" && typeof v === "string") return FAMILY_WORDS[v] ?? v;
+  if (column.name === "family" && typeof v === "string") return familyText(v, analysis, row?.("metric"));
   if (column.name === "voxel_size_source" && typeof v === "string") return voxelSourceText(v);
   if (column.name === "paired_by" && typeof v === "string") return PAIRED_WORDS[v] ?? v;
   if (typeof v === "string" && Object.hasOwn(VALUE_WORDS, v) && column.type === "text") return VALUE_WORDS[v]!;
@@ -409,10 +424,14 @@ export type FileLabels = Readonly<Record<string, string>>;
 
 /** Every table the catalog names: an analysis's by its `output_labels` (by role), a command's by its outputs' titles;
     where both name one file, the analysis's words. */
-export function fileLabels(catalog: readonly Pick<Analysis, "outputs" | "output_labels">[] | undefined, commands: readonly { outputs: readonly Pick<CommandOutput, "file" | "title">[] }[] = []): FileLabels {
+export function fileLabels(catalog: readonly Pick<Analysis, "id" | "outputs" | "output_labels">[] | undefined, commands: readonly { outputs: readonly Pick<CommandOutput, "file" | "title">[] }[] = [], tool: string | null = null): FileLabels {
   const ofCommands = commands.flatMap((c) => c.outputs.map((o) => [o.file, o.title] as const));
-  const ofAnalyses = (catalog ?? []).flatMap((a) => Object.entries(a.outputs).flatMap(([role, file]) => (a.output_labels?.[role] ? [[file, a.output_labels[role]] as const] : [])));
-  return Object.fromEntries([...ofCommands, ...ofAnalyses]);
+  const labelled = (a: Pick<Analysis, "outputs" | "output_labels">) => Object.entries(a.outputs).flatMap(([role, file]) => (a.output_labels?.[role] ? [[file, a.output_labels[role]] as const] : []));
+  // a file two analyses write ("per_file.csv": "Per stack", or "Per image" for single 2D images) takes the run's own
+  // analysis's words (`tool`), else the first analysis's in the catalog's order
+  const others = (catalog ?? []).filter((a) => a.id !== tool).reverse();
+  const own = (catalog ?? []).filter((a) => a.id === tool);
+  return Object.fromEntries([...ofCommands, ...others.flatMap(labelled), ...own.flatMap(labelled)]);
 }
 
 /** A run file in words: "Per stack", "Run settings" (`labels`, from `fileLabels`); any other file by its own name, without its folder. */

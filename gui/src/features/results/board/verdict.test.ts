@@ -49,7 +49,7 @@ describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4
       { label: "Untested", q: null },
     ];
     expect(runCaveatParts(pairs, overall)?.head).toBe(
-      "The conditions differ overall in volume fraction and Euler number (Kruskal–Wallis, largest q 0.02), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
+      "The conditions differ overall in volume fraction and Euler number (Kruskal–Wallis, largest q = 0.02), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
     );
   });
 
@@ -60,7 +60,7 @@ describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4
     ];
     expect(runCaveatParts(pairs, bound)?.head).toMatch(/^The conditions differ overall in normalised AUC, 0–40 µm and in the largest piece \(Kruskal–Wallis, largest q ≤ 1×10⁻⁵\)/);
     expect(runCaveatParts(pairs, [bound[0]!])?.head).toMatch(/in normalised AUC, 0–40 µm \(Kruskal–Wallis q ≤ 1×10⁻⁵\)/);
-    expect(runCaveatParts(pairs, [{ label: "Volume fraction", q: 0.01 }, { label: "Length", q: 0.001, bound: true }])?.head).toMatch(/largest q 0\.01\)/);
+    expect(runCaveatParts(pairs, [{ label: "Volume fraction", q: 0.01 }, { label: "Length", q: 0.001, bound: true }])?.head).toMatch(/largest q = 0\.01\)/);
   });
 
   it("keeps the plain caveat when nothing is clear across conditions either, and none when a pair is clear", () => {

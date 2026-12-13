@@ -30,6 +30,11 @@ export const CI_LEVEL = 0.95;
 /** That level in words, as every label and sentence writes it: "95%". */
 export const CI_WORDS = `${Math.round(CI_LEVEL * 100)}%`;
 
+/** A measure the run tested in a family of its own (`stats_omnibus` "secondary"), and how its tests stand to the main
+    ones: the one pair of words the board, the tables, the figure captions and Methods say it in. */
+export const SWITCHED_ON = "switched on for this run";
+export const SEPARATELY = "tested separately";
+
 /** The correction of a family of one test. */
 export const SINGLE_TEST = "a single test, not corrected";
 

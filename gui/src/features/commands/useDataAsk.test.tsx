@@ -3,7 +3,7 @@ import { ApiError } from "@/api/client";
 import type { DataAnswer } from "@/api/types";
 import { useDataAsk } from "./useDataAsk";
 
-const refusal = new ApiError(409, "‘run 2’ is inside ‘Gel study’, which holds the conditions ‘Ctrl’ and ‘Drug’, and FluoroStats never writes into your data without asking.", [], "data_folder", "/lab/Gel study", ["/lab/Gel study/run 2"]);
+const refusal = new ApiError(409, "“run 2” is inside “Gel study”, which holds the conditions “Ctrl” and “Drug”, and FluoroStats never writes into your data without asking.", [], "data_folder", "/lab/Gel study", ["/lab/Gel study/run 2"]);
 
 function Probe({ call, onError }: { call: (a: DataAnswer) => Promise<void>; onError: (e: unknown) => void }) {
   const { attempt, asking } = useDataAsk(onError);
@@ -24,7 +24,7 @@ describe("useDataAsk (r13 ood M1)", () => {
     });
     render(<Probe call={call} onError={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Repeat" }));
-    expect(await screen.findByRole("alertdialog", { name: "Save into your data?" })).toHaveTextContent("‘run 2’ is inside ‘Gel study’");
+    expect(await screen.findByRole("alertdialog", { name: "Save into your data?" })).toHaveTextContent("“run 2” is inside “Gel study”");
     fireEvent.click(screen.getByRole("button", { name: "Save into “Gel study”" }));
     await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Repeat" }));

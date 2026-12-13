@@ -3,6 +3,7 @@
 // truth (validation.csv, validation_ap.csv) and a trend across ordered groups
 // (trend.csv, trend_means.csv). Pure functions; every number is the table's own.
 
+import { orderOf } from "./trendOrder";
 import { type AnalysisId, ROLE, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
 import { asFinite, fmtValue } from "@/lib/format";
@@ -10,7 +11,6 @@ import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, isClear, qText, sigText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
-import { fmtP } from "./ContrastsTable";
 import { columnLabel } from "./columnNames";
 import { CI_WORDS } from "@/lib/copy";
 import { trendMinGroups } from "@/lib/trendMin";
@@ -342,7 +342,7 @@ export function trends(t: Table, groups: readonly string[] = []): Trend[] {
   for (const r of t.rows) {
     const metric = str(t, r, "metric");
     const order = str(t, r, "order");
-    const ran = order.split(" < ");
+    const ran = orderOf({ order });
     const prev = out.get(metric) ?? {
       metric, order, n: num(t, r, "n"), rho: null, rhoP: null, rhoQ: null, j: null, z: null, jtP: null, jtQ: null, reason: str(t, r, "reason"),
       nGroups: num(t, r, "n_groups"), missing: groups.filter((g) => !ran.includes(g)),
@@ -360,7 +360,7 @@ export function trends(t: Table, groups: readonly string[] = []): Trend[] {
  * Agar 1.0"); a measure whose tests left a group out (no value) says its own order, one not tested none.
  */
 export function orderTested(found: readonly Trend[], label: (metric: string) => string): string {
-  const arrows = (order: string) => order.split(" < ").join(" → ");
+  const arrows = (order: string) => orderOf({ order }).join(" → ");
   // a measure not tested (a reason and no p) was tested in no order
   const ran = found.filter((tr) => tr.order && trendTested(tr));
   const orders = [...new Set(ran.map((tr) => tr.order))];
@@ -369,12 +369,12 @@ export function orderTested(found: readonly Trend[], label: (metric: string) => 
   return `Orders tested, first to last: ${ran.map((tr) => `${label(tr.metric)}: ${arrows(tr.order)}`).join("; ")}.`;
 }
 
-/** "ρ 0.91, p 0.0001; J 120 (z 3.2), p 0.001; n 20" for a trend. */
+/** "Spearman ρ +0.91, p = 0.0001; Jonckheere–Terpstra J 120 (z 3.2), p = 0.001; n = 20" for a trend. */
 export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
   // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 walk-5 L11)
-  const rho = `Spearman ρ ${deltaText(tr.rho)}, p ${fmtP(tr.rhoP)}`;
-  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), p ${fmtP(tr.jtP)}`;
+  const rho = `Spearman ρ ${deltaText(tr.rho)}, ${qText(tr.rhoP, "p")}`;
+  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), ${qText(tr.jtP, "p")}`;
   return `${rho}; ${jt}; n = ${tr.n ?? "—"}`;
 }
 
@@ -406,13 +406,13 @@ function midSentence(label: string): string {
 }
 
 /** The tests ran over fewer groups than a trend needs, or left groups of the order out: what they show is not a trend along the order. */
-const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? tr.order.split(" < ").length : trendMinGroups())) < trendMinGroups();
+const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? orderOf(tr).length : trendMinGroups())) < trendMinGroups();
 /** Why a measure's groups had no value: λ may lie beyond the stack (right-censored) or have no accepted fit. */
 const missingWhy = (tr: Trend) => (metricInfo(tr.metric).censored ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "");
 
 /** Which groups a partial trend's tests covered, and which they left out. */
 function coverText(tr: Trend): string {
-  const ran = tr.order ? tr.order.split(" < ") : [];
+  const ran = orderOf(tr);
   const missing = tr.missing ?? [];
   const total = ran.length + missing.length;
   const covered = `The tests covered ${ran.length} of the ${total} groups (${ran.join(", ")})`;
@@ -462,7 +462,7 @@ export function trendHeadline(found: readonly Trend[], labelOfColumn: (metric: s
 /** "Penetration constant λ is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (…)." */
 function partialText(trs: readonly Trend[], labelOf: (metric: string) => string): string {
   const names = trs.map((tr) => labelOf(tr.metric));
-  const cover = (tr: Trend) => `${tr.order ? tr.order.split(" < ").length : 0} of the ${(tr.order ? tr.order.split(" < ").length : 0) + (tr.missing?.length ?? 0)} groups`;
+  const cover = (tr: Trend) => `${orderOf(tr).length} of the ${orderOf(tr).length + (tr.missing?.length ?? 0)} groups`;
   const one = trs.length === 1;
   // the groups left out, and why, said in the headline as in the measure's own line (`coverText`)
   const lost = (tr: Trend) => (tr.missing?.length ? `, as ${tr.missing.join(", ")} had no value${missingWhy(tr)}` : "");

@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { imagingNotes, isPlanesReason, isZStackFor2d, otherPlanesAnalysis, unmeasurable, zStackFor2d } from "./imagingChecks";
 import type { Imaging } from "./thumbs";
-import { switchTo, unreadableProblems } from "./unreadable";
+import { unreadableProblems } from "./unreadable";
 
 const DEPTH = { id: "depth", planes: "3d", fits_windows: true, surface_check: true } as const;
 const im = (over: Partial<Imaging> = {}): Imaging => ({ shape: [2, 20, 320, 320], voxel_um: [4.8, 0.828, 0.828], calibrated: true, channels: ["Alexa Fluor 488", "PI"], constant: null, ...over });
@@ -91,25 +91,19 @@ describe("checks across an experiment's stacks", () => {
     );
     expect(p).toMatchObject({ whole: true, unreadable: true });
     expect(p!.blankless).toBeUndefined();
-    expect(p!.switchTo).toBeUndefined();
   });
 
-    const choose = vi.fn();
   it("offers the analysis of single 2D images first when only the files' shape stands in the way (r13 hc N3)", () => {
     const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
     const flat = unmeasurable(new Map([["/d/Dose 0/img_1.tif", im({ shape: [1, 1, 64, 64] })]]), { id: "quant3d", planes: "3d" });
     const draft = { folder: "/d", control: null, conditions: [{ id: "c", name: "Dose 0", color: 0, blanks: [], stacks: [stack("a", "/d/Dose 0/img_1.tif")] }] };
-    const [p] = unreadableProblems(draft, flat, new Set(flat.keys()), "3D network and coverage", switchTo({ id: "quant2d", title: "2D coverage" }, choose));
+    const [p] = unreadableProblems(draft, flat, new Set(flat.keys()), "3D network and coverage", "2D coverage");
     expect(p!.text).toBe("Nothing in Dose 0 can be measured by 3D network and coverage: img_1.tif: it is a single 2D image, and this analysis measures z-stacks. Measure it with 2D coverage, or remove the condition.");
-    expect(p!.switchTo?.title).toBe("2D coverage");
-    p!.switchTo!.use();
-    expect(choose).toHaveBeenCalledWith("quant2d");
     // another reason beside the shape: the other analysis would not measure every file, so removing the condition is the way on
     const zeros = new Map([...flat, ["/d/Dose 0/img_2.tif", "every voxel holds 0, so there is no signal to measure"]]);
     const two = { ...draft, conditions: [{ ...draft.conditions[0]!, stacks: [...draft.conditions[0]!.stacks, stack("b", "/d/Dose 0/img_2.tif")] }] };
-    const [q] = unreadableProblems(two, zeros, new Set(zeros.keys()), "3D network and coverage", switchTo({ id: "quant2d", title: "2D coverage" }, choose));
+    const [q] = unreadableProblems(two, zeros, new Set(zeros.keys()), "3D network and coverage", "2D coverage");
     expect(q!.text).toMatch(/\. Remove the condition\.$/);
-    expect(q!.switchTo).toBeUndefined();
   });
 
   it("finds the analysis of the other shape from the same input, the general one first", () => {

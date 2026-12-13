@@ -13,7 +13,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 
 const body: JobIn = { kind: "stats", input_file: "/lab/results/run/per_stack.csv", output_dir: "/lab/results/mine", params: {} };
-const refusal = "‘mine’ is inside ‘results’, a folder this run reads its data from, and FluoroStats never writes into your data without asking.";
+const refusal = "“mine” is inside “results”, a folder this run reads its data from, and FluoroStats never writes into your data without asking.";
 const refusedOnce = () =>
   vi
     .spyOn(api, "submitJob")

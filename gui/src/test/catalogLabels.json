@@ -359,7 +359,7 @@
    },
    {
     "name": "workers",
-    "label": "Stacks at once",
+    "label": "Images at once",
     "kind": "choice",
     "invert": false
    }

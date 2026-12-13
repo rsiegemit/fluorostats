@@ -81,6 +81,8 @@ STOUFFER_TEST = (
 )
 SRH_TEST = "Scheirer-Ray-Hare two-way ANOVA on ranks (H vs chi-squared)"
 SPEARMAN_TREND_TEST = "Spearman rank correlation with the group order, two-sided"
+# how trend.csv's `order` joins the groups a test ran over, first to last ("A < B < C")
+ORDER_SEP = " < "
 # A small design's Spearman p is exact (`stats_trend.spearman_trend`), as the JT's.
 SPEARMAN_EXACT_TEST = (
     "Spearman rank correlation with the group order, two-sided (exact permutation, ties included)"
@@ -465,7 +467,7 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
     for m in d.metrics:
         samples = [d.values(g, m) for g in d.order]
         # the order the test ran on: a group with no value of this metric is not in it
-        tested_order = " < ".join(g for g, v in zip(d.order, samples) if v.size)
+        tested_order = ORDER_SEP.join(g for g, v in zip(d.order, samples) if v.size)
         tests = _trend_tests(m, tested_order, samples)
         k = sum(v.size > 0 for v in samples)
         if k < len(d.order):
