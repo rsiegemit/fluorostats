@@ -22,6 +22,7 @@ export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
 import { secondaryNoun } from "./secondaryNoun";
 import { exactMaxN } from "./omnibusMin";
 import { isPlaceholderChannel } from "./channelName";
+import { sampleNoun } from "./sampleNoun";
 
 /** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to the catalog's `exact_max_n` values (r14 hc R3). */
 const exactSentence = () => ` Mann–Whitney p-values are exact, from the permutation distribution of the ranks with ties included, for comparisons of up to ${exactMaxN()} samples.`;
@@ -412,7 +413,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
   // single planes (`n_slices`): nothing projected over depth, no 3D opening across slices
   const planes = r.slices && r.slices.max === 1 ? "all" : r.slices && r.slices.min === 1 ? "some" : "none";
   // a run of single-plane images says images, never stacks
-  const noun = planes === "all" ? "image" : "stack";
+  const noun = sampleNoun(analysis, planes === "all");
   // coverage is on the projections, which every opening opens with disk(1) (segment.binarize); the choice reaches only the 3D mask (viability_2d_vs_3d)
   const disk = "a disk of radius 1 pixel";
   // the recorded value (segment.binarize's `opening`), never the menu's label: what the 3D masks of the live volume fraction were opened with
