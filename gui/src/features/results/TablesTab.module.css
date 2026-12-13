@@ -35,7 +35,7 @@
   margin: 0;
   padding: var(--space-1) var(--space-4);
   border-bottom: 1px solid var(--line-soft);
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
 /* one row at the top bar's height; at high zoom the actions wrap under the picker, never over it */
