@@ -82,7 +82,7 @@ describe("Run's question about stacks on other channels", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(
       screen.getByText(
-        "Day 5 (1) (DAPI, Alexa Fluor 647) has no live or dead dye to measure: counted anyway, the run skips it.",
+        "Day 5 (1) has no live or dead dye (DAPI, Alexa Fluor 647). If counted, the run skips it.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/may be measured on the wrong channels/)).toBeNull();

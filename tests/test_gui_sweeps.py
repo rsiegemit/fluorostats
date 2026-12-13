@@ -524,6 +524,66 @@ def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch
     assert trends["n_obj"].p == pytest.approx(exact)
 
 
+@pytest.mark.parametrize(
+    ("depths", "z", "read"),
+    [
+        ([470.4, 470.4, 475.2, 480.0], [4.8] * 4, False),  # two z-steps apart: refused
+        ([475.2, 475.2, 480.0, 480.0], [4.8] * 4, True),  # one z-step: one depth
+        ([100.0, 100.0, 120.0, 120.0], None, False),  # no z-step known: beyond 1 %
+    ],
+)
+def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
+    tmp_path, monkeypatch, depths, z, read
+):
+    # Regression (r13 walk-1 M-d): Sweep read a full-depth trend across stacks of
+    # different depths, which the run itself refuses to compare ("depths differ")
+    import types
+
+    import pandas as pd
+
+    outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
+    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "depth"})
+    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    groups = ["A", "A", "B", "C"]
+    table = {"group": groups, "role": "primary", "auc_normalized_full": [1.0, 2.0, 3.0, 4.0]}
+    table |= {"auc_normalized_0_100um": [1.0, 2.0, 3.0, 4.0], "window_covered_um_full": depths}
+    table |= {"voxel_z_um": z} if z else {}
+    # an extra field of another depth is not a sample: it never decides the rule
+    extra = {
+        "group": ["C"],
+        "role": "aux",
+        "auc_normalized_full": [9.0],
+        "window_covered_um_full": [900.0],
+    }
+    pd.concat([pd.DataFrame(table), pd.DataFrame(extra)]).to_csv(
+        tmp_path / "per_sample.csv", index=False
+    )
+    test = {
+        "metric": "auc_normalized",
+        "group_a": "A",
+        "group_b": "B",
+        "cliffs_delta": -1,
+        "p": 0.3,
+        "q": 0.3,
+    }
+    pd.DataFrame([{**test, "window": "full"}, {**test, "window": "0_100um"}]).to_csv(
+        tmp_path / "tests.csv", index=False
+    )
+    measures = ["auc_normalized_full", "auc_normalized_0_100um"]
+    trends = {
+        t.measure: t for t in sweeps._read_run(tmp_path, 1.0, ["A", "B", "C"], measures)["trends"]
+    }
+    assert (
+        trends["auc_normalized_0_100um"].p is not None
+        and trends["auc_normalized_0_100um"].reason is None
+    )
+    full = trends["auc_normalized_full"]
+    if read:
+        assert full.rho is not None and full.p is not None and full.reason is None
+    else:
+        assert (full.rho, full.p, full.q, full.reason) == (None, None, None, sweeps.DEPTHS_DIFFER)
+
+
 def write_run(folder: Path, rows: dict, settings: dict, **nested) -> Path:
     """A finished 2D run's folder as the GUI reads it back: its record (``settings`` at
     its top, as a folder analysis records them), per-file table and tests."""
@@ -680,7 +740,7 @@ def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_o
     said = c.get(f"/api/jobs/{parent.id}/sweep/folder").json()
     assert said["missing"] == str(env["root"]) and said["folder"] is None
     assert said["refused"] == (
-        f"the 2 stacks and 2 blanks this run read in {env['root']} are no longer there: "
+        f"the 2 stacks and 1 blank this run read in {env['root']} are no longer there: "
         "choose where that folder is now"
     )
     body = {"setting": "enrich", "values": [2.0]}
@@ -817,6 +877,46 @@ def test_a_finished_values_trend_is_kept_for_the_next_launch(tmp_path, monkeypat
     blocked.write_text("")
     sweeps._batch_trend.cache_clear()
     assert sweeps.sweep_summary(parent, jobs, cache=blocked / "sub") == first and len(calls) == 3
+
+
+def test_a_sweep_opens_at_once_its_exact_trend_counts_made_in_the_background(tmp_path, monkeypatch):
+    # Regression (r13 corr M7): the first open of a new sweep waited on every value's exact
+    # count (118 s on a loaded machine); it now opens with a preview's p, labelled pending,
+    # and reads the exact count once it is made
+    import threading
+
+    gate = threading.Event()
+    counted = []
+    exact = {"rho": 0.9, "p": 0.001, "n": 6, "p_method": "exact", "p_bound": False}
+    quick = {"rho": 0.9, "p": 0.002, "n": 6, "p_method": stats_trend.SPEARMAN_PERMUTATION}
+
+    def batch(samples):
+        gate.wait(5)
+        counted.append(samples)
+        return exact
+
+    monkeypatch.setattr(sweeps, "_batch_trend", batch)
+    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples, max_work: quick)
+    parent = write_run(tmp_path / "run", ROWS3, {"threshold_scale": 1.0})
+    child = write_run(tmp_path / "rep", ROWS3, {"threshold_scale": 0.8})
+    jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
+    cache = tmp_path / "work" / sweeps.TREND_CACHE
+    first = sweeps.sweep_summary(parent, jobs, cache=cache, background=True)
+    assert first.pending and {t.method for t in first.trends} == {
+        "permutation, exact count pending"
+    }
+    # read again while the count runs: the same count is never started twice
+    assert sweeps.sweep_summary(parent, jobs, cache=cache, background=True).pending
+    gate.set()
+    sweeps._COUNTER.submit(lambda: None).result()  # the one counter has finished its queue
+    assert len(counted) == 1
+    done = sweeps.sweep_summary(parent, jobs, cache=cache, background=True)
+    assert not done.pending and {(t.p, t.method) for t in done.trends} == {(0.001, "exact")}
+    # a preview p that is already the batch count's own (exact, or scipy's t) is kept at once
+    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples, max_work: exact)
+    other = tmp_path / "work2"
+    assert not sweeps.sweep_summary(parent, jobs, cache=other, background=True).pending
+    assert len(list(other.glob("*.json"))) == 1 and len(counted) == 1
 
 
 def test_a_value_reads_its_runs_kruskal_wallis_tests(tmp_path):

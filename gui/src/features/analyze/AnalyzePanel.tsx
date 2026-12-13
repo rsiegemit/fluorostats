@@ -173,7 +173,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const methods = methodsParagraph(record, analyses);
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
-  const paused = ownBlank ? "A blank: not measured" : !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
+  const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
   const windowsNote = shownUnits(fittedWindowsNote(catalogWindows(analysis), values, folderDepth.depthUm) ?? "");
   const runOnExperiment = useRunOnExperiment(analysis, values, stackPath, blank, stackDefaults(analysis, meta.data, folderDepth.depthUm));
 
@@ -182,17 +182,18 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
-        {analysis.previewable && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
+        {/* a blank says one sentence: no readout of numbers it never has, no blank of its own, no empty Results (r13 walk-2 L13) */}
+        {analysis.previewable && !ownBlank && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack" }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
+      <SettingsSection analysis={ownBlank ? { ...analysis, uses_blank: false } : analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack" }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}
         {analysis.surface_check && <PreviewSurfaceHint out={preview.result?.out} stack={stackPath} surface={values.surface} onDetect={() => onChange("surface", "detect")} />}
       </div>
-      <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />
+      {!ownBlank && <ResultsSection analysis={analysis} preview={preview} warnings={warnings} failed={!!error} requested={!!request} meta={meta.data} />}
       {/* a paragraph of methods for numbers that are not there would describe nothing */}
       {!error && !ownBlank && (
         <Section title="Methods">

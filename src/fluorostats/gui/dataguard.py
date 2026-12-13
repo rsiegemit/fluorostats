@@ -31,10 +31,16 @@ from .datasets import TABLE_SUFFIXES, dataset_folder, is_home_or_system_place, s
 # The refusal's reason, for the interface to ask the user rather than only say no.
 DATA_FOLDER = "data_folder"
 # How many levels of sub-folders below a folder are looked at for data (a dataset's conditions, a
-# library's datasets and theirs, replicates of conditions imaged on days), and how many folders
-# of each level: a huge tree of anything else is let be, and a folder of datasets is found at once.
-DEEP = 3
-LOOKED_AT = 200
+# library's datasets and theirs, replicates of conditions imaged on days, a dataset kept a few
+# folders down), and how many folders of each level: a huge tree of anything else is let be, and a
+# folder of datasets is found at once, even behind hundreds of folders of something else.
+DEEP = 6
+LOOKED_AT = 2000
+# Files a microscope writes that the app cannot read (Imaris, LSM, slide scanners): a folder of
+# them is someone's data all the same.
+MICROSCOPE_SUFFIXES = frozenset(
+    {".ims", ".lsm", ".vsi", ".oir", ".zvi", ".lei", ".stk", ".dv", ".sld", ".ndpi", ".svs", ".scn"}
+)
 
 
 def inside(path: PurePath, folder: PurePath) -> bool:
@@ -141,24 +147,32 @@ def manifest_paths(manifest: dict[str, Any]) -> list[str]:
     return paths
 
 
+# What a folder holding another run's results (its run record) holds, in words.
+OTHER_RUN = "the results of another run"
+
+
 def _count(n: int, thing: str) -> str:
     return f"{n} {thing}{'' if n == 1 else 's'}"
 
 
 def holdings(folder: Path, tables: bool = True) -> str | None:
     """What makes ``folder`` data whoever reads it, in words ("12 image stacks and 1 table"):
-    the image stacks and tables directly in it (stacks only, unless ``tables``); a run's tables
-    (beside its run record) are its results, not data. None when it holds neither, or cannot be
-    listed."""
+    the image stacks, images (every other file the app reads: PNG, JPEG, BMP), microscope files
+    it cannot read and tables directly in it (no tables, unless ``tables``); a run's tables and
+    figures (beside its run record) are its results, not data. None when it holds none of them,
+    or cannot be listed."""
     try:
         files = [p.suffix.lower() for p in folder.iterdir() if p.is_file()]
     except OSError:
         return None
-    stacks = sum(s in fio.VOLUME_SUFFIXES for s in files)
     run = (folder / RUN_RECORD).is_file()
+    stacks = sum(s in fio.VOLUME_SUFFIXES for s in files)
+    images = 0 if run else sum(s in fio.ALL_SUFFIXES - fio.VOLUME_SUFFIXES for s in files)
+    raw = sum(s in MICROSCOPE_SUFFIXES - fio.ALL_SUFFIXES for s in files)
     held_tables = 0 if run or not tables else sum(s in TABLE_SUFFIXES for s in files)
-    held = [_count(n, t) for n, t in ((stacks, "image stack"), (held_tables, "table")) if n]
-    return " and ".join(held) or None
+    kinds = ((stacks, "image stack"), (images, "image"), (raw, "microscope file"))
+    held = [_count(n, t) for n, t in (*kinds, (held_tables, "table")) if n]
+    return " and ".join(filter(None, (", ".join(held[:-1]), held[-1]))) if held else None
 
 
 def _data_kids(folder: Path) -> dict[Path, Path]:
@@ -183,7 +197,8 @@ def _named(noun: str, names: list[str]) -> str:
         shown = f"{', '.join(quoted[:3])} and {len(quoted) - 3} more"
     else:
         shown = " and ".join(filter(None, (", ".join(quoted[:-1]), quoted[-1])))
-    return f"the {noun}{'' if len(quoted) == 1 else 's'} {shown}"
+    plural = f"{noun[:-1]}ies" if noun.endswith("y") else f"{noun}s"
+    return f"the {noun if len(quoted) == 1 else plural} {shown}"
 
 
 def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | None:
@@ -199,15 +214,40 @@ def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Pat
     if not inside(folder, dataset) and folder not in (out, out.parent):
         return None
     conditions = dataset == folder and all(top == sub for top, sub in kids.items())
-    noun = "condition" if conditions else "folder" if inside(folder, dataset) else "dataset"
-    return _named(noun, [top.name for top in sorted(kids)])
+    if conditions or inside(folder, dataset):
+        return _named("condition" if conditions else "folder", [top.name for top in sorted(kids)])
+
+    # a library of datasets: each sub-folder a dataset, or a library holding datasets of its own;
+    # a sub-folder of tables alone (another run's results) is a folder, never a dataset (r13 walk-2 L7)
+    def noun(top: Path, sub: Path) -> str:
+        if _library(top, sub, tops, home):
+            return "library"
+        return "dataset" if holdings(sub, tables=False) else "folder"
+
+    nouns = {top: noun(top, sub) for top, sub in kids.items()}
+    named = [
+        _named(kind, [top.name for top in sorted(kids) if nouns[top] == kind])
+        for kind in ("dataset", "folder", "library")
+        if kind in nouns.values()
+    ]
+    return " and ".join(named)
+
+
+def _library(top: Path, sub: Path, tops: tuple[Path, ...], home: Path) -> bool:
+    """Whether ``top``, whose nearest folder holding data is ``sub``, holds datasets below it
+    rather than being one (the dataset ``sub`` lies in is further down)."""
+    dataset = dataset_folder(sub / "_", tops, home=home)
+    return dataset != top and inside(dataset, top)
 
 
 def _held(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | None:
     """What makes ``folder`` data for ``out``, in words, else None: the stacks and tables in it, or
     the data in its sub-folders (`_holds_data_below`). A system place directly in the home folder
     (Desktop, Downloads) holds datasets rather than being one: only stacks loose in it make it
-    data, never a stray table or the datasets in its sub-folders."""
+    data, never a stray table or the datasets in its sub-folders. Another run's results folder
+    (its run record) is asked about too: a run never lands among them unasked (r13 walk-2 L8)."""
+    if (folder / RUN_RECORD).is_file():
+        return OTHER_RUN
     if is_home_or_system_place(folder, home):
         return holdings(folder, tables=False)
     return holdings(folder) or _holds_data_below(out, folder, tops, home)

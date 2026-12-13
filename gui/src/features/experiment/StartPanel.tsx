@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Tooltip } from "@/components";
 import { basename } from "@/lib/format";
+import { DATASET_LAYOUT } from "@/lib/copy";
 import { useApp } from "@/app/store";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { FolderPicker } from "@/features/library/FolderPicker";
@@ -82,7 +83,7 @@ export function StartPanel({ startFolder, tunedOn, onFill, onEmpty, onContinue, 
           </Button>
         </p>
       )}
-      <p className={s.lead}>Choose a folder that holds one sub-folder per condition, or one folder of stacks named by condition (A_1, A_2, B_1).</p>
+      <p className={s.lead}>{`Choose a folder that holds ${DATASET_LAYOUT}.`}</p>
       <div className={s.actions}>
         <Tooltip content={fillRules(usesBlanks)}>
           <Button onClick={() => setPicking(!picking)} aria-expanded={picking}>

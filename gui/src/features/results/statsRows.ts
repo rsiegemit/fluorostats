@@ -7,7 +7,7 @@ import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
-import { SIGNIFICANT, deltaText, numText, qText, sigText } from "./board/words";
+import { SECONDARY, SIGNIFICANT, deltaText, numText, qText, sigText } from "./board/words";
 import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
 import { CI_WORDS } from "@/lib/copy";
@@ -55,17 +55,28 @@ function testWords(t: Contrast, metrics: readonly MetricSpec[]): string {
   return `${contrastLabel(t, metrics)}, ${way ? `${t.a} ${way} than ${t.b}` : "no tendency"}`;
 }
 
+/** The run's own tests that `ran` repeats, one for each (the same measure and pair, either way round, and the same p); null unless every one is. */
+function sameAsOwn(ran: readonly Contrast[], own: readonly Contrast[]): Contrast[] | null {
+  const pair = (t: Contrast, o: Contrast) => (t.a === o.a && t.b === o.b) || (t.a === o.b && t.b === o.a);
+  const found = ran.map((t) => own.find((o) => o.metric === t.metric && (o.window ?? "") === (t.window ?? "") && pair(t, o) && o.p !== null && t.p !== null && Math.abs(o.p - t.p) <= 1e-9 * Math.max(1, o.p)));
+  return found.every((o): o is Contrast => !!o) ? found : null;
+}
+
 /**
  * A table's tests answered first, in words: each clear difference (q < 0.05) with the condition
  * that is higher, its Cliff's δ and q; how many are not clear; or, when none is, the closest test.
  */
-export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false, overall: readonly OverallQ[] = []): string {
+export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false, overall: readonly OverallQ[] = [], own: readonly Contrast[] = []): string {
   const ran = tests.filter((t) => t.q !== null).sort((x, y) => x.q! - y.q!);
   if (ran.length === 0) return "No comparison could be tested.";
-  // a test chosen after seeing a run's results is not one of its tests: its q is corrected across this run's tests only
-  const after = afterRun
-    ? ` ${ran.length === 1 ? "This is a single test" : `These ${ran.length} tests were`} chosen after the run, outside its own tests, so ${ran.length === 1 ? "its q is its p" : `q is corrected across these ${ran.length} only`}: read ${ran.length === 1 ? "it" : "them"} as a lead to confirm, not as a finding.`
-    : "";
+  // a test chosen after seeing a run's results is not one of its tests: its q is corrected across this run's tests only,
+  // unless the run made that very test itself, which is then said (r13 walk-3 L-e)
+  const again = afterRun ? sameAsOwn(ran, own) : null;
+  const after = again
+    ? ` The run tested ${ran.length === 1 ? "it" : "these"} itself${again.every((t) => t.family === SECONDARY) ? " (tested separately)" : ""}, with the same p: this repeats ${ran.length === 1 ? "that test" : "those tests"}.`
+    : afterRun
+      ? ` ${ran.length === 1 ? "This is a single test" : `These ${ran.length} tests were`} chosen after the run, outside its own tests, so ${ran.length === 1 ? "its q is its p" : `q is corrected across these ${ran.length} only`}: read ${ran.length === 1 ? "it" : "them"} as a lead to confirm, not as a finding.`
+      : "";
   const clear = ran.filter((t) => significant(t.q));
   const across = overall.filter((o) => o.q !== null);
   const differ = across.filter((o) => significant(o.q));
@@ -155,7 +166,8 @@ export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
       value: at(t, r, "fold_change_median"),
       low: lo,
       high: hi,
-      note: `${fmtFold(at(t, r, "fold_change_median"))} (${ci} interval ${fmtFold(lo)} to ${fmtFold(hi)})`,
+      // two decimals with their trailing zeros, as the strip plot writes a fold ("1.10×", "1.50×"): r13 corr L7
+      note: `${fmtFold(at(t, r, "fold_change_median"), 2, true)} (${ci} interval ${fmtFold(lo, 2, true)} to ${fmtFold(hi, 2, true)})`,
     };
   });
 }

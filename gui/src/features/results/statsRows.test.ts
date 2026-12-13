@@ -92,6 +92,9 @@ describe("statistics tables as rows", () => {
       truncated: false,
     };
     expect(foldRows(t)[0]).toMatchObject({ sub: "Treated ÷ Control", value: 1.62, low: 1.38, high: 1.82, note: "1.62× (95% interval 1.38× to 1.82×)" });
+    // trailing zeros kept, so a fold and its interval share one precision (r13 corr L7)
+    const round = { ...t, rows: [["area_fraction", "Control", "Treated", 8, 8, 1.0951, 0.97, 1.5, 500, 0.95]] };
+    expect(foldRows(round)[0]!.note).toBe("1.10× (95% interval 0.97× to 1.50×)");
   });
 
   it("splits the bootstrap means by measure, one row per group coloured by group", () => {
@@ -219,5 +222,15 @@ describe("a test chosen after the run (r8 cells N7)", () => {
     expect(text).toContain("This is a single test chosen after the run, outside its own tests, so its q is its p: read it as a lead to confirm, not as a finding.");
     expect(testsVerdict([one], [])).toMatch(/^Clear: /);
     expect(effectRows([{ ...one, afterRun: true }], [])[0]!.note).toBe("Day 1 higher (large), q below 0.05 in a test chosen after the run, q = 0.035");
+  });
+
+  it("says when the run made that very test itself, in its family of its own (r13 walk-3 L-e)", () => {
+    const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "" };
+    const own: Contrast = { ...one, a: "Day 5", b: "Day 1", delta: -0.71, family: "secondary" };
+    const text = testsVerdict([one], [], true, [], [own]);
+    expect(text).toContain("The run tested it itself (tested separately), with the same p: this repeats that test.");
+    expect(text).not.toContain("outside its own tests");
+    // another p (a filtered table): a test of its own, said so as before
+    expect(testsVerdict([one], [], true, [], [{ ...own, p: 0.2 }])).toContain("outside its own tests");
   });
 });

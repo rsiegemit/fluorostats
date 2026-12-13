@@ -140,6 +140,15 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     "used by it",
 )
 @click.option(
+    "--secondary",
+    multiple=True,
+    metavar="METRIC",
+    help="A measure corrected in a family of its own, apart from the others (repeatable; "
+    "changes results): an analysis's secondary measure or one switched on for the run, so "
+    "the other measures' q-values are those the run gave them. Only the --metric columns "
+    "analysed are used",
+)
+@click.option(
     "--n-boot",
     type=click.IntRange(min=1),
     default=5000,
@@ -159,6 +168,7 @@ def stats_cmd(
     strata,
     factor,
     order,
+    secondary,
     n_boot,
     seed,
     overwrite,
@@ -189,6 +199,7 @@ def stats_cmd(
             n_boot,
             seed,
             tuple(ordered),
+            tuple(secondary),
         )
         previous = report.claim_output_dir(output_dir, "stats", owned, overwrite)
     except ValueError as e:
@@ -208,6 +219,8 @@ def stats_cmd(
         nested.update(order=ordered)
     if measure_where:
         nested.update(measure_where=list(measure_where))
+    if design.apart:  # only a run with measures corrected apart records them
+        nested.update(secondary=design.apart)
     _record(output_dir, "stats", table, params, nested, previous)
 
 

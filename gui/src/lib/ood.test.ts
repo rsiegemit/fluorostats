@@ -71,7 +71,7 @@ describe("AUC windows the user set", () => {
     expect(deepWindowNotes({ auc_windows_um: [[0, 100], [0, 200], "full"] }, stacks)).toEqual([
       "The 0–100 µm window reaches past 1 stack (A s1): its area covers only its own depth, so it is not comparable with deeper stacks.",
       "The 0–200 µm window reaches past 2 stacks (A s1, B s1): their area covers only their own depth, so it is not comparable with deeper stacks.",
-      "The full-depth area spans 92–480 µm across stacks: each covers its own depth, so it is not comparable between stacks; compare a fixed window instead.",
+      "The full-depth area spans 92–480 µm across stacks: each covers its own depth, so full-depth areas are compared only between stacks that reach one depth (within one z-step or 1 % of the deeper); a fixed window compares them all.",
     ]);
     expect(deepWindowNotes({ auc_windows_um: [[0, 50]] }, stacks)).toEqual([]);
     const many = Array.from({ length: 5 }, (_, i) => ({ name: `s${i}`, depthUm: 10 }));
@@ -129,7 +129,7 @@ describe("AUC windows the user set", () => {
       { name: "B s1", depthUm: 475.2 },
     ];
     expect(deepWindowNotes({ auc_windows_um: [[0, 100], "full"] }, stacks)).toEqual([
-      "The full-depth area spans 139–475 µm across stacks: each covers its own depth, so it is not comparable between stacks; compare a fixed window instead.",
+      "The full-depth area spans 139–475 µm across stacks: each covers its own depth, so full-depth areas are compared only between stacks that reach one depth (within one z-step or 1 % of the deeper); a fixed window compares them all.",
     ]);
     expect(deepWindowNotes({ auc_windows_um: [[0, 100]] }, stacks)).toEqual([]);
   });
