@@ -1,5 +1,6 @@
 import { SIGNIFICANT, deltaText, isSecondary, statText } from "./board/words";
 import { SEPARATELY } from "@/lib/copy";
+import { belowAlpha } from "@/lib/format";
 import { contrastLabel, deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
 import { correctionText } from "./columnNames";
 import s from "./ContrastsTable.module.css";
@@ -70,7 +71,7 @@ function ContrastsHead({ pairs }: { pairs: boolean }) {
 /** A tested pair in words: which condition tends higher and, when q does not reach 0.05, that the difference is not clear. */
 function inWords(t: Contrast): string {
   const words = deltaWords(t.delta, t.a, t.b, t.q, t.afterRun);
-  const unclear = t.q !== null && t.q >= SIGNIFICANT && t.delta !== null && deltaSize(t.delta) !== "negligible";
+  const unclear = t.q !== null && !belowAlpha(t.q, SIGNIFICANT) && t.delta !== null && deltaSize(t.delta) !== "negligible";
   return unclear ? `${words}, not clear (q = ${fmtP(t.q)})` : words;
 }
 
@@ -105,7 +106,7 @@ function ContrastNotes({ tests, pairs }: { tests: Contrast[]; pairs: boolean }) 
   const floor = sizes.length ? Math.min(...sizes.map((t) => minimumP(t.nA!, t.nB!))) : null;
   return (
     <>
-      {floor !== null && floor > SIGNIFICANT && (
+      {floor !== null && !belowAlpha(floor, SIGNIFICANT) && (
         <dl className={s.notes}>
           <FloorNote floor={floor} />
         </dl>

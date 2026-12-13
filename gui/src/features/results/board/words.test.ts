@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { qLabel, sampleName, sampleValue, sigText, uText, valueText, valueWithUnit } from "./words";
+import { isClear, qLabel, sampleName, statCeil, sampleValue, sigText, uText, valueText, valueWithUnit } from "./words";
 import { meanText } from "./dotScales";
 import { cellText } from "../columnNames";
 
@@ -73,5 +73,17 @@ describe("a q on a chart or a panel's line (r13 aes X7)", () => {
   it("is written one way, its value never parted from it", () => {
     expect(qLabel(0.0012)).toBe("q\u00a00.0012");
     expect(qLabel(0)).toBe("q\u00a0< 10⁻¹⁵");
+  });
+});
+
+describe("a clear result", () => {
+  it("is q < 0.05: a q of exactly 0.05 (BH of p = 1/70, 7 measures, rank 2) is not clear, 0.0499 is, 0.0501 is not (r14 corr H-A)", () => {
+    const q = ((1 / 70) * 7) / 2;
+    expect(isClear(q)).toBe(false);
+    expect(isClear(0.0499)).toBe(true);
+    expect(isClear(0.0501)).toBe(false);
+    expect(isClear(null)).toBe(false);
+    // a largest q of exactly 0.05 is bounded by the level itself, never by a figure below it
+    expect(statCeil(q)).toBe("0.05");
   });
 });
