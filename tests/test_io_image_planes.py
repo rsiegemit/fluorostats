@@ -111,3 +111,16 @@ def test_quant2d_refuses_planes_answered_as_z_and_measures_channels(tmp_path, pl
     else:
         assert ran.exit_code == 0, ran.output
         assert "(3, 32, 32)" in (out / "per_file.csv").read_text()
+
+
+def test_depth_refuses_planes_read_as_channels_as_a_single_plane(two_planes):
+    """r15 walk-ood N21: said as quant3d says it, never as a λ fit short of slices."""
+    from fluorostats import depth_batch
+
+    with planes("channels"), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        vol, meta = io.load_volume(two_planes)
+    assert vol.shape[1] == 1
+    with pytest.raises(ValueError, match=r"^two.tif: a single 2D plane, not a z-stack") as refused:
+        depth_batch.analyse_volume(vol, meta, None, {}, "two.tif")
+    assert "λ fit" not in str(refused.value)
