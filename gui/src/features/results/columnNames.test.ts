@@ -61,6 +61,17 @@ describe("a table column's decimals", () => {
     expect(cellText(0.00004, col("x"), null, undefined)).toBe(cellText(0.00004, col("x"), null));
   });
 
+  it("give an angle and its spread one decimal in every row, a mean near 0° too (r15 ood N14)", () => {
+    const mean = col("texture_orientation_deg_mean");
+    const sd = col("texture_orientation_deg_std");
+    const dm = tableDecimals([89.99557, 0.001597], mean, "quant2d");
+    const ds = tableDecimals([3.986789, 3.701198], sd, "quant2d");
+    expect([89.99557, 0.001597].map((v) => cellText(v, mean, "quant2d", dm))).toEqual(["90.0", "0.0"]);
+    expect([3.986789, 3.701198].map((v) => cellText(v, sd, "quant2d", ds))).toEqual(["4.0", "3.7"]);
+    expect(tableDecimals([4, 4], col("texture_orientation_deg_count"), "quant2d")).toBe(columnDecimals([4, 4]));
+    expect(tableDecimals([0.0016, 0.2], col("orientation_deg"), "quant2d")).toBe(1);
+  });
+
   it("keep p values, effect sizes and counts in their own forms", () => {
     expect(cellText(0.0312, col("p"), null, 1)).toBe(cellText(0.0312, col("p"), null));
     expect(cellText(7, col("n", "number", true), null, 2)).toBe("7");
