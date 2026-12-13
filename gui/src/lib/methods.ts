@@ -26,6 +26,15 @@ export const countWord = (n: number) => WORDS[n] ?? String(n);
 export const list = (items: string[]) =>
   items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 
+/** Live/Dead's refusal of a stack whose channel names show no live or dead dye (`viability` channel picking). */
+const NO_DYE = /no channel name identifies the (live|dead) channel/;
+
+/** Why a field could not be measured, in a Methods clause: never the engine's own message with its setting's name (r13 corr L4). */
+const failedWhy = (error: string): string => {
+  const dye = NO_DYE.exec(error);
+  return dye ? `no channel name identifies its ${dye[1]} dye` : error;
+};
+
 /** The conditions and their n; extra fields as the analysis treats them: measured but kept out of the means and tests, or (`measured` false, a 2D or 3D run) recorded with their condition and not measured; `failed`: extra fields the run could not measure, and why. */
 function conditionsSentence(conditions: Condition[], measured = true, failed: readonly { file: string; error: string }[] = []): string {
   if (conditions.length === 0) return "";
@@ -37,7 +46,7 @@ function conditionsSentence(conditions: Condition[], measured = true, failed: re
     text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} ${fate}.`;
   }
   if (measured && failed.length) {
-    const why = [...new Set(failed.map((f) => f.error).filter(Boolean))];
+    const why = [...new Set(failed.map((f) => failedWhy(f.error)).filter(Boolean))];
     const n = failed.length;
     text += ` ${countWord(n)} additional ${n === 1 ? "field" : "fields"}${fileNames(failed.map((f) => f.file))} ${n === 1 ? "was" : "were"} recorded but could not be measured${why.length ? ` (${why.join("; ")})` : ""}.`;
   }

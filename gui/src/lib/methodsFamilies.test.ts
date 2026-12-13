@@ -34,6 +34,11 @@ describe("the omnibus sentence corrects each family apart", () => {
     expect(text).toContain("was tested across all conditions the same way and corrected separately from the measures above (a single test, not corrected).");
   });
 
+  it("names each switched-on measure in its analysis's words, as the pairs sentence does (r13 corr L11)", () => {
+    const o = omnibusOf([...rows.slice(0, 2), { metric: "median_eq_diameter_um", test: KW, p: 0.01, family: "secondary" }])!;
+    expect(omnibusSentence(o, "quant2d")).toContain("Typical object diameter (image median), switched on for this run");
+  });
+
   it("reads a table with no family column as one family", () => {
     expect(omnibusOf(rows.slice(0, 2).map(({ family: _family, ...r }) => r))).toEqual({ tests: [KW], n: 2, refused: [] });
   });
@@ -74,7 +79,7 @@ describe("depth Methods states the same-depth rule and what it refused", () => {
     const tested = testedOf([row("0_100um", 0.01), row("full", null, "depths differ"), row("full", null, "depths differ")]);
     expect(tested?.depthsDiffer).toBe(2);
     const text = methodsParagraph(record, undefined, tested);
-    expect(text).toContain("Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack) (the stacks reach 475.2–499.2 µm); 2 full-depth comparisons were not tested for that reason.");
+    expect(text).toContain("Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack; the stacks reach 475.2–499.2 µm); 2 full-depth comparisons were not tested for that reason.");
   });
 
   it("defines the signal left at the depths the run asked for", () => {
@@ -99,6 +104,13 @@ describe("Live/Dead Methods on extra fields and skipped files", () => {
     const text = methodsParagraph(viability({ extra_fields_not_measured: [{ file: "x.oib", condition: "A", error: "no live or dead dye in its channel names" }] }));
     expect(text).toContain("One additional field (x.oib) was recorded but could not be measured (no live or dead dye in its channel names).");
     expect(text).not.toContain("analysed but excluded");
+  });
+
+  it("says a channel refusal in plain words, never the engine's message with its setting (r13 corr L4)", () => {
+    const error = "no channel name identifies the dead channel among ['Ch A', 'Ch B'], and the channel left by position (Ch A) is not a dead dye; set dead_channel to choose it";
+    const text = methodsParagraph(viability({ extra_fields_not_measured: [{ file: "x.oib", condition: "A", error }] }));
+    expect(text).toContain("was recorded but could not be measured (no channel name identifies its dead dye).");
+    expect(text).not.toContain("dead_channel");
   });
 
   it("names the files the run could not measure", () => {

@@ -35,7 +35,8 @@ export function untestedPairsSentence(untested: readonly Untested[] | undefined,
     .map((u) => {
       const info = metricInfo(u.metric, analysis?.id);
       const name = info.label.charAt(0).toUpperCase() + info.label.slice(1);
-      const why = u.reasons.length ? ` (${u.reasons.join("; ")})` : "";
+      // the tests' shorthand for a group below the minimum n ("n<2") in words, as the tables say it (r13 corr L5)
+      const why = u.reasons.length ? ` (${u.reasons.map((r) => r.replace(/\bn<(\d+)/g, (_, n: string) => `fewer than ${n === "2" ? "two" : n} samples with a value`)).join("; ")})` : "";
       if (u.tested === 0) return `${name} was not tested${why}.`;
       const what = info.perWindow ? "comparisons" : "pairs";
       return `${name} was tested for ${u.tested} of the ${u.tested + u.untested} ${what}; the other ${u.untested} ${u.untested === 1 ? "was" : "were"} not tested${why}.`;
