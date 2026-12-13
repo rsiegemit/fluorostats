@@ -103,7 +103,7 @@ def test_a_manifest_run_whose_data_moved_asks_for_the_folder_once(env):
     c = client([env["tmp"]], env["tmp"] / "work")
     said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
     assert said["missing"] == str(env["root"])
-    assert said["why"].startswith("the 2 stacks and 2 blanks this run read in ")
+    assert said["why"].startswith("the 2 stacks and 1 blank this run read in ")
     now = c.get("/api/run/repeat", params={"path": str(folder), "input": str(moved)}).json()
     assert now["why"] is None and now["missing"] is None
     body = {"path": str(folder), "setting": "enrich", "values": [1.3], "input_dir": str(moved)}
@@ -139,6 +139,16 @@ def test_the_folder_gone_is_the_highest_missing_one(tmp_path):
         str(here / "A" / "x.tif")
     ]
     assert out["groups"][0]["stacks"] == [str(here / "A" / "x.tif")]
+
+
+def test_blanks_shared_by_several_groups_are_counted_once(tmp_path):
+    # Regression (r13 paper N1): 6 blanks shared by 4 conditions were said as "24 blanks"
+    gone = tmp_path / "gone"
+    blanks = [str(gone / f"blank{i}.tif") for i in range(2)]
+    groups = [{"name": n, "background": blanks, "stacks": [str(gone / n / "s.tif")]} for n in "ABC"]
+    with pytest.raises(MissingInput) as said:
+        relocated({"groups": groups}, (tmp_path,))
+    assert str(said.value).startswith("the 3 stacks and 2 blanks this run read in ")
 
 
 @pytest.mark.parametrize("grouped", [False, True])

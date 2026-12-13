@@ -18,7 +18,7 @@ export function OpenTable({ onOpen, onClose }: { onOpen: (path: string) => void;
   const folder = useApp((st) => st.folderPath);
   const roots = useRoots().data;
   return (
-    <Dialog wide title="Open a table" subtitle="A CSV with one row per sample: compare groups, plan a sample size, make a figure, check two methods agree, or add another table's columns." onClose={onClose}>
+    <Dialog wide title="Open a table" subtitle="A CSV with one row per sample: compare conditions, plan a sample size, make a figure, check two methods agree, or add another table's columns." onClose={onClose}>
       <FolderPicker title="Table" tall start={folder ?? roots?.start ?? roots?.roots[0] ?? null} mode={{ kind: "table", onPick: onOpen }} onCancel={onClose} />
     </Dialog>
   );

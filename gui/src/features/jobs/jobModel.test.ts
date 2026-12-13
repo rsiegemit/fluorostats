@@ -1,4 +1,5 @@
 import { DATASET_LAYOUT } from "@/lib/copy";
+import { OVERDUE } from "@/lib/eta";
 import type { Job, JobStatus } from "@/api/types";
 import {
   remainingSeconds,
@@ -258,7 +259,9 @@ describe("remainingText", () => {
     const run = { ...job, id: "countdown" };
     expect(remainingSeconds(run, 1060)).toBe(240);
     expect(remainingSeconds(run, 1090)).toBe(210);
-    expect(remainingSeconds(run, 1400)).toBe(1); // overdue: a few seconds, not zero
+    // overdue with stacks still to start: "longer than estimated", never "a few seconds left" held for minutes (r13 walk-1 M-e)
+    expect(remainingSeconds(run, 1400)).toBe(OVERDUE);
+    expect(remainingText(run, 1400)).toBe("longer than estimated");
     expect(remainingSeconds({ ...run, done: 12 }, 1400)).toBe(100);
   });
   it("counts the run's workers: stacks finishing together early do not make it look nearly done", () => {
