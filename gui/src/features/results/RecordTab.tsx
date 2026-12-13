@@ -12,6 +12,7 @@ import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobM
 import { useRunLabel } from "@/features/jobs/runLabel";
 import { asFinite, basename } from "@/lib/format";
 import { channelUsed } from "@/lib/channelName";
+import { channelSets, channelSetsSentence } from "@/lib/channelSets";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
@@ -75,7 +76,7 @@ function useRecordCatalogs() {
 
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
-function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices" | "channelsUsed"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices" | "channelsUsed" | "mixedChannels"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
   const table = useTable(file?.path ?? null).data;
@@ -101,6 +102,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
     conditions: [...counts],
     fewestSlices: counted.length ? Math.min(...counted) : null,
     ...(usedChannels.channel.length ? { channelsUsed: usedChannels.channel } : {}),
+    mixedChannels: channelSetsSentence(channelSets(table.columns, rows, spec.groupColumn)),
     ...(usedChannels.live.length || usedChannels.dead.length || usedChannels.channel.length ? { usedChannels } : {}),
   };
 }
