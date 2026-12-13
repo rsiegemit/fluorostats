@@ -192,7 +192,7 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: Libra
       ) : (
         <>
           {holdsTablesOnly(files.data.entries) && (
-            <p className={s.tablesHint}>This folder holds tables: choose one to compare groups, plan sample size or make a figure{host.desktop ? ", or use File › Open Table…" : ""}.</p>
+            <p className={s.tablesHint}>This folder holds tables: choose one to compare conditions, plan sample size or make a figure{host.desktop ? ", or use File › Open Table…" : ""}.</p>
           )}
           <FileList
             key={folder}

@@ -62,10 +62,12 @@ def _stack_path(st: Any) -> str:
 
 def inputs(held: dict) -> tuple[list[str], list[str]]:
     """The stacks and blanks a run's ``held`` settings read (a manifest's groups, or a
-    folder run's experiment groups) by path."""
+    folder run's experiment groups) by path, each once (blanks shared by several groups
+    are one file read)."""
     groups = [g for g in held.get("groups") or [] if isinstance(g, dict)]
     stacks = [_stack_path(st) for g in groups for st in g.get("stacks") or []]
-    return stacks, [b for g in groups for b in _blanks(g)]
+    blanks = [b for g in groups for b in _blanks(g)]
+    return list(dict.fromkeys(stacks)), list(dict.fromkeys(blanks))
 
 
 def gone_folder(files: list[str], folders: list[str] = []) -> Path | None:
