@@ -25,6 +25,7 @@ import { CalibrationQuestion, TimeLapseQuestion } from "./ImagingQuestions";
 import { groupedNotes, NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
 import { SurfaceQuestion } from "./SurfaceQuestion";
 import { PlanesQuestion } from "@/features/analyze/PlanesQuestion";
+import { PlanesSaid } from "./ImagingQuestions";
 import { shallowWhy, type ShallowStacks } from "./useDepthWindows";
 import { BlankNoteList } from "./BlankNoteList";
 import { DataFolderAsk } from "@/features/commands/DataFolderAsk";
@@ -46,6 +47,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
             {/* never the catalog's ranges shown as if they were the stacks' (r12 desktop N8) */}
             {!ex.tuneLine && !!ex.analysis?.fits_windows && !ex.counts.samples && <p className={s.context}>{UNFITTED}</p>}
             <SettingsForm params={offered(ex)} values={ex.settings} onChange={ex.setSetting} channels={ex.settingsChannels} onReset={ex.resetSettings} given={ex.given} unavailable={ex.unavailable} />
+            <PlanesSaid ex={ex} />
             {/* one condition is read against nothing: no control to choose */}
             {ex.sheetKind && ex.draft.conditions.length > 1 && <ControlRow ex={ex} />}
           </section>

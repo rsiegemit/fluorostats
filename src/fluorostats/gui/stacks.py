@@ -112,6 +112,10 @@ def user_notes(caught: Iterable[warnings.WarningMessage]) -> list[str]:
     return list(dict.fromkeys(notes))
 
 
+# The meta key holding what the user said a stack's unnamed planes are (`StackCache.planes`).
+PLANES_SAID = "planes_said"
+
+
 def load_stack(path: Path, time_points: str = "first", planes: str | None = None) -> Stack:
     """A volume (or a 2D image, as one z-slice) with its display ranges and the
     reader's warnings; a time-lapse read by ``time_points`` (`io_canonical.time_points`),
@@ -125,6 +129,7 @@ def load_stack(path: Path, time_points: str = "first", planes: str | None = None
             vs = meta.get("voxel_size_um", (1.0, 1.0))
             meta = {**meta, "voxel_size_um": (1.0, *tuple(vs)[-2:])}
     notes = user_notes(caught)
+    meta = {**meta, PLANES_SAID: planes} if planes else meta
     return Stack(path, data, meta, [_display_range(data[c]) for c in range(data.shape[0])], notes)
 
 
@@ -517,6 +522,7 @@ def _imaging(
         "constant": constant,
         "time_points": int(meta.get("time_points", 1)),
         "unlabelled_planes": int(meta.get("unlabelled_planes", 0)),
+        "planes": meta.get(PLANES_SAID),  # what the user said they are, else None (asked)
         "snr": snrs,
     }
 
@@ -570,7 +576,7 @@ def _header(path: str, readable: tuple[Path, ...], said: dict[str, str]) -> Head
     return Header(
         path=path,
         state="read",
-        imaging=_imaging(shape, meta, None),
+        imaging=_imaging(shape, {**meta, PLANES_SAID: said.get(str(p))}, None),
         channel_labels=[channel_label(names, c) for c in range(int(shape[0]))],
         live_dead_note=live_dead_note(names, int(shape[0])),
     )

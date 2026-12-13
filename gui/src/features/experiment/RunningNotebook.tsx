@@ -8,6 +8,7 @@ import { useCancelJob } from "@/features/jobs/useCancelJob";
 import { leftReadout, partialRun } from "./runProgress";
 import { countSentence, speakNow } from "@/lib/progressSpeech";
 import { fmtClock } from "@/lib/dates";
+import { upperFirst } from "@/lib/format";
 import type { RunningJob } from "./useRunningJob";
 import s from "./RunPanel.module.css";
 
@@ -15,26 +16,26 @@ const clock = (seconds: number | null | undefined) =>
   seconds ? fmtClock(new Date(seconds * 1000)) : "Not yet";
 
 /** Says "7 of 15 stacks measured, about 25 s left" to screen readers: the count the readout shows, at most every few seconds (`speakNow`). */
-function useProgressAnnouncements(done: number, total: number | null, left: number | null, now: number, active: boolean) {
+function useProgressAnnouncements(done: number, total: number | null, noun: string, left: number | null, now: number, active: boolean) {
   const said = useRef({ done: 0, at: now });
   useEffect(() => {
     if (!active || !speakNow(said.current, done, now)) return;
     said.current = { done, at: now };
-    announce(`${countSentence(done, total)}${left !== null ? `, ${fmtRemaining(left)}` : ""}.`);
-  }, [done, total, left, now, active]);
+    announce(`${countSentence(done, total, noun)}${left !== null ? `, ${fmtRemaining(left)}` : ""}.`);
+  }, [done, total, noun, left, now, active]);
 }
 
 /** The two big numbers: stacks measured, read as the sentence the live region says ("8 of 29 stacks measured"), and the time left; "Starting…" alone before there is a time, "Longer than estimated" while the run is slower than said. */
-function Readout({ measured, total, time, starting, overdue = false }: { measured: number; total: number | null; time: { value: string; unit: string } | null; starting: boolean; overdue?: boolean }) {
+function Readout({ measured, total, noun, time, starting, overdue = false }: { measured: number; total: number | null; noun: string; time: { value: string; unit: string } | null; starting: boolean; overdue?: boolean }) {
   return (
     <div className={s.readout}>
-      <div role="group" aria-label={countSentence(measured, total)}>
+      <div role="group" aria-label={countSentence(measured, total, noun)}>
         <span className={s.number} aria-hidden="true">
           {measured}
           {total !== null && <span className={s.unit}>of {total}</span>}
         </span>
         <span className={s.label} aria-hidden="true">
-          stacks measured
+          {noun}s measured
         </span>
       </div>
       {time ? (
@@ -61,7 +62,7 @@ function Readout({ measured, total, time, starting, overdue = false }: { measure
 
 /** The notebook while a run goes: how far it is, its settings, and Stop. */
 export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analysisTitle: string }) {
-  const { job, plan, progress: p, left } = run;
+  const { job, plan, noun, progress: p, left } = run;
   const { cancelling, cancelError, cancel } = useCancelJob();
   const active = !!job && isActive(job.status);
   // a run that could not measure some files counts only those it measured, never the ones it tried
@@ -71,15 +72,15 @@ export function RunningNotebook({ run, analysisTitle }: { run: RunningJob; analy
   const time = leftReadout(left);
   // before the first stack is done the stacks are all under way at once: say it is starting, and keep the line moving
   const starting = active && p.done === 0;
-  useProgressAnnouncements(measured, total, left, run.now, active);
+  useProgressAnnouncements(measured, total, noun, left, run.now, active);
   return (
     <div className={s.panel}>
       <div className={s.scroll} tabIndex={0} role="region" aria-label="This run">
         <section className={s.head} aria-label="Progress">
           <h2 className={s.title}>{analysisTitle}</h2>
-          <Readout measured={measured} total={total} time={active ? time : null} starting={starting} overdue={active && left !== null && left < 0} />
+          <Readout measured={measured} total={total} noun={noun} time={active ? time : null} starting={starting} overdue={active && left !== null && left < 0} />
           {/* only a run under way waits on an unknown total: a finished one's bar is full, or empty, never a still segment */}
-          <ProgressLine fraction={starting ? null : (p.fraction ?? (active ? null : job?.status === "succeeded" ? 1 : 0))} active={active} label="Stacks measured" className={s.bar} />
+          <ProgressLine fraction={starting ? null : (p.fraction ?? (active ? null : job?.status === "succeeded" ? 1 : 0))} active={active} label={`${upperFirst(noun)}s measured`} className={s.bar} />
         </section>
         <section className={s.section} aria-labelledby="run-settings">
           <h3 id="run-settings" className={s.h}>

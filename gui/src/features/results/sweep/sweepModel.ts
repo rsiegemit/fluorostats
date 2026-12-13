@@ -4,7 +4,7 @@
 // (`gui/sweeps.py` reads the runs).
 
 import type { Analysis, Job, Param, Run, Sweep, SweepRun, SweepScore } from "@/api/types";
-import { isFiniteNumber } from "@/lib/format";
+import { isFiniteNumber, listed } from "@/lib/format";
 import { ellipsis } from "../board/labelLayout";
 import { isClear, qText as boardQ, rhoText as boardRho, said, SIGNIFICANT } from "../board/words";
 import { CI_WORDS } from "@/lib/copy";
@@ -109,7 +109,7 @@ export function settingValue(settings: unknown, param: Param): number | string |
 
 /** "Otsu, Li and Triangle". */
 export function listNames(names: readonly string[]): string {
-  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return listed(names);
 }
 
 /** "1.3, 1.5 and 2". */

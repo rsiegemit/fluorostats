@@ -56,7 +56,7 @@ export function useRunningJob(jobId: string) {
   const p = job ? progress(job) : { done: 0, total: null, fraction: null };
   // projected when a stack finishes, then counted down: never stalls or counts up between stacks
   const left = job ? remainingSeconds(job, now) : null;
-  return { job, plan, log: stream.log, missing: jobs.isSuccess && !job, progress: p, left, now };
+  return { job, plan, noun, log: stream.log, missing: jobs.isSuccess && !job, progress: p, left, now };
 }
 
 export type RunningJob = ReturnType<typeof useRunningJob>;

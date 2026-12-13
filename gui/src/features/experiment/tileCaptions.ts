@@ -28,6 +28,9 @@ export function tileCaptions(own: readonly string[], room: Room, compact: boolea
   return fittedCaptions(shortened, room, compact ? COMPACT_TILE_CHARS : TILE_CHARS);
 }
 
+/** Characters beyond the width's average-character estimate the first fit tries: a name of narrow letters holds a few more. */
+const CAPTION_SLACK = 2;
+
 /** `names` cut to the px the caption has (`room`), measured as drawn; by `chars` characters before it is laid out. */
 function fittedCaptions(names: readonly string[], room: Room, chars: number): string[] {
   const ctx = room ? textMeasurer() : null;
@@ -36,6 +39,6 @@ function fittedCaptions(names: readonly string[], room: Room, chars: number): st
   const fits = (s: string) => ctx.measureText(s).width <= room.width;
   // from about as many characters as the width holds, so only a few lengths are tried
   const sample = "abcdefghijklmnopqrstuvwxyz 0123456789_";
-  const start = Math.min(Math.max(0, ...names.map((n) => n.length)), Math.ceil(room.width / (ctx.measureText(sample).width / sample.length)) + 2);
+  const start = Math.min(Math.max(0, ...names.map((n) => n.length)), Math.ceil(room.width / (ctx.measureText(sample).width / sample.length)) + CAPTION_SLACK);
   return fitNames(names, start, fits);
 }

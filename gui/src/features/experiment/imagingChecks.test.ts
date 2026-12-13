@@ -55,6 +55,10 @@ describe("checks across an experiment's stacks", () => {
     expect(q2.get("/d/A/good.oib")).toBe(
       "it is a z-stack of 20 planes, and this analysis measures single 2D images: choose an analysis of z-stacks, or save one plane or a projection of it first",
     );
+    // planes still asked about are no z-stack yet: the answer decides, never a note beside the question (r15 walk N15)
+    const unnamed = new Map([["/d/A/q.tif", im({ shape: [1, 7, 64, 64], unlabelled_planes: 7 })]]);
+    expect(unmeasurable(unnamed, { id: "quant2d", planes: "2d" }, false).size).toBe(0);
+    expect(isZStackFor2d(unmeasurable(unnamed, { id: "quant2d", planes: "2d" }, true).get("/d/A/q.tif")!)).toBe(true);
     // a time-lapse of single planes (T on the channel-free axis) is still one plane deep
     expect(unmeasurable(new Map([["/t.tif", im({ shape: [1, 1, 64, 64] })]]), { id: "quant2d", planes: "2d" }).size).toBe(0);
     const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
