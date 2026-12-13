@@ -1,48 +1,44 @@
-"""API routes: the analysis catalog, jobs (with a live event stream), manifest
-validation and saving, and reading a finished run's outputs."""
+"""API routes: the analysis catalog and jobs (with a live event stream). A manifest's
+checks and files are `manifests`'; a finished run's outputs are read by `results`."""
 
 from __future__ import annotations
 
 import asyncio
-import importlib
-import csv
 import json
 import os
-import re
 import time
-import unicodedata
-import tempfile
-import zipfile
-from pathlib import Path, PurePath
+from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse, StreamingResponse
-from starlette.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
+from .. import validate
+from ..cli_methods import load_labels
 from ..colors import OKABE
 from ..gui_defaults import APP_NAME
-from ..manifest import resolve_paths
-from ..report import RUN_RECORD  # what makes a folder a run
-from ..table_io import clean_header, number, read_rows
 from .catalog import Analysis, catalog
-from .commands import COMMAND_KINDS, PATH_SETTINGS, SECOND_INPUTS, Command, commands
-from .commands import variant_problem
+from .commands import (
+    COMMAND_KINDS,
+    PATH_SETTINGS,
+    SECOND_INPUTS,
+    Command,
+    commands,
+    variant_problem,
+)
 from .dataguard import (
-    SAVE_REMEDY,
-    data_holder,
     dataset_roots,
     guard,
     guard_new_outputs,
     input_folders,
-    inside,
     manifest_paths,
     real,
     run_data_folders,
     stack_folders,
 )
+from .job_spec import title_of
 from .jobs import (
     FINAL,
     GROUPED_KINDS,
@@ -53,9 +49,12 @@ from .jobs import (
     option_args,
     rerun_spec,
 )
+from .manifests import blank_problems, check_manifest, confine_manifest
 from .preview import preview_fields
 from .refusals import RefusalRoute
-from .security import confine, within
+from .relocate import MissingInput, relocated
+from .results import inferred_tool, run_files
+from .security import confine
 
 router = APIRouter(prefix="/api", tags=["analyses"], route_class=RefusalRoute)
 
@@ -79,139 +78,6 @@ class Swatch(BaseModel):
 def get_palette() -> list[Swatch]:
     """The colour-blind-safe colours (Okabe-Ito) a condition can be given."""
     return [Swatch(name=n, hex=h) for n, h in OKABE.items() if n != "lgrey"]
-
-
-# --- manifests ---------------------------------------------------------------
-
-
-def _driver(kind: str) -> Any:
-    """The batch driver module that reads ``kind`` manifests."""
-    if kind not in MANIFEST_KINDS:
-        raise HTTPException(400, f"{kind} takes a folder, not a manifest")
-    return importlib.import_module(f"..{kind}_batch", __package__)
-
-
-def check_manifest(kind: str, manifest: dict[str, Any]) -> tuple[dict | None, list[str]]:
-    """The manifest as the batch driver reads it (defaults filled, paths resolved) and
-    every problem the driver finds in it (None and the problems when it would not run). A
-    manifest sent here has no folder of its own to resolve a relative path against (the check
-    and the run would each use another), so every stack and blank is named by its whole path."""
-    mod = _driver(kind)
-    relative = [p for p in manifest_paths(manifest) if not Path(p).expanduser().is_absolute()]
-    if relative:
-        return None, [
-            f"“{p}” is not a whole path: name each stack and blank by its full path"
-            for p in relative
-        ]
-    with tempfile.TemporaryDirectory() as d:
-        p = Path(d) / "manifest.json"
-        p.write_text(json.dumps(manifest), encoding="utf-8")
-        try:
-            return mod.load_manifest(p), []
-        except ValueError as e:
-            lines = str(e).split("\n  - ")
-            return None, (lines[1:] if len(lines) > 1 else lines)
-
-
-def blank_problems(kind: str, loaded: dict) -> list[str]:
-    """Every blank of a driver-read depth manifest that the run would refuse
-    (`depth_batch.load_blanks`, which reads them), so the run is refused before it
-    starts with each problem pinned to its condition; empty for kinds the catalog
-    does not check against blanks (`blank_check`)."""
-    if not any(a.id == kind and a.blank_check for a in catalog()):
-        return []
-    try:
-        _driver(kind).load_blanks(loaded["groups"], loaded)
-    except ValueError as e:
-        return str(e).split("\n  - ")[1:]
-    return []
-
-
-def confine_manifest(loaded: dict, allowed: tuple[Path, ...]) -> None:
-    """HTTP 403 naming the first stack or blank of a driver-read manifest that lies
-    outside ``allowed`` (a job must read only what the GUI may)."""
-    for group in loaded["groups"]:
-        background = group.get("background") or []
-        blanks = [background] if isinstance(background, str) else list(background)
-        for path in [*(st["path"] for st in group["stacks"]), *blanks]:
-            try:
-                confine(path, allowed)
-            except HTTPException as e:
-                raise HTTPException(
-                    e.status_code, f"group {group['name']!r}: {path}: {e.detail}"
-                ) from e
-
-
-class ManifestIn(BaseModel):
-    kind: Kind
-    manifest: dict[str, Any]
-
-
-class Problems(BaseModel):
-    ok: bool
-    problems: list[str]
-
-
-@router.post("/manifests/validate", response_model=Problems)
-def validate_manifest(request: Request, body: ManifestIn) -> Problems:
-    """Every problem for which `submit_job` would refuse the run, so it shows before Run."""
-    loaded, problems = check_manifest(body.kind, body.manifest)
-    if loaded is not None:
-        try:
-            confine_manifest(loaded, request.app.state.settings.readable)
-            problems = blank_problems(body.kind, loaded)
-        except HTTPException as e:
-            problems = [str(e.detail)]
-    return Problems(ok=not problems, problems=problems)
-
-
-class SaveIn(ManifestIn):
-    path: str
-    # the folder the user agreed, in a dialog that named it, to save into although the
-    # experiment reads its stacks from there (`dataguard`)
-    confirm_output: str | None = None
-
-
-class DataFolder(BaseModel):
-    folder: str | None  # the folder that is data: the one asked about, or the one it lies in
-    holds: str | None  # what makes it data, in words ("the conditions “Ctrl” and “Drug”")
-
-
-@router.get("/data-folder", response_model=DataFolder)
-def get_data_folder(request: Request, path: str) -> DataFolder:
-    """Whether a run kept in the folder at ``path`` would ask first (`dataguard`), and why: the
-    folder chooser says so before the user picks it."""
-    s = request.app.state.settings
-    folder = real(confine(path, s.readable))
-    if inside(folder, real(s.workdir)):
-        return DataFolder(folder=None, holds=None)
-    found = data_holder(folder / "run", s.readable)
-    return DataFolder(folder=str(found[0]) if found else None, holds=found[1] if found else None)
-
-
-@router.post("/manifests/save")
-def save_manifest(request: Request, body: SaveIn) -> dict[str, str]:
-    s = request.app.state.settings
-    p = confine(body.path, s.readable)
-    if p.suffix.lower() != ".json":
-        raise HTTPException(400, "a manifest is saved as a .json file")
-    data = stack_folders(manifest_paths(body.manifest))
-    guard(p.parent, data, s.workdir, body.confirm_output, SAVE_REMEDY, s.readable)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(body.manifest, indent=2), encoding="utf-8")
-    return {"path": str(p)}
-
-
-@router.get("/manifests/load")
-def load_manifest(request: Request, path: str) -> dict[str, Any]:
-    p = confine(path, request.app.state.settings.readable)
-    try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("groups"), list):
-            data = resolve_paths(data, p)  # relative paths name files beside the manifest
-    except (OSError, ValueError) as e:
-        raise HTTPException(422, f"cannot read {p.name}: {e}") from e
-    return {"path": str(p), "manifest": data}
 
 
 # --- jobs --------------------------------------------------------------------
@@ -255,7 +121,7 @@ def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
     """The job spec of a table or stack command: its input confined to the roots,
     its kind and settings checked."""
     if not body.input_file:
-        raise HTTPException(400, f"a {body.kind} job needs a table or stack")
+        raise HTTPException(400, f"{title_of(body.kind)} needs a table or stack to read.")
     source = confine(body.input_file, request.app.state.settings.readable)
     if not source.exists():
         raise HTTPException(404, f"{source} does not exist")
@@ -302,9 +168,6 @@ def _refuse_intensity(paths: list[Path]) -> None:
     """ValueError naming the first of ``paths`` that is an intensity image, not labels
     (`validate.looks_like_intensity`): scoring one would count every bright patch as an
     object. A file the command cannot read is left to it to refuse."""
-    from .. import validate
-    from ..cli_methods import load_labels
-
     for path in paths:
         try:
             labels = load_labels(path)
@@ -363,7 +226,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         data = input_folders(files) + run_data_folders(files)  # and the run's own data
     elif body.kind in MANIFEST_KINDS:
         if body.manifest is None:
-            raise HTTPException(400, f"a {body.kind} job needs a manifest")
+            raise HTTPException(400, f"{title_of(body.kind)} needs an experiment file.")
         loaded, problems = check_manifest(body.kind, body.manifest)
         if loaded is None:
             raise HTTPException(422, {"problems": problems})
@@ -379,7 +242,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         data = stack_folders(manifest_paths(loaded))
     else:
         if not body.input_dir:
-            raise HTTPException(400, f"a {body.kind} job needs an input folder")
+            raise HTTPException(400, f"{title_of(body.kind)} needs a folder to read.")
         folder = confine(body.input_dir, s.readable)
         if not folder.is_dir():
             raise HTTPException(404, f"{folder} is not a folder")
@@ -437,7 +300,7 @@ class RerunIn(BaseModel):
     skip: list[Skipped]
     # settings changed for the new run (a folder run's, e.g. {"save_labels": true})
     settings: dict[str, Any] = {}
-    # where the folder the run read is now, when it moved (`repeats.relocated`)
+    # where the folder the run read is now, when it moved (`relocate.relocated`)
     input_dir: str | None = None
     # the new folder the user agreed, in a dialog that named it, to write among their data
     # (`dataguard.guard_new_outputs`: agreeing to the run's own folder never covers it)
@@ -454,11 +317,9 @@ def moved_inputs(
     kind: str, spec: dict[str, Any], readable: tuple[Path, ...], input_dir: str | None
 ) -> dict:
     """A job's ``spec`` with what it read inside a folder since moved read from
-    ``input_dir`` (`repeats.relocated`); HTTP 409 ``inputs_moved`` naming that folder
+    ``input_dir`` (`relocate.relocated`); HTTP 409 ``inputs_moved`` naming that folder
     when it is gone and ``input_dir`` is not given, so the user says where it is now
     (r13 walk-2 M1); ValueError when files are still missing there."""
-    from .repeats import MissingInput, relocated
-
     try:
         if kind in MANIFEST_KINDS:
             return {**spec, "manifest": relocated(spec["manifest"], readable, input_dir)}
@@ -562,298 +423,11 @@ async def job_events(request: Request, job_id: str, interval: float = Query(0.25
     )
 
 
-# --- results -----------------------------------------------------------------
-
-_KINDS = {
-    ".csv": "table",
-    ".tsv": "table",
-    ".png": "image",
-    ".jpg": "image",
-    ".pdf": "pdf",
-    ".svg": "vector",
-    ".obj": "mesh",
-    ".stl": "mesh",
-    ".json": "record",
-    ".txt": "text",
-}
-
-
-class RunFile(BaseModel):
-    name: str
-    path: str
-    kind: str
-    size: int
-
-
-class Run(BaseModel):
-    path: str
-    tool: str | None
-    config: dict[str, Any] | None
-    files: list[RunFile]
-    truncated: bool = False  # more files, or deeper folders, than are listed
-    warning: str | None = None  # run_config.json could not be read
-    # the record names no analysis (written before records did): ``tool`` was read from its tables
-    tool_inferred: bool = False
-
-
-# A quant run's per-file table, by the measure only that analysis writes (an older record names no tool).
-_QUANT_BY_COLUMN = {"volume_fraction": "quant3d", "area_fraction": "quant2d"}
-
-
-def inferred_tool(folder: Path) -> str | None:
-    """The analysis that wrote a run folder whose record does not name it: the one whose
-    per-sample table is there (`Analysis.outputs`), the 3D and 2D quant analyses (both
-    per_file.csv) told apart by the measure in its header; None when no table says."""
-    found = [a.id for a in catalog() if (folder / a.outputs.get("per_sample", "\0")).is_file()]
-    if len(found) == 1:
-        return found[0]
-    try:
-        with (folder / "per_file.csv").open(encoding="utf-8", newline="") as f:
-            header = next(csv.reader(f), [])
-    except (OSError, UnicodeDecodeError):
-        return None
-    tools = {_QUANT_BY_COLUMN[c] for c in header if c in _QUANT_BY_COLUMN}
-    return tools.pop() if len(tools) == 1 else None
-
-
-RUN_MAX_DEPTH = 3  # sub-folder levels listed below a run folder
-RUN_MAX_FILES = 2000
-
-
-def run_files(folder: Path) -> tuple[list[RunFile], bool]:
-    """A run folder's visible files, in path order, at most `RUN_MAX_DEPTH` folders
-    down and `RUN_MAX_FILES` in all; and whether any were left out."""
-    files: list[RunFile] = []
-    truncated = False
-    for here, dirs, names in os.walk(folder):
-        rel = Path(here).relative_to(folder)
-        # a sub-folder holding its own record is another run (a side run written inside
-        # this one): never part of this run's files
-        dirs[:] = sorted(
-            d for d in dirs if not d.startswith(".") and not (Path(here) / d / RUN_RECORD).is_file()
-        )
-        if dirs and len(rel.parts) >= RUN_MAX_DEPTH:
-            truncated, dirs[:] = True, []
-        for name in sorted(n for n in names if not n.startswith(".")):
-            f = Path(here) / name
-            try:
-                size = f.stat().st_size
-            except OSError:  # e.g. a dangling link
-                continue
-            if len(files) >= RUN_MAX_FILES:
-                return files, True
-            kind = _KINDS.get(f.suffix.lower(), "other")
-            files.append(RunFile(name=str(rel / name), path=str(f), kind=kind, size=size))
-    return files, truncated
-
-
-@router.get("/run", response_model=Run)
-def get_run(request: Request, path: str) -> Run:
-    """A finished run: its ``run_config.json`` and files. 404 for a folder that is not
-    a run; a record that cannot be read gives ``config: null`` and a ``warning``. A
-    folder with no record whose tables say which analysis wrote them (`inferred_tool`:
-    results from before runs kept one) opens from those tables, its settings unknown."""
-    folder = confine(path, request.app.state.settings.readable)
-    record = folder / RUN_RECORD
-    if not record.is_file():
-        return _unrecorded_run(folder)
-    config, warning = None, None
-    try:
-        config = json.loads(record.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        warning = f"{RUN_RECORD} cannot be read: {e}"
-    if config is not None and not isinstance(config, dict):
-        config, warning = None, f"{RUN_RECORD} does not hold a run record"
-    files, truncated = run_files(folder)
-    tool = (config or {}).get("tool")
-    inferred = config is not None and not tool and (tool := inferred_tool(folder)) is not None
-    return Run(
-        path=str(folder),
-        tool=tool,
-        # every view reads the analysis from the record: an inferred one is put there (the file stays as it is)
-        config={**config, "tool": tool} if inferred and config is not None else config,
-        files=files,
-        truncated=truncated,
-        warning=warning,
-        tool_inferred=inferred,
-    )
-
-
-def _unrecorded_run(folder: Path) -> Run:
-    """A results folder without its record, read from its tables; 404 when they do not
-    say which analysis wrote them."""
-    tool = inferred_tool(folder)
-    if tool is None:
-        raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
-    files, truncated = run_files(folder)
-    warning = (
-        f"This folder has no {RUN_RECORD}: its analysis was read from its tables, and the "
-        "settings and version that made them are unknown."
-    )
-    return Run(
-        path=str(folder),
-        tool=tool,
-        config={"tool": tool},
-        files=files,
-        truncated=truncated,
-        warning=warning,
-        tool_inferred=True,
-    )
-
-
-@router.get("/run/zip")
-def get_run_zip(request: Request, path: str, name: str = "") -> StreamingResponse:
-    """Every file a run folder lists (`run_files`), as one .zip download named ``name``
-    (the file name the interface's save sheet proposes) or else after the run
-    (`zip_name`), its files in a folder of that name less ".zip": one name for the file and
-    its folder, never the "output" every run in the app's runs folder is kept in."""
-    folder = confine(path, request.app.state.settings.readable)
-    if not (folder / RUN_RECORD).is_file() and inferred_tool(folder) is None:
-        raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
-    files, _ = run_files(folder)
-    name = _UNSAFE.sub("-", name.removesuffix(".zip").strip())
-    if not name.strip("."):
-        name = zip_name(folder, request.app.state.jobs.list())
-    spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
-    with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
-        for f in files:
-            # what /raw refuses (a link out of the readable folders) is never zipped either
-            if within(Path(os.path.realpath(f.path)), request.app.state.settings.readable):
-                archive.write(f.path, arcname=str(Path(name) / f.name))
-    spool.seek(0)
-
-    def chunks():
-        with spool:
-            while block := spool.read(2**20):
-                yield block
-
-    headers = {"Content-Disposition": attachment(f"{name}.zip")}
-    return StreamingResponse(chunks(), media_type="application/zip", headers=headers)
-
-
-# characters no file system takes in a name; ": " reads as " - " in a file name
-_UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
-
-
-def zip_name(folder: Path, jobs: list[Job]) -> str:
-    """A run's .zip name: the job's own name and the day it ran ("Compare groups - Per
-    stack 2026-12-09"), or the folder's name for a run no job here wrote."""
-    job = next((j for j in jobs if Path(j.output_dir) == folder), None)
-    if job is None:
-        return folder.name
-    day = time.strftime("%Y-%m-%d", time.localtime(job.created))
-    label = _UNSAFE.sub("-", job.label.strip().replace(": ", " - ").replace(" / ", " - "))
-    return f"{label} {day}"
-
-
-def attachment(filename: str) -> str:
-    """A Content-Disposition naming a download: plain for an ASCII name, else an ASCII
-    stand-in and the real name (RFC 6266), which every browser and webview prefers."""
-    plain = filename.replace("–", "-").replace("—", "-")
-    ascii_ = unicodedata.normalize("NFKD", plain).encode("ascii", "ignore").decode("ascii")
-    head = f'attachment; filename="{ascii_}"'
-    return head if ascii_ == filename else f"{head}; filename*=UTF-8''{quote(filename)}"
-
-
-class Table(BaseModel):
-    columns: list[str]
-    rows: list[list[Any]]
-    truncated: bool
-    total: int  # data rows in the file, of which ``rows`` are the first
-
-
-# Columns that name things (a condition, a stack, a file) are text exactly as written,
-# even when every value reads as a number: "1e-3", "007" and "1.50" are names, not 0.001,
-# 7 and 1.5. Measures (every other column) are numbers.
-_LABEL_COLUMNS = re.compile(
-    r"(condition|group|stack|file|filename|sample|label|name|path|role|note|channel_used"
-    r"|(condition|group|stack|sample)_[ab]|.*_(name|label|file|path|note))",
-    re.IGNORECASE,
-)
-
-
-def _numeric(rows: list[list[str]], i: int, decimal: str) -> bool:
-    """Whether column ``i`` is a measure: every filled cell of it, in every row, a number
-    (`table_io.number`), as `table_io.read_table` decides; a column holding any other
-    text is names, its numeric-looking cells ("007") kept as written."""
-    filled = [r[i] for r in rows if i < len(r) and r[i].strip()]
-    return all(number(v, decimal) is not None for v in filled)
-
-
-def _cell(v: str, decimal: str = ".") -> Any:
-    f = number(v, decimal)  # as the table commands read it (`table_io.number`)
-    if f is None:
-        return v
-    return f if f == f else None  # NaN -> None
-
-
-@router.get("/run/table", response_model=Table)
-def get_table(request: Request, path: str, max_rows: int = Query(5000, ge=0)) -> Table:
-    """A table's first ``max_rows`` rows (0: every row, which charts draw), and how many
-    it holds: a run's, or one written elsewhere (a sample sheet beside the stacks), however
-    its values are separated and its decimals written (`table_io`), its columns named as
-    the table commands name them; an .xlsx's first sheet when openpyxl is installed."""
-    p = confine(path, request.app.state.settings.readable)
-    if p.suffix.lower() not in TABLE_SUFFIXES:
-        raise HTTPException(400, "only .csv, .tsv, .txt and .xlsx tables can be read")
-    if not p.is_file():
-        raise HTTPException(404, f"{p} is not a file")
-    try:
-        return _read_table(p, max_rows)
-    except (OSError, ValueError, csv.Error, ImportError) as e:  # UnicodeDecodeError is a ValueError
-        raise HTTPException(422, f"cannot read {p.name}: {e}") from e
-
-
-# The table files the GUI reads: runs write .csv; a sample sheet may be any of these.
-TABLE_SUFFIXES = (".csv", ".tsv", ".txt", ".xlsx")
-
-
-def _xlsx_rows(p: Path) -> list[list[str]]:
-    """The first sheet of an .xlsx as text cells (empty cells ""); ImportError without openpyxl."""
-    try:
-        import openpyxl
-    except ImportError as e:
-        raise ImportError("reading .xlsx needs openpyxl; save the sheet as .csv") from e
-    book = openpyxl.load_workbook(p, read_only=True, data_only=True)
-    try:
-        return [
-            ["" if v is None else str(v) for v in r]
-            for r in book.worksheets[0].iter_rows(values_only=True)
-        ]
-    finally:
-        book.close()
-
-
-def _read_table(p: Path, max_rows: int) -> Table:
-    decimal = "."
-    if p.suffix.lower() == ".xlsx":
-        lines = _xlsx_rows(p)
-        columns, raw = (clean_header(lines[0]), lines[1:]) if lines else ([], [])
-    else:
-        columns, raw, fmt = read_rows(p)
-        decimal = fmt.decimal
-    shown = raw if not max_rows else raw[:max_rows]
-    text = [
-        bool(_LABEL_COLUMNS.fullmatch(c.strip())) or not _numeric(raw, i, decimal)
-        for i, c in enumerate(columns)
-    ]
-    rows = [
-        [v if i < len(text) and text[i] else _cell(v, decimal) for i, v in enumerate(r)]
-        for r in shown
-    ]
-    return Table(columns=columns, rows=rows, truncated=len(rows) < len(raw), total=len(raw))
-
-
-@router.get("/raw")
-def get_raw(request: Request, path: str, download: bool = False, name: str | None = None):
-    """The file at ``path``; with ``download``, saved as ``name`` (the interface's name for
-    it, "<run> — Per stack.csv"), else as the file's own name: a browser takes the
-    header's name over the link's (r15 quant walk N-L1)."""
-    p = confine(path, request.app.state.settings.readable)
-    if not p.is_file():
-        raise HTTPException(404, f"{p} is not a file")
-    saved = PurePath(name).name if name else p.name  # a name, never a path
-    return FileResponse(p, filename=saved if download else None)
-
-
-__all__ = ["check_manifest", "confine_manifest", "router", "run_files"]
+__all__ = [
+    "blank_problems",
+    "check_manifest",
+    "confine_manifest",
+    "inferred_tool",
+    "router",
+    "run_files",
+]

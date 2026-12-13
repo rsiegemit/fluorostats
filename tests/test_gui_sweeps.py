@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from fluorostats import domains_batch, manifest, report, stats, stats_trend  # noqa: E402
 from fluorostats import viability_batch  # noqa: E402
-from fluorostats.gui import create_app, sweeps  # noqa: E402
+from fluorostats.gui import create_app, sweep_read, sweeps  # noqa: E402
 from fluorostats.gui.forms import Param  # noqa: E402
 from fluorostats.gui.jobs import Job  # noqa: E402
 from fluorostats.gui.security import TOKEN_HEADER  # noqa: E402
@@ -220,9 +220,9 @@ def test_a_sweep_is_refused_with_the_reason(env):
     for body, words in [
         ({"setting": "surface", "values": [1]}, "not a choice of"),
         ({"setting": "channel", "values": [1]}, "not a setting this analysis"),
-        ({"setting": "enrich", "values": []}, "give 1 to"),
+        ({"setting": "enrich", "values": []}, "Give 1 to"),
         ({"setting": "enrich", "values": [0.0]}, "below what"),
-        ({"setting": "enrich", "values": list(np.arange(13) + 2.0)}, "give 1 to"),
+        ({"setting": "enrich", "values": list(np.arange(13) + 2.0)}, "Give 1 to"),
     ]:
         r = c.post(f"/api/jobs/{job.id}/sweep", json=body)
         assert r.status_code == 422 and words in r.text, (body, r.text)
@@ -259,7 +259,7 @@ def test_a_value_the_stacks_cannot_hold_is_refused_in_words_before_any_run(env, 
     assert r.status_code == 200 and "50 is more than the 24 slices" in r.json()["problem"]
     assert c.post("/api/sweep/check", json={**check, "values": [2, 5]}).json()["problem"] is None
     said = c.post("/api/sweep/check", json={**check, "values": []}).json()["problem"]
-    assert said.startswith("give 1 to")
+    assert said.startswith("Give 1 to")
     for other in ({"job": "nope"}, {"job": job.id, "setting": "bogus"}, {"setting": "n_surface"}):
         r = c.post("/api/sweep/check", json={**check, **other, "values": [2]})
         assert r.status_code == 200 and r.json()["problem"] is None, other  # left to Start
@@ -353,11 +353,11 @@ def test_the_sweep_record_is_checked_and_recorded(tmp_path):
 
 def test_unreadable_records_and_numbers(tmp_path):
     with pytest.raises(ValueError, match="no readable run record"):
-        sweeps._record(tmp_path)
+        sweeps.run_record(tmp_path)
     (tmp_path / "run_config.json").write_text("[1]")
     with pytest.raises(ValueError, match="no readable run record"):
-        sweeps._record(tmp_path)
-    assert sweeps._num("x") is None and sweeps._num(float("inf")) is None
+        sweeps.run_record(tmp_path)
+    assert sweep_read._num("x") is None and sweep_read._num(float("inf")) is None
     assert sweeps.measures_of("depth", ["auc_normalized_0_100um", "lambda_um", "other"]) == [
         "auc_normalized_0_100um",
         "lambda_um",
@@ -386,13 +386,13 @@ def test_a_depth_sweep_counts_only_accepted_fits(tmp_path):
             "lambda_fit_ok": [1, 0, 1],
         }
     )
-    assert list(sweeps._samples(rows, "lambda_um")["lambda_um"]) == [1]
-    assert len(sweeps._samples(rows.drop(columns="role"), "auc")) == 3
+    assert list(sweep_read._samples(rows, "lambda_um")["lambda_um"]) == [1]
+    assert len(sweep_read._samples(rows.drop(columns="role"), "auc")) == 3
     # λ beyond the stack is counted apart, primary samples only
     rows["lambda_censored"] = ["above", "below", "above"]
-    assert sweeps._censored(rows, "lambda_um", "A") == 1
-    assert sweeps._censored(rows, "auc", "A") == 0
-    assert sweeps._censored(rows.drop(columns="lambda_censored"), "lambda_um", "A") == 0
+    assert sweep_read._censored(rows, "lambda_um", "A") == 1
+    assert sweep_read._censored(rows, "auc", "A") == 0
+    assert sweep_read._censored(rows.drop(columns="lambda_censored"), "lambda_um", "A") == 0
 
 
 def bench(root: Path, names: tuple[str, ...]) -> dict[str, Path]:
@@ -581,8 +581,8 @@ def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch
     import pandas as pd
 
     outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
-    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "quant3d"})
-    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    monkeypatch.setattr(sweep_read, "run_record", lambda folder: {"tool": "quant3d"})
+    monkeypatch.setattr(sweep_read, "analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     # six conditions of one sample each: a perfect order (exact p 2/720), yet no pairwise test
     groups = [f"d{i}" for i in range(6)]
     found = [0, 2, 1, 4, 3, 5]
@@ -601,7 +601,7 @@ def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch
         },
     ]
     pd.DataFrame(tests).to_csv(tmp_path / "tests.csv", index=False)
-    read = sweeps._read_run(tmp_path, 1.0, groups, ["vf", "n_obj"])
+    read = sweeps.read_run(tmp_path, 1.0, groups, ["vf", "n_obj"])
     trends = {t.measure: t for t in read["trends"]}
     assert trends["vf"].rho == pytest.approx(1.0)
     assert trends["vf"].p is None and trends["vf"].q is None
@@ -627,8 +627,8 @@ def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
     import pandas as pd
 
     outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
-    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "depth"})
-    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    monkeypatch.setattr(sweep_read, "run_record", lambda folder: {"tool": "depth"})
+    monkeypatch.setattr(sweep_read, "analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     groups = ["A", "A", "B", "C"]
     # full depth other than the window: never its twin (r15 correctness N4)
     table = {"group": groups, "role": "primary", "auc_normalized_full": [1.5, 2.5, 3.5, 4.5]}
@@ -657,7 +657,7 @@ def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
     )
     measures = ["auc_normalized_full", "auc_normalized_0_100um"]
     trends = {
-        t.measure: t for t in sweeps._read_run(tmp_path, 1.0, ["A", "B", "C"], measures)["trends"]
+        t.measure: t for t in sweeps.read_run(tmp_path, 1.0, ["A", "B", "C"], measures)["trends"]
     }
     assert (
         trends["auc_normalized_0_100um"].p is not None
@@ -679,8 +679,8 @@ def test_a_twins_trend_is_not_read_and_says_which_measure_was_tested(tmp_path, m
     import pandas as pd
 
     outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
-    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "depth"})
-    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    monkeypatch.setattr(sweep_read, "run_record", lambda folder: {"tool": "depth"})
+    monkeypatch.setattr(sweep_read, "analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     values = [1.0, 2.0, 3.0, 4.0]
     table = {"group": ["A", "A", "B", "C"], "role": "primary"}
     table |= {"auc_normalized_0_100um": values, "auc_normalized_full": values}
@@ -692,7 +692,7 @@ def test_a_twins_trend_is_not_read_and_says_which_measure_was_tested(tmp_path, m
     # the sweep's own order puts full depth first: the run's columns decide which is the twin
     measures = ["auc_normalized_full", "auc_normalized_0_100um"]
     trends = {
-        t.measure: t for t in sweeps._read_run(tmp_path, 1.0, ["A", "B", "C"], measures)["trends"]
+        t.measure: t for t in sweeps.read_run(tmp_path, 1.0, ["A", "B", "C"], measures)["trends"]
     }
     first, twin = trends["auc_normalized_0_100um"], trends["auc_normalized_full"]
     assert first.p is not None and first.q == first.p and first.reason is None
@@ -836,18 +836,18 @@ def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, mo
     assert body.files == {"A": 1, "B": 2}
     assert body.untested and "repeated measures of one file" in body.untested
     clean = write_run(tmp_path / "clean", ROWS3, {"threshold_scale": 1.0})
-    read = sweeps._read_run(clean, 1.0, ["A", "B", "C"], ["n_components"])
+    read = sweeps.read_run(clean, 1.0, ["A", "B", "C"], ["n_components"])
     assert read["contrasts"][0].q == 0.01 and read["trends"][0].method == "exact"
     # two conditions are their comparison, never a trend
-    assert sweeps._read_run(clean, 1.0, ["A", "B"], ["n_components"])["trends"][0].p is None
+    assert sweeps.read_run(clean, 1.0, ["A", "B"], ["n_components"])["trends"][0].p is None
     # a preview's permutation p that no arrangement reached is labelled an upper bound
     bound = {"rho": 1.0, "p": 2e-5, "n": 4, "p_method": "permutation", "p_bound": True}
     work = []
-    sweeps._batch_trend.cache_clear()  # the same samples were counted above
+    sweep_read._batch_trend.cache_clear()  # the same samples were counted above
     monkeypatch.setattr(
-        sweeps, "spearman_trend", lambda samples, max_work: work.append(max_work) or bound
+        sweep_read, "spearman_trend", lambda samples, max_work: work.append(max_work) or bound
     )
-    read = sweeps._read_run(clean, 1.0, ["A", "B", "C"], ["n_components"])
+    read = sweeps.read_run(clean, 1.0, ["A", "B", "C"], ["n_components"])
     assert read["trends"][0].method == "permutation, upper bound"
     # Regression (corr L2): a finished run counts as a batch run does, not as a preview
     assert work == [stats_trend.SPEARMAN_BATCH_MAX_WORK]
@@ -973,14 +973,14 @@ def test_a_finished_values_trend_is_counted_once_however_often_the_sweep_is_read
     import pandas as pd
 
     calls = []
-    real = sweeps.spearman_trend
+    real = sweep_read.spearman_trend
 
     def counted(samples, max_work):
         calls.append(1)
         return real(samples, max_work=max_work)
 
-    monkeypatch.setattr(sweeps, "spearman_trend", counted)
-    sweeps._batch_trend.cache_clear()
+    monkeypatch.setattr(sweep_read, "spearman_trend", counted)
+    sweep_read._batch_trend.cache_clear()
     parent = write_run(tmp_path / "run", ROWS3, {"threshold_scale": 1.0})
     child = write_run(tmp_path / "rep", ROWS3, {"threshold_scale": 0.8})
     jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
@@ -1000,30 +1000,30 @@ def test_a_finished_values_trend_is_kept_for_the_next_launch(tmp_path, monkeypat
     # Regression (corr M7): the in-memory count was lost at every restart, so a Sweep took ~50 s
     # to open cold; the count is kept in the app's own folder and read back
     calls = []
-    real = sweeps.spearman_trend
+    real = sweep_read.spearman_trend
 
     def counted(samples, max_work):
         calls.append(1)
         return real(samples, max_work=max_work)
 
-    monkeypatch.setattr(sweeps, "spearman_trend", counted)
-    sweeps._batch_trend.cache_clear()
+    monkeypatch.setattr(sweep_read, "spearman_trend", counted)
+    sweep_read._batch_trend.cache_clear()
     parent = write_run(tmp_path / "run", ROWS3, {"threshold_scale": 1.0})
     child = write_run(tmp_path / "rep", ROWS3, {"threshold_scale": 0.8})
     jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
     cache = tmp_path / "work" / sweeps.TREND_CACHE
     first = sweeps.sweep_summary(parent, jobs, cache=cache)
     assert len(calls) == 1 and len(list(cache.glob("*.json"))) == 1
-    sweeps._batch_trend.cache_clear()  # a new launch: nothing in memory
+    sweep_read._batch_trend.cache_clear()  # a new launch: nothing in memory
     assert sweeps.sweep_summary(parent, jobs, cache=cache) == first and len(calls) == 1
     # an unreadable entry is counted again; an unwritable cache only costs the count
     for f in cache.glob("*.json"):
         f.write_text("not json")
-    sweeps._batch_trend.cache_clear()
+    sweep_read._batch_trend.cache_clear()
     assert sweeps.sweep_summary(parent, jobs, cache=cache) == first and len(calls) == 2
     blocked = tmp_path / "file"
     blocked.write_text("")
-    sweeps._batch_trend.cache_clear()
+    sweep_read._batch_trend.cache_clear()
     assert sweeps.sweep_summary(parent, jobs, cache=blocked / "sub") == first and len(calls) == 3
 
 
@@ -1043,8 +1043,8 @@ def test_a_sweep_opens_at_once_its_exact_trend_counts_made_in_the_background(tmp
         counted.append(samples)
         return exact
 
-    monkeypatch.setattr(sweeps, "_batch_trend", batch)
-    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples, max_work: quick)
+    monkeypatch.setattr(sweep_read, "_batch_trend", batch)
+    monkeypatch.setattr(sweep_read, "spearman_trend", lambda samples, max_work: quick)
     parent = write_run(tmp_path / "run", ROWS3, {"threshold_scale": 1.0})
     child = write_run(tmp_path / "rep", ROWS3, {"threshold_scale": 0.8})
     jobs = [repeat_of(parent, child, "threshold_scale", 0.8)]
@@ -1056,12 +1056,12 @@ def test_a_sweep_opens_at_once_its_exact_trend_counts_made_in_the_background(tmp
     # read again while the count runs: the same count is never started twice
     assert sweeps.sweep_summary(parent, jobs, cache=cache, background=True).pending
     gate.set()
-    sweeps._COUNTER.submit(lambda: None).result()  # the one counter has finished its queue
+    sweep_read._COUNTER.submit(lambda: None).result()  # the one counter has finished its queue
     assert len(counted) == 1
     done = sweeps.sweep_summary(parent, jobs, cache=cache, background=True)
     assert not done.pending and {(t.p, t.method) for t in done.trends} == {(0.001, "exact")}
     # a preview p that is already the batch count's own (exact, or scipy's t) is kept at once
-    monkeypatch.setattr(sweeps, "spearman_trend", lambda samples, max_work: exact)
+    monkeypatch.setattr(sweep_read, "spearman_trend", lambda samples, max_work: exact)
     other = tmp_path / "work2"
     assert not sweeps.sweep_summary(parent, jobs, cache=other, background=True).pending
     assert len(list(other.glob("*.json"))) == 1 and len(counted) == 1
@@ -1083,7 +1083,7 @@ def test_a_value_reads_its_runs_kruskal_wallis_tests(tmp_path):
         {"metric": "other", "H": 1.0, "p": 0.5, "q": 0.5, "p_is_upper_bound": True},
     ]
     pd.DataFrame(omnibus).to_csv(run / "plots" / "omnibus.csv", index=False)
-    read = sweeps._read_run(run, 1.5, ["A", "B", "C"], ["n_components"])
+    read = sweeps.read_run(run, 1.5, ["A", "B", "C"], ["n_components"])
     assert [o.model_dump() for o in read["omnibus"]] == [
         {
             "value": 1.5,
@@ -1097,11 +1097,11 @@ def test_a_value_reads_its_runs_kruskal_wallis_tests(tmp_path):
     # time points counted as samples: no test read, as the pairs
     note = {"code": "time_points_as_samples", "text": "A0.tif: its 2 time points are 2 samples"}
     report.write_run_config(run, {"threshold_scale": 1.0}, {"notes": [note]}, tool="quant2d")
-    pseudo = sweeps._read_run(run, 1.5, ["A", "B", "C"], ["n_components"])
+    pseudo = sweeps.read_run(run, 1.5, ["A", "B", "C"], ["n_components"])
     assert pseudo["omnibus"][0].p is None and pseudo["omnibus"][0].q is None
     # a run of two conditions wrote none
     two = write_run(tmp_path / "two", ROWS, {"threshold_scale": 1.0})
-    assert sweeps._read_run(two, 1.0, ["A", "B"], ["n_components"])["omnibus"] == []
+    assert sweeps.read_run(two, 1.0, ["A", "B"], ["n_components"])["omnibus"] == []
 
 
 def test_an_experiment_whose_conditions_are_its_folders_is_a_folder_run(tmp_path):

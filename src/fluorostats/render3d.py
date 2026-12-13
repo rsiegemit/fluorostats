@@ -180,7 +180,7 @@ def _surface(ds, spacing, smooth_iter: int) -> tuple[np.ndarray, np.ndarray]:
     padded = np.pad(ds, 1, mode="constant", constant_values=0)
     verts, faces, _, _ = marching_cubes(padded.astype(np.float32), level=0.5, spacing=spacing)
     if smooth_iter > 0:
-        verts = _laplacian_smooth(verts, faces, n_iter=smooth_iter)
+        verts = laplacian_smooth(verts, faces, n_iter=smooth_iter)
     return verts[:, [2, 1, 0]], faces
 
 
@@ -253,7 +253,7 @@ def _style_mesh_axes(ax, box, theme: dict, grid: bool) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _laplacian_smooth(verts: np.ndarray, faces: np.ndarray, n_iter: int = 1) -> np.ndarray:
+def laplacian_smooth(verts: np.ndarray, faces: np.ndarray, n_iter: int = 1) -> np.ndarray:
     """Move each vertex halfway toward the centroid of its face-neighbours.
 
     Plain Laplacian smoothing (no Taubin inflation step, so every pass shrinks the

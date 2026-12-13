@@ -401,7 +401,10 @@ def grant_roots(request: Request, body: Grant) -> Roots:
     browser build keeps to its roots."""
     s: GuiSettings = request.app.state.settings
     if not s.desktop:
-        raise HTTPException(403, "only the desktop app opens folders outside its roots")
+        raise HTTPException(
+            403,
+            "Only the desktop app can open folders outside the ones this server was started with.",
+        )
     folders = [chosen_folder(p) for p in body.paths]
     for folder in folders:
         if not within(folder, s.browsable):
