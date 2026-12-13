@@ -378,7 +378,8 @@ export function untickedNote(given: SettingValues = {}, start: SettingValues = {
   if (!left.length) return null;
   const why = new Map(trendLeftOut(asked, table).map((l) => [l.m, l.why]));
   const reasons = [...new Set(left.map((m) => why.get(m) ?? "censored"))];
-  const label = (m: string) => inProse(columnMetric(m).info.label);
+  // the measure with its window ("Normalised AUC, full depth"), never the bare measure while its other windows are ticked (r13 walk-6 M2)
+  const label = (m: string) => inProse(metricInfo(m).label);
   return reasons
     .map((r) => {
       const names = andList(left.filter((m) => (why.get(m) ?? "censored") === r).map(label));
