@@ -32,7 +32,8 @@ from pydantic import BaseModel
 
 from .. import report, stats
 from ..cli_methods import BATCH_TABLES
-from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
+from ..depth import FULL_WINDOW
+from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC, depths_alike
 from ..manifest import ROLE_PRIMARY
 from ..natural_order import natural_sorted
 from ..stats_trend import SPEARMAN_BATCH_MAX_WORK, spearman_trend
@@ -140,6 +141,7 @@ class Trend(BaseModel):
     q: float | None = None  # p corrected over the run's measures at this value (BH)
     n: int
     method: str | None = None  # how its p was found (exact, t approximation, …)
+    reason: str | None = None  # why no trend is read, as the run's own tests say it
 
 
 class Score(BaseModel):
@@ -611,6 +613,27 @@ def _censored(per_sample: pd.DataFrame, measure: str, condition: str) -> int:
     return int((rows.loc[rows["group"] == condition, "lambda_censored"] == "above").sum())
 
 
+# Why a full-depth window over stacks of different depths has no trend: the run's own reason.
+DEPTHS_DIFFER = "depths differ"
+
+
+def _depths_differ(rows: pd.DataFrame, measure: str) -> bool:
+    """Whether ``measure`` is a full-depth window whose samples in ``rows`` reach
+    different depths (`depth_contrasts.depths_alike` on each stack's covered depth and
+    z-step): a deeper stack sums more, so its values do not compare and the run tests
+    none across them (r13 walk-1 M-d)."""
+    covered = f"window_covered_um_{FULL_WINDOW}"
+    if not measure.endswith(f"_{FULL_WINDOW}") or covered not in rows:
+        return False
+    depth = pd.to_numeric(rows[covered], errors="coerce")
+    z = (
+        pd.to_numeric(rows["voxel_z_um"], errors="coerce")
+        if "voxel_z_um" in rows
+        else depth * math.nan
+    )
+    return not depths_alike([(float(d), float(s)) for d, s in zip(depth, z) if d == d])
+
+
 def _per_sample(folder: Path) -> tuple[str, pd.DataFrame]:
     """A run's analysis and its per-sample table."""
     tool = str(_record(folder).get("tool"))
@@ -683,9 +706,11 @@ def _read_run(
     col = _group_column(tool)
     if rename:
         per_sample = per_sample.assign(**{col: per_sample[col].astype(str).replace(rename)})
-    means, trends = [], []
+    means, trends, differ = [], [], set()
     for m in measures:
         rows = _samples(per_sample, m)
+        if _depths_differ(rows[rows[col].astype(str).isin(order)], m):
+            differ.add(m)
         by = [
             pd.to_numeric(rows.loc[rows[col].astype(str) == c, m], errors="coerce").dropna()
             for c in order
@@ -742,6 +767,9 @@ def _read_run(
     tested = {c.measure for c in contrasts if c.p is not None}
     none = {"p": None, "q": None, "method": None}
     trends = [t if t.measure in tested else t.model_copy(update=none) for t in trends]
+    # nor has a full-depth window over stacks of different depths, which no single test compares
+    depths = {"rho": None, **none, "reason": DEPTHS_DIFFER}
+    trends = [t.model_copy(update=depths) if t.measure in differ else t for t in trends]
     qs = stats.bh_fdr([math.nan if t.p is None else t.p for t in trends])
     trends = [t.model_copy(update={"q": _num(q)}) for t, q in zip(trends, qs)]
     omnibus = _read_omnibus(folder, outputs.get("omnibus"), value, measures)
