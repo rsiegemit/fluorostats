@@ -121,8 +121,8 @@ fn confirm_into_data(app: &AppHandle, file: &Path, folder: &Path) -> bool {
 
 /// Show the Save dialog for `x-file-name` and write the request's raw body there.
 /// A place inside one of the `x-data-folders` is asked about first ("Choose Another
-/// Folder…" shows the dialog again, in Documents), and is never kept as the next save's
-/// start. Returns the chosen path, or `None` when the user cancelled.
+/// Folder…" shows the dialog again where it first opened: the last save's folder, else
+/// Documents), and is never kept as the next save's start. Returns the chosen path, or `None` when the user cancelled.
 #[tauri::command]
 pub async fn save_file(
     app: AppHandle,
@@ -147,7 +147,7 @@ pub async fn save_file(
         .ok();
     // a remembered folder that is data now is no place to start
     let remembered = remembered.filter(|f| data_folder_holding(f, &data_in).is_none());
-    let mut start = start_folder(remembered, fallback.clone());
+    let start = start_folder(remembered, fallback);
     let (path, into_data) = loop {
         let Some(chosen) = save_dialog(&app, &name, start.clone()).blocking_save_file() else {
             return Ok(None);
@@ -156,7 +156,8 @@ pub async fn save_file(
         match data_folder_holding(&path, &data_in) {
             None => break (path, false),
             Some(folder) if confirm_into_data(&app, &path, folder) => break (path, true),
-            Some(_) => start = fallback.clone(),
+            // asked again where it first opened, never in Documents after a save elsewhere (r13 desktop L2)
+            Some(_) => continue,
         }
     };
     std::fs::write(&path, bytes).map_err(|e| format!("could not save {}: {e}", path.display()))?;
