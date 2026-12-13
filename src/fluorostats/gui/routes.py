@@ -384,7 +384,13 @@ def submit_job(request: Request, body: JobIn) -> Job:
             spec["groups"] = _folder_groups(body, folder, s.readable)
         data = [folder]
     data += dataset_roots(data, s.browsable, tuple(s.granted))  # a one-condition dataset's too
-    guard(out, data, s.workdir, body.confirm_output, roots=s.readable)
+    # what the data guard asks about is the very folder written (`free_output`), as for a
+    # re-run; agreeing to the folder asked for agrees to the one written for it
+    written = request.app.state.jobs.free_output(out) if out else None
+    agreed = body.confirm_output
+    if out and agreed and real(agreed) == real(out):
+        agreed = str(written)
+    guard(written, data, s.workdir, agreed, roots=s.readable)
     label = body.label or body.kind
     notes = {
         "flagged": body.flagged,

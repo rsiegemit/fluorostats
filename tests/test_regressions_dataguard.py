@@ -106,9 +106,11 @@ def test_a_one_condition_grouped_run_never_writes_into_the_folder_it_was_filled_
     stacks = _stacks(dataset / "Only condition", "s1.tif", "s2.tif")
     groups = [{"name": "Only condition", "stacks": [{"path": str(p)} for p in stacks]}]
     folder_job = {"kind": "quant3d", "input_dir": str(stacks[0].parent), "groups": groups}
-    for out in (dataset, dataset / "FluoroStats quant3d 2026-12-11 085349 i2iz"):
-        said = _asked(c.post("/api/jobs", json={**folder_job, "output_dir": str(out)}), dataset)
-        assert "“Lab Gel One”" in said
+    # the dataset itself is not empty: what is written is "Lab Gel One 2", in the library
+    inner = dataset / "FluoroStats quant3d 2026-12-11 085349 i2iz"
+    for out, data in ((dataset, library), (inner, dataset)):
+        said = _asked(c.post("/api/jobs", json={**folder_job, "output_dir": str(out)}), data)
+        assert "“Lab Gel One" in said
     assert [p.name for p in dataset.iterdir()] == ["Only condition"]  # nothing written there
 
 
