@@ -62,6 +62,7 @@ FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
 MANIFEST_KINDS = tuple(a.id for a in catalog() if a.input == "manifest")
 GROUPED_KINDS = tuple(a.id for a in catalog() if a.input == "folder")
 SPEC_FILE = "spec.json"  # what a job ran, kept in its folder
+MANIFEST_FILE = "manifest.json"  # the manifest an analysis of one ran, kept beside it
 JOB_ID = re.compile(r"[\w-]+")  # a job's id: one plain name, its folder's (`JobManager.dir`)
 KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
 # why a run failed when it ended on a Python traceback (an error inside FluoroStats, not a
@@ -149,7 +150,7 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
     """The command-line arguments of a job (after ``fluorostats``)."""
     params = spec.get("params", {})
     if kind in MANIFEST_KINDS:  # the manifest, and the job options (--workers)
-        manifest = job_dir / "manifest.json"
+        manifest = job_dir / MANIFEST_FILE
         # the folder it writes, so the run's record names it (resolved.output_dir), and how
         # it reads its files, so the experiment file runs again as it ran (r14 ood N2)
         reading = {k: _reading_value(k, params[k]) for k in READING_FIELDS if k in params}
@@ -483,6 +484,12 @@ class JobManager:
         with self._lock:
             return self._jobs.get(job_id)
 
+    def held(self, job: Job) -> dict[str, Any]:
+        """What ``job`` ran: the manifest an analysis of one kept, else its spec. OSError or
+        ValueError when it is gone or cannot be read."""
+        kept = MANIFEST_FILE if job.kind in MANIFEST_KINDS else SPEC_FILE
+        return json.loads((self.dir(job.id) / kept).read_text(encoding="utf-8"))
+
     def log(self, job_id: str, offset: int = 0) -> tuple[str, int]:
         """Console output from byte ``offset``; returns the text and the new offset."""
         f = self.dir(job_id) / "log.txt"
@@ -670,7 +677,7 @@ class JobManager:
 def _manifest_source(job: Job, job_dir: Path) -> str | None:
     """The source of an earlier manifest run, from the manifest it kept; None for
     any other run or a manifest that cannot be read."""
-    f = job_dir / "manifest.json"
+    f = job_dir / MANIFEST_FILE
     if job.kind not in MANIFEST_KINDS or not f.is_file():
         return None
     try:

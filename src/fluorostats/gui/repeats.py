@@ -11,7 +11,6 @@ data (`dataguard`).
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, cast
 
@@ -23,7 +22,7 @@ from .. import domains_batch, viability_batch
 from ..cli import cli
 from ..manifest import DEPTH_FIELDS
 from .catalog import catalog, click_defaults
-from .jobs import GROUPED_KINDS, MANIFEST_KINDS, OWN_OPTIONS, SPEC_FILE, Job, Kind, option_args
+from .jobs import GROUPED_KINDS, MANIFEST_KINDS, OWN_OPTIONS, Job, Kind, option_args
 from .manifests import blank_problems, check_manifest, confine_manifest
 from .relocate import MissingInput, NotInChosen, gone_folder, inputs, moved, relocated
 from .results import inferred_tool
@@ -243,9 +242,7 @@ def check_sweep(request: Request, body: SweepCheckIn) -> SweepCheck:
             job = jobs.get(body.job)
             if job is None:  # nothing to check: Start says it is gone
                 return SweepCheck()
-            kind = job.kind
-            kept = "manifest.json" if kind in MANIFEST_KINDS else SPEC_FILE
-            held = json.loads((jobs.dir(body.job) / kept).read_text(encoding="utf-8"))
+            kind, held = job.kind, jobs.held(job)
         else:
             kind, held = record_spec(confine(body.path or "", s.readable), s.readable)
         param = sweep_param(kind, body.setting)
