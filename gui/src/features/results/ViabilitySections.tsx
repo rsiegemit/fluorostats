@@ -101,8 +101,10 @@ function Shortcuts({ table, order, control }: { table: Table; order: string[]; c
   const readouts = shown === "viability" ? VIABILITY_SHORTCUTS : SHORTCUTS;
   const rows = shown === "viability" ? viability : shortcutRows(table, order, control);
   if (rows.length === 0) return null;
-  const what = bare(shown === "viability" ? "viability_3d" : "live_frac_3d");
-  const title = `2D shortcuts against 3D: ${what.toLowerCase()}`;
+  // the live share of a volume and of its projection are one quantity: "live fraction", never "live volume fraction" for
+  // projected coverage; with the shortcuts off the chart is the projection alone against 3D (r13 walk-3 R13-9)
+  const what = shown === "viability" ? bare("viability_3d") : "Live fraction";
+  const title = `${viability.length ? "2D shortcuts" : "Projection"} against 3D: ${what.toLowerCase()}`;
   const help =
     shown === "viability"
       ? "Each condition's mean viability (live as a share of live plus dead), the line through it ± one standard error: voxelwise in the whole volume (3D), and as each flat reduction of the same masks reads it."
@@ -113,7 +115,7 @@ function Shortcuts({ table, order, control }: { table: Table; order: string[]; c
       <p className={s.lede}>{shown === "viability" ? shortcutBias(table, readouts, order) : shortcutVerdict(table, order)}</p>
       {shown === "viability" && projectionNote(table, order) && <p className={s.lede}>{projectionNote(table, order)}</p>}
       <ChartFrame title={title} help={help} data={{ columns: ["Readout", "Condition", "Mean"], rows: rows.map((r) => [r.label, r.sub ?? "", r.note ?? ""]) }}>
-        <DotChart rows={rows} axis={{ title: what, format: "percent", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
+        <DotChart rows={rows} axis={{ title: what, format: "percent", ...(shown === "viability" ? { domain: [0, 1] as [number, number] } : {}) }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
     </div>
   );
