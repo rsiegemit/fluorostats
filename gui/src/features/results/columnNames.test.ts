@@ -13,7 +13,7 @@ describe("a depth run's profile tables (r13 walk-6 M5)", () => {
   it("name every column in words, in the board's spelling, never the CSV's", () => {
     const columns = ["raw_mean", "bg_subtracted", "normalized", "n_primary_stacks", "bg_subtracted_mean", "bg_subtracted_sem", "normalized_mean", "normalized_sem", "lambda_mean_um", "lambda_sem_um", "n_lambda_ok", "r_squared_mean", "n_partial"];
     const labels = columns.map((c) => columnLabel(c, "depth"));
-    expect(labels).toEqual(["Raw mean intensity", "Background-subtracted intensity", "Intensity relative to the surface", "Stacks", "Background-subtracted intensity, mean", "Background-subtracted intensity, SEM", "Intensity relative to the surface, mean", "Intensity relative to the surface, SEM", "λ, mean (µm)", "λ, SEM (µm)", "Accepted λ fits", "Mean R² of accepted fits", "Stacks shorter than the window"]);
+    expect(labels).toEqual(["Raw mean intensity", "Background-subtracted intensity", "Intensity relative to the surface", "Stacks", "Background-subtracted intensity, mean", "Background-subtracted intensity, SEM", "Intensity relative to the surface, mean", "Intensity relative to the surface, SEM", "λ, mean (µm)", "λ, SEM (µm)", "Accepted λ fits", "Mean R² of accepted fits", "Samples short of the window"]);
     expect(labels.join(" ")).not.toMatch(/Normalized|Lambda|Bg /);
   });
 });
