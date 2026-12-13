@@ -23,6 +23,8 @@ import { exportName, useRunSaveName } from "./runSaveName";
 import { dirname, sigFigureDecimals } from "@/lib/format";
 
 const PAGE = 300;
+/** A comparisons table's U as the table gives it (`orientTable`): the smaller of the pair's two, never the file's U of its first condition. */
+const SMALLER_U = "U (smaller of the two)";
 /** The most tables the toolbar shows side by side as segments; more are chosen from a pop-up button. */
 const TABLE_SEGMENTS = 4;
 
@@ -119,7 +121,8 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
   // tests between conditions read treated against control, as on the board; the file keeps its own order
   const oriented = useMemo(() => (table.data ? orientTable(table.data, run?.order ?? [], run?.control ?? null) : null), [table.data, run?.order, run?.control]);
   const data = oriented?.table;
-  const columns = useMemo(() => (data ? numeratorFirst(typeColumns(data)) : []), [data]);
+  // a comparisons table read so gives each U as the smaller of the pair's two, which its heading says (r15 timecourse N7)
+  const columns = useMemo(() => (data ? numeratorFirst(typeColumns(data)).map((c) => (data !== table.data && /^[Uu]$/.test(c.name) ? { ...c, label: SMALLER_U } : c)) : []), [data, table.data]);
   // until the user sorts, the measures in the board's order (strongest first) and the conditions in the run's order (natural past it), as the board lists them
   const rows = useMemo(() => (data ? sortRows(measureRows(data, conditionRows(data, run?.order ?? []), measures), sort) : []), [data, sort, run?.order, measures]);
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);

@@ -134,6 +134,14 @@ describe("TablesTab", () => {
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
   });
 
+  // r15 timecourse N7: the cell is the smaller U, the file's U is of the first condition: the heading says which
+  it("heads a comparisons table's U as the smaller of the two, as its cells give it", () => {
+    TABLES["/run/u.csv"] = { columns: ["metric", "group_a", "group_b", "n_a", "n_b", "U", "q"], rows: [["volume_fraction", "A", "B", 6, 8, 36, 0.01]], truncated: false };
+    render(<TablesTab files={[file("u.csv")]} tool="domains" />);
+    expect(screen.getByRole("columnheader", { name: /^U \(smaller of the two\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "12" })).toBeInTheDocument();
+  });
+
   it("keeps a test column that differs between rows, its name with the en dash", () => {
     TABLES["/run/mixed.csv"] = { columns: ["metric", "test"], rows: [["a", "Mann-Whitney U, two-sided"], ["b", "Kruskal-Wallis H"]], truncated: false };
     render(<TablesTab files={[file("mixed.csv")]} tool={null} />);
