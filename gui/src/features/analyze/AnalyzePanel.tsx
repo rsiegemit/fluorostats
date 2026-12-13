@@ -38,7 +38,7 @@ import "./devHooks";
 import s from "./AnalyzePanel.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
-import { carriedShortcuts } from "@/features/experiment/shortcuts2d";
+import { carriedShortcuts, withoutFlatShortcuts } from "@/features/experiment/shortcuts2d";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {
@@ -202,7 +202,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={ownBlank ? { ...analysis, uses_blank: false } : analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack", ...(windowsNote && folderDepth.depthUm !== null && { fromEach: { [WINDOWS]: windowsFrom(folderDepth.depthUm) } }) }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
+      <SettingsSection analysis={withoutFlatShortcuts(ownBlank ? { ...analysis, uses_blank: false } : analysis, meta.data?.shape[1])} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack", ...(windowsNote && folderDepth.depthUm !== null && { fromEach: { [WINDOWS]: windowsFrom(folderDepth.depthUm) } }) }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}

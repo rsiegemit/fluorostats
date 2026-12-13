@@ -42,7 +42,8 @@ const unreadableSentence = (mapped: readonly MappedProblem[], draft: Draft) => {
   const blankless = named("blankless");
   if (blankless.length) return `The blank of ${listed(blankless)} leaves no signal to normalise to: remove it to run.`;
   const whole = named("whole");
-  if (whole.length) return `Nothing in ${listed(whole)} can be measured: remove ${whole.length === 1 ? "it" : "them"} to run the rest.`;
+  // one verb for what the run does without them, as for files (r15 quant walk S14)
+  if (whole.length) return `Nothing in ${listed(whole)} can be measured: leave ${whole.length === 1 ? "it" : "them"} out to run the rest.`;
   const n = unreadableIds(mapped).length;
   const verb = unusable(n, mapped.reduce((a, p) => a + (p.unfit ?? 0), 0));
   return n === 1 ? `A file ${verb}. Leave it out to run the rest.` : `${n} files ${verb}. Leave them out to run the rest.`;

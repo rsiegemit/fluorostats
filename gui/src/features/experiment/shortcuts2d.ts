@@ -15,6 +15,11 @@ export function carriedShortcuts(values: SettingValues): SettingValues {
   return shortcuts === true ? { ...rest, [SHORTCUTS_2D]: true } : rest;
 }
 
+/** `analysis` without the 2D shortcuts' setting when the stack open is a single plane (`slices` 1): Explore never offers
+    to compare a 3D reading that one plane does not have (r15 quant walk S14). */
+export const withoutFlatShortcuts = <A extends { params: readonly Param[] }>(analysis: A, slices: number | null | undefined): A =>
+  slices === 1 ? { ...analysis, params: analysis.params.filter((p) => p.name !== SHORTCUTS_2D) } : analysis;
+
 /** Why the 2D shortcuts cannot be compared with 3D: every one of `paths` is known (`imaging`) to be a single plane, which
     has no 3D reading to flatten (r14 walk-3 R14-4); null where the analysis has no such setting or a stack has depth. */
 export function shortcutsUnavailable(params: readonly Param[], paths: readonly string[], imaging: ReadonlyMap<string, Imaging>): string | null {

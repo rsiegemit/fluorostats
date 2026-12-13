@@ -147,7 +147,7 @@ function UnreadableActions({ condition: c, problem, onLeaveOut, onRemove, onRemo
     </Button>
   ) : problem.whole ? (
     <Button size="sm" onClick={onRemove} aria-describedby={described}>
-      {`Remove ${c.name.trim() || "this condition"}`}
+      {`Leave out ${c.name.trim() || "this condition"}`}
     </Button>
   ) : (
     <Button size="sm" onClick={() => onLeaveOut(stackIds)} aria-describedby={described}>
