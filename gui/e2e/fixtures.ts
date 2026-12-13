@@ -4,6 +4,7 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 import { test as base, expect, request, type APIRequestContext, type Locator, type Page, type Response } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { BASE_URL, E2E_BASE, TOKEN } from "./env";
 
 const TOKEN_HEADER = "X-Fluorostats-Token";
@@ -189,4 +190,28 @@ export async function runExperimentJob(label: string, timeoutMs = 120_000): Prom
   } finally {
     await api.dispose();
   }
+}
+
+/** Serious and critical axe violations on the page as it is, as "rule: target" lines; `skip` names rules owned elsewhere. */
+export async function violations(page: Page, skip: string[] = []): Promise<string[]> {
+  const { violations: found } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).disableRules(skip).analyze();
+  return found.filter((v) => v.impact === "serious" || v.impact === "critical").flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
+}
+
+/** Whether focusing `target` by the keyboard visibly changes the pixels around it. */
+export async function focusShows(page: Page, target: Locator, pad = 6): Promise<boolean> {
+  // WebKit, like Safari, tabs to every control only with Option held
+  const tab = page.context().browser()?.browserType().name() === "webkit" ? "Alt+Tab" : "Tab";
+  await target.evaluate((el) => (el as HTMLElement).blur());
+  const box = (await target.boundingBox())!;
+  const clip = { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + 2 * pad, height: box.height + 2 * pad };
+  const before = await page.screenshot({ clip, animations: "disabled" });
+  // there by the keyboard (Tab off it and back), so it is keyboard focus (:focus-visible) in every engine
+  await target.focus();
+  await page.keyboard.press(tab);
+  await page.keyboard.press(`Shift+${tab}`);
+  await expect(target).toBeFocused();
+  expect(await target.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  const after = await page.screenshot({ clip, animations: "disabled" });
+  return !before.equals(after);
 }
