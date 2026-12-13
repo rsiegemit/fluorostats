@@ -74,7 +74,7 @@ describe("depth Methods states the same-depth rule and what it refused", () => {
     const tested = testedOf([row("0_100um", 0.01), row("full", null, "depths differ"), row("full", null, "depths differ")]);
     expect(tested?.depthsDiffer).toBe(2);
     const text = methodsParagraph(record, undefined, tested);
-    expect(text).toContain("Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack) (the stacks reach 475.2–499.2 µm); 2 full-depth comparisons were not tested for that reason.");
+    expect(text).toContain("Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack; the stacks reach 475.2–499.2 µm); 2 full-depth comparisons were not tested for that reason.");
   });
 
   it("defines the signal left at the depths the run asked for", () => {
