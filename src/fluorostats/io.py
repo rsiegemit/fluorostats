@@ -34,7 +34,7 @@ import functools
 import math
 import os
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, TypeVar, cast
 
@@ -509,17 +509,13 @@ def _load_keyence_volume(path: Path) -> tuple[np.ndarray, dict]:
 
 
 def _load_npy_volume(path: Path) -> tuple[np.ndarray, dict]:
-    data = np.load(str(path))
-    meta: dict = {"voxel_size_um": (1.0, 1.0, 1.0), "channel_names": [], "format": "numpy"}
-    data, meta = canonicalize_volume(data, meta)
-    return data, meta
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "channel_names": [], "format": "numpy"}
+    return canonicalize_volume(np.load(str(path)), meta)
 
 
 def _load_npy_image(path: Path) -> tuple[np.ndarray, dict]:
-    data = np.load(str(path))
-    meta: dict = {"voxel_size_um": (1.0, 1.0), "channel_names": [], "format": "numpy"}
-    data, meta = canonicalize_image(data, meta)
-    return data, meta
+    meta = {"voxel_size_um": (1.0, 1.0), "channel_names": [], "format": "numpy"}
+    return canonicalize_image(np.load(str(path)), meta)
 
 
 # ---------------------------------------------------------------------------
@@ -572,42 +568,32 @@ class Format:
     volume_layout: Callable[[Path], tuple[tuple[int, ...], dict]] | None = None
 
 
+_TIFF = Format(
+    "TIFF / OME-TIFF",
+    io_tiff.load_tiff_volume,
+    io_tiff.load_tiff_image,
+    volume_meta=io_tiff.read_tiff_volume_meta,
+    volume_layout=io_tiff.read_tiff_volume_layout,
+)
+_JPEG = Format("JPEG", None, _load_standard_image)
+_OLYMPUS = Format(
+    "Olympus FluoView (OIB)",
+    io_vendors.load_olympus_volume,
+    None,
+    "oiffile",
+    READER_EXTRAS["oiffile"],
+    volume_layout=io_vendors.read_olympus_volume_layout,
+)
 FORMATS: dict[str, Format] = {
-    ".tif": Format(
-        "TIFF / OME-TIFF",
-        io_tiff.load_tiff_volume,
-        io_tiff.load_tiff_image,
-        volume_meta=io_tiff.read_tiff_volume_meta,
-        volume_layout=io_tiff.read_tiff_volume_layout,
-    ),
-    ".tiff": Format(
-        "TIFF / OME-TIFF",
-        io_tiff.load_tiff_volume,
-        io_tiff.load_tiff_image,
-        volume_meta=io_tiff.read_tiff_volume_meta,
-        volume_layout=io_tiff.read_tiff_volume_layout,
-    ),
+    ".tif": _TIFF,
+    ".tiff": _TIFF,
     ".png": Format("PNG", None, _load_standard_image),
-    ".jpg": Format("JPEG", None, _load_standard_image),
-    ".jpeg": Format("JPEG", None, _load_standard_image),
+    ".jpg": _JPEG,
+    ".jpeg": _JPEG,
     ".bmp": Format("BMP", None, _load_standard_image),
     ".npy": Format("NumPy array", _load_npy_volume, _load_npy_image),
-    ".oib": Format(
-        "Olympus FluoView (OIB)",
-        io_vendors.load_olympus_volume,
-        None,
-        "oiffile",
-        READER_EXTRAS["oiffile"],
-        volume_layout=io_vendors.read_olympus_volume_layout,
-    ),
-    ".oif": Format(
-        "Olympus FluoView (OIF)",
-        io_vendors.load_olympus_volume,
-        None,
-        "oiffile",
-        READER_EXTRAS["oiffile"],
-        volume_layout=io_vendors.read_olympus_volume_layout,
-    ),
+    ".oib": _OLYMPUS,
+    ".oif": replace(_OLYMPUS, description="Olympus FluoView (OIF)"),
     ".czi": Format(
         "Zeiss ZEN (CZI)", io_vendors.load_czi_volume, None, "czifile", READER_EXTRAS["czifile"]
     ),
