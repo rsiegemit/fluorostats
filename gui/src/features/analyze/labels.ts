@@ -250,6 +250,11 @@ export function lambdaText(fit: DepthOut["fit"], r2Threshold: number): { value: 
 
 const percent = (v: number | null) => fmtPercent(v).replace(" %", "");
 
+/** Why a detected surface's profile has a slice fewer than the stack below it (`surface_registered_profile`'s
+    `skip_surface_slice`): said beside the surface facts, never a slice gone without a word (r14 walk-6 L4). */
+export const SURFACE_SLICE_NOTE =
+  "The slice the surface lies in is left out, as it is partly outside the sample: depth 0 is the first slice wholly inside it, so the profile has one slice fewer than the stack holds below its surface.";
+
 /** Surface facts when it was detected; null when depth starts at the first slice. */
 export function surfaceRows(surface: DepthOut["surface"]): StatRow[] | null {
   if (surface.surface_mode !== "detect") return null;

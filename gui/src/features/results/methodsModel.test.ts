@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
 import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, censoredNote, censoredSamples, isBatch, pairingNote, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends, trendMeansText } from "./methodsModel";
+import { trendNumbers } from "./TrendSection";
+import { meanText } from "./board/dotScales";
 import { conditionScores, conditionScoreRows, noIntervalNote, seriesVerdict, pooledText } from "./scoreSeries";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
@@ -346,6 +348,17 @@ describe("trend", () => {
     const raw = table(["metric", "group", "position", "n", "mean", "sem"], [["auc", "4h", 1, 3, 97.10170000000001, 1]]);
     expect(trendMeansText(trendMeans(raw)[0]!.rows)).toBe("1. 4h: 97.1 (n = 3)");
     expect(trendMeansText(rows)).toBe("1. 4h: 1 (n = 5); 2. 12h: 2 (n = 5); 3. 24h: no values");
+  });
+
+  it("writes large means in the board's notation, never the raw mean (r14 walk-6 N4)", () => {
+    const big = table(["metric", "group", "position", "n", "mean", "sem"], [
+      ["auc", "4h", 1, 7, 367771, 20000],
+      ["auc", "72h", 2, 7, 51234, 3000],
+    ]);
+    const rows = trendMeans(big)[0]!.rows;
+    const numbers = trendNumbers(rows, "number");
+    expect(numbers).toMatchObject({ div: 1e3, suffix: "k" });
+    expect(trendMeansText(rows, (v) => meanText({ mean: v, points: [] }, "number", numbers))).toBe("1. 4h: 368\u00a0k (n = 7); 2. 72h: 51.2\u00a0k (n = 7)");
   });
 });
 

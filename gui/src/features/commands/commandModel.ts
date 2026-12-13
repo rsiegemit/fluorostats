@@ -285,8 +285,8 @@ export function rejectedOut(values: SettingValues): string[] {
     const { info } = columnMetric(m);
     if (!info.validWhen) return [];
     const why = `Rows where ${inProse(info.label)} has ${info.missingWhy ?? "no value"} are left out`;
-    if (where.includes(`${m}:${info.validWhen}=1`)) return [`${why} of its tests, as in the run’s own; the other measures keep them.`];
-    return where.includes(`${info.validWhen}=1`) ? [`${why}, as in the run’s own tests.`] : [];
+    if (where.includes(`${m}:${info.validWhen}=1`)) return [`${why} of its tests, as in the run's own; the other measures keep them.`];
+    return where.includes(`${info.validWhen}=1`) ? [`${why}, as in the run's own tests.`] : [];
   });
 }
 
@@ -563,7 +563,7 @@ export function sideRunKind(kind: string, config: Record<string, unknown> | null
 /** A command's dialog heading: a Compare groups set to the trend alone is titled as the action it runs (the trend tool's name), not as Compare groups. */
 export function commandHeading(cmd: Pick<Command, "id" | "title" | "summary">, values: SettingValues): { title: string; summary: string } {
   if (cmd.id === "stats" && trendOnly(values)) {
-    return { title: TREND_KIND, summary: "Spearman’s ρ and the Jonckheere–Terpstra test along the conditions’ order." };
+    return { title: TREND_KIND, summary: "Spearman's ρ and the Jonckheere–Terpstra test along the conditions' order." };
   }
   return { title: cmd.title, summary: cmd.summary };
 }

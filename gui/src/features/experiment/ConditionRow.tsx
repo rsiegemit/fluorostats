@@ -17,13 +17,10 @@ import type { ConditionDrag } from "./useConditionDrag";
 import type { TileDrag } from "./useTileDrag";
 import s from "./ConditionRow.module.css";
 import { ROLE } from "@/api/types";
-import { shownConditionNames, withoutCondition, withoutSharedWords } from "./naming";
-import { distinctNames, fitNames } from "@/lib/distinctNames";
-import { canvasFont, textMeasurer } from "@/lib/textFit";
+import { shownConditionNames, withoutCondition } from "./naming";
+import { canvasFont } from "@/lib/textFit";
+import { tileCaptions } from "./tileCaptions";
 
-/** About as many characters of a caption as a tile shows: on its 96 px tile, and on the 56 px tile of a short window. */
-const TILE_CHARS = 14;
-const COMPACT_TILE_CHARS = 6;
 /** The tallest window whose tiles are compact, in CSS px, and its media query (ConditionRow.module.css, kept in step). */
 const COMPACT_MAX_HEIGHT = 899;
 const COMPACT = `(max-height: ${COMPACT_MAX_HEIGHT}px)`;
@@ -56,18 +53,6 @@ function useCaptionRoom(tiles: RefObject<HTMLDivElement | null>, compact: boolea
     return () => window.removeEventListener("resize", read);
   }, [tiles, compact]);
   return room;
-}
-
-/** `names` cut to the px the caption has (`room`), measured as drawn; by `chars` characters before it is laid out. */
-function fittedCaptions(names: readonly string[], room: { width: number; font: string } | null, chars: number): string[] {
-  const ctx = room ? textMeasurer() : null;
-  if (!room || !ctx) return distinctNames(names, chars);
-  ctx.font = room.font;
-  const fits = (s: string) => ctx.measureText(s).width <= room.width;
-  // from about as many characters as the width holds, so only a few lengths are tried
-  const sample = "abcdefghijklmnopqrstuvwxyz 0123456789_";
-  const start = Math.min(Math.max(0, ...names.map((n) => n.length)), Math.ceil(room.width / (ctx.measureText(sample).width / sample.length)) + 2);
-  return fitNames(names, start, fits);
 }
 
 export interface ConditionRowProps {
@@ -172,8 +157,7 @@ function Tiles({ draft, condition: c, dispatch, usesExtras, selection, drag, ann
   // a compact tile has room for a few characters: the words every stack of the row shares go first
   const tiles = useRef<HTMLDivElement>(null);
   const room = useCaptionRoom(tiles, compact);
-  // cut by the px each caption draws, so it is never cut again by its box's ellipsis (long, unicode and numeric names)
-  const captions = fittedCaptions(compact ? withoutSharedWords(own) : own, room, compact ? COMPACT_TILE_CHARS : TILE_CHARS);
+  const captions = tileCaptions(own, room, compact);
   const missing = new Set(problems.filter((p) => p.missing).flatMap((p) => p.stackIds));
   const openInExplore = useOpenInExplore();
   const move = (stackId: string, key: string) => {

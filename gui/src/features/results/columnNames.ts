@@ -6,6 +6,7 @@ import { type Analysis, type AnalysisId, type CommandOutput, ROLE, type Scalar }
 import { RUN_RECORD } from "@/lib/analyses";
 import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
+import { sciText } from "@/lib/format";
 import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
 import { CI_WORDS, PROFILE_AXES, SEPARATELY, SWITCHED_ON } from "@/lib/copy";
@@ -203,7 +204,8 @@ export function columnLabel(name: string, tool: AnalysisId | null, percent = tru
     return summary.stat === "count" ? label : columnLabel(summary.measure, tool, percent).replace(metricInfo(summary.measure, tool).label, label);
   }
   const info = metricInfo(name, tool);
-  if (info.format === "percent") return percent ? `${info.label} (%)` : info.label;
+  // one form of a name with its unit, as the board says it: "Viability (by area, %)", never "(by area) (%)" (r14 walk-3 N12)
+  if (info.format === "percent") return percent ? labelWithUnit(info.label, "%") : info.label;
   return info.format === "number" ? labelWithUnit(info.label, info.unit) : info.label;
 }
 
@@ -318,6 +320,14 @@ export function columnDecimals(values: readonly number[]): number | undefined {
   return least >= 100 ? 0 : least >= 10 ? 1 : least >= 1 ? 2 : 3;
 }
 
+/** A table column's decimals (`columnDecimals`), or `SCIENTIFIC` for a column of values below 1 some of which are tiny:
+    every one of them then in scientific notation, never "6.70×10⁻⁴" beside "0.00157" (r14 walk-6 L25). */
+export const SCIENTIFIC = -1;
+export function tableDecimals(values: readonly number[]): number | undefined {
+  const finite = values.filter((v) => Number.isFinite(v) && v !== 0).map(Math.abs);
+  return finite.some((a) => a < 1e-3) && finite.every((a) => a < 1) ? SCIENTIFIC : columnDecimals(values);
+}
+
 /** `n` with exactly `decimals` decimals, grouped from 10,000 up, with the real minus. */
 const fixedText = (n: number, decimals: number) =>
   n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: Math.abs(n) >= 10000 }).replace(/^-/, MINUS);
@@ -358,7 +368,7 @@ function validityText(column: Column, tool: AnalysisId | null, row: RowCell | un
   return info.censored && row(info.censored.above) === "above" && bound !== null ? `> ${formatNumber(bound)}` : "";
 }
 
-/** A cell as the table shows it. `decimals` (`columnDecimals`): the fixed decimals of its column's measured values;
+/** A cell as the table shows it. `decimals` (`tableDecimals`): the fixed decimals of its column's measured values, or all scientific;
     `row`: the other cells of its row, for a cell whose words depend on them (a fit's flag and its λ). */
 export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId | null, decimals?: number, row?: RowCell, analysis?: Analysis): string {
   const n = typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -391,6 +401,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "channel_used") return channelUsed(v) ?? formatCell(v, column);
   // a share in %, as the board shows it (the file keeps the fraction); a measured value, at its column's decimals when given
   const scale = shownScale(column, tool);
+  if (n !== null && !column.integer && decimals === SCIENTIFIC) return n === 0 ? "0" : sciText(n * scale, 2);
   if (n !== null && !column.integer && decimals !== undefined) return fixedText(n * scale, decimals);
   if (n !== null && scale !== 1) return formatNumber(n * scale).replace(/^-/, MINUS);
   const text = formatCell(v, column);

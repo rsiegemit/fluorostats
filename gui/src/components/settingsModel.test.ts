@@ -46,6 +46,13 @@ describe("the columns a column setting offers", () => {
     expect(columnOptions({ name: "strata", kind: "columns" } as unknown as Param, table)).toEqual(["condition", "day"]);
   });
 
+  it("never offers the group column itself as a stratum or second factor (r14 walk-3 L-h)", () => {
+    const named = { ...table, groupable: ["condition", "day", "batch"], columns: [...table.columns, "batch"] };
+    expect(columnOptions({ name: "strata", kind: "columns" } as unknown as Param, named, { group: "condition" })).toEqual(["day", "batch"]);
+    expect(columnOptions(p("factor", "column"), table, { group: "condition" })).toEqual(["day"]);
+    expect(columnOptions(p("group", "column"), table, { group: "condition" })).toEqual(["condition", "day"]);
+  });
+
   it("leaves the two methods already chosen out of Also rank", () => {
     expect(columnOptions(p("also", "metrics"), table, { method_a: "day", method_b: "manual_count" })).toEqual(["volume_fraction"]);
     expect(columnOptions(p("method_a", "metric"), table, { method_a: "day", method_b: "manual_count" })).toEqual(["day", "volume_fraction", "manual_count"]);
