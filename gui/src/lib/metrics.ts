@@ -167,7 +167,8 @@ export const isKnownMeasure = (column: string): boolean => {
 export function columnMetric(column: string, analysis?: AnalysisId | null): { info: MetricInfo; window: string | null } {
   if ((analysis && METRICS[`${analysis}:${column}`]) || METRICS[column]) return { info: metricInfo(column, analysis), window: null };
   const base = windowBase(column);
-  return base ? { info: METRICS[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
+  // in pixels as `metricInfo` reads a column (r15 desktop M1)
+  return base ? { info: inPixels ? pixelUnits(METRICS[base]!) : METRICS[base]!, window: column.slice(base.length + 1) } : { info: metricInfo(column, analysis), window: null };
 }
 
 /**
