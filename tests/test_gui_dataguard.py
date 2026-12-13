@@ -109,15 +109,15 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
     with pytest.raises(HTTPException) as e:
         guard(one, [], work, roots=[tmp_path])
     assert e.value.detail["message"].startswith("‘Sample C’ holds 1 table,")
-    # a results folder's tables are a run's, not data; its stacks (if any) would be
+    # a results folder's tables are a run's, not data; it is asked about as another run's
+    # results all the same (r13 walk-2 L8)
     run = tmp_path / "results" / "run1"
     run.mkdir(parents=True)
     (run / "run_config.json").write_text("{}")
     (run / "per_stack.csv").write_text("x\n")
-    guard(run, [], work, roots=[tmp_path])
-    (run / "mask.tif").write_bytes(b"")
-    with pytest.raises(HTTPException):
+    with pytest.raises(HTTPException) as e:
         guard(run / "again", [], work, roots=[tmp_path])
+    assert "which holds the results of another run," in e.value.detail["message"]
     # outside the roots nothing is looked at; the work folder and a confirmed folder pass
     guard(other / "out", [], work, roots=[tmp_path / "elsewhere"])
     guard(work / "jobs" / "1", [], work, roots=[tmp_path])
@@ -295,6 +295,27 @@ def test_a_library_of_datasets_is_data_where_a_run_is_made_in_it(home):
     one = home / "Solo"  # one folder of stacks: a dataset of its own, a singular noun
     _stacks(one / "Cond", "s.tif")
     assert "which holds the dataset ‘Cond’," in _asked(home, one / "x", one)
+
+
+def test_another_runs_results_are_asked_about_and_a_folder_of_tables_is_no_dataset(home):
+    # Regression (r13 walk-2 L8): a results folder opened as its own root was not data, so a
+    # run was saved among another run's results silently; (L7) folders of results tables were
+    # named "datasets"
+    results = home / "Stats copy"
+    results.mkdir()
+    (results / "run_config.json").write_text("{}", encoding="utf-8")
+    (results / "pvalues.csv").write_text("a,p\n1,0.5\n", encoding="utf-8")
+    said = _asked(home, results / "new run", results)
+    assert said.startswith(
+        "‘new run’ is inside ‘Stats copy’, which holds the results of another run,"
+    )
+    outputs = home / "All results"
+    for name in ("first", "second"):
+        (outputs / name).mkdir(parents=True)
+        (outputs / name / "table.csv").write_text("a\n1\n", encoding="utf-8")
+    _stacks(outputs / "stacks")
+    said = _asked(home, outputs / "run", outputs)
+    assert "holds the dataset ‘stacks’ and the folders ‘first’ and ‘second’," in said
 
 
 def test_a_system_place_is_data_only_for_the_stacks_loose_in_it(home):
@@ -603,12 +624,10 @@ def test_folders_of_2d_images_are_data_in_every_format_the_app_reads(home, monke
     pictures = _stacks(home / "Pictures", *(f"shot {i}.png" for i in range(6)))
     assert "which holds 6 images," in _asked(home, pictures / "exp", pictures)
     _asked(home, pictures, pictures)
-    # a run's own figures are its results, not data; the stacks in it still are
+    # a run's own figures are its results, not data: it is asked about as another run's results
     run = _stacks(home / "Old run", "fig.png", "plot.jpg")
     (run / "run_config.json").write_text("{}")
-    _free(home, run / "again")
-    _stacks(run, "mask.tif")
-    _asked(home, run / "again", run)
+    assert "which holds the results of another run," in _asked(home, run / "again", run)
 
 
 def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):

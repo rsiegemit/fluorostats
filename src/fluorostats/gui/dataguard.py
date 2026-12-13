@@ -147,6 +147,10 @@ def manifest_paths(manifest: dict[str, Any]) -> list[str]:
     return paths
 
 
+# What a folder holding another run's results (its run record) holds, in words.
+OTHER_RUN = "the results of another run"
+
+
 def _count(n: int, thing: str) -> str:
     return f"{n} {thing}{'' if n == 1 else 's'}"
 
@@ -212,12 +216,19 @@ def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Pat
     conditions = dataset == folder and all(top == sub for top, sub in kids.items())
     if conditions or inside(folder, dataset):
         return _named("condition" if conditions else "folder", [top.name for top in sorted(kids)])
-    # a library of datasets: each sub-folder a dataset, or a library holding datasets of its own
-    libraries = {top for top, sub in kids.items() if _library(top, sub, tops, home)}
+
+    # a library of datasets: each sub-folder a dataset, or a library holding datasets of its own;
+    # a sub-folder of tables alone (another run's results) is a folder, never a dataset (r13 walk-2 L7)
+    def noun(top: Path, sub: Path) -> str:
+        if _library(top, sub, tops, home):
+            return "library"
+        return "dataset" if holdings(sub, tables=False) else "folder"
+
+    nouns = {top: noun(top, sub) for top, sub in kids.items()}
     named = [
-        _named(noun, [top.name for top in sorted(kids) if (top in libraries) == library])
-        for noun, library in (("dataset", False), ("library", True))
-        if any((top in libraries) == library for top in kids)
+        _named(kind, [top.name for top in sorted(kids) if nouns[top] == kind])
+        for kind in ("dataset", "folder", "library")
+        if kind in nouns.values()
     ]
     return " and ".join(named)
 
@@ -233,7 +244,10 @@ def _held(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | 
     """What makes ``folder`` data for ``out``, in words, else None: the stacks and tables in it, or
     the data in its sub-folders (`_holds_data_below`). A system place directly in the home folder
     (Desktop, Downloads) holds datasets rather than being one: only stacks loose in it make it
-    data, never a stray table or the datasets in its sub-folders."""
+    data, never a stray table or the datasets in its sub-folders. Another run's results folder
+    (its run record) is asked about too: a run never lands among them unasked (r13 walk-2 L8)."""
+    if (folder / RUN_RECORD).is_file():
+        return OTHER_RUN
     if is_home_or_system_place(folder, home):
         return holdings(folder, tables=False)
     return holdings(folder) or _holds_data_below(out, folder, tops, home)

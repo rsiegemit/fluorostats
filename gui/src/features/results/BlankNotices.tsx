@@ -3,7 +3,7 @@ import type { Analysis, Run } from "@/api/types";
 import { Notice } from "@/components";
 import { basename, dirname, fmtNumber, listed } from "@/lib/format";
 import { readRecord, withoutLeftOut, type ShortBlank, type SizedBlank } from "@/lib/record";
-import { sampleName } from "./board/words";
+import { said, sampleName } from "./board/words";
 import x from "./extras.module.css";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
@@ -61,7 +61,9 @@ function SizedBlanks({ sized }: { sized: readonly SizedBlank[] }) {
   const px = ([y, x]: readonly [number, number]) => `${y} × ${x}`;
   // the blanks by their conditions, never "the blank" when there are several (L21)
   const groups = [...new Set(sized.map((b) => b.group))];
-  const whose = `The blank${groups.length === 1 ? "" : "s"} of ${listed(groups)} ${groups.length === 1 ? "was" : "were"}`;
+  // numbers for names are conditions by number ("conditions 1 and 2"), never "the blanks of 1 and 2" (r13 walk-2 L19)
+  const named = groups.every((g) => said(g) !== g) ? `condition${groups.length === 1 ? "" : "s"} ${listed(groups)}` : listed(groups.map(said));
+  const whose = `The blank${groups.length === 1 ? "" : "s"} of ${named} ${groups.length === 1 ? "was" : "were"}`;
   return (
     <Folded tone="info" title={`${whose} imaged at another size than ${plural(sized.length, "stack", "stacks")}`}>
       <p>Only the blank&rsquo;s level in each slice is subtracted, so its size does not enter the result.</p>

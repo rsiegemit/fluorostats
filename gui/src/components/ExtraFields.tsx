@@ -12,7 +12,7 @@ import { Button, IconButton } from "./Button";
 import { Field } from "./Field";
 import { Select, Switch } from "./Form";
 import { NumberInput, Slider } from "./Slider";
-import { columnOptions, isGrouping, limitsOf, openOf, splitFilter, type TableContext } from "./settingsModel";
+import { columnOptions, isGrouping, limitsOf, openOf, splitFilter, testUnfit, type TableContext } from "./settingsModel";
 import { HintedSet } from "./HintedSet";
 import { OrderField } from "./OrderField";
 import s from "./SettingsForm.module.css";
@@ -49,7 +49,7 @@ const matches = (o: { label: string; title?: string }, query: string) => {
 
 /** The chosen items of a list, e.g. the measures to compare: one row and switch each, as a settings list
     draws them; a long list has a filter, and the count chosen sits beside its name. */
-function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "context"> & { options: { value: string; label: string; title?: string }[] }) {
+function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "context"> & { options: { value: string; label: string; title?: string; unfit?: string | null }[] }) {
   const ticked = asList(value);
   const [query, setQuery] = useState("");
   const toggle = (v: string) => onChange(ticked.includes(v) ? ticked.filter((t) => t !== v) : [...ticked, v]);
@@ -66,7 +66,8 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
           {shown.length === 0 && <p className={s.none}>No {p.label.toLowerCase()} match “{query.trim()}”.</p>}
           {shown.map((o) => (
             <div key={o.value} className={s.switchRow} title={o.title && o.title !== o.label ? o.title : undefined}>
-              <Switch label={o.label} showLabel checked={ticked.includes(o.value)} onChange={() => toggle(o.value)} />
+              {/* a choice this table cannot run is greyed with why; one ticked can still be unticked */}
+              <Switch label={o.unfit ? `${o.label}: ${o.unfit}` : o.label} showLabel checked={ticked.includes(o.value)} disabled={!!o.unfit && !ticked.includes(o.value)} onChange={() => toggle(o.value)} />
             </div>
           ))}
         </div>
@@ -76,7 +77,7 @@ function CheckList({ param: p, value, onChange, options }: Omit<FieldProps, "con
 }
 
 function listOptions(p: Param, table: TableContext | undefined, values: Record<string, unknown> = {}) {
-  if (p.kind === "choices") return (p.choices ?? []).map((c) => ({ value: c, label: p.choice_labels?.[c] ?? c }));
+  if (p.kind === "choices") return (p.choices ?? []).map((c) => ({ value: c, label: p.choice_labels?.[c] ?? c, unfit: p.name === "analyses" ? testUnfit(c, table, values.group) : null }));
   // measures, and columns that group (strata), as `columnOptions` offers them; any other column list: every column
   const cols = p.kind === "metrics" || isGrouping(p.name) ? columnOptions(p, table, values) : (table?.columns ?? []);
   return cols.map((c) => ({ value: c, label: table?.columnLabels?.[c] ?? (p.kind === "metrics" ? metricInfo(c).label : c), title: c }));

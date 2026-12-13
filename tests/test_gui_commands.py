@@ -85,8 +85,8 @@ def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
     assert [o.file for o in stats] == list(cli_stats.STATS_OUTPUTS[:-1])
     assert {o.analysis for o in stats} == set(table_stats.ANALYSES) - {"omnibus"}
     titles = {o.file: o.title for o in stats}
-    assert titles[table_stats.OMNIBUS_FILE] == "Across all groups"
-    assert titles["pairwise.csv"] == "Every pair of groups"
+    assert titles[table_stats.OMNIBUS_FILE] == "Across all conditions"
+    assert titles["pairwise.csv"] == "Every pair of conditions"
     # the pairs option says it also runs Kruskal-Wallis with 3+ groups, so an unticked
     # "only whether any differs" never reads as the test being off
     assert "Kruskal–Wallis" in ANALYSIS_LABELS["pairs"]

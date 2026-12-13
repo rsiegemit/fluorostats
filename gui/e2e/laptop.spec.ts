@@ -91,8 +91,8 @@ for (const viewport of [
       const stats = await runJob({ kind: "stats", label: `E2E pairs ${Date.now()}`, input_file: path.join(dataRoot(), "tables", "samples.csv"), params: { analyses: ["pairs"] } });
       expect(stats.status).toBe("succeeded");
       await login(page, `/results?path=${encodeURIComponent(stats.output_dir)}`);
-      // a run's table is named by what it holds, from the catalog: pairwise.csv is "Every pair of groups"
-      const dialog = await analyseTable(page, "Every pair of groups", "Make a figure…", "Make a figure");
+      // a run's table is named by what it holds, from the catalog: pairwise.csv is "Every pair of conditions"
+      const dialog = await analyseTable(page, "Every pair of conditions", "Make a figure…", "Make a figure");
       // the heatmap is previewed live while it is set up, as the command will draw it
       await dialog.getByRole("radio", { name: /Heatmap/ }).click();
       await expect(dialog.getByRole("img", { name: /^Heatmap of / })).toBeVisible();
