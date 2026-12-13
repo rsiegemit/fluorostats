@@ -60,6 +60,6 @@ function secondarySentence(metrics: readonly string[], tool: AnalysisId | null, 
   const one = metrics.length === 1;
   // one test has nothing to correct: never "corrected separately … (a single test, not corrected)" (r13 walk-1 M-a)
   // a count in the paragraph's one style: "these six measures", as "ten measures were also tested" (r15 quant walk N-L2)
-  const fix = one ? "a single test, so no correction" : `Benjamini–Hochberg correction across these ${countWord(metrics.length).toLowerCase()} measures`;
+  const fix = one ? SINGLE_TEST : `Benjamini–Hochberg false-discovery-rate correction across these ${countWord(metrics.length).toLowerCase()} measures`;
   return ` ${upperFirst(names)}, ${secondaryNoun(metrics, analysis)}, ${one ? "was" : "were"} tested across all conditions the same way, in a family of ${one ? "its" : "their"} own apart from the measures above (${fix}).`;
 }

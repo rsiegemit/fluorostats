@@ -89,7 +89,7 @@ function statsAnalysisWords(name: string, c: Obj, untested: readonly string[] = 
     case "bootstrap":
       return `percentile-bootstrap ${CI_WORDS} intervals${boots !== null ? ` (${boots} resamples${asFinite(c.seed) !== null ? `, seed ${asFinite(c.seed)}` : ""})` : ""} of the ratio of the groups' medians and of each group's mean`;
     case "trend":
-      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(ORDER_SEP) : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test (two-sided, exact permutation p with ties included where the design allows, else a seeded permutation), ${trendCorrectionWords(c, untested)}`;
+      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(ORDER_SEP) : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test (two-sided; exact permutation p with ties included where the design allows, else a seeded permutation), ${trendCorrectionWords(c, untested)}`;
     default:
       return name;
   }
@@ -167,7 +167,7 @@ export function commandSentences(r: RecordView, c: Obj, untested: readonly strin
     case "join": {
       const matched = asFinite(c.rows_matched);
       const unmatched = asFinite(c.rows_unmatched);
-      return [`The table ${fileWord(c.table)} was joined row by row with ${fileWord(c.other)} with ${v}${matched !== null ? ` (${matched} rows matched${unmatched !== null ? `, ${unmatched} not` : ""})` : ""}.`];
+      return [`The table ${fileWord(c.table)} was joined row by row with ${fileWord(c.other)} using ${v}${matched !== null ? `; ${matched} rows matched${unmatched !== null ? ` and ${unmatched} did not` : ""}` : ""}.`];
     }
     case "figure":
       return [`The figure${str(c.kind) ? ` (${str(c.kind)})` : ""} was drawn with ${v} from the table ${fileWord(c.table)}.`];

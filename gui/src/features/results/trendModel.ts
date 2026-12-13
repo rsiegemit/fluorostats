@@ -29,7 +29,7 @@ export function censoredSamples(t: Table, metrics: unknown): number {
 export const censoredNote = (n: number, notTested?: string) =>
   notTested
     ? `λ lies beyond the depths sampled in ${n} ${n === 1 ? "sample" : "samples"} of the table (right-censored), and λ was not tested as a trend (${notTested}). Compare the AUC, which is not censored.`
-    : `λ lies beyond the depths sampled in ${n} ${n === 1 ? "sample" : "samples"} of the table (right-censored): ${n === 1 ? "it has" : "they have"} no λ, so the λ tests and trends here rest on the measured samples alone, whose means are biased low, and a λ ranking or trend is not reliable. Compare the AUC, which is not censored.`;
+    : `In ${n} ${n === 1 ? "sample" : "samples"} of the table, λ lies beyond the depths sampled (right-censored), so ${n === 1 ? "it has" : "they have"} no λ. The λ tests and trends here use the other samples only. Their means are biased low, so do not rely on a λ ranking or trend. Compare the AUC, which is not censored.`;
 
 /** One measure's trend: Spearman's ρ and the Jonckheere–Terpstra test over the ordered groups. */
 export interface Trend {

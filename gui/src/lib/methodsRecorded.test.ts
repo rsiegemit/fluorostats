@@ -27,7 +27,7 @@ describe("Live/Dead Methods on single planes (C1/P44/S18)", () => {
 
   it("calls a sample an image, never a stack, on single-plane images (r14 hc L-q)", () => {
     const text = methodsParagraph(viability({ n_slices: { min: 1, max: 1 }, resolved: { ...viability({}).resolved as object, figures: true } }));
-    expect(text).toContain("Values are reported per image and, per condition,");
+    expect(text).toContain("Values are reported per image, and the tables give each condition's mean with its SEM.");
     expect(text).toContain("over its images (for fewer than 5 images, the images and their mean)");
     expect(text).not.toMatch(/\bstacks?\b/i);
   });
@@ -55,20 +55,20 @@ describe("Live/Dead Methods on single planes (C1/P44/S18)", () => {
 describe("Methods say what each chart and figure draws (r10)", () => {
   it("says ± SD where the condition-means chart draws it, ± SEM otherwise, and the run's own figures", () => {
     const small = methodsParagraph(viability({}, 3));
-    expect(small).toContain("the condition-means chart draws each mean ± SD (the SEM × √n, as every condition has fewer than 10 samples), the per-measure charts every stack's value.");
-    expect(methodsParagraph(viability({}, 12))).toContain("the condition-means chart draws each mean ± SEM, the per-measure charts every stack's value.");
+    expect(small).toContain("The condition-means chart draws each mean ± SD (the SEM × √n, as every condition has fewer than 10 samples); the per-measure charts draw every stack's value.");
+    expect(methodsParagraph(viability({}, 12))).toContain("The condition-means chart draws each mean ± SEM; the per-measure charts draw every stack's value.");
     // a condition with no stack does not decide it, as on the chart (r14 corr M-A)
     const empty = { ...viability({}, 3), resolved: { count_method: "cc", seg: { method: "otsu", opening: "ball" }, groups: [{ name: "A", stacks: stacks(3) }, { name: "B", stacks: [] }] } };
-    expect(methodsParagraph(empty)).toContain("the condition-means chart draws each mean ± SD (the SEM × √n");
+    expect(methodsParagraph(empty)).toContain("The condition-means chart draws each mean ± SD (the SEM × √n");
     const drawn = methodsParagraph({ ...viability({}, 3), resolved: { ...(viability({}, 3).resolved as object), figures: true } });
-    expect(drawn).toContain(", and the run's box plots each condition's median and quartiles over its stacks (for fewer than 5 stacks, the stacks and their mean).");
+    expect(drawn).toContain("; the run's box plots draw each condition's median and quartiles over its stacks (for fewer than 5 stacks, the stacks and their mean).");
     expect(small).not.toContain("± SD in the condition charts");
   });
 
   it("names the depth-profile chart, ± SEM, for a depth run, which has no other condition-means chart (r13 walk-6 M7)", () => {
     const depth = { tool: "depth", resolved: { auc_windows_um: [[0, 100]], groups: [{ name: "A", stacks: stacks(3) }, { name: "B", stacks: stacks(3) }] } };
     const text = methodsParagraph(depth);
-    expect(text).toContain("as the mean with its SEM in the tables; the depth-profile chart shades each condition's mean ± SEM, the per-measure charts every stack's value");
+    expect(text).toContain("and the tables give each condition's mean with its SEM. The depth-profile chart shades each condition's mean ± SEM; the per-measure charts draw every stack's value");
     expect(text).not.toContain("condition-means chart");
     expect(text).not.toContain("± SD");
   });
@@ -125,7 +125,7 @@ describe("depth Methods on the windows' reach (FC4)", () => {
 
   it("says a window that reaches past the shallowest stack covers only what each stack reaches", () => {
     const text = methodsParagraph(depth([[0, 100], [0, 200]], { shallowest: 139, deepest: 475 }));
-    expect(text).toContain("The 0–200 µm window reaches past the shallowest stack (139 µm deep): each stack's area covers only the depth it reaches, so those areas are over different depths.");
+    expect(text).toContain("The 0–200 µm window reaches past the shallowest stack (139 µm deep): each stack's area covers only the depth it reaches, so the areas span different depths.");
   });
 
   it("says the full-depth window spans each stack's own depth when they differ", () => {

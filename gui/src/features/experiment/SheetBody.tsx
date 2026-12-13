@@ -65,7 +65,7 @@ function KindChoiceNotice({ choice, analyses, onChoose }: { choice: KindChoice; 
   return (
     <div className={s.inset}>
       <Notice tone="info" live title={`Which analysis is ${basename(choice.path)} for?`}>
-        Its settings do not say, and it would run as more than one. Choose the analysis to open it with.
+        Its settings fit more than one analysis. Choose the one to open it with.
         <span className={s.choiceRow} role="group" aria-label="Open as">
           {choice.choices.map((k) => (
             <Button key={k} size="sm" onClick={() => onChoose(k)}>

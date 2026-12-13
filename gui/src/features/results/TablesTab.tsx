@@ -193,7 +193,7 @@ const GROUP_THOUSANDS_FROM = 10_000;
 /** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once,
     of how many rows (walk-4 N15, r14 walk-2 L-g). */
 export const orientedNote = (swapped: number, of = swapped) =>
-  `${swapped}${of > swapped ? ` of ${of.toLocaleString("en-US")}` : ""} ${swapped === 1 && of === 1 ? "row reads" : "rows read"} as the board does (the control or the earlier condition second); ${SAVE_VERB.toLowerCase()} CSV keeps the file's own order.`;
+  `${swapped}${of > swapped ? ` of ${of.toLocaleString("en-US")}` : ""} ${swapped === 1 && of === 1 ? "row reads" : "rows read"} as on the board, with the control or the earlier condition second. ${SAVE_VERB} CSV keeps the file's own order.`;
 
 /** One line above the table: the parameters every row shares (wrapping, never cut: a11y L5), then the table's shape. */
 function TableCaption({ id, said, rows, columns, swapped }: { id: string; said: string[]; rows: number; columns: number; swapped: number }) {

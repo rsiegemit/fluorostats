@@ -11,7 +11,7 @@ describe("one naming for every comparisons table (r14 walk-2 L-g)", () => {
 
 describe("the note under a table whose rows read as the board does (r14 walk-2 L-g)", () => {
   it("says of how many rows", () => {
-    expect(orientedNote(240, 280)).toMatch(/^240 of 280 rows read as the board does/);
+    expect(orientedNote(240, 280)).toMatch(/^240 of 280 rows read as on the board/);
     expect(orientedNote(1, 5)).toMatch(/^1 of 5 rows read as/);
   });
 

@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
 import { SINGLE_TEST, SD_BELOW_N } from "./copy";
-import { asFinite, countWord, fileNames, listed, testText, withoutAside } from "./format";
+import { asFinite, countWord, fileNames, listed, testText, withoutAside, upperFirst } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
@@ -24,7 +24,7 @@ import { secondaryNoun } from "./secondaryNoun";
 /** `stats.EXACT_MAX_N`: Mann–Whitney p is exact up to this many samples per comparison; held equal by tests/test_literals.py (r14 hc R3). */
 const EXACT_MAX_N = 50;
 /** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to `EXACT_MAX_N` values. */
-const EXACT_SENTENCE = ` Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to ${EXACT_MAX_N} samples per comparison.`;
+const EXACT_SENTENCE = ` Mann–Whitney p-values are exact, from the permutation distribution of the ranks with ties included, for comparisons of up to ${EXACT_MAX_N} samples.`;
 /** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py (r14 hc R4). */
 const SEM_MIN_N = 3;
 /** `plots._BOX_MIN_N`: the fewest samples a box plot draws a box (median and quartiles) from; held equal by tests/test_literals.py (r15 hc G6). */
@@ -157,7 +157,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const sampled = conditions.filter((c) => c.primary > 0);
   const sd = sampled.length > 0 && sampled.every((c) => c.primary < SD_BELOW_N);
   const chart = meansChart ?? `the condition-means chart draws each mean ${sd ? `± SD (the SEM × √n, as every condition has fewer than ${SD_BELOW_N} samples)` : "± SEM"}`;
-  const base = `Values are reported per ${noun} and, per condition, as the mean with its SEM in the tables; ${chart}, the per-measure charts every ${noun}'s value${figures ? `, and ${figures}` : ""}.`;
+  const base = `Values are reported per ${noun}, and the tables give each condition's mean with its SEM. ${upperFirst(chart)}; the per-measure charts draw every ${noun}'s value${figures ? `; ${figures}` : ""}.`;
   if (conditions.length < 2) return base;
   if (tested && tested.families.length === 0) return `${base} ${untestedSentence(conditions)}`;
   const measures = testedMetrics(analysis, tested);
@@ -286,7 +286,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
   // the surface is always said: the first slice is the depth analysis's default
-  const surface = m.surface === "detect" ? ", with depth measured below the sample surface detected locally across the field" : ", taking the first slice as the sample surface";
+  const surface = m.surface === "detect" ? ", with depth measured below the sample surface detected locally across the field" : ", with the first slice taken as the sample surface";
   const blank = r.blanked ? `, and ${blankWords(r)} as background${blankExcept(r)}` : ", without blank subtraction";
   const reducer = str(m.reducer);
   const nSurf = asFinite(m.n_surface);
@@ -307,7 +307,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
     // depth_figures: the profiles' band and each window's whisker are ± SEM (no whisker below SEM_MIN_N stacks)
-    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM", "stack", /not tested/.test(censoring)),
+    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures draw each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM", "stack", /not tested/.test(censoring)),
   ];
 };
 
@@ -325,7 +325,7 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
     `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
     large !== null ? `Regions of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
-    "Per stack, the number and density of bright regions per usable volume, the volume fraction in them, their size and shape, and signal enrichment inside them relative to the material around them were measured.",
+    "Measured per stack: the number of bright regions and their density per usable volume, the volume fraction they occupy, their size and shape, and their signal enrichment over the material around them.",
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures", tested),
   ];
@@ -360,7 +360,7 @@ function liveDeadChoice(r: RecordView, live: number | null, dead: number | null)
     if (s === "name" && g === "all") return `${what} taken by ${roles.length === 2 ? "their" : "its"} laser line or colour${guessedWord(r, roles)}, as no channel name showed a ${roles.join(" or ")} dye's own name: a guess`;
     if (s === "name" && g === "some") return `${what} identified by ${its}, in ${countWord(guessedIn(roles[0]!).length).toLowerCase()} of ${total} stacks only by a laser line or colour (a guess)`;
     if (s === "name") return `${what} identified by ${its}`;
-    if (s === "some") return `${what} identified by ${its} except in the stacks named below, taken by position`;
+    if (s === "some") return `${what} identified by ${its}, except in the stacks named below, where ${roles.length === 2 ? "they were" : "it was"} taken by position`;
     return `${what} taken by position${takenWord(r, roles)}, as no channel name showed a ${roles.join(" or ")} dye`;
   };
   const same = open.length === 2 && state("live") === state("dead") && guess("live") === guess("dead");
@@ -453,7 +453,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
       : "",
     conditionsSentence(r.conditions, true, r.auxNotMeasured),
     // plots.boxplot_by_condition: a box (median and quartiles) from BOX_MIN_N stacks, else the stacks and their mean
-    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots each condition's median and quartiles over its ${noun}s (for fewer than ${BOX_MIN_N} ${noun}s, the ${noun}s and their mean)` : "", null, noun),
+    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots draw each condition's median and quartiles over its ${noun}s (for fewer than ${BOX_MIN_N} ${noun}s, the ${noun}s and their mean)` : "", null, noun),
   ];
 };
 
@@ -488,8 +488,8 @@ function objectSentence(m: Obj, is3d: boolean): string {
   if (m.count_objects !== true && split <= 0 && !COUNTING(m)) return "";
   const how = split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${pyG(split)} µm)` : "";
   const edge = m.exclude_border_objects === true ? "; objects touching the image edge were left out" : "";
-  const per = is3d ? "mm³ and their median equivalent-sphere diameter" : "mm² and their median equivalent-circle diameter";
-  return `Objects were counted as connected regions of the segmented signal${how}${edge}, and reported as their number, density per ${per}.`;
+  const per = is3d ? "mm³ and median equivalent-sphere diameter" : "mm² and median equivalent-circle diameter";
+  return `Objects were counted as connected regions of the segmented signal${how}${edge} and reported as count, density per ${per}.`;
 }
 
 /** The optional measures a folder run switched on, in one sentence, or "". */

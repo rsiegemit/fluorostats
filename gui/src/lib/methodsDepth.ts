@@ -26,7 +26,7 @@ export function shortBlankSentence(short: readonly ShortBlank[]): string {
     has a full-depth window, which compares only stacks of one depth (`windowsReachSentence`); `counted`: the count was said
     already (`rejectedPhrase`), so the rule alone. */
 export function censoredSentence(censored: number | null, full = false, counted = false): string {
-  const rule = `A well-fitting λ longer than the stack is deep was treated as right-censored (λ beyond the depths sampled, not missing): such stacks have no λ value, and a λ comparison involving a condition with censored stacks is not tested (its order is unknown), so λ was compared only between conditions whose stacks were all measured; the AUC, which is not censored, compares them all${full ? " (the full-depth AUC only between stacks of one depth)" : ""}.`;
+  const rule = `A well-fitting λ longer than the stack is deep was treated as right-censored: it lies beyond the depths sampled, so the stack has no λ value, though λ is not missing. A λ comparison involving a condition with censored stacks was not tested, since their order is unknown; λ was compared only between conditions whose stacks were all measured. The AUC is not censored and compares them all${full ? " (the full-depth AUC only between stacks of one depth)" : ""}.`;
   // unknown (a preview, or a run whose table was not read): nothing said about stacks that may not exist
   if (censored === null) return "";
   if (censored === 0) return "No stack's λ lay beyond the depths sampled (none was right-censored).";
@@ -80,7 +80,7 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
     const past = numeric.filter((b) => b[1] > d.shallowest).map((b) => `${range(b)} µm`);
     if (past.length) {
       const which = past.length === 1 ? `The ${past[0]} window reaches` : `The ${listed(past)} windows reach`;
-      sentences.push(`${which} past the shallowest stack (${pyG(d.shallowest)} µm deep): each stack's area covers only the depth it reaches, so those areas are over different depths.`);
+      sentences.push(`${which} past the shallowest stack (${pyG(d.shallowest)} µm deep): each stack's area covers only the depth it reaches, so the areas span different depths.`);
     }
   }
   if (windows.some((w) => windowLabelOf(w) === "full")) sentences.push(fullDepthSentence(d, refused));

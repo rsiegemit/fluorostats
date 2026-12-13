@@ -17,8 +17,8 @@ describe("censoredSamples", () => {
     expect(censoredSamples(t, ["auc_normalized_0_100um"])).toBe(0);
     expect(censoredSamples(t, undefined)).toBe(0);
     expect(censoredSamples(table(["lambda_um"], [[1]]), ["lambda_um"])).toBe(0);
-    expect(censoredNote(1)).toMatch(/^λ lies beyond the depths sampled in 1 sample of the table \(right-censored\): it has no λ/);
-    expect(censoredNote(3)).toContain("3 samples of the table (right-censored): they have no λ");
+    expect(censoredNote(1)).toMatch(/^In 1 sample of the table, λ lies beyond the depths sampled \(right-censored\), so it has no λ/);
+    expect(censoredNote(3)).toContain("In 3 samples of the table, λ lies beyond the depths sampled (right-censored), so they have no λ");
   });
   it("says λ was not tested as a trend when its row says why, never that its tests rest on the measured samples", () => {
     const note = censoredNote(15, "values in 2 of the 4 ordered groups: not a trend");
