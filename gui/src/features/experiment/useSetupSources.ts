@@ -9,6 +9,7 @@ import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
 import { type NestMode, nothingFound } from "./fill";
 import type { Draft } from "./model";
+import { dataFolder } from "./naming";
 import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
 import { exploreTune, tuneKey, type ExperimentSetup } from "./useExperimentSetup";
@@ -28,10 +29,13 @@ export interface Nesting {
     blanks taken by name only when the analysis `usesBlanks`. Choosing an analysis that does the other before the filled
     conditions are changed fills them again, so blanks come and go with the analysis; so do pictures (PNG, JPEG), taken
     as stacks by an analysis of single-plane pictures (`images`). */
-export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError }: ExperimentSetup, usesBlanks: boolean, images = false) {
+export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit }: ExperimentSetup, usesBlanks: boolean, images = false) {
   const setFolderPath = useApp((st) => st.setFolderPath);
   const [nesting, setNesting] = useState<Nesting | null>(null);
   const [last, setLast] = useState<{ folder: string; mode: NestMode; usesBlanks: boolean; images: boolean; draft: Draft } | null>(null);
+  // the experiment's folder before a fill, read when it lands (never a reason to make a new `fill`)
+  const before = useRef(draft);
+  before.current = draft;
   const fill = useCallback(
     async (folder: string, mode: NestMode = "auto") => {
       setLoading(`Reading ${basename(folder)}…`);
@@ -39,6 +43,9 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
       try {
         const out = await fillFromFolder(folder, mode, usesBlanks, images);
         setLast({ folder, mode, usesBlanks, images, draft: out.draft });
+        // a run name typed for another dataset's stacks never carries into these: they get their own (r13 walk-3 L-c)
+        const was = dataFolder(before.current);
+        if (was !== null && was !== dataFolder(out.draft)) setTitleEdit(null);
         dispatch({ type: "load", draft: out.draft });
         // a double-click that opened the folder must not leave the new rows selected
         window.getSelection()?.removeAllRanges();
@@ -59,7 +66,7 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
         setLoading(null);
       }
     },
-    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, usesBlanks, images],
+    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, usesBlanks, images],
   );
   // the conditions were filled for an analysis that does the other with blanks (or pictures), and are unchanged since:
   // filled again, and `updating` until then, so Run waits for them
