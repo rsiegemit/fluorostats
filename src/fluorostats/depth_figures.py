@@ -363,8 +363,8 @@ def plot_auc(
     # carries no title of its own (the file and the Figures list name it). The unit follows
     # the measure and the window comes after, as the board writes it (lib/metrics.ts
     # labelWithUnit): "Normalised AUC (µm), 0–200 µm", never a window's µm then "(µm)"
-    window = measures.label(f"{measure}_{lab}").removeprefix(measures.label(measure))
-    value_title = in_unit(measures.axis_title(measure) + window, unit)
+    window_words = measures.label(f"{measure}_{lab}").removeprefix(measures.label(measure))
+    value_title = in_unit(measures.axis_title(measure) + window_words, unit)
     if rows_layout:
         shown, said = figure_fit.short_names(groups, figure_fit.ROW_CHARS)
         ax.set_yticks(range(len(groups)), shown)
