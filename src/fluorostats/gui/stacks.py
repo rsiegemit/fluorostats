@@ -311,7 +311,7 @@ def unreadable_reason(e: HTTPException) -> str:
     return detail.removeprefix(f"cannot read {name}: ").removeprefix(f"{name}: ")
 
 
-def _channel(stack: Stack, c: int) -> int:
+def channel_index(stack: Stack, c: int) -> int:
     if not 0 <= c < stack.data.shape[0]:
         # counted from 1, as the interface counts channels
         raise HTTPException(
@@ -378,7 +378,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
 @router.get("/plane")
 def get_plane(request: Request, path: str, channel: int = 0, axis: Axis = "z", index: int = 0):
     st = request_stack(request, path)
-    c = _channel(st, channel)
+    c = channel_index(st, channel)
     if axis == "z":  # one slice: no need to map the whole channel first
         take_plane(st.data[c], axis, index)  # HTTP 400 when out of range
         return png(st.slice8(c, index))
@@ -392,7 +392,7 @@ def get_mip(
     """The channel's maximum projection along ``axis``; with ``max_dim`` (a thumbnail),
     strided so neither side exceeds it."""
     st = request_stack(request, path)
-    mip = st.channel8(_channel(st, channel)).max(axis="zyx".index(axis))
+    mip = st.channel8(channel_index(st, channel)).max(axis="zyx".index(axis))
     if max_dim is not None:
         step = max(1, -(-max(mip.shape) // max(8, max_dim)))
         mip = mip[::step, ::step]
@@ -464,7 +464,7 @@ def get_thumb(
         out = _all_channels_thumb(st, max_dim)
         out.headers[IMAGING_HEADER] = quote(json.dumps(imaging(st)))
         return out
-    c = _channel(st, channel)
+    c = channel_index(st, channel)
     vol = st.channel8(c)
     z = int(np.argmax([float(plane.std()) for plane in vol]))  # one slice at a time
     plane = vol[z]
@@ -511,7 +511,7 @@ def snr(channel: np.ndarray) -> float | None:
     return round(float((hi - mid) / noise), 2)
 
 
-def _imaging(
+def imaging_of(
     shape: tuple[int, ...], meta: dict, constant: float | None, snrs: list | None = None
 ) -> dict:
     vz, vy, vx = (float(v) for v in meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:])
@@ -538,75 +538,7 @@ def imaging(st: Stack) -> dict:
     known by its header alone)."""
     lo, hi = fio.value_range(st.data)  # NaN left out, warning of nothing
     snrs = [snr(ch) for ch in st.data]
-    return _imaging(st.data.shape, st.meta, lo if lo == hi else None, snrs)
-
-
-class HeadersIn(BaseModel):
-    paths: list[str]
-
-
-class Header(BaseModel):
-    path: str
-    # "read": its header was read, and ``imaging`` says how it was imaged (its
-    # ``constant`` unknown: no pixel was read); "unreadable": ``reason`` says why;
-    # "unknown": a format read only with its pixels, or a path its picture must answer for
-    state: Literal["read", "unreadable", "unknown"]
-    reason: str = ""
-    imaging: dict | None = None
-    # its channels as the GUI names them (`channel_label`) and their `live_dead_note`,
-    # from the header alone: Run's channel check waits for these, not for the pixels
-    channel_labels: list[str] = []
-    live_dead_note: str = ""
-
-
-def _header(path: str, readable: tuple[Path, ...], said: dict[str, str]) -> Header:
-    try:
-        p = confine(path, readable)
-    except HTTPException:  # outside the folders read: its picture says why
-        return Header(path=path, state="unknown")
-    if not p.exists():
-        return Header(path=path, state="unreadable", reason="it is no longer there")
-    try:
-        with collecting(), planes_read(said.get(str(p))):  # its notes are said when read
-            shape, meta = fio.read_volume_layout(p)
-    except NotImplementedError:
-        return Header(path=path, state="unknown")
-    except fio.READ_ERRORS as e:
-        return Header(path=path, state="unreadable", reason=unreadable_reason(refusal_of(p, e)))
-    names = list(meta.get("channel_names") or [])
-    return Header(
-        path=path,
-        state="read",
-        imaging=_imaging(shape, {**meta, PLANES_SAID: said.get(str(p))}, None),
-        channel_labels=[channel_label(names, c) for c in range(int(shape[0]))],
-        live_dead_note=live_dead_note(names, int(shape[0])),
-    )
-
-
-@router.post("/headers", response_model=list[Header])
-def post_headers(request: Request, body: HeadersIn) -> list[Header]:
-    """Whether each stack can be read, and how it was imaged, from its file's header
-    alone (`fio.read_volume_layout`): an experiment of hundreds of stacks is checked in
-    seconds, before their pictures (each a whole read) are drawn."""
-    readable = request.app.state.settings.readable
-    said = request.app.state.stacks.planes
-    return [_header(path, readable, said) for path in body.paths]
-
-
-class PlanesIn(BaseModel):
-    paths: list[str]
-    planes: Literal["z", "channels"]  # `io_canonical.PLANES`
-
-
-@router.post("/planes")
-def post_planes(request: Request, body: PlanesIn) -> dict:
-    """What the unlabelled planes of these files are, as the user said (`PLANES`): every
-    read of them in this launch takes it (`StackCache.planes`), its pictures, previews
-    and headers alike (r14 ood M5)."""
-    readable = request.app.state.settings.readable
-    paths = [str(confine(p, readable)) for p in body.paths]
-    request.app.state.stacks.planes.update(dict.fromkeys(paths, body.planes))
-    return {"paths": paths, "planes": body.planes}
+    return imaging_of(st.data.shape, st.meta, lo if lo == hi else None, snrs)
 
 
 @router.get("/volume")
@@ -614,7 +546,7 @@ def get_volume(request: Request, path: str, channel: int = 0, max_dim: int = 256
     """The channel as raw uint8 bytes (Z, Y, X order), strided so no axis exceeds
     ``max_dim``; ``X-Shape`` and ``X-Spacing-Um`` headers describe the grid."""
     st = request_stack(request, path)
-    vol = st.channel8(_channel(st, channel))
+    vol = st.channel8(channel_index(st, channel))
     steps = [max(1, -(-n // max(8, max_dim))) for n in vol.shape]
     small = np.ascontiguousarray(vol[:: steps[0], :: steps[1], :: steps[2]])
     vs = st.meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-3:]
@@ -627,25 +559,6 @@ def get_volume(request: Request, path: str, channel: int = 0, max_dim: int = 256
             "X-Spacing-Um": ",".join(f"{v:.6g}" for v in spacing),
             "Cache-Control": "no-store",
         },
-    )
-
-
-class Histogram(BaseModel):
-    counts: list[int]
-    display_min: float
-    display_max: float
-
-
-@router.get("/histogram", response_model=Histogram)
-def get_histogram(request: Request, path: str, channel: int = 0) -> Histogram:
-    st = request_stack(request, path)
-    c = _channel(st, channel)
-    # slice by slice: bincount widens its input to 8-byte integers, 8x a whole channel
-    counts = np.zeros(256, np.int64)
-    for plane in st.channel8(c):
-        counts += np.bincount(plane.ravel(), minlength=256)
-    return Histogram(
-        counts=counts.tolist(), display_min=st.display[c][0], display_max=st.display[c][1]
     )
 
 
