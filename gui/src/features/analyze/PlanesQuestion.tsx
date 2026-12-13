@@ -51,10 +51,26 @@ export function PlanesQuestion({ n, planes, onAnswer, error = null }: { n: numbe
   );
 }
 
-/** Explore's question on the open stack, while its planes are unnamed and unanswered. */
+const PLANES_WORDS: Record<Planes, string> = { z: "z-slices of one stack", channels: "channels of one image" };
+
+/** Explore's question on the open stack, while its planes are unnamed and unanswered; once answered, the answer with a
+    way to change it, which reads the stack and its previews again (r15 walk N16). */
 export function ExplorePlanes({ path, meta }: { path: string; meta: StackMeta | undefined }) {
   const { answer, error } = useAnswerPlanes();
   const n = meta?.unlabelled_planes ?? 0;
-  if (!n || meta?.planes) return null;
-  return <PlanesQuestion n={1} planes={n} error={error} onAnswer={(planes) => void answer([path], planes)} />;
+  if (!n) return null;
+  const said = meta?.planes;
+  if (!said) return <PlanesQuestion n={1} planes={n} error={error} onAnswer={(planes) => void answer([path], planes)} />;
+  const other: Planes = said === "z" ? "channels" : "z";
+  return (
+    <Notice tone="info" title="Planes as you said">
+      <span id="planes-said">{`Its ${n} planes are read as ${PLANES_WORDS[said]}.`}</span>
+      {error && <span role="alert"> {error}</span>}
+      <NoticeActions>
+        <Button size="sm" variant="quiet" onClick={() => void answer([path], other)} aria-describedby="planes-said">
+          {`Read as ${PLANES_WORDS[other]}`}
+        </Button>
+      </NoticeActions>
+    </Notice>
+  );
 }

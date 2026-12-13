@@ -7,11 +7,12 @@
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
 import { SINGLE_TEST } from "./copy";
-import { asFinite, basename } from "./format";
+import { asFinite, namesApart, listed } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
 import { conditionsSentence, withTimePoints } from "./methodsConditions";
+import { measuredInPixels } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
 import { SD_BELOW_N } from "@/features/results/chartModel";
@@ -27,6 +28,8 @@ const EXACT_MAX_N = 50;
 const EXACT_SENTENCE = ` Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to ${EXACT_MAX_N} samples per comparison.`;
 /** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py (r14 hc R4). */
 const SEM_MIN_N = 3;
+/** `plots._BOX_MIN_N`: the fewest samples a box plot draws a box (median and quartiles) from; held equal by tests/test_literals.py (r15 hc G6). */
+const BOX_MIN_N = 5;
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
@@ -35,8 +38,7 @@ const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eig
 /** A count that starts a sentence ("Two", "12"). */
 export const countWord = (n: number) => WORDS[n] ?? String(n);
 
-export const list = (items: string[]) =>
-  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+export const list = listed;
 
 /** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
     comparisons (`tested`), only those it records a test of (λ with no accepted fit is not tested). */
@@ -221,24 +223,25 @@ function choiceWord(analysis: Analysis | undefined, name: string, value: string)
   return label ? label.replace(/\s*\(.*\)$/, "") : value;
 }
 
-// The Methods paragraph names bright-region settings as a paper would; the form uses plainer labels.
-const METHODS_TERMS: Record<string, string> = {
-  enrich: "enrichment threshold",
-  n_sigma: "noise threshold",
-  min_signal_fraction: "minimum signal fraction",
-  min_diameter_um: "minimum region diameter",
-  background_sigma_um: "local-background scale",
-  split_min_distance_um: "split distance",
+/** The bright-region settings by the names the settings form and the Record give them (`catalog.DOMAIN_SETTINGS`), for
+    a record read before the catalog is: one name per setting everywhere (r15 paper N16). */
+export const DOMAIN_SETTING_NAMES: Record<string, string> = {
+  enrich: "Brighter than surroundings by",
+  n_sigma: "Noise margin",
+  min_signal_fraction: "Minimum signal fraction",
+  min_diameter_um: "Smallest structure",
+  background_sigma_um: "Surroundings scale",
+  split_min_distance_um: "Split touching structures",
 };
 
-/** The recorded segmentation settings, with the form's units when the catalog is loaded. */
+/** The recorded segmentation settings, with the form's units when the catalog is loaded, each by its one name. */
 function settingsWords(params: unknown, analysis: Analysis | undefined): string {
   if (!isObj(params) || Object.keys(params).length === 0) return "";
   const byName = new Map((analysis?.params ?? []).map((p) => [p.name, p]));
   return list(
     flatten(params).map(([k, v]) => {
       const value = byName.has(k) ? describeSetting(k, v, byName).value : settingValue(k, v);
-      return `${METHODS_TERMS[k] ?? settingLabel(k, byName).toLowerCase()} ${value}`;
+      return `${(byName.has(k) ? settingLabel(k, byName) : (DOMAIN_SETTING_NAMES[k] ?? settingLabel(k, byName))).toLowerCase()} ${value}`;
     }),
   );
 }
@@ -275,8 +278,9 @@ function sizedBlankSentence(sized: readonly SizedBlank[]): string {
   return `${which}, the blank was imaged at another size${blank}; only its per-slice level was subtracted, so its size did not enter the result.`;
 }
 
-/** Up to three files by name, in parentheses (" (a.tif and b.tif)"); more are only counted. */
-export const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
+/** Up to three files by name, in parentheses (" (a.tif and b.tif)"), a name two share with its folder ("A/z.tif and B/z.tif"); more are only counted. */
+export const fileNames = (paths: readonly string[]) =>
+  paths.length <= 3 ? ` (${list(namesApart(paths))})` : "";
 
 /** Files measured as samples although their names look like blanks (no-dye controls), or "". */
 export function blankNamedSentence(r: RecordView): string {
@@ -308,7 +312,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
     retentionSentence(m.retention_depths_um),
-    windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null),
+    windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null, measuredInPixels(m)),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
     // the fit sentence counted the censored stacks when it read the fits: the rule only, never the count twice (r13 paper N5)
@@ -462,8 +466,8 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
       ? "Live and dead area fractions and viability were also measured in every z slice of the thresholded stack, and averaged per condition (mean ± SEM) against depth from the first slice."
       : "",
     conditionsSentence(r.conditions, true, r.auxNotMeasured),
-    // plots.boxplot_by_condition: a box (median and quartiles) from 5 stacks, else the stacks and their mean
-    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots each condition's median and quartiles over its ${noun}s (for fewer than 5 ${noun}s, the ${noun}s and their mean)` : "", null, noun),
+    // plots.boxplot_by_condition: a box (median and quartiles) from BOX_MIN_N stacks, else the stacks and their mean
+    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots each condition's median and quartiles over its ${noun}s (for fewer than ${BOX_MIN_N} ${noun}s, the ${noun}s and their mean)` : "", null, noun),
   ];
 };
 

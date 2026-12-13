@@ -269,9 +269,11 @@ def _window_aucs(
     windows: list,
     name: str,
     n_reference: int = 1,
+    unit: str = "µm",
 ) -> dict:
     """Absolute and normalised AUC per depth window, with the depth each window
-    actually covers; a window reaching past the stack is warned about. A window ending
+    actually covers; a window reaching past the stack is warned about, its depths in
+    ``unit`` (px for a stack with no z-step, whose depths are slice counts). A window ending
     within the first ``n_reference`` slices (those the profile is normalised to) has
     no normalised AUC: it would measure the reference itself, the same for every stack."""
     max_depth = float(depth_um[-1])
@@ -292,10 +294,13 @@ def _window_aucs(
             )
         if z1 > max_depth:
             notes.warn(
-                f"{name}: AUC window {depth.window_title(w)} reaches past the "
-                f"stack's {max_depth:g} µm; only {covered:g} µm of it is covered, so "
-                "its area is not comparable with deeper stacks (the per-stack table "
-                "records the depth each stack covers).",
+                depth_figures.in_unit(
+                    f"{name}: AUC window {depth.window_title(w)} reaches past the "
+                    f"stack's {max_depth:g} µm; only {covered:g} µm of it is covered, so "
+                    "its area is not comparable with deeper stacks (the per-stack table "
+                    "records the depth each stack covers).",
+                    unit,
+                ),
                 RuntimeWarning,
                 stacklevel=3,
             )
@@ -315,7 +320,12 @@ def analyse_volume(
 ) -> dict:
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
     (``name`` labels errors and warnings); ``vol`` is not modified (values below zero
-    are taken as 0, `_non_negative`)."""
+    are taken as 0, `_non_negative`). A volume of one z-slice (a 2D image, or planes
+    read as channels) is a ValueError, said as quant3d says it."""
+    if vol.shape[1] == 1:
+        raise ValueError(
+            f"{name}: a single 2D plane, not a z-stack: dye penetration is measured over z-slices"
+        )
     vol = _non_negative(vol, name)
     vz, vz_source = _calibration(vol, meta, cfg, name)
     blank_yx = depth_blanks.blank_size(blank, vol)
@@ -343,7 +353,10 @@ def analyse_volume(
     max_depth = float(raw.depth_um[-1])
     # the slices normalised to: as `depth.normalize_to_surface` takes them
     n_reference = max(1, min(cfg["n_surface"], raw.depth_um.size - 1))
-    auc = _window_aucs(raw.depth_um, subtracted.mean, norm_curve, cfg["windows"], name, n_reference)
+    unit = "px" if "z:default" in vz_source.split(",") else "µm"
+    auc = _window_aucs(
+        raw.depth_um, subtracted.mean, norm_curve, cfg["windows"], name, n_reference, unit
+    )
 
     # Penetration constant λ from a single-exponential fit of the absolute
     # (background-subtracted) profile — λ is gain-independent so it is fit on
@@ -435,8 +448,9 @@ def run(
     write_omnibus_csv(out_dir / OUTPUT_FILES["omnibus"], rows, windows)
     _write_figures(rows, aggregates, colors, cfg, m["signal_label"], out_dir, m["groups"])
 
-    print_auc_summary(rows, windows, m["parametric"], tests)
-    print_lambda_summary(rows, m["parametric"], tests)
+    unit = depth_figures.depth_unit(rows)
+    print_auc_summary(rows, windows, m["parametric"], tests, unit)
+    print_lambda_summary(rows, m["parametric"], tests, unit)
     # The full record, last: it replaces the "incomplete" marker.
     nested = {
         "resolved": m,

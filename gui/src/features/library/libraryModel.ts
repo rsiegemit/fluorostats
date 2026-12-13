@@ -3,7 +3,7 @@
 
 import type { Entry, EntryKind, FileFormat, Imaging } from "@/api/types";
 import { fmtDate } from "@/lib/dates";
-import { basename, fileStem } from "@/lib/format";
+import { basename, fileStem, listed } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base" });
@@ -204,7 +204,7 @@ export function readerHint(entry: Pick<Entry, "format" | "reader_missing">, form
 export function formatsText(formats?: readonly FileFormat[]): string {
   const extensions = formats?.flatMap((f) => f.extensions) ?? [];
   if (!extensions.length) return "the microscope and image formats it supports.";
-  return `${extensions.slice(0, -1).join(", ")} or ${extensions[extensions.length - 1]} files.`;
+  return `${listed(extensions, "or")} files.`;
 }
 
 const FOLDER_KEY = "fluorostats.library.folder";

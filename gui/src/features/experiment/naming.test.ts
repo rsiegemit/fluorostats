@@ -90,7 +90,13 @@ describe("shownConditionNames", () => {
     expect(withoutSharedWords(["dextran 1", "dextran 2", "dextran 3 better"])).toEqual(["1", "2", "3 better"]);
     expect(withoutSharedWords(["dextran 1", "dextran 1_2"])).toEqual(["1", "1_2"]);
     expect(withoutSharedWords(["Gel_top1", "Gel_top2"])).toEqual(["top1", "top2"]);
-    expect(withoutSharedWords(["sample", "sample 2"])).toEqual(["sample", "sample 2"]);
+    // never cut inside a word: each caption is its name whole, or the name from the start of one of its words
+    // ("Dextra" is a file's whole name beside "Dextran deep (1)", not "Dextran" cut short) (r15 paper L18)
+    const names = ["Dextra", "Dextran deep (1)", "Dextran deep (2)", "Dextranase 1", "Dextranase 2"];
+    withoutSharedWords(names).forEach((shown, i) => expect(shown === names[i] || names[i]!.endsWith(` ${shown}`)).toBe(true));
+    expect(withoutSharedWords(["Dextra", "Dextran deep (1)", "Dextran deep (2)"])).toEqual(["Dextra", "deep (1)", "deep (2)"]);
+    // a name that is only the shared words stays whole (r15 paper L18)
+    expect(withoutSharedWords(["sample", "sample 2"])).toEqual(["sample", "2"]);
     expect(withoutSharedWords(["a1", "a2"])).toEqual(["a1", "a2"]);
     expect(withoutSharedWords(["only one"])).toEqual(["only one"]);
   });

@@ -33,13 +33,19 @@ const methods = (a: Analysis, values: Record<string, unknown>, c: MethodsContext
 
 describe("the Analyze panel's methods", () => {
   it("describes domains settings as a finished run's record would, with the preview's grid", () => {
-    const a = analysis("domains", [param({ name: "enrich", kind: "number", unit: "×" }), param({ name: "min_diameter_um", kind: "number", unit: "µm" })], "manifest", ["volume_fraction"]);
+    const named = { enrich: "Brighter than surroundings by", min_diameter_um: "Smallest structure", min_signal_fraction: "Minimum signal fraction" };
+    const a = analysis(
+      "domains",
+      [param({ name: "enrich", label: named.enrich, kind: "number", unit: "×" }), param({ name: "min_diameter_um", label: named.min_diameter_um, kind: "number", unit: "µm" }), param({ name: "min_signal_fraction", label: named.min_signal_fraction, kind: "number" })],
+      "manifest",
+      ["volume_fraction"],
+    );
     const out = { id: "p", seconds: 1, scale: 2, summary: { large_diameter_um: 50 }, table: [], warnings: [] } satisfies PreviewOut;
     const text = methods(a, { channel: 0, surface: "detect", enrich: 1.3, min_diameter_um: 10, min_signal_fraction: 0.25 }, { ...ctx, result: { kind: "domains", out } });
     expect(text).toMatch(/^Regions brighter than the material around them were segmented with fluorostats 0\.9\.1 using its bright-region analysis\./);
     expect(text).toContain("Each z-stack (FITC) had the mean intensity of its condition's blank stack subtracted, its surface detected per column");
     expect(text).toContain("pooled 2× laterally");
-    expect(text).toContain("Segmentation settings: enrichment threshold 1.3×, minimum signal fraction 0.25 and minimum region diameter 10 µm.");
+    expect(text).toContain("Segmentation settings: brighter than surroundings by 1.3×, minimum signal fraction 0.25 and smallest structure 10 µm.");
     expect(text).toContain("Regions of 50 µm or more in equivalent diameter were counted as large.");
     // One stack, no conditions: no conditions or tests sentence.
     expect(text).not.toContain("Conditions:");

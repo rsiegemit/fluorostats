@@ -21,7 +21,7 @@ import numpy as np
 import tifffile
 
 from . import notes
-from .io_canonical import canonical_layout, canonicalize_image, canonicalize_volume
+from .io_canonical import canonical_layout, canonicalize_image, canonicalize_volume, image_axes
 from .io_vendors import positional_names, valid_size, warn_first_only, warn_unread
 
 
@@ -160,6 +160,7 @@ def load_tiff_image(path: Path) -> tuple[np.ndarray, dict]:
         "_read_axes": volume_meta.get("_read_axes", set()) - {"z"},
         "_axis_source": {a: s for a, s in volume_meta.get("_axis_source", {}).items() if a != "z"},
     }
+    axes = image_axes(axes, data.shape, _TIFF_INDEX_AXES, path.name)
     data, meta = canonicalize_image(data, meta, axes, _TIFF_INDEX_AXES)
     return data, meta
 

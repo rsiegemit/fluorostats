@@ -8,7 +8,7 @@ import { defaultValues, type SettingValues, type TableContext } from "@/componen
 import { columnOptions } from "@/components/settingsModel";
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel, type FileLabels } from "@/features/results/columnNames";
-import { basename, upperFirst } from "@/lib/format";
+import { basename, upperFirst, listed } from "@/lib/format";
 import { joinItems, splitItems } from "@/lib/listItems";
 import { trendMinGroups } from "@/lib/trendMin";
 import { axisTitle, columnMetric, inProse, isKnownMeasure, isMeasureAnywhere, measureValidityFilters, metricInfo, twinShownInstead, validityFilters } from "@/lib/metrics";
@@ -330,7 +330,7 @@ export function withoutGroups(values: SettingValues, groups: readonly string[]):
   return { ...values, order: joinItems(splitItems(values.order).filter((g) => !groups.includes(g))) };
 }
 
-const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+const andList = listed;
 
 /**
  * What the dialog says about the groups left out (`emptyGroups`): which, and why, in one
@@ -430,7 +430,7 @@ export function initialValues(cmd: Command, variant: Variant | null, columns: re
 }
 
 /** The distinct non-empty values of column `i`, as text, in order of first appearance. */
-function distinct(table: Table, i: number): string[] {
+export function distinct(table: Table, i: number): string[] {
   const out: string[] = [];
   if (i >= 0)
     for (const r of table.rows) {

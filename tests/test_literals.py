@@ -146,6 +146,19 @@ def test_the_interfaces_trend_minimum_is_the_engines():
     assert shipped is not None and int(shipped[1]) == stats_trend.MIN_GROUPS
 
 
+def test_the_interfaces_omnibus_minimum_is_the_engines():
+    # hardcoded r15 G5: one constant, read by the board, the table tests and the Record
+    from fluorostats import stats_omnibus
+
+    mirror = (REPO / "gui/src/lib/omnibusMin.ts").read_text(encoding="utf-8")
+    held = re.search(r"export const OMNIBUS_MIN = (\d+);", mirror)
+    assert held is not None and int(held[1]) == stats_omnibus.MIN_GROUPS
+    for path in ("components/settingsModel.ts", "features/results/board/omnibus.ts"):
+        assert "_MIN = 3" not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
+        assert "_MIN_GROUPS = 3" not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
+    assert "n >= 3" not in (REPO / "gui/src/lib/record.ts").read_text(encoding="utf-8")
+
+
 def test_the_methods_exact_p_limit_and_whisker_minimum_are_the_engines():
     # hardcoded r14 R3/R4: Methods says how far Mann-Whitney p is exact and below how many
     # stacks a depth figure draws no whisker, from one constant each held equal here
@@ -157,6 +170,16 @@ def test_the_methods_exact_p_limit_and_whisker_minimum_are_the_engines():
     assert exact is not None and int(exact[1]) == stats.EXACT_MAX_N
     assert sem is not None and int(sem[1]) == depth_figures._SEM_MIN_N
     assert "for up to 50 samples" not in methods and "fewer than 3 stacks" not in methods
+
+
+def test_the_methods_box_plot_minimum_is_the_engines():
+    # hardcoded r15 G6: Methods says below how many samples a box plot draws them and their mean
+    from fluorostats import plots
+
+    methods = (REPO / "gui/src/lib/methods.ts").read_text(encoding="utf-8")
+    box = re.search(r"const BOX_MIN_N = (\d+);", methods)
+    assert box is not None and int(box[1]) == plots._BOX_MIN_N
+    assert "fewer than 5 " not in methods
 
 
 def test_the_figure_captions_fallback_test_is_the_engines():
