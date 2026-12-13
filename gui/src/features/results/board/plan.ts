@@ -97,8 +97,9 @@ export function simulationError(power: number): string {
   const se = Math.sqrt((power * (1 - power)) / PLAN_N_BOOT);
   const runs = PLAN_N_BOOT.toLocaleString("en-US");
   // every or no simulated experiment found it: said so, never "± 0.0 points" (r13 walk-6 L21)
-  if (2 * se * 100 < 0.05) return `found in ${power >= 0.5 ? "all" : "none"} of ${runs} simulated experiments`;
-  return `± ${(2 * se * 100).toFixed(1)} points of ${runs} simulated experiments`;
+  const points = (2 * se * 100).toFixed(1);
+  if (Number(points) === 0) return `found in ${power > 1 - power ? "all" : "none"} of ${runs} simulated experiments`;
+  return `± ${points} points of ${runs} simulated experiments`;
 }
 
 /** Whether `n` is the smallest size the curve tried: the target may then be reached with fewer still. */
