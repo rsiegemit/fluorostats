@@ -1,13 +1,13 @@
 import { colorOf } from "./dotScales";
 import { useCopy } from "@/lib/useCopy";
-import { findingLead, findingPair, findingSentence, longNames } from "./findings";
+import { findingLead, longNames } from "./findings";
 import { omnibusHow, omnibusText } from "./omnibus";
 import { compareFacts, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
 import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
 import { stackKey } from "./runFacts";
-import { above, correctionPhrase, runTest, qText } from "./words";
+import { correctionPhrase, runTest, qLabel, qText } from "./words";
 import { COPY_SENTENCE, PANEL_CHART_H, TOOLS } from "./tools";
 import { Button } from "@/components";
 import s from "./Board.module.css";
@@ -39,22 +39,21 @@ export function ComparePanel({ ctx }: { ctx: PanelContext }) {
   const a = groups.find((g) => g.name === pair?.a);
   const b = groups.find((g) => g.name === pair?.b);
   const t = pair ? runTest(tests, pair.a, pair.b) : null;
-  const bracket = t ? `${a && b && (above(a, b) || above(b, a)) ? "no overlap, " : ""}${qText(t.q)}` : null;
+  // the pair's q alone: the verdict beside the chart says whether its samples overlap (r13 aes X7)
+  const bracket = t ? qLabel(t.q) : null;
   const said = a && b ? verdict(metric, a, b, tests) : "Choose two conditions to compare.";
   const family = board.familyOf(metric.column);
   const facts = a && b ? compareFacts(metric, a, b, tests, family) : [];
   const note = a && b ? smallSampleNote(a, b) : null;
   const o = board.omnibusOf(metric.column);
   const omnibus = omnibusText(o, groups);
-  // the card's sentence is about its highest and lowest: beside another pair's bracket, only where the means lie
-  const finding = findingPair(groups);
-  const samePair = !!pair && !!finding && [pair.a, pair.b].sort().join("\u0000") === [finding.a, finding.b].sort().join("\u0000");
   const sentence = [said, ...facts.map((f) => `${f.value}: ${f.label}.`), t?.test ? `${t.test}, ${correctionPhrase(family)}.` : "", omnibus ?? ""].filter(Boolean).join(" ");
 
   const left = (
     <>
       <p className={s.finding} title={longNames(groups)}>
-        {samePair ? findingSentence(metric, groups, tests) : findingLead(metric, groups, [])}
+        {/* only where the means lie: the tool's verdict says how the pair compares, once (r13 aes X7) */}
+        {findingLead(metric, groups, [])}
       </p>
       <JournalDots metric={metric} groups={groups} control={board.control} height={PANEL_CHART_H} pair={pair} bracket={bracket} stackOf={(l, g) => board.stacks.get(stackKey(g, l))} onOpen={onOpen} />
     </>
@@ -102,7 +101,7 @@ function OtherPairs({ ctx, pair, onPick }: { ctx: PanelContext; pair: Pair | nul
                 {r.b}
               </span>
               <span className={s.pairPhrase}>{r.phrase}</span>
-              <span className={s.pairQ}>{r.q === null ? "not tested" : qText(r.q)}</span>
+              <span className={s.pairQ}>{r.q === null ? "not tested" : qLabel(r.q)}</span>
             </button>
           </li>
         ))}

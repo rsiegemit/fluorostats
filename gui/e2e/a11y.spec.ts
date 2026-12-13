@@ -2,11 +2,12 @@
 // sheets and the viewer behave for the keyboard; and a 1280 px window at 200 % zoom
 // (640 × 400 CSS px) still reaches every dock.
 
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { TAB_CONTROLS } from "../src/lib/webkitTab";
-import { dataRoot, expect, fileRow, image, libraryList, login, openStack, runExperimentJob, test } from "./fixtures";
+import { dataRoot, expect, experimentManifest, fileRow, image, libraryList, login, openStack, runExperimentJob, runJob, test } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
 
@@ -390,6 +391,31 @@ for (const [zoom, viewport, phoneWide] of [
       await menuButton.click();
       await menu.getByRole("menuitem", { name: /^Search/ }).click();
       await expect(page.getByRole("dialog", { name: /search|command|stack/i })).toBeVisible();
+    });
+
+    if (phoneWide) test("Results' notices scroll away, leaving at least half the window for the results (r13 walk-2 M6)", async ({ page }) => {
+      test.setTimeout(JOB_TIMEOUT + 60_000);
+      // a run with a notice above its views: its record says it did not complete
+      const { id, output_dir } = await runJob({ kind: "domains", label: `E2E notices ${zoom} ${Date.now()}`, manifest: experimentManifest() }, JOB_TIMEOUT);
+      const record = path.join(output_dir, "run_config.json");
+      writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, "utf-8")), status: "stopped part-way" }));
+      await login(page, `/results?job=${id}`);
+      const tabs = page.getByRole("tablist", { name: "Result views" });
+      await expect(tabs.getByRole("tab", { name: "Summary" })).toBeVisible({ timeout: JOB_TIMEOUT });
+      const notice = page.getByText("This run's record is marked “stopped part-way”, so some outputs may be missing.");
+      await expect(notice).toBeVisible();
+      // scrolled to the end (again while the board still draws in, growing the page)
+      await expect(async () => {
+        await tabs.evaluate((el) => {
+          const main = el.parentElement!;
+          main.scrollTop = main.scrollHeight;
+        });
+        await expect(notice).not.toBeInViewport({ timeout: 1_000 });
+      }).toPass();
+      // the tab bar stays pinned; nothing else above the results does
+      await expect(tabs).toBeInViewport();
+      const box = (await tabs.boundingBox())!;
+      expect(viewport.height - (box.y + box.height)).toBeGreaterThanOrEqual(viewport.height / 2);
     });
 
     test("Results and its Record lose nothing", async ({ page }) => {

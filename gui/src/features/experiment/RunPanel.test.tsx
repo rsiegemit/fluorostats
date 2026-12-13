@@ -144,7 +144,7 @@ describe("RunPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
     expect(screen.queryByText("Ready to run.")).not.toBeInTheDocument();
-    expect(screen.getByText("One question before the run, below.")).toBeInTheDocument();
+    expect(screen.getByText("1 question before the run.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mark it as an extra field" })).toHaveFocus();
     // the samples each condition keeps are always said
     expect(screen.getByText(/Marking it would leave Gel with 3 samples\./)).toBeInTheDocument();
@@ -203,9 +203,14 @@ describe("RunPanel", () => {
     const leaveOut = vi.fn();
     const text = "The 0–200 µm window reaches past 2 stacks (a, b): their area covers only their own depth, so it is not comparable with deeper stacks.";
     const base = experiment(vi.fn(() => Promise.resolve()));
-    const ex = { ...base, channelNotes: [text], shallow: [{ window: "0–200", ids: ["a", "b"], text }], out: { ...base.out, leaveOut } } as Experiment;
+    // with other notes folded beside it (r13 paper M6): the sentence and its remedy stay in view, never in the fold
+    const ex = { ...base, warning: "First note.", designNote: "Second note.", channelNotes: [text], shallow: [{ window: "0–200", ids: ["a", "b"], text }], out: { ...base.out, leaveOut } } as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    await userEvent.click(screen.getByRole("button", { name: "Leave out the 2 stacks shallower than 0–200 µm" }));
+    expect(screen.getByText("2 notes on the stacks")).toBeInTheDocument();
+    const remedy = screen.getByRole("button", { name: "Leave these 2 stacks out" });
+    expect(remedy.closest("details")).toBeNull();
+    expect(screen.getByText(text).closest("details")).toBeNull();
+    await userEvent.click(remedy);
     expect(leaveOut).toHaveBeenCalledWith(["a", "b"], "shallower than the 0–200 µm window");
   });
 
@@ -294,7 +299,7 @@ describe("RunPanel: files that look like blanks", () => {
     render(<RunPanel ex={groupedRun(run)} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(run).not.toHaveBeenCalled();
-    expect(screen.getByText("One question before the run, below.")).toBeInTheDocument();
+    expect(screen.getByText("1 question before the run.")).toBeInTheDocument();
     expect(screen.getByText("3 files look like blanks (Control 1.tif, Control 2.tif, …).")).toBeInTheDocument();
     expect(screen.getByText("Blanks or samples? Nothing is assumed from a name. As blanks, they are left out of the samples.")).toBeInTheDocument();
     const files = within(screen.getByRole("list", { name: "Files that look like blanks" })).getAllByRole("listitem");
@@ -373,11 +378,11 @@ describe("RunPanel: files that look like blanks", () => {
     render(<RunPanel ex={ex} onJump={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
     // never "One question" of two
-    expect(screen.getByText("Question 1 of 2 before the run, below.")).toBeInTheDocument();
+    expect(screen.getByText("Question 1 of 2 before the run.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Mark it as an extra field" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "acceptSuggestions" });
     // counted on, never back to an unnumbered line mid-way
-    expect(screen.getByText("Question 2 of 2 before the run, below.")).toBeInTheDocument();
+    expect(screen.getByText("Question 2 of 2 before the run.")).toBeInTheDocument();
     expect(run).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Keep as a sample" }));
     expect(run).toHaveBeenCalledOnce();
