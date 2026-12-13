@@ -164,10 +164,12 @@ const nText = (hi: StripGroup, lo: StripGroup) => `n = ${hi.n === lo.n ? hi.n : 
  * not clear · q 0.34"; [] untested. "Not clear" is left to the board's header when it says so of every test (`noneSaid`),
  * and names the sample size when no test of so few samples could be clear.
  */
-function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean): string[] {
+function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean, ofPair = false): string[] {
   if (!t || t.q === null) return [];
   const every = above(hi, lo);
-  const q = `q\u00a0${statText(t.q)}`; // never "q" at a line's end, its value on the next (aes N10)
+  // never "q" at a line's end, its value on the next (aes N10); with more than two conditions the q is the highest and
+  // lowest pair's, said so beside the test across all of them and its own q (r13 walk-1 M-f)
+  const q = `q\u00a0${statText(t.q)}${ofPair ? " for highest vs lowest" : ""}`;
   if (isClear(t.q) && t.afterRun) return [every ? "no overlap" : "", `${q}, test chosen after the run`];
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
   // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q 0.1", whatever the
@@ -218,7 +220,7 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
       : !pairTest || pairTest.q === null
         ? `Means ${v(top)} in ${said(top.name)} and ${v(bottom)} in ${said(bottom.name)}`
         : `${saidFirst(top.name)} higher`;
-  const how = leadClarity(top, bottom, pairTest, overallQ, noneSaid);
+  const how = leadClarity(top, bottom, pairTest, overallQ, noneSaid, order.length > 2);
   // a measure switched on for the run is tested in a family of its own: its q is never read as one of the main measures'
   const apart = how.length && pairTest && isSecondary(pairTest) ? [SEPARATELY] : [];
   return [where, ...how, ...apart].filter(Boolean).join(SEP);
