@@ -48,7 +48,8 @@ export function omnibusSentence(o: Omnibus | null | undefined, tool: AnalysisId 
   const how = hows.length ? ` (${hows.join(" or ")})` : "";
   // one test named once; several p methods (exact for small samples, permutation or χ² for larger) name the test in the plural
   const test = o.tests.length > 1 ? `${words[0]!.name} tests${how}` : `a ${words[0]!.name} test${how}`;
-  const fix = o.n === 1 ? ` (${SINGLE_TEST})` : `, with Benjamini–Hochberg false-discovery-rate correction across the ${o.n} measures`;
+  // the measures counted once, in words, just before: never "ten measures … across the 10 measures" (r14 walk-4)
+  const fix = o.n === 1 ? ` (${SINGLE_TEST})` : ", with Benjamini–Hochberg false-discovery-rate correction across these measures";
   return `Across all conditions at once, ${o.n === 1 ? "one measure was" : `${countWord(o.n).toLowerCase()} measures were`} also tested with ${test}${fix}.${refused}`;
 }
 
