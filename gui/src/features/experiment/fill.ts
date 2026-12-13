@@ -5,9 +5,9 @@
 // natural order.
 
 import { type Entry, type Listing, ROLE } from "@/api/types";
-import { basename, dirname, fileStem, listed, namesApart } from "@/lib/format";
+import { basename, dirname, fileStem, listed, namesApart, count } from "@/lib/format";
 import { leftOutCopies } from "@/features/library/libraryModel";
-import { count, makeStack, newId } from "./model";
+import { makeStack, newId } from "./model";
 import { CONTROL_SERIES } from "@/lib/color";
 import { groupOfStem, sampleGroups, splitByName, suggestExtras, wordBag } from "@/lib/sampleNames";
 import { guessConditionLevel, levelNames } from "./fillLevels";

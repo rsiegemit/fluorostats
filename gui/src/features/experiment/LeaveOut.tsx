@@ -5,11 +5,12 @@ import { ActionMenu, announce, Button, IconButton } from "@/components";
 import { land } from "@/lib/focusRescue";
 import { useModKey } from "@/lib/useModKey";
 import { leftOutNoun } from "@/lib/leftOutNoun";
-import { type Action, count, leftOutHome, stackName } from "./model";
+import { type Action, leftOutHome, stackName } from "./model";
 import { flatStacks } from "./stackEdits";
 import s from "./BulkBar.module.css";
 import l from "./ExperimentWorkspace.module.css";
 import type { Draft } from "./draft";
+import { count } from "@/lib/format";
 
 /** How long the Undo stays offered. */
 const UNDO_MS = 10_000;

@@ -1,7 +1,7 @@
 // The experiment draft: conditions, their blanks and their stacks, and the pure
 // reducer that edits it. Everything here is immutable and free of React.
 
-import { basename, fileStem } from "@/lib/format";
+import { basename, fileStem, count } from "@/lib/format";
 import { colorAt, editStacks, nextColor, STACK_ACTIONS, type StackAction } from "./stackEdits";
 import { ROLE, type Role } from "@/api/types";
 import type { Condition, Draft, DraftStack, LeftOutStack } from "./draft";
@@ -345,11 +345,6 @@ export function countDraft(d: Draft): Counts {
     suggestions: all.filter((s) => s.suggestion).length,
   };
 }
-
-const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-/** "3 stacks", "one extra field", "12 stacks": small counts of a second thing in words. */
-export const count = (n: number, one: string, many = `${one}s`, words = false) =>
-  `${words && n < WORDS.length ? WORDS[n] : n} ${n === 1 ? one : many}`;
 
 /** What an analysis reads from the draft: blanks, and extra fields kept out of the statistics. */
 export interface Uses {

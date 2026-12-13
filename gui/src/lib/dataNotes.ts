@@ -3,7 +3,7 @@
 // a channel taken by position, saturated or NaN voxels. Said in the run's header, its
 // record and its Methods paragraph, never only in its log.
 
-import { listed, upperFirst } from "./format";
+import { listed, upperFirst, countWord, numberWord } from "./format";
 import { isObj } from "./record";
 
 export interface DataNote {
@@ -122,16 +122,15 @@ export function recordNoteLines(config: unknown): string[] {
   });
 }
 
-const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 /** "Two files", "12 files", starting a sentence. */
-const Files = (n: number, kind = "") => `${WORDS[n] ?? n} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
+const Files = (n: number, kind = "") => `${countWord(n)} ${kind ? `${kind} ` : ""}${n === 1 ? "file" : "files"}`;
 const was = (n: number) => (n === 1 ? "was" : "were");
 
 /** The pixel size a run gave its uncalibrated files, as its note words it ("y 0.5 µm, x 0.5 µm"), or "". */
 const givenSize = (texts: readonly string[]) => /given for the run \(([^)]*)\)/.exec(texts[0] ?? "")?.[1] ?? "";
 
 /** "Six files and two blanks", starting a sentence. */
-const FilesAndBlanks = (n: number, blanks: number) => upperFirst(filesAndBlanks(n, blanks, (k) => WORDS[k]?.toLowerCase() ?? String(k)));
+const FilesAndBlanks = (n: number, blanks: number) => upperFirst(filesAndBlanks(n, blanks, numberWord));
 
 const SENTENCE: Record<string, (n: number, texts: readonly string[], blanks: number) => string> = {
   uncalibrated: (n, texts, blanks) =>
