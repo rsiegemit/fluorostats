@@ -17,7 +17,7 @@ from fluorostats import point_patterns
 from fluorostats.cli import cli
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "benchmarks" / "producers"))
-common = pytest.importorskip("common")
+import common  # noqa: E402
 
 
 @pytest.mark.parametrize("kind", ["regular", "random", "clustered"])

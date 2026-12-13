@@ -18,7 +18,7 @@ from skimage.segmentation import find_boundaries
 from .domains import DomainSegmentation
 from .figure_fit import fit_width
 from .pubfig import save_figure, tight_layout
-from .qc import FOUND_COLOR
+from .colors import FOUND_COLOR
 from .render3d import render_isosurface, scalebar_length
 from .report import safe_name
 

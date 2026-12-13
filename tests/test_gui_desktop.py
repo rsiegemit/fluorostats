@@ -203,17 +203,18 @@ def test_desktop_csp_allows_only_the_engine(settings):
 def test_prefs_round_trip_and_survive_a_restart(settings):
     c = client_for(settings)
     assert c.get("/api/prefs").json() == {}
-    assert c.post("/api/prefs", json={"a": "1", "b": "2"}).json() == {"a": "1", "b": "2"}
-    assert c.post("/api/prefs", json={"a": None, "c": "3"}).json() == {"b": "2", "c": "3"}
-    assert client_for(settings).get("/api/prefs").json() == {"b": "2", "c": "3"}
+    a, b, n = "fluorostats.a", "fluorostats.b", "fluorostats.n"
+    assert c.post("/api/prefs", json={a: "1", b: "2"}).json() == {a: "1", b: "2"}
+    assert c.post("/api/prefs", json={a: None, n: "3"}).json() == {b: "2", n: "3"}
+    assert client_for(settings).get("/api/prefs").json() == {b: "2", n: "3"}
     assert not (settings.workdir / "prefs.tmp").exists()
-    assert c.post("/api/prefs", json={"n": 1}).status_code == 422
+    assert c.post("/api/prefs", json={n: 1}).status_code == 422
 
 
 def test_prefs_refuse_too_much(settings, monkeypatch):
     monkeypatch.setattr(prefs, "MAX_BYTES", 10)
     c = client_for(settings)
-    assert c.post("/api/prefs", json={"a": "x" * 20}).status_code == 413
+    assert c.post("/api/prefs", json={"fluorostats.a": "x" * 20}).status_code == 413
     assert c.get("/api/prefs").json() == {}
 
 

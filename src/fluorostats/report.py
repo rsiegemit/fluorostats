@@ -111,6 +111,16 @@ PLOTS_DIR = "plots"
 LABELS_DIR = "labels"
 # The quant runs' one-figure summary of every measure, in PLOTS_DIR.
 SUMMARY_PANEL = "summary_panel.png"
+# The tables quant3d and quant2d write (`cli_quant`), by what each holds (the GUI reads
+# them by role).
+QUANT_OUTPUTS = {
+    "per_sample": "per_file.csv",
+    "group_summary": "per_condition.csv",
+    "comparisons": f"{PLOTS_DIR}/pvalues.csv",
+    "omnibus": f"{PLOTS_DIR}/{OMNIBUS_FILE}",
+    "failures": FAILURES_FILE,
+    "objects": "objects.csv",
+}
 
 # The per-file columns of the opt-in quant analyses, by option (`cli_objects`,
 # `cli_field`). Only runs that ask for an analysis write its columns, after the object
@@ -478,7 +488,8 @@ def write_run_config(
     data the run raised (`notes.recorded`) are written under ``notes``. From ``params``
     only paths (as strings) and plain scalars are kept, then how the files were read
     when not as they say (`io.reading_record`: a time-lapse's maximum over time, a pixel
-    size given). ``nested`` adds structured
+    size given) and a Mann–Whitney p method other than exact (`stats.method_record`).
+    ``nested`` adds structured
     values verbatim (e.g. a batch driver's resolved manifest); anything not
     JSON-native in it is written as its string form. A resolved manifest's ``sweep``
     (`manifest.sweep_problems`) is also written at the top level, and one whose stacks
@@ -491,6 +502,7 @@ def write_run_config(
         elif isinstance(v, (str, int, float, bool, type(None))):
             config[k] = v
     config.update(reading_record())  # how its files were read, when not as they say
+    config.update(stats.method_record())  # how its p-values were computed, when not exact
     if nested:
         config.update(json.loads(json.dumps(nested, default=str)))
         resolved = config.get("resolved")

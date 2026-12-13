@@ -150,8 +150,8 @@ def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client
     ]
     out = str(dataset)
     run = {"kind": "domains", "manifest": manifest, "output_dir": out}
-    # the one folder of stacks is the dataset; the folder holding it is asked about all the same
-    assert "holds the dataset “Only condition”" in _refused(c.post("/api/jobs", json=run))
+    # the dataset is not empty, so "conditions_1 2" is written beside it: asked about all the same
+    assert "“conditions_1 2” is inside “edge”" in _refused(c.post("/api/jobs", json=run))
     folder = {"kind": "quant3d", "input_dir": str(cond), "output_dir": str(dataset / "results")}
     _refused(c.post("/api/jobs", json=folder))
     assert sorted(x.name for x in dataset.iterdir()) == ["Only condition"]
@@ -542,7 +542,13 @@ def test_runs_and_saved_experiments_ask_before_writing_into_their_data(client):
             json={"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "A")},
         )
     )
-    assert other.startswith("“A” is inside “data”, a folder this run reads its data from")
+    # (cycle server #6) "A" is not empty, so "A 2" is written: the very folder asked about
+    assert other.startswith("“A 2” is inside “data”, a folder this run reads its data from")
+    # agreeing to the folder asked for agrees to the one written for it
+    body = {"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(root / "A")}
+    r = c.post("/api/jobs", json={**body, "confirm_output": str(root / "A")})
+    assert r.status_code == 201 and r.json()["output_dir"] == str(root / "A 2")
+    c.app.state.jobs.cancel(r.json()["id"])
     save = {"kind": "domains", "manifest": manifest, "path": str(root / "mine.json")}
     said = _refused(c.post("/api/manifests/save", json=save))
     assert "a folder this experiment reads its data from" in said
