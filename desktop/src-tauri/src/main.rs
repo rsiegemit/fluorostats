@@ -82,8 +82,6 @@ fn main() {
                 .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
                 .build(),
         )
-        // configured, never asked: no release endpoint exists yet (see desktop/README in the main README)
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(engine::Engine::default())
         .manage(opened::Opened::default())
         .manage(zoom::Zoom::default())
