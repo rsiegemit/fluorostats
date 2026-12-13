@@ -44,7 +44,7 @@ describe("a run that skipped a stack", () => {
     show();
     expect(screen.getByRole("list", { name: "Files not measured" }).textContent).toContain("B/sample 2.tif");
     await userEvent.click(screen.getByRole("button", { name: "Leave it out and run again" }));
-    expect(api.rerunJob).toHaveBeenCalledWith("j1", [{ condition: "B", file: "sample 2.tif" }]);
+    expect(api.rerunJob).toHaveBeenCalledWith("j1", [{ condition: "B", file: "sample 2.tif" }], {}, undefined, {});
     expect((await screen.findByTestId("where")).textContent).toBe("?job=j2");
   });
 

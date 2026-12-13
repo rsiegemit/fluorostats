@@ -40,9 +40,10 @@ class MissingInput(ValueError):
 
     def __init__(self, folder: Path, what: str | None = None) -> None:
         super().__init__(
-            f"the {what} this run read in {folder} are no longer there: choose where that folder is now"
+            f"the {what} this run read in ‘{folder.name}’ are no longer there: choose where that "
+            "folder is now"
             if what
-            else f"the input folder {folder} is not there: choose where the stacks are now"
+            else f"the input folder ‘{folder.name}’ is not there: choose where the stacks are now"
         )
         self.folder = folder
 
