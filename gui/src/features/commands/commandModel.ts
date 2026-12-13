@@ -5,6 +5,7 @@
 
 import { type AnalysisId, type Command, type CommandId, type Param, ROLE, type Table, type Variant } from "@/api/types";
 import { defaultValues, type SettingValues, type TableContext } from "@/components";
+import { columnOptions } from "@/components/settingsModel";
 import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel, type FileLabels } from "@/features/results/columnNames";
 import { basename } from "@/lib/format";
@@ -186,6 +187,17 @@ export function runColorsStart(cmd: Command, groups: readonly string[], run: Pic
 
 /** The role column of a run's per-sample tables: its extra fields, and the samples its tests count. */
 const ROLE_COLUMN = { column: "role", extra: ROLE.aux, counted: ROLE.primary } as const;
+
+/**
+ * `values` with "Measures" left unticked sent as every measure the list offers: never the table's other numeric columns
+ * (an empty note or count-method column), which the command would analyse too (r13 walk-3 R13-2).
+ */
+export function listedMeasures(params: readonly Param[], values: SettingValues, table: TableContext | undefined): SettingValues {
+  const p = params.find((x) => x.name === "metrics" && x.kind === "metrics");
+  const ticked = values.metrics;
+  if (!p || !table || (Array.isArray(ticked) && ticked.length > 0)) return values;
+  return { ...values, metrics: columnOptions(p, table, values) };
+}
 
 /** The measures a form's values choose: its metrics (a figure's metric), and Agreement's two methods. */
 const chosenMeasures = (values: SettingValues): string[] =>
@@ -378,7 +390,8 @@ export function untickedNote(given: SettingValues = {}, start: SettingValues = {
   if (!left.length) return null;
   const why = new Map(trendLeftOut(asked, table).map((l) => [l.m, l.why]));
   const reasons = [...new Set(left.map((m) => why.get(m) ?? "censored"))];
-  const label = (m: string) => inProse(columnMetric(m).info.label);
+  // each with its window ("normalised AUC, full depth"), never the measure alone beside its other windows ticked (r13 corr L2)
+  const label = (m: string) => inProse(metricInfo(m).label);
   return reasons
     .map((r) => {
       const names = andList(left.filter((m) => (why.get(m) ?? "censored") === r).map(label));

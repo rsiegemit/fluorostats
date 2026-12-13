@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react";
 import type { MetricSpec, StripGroup } from "../summaryModel";
-import { JournalDots, namesCut } from "./JournalDots";
+import { BoardOrientation, JournalDots, namesCut, useBoardOrientation } from "./JournalDots";
 
 const metric = { column: "density_per_mm3", label: "Structures per mm³", unit: "", format: "number", help: "" } as MetricSpec;
 const group = (name: string, series: number, values: number[]): StripGroup => ({
@@ -203,5 +203,35 @@ describe("the journal dot chart's mean values", () => {
         expect(apart, `${v.textContent} on a dot`).toBe(true);
       }
     }
+  });
+});
+
+describe("a board's charts (r13 aes X4)", () => {
+  const many = Array.from({ length: 10 }, (_, i) => group(`Condition ${i + 1}`, i, [i, i + 1]));
+  function Board({ wide }: { wide: boolean }) {
+    const orientation = useBoardOrientation();
+    return (
+      <BoardOrientation.Provider value={orientation}>
+        <JournalDots metric={metric} groups={groups} control={null} height={300} />
+        {wide && <JournalDots metric={metric} groups={many} control={null} height={300} />}
+      </BoardOrientation.Provider>
+    );
+  }
+  const layouts = (c: HTMLElement) => [...c.querySelectorAll("[data-layout]")].map((d) => d.getAttribute("data-layout"));
+
+  it("draw one orientation: rows for every panel when any panel needs rows, and columns again when none does", () => {
+    const { container, rerender } = render(<Board wide />);
+    expect(layouts(container)).toEqual(["rows", "rows"]);
+    rerender(<Board wide={false} />);
+    expect(layouts(container)).toEqual(["columns"]);
+  });
+
+  it("leave an exported figure, drawn at its own width, as its own layout decides", () => {
+    const { container } = render(
+      <BoardOrientation.Provider value={{ any: true, say: () => {} }}>
+        <JournalDots metric={metric} groups={groups} control={null} height={300} width={400} />
+      </BoardOrientation.Provider>,
+    );
+    expect(layouts(container)).toEqual(["columns"]);
   });
 });

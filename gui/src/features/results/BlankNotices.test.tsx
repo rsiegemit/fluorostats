@@ -83,6 +83,12 @@ describe("BlankNotices", () => {
     expect(item).toHaveTextContent("Gel A short 11024 × 1024 pixels; blank 512 × 512");
   });
 
+  it("says conditions named by numbers as conditions (r13 walk-2 L19)", () => {
+    const sized = ["1", "2"].map((group) => ({ group, stack: `${group} a`, stack_yx: [1024, 1024], blank_yx: [512, 512] }));
+    render(<BlankNotices analyses={CATALOG} run={run({ tool: "depth", blank_size_differs: sized })} />);
+    expect(screen.getByText("The blanks of conditions 1 and 2 were imaged at another size than 2 stacks.")).toBeInTheDocument();
+  });
+
   it("folds each notice to its title until Show opens it", () => {
     const short = [{ group: "Short blank", stack: "sample 1", blank_depth_um: 36, stack_depth_um: 92 }];
     render(<BlankNotices analyses={CATALOG} run={run({ tool: "depth", blank_shorter_than_stacks: short })} />);
