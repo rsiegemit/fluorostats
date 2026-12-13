@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Job } from "@/api/types";
+import { ApiError } from "@/api/client";
 import { MovedRun } from "./RunView";
 
 const { api } = vi.hoisted(() => ({ api: { rerunJob: vi.fn() } }));
@@ -12,6 +13,14 @@ vi.mock("./OpenRunFolder", () => ({
   OpenRunFolder: ({ onOpen }: { onOpen: (path: string) => void }) => (
     <button type="button" onClick={() => onOpen("/new place/run 1")}>
       pick
+    </button>
+  ),
+}));
+
+vi.mock("@/features/library/FolderPicker", () => ({
+  FolderPicker: ({ mode }: { mode: { onPick: (path: string) => void } }) => (
+    <button type="button" onClick={() => mode.onPick("/tmp/y/data")}>
+      pick folder
     </button>
   ),
 }));
@@ -41,7 +50,7 @@ describe("a run whose results folder was moved (r12 walk-2 M2)", () => {
   it("says so and opens the folder where it is now", async () => {
     show();
     expect(screen.getByRole("alert").textContent).toMatch(/^This run's results folder is gone or was moved/);
-    expect(screen.getByText(/run 1 is no longer in \/runs\./)).toBeInTheDocument();
+    expect(screen.getByText(/run 1 is no longer in “runs”\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Find it…" }));
     await userEvent.click(screen.getByRole("button", { name: "pick" }));
     expect(screen.getByTestId("where").textContent).toBe("/results?path=%2Fnew%20place%2Frun%201");
@@ -51,8 +60,21 @@ describe("a run whose results folder was moved (r12 walk-2 M2)", () => {
     api.rerunJob.mockResolvedValueOnce({ id: "j2" });
     show();
     await userEvent.click(screen.getByRole("button", { name: "Run again" }));
-    expect(api.rerunJob).toHaveBeenCalledWith("j1", []);
+    expect(api.rerunJob).toHaveBeenCalledWith("j1", [], {}, undefined);
     expect((await screen.findByTestId("where")).textContent).toBe("/experiment?job=j2");
+  });
+
+  it("asks where the folder it read is now when that moved too, then runs it from there (r13 walk-2 M1)", async () => {
+    api.rerunJob.mockRejectedValueOnce(new ApiError(409, "the 9 stacks this run read in /tmp/x/data are no longer there", [], "inputs_moved", "/tmp/x/data"));
+    api.rerunJob.mockResolvedValueOnce({ id: "j3" });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Run again" }));
+    expect(await screen.findByText("“data” is no longer where the run read it. Choose where it is now to run it again.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\/tmp/);
+    await userEvent.click(screen.getByRole("button", { name: "Choose the folder…" }));
+    await userEvent.click(screen.getByRole("button", { name: "pick folder" }));
+    expect(api.rerunJob).toHaveBeenLastCalledWith("j1", [], {}, "/tmp/y/data");
+    expect((await screen.findByTestId("where")).textContent).toBe("/experiment?job=j3");
   });
 
   it("says why a run could not start again", async () => {

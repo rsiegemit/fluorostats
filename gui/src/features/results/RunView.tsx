@@ -21,6 +21,9 @@ import { LivePanel, StoppedPanel } from "./JobPanels";
 import { partialRun } from "@/features/experiment/runProgress";
 import { runningHref } from "@/features/experiment/useSubmitRun";
 import { OpenRunFolder } from "./OpenRunFolder";
+import { FolderPicker } from "@/features/library/FolderPicker";
+import { runErrorWords } from "@/features/experiment/runErrors";
+import { MOVED_INPUT } from "@/lib/copy";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
@@ -166,15 +169,19 @@ export function MovedRun({ job }: { job: Job }) {
   const [finding, setFinding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const again = async () => {
+  // the folder the run read, when it moved too: asked where it is now before anything starts (r13 walk-2 M1)
+  const [moved, setMoved] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const again = async (inputDir?: string) => {
     setBusy(true);
     setError(null);
     try {
-      const next = await api.rerunJob(job.id, []);
+      const next = await api.rerunJob(job.id, [], {}, inputDir);
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       navigate(runningHref(next.id));
     } catch (e) {
-      setError(`The run did not start again: ${(e as Error).message}.`);
+      if (e instanceof ApiError && e.reason === "inputs_moved" && e.folder) setMoved(e.folder);
+      else setError(`The run did not start again: ${runErrorWords((e as Error).message)}`.replace(/([^.!?])$/, "$1."));
     } finally {
       setBusy(false);
     }
@@ -183,18 +190,31 @@ export function MovedRun({ job }: { job: Job }) {
     <>
       <Notice tone="error" title="This run's results folder is gone or was moved">
         <p>
-          {basename(job.output_dir)} is no longer in {dirname(job.output_dir)}. Find it where it is now, or run it again with the same settings.
+          {basename(job.output_dir)} is no longer in “{basename(dirname(job.output_dir))}”. Find it where it is now, or run it again with the same settings.
         </p>
         <NoticeActions>
           <Button size="sm" variant="secondary" onClick={() => setFinding(true)}>
             Find it…
           </Button>
-          <Button size="sm" variant="secondary" loading={busy} onClick={() => void again()}>
+          <Button size="sm" variant="secondary" loading={busy && !moved} onClick={() => void again()}>
             Run again
           </Button>
         </NoticeActions>
         {error && <p role="alert">{error}</p>}
       </Notice>
+      {moved && (
+        <Notice title={MOVED_INPUT}>
+          <p>“{basename(moved)}” is no longer where the run read it. Choose where it is now to run it again.</p>
+          <NoticeActions>
+            <Button size="sm" variant="secondary" loading={busy} onClick={() => setPicking(true)}>
+              Choose the folder…
+            </Button>
+          </NoticeActions>
+        </Notice>
+      )}
+      {picking && moved && (
+        <FolderPicker title="Where the stacks are now" start={dirname(moved)} mode={{ kind: "folder", onPick: (path: string) => (setPicking(false), void again(path)) }} onCancel={() => setPicking(false)} />
+      )}
       {finding && <OpenRunFolder onOpen={(path) => navigate(`/results?path=${encodeURIComponent(path)}`)} onClose={() => setFinding(false)} />}
     </>
   );
@@ -341,7 +361,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
         ) : (
           <>
             {tab === "summary" && (charted ? <ChartTally.Provider value={tally.say}>{summary()}</ChartTally.Provider> : summary())}
-            {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
+            {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} measures={measures} />}
             {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} files={figures} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} order={{ measures, conditions: conditionOrder(run.config) }} />)}
             {tab === "record" && <RecordTab run={run} />}
             {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}

@@ -41,13 +41,14 @@ describe("naming", () => {
     expect(commonFolder([])).toBeNull();
   });
 
-  it("saves beside the data", () => {
+  it("saves among the app's runs, named after the dataset, never into the data (r13 ood H1)", () => {
     expect(defaultSavePath(emptyDraft(), null)).toBeNull();
-    expect(defaultSavePath(emptyDraft(), "/root")).toBe("/root/fluorostats experiment.json");
+    expect(defaultSavePath(emptyDraft(), "/work")).toBe("/work/fluorostats experiment.json");
     let d = reducer(emptyDraft(), { type: "addCondition", name: "A" });
     d = reducer(d, { type: "addStacks", id: d.conditions[0]!.id, paths: ["/d/A/1.oib", "/d/A/2.oib"] });
     expect(dataFolder(d)).toBe("/d/A");
-    expect(defaultSavePath({ ...d, folder: "/d" }, "/root")).toBe("/d/fluorostats experiment.json");
+    expect(defaultSavePath(d, "/work")).toBe("/work/A experiment.json");
+    expect(defaultSavePath({ ...d, folder: "/home/me/Pictures" }, "/work")).toBe("/work/Pictures experiment.json");
   });
 });
 

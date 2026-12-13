@@ -8,6 +8,7 @@ import type { MetricSpec } from "../summaryModel";
 import { SEPARATELY, effectText, gist, strongestMeasures } from "./findings";
 import { isSecondary } from "./words";
 import { withoutSharedPrefix } from "@/lib/distinctNames";
+import { trendTicked } from "../BoardBar";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { MeasureName, NoBreakRanges, panelId, TestSetup } from "./ResultPanel";
 import { sameAsEarlier } from "../SummaryTab";
@@ -40,11 +41,11 @@ export function listTitle(board: Pick<Board, "shown" | "testsOf" | "groupsOf" | 
 /**
  * The measures on the board the run did not test that a side test can compare (two or more conditions with two
  * samples), less any with the very values of a measure above it, which the list shows as "Same as": the count on
- * "Test the 2 untested" is the rows it tests.
+ * "Test the 2 untested" is the rows it tests. An angle is never one: the run leaves it untested on purpose (`circular`).
  */
 export const testableUntested = (board: Pick<Board, "shown" | "testsOf" | "testedNames" | "groupsOf" | "table">) => {
   const same = sameAsEarlier(primaryRows(board.table), board.shown);
-  return board.shown.filter((m) => !same.has(m.column) && board.testsOf(m.column).length === 0 && !board.testedNames.includes(m.label) && board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2);
+  return board.shown.filter((m) => !same.has(m.column) && !m.circular && board.testsOf(m.column).length === 0 && !board.testedNames.includes(m.label) && board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2);
 };
 
 /** Whether the run tested a measure: a pair's test or its test across all conditions has a q. */
@@ -166,8 +167,12 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
   if (!testable.length) return null;
   const trend = orderedSeries(board.groupsOf(board.spec.labelColumn).map((g) => g.name), board.control) !== null;
   const what = trend ? "a trend in " : "";
+  // a trend's dialog opens with the measures it ticks (`trendTicked`: never a full depth over stacks of different
+  // depths), and the label counts those (r13 corr L3)
+  const ticked = trend ? trendTicked(testable.map((m) => m.column), board.table) : testable.map((m) => m.column);
+  const chosen = testable.filter((m) => ticked.includes(m.column));
   // fewer testable than listed under Not tested (a censored λ): said so, never "the 3 untested" under 4 (L16, L19, L23)
-  const these = testable.length === 1 ? testable[0]!.label : testable.length < listed ? `the ${testable.length} that can be tested` : `the ${testable.length} untested`;
+  const these = chosen.length === 1 ? chosen[0]!.label : chosen.length < listed ? `the ${chosen.length} that can be ${trend ? "compared" : "tested"}` : `the ${chosen.length} untested`;
   return (
     <>
       <button

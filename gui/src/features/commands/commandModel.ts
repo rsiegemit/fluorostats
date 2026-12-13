@@ -10,6 +10,7 @@ import { typeColumns } from "@/features/results/tableModel";
 import { fileLabel, type FileLabels } from "@/features/results/columnNames";
 import { basename } from "@/lib/format";
 import { joinItems, splitItems } from "@/lib/listItems";
+import { trendMinGroups } from "@/lib/trendMin";
 import { axisTitle, columnMetric, inProse, isKnownMeasure, isMeasureAnywhere, measureValidityFilters, metricInfo, pixelTwinShown, validityFilters } from "@/lib/metrics";
 import { conditionSeries, figureRampStops, rampHex } from "@/lib/color";
 import { groupOrder } from "@/features/results/summaryModel";
@@ -108,19 +109,11 @@ export function trendOrder(groups: readonly string[], control: string | null): s
  */
 export function baseFirstNote(values: SettingValues, control: string | null): string | null {
   const order = typeof values.order === "string" ? splitItems(values.order) : [];
-  if (control !== null || order.length < SERIES_MIN) return null;
+  if (control !== null || order.length < trendMinGroups()) return null;
   const numbers = seriesQuantities(order);
   if (numbers[0] !== null || numbers.slice(1).some((q) => q === null)) return null;
   return `“${order[0]}” has no number in its name, so the order starts with it, as the base the numbered groups build on. Move it if it is not.`;
 }
-
-/**
- * The fewest conditions with values a trend is tested over (two are a comparison, not a trend): the engine's
- * `stats_trend.MIN_GROUPS`, which the catalog serves as `trend_min_groups`; held equal to it by a unit test on the
- * served catalog (`test/catalog.json`).
- */
-export const TREND_MIN_GROUPS = 3;
-const SERIES_MIN = TREND_MIN_GROUPS;
 
 /**
  * The conditions in order when they may form a dose or time series (`trendOrder`): three or more, at most
@@ -132,7 +125,7 @@ export function orderedSeries(groups: readonly string[], control: string | null)
   const numbered = seriesQuantities(groups).filter((q): q is Quantity => q !== null);
   const values = numbered.map((q) => q.value);
   const unnumbered = groups.length - numbered.length;
-  if (groups.length < SERIES_MIN || unnumbered > 1 || numbered.length < SERIES_MIN - 1 || new Set(values).size < values.length) return null;
+  if (groups.length < trendMinGroups() || unnumbered > 1 || numbered.length < trendMinGroups() - 1 || new Set(values).size < values.length) return null;
   // a bare 0 ("t=0" beside "t=30min") is zero in any unit
   return new Set(numbered.filter((q) => !(q.kind === "plain" && q.value === 0)).map((q) => q.kind)).size <= 1 ? trendOrder(groups, control) : null;
 }
@@ -345,7 +338,7 @@ const andList = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${x
  */
 export function emptyGroupsNote(empty: readonly string[], values: SettingValues, left: number): { note: string | null; problem: string | null } {
   const trend = trendOnly(values);
-  const problem = trend && left < TREND_MIN_GROUPS ? `A trend needs ${TREND_MIN_GROUPS} or more groups with values; only ${left} ${left === 1 ? "is" : "are"} left. Compare them on the board instead.` : null;
+  const problem = trend && left < trendMinGroups() ? `A trend needs ${trendMinGroups()} or more groups with values; only ${left} ${left === 1 ? "is" : "are"} left. Compare them on the board instead.` : null;
   if (!empty.length) return { note: null, problem };
   const measure = chosenMeasures(values)[0];
   const info = measure ? columnMetric(measure).info : null;
