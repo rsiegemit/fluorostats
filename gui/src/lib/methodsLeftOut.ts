@@ -17,14 +17,16 @@ export function leftOutSentence(paths: readonly string[] | undefined, why: Reado
     return r && !/^left out\b/i.test(r) ? r : null;
   };
   const counts = new Map<string, number>();
+  // one colon to a sentence: a reason's own ("could not be measured: a single picture") reads as a comma (r15 quant walk N-L2)
+  const reasons = (r: string, k: number) => (k > 1 ? r.replace(/\bby its name\b/, "by their names") : r).replace(/: /g, ", ");
   for (const p of paths) {
     const r = reasonOf(p) ?? BY_CHOICE;
     counts.set(r, (counts.get(r) ?? 0) + 1);
   }
   const given = [...counts.keys()].filter((r) => r !== BY_CHOICE);
-  const reasons = given.length === 0 ? "" : counts.size === 1 ? `: ${given[0]}` : `: ${[...counts].map(([r, k]) => `${k} ${r}`).join("; ")}`;
+  const said = given.length === 0 ? "" : counts.size === 1 ? `: ${reasons(given[0]!, n)}` : `: ${[...counts].map(([r, k]) => `${k} ${reasons(r, k)}`).join("; ")}`;
   const noun = leftOutNoun(paths, why);
-  return `${countWord(n)} ${n === 1 ? noun : `${noun}s`}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran${reasons}.`;
+  return `${countWord(n)} ${n === 1 ? noun : `${noun}s`}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran${said}.`;
 }
 
 /** A stack left out with no reason recorded, beside others that have one. */
