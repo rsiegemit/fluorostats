@@ -80,6 +80,16 @@ describe("files that do not name their planes", () => {
     said.mockRestore();
   });
 
+  it("can be answered again in Explore, the new answer told to the server (r15 walk N16)", async () => {
+    const said = vi.spyOn(api, "answerPlanes").mockResolvedValue({ paths: ["/d/a.tif"], planes: "z" });
+    const meta = { unlabelled_planes: 7, planes: "channels" } as unknown as StackMeta;
+    render(<ExplorePlanes path="/d/a.tif" meta={meta} />);
+    expect(screen.getByText("Its 7 planes are read as channels of one image.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Read as z-slices of one stack" }));
+    await waitFor(() => expect(said).toHaveBeenCalledWith(["/d/a.tif"], "z"));
+    said.mockRestore();
+  });
+
   it("are asked about in Run before it is pressed, even while the experiment is blocked, and the answer is the run's", async () => {
     const said = vi.spyOn(api, "answerPlanes").mockResolvedValue({ paths: ["/d/a.tif", "/d/b.tif"], planes: "channels" });
     const asks = { timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [] }, planes: { n: 2, most: 7, paths: ["/d/a.tif", "/d/b.tif"] } };
