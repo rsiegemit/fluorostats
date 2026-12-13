@@ -15,6 +15,10 @@ describe("Methods on λ beyond the depths sampled", () => {
     expect(censoredSentence(null)).toBe("");
     expect(censoredSentence(0)).toBe("No stack's λ lay beyond the depths sampled (none was right-censored).");
   });
+  it("gives the count once: not again after the fit sentence said it (r13 walk-6 L19)", () => {
+    expect(censoredSentence(13, false, true)).not.toContain("right-censored in");
+    expect(censoredSentence(13, false, true)).toContain("is not tested (its order is unknown)");
+  });
 });
 
 const env = { version: "1.0", python: "3.13" };
