@@ -64,7 +64,7 @@ const asFolder = (path: string, name = basename(path)): Entry => ({ name, path, 
 
 /** The folders a picker may browse: the readable roots, plus the work folder when picking runs. */
 function useRootList(runs: boolean) {
-  const roots = useRoots();
+  const roots = useRoots(true);
   const rootList = useMemo(() => {
     if (!roots.data) return [];
     return runs ? [...new Set([...roots.data.roots, roots.data.workdir])] : roots.data.roots;

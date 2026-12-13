@@ -523,7 +523,10 @@ def _load_standard_image(path: Path) -> tuple[np.ndarray, dict]:
             "imaged, so they compare only roughly; measure the original images where you can.",
             "lossy",
         )
-    data = iio.imread(str(path))
+    try:
+        data = iio.imread(str(path))
+    except SyntaxError as e:  # Pillow's word for a damaged PNG: a refusal like any other
+        raise ValueError(f"{path.name}: the file is damaged; its picture cannot be decoded") from e
     meta: dict = {
         "voxel_size_um": (1.0, 1.0),
         "channel_names": [],

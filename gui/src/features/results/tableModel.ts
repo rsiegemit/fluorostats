@@ -58,11 +58,21 @@ const FOLD_WORDS: Record<string, string> = { group_b: "Numerator", n_b: "n (nume
 /** Each fold-change column's partner, whose place it takes. */
 const FOLD_PARTNER: Record<string, string> = { group_a: "group_b", group_b: "group_a", n_a: "n_b", n_b: "n_a" };
 
+/** The two methods' columns in an agreement table's own words: agreement.csv and agreement_ratio.csv name them
+    (method_a, method_b), agreement_points.csv holds their values (a, b, beside their difference). */
+const AGREEMENT_WORDS: Record<string, string> = { method_a: "First method", method_b: "Second method", a: "First method", b: "Second method" };
+
+/** Whether `columns` are an agreement table's (`table_agreement`): never a user's own columns that share a name. */
+const isAgreementTable = (names: ReadonlySet<string>) =>
+  (names.has("method_a") && names.has("method_b") && (names.has("bias") || names.has("ratio"))) || (names.has("a") && names.has("b") && names.has("difference") && names.has("subset"));
+
 /**
- * A fold-change table's columns read as its fold reads (b ÷ a): the numerator's group and n before the
- * denominator's, each named so, never "first" beside a fold that divides by it. Any other table's as they are.
+ * A command table's columns as it means them: an agreement table's two methods named as such (never a user's columns
+ * called a and b, r14 paper G1); a fold-change table's read as its fold reads (b ÷ a), the numerator's group and n
+ * before the denominator's, each named so, never "first" beside a fold that divides by it. Any other table's as they are.
  */
 export function numeratorFirst(columns: readonly Column[]): Column[] {
+  if (isAgreementTable(new Set(columns.map((c) => c.name)))) return columns.map((c) => (Object.hasOwn(AGREEMENT_WORDS, c.name) ? { ...c, label: AGREEMENT_WORDS[c.name] } : c));
   if (!columns.some((c) => c.name === FOLD)) return [...columns];
   const named = columns.map((c) => (Object.hasOwn(FOLD_WORDS, c.name) ? { ...c, label: FOLD_WORDS[c.name] } : c));
   return named.map((c) => named.find((x) => x.name === FOLD_PARTNER[c.name]) ?? c);
