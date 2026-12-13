@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from .. import __version__
 from ..gui_defaults import APP_NAME
 from . import datasets, duplicates, files, manifests, omnibus, prefs, preview, repeats, results
-from . import routes, stacks, sweep_start, sweeps
+from . import routes, stack_headers, stacks, sweep_start, sweeps
 from .jobs import JobManager
 from .security import LocalOnlyMiddleware, without_cli_remedy
 from .settings import LOOPBACK, GuiSettings
@@ -47,7 +47,7 @@ DESKTOP_CSP = "; ".join(
 
 # the modules whose routes make the API, each with its own router
 API_MODULES = (
-    files, datasets, duplicates, stacks, preview, prefs, routes, manifests, results,
+    files, datasets, duplicates, stacks, stack_headers, preview, prefs, routes, manifests, results,
     sweep_start, sweeps, repeats, omnibus,
 )  # fmt: skip
 
