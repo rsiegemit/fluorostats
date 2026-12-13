@@ -57,8 +57,24 @@ function rowsPhrase(c: Obj): string {
     .join("; ");
 }
 
+/** How many measures of each trend family a stats run tested (`table_stats.trend`: the main measures, and those of
+    `secondary` in a family of their own), leaving out those it could not test (`untested`, from its results). */
+function trendFamilies(c: Obj, untested: readonly string[]): { main: number; apart: number } {
+  const metrics = strs(c.metrics).filter((m) => !untested.includes(m));
+  const apart = metrics.filter((m) => strs(c.secondary).includes(m)).length;
+  return { main: metrics.length - apart, apart };
+}
+
+/** How a trend's q stands to its p: Benjamini–Hochberg across the main measures when there are two or more, else
+    a single test, never corrected (trend.csv's "none (single test; q = p)") (r14 paper T1). */
+function trendCorrectionWords(c: Obj, untested: readonly string[]): string {
+  const { main, apart } = trendFamilies(c, untested);
+  if (main >= 2) return "each corrected across the measures (Benjamini–Hochberg)";
+  return apart ? "each a single test in its family, so not corrected (q = p)" : "a single test, so not corrected (q = p)";
+}
+
 /** The analyses of `fluorostats stats` (`table_stats.ANALYSES`) in Methods' words. */
-function statsAnalysisWords(name: string, c: Obj): string {
+function statsAnalysisWords(name: string, c: Obj, untested: readonly string[] = []): string {
   const order = strs(c.order);
   const boots = asFinite(c.n_boot);
   switch (name) {
@@ -75,7 +91,7 @@ function statsAnalysisWords(name: string, c: Obj): string {
     case "bootstrap":
       return `percentile-bootstrap ${CI_WORDS} intervals${boots !== null ? ` (${boots} resamples${asFinite(c.seed) !== null ? `, seed ${asFinite(c.seed)}` : ""})` : ""} of the ratio of the groups' medians and of each group's mean`;
     case "trend":
-      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(ORDER_SEP) : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test (two-sided, exact permutation p with ties included where the design allows, else a seeded permutation), each corrected across the measures (Benjamini–Hochberg)`;
+      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(ORDER_SEP) : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test (two-sided, exact permutation p with ties included where the design allows, else a seeded permutation), ${trendCorrectionWords(c, untested)}`;
     default:
       return name;
   }
@@ -114,7 +130,7 @@ export function refusedSentence(refused: readonly Refused[]): string {
  * The Methods sentences of a command run on a table or a stack (Compare groups, trend, agreement, scoring a segmentation,
  * sample size, joining tables, a figure, a projection): what its record states, never "images were analysed".
  */
-export function commandSentences(r: RecordView, c: Obj): string[] {
+export function commandSentences(r: RecordView, c: Obj, untested: readonly string[] = []): string[] {
   const v = versionPhrase(r);
   const rows = rowsPhrase(c);
   const from = `${fileWord(c.table)}${rows ? ` (${rows})` : ""}`;
@@ -123,8 +139,10 @@ export function commandSentences(r: RecordView, c: Obj): string[] {
       // the measures the run it came from tested in a family of their own, corrected apart here too (`--secondary`)
       const apart = strs(c.secondary);
       const said = measureWords(apart);
-      const own = apart.length ? ` ${said.charAt(0).toUpperCase()}${said.slice(1)} ${apart.length === 1 ? "was" : "were"} corrected in a family of ${apart.length === 1 ? "its" : "their"} own, apart from the other measures, as in the run the table came from.` : "";
-      return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${list(statsAnalyses(c).map((a) => statsAnalysisWords(a, c)))}.${own}`];
+      // a trend alone tests a lone measure once in its family: tested apart, never "corrected" (r14 paper T1)
+      const single = statsAnalyses(c).every((a) => a === "trend") && trendFamilies(c, untested).apart === 1;
+      const own = apart.length ? ` ${said.charAt(0).toUpperCase()}${said.slice(1)} ${apart.length === 1 ? "was" : "were"} ${single ? "tested" : "corrected"} in a family of ${apart.length === 1 ? "its" : "their"} own, apart from the other measures, as in the run the table came from.` : "";
+      return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${list(statsAnalyses(c).map((a) => statsAnalysisWords(a, c, untested)))}.${own}`];
     }
     case "agreement": {
       const ci = asFinite(c.ci);
