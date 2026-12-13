@@ -67,3 +67,20 @@ def test_an_xlsx_without_openpyxl_is_refused_with_what_to_do(env, monkeypatch):
     r = table(c, root / "sheet.xlsx")
     assert r.status_code == 422 and "save the sheet as .csv" in r.json()["detail"]
     assert table(c, root / "notes.pdf").status_code == 400  # a .txt is read as a table
+
+
+@pytest.mark.parametrize("bom,codec", [(b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be")])
+@pytest.mark.parametrize("sep", [",", "\t"])
+def test_a_utf16_sheet_reads_like_a_utf8_one(env, bom, codec, sep):
+    # Excel's UTF-16 CSV and "Unicode text" (r15 paper G5 follow-up): read, never refused as binary
+    c, root = env["client"], env["root"]
+    text = f"file{sep}condition\na.tif{sep}WT\nb.tif{sep}KO\n"
+    (root / "sheet.csv").write_bytes(bom + text.encode(codec))
+    assert table(c, root / "sheet.csv").json() == WANT
+    (root / "corrupt.csv").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+    r = table(c, root / "corrupt.csv")
+    assert r.status_code == 422
+    assert (
+        r.json()["detail"]
+        == "cannot read corrupt.csv: corrupt.csv could not be read as a table: it is not text"
+    )
