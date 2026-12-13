@@ -119,6 +119,8 @@ interface FileListProps {
   dense?: boolean;
   /** Take keyboard focus when shown (after keyboard navigation into a folder). */
   autoFocus?: boolean;
+  /** The entry the person moved the cursor to (a click, the arrow keys): a picker's choice before it is opened. */
+  onPoint?: (e: Entry) => void;
 }
 
 interface ListKeys {
@@ -309,8 +311,12 @@ function RowMenu({ anchor, entry, action, onOpen, onClose }: RowMenuProps) {
 }
 
 /** A keyboard-driven list of folder entries: ↑/↓ move, Enter opens, Backspace goes up. */
-export function FileList({ entries, label, isSelected, onOpen, onBack, onType, action, mark, singleClickFolders, draggable, dense, autoFocus }: FileListProps) {
-  const [cursor, setCursor] = useState(0);
+export function FileList({ entries, label, isSelected, onOpen, onBack, onType, action, mark, singleClickFolders, draggable, dense, autoFocus, onPoint }: FileListProps) {
+  const [cursor, moveCursor] = useState(0);
+  const setCursor = (i: number) => {
+    moveCursor(i);
+    if (entries[i]) onPoint?.(entries[i]!);
+  };
   const listRef = useRef<HTMLDivElement>(null);
   const base = useId();
   const at = Math.min(cursor, Math.max(entries.length - 1, 0));

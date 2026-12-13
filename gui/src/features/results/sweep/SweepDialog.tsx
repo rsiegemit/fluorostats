@@ -7,7 +7,7 @@ import { useDataAsk } from "@/features/commands/useDataAsk";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { basename, dirname } from "@/lib/format";
-import { lastSeen } from "@/lib/missing";
+import { lastSeen, readsFrom } from "@/lib/missing";
 import { MOVED_INPUT } from "@/lib/copy";
 import { choiceName, FOLDER_PARAM, listNames, MAX_VALUES, parseValues, settingValue, sweepable, valueText } from "./sweepModel";
 import s from "./Sweep.module.css";
@@ -166,7 +166,7 @@ function NotRepeatable({ refused, missing, onRelocate }: { refused: string | nul
           <FolderPicker
             title="Where the stacks are now"
             start={dirname(missing)}
-            mode={{ kind: "folder", onPick: (path: string) => (setPicking(false), onRelocate(path)) }}
+            mode={{ kind: "folder", onPick: (path: string) => (setPicking(false), onRelocate(path)), summary: readsFrom }}
             onCancel={() => setPicking(false)}
           />
         )}
