@@ -81,7 +81,8 @@ def test_the_nearest_folder_of_alike_conditions_never_a_parent_of_unlike_dataset
         "edge/nested/Control/day 1/sample 1.tif": "edge/nested",
         "edge/nested/Treated/blank.tif": "edge/nested",
         "edge/conditions_2/A/a1.tif": "edge/conditions_2",
-        "edge/conditions_1/Only condition/s1.tif": "edge/conditions_1",
+        # one folder of stacks alone in its parent is the dataset, never its parent's one condition
+        "edge/conditions_1/Only condition/s1.tif": "edge/conditions_1/Only condition",
         "geometry/thin/A/s1.tif": "geometry/thin",
     }
     for stack, dataset in cases.items():
@@ -93,6 +94,11 @@ def test_a_lone_folder_of_stacks_in_a_project_folder_is_the_dataset_not_a_condit
     two alike ones are the conditions of their parent."""
     root = tree(tmp_path / "proj", ["Only/a.oib", "Only/b.oib", "runs/run 1/per_file.csv"])
     assert dataset_folder(root / "Only" / "a.oib", (tmp_path,)) == root / "Only"
+    # alone in its parent, or beside a folder of notes: still the dataset, never its parent's one condition
+    alone = tree(tmp_path / "alone", ["Only/a.oib", "Only/b.oib"])
+    assert dataset_folder(alone / "Only" / "a.oib", (tmp_path,)) == alone / "Only"
+    notes = tree(tmp_path / "notes", ["Only/a.oib", "notes/read me.txt"])
+    assert dataset_folder(notes / "Only" / "a.oib", (tmp_path,)) == notes / "Only"
     pair = tree(tmp_path / "pair", ["A/a.oib", "B/b.oib"])
     assert dataset_folder(pair / "A" / "a.oib", (tmp_path,)) == pair
 
