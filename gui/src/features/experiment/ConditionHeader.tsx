@@ -21,6 +21,8 @@ export interface HeaderProps {
   /** No condition has a blank, which the sheet says once: the row does not say it again. */
   noBlankSaid?: boolean;
   usesExtras: boolean;
+  /** What a sample is called (`sampleNoun`). */
+  noun?: string;
   /** Its colour as the board and the figures draw it (`draftColors`). */
   hex?: string;
   /** The analysis draws each condition in its colour (the manifest group's `color`), so it can be chosen. */
@@ -73,7 +75,7 @@ export function ConditionHeader(p: HeaderProps) {
       </div>
       {/* the stacks that cannot be read are not counted: the problem below names them */}
       <p className={s.summary}>
-        {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras }) : "No stack that can be read"}
+        {readable.length || !c.stacks.length ? conditionSummary({ ...c, stacks: readable }, p.isControl, { blanks: p.usesBlanks, extras: p.usesExtras, noun: p.noun }) : `No ${p.noun ?? "stack"} that can be read`}
       </p>
       {p.usesBlanks && <BlankLine condition={c} pool={p.blankPool} dispatch={dispatch} over={p.blankOver} drop={p.blankDrop} onChoose={p.onChooseBlank} />}
       <Problems {...p} />
@@ -154,12 +156,6 @@ function UnreadableActions({ condition: c, problem, onLeaveOut, onRemove, onRemo
   );
   return (
     <NoticeActions>
-      {/* files of a shape the analysis does not measure: the analysis that does comes first */}
-      {problem.switchTo && (
-        <Button size="sm" onClick={problem.switchTo.use} aria-describedby={described}>
-          {`Use ${problem.switchTo.title}`}
-        </Button>
-      )}
       {answer}
       <Button size="sm" onClick={() => recheck(paths)} aria-describedby={unreadableNoteId(c.id)}>
         Check again

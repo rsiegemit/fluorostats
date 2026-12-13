@@ -397,13 +397,15 @@ export const count = (n: number, one: string, many = `${one}s`, words = false) =
 export interface Uses {
   blanks: boolean;
   extras: boolean;
+  /** What a sample is called (`sampleNoun`): "stack", or "image" for an analysis of single 2D images. */
+  noun?: string;
 }
 
 /** "3 stacks", "3 stacks and an extra field", "3 stacks and 2 extra fields". Without
     extra fields in the analysis every stack counts as a stack. */
 export function stacksSentence(stacks: DraftStack[], uses: Uses): string {
   const extras = uses.extras ? stacks.filter((s) => s.role === ROLE.aux).length : 0;
-  const main = count(stacks.length - extras, "stack");
+  const main = count(stacks.length - extras, uses.noun ?? "stack");
   if (!extras) return main;
   const extra = extras === 1 ? "an extra field" : count(extras, "extra field", undefined, true);
   return stacks.length === extras ? `only ${extra}` : `${main} and ${extra}`;
@@ -411,7 +413,7 @@ export function stacksSentence(stacks: DraftStack[], uses: Uses): string {
 
 /** One condition's line under its name: "The control, 3 stacks" or "3 stacks and an extra field". */
 export function conditionSummary(c: Condition, isControl: boolean, uses: Uses): string {
-  if (!c.stacks.length) return isControl ? "The control, no stacks yet" : "No stacks yet";
+  if (!c.stacks.length) return isControl ? `The control, no ${uses.noun ?? "stack"}s yet` : `No ${uses.noun ?? "stack"}s yet`;
   const line = stacksSentence(c.stacks, uses);
   return isControl ? `The control, ${line}` : line.charAt(0).toUpperCase() + line.slice(1);
 }

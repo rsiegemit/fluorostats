@@ -339,7 +339,7 @@ def _folders(request: Request, values: list[Value]) -> list[Value]:
 
 # why a run on an experiment's own choice of stacks cannot be repeated on other folders
 NOT_WHOLE = (
-    "its conditions were chosen in the experiment, not read from one folder's subfolders, "
+    "its conditions were chosen in the experiment, not read from one folder's sub-folders, "
     "so it cannot be repeated on other folders"
 )
 
@@ -347,7 +347,7 @@ NOT_WHOLE = (
 def whole_folder(kind: str, held: dict) -> bool:
     """Whether a folder analysis (its job's settings ``held``) measured its folder as the
     folder analysis reads it: with no experiment's conditions, or with conditions that are
-    exactly the folder's own (each condition the stacks its subfolder holds, under its
+    exactly the folder's own (each condition the stacks its sub-folder holds, under its
     name, none left out but by --leave-out). Such a run is repeated on another folder as
     the folder analysis."""
     groups = held.get("groups")
@@ -380,7 +380,7 @@ def whole_folder(kind: str, held: dict) -> bool:
 def repeat_folder(out: Path, param: Param, value: Value) -> Path:
     """The folder a repeat writes, beside the run's own and named after it with the
     setting and value in words, as its job is titled: ``run · Brighter than
-    surroundings by 1.3``, ``run · Signal threshold Otsu (most stacks)``, ``run · c25``
+    surroundings by 1.3``, ``run · Signal threshold Otsu (most images)``, ``run · c25``
     (a folder sweep's folder). A path separator in a label is never one in the name."""
     shown = shown_value(param, value)
     added = shown if param.kind == "folder" else f"{param.label} {shown}"
@@ -583,8 +583,6 @@ def folder_sweep(request: Request, job_id: str, input: str | None = None) -> Fol
         held = relocated(held, request.app.state.settings.readable, input)
     except (MissingInput, NotInChosen) as e:
         return FolderSweep(folder=None, refused=str(e), missing=str(e.folder))
-    except ValueError as e:
-        return FolderSweep(folder=None, refused=str(e))
     except HTTPException as e:
         return FolderSweep(folder=None, refused=str(e.detail))
     if job.kind not in GROUPED_KINDS:

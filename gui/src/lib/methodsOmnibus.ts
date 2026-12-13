@@ -5,6 +5,7 @@ import type { Analysis, AnalysisId } from "@/api/types";
 import { SINGLE_TEST } from "./copy";
 import { countWord, list } from "./methods";
 import { secondaryNoun } from "./secondaryNoun";
+import { SECONDARY } from "./families";
 import { inProse, metricInfo } from "./metrics";
 
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures
@@ -18,9 +19,6 @@ export interface Omnibus {
   secondary?: string[];
 }
 
-
-/** omnibus.csv's family of the measures a run switched on (`stats_omnibus.omnibus_table`). */
-const SECONDARY = "secondary";
 
 /** An omnibus.csv's rows as Methods reads them; null for a table that tested no measure and refused none (an older run has none at all). */
 export function omnibusOf(rows: readonly { test: string; p: number | null; metric?: string; reason?: string; family?: string }[]): Omnibus | null {

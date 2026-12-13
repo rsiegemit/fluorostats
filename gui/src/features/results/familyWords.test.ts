@@ -15,7 +15,7 @@ describe("familyText", () => {
     expect(familyText("secondary", builtIn, "dead_cov_frac")).toBe("Secondary measure (tested separately)");
   });
   it("names a measure a run switched on as such, and the main family as before", () => {
-    expect(familyText("secondary", optIn, "n_objects")).toBe("Switched on (tested separately)");
+    expect(familyText("secondary", optIn, "n_objects")).toBe("Switched on for this run (tested separately)");
     expect(familyText("secondary")).toBe("Secondary (tested separately)");
     expect(familyText("main")).toBe("Main (corrected together)");
     expect(familyText("other")).toBe("other");
@@ -28,7 +28,7 @@ describe("figureCaption", () => {
   const test = { a: "A", b: "B", test: "", delta: 1, p: 0.1, q: 0.1, family: "secondary" } as unknown as Contrast;
   it("names the secondary family as Methods does", () => {
     const text = figureCaption(metric, [group("A"), group("B")], test, { n: 1 } as never, undefined, builtIn);
-    expect(text).toContain("the analysis's secondary measure, its tests corrected apart from the main ones");
+    expect(text).toContain("the analysis's secondary measure, tested separately from the main ones");
     expect(text).not.toMatch(/switched-on/);
   });
 });

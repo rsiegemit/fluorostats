@@ -164,7 +164,7 @@ class SaveIn(ManifestIn):
 
 class DataFolder(BaseModel):
     folder: str | None  # the folder that is data: the one asked about, or the one it lies in
-    holds: str | None  # what makes it data, in words ("the conditions ‘Ctrl’ and ‘Drug’")
+    holds: str | None  # what makes it data, in words ("the conditions “Ctrl” and “Drug”")
 
 
 @router.get("/data-folder", response_model=DataFolder)

@@ -95,6 +95,8 @@ export interface ConditionRowProps {
   onLeaveOut: (stackIds: string[]) => void;
   /** Remove this condition and its stacks (with an Undo). */
   onRemove: () => void;
+  /** What a sample is called (`sampleNoun`). */
+  noun?: string;
   /** Why the server cannot read a stack, or the analysis cannot measure one (`unfit`), by path. */
   unreadable: ReadonlyMap<string, string>;
   /** The stacks read that the analysis cannot measure (a 2D image for an analysis of depth, a flat stack). */
@@ -142,23 +144,13 @@ export function ConditionRow(p: ConditionRowProps) {
         <GripVertical {...ICON} aria-hidden="true" />
       </button>
       <ConditionHeader
-        condition={c}
+        {...p}
         shownName={shownConditionNames(draft.conditions.map((x) => x.name))[p.index] ?? c.name}
         isControl={draft.control === c.id}
-        dispatch={dispatch}
-        problems={p.problems}
-        unreadable={p.unreadable}
-        usesBlanks={p.usesBlanks}
-        noBlankSaid={p.noBlankSaid}
-        usesExtras={p.usesExtras}
-        colorable={p.colorable}
-        hex={p.hex}
         blankPool={experimentBlanks(draft)}
         blankOver={drag.blankOver === c.id}
         blankDrop={drag.blank(c)}
         onChooseBlank={() => setPicker("blank")}
-        onLeaveOut={p.onLeaveOut}
-        onRemove={p.onRemove}
       />
       <Tiles {...p} onAdd={() => setPicker(picker === "stacks" ? null : "stacks")} adding={picker === "stacks"} />
       {picker && (

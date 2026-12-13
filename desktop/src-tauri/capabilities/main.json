@@ -10,6 +10,7 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:app:allow-version",
+    "core:app:allow-name",
     "core:window:allow-set-title",
     "core:window:allow-set-focus",
     "core:window:allow-close",

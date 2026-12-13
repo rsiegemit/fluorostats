@@ -4,7 +4,7 @@ import { overlayLabel } from "./overlayLabel";
 const threshold = {
   name: "threshold",
   kind: "choice",
-  choice_labels: { otsu: "Otsu (most stacks)", li: "Li (fainter structures)" },
+  choice_labels: { otsu: "Otsu (most images)", li: "Li (fainter structures)" },
 } as unknown as Param;
 
 describe("overlayLabel", () => {

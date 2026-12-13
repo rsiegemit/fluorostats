@@ -50,7 +50,7 @@ test("a one-condition experiment asks before writing into the folder it was fill
     const { side, ask } = await askedAboutData(page, dataset);
     // it names the folder the experiment was filled from, as a folder the run reads (not another folder that merely holds data)
     await expect(ask).toBeVisible();
-    await expect(ask).toContainText(`‘${path.basename(dataset)}’`); // asks, naming the dataset (the reason wording may say "holds the dataset")
+    await expect(ask).toContainText(`“${path.basename(dataset)}”`); // asks, naming the dataset (its reason may say "holds the dataset")
     await expect(ask.getByRole("button", { name: `Save into “${path.basename(dataset)}”` })).toBeVisible();
     // no run started, nothing written: the folder holds its one condition and nothing else
     await expect(page).toHaveURL(/\/experiment\?folder=/);
