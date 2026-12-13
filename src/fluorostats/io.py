@@ -149,13 +149,21 @@ def reading_record() -> dict:
     }
 
 
+def axis_sources(meta) -> dict[str, str]:
+    """Where each axis's size came from, in axis order, read from a loaded file's
+    ``voxel_size_source`` (``"z:file,y:default,x:default"`` → ``{"z": "file", "y":
+    "default", "x": "default"}``); empty when it has none. The one reader of that string."""
+    parts = str(meta.get("voxel_size_source", "")).split(",")
+    return dict(part.split(":", 1) for part in parts if part)
+
+
 def given_size(
     meta: dict, pixel_size_um: float | None, z_step_um: float | None
 ) -> tuple[dict, str | None]:
     """A loaded file's ``meta`` with the pixel size (y, x) and z-step given for the axes
     its file does not calibrate (``voxel_size_source`` "default"), and the note that says
     so; ``meta`` itself and None when nothing is given for such an axis."""
-    axes = [part.split(":") for part in str(meta.get("voxel_size_source", "")).split(",") if part]
+    axes = list(axis_sources(meta).items())
     given = {"z": z_step_um, "y": pixel_size_um, "x": pixel_size_um}
     take = {a: given[a] for a, source in axes if source == "default" and given.get(a)}
     if not take:

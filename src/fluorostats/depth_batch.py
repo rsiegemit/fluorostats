@@ -102,7 +102,7 @@ from typing import Any
 import numpy as np
 
 from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
-from .io import frame_of, load_volume
+from .io import axis_sources, frame_of, load_volume
 from .manifest import ROLE_PRIMARY, check_depth, note_repeated_samples, require_groups
 from .manifest import resolve_paths, retention_depths
 from . import pubfig, report
@@ -201,8 +201,7 @@ def _calibration(vol: np.ndarray, meta: dict, cfg: dict, name: str) -> tuple[flo
             f"{name}: channel {cfg['channel']} is out of range; the "
             f"stack has {vol.shape[0]} channel(s)"
         )
-    vz = float(meta.get("voxel_size_um", (1.0, 1.0, 1.0))[0])
-    return vz, meta.get("voxel_size_source", "")
+    return float(meta["voxel_size_um"][0]), meta.get("voxel_size_source", "")
 
 
 def _non_negative(vol: np.ndarray, name: str) -> np.ndarray:
@@ -349,7 +348,7 @@ def analyse_volume(
     max_depth = float(raw.depth_um[-1])
     # the slices normalised to: as `depth.normalize_to_surface` takes them
     n_reference = max(1, min(cfg["n_surface"], raw.depth_um.size - 1))
-    unit = "px" if "z:default" in vz_source.split(",") else "µm"
+    unit = "px" if axis_sources({"voxel_size_source": vz_source}).get("z") == "default" else "µm"
     auc = _window_aucs(
         raw.depth_um, subtracted.mean, norm_curve, cfg["windows"], name, n_reference, unit
     )

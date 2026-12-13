@@ -155,7 +155,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .io import frame_of, load_volume
+from .io import axis_sources, frame_of, load_volume
 from . import stats, stats_omnibus
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .colors import color_problems, manifest_colors
@@ -372,7 +372,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     # surface culture -> analyse the maximum-intensity projection (quasi-monolayer)
     live_mip, dead_mip = live.max(0), dead.max(0)
     nz, ny, nx = live.shape
-    py, px = (float(v) for v in meta.get("voxel_size_um", (1.0, 1.0, 1.0))[-2:])  # µm/pixel
+    py, px = (float(v) for v in meta["voxel_size_um"][-2:])  # µm/pixel
     fov_mm2 = (px * nx) * (py * ny) / 1e6
 
     # live_dead_by_count's `method` is the COUNT mode; the threshold goes as `threshold`
@@ -407,7 +407,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     if nz == 1:  # one plane: not applicable (THREE_D_COLUMNS)
         three_d = dict.fromkeys(three_d, float("nan"))
     if cfg.get("figure"):  # the projections, drawn once every stack's are known
-        calibrated = "x:default" not in str(meta.get("voxel_size_source", ""))
+        calibrated = axis_sources(meta).get("x") != "default"
         np.savez(cfg["figure"], live=live_mip, dead=dead_mip, px=px if calibrated else np.nan)
 
     row = {
@@ -436,7 +436,7 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
     n_live_ref = counts["n_live"] if counts["n_live"] == counts["n_live"] else counts["n_live_cc"]
     row["live_density_permm2"] = n_live_ref / fov_mm2 if fov_mm2 > 0 else float("nan")
     if cfg.get("depth_profile"):
-        vz = float(meta.get("voxel_size_um", (1.0, 1.0, 1.0))[0])
+        vz = float(meta["voxel_size_um"][0])
         prof = viab.viability_depth_profile(live, dead, **seg)
         row[DEPTH_PROFILE] = {"depth_um": np.arange(nz) * vz, **prof}
     return row
