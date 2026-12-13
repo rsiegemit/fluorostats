@@ -16,6 +16,8 @@ import unicodedata
 from collections.abc import Iterable
 from pathlib import Path
 
+from .stats_trend import MIN_GROUPS
+
 __all__ = ["natural_key", "natural_sorted", "ordered_series", "run_order"]
 
 # A number: its sign only where it cannot be a hyphen inside a word ("KO-1" is not -1),
@@ -123,8 +125,9 @@ def natural_sorted(names: Iterable[object]) -> list:
     return sorted(items, key=natural_key)
 
 
-# The fewest conditions a dose or time series has (two are a comparison, not a series).
-_SERIES_MIN = 3
+# The fewest conditions a dose or time series has (two are a comparison, not a series):
+# the trend test's own minimum, so a figure's series and the trend agree (r14 hc R2).
+_SERIES_MIN = MIN_GROUPS
 
 
 # Every quantity in a name, as the interface's quantities.ts reads them (`quantities_in`):
