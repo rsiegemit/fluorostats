@@ -45,9 +45,11 @@ function useSettingsChannels(setup: ExperimentSetup, firstStack: string | null, 
 }
 
 /** The stacks' problems, without those that fail only for a blank the check already names (`checked`): said once, by the blank's own problem. */
-function stackProblems(checked: readonly MappedProblem[], stacks: MappedProblem[]): MappedProblem[] {
+export function stackProblems(checked: readonly MappedProblem[], stacks: MappedProblem[]): MappedProblem[] {
   const blankSaid = new Set(checked.filter((p) => p.blank && !p.missing).map((p) => p.conditionId));
-  return stacks.filter((p) => !(p.blankless && blankSaid.has(p.conditionId)));
+  // a file already said to be missing is never said again as one that cannot be read, nor counted twice (r14 walk-3 R14-2)
+  const missing = new Set(checked.filter((p) => p.missing && !p.blank).flatMap((p) => p.stackIds));
+  return stacks.filter((p) => !(p.blankless && blankSaid.has(p.conditionId)) && !p.stackIds.every((id) => missing.has(id)));
 }
 
 /** The blank Explore subtracted where the experiment was tuned (`UsedBlank`), or on the stack open there when the settings
