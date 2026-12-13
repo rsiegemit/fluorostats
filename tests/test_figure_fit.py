@@ -248,3 +248,17 @@ def test_long_numbers_that_touch_are_thinned_and_numbers_that_fit_stay():
     assert not fit_value_ticks(fig, ax)  # names, not numbers
     plt.close(fig)
     plt.rcdefaults()
+
+
+def test_a_cut_legend_name_keeps_its_sample_count(axes):
+    # r15 depth walk N6: a long name was cut with its "(n=3)", while the others kept theirs
+    fig, ax = axes
+    _curves(ax, ["x" * 100 + " (n=3)", "2 (repeat) (n=4)", f"{'y' * 60} (n=2)\nλ=21 µm"])
+    ax.legend(loc="center")
+    fig.canvas.draw()
+    assert fit_legend(fig, ax) is True
+    texts = [t.get_text() for t in ax.get_legend().get_texts()]
+    assert texts[0].endswith("… (n=3)") and texts[0].startswith("x")
+    assert texts[1] == "2 (repeat) (n=4)"
+    first, second = texts[2].split("\n")
+    assert first.endswith("… (n=2)") and second == "λ=21 µm"
