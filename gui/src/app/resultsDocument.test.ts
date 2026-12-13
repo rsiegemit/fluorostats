@@ -29,6 +29,9 @@ describe("the Results title", () => {
     expect(resultsDocumentName(at("job=g"), derived)).toBe("Cells");
     expect(resultsDocumentName(at("job=x"), derived)).toBe("own"); // its own table: never loops
     expect(resultsDocumentName(at("job=s"), derived.slice(1))).toBe("viability_per_stack"); // the run is gone
+    // a score of a run reads the run's whole folder: named after its data, never "output" (r13 walk-4)
+    const scored = [job("q", "quant3d", "/data/Nuclei 02.12.2026", "Run q", "/runs/q/output"), job("w", "validate", "/runs/q/output/", "Score", "/runs/w/output")];
+    expect(resultsDocumentName(at("job=w"), scored)).toBe("Nuclei");
   });
   it("names a run that recorded no source by its own name", () => {
     expect(resultsDocumentName(at("job=c"), jobs)).toBe("Cells over a week");

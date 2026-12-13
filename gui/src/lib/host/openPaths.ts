@@ -25,17 +25,32 @@ export type OpenTarget =
       listed; or listed, but neither a stack, a folder nor a run */
   | { kind: "outside" | "denied" | "unreadable" | "unsupported"; path: string };
 
+/** The engine did not answer a request to make chosen paths readable (it was restarting, say); its message says so. */
+export class GrantUnanswered extends Error {}
+
+/** How long to wait before asking the engine a second time: the first request after it restarts can fail before the
+    window has settled on it (r13 desktop N2). */
+const GRANT_RETRY_MS = 1000;
+
+/** Whether the engine answered and refused the paths (a whole disk, a path no longer there), rather than not answering. */
+const refusedGrant = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401;
+
 /**
  * The folders that may be read once `paths`, chosen by the user in the system's dialog or dropped on
  * the window, are opened: in the desktop app the engine makes each one's folder readable (an external
- * drive, say) and remembers it; a browser keeps `roots`. A path the engine refuses stays outside.
+ * drive, say) and remembers it; a browser keeps `roots`. A path the engine refuses stays outside. An engine that does
+ * not answer is asked once more, then `GrantUnanswered` is thrown: what the user chose is never called outside.
  */
-export async function rootsFor(paths: string[], desktop: boolean, roots: string[], grant: (paths: string[]) => Promise<Roots>): Promise<string[]> {
+export async function rootsFor(paths: string[], desktop: boolean, roots: string[], grant: (paths: string[]) => Promise<Roots>, retryMs = GRANT_RETRY_MS): Promise<string[]> {
   if (!desktop) return roots;
-  try {
-    return (await grant(paths)).roots;
-  } catch {
-    return roots;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return (await grant(paths)).roots;
+    } catch (e) {
+      if (refusedGrant(e)) return roots;
+      if (attempt > 0) throw new GrantUnanswered(`${APP_NAME} could not open ‘${basename(paths[0] ?? "")}’: its engine did not answer. Open it again.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, retryMs));
   }
 }
 
@@ -187,7 +202,13 @@ export function useOpenPaths() {
   return useCallback(
     async (paths: string[]) => {
       // what the user chose here is theirs to open, wherever it is: the app makes it readable first
-      const rootList = await grant(paths, roots ?? (await api.roots()).roots);
+      let rootList: string[];
+      try {
+        rootList = await grant(paths, roots ?? (await api.roots()).roots);
+      } catch (e) {
+        if (!(e instanceof GrantUnanswered)) throw e;
+        return void host.notify(e.message);
+      }
       const target = chooseTarget(await Promise.all(paths.map((p) => targetOf(p, rootList, api.files))));
       if (!target) return;
       if (target.kind === "denied") return explainDenied(target.path);

@@ -503,6 +503,8 @@ export interface Sweep {
   /** A value's exact trend count is still being made: its trend is a preview's meanwhile (labelled), and the sweep is read again. */
   pending?: boolean;
 }
+/** Before a repeat or re-run writes among the user's data: the very folders named, agreed; or kept with the app's runs. */
+export type DataAnswer = { confirm_output?: string[]; in_runs?: boolean };
 
 export interface JobIn {
   kind: JobKind;

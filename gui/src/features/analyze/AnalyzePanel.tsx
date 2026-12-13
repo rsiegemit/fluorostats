@@ -5,7 +5,8 @@ import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/ty
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues, type SettingValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
-import { fittedWindowsNote, referenceDepthUm, stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
+import { pyG } from "@/lib/windows";
+import { WINDOWS, fittedWindowsNote, referenceDepthUm, stackDepthUm, withDepthWindows } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes, withFieldScale } from "@/lib/domainScale";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { setPixelUnits, shownUnits } from "@/lib/metrics";
@@ -114,6 +115,8 @@ function TopNotes({ comparing, stackPath, fromRunName, blanks }: { comparing: bo
 const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined, depthUm: number | null) =>
   withFieldScale(withDepthWindows(defaultValues(analysis.params), depthUm ?? (meta ? stackDepthUm(meta) : null), meta ? referenceDepthUm(meta) : 0), meta ? fieldOf(meta) : null);
 /** The catalog's AUC windows of `analysis`, or undefined for an analysis without them. */
+/** Where windows fitted to a folder came from, as "Set from …" says it. */
+const windowsFrom = (depthUm: number) => `the shallowest stack in this folder (${pyG(depthUm)} µm)`;
 const catalogWindows = (analysis: Analysis) => analysis.params.find((p) => p.name === "auc_windows_um")?.default;
 /** Each channel's name at its index ("" where the stack names none). */
 const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
@@ -177,6 +180,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
+  // windows fitted to the folder's shallowest stack say so, never "Set from the stack" open beside a deeper one (r13 paper N20)
   const windowsNote = shownUnits(fittedWindowsNote(catalogWindows(analysis), values, folderDepth.depthUm) ?? "");
   const runOnExperiment = useRunOnExperiment(analysis, values, stackPath, blank, stackDefaults(analysis, meta.data, folderDepth.depthUm));
 
@@ -190,7 +194,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}
         <RegionNote budget={budget} analysis={analysis} />
       </div>
-      <SettingsSection analysis={ownBlank ? { ...analysis, uses_blank: false } : analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack" }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
+      <SettingsSection analysis={ownBlank ? { ...analysis, uses_blank: false } : analysis} values={values} onChange={onChange} stackPath={stackPath} blank={blank} onBlankChange={(p) => setBlank(folder, p)} channels={meta.data?.channels} given={{ values: stackDefaults(analysis, meta.data, folderDepth.depthUm), from: "the stack", ...(windowsNote && folderDepth.depthUm !== null && { fromEach: { [WINDOWS]: windowsFrom(folderDepth.depthUm) } }) }} onReset={() => setValues(id, stackDefaults(analysis, meta.data, folderDepth.depthUm), false)} />
       {/* notes on the settings sit in the inspector's gutter, aligned with its other text */}
       <div className={s.gutter}>
         {windowsNote && <p className={s.comparing}>{windowsNote}</p>}

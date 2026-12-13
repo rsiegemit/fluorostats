@@ -45,6 +45,21 @@ describe("describeRun", () => {
     expect(describeRun(empty).blocked).toBe("Add a condition with stacks first.");
   });
 
+  it("says why depth cannot run when every stack holds one value, never to add stacks (r13 ood L9)", () => {
+    const two: Draft = { ...draft, conditions: [draft.conditions[0]!, { id: "d", name: "B", color: 1, blanks: [], stacks: [stack("s3", "/data/B/b1.tif")] }] };
+    const flat = "every voxel holds 1000, so there is no signal to measure";
+    const reasons = new Map(["/data/A/a1.tif", "/data/A/a2.tif", "/data/B/b1.tif"].map((p) => [p, flat]));
+    const mapped = unreadableProblems(two, reasons, new Set(), "Dye penetration with depth");
+    const none = { ...two, conditions: two.conditions.map((c) => ({ ...c, stacks: [] })) };
+    const blocked = describeRun(experimentRun({ analysis: analysis("depth", "Dye penetration with depth"), sheetKind: "depth", draft: none, mapped })).blocked;
+    expect(blocked).toContain("Nothing in A can be measured by Dye penetration with depth: ");
+    expect(blocked).toContain("no signal to measure");
+    expect(blocked).toMatch(/ Nothing in B can be measured either\.$/);
+    expect(blocked).not.toContain("Add stacks");
+    const one = describeRun(experimentRun({ analysis: analysis("depth", "Dye penetration with depth"), sheetKind: "depth", draft: none, mapped: mapped.slice(0, 1) })).blocked;
+    expect(one).toBe(mapped[0]!.text);
+  });
+
   it("never runs conditions with no stack, and names those a run would drop", () => {
     const none = (id: string, name: string) => ({ id, name, color: 1, blanks: [], stacks: [] });
     const allEmpty = { ...draft, conditions: [none("c1", "A"), none("c2", "B")] };

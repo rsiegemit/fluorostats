@@ -169,10 +169,11 @@ export const actionCommands = (go: Go, onScreen: string | null = null, here = on
     id: "trend",
     group: "Actions",
     title: `${TOOLS.trend.name}…`,
+    detail: here ? "On this run's board" : "On the latest run's board",
     keywords: "trend dose ordered order concentration series time course monotonic spearman jonckheere",
     icon: <TrendingUp {...ICON} />,
-    // the latest run's board, its trend set up on the first measure it tested
-    run: go("/results?trend=1"),
+    // the board of the run on screen (else the latest), its trend set up on the measures it tested
+    run: go(`/results?${onScreen ? `${onScreen}&` : ""}trend=1`),
   },
   {
     id: "open-table",
@@ -186,10 +187,12 @@ export const actionCommands = (go: Go, onScreen: string | null = null, here = on
     id: "score",
     group: "Actions",
     title: `${TOOLS.score.name}…`,
+    detail: here ? "Of this run" : "Of the latest 2D or 3D run",
     keywords: "validate segmentation accuracy f1 dice precision recall average precision labels truth benchmark",
     icon: <Target {...ICON} />,
-    // the latest 2D or 3D run's scoring, against a folder of true label images
-    run: go("/results?score=1"),
+    // the scoring of the run on screen (it says so when that run cannot be scored); from elsewhere, of the latest run
+    // that can be scored, which Results picks itself (the latest run overall may be one that cannot)
+    run: go(`/results?${here && onScreen ? `${onScreen}&` : ""}score=1`),
   },
   ...latestRunCommands(go, onScreen, here),
   ...APP_COMMANDS,
