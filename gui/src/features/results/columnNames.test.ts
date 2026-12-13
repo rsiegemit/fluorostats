@@ -72,6 +72,8 @@ describe("a run's tables in words", () => {
     expect(cellText("12.5_200um", col("window", "text"), "depth")).toBe("12.5–200 µm");
     expect(cellText("full", col("window", "text"), "depth")).toBe("full depth");
     expect(cellText("Benjamini-Hochberg FDR across 18 window x group-pair tests", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 18 tests (window × condition pair)");
+    // one noun for a pair (r13 corr, r12 L9)
+    expect(cellText("Benjamini-Hochberg FDR across 6 group pairs", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 6 condition pairs");
   });
 
   it("names the channel measured as the menus do, counted from 1, whatever the file keeps", () => {

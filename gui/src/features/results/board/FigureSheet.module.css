@@ -2,10 +2,10 @@
   display: grid;
   /* the preview scales down to the sheet's width, never past it (the export keeps the real size) */
   grid-template-columns: minmax(0, 1fr);
-  place-items: center;
+  place-items: start center; /* from its top, right under the note above: no dead band over a short figure (r13 aes X22) */
   min-height: 404px;
-  margin: var(--space-4) 0 0;
-  padding: var(--space-6);
+  margin: 0;
+  padding: var(--space-4);
   border-radius: var(--radius-md);
   background: var(--sunk);
   overflow: auto;
