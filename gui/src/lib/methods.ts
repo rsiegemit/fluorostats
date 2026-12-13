@@ -103,7 +103,7 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
     const f = families.get(key) ?? { metrics: [], n: 0, correction: r.correction };
     families.set(key, { ...f, metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
   }
-  const untested = untestedOf(rows);
+  const untested = untestedOf(rows).filter((u) => !(u.reasons.length && u.reasons.every((r) => DEPTHS_DIFFER.test(r)))); // said once, by the full-depth rule (r13 walk-1 L-8)
   const depthsDiffer = rows.filter((r) => r.p === null && DEPTHS_DIFFER.test(r.reason ?? "")).length;
   return { test: first.test, families: [...families.values()], ...(untested.length ? { untested } : {}), ...(depthsDiffer ? { depthsDiffer } : {}) };
 }
