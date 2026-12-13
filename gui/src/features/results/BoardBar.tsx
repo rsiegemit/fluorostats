@@ -21,9 +21,11 @@ import s from "./SummaryTab.module.css";
 /**
  * The count every panel's chart would say under its names, when it is one plain count for the whole board ("2 samples
  * in each condition"): said once in the board's bar instead of under every panel (r12 aes N11); null when the panels'
- * counts differ or say more (a missing value, an extra field).
+ * counts differ or say more (a missing value, an extra field), or when the rows are time points of files, not samples
+ * (each panel then says "N time points of M files": r13 corr R3).
  */
 export function sameCountText(board: Pick<Board, "shown" | "groupsOf">): string | null {
+  if (board.shown.some((m) => board.groupsOf(m.column).some((g) => g.files !== undefined))) return null;
   const said = new Set(board.shown.map((m) => countCaption(board.groupsOf(m.column), m.missingWhy)));
   const [only] = [...said];
   return board.shown.length > 1 && said.size === 1 && only && /^\d+ samples? in each condition$/.test(only) ? only : null;
@@ -67,7 +69,10 @@ export function boardCaveat(board: Pick<Board, "all" | "shown" | "table" | "test
   // a measure switched on for the run is tested in a family of its own: never counted in the headline (lead decision 1)
   const main = headlineTests(board.tests, board.table).filter((t) => !isSecondary(t));
   const secondary = new Set(board.tests.filter(isSecondary).map(testColumn));
-  const overall = board.all.filter((m) => comparesAcross(board.table, m.column) && !secondary.has(m.column)).map((m) => ({ label: m.label, q: board.omnibusOf(m.column)?.q ?? null }));
+  const overall = board.all.filter((m) => comparesAcross(board.table, m.column) && !secondary.has(m.column)).map((m) => {
+    const o = board.omnibusOf(m.column);
+    return { label: m.label, q: o?.q ?? null, bound: !!o?.p_bound };
+  });
   return board.shown.length > 0 ? runCaveatParts(main, overall) : null;
 }
 

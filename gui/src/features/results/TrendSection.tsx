@@ -85,7 +85,9 @@ export function DepthNote({ conditions, tool }: { conditions: Conditions; tool: 
 export function censoredTrendReason(trend: Table | null | undefined): string | null {
   if (!trend) return null;
   const at = (name: string) => trend.columns.indexOf(name);
-  const row = trend.rows.find((r) => !!columnMetric(String(r[at("metric")] ?? "")).info.censored && (r[at("p")] === null || r[at("p")] === undefined) && String(r[at("reason")] ?? "") !== "");
+  // the table API sends an empty cell as "" (r13 corr M6), a hand-built table may hold null
+  const blank = (v: unknown) => v === null || v === undefined || v === "";
+  const row = trend.rows.find((r) => !!columnMetric(String(r[at("metric")] ?? "")).info.censored && blank(r[at("p")]) && !blank(r[at("reason")]));
   return row ? String(row[at("reason")]) : null;
 }
 
