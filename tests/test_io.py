@@ -460,8 +460,8 @@ def test_load_auto_single_plane_drops_z_from_calibration_record(tmp_path):
     assert layout["voxel_size_source"] == meta["voxel_size_source"]
 
 
-def test_load_auto_falls_back_to_image_on_volume_error(monkeypatch, tmp_path):
-    # A .tif that fails volume loading falls back to load_image.
+def test_load_auto_falls_back_to_image_on_a_read_error_and_records_it(monkeypatch, tmp_path):
+    # A .tif whose volume read fails as a read does falls back to load_image, noted.
     import tifffile
 
     arr = np.random.default_rng(0).integers(0, 255, (16, 16), dtype=np.uint8)
@@ -469,11 +469,27 @@ def test_load_auto_falls_back_to_image_on_volume_error(monkeypatch, tmp_path):
     tifffile.imwrite(str(path), arr)
 
     def boom(p):
-        raise RuntimeError("forced volume failure")
+        raise ValueError("forced volume failure")
 
     monkeypatch.setattr(io, "_read_volume", boom)
-    out, meta = io.load_auto(path)
+    with pytest.warns(DataNote, match="img.tif could not be read as a stack") as caught:
+        out, meta = io.load_auto(path)
     assert out.shape == (1, 16, 16)
+    assert any(getattr(w.message, "code", None) == "read_as_2d" for w in caught)
+
+
+def test_load_auto_raises_a_reader_bug_instead_of_reading_2d(monkeypatch, tmp_path):
+    # Regression (cycle engine #7): any exception, a reader's KeyError or a MemoryError
+    # included, was retried as a 2D read, so a stack could come back as one plane.
+    path = tmp_path / "img.tif"
+    path.write_bytes(b"")
+
+    def bug(p):
+        raise KeyError("a reader bug")
+
+    monkeypatch.setattr(io, "_read_volume", bug)
+    with pytest.raises(KeyError, match="a reader bug"):
+        io.load_auto(path)
 
 
 def test_supported_formats_missing_optional_branch(monkeypatch):
