@@ -3,7 +3,7 @@
 // the samples a power plan needs. Every value is the table's own.
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
-import { asFinite, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
+import { asFinite, belowAlpha, fmtFold, fmtNumber, fmtPercent } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
@@ -15,7 +15,7 @@ import { overallText } from "./board/findings";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
 export { SIGNIFICANT };
-export const significant = (q: number | null) => q !== null && q < SIGNIFICANT;
+export const significant = (q: number | null) => q !== null && belowAlpha(q, SIGNIFICANT);
 
 const col = (t: Table, name: string) => t.columns.indexOf(name);
 const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));

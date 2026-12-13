@@ -4,7 +4,7 @@
 import { type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
-import { asFinite } from "@/lib/format";
+import { asFinite, belowAlpha } from "@/lib/format";
 import { columnMetric, DEPTH_ONLY, labelWithUnit, metricInfo, shownUnits, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 import { naturalCompare } from "@/features/library/libraryModel";
@@ -440,7 +440,7 @@ export function deltaWords(delta: number | null, a: string, b: string, q: number
   const size = deltaSize(delta);
   const higher = delta > 0 ? a : b;
   // a test chosen after seeing a run's results is a lead, not a finding: never called clear
-  if (q !== null && q < SIGNIFICANT && delta !== 0) return afterRun ? `${higher} higher (${size}), q below ${SIGNIFICANT} in a test chosen after the run` : `${higher} higher (${size}), a clear difference`;
+  if (q !== null && belowAlpha(q, SIGNIFICANT) && delta !== 0) return afterRun ? `${higher} higher (${size}), q below ${SIGNIFICANT} in a test chosen after the run` : `${higher} higher (${size}), a clear difference`;
   return size === "negligible" ? "no clear tendency" : `${higher} tends higher (${size})`;
 }
 

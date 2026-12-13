@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from .stats import ALPHA, bh_fdr, mann_whitney
+from .stats import ALPHA, below_alpha, bh_fdr, mann_whitney
 
 
 def _sim_pvalues(
@@ -72,7 +72,7 @@ def bootstrap_power(
     if p is None:
         return float("nan")
     threshold = alpha / max(1, n_tests_correction)
-    return float((p < threshold).sum() / n_sims)
+    return float(below_alpha(p, threshold).sum() / n_sims)
 
 
 def power_curve(
@@ -145,7 +145,11 @@ def fdr_power_curve(
         )  # (metric, simulation)
         q = np.column_stack([bh_fdr(p[:, i]) for i in range(n_sims)])
         for m, qm in zip(metrics, q):
-            power = float((qm < alpha).sum() / n_sims) if sims[m] is not None else float("nan")
+            power = (
+                float(below_alpha(qm, alpha).sum() / n_sims)
+                if sims[m] is not None
+                else float("nan")
+            )
             rows.append({"n": int(n), "metric": m, "power": power})
     return pd.DataFrame(rows)
 
