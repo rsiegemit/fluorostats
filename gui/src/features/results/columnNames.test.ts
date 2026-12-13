@@ -11,11 +11,12 @@ const col = (name: string, type: Column["type"] = "number", integer = false): Co
 
 describe("a Live/Dead run's counting columns", () => {
   it("name the counting method and its reason in the settings' words, never the library's", () => {
-    expect(cellText("cc", col("regime_method", "text"), "viability")).toBe("Separate objects");
-    expect(cellText("maxima", col("count_method_live", "text"), "viability")).toBe("Brightness peaks");
-    expect(cellText("defaulting to robust CC (SNR 14.8, crowding 0.72)", col("regime_reason", "text"), "viability")).toBe("Separate objects suit this image: signal-to-noise 14.8, crowding 0.72");
-    expect(cellText("low SNR (2.2) — CC is noise-robust", col("count_reason_dead", "text"), "viability")).toBe("Low signal-to-noise (2.2): separate objects resist noise");
-    expect(cellText("clean (SNR 9.0) and crowded (peaks/CC 1.40)", col("regime_reason", "text"), "viability")).toBe("Clean (signal-to-noise 9.0) and crowded (1.40 brightness peaks per object): brightness peaks count crowded cells");
+    // one name per method, the measures' own ("Live cells (separate blobs)")
+    expect(cellText("cc", col("regime_method", "text"), "viability")).toBe("Separate blobs");
+    expect(cellText("maxima", col("count_method_live", "text"), "viability")).toBe("Bright peaks");
+    expect(cellText("defaulting to robust CC (SNR 14.8, crowding 0.72)", col("regime_reason", "text"), "viability")).toBe("Separate blobs suit this image: signal-to-noise 14.8, crowding 0.72");
+    expect(cellText("low SNR (2.2) — CC is noise-robust", col("count_reason_dead", "text"), "viability")).toBe("Low signal-to-noise (2.2): separate blobs resist noise");
+    expect(cellText("clean (SNR 9.0) and crowded (peaks/CC 1.40)", col("regime_reason", "text"), "viability")).toBe("Clean (signal-to-noise 9.0) and crowded (1.40 bright peaks per blob): bright peaks count crowded cells");
     expect(cellText("no cells detected", col("count_reason_live", "text"), "viability")).toBe("No cells found");
     expect(cellText("every counting method run", col("count_reason_live", "text"), "viability")).toBe("every counting method run");
   });
