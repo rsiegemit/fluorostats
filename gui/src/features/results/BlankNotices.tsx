@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import type { Analysis, Run } from "@/api/types";
 import { Notice } from "@/components";
-import { basename, dirname, fmtNumber, listed } from "@/lib/format";
+import { basename, dirname, fmtNumber, listed, sig3 } from "@/lib/format";
 import { readRecord, withoutLeftOut, type ShortBlank, type SizedBlank } from "@/lib/record";
 import { said, sampleName } from "./board/words";
 import x from "./extras.module.css";
@@ -98,7 +98,7 @@ const eachOnce = (short: readonly ShortBlank[]) => [...new Map(short.map((b) => 
 /** "4.8–24 µm", "24 µm": how much deeper the stacks reach than their blank. */
 function gapSpan(short: readonly ShortBlank[]): string {
   const gaps = short.map((b) => b.stackDepth - b.blankDepth);
-  const [lo, hi] = [Number(Math.min(...gaps).toPrecision(3)), Number(Math.max(...gaps).toPrecision(3))];
+  const [lo, hi] = [sig3(Math.min(...gaps)), sig3(Math.max(...gaps))];
   return lo === hi ? `${hi}\u00a0µm` : `${lo}–${hi}\u00a0µm`;
 }
 
@@ -129,7 +129,7 @@ function ShortNote({ short }: { short: ShortBlank[] }) {
   const pct = Number((share * 100).toPrecision(2));
   return (
     <p className={x.note} role="note">
-      {`The blank ends up to ${Number(gap.toPrecision(3))} µm (${pct}\u00a0%) above the bottom of ${plural(short.length, "stack", "stacks")} (${short.map(stackOf).join(", ")}); below its last slice, that slice's level is subtracted.`}
+      {`The blank ends up to ${sig3(gap)} µm (${pct}\u00a0%) above the bottom of ${plural(short.length, "stack", "stacks")} (${short.map(stackOf).join(", ")}); below its last slice, that slice's level is subtracted.`}
     </p>
   );
 }

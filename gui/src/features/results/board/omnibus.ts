@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Omnibus, Scalar, Table } from "@/api/types";
-import { asFinite } from "@/lib/format";
+import { asFinite, sig3 } from "@/lib/format";
 import type { StripGroup } from "../summaryModel";
 import { censoredWho, primaryValues, qText, statCeil } from "./words";
 
@@ -55,7 +55,7 @@ export function omnibusText(o: Omnibus | undefined, groups: readonly StripGroup[
 export function omnibusHow(o: Omnibus): string {
   const how = HOW[o.p_method] ?? o.p_method;
   const bound = o.p_bound && o.p ? ` (no one of ${(Math.round(1 / o.p) - 1).toLocaleString("en-US")} random arrangements reached H)` : "";
-  return `Kruskal–Wallis H = ${o.h === null ? "—" : Number(o.h.toPrecision(3))} (df ${o.df}), ${how}${bound}; q corrected across the measures (Benjamini–Hochberg).`;
+  return `Kruskal–Wallis H = ${o.h === null ? "—" : sig3(o.h)} (df ${o.df}), ${how}${bound}; q corrected across the measures (Benjamini–Hochberg).`;
 }
 
 /** How p was found, from the `test` the run wrote (`stats_omnibus.TESTS`): "" when the measure was not tested. */

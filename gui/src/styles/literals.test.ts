@@ -127,6 +127,12 @@ describe("code reads values from the tokens or named constants", () => {
   it("writes no px length inside a string (CSS written from code reads the tokens)", () => {
     expect(offenders(code, /["'`][^"'`\n]*(?<![\w.-])\d+(\.\d+)?px\b[^"'`\n]*["'`]/)).toEqual([]);
   });
+  it("rounds to significant figures by SIG_FIGS and sig3 alone (lib/format.ts), never toPrecision(3) written out (r14 hc R7)", () => {
+    expect(offenders(code, /\.toPrecision\(\s*3\s*\)/)).toEqual([]);
+  });
+  it("joins a trend's order by ORDER_SEP alone (results/trendOrder.ts) (r14 hc R8)", () => {
+    expect(offenders(code, /["'`] < ["'`]/).filter((o) => !o.startsWith(join("features", "results", "trendOrder.ts")))).toEqual([]);
+  });
   it("gives no inline style a bare number of 2 or more", () => {
     expect(offenders(code, /style=\{\{[^}]*:\s*-?([2-9]|\d{2,})(?![\w%.])/)).toEqual([]);
   });
