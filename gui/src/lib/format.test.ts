@@ -107,6 +107,20 @@ describe("format", () => {
   });
 });
 
+describe("one list join, whose items never run into each other", () => {
+  it("joins plain items with commas and the word", () => {
+    expect([listed([]), listed(["a"]), listed(["a", "b"]), listed(["a", "b", "c"]), listed(["a", "b", "c"], "or")]).toEqual(["", "a", "a and b", "a, b and c", "a, b or c"]);
+  });
+
+  it("puts a serial comma after an item that holds 'and', and semicolons between items that hold commas", () => {
+    expect(listed(["volume", "length and branching", "uniformity (5 × 5 tiles, mean)"])).toBe("volume, length and branching, and uniformity (5 × 5 tiles, mean)");
+    expect(listed(["tests, with δ and correction", "Welch's t-tests, with a CI"])).toBe("tests, with δ and correction; and Welch's t-tests, with a CI");
+    expect(listed(["AUC, 0–50 µm", "AUC, 0–100 µm", "λ"])).toBe("AUC, 0–50 µm; AUC, 0–100 µm; and λ");
+    // two names with commas of their own and no "and" read plainly
+    expect(listed(["AUC, 0–50 µm", "AUC, 0–100 µm"])).toBe("AUC, 0–50 µm and AUC, 0–100 µm");
+  });
+});
+
 describe("one rule for a path inside a folder, with either separator", () => {
   it("holds a folder's own path and everything under it, never a sibling that shares its name's start", () => {
     expect(within("/d/A/s.tif", "/d")).toBe(true);
