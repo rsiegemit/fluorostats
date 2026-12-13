@@ -51,8 +51,12 @@ class TableFormat:
 
 def _text(path: Path) -> tuple[str, str]:
     """The file's text and its encoding: UTF-8 (a byte-order mark dropped), else the
-    Windows code page a spreadsheet saves in, else Latin-1 (which reads any bytes)."""
+    Windows code page a spreadsheet saves in, else Latin-1 (which reads any bytes).
+    ValueError for a file of binary data (a NUL byte no text table holds), which
+    Latin-1 would read as a table of noise."""
     raw = Path(path).read_bytes()
+    if b"\x00" in raw:
+        raise ValueError(f"{Path(path).name} could not be read as a table: it is not text")
     if raw.startswith(b"\xef\xbb\xbf"):
         return raw[3:].decode("utf-8"), "utf-8-sig"
     for encoding in ("utf-8", "cp1252"):
