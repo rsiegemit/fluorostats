@@ -1,9 +1,9 @@
 // Methods on the stacks left out of a run before it ran, with why each was, and on the files a
 // folder run left out by itself (`left_out_auto`).
 
-import { countWord, fileNames } from "./methods";
 import { leftOutNoun } from "./leftOutNoun";
 import type { AutoLeftOut, AutoLeftOutWhy } from "./record";
+import { countWord, fileNames } from "./format";
 
 /** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
 export function leftOutSentence(paths: readonly string[] | undefined, why: Readonly<Record<string, string>> = {}, sample = "stack"): string {

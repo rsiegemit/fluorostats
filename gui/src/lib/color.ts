@@ -160,3 +160,24 @@ export const conditionColors = (names: readonly string[], ordered: boolean, cont
 /** Each condition's colour in a figure: the board's (`conditionColors`), what a manifest or a figure command gives matplotlib. */
 export const conditionFigureColors = (names: readonly string[], ordered: boolean, control: string | null = null, root: Element | null = documentRoot()): string[] =>
   pickConditionColors(names, ordered, control, figureSeriesHex(root), figureRampStops(root));
+
+/** Colour maps a channel can be shown in; cyan/yellow is the colour-blind-safe pair.
+    Magenta is not offered: it is reserved for what an analysis found (--found). Each names
+    its token in tokens.css (--lut-*). */
+export const CHANNEL_COLORS = {
+  green: "--lut-green",
+  cyan: "--lut-cyan",
+  yellow: "--lut-yellow",
+  red: "--lut-red",
+  blue: "--lut-blue",
+  orange: "--lut-orange",
+  violet: "--lut-violet",
+  gray: "--lut-gray",
+} as const;
+export type ChannelColor = keyof typeof CHANNEL_COLORS;
+
+/** A channel colour as CSS (`var(--lut-green)`), for anything the stylesheet paints. */
+export const channelCss = (c: ChannelColor) => `var(${CHANNEL_COLORS[c]})`;
+
+/** A channel colour as 0–1 RGB, for what draws pixels itself (the compositor, the 3D shader). */
+export const channelRgb = (c: ChannelColor) => hexToRgb(cssVar(CHANNEL_COLORS[c]));

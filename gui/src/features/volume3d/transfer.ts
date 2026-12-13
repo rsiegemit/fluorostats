@@ -4,7 +4,8 @@
 // TypeScript (or evaluating GLSL strings in tests) would cost more than it saves.
 // Only channelWindow feeds the shader; the rest exist to pin its maths in tests.
 
-import { channelRgb as lutRgb, type ChannelDisplay } from "@/app/store";
+import type { ChannelDisplay } from "@/app/store";
+import { channelRgb as lutRgb } from "@/lib/color";
 
 /** A channel's contrast window on 0–1 texture values, plus its display gamma. */
 export interface Window {

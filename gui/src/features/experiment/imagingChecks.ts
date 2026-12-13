@@ -4,9 +4,9 @@
 // the run would compare without a word, and a channel that stands near its noise.
 
 import { basename, listed, sig3 } from "@/lib/format";
-import { isBlankName } from "@/features/library/libraryModel";
 import type { Analysis } from "@/api/types";
 import type { Imaging } from "./thumbs";
+import { isBlankName } from "@/lib/names";
 
 /** What the checks read of the analysis: its id and the catalog's flags. */
 export type CheckedAnalysis = Pick<Analysis, "id"> & Partial<Pick<Analysis, "planes" | "fits_windows" | "surface_check">>;

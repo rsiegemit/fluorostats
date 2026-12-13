@@ -1,9 +1,10 @@
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys, useFiles } from "@/api/hooks";
-import { countsAsStack, isBlankName } from "@/features/library/libraryModel";
 import { stackDepthUm } from "@/lib/aucWindows";
 import { dirname } from "@/lib/format";
+import { isBlankName } from "@/lib/names";
+import { countsAsStack } from "@/lib/stacks";
 
 /**
  * For a depth preview (`active`), how deep the shallowest sample stack in the open stack's folder reaches (µm; the open

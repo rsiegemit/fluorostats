@@ -2,6 +2,8 @@
 // desktop app's window (`tauri.ts`). Features call `host` (index.ts), never the
 // browser's download, window.open or file APIs, nor Tauri, directly.
 
+import type { ReactNode } from "react";
+
 export type Platform = "mac" | "windows" | "linux";
 
 /** The kind of file a chooser offers: "Stacks" with their extensions (no dots). */
@@ -99,3 +101,18 @@ export interface Host {
       is no such sheet (the browser), so the page asks in place instead. */
   confirm(question: Question): Promise<boolean | null>;
 }
+
+/** What a folder picker chooses: a folder, stacks, one file, a table or a run, and what it does with the choice. */
+export type PickerMode =
+  /** A folder: always the one in view (a click on a sub-folder only highlights it; a double-click or Enter opens it). */
+  /** `data`: the folder a run reads its data from, when choosing where it writes: never opened in, and said to be data. */
+  | { kind: "folder"; onPick: (path: string) => void; action?: string; summary?: (folder: string) => ReactNode; data?: string | null }
+  /** `noun`: what one is called (`sampleNoun`), "stack" when not given. */
+  | { kind: "stacks"; onPick: (paths: string[]) => void; noun?: string }
+  | { kind: "stack"; onPick: (path: string) => void }
+  /** One image or stack, 2D images included (e.g. a label image). */
+  | { kind: "file"; onPick: (path: string) => void }
+  /** One table (a CSV). */
+  | { kind: "table"; onPick: (path: string) => void }
+  /** A run folder (one holding run_config.json); the GUI's work folder is browsable too. */
+  | { kind: "run"; onPick: (path: string) => void };

@@ -11,14 +11,15 @@ import { basename, dirname } from "@/lib/format";
 import { focusStageNext } from "@/lib/stageFocus";
 import { tableHref } from "@/features/commands/OpenTable";
 import { FileList, type RowAction } from "./FileList";
-import { FOLDER_UNLISTED, formatsText, holdsTablesOnly, isStack, isTableName, readerHint } from "./libraryModel";
+import { FOLDER_UNLISTED, formatsText, holdsTablesOnly, isTableName, readerHint } from "./libraryModel";
 import { type LibraryFolder, useLibraryFolder } from "./useLibraryFolder";
 import s from "./LibraryPanel.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { OPEN_RESULTS } from "@/features/jobs/JobRow";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { host } from "@/lib/host";
-import { TOOLS } from "@/features/results/board/tools";
+import { TOOLS } from "@/lib/tools";
+import { isStack } from "@/lib/stacks";
 
 /** A results table (CSV): statistics, sample-size planning and figures run on it. */
 const isTable = (e: Entry) => e.kind !== "folder" && isTableName(e.name);

@@ -1,8 +1,8 @@
 // Choosing the blank (no-dye) stack that sits beside the open stack.
 
 import type { Entry } from "@/api/types";
-import { looksLikeBlank, naturalCompare } from "@/features/library/libraryModel";
 import { type Imaging, rankBlanks } from "@/lib/blankMatch";
+import { looksLikeBlank, naturalCompare } from "@/lib/names";
 
 /** A file name without its extension: "deep" sorts before "deep2 (1)", as the names read. */
 const stem = (name: string) => name.replace(/\.[^.]+$/, "");

@@ -6,13 +6,12 @@ import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys, useDataset, useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
-import { folderStacks } from "@/features/library/stackModel";
-import { dirname } from "@/lib/format";
+import { dirname, within } from "@/lib/format";
 import { datasetOf, openedHolding } from "@/lib/dataset";
 import { safeLocalStorage } from "@/lib/storage";
-import { readRecent, RECENT_DATASETS_KEY } from "./paletteModel";
+import { readRecent, RECENT_DATASETS_KEY } from "@/lib/recent";
+import { folderStacks } from "@/lib/stacks";
 
-const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`);
 
 
 /** The dataset folder of a stack: the engine's (`useDataset`: the nearest folder whose sub-folders are alike, never a

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, FileFormat } from "@/api/types";
-import { breadcrumbs, filterEntries, formatsText, holdsTablesOnly, isBlankName, isLoneControl, isWorkFile, leftOutCopies, looksLikeBlank, nameEnds, namesControl, naturalCompare, readerHint, recallFolder, rememberFolder, rootOf, showsTables, sortEntries, stackFacts } from "./libraryModel";
+import { breadcrumbs, filterEntries, formatsText, holdsTablesOnly, isWorkFile, leftOutCopies, nameEnds, readerHint, recallFolder, rememberFolder, showsTables, sortEntries, stackFacts } from "./libraryModel";
+import { isBlankName, isLoneControl, looksLikeBlank, namesControl, naturalCompare } from "@/lib/names";
+import { rootOf } from "@/lib/format";
 
 const entry = (name: string, kind: Entry["kind"] = "volume"): Entry => ({
   name,

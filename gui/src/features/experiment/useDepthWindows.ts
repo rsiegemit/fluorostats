@@ -6,10 +6,11 @@ import { type Param, ROLE, type StackMeta } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { deepWindowNotes, referenceDepthUm, stackDepthUm, windowsSet, withDepthWindows } from "@/lib/aucWindows";
 import { pyG } from "@/lib/windows";
-import { type Draft, stackName } from "./model";
+import { stackName } from "./model";
 import { useHeaders } from "./headers";
 import { inCondition } from "./naming";
 import { informativeNames } from "./useChannelCheck";
+import type { Draft } from "./draft";
 
 /**
  * A depth experiment's settings with the dye named on its figures by the measured channel's name ("Alexa Fluor 488"

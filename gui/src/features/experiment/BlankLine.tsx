@@ -4,8 +4,9 @@ import { ChevronDown } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Popover } from "@/components";
 import { basename, dirname } from "@/lib/format";
-import type { Action, Condition } from "./model";
+import type { Action } from "./model";
 import s from "./ConditionRow.module.css";
+import type { Condition } from "./draft";
 
 interface BlankLineProps {
   condition: Condition;

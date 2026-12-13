@@ -5,7 +5,7 @@ import type { ScaleLinear } from "d3-scale";
 import { chartWidth, useWidth } from "../hooks";
 import { jitter, type MetricSpec, type StripGroup } from "../summaryModel";
 import type { Pair } from "./compare";
-import { JOURNAL, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, meanText, tickText, type Margins } from "./dotScales";
+import { JOURNAL, boxOf, colorOf, columnBand, countLines, dotScales, journalSides, meanText, tickText, type DotOptions, type Margins } from "./dotScales";
 import { MIN_WIDTH } from "../chartMargins";
 import { DotTip, type Tip } from "./DotTip";
 import { ANGLE, CHAR_EM, countCaption, MOST_COLUMNS, MOST_PITCH, nameLayout, type NameLayout } from "./labelLayout";
@@ -15,16 +15,6 @@ import { CensoredArrow, Dot, Key, type Roving } from "./chartMarks";
 import { JournalRows, rowArrow, rowNamesCut } from "./JournalRows";
 import { samplesText, valueText, valueWithUnit, NO_SAMPLE_VALUE } from "./words";
 import s from "./JournalDots.module.css";
-
-export interface DotOptions {
-  kind: "dots" | "box";
-  dots: boolean;
-  values: boolean;
-  counts: boolean;
-  /** The board's header already says every chart's count ("2 samples in each condition"): the caption under the
-      names leaves it out and says only the rest (r12 aes N11). */
-  countsSaid?: boolean;
-}
 
 const SCREEN: DotOptions = { kind: "dots", dots: true, values: true, counts: true };
 

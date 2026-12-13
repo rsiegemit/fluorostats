@@ -9,7 +9,6 @@ import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
 import { DATASET_LAYOUT } from "@/lib/copy";
 import { type NestMode, nothingFound } from "./fill";
-import type { Draft } from "./model";
 
 /** A sentence as the middle of another: its first letter lowered, a format's capitals ("TIFF") kept. */
 const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
@@ -17,6 +16,7 @@ import { dataFolder } from "./naming";
 import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
 import { exploreTune, tuneKey, type ExperimentSetup } from "./useExperimentSetup";
+import type { Draft } from "./draft";
 
 /** How the last fill read folders that hold their stacks in sub-folders, or a sample sheet, so the sheet can offer the other ways:
     the folder names at each level (`levels`) and a sample sheet that names the conditions (`sheet`). */

@@ -3,7 +3,8 @@
 // painted in the colour Explore gives it by default (DAPI blue, GFP green…, any other channel the
 // colour of its place, one channel grey), brightened to its own highlights, and the colours added.
 
-import { channelRgb, defaultChannels } from "@/app/store";
+import { defaultChannels } from "@/app/store";
+import { channelRgb } from "./color";
 
 /** The header naming the channels of an all-channel thumbnail, in order (percent-encoded JSON). */
 export const CHANNELS_HEADER = "X-Channels";

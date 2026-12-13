@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 import { RUN_RECORD, toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 import commandColumns from "@/test/commandColumns.json";
-import { SCIENTIFIC, tableDecimals, bootstrapPhrase, cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, quietColumns, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
+import { SCIENTIFIC, tableDecimals, bootstrapPhrase, cellText, columnDecimals, emptyColumns, fileLabel, fileLabels, pickerLabels, quietColumns, sourceText, voxelSourceText } from "./columnNames";
 import { numeratorFirst, type Column } from "./tableModel";
+import { columnLabel, knownColumn, summaryColumn } from "@/lib/columnLabel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
 
@@ -251,7 +252,7 @@ describe("one name for each column", () => {
   // Regression (L8): the methods and statistics views named columns a second time
   it("is written only in the dictionary: no results view repeats a column's words", () => {
     const dir = join(process.cwd(), "src", "features", "results");
-    const words = [...readFileSync(join(dir, "columnNames.ts"), "utf8").matchAll(/^ {2}\w+: "([^"]{12,})",$/gm)].map((m) => m[1]!);
+    const words = [...readFileSync(join(process.cwd(), "src", "lib", "columnLabel.ts"), "utf8").matchAll(/^ {2}\w+: "([^"]{12,})",$/gm)].map((m) => m[1]!);
     expect(words.length).toBeGreaterThan(20);
     const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && !f.endsWith("columnNames.ts"));
     // a view's code, its comments left out (they may quote a name); a name as a string or as JSX text

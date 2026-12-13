@@ -1,6 +1,8 @@
 // Command palette logic: fuzzy matching and ranking, grouping, and the recent
 // stacks list kept in the browser.
 
+import type { ReactNode } from "react";
+
 export interface Match {
   score: number;
   /** Indices in the text of the matched characters (for highlighting). */
@@ -172,31 +174,17 @@ export function highlight(text: string, indices: readonly number[]): { text: str
 export const step = (index: number, delta: number, count: number) =>
   count === 0 ? -1 : (((index + delta) % count) + count) % count;
 
-// --- recent stacks -------------------------------------------------------------
-
-export const RECENT_KEY = "fluorostats.recentStacks";
-export const RECENT_MAX = 12;
-/** The dataset folders opened as such (⌘O, a drop, Open With), newest first: Open Recent's Datasets. */
-export const RECENT_DATASETS_KEY = "fluorostats.recentDatasets";
-
-/** A recent list with `path` moved to the front (deduplicated, capped). */
-export const withRecent = (list: readonly string[], path: string, max = RECENT_MAX) =>
-  [path, ...list.filter((p) => p !== path)].slice(0, max);
-
-export function readRecent(storage: Pick<Storage, "getItem"> | undefined, key = RECENT_KEY): string[] {
-  try {
-    const raw = storage?.getItem(key);
-    const value: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
+/** One row of the palette: what it shows and what choosing it does. */
+export interface Command extends PaletteItem {
+  icon: ReactNode;
+  run: () => void;
+  keys?: string[];
+  badge?: ReactNode;
+  /** Why it cannot be done here (an analysis of 2D images on a z-stack): listed, said, never run. */
+  disabled?: string;
+  /** Choosing it keeps the palette open (the "and N more" row). */
+  keepOpen?: boolean;
 }
 
-export function writeRecent(storage: Pick<Storage, "setItem"> | undefined, list: readonly string[], key = RECENT_KEY) {
-  try {
-    storage?.setItem(key, JSON.stringify(list));
-  } catch {
-    /* storage full or blocked: the list just is not remembered */
-  }
-}
+/** A route change as a command's action. */
+export type Go = (to: string) => () => void;

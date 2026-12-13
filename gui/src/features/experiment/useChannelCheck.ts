@@ -4,9 +4,10 @@ import { keys } from "@/api/hooks";
 import { ROLE, type StackMeta } from "@/api/types";
 import { basename } from "@/lib/format";
 import { channelOutliers } from "@/lib/channels";
-import { type Draft, stackName } from "./model";
+import { stackName } from "./model";
 import { blankNotes, deeperBlanks, type BlankNote, type Imaged } from "./stackChecks";
 import { useHeaders } from "./headers";
+import type { Draft } from "./draft";
 
 type Metas = Map<string, StackMeta>;
 

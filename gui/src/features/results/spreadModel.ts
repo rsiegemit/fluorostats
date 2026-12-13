@@ -4,6 +4,7 @@
 
 import type { Table } from "@/api/types";
 import { asFinite } from "@/lib/format";
+import { FALLS_WITH_CLUSTERING } from "@/lib/clustering";
 
 /** Ranks from 1, ties sharing their mean rank. */
 function ranks(v: readonly number[]): number[] {
@@ -61,15 +62,6 @@ export function spreadCorrelations(table: Table, reference: string, others: read
 
 /** The column of the clustering consensus added to a table (`withConsensus`). */
 export const CONSENSUS = "clustering_consensus";
-
-/** Statistics that fall as objects cluster (a Clark–Evans ratio below 1 is clustered); every other clustering statistic rises. */
-const FALLS_WITH_CLUSTERING = new Set(["clark_evans_field", "clark_evans_r"]);
-
-/**
- * A statistic's ρ turned so that a positive value means it agrees with clustering (as the consensus turns it): the same
- * ρ for a statistic that rises as objects cluster, its negative for one that falls (a Clark–Evans ratio); null stays null.
- */
-export const alignedRho = (column: string, rho: number | null): number | null => (rho === null ? null : FALLS_WITH_CLUSTERING.has(column) ? -rho : rho);
 
 /** Each statistic's mean and spread over `rows`, and which way it turns with clustering. */
 function zScales(rows: readonly number[][], used: readonly string[]) {

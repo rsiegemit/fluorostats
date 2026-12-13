@@ -19,7 +19,7 @@ import { installChromeMenuGuard } from "@/lib/chromeMenu";
 import { installFocusRescue, landOnView, takeOwnMove } from "@/lib/focusRescue";
 import { SavedNotice } from "@/lib/host/SavedNotice";
 import { MissingNotice } from "@/lib/host/MissingNotice";
-import { useHostShell } from "@/lib/host/useHostShell";
+import { useHostShell } from "./useHostShell";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { openSettings, SettingsHost } from "./SettingsSheet";
 import { HelpHost } from "./HelpSheet";

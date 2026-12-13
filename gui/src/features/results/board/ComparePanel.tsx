@@ -6,12 +6,12 @@ import { omnibusHow, omnibusText } from "./omnibus";
 import { compareFacts, otherPairs, smallSampleNote, verdict, type Fact, type Pair } from "./compare";
 import { JournalDots } from "./JournalDots";
 import { PairPicker } from "./PairPicker";
-import { useOpenInExplore, WidePanel, type PanelContext } from "./ResultPanel";
 import { stackKey } from "./runFacts";
 import { correctionPhrase, runTest, qLabel, qText } from "./words";
-import { COPY_SENTENCE, PANEL_CHART_H, TOOLS } from "./tools";
+import { COPY_SENTENCE, PANEL_CHART_H, TOOLS } from "@/lib/tools";
 import { Button } from "@/components";
 import s from "./Board.module.css";
+import { useOpenInExplore, WidePanel, type PanelContext } from "./WidePanel";
 
 /** The facts in three columns: a number, and what it means under it. */
 export function Facts({ facts }: { facts: Fact[] }) {

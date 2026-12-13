@@ -9,8 +9,9 @@ import { useFormats } from "@/api/hooks";
 import { fmtBytes } from "@/lib/format";
 import { THUMB_SIZE, requestThumb, useThumbs } from "@/lib/thumbs";
 import { useHeaders } from "@/features/experiment/headers";
-import { DRAG_TYPE, isStack, nameEnds, readerHint, stackFacts } from "./libraryModel";
+import { DRAG_TYPE, nameEnds, readerHint, stackFacts } from "./libraryModel";
 import s from "./FileList.module.css";
+import { isStack } from "@/lib/stacks";
 
 const ICONS: Record<EntryKind, typeof Folder> = {
   folder: Folder,

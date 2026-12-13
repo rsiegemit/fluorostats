@@ -1,5 +1,5 @@
 import type { AnalysisId, Job, Run, RunFile, Table } from "@/api/types";
-import { orderOf } from "./trendOrder";
+import { orderOf } from "@/lib/trendOrder";
 import { isAnalysisKind } from "@/lib/runName";
 import { useJobs, useRun, useTable } from "@/api/hooks";
 import { Notice } from "@/components";
@@ -7,7 +7,6 @@ import { dirname } from "@/lib/format";
 import { axisTitle, columnMetric, metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { trendMinGroups } from "@/lib/trendMin";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { trendCorrectionText } from "./trendCorrection";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
@@ -22,6 +21,7 @@ import { deltaText, isClear, statText } from "./board/words";
 import st from "./SummaryTab.module.css";
 import tt from "./TablesTab.module.css";
 import s from "./charts.module.css";
+import { orderedSeries } from "@/lib/series";
 
 /** The conditions of the run whose table a stats run read: its order and control, so each keeps its colour from there. */
 export interface Conditions {

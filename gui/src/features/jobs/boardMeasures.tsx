@@ -4,9 +4,9 @@
 import { ChartColumn } from "lucide-react";
 import type { Analysis } from "@/api/types";
 import { ICON_LG } from "@/components/icon";
-import { panelId } from "@/features/results/board/ResultPanel";
 import { metricInfo } from "@/lib/metrics";
-import type { Command, Go } from "./paletteCommands";
+import type { Command, Go } from "./paletteModel";
+import { panelId } from "@/features/results/board/WidePanel";
 
 /** Words for a measure its dictionary label does not hold, by the measure's own column (never an analysis's id). */
 const MEASURE_WORDS: readonly [RegExp, string][] = [

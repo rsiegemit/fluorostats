@@ -7,21 +7,22 @@ import { keys, useDataset, useFiles, useJobs, useRoots } from "@/api/hooks";
 import type { Entry } from "@/api/types";
 import { Button, Tooltip } from "@/components";
 import { useApp } from "@/app/store";
-import { readRecent } from "@/features/jobs/paletteModel";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { focusStageNext } from "@/lib/stageFocus";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
 import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbPending, useThumbs } from "@/lib/thumbs";
 import { datasetName } from "@/lib/runName";
-import { looksLikeBlank } from "./libraryModel";
-import { contentsText, folderStacks, isResultsFolder } from "./stackModel";
+import { contentsText, isResultsFolder } from "./stackModel";
 import { byDataset, recentCards, type RecentCard } from "./recentModel";
 import { RecentRuns } from "@/features/results/RecentRuns";
 import { host } from "@/lib/host";
 import s from "./RecentScreen.module.css";
 import { DATASET_LAYOUT, READABLE_FOLDERS } from "@/lib/copy";
 import { middleTruncate } from "@/lib/distinctNames";
+import { looksLikeBlank } from "@/lib/names";
+import { readRecent } from "@/lib/recent";
+import { folderStacks } from "@/lib/stacks";
 
 const STACKS_SHOWN = 6;
 

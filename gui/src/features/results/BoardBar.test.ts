@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boardCaveat, sameCountText, testedMeasures, trendButtonText, trendTicked } from "./BoardBar";
 import type { MetricSpec, StripGroup } from "./summaryModel";
-import { TOOLS } from "./board/tools";
+import { TOOLS } from "@/lib/tools";
 import type { Contrast } from "./summaryModel";
 import type { Table } from "@/api/types";
 import { metricInfo } from "@/lib/metrics";

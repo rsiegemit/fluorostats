@@ -4,14 +4,16 @@ import type { GivenValues, SettingValues } from "@/components";
 import { useApp, type PendingRun } from "@/app/store";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { setHasRunnable } from "@/lib/host/menuState";
-import { recallExperiment, rememberExperiment } from "@/lib/host/session";
+import { recallExperiment, rememberExperiment } from "@/app/session";
 import { safeLocalStorage } from "@/lib/storage";
+import { within } from "@/lib/format";
 import type { ManifestKind } from "./manifest";
-import { emptyDraft, inRunOrder, reducer, type Draft } from "./model";
+import { emptyDraft, inRunOrder, reducer } from "./model";
 import { saveDraft } from "./savedDrafts";
 import { draftPaths, fromElsewhere } from "./openDataset";
 import { SAVE_LABELS } from "./savedObjects";
 import { SHORTCUTS_2D } from "./shortcuts2d";
+import type { Draft } from "./draft";
 
 /** A saved experiment that would run as more than one analysis, waiting for the user's pick. */
 export interface KindChoice {
@@ -119,7 +121,7 @@ export const forgetKeptExperiment = () => writeKept(null);
 export function exploreTune(stackPath: string | null): PendingRun | null {
   const { analysis, values, changed, owner } = useAnalyze.getState();
   const id = analysis ?? (Object.keys(values)[0] as AnalysisId | undefined);
-  const ofOwner = (p: string) => !owner || p === owner || p.startsWith(`${owner.replace(/[\\/]+$/, "")}/`) || p.startsWith(`${owner.replace(/[\\/]+$/, "")}\\`);
+  const ofOwner = (p: string) => !owner || within(p, owner);
   if (!stackPath || !id || !ofOwner(stackPath)) return null;
   // saving the objects off is the run's default, never a tune: carried, it would read as the user's choice
   // nor comparing the 2D shortcuts left off, which a single stack never needs: the experiment's stacks decide it, as on

@@ -2,9 +2,9 @@
 // `methods.ts` joins it with the analysis's other sentences.
 
 import { conditionName } from "./metrics";
-import { countWord, fileNames, list } from "./methods";
 import { failedWhy } from "./methodsUntested";
 import type { Condition, RecordView } from "./record";
+import { countWord, fileNames, listed } from "./format";
 
 /** `conditions` with, when the run counted a time-lapse's time points as samples (`countedFiles`), each one's n as its time
     points and the files they are of, so that n is never read as independent samples (r14 corr M-C); else as they are. */
@@ -24,7 +24,7 @@ export function conditionsSentence(conditions: Condition[], measured = true, fai
   const named = (name: string) => (/[(),;]/.test(name) ? `“${name.trim()}”` : conditionName(name));
   const parts = conditions.map((c) => `${named(c.name)} (n = ${n(c)})`);
   const aux = conditions.reduce((a, c) => a + c.aux, 0) - (measured ? failed.length : 0);
-  let text = `Conditions: ${list(parts)}.`;
+  let text = `Conditions: ${listed(parts)}.`;
   // the control the user named is said, as the board's "Against the control" and the run's title say it (r13 walk-6 M8)
   const control = conditions.find((c) => c.control);
   if (control && conditions.length > 1) text += ` ${conditionName(control.name)} was taken as the control (for display only; it does not change the tests).`;

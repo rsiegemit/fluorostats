@@ -2,7 +2,7 @@
 // recent runs read that none of those folders is part of. Newest first, never more than six.
 
 import type { Job } from "@/api/types";
-import { dirname } from "@/lib/format";
+import { dirname, within } from "@/lib/format";
 import { datasetName, isAnalysisKind } from "@/lib/runName";
 import { recentFolders } from "./stackModel";
 
@@ -16,8 +16,6 @@ export interface RecentCard {
   /** Its stacks opened before, newest first. */
   opened: string[];
 }
-
-const within = (a: string, b: string) => a === b || a.startsWith(`${b}/`);
 
 /** The cards, newest first: folders of `recent` stacks, then datasets of analysis `jobs` (newest first) not already shown. */
 export function recentCards(recent: readonly string[], jobs: readonly Job[]): RecentCard[] {

@@ -6,7 +6,7 @@ import { Button, Tooltip } from "@/components";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
-import { count, type Draft, stacksSentence, type Uses } from "./model";
+import { count, stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
 import { leftOutNoun } from "@/lib/leftOutNoun";
 import { DatasetSwitch } from "./DatasetSwitch";
@@ -18,6 +18,7 @@ import { SheetBody } from "./SheetBody";
 import type { Experiment } from "./useExperiment";
 import { useSaveExperiment } from "./useSaveExperiment";
 import s from "./ExperimentWorkspace.module.css";
+import type { Draft } from "./draft";
 
 /** The experiment column: what it is and its actions, the save row, and the conditions (or where to start). */
 export function ExperimentSheet({ ex, runsFolder, libraryToggle }: { ex: Experiment; runsFolder: string | null; libraryToggle?: ReactNode }) {

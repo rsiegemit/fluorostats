@@ -1,9 +1,9 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Announcer } from "@/components";
-import type { Draft } from "./model";
 import { LeftOutList, UndoBar, useLeaveOut } from "./LeaveOut";
 import { unusableWhy, useLeaveOutFiles } from "./useStackChecks";
+import type { Draft } from "./draft";
 
 const draft = {
   conditions: [{ id: "c", name: "A", stacks: [{ id: "s1", path: "/d/A/a1.tif" }, { id: "s2", path: "/d/A/a2.tif" }], blanks: [] }],

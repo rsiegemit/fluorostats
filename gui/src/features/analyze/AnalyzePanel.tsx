@@ -11,9 +11,8 @@ import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes } from "@/lib/domainScale";
 import { basename, dirname, fileStem } from "@/lib/format";
 import { setPixelUnits, shownUnits } from "@/lib/metrics";
-import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
+import { useDefaultAnalysis } from "@/features/experiment/useDefaultAnalysis";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
-import { isBlankName } from "@/features/library/libraryModel";
 import { uncalibratedAxes } from "@/features/viewer/maths";
 import { AnalysisPicker } from "./AnalysisPicker";
 import { useAnalyze } from "./analyzeStore";
@@ -40,6 +39,7 @@ import { APP_NAME } from "@/lib/appName";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
 import { carriedSettings, exploreGiven, exploreParams, stackDefaults } from "./exploreDefaults";
 import { withoutFlatShortcuts } from "@/features/experiment/shortcuts2d";
+import { isBlankName } from "@/lib/names";
 
 /** The inspector's Analyze tab: choose an analysis, tune it live on the open stack. */
 export function AnalyzePanel() {

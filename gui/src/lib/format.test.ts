@@ -1,4 +1,4 @@
-import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, sig3 } from "./format";
+import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, rootOf, sig3, trimSep, within } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -104,5 +104,28 @@ describe("format", () => {
     expect([1, 0, Number.NaN, Infinity, "3", null, undefined].map(isFiniteNumber)).toEqual([true, true, false, false, false, false, false]);
     expect(asFinite(2.5)).toBe(2.5);
     expect(asFinite(Number.NaN)).toBeNull();
+  });
+});
+
+describe("one rule for a path inside a folder, with either separator", () => {
+  it("holds a folder's own path and everything under it, never a sibling that shares its name's start", () => {
+    expect(within("/d/A/s.tif", "/d")).toBe(true);
+    expect(within("/d", "/d/")).toBe(true);
+    expect(within("/data/s.tif", "/d")).toBe(false);
+    expect(within("/d/s.tif", "/")).toBe(true);
+  });
+
+  it("reads a Windows server's paths as the same rule does a POSIX one", () => {
+    expect(within("C:\\d\\A\\s.tif", "C:\\d")).toBe(true);
+    expect(within("C:\\d\\A\\s.tif", "C:\\d\\A\\")).toBe(true);
+    expect(within("C:\\data\\s.tif", "C:\\d")).toBe(false);
+    expect(within("C:\\d\\s.tif", "C:\\")).toBe(true);
+    expect(within("D:\\d\\s.tif", "C:\\")).toBe(false);
+  });
+
+  it("trims trailing separators but keeps a root, and finds the deepest root holding a path", () => {
+    expect([trimSep("/d/"), trimSep("C:\\d\\"), trimSep("/"), trimSep("\\")]).toEqual(["/d", "C:\\d", "/", "\\"]);
+    expect(rootOf("C:\\d\\A\\s.tif", ["C:\\", "C:\\d", "D:\\d"])).toBe("C:\\d");
+    expect(rootOf("/x/s.tif", ["/d"])).toBeNull();
   });
 });

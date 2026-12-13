@@ -3,8 +3,8 @@
 // stack without the channels asked for. Each is said where it applies, in words.
 
 import { basename } from "@/lib/format";
-import type { Draft } from "./model";
 import type { MappedProblem } from "./problems";
+import type { Draft } from "./draft";
 
 /** The two settings that choose the channels: an index, or null for the run to find them by name. */
 export interface LiveDeadSettings {

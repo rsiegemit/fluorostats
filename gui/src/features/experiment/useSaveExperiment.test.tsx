@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 import type { Manifest } from "@/api/types";
-import type { Draft } from "./model";
+import type { Draft } from "./draft";
 
 const saveFile = vi.fn(async (_b: Blob, _n: string): Promise<string | null> => "/home/me/Documents/x.json");
 const notify = vi.fn(async () => {});

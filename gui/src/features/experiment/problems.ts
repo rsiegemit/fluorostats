@@ -4,7 +4,8 @@
 import { lastSeen, missingText, shownName } from "@/lib/missing";
 import { listed } from "@/lib/format";
 import { windowProblem } from "@/lib/windows";
-import { type Draft, sharedStems, stackLabel } from "./model";
+import { sharedStems, stackLabel } from "./model";
+import type { Draft } from "./draft";
 
 export interface MappedProblem {
   text: string;

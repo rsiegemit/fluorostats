@@ -5,7 +5,6 @@ import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Job, Sweep } from "@/api/types";
 import { Button, Notice, Skeleton } from "@/components";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { useDataAsk } from "@/features/commands/useDataAsk";
 import { resultsHref } from "@/features/jobs/jobModel";
 import { conditionColors, conditionSeries } from "@/lib/color";
@@ -21,6 +20,7 @@ import { fmtSig, sigFigureDecimals } from "@/lib/format";
 import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, separateNote, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
+import { orderedSeries } from "@/lib/series";
 
 /** How often a sweep whose exact trend counts are still being made is read again. */
 const PENDING_POLL_MS = 3000;

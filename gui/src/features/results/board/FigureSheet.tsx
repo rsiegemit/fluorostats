@@ -18,7 +18,7 @@ import { JournalDots, namesCut } from "./JournalDots";
 import { boardColours, type Board } from "./useBoard";
 import { conditionFigureColors } from "@/lib/color";
 import { qText, runTest, strongestFirst } from "./words";
-import { TOOLS } from "./tools";
+import { TOOLS } from "@/lib/tools";
 import { inRun, useRunSaveName } from "../runSaveName";
 import s from "./FigureSheet.module.css";
 

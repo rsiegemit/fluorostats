@@ -4,9 +4,9 @@ import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import { Button, Notice, NoticeActions } from "@/components";
 import { basename, dirname, listed } from "@/lib/format";
-import type { Draft } from "./model";
 import ws from "./ExperimentWorkspace.module.css";
 import rp from "./RunPanel.module.css";
+import type { Draft } from "./draft";
 
 export interface DuplicateGroup {
   paths: string[];

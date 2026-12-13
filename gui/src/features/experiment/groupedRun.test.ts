@@ -3,9 +3,10 @@ import type { Analysis, AnalysisId } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
 import { CATALOG } from "@/test/catalog";
 import { folderGroups, isGroupedAnalysis, isManifestAnalysis } from "./manifest";
-import { type Condition, type Draft, emptyDraft, inRunOrder, makeStack } from "./model";
+import { emptyDraft, inRunOrder, makeStack } from "./model";
 import { describeRun, type RunState } from "./runReadiness";
 import { groupedJob } from "./useSubmitRun";
+import type { Condition, Draft } from "./draft";
 
 // a paper palette by slot (the control's grey at its slot), as figureSeriesHex reads tokens.css
 const PAPER = Array.from({ length: 13 }, (_, i) => `#0000${i.toString(16).padStart(2, "0")}`);

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTable } from "@/api/hooks";
 import type { AnalysisId, RunFile, Table } from "@/api/types";
-import { bootstrapPhrase, cellText, columnLabel } from "./columnNames";
+import { bootstrapPhrase, cellText } from "./columnNames";
 
 /** The bootstrap settings a table repeats on every row, said once as a phrase (`bootstrapPhrase`). */
 const BOOTSTRAP = ["method", "agg", "ci", "seed", "n_boot"];
@@ -11,6 +11,7 @@ import { cellColumn, cellUnit } from "./TablesTab";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
 import { PLACEHOLDER } from "./chartMargins";
+import { columnLabel } from "@/lib/columnLabel";
 
 /** A results table's own cells (optionally only some rows) as a chart's data table. */
 export function tableData(table: Table, keep: (row: Table["rows"][number]) => boolean = () => true) {
