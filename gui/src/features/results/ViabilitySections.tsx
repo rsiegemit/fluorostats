@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTable } from "@/api/hooks";
-import { type AnalysisId, ROLE, type Run, type Table } from "@/api/types";
+import { type AnalysisId, type Run, type Table } from "@/api/types";
 import { Segmented, Skeleton } from "@/components";
 import { fmtNumber, fmtPercent, MISSING, withoutAside } from "@/lib/format";
 import { inProse, metricInfo, metricValue } from "@/lib/metrics";
@@ -16,6 +16,7 @@ import t from "./ContrastsTable.module.css";
 import x from "./extras.module.css";
 import { countReasonText } from "./columnNames";
 import { columnLabel } from "@/lib/columnLabel";
+import { primaryOnly } from "./tableCells";
 
 /** A pair of readouts of the same stacks, as a paired chart with the mean difference in words. */
 /**
@@ -55,15 +56,10 @@ function Pair({ table, tool, columns, title, order, control }: { table: Table; t
 }
 
 /** Count-based against area-based viability, the flat projection against 3D, and the counting regime per stack. */
-/** A per-sample table's primary samples only (role "primary", or every row of a table with no role column). */
-export function primaryRows(table: Table): Table {
-  const ri = table.columns.indexOf("role");
-  return ri < 0 ? table : { ...table, rows: table.rows.filter((r) => r[ri] !== ROLE.aux) };
-}
 
 export function ViabilitySection({ table: all, tool, order, control }: { table: Table; tool: AnalysisId; order: string[]; control: string | null }) {
   // the samples the means and tests count: a stack kept out of the statistics (an extra field) never feeds these checks
-  const table = primaryRows(all);
+  const table = primaryOnly(all);
   // the 3D-against-flat checks read stacks only: a single plane has nothing to flatten
   const stacks = stacksOnly(table);
   const regimes = regimeRows(table, order);

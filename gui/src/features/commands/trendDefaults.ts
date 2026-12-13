@@ -1,18 +1,18 @@
 // The measures a trend starts ticked on: one rule for the trend dialog and for the board's
 // "Test a trend in N measures" count, so the two never disagree.
 
-import { ROLE, type Table } from "@/api/types";
+import { type Table } from "@/api/types";
 import { columnMetric } from "@/lib/metrics";
 import { listed } from "@/lib/format";
 import { comparesAcross } from "@/features/results/board/findings";
+import { isAux, primaryOnly } from "@/features/results/tableCells";
 
 /** Each of `measures` with right-censored samples (beyond the depths sampled) among the table's counted rows, with those rows. */
 export function censoredRows(table: Table, measures: readonly string[]): { m: string; rows: Table["rows"] }[] {
-  const ri = table.columns.indexOf("role");
   return measures.flatMap((m) => {
     const c = columnMetric(m).info.censored;
     const ci = c ? table.columns.indexOf(c.above) : -1;
-    const rows = ci < 0 ? [] : table.rows.filter((r) => r[ci] === "above" && (ri < 0 || r[ri] !== ROLE.aux));
+    const rows = ci < 0 ? [] : table.rows.filter((r) => r[ci] === "above" && !isAux(table, r));
     return rows.length ? [{ m, rows }] : [];
   });
 }
@@ -32,8 +32,7 @@ export type LeftOut = { m: string; why: "censored" | "depths" | "copy"; of?: str
 export function trendLeftOut(measures: readonly string[], table: Table | null): LeftOut[] {
   if (!table) return [];
   const censored = new Set(censoredMeasures(measures, table));
-  const ri = table.columns.indexOf("role");
-  const counted = table.rows.filter((r) => ri < 0 || r[ri] !== ROLE.aux);
+  const counted = primaryOnly(table).rows;
   const valuesOf = (m: string) => {
     const i = table.columns.indexOf(m);
     return i < 0 ? null : JSON.stringify(counted.map((r) => r[i] ?? null));

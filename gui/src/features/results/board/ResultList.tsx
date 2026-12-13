@@ -15,13 +15,13 @@ import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
 import { compareDefaults } from "@/features/commands/trendDefaults";
 import { TestSetup } from "./ResultPanel";
 import { sameAsEarlier, testedAs } from "../SummaryTab";
-import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
 import { TOOLS } from "@/lib/tools";
 import s from "./ResultList.module.css";
 import { MeasureName, measureText, NoBreakRanges } from "./MeasureName";
 import { panelId } from "./WidePanel";
 import { orderedSeries } from "@/lib/series";
+import { primaryOnly } from "@/features/results/tableCells";
 
 const OPEN_GIST: Record<PanelTool, string> = { compare: "Comparing conditions", plan: "Planning sample size" };
 
@@ -50,7 +50,7 @@ export function listTitle(board: Pick<Board, "shown" | "testsOf" | "groupsOf" | 
  * "Test the 2 untested" is the rows it tests. An angle is never one: the run leaves it untested on purpose (`circular`).
  */
 export const testableUntested = (board: Pick<Board, "shown" | "testsOf" | "testedNames" | "groupsOf" | "table">) => {
-  const same = sameAsEarlier(primaryRows(board.table), board.shown);
+  const same = sameAsEarlier(primaryOnly(board.table), board.shown);
   return board.shown.filter((m) => !same.has(m.column) && !m.circular && board.testsOf(m.column).length === 0 && !board.testedNames.includes(m.label) && board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2);
 };
 
@@ -81,7 +81,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   // by column: the board's usual measures are other objects than the same measures in `all`
   const rest = board.all.filter((m) => !board.shown.some((x) => x.column === m.column));
   // those below the board too, so a measure folded under "N more measures" says it is the same as one above (r15 correctness N4)
-  const same = sameAsEarlier(primaryRows(board.table), [...ordered, ...rest], testedAs(board));
+  const same = sameAsEarlier(primaryOnly(board.table), [...ordered, ...rest], testedAs(board));
   const go = (column: string) => {
     onShow();
     reveal(column);

@@ -1,24 +1,14 @@
 // Viability runs beyond the per-stack strips: two readouts of the same stack side
 // by side (count vs area, flat projection vs 3D) and the counting regime per stack.
 
-import { ROLE, type Scalar, type Table } from "@/api/types";
+import { type Scalar, type Table } from "@/api/types";
 import { asFinite, fmtFold, fmtPercent, MISSING } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "./summaryModel";
 import type { DotRow } from "./DotChart";
+import { col, primaryOnly, text } from "./tableCells";
 
-const col = (table: Table, name: string) => table.columns.indexOf(name);
-
-/**
- * A per-sample table's primary samples: a stack kept out of the means and tests (an extra field, role "aux") never
- * feeds a check of counting or projection either. A table with no role column is kept whole.
- */
-export function primaryOnly(table: Table): Table {
-  const ri = col(table, "role");
-  return ri < 0 ? table : { ...table, rows: table.rows.filter((r) => r[ri] !== ROLE.aux) };
-}
-const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
 
 export interface PairRow {
   group: string;

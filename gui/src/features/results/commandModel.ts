@@ -6,9 +6,8 @@ import type { RunFile, Scalar, Table } from "@/api/types";
 import { asFinite, MISSING } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { parseContrasts, type Contrast } from "./summaryModel";
+import { col, text } from "./tableCells";
 
-const col = (t: Table, name: string) => t.columns.indexOf(name);
-const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
 
 /** stratified.csv's tests, each with its stratum in words ("day 14"), from the columns before the metric column. */
 export function stratifiedContrasts(t: Table): Contrast[] {
