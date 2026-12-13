@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
@@ -210,8 +211,7 @@ def find_samples(
     copies = {
         f: kept
         for f, kept in same_picture(found + derived).items()
-        if f in derived
-        and not (f.suffix.lower() in IMAGE_ONLY_SUFFIXES and holds_raw_stack(f.parent))
+        if f in derived and preview_of(f, raw_stacks(f.parent)) is None
     }
     derived = [f for f in derived if f not in copies]
     if empty and echo:
@@ -253,9 +253,9 @@ def is_empty(f: Path) -> bool:
 
 
 def _is_preview(f: Path) -> bool:
-    """Whether a file `find_inputs` left out as derived is a picture beside a raw stack
-    (else it is in an earlier run's output folder)."""
-    return f.suffix.lower() in IMAGE_ONLY_SUFFIXES and holds_raw_stack(f.parent)
+    """Whether a file `find_inputs` left out as derived is a preview of a raw stack beside
+    it (`preview_of`), else it is in an earlier run's output folder."""
+    return preview_of(f, raw_stacks(f.parent)) is not None
 
 
 def _say_labels(root: Path, samples: list[Path], labels: list[Path], mode: str) -> None:
@@ -305,14 +305,42 @@ def find_files(
     return sorted(folders + files)
 
 
-def holds_raw_stack(folder: Path) -> bool:
-    """Whether ``folder`` holds a raw stack (a file of a volume format that is not
-    empty), so that the PNG, JPEG or BMP images beside it are previews derived from it:
-    beside an empty one, which cannot be read, they are the only copy (r14 corr L-d)."""
-    return any(
-        p.suffix.lower() in VOLUME_SUFFIXES and p.is_file() and not is_empty(p)
+def raw_stacks(folder: Path) -> list[Path]:
+    """The raw stacks in ``folder``: its non-empty files of a volume format, which the
+    PNG, JPEG or BMP images named after them are previews of (`preview_of`)."""
+    return sorted(
+        p
         for p in folder.iterdir()
+        if p.suffix.lower() in VOLUME_SUFFIXES and p.is_file() and p.stat().st_size > 0
     )
+
+
+def _words(f: Path) -> list[str]:
+    return re.findall(r"[^\W_]+", _stem(f).casefold())
+
+
+def preview_of(image: Path, stacks: Iterable[Path]) -> Path | None:
+    """The stack of ``stacks`` (`raw_stacks`, beside it) that ``image`` (a PNG, JPEG or
+    BMP) is a preview of, by name: one whose name begins the image's ("s1.oib" for
+    "s1 MIP.png"), else the one sharing most of its first words, at least two, and told
+    from it by more than a number ("gel A raw.oib" for "gel A merge.png", never
+    "day 3 1.tif" for "day 3 2.png"). None when no stack is so named: the image is
+    a sample, measured, whatever else lies beside it."""
+    if image.suffix.lower() not in IMAGE_ONLY_SUFFIXES:
+        return None
+    words = _words(image)
+
+    def shared(stack: Path) -> int:
+        other = _words(stack)
+        if other and words[: len(other)] == other:
+            return len(words) + 1  # the image's name begins with the stack's
+        n = next((i for i, (a, b) in enumerate(zip(words, other)) if a != b), None)
+        if n is None or n < 2:  # one name begins the other's, or fewer than two in common
+            return 0
+        return 0 if words[n].isdigit() and other[n].isdigit() else n
+
+    best = max(stacks, key=shared, default=None)
+    return best if best is not None and shared(best) else None
 
 
 # Lossily compressed formats: their pixels are not the ones imaged.
@@ -347,17 +375,18 @@ def find_inputs(
 ) -> tuple[list[Path], list[Path]]:
     """`find_files` without the images derived from raw data: ``(inputs, left out)``.
 
-    Left out are the empty files (0 bytes: `is_empty`, nothing to read), the files inside an earlier output folder under ``root`` (one that
+    Left out are the empty files (0 bytes: `is_empty`, nothing to read), the files
+    inside an earlier output folder under ``root`` (one that
     holds a ``run_config.json``: its overlays and plots) and the PNG, JPEG or BMP
-    images in a folder that also holds a raw stack (a microscope's preview or an
-    exported render of it), so a preview is never measured beside its own stack, and
+    images named after a raw stack beside them (`preview_of`: a microscope's preview or
+    an exported render of it), so a preview is never measured beside its own stack, and
     a picture saved again under its name in another format (`same_picture`), so it is
     measured once, from its lossless copy.
     """
     listed = find_files(root, suffixes, directory_formats)
     empty = [f for f in listed if is_empty(f)]
     found = [f for f in listed if f not in set(empty)]
-    raw_beside: dict[Path, bool] = {}
+    stacks: dict[Path, list[Path]] = {}
 
     def derived(f: Path) -> bool:
         below_root = f.relative_to(root).parents[:-1]  # the folders between, not root
@@ -365,9 +394,9 @@ def find_inputs(
             return True
         if f.suffix.lower() not in IMAGE_ONLY_SUFFIXES:
             return False
-        if f.parent not in raw_beside:
-            raw_beside[f.parent] = holds_raw_stack(f.parent)
-        return raw_beside[f.parent]
+        if f.parent not in stacks:
+            stacks[f.parent] = raw_stacks(f.parent)
+        return preview_of(f, stacks[f.parent]) is not None
 
     left_out = [f for f in found if derived(f)]
     left_out += same_picture(f for f in found if f not in set(left_out))

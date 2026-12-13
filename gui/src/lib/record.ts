@@ -4,7 +4,7 @@
 import { columnLabel } from "@/features/results/columnNames";
 import { ROLE, type Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
-import { commonFolder } from "./format";
+import { commonFolder, upperFirst } from "./format";
 import { kindLabel } from "./kindLabel";
 import { metricInfo, shownUnits } from "./metrics";
 import { TOOLS } from "@/features/results/board/tools";
@@ -226,7 +226,7 @@ export function settingLabel(key: string, params?: ParamsByName): string {
   const leaf = key.split(".").pop() ?? key;
   const known = params?.get(leaf)?.label ?? RECORD_LABELS[leaf];
   const text = known ?? leaf.replace(/_um$/, "").replace(/_/g, " ");
-  const label = text.charAt(0).toUpperCase() + text.slice(1);
+  const label = upperFirst(text);
   const parent = key.includes(".") ? key.split(".")[0] : null;
   return parent && parent !== "params" && parent !== "seg" ? `${label} (${parent})` : label;
 }
@@ -472,6 +472,14 @@ const NOT_FOR_TREND = new Set(["factor", "strata", "n_boot", "seed"]);
 const unusedIn = (source: Obj, key: string) =>
   (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || (trendOnly(source) && NOT_FOR_TREND.has(key));
 
+/** Settings that act only across a stack's slices (speck removal on the 3D masks, the 2D shortcuts compared with 3D): on
+    single planes they did nothing, so a run of single planes only does not list them (r14 walk-3 R14-4). */
+const ACROSS_SLICES = new Set(["opening", "shortcuts_2d"]);
+/** A label in a run of single planes, whose files are images, never stacks: "Stacks at once" → "Images at once". */
+/** Whether every file of a run was a single plane (`n_slices`, recorded by a run that reads stacks): its files are images. */
+export const planar = (config: Record<string, unknown>) => pairOf(config.n_slices, "min", "max")?.max === 1;
+const asImages = (label: string) => label.replace(/\bStack/g, "Image").replace(/\bstack/g, "image");
+
 /** A recorded key that is a fact of the run, not a setting, in words: the figures it saved (a list beside its "Save figures"
     switch), the experiment's conditions file (a path in the app's own folder); null for any other key. */
 function recordedFact(key: string, v: Json): Setting | null {
@@ -517,7 +525,7 @@ export function readRecord(
   const twin = (key: string) => !!TWIN_OF[key] && params.has(TWIN_OF[key]!);
   const source: Obj = resolved ?? config;
   const settings = flatten(source)
-    .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k) && !unusedIn(source, k))
+    .filter(([k]) => !NOT_SETTINGS.has(k.split(".")[0]!) && !k.startsWith("_") && !twin(k) && !unusedIn(source, k) && !(planar(config) && ACROSS_SLICES.has(k.split(".").pop()!)))
     .map(([key, v]) => recordedFact(key, v) ?? commandFact(config, key, v) ?? describe(key, v));
   if (resolved) {
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
@@ -530,7 +538,7 @@ export function readRecord(
   const inputs = Object.entries(filesRead)
     .filter(([k, v]) => k !== "output_dir" && Array.isArray(v))
     .map(([k, v]) => ({
-      label: INPUT_LABELS[k] ?? settingLabel(k, params),
+      label: (planar(config) ? asImages : String)(INPUT_LABELS[k] ?? settingLabel(k, params)),
       paths: [...new Set((v as Json[]).filter((p): p is string => typeof p === "string"))],
     }))
     .filter((i) => i.paths.length > 0);
@@ -550,7 +558,7 @@ export function readRecord(
     manifest: str(config.manifest),
     title: str(resolved?.title),
     // a folder run on the experiment's conditions (--conditions) took them from its sheet: "Condition comes from" did not apply
-    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions))),
+    settings: settings.filter((s) => s.key !== "input_dir" && !(s.key === "condition_from" && str(config.conditions))).map((s) => (planar(config) ? { ...s, label: asImages(s.label) } : s)),
     conditions,
     inputs,
     sweep: sweepOf(resolved?.sweep ?? config.sweep, describe),

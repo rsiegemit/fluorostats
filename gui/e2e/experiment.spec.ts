@@ -331,6 +331,28 @@ test("a folder analysis lists the channels of the folder's stacks and runs the o
   await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
 });
 
+// Regression (r14 paper L4): Live/Dead z-stacks set up from Explore ran with the 2D shortcuts off
+test("Live/Dead z-stacks set up from Explore compare their 2D shortcuts with 3D by default", async ({ page }) => {
+  await login(page);
+  await openStack(page, ["livedead", "Day1"], "d1_1.tif");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await inspector.getByRole("combobox", { name: "Change analysis" }).selectOption("viability");
+  await inspector.getByRole("button", { name: "Set up the experiment" }).click();
+  await expect(page).toHaveURL(/\/experiment$/);
+  await expect(page.getByRole("region", { name: "Condition Day1" })).toBeVisible();
+  await expect(side(page).getByRole("switch", { name: /^Compare 2D shortcuts with 3D/ })).toBeChecked({ timeout: 15_000 });
+  await side(page).getByRole("textbox", { name: "Run name" }).fill(`E2E shortcuts ${Date.now()}`);
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
+  const run = side(page).getByRole("button", { name: /^Run the/ });
+  await expect(run).toBeEnabled({ timeout: 15_000 });
+  await run.click();
+  const body = (await sent).postDataJSON() as { kind: string; manifest: Record<string, unknown> };
+  expect(body.kind).toBe("viability");
+  expect(body.manifest.shortcuts_2d).toBe(true);
+  await page.getByRole("button", { name: "Stop the run" }).click();
+  await page.getByRole("group", { name: "Stop the run?" }).getByRole("button", { name: "Stop the run" }).click();
+});
+
 test("a folder analysis chosen in Experiment runs on its conditions: its control, and never a stack left out", async ({ page }) => {
   await login(page, experimentFolder());
   await expect(tile(page, "Treated", "t2")).toBeVisible();

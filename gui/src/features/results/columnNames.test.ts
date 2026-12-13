@@ -5,7 +5,7 @@ import { RUN_RECORD, toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 import commandColumns from "@/test/commandColumns.json";
 import { bootstrapPhrase, cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, quietColumns, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
-import type { Column } from "./tableModel";
+import { numeratorFirst, type Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
 
@@ -196,11 +196,15 @@ describe("every column the table commands write, in words", () => {
   const written = Object.entries(commandColumns as Record<string, string[]>).flatMap(([file, cols]) => cols.map((c) => [file, c] as const));
   const snake = /^[a-z0-9]+(_[a-z0-9]+)+$/;
 
-  it.each(written)("%s: %s has a dictionary name, and no header shows it raw", (_, column) => {
-    expect(knownColumn(column)).toBe(true);
-    const label = columnLabel(column, null);
+  // a column named in its own table's words (an agreement table's two methods, `numeratorFirst`) has no global name,
+  // so a user's own column called a or b keeps its name (r14 paper G1)
+  it.each(written)("%s: %s has a dictionary or table name, and no header shows it raw", (file, column) => {
+    const cols = (commandColumns as Record<string, string[]>)[file]!;
+    const own = numeratorFirst(cols.map((name, index) => ({ index, name, type: "text" as const, integer: false }))).find((c) => c.name === column)?.label;
+    const label = own ?? columnLabel(column, null);
+    expect(own !== undefined || knownColumn(column)).toBe(true);
     expect(snake.test(label)).toBe(false);
-    expect(pickerLabels([column], null)[column]).toBe(label);
+    if (own === undefined) expect(pickerLabels([column], null)[column]).toBe(label);
   });
 
   it("says the bootstrap's settings, a two-factor source and a confidence level in words", () => {

@@ -6,7 +6,7 @@ import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
-import { basename, dirname, fileStem } from "@/lib/format";
+import { basename, fileStem } from "@/lib/format";
 import { CONTROL_SERIES, cssVar, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
@@ -79,16 +79,9 @@ export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
   tool: isAnalysisId(run.config?.tool) ? run.config.tool : null,
 });
 
-/** The folder of the table a side run (a trend, a test, a figure) read (`files_read.table`): the run it came from; null for a run of stacks. */
-export function tableFolderOf(run: Pick<Run, "config"> | undefined): string | null {
-  const read = run?.config?.files_read;
-  const table = isObj(read) ? read.table : null;
-  return typeof table === "string" && table ? dirname(table) : null;
-}
-
 /**
  * The files a run read, as its record lists them: a manifest run's `stacks`, a folder run's `files`. Its stack count
- * when nothing else gives one (a folder run whose table is not in), and its dataset folder in the top bar.
+ * when nothing else gives one (a folder run whose table is not in).
  */
 export function filesReadOf(config: Config): string[] {
   const read = config?.files_read;

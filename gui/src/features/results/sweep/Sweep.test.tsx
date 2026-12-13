@@ -185,6 +185,21 @@ describe("the Sweep view", () => {
     expect(screen.queryByRole("button", { name: /Run the missing/ })).toBeNull();
   });
 
+  it("shows the measures tested separately too, so a conclusion they reverse is seen (r14 walk-3 R14-1)", async () => {
+    const m = "n_domains";
+    const means = values.flatMap((value) => order.map((condition, i) => ({ value, measure: m, condition, mean: value === 1.3 ? i + 1 : 4 - i, sem: 0.1, n: 3 })));
+    const contrasts = values.map((value) => (value === 1.3 ? { value, measure: m, group_a: "High 1.5%", group_b: "Gel", cliffs_delta: 1, p: 0.002, q: 0.002 } : { value, measure: m, group_a: "High 1.5%", group_b: "Gel", cliffs_delta: -1, p: 0.002, q: 0.002 }));
+    api.sweep.mockResolvedValue({ ...SWEEP, measures: [...SWEEP.measures, m], separate: [m], means: [...SWEEP.means, ...means], contrasts: [...SWEEP.contrasts, ...contrasts] });
+    wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
+    expect(await screen.findByRole("heading", { name: "Tested separately" })).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading").map((h) => h.textContent);
+    // the main measure first, the separate one after the heading that names it apart
+    expect(headings.indexOf("Tested separately")).toBeGreaterThan(1);
+    expect(headings.indexOf("Tested separately")).toBeLessThan(headings.length - 1);
+    const broken = screen.getAllByText(/^The conclusion \(Gel highest/).find((p) => p.getAttribute("data-broken") === "true");
+    expect(broken).toHaveTextContent(/but not at 1\.3/);
+  });
+
   it("tests nothing when time points were counted as samples, and names the files", async () => {
     api.sweep.mockResolvedValue({ ...SWEEP, untested: "its time points were counted as samples, but they are repeated measures of one file", files: { Gel: 1, "Low 0.5%": 2, "Mid 1%": 2, "High 1.5%": 2 } });
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);

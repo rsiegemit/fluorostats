@@ -741,3 +741,33 @@ def test_an_extra_field_it_cannot_measure_is_noted_and_the_run_completes(tmp_pat
     ref = viability_batch.run(_thirteen_and_one(tmp_path / "b", with_odd=False))
     for name in ("viability_per_stack.csv", "viability_group_summary.csv", "contrasts.csv"):
         pd.testing.assert_frame_equal(pd.read_csv(out / name), pd.read_csv(ref / name))
+
+
+def test_single_planes_write_no_3d_readouts(tmp_path, capsys):
+    """Regression (r14 walk-3 R14-4): a single-plane image has no 3D reading to flatten,
+    yet its "3D" columns repeated its one plane (a projection "overstating" by 1.00x).
+    They are NaN (not applicable), and the console lists none; stacks keep theirs."""
+    groups = []
+    for name, z in (("flat", 1), ("deep", 4)):
+        entries = []
+        for seed in (1, 2):
+            p = tmp_path / f"{name}_{seed}.npy"
+            np.save(p, _blob_stack(6, 3, z=z, seed=seed))
+            entries.append({"label": f"{name} {seed}", "path": str(p)})
+        groups.append({"name": name, "stacks": entries})
+    man = {"count_method": "cc", "shortcuts_2d": True, "output_dir": str(tmp_path / "o")}
+    mp = tmp_path / "m.json"
+    mp.write_text(json.dumps({**man, "groups": groups}))
+    per = pd.read_csv(viability_batch.run(mp) / "viability_per_stack.csv")
+    three_d = sorted(viability_batch.THREE_D_COLUMNS)
+    assert set(three_d) <= set(per.columns)
+    flat, deep = per[per["n_z"] == 1], per[per["n_z"] == 4]
+    assert flat[three_d].isna().all().all()
+    assert deep[["live_frac_3d", "live_frac_mip", "live_frac_midplane"]].notna().all().all()
+    assert flat["live_cov_frac"].notna().all()
+    # one-plane images only: the console's 3D line is left out, the 2D ones kept
+    capsys.readouterr()
+    mp.write_text(json.dumps({**man, "groups": groups[:1], "output_dir": str(tmp_path / "f")}))
+    viability_batch.run(mp)
+    printed = capsys.readouterr().out
+    assert "overestimate_mip" not in printed and "live_cov_frac" in printed

@@ -26,6 +26,20 @@ export function leftOutSentence(paths: readonly string[] | undefined, why: Reado
 /** A stack left out with no reason recorded, beside others that have one. */
 const BY_CHOICE = "by choice";
 
+/** Files a folder run left out of its samples, chosen as blanks before the run, or "". */
+export function blanksLeftOutSentence(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  const n = paths.length;
+  return `${countWord(n)} ${n === 1 ? "file" : "files"}${fileNames(paths)} ${n === 1 ? "was" : "were"} chosen as ${n === 1 ? "a blank" : "blanks"} (no-dye control) and left out of the samples.`;
+}
+
+/** Files a folder run left out of its samples as label images or masks (ground truth), or "". */
+export function labelsLeftOutSentence(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  const n = paths.length;
+  return `${countWord(n)} ${n === 1 ? "file" : "files"}${fileNames(paths)} named as ${n === 1 ? "a label image or mask" : "label images or masks"} ${n === 1 ? "was" : "were"} left out of the samples.`;
+}
+
 /** What a folder run says of the files it left out for each reason of its own: their noun (one, many), then what became of them. */
 const AUTO_LEFT_OUT: Record<AutoLeftOutWhy, { noun: [string, string]; rest: (one: boolean) => string }> = {
   empty: { noun: ["file", "files"], rest: (one) => `of 0 bytes, with nothing to read, ${one ? "was" : "were"} left out` },

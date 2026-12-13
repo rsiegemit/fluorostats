@@ -40,6 +40,14 @@ describe("Methods on the λ pairs a depth run tested", () => {
     expect(methodsParagraph(run, undefined, testedOf([...auc, lambda(null), lambda(null), lambda(null)]))).toContain(`Penetration constant λ was not tested (${censored}).`);
   });
 
+  it("points to the censoring rule it has just stated rather than repeating it, with no nested parentheses (r14 walk-2 L-d)", () => {
+    const text = methodsParagraph(run, undefined, testedOf([...auc, lambda(0.04), lambda(null), lambda(null)]), [], { censored: 2 });
+    expect(text).toContain("a λ comparison involving a condition with censored stacks is not tested");
+    expect(text).toContain("Penetration constant λ was tested for 1 of the 3 pairs; the other 2 were not tested, as the censoring rule above says.");
+    expect(text).not.toContain(censored);
+    expect(text).not.toMatch(/\([^()]*\(/);
+  });
+
   it("says nothing more when every pair was tested", () => {
     expect(methodsParagraph(run, undefined, testedOf([...auc, lambda(0.04), lambda(0.05), lambda(0.06)]))).not.toMatch(/was (not )?tested/);
   });
