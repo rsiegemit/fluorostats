@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Trend } from "./methodsModel";
-import { censoredTrendReason, notComparable, trendDirection } from "./TrendSection";
+import { censoredTrendReason, notComparable, trendDirection, trendQText, trendRowLabel } from "./TrendSection";
 
 describe("a stats run on a depth table whose stacks reach different depths", () => {
   it("keeps the full depth out of its answers, and says why as the board does", () => {
@@ -69,5 +69,16 @@ describe("a trend's direction in the table under the answer", () => {
     expect(trendDirection({ ...base, missing: ["72 h"] })).toBe("Not read: 3 of 4 groups");
     expect(trendDirection({ ...base, order: "4 h < 12 h", nGroups: 2 })).toBe("Not read: 2 of 2 groups");
     expect(trendDirection({ ...base, rhoP: null, jtP: null })).toBe("Not tested");
+  });
+});
+
+describe("the trend table's cells (r15 quant walk N-L3, N-L5)", () => {
+  it("names each measure with its unit, as the chart's axis", () => {
+    expect(trendRowLabel("network_length_um", "quant3d")).toMatch(/\(µm\)$/);
+    expect(trendRowLabel("volume_fraction", "quant3d")).toMatch(/\(%\)$/);
+  });
+
+  it("writes every q of a column to two significant figures, trailing zeros kept", () => {
+    expect([0.030243, 0.032, 0.0018, 0.5, 1, 2e-5].map(trendQText)).toEqual(["0.030", "0.032", "0.0018", "0.50", "1.0", "2.0×10⁻⁵"]);
   });
 });

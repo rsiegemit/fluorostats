@@ -16,7 +16,7 @@ import { fileNamed } from "./summaryModel";
 import { columnLabel } from "./columnNames";
 import { useSourceConditions, type Conditions } from "./TrendSection";
 import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
-import { conditionScoreRows, conditionScores, noIntervalNote, pooledText, seriesVerdict } from "./scoreSeries";
+import { anyInterval, conditionScoreRows, conditionScores, noIntervalNote, pooledText, seriesVerdict, summaryNoInterval } from "./scoreSeries";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./charts.module.css";
@@ -24,10 +24,11 @@ import { TOOLS } from "./board/tools";
 import { CI_WORDS } from "@/lib/copy";
 import { trendMinGroups } from "@/lib/trendMin";
 
-const IntervalKey = ({ value }: { value: string }) => (
+/** A chart's key: its dot, and its interval only when one is drawn (r15 quant walk S11). */
+const IntervalKey = ({ value, interval = true }: { value: string; interval?: boolean }) => (
   <ul className={s.keys} aria-label="Key">
     <KeyItem mark="filled">{value}</KeyItem>
-    <KeyItem mark="interval">{`${CI_WORDS} confidence interval`}</KeyItem>
+    {interval && <KeyItem mark="interval">{`${CI_WORDS} confidence interval`}</KeyItem>}
   </ul>
 );
 
@@ -206,9 +207,10 @@ function ApChart({ table }: { table: Table }) {
 /** A whole folder's scores: each score's mean and interval, over every image and per condition. */
 function MeanScores({ summary }: { summary: Table }) {
   const rows = summaryScoreRows(summary);
-  const title = `Mean scores, with ${CI_WORDS} intervals`;
+  const [interval, missing] = [anyInterval(rows), summaryNoInterval(summary)];
+  const title = interval ? `Mean scores, with ${CI_WORDS} intervals` : "Mean scores";
   return (
-    <ChartFrame title={title} help={`Each score's mean over the images, the line through it its ${CI_WORDS} bootstrap interval; over every image, then per condition.`} data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
+    <ChartFrame title={title} help={`Each score's mean over the images${interval ? `, the line through it its ${CI_WORDS} bootstrap interval` : ""}; over every image, then per condition.${missing ? ` ${missing}` : ""}`} data={tableData(summary)} legend={<IntervalKey value="Mean" interval={interval} />}>
       <DotChart rows={rows} axis={{ title: "Score", format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}, ${r.sub}: ${r.note}`).join("; ")}`} />
     </ChartFrame>
   );
@@ -268,7 +270,7 @@ function SeriesScores({ summary, perImage, run, scored, iou }: { summary: Table;
   const [f1, dice] = [conditionScoreRows(scores, "f1", order, conditions.control), conditionScoreRows(scores, "dice", order, conditions.control)];
   const missing = noIntervalNote(scores);
   const chart = (title: string, rows: typeof f1, column: string) => (
-    <ChartFrame title={title} help={`Each condition's mean ${columnLabel(column, null)} over its images, in the conditions' order; the line through it is its ${CI_WORDS} bootstrap interval, when it has enough images for one.${missing ? ` ${missing}` : ""}`} data={tableData(summary)} legend={<IntervalKey value="Mean" />}>
+    <ChartFrame title={title} help={`Each condition's mean ${columnLabel(column, null)} over its images, in the conditions' order; the line through it is its ${CI_WORDS} bootstrap interval, when it has enough images for one.${missing ? ` ${missing}` : ""}`} data={tableData(summary)} legend={<IntervalKey value="Mean" interval={anyInterval(rows)} />}>
       <DotChart rows={rows} axis={{ title: columnLabel(column, null), format: "number", domain: [0, 1] }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
     </ChartFrame>
   );

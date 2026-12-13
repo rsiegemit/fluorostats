@@ -118,6 +118,10 @@ export const qText = (q: number | null, name = "q") => {
   return t.startsWith("<") ? `${name} ${t}` : `${name} = ${t}`;
 };
 
+/** A name and its statistics in one parenthesis: "NN distance (q = 0.01)", and "spacing pattern (Clark–Evans R; q = 0.029)"
+    for a name that ends in its own, never two side by side (r15 quant walk S9). */
+export const withFacts = (name: string, facts: string) => (name.endsWith(")") ? `${name.slice(0, -1)}; ${facts})` : `${name} (${facts})`);
+
 /** Cliff's δ signed to two decimals: "+1.00", "−0.33". */
 export function deltaText(d: number | null): string {
   if (!isFiniteNumber(d)) return "—";

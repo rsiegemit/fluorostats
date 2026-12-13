@@ -90,6 +90,17 @@ export function conditionScoreRows(scores: readonly ConditionScore[], measure: "
   });
 }
 
+/** Whether any row of a chart has an interval drawn: its key names the interval only then (r15 quant walk S11). */
+export const anyInterval = (rows: readonly DotRow[]): boolean => rows.some((r) => r.low !== null && r.low !== undefined && r.high !== null && r.high !== undefined);
+
+/** Why a whole folder's mean scores (validation_summary.csv) have no interval, said once under their chart: "" when every one has one. */
+export function summaryNoInterval(summary: Table): string {
+  const notes = summary.rows.map((r) => str(summary, r, "ci_note")).filter(Boolean);
+  if (!notes.length) return "";
+  const why = [...new Set(notes.map((w) => w.replace(/^no interval:\s*/i, "")))].join("; ");
+  return notes.length === summary.rows.length ? `No score has an interval: ${why}.` : `${notes.length} of the ${summary.rows.length} scores have no interval: ${why}.`;
+}
+
 /** Why scores have no interval, said once under their chart rather than on every row: "" when every condition has one. */
 export function noIntervalNote(scores: readonly ConditionScore[]): string {
   const without = scores.filter((c) => c.why);
