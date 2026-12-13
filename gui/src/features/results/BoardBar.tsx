@@ -89,7 +89,7 @@ export function BoardBar({ board }: { board: Board }) {
     board.groupsOf(board.spec.labelColumn).map((g) => g.name),
     board.control,
   );
-  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
+  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn, (c) => board.testsOf(c).some(isSecondary));
   const last = useLastTrend(board.run.path);
   const trend = series && metrics.length > 0 && !board.trend;
   const keyed = board.shown.some((m) => board.groupsOf(m.column).some((g) => g.nAux > 0));
