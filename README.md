@@ -255,7 +255,7 @@ FluoroStats also has a point-and-click interface that runs in your web browser o
 own computer. Install it with the `gui` extra and start it from a terminal:
 
 ```bash
-pip install "fluorostats[gui]"
+pip install "fluorostats[gui] @ git+https://github.com/rsiegemit/fluorostats.git"
 fluorostats gui
 ```
 
