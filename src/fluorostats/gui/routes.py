@@ -55,6 +55,7 @@ from .jobs import (
 )
 from .preview import preview_fields
 from .refusals import RefusalRoute
+from .relocate import MissingInput, relocated
 from .security import confine, within
 
 router = APIRouter(prefix="/api", tags=["analyses"], route_class=RefusalRoute)
@@ -437,7 +438,7 @@ class RerunIn(BaseModel):
     skip: list[Skipped]
     # settings changed for the new run (a folder run's, e.g. {"save_labels": true})
     settings: dict[str, Any] = {}
-    # where the folder the run read is now, when it moved (`repeats.relocated`)
+    # where the folder the run read is now, when it moved (`relocate.relocated`)
     input_dir: str | None = None
     # the new folder the user agreed, in a dialog that named it, to write among their data
     # (`dataguard.guard_new_outputs`: agreeing to the run's own folder never covers it)
@@ -454,11 +455,9 @@ def moved_inputs(
     kind: str, spec: dict[str, Any], readable: tuple[Path, ...], input_dir: str | None
 ) -> dict:
     """A job's ``spec`` with what it read inside a folder since moved read from
-    ``input_dir`` (`repeats.relocated`); HTTP 409 ``inputs_moved`` naming that folder
+    ``input_dir`` (`relocate.relocated`); HTTP 409 ``inputs_moved`` naming that folder
     when it is gone and ``input_dir`` is not given, so the user says where it is now
     (r13 walk-2 M1); ValueError when files are still missing there."""
-    from .repeats import MissingInput, relocated
-
     try:
         if kind in MANIFEST_KINDS:
             return {**spec, "manifest": relocated(spec["manifest"], readable, input_dir)}
