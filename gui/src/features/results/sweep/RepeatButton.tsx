@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys, useAnalyses, useJobs, useRun } from "@/api/hooks";
-import type { Job, Run } from "@/api/types";
+import type { DataAnswer, Job, Run } from "@/api/types";
 import { Button } from "@/components";
 import { basename } from "@/lib/format";
 import { isIncomplete } from "@/features/jobs/jobModel";
@@ -88,8 +88,8 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
   // a run that skipped a stack it could not measure wrote its tables for the rest: it can be repeated too
   if (isRepeat(job, run) || !finished(job, run) || (sweepable(analysis).length === 0 && !folderRun)) return null;
   const close = () => setOpen(false);
-  const start = async (setting: string, values: (number | string)[], scored: boolean) => {
-    await (job ? api.startSweep(job.id, setting, values, scored, input ?? undefined) : api.startRecordSweep(run.path, setting, values, scored, input ?? undefined));
+  const start = async (setting: string, values: (number | string)[], scored: boolean, answer: DataAnswer = {}) => {
+    await (job ? api.startSweep(job.id, setting, values, scored, input ?? undefined, answer) : api.startRecordSweep(run.path, setting, values, scored, input ?? undefined));
     await queryClient.invalidateQueries({ queryKey: keys.jobs });
     started.current = true;
   };

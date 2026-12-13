@@ -31,6 +31,8 @@ function writeChosen(tool: AnalysisId, chosen: readonly string[] | null) {
  */
 export function useChosenMetrics(tool: AnalysisId, all: readonly MetricSpec[], usual: readonly MetricSpec[]) {
   const [stored, setStored] = useState<string[] | null>(() => readChosen(tool));
+  // measures the board adds of its own (`withAdded`) that the user took off: off while the board is open
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const chosen = new Set(stored ?? usual.map((m) => m.column));
   const shown = [...usual.filter((m) => chosen.has(m.column)), ...all.filter((m) => chosen.has(m.column) && !usual.some((u) => u.column === m.column))];
   const choose = (next: string[] | null) => {
@@ -38,6 +40,16 @@ export function useChosenMetrics(tool: AnalysisId, all: readonly MetricSpec[], u
     writeChosen(tool, next);
   };
   /** Put a measure on the board or take it off. */
-  const toggle = (column: string, on: boolean) => choose(all.map((m) => m.column).filter((c) => (c === column ? on : chosen.has(c))));
-  return { chosen, shown, choose, toggle };
+  const toggle = (column: string, on: boolean) => {
+    setDismissed((d) => new Set([...d].filter((c) => c !== column).concat(on ? [] : [column])));
+    choose(all.map((m) => m.column).filter((c) => (c === column ? on : chosen.has(c))));
+  };
+  /** Back to the usual measures. */
+  const reset = () => {
+    setDismissed(new Set());
+    choose(null);
+  };
+  /** `shown` and the measures the board adds of its own (`added`), less any the user took off. */
+  const withAdded = (added: readonly MetricSpec[]) => [...shown, ...added.filter((m) => !dismissed.has(m.column))];
+  return { chosen, shown, choose, toggle, reset, withAdded };
 }

@@ -3,7 +3,9 @@ import { ICON } from "@/components/icon";
 import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import type { AnalysisId, CommandId, CommandOutput, Run, RunFile, Table } from "@/api/types";
-import { useAnalyses, useCommandCatalog, useCommandOutputs, useTable } from "@/api/hooks";
+import { useAnalyses, useCommandCatalog, useCommandOutputs, useRun, useTable } from "@/api/hooks";
+import { dirname } from "@/lib/format";
+import { useSummarySpec } from "./hooks";
 import { EmptyState } from "@/components";
 import { PlainTable, WithTable } from "./CommandTables";
 import { AgreementSummary, ValidateSummary } from "./MethodsSummary";
@@ -49,8 +51,17 @@ function statsSections(outputs: readonly CommandOutput[], files: readonly RunFil
 /** The tests an answer may read: never one of a measure whose values do not compare between samples (`notComparable`). */
 const comparable = (tests: readonly Contrast[], conditions: Conditions) => tests.filter((t) => !conditions.notComparable?.includes(t.window ? `${t.metric}_${t.window}` : t.metric));
 
+/** The tests the run whose table a side run read made itself (its comparisons table); none for a table of no run. */
+function useOwnTests(config: Run["config"], tool: AnalysisId | null, afterRun: boolean | undefined): Contrast[] {
+  const table = afterRun && typeof config?.table === "string" ? config.table : null;
+  const files = useRun(table ? dirname(table) : null).data?.files ?? [];
+  const spec = useSummarySpec(tool);
+  const own = useTable(spec ? (fileNamed(files, spec.comparisons)?.path ?? null) : null).data;
+  return own ? parseContrasts(own) : [];
+}
+
 /** A stats table as its chart and, beside it, the table itself. */
-function StatsView({ table: t, view, tool, conditions, overall = [] }: { table: Table; view: Exclude<StatsView, "trend">; tool: AnalysisId | null; conditions: Conditions; overall?: OverallQ[] }) {
+function StatsView({ table: t, view, tool, conditions, overall = [], own = [] }: { table: Table; view: Exclude<StatsView, "trend">; tool: AnalysisId | null; conditions: Conditions; overall?: OverallQ[]; own?: Contrast[] }) {
   if (view === "contrasts" || view === "stratified") {
     // read treated against control, in the compared run's order
     // a test chosen after its run (a side run on the run's table) is marked so, in every view of it
@@ -60,7 +71,7 @@ function StatsView({ table: t, view, tool, conditions, overall = [] }: { table: 
     return (
       <>
         {/* the pairs' answer leads with the test across all groups when it says more (S3); never beside stratified tests */}
-        <p className={st.verdict}>{testsVerdict(comparable(tests, conditions), metrics, conditions.afterRun, view === "contrasts" ? overall.filter((o) => !conditions.notComparable?.includes(o.metric)) : [])}</p>
+        <p className={st.verdict}>{testsVerdict(comparable(tests, conditions), metrics, conditions.afterRun, view === "contrasts" ? overall.filter((o) => !conditions.notComparable?.includes(o.metric)) : [], own)}</p>
         <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
         <ContrastsTable tests={tests} metrics={metrics} />
       </>
@@ -82,7 +93,7 @@ function StatsView({ table: t, view, tool, conditions, overall = [] }: { table: 
   );
 }
 
-function StatsSection({ file, title, view, note, tool, conditions, omnibus = null }: { file: RunFile; title: string; view: Exclude<StatsView, "trend">; note?: string; tool: AnalysisId | null; conditions: Conditions; omnibus?: RunFile | null }) {
+function StatsSection({ file, title, view, note, tool, conditions, omnibus = null, own }: { file: RunFile; title: string; view: Exclude<StatsView, "trend">; note?: string; tool: AnalysisId | null; conditions: Conditions; omnibus?: RunFile | null; own: Contrast[] }) {
   // the run's Kruskal–Wallis tests across all groups (omnibus.csv, three or more groups), read for the pairs' answer
   const overall = overallQs(useTable(omnibus?.path ?? null).data);
   return (
@@ -90,7 +101,7 @@ function StatsSection({ file, title, view, note, tool, conditions, omnibus = nul
       <h2 className={st.h2}>{title}</h2>
       {note && <p className={st.lede}>{note}</p>}
       <WithTable file={file}>
-        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} view={view} tool={tool} conditions={conditions} overall={overall} />)}
+        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} view={view} tool={tool} conditions={conditions} overall={overall} own={own} />)}
       </WithTable>
     </section>
   );
@@ -105,6 +116,7 @@ function StatsSummary({ run }: { run: Run }) {
   const omnibusOut = outputs.filter((o) => o.analysis === "pairs")[1];
   const omnibus = omnibusOut ? fileNamed(run.files, omnibusOut.file) : null;
   const conditions = useSourceConditions(run.config, run.path);
+  const own = useOwnTests(run.config, tool, conditions.afterRun);
   // the trend's own table, for why its λ was not tested (corr M6)
   const trendTests = sections.find((x) => x.view === "trend")?.file ?? null;
   if (sections.length === 0) return <EmptyState title="No statistics here">This run wrote none of the statistics tables.</EmptyState>;
@@ -116,7 +128,7 @@ function StatsSummary({ run }: { run: Run }) {
         x.view === "trend" ? (
           <TrendSection key={x.file.path} title={x.title} tests={x.file} means={trendMeans ? fileNamed(run.files, trendMeans.file) : null} tool={tool} conditions={conditions} />
         ) : (
-          <StatsSection key={x.file.path} {...x} view={x.view} tool={tool} conditions={conditions} omnibus={x.view === "contrasts" ? omnibus : null} />
+          <StatsSection key={x.file.path} {...x} view={x.view} tool={tool} conditions={conditions} omnibus={x.view === "contrasts" ? omnibus : null} own={own} />
         ),
       )}
     </div>

@@ -22,7 +22,7 @@ const OUTPUTS: Record<string, CommandOutput[]> = {
   ],
   stats: [
     { file: "pairwise.csv", title: "Pairwise comparisons", analysis: "pairs" },
-    { file: "omnibus.csv", title: "Across all groups", analysis: "pairs" },
+    { file: "omnibus.csv", title: "Across all conditions", analysis: "pairs" },
   ],
 };
 

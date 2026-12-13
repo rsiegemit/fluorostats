@@ -34,6 +34,7 @@ from .dataguard import (
     data_holder,
     dataset_roots,
     guard,
+    guard_new_outputs,
     input_folders,
     inside,
     manifest_paths,
@@ -418,6 +419,11 @@ class RerunIn(BaseModel):
     settings: dict[str, Any] = {}
     # where the folder the run read is now, when it moved (`repeats.relocated`)
     input_dir: str | None = None
+    # the new folder the user agreed, in a dialog that named it, to write among their data
+    # (`dataguard.guard_new_outputs`: agreeing to the run's own folder never covers it)
+    confirm_output: list[str] = []
+    # write the new run among FluoroStats's runs instead of beside the run
+    in_runs: bool = False
 
 
 # why a stack the run is repeated without was left out
@@ -465,6 +471,10 @@ def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
     requested = (
         None if out.parent == jobs.dir(job_id) else out
     )  # FluoroStats' own folder: a new one
+    if requested is not None:
+        requested = None if body.in_runs else jobs.free_output(requested)
+        settings = request.app.state.settings
+        guard_new_outputs([requested], again, settings, body.confirm_output)
     notes = {
         "flagged": job.flagged,
         "left_out": [*job.left_out, *gone],

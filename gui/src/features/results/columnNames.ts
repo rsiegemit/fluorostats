@@ -284,6 +284,8 @@ export const correctionText = (v: string) =>
     .replace(/across (\d+) metric x group-pair tests/, (_, n: string) => `across ${n} tests (measure × condition pair)`)
     .replace(/across (\d+) window x group-pair tests/, (_, n: string) => `across ${n} tests (window × condition pair)`)
     .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`)
+    // one noun for a pair everywhere: "condition pair", never "group pairs" beside it (r13 corr, r12 L9)
+    .replace(/across (\d+) group pairs/, "across $1 condition pairs")
     .replace(/across 1 (test|window|measure|source|pair)s\b/, "across 1 $1");
 
 export { testText } from "@/lib/methods";
