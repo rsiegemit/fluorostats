@@ -59,6 +59,10 @@ describe("leaving stacks out", () => {
     const { result } = renderHook(() => useLeaveOutFiles(draft, leaveOut, unreadable, new Set(["/d/A/a2.tif"])));
     act(() => result.current.leaveOutUnreadable(["s1", "s2"]));
     expect(leaveOut).toHaveBeenLastCalledWith(["s1", "s2"], { s1: "could not be read: not a TIFF file", s2: "could not be measured: a 2D image" });
+    // the sheet's "Leave it out" goes this way for every stack: one that can be read is left out by choice, with no reason (r14 walk-3 R14-3)
+    const { result: one } = renderHook(() => useLeaveOutFiles(draft, leaveOut, new Map([["/d/A/a1.tif", "not a TIFF file"]])));
+    act(() => one.current.leaveOutUnreadable(["s1", "s2"]));
+    expect(leaveOut).toHaveBeenLastCalledWith(["s1", "s2"], { s1: "could not be read: not a TIFF file" });
     act(() => result.current.leaveOutPaths(["/d/A/a2.tif"]));
     expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "duplicating a stack kept in the run" });
     expect(unusableWhy("empty", false)).toBe("could not be read: empty");
