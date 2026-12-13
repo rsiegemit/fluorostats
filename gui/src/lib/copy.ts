@@ -28,7 +28,7 @@ export const ALPHA = 0.05;
 export const ALPHA_REL_TOL = 1e-12;
 
 /** The level of every interval a run or a table command writes (`stats.CI`; held equal by tests/test_literals.py). */
-const CI_LEVEL = 0.95;
+export const CI_LEVEL = 0.95;
 
 /** That level in words, as every label and sentence writes it: "95%". */
 export const CI_WORDS = `${Math.round(CI_LEVEL * 100)}%`;
