@@ -415,20 +415,43 @@ class RerunIn(BaseModel):
     skip: list[Skipped]
     # settings changed for the new run (a folder run's, e.g. {"save_labels": true})
     settings: dict[str, Any] = {}
+    # where the folder the run read is now, when it moved (`repeats.relocated`)
+    input_dir: str | None = None
 
 
 # why a stack the run is repeated without was left out
 RERUN_WHY = "could not be measured in the run it repeats"
 
 
+def moved_inputs(
+    kind: str, spec: dict[str, Any], readable: tuple[Path, ...], input_dir: str | None
+) -> dict:
+    """A job's ``spec`` with what it read inside a folder since moved read from
+    ``input_dir`` (`repeats.relocated`); HTTP 409 ``inputs_moved`` naming that folder
+    when it is gone and ``input_dir`` is not given, so the user says where it is now
+    (r13 walk-2 M1); ValueError when files are still missing there."""
+    from .repeats import MissingInput, relocated
+
+    try:
+        if kind in MANIFEST_KINDS:
+            return {**spec, "manifest": relocated(spec["manifest"], readable, input_dir)}
+        return relocated(spec, readable, input_dir)
+    except MissingInput as e:
+        detail = {"reason": "inputs_moved", "message": str(e), "folder": str(e.folder)}
+        raise HTTPException(409, detail) from e
+
+
 @router.post("/jobs/{job_id}/rerun", response_model=Job, status_code=201)
 def rerun_job(request: Request, job_id: str, body: RerunIn) -> Job:
     """Run ``job_id`` again without the stacks it could not measure (``skip``): the same
-    analysis and settings, beside its folder, the stacks left out recorded as such."""
+    analysis and settings, beside its folder, the stacks left out recorded as such, read
+    from where the folder it read is now (`moved_inputs`)."""
     job = _job(request, job_id)
     jobs = request.app.state.jobs
+    readable = request.app.state.settings.readable
     try:
         spec = json.loads((jobs.dir(job_id) / SPEC_FILE).read_text(encoding="utf-8"))
+        spec = moved_inputs(job.kind, spec, readable, body.input_dir)
         skipped = [(s.condition, s.file) for s in body.skip]
         again, gone = rerun_spec(job.kind, spec, skipped, body.settings)
     except OSError as e:
