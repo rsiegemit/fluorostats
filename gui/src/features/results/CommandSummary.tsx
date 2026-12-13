@@ -50,7 +50,7 @@ function statsSections(outputs: readonly CommandOutput[], files: readonly RunFil
 const comparable = (tests: readonly Contrast[], conditions: Conditions) => tests.filter((t) => !conditions.notComparable?.includes(t.window ? `${t.metric}_${t.window}` : t.metric));
 
 /** A stats table as its chart and, beside it, the table itself. */
-function StatsView({ table: t, view, tool, conditions, overall = [] }: { table: Table; view: Exclude<StatsView, "trend">; tool: AnalysisId | null; conditions: Conditions; overall?: OverallQ[] }) {
+function StatsView({ table: t, title, view, tool, conditions, overall = [] }: { table: Table; title: string; view: Exclude<StatsView, "trend">; tool: AnalysisId | null; conditions: Conditions; overall?: OverallQ[] }) {
   if (view === "contrasts" || view === "stratified") {
     // read treated against control, in the compared run's order
     // a test chosen after its run (a side run on the run's table) is marked so, in every view of it
@@ -62,7 +62,7 @@ function StatsView({ table: t, view, tool, conditions, overall = [] }: { table: 
         {/* the pairs' answer leads with the test across all groups when it says more (S3); never beside stratified tests */}
         <p className={st.verdict}>{testsVerdict(comparable(tests, conditions), metrics, conditions.afterRun, view === "contrasts" ? overall.filter((o) => !conditions.notComparable?.includes(o.metric)) : [])}</p>
         <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
-        <ContrastsTable tests={tests} metrics={metrics} />
+        <ContrastsTable tests={tests} metrics={metrics} caption={title} />
       </>
     );
   }
@@ -70,14 +70,14 @@ function StatsView({ table: t, view, tool, conditions, overall = [] }: { table: 
     return (
       <>
         <WelchChart table={t} order={conditions.order} control={conditions.control} tool={tool} />
-        <PlainTable table={t} />
+        <PlainTable table={t} caption={title} />
       </>
     );
   }
   return (
     <>
       {view === "fold" ? <FoldChart table={t} tool={tool} /> : view === "mean" ? <MeanForests table={t} tool={tool} /> : <StatisticChart table={t} kind={view} tool={tool} />}
-      <PlainTable table={t} />
+      <PlainTable table={t} caption={title} />
     </>
   );
 }
@@ -90,7 +90,7 @@ function StatsSection({ file, title, view, note, tool, conditions, omnibus = nul
       <h2 className={st.h2}>{title}</h2>
       {note && <p className={st.lede}>{note}</p>}
       <WithTable file={file}>
-        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} view={view} tool={tool} conditions={conditions} overall={overall} />)}
+        {(t) => (t.rows.length === 0 ? <p className={st.lede}>No comparison could be made.</p> : <StatsView table={t} title={title} view={view} tool={tool} conditions={conditions} overall={overall} />)}
       </WithTable>
     </section>
   );
@@ -127,6 +127,7 @@ function SamplesNeededTable({ rows }: { rows: SamplesNeeded[] }) {
   return (
     <div className={ct.scroll}>
       <table className={ct.table}>
+        <caption className="visually-hidden">Samples needed</caption>
         <thead>
           <tr>
             <th scope="col">Measure</th>
