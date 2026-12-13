@@ -97,28 +97,24 @@ export function BoardBar({ board }: { board: Board }) {
   if (!caveat && !trend && !keyed && !counted) return null;
   return (
     <div className={s.bar}>
-      {(caveat || trend || keyed || counted) && (
+      {/* the verdict as a sentence, "Why" running on after it, never alone on a line; then the samples' count and the
+          hollow dot's key; then the ordered series with its trend test, each on its own line (r13 aes X11) */}
+      {caveat && (
+        <p className={s.barText}>
+          {caveat.head}
+          {caveat.why && (
+            <>
+              {" "}
+              <button type="button" className={s.barLink} aria-expanded={why} onClick={() => setWhy(!why)}>
+                {why ? "Less" : "Why"}
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {caveat && why && <p className={s.barWhy}>{caveat.why}</p>}
+      {(counted || keyed) && (
         <div className={s.barLine}>
-          {caveat && (
-            <span className={s.barItem}>
-              {caveat.head}
-              {caveat.why && (
-                <button type="button" className={s.barLink} aria-expanded={why} onClick={() => setWhy(!why)}>
-                  {why ? "Less" : "Why"}
-                </button>
-              )}
-            </span>
-          )}
-          {trend && series && (
-            <span className={s.barItem} title={series.join(" → ")}>
-              <span>May form an ordered series: {seriesText(series)}</span>
-              {/* once tested, the board leads to that trend run; testing again is the quieter offer */}
-              {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
-              <Button size="sm" variant={last ? "quiet" : undefined} onClick={() => board.setTrend(EVERY_MEASURE)}>
-                {last ? "Test again" : trendButtonText(trendTicked(metrics, board.table).length)}
-              </Button>
-            </span>
-          )}
           {counted && <span className={s.barItem}>{capitalFirst(counted)}</span>}
           {keyed && (
             <span className={s.barKey}>
@@ -130,7 +126,18 @@ export function BoardBar({ board }: { board: Board }) {
           )}
         </div>
       )}
-      {caveat && why && <p className={s.barWhy}>{caveat.why}</p>}
+      {trend && series && (
+        <div className={s.barLine}>
+          <span className={s.barItem} title={series.join(" → ")}>
+            <span>May form an ordered series: {seriesText(series)}</span>
+            {/* once tested, the board leads to that trend run; testing again is the quieter offer */}
+            {last && <Link to={resultsHref(last.id)}>{`See the trend tested ${fmtWhen(runStart(last))}`}</Link>}
+            <Button size="sm" variant={last ? "quiet" : undefined} onClick={() => board.setTrend(EVERY_MEASURE)}>
+              {last ? "Test again" : trendButtonText(trendTicked(metrics, board.table).length)}
+            </Button>
+          </span>
+        </div>
+      )}
     </div>
   );
 }
