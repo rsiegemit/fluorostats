@@ -47,10 +47,6 @@ MIN_GROUPS = 3  # two groups are the pairwise test itself
 # the smallest group the chi-squared approximation is used for (with more than
 # `stats.EXACT_MAX_N` values in all); a design with a smaller group gets a permutation p
 MIN_CHI2_SIZE = 5
-# Whether a test of the same values as an earlier one (``same_as``: a window the stacks
-# fill alike) leaves the BH family and takes that one's q. Off: the family is as it
-# was, so published q values stand; the owner decides whether to switch it on.
-DROP_SAME_FROM_FAMILY = False
 
 
 def _arrangements(sizes: Sequence[int]) -> int:
@@ -179,23 +175,17 @@ def omnibus_table(
     ("main" or "secondary"): the main family's q are those without them. Their
     correction names them ``secondary_noun``: `SECONDARY_NOUN` (the analysis's own) by
     default, `SWITCHED_ON_NOUN` for those a run option added. Without secondary
-    measures, the main table alone, with no ``family`` column."""
+    measures, the main table alone, with no ``family`` column. A measure with the very
+    values of one before it (`stats.twins`, the main measures first: "objects counted" is
+    "separate pieces") is listed not tested, naming it."""
     extra = [m for m in dict.fromkeys(secondary) if m in df.columns and m not in metrics]
-    main = _family_table(df, metrics, group, method, refused)
+    labelled = df[df[group].notna()]
+    twin_of = stats.twins({m: labelled[m] for m in [*metrics, *extra]})
+    main = _family_table(df, metrics, group, method, refused, twin_of)
     if not extra or main.empty:
         return main
-    more = _family_table(df, extra, group, method, refused, secondary_noun or SECONDARY_NOUN)
-    # a switched-on measure with the very values of a main one names it too (its q stays
-    # its own family's): "objects counted" is "separate pieces" (r13 corr, r12 L5)
-    labelled = df[df[group].notna()]
-
-    def values(m: str) -> tuple:
-        return tuple(map(repr, pd.to_numeric(labelled[m], errors="coerce").tolist()))
-
-    mains: dict[tuple, str] = {}
-    for m in main["metric"]:
-        mains.setdefault(values(m), m)
-    more["same_as"] = [s or mains.get(values(m), "") for m, s in zip(more["metric"], more["same_as"])]  # fmt: skip
+    noun = secondary_noun or SECONDARY_NOUN
+    more = _family_table(df, extra, group, method, refused, twin_of, noun)
     return pd.concat(
         [main.assign(family="main"), more.assign(family="secondary")], ignore_index=True
     )
@@ -214,31 +204,29 @@ def _family_table(
     group: str,
     method: str | None,
     refused: Mapping[str, str] | None,
+    twin_of: Mapping[str, str],
     noun: str = "measure",
 ) -> pd.DataFrame:
     """Per measure of ``df`` (one row per sample, its condition in ``group``), the
     Kruskal–Wallis test across the conditions, its p corrected across the measures
     (Benjamini–Hochberg ``q``); a measure in ``refused`` is listed not tested, for the
     reason given (e.g. censored values, whose order is not known); a measure with the
-    same values as an earlier one names it in ``same_as`` (with
-    `DROP_SAME_FROM_FAMILY`, it takes that one's q and is not counted in the
-    correction). Empty with fewer than `MIN_GROUPS` conditions. The table is flagged when the run counted a file's
+    same values as an earlier one (``twin_of``) names it in ``same_as`` and, when it
+    could be tested, is not: the same test, listed for `stats.SAME_VALUES_REASON` and
+    not counted in the correction. Empty with fewer than `MIN_GROUPS` conditions. The table is flagged when the run counted a file's
     time points as samples (`stats.flag_pseudo_replication`)."""
     labelled = df[df[group].notna()]
     conditions = list(dict.fromkeys(labelled[group]))
     if len(conditions) < MIN_GROUPS:
         return pd.DataFrame()
     rows: list[dict] = []
-    first: dict[tuple, str] = {}
     for m in metrics:
         values = pd.to_numeric(labelled[m], errors="coerce")
-        # a measure holding the same values as an earlier one (a window the stacks fill
-        # alike) is the same test, named in ``same_as``
-        key = tuple(map(repr, values.tolist()))
-        same_as = first.setdefault(key, m)
         r = kruskal_wallis([values[labelled[group] == c] for c in conditions], method)
         if refused and m in refused:  # the test's own reason first, then the refusal's
             r = _refused(r, "; ".join(filter(None, [r["reason"], refused[m]])))
+        if m in twin_of and not r["reason"]:
+            r = _refused(r, stats.SAME_VALUES_REASON.format(twin_of[m]))
         rows.append(
             {
                 "metric": m,
@@ -250,17 +238,13 @@ def _family_table(
                 "p_is_upper_bound": r["p_bound"],
                 "test": TESTS.get(r["p_method"], ""),
                 "reason": r["reason"],
-                "same_as": "" if same_as == m else same_as,
+                "same_as": twin_of.get(m, ""),
             }
         )
     table = pd.DataFrame(rows)
-    copies = (table["same_as"] != "") & DROP_SAME_FROM_FAMILY
-    tested = table["p"].notna() & ~copies
+    tested = table["p"].notna()
     table["q"] = np.nan
     table.loc[tested, "q"] = stats.bh_fdr(table.loc[tested, "p"].to_numpy())
-    q_of = dict(zip(table["metric"], table["q"]))
-    if copies.any():  # an empty .loc assignment of a mapped Series fails on pandas >= 3.1
-        table.loc[copies, "q"] = table.loc[copies, "same_as"].map(q_of).astype(float)
     k = int(tested.sum())
     # every correction names its method first: "Benjamini–Hochberg …" or "none (…)"
     table["correction"] = (

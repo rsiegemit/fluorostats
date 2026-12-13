@@ -1,19 +1,27 @@
 // Conditions whose stacks were measured on different channels (a channel at another place, or stacks with another
 // number of channels: an immunostain beside a Live/Dead stain) or with different stains at the same place (a channel
 // named for another dye), said on the board and in Methods, since a difference between them may come from the stain
-// rather than the sample (r13 walk-2 M4). Named channels are compared by name, so the same dye at another place is one
-// set and another dye at the same place is another; unnamed channels by place (r14 walk-2 L-a).
+// rather than the sample (r13 walk-2 M4). Each stack is known by its channel set as the table records it: how many
+// channels it has, the place of the one measured, and that channel's dye (when every stack's channel is named; else
+// its place alone, r14 walk-2 L-a). Two conditions that share no such set are flagged, so an immunostain beside a
+// Live/Dead stain is flagged even when both measured one dye; conditions that share a set (the same dye at two places,
+// both used in each) are not (r15 depth walk R1).
 
 import type { Scalar } from "@/api/types";
 import { channelUsed } from "./channelName";
 import { listed } from "./format";
 
-/** One way a condition's stacks were measured: the channel at its place of so many, and the names it went by (a
-    different name at the same place is a different stain, so another set). */
-export interface ChannelSet {
-  /** "channel 2 of 3", or "channel 2" when the stacks' channel count is unknown. */
+/** One channel set a condition's stacks were measured on: "channel 2 of 3" (or "channel 2" when the stacks' channel
+    count is unknown), the dye names it went by, and how many of the conditions' stacks. */
+export interface ChannelUse {
   place: string;
   names: string[];
+  stacks: number;
+}
+
+/** Conditions measured on the same channel sets, with those sets in the order first met. */
+export interface ChannelSet {
+  channels: ChannelUse[];
   conditions: string[];
 }
 
@@ -30,44 +38,66 @@ function channelPlace(value: Scalar | undefined): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** The channel sets of a per-sample table (`channel_used`, `shape`, grouped by `groupColumn`) when its conditions were
-    measured on more than one, each with its conditions in the order first met; null when every condition shares one,
-    or the table does not say. When every stack's channel is named, a set is its names alone; otherwise its places. */
+/** The channel sets of a per-sample table (`channel_used`, `shape`, grouped by `groupColumn`) when two of its conditions
+    share none, each group of conditions with the same sets in the order first met; null when every pair of conditions
+    shares one, or the table does not say. */
 export function channelSets(columns: readonly string[], rows: readonly (readonly Scalar[])[], groupColumn: string): ChannelSet[] | null {
   const [used, shape, group] = ["channel_used", "shape", groupColumn].map((c) => columns.indexOf(c)) as [number, number, number];
   if (used < 0 || group < 0) return null;
-  // each condition's places (and counts) and the names its channel went by
-  const byCondition = new Map<string, { places: Set<string>; names: Set<string> }>();
-  let allNamed = true;
-  for (const r of rows) {
+  const stacks = rows.flatMap((r) => {
     const place = channelPlace(r[used]);
-    if (place === null) continue;
+    if (place === null) return [];
     const of = shape < 0 ? null : channelCount(r[shape]);
-    const name = String(r[group] ?? "");
-    const held = byCondition.get(name) ?? { places: new Set<string>(), names: new Set<string>() };
-    held.places.add(`channel ${place + 1}${of === null ? "" : ` of ${of}`}`);
     const named = channelUsed(r[used]);
-    if (named && !/^Channel \d+$/.test(named)) held.names.add(named);
-    else allNamed = false;
-    byCondition.set(name, held);
+    const name = named && !/^Channel \d+$/.test(named) ? named : null;
+    return [{ condition: String(r[group] ?? ""), place: `channel ${place + 1}${of === null ? "" : ` of ${of}`}`, name }];
+  });
+  // a named dye is part of a stack's set only when every stack names its own: an unnamed one says nothing more
+  const allNamed = stacks.every((s) => s.name !== null);
+  const byCondition = new Map<string, Map<string, ChannelUse>>();
+  for (const s of stacks) {
+    const held = byCondition.get(s.condition) ?? new Map<string, ChannelUse>();
+    const key = allNamed ? `${s.place} (${s.name})` : s.place;
+    const use = held.get(key) ?? { place: s.place, names: [], stacks: 0 };
+    const names = s.name && !use.names.includes(s.name) ? [...use.names, s.name].sort() : use.names;
+    held.set(key, { ...use, names, stacks: use.stacks + 1 });
+    byCondition.set(s.condition, held);
   }
-  const sets = new Map<string, { places: string[]; names: string[]; conditions: string[] }>();
+  const keys = [...byCondition.values()].map((held) => new Set(held.keys()));
+  const apart = keys.some((a, i) => keys.slice(i + 1).some((b) => ![...a].some((k) => b.has(k))));
+  if (!apart) return null;
+  const sets = new Map<string, { channels: Map<string, ChannelUse>; conditions: string[] }>();
   for (const [condition, held] of byCondition) {
-    const places = [...held.places];
-    const names = [...held.names].sort();
-    const key = JSON.stringify(allNamed ? names : listed(places));
-    const set = sets.get(key) ?? { places: [], names, conditions: [] };
-    sets.set(key, { names: [...new Set([...set.names, ...names])], places: [...new Set([...set.places, ...places])], conditions: [...set.conditions, condition] });
+    const key = JSON.stringify([...held.keys()].sort());
+    const set = sets.get(key) ?? { channels: new Map<string, ChannelUse>(), conditions: [] };
+    const channels = new Map(set.channels);
+    for (const [k, use] of held) {
+      const had = channels.get(k);
+      channels.set(k, had ? { ...had, names: [...new Set([...had.names, ...use.names])].sort(), stacks: had.stacks + use.stacks } : use);
+    }
+    sets.set(key, { channels, conditions: [...set.conditions, condition] });
   }
-  return sets.size > 1 ? [...sets.values()].map(({ places, names, conditions }) => ({ place: listed(places), names, conditions })) : null;
+  return [...sets.values()].map(({ channels, conditions }) => ({ channels: [...channels.values()], conditions }));
 }
 
 /** A condition in a sentence: a bare number as "condition 2", never a bare "2". */
 const conditionWords = (name: string) => (/^\d+$/.test(name.trim()) ? `condition ${name.trim()}` : name);
 
-/** The sets in one sentence: each set's conditions and the channel they were measured on, then what that means. */
-export function channelSetsSentence(sets: readonly ChannelSet[] | null): string {
+/** One group's channel sets: each with its dye, and how many stacks when the group used more than one. */
+function channelsWords(channels: readonly ChannelUse[]): string {
+  const stacks = (n: number) => `${n} ${n === 1 ? "stack" : "stacks"}`;
+  return listed(channels.map((c) => `${c.place}${c.names.length ? ` (${listed(c.names)})` : ""}${channels.length > 1 ? ` in ${stacks(c.stacks)}` : ""}`));
+}
+
+/** Why it matters, in plain words. */
+const WHY = "These conditions were imaged with different stain sets, so the same channel may not show the same thing: a difference between them may come from the stain, not the samples.";
+
+/** The sets in words: each group of conditions and only the channels its own stacks were measured on, then what that
+    means; `lead` starts with "The conditions were measured on different channels or stains:" (Methods), which a notice
+    titled so leaves out (a condition's own name is never recased). */
+export function channelSetsSentence(sets: readonly ChannelSet[] | null, lead = true): string {
   if (!sets) return "";
-  const parts = sets.map((s) => `${listed(s.conditions.map(conditionWords))} on ${s.place}${s.names.length ? ` (${listed(s.names)})` : ""}`);
-  return `The conditions were measured on different channels or stains: ${parts.join("; ")}. A difference between conditions measured on different channels or stains may come from the stain, not the samples.`;
+  const parts = sets.map((s) => `${listed(s.conditions.map(conditionWords))} on ${channelsWords(s.channels)}`);
+  const said = parts.join("; ");
+  return `${lead ? `The conditions were measured on different channels or stains: ${said}` : said.replace(/^condition /, "Condition ")}. ${WHY}`;
 }

@@ -15,7 +15,7 @@ describe("a table nothing can be run on", () => {
     // (measured values: 1, 2, 3 in row order would number the rows, an id)
     const lone: Table = { columns: ["value"], rows: [[1.4], [2.7], [0.9]], truncated: false };
     expect(tableProblem(lone)).toEqual({ why: expect.stringMatching(/^No column names each row's group.*Add another table's columns that name them\.$/), allowed: new Set(["join"]) });
-    expect(tableProblem(de)).toBeNull();
+    expect(tableProblem(de3)).toBeNull();
   });
 });
 
@@ -46,9 +46,11 @@ describe("each table tool asks only what it needs of the table", () => {
 
   it("Compare, Trend, Plan and a per-sample figure need a column naming each row's group", () => {
     const grouped: Table = { ...methods, columns: ["group", ...methods.columns], rows: methods.rows.map((r, i) => [i < 2 ? "A" : "B", ...r]) };
-    expect(on(grouped)).toEqual(["compare", "trend", "figure", "power", "agreement", "join"]);
+    // two groups are no trend (r15 paper G7)
+    expect(on(grouped)).toEqual(["compare", "figure", "power", "agreement", "join"]);
+    expect(on({ ...grouped, rows: methods.rows.map((r, i) => [["A", "A", "B", "C"][i]!, ...r]) })).toEqual(["compare", "trend", "figure", "power", "agreement", "join"]);
     // with groups but one measure, everything except the agreement of two
-    expect(on({ ...de, columns: de.columns.slice(0, 3), rows: de.rows.map((r) => r.slice(0, 3)) })).toEqual(["compare", "trend", "figure", "power", "join"]);
+    expect(on({ ...de3, columns: de3.columns.slice(0, 3), rows: de3.rows.map((r) => r.slice(0, 3)) })).toEqual(["compare", "trend", "figure", "power", "join"]);
   });
 
   it("Add another table's columns needs only rows (the shared key is chosen with the other table)", () => {
@@ -65,12 +67,23 @@ describe("each table tool asks only what it needs of the table", () => {
     });
 
     it.each([
-      [2, 4],
-      [30, 3],
-    ])("%i groups × %i rows: everything but the agreement of two, and no notice", (groups, per) => {
+      [2, 4, ["compare", "figure", "power", "join"]],
+      [30, 3, ["compare", "trend", "figure", "power", "join"]],
+    ])("%i groups × %i rows: everything but the agreement of two (and a trend of two groups), and no notice", (groups, per, tools) => {
       const problem = tableProblem(grouped(groups, per));
       expect(problem?.why).toBe("");
-      expect(on(grouped(groups, per))).toEqual(["compare", "trend", "figure", "power", "join"]);
+      expect(on(grouped(groups, per))).toEqual(tools);
+    });
+
+    it("greys a trend on two groups with its dialog's reason (r15 paper G7)", () => {
+      table.data = grouped(2, 4);
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <TablePage path="/d/two.csv" onClose={() => {}} />
+        </QueryClientProvider>,
+      );
+      expect(screen.getByRole("button", { name: "Test a trend…" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Test a trend…" })).toHaveAttribute("title", "A trend needs 3 or more groups");
     });
 
     it("shows no notice on its page, and says why Agreement is off", () => {
@@ -123,6 +136,8 @@ const de: Table = {
   truncated: false,
   total: 4,
 };
+/** The same with a third group, enough for a trend. */
+const de3: Table = { ...de, rows: [...de.rows, ["S1", "Spät", 140.2, 61], ["S2", "Spät", 151.7, 63]], total: 6 };
 
 const { table } = vi.hoisted(() => ({ table: { data: undefined as Table | undefined, isError: false, error: null as Error | null } }));
 vi.mock("@/api/hooks", async (orig) => ({ ...(await orig<typeof import("@/api/hooks")>()), useTable: () => table }));
@@ -163,15 +178,15 @@ describe("a table written elsewhere", () => {
   });
 
   it("opens as it was read, its first rows shown, then Compare, Trend or Figure on it", async () => {
-    table.data = de;
+    table.data = de3;
     render(
       <QueryClientProvider client={new QueryClient()}>
         <TableDialog path="/d/measurements_de.csv" onClose={() => {}} />
       </QueryClientProvider>,
     );
-    expect(screen.getByText("4 rows and 4 columns:")).toBeTruthy();
+    expect(screen.getByText("6 rows and 4 columns:")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Fläche [µm²]" })).toBeTruthy();
-    expect(screen.getAllByRole("row")).toHaveLength(5);
+    expect(screen.getAllByRole("row")).toHaveLength(7);
     await userEvent.click(screen.getByRole("button", { name: `${TOOLS.trend.name}…` }));
     expect(screen.getByTestId("command").textContent).toBe('stats {"analyses":["trend"]}');
   });
@@ -187,6 +202,51 @@ describe("a table written elsewhere", () => {
     );
     expect(screen.getByText("x.csv could not be read.")).toBeTruthy();
     expect(screen.getByRole("button", { name: `${TOOLS.compare.name}…` })).toBeDisabled();
+  });
+
+  it("says a file of binary data could not be read as a table, and offers nothing, no hint either (r15 paper G5)", () => {
+    table.data = undefined;
+    table.isError = true;
+    table.error = new Error("cannot read corrupt.csv: corrupt.csv could not be read as a table: it is not text");
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TablePage path="/d/corrupt.csv" onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("corrupt.csv could not be read as a table: it is not text")).toBeTruthy();
+    expect(screen.queryByText(/cannot read/)).toBeNull();
+    expect(screen.queryByText(/check it reads right/)).toBeNull();
+    for (const c of TABLE_COMMANDS) expect(screen.getByRole("button", { name: c.text })).toBeDisabled();
+    table.isError = false;
+    table.error = null;
+  });
+});
+
+describe("a run's table opened on its own (r15 walk C-1)", () => {
+  it("shows a share in % under its % heading, as the run's tables do, never 100× too small", () => {
+    table.data = { columns: ["condition", "volume_fraction", "n_domains"], rows: [["A", 0.00112, 3], ["B", 0.0025, 4]], truncated: false, total: 2 };
+    table.isError = false;
+    table.error = null;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TablePage path="/d/domains_per_stack.csv" onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("columnheader", { name: /^Volume fraction \(%\)/ })).toBeTruthy();
+    const cells = screen.getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).toContain("0.112");
+    expect(cells).not.toContain("0.00112");
+    // text as written, counts as counted
+    expect(cells).toEqual(expect.arrayContaining(["A", "3"]));
+  });
+});
+
+describe("a table whose rows are all in one group (r15 paper G6)", () => {
+  it("says every row is in that one group, never that no column names the groups", () => {
+    const one: Table = { columns: ["grp", "value"], rows: [["only", 1.4], ["only", 2.7], ["only", 0.9]], truncated: false };
+    expect(tableProblem(one)?.why).toBe("Every row is in one group (only): there is nothing to compare.");
+    const two: Table = { columns: ["grp", "a", "b"], rows: [["only", 1.4, 1.5], ["only", 2.7, 2.6], ["only", 0.9, 1.1]], truncated: false };
+    expect(tableProblem(two)?.why).toBe("Every row is in one group (only): there is nothing to compare. Two measures of the same rows (two methods, one row per image) can still be checked with Agree with another measure.");
   });
 });
 

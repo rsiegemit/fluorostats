@@ -168,7 +168,7 @@ test.describe("a finished domains run", () => {
     await expect(chart("Structures found")).toHaveCount(0);
 
     await list.getByRole("button", { name: /^\d+ more measures$/ }).click();
-    await list.getByRole("list", { name: "Measures to add" }).getByRole("button", { name: "Structures found" }).click();
+    await list.getByRole("list", { name: "Measures to add" }).getByRole("button", { name: "Structures found", exact: true }).click();
     await expect(chart("Structures found")).toBeVisible();
     await list.getByRole("button", { name: "Take Share of material volume off the board" }).click();
     await expect(chart("Share of material volume")).toHaveCount(0);

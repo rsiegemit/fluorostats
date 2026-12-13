@@ -4,6 +4,7 @@ import type { MetricSpec, StripGroup } from "./summaryModel";
 import { TOOLS } from "./board/tools";
 import type { Contrast } from "./summaryModel";
 import type { Table } from "@/api/types";
+import { metricInfo } from "@/lib/metrics";
 
 describe("the board's trend offer (corr L2, paper 5, walk-5 L9, S8, aes N15)", () => {
   it("counts the measures the trend dialog will tick, in one label", () => {
@@ -52,7 +53,7 @@ const test = (metric: string, q: number, family = ""): Contrast =>
 describe("the run's headline reads the main family only (lead decision 1, corr H1, paper M1)", () => {
   const table = { columns: ["group"], rows: [] } as unknown as Table;
   const board = (tests: Contrast[], q: Record<string, number>) => ({
-    all: Object.keys(q).map((column) => ({ column, label: column })),
+    all: Object.keys(q).map((column) => ({ column, label: metricInfo(column).label })),
     shown: [{ column: "x", label: "x" }],
     table,
     tests,
@@ -70,7 +71,7 @@ describe("the run's headline reads the main family only (lead decision 1, corr H
   });
 
   it("names up to three main measures, at the cards' rounding", () => {
-    const b = board([test("Volume fraction", 0.2), test("Euler number", 0.2), test("extra", 0.3, "secondary")], { "Volume fraction": 0.0123, "Euler number": 0.01349, extra: 0.001 });
+    const b = board([test("volume_fraction", 0.2), test("euler_number", 0.2), test("extra", 0.3, "secondary")], { volume_fraction: 0.0123, euler_number: 0.01349, extra: 0.001 });
     expect(boardCaveat(b as never)?.head).toContain("differ overall in volume fraction and Euler number (Kruskal–Wallis, largest q = 0.013)");
   });
 });

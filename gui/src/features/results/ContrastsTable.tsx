@@ -4,6 +4,7 @@ import { belowAlpha } from "@/lib/format";
 import { contrastLabel, deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
 import { correctionText } from "./columnNames";
 import s from "./ContrastsTable.module.css";
+import { reasonInWords } from "@/lib/sameValues";
 
 /** p or q to two significant figures, in scientific notation when tiny. */
 export const fmtP = statText;
@@ -13,7 +14,8 @@ const REASONS: Record<string, string> = {
   "all values tied": "not tested: every sample has the same value",
 };
 
-export const notTested = (t: Contrast) => REASONS[t.reason] ?? (t.reason ? `not tested: ${t.reason}` : "not tested");
+// a twin's reason ("same values as …") in words, naming the measure tested in its place (r15 correctness N4)
+export const notTested = (t: Contrast) => REASONS[t.reason] ?? (t.reason ? `not tested: ${reasonInWords(t.reason, t.metric, null, t.window !== "")}` : "not tested");
 
 /** The tests between conditions with what p, q and Cliff's δ mean, in plain words; a pair column when several pairs were tested. */
 /** `caption` names the table for a screen reader's list of tables, never "table, table" (r13 a11y L10). */
