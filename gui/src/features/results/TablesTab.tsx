@@ -19,7 +19,7 @@ import { metricInfo } from "@/lib/metrics";
 import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 import { exportName, useRunSaveName } from "./runSaveName";
-import { dirname, sigFigureDecimals, MISSING, unitAfter } from "@/lib/format";
+import { dirname, sigFigureDecimals, MISSING, unitAfter, withoutAside } from "@/lib/format";
 import { columnLabel } from "@/lib/columnLabel";
 import type { ParentRun } from "@/features/commands/commandModel";
 
@@ -306,7 +306,7 @@ export function shortCorrection(text: string): string {
 }
 
 /** A correction family cell in a word ("Main", "Switched on"), its words in full on hover (r13 aes A7). */
-export const shortFamily = (text: string) => text.replace(/\s*\(.*\)$/, "");
+export const shortFamily = withoutAside;
 
 /** The scroll box's right edge fades while columns lie beyond it, so a table cut at the window reads as one that scrolls (r13 aes A7). */
 function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => void] {

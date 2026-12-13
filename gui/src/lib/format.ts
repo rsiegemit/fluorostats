@@ -60,6 +60,10 @@ const nf = (digits: number, pad = false) => {
 /** The one mark a missing value is shown as: tables, stat lists, charts and sentences test for it by this name. */
 export const MISSING = "—";
 
+/** A label without the explanation in its closing parenthesis: "Otsu (most images)" → "Otsu", one rule for every choice
+    and family name said in a sentence or a cell. */
+export const withoutAside = (label: string) => label.replace(/\s*\(.*\)$/, "");
+
 /** A shown value with its unit after a no-break space ("12.3 µm"); a missing value takes no unit. */
 export const unitAfter = (text: string, unit: string | null | undefined) => (unit && text !== MISSING ? `${text}\u00a0${unit}` : text);
 

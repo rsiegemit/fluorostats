@@ -7,7 +7,7 @@
 import { dataNoteSentences, measuredInPixels } from "./dataNotes";
 import { inPixelWords } from "./metrics";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
-import { asFinite, fmtNumber } from "./format";
+import { asFinite, fmtNumber, withoutAside } from "./format";
 import { blankNamedSentence, depthSentences, domainsSentences, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
 import { leftOutSentence } from "./methodsLeftOut";
 import { sampleNoun } from "./sampleNoun";
@@ -97,7 +97,7 @@ export interface AnalysisUi {
 function choiceName(params: readonly Param[], name: string, value: unknown): string | null {
   if (typeof value !== "string") return null;
   const label = params.find((p) => p.name === name)?.choice_labels?.[value];
-  return label ? label.replace(/\s*\(.*\)$/, "") : value;
+  return label ? withoutAside(label) : value;
 }
 
 function domainsOverlay(body: Settings): string {
