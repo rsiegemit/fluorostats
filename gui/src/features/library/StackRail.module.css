@@ -44,13 +44,13 @@
   font-weight: var(--weight-strong);
   line-height: var(--leading-sm);
   text-align: center;
-  /* a folder name takes two lines before it is cut: "Glass H…" told nothing */
+  /* a folder name takes three lines before it is cut: "Glass H…" told nothing, nor did a word cut on a second line (r13 aes X20) */
   display: -webkit-box;
   /* at spaces and a name's own parts first (StackRail breakable); inside a word only when one alone is too wide */
   overflow-wrap: break-word;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 .stacks,
 .others {

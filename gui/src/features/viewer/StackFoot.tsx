@@ -22,6 +22,8 @@ export interface Step {
 /** The scale bar's longest length on screen (px), and its longest share of the image's width shown. */
 const BAR_PX = 120;
 const BAR_SHARE = 0.3;
+/** The narrowest image on screen (px) that also shows the zoom: on a smaller one (a window at 200 %) the scale bar alone, never a badge over a third of it (r13 aes X19). */
+const ZOOM_FROM_PX = 200;
 
 /** On the image, bottom right: the zoom (screen pixels per image pixel, as a percentage), the scale bar, and a spinner while planes load. `corner`: the
     first pane's bottom-right on screen (side views), which the foot keeps to so it stands on the XY image, not over the XZ strip. */
@@ -34,7 +36,7 @@ export function StackFoot({ view, loading, zoom = null, pixels = false, corner =
   return (
     <div className={clsx(s.foot, corner && s.footOnPane)} style={place}>
       {loading && <Spinner size={ICON.size} className={s.footSpin} />}
-      {zoom !== null && (
+      {zoom !== null && (paneWidth === null || paneWidth >= ZOOM_FROM_PX) && (
         <span className={s.zoom} role="img" aria-label={`Zoom ${zoom} %`}>
           {zoom} %
         </span>
