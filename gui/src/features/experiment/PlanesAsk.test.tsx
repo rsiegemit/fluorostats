@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
 import type { StackMeta } from "@/api/types";
+import { catalogEntry } from "@/test/catalog";
 import { ExplorePlanes, planesQuestionText } from "@/features/analyze/PlanesQuestion";
 import { planesAsk } from "./ImagingQuestions";
 import { RunPanel } from "./RunPanel";
@@ -72,10 +73,10 @@ describe("files that do not name their planes", () => {
   it("are asked about in Explore until answered, the answer told to the server", async () => {
     const said = vi.spyOn(api, "answerPlanes").mockResolvedValue({ paths: ["/d/a.tif"], planes: "channels" });
     const meta = { unlabelled_planes: 7, planes: null } as unknown as StackMeta;
-    const { rerender } = render(<ExplorePlanes path="/d/a.tif" meta={meta} />);
+    const { rerender } = render(<ExplorePlanes path="/d/a.tif" meta={meta} analyses={[]} analysis={catalogEntry("quant3d")} choose={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Channels of one image" }));
     await waitFor(() => expect(said).toHaveBeenCalledWith(["/d/a.tif"], "channels"));
-    rerender(<ExplorePlanes path="/d/a.tif" meta={{ ...meta, planes: "channels" }} />);
+    rerender(<ExplorePlanes path="/d/a.tif" meta={{ ...meta, planes: "channels" }} analyses={[]} analysis={catalogEntry("quant3d")} choose={() => {}} />);
     expect(screen.queryByRole("button", { name: "Channels of one image" })).toBeNull();
     said.mockRestore();
   });
