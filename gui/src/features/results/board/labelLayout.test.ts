@@ -23,6 +23,8 @@ describe("condition names under their columns", () => {
       if (tail) expect(name.endsWith(` ${tail}`)).toBe(true);
     }
     expect(ellipsis("passage 3 with vehicle", 14)).toBe("passage 3…");
+    // a short first word whole, never "human d…icle"
+    expect(ellipsis("human dermal fibroblasts passage 3 with vehicle", 12)).toBe("human…");
     // one word longer than the room is still cut in its middle
     expect(ellipsis("x".repeat(40), 10)).toMatch(/^x+…x+$/);
   });
