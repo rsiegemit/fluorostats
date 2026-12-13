@@ -482,7 +482,7 @@ describe("join columns", () => {
     expect(followMeasures(fig, depth, { metric: [] }, { metric: ["volume_fraction"] }, "domains")).toMatchObject({ ylabel: "Share of material volume (%)" });
     expect(figureLook(fig, { metric: ["total_length_um"] })).toMatchObject({ percent: false, ylabel: "Network length (µm)" });
     expect(figureLook(fig, { metric: ["volume_fraction", "total_length_um"] })).toMatchObject({ percent: false, ylabel: "" });
-    expect(figureLook(fig, { metric: [] })).toEqual({});
+    expect(figureLook(fig, { metric: [] })).toEqual({ center: "mean" });
     expect(figureLook({ ...fig, id: "stats" }, { metric: ["volume_fraction"] })).toEqual({});
     // choosing another measure moves the look and the validity filter with it
     const before = { metric: ["lambda_um"], where: ["role=primary", "lambda_fit_ok=1"] };

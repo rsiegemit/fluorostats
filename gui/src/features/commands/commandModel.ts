@@ -208,11 +208,12 @@ const chosenMeasures = (values: SettingValues): string[] =>
 /**
  * A figure of measures drawn as the board draws them: the mean as the bar, a share in %,
  * the measure's name and unit as the value axis (the groups' axis is named when it is run,
- * `groupAxis`). Nothing for another command, or a figure with no measure chosen.
+ * `groupAxis`). Nothing for another command; only the mean for a figure with no measure chosen yet.
  */
 export function figureLook(cmd: Command, values: SettingValues, tool: AnalysisId | null = null): SettingValues {
   const measures = Array.isArray(values.metric) ? values.metric.filter((m): m is string => typeof m === "string") : [];
-  if (cmd.id !== "figure" || measures.length === 0) return {};
+  if (cmd.id !== "figure") return {};
+  if (measures.length === 0) return { center: "mean" }; // the mean from the start, as drawn, never "Median" until a measure is ticked (r15 quant walk)
   const infos = measures.map((m) => metricInfo(m, tool));
   return { center: "mean", percent: infos.every((i) => i.format === "percent"), ylabel: infos.length === 1 ? axisTitle(infos[0]!) : "" };
 }
