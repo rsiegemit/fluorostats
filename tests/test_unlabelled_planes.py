@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import warnings
+from urllib.parse import unquote
 
 import numpy as np
 import pytest
@@ -88,7 +89,7 @@ def test_the_gui_asks_and_reads_every_view_of_the_file_as_answered(tmp_path):
     meta = c.get("/api/stack/meta", params={"path": str(f)}).json()
     assert (meta["shape"][:2], meta["unlabelled_planes"], meta["planes"]) == ([1, 7], 7, None)
     head = c.post("/api/stack/headers", json={"paths": [str(f)]}).json()[0]
-    assert head["imaging"]["unlabelled_planes"] == 7
+    assert head["imaging"]["unlabelled_planes"] == 7 and head["imaging"]["planes"] is None
     said = c.post("/api/stack/planes", json={"paths": [str(f)], "planes": "channels"})
     assert said.status_code == 200 and said.json()["planes"] == "channels"
     meta = c.get("/api/stack/meta", params={"path": str(f)}).json()
@@ -96,6 +97,11 @@ def test_the_gui_asks_and_reads_every_view_of_the_file_as_answered(tmp_path):
     assert any("read as channels, as asked" in w for w in meta["warnings"])
     head = c.post("/api/stack/headers", json={"paths": [str(f)]}).json()[0]
     assert head["imaging"]["shape"][:2] == [7, 1]
+    # the answer rides with how the file was imaged, header and picture alike, so Run never
+    # asks again about a file answered in Explore (r15 walk N15)
+    assert head["imaging"]["planes"] == "channels"
+    thumb = c.get("/api/stack/thumb", params={"path": str(f)})
+    assert json.loads(unquote(thumb.headers["X-Imaging"]))["planes"] == "channels"
     refused = c.post("/api/stack/planes", json={"paths": [str(f)], "planes": "rows"})
     assert refused.status_code == 422
     outside = c.post("/api/stack/planes", json={"paths": [str(tmp_path)], "planes": "z"})
