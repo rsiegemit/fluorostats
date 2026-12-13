@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { railTitle } from "./RunsRail";
 
-describe("a run's name in the rail (aes A11, ld L9, paper 13; r13 aes X2)", () => {
+describe("a run's name in the rail (aes A11, walk-3 L9, paper 13; r13 aes X2)", () => {
   it("keeps the part that tells runs of one name apart whole, the rest left to the column's one end ellipsis", () => {
     const original = "Sample A Live Dead viability";
     expect(railTitle(original)).toEqual({ head: original, tail: "" });

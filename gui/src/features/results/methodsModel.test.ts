@@ -266,7 +266,7 @@ describe("trend", () => {
     const [lam] = trends(t, ["4 h", "12 h", "24 h", "72 h"]);
     expect(lam).toMatchObject({ nGroups: 2, missing: ["24 h", "72 h"] });
     expect(trendVerdict(lam!, "Penetration constant λ")).toBe(
-      "Penetration constant λ: no trend along the whole order can be read. The tests covered 2 of the 4 groups (4 h, 12 h); 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit), so they were left out, and over two groups the test compares two groups, not a trend (Jonckheere–Terpstra q = 0.014, Spearman ρ +0.80, q = 0.014, n = 10).",
+      "Penetration constant λ: no trend along the whole order can be read. The tests covered 2 of the 4 groups (4 h, 12 h); 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit), so they were left out, fewer than the 3 a trend needs (Jonckheere–Terpstra q = 0.014, Spearman ρ +0.80, q = 0.014, n = 10).",
     );
     expect(trendHeadline([lam!, { ...lam!, metric: "auc", rho: 0.1, jtQ: 0.5, rhoQ: 0.5, nGroups: 4, missing: [], order: "4 h < 12 h < 24 h < 72 h" }], (m) => m)).toBe("No clear trend in the 1 measure read as a trend; the strongest is auc (Jonckheere–Terpstra q = 0.5; ρ +0.10, q = 0.5). lambda_um is not tested as a trend: its tests covered only 2 of the 4 groups, as 24 h, 72 h had no value (λ beyond the depths sampled, right-censored, or no accepted fit).");
     // a clear trend beside one over too few groups: the latter is unreadable, never "not clear (q = 0.014)"

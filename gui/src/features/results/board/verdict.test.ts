@@ -36,7 +36,7 @@ describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4
   it("says the conditions differ overall, and that no single pair can be resolved at this sample size", () => {
     const parts = runCaveatParts(pairs, [{ label: "Volume fraction", q: 0.0034 }]);
     expect(parts).toEqual({
-      head: "The conditions differ overall in Volume fraction (Kruskal–Wallis q = 0.0034), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
+      head: "The conditions differ overall in volume fraction (Kruskal–Wallis q = 0.0034), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
       why: "The tests compare 3 samples per condition, so the smallest p any pair can reach before correction is 0.100.",
     });
   });
@@ -49,8 +49,18 @@ describe("the verdict agrees with the test across all conditions (r9 C1/I1/S1/P4
       { label: "Untested", q: null },
     ];
     expect(runCaveatParts(pairs, overall)?.head).toBe(
-      "The conditions differ overall in Volume fraction and Euler number (Kruskal–Wallis, largest q 0.02), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
+      "The conditions differ overall in volume fraction and Euler number (Kruskal–Wallis, largest q 0.02), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).",
     );
+  });
+
+  it("keeps the '≤' of a permutation bound, as its panel does, and writes every name in prose (r13 corr R2, R5)", () => {
+    const bound = [
+      { label: "Normalised AUC, 0–40 µm", q: 1e-5, bound: true },
+      { label: "In the largest piece", q: 1e-5, bound: true },
+    ];
+    expect(runCaveatParts(pairs, bound)?.head).toMatch(/^The conditions differ overall in normalised AUC, 0–40 µm and in the largest piece \(Kruskal–Wallis, largest q ≤ 1\.0×10⁻⁵\)/);
+    expect(runCaveatParts(pairs, [bound[0]!])?.head).toMatch(/in normalised AUC, 0–40 µm \(Kruskal–Wallis q ≤ 1\.0×10⁻⁵\)/);
+    expect(runCaveatParts(pairs, [{ label: "Volume fraction", q: 0.01 }, { label: "Length", q: 0.001, bound: true }])?.head).toMatch(/largest q 0\.01\)/);
   });
 
   it("keeps the plain caveat when nothing is clear across conditions either, and none when a pair is clear", () => {
