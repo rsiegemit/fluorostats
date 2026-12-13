@@ -178,7 +178,7 @@ describe("the Sweep view", () => {
     expect(within(table).getAllByText("+0.86, q = 0.0006")).toHaveLength(3);
     // the board's precision: three significant figures (1/15 is 6.67 %, not 7 %)
     expect(within(table).getAllByText(/^6\.67\s%$/)).toHaveLength(1);
-    expect(within(table).getByText(/this sweep’s own test, not one of the board’s/)).toBeInTheDocument();
+    expect(within(table).getByText(/this sweep's own test, not one of the board's/)).toBeInTheDocument();
     // a number setting is a line per condition, its name kept in case inside a sentence
     expect(screen.getByRole("img", { name: /against “Brighter than surroundings by” for Gel/ })).toBeInTheDocument();
     expect(screen.getByText(/Settings tried after seeing the data are not independent tests/)).toBeInTheDocument();
