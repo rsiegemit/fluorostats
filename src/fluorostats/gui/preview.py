@@ -29,7 +29,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from scipy import ndimage as ndi
 
-from .. import cli_measure, cli_options, depth_batch, domains_batch, preprocess, segment
+from .. import cli_measure, cli_options, depth_batch, domains_batch, preprocess, segment, surface
 from . import budget
 from .. import viability as viab
 from .. import viability_batch
@@ -565,6 +565,8 @@ def preview_depth(request: Request, body: DepthIn) -> DepthOut:
         )
         notes += blank_notes
     r = _run(depth_batch.analyse_volume, st.data, st.meta, blank, cfg, st.path.name, notes=notes)
+    if tilted := surface.tilt_note(st.data[body.channel], st.meta):  # r15 timecourse L3
+        notes.append(tilted)
     fit = r["fit"]
     lo, hi = value_range(st.data[body.channel])
     return DepthOut(
