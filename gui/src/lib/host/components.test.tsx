@@ -125,6 +125,17 @@ describe("NativePicker", () => {
     }
   });
 
+  it("asks for a folder to put results in with a Choose button, and for one to open with the system's own (r13 desktop R17)", async () => {
+    fake.pickFolder.mockResolvedValueOnce(null);
+    picker({ kind: "folder", action: "Save in", onPick: vi.fn() });
+    await settle();
+    expect(fake.pickFolder).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: "Choose" }));
+    fake.pickFolder.mockResolvedValueOnce(null);
+    picker({ kind: "folder", onPick: vi.fn() });
+    await settle();
+    expect(fake.pickFolder.mock.lastCall?.[0]).not.toHaveProperty("prompt");
+  });
+
   it("cancels when the chooser fails", async () => {
     fake.pickFiles.mockRejectedValueOnce(new Error("no"));
     const cancelled = picker({ kind: "table", onPick: vi.fn() });
