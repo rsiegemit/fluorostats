@@ -3,6 +3,7 @@
 // palette stand in for them).
 
 import type { Host, Platform } from "./types";
+import { APP_NAME } from "@/lib/appName";
 
 /** How long a download's temporary link lives: long enough for the browser to have started saving. */
 const REVOKE_AFTER_MS = 1000;
@@ -64,6 +65,7 @@ export function browserHost(): Host {
       const body: { version?: string } = res.ok ? await res.json() : {};
       return body.version ?? "";
     },
+    appName: async () => APP_NAME,
     setTitle: (title) => {
       document.title = title;
     },
