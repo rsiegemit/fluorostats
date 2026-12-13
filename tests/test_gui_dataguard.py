@@ -579,3 +579,87 @@ def test_a_command_on_a_runs_table_never_writes_into_the_runs_data_unasked(clien
     assert c.post("/api/jobs", json={**body, "output_dir": work}).status_code == 201
     there = c.post("/api/jobs", json={**body, "output_dir": into, "confirm_output": into})
     assert there.status_code == 201 and there.json()["output_dir"] == into
+
+
+def test_folders_of_2d_images_are_data_in_every_format_the_app_reads(home, monkeypatch):
+    """(r13 ood H1): a dataset of PNG images, loose PNGs in Pictures and JPEG/BMP folders were not
+    data, so runs and saved experiments were written among them without asking."""
+    monkeypatch.setenv("HOME", str(home))
+    root = home / "Gel images"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(root / condition, f"{condition}_1.png", f"{condition}_2.png", f"{condition}_3.png")
+    assert "which holds the conditions ‘Ctrl’ and ‘Drug’," in _asked(home, root / "run", root)
+    said = _asked(home, root / "Ctrl" / "run", root / "Ctrl")
+    assert "which holds 3 images," in said
+    for suffix in (".jpg", ".jpeg", ".bmp", ".JPG"):
+        loose = _stacks(home / "Scans" / suffix.strip("."), f"a{suffix}")
+        assert "holds 1 image," in _asked(home, loose / "run", loose)
+    tiff = _stacks(home / "Tiffs", "a.tiff", "b.tif", "c.png", "d.csv")
+    said = _asked(home, tiff / "run", tiff)
+    assert "which holds 2 image stacks, 1 image and 1 table," in said
+    pictures = _stacks(home / "Pictures", *(f"shot {i}.png" for i in range(6)))
+    assert "which holds 6 images," in _asked(home, pictures / "exp", pictures)
+    _asked(home, pictures, pictures)
+    # a run's own figures are its results, not data; the stacks in it still are
+    run = _stacks(home / "Old run", "fig.png", "plot.jpg")
+    (run / "run_config.json").write_text("{}")
+    _free(home, run / "again")
+    _stacks(run, "mask.tif")
+    _asked(home, run / "again", run)
+
+
+def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):
+    """(r13 ood L18): a folder of Imaris files was not data."""
+    raw = home / "Raw"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(raw / condition, "a.ims", "b.lsm")
+    assert "‘Ctrl’ and ‘Drug’, and FluoroStats never" in _asked(home, raw / "run", raw)
+    assert "holds 2 microscope files," in _asked(home, raw / "Ctrl" / "x", raw / "Ctrl")
+    notes = _stacks(home / "Notes", "a.txt", "b.pdf")  # nothing a microscope writes or the app reads
+    _free(home, notes / "run")
+
+
+def test_a_dataset_behind_many_folders_or_far_down_is_found(home):
+    """(r13 ood L16): a dataset after 250 empty folders, and one five folders down, were missed."""
+    many = home / "Many"
+    for k in range(250):
+        (many / f"a{k:03d}").mkdir(parents=True)
+    for condition in ("Ctrl", "Drug"):
+        _stacks(many / "zz dataset" / condition, "s.tif")
+    assert "which holds the dataset ‘zz dataset’," in _asked(home, many / "run", many)
+    deep = home / "Deep"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(deep / "l1" / "l2" / "l3" / "l4" / condition, "s.tif")
+    _asked(home, deep / "run", deep)
+
+
+def test_a_library_inside_a_folder_is_named_as_a_library(home):
+    """(r13 ood L17): a folder holding a library and a dataset named the library a dataset."""
+    top = home / "Projects"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(top / "lib" / "ds one" / condition, "s.tif")
+        _stacks(top / "lib" / "ds two" / condition, "s.tif")
+        _stacks(top / "pngs" / condition, "s.png")
+    said = _asked(home, top / "run", top)
+    assert "which holds the dataset ‘pngs’ and the library ‘lib’," in said
+    for condition in ("Ctrl", "Drug"):
+        _stacks(top / "lib2" / "ds" / condition, "s.tif")
+    said = _asked(home, top / "run", top)
+    assert "which holds the dataset ‘pngs’ and the libraries ‘lib’ and ‘lib2’," in said
+
+
+def test_runs_and_saved_experiments_ask_before_a_folder_of_images(client):
+    """(r13 ood H1) through the API: a run kept in a PNG dataset and an experiment saved among
+    its images ask first, and the chooser says what the folder holds."""
+    c, root, p = client
+    pngs = root / "pngs"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(pngs / condition, "1.png", "2.png")
+    run = {"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(pngs / "Ctrl" / "r")}
+    assert "‘r’ is inside ‘Ctrl’, which holds 2 images," in _refused(c.post("/api/jobs", json=run))
+    assert not (pngs / "Ctrl" / "r").exists()
+    save = {"kind": "domains", "manifest": domains_manifest(p), "path": str(pngs / "e.json")}
+    _refused(c.post("/api/manifests/save", json=save))
+    assert not (pngs / "e.json").exists()
+    said = c.get("/api/data-folder", params={"path": str(pngs / "Drug")}).json()
+    assert said == {"folder": str(pngs / "Drug"), "holds": "2 images"}
