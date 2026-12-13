@@ -93,15 +93,16 @@ export const sigFigureDecimals = (v: number): number => {
  * The one style for a measured value everywhere a result is said or drawn: three significant figures ("0.0123", "4.56",
  * "45.6"), from 100 a whole number rounded to three figures and grouped ("368", "51,200", "368,000", "1,150,000"), never
  * "1.15 M" beside full numbers; a whole number (a count) exact ("3,581"); from a billion "1.15×10⁹"; the real minus. `decimals` fixes the decimals instead (one
- * precision for every value of a chart: `chartDecimals`). A `measured` value (a measure with a unit, never a count) is
- * rounded to its three figures even when it is whole, so "60,100" sits beside "42,400", never "60,087" (r13 walk-6 M6).
+ * precision for every value of a chart: `chartDecimals`). `count` false: the value is never a count (a mean), so a whole
+ * one is rounded as any other ("216,000" beside "210,000", never "216,005": r13 corr L6), as is a measure with a unit
+ * ("60,100" beside "42,400", never "60,087": r13 walk-6 M6).
  */
-export function fmtSig(v: number, decimals?: number, measured = false): string {
+export function fmtSig(v: number, decimals?: number, count = true): string {
   const a = Math.abs(v);
   if (a >= SIG_SCI) return sciText(v, 2);
   const d = decimals ?? sigFigureDecimals(v);
   // a whole number (a count) stays exact; any other is rounded to its three figures
-  const shown = decimals === undefined && a >= 100 && (measured || !Number.isInteger(v)) ? Number(v.toPrecision(3)) : v;
+  const shown = decimals === undefined && a >= 100 && !(count && Number.isInteger(v)) ? Number(v.toPrecision(3)) : v;
   return realMinus(new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: a >= 1000 }).format(shown)).replace(/^−(0(\.0+)?)$/, "$1");
 }
 
