@@ -111,11 +111,12 @@ const stackNames = (paths: readonly string[]): string[] => {
  * `left_out`), as sentences for the run's header and record: possible extra fields it
  * still counted as samples, and stacks the user left out.
  */
-export function stackNotes(job: { flagged?: readonly string[]; left_out?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }): string[] {
+export function stackNotes(job: { flagged?: readonly string[]; left_out?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }, kind = "stack"): string[] {
   const flagged = job.flagged ?? [];
   const gone = job.left_out ?? [];
   const one = flagged.length === 1;
-  const noun = leftOutNoun(gone, job.left_out_why);
+  // "image" for a run of single 2D images, as its header counts them (r14 ood L10)
+  const noun = leftOutNoun(gone, job.left_out_why, kind);
   return [
     ...(flagged.length ? [`${flagged.length} ${one ? "sample looked like an extra field but was counted as a sample" : "samples looked like extra fields but were counted as samples"}: ${flagged.join(", ")}.`] : []),
     ...(gone.length ? [`${gone.length} ${gone.length === 1 ? `${noun} was` : `${noun}s were`} left out: ${stackNames(gone).join(", ")}.`] : []),
