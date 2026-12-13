@@ -24,8 +24,20 @@ function wholeFit(names: readonly string[], room: Room): boolean {
     else drops them too, so a cut keeps what tells the names apart ("deep", "(1)") rather than the start they all share
     ("Dext…deep", "Dextra…(1)") (r14 paper L18). */
 export function tileCaptions(own: readonly string[], room: Room, compact: boolean): string[] {
-  const shortened = compact || !wholeFit(own, room) ? withoutSharedWords(own) : own;
+  const shortened = compact || !wholeFit(own, room) ? withoutSharedEnd(withoutSharedWords(own)) : own;
   return fittedCaptions(shortened, room, compact ? COMPACT_TILE_CHARS : TILE_CHARS);
+}
+
+/** `names` without the last words every one of them ends with (a nested layout's "replicate 1 2024-01-15 field_01" …
+    "field_01"), when what is left still tells them apart: a cut then keeps the replicate and the date, never "1…" on
+    two tiles (r15 ood L12). */
+function withoutSharedEnd(names: readonly string[]): string[] {
+  const words = names.map((n) => n.split(" "));
+  const last = (w: readonly string[], k: number) => w[w.length - 1 - k];
+  let k = 0;
+  while (names.length > 1 && words.every((w) => w.length > k + 1 && last(w, k) === last(words[0]!, k))) k++;
+  const rest = words.map((w) => w.slice(0, w.length - k).join(" "));
+  return k && new Set(rest).size === new Set(names).size ? rest : [...names];
 }
 
 /** `names` cut to the px the caption has (`room`), measured as drawn; by `chars` characters before it is laid out. */
