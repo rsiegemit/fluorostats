@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { FolderOpen, FolderSearch, X } from "lucide-react";
 import { ICON, ICON_LG } from "@/components/icon";
 import type { Job } from "@/api/types";
+import { useAnalyses } from "@/api/hooks";
 import { Badge, IconButton, PanelHeader, Skeleton, ProgressLine } from "@/components";
 import { fmtWhen, isActive, progress, progressText, runStart, jobStatusLabel, jobStatusTone } from "@/features/jobs/jobModel";
 import { groupRuns, runHeading, useRunLabel } from "@/features/jobs/runLabel";
@@ -109,29 +110,29 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
 
 /** The most characters of a run's distinguishing end the rail keeps whole. */
 const RAIL_TAIL = 18;
-/** The most words of a repeat's suffix read as a setting and its value ("Signal threshold Li"), whose value is kept. */
-const SETTING_WORDS = 4;
 
 /**
  * A run's name as the rail shows it: its distinguishing end, the part after its last " · " ("· Sensitivity 1.3") or a
  * window after its last comma (", 0–10 µm"), kept whole (`tail`), so runs of one name stay told apart (aes A11, walk-3 L9,
  * paper 13); the rest (`head`) cut by the column's own end ellipsis, so a row is cut once at most (r13 aes X2); whole
- * on hover.
+ * on hover. A repeat's suffix too long for that keeps its value, the text after its `setting`'s own name.
  */
-export function railTitle(title: string): { head: string; tail: string } {
+export function railTitle(title: string, setting?: string): { head: string; tail: string } {
   const dot = title.lastIndexOf(" · ");
   const comma = title.lastIndexOf(", ");
   const at = dot >= 0 ? dot : comma >= 0 && /\d/.test(title.slice(comma)) ? comma : -1;
   if (at > 0 && title.length - at <= RAIL_TAIL) return { head: title.slice(0, at), tail: title.slice(at) };
-  // a setting too long to keep whole keeps its value, its last word ("Copy run · Signal thr… Li"), never cut away (r14 walk-3 L9)
-  const value = dot > 0 && title.slice(dot + 3).split(" ").length <= SETTING_WORDS ? title.lastIndexOf(" ") : -1;
-  return value > dot + 3 && title.length - value <= RAIL_TAIL ? { head: title.slice(0, value), tail: title.slice(value) } : { head: title, tail: "" };
+  // a setting too long to keep whole keeps its whole value ("Copy run · Signal th… Li (fainter structures)"), never cut away (r15 Live/Dead L9)
+  const value = setting && dot > 0 && title.startsWith(`${setting} `, dot + 3) ? dot + 3 + setting.length : -1;
+  return value > 0 ? { head: title.slice(0, value), tail: title.slice(value) } : { head: title, tail: "" };
 }
 
 function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: boolean; label: ReturnType<typeof useRunLabel>; onSelect: Props["onSelect"] }) {
   const p = progress(job);
   const { title, detail } = label(job);
-  const { head, tail } = railTitle(title);
+  const analyses = useAnalyses().data;
+  const setting = job.sweep ? analyses?.find((a) => a.id === job.kind)?.params.find((q) => q.name === job.sweep!.setting)?.label : undefined;
+  const { head, tail } = railTitle(title, setting);
   const kindLabel = useKindLabel();
   const active = isActive(job.status);
   const meta = [detail, active ? progressText(job) : null].filter(Boolean).join(" · ");
