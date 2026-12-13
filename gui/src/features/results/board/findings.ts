@@ -161,8 +161,8 @@ const nText = (hi: StripGroup, lo: StripGroup) => `n = ${hi.n === lo.n ? hi.n : 
 
 /**
  * How the lead's pair sits, after where the means lie, its q last: "no overlap · clear, q 0.0019", "samples overlap ·
- * not clear · q 0.34"; [] untested. "Not clear" is left to the board's header when it says so of every test (`noneSaid`),
- * and names the sample size when no test of so few samples could be clear.
+ * not resolved, q 0.34"; [] untested. The sample size is named when no test of so few samples could be clear, unless the
+ * board's header says no test is (`noneSaid`) or the test across all conditions is clear.
  */
 function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overallQ: number | null, noneSaid: boolean): string[] {
   if (!t || t.q === null) return [];
@@ -173,11 +173,9 @@ function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overall
   // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q 0.1", whatever the
   // test across all conditions says ("differ overall" is the rail's word); the sample size when no test of it can be clear
   const few = minimumP(hi.n, lo.n) >= SIGNIFICANT ? ` (${nText(hi, lo)})` : "";
-  if (every) return ["no overlap", `not resolved${noneSaid || isClear(overallQ) ? "" : few}, ${q}`];
-  // the pair is not resolved, but the test across all conditions is clear: never "not clear" beside it
-  if (isClear(overallQ)) return ["samples overlap", `not resolved, ${q}`];
-  if (noneSaid) return ["samples overlap", q];
-  return ["samples overlap", `not clear${few}`, q];
+  // one template for every pair that is not clear, overlapping or not (r13 walk-2 L18): "not resolved, q 0.22", never
+  // "not clear" (the board's header says that of every test: r10 aesthetic N26)
+  return [every ? "no overlap" : "samples overlap", `not resolved${noneSaid || isClear(overallQ) ? "" : few}, ${q}`];
 }
 
 /** "24 h and 72 h beyond 475 µm (censored)": the censored conditions by their bound, the same one for all or else the depths sampled. */
@@ -186,7 +184,9 @@ function beyondText(metric: Metric, censored: readonly StripGroup[]): string {
   const his = censored.map((g) => g.censorBoundTop ?? g.censorBound ?? null);
   const known = los.every((b): b is number => b !== null);
   const bound = known ? boundSpan(Math.min(...los), Math.max(...(his as number[])), (v) => valueText(v, metric)) : "the depths sampled";
-  return `${listText(censoredWho(censored, "samples"))} beyond ${bound} (censored)`;
+  // stacks of different depths: beyond their own depths, never a range read as one bound (r13 walk-2 L16)
+  const where = bound.includes("–") ? `their stacks' depths, ${bound}` : bound;
+  return `${listText(censoredWho(censored, "samples"))} beyond ${where} (censored)`;
 }
 
 /**
@@ -205,7 +205,9 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   if (order.length === 1) return censored.length ? `Measurable only in ${at(order[0]!)}${beyond}` : findingSentence(metric, fullGroups, fullTests);
   const [top, bottom] = [order[0]!, order[order.length - 1]!];
   if (meanText(top.mean, metric) === meanText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
-  if (censored.length) return `Highest measurable in ${at(top)}${beyond}`;
+  // censored values leave the measure untested: the measurable means, each with its n, never a ranking no test stands
+  // behind (r13 walk-2 L17)
+  if (censored.length) return `Means of the measurable: ${order.map((g) => `${said(g.name)} ${meanText(g.mean, metric)} (${g.n})`).join(", ")}${beyond}`;
   const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
   const v = (g: StripGroup) => meanText(g.mean, metric);
   // conditions that share the highest or lowest mean as shown are counted, never one named for them all (paper L17)
