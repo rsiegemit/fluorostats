@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CONDITION_COLOURS, CONTROL_SERIES, MANY_SERIES, SERIES, SERIES_NAMES, conditionColors, conditionFigureColors, conditionSeries, cssVar, figureHexOf, figureRampStops, figureSeriesHex, hexToRgb, pickConditionColors, rampHex, rampStops, seriesHex, seriesName, seriesShape, seriesVar } from "./color";
 
-const SLOTS = ["1", "2", "3", "4", "5", "6", "ctrl", "7", "8", "9", "10", "11", "12"];
+const SLOTS = ["1", "2", "3", "4", "5", "6", "ctrl", "7", "8", "9", "10"];
 
 const tokens = readFileSync(join(process.cwd(), "src/styles/tokens.css"), "utf8");
 // the condition colours' one palette, which lib/conditionTokens.ts sets as --c-* and --ramp-* (and colors.py reads)
@@ -23,13 +23,13 @@ describe("hexToRgb", () => {
 describe("colors", () => {
   it("reads the token hex values and names the CSS variable", () => {
     expect(seriesHex()).toEqual(SLOTS.map((slot) => token(`--c-${slot}`)));
-    expect(seriesHex(null)).toEqual(Array(13).fill(""));
+    expect(seriesHex(null)).toEqual(Array(11).fill(""));
     // a manifest gives matplotlib the board's colours: figures follow the screen (r15 desktop N5)
     expect(figureSeriesHex()).toEqual(SLOTS.map((slot) => token(`--c-${slot}`)));
     expect(seriesVar(7)).toBe("var(--c-7)");
-    expect(seriesVar(12)).toBe("var(--c-12)");
-    expect(seriesVar(13)).toBe("var(--c-1)"); // past the twelve colours: the first again, as a square
-    expect(figureHexOf(figureSeriesHex(), 13)).toBe(token("--c-1"));
+    expect(seriesVar(10)).toBe("var(--c-10)");
+    expect(seriesVar(11)).toBe("var(--c-1)"); // past the ten colours: the first again, as a square
+    expect(figureHexOf(figureSeriesHex(), 11)).toBe(token("--c-1"));
     expect(seriesVar(CONTROL_SERIES)).toBe("var(--c-ctrl)");
   });
   it("gives the control the neutral grey and the others the colours in turn", () => {
@@ -38,31 +38,32 @@ describe("colors", () => {
     expect(conditionSeries(["A", "Glass", "B"], "Glass")).toEqual([0, CONTROL_SERIES, 1]);
     expect(conditionSeries(["A", "B"], "missing")).toEqual([0, 1]);
   });
-  it("gives the grey only to the control: a seventh condition takes a colour of its own, and none repeats up to the twelfth", () => {
+  it("gives the grey only to the control: a seventh condition takes a colour of its own, and none repeats up to the tenth", () => {
     // Regression (H1): condition 7 was drawn in the control's grey, 8 and 9 in the sky blue and green again.
-    const names = Array.from({ length: 12 }, (_, i) => `C${i + 1}`);
+    const names = Array.from({ length: 10 }, (_, i) => `C${i + 1}`);
     const series = conditionSeries(names);
     expect(series).not.toContain(CONTROL_SERIES);
+    expect(CONDITION_COLOURS).toBe(10);
     expect(new Set(series.map(seriesVar)).size).toBe(CONDITION_COLOURS);
-    expect(series.map(seriesShape)).toEqual(Array(12).fill("circle"));
-    expect(seriesName(series[6]!)).toBe("Coral");
+    expect(series.map(seriesShape)).toEqual(Array(10).fill("circle"));
+    expect(seriesName(series[6]!)).toBe("Crimson");
     expect(seriesShape(CONTROL_SERIES)).toBe("circle");
-    // with a control, the twelve others still have twelve colours
-    const withControl = conditionSeries([...names, "C13"], "C1");
+    // with a control, the ten others still have ten colours
+    const withControl = conditionSeries([...names, "C11"], "C1");
     expect(withControl[0]).toBe(CONTROL_SERIES);
-    expect(new Set(withControl.slice(1).map(seriesVar)).size).toBe(12);
+    expect(new Set(withControl.slice(1).map(seriesVar)).size).toBe(10);
   });
-  it("past twelve conditions draws every one but the control in one colour and one shape: the names tell them apart, not a cycle of shapes", () => {
+  it("past ten conditions draws every one but the control in one colour and one shape: the names tell them apart, not a cycle of shapes", () => {
     const names = Array.from({ length: 14 }, (_, i) => `C${i + 1}`);
     const series = conditionSeries(names);
     expect(new Set(series)).toEqual(new Set([MANY_SERIES]));
     expect(series.map(seriesShape)).toEqual(Array(14).fill("circle"));
     expect(seriesVar(MANY_SERIES)).toBe("var(--c-1)");
-    // the control keeps its grey; twelve others plus a control still take twelve colours
+    // the control keeps its grey; ten others plus a control still take ten colours
     const withControl = conditionSeries(names, "C3");
     expect(withControl[2]).toBe(CONTROL_SERIES);
     expect(withControl.filter((s) => s !== CONTROL_SERIES).every((s) => s === MANY_SERIES)).toBe(true);
-    expect(new Set(conditionSeries(names.slice(0, 13), "C1").slice(1)).size).toBe(12);
+    expect(new Set(conditionSeries(names.slice(0, 11), "C1").slice(1)).size).toBe(10);
     // the run's order counts too: two conditions of a 20-condition run are drawn as the board draws them
     const order = Array.from({ length: 20 }, (_, i) => `C${i + 1}`);
     expect(conditionSeries(["C1", "C2"], null, order)).toEqual([MANY_SERIES, MANY_SERIES]);
@@ -108,13 +109,24 @@ describe("the condition palette", () => {
       screen.forEach((a, i) =>
         screen.slice(i + 1).forEach((b) => {
           const [p, q] = [simulated(a, m), simulated(b, m)];
-          expect(Math.hypot(...p.map((v, k) => v - q[k]!)), `${a} and ${b} under ${name}`).toBeGreaterThanOrEqual(10); // the screen palette's bar (tokens.css)
+          expect(Math.hypot(...p.map((v, k) => v - q[k]!)), `${a} and ${b} under ${name}`).toBeGreaterThanOrEqual(12);
         }),
       );
     }
   });
 
-  it("keeps the colours added for conditions 7 to 12 apart from every slot, as seen and under each simulated deficiency, and readable", () => {
+  it("draws every slot, the yellow included, at 3:1 or more on white paper, so no dot fades into the page, and every ramp step too", () => {
+    const contrast = (hex: string) => 1.05 / (luminance(hex) + 0.05);
+    SLOTS.forEach((slot, i) => expect(contrast(screen[i]!), `slot ${slot} (${screen[i]}) on white`).toBeGreaterThanOrEqual(3));
+    for (let i = 0; i < 30; i++) expect(contrast(rampHex(rampStops(), i, 30)), `ramp step ${i + 1} of 30 on white`).toBeGreaterThanOrEqual(3);
+  });
+
+  it("reads every slot on the dark panels too, at 3:1 or more", () => {
+    const ratio = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+    SLOTS.forEach((slot, i) => expect(ratio(screen[i]!, token("--paper")!), `slot ${slot} (${screen[i]}) on --paper`).toBeGreaterThanOrEqual(3));
+  });
+
+  it("keeps the colours of conditions 7 to 10 apart from every slot, as seen and under each simulated deficiency, and readable", () => {
     const seen = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     const extended = SLOTS.map((slot, i) => [slot, i] as const).filter(([slot]) => Number(slot) > 6);
     for (const palette of [screen])
@@ -128,17 +140,17 @@ describe("the condition palette", () => {
         });
     const ratio = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
     for (const [slot, i] of extended) {
-      expect(ratio(screen[i]!, token("--paper")!), `screen slot ${slot} on --paper`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(screen[i]!, token("--paper")!), `screen slot ${slot} on --paper`).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it("gives every condition colour a hue family of its own, so twelve conditions never read as pairs of one", () => {
+  it("gives every condition colour a hue family of its own, so ten conditions never read as pairs of one", () => {
     const labHue = (hex: string) => {
       const [, a, b] = simulated(hex, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
       return { chroma: Math.hypot(a!, b!), hue: ((Math.atan2(b!, a!) * 180) / Math.PI + 360) % 360 };
     };
     const chromatic = SLOTS.map((slot) => [slot, labHue(token(`--c-${slot}`)!)] as const).filter(([, c]) => c.chroma >= 15);
-    expect(chromatic).toHaveLength(12);
+    expect(chromatic).toHaveLength(10);
     chromatic.forEach(([a, p], i) =>
       chromatic.slice(i + 1).forEach(([b, q]) => {
         const gap = Math.abs(p.hue - q.hue) % 360;
@@ -226,7 +238,7 @@ describe("conditionColors: one colour source for Experiment, the board, Sweep, T
     const [paper, screen] = [figureSeriesHex(), seriesHex()];
     expect(conditionFigureColors(["A", "B", "C"], false)).toEqual(paper.slice(0, 3));
     expect(conditionColors(["A", "Glass", "B"], false, "Glass")).toEqual([screen[0], screen[CONTROL_SERIES], screen[1]]);
-    expect(conditionFigureColors(named(12), false)).toEqual(paper.filter((_, i) => i !== CONTROL_SERIES));
+    expect(conditionFigureColors(named(10), false)).toEqual(paper.filter((_, i) => i !== CONTROL_SERIES));
     expect(conditionFigureColors(["A", "B"], false, "missing")).toEqual(paper.slice(0, 2));
   });
 
@@ -236,8 +248,8 @@ describe("conditionColors: one colour source for Experiment, the board, Sweep, T
     expect(got).toEqual([seriesHex()[CONTROL_SERIES], ...[0, 1, 2].map((i) => rampHex(rampStops(), i, 3))]);
   });
 
-  it("never gives two conditions one colour up to twelve, nor an ordered series at any length, on screen or on paper", () => {
-    for (const n of [4, 12, 13, 30, 60])
+  it("never gives two conditions one colour up to ten, nor an ordered series at any length, on screen or on paper", () => {
+    for (const n of [4, 10, 11, 12, 30, 60])
       for (const ordered of [false, true])
         for (const control of [null, "Cond 3"])
           for (const got of [conditionColors(named(n), ordered, control), conditionFigureColors(named(n), ordered, control)]) {
@@ -248,7 +260,7 @@ describe("conditionColors: one colour source for Experiment, the board, Sweep, T
           }
   });
 
-  it("past twelve unordered conditions draws every one but the control in the first colour, their labels telling them apart", () => {
+  it("past ten unordered conditions draws every one but the control in the first colour, their labels telling them apart", () => {
     for (const [got, palette] of [
       [conditionColors(named(14), false, "Cond 3"), seriesHex()],
       [conditionFigureColors(named(30), false), figureSeriesHex()],

@@ -410,11 +410,11 @@ def test_each_stack_is_drawn_over_the_band_and_under_the_mean(tmp_path, last_axe
     assert lines[:2] == [2.5, 2.5] and band < 2.5 < lines[-1]
 
 
-@pytest.mark.parametrize("n_groups", [2, 4, 7, 12])
+@pytest.mark.parametrize("n_groups", [2, 4, 7, 10])
 def test_depth_legend_never_sits_on_the_curves(tmp_path, last_axes, n_groups):
     """However many conditions there are, the legend covers no curve: left inside the
     plot where it is clear of them, else below it (the figure made taller to hold it), in
-    as many columns as the figure's width holds; past twelve a panel per group."""
+    as many columns as the figure's width holds; past ten a panel per group."""
     z = np.arange(0.0, 101.0, 5.0)
     rows, aggs, colors = [], {}, {}
     for g in range(n_groups):
@@ -735,14 +735,14 @@ def test_twelve_condition_depth_curves_keep_their_axis_text_inside_the_saved_fil
         assert _outside(texts, _saved_canvas(fig), fig.canvas.get_renderer()) == []
 
 
-_LONG_NAMES = [f"Formulation number {g + 1} with a long crosslinker name" for g in range(12)]
+_LONG_NAMES = [f"Formulation number {g + 1} with a long crosslinker name" for g in range(10)]
 
 
 @pytest.mark.parametrize("theme", [None, "house"])
 @pytest.mark.parametrize(
     ("names", "fits", "ylabel"),
     [
-        ([f"Group {g + 1:02d}" for g in range(12)], True, _TWELVE_YLABELS["bg_subtracted"]),
+        ([f"Group {g + 1:02d}" for g in range(10)], True, _TWELVE_YLABELS["bg_subtracted"]),
         (_LONG_NAMES, False, "Background-subtracted intensity (a.u.)"),
         (_LONG_NAMES, True, _TWELVE_YLABELS["normalized"]),
     ],
@@ -781,7 +781,7 @@ def test_a_y_title_fitted_before_the_legend_moved_below_is_fitted_again(
 
 
 def test_a_y_title_no_wrap_fits_keeps_its_wrap_and_the_figure_is_saved(tmp_path, last_axes):
-    names = [f"Group {g + 1:02d}" for g in range(12)]
+    names = [f"Group {g + 1:02d}" for g in range(10)]
     rows, aggs = _twelve_groups(names)
     ylabel = " ".join(f"{i}" * 80 for i in range(1, 4))  # every word taller than the plot
     colors = dict.fromkeys(names, "#3F6AB3")
@@ -803,7 +803,7 @@ def test_the_y_title_is_fitted_again_only_while_wrapping_makes_it_shorter(
         ax.set_ylabel(next(wraps))
         return True
 
-    names = [f"Group {g + 1:02d}" for g in range(12)]
+    names = [f"Group {g + 1:02d}" for g in range(10)]
     rows, aggs = _twelve_groups(names)
     monkeypatch.setattr(figure_fit, "fit_ylabel", alternate)
     colors = dict.fromkeys(names, "#3F6AB3")

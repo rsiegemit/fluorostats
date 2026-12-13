@@ -3,8 +3,8 @@
 import palette from "../../../src/fluorostats/condition_colors.json";
 import { RAMP_TOKENS, SERIES } from "./color";
 
-/** The control's grey runs wrote into their manifests before the figures followed the screen: no colour anyone chose. */
-export const LEGACY_PAPER_GREY = palette.legacy_paper_series[palette.control_slot]!;
+/** The control's greys earlier runs wrote into their manifests (`legacy` palettes): no colour anyone chose. */
+export const LEGACY_GREYS = palette.legacy.map((p) => p.series[palette.control_slot]!);
 
 /** Set every condition token on `root` (the document's root, before the interface shows): `SERIES`' slots in the palette's order, then the ramp's stops. */
 export function applyConditionTokens(root: HTMLElement): void {
