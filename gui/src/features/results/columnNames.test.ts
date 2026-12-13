@@ -122,6 +122,12 @@ describe("a run's tables in words", () => {
     expect([...quietColumns(columns, [["a", 0], ["b", 2]])]).toEqual([]);
   });
 
+  it("starts Sample or extra field hidden when every row is a sample (r13 walk-3 R13-16)", () => {
+    const columns = [{ ...col("stack", "text"), index: 0 }, { ...col("role", "text"), index: 1 }];
+    expect([...quietColumns(columns, [["a", "primary"], ["b", "primary"]])]).toEqual([1]);
+    expect([...quietColumns(columns, [["a", "primary"], ["b", "aux"]])]).toEqual([]);
+  });
+
   it("keeps one why column in Per stack: the consensus reason beside the chooser's starts hidden", () => {
     const every = "every counting method run; the viability is their median";
     const columns = [{ ...col("regime_reason", "text"), index: 0 }, { ...col("count_reason_live", "text"), index: 1 }, { ...col("count_reason_dead", "text"), index: 2 }];
