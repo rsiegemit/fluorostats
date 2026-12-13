@@ -60,9 +60,12 @@ export function progress(job: Pick<Job, "done" | "total">): { done: number; tota
 }
 
 /** "2 of 12 stacks", "1 stack analysed", "Waiting to start"; a table or stack command
-    (`kind` not an analysis) counts no stacks: "Simulating" for a plan, else "Working". */
+    (`kind` not an analysis) counts no stacks: "Simulating" for a plan, else "Working"; scoring a folder of
+    segmentations counts its images: "3 of 8 images scored" (r14 walk-4). */
 export function progressText(job: Pick<Job, "done" | "total" | "status"> & { kind?: string }): string {
   if (job.status === "queued") return "Waiting to start";
+  const scored = progress(job);
+  if (job.kind === "validate" && scored.total !== null) return `${scored.done} of ${scored.total} ${scored.total === 1 ? "image" : "images"} scored`;
   if (job.kind && !isAnalysisKind(job.kind)) return job.status !== "running" ? "" : job.kind === "power" ? "Simulating" : "Working";
   const { done, total } = progress(job);
   if (total !== null) {

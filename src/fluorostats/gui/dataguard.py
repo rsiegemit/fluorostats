@@ -214,10 +214,10 @@ def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Pat
     kids = _data_kids(folder)
     if not kids:
         return None
-    dataset = dataset_folder(next(iter(kids.values())) / "_", tops, home=home)
+    dataset = _dataset_of(next(iter(kids.items())), tops, home)
     if not inside(folder, dataset) and folder not in (out, out.parent):
         return None
-    conditions = dataset == folder and all(top == sub for top, sub in kids.items())
+    conditions = dataset == folder and all(top == _unit(top, sub) for top, sub in kids.items())
     if conditions or inside(folder, dataset):
         return _named("condition" if conditions else "folder", [top.name for top in sorted(kids)])
 
@@ -240,8 +240,24 @@ def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Pat
 def _library(top: Path, sub: Path, tops: tuple[Path, ...], home: Path) -> bool:
     """Whether ``top``, whose nearest folder holding data is ``sub``, holds datasets below it
     rather than being one (the dataset ``sub`` lies in is further down)."""
-    dataset = dataset_folder(sub / "_", tops, home=home)
+    dataset = _dataset_of((top, sub), tops, home)
     return dataset != top and inside(dataset, top)
+
+
+def _unit(top: Path, sub: Path) -> Path:
+    """The highest folder from ``sub`` up to ``top`` that holds ``sub``'s data alone: a folder
+    holding nothing but one folder of stacks ("Cond 1/rep") is that folder (r14 walk-2 L-b)."""
+    unit = sub
+    while unit != top and holdings(unit.parent) is None and len(_data_kids(unit.parent)) == 1:
+        unit = unit.parent
+    return unit
+
+
+def _dataset_of(kid: tuple[Path, Path], tops: tuple[Path, ...], home: Path) -> Path:
+    """The dataset folder of a sub-folder ``top`` whose nearest folder holding data is ``sub``,
+    found from `_unit`: a condition kept in one folder of its own is a condition of the dataset
+    above it, never a library or dataset of its own (r14 walk-2 L-b)."""
+    return dataset_folder(_unit(*kid) / "_", tops, home=home)
 
 
 def _held(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | None:

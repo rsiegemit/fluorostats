@@ -23,7 +23,13 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import io as fio
-from ..cli_paths import LOSSY_SUFFIXES, holds_raw_stack, is_companion_folder, same_picture
+from ..cli_paths import (
+    LOSSY_SUFFIXES,
+    is_companion_folder,
+    preview_of,
+    raw_stacks,
+    same_picture,
+)
 from ..ground_truth import is_label_image, label_partners
 from ..io_vendors import install_hint
 from ..report import RUN_RECORD  # what makes a folder a run
@@ -61,9 +67,11 @@ class Entry(BaseModel):
     modified: float
     format: str | None = None
     reader_missing: str | None = None
-    # an image beside a raw stack in its folder: a preview, which no analysis reads, or
+    # an image named after a raw stack beside it: a preview, which no analysis reads, or
     # a picture saved again under its name in a lossier format (`cli_paths.find_inputs`)
     derived: bool = False
+    # the file beside it that it was taken from, by name, when ``derived``
+    derived_from: str | None = None
     # a lossily compressed picture (JPEG): its pixels are not the ones imaged
     lossy: bool = False
     # named like a label image or mask (`ground_truth.is_label_image`): ground truth, so a
@@ -271,7 +279,7 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
     listed by name, without reading it."""
     entries = []
     remote = network_mounts()
-    previews = holds_raw_stack(folder)
+    stacks = raw_stacks(folder)
     copies = same_picture(p for p in folder.iterdir() if p.suffix.lower() in fio.IMAGE_SUFFIXES)
     for p in folder.iterdir():
         if p.name.startswith("."):
@@ -292,6 +300,7 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
         except OSError:
             continue
         kind, fmt, missing = classify(p)
+        source = preview_of(p, stacks) or copies.get(p)
         entries.append(
             Entry(
                 name=p.name,
@@ -301,7 +310,8 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
                 modified=st.st_mtime,
                 format=fmt,
                 reader_missing=missing,
-                derived=(previews and p.suffix.lower() in fio.IMAGE_ONLY_SUFFIXES) or p in copies,
+                derived=source is not None,
+                derived_from=None if source is None else source.name,
                 lossy=p.suffix.lower() in LOSSY_SUFFIXES,
                 labels=kind in ("volume", "image") and p.is_file() and is_label_image(p),
             )
@@ -326,11 +336,13 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
 
 
 def roots_of(s: GuiSettings) -> Roots:
+    """The readable roots, those still there: a root moved or deleted since it was chosen is
+    not offered (r14 walk-2 L-i); the work folder always."""
     return Roots(
-        roots=[str(r) for r in s.browsable],
+        roots=[str(r) for r in s.browsable if r == s.workdir or r.is_dir()],
         workdir=str(s.workdir),
         start=str(start_folder(s.roots)),
-        granted=[str(g) for g in s.granted],
+        granted=[str(g) for g in s.granted if g.is_dir()],
     )
 
 

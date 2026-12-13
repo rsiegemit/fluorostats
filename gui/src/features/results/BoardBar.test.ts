@@ -11,6 +11,12 @@ describe("the board's trend offer (corr L2, paper 5, walk-5 L9, S8, aes N15)", (
     expect(trendButtonText(4)).toBe("Test a trend in 4 measures");
   });
 
+  // Regression (r14 paper T2): the header's and the results list's offers both read "Test a trend in 2 measures" and ticked different ones
+  it("says the measures the run compared, apart from the results list's trend in the untested", () => {
+    expect(trendButtonText(2, true)).toBe("Test a trend in the 2 compared measures");
+    expect(trendButtonText(1, true)).toBe(TOOLS.trend.name);
+  });
+
   it("is the trend tool's one name for a single measure", () => {
     expect(trendButtonText(1)).toBe(TOOLS.trend.name);
     expect(TOOLS.trend.name).toBe("Test a trend");

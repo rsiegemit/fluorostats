@@ -89,6 +89,17 @@ describe("structures", () => {
 });
 
 describe("measuredRows", () => {
+  it("shows an area once, though the summary holds it in pixels and in µm² (r14 walk-4 G2)", () => {
+    const summary = { mean_cluster_area_px: 164, mean_cluster_area_um2: 164, area_fraction: 0.2 };
+    expect(measuredRows(summary, "quant2d").map((r) => r.key)).toEqual(["mean_cluster_area_um2", "area_fraction"]);
+    setPixelUnits(true);
+    try {
+      expect(measuredRows(summary, "quant2d").map((r) => r.key)).toEqual(["mean_cluster_area_px", "area_fraction"]);
+    } finally {
+      setPixelUnits(false);
+    }
+  });
+
   it("flags bright-peak counts and viability where peaks far outnumber the cells found as blobs, or the signal is near the noise", () => {
     const crowdedDead = { n_live_cc: 77, n_dead_cc: 106, n_live_maxima: 78, n_dead_maxima: 2116, viability_maxima: 0.036, viability_cc: 0.42, regime_snr: 14.3 };
     const rows = Object.fromEntries(measuredRows(crowdedDead, "viability").map((r) => [r.key, r]));

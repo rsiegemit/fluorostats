@@ -28,7 +28,8 @@ export const keys = {
 
 export const useHealth = () => useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: Infinity });
 
-export const useRoots = () => useQuery({ queryKey: keys.roots, queryFn: api.roots, staleTime: Infinity });
+/** The readable roots; `fresh`: asked again on mount (a picker, so a root moved away since is no longer offered: r14 walk-2 L-i). */
+export const useRoots = (fresh = false) => useQuery({ queryKey: keys.roots, queryFn: api.roots, staleTime: Infinity, ...(fresh ? { refetchOnMount: "always" as const } : {}) });
 
 export const useFiles = (path: string | null) =>
   useQuery({ queryKey: keys.files(path ?? ""), queryFn: () => api.files(path!), enabled: !!path });

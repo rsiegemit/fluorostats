@@ -173,9 +173,10 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
 /** A number column is written with thousands grouped (12,345) once any of its values reaches this. */
 const GROUP_THOUSANDS_FROM = 10_000;
 
-/** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once (walk-4 N15). */
-export const orientedNote = (swapped: number) =>
-  `${swapped} ${swapped === 1 ? "row reads" : "rows read"} as the board does (the control or the earlier condition second); ${SAVE_VERB.toLowerCase()} CSV keeps the file's own order.`;
+/** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once,
+    of how many rows (walk-4 N15, r14 walk-2 L-g). */
+export const orientedNote = (swapped: number, of = swapped) =>
+  `${swapped}${of > swapped ? ` of ${of.toLocaleString("en-US")}` : ""} ${swapped === 1 && of === 1 ? "row reads" : "rows read"} as the board does (the control or the earlier condition second); ${SAVE_VERB.toLowerCase()} CSV keeps the file's own order.`;
 
 /** One line above the table: the parameters every row shares (wrapping, never cut: a11y L5), then the table's shape. */
 function TableCaption({ id, said, rows, columns, swapped }: { id: string; said: string[]; rows: number; columns: number; swapped: number }) {
@@ -183,7 +184,7 @@ function TableCaption({ id, said, rows, columns, swapped }: { id: string; said: 
   return (
     <>
       <TableLine id={id} method={method} rows={rows} columns={columns} />
-      {swapped > 0 && <p className={s.oriented}>{orientedNote(swapped)}</p>}
+      {swapped > 0 && <p className={s.oriented}>{orientedNote(swapped, rows)}</p>}
     </>
   );
 }

@@ -5,10 +5,10 @@
 
 import type { Job } from "@/api/types";
 import { ANALYSES, isAnalysisId } from "./analyses";
-import { basename, isFiniteNumber } from "./format";
+import { basename, isFiniteNumber, upperFirst } from "./format";
 import { fmtClock, fmtDate, fmtWeekday, sameDay } from "./dates";
 
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const capital = upperFirst;
 
 /** The analysis as a run's name says it, in the catalog's case: the registry's noun ("Bright regions", "Live/Dead viability"), else its title ("3D network and coverage"). */
 export const analysisGist = (kind: string, title: string) => (isAnalysisId(kind) ? ANALYSES[kind].noun : undefined) ?? capital(title);

@@ -1,7 +1,7 @@
 // The Methods sentences of a command run on a table or a stack (Compare groups, a trend, agreement, scoring a
 // segmentation, sample size, joining tables, a figure, a projection): what its record (run_config.json) states.
 
-import { asFinite, basename, sig3 } from "./format";
+import { asFinite, basename, sig3, upperFirst } from "./format";
 import { fallbackSentence, list, versionPhrase } from "./methods";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { str, type Obj, type RecordView } from "./record";
@@ -49,7 +49,8 @@ function rowsPhrase(c: Obj): string {
   return [
     n !== null ? `${n} ${n === 1 ? "row" : "rows"}` : "",
     // a long list of groups is counted: each named would bury the sentence
-    str(c.group) && groups.length ? `groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? ` (${groups.length} groups)` : `: ${list(groups.map(conditionName))}`}` : "",
+    // counted before the column, never in a parenthesis inside the sentence's own ("(30 groups))", r14 walk-4)
+    str(c.group) && groups.length ? `${groups.length > MAX_NAMED ? `${groups.length} ` : ""}groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? "" : `: ${list(groups.map(conditionName))}`}` : "",
     where.length ? `rows kept where ${list(where.map(filterWords))}` : "",
     each.length ? list(each.map(measureFilterWords)) : "",
   ]
@@ -121,7 +122,7 @@ export function refusedSentence(refused: readonly Refused[]): string {
     const [{ metric, reason }] = refused as [Refused];
     const said = name(metric);
     // one colon to a sentence: a reason's own ("… groups: not a trend") reads as a comma after it (r13 corr L15)
-    return `${said.charAt(0).toUpperCase()}${said.slice(1)} was not tested${reason ? `: ${reason.replace(/: /g, ", ")}` : ""}.`;
+    return `${upperFirst(said)} was not tested${reason ? `: ${reason.replace(/: /g, ", ")}` : ""}.`;
   }
   return `Not tested: ${list(refused.map((r) => `${name(r.metric)}${r.reason ? ` (${r.reason})` : ""}`))}.`;
 }
@@ -141,7 +142,7 @@ export function commandSentences(r: RecordView, c: Obj, untested: readonly strin
       const said = measureWords(apart);
       // a trend alone tests a lone measure once in its family: tested apart, never "corrected" (r14 paper T1)
       const single = statsAnalyses(c).every((a) => a === "trend") && trendFamilies(c, untested).apart === 1;
-      const own = apart.length ? ` ${said.charAt(0).toUpperCase()}${said.slice(1)} ${apart.length === 1 ? "was" : "were"} ${single ? "tested" : "corrected"} in a family of ${apart.length === 1 ? "its" : "their"} own, apart from the other measures, as in the run the table came from.` : "";
+      const own = apart.length ? ` ${upperFirst(said)} ${apart.length === 1 ? "was" : "were"} ${single ? "tested" : "corrected"} in a family of ${apart.length === 1 ? "its" : "their"} own, apart from the other measures, as in the run the table came from.` : "";
       return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${list(statsAnalyses(c).map((a) => statsAnalysisWords(a, c, untested)))}.${own}`];
     }
     case "agreement": {

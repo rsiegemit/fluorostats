@@ -21,6 +21,7 @@ import {
   stripGroups,
   tickDecimals,
 } from "./summaryModel";
+import { setPixelUnits } from "@/lib/metrics";
 import { summarySpec } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 
@@ -90,6 +91,19 @@ describe("chartable metrics", () => {
 
   it("offers every numeric measure, not the condition, sample, bookkeeping, text or empty columns", () => {
     expect(chartableMetrics("depth", table).map((m) => m.column)).toEqual(["lambda_um", "auc_absolute_0_100um", "mystery_score"]);
+  });
+
+  it("lists an area once, in µm² when calibrated and by its pixel column when not, never twice as px² (r14 walk-4 G2)", () => {
+    const areas: Table = { columns: ["condition", "file", "mean_cluster_area_px", "mean_cluster_area_um2"], rows: [["A", "a.png", 164, 164]], truncated: false };
+    expect(chartableMetrics("quant2d", areas).map((m) => m.column)).toEqual(["mean_cluster_area_um2"]);
+    setPixelUnits(true);
+    try {
+      expect(chartableMetrics("quant2d", areas).map((m) => [m.column, m.label])).toEqual([["mean_cluster_area_px", "Mean cluster area"]]);
+      // the board's usual measures name the same column, so the area is on the board once
+      expect(metricsFor("quant2d", areas.columns).map((m) => m.column)).toEqual(["mean_cluster_area_px"]);
+    } finally {
+      setPixelUnits(false);
+    }
   });
 
   it("names each from the dictionary, a per-window column with its window, an unknown one readably", () => {

@@ -117,12 +117,14 @@ interface SettingsFormProps {
   onReset?: () => void;
   /** Values the app filled in: not changes, and their rows say where they came from. */
   given?: GivenValues;
+  /** Switches that cannot apply to the data at hand, by name, and why: shown off and disabled, the reason beside. */
+  unavailable?: Readonly<Record<string, string>>;
 }
 
 /** A settings form generated from an analysis's or command's catalog entry: common
     settings first, advanced ones folded under "More settings"; a setting that needs
     another's value shows only with it. */
-export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset, given }: SettingsFormProps) {
+export function SettingsForm({ params, values, onChange, channels = [], context = {}, onReset, given, unavailable = {} }: SettingsFormProps) {
   const [more, setMore] = useState(false);
   const shown = shownParams(params, values);
   const basic = shown.filter((p) => !p.advanced);
@@ -134,7 +136,7 @@ export function SettingsForm({ params, values, onChange, channels = [], context 
     isExtra(p) ? (
       <ExtraField key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} context={{ ...context, values }} />
     ) : (
-      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} stacked={stacked} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
+      <SettingRow key={p.name} param={p} value={values[p.name]} onChange={(v) => onChange(p.name, v)} channels={channels} stacked={stacked} off={unavailable[p.name]} note={isGiven(p, values, given) ? `Set from ${givenFrom(p, given!)}` : undefined} standard={given && p.name in given.values ? given.values[p.name] : undefined} />
     );
   return (
     <div className={s.form}>
@@ -218,7 +220,7 @@ function ChannelRow({ param: p, value, onChange, channels, note, stacked }: { pa
   );
 }
 
-function SettingRow({ param: p, value, onChange, channels, note, standard, stacked = false }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string; standard?: unknown; stacked?: boolean }) {
+function SettingRow({ param: p, value, onChange, channels, note, standard, stacked = false, off }: { param: Param; value: unknown; onChange: (v: unknown) => void; channels: ChannelInfo[]; note?: string; standard?: unknown; stacked?: boolean; off?: string }) {
   const id = `setting-${p.name}`;
   if (p.kind === "number" || p.kind === "integer") {
     const v = typeof value === "number" ? value : Number(p.default ?? 0);
@@ -229,8 +231,8 @@ function SettingRow({ param: p, value, onChange, channels, note, standard, stack
   }
   if (p.kind === "boolean") {
     return (
-      <Field label={p.label} help={p.help} htmlFor={id} note={note}>
-        <Switch id={id} label={p.label} checked={Boolean(value)} onChange={onChange} />
+      <Field label={p.label} help={p.help} htmlFor={id} note={off ?? note}>
+        <Switch id={id} label={p.label} checked={!off && Boolean(value)} onChange={onChange} disabled={!!off} />
       </Field>
     );
   }
