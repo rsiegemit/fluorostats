@@ -43,14 +43,14 @@ def options(dims: int):
             help="Channel index of a second structure (e.g. a vascular network), segmented "
             "with the same options: per_file.csv gains how far each object's centre sits "
             "from it (assoc_median_distance_um, assoc_mean_distance_um) and the fraction "
-            "within one voxel of it; implies --count-objects (adds columns only)",
+            f"within one voxel of it; implies --count-objects {report.ADDS_COLUMNS}",
         )(f)
         f = click.option(
             "--exclude-border-objects",
             is_flag=True,
             help="Leave out objects touching any image border (in a stack, also the "
             "first and last slice) before counting and measuring them; implies "
-            "--count-objects (CHANGES THE COUNTS)",
+            f"--count-objects {report.CHANGES_RESULTS}",
         )(f)
         f = click.option(
             "--radial-centre",
@@ -60,16 +60,16 @@ def options(dims: int):
             help="Where objects sit around a centre in the image plane: image (the field "
             "centre) or objects (the centroid of the counted objects); per_file.csv "
             "gains the mean normalised radius, the fraction per radial shell and the "
-            "angular uniformity; off = not measured; implies --count-objects (adds "
-            "columns only)",
+            "angular uniformity; off = not measured; implies --count-objects "
+            f"{report.ADDS_COLUMNS}",
         )(f)
         f = click.option(
             "--object-homogeneity",
             is_flag=True,
             help="How evenly the counted objects' centres spread over the field: "
             f"per_file.csv gains the Gini and CV of their counts in a {HOMOGENEITY_TILES}x"
-            f"{HOMOGENEITY_TILES} grid of tiles (0 = even); implies --count-objects (adds "
-            "columns only)",
+            f"{HOMOGENEITY_TILES} grid of tiles (0 = even); implies --count-objects "
+            f"{report.ADDS_COLUMNS}",
         )(f)
         f = click.option(
             "--point-pattern",
@@ -80,15 +80,15 @@ def options(dims: int):
             "the gliding-box lacunarity, Ripley's L(r) - r (µm, r a tenth of the shorter side) "
             "and the Clark-Evans ratio over the field's area (point_patterns), each NaN "
             f"below {point_patterns.MIN_POINTS} objects (too few for a pattern); implies "
-            "--count-objects (adds columns only)",
+            f"--count-objects {report.ADDS_COLUMNS}",
         )(f)
         f = click.option(
             "--object-spacing",
             is_flag=True,
             help="Nearest-neighbour spacing of the counted objects: per_file.csv gains "
             "their mean and median nearest-neighbour distance (µm) and the Clark-Evans "
-            "index (<1 clustered, 1 random, >1 regular); implies --count-objects (adds "
-            "columns only)",
+            "index (<1 clustered, 1 random, >1 regular); implies --count-objects "
+            f"{report.ADDS_COLUMNS}",
         )(f)
         if dims == 3:
             return f
@@ -98,7 +98,7 @@ def options(dims: int):
             help="Shape of every counted object: objects.csv gains elongation, "
             "orientation, solidity and axis lengths (µm), per_file.csv their medians and "
             "how aligned the objects are (orientation order); implies --count-objects "
-            "(adds columns only)",
+            f"{report.ADDS_COLUMNS}",
         )(f)
 
     return apply

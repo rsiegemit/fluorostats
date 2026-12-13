@@ -114,7 +114,7 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     click.echo(f"Done. Outputs in {output_dir}/")
 
 
-@click.command("stats")
+@click.command("stats", short_help="Statistics on a results table")
 @table_argument
 @output_option
 @_group_option
@@ -249,7 +249,7 @@ def stats_cmd(
     _record(output_dir, "stats", table, params, nested, previous)
 
 
-@click.command("power")
+@click.command("power", short_help="Replicates needed, from a pilot table")
 @table_argument
 @output_option
 @_group_option

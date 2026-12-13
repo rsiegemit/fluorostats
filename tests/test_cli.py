@@ -424,10 +424,10 @@ def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, m
 @pytest.mark.parametrize("cmd,default", [("quant2d", "[default: 15"), ("quant3d", "[default: 0")])
 def test_help_states_defaults_and_result_changing_options(cmd, default):
     text = " ".join(CliRunner().invoke(cli, [cmd, "--help"]).output.split())
-    assert "Background subtraction disk radius in pixels (0=off" in text and default in text
+    assert "Background subtraction disk radius in pixels; 0 = off" in text and default in text
     for opt in ("--channel", "--min-size", "--sigma", "--bg-radius", "--threshold-scale"):
         help_line = text.split(opt, 1)[1].split(" --", 1)[0]
-        assert "CAN AFFECT RESULTS" in help_line, opt
+        assert "(changes results)" in help_line, opt
 
 
 @pytest.mark.parametrize(
@@ -470,7 +470,7 @@ def test_quant3d_opening_choices_and_help():
 
     res = CliRunner().invoke(cli, ["quant3d", "--help"])
     text = " ".join(res.output.split())
-    assert "--opening" in text and "CAN AFFECT RESULTS" in text.split("--opening")[1]
+    assert "--opening" in text and "(changes results)" in text.split("--opening")[1]
     assert all(name in text.split("--opening")[1][:400] for name in OPENINGS)
     bad = CliRunner().invoke(cli, ["quant3d", "--input", ".", "--output", "o", "--opening", "cube"])
     assert bad.exit_code == 2

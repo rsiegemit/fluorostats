@@ -394,7 +394,7 @@ def summary_panel(
 ) -> None:
     """Multi-panel figure: one bar+SEM subplot per metric.
 
-    Generates a publication-ready composite figure with all metrics.
+    One figure with a panel per metric.
     P-value brackets are off by default; set show_pvalues=True to draw them.
     Stars use BH q-values, from ``pvalues`` when given (see `bar_mean_sem`).
     ``order``, ``palette`` and ``control`` as in `boxplot_by_condition`; ``labels`` names

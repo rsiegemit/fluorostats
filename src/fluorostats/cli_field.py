@@ -35,7 +35,7 @@ def options(dims: int):
                 "(lateral_intensity_gini, lateral_intensity_cv), the depth span where the "
                 "slice mean is at least 10% of its peak (depth_span_um) and the "
                 "intensity-weighted depth centroid and quartile depths from the first "
-                "slice (µm) (adds columns only)",
+                f"slice (µm) {report.ADDS_COLUMNS}",
             )(f)
         else:
             f = click.option(
@@ -44,7 +44,7 @@ def options(dims: int):
                 help="Each image is one tube cross-section, its mask the wall: per_file.csv "
                 "gains outer, lumen and wall area (µm²), diameters and wall thickness (µm), "
                 "wall coverage, lumen circularity, concentricity and whether a lumen was "
-                "found (adds columns only)",
+                f"found {report.ADDS_COLUMNS}",
             )(f)
         where = "the maximum projection over z" if dims == 3 else "the image"
         return click.option(
@@ -52,7 +52,7 @@ def options(dims: int):
             is_flag=True,
             help=f"Network organisation: per_file.csv gains the orientation coherence of "
             f"{where} (0 isotropic, 1 aligned), its dominant orientation (degrees) and the "
-            "mask's mesh size, the typical gap between strands (µm) (adds columns only)",
+            f"mask's mesh size, the typical gap between strands (µm) {report.ADDS_COLUMNS}",
         )(f)
 
     return apply

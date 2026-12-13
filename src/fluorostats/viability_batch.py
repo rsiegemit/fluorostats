@@ -12,8 +12,7 @@ the quantitative viability readouts the library exposes, from one JSON config:
     Every ``count_method`` writes the same columns (NaN / empty for what it did not
     compute; the spread is NaN when only one method ran);
   - **regime** (``viability.choose_count_method``): SNR + crowding + the method
-    the heuristic would auto-pick and its reason for this stack (``regime_reason``),
-    so the choice is transparent;
+    the heuristic would auto-pick and why (``regime_reason``);
   - **2D-vs-3D bias** (``viability.viability_2d_vs_3d``): how much a MIP overstates
     coverage relative to the full volume. Its MIP is the projection of the 3D
     MASK (the stack is segmented in 3D, then max-projected), so ``live_frac_mip``

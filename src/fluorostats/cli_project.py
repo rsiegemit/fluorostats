@@ -101,7 +101,7 @@ def _scalebar_px(meta: dict, length_um: float, width_px: int) -> float | None:
     return length_px
 
 
-@click.command("project")
+@click.command("project", short_help="Projection panels of one z-stack")
 @click.argument("stack", type=click.Path(exists=True))
 @click.option("--output", "output_dir", required=True, type=click.Path(), help="Output folder")
 @click.option(
