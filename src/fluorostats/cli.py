@@ -400,7 +400,6 @@ def quant3d(
             "3d",
             list(QUANT3D_TESTED),
             no_plots,
-            "3D quantification summary",
             cli_quant.plot_look(config, groups),
         )
     cli_quant.finish(output_path, config, previous, "quant3d", failures, len(files))
@@ -572,7 +571,6 @@ def quant2d(
             "2d",
             list(report.METRICS_2D),
             no_plots,
-            "2D coverage summary",
             cli_quant.plot_look(config, groups),
         )
     cli_quant.finish(output_path, config, previous, "quant2d", failures, len(files))

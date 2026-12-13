@@ -609,7 +609,7 @@ def test_cli_plots_are_drawn_in_the_house_theme(tmp_path, monkeypatch):
     themes = []
     monkeypatch.setattr(cli_quant.pubfig, "apply_style", lambda theme, **kw: themes.append(theme))
     df = pd.DataFrame({"condition": ["a", "a", "b", "b"], "volume_fraction": [1.0, 2, 3, 4]})
-    cli_quant.draw_plots_and_pvalues(df, ["volume_fraction"], tmp_path, "t")
+    cli_quant.draw_plots_and_pvalues(df, ["volume_fraction"], tmp_path)
     assert themes == ["house"]
 
 

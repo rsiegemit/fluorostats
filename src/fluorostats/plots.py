@@ -375,11 +375,19 @@ def _panel_grid(n: int, ncols: int, conditions: list):
     return fig, list(axes.flat)
 
 
+def _summary_columns(n: int, most: int) -> int:
+    """A summary panel's columns for ``n`` panels: ``most``, or one fewer when that leaves
+    fewer empty cells in its last row (6 panels in 3 columns, never 4 + 2 and two holes)."""
+    if n <= most:
+        return n
+    return min((most - 1, most), key=lambda c: (-(-n // c) * c - n, -c))
+
+
 def summary_panel(
     df: pd.DataFrame,
     metrics: list[str],
     out_path: Path,
-    title: str = "Quantification summary",
+    title: str | None = None,
     ncols: int = 4,
     show_pvalues: bool = False,
     pvalues: pd.DataFrame | None = None,
@@ -397,7 +405,8 @@ def summary_panel(
     ``order``, ``palette`` and ``control`` as in `boxplot_by_condition`; ``labels`` names
     a metric's axis in place of its default label. Past eight conditions each panel
     lists them in rows, named once at the start of each row of panels. A measure that is
-    0 for every sample draws no panel (an empty axis says nothing).
+    0 for every sample draws no panel (an empty axis says nothing). Untitled, as every
+    saved figure, unless a ``title`` is asked for; as few empty cells as the columns allow.
     """
     available = [m for m in metrics if m in df.columns and df[m].fillna(0).ne(0).any()]
     n = len(available)
@@ -406,7 +415,7 @@ def summary_panel(
 
     conditions = _order(df, "condition", order, control)
     rows = _in_rows(conditions)
-    ncols = min(ncols, n)  # no empty columns to centre the title over
+    ncols = _summary_columns(n, ncols)
     fig, axes = _panel_grid(n, ncols, conditions)
     colors = _colors_for(conditions, palette, control)
     x = np.arange(len(conditions))
@@ -433,9 +442,10 @@ def summary_panel(
         axes[idx].set_visible(False)
 
     _fit(fig, [] if rows else axes[:n])
-    # the title just above the panels, however tall the figure (the saved page takes it in)
-    top = fig.subplotpars.top + _TITLE_GAP_IN / fig.get_figheight()
-    fig.suptitle(title, y=top, va="bottom")
+    if title:
+        # the title just above the panels, however tall the figure (the saved page takes it in)
+        top = fig.subplotpars.top + _TITLE_GAP_IN / fig.get_figheight()
+        fig.suptitle(title, y=top, va="bottom")
     save_figure(fig, {out_path: _summary_dpi(fig)}, bbox_inches="tight")
 
 
