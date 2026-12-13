@@ -437,12 +437,33 @@ export function recordParams(tool: string | null, catalog: readonly Catalogued[]
 
 /** A table command run that tested a trend alone (its analyses: trend). */
 const trendOnly = (config: Obj) => config.tool === "stats" && Array.isArray(config.analyses) && config.analyses.length === 1 && config.analyses[0] === "trend";
-/** The settings a trend alone never reads: a second factor, strata and the bootstrap's resamples. */
-const NOT_FOR_TREND = new Set(["factor", "strata", "n_boot", "seed"]);
+/** A table command's settings and the one test that reads each (`cli_stats`): a second factor, strata, the bootstrap's
+    resamples and seed. */
+const READ_BY: Record<string, string> = { factor: "srh", strata: "stratified", n_boot: "bootstrap", seed: "bootstrap" };
+/** A table command setting that none of its run's tests read (`READ_BY`): never shown, as though it changed a result (r14 walk-4). */
+const unreadStat = (source: Obj, key: string) => source.tool === "stats" && Array.isArray(source.analyses) && !!READ_BY[key] && !source.analyses.includes(READ_BY[key]);
 
-/** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting a trend alone never reads. */
+/** A branch length with pruning off (`prune` false) is unused: never shown as though it pruned; nor a setting none of a run's tests read. */
 const unusedIn = (source: Obj, key: string) =>
-  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || (trendOnly(source) && NOT_FOR_TREND.has(key));
+  (key.split(".").pop() === "min_branch_length" && flatten(source).some(([k, v]) => k.split(".").pop() === "prune" && v === false)) || unreadStat(source, key);
+
+/** Each test a table command runs (`cli_stats --analysis`) in words; pairs of three or more groups are tested across all of them too. */
+const TEST_WORDS: Record<string, (groups: number) => string> = {
+  pairs: (n) => `every pair of groups (Mann–Whitney U)${n >= 3 ? ", and across all groups (Kruskal–Wallis)" : ""}`,
+  omnibus: () => "across all groups at once (Kruskal–Wallis)",
+  welch: () => "every pair of groups (Welch t-test)",
+  stratified: () => "every pair within each stratum, pooled across strata (Stouffer)",
+  srh: () => "two factors on ranks (Scheirer–Ray–Hare)",
+  bootstrap: () => "fold changes and means with bootstrap intervals",
+  trend: () => "a trend along the order of the groups",
+};
+
+/** A table command's tests in words ("Every pair of groups (Mann–Whitney U), and across all groups (Kruskal–Wallis)"), never its option names. */
+function testsWords(config: Obj, analyses: readonly Json[]): string {
+  const groups = Array.isArray(config.groups) ? config.groups.length : 0;
+  const words = analyses.map((a) => TEST_WORDS[String(a)]?.(groups) ?? String(a)).join("; ");
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
 
 /** A recorded key that is a fact of the run, not a setting, in words: the figures it saved (a list beside its "Save figures"
     switch), the experiment's conditions file (a path in the app's own folder); null for any other key. */
@@ -463,7 +484,7 @@ function sweepOf(v: unknown, describe: (key: string, v: Json) => Setting): Recor
 function commandFact(config: Obj, key: string, v: Json): Setting | null {
   if (config.tool !== "stats") return null;
   if (key === "metrics" && Array.isArray(v)) return { key, label: "Measures", value: v.map((m) => metricInfo(String(m)).label).join("; ") };
-  if (key === "analyses" && trendOnly(config)) return { key, label: "Tests", value: "A trend along the order of the groups" };
+  if (key === "analyses" && Array.isArray(v)) return { key, label: "Tests", value: testsWords(config, v) };
   // the group column in the dialog's and Methods' words ("Condition"), never its file name "group" (r13 paper L1)
   if (key === "group" && typeof v === "string") return { key, label: "Groups come from", value: columnLabel(v, null, false) };
   return null;
