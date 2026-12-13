@@ -236,4 +236,21 @@ describe("a test chosen after the run (r8 cells N7)", () => {
     // another p (a filtered table): a test of its own, said so as before
     expect(testsVerdict([one], [], true, [], [{ ...own, p: 0.2 }])).toContain("outside its own tests");
   });
+
+  const t = (metric: string, window: string, p: number | null, q: number | null): Contrast => ({ metric, window, a: "B", b: "A", nA: 3, nB: 3, p, q, delta: 1, test: "", correction: "", reason: p === null ? "depths differ" : "" });
+
+  it("counts the correction family from the whole table, and names those it leaves out of the answer (r14 walk-6 N3)", () => {
+    const table = [t("auc", "0_100um", 0.1, 0.15), t("auc", "0_200um", 1, 1), t("auc", "full", 0.1, 0.15)];
+    const text = testsVerdict(table.slice(0, 2), [], true, [], [], table);
+    expect(text).toContain("These 3 tests were chosen after the run, outside its own tests, so q is corrected across these 3 only (1 of them, a full depth over stacks of different depths, is not read here)");
+    expect(text).not.toContain("these 2");
+    // nothing left out: as before
+    expect(testsVerdict(table.slice(0, 2), [], true)).toContain("q is corrected across these 2 only:");
+  });
+
+  it("never says no comparison could be tested above tested rows it leaves out (r14 walk-6 N2)", () => {
+    const table = [t("auc", "full", 0.001, 0.003), t("auc", "full", null, null)];
+    expect(testsVerdict([], [], true, [], [], table)).toBe("None of these is answered here: full-depth values do not compare across stacks of different depths (see the table).");
+    expect(testsVerdict([], [], true, [], [], [table[1]!])).toBe("No comparison could be tested.");
+  });
 });
