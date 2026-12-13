@@ -185,7 +185,13 @@ def draw_plots_and_pvalues(df, metrics, plot_dir, look=_PLAIN_LOOK) -> None:
             pvals.to_csv(str(plot_dir / _PVALUES.name), index=False)
             click.echo(f"\nStatistical comparisons: {plot_dir / _PVALUES.name}")
         # with three or more conditions, whether any differs at all (one test per measure)
-        omnibus = stats_omnibus.omnibus_table(df, metrics, "condition", secondary=switched_on)
+        omnibus = stats_omnibus.omnibus_table(
+            df,
+            metrics,
+            "condition",
+            secondary=switched_on,
+            secondary_noun=stats_omnibus.SWITCHED_ON_NOUN,
+        )
         if len(omnibus) > 0:
             omnibus.to_csv(str(plot_dir / _OMNIBUS.name), index=False)
             click.echo(f"Kruskal–Wallis across the conditions: {plot_dir / _OMNIBUS.name}")
