@@ -166,13 +166,24 @@ def plain(message, category, filename, lineno, line=None) -> str:
 
 @contextlib.contextmanager
 def plain_warnings() -> Iterator[None]:
-    """Warnings shown while the block runs print as `plain` lines."""
+    """Warnings shown while the block runs print as `plain` lines, each note once per
+    command even if an earlier command in this process showed it (`fresh`)."""
     previous = warnings.formatwarning
     warnings.formatwarning = plain
     try:
-        yield
+        with fresh():
+            yield
     finally:
         warnings.formatwarning = previous
+
+
+@contextlib.contextmanager
+def fresh() -> Iterator[None]:
+    """Notes shown again in this block although shown before in this process: changing
+    the filters resets Python's once-per-location registry (the interface runs in-process)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("default", DataNote)
+        yield
 
 
 _recorded: list[dict[str, str]] | None = None
@@ -193,7 +204,8 @@ def recording() -> Iterator[None]:
 
     warnings.showwarning = show
     try:
-        yield
+        with fresh():  # each run records its own notes
+            yield
     finally:
         warnings.showwarning = previous_show
         _recorded = None
