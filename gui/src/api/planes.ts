@@ -7,5 +7,7 @@ export type Planes = "z" | "channels";
     absent: none such), and (the meta) what the user said they are (null: not asked yet, read as z-slices). */
 export interface PlanesInfo {
   unlabelled_planes?: number;
+  /** The time points of a time-lapse file (1, or absent from an older server: not a time-lapse). */
+  time_points?: number;
   planes?: Planes | null;
 }
