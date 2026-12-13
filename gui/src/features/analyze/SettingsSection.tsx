@@ -5,7 +5,7 @@ import { previewTakes } from "@/lib/settingsRequest";
 import { BlankPicker } from "./BlankPicker";
 
 /** Said under a setting the preview does not take (a run-only measure, how the run is grouped or saved). */
-export const RUN_ONLY = "Applies to the run only: this preview does not show it.";
+const RUN_ONLY = "Applies to the run only: this preview does not show it.";
 
 /** The analysis's settings, each the preview does not take saying so, so a switch that leaves the preview as it is never reads as ignored. */
 const withRunOnly = (analysis: Analysis) =>

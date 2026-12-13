@@ -10,15 +10,15 @@ import { useApp } from "@/app/store";
 import { openHelp } from "@/app/HelpSheet";
 import { openSettings } from "@/app/SettingsSheet";
 import { resultsHref, sortJobs } from "@/features/jobs/jobModel";
-import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/features/jobs/paletteModel";
 import { topRuns, useRunLabel } from "@/features/jobs/runLabel";
 import { menuDatasets, recentCards } from "@/features/library/recentModel";
-import { safeLocalStorage } from "../storage";
-import { appMenu, pressShortcut, RECENT_SHOWN, runCommand } from "./appMenu";
-import { host } from "./index";
-import { useMenuState } from "./menuState";
-import { useOpenPaths, usePickers } from "./openPaths";
+import { safeLocalStorage } from "@/lib/storage";
+import { appMenu, pressShortcut, RECENT_SHOWN, runCommand } from "@/lib/host/appMenu";
+import { host } from "@/lib/host";
+import { useMenuState } from "@/lib/host/menuState";
+import { useOpenPaths, usePickers } from "@/lib/host/openPaths";
 import { useSession } from "./session";
+import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/lib/recent";
 
 /** `name — <app>`, or the app's name alone; `app`: the running build's name (r13 desktop L4: a development build's). */
 export const windowTitle = (name: string, app = APP_NAME) => (name ? `${name} — ${app}` : app);

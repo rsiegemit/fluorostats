@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 import { RUN_RECORD, toolOfTable } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
 import commandColumns from "@/test/commandColumns.json";
-import { SCIENTIFIC, tableDecimals, bootstrapPhrase, cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, fileLabels, knownColumn, pickerLabels, quietColumns, sourceText, summaryColumn, voxelSourceText } from "./columnNames";
+import { SCIENTIFIC, tableDecimals, bootstrapPhrase, cellText, columnDecimals, emptyColumns, fileLabel, fileLabels, pickerLabels, quietColumns, sourceText, voxelSourceText } from "./columnNames";
 import { numeratorFirst, type Column } from "./tableModel";
+import { columnLabel, knownColumn, summaryColumn } from "@/lib/columnLabel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
 
@@ -26,6 +27,10 @@ describe("a Live/Dead run's counting columns", () => {
     expect(cellText("defaulting to robust CC (SNR 14.8, crowding 0.72)", col("regime_reason", "text"), "viability")).toBe("Separate blobs suit this image: signal-to-noise 14.8, crowding 0.72");
     expect(cellText("low SNR (2.2) — CC is noise-robust", col("count_reason_dead", "text"), "viability")).toBe("Low signal-to-noise (2.2): separate blobs resist noise");
     expect(cellText("clean (SNR 9.0) and crowded (peaks/CC 1.40)", col("regime_reason", "text"), "viability")).toBe("Clean (signal-to-noise 9.0) and crowded (1.40 bright peaks per blob): bright peaks count crowded cells");
+    // the engine's reasons as it writes them now read as the earlier ones did
+    expect(cellText("connected pieces counted (SNR 14.8, crowding 0.72: neither clean and crowded nor noisy)", col("regime_reason", "text"), "viability")).toBe("Separate blobs suit this image: signal-to-noise 14.8, crowding 0.72");
+    expect(cellText("low SNR (2.2): connected pieces counted, which noise does not split", col("count_reason_dead", "text"), "viability")).toBe("Low signal-to-noise (2.2): separate blobs resist noise");
+    expect(cellText("clean (SNR 9.0) and crowded (1.40 peaks per piece): intensity peaks counted", col("regime_reason", "text"), "viability")).toBe("Clean (signal-to-noise 9.0) and crowded (1.40 bright peaks per blob): bright peaks count crowded cells");
     expect(cellText("no cells detected", col("count_reason_live", "text"), "viability")).toBe("No cells found");
     expect(cellText("every counting method run", col("count_reason_live", "text"), "viability")).toBe("every counting method run");
   });
@@ -251,7 +256,7 @@ describe("one name for each column", () => {
   // Regression (L8): the methods and statistics views named columns a second time
   it("is written only in the dictionary: no results view repeats a column's words", () => {
     const dir = join(process.cwd(), "src", "features", "results");
-    const words = [...readFileSync(join(dir, "columnNames.ts"), "utf8").matchAll(/^ {2}\w+: "([^"]{12,})",$/gm)].map((m) => m[1]!);
+    const words = [...readFileSync(join(process.cwd(), "src", "lib", "columnLabel.ts"), "utf8").matchAll(/^ {2}\w+: "([^"]{12,})",$/gm)].map((m) => m[1]!);
     expect(words.length).toBeGreaterThan(20);
     const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && !f.endsWith("columnNames.ts"));
     // a view's code, its comments left out (they may quote a name); a name as a string or as JSX text

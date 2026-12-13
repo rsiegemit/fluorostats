@@ -80,7 +80,7 @@ export function fittedWindowsNote(catalog: unknown, values: SettingValues, depth
 export const windowsSet = (overrides: SettingValues | undefined) => overrides?.[WINDOWS] !== undefined;
 
 /** A stack by name, how deep it reaches and its z-step (NaN or absent when unknown). */
-export interface StackDepth {
+interface StackDepth {
   name: string;
   depthUm: number;
   zStepUm?: number;

@@ -5,7 +5,7 @@ import { seriesShape, type Shape } from "@/lib/color";
 const SYMBOLS = { square: symbolSquare, triangle: symbolTriangle, diamond: symbolDiamond } as const;
 
 /** Each shape as a text glyph, for a condition's name: "●", "■", "▲", "◆". */
-export const SHAPE_GLYPH: Record<Shape, string> = { circle: "●", square: "■", triangle: "▲", diamond: "◆" };
+const SHAPE_GLYPH: Record<Shape, string> = { circle: "●", square: "■", triangle: "▲", diamond: "◆" };
 
 /** The glyph of series `series`'s shape. */
 export const seriesGlyph = (series: number | undefined) => SHAPE_GLYPH[seriesShape(series ?? 0)];

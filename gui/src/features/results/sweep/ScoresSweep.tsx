@@ -1,9 +1,10 @@
 import type { Sweep } from "@/api/types";
 import { DotChart, type DotRow } from "../DotChart";
-import { SCORES } from "../methodsModel";
 import { bestScore, nameOf, SCORE_DECIMALS, scoreMeasures, scoreText, scoringText } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { CI_WORDS } from "@/lib/copy";
+import { MISSING } from "@/lib/format";
+import { SCORES } from "@/features/results/scoringModel";
 
 /** A score's name as the score run's own summary says it. */
 const scoreName = (m: string) => SCORES.find((x) => x.column === m)?.label ?? m;
@@ -66,7 +67,7 @@ export function ScoresSweep({ sweep, parentValue }: { sweep: Sweep; parentValue:
                 const sc = sweep.scores?.find((x) => x.value === value && x.measure === m);
                 return (
                   <td key={m} className={s.r}>
-                    {sc && sc.mean !== null ? `${sc.mean.toFixed(SCORE_DECIMALS)}${sc.ci_low !== null && sc.ci_high !== null ? ` (${sc.ci_low.toFixed(SCORE_DECIMALS)} to ${sc.ci_high.toFixed(SCORE_DECIMALS)})` : ""}` : "—"}
+                    {sc && sc.mean !== null ? `${sc.mean.toFixed(SCORE_DECIMALS)}${sc.ci_low !== null && sc.ci_high !== null ? ` (${sc.ci_low.toFixed(SCORE_DECIMALS)} to ${sc.ci_high.toFixed(SCORE_DECIMALS)})` : ""}` : MISSING}
                   </td>
                 );
               })}

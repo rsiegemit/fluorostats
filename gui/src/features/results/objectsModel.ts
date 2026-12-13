@@ -8,7 +8,7 @@ import { sizeGroups, type SizeGroup } from "./domainsModel";
 import { meanSem, stripGroups, type ProfileSeries, type SummarySpec } from "./summaryModel";
 
 /** The columns of a one-row-per-object table that name or number the object rather than measure it. */
-export const OBJECT_IDS = ["file", "condition", "replicate", "object", "group", "stack", "role", "label", "truncated"];
+const OBJECT_IDS = ["file", "condition", "replicate", "object", "group", "stack", "role", "label", "truncated"];
 
 /** Every measure of a per-object table (objects.csv, domains_per_domain.csv): its numeric columns with a value in some row, in table order. */
 export function objectMeasures(table: Table): string[] {

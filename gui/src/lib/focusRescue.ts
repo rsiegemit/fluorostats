@@ -22,7 +22,7 @@ function headingIn(scope: Element): HTMLElement | null {
 }
 
 /** Where focus should go once a control, whose ancestors (nearest first, as they were) are given, has left the page. */
-export function rescueTarget(ancestors: Element[]): HTMLElement | null {
+function rescueTarget(ancestors: Element[]): HTMLElement | null {
   for (const a of ancestors) {
     if (!a.isConnected || a === document.body) continue;
     const h = headingIn(a);

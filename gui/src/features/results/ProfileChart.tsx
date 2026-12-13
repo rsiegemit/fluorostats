@@ -88,7 +88,7 @@ export function profileDomains(series: readonly ProfileSeries[], format: ValueFo
 }
 
 /** Value (y) and depth (x) ranges: shared by small multiples so their panels compare. */
-export interface Domains {
+interface Domains {
   y: [number, number];
   x: [number, number];
 }

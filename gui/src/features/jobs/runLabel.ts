@@ -37,7 +37,7 @@ export function useRunLabel(): (job: Job) => RunLabel {
   return useCallback((job: Job) => runLabel(job, kindLabel(job.kind), sampleNoun(analyses?.find((a) => a.id === job.kind))), [kindLabel, analyses]);
 }
 
-export interface RunGroup {
+interface RunGroup {
   run: Job;
   /** Its side runs, newest first. */
   side: Job[];

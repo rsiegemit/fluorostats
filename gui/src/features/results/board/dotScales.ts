@@ -4,7 +4,7 @@
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { shownUnits } from "@/lib/metrics";
-import { fmtSig, sig3 } from "@/lib/format";
+import { fmtSig, sig3, realMinus } from "@/lib/format";
 import { boundSpan } from "./words";
 import { tickDecimals, type StripGroup, type ValueFormat } from "../summaryModel";
 import { DOMAIN_PAD, TICKS } from "../chartMargins";
@@ -54,7 +54,7 @@ export interface Margins {
   left: number;
 }
 
-export interface DotScales {
+interface DotScales {
   x: ScaleBand<string>;
   y: ScaleLinear<number, number>;
   ticks: number[];
@@ -78,7 +78,7 @@ export interface ChartNumbers {
 }
 
 /** A chart's numbers as they are, each mean in its own three figures: what a single value is written in. */
-export const PLAIN: ChartNumbers = { div: 1, suffix: "", decimals: -1 };
+const PLAIN: ChartNumbers = { div: 1, suffix: "", decimals: -1 };
 
 /** From this largest value a chart writes thousands ("k"), and from the next millions ("M"); the last: the least value
     the notation writes (millions down to 0.1 M, so "1.15 M" sits on a "1.5 M" axis, never "1,149 k" on "1,500 k": r13
@@ -110,7 +110,7 @@ const inNotation = (v: number, n: ChartNumbers, decimals: number) =>
   v === 0 && n.suffix ? "0" : n.suffix === "k" && Math.abs(v) >= 1e6 ? `${millions(v)}\u00a0M` : `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
 
 /** `v` in millions to three significant figures, no trailing zeros: "1.15", "1", "1.2". */
-const millions = (v: number) => sig3(v / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }).replace(/^-/, "−");
+const millions = (v: number) => realMinus(sig3(v / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }));
 
 /** Value (y) and condition (x) scales over every drawn value; zero is kept when nothing is negative. */
 /** The least share of a value's size an axis spans: samples that agree to the third digit (59.001, 59.009) read as one level, never as ticks of 58.995…59.010. */
@@ -125,9 +125,6 @@ export const shareFloor = (format: ValueFormat, lo: number, pad: number) => (lo 
 /** Every value a chart's value axis spans: the samples, the means and the bounds censored samples lie beyond (their arrows start there). */
 export const drawnValues = (groups: readonly StripGroup[]) =>
   groups.flatMap((g) => [...g.points.map((p) => p.value), ...(g.mean === null ? [] : [g.mean]), ...(g.censoredBounds ?? []).filter((b): b is number => b !== null)]);
-
-/** The `j`th of `k` marks spread evenly across `±reach` px about their line (0 for one alone). */
-export const spreadAt = (j: number, k: number, reach: number) => (k < 2 ? 0 : -reach + (2 * reach * j) / (k - 1));
 
 /** One censored sample's arrow, in words: "12 h: > 475 µm (right-censored)" (its own stack's bound, or "> the stack"). */
 export const censoredText = (g: Pick<StripGroup, "name">, bound: number | null) => `${g.name}: ${boundText({ censorBound: bound })} (right-censored)`;
@@ -195,7 +192,7 @@ export function boxOf(values: readonly number[]): { q1: number; median: number; 
 const plural = (n: number, noun: string) => `${n} ${n === 1 ? noun.replace(/s$/, "") : noun}`;
 
 /** Why a sample has no value, in the few words under its condition (the chart's key says it in full). */
-export const NO_VALUE = "no value";
+const NO_VALUE = "no value";
 
 /**
  * The count under a condition's name, one short fact per line so that neighbouring
@@ -206,10 +203,10 @@ export const NO_VALUE = "no value";
  * value and why ("1 no value", "2 no accepted fit").
  * The chart's key says what an extra field and a missing value are.
  */
-export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun = "samples"): string[] {
+export function countLines(g: StripGroup, control: boolean, why = NO_VALUE): string[] {
   const lacking = Math.max(0, g.nPrimary - g.n); // samples counted that have no value
   // time points counted as samples are said as what they are: time points of their files (r10 correctness L3)
-  const unit = g.files === undefined ? noun : "time points";
+  const unit = g.files === undefined ? "samples" : "time points";
   const of = g.files === undefined ? "" : ` of ${plural(g.files, "files")}`;
   const counted = `${lacking ? `${g.n} of ${plural(g.nPrimary, unit)}` : plural(g.n, unit)}${of}`;
   const short = g.short ? `${g.short} extra stop short` : "";
@@ -238,3 +235,14 @@ export const missingValue = (g: StripGroup, why = NO_VALUE): string =>
 
 /** A condition's colour: the one the user chose, else its place among the condition colours. */
 export const colorOf = (g: Pick<StripGroup, "series" | "color"> | undefined): string => g?.color ?? seriesVar(g?.series ?? 0);
+
+/** What a dot chart draws: dots or boxes, and which of its values and counts it labels. */
+export interface DotOptions {
+  kind: "dots" | "box";
+  dots: boolean;
+  values: boolean;
+  counts: boolean;
+  /** The board's header already says every chart's count ("2 samples in each condition"): the caption under the
+      names leaves it out and says only the rest (r12 aes N11). */
+  countsSaid?: boolean;
+}

@@ -1,25 +1,21 @@
 // The Methods sentences of a command run on a table or a stack (Compare groups, a trend, agreement, scoring a
 // segmentation, sample size, joining tables, a figure, a projection): what its record (run_config.json) states.
 
-import { asFinite, basename, sig3, upperFirst } from "./format";
-import { fallbackSentence, list, versionPhrase } from "./methods";
+import { asFinite, basename, sig3, upperFirst, listed } from "./format";
+import { fallbackSentence, versionPhrase } from "./methods";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { str, type Obj, type RecordView } from "./record";
-import { columnLabel } from "@/features/results/columnNames";
 import { pyG } from "./windows";
 import { CI_WORDS } from "@/lib/copy";
-import { ORDER_SEP } from "@/features/results/trendOrder";
+import { ORDER_SEP } from "./trendOrder";
+import { columnLabel } from "./columnLabel";
 
 /** The most groups a sentence names one by one. */
 const MAX_NAMED = 8;
 
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-/** The measures in prose; three or more names with commas of their own ("normalised AUC, 0–100 µm") are kept apart by
-    semicolons, two by "and" alone (r15 paper N22). */
-const measureWords = (v: unknown) => {
-  const names = strs(v).map((c) => inProse(metricInfo(c).label));
-  return names.some((n) => n.includes(",")) && names.length > 2 ? `${names.slice(0, -1).join("; ")}; and ${names[names.length - 1]}` : list(names);
-};
+/** The measures in prose; names with commas of their own ("normalised AUC, 0–100 µm") are kept apart as `listed` keeps them (r15 paper N22). */
+const measureWords = (v: unknown) => listed(strs(v).map((c) => inProse(metricInfo(c).label)));
 const fileWord = (v: unknown) => (str(v) ? `“${basename(str(v)!)}”` : "a table");
 
 /** A yes/no cell as a filter compares it ("1", "True") in words; any other value as written. */
@@ -51,9 +47,9 @@ function rowsPhrase(c: Obj): string {
     n !== null ? `${n} ${n === 1 ? "row" : "rows"}` : "",
     // a long list of groups is counted: each named would bury the sentence
     // counted before the column, never in a parenthesis inside the sentence's own ("(30 groups))", r14 walk-4)
-    str(c.group) && groups.length ? `${groups.length > MAX_NAMED ? `${groups.length} ` : ""}groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? "" : `: ${list(groups.map(conditionName))}`}` : "",
-    where.length ? `rows kept where ${list(where.map(filterWords))}` : "",
-    each.length ? list(each.map(measureFilterWords)) : "",
+    str(c.group) && groups.length ? `${groups.length > MAX_NAMED ? `${groups.length} ` : ""}groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? "" : `: ${listed(groups.map(conditionName))}`}` : "",
+    where.length ? `rows kept where ${listed(where.map(filterWords))}` : "",
+    each.length ? listed(each.map(measureFilterWords)) : "",
   ]
     .filter(Boolean)
     .join("; ");
@@ -87,13 +83,13 @@ function statsAnalysisWords(name: string, c: Obj, untested: readonly string[] = 
     case "welch":
       return `Welch's t-tests (parametric) of the difference of the means, with its ${CI_WORDS} confidence interval`;
     case "stratified":
-      return `Mann–Whitney U tests within each stratum of ${list(strs(c.strata).map((s) => `“${s}”`)) || "the strata"}, corrected across strata, measures and pairs, and pooled across strata by Stouffer's Z`;
+      return `Mann–Whitney U tests within each stratum of ${listed(strs(c.strata).map((s) => `“${s}”`)) || "the strata"}, corrected across strata, measures and pairs, and pooled across strata by Stouffer's Z`;
     case "srh":
       return `a Scheirer–Ray–Hare two-way analysis of variance on ranks of the groups and ${str(c.factor) ? `“${str(c.factor)}”` : "a second factor"}`;
     case "bootstrap":
       return `percentile-bootstrap ${CI_WORDS} intervals${boots !== null ? ` (${boots} resamples${asFinite(c.seed) !== null ? `, seed ${asFinite(c.seed)}` : ""})` : ""} of the ratio of the groups' medians and of each group's mean`;
     case "trend":
-      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(ORDER_SEP) : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test (two-sided, exact permutation p with ties included where the design allows, else a seeded permutation), ${trendCorrectionWords(c, untested)}`;
+      return `a trend along ${order.length > MAX_NAMED ? `the order of the ${order.length} groups given` : `the order ${order.length ? order.join(ORDER_SEP) : "given"}`}, by Spearman's ρ and the Jonckheere–Terpstra test (two-sided; exact permutation p with ties included where the design allows, else a seeded permutation), ${trendCorrectionWords(c, untested)}`;
     default:
       return name;
   }
@@ -125,7 +121,7 @@ export function refusedSentence(refused: readonly Refused[]): string {
     // one colon to a sentence: a reason's own ("… groups: not a trend") reads as a comma after it (r13 corr L15)
     return `${upperFirst(said)} was not tested${reason ? `: ${reason.replace(/: /g, ", ")}` : ""}.`;
   }
-  return `Not tested: ${list(refused.map((r) => `${name(r.metric)}${r.reason ? ` (${r.reason})` : ""}`))}.`;
+  return `Not tested: ${listed(refused.map((r) => `${name(r.metric)}${r.reason ? ` (${r.reason})` : ""}`))}.`;
 }
 
 /**
@@ -144,7 +140,7 @@ export function commandSentences(r: RecordView, c: Obj, untested: readonly strin
       // a trend alone tests a lone measure once in its family: tested apart, never "corrected" (r14 paper T1)
       const single = statsAnalyses(c).every((a) => a === "trend") && trendFamilies(c, untested).apart === 1;
       const own = apart.length ? ` ${upperFirst(said)} ${apart.length === 1 ? "was" : "were"} ${single ? "tested" : "corrected"} in a family of ${apart.length === 1 ? "its" : "their"} own, apart from the other measures, as in the run the table came from.` : "";
-      return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${list(statsAnalyses(c).map((a) => statsAnalysisWords(a, c, untested)))}.${own}`];
+      return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${listed(statsAnalyses(c).map((a) => statsAnalysisWords(a, c, untested)))}.${own}`];
     }
     case "agreement": {
       const ci = asFinite(c.ci);
@@ -171,7 +167,7 @@ export function commandSentences(r: RecordView, c: Obj, untested: readonly strin
     case "join": {
       const matched = asFinite(c.rows_matched);
       const unmatched = asFinite(c.rows_unmatched);
-      return [`The table ${fileWord(c.table)} was joined row by row with ${fileWord(c.other)} with ${v}${matched !== null ? ` (${matched} rows matched${unmatched !== null ? `, ${unmatched} not` : ""})` : ""}.`];
+      return [`The table ${fileWord(c.table)} was joined row by row with ${fileWord(c.other)} using ${v}${matched !== null ? `; ${matched} rows matched${unmatched !== null ? ` and ${unmatched} did not` : ""}` : ""}.`];
     }
     case "figure":
       return [`The figure${str(c.kind) ? ` (${str(c.kind)})` : ""} was drawn with ${v} from the table ${fileWord(c.table)}.`];

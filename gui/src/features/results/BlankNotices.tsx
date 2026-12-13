@@ -1,12 +1,11 @@
 import { useId, useState, type ReactNode } from "react";
 import type { Analysis, Run } from "@/api/types";
 import { Notice } from "@/components";
-import { basename, dirname, fmtNumber, listed, sig3 } from "@/lib/format";
+import { basename, dirname, fmtNumber, listed, sig3, count } from "@/lib/format";
 import { readRecord, withoutLeftOut, type AutoLeftOut, type ShortBlank, type SizedBlank } from "@/lib/record";
 import { said, sampleName } from "./board/words";
 import x from "./extras.module.css";
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 /** A file by its folder and name, as a condition names it. */
 const shortPath = (path: string) => `${basename(dirname(path))}/${basename(path)}`;
@@ -53,7 +52,7 @@ const isRecord = (o: unknown): o is Record<string, unknown> => typeof o === "obj
 
 /** The extra fields a run recorded and did not measure (resolved.groups[].stacks with role "aux"), by path: of an
     analysis the catalog says records them unmeasured (`extras_unmeasured`; `cli_paths`: role "aux" in a --conditions file). */
-export function extrasNotMeasured(run: Pick<Run, "tool" | "config">, analyses: readonly Analysis[] | undefined): string[] {
+function extrasNotMeasured(run: Pick<Run, "tool" | "config">, analyses: readonly Analysis[] | undefined): string[] {
   const tool = isRecord(run.config) && typeof run.config.tool === "string" ? run.config.tool : run.tool;
   if (!tool || !analyses?.find((a) => a.id === tool)?.extras_unmeasured) return [];
   const resolved = isRecord(run.config) ? run.config.resolved : null;
@@ -90,7 +89,7 @@ function SizedBlanks({ sized }: { sized: readonly SizedBlank[] }) {
   const named = groups.every((g) => said(g) !== g) ? `condition${groups.length === 1 ? "" : "s"} ${listed(groups)}` : listed(groups.map(said));
   const whose = `The blank${groups.length === 1 ? "" : "s"} of ${named} ${groups.length === 1 ? "was" : "were"}`;
   return (
-    <Folded tone="info" title={`${whose} imaged at another size than ${plural(sized.length, "stack", "stacks")}`}>
+    <Folded tone="info" title={`${whose} imaged at another size than ${count(sized.length, "stack", "stacks")}`}>
       <p>Only the blank&rsquo;s level in each slice is subtracted, so its size does not enter the result.</p>
       <ul className={x.failures} aria-label="Stacks imaged at another size than their blank">
         {sized.map((b) => (
@@ -154,7 +153,7 @@ function ShortNote({ short }: { short: ShortBlank[] }) {
   const pct = Number((share * 100).toPrecision(2));
   return (
     <p className={x.note} role="note">
-      {`The blank ends up to ${sig3(gap)} µm (${pct}\u00a0%) above the bottom of ${plural(short.length, "stack", "stacks")} (${short.map(stackOf).join(", ")}); below its last slice, that slice's level is subtracted.`}
+      {`The blank ends up to ${sig3(gap)} µm (${pct}\u00a0%) above the bottom of ${count(short.length, "stack", "stacks")} (${short.map(stackOf).join(", ")}); below its last slice, that slice's level is subtracted.`}
     </p>
   );
 }
@@ -184,31 +183,31 @@ export function BlankNotices({ run, analyses, leftOut, className }: { run: Run; 
   return (
     <div className={className}>
       {labels.length > 0 && (
-        <Folded tone="info" title={`${plural(labels.length, "file", "files")} left out as ${labels.length === 1 ? "a label image or mask" : "label images or masks"}`}>
+        <Folded tone="info" title={`${count(labels.length, "file", "files")} left out as ${labels.length === 1 ? "a label image or mask" : "label images or masks"}`}>
           <p>Named like ground truth for scoring a segmentation, so not measured as samples. If one is a sample, run the analysis again and measure it.</p>
           <FileList label="Files left out as label images" paths={labels} why="left out as a label image" />
         </Folded>
       )}
       {auto.length > 0 && (
-        <Folded tone="info" title={`${plural(auto.length, "file", "files")} in the folder left out by the run itself`}>
+        <Folded tone="info" title={`${count(auto.length, "file", "files")} in the folder left out by the run itself`}>
           <p>Not measured as samples: an empty file has nothing to read, a picture saved again in another format is measured once, from its raw or lossless copy, a preview is measured as its raw stack, and a single picture is no z-stack.</p>
           <AutoList left={auto} />
         </Folded>
       )}
       {extras.length > 0 && (
-        <Folded tone="info" title={`${plural(extras.length, "extra field", "extra fields")} not measured`}>
+        <Folded tone="info" title={`${count(extras.length, "extra field", "extra fields")} not measured`}>
           <p>Marked as extra fields in Experiment: recorded with their condition, never measured or counted as samples by this analysis.</p>
           <FileList label="Extra fields not measured" paths={extras} why="recorded as an extra field" />
         </Folded>
       )}
       {left.length > 0 && (
-        <Folded tone="info" title={`${plural(left.length, "file", "files")} left out as ${left.length === 1 ? "a blank" : "blanks"}`}>
+        <Folded tone="info" title={`${count(left.length, "file", "files")} left out as ${left.length === 1 ? "a blank" : "blanks"}`}>
           <p>Chosen as {left.length === 1 ? "a blank" : "blanks"} (no-dye control) before the run, so not measured as samples. If one is a sample, run the analysis again and keep it.</p>
           <FileList label="Files left out as blanks" paths={left} why="chosen as a blank" />
         </Folded>
       )}
       {kept.length > 0 && (
-        <Folded tone="info" title={`${plural(kept.length, "file", "files")} named like ${kept.length === 1 ? "a blank" : "blanks"}, measured as ${kept.length === 1 ? "a sample" : "samples"}`}>
+        <Folded tone="info" title={`${count(kept.length, "file", "files")} named like ${kept.length === 1 ? "a blank" : "blanks"}, measured as ${kept.length === 1 ? "a sample" : "samples"}`}>
           <p>Their names look like blanks (no-dye controls), and they were measured as samples. If one is a blank, run the analysis again and use it as one.</p>
           <FileList label="Files named like blanks, measured as samples" paths={kept} why="measured as a sample" />
         </Folded>

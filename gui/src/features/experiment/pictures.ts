@@ -1,7 +1,6 @@
 import type { Listing } from "@/api/types";
 import { STACK_FORMATS } from "@/features/analyze/requests";
-import { basename, listed } from "@/lib/format";
-import { count } from "./model";
+import { basename, listed, count } from "@/lib/format";
 
 
 /** The single pictures (PNG, JPEG…) of the folders read, a picture saved from a raw stack beside it (`derived`) or a label image apart. */

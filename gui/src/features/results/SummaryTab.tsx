@@ -11,7 +11,7 @@ import { GroupSummarySection } from "./GroupSummarySection";
 import { SampleScatter } from "./SampleCharts";
 import { SpreadSection } from "./SpreadSection";
 import { ObjectsSection, RingsSection } from "./ObjectsSections";
-import { primaryRows, ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
+import { ViabilityDepthSection, ViabilitySection } from "./ViabilitySections";
 import { MoreViews, type MoreView } from "./MoreViews";
 import { fileNamed, type Contrast, type MetricSpec, type StripGroup } from "./summaryModel";
 import type { Table } from "@/api/types";
@@ -26,6 +26,7 @@ import { isSecondary } from "./board/words";
 import { EVERY_MEASURE, countsTimePoints, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
+import { primaryOnly } from "./tableCells";
 
 /** The board's width (px) from which it takes three columns: each panel then still holds a chart of a few conditions at their pitch. */
 const THREE_COLUMNS_W = 1320;
@@ -124,7 +125,7 @@ export function SummaryTab({ board }: { board: Board }) {
     cols,
   );
   // a measure with the very same value as one before it in every sample (objects counted = separate pieces) is said so, not drawn twice
-  const same = sameAsEarlier(primaryRows(board.table), panels, testedAs(board));
+  const same = sameAsEarlier(primaryOnly(board.table), panels, testedAs(board));
   // the view open below the board, also opened by the figure sheet's link to the effect-size charts
   const [view, setView] = useState<string | null>(null);
   const showTests = () => {

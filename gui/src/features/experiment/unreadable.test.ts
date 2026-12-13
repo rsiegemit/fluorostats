@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Draft } from "./model";
 import { readableDraft, unreadableProblems } from "./unreadable";
+import type { Draft } from "./draft";
 
 const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });
 const draft: Draft = {

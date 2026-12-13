@@ -1,10 +1,11 @@
 import { useEffect, useMemo } from "react";
 import { api } from "@/api/client";
 import type { Axis, StackMeta } from "@/api/types";
-import { channelRgb, useApp, type ChannelDisplay } from "@/app/store";
+import { useApp, type ChannelDisplay } from "@/app/store";
 import type { Layout } from "./layout";
 import { axisLength, type ChannelLook } from "./maths";
 import { prefetch, usePlanes, type Plane, type PlanesState } from "./planes";
+import { channelRgb } from "@/lib/color";
 
 const ids = new WeakMap<Plane, number>();
 let nextId = 1;

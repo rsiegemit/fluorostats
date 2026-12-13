@@ -7,8 +7,8 @@ export interface View {
   ty: number;
 }
 
-export const MIN_ZOOM = 0.002;
-export const MAX_ZOOM = 2000;
+const MIN_ZOOM = 0.002;
+const MAX_ZOOM = 2000;
 
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 

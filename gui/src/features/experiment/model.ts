@@ -1,72 +1,23 @@
 // The experiment draft: conditions, their blanks and their stacks, and the pure
 // reducer that edits it. Everything here is immutable and free of React.
 
-import { basename, fileStem } from "@/lib/format";
-import { naturalCompare } from "@/features/library/libraryModel";
+import { basename, fileStem, count } from "@/lib/format";
 import { colorAt, editStacks, nextColor, STACK_ACTIONS, type StackAction } from "./stackEdits";
 import { ROLE, type Role } from "@/api/types";
+import type { Condition, Draft, DraftStack, LeftOutStack } from "./draft";
+import { naturalCompare } from "@/lib/names";
 
-export { nextColor };
 
-export type { Role };
 
 /** What marking a stack as an extra field does, in one sentence (its tag's tooltip, the suggestion's answer). */
 export const EXTRA_FIELD_MEANING = "An extra field is another view of a sample: it is measured and shown as a hollow dot, but left out of the means and tests.";
-
-export interface DraftStack {
-  id: string;
-  path: string;
-  /** A label the user typed; null means the default (`stackLabel`). */
-  label: string | null;
-  role: Role;
-  /** Why this stack looks like an extra field, until accepted or dismissed. */
-  suggestion: string | null;
-  /** Named like a label image or mask (ground truth): Run asks whether to measure it. */
-  labels?: boolean;
-  /** One time point of a time-lapse file (counted from 0), measured as a sample of its own. */
-  timePoint?: number;
-}
-
-export interface Condition {
-  id: string;
-  name: string;
-  /** Index into the condition series colours (0-based, --c-1 is 0; CONTROL_SERIES is the control's grey). */
-  color: number;
-  blanks: string[];
-  /** Blanks found for it but set aside (imaged unlike most of its stacks when it was filled): offered again when its stacks change. */
-  setAside?: string[];
-  stacks: DraftStack[];
-}
-
-export interface Draft {
-  conditions: Condition[];
-  /** The data folder the experiment came from, when it came from one. */
-  folder: string | null;
-  /** The id of the control condition (the reference the others are read against), or null. */
-  control: string | null;
-  /** The stacks the user left out of the run, by path, for the run's record. */
-  leftOut?: string[];
-  /** Each left-out stack as it was and the condition it came from, so Experiment keeps showing it and can put it back. */
-  leftOutStacks?: LeftOutStack[];
-  /** Why a left-out stack was left out, by path, when a step other than the user's own choice left it out ("could not be
-      read: …", "no live or dead dye in its channel names"); one not named here the user left out. */
-  leftOutWhy?: Record<string, string>;
-}
-
-export interface LeftOutStack {
-  stack: DraftStack;
-  /** The id of the condition it was in; null for a file set aside by the fill, which was in none. */
-  from: string | null;
-  /** That condition's name, to find it again when its id changed (a draft restored after a restart). */
-  fromName?: string;
-}
 
 export const emptyDraft = (): Draft => ({ conditions: [], folder: null, control: null });
 
 /** What a run records about its stacks beyond the manifest: possible extra fields still counted as samples (by label), the
     stacks left out (by path), and those of them left out because they cannot be read or measured (so the run's record
     says it is incomplete). */
-export interface RunNotes {
+interface RunNotes {
   flagged: string[];
   left_out: string[];
   skipped: string[];
@@ -77,9 +28,9 @@ export interface RunNotes {
 }
 
 /** Why a stack was left out when no step said otherwise: the user chose to. */
-export const LEFT_OUT_BY_YOU = "left out by you";
+const LEFT_OUT_BY_YOU = "left out by you";
 /** Why a stack known to be unreadable or unmeasurable was left out, when the step that left it out gave no reason of its own. */
-export const UNUSABLE_WHY = "could not be read or measured";
+const UNUSABLE_WHY = "could not be read or measured";
 
 /** `unusable`: the stacks known to be unreadable or unmeasurable (`useSkipped`). */
 export function runNotes(d: Draft, unusable: readonly string[] = []): RunNotes {
@@ -161,7 +112,7 @@ export function stackLabel(condition: Condition, stack: DraftStack, shared: Read
 export const stackName = (stack: DraftStack) => stack.label ?? fileStem(basename(stack.path));
 
 /** A condition name not used yet ("Condition 3"). */
-export function freshName(conditions: Condition[]): string {
+function freshName(conditions: Condition[]): string {
   const names = new Set(conditions.map((c) => c.name));
   let n = conditions.length + 1;
   while (names.has(`Condition ${n}`)) n += 1;
@@ -392,11 +343,6 @@ export function countDraft(d: Draft): Counts {
     suggestions: all.filter((s) => s.suggestion).length,
   };
 }
-
-const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-/** "3 stacks", "one extra field", "12 stacks": small counts of a second thing in words. */
-export const count = (n: number, one: string, many = `${one}s`, words = false) =>
-  `${words && n < WORDS.length ? WORDS[n] : n} ${n === 1 ? one : many}`;
 
 /** What an analysis reads from the draft: blanks, and extra fields kept out of the statistics. */
 export interface Uses {

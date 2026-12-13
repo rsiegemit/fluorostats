@@ -14,7 +14,7 @@ import { plainMessage } from "@/lib/plainMessage";
 import { OUTSIDE_READABLE } from "@/lib/copy";
 
 /** Longest side of a thumbnail, in image pixels (a 96 px tile on a 2x screen, rounded up). */
-export const THUMB_PX = 192;
+const THUMB_PX = 192;
 /** Stacks read at once for thumbnails. */
 const AT_ONCE = 2;
 /** Header of the server's 204 for a stack it cannot read: why, percent-encoded. */

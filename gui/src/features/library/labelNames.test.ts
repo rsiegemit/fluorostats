@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isLabelName } from "./libraryModel";
+import { isLabelName } from "@/lib/names";
 
 const cases = JSON.parse(readFileSync(resolve(__dirname, "../../../../tests/label_names_cases.json"), "utf8")) as { names: { name: string; label: boolean }[] };
 

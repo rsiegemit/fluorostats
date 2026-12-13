@@ -4,7 +4,7 @@ import type { Analysis } from "@/api/types";
 import { useApp } from "@/app/store";
 import { defaultValues } from "@/components";
 import { defaultAnalysis } from "@/lib/defaultAnalysis";
-import { useDefaultAnalysis } from "@/lib/useDefaultAnalysis";
+import { useDefaultAnalysis } from "./useDefaultAnalysis";
 import { isGroupedAnalysis, isManifestAnalysis } from "./manifest";
 import type { ExperimentSetup } from "./useExperimentSetup";
 

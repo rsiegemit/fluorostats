@@ -1,8 +1,9 @@
 import clsx from "clsx";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { SERIES_COUNT, SERIES_NAMES, seriesName, seriesVar } from "@/lib/color";
-import type { Action, Condition } from "./model";
+import type { Action } from "./model";
 import s from "./ConditionRow.module.css";
+import type { Condition } from "./draft";
 
 /** The arrow keys' step through the colours, or undefined for any other key. */
 const stepOf = (key: string, at: number) => ({ ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: SERIES_COUNT - 1 })[key];

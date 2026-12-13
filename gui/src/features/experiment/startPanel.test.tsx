@@ -8,9 +8,9 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { Entry, EntryKind, Listing, Roots } from "@/api/types";
 import { useApp } from "@/app/store";
-import type { Draft } from "./model";
 import { DRAFTS_KEY } from "./savedDrafts";
 import { StartPanel } from "./StartPanel";
+import type { Draft } from "./draft";
 
 const { api, prefs } = vi.hoisted(() => ({ api: { roots: vi.fn(), files: vi.fn(), dataset: vi.fn() }, prefs: { load: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api }));

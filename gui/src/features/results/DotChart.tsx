@@ -31,7 +31,7 @@ export interface DotRow {
   note?: string;
 }
 
-export interface DotAxis {
+interface DotAxis {
   title: string;
   format: ValueFormat;
   /** Fixed ends (Cliff's δ: −1 to 1); else from the values. */
@@ -63,7 +63,7 @@ const cut = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` 
  * chart width from which notes show beside the rows, the narrowest note column as a share of `NOTE_W`, the gap
  * before a note, a row's height with one line and with a second line (or a sub line), and a clipped interval's cap.
  */
-export const DOT_CHART = { labelPad: 16, labelMin: 80, notesFrom: 600, noteMinShare: 0.6, noteGap: 14, rowH: 26, rowH2: 34, capHalf: 5 } as const;
+const DOT_CHART = { labelPad: 16, labelMin: 80, notesFrom: 600, noteMinShare: 0.6, noteGap: 14, rowH: 26, rowH2: 34, capHalf: 5 } as const;
 
 /** The most lines a row's note takes. */
 const NOTE_LINES = 3;
@@ -197,7 +197,7 @@ function DotLine({ row: r, y, x, maxChars, noteX, noteChars }: { row: DotRow; y:
 }
 
 /** One mark; also drawn in the keys beside the charts. */
-export function Marker({ mark, cx, cy, color }: { mark: Mark; cx: number; cy: number; color: string }) {
+function Marker({ mark, cx, cy, color }: { mark: Mark; cx: number; cy: number; color: string }) {
   if (mark === "hollow") return <circle className={s.open} cx={cx} cy={cy} r={MARK_R.dot} style={{ stroke: color }} />;
   return <circle className={s.dot} cx={cx} cy={cy} r={MARK_R.dot} style={{ fill: color }} />;
 }

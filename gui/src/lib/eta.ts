@@ -24,7 +24,7 @@ export const OVERDUE_TEXT = "longer than estimated";
     finish (s into the run; null when it finished before anyone watched), the seconds per item
     earlier whole runs of the same work took on this computer (null before any), and how many
     items the run works on side by side (null when not known: one at a time). */
-export interface Pace {
+interface Pace {
   firstAt: number | null;
   remembered: number | null;
   workers: number | null;

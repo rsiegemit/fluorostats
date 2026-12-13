@@ -8,12 +8,13 @@ import type { Entry } from "@/api/types";
 import { Tooltip } from "@/components";
 import { inSingleKeyScope } from "@/lib/shortcuts";
 import { toggleCompared, useApp } from "@/app/store";
-import { basename, dirname, fileStem } from "@/lib/format";
+import { basename, dirname, fileStem, rootOf } from "@/lib/format";
 import { THUMB_SIZE, requestThumb, useThumbFailed, useThumbPending, useThumbs } from "@/lib/thumbs";
-import { looksLikeBlank, rootOf } from "./libraryModel";
-import { folderStacks, shortNames, siblingFolders, stepStack } from "./stackModel";
+import { shortNames, siblingFolders, stepStack } from "./stackModel";
 import { distinctNames } from "@/lib/distinctNames";
 import s from "./StackRail.module.css";
+import { looksLikeBlank } from "@/lib/names";
+import { folderStacks } from "@/lib/stacks";
 
 /** The characters a tile's name shows on its two lines in the rail's width (small text): a longer one is cut in its middle. */
 const RAIL_LABEL_CHARS = 20;

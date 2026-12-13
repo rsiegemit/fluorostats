@@ -5,7 +5,7 @@ import { keys } from "@/api/hooks";
 import { type Param, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { fieldOf, narrowest, scaledNote, wideStructureNote, withFieldScale } from "@/lib/domainScale";
-import type { Draft } from "./model";
+import type { Draft } from "./draft";
 
 /**
  * A "Bright regions in a material" experiment's settings with its structure sizes fitted to its counted stacks' narrowest

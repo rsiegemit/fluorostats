@@ -4,18 +4,11 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { TAB_CONTROLS } from "../src/lib/webkitTab";
-import { dataRoot, expect, experimentManifest, fileRow, image, libraryList, login, openStack, runExperimentJob, runJob, test } from "./fixtures";
+import { dataRoot, expect, experimentManifest, fileRow, focusShows, image, libraryList, login, openStack, runExperimentJob, runJob, test, violations } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
-
-/** Serious and critical axe violations on the page as it is, as "rule: target" lines; `skip` names rules owned elsewhere. */
-async function violations(page: Page, skip: string[] = []): Promise<string[]> {
-  const { violations: found } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).disableRules(skip).analyze();
-  return found.filter((v) => v.impact === "serious" || v.impact === "critical").flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
-}
 
 test.describe("axe", () => {
   test("Home, Explore and its sheets have no serious violations", async ({ page }) => {
@@ -188,23 +181,6 @@ test.describe("at 200 % zoom", () => {
 });
 
 /** Whether focusing `target` by the keyboard visibly changes the pixels around it. */
-async function focusShows(page: Page, target: Locator, pad = 6): Promise<boolean> {
-  // WebKit, like Safari, tabs to every control only with Option held
-  const tab = page.context().browser()?.browserType().name() === "webkit" ? "Alt+Tab" : "Tab";
-  await target.evaluate((el) => (el as HTMLElement).blur());
-  const box = (await target.boundingBox())!;
-  const clip = { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + 2 * pad, height: box.height + 2 * pad };
-  const before = await page.screenshot({ clip, animations: "disabled" });
-  // there by the keyboard (Tab off it and back), so it is keyboard focus (:focus-visible) in every engine
-  await target.focus();
-  await page.keyboard.press(tab);
-  await page.keyboard.press(`Shift+${tab}`);
-  await expect(target).toBeFocused();
-  expect(await target.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
-  const after = await page.screenshot({ clip, animations: "disabled" });
-  return !before.equals(after);
-}
-
 test.describe("focus shows", () => {
   test("on the image stage, drawn over the picture", async ({ page }) => {
     await login(page);

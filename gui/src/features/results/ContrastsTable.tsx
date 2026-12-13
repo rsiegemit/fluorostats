@@ -1,6 +1,6 @@
 import { SIGNIFICANT, deltaText, isSecondary, statText } from "./board/words";
 import { SEPARATELY } from "@/lib/copy";
-import { belowAlpha } from "@/lib/format";
+import { belowAlpha, MISSING } from "@/lib/format";
 import { contrastLabel, deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec } from "./summaryModel";
 import { correctionText } from "./columnNames";
 import s from "./ContrastsTable.module.css";
@@ -88,7 +88,7 @@ function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metri
         </td>
       )}
       <td className={s.r}>
-        {t.nA ?? "—"} vs {t.nB ?? "—"}
+        {t.nA ?? MISSING} vs {t.nB ?? MISSING}
       </td>
       <td className={s.r}>{fmtP(t.p)}</td>
       <td className={s.r}>{fmtP(t.q)}</td>

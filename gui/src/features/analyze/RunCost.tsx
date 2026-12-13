@@ -3,9 +3,9 @@ import { Tooltip } from "@/components";
 import { estimateText } from "@/features/experiment/runEstimate";
 import { useHeaders } from "@/features/experiment/headers";
 import { useTreeStacks } from "@/features/jobs/useTreeStacks";
-import { looksLikeBlank } from "@/features/library/libraryModel";
 import { costLine, memoryText } from "./budgetText";
 import s from "./AnalyzePanel.module.css";
+import { looksLikeBlank } from "@/lib/names";
 
 /** What the whole experiment would cost with these settings, on one line beside the button ("616 MB each", or
     "14 stacks · about 3 minutes"), and in full in its tooltip ("14 stacks in this dataset, about 3 minutes here; this

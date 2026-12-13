@@ -3,8 +3,10 @@
 // in from the library are added, or set as a blank when dropped on the blank line.
 
 import { useState, type DragEvent } from "react";
-import { DRAG_TYPE, isBlankName } from "@/features/library/libraryModel";
-import type { Action, Condition } from "./model";
+import { DRAG_TYPE } from "@/features/library/libraryModel";
+import type { Action } from "./model";
+import type { Condition } from "./draft";
+import { isBlankName } from "@/lib/names";
 
 /** The drag type of tiles moved on the sheet (the stack ids, as JSON). */
 const TILE_TYPE = "application/x-fluorostats-tiles";
@@ -12,7 +14,7 @@ const TILE_TYPE = "application/x-fluorostats-tiles";
 const has = (ev: DragEvent, type: string) => Array.from(ev.dataTransfer.types).includes(type);
 
 /** Where a drop lands: before the stack at `index` of condition `id` (at the end when past it). */
-export interface Slot {
+interface Slot {
   id: string;
   index: number;
 }

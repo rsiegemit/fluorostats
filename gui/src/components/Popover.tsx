@@ -43,7 +43,7 @@ export function Popover({ anchor, onClose, label, role = "dialog", children, cla
   );
 }
 
-export interface MenuItem<T extends string> {
+interface MenuItem<T extends string> {
   value: T;
   label: string;
   /** Shown but not choosable (its label says why). */

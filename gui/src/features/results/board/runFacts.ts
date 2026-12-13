@@ -2,17 +2,17 @@
 // is the control, and where each sample's stack lives.
 
 import { type Analysis, ROLE, type Run, type Table } from "@/api/types";
-import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
 import { basename, namesApart } from "@/lib/format";
 import { CONTROL_SERIES, cssVar, seriesHex } from "@/lib/color";
 import { LEGACY_PAPER_GREY } from "@/lib/conditionTokens";
-import { naturalCompare } from "@/features/library/libraryModel";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { LABELS_WHY } from "@/lib/copy";
 import { leftOutNoun } from "@/lib/leftOutNoun";
+import { naturalCompare } from "@/lib/names";
+import { orderedSeries } from "@/lib/series";
+import type { ParentRun } from "@/features/commands/commandModel";
 
 type Config = Run["config"];
 
@@ -116,7 +116,7 @@ export function stackNotes(job: { flagged?: readonly string[]; left_out?: readon
 }
 
 /** A run header's note: one line, and what it names behind a disclosure: a sentence, or a list read one item a line. */
-export interface HeaderNote {
+interface HeaderNote {
   summary: string;
   detail: string | readonly string[];
   chosen?: boolean;
@@ -166,9 +166,9 @@ export function leftOutOfRecord(config: Config): { left_out_why: Record<string, 
 
 /** Why λ fitted without a blank reads long: said on the run and in its Methods. */
 /** The no-blank note of a depth run with no accepted λ: only the AUC carries the background. */
-export const NO_BLANK_AUC = "No blank (no-dye) stack was subtracted, so each profile and its AUC keep the background. Compare conditions imaged alike.";
+const NO_BLANK_AUC = "No blank (no-dye) stack was subtracted, so each profile and its AUC keep the background. Compare conditions imaged alike.";
 
-export const NO_BLANK_LAMBDA =
+const NO_BLANK_LAMBDA =
   "No blank (no-dye) stack was subtracted, so each profile keeps its background: a level that does not fall with depth flattens the decay, and λ comes out longer than the dye's own. The AUC carries the same background. Compare conditions imaged alike, and add a blank for λ itself.";
 
 /**

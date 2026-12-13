@@ -52,7 +52,7 @@ export function verdict(metric: Metric, fullA: StripGroup, fullB: StripGroup, fu
 }
 
 /** A pair's test read the way round the pair was chosen (`a` first): δ of the first against the second, as the lead above it reads. */
-export function chosenWay(t: Contrast | null, a: string): Contrast | null {
+function chosenWay(t: Contrast | null, a: string): Contrast | null {
   if (!t || t.a === a) return t;
   return { ...t, a: t.b, b: t.a, nA: t.nB, nB: t.nA, delta: t.delta === null ? null : -t.delta };
 }
@@ -82,7 +82,7 @@ export function smallSampleNote(a: StripGroup, b: StripGroup): string | null {
   return `${samplesText(a.n)} against ${b.n}. The smallest p this test can reach is ${floor} before correction, so few samples limit what q can show.`;
 }
 
-export interface PairRow extends Pair {
+interface PairRow extends Pair {
   phrase: string;
   q: number | null;
 }

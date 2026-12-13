@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { emptyDraft, reducer, type Draft } from "./model";
+import { emptyDraft, reducer } from "./model";
 import { localProblems, mapProblem, mapProblems } from "./problems";
+import type { Draft } from "./draft";
 
 function draft(): Draft {
   let d = reducer(emptyDraft(), { type: "addCondition", name: "A" });

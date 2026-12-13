@@ -3,12 +3,11 @@
 // grouped by name with every format written.
 
 import type { RunFile, Scalar, Table } from "@/api/types";
-import { asFinite } from "@/lib/format";
+import { asFinite, MISSING } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { parseContrasts, type Contrast } from "./summaryModel";
+import { col, text } from "./tableCells";
 
-const col = (t: Table, name: string) => t.columns.indexOf(name);
-const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
 
 /** stratified.csv's tests, each with its stratum in words ("day 14"), from the columns before the metric column. */
 export function stratifiedContrasts(t: Table): Contrast[] {
@@ -81,21 +80,21 @@ export function samplesNeeded(t: Table, minTried: number | null = null): Samples
 const reachedAtSmallest = (r: SamplesNeeded) => r.needed !== null && r.minN !== null && r.needed <= r.minN;
 
 /** The samples a comparison needs, in words: "6 per group", "4 or fewer per group" when the smallest size tried already reaches the target. */
-export const neededText = (r: SamplesNeeded): string => (r.needed === null ? `more than ${r.maxN ?? "—"}` : `${r.needed}${reachedAtSmallest(r) ? " or fewer" : ""} per group`);
+export const neededText = (r: SamplesNeeded): string => (r.needed === null ? `more than ${r.maxN ?? MISSING}` : `${r.needed}${reachedAtSmallest(r) ? " or fewer" : ""} per group`);
 
-const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)} %`);
+const pct = (v: number | null) => (v === null ? MISSING : `${Math.round(v * 100)} %`);
 
 /** A plan's answer first, in words: the samples per group every comparison reaches the target with, or what none reaches it. */
 export function powerVerdict(rows: readonly SamplesNeeded[], target: number | null): string {
   if (rows.length === 0) return "";
   const short = rows.find((r) => r.needed === null);
-  if (short) return `No size tried, up to ${short.maxN ?? "—"} per group, reaches ${pct(target)} power for ${metricInfo(short.metric).label} (${pct(short.powerAtMax)} there).`;
+  if (short) return `No size tried, up to ${short.maxN ?? MISSING} per group, reaches ${pct(target)} power for ${metricInfo(short.metric).label} (${pct(short.powerAtMax)} there).`;
   const worst = rows.reduce((a, b) => ((b.needed ?? 0) > (a.needed ?? 0) ? b : a));
   const fewer = reachedAtSmallest(worst);
   return `${worst.needed}${fewer ? " or fewer" : ""} samples per group detect every difference in the pilot with ${pct(target)} power${fewer ? " (already at the smallest size tried)" : ""}.`;
 }
 
-export interface FigureGroup {
+interface FigureGroup {
   /** The file name without its extension, e.g. "box_area_fraction". */
   stem: string;
   /** The PNG to show, when one was written. */

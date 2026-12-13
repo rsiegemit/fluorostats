@@ -3,9 +3,6 @@ import { useApp } from "@/app/store";
 import { Dialog } from "@/components";
 import { FolderPicker } from "@/features/library/FolderPicker";
 
-/** Where "Open a table…" (File menu, ⌘K) opens: Results, with the table picker over it. */
-export const OPEN_TABLE_ROUTE = "/results?table=1";
-
 /** Results with the table at `path` open on its own page, in place of a run. */
 export const tableHref = (path: string) => `/results?${new URLSearchParams({ tablePath: path })}`;
 

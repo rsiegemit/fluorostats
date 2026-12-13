@@ -6,8 +6,8 @@
 
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
-import { SINGLE_TEST } from "./copy";
-import { asFinite, namesApart, listed } from "./format";
+import { SINGLE_TEST, SD_BELOW_N } from "./copy";
+import { asFinite, countWord, fileNames, listed, testText, withoutAside, upperFirst } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
@@ -15,7 +15,6 @@ import { conditionsSentence, withTimePoints } from "./methodsConditions";
 import { measuredInPixels } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
-import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export { rejectedFits } from "./methodsDepth";
@@ -25,7 +24,7 @@ import { secondaryNoun } from "./secondaryNoun";
 /** `stats.EXACT_MAX_N`: Mann–Whitney p is exact up to this many samples per comparison; held equal by tests/test_literals.py (r14 hc R3). */
 const EXACT_MAX_N = 50;
 /** stats.mann_whitney's default: exact p from the rank-sum permutation distribution up to `EXACT_MAX_N` values. */
-const EXACT_SENTENCE = ` Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to ${EXACT_MAX_N} samples per comparison.`;
+const EXACT_SENTENCE = ` Mann–Whitney p-values are exact, from the permutation distribution of the ranks with ties included, for comparisons of up to ${EXACT_MAX_N} samples.`;
 /** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py (r14 hc R4). */
 const SEM_MIN_N = 3;
 /** `plots._BOX_MIN_N`: the fewest samples a box plot draws a box (median and quartiles) from; held equal by tests/test_literals.py (r15 hc G6). */
@@ -34,18 +33,12 @@ const BOX_MIN_N = 5;
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
 
-const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-/** A count that starts a sentence ("Two", "12"). */
-export const countWord = (n: number) => WORDS[n] ?? String(n);
-
-export const list = listed;
-
 /** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
     comparisons (`tested`), only those it records a test of (λ with no accepted fit is not tested). */
 function testedMetrics(analysis: Analysis | undefined, tested?: Tested | null): string {
   if (!analysis) return "";
   const recorded = tested ? new Set(tested.families.flatMap((f) => f.metrics)) : null;
-  return list(
+  return listed(
     analysis.tested_metrics.filter((column) => !recorded || recorded.has(column)).map((column) => {
       const info = metricInfo(column, analysis.id);
       return `${inProse(info.label)}${info.perWindow ? " of each window" : ""}`;
@@ -102,11 +95,8 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
 /** A run's comparisons table read and holding no test (a header alone): its Methods says no test ran, never an assumed one. */
 export const NO_TESTS: Tested = { test: "", families: [] };
 
-/** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
-export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
-
 /** The recorded test in prose: "two-sided Mann–Whitney U" for the commands' "Mann-Whitney U, two-sided"; any other as written. */
-export function testWords(test: string): string {
+function testWords(test: string): string {
   const m = /^(.*?),\s*(two-sided|one-sided)$/.exec(test.trim());
   return testText(m ? `${m[2]} ${m[1]}` : test.trim());
 }
@@ -140,17 +130,17 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   const corrected = families.filter((f) => f.n > 1);
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
-  const listed = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
+  const measuresOf = (f: CorrectionFamily) => listed(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
   // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is (r13 walk-1 M-a); every family named by its measures, never "the 1 main measure" (r13 corr R4), with no parenthesis inside the sentence's own
   const switched = (f: CorrectionFamily) => f.family === SECONDARY;
   const noun = (f: CorrectionFamily) => (switched(f) ? secondaryNoun(f.metrics, analysis) : "");
   // the one main family's measures were named just before, as the measures tested (r14 walk-4: never listed twice)
   const main = families.filter((f) => !switched(f));
-  const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${listed(f)}` : named && main.length === 1 && f === main[0] ? "these measures" : listed(f));
+  const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${measuresOf(f)}` : named && main.length === 1 && f === main[0] ? "these measures" : measuresOf(f));
   const across = corrected.map((f, i) => familyCorrection(f, ` of ${names(f)}`, correctionName(corrected[i - 1]))).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
   const closed = singles.length && noun(singles[singles.length - 1]!) ? "," : "";
-  const single = singles.length ? `; ${list(singles.map(names))}${closed} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
+  const single = singles.length ? `; ${listed(singles.map(names))}${closed} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
   return `${across}${single}`;
 }
 
@@ -167,7 +157,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const sampled = conditions.filter((c) => c.primary > 0);
   const sd = sampled.length > 0 && sampled.every((c) => c.primary < SD_BELOW_N);
   const chart = meansChart ?? `the condition-means chart draws each mean ${sd ? `± SD (the SEM × √n, as every condition has fewer than ${SD_BELOW_N} samples)` : "± SEM"}`;
-  const base = `Values are reported per ${noun} and, per condition, as the mean with its SEM in the tables; ${chart}, the per-measure charts every ${noun}'s value${figures ? `, and ${figures}` : ""}.`;
+  const base = `Values are reported per ${noun}, and the tables give each condition's mean with its SEM. ${upperFirst(chart)}; the per-measure charts draw every ${noun}'s value${figures ? `; ${figures}` : ""}.`;
   if (conditions.length < 2) return base;
   if (tested && tested.families.length === 0) return `${base} ${untestedSentence(conditions)}`;
   const measures = testedMetrics(analysis, tested);
@@ -194,7 +184,7 @@ export const versionPhrase = (r: RecordView) =>
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 
 /** A channel by its place when it has no name: "first channel" for index 0 (the files count from 0, people from 1). */
-export const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
+const channelOrdinal = (ch: number) => (ORDINALS[ch] ? `${ORDINALS[ch]} channel` : `channel ${ch + 1}`);
 
 /** A recorded channel name that names no dye, only a number ("Ch1", "C2", "Channel 3", "ch01"): never written as a dye. */
 const PLACEHOLDER = /^(?:ch(?:annel)?|c)[\s_-]*0*\d+$/i;
@@ -202,7 +192,7 @@ const isPlaceholder = (name: string) => PLACEHOLDER.test(name.trim());
 
 /** " (FITC)" by the channel's recorded name; " (first channel)" when no name, or only a placeholder, was recorded; " (FITC, chosen automatically)" by the names a run that chose it itself measured (`chosen`); "" else. */
 function channelPhrase(ch: number | null, name: string | null | undefined, chosen: readonly string[] = []): string {
-  if (ch === null) return chosen.length ? ` (${list([...chosen])}, chosen automatically)` : "";
+  if (ch === null) return chosen.length ? ` (${listed([...chosen])}, chosen automatically)` : "";
   return name && !isPlaceholder(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
 }
 
@@ -220,7 +210,7 @@ const channelOf = (r: RecordView, m: Obj) => {
 /** A choice in words, as the settings form names it, without its explanation: "Otsu (most images)" → "Otsu". */
 function choiceWord(analysis: Analysis | undefined, name: string, value: string): string {
   const label = analysis?.params.find((p) => p.name === name)?.choice_labels?.[value];
-  return label ? label.replace(/\s*\(.*\)$/, "") : value;
+  return label ? withoutAside(label) : value;
 }
 
 /** The bright-region settings by the names the settings form and the Record give them (`catalog.DOMAIN_SETTINGS`), for
@@ -238,7 +228,7 @@ export const DOMAIN_SETTING_NAMES: Record<string, string> = {
 function settingsWords(params: unknown, analysis: Analysis | undefined): string {
   if (!isObj(params) || Object.keys(params).length === 0) return "";
   const byName = new Map((analysis?.params ?? []).map((p) => [p.name, p]));
-  return list(
+  return listed(
     flatten(params).map(([k, v]) => {
       const value = byName.has(k) ? describeSetting(k, v, byName).value : settingValue(k, v);
       return `${(byName.has(k) ? settingLabel(k, byName) : (DOMAIN_SETTING_NAMES[k] ?? settingLabel(k, byName))).toLowerCase()} ${value}`;
@@ -248,7 +238,7 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
 
 /** The conditions a run had no blank for, when others had one: ", except in Hollow, which had no blank stack and was not background-subtracted". */
 const blankExcept = (r: RecordView) =>
-  r.unblanked.length ? `, except in ${list(r.unblanked.map(conditionName))}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
+  r.unblanked.length ? `, except in ${listed(r.unblanked.map(conditionName))}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
 
 /**
  * Which blank stacks were subtracted: one shared by every condition, each condition's own, and how replicate blanks
@@ -278,10 +268,6 @@ function sizedBlankSentence(sized: readonly SizedBlank[]): string {
   return `${which}, the blank was imaged at another size${blank}; only its per-slice level was subtracted, so its size did not enter the result.`;
 }
 
-/** Up to three files by name, in parentheses (" (a.tif and b.tif)"), a name two share with its folder ("A/z.tif and B/z.tif"); more are only counted. */
-export const fileNames = (paths: readonly string[]) =>
-  paths.length <= 3 ? ` (${list(namesApart(paths))})` : "";
-
 /** Files measured as samples although their names look like blanks (no-dye controls), or "". */
 export function blankNamedSentence(r: RecordView): string {
   const n = r.blankNamedSamples.length;
@@ -293,14 +279,14 @@ export function blankNamedSentence(r: RecordView): string {
 function retentionSentence(depths: unknown): string {
   const ds = (Array.isArray(depths) ? depths : []).filter((d): d is number => typeof d === "number");
   if (ds.length === 0) return "";
-  return `The signal left at ${list(ds.map((d) => pyG(d)))} µm was read from each normalised profile: the signal there as a share of the surface signal (none for a stack that does not reach that depth).`;
+  return `The signal left at ${listed(ds.map((d) => pyG(d)))} µm was read from each normalised profile: the signal there as a share of the surface signal (none for a stack that does not reach that depth).`;
 }
 
 const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const { ch, name } = channelOf(r, m);
   const windows = (Array.isArray(m.auc_windows_um) ? m.auc_windows_um : []).map(windowLabelOf).filter((w): w is string => w !== null).map(windowTitle);
   // the surface is always said: the first slice is the depth analysis's default
-  const surface = m.surface === "detect" ? ", with depth measured below the sample surface detected locally across the field" : ", taking the first slice as the sample surface";
+  const surface = m.surface === "detect" ? ", with depth measured below the sample surface detected locally across the field" : ", with the first slice taken as the sample surface";
   const blank = r.blanked ? `, and ${blankWords(r)} as background${blankExcept(r)}` : ", without blank subtraction";
   const reducer = str(m.reducer);
   const nSurf = asFinite(m.n_surface);
@@ -310,7 +296,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `Signal intensity against depth was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     skippedSentence(r.skipped ?? []),
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
-    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
+    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${listed(windows)}` : ""}.`,
     retentionSentence(m.retention_depths_um),
     windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null, measuredInPixels(m)),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
@@ -321,7 +307,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
     // depth_figures: the profiles' band and each window's whisker are ± SEM (no whisker below SEM_MIN_N stacks)
-    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM", "stack", /not tested/.test(censoring)),
+    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures draw each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM", "stack", /not tested/.test(censoring)),
   ];
 };
 
@@ -339,7 +325,7 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
     `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
     large !== null ? `Regions of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
-    "Per stack, the number and density of bright regions per usable volume, the volume fraction in them, their size and shape, and signal enrichment inside them relative to the material around them were measured.",
+    "Measured per stack: the number of bright regions and their density per usable volume, the volume fraction they occupy, their size and shape, and their signal enrichment over the material around them.",
     conditionsSentence(r.conditions),
     statsSentence(r.conditions, analysis, "across these measures", tested),
   ];
@@ -374,7 +360,7 @@ function liveDeadChoice(r: RecordView, live: number | null, dead: number | null)
     if (s === "name" && g === "all") return `${what} taken by ${roles.length === 2 ? "their" : "its"} laser line or colour${guessedWord(r, roles)}, as no channel name showed a ${roles.join(" or ")} dye's own name: a guess`;
     if (s === "name" && g === "some") return `${what} identified by ${its}, in ${countWord(guessedIn(roles[0]!).length).toLowerCase()} of ${total} stacks only by a laser line or colour (a guess)`;
     if (s === "name") return `${what} identified by ${its}`;
-    if (s === "some") return `${what} identified by ${its} except in the stacks named below, taken by position`;
+    if (s === "some") return `${what} identified by ${its}, except in the stacks named below, where ${roles.length === 2 ? "they were" : "it was"} taken by position`;
     return `${what} taken by position${takenWord(r, roles)}, as no channel name showed a ${roles.join(" or ")} dye`;
   };
   const same = open.length === 2 && state("live") === state("dead") && guess("live") === guess("dead");
@@ -413,7 +399,7 @@ function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
 function byPositionSentence(flags: readonly ChannelFlag[], noun = "stack"): string {
   if (flags.length === 0) return "";
   const n = flags.length;
-  const names = n <= 3 ? ` (${list(flags.map((f) => f.stack))})` : "";
+  const names = n <= 3 ? ` (${listed(flags.map((f) => f.stack))})` : "";
   const out = flags.filter((f) => !f.kept).length;
   const fate = out === n ? (n === 1 ? "it was kept out of the condition means and tests" : "they were kept out of the condition means and tests") : out === 0 ? (n === 1 ? "it was counted in the condition means and tests" : "they were counted in the condition means and tests") : `${countWord(out).toLowerCase()} of them ${out === 1 ? "was" : "were"} kept out of the condition means and tests`;
   return `For ${n === 1 ? `one ${noun}` : `${countWord(n).toLowerCase()} ${noun}s`}${names}, no channel name identified the live or dead dye, so the channels were taken by position; ${fate}.`;
@@ -467,7 +453,7 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
       : "",
     conditionsSentence(r.conditions, true, r.auxNotMeasured),
     // plots.boxplot_by_condition: a box (median and quartiles) from BOX_MIN_N stacks, else the stacks and their mean
-    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots each condition's median and quartiles over its ${noun}s (for fewer than ${BOX_MIN_N} ${noun}s, the ${noun}s and their mean)` : "", null, noun),
+    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots draw each condition's median and quartiles over its ${noun}s (for fewer than ${BOX_MIN_N} ${noun}s, the ${noun}s and their mean)` : "", null, noun),
   ];
 };
 
@@ -502,8 +488,8 @@ function objectSentence(m: Obj, is3d: boolean): string {
   if (m.count_objects !== true && split <= 0 && !COUNTING(m)) return "";
   const how = split > 0 ? `, touching objects first split by a distance-transform watershed (split distance ${pyG(split)} µm)` : "";
   const edge = m.exclude_border_objects === true ? "; objects touching the image edge were left out" : "";
-  const per = is3d ? "mm³ and their median equivalent-sphere diameter" : "mm² and their median equivalent-circle diameter";
-  return `Objects were counted as connected regions of the segmented signal${how}${edge}, and reported as their number, density per ${per}.`;
+  const per = is3d ? "mm³ and median equivalent-sphere diameter" : "mm² and median equivalent-circle diameter";
+  return `Objects were counted as connected regions of the segmented signal${how}${edge} and reported as count, density per ${per}.`;
 }
 
 /** The optional measures a folder run switched on, in one sentence, or "". */
@@ -520,7 +506,7 @@ function extrasSentence(r: RecordView, m: Obj, is3d: boolean): string {
     m.intensity_morphometry === true ? "the spread of the signal without a threshold (how evenly it covers the field and how deep it reaches)" : "",
     m.densities === true ? `network length, junctions and branches per ${is3d ? "mm³" : "mm²"}` : "",
   ].filter(Boolean);
-  return parts.length ? `Also measured: ${list(parts)}.` : "";
+  return parts.length ? `Also measured: ${listed(parts)}.` : "";
 }
 
 /** How coverage uniformity was measured: the tile grid and how each tile's coverage was summarised, or "". */
@@ -558,7 +544,7 @@ function quantSentences(is3d: boolean): SentenceFn {
       ...autoLeftOutSentences(r.autoLeftOut),
       segmentationSentence(m, analysis, is3d),
       is3d
-        ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity${tilesPhrase(m)} were measured per stack.`
+        ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune},` : ""} and coverage uniformity${tilesPhrase(m)} were measured per stack.`
         : `Area fraction, cluster size and coverage uniformity${tilesPhrase(m)} were measured per image.`,
       objectSentence(m, is3d),
       extrasSentence(r, m, is3d),

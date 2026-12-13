@@ -46,7 +46,7 @@ const SHORT: Record<string, string> = {
 };
 
 /** A kind's glyph (none for a kind the GUI has no glyph for) and its short name. */
-export function KindLabel({ id, label }: { id: string; label: string }) {
+function KindLabel({ id, label }: { id: string; label: string }) {
   const glyph = GLYPHS[id];
   return (
     <span className={s.kind}>

@@ -1,7 +1,7 @@
 // Plan sample size, in words: what the power command's curve says for one pair. The
 // curve (power_curve.csv) is the command's; this only reads it at the chosen chance.
 
-import { belowAlpha, fmtPercent } from "@/lib/format";
+import { belowAlpha, fmtPercent, MISSING, countWord } from "@/lib/format";
 import type { Fact } from "./compare";
 import { inProse, metricInfo } from "@/lib/metrics";
 import { minimumP, type MetricSpec, type StripGroup } from "../summaryModel";
@@ -32,11 +32,9 @@ const chance = (v: number) => `${/^(8|11|18)/.test(pct(v)) ? "an" : "a"} ${pct(v
 /** "would give about a 60 % chance of a clear result", or from 99 % "would almost certainly (≥ 99 %) give a clear result". */
 const wouldGive = (v: number, only = "") => (v >= ALMOST_SURE ? `would almost certainly (≥\u00a0${pct(ALMOST_SURE)}) give a clear result` : `would give ${only}about ${chance(v)} of a clear result`);
 
-const WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
-const count = (n: number) => WORDS[n] ?? String(n);
 
 /** The settings the power command is sent: the level a simulated test must reach, the experiments per size, the chance the answer is for. */
-export const PLAN_ALPHA = SIGNIFICANT;
+const PLAN_ALPHA = SIGNIFICANT;
 export const PLAN_N_BOOT = 1000;
 export const PLAN_TARGET = 0.8;
 
@@ -110,8 +108,8 @@ export function planVerdict(points: readonly CurvePoint[], target: number): stri
   const n = neededN(points, target);
   // the simulated chance at that size, never the target it passed (r10 cells I-k: "80 %" where the simulation gave 100 %)
   const at = points.find((p) => p.n === n)?.power ?? target;
-  if (n !== null && atSmallest(points, n)) return `${count(n)} or fewer samples per condition ${wouldGive(at)} (already at the smallest size tried), if the difference is as large as the one measured.`;
-  if (n !== null) return `${count(n)} samples per condition ${wouldGive(at)}, if the difference is as large as the one measured.`;
+  if (n !== null && atSmallest(points, n)) return `${countWord(n)} or fewer samples per condition ${wouldGive(at)} (already at the smallest size tried), if the difference is as large as the one measured.`;
+  if (n !== null) return `${countWord(n)} samples per condition ${wouldGive(at)}, if the difference is as large as the one measured.`;
   const last = points[points.length - 1];
   if (!last) return "The simulation gave no estimate.";
   return `Even ${last.n} samples per condition ${wouldGive(last.power, "only ")}, if the difference is as large as the one measured.`;
@@ -142,7 +140,7 @@ export function planFailure(reason: string, metric: Pick<MetricSpec, "column" | 
 /** The facts: n for the chosen chance, n for 95 %, and the chance with the samples there are now. */
 export function planFacts(points: readonly CurvePoint[], target: number, nA: number, nB: number, alpha = PLAN_ALPHA): Fact[] {
   const at = (n: number | null, chance: number): Fact => ({
-    value: n === null ? `over ${points[points.length - 1]?.n ?? "—"}` : atSmallest(points, n) ? `${n} or fewer` : String(n),
+    value: n === null ? `over ${points[points.length - 1]?.n ?? MISSING}` : atSmallest(points, n) ? `${n} or fewer` : String(n),
     label: `samples per condition for ${pct(chance)}`,
   });
   const facts = [at(neededN(points, target), target)];

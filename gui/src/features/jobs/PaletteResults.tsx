@@ -1,7 +1,6 @@
 import clsx from "clsx";
 import { Kbd } from "@/components";
-import type { Command } from "./paletteCommands";
-import { highlight, type Group, type Match } from "./paletteModel";
+import { highlight, type Group, type Match, type Command } from "./paletteModel";
 import s from "./CommandPalette.module.css";
 
 export const optionId = (listId: string, index: number) => `${listId}-opt-${index}`;

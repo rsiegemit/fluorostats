@@ -2,7 +2,8 @@
 // ↑ and ↓ keys are the keyboard path to the same).
 
 import { useState, type DragEvent } from "react";
-import type { Action, Condition } from "./model";
+import type { Action } from "./model";
+import type { Condition } from "./draft";
 
 /** The drag type of a condition being moved (its id). */
 const CONDITION_TYPE = "application/x-fluorostats-condition";

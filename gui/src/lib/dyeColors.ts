@@ -3,7 +3,7 @@
 // never read as red; a dye's name before a colour word, so "SYTOX Green" is green).
 
 import dyeTable from "../../../src/fluorostats/dyes.json";
-import type { ChannelColor } from "@/app/store";
+import type { ChannelColor } from "./color";
 
 const DYE_COLORS: readonly (readonly [RegExp, ChannelColor])[] = dyeTable.display.colors.map(([color, patterns]) => [new RegExp((patterns as string[]).join("|"), "i"), color as ChannelColor] as const);
 

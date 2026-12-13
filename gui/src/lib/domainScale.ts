@@ -23,7 +23,7 @@ const SURROUNDINGS_SHARE = 1 / 4;
 const POOL_FROM_PX = 1024;
 
 /** What the sizes are fitted to: the narrowest field, its pixels across, and the coarsest pixel. */
-export interface FieldGeometry {
+interface FieldGeometry {
   fieldUm: number;
   fieldPx: number;
   pixelUm: number;
@@ -102,8 +102,8 @@ export function sizeNotes(params: readonly Param[], raw: SettingValues, values: 
   return [scaled, wideStructureNote(values, g, label)].filter((n): n is string => n !== null);
 }
 
-/** "Sizes are fitted to the pixels (0.5 µm) and field (64 µm across): Smallest structure 4 µm. …" when `withFieldScale` changed them, else null. */
+/** "Smallest structure is set to 4 µm for the 0.5 µm pixels and 64 µm field. …" when `withFieldScale` changed them, else null. */
 export function scaledNote(before: SettingValues, after: SettingValues, g: FieldGeometry | null, label: string): string | null {
   if (g === null || before === after) return null;
-  return `Sizes are fitted to the pixels (${fmtNumber(g.pixelUm)} µm) and field (${fmtNumber(g.fieldUm)} µm across): ${label} ${fmtNumber(num(after.min_diameter_um))} µm. Set it to the size of what you look for.`;
+  return `${label} is set to ${fmtNumber(num(after.min_diameter_um))} µm for the ${fmtNumber(g.pixelUm)} µm pixels and ${fmtNumber(g.fieldUm)} µm field. Set it to the size you look for.`;
 }

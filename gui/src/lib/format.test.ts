@@ -1,4 +1,4 @@
-import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, sig3 } from "./format";
+import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, count, countWord, MISSING, numberWord, realMinus, rootOf, sig3, trimSep, unitAfter, within } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -104,5 +104,63 @@ describe("format", () => {
     expect([1, 0, Number.NaN, Infinity, "3", null, undefined].map(isFiniteNumber)).toEqual([true, true, false, false, false, false, false]);
     expect(asFinite(2.5)).toBe(2.5);
     expect(asFinite(Number.NaN)).toBeNull();
+  });
+});
+
+describe("one table of numbers in words", () => {
+  it("writes up to ten in words and larger counts in digits, alike at a sentence's start and inside it", () => {
+    expect([0, 2, 10, 11, 12].map(numberWord)).toEqual(["no", "two", "ten", "11", "12"]);
+    expect([0, 1, 10, 12].map(countWord)).toEqual(["No", "One", "Ten", "12"]);
+    expect([count(1, "stack"), count(3, "extra field"), count(10, "stack", undefined, true), count(1, "copy", "copies", true)]).toEqual(["1 stack", "3 extra fields", "ten stacks", "one copy"]);
+  });
+});
+
+describe("one real minus", () => {
+  it("writes U+2212 for a negative value and no sign for one that rounds to zero", () => {
+    expect(["-0.079", "-0.00", "-0", "0.5", "-12,300"].map(realMinus)).toEqual(["−0.079", "0.00", "0", "0.5", "−12,300"]);
+  });
+});
+
+describe("one missing-value mark", () => {
+  it("is what every formatter gives for no value, and it takes no unit", () => {
+    expect([fmtNumber(null), fmtValue(Number.NaN), fmtStat(undefined), fmtPercent(null)]).toEqual([MISSING, MISSING, MISSING, MISSING]);
+    expect([unitAfter("12.3", "µm"), unitAfter(MISSING, "µm"), unitAfter("4", null)]).toEqual(["12.3 µm", MISSING, "4"]);
+  });
+});
+
+describe("one list join, whose items never run into each other", () => {
+  it("joins plain items with commas and the word", () => {
+    expect([listed([]), listed(["a"]), listed(["a", "b"]), listed(["a", "b", "c"]), listed(["a", "b", "c"], "or")]).toEqual(["", "a", "a and b", "a, b and c", "a, b or c"]);
+  });
+
+  it("puts a serial comma after an item that holds 'and', and semicolons between items that hold commas", () => {
+    expect(listed(["volume", "length and branching", "uniformity (5 × 5 tiles, mean)"])).toBe("volume, length and branching, and uniformity (5 × 5 tiles, mean)");
+    expect(listed(["tests, with δ and correction", "Welch's t-tests, with a CI"])).toBe("tests, with δ and correction; and Welch's t-tests, with a CI");
+    expect(listed(["AUC, 0–50 µm", "AUC, 0–100 µm", "λ"])).toBe("AUC, 0–50 µm; AUC, 0–100 µm; and λ");
+    // two names with commas of their own and no "and" read plainly
+    expect(listed(["AUC, 0–50 µm", "AUC, 0–100 µm"])).toBe("AUC, 0–50 µm and AUC, 0–100 µm");
+  });
+});
+
+describe("one rule for a path inside a folder, with either separator", () => {
+  it("holds a folder's own path and everything under it, never a sibling that shares its name's start", () => {
+    expect(within("/d/A/s.tif", "/d")).toBe(true);
+    expect(within("/d", "/d/")).toBe(true);
+    expect(within("/data/s.tif", "/d")).toBe(false);
+    expect(within("/d/s.tif", "/")).toBe(true);
+  });
+
+  it("reads a Windows server's paths as the same rule does a POSIX one", () => {
+    expect(within("C:\\d\\A\\s.tif", "C:\\d")).toBe(true);
+    expect(within("C:\\d\\A\\s.tif", "C:\\d\\A\\")).toBe(true);
+    expect(within("C:\\data\\s.tif", "C:\\d")).toBe(false);
+    expect(within("C:\\d\\s.tif", "C:\\")).toBe(true);
+    expect(within("D:\\d\\s.tif", "C:\\")).toBe(false);
+  });
+
+  it("trims trailing separators but keeps a root, and finds the deepest root holding a path", () => {
+    expect([trimSep("/d/"), trimSep("C:\\d\\"), trimSep("/"), trimSep("\\")]).toEqual(["/d", "C:\\d", "/", "\\"]);
+    expect(rootOf("C:\\d\\A\\s.tif", ["C:\\", "C:\\d", "D:\\d"])).toBe("C:\\d");
+    expect(rootOf("/x/s.tif", ["/d"])).toBeNull();
   });
 });

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Command } from "./paletteCommands";
-import { groupRanked, rank, type Group } from "./paletteModel";
+import { groupRanked, rank, type Group, type Command } from "./paletteModel";
 import { optionId } from "./PaletteResults";
 
 const NONE_WHOLE: ReadonlySet<string> = new Set();
 
 /** The row closing a group cut short: "and 4 more in Stacks in Gel A", chosen to show the group whole. */
-export const moreRow = (group: string, hidden: number, show: () => void): Command => ({
+const moreRow = (group: string, hidden: number, show: () => void): Command => ({
   id: `more:${group}`,
   group,
   title: `and ${hidden} more`,

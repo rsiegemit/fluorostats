@@ -12,7 +12,7 @@ import { SWEEP_TITLE, SweepDialog } from "./SweepDialog";
 import { runSettings, sweepable } from "./sweepModel";
 
 /** The newest score of the run in `path` that finished (a validate run reading it), or null. */
-export const lastScore = (jobs: readonly Job[], path: string): Job | null =>
+const lastScore = (jobs: readonly Job[], path: string): Job | null =>
   jobs.filter((j) => j.kind === "validate" && j.status === "succeeded" && j.source === path).reduce<Job | null>((a, j) => (!a || j.created > a.created ? j : a), null);
 
 /** Whether the run on screen is itself a repeat: its job's, else its record's `sweep`. */

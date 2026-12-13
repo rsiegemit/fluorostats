@@ -1,8 +1,7 @@
-import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useModKey } from "../useModKey";
-import { accelerator, appMenu, menuShortcuts, pressShortcut, RECENT_SHOWN, runCommand } from "./appMenu";
+import { accelerator, appMenu, menuShortcuts, pressShortcut, RECENT_SHOWN, runCommand, OPEN_TABLE_ROUTE } from "./appMenu";
 import type { MenuCommand } from "./types";
 
 describe("accelerator", () => {

@@ -2,13 +2,15 @@
 // computer's), so every browser engine reads a file's day alike: WebKit's toLocaleDateString
 // and Chromium's could put the same instant on different days.
 
+import { MISSING } from "./format";
+
 /** The computer's time zone, named once. */
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** A formatter in that zone; a date that is no date (a missing time) reads "—" rather than throwing. */
 const formatter = (o: Intl.DateTimeFormatOptions) => {
   const f = new Intl.DateTimeFormat("en-GB", { ...o, timeZone: ZONE });
-  return { format: (d: Date) => (Number.isNaN(d.getTime()) ? "—" : f.format(d)) };
+  return { format: (d: Date) => (Number.isNaN(d.getTime()) ? MISSING : f.format(d)) };
 };
 
 const DAY_KEY = formatter({ year: "numeric", month: "2-digit", day: "2-digit" });

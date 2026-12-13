@@ -6,8 +6,9 @@ import { sampleNoun } from "@/lib/sampleNoun";
 import { create } from "zustand";
 import { type Analysis, type ChannelInfo, type Param, ROLE } from "@/api/types";
 import { formatWindows } from "@/lib/windows";
-import { type Draft, sharedStems, stackLabel, stackName } from "./model";
+import { sharedStems, stackLabel, stackName } from "./model";
 import { draftColors } from "./draftColors";
+import type { Draft } from "./draft";
 
 export interface PlannedStack {
   /** The manifest group (condition) name and stack label, as the run's log names them. */
@@ -21,7 +22,7 @@ export interface PlannedStack {
   hex?: string;
 }
 
-export interface SettingRow {
+interface SettingRow {
   label: string;
   value: string;
 }
@@ -65,7 +66,7 @@ const switchedOn = (p: Param, v: unknown) => settingValue(p, v, []) === "On";
 
 /** The settings shown without "more settings": the ones a run is usually read by, any other the user changed, and every
     switch that is on (a switch under "more settings", such as Live and dead by depth, is part of this run). */
-export const settingRows = (params: readonly Param[], values: Record<string, unknown>, channels: readonly ChannelInfo[]): SettingRow[] =>
+const settingRows = (params: readonly Param[], values: Record<string, unknown>, channels: readonly ChannelInfo[]): SettingRow[] =>
   params
     .filter((p) => (!p.advanced && !p.needs) || changed(p, values[p.name]) || switchedOn(p, values[p.name]))
     .map((p) => ({ label: p.label, value: settingValue(p, values[p.name], channels) }));

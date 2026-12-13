@@ -7,7 +7,7 @@
 import { dataNoteSentences, measuredInPixels } from "./dataNotes";
 import { inPixelWords } from "./metrics";
 import type { Analysis, AnalysisId, Param } from "@/api/types";
-import { asFinite, fmtNumber } from "./format";
+import { asFinite, fmtNumber, withoutAside } from "./format";
 import { blankNamedSentence, depthSentences, domainsSentences, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
 import { leftOutSentence } from "./methodsLeftOut";
 import { sampleNoun } from "./sampleNoun";
@@ -79,7 +79,7 @@ export function summarySpec(tool: AnalysisId, catalog: readonly Analysis[] | und
   return perSample && comparisons ? { ...ANALYSES[tool].summary, ...files, perSample, comparisons } : null;
 }
 
-export interface AnalysisUi {
+interface AnalysisUi {
   summary: SummaryLayout;
   /** The live readout's columns, pinned beside the image while settings move. */
   readout: readonly string[];
@@ -97,7 +97,7 @@ export interface AnalysisUi {
 function choiceName(params: readonly Param[], name: string, value: unknown): string | null {
   if (typeof value !== "string") return null;
   const label = params.find((p) => p.name === name)?.choice_labels?.[value];
-  return label ? label.replace(/\s*\(.*\)$/, "") : value;
+  return label ? withoutAside(label) : value;
 }
 
 function domainsOverlay(body: Settings): string {

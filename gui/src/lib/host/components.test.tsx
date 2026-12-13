@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PickerMode } from "@/features/library/FolderPicker";
 
 // A desktop host whose system calls are recorded.
 const fake = vi.hoisted(() => ({
@@ -31,6 +30,7 @@ import { ApiError } from "@/api/client";
 import { NativePicker, chooserStart } from "./NativePicker";
 import { SavedNotice, savedFolder, savedName } from "./SavedNotice";
 import { SaveLink } from "./SaveLink";
+import type { PickerMode } from "./types";
 
 beforeEach(() => {
   vi.clearAllMocks();

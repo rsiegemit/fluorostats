@@ -4,10 +4,12 @@
 import { trendMinGroups } from "@/lib/trendMin";
 import type { Scalar, Table } from "@/api/types";
 import { conditionColors, conditionSeries } from "@/lib/color";
-import { orderedSeries } from "@/features/commands/commandModel";
-import { fmtValue, listed } from "@/lib/format";
+import { fmtValue, listed, MISSING } from "@/lib/format";
 import type { DotRow } from "./DotChart";
-import { ALL_IMAGES, batchVerdict, num, str, type Estimate } from "./methodsModel";
+import { orderedSeries } from "@/lib/series";
+import { num, str } from "./tableCells";
+import { type Estimate } from "./estimates";
+import { ALL_IMAGES, batchVerdict } from "./scoringModel";
 
 /** The pooled answer of a folder scored in several conditions, said after each condition's own (`seriesVerdict`). */
 export const pooledText = (summary: Table, iou: number | null): string => {
@@ -16,7 +18,7 @@ export const pooledText = (summary: Table, iou: number | null): string => {
 };
 
 /** One condition's mean F1 and Dice over its images (validation_summary.csv), each with its interval or why it has none. */
-export interface ConditionScore {
+interface ConditionScore {
   condition: string;
   n: number | null;
   f1: Estimate;
@@ -65,7 +67,7 @@ export function seriesVerdict(scores: readonly ConditionScore[], iou: number | n
   const named = scores.filter((c) => c.f1.value !== null);
   if (named.length === 0) return "";
   const said = named.length > MAX_SAID ? `${named.length} conditions (the chart below shows each)` : list(named.map((c) => `${c.condition} ${score(c.f1.value)}`));
-  const head = `F1 by condition, in order, at an overlap of ${iou ?? "—"}: ${said}.`;
+  const head = `F1 by condition, in order, at an overlap of ${iou ?? MISSING}: ${said}.`;
   const values = named.map((c) => c.f1.value!);
   // a direction is said only along three or more conditions: two are one step, not a series
   const way = named.length === scores.length && named.length >= trendMinGroups() ? steadyDirection(values) : 0;
@@ -86,7 +88,7 @@ export function conditionScoreRows(scores: readonly ConditionScore[], measure: "
   return scores.map((c, i) => {
     const e = c[measure];
     const color = c.condition === control ? "" : (ramp[i] ?? "");
-    return { key: `${measure}-${c.condition}`, label: c.condition, series: colours[i], ...(color ? { color } : {}), value: e.value, low: e.low, high: e.high, note: e.value === null ? "not measured" : `${score(e.value)}, n = ${c.n ?? "—"}` };
+    return { key: `${measure}-${c.condition}`, label: c.condition, series: colours[i], ...(color ? { color } : {}), value: e.value, low: e.low, high: e.high, note: e.value === null ? "not measured" : `${score(e.value)}, n = ${c.n ?? MISSING}` };
   });
 }
 

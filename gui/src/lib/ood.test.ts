@@ -3,10 +3,10 @@
 import type { Entry, Listing, Table } from "@/api/types";
 import { blankQuestion } from "@/features/experiment/blankQuestion";
 import { conditionsFromFolders } from "@/features/experiment/fill";
-import { orderedSeries } from "@/features/commands/commandModel";
-import { asciiDigits } from "@/features/commands/quantities";
-import { isBlankName, looksLikeBlank, mayBeBlankName } from "@/features/library/libraryModel";
 import { deepWindowNotes, fittedWindowsNote, windowReachWarnings, windowsSet, withDepthWindows } from "./aucWindows";
+import { isBlankName, looksLikeBlank, mayBeBlankName } from "./names";
+import { orderedSeries } from "./series";
+import { asciiDigits } from "./quantities";
 
 const e = (dir: string, name: string): Entry => ({ name, path: `${dir}/${name}`, kind: "volume", size: null, modified: 0, format: null, reader_missing: null });
 const flat = (files: string[]): Listing => ({ path: "/d/Flat", parent: null, entries: files.map((n) => e("/d/Flat", n)) });

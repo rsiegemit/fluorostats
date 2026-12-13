@@ -3,7 +3,8 @@
 
 import { materialWords, nameOf, namesMaterialOf } from "@/lib/blankMatch";
 import { CONDITION_COLOURS, CONTROL_SERIES, seriesOf } from "@/lib/color";
-import type { Condition, Draft, DraftStack, Role } from "./model";
+import type { Role } from "@/api/types";
+import type { Condition, Draft, DraftStack } from "./draft";
 
 export type StackAction =
   /** Put `stackIds` (in their on-screen order) into condition `to`, before its stack at `index` (at the end when past it). */

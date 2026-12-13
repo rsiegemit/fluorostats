@@ -12,14 +12,16 @@ import { listNames } from "./conditionNames";
 import { Link } from "react-router-dom";
 import { trendTicked, useLastTrend } from "../BoardBar";
 import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { compareDefaults } from "@/features/commands/trendDefaults";
-import { MeasureName, measureText, NoBreakRanges, panelId, TestSetup } from "./ResultPanel";
+import { TestSetup } from "./ResultPanel";
 import { sameAsEarlier, testedAs } from "../SummaryTab";
-import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
-import { TOOLS } from "./tools";
+import { TOOLS } from "@/lib/tools";
 import s from "./ResultList.module.css";
+import { MeasureName, measureText, NoBreakRanges } from "./MeasureName";
+import { panelId } from "./WidePanel";
+import { orderedSeries } from "@/lib/series";
+import { primaryOnly } from "@/features/results/tableCells";
 
 const OPEN_GIST: Record<PanelTool, string> = { compare: "Comparing conditions", plan: "Planning sample size" };
 
@@ -35,7 +37,7 @@ const reveal = (column: string) =>
  * The list's title: strongest first when the run tested something; else plain "Measures", with why nothing is
  * tested when the design itself rules it out (one condition, one sample in each).
  */
-export function listTitle(board: Pick<Board, "shown" | "testsOf" | "groupsOf" | "spec">): { title: string; note: string | null } {
+function listTitle(board: Pick<Board, "shown" | "testsOf" | "groupsOf" | "spec">): { title: string; note: string | null } {
   if (board.shown.some((m) => board.testsOf(m.column).some((t) => t.q !== null && !isSecondary(t)))) return { title: "Strongest first", note: null };
   const sampled = board.groupsOf(board.spec.labelColumn).filter((g) => g.nPrimary > 0);
   const note = sampled.length < 2 ? "One condition: no tests" : sampled.every((g) => g.nPrimary === 1) ? "One sample per condition: no tests" : null;
@@ -47,8 +49,8 @@ export function listTitle(board: Pick<Board, "shown" | "testsOf" | "groupsOf" | 
  * samples), less any with the very values of a measure above it, which the list shows as "Same as": the count on
  * "Test the 2 untested" is the rows it tests. An angle is never one: the run leaves it untested on purpose (`circular`).
  */
-export const testableUntested = (board: Pick<Board, "shown" | "testsOf" | "testedNames" | "groupsOf" | "table">) => {
-  const same = sameAsEarlier(primaryRows(board.table), board.shown);
+const testableUntested = (board: Pick<Board, "shown" | "testsOf" | "testedNames" | "groupsOf" | "table">) => {
+  const same = sameAsEarlier(primaryOnly(board.table), board.shown);
   return board.shown.filter((m) => !same.has(m.column) && !m.circular && board.testsOf(m.column).length === 0 && !board.testedNames.includes(m.label) && board.groupsOf(m.column).filter((g) => g.n >= 2).length >= 2);
 };
 
@@ -79,7 +81,7 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   // by column: the board's usual measures are other objects than the same measures in `all`
   const rest = board.all.filter((m) => !board.shown.some((x) => x.column === m.column));
   // those below the board too, so a measure folded under "N more measures" says it is the same as one above (r15 correctness N4)
-  const same = sameAsEarlier(primaryRows(board.table), [...ordered, ...rest], testedAs(board));
+  const same = sameAsEarlier(primaryOnly(board.table), [...ordered, ...rest], testedAs(board));
   const go = (column: string) => {
     onShow();
     reveal(column);

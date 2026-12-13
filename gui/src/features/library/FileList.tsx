@@ -9,8 +9,9 @@ import { useFormats } from "@/api/hooks";
 import { fmtBytes } from "@/lib/format";
 import { THUMB_SIZE, requestThumb, useThumbs } from "@/lib/thumbs";
 import { useHeaders } from "@/features/experiment/headers";
-import { DRAG_TYPE, isStack, nameEnds, readerHint, stackFacts } from "./libraryModel";
+import { DRAG_TYPE, nameEnds, readerHint, stackFacts } from "./libraryModel";
 import s from "./FileList.module.css";
+import { isStack } from "@/lib/stacks";
 
 const ICONS: Record<EntryKind, typeof Folder> = {
   folder: Folder,
@@ -33,7 +34,7 @@ const KIND_LABEL: Record<EntryKind, string> = {
 /** How long typed letters keep adding to one type-ahead search in a list. */
 const TYPEAHEAD_MS = 500;
 
-export function KindIcon({ kind, size = ICON.size }: { kind: EntryKind; size?: IconSize }) {
+function KindIcon({ kind, size = ICON.size }: { kind: EntryKind; size?: IconSize }) {
   const Icon = ICONS[kind];
   return <Icon {...ICON} size={size} aria-hidden="true" className={clsx(s.icon, s[`k_${kind}`])} />;
 }

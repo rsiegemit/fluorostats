@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, CircleDashed } from "lucide-react";
 import { ICON_SM } from "@/components/icon";
-import { fmtFold, sig3 } from "@/lib/format";
+import { fmtFold, sig3, MISSING } from "@/lib/format";
 import { columnDecimals } from "@/features/results/columnNames";
 import type { Structure, StructureSortKey } from "./labels";
 import s from "./Results.module.css";
@@ -14,7 +14,7 @@ export interface StructureSort {
 
 /** `v` with exactly `decimals` decimals (a column's own, `columnDecimals`), or three significant figures without. */
 function fixed(v: number | null, decimals: number | undefined): string {
-  if (v === null || !Number.isFinite(v)) return "—";
+  if (v === null || !Number.isFinite(v)) return MISSING;
   if (decimals === undefined) return sig3(v).toLocaleString("en-US");
   return v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
@@ -23,7 +23,7 @@ const COLUMNS: { key: StructureSortKey; label: string; unit?: string; fmt: (v: n
   { key: "diameter", label: "Diameter", unit: "µm", fmt: fixed },
   { key: "depth", label: "Depth", unit: "µm", fmt: fixed },
   { key: "enrichment", label: "Brighter", fmt: (v, d) => fmtFold(v, d ?? 2, true) },
-  { key: "sphericity", label: "Round", fmt: (v) => (v === null ? "—" : v.toFixed(2)) },
+  { key: "sphericity", label: "Round", fmt: (v) => (v === null ? MISSING : v.toFixed(2)) },
 ];
 
 /** Each column's decimals over every structure listed, so values beside each other read alike ("80" beside "147"). */

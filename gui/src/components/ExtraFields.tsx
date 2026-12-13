@@ -101,7 +101,7 @@ function Pick({ param: p, value, onChange, options, labels }: Omit<FieldProps, "
 }
 
 /** A colour from the colour-blind-safe palette, or the command's default. */
-export function SwatchPicker({ label, value, onChange, palette, emptyLabel = "Default" }: { label: string; value: string | null; onChange: (v: string | null) => void; palette: Swatch[]; emptyLabel?: string }) {
+function SwatchPicker({ label, value, onChange, palette, emptyLabel = "Default" }: { label: string; value: string | null; onChange: (v: string | null) => void; palette: Swatch[]; emptyLabel?: string }) {
   const chosen = value?.toLowerCase() ?? null;
   return (
     <div className={s.swatches} role="radiogroup" aria-label={label}>

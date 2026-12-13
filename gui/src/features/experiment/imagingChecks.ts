@@ -4,9 +4,9 @@
 // the run would compare without a word, and a channel that stands near its noise.
 
 import { basename, listed, sig3 } from "@/lib/format";
-import { isBlankName } from "@/features/library/libraryModel";
 import type { Analysis } from "@/api/types";
 import type { Imaging } from "./thumbs";
+import { isBlankName } from "@/lib/names";
 
 /** What the checks read of the analysis: its id and the catalog's flags. */
 export type CheckedAnalysis = Pick<Analysis, "id"> & Partial<Pick<Analysis, "planes" | "fits_windows" | "surface_check">>;
@@ -91,7 +91,7 @@ export function imagingNotes(imaging: ReadonlyMap<string, Imaging>, total = imag
 }
 
 /** Signal-to-noise (`Imaging.snr`) below which a channel is said to stand near the noise: noise alone reads about 3. */
-export const NEAR_NOISE = 4;
+const NEAR_NOISE = 4;
 
 /** "PI stands near the noise in 2 stacks (a.oib and b.oib: signal-to-noise 2.9 to 3.2, …)": one sentence per channel
     (by name, else by position) that some stacks hold at or barely above their noise. A file named like a blank is

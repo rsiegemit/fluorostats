@@ -19,7 +19,7 @@ export type PlanState = { status: "running"; job: Job | null } | { status: "fail
 const JOB_POLL_MS = 600;
 
 /** The measures of the run that have a test with a p, as per-sample columns. */
-export const testedColumns = (board: Pick<Board, "tests" | "table">): string[] =>
+const testedColumns = (board: Pick<Board, "tests" | "table">): string[] =>
   [...new Set(board.tests.filter((t) => t.p !== null).map((t) => (t.window ? `${t.metric}_${t.window}` : t.metric)))].filter((c) => board.table.columns.includes(c));
 
 /** The tested measures of `column`'s own family: the main ones, or those switched on for the run, never both (r13 corr L13). */

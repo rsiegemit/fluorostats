@@ -9,7 +9,7 @@ import { commonFolder } from "./naming";
 import s from "./RunPanel.module.css";
 
 /** What the stacks' thumbnails say a run cannot know by itself: time-lapses (which time to measure) and files with no pixel size. */
-export interface ImagingAsks {
+interface ImagingAsks {
   /** The time-lapse files, the most time points one has, and each one's time points by path. */
   timeLapse: { n: number; points: number; byPath: Record<string, number> };
   /** The files that record no voxel size on some axis, whether any is a z-stack (a z-step to give too), and their paths;

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clipRange, fitDistance, niceStep, physicalExtent, presetDirection, renderCamera, ticks, worldScale } from "./geometry";
 import { adaptQuality, stepsFor, QUALITY_SPEC } from "./quality";
-import { applyWindow, channelWindow, correctAlpha, drawnChannels, sampleAlpha } from "./transfer";
-import { displayValue } from "@/features/viewer/maths";
+import { channelWindow, drawnChannels } from "./transfer";
 
 describe("geometry", () => {
   it("gives the physical box in x, y, z order from a Z, Y, X grid", () => {
@@ -68,43 +67,16 @@ describe("geometry", () => {
 });
 
 describe("transfer", () => {
-  it("windows bytes to 0–1 and applies gamma", () => {
+  it("windows bytes to 0–1", () => {
     const w = channelWindow({ min: 51, max: 204, gamma: 1 });
     expect(w.lo).toBeCloseTo(0.2);
     expect(w.hi).toBeCloseTo(0.8);
-    expect(applyWindow(0.1, w)).toBe(0);
-    expect(applyWindow(0.5, w)).toBeCloseTo(0.5);
-    expect(applyWindow(0.9, w)).toBe(1);
-    expect(applyWindow(0.5, channelWindow({ min: 51, max: 204, gamma: 2 }))).toBeCloseTo(0.25);
   });
 
   it("never divides by an empty window", () => {
     const w = channelWindow({ min: 100, max: 100, gamma: 0 });
     expect(w.hi).toBeGreaterThan(w.lo);
     expect(w.gamma).toBe(1);
-    expect(Number.isFinite(applyWindow(0.5, w))).toBe(true);
-  });
-
-  it("thresholds an empty or inverted window at max, like the 2D viewer", () => {
-    for (const [min, max] of [[100, 100], [150, 100], [0, 0], [255, 255], [51, 204]] as const) {
-      const w = channelWindow({ min, max, gamma: 1 });
-      for (let v = 0; v < 256; v += 1) expect(applyWindow(v / 255, w)).toBeCloseTo(displayValue(v, min, max, 1), 5);
-    }
-  });
-
-  it("ramps opacity smoothly from clear to the density", () => {
-    expect(sampleAlpha(0, 0.8)).toBe(0);
-    expect(sampleAlpha(1, 0.8)).toBeCloseTo(0.8);
-    expect(sampleAlpha(0.5, 1)).toBeCloseTo(0.5);
-    expect(sampleAlpha(0.25, 1)).toBeLessThan(0.25); // faint haze stays clearer than linear
-  });
-
-  it("makes opacity independent of the step size", () => {
-    const a = 0.3;
-    expect(correctAlpha(a, 1, 1)).toBeCloseTo(a);
-    const half = correctAlpha(a, 0.5, 1);
-    // two half steps compose to one full step
-    expect(1 - (1 - half) ** 2).toBeCloseTo(a);
   });
 
   it("picks at most three visible channels", () => {

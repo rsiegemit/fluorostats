@@ -1,10 +1,11 @@
 import { X } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Button, IconButton, Menu } from "@/components";
-import type { Action, Draft } from "./model";
+import type { Action } from "./model";
 import { flatStacks } from "./stackEdits";
 import s from "./BulkBar.module.css";
 import { ROLE } from "@/api/types";
+import type { Draft } from "./draft";
 
 interface BulkBarProps {
   draft: Draft;

@@ -52,3 +52,6 @@ export const PROFILE_AXES = {
   normalized: "Intensity relative to the surface",
   bg_subtracted: "Background-subtracted intensity",
 } as const;
+
+/** Below this many samples a condition's spread reads as SD, not SEM: an SEM bar that small hides how far samples scatter. */
+export const SD_BELOW_N = 10;

@@ -11,11 +11,11 @@ import { PairPicker } from "./PairPicker";
 import { PlanCurve } from "./PlanCurve";
 import { floorText, PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, pilotCaveat, planCorrections, planFacts, planFailure, planNames, planVerdict, type PlanCorrection } from "./plan";
 import { listedAs } from "./conditionNames";
-import { WidePanel, type PanelContext } from "./ResultPanel";
 import { familyColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
 import { samplesText } from "./words";
-import { COPY_SENTENCE, TOOLS } from "./tools";
+import { COPY_SENTENCE, TOOLS } from "@/lib/tools";
 import s from "./Board.module.css";
+import { WidePanel, type PanelContext } from "./WidePanel";
 
 const PLAN_SIZES = PLAN_NS.split(",").map(Number);
 const CURVE_HEIGHT = 330;

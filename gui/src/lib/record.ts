@@ -1,17 +1,17 @@
 // run_config.json in plain words: what ran, with which settings, on which files,
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
-import { columnLabel } from "@/features/results/columnNames";
 import { ROLE, type Param } from "@/api/types"; import { PLANES_WORDS } from "@/api/planes"; // prettier-ignore
-import { isBlankName } from "@/features/library/libraryModel";
-import { commonFolder, upperFirst } from "./format";
+import { commonFolder, upperFirst, withoutAside } from "./format";
 import { kindLabel } from "./kindLabel";
 import { OMNIBUS_MIN } from "./omnibusMin";
 import { metricInfo, shownUnits } from "./metrics";
-import { TOOLS } from "@/features/results/board/tools";
+import { TOOLS } from "./tools";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 import { isObj, str, type Json, type Obj } from "./jsonValues";
 import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
+import { columnLabel } from "./columnLabel";
+import { isBlankName } from "./names";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
 const MISSED_KEYS = ["failures", "skipped"] as const;
@@ -20,7 +20,7 @@ const MISSED_KEYS = ["failures", "skipped"] as const;
     or Methods for those a rerun left out, names them), not that the run stopped with outputs missing. */
 export const namesMissed = (config: Record<string, unknown>): boolean => MISSED_KEYS.some((k) => Array.isArray(config[k]) && config[k].length > 0);
 
-export { isObj, str, type Json, type Obj } from "./jsonValues";
+export { isObj, str, type Obj } from "./jsonValues";
 export { type AutoLeftOut, type AutoLeftOutWhy, type SkippedFile, withoutLeftOut, withoutSkipped } from "./recordLeftOut";
 
 export interface Setting {
@@ -130,7 +130,7 @@ function pairOf<A extends string, B extends string>(v: unknown, a: A, b: B): Rec
 }
 
 /** The roles a Live/Dead channel note (`viability.channel_note`) says were taken by position: "no channel name shows a live or dead dye". */
-export const rolesOfNote = (note: string): string[] => ["live", "dead"].filter((role) => new RegExp(`shows an? (?:\\w+ or )?${role}\\b`).test(note));
+const rolesOfNote = (note: string): string[] => ["live", "dead"].filter((role) => new RegExp(`shows an? (?:\\w+ or )?${role}\\b`).test(note));
 
 /** A stack deeper than its blank (depth µm from the surface). */
 export interface ShortBlank {
@@ -269,7 +269,7 @@ export function settingValue(key: string, v: Json): string {
 }
 
 /** The analysis form's settings by name (to label a record as the form did). */
-export type ParamsByName = ReadonlyMap<string, Param>;
+type ParamsByName = ReadonlyMap<string, Param>;
 
 /** Channel settings whose empty value switches the measure off, not leaves the channel to the run. */
 const OFF_WHEN_EMPTY = new Set(["associate_channel"]);
@@ -289,7 +289,7 @@ export function describeSetting(key: string, v: Json, params?: ParamsByName, cha
   const leaf = key.split(".").pop() ?? key;
   const param = params?.get(leaf);
   const chosen = params?.get(CHOICE_OF[leaf] ?? "")?.choice_labels?.[typeof v === "string" ? v : ""];
-  if (!param && chosen) return { key, label: settingLabel(key, params), value: chosen.replace(/\s*\(.*\)$/, "") };
+  if (!param && chosen) return { key, label: settingLabel(key, params), value: withoutAside(chosen) };
   if (!param) {
     const value = /(^|_)channel$/.test(leaf) ? channelText(v, channelNames, leaf) : settingValue(key, v);
     return { key, label: settingLabel(key, params), value };

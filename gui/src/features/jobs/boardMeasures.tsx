@@ -4,9 +4,9 @@
 import { ChartColumn } from "lucide-react";
 import type { Analysis } from "@/api/types";
 import { ICON_LG } from "@/components/icon";
-import { panelId } from "@/features/results/board/ResultPanel";
 import { metricInfo } from "@/lib/metrics";
-import type { Command, Go } from "./paletteCommands";
+import type { Command, Go } from "./paletteModel";
+import { panelId } from "@/features/results/board/WidePanel";
 
 /** Words for a measure its dictionary label does not hold, by the measure's own column (never an analysis's id). */
 const MEASURE_WORDS: readonly [RegExp, string][] = [
@@ -20,7 +20,7 @@ const CARD_WAIT_MS = 15_000;
 
 /** Once the board has drawn the card with id `id`, scroll it into view and put focus on it, so the keyboard and a
     screen reader land where the eye does; nothing if it never comes (the measure is not on this run's board). */
-export function scrollToCard(id: string, waitMs = CARD_WAIT_MS): void {
+function scrollToCard(id: string, waitMs = CARD_WAIT_MS): void {
   const until = performance.now() + waitMs;
   const look = () => {
     const card = document.getElementById(id);

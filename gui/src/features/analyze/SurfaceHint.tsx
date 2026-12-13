@@ -9,7 +9,7 @@ import { basename, dirname, fileStem } from "@/lib/format";
  * Depth measured from the first slice of a stack that seems to start above the sample: say so,
  * and switch the sample surface to "Detect automatically" in one click.
  */
-export function SurfaceHint({
+function SurfaceHint({
   stacks,
   onDetect,
 }: {

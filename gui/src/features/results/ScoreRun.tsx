@@ -2,25 +2,17 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { keys, useAnalyses, useJobs, useRoots } from "@/api/hooks";
-import type { Analysis, Run } from "@/api/types";
-import { dirname } from "@/lib/format";
+import { keys, useJobs, useRoots } from "@/api/hooks";
+import type { Run } from "@/api/types";
+import { dirname, within } from "@/lib/format";
 import { runningHref } from "@/features/experiment/useSubmitRun";
 import { Button, Dialog, Notice } from "@/components";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { useDataAsk } from "@/features/commands/useDataAsk";
-import { TOOLS } from "./board/tools";
+import { useScorable } from "@/features/experiment/savedObjects";
+import { TOOLS } from "@/lib/tools";
 import { parentRunOf } from "./board/runFacts";
 import s from "./RunView.module.css";
-
-/** The setting that saves a run's objects as label images: an analysis that has it is one whose runs can be scored (hc M1). */
-const SAVE_LABELS = "save_labels";
-
-/** The analyses whose runs can be scored against a ground truth, from the catalog: those that can save their objects as label images. */
-export const scorableIn = (catalog: readonly Pick<Analysis, "id" | "params">[] | undefined): string[] => (catalog ?? []).filter((a) => a.params.some((p) => p.name === SAVE_LABELS)).map((a) => a.id);
-
-/** `scorableIn` the app's catalog. */
-export const useScorable = () => scorableIn(useAnalyses().data);
 
 const TITLE = `${TOOLS.score.name}…`;
 
@@ -38,7 +30,7 @@ function NotScorable({ onClose }: { onClose: () => void }) {
       }
     >
       <Notice title="Scoring is not available for this analysis">
-        Scoring compares a run&apos;s objects, saved as label images, with true label images. Only 3D network and coverage and 2D coverage can save their objects that way, so this
+        Scoring compares a run&apos;s objects, saved as label images, with true label images. Only “3D network and coverage” and “2D coverage” save their objects that way, so this
         analysis cannot be scored. To score a segmentation, run one of those on the same data with “Save the objects as label images” on (under More settings).
       </Notice>
     </Dialog>
@@ -46,7 +38,6 @@ function NotScorable({ onClose }: { onClose: () => void }) {
 }
 
 /** Whether `path` is `root` or lies inside it. */
-const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${root.replace(/[\\/]+$/, "")}\\`);
 
 /** Where the ground-truth chooser opens: the folder holding the data folder the run read, so a truth folder beside it and
     the data folder itself both show, and taking the folder as it opens works too (a run of one condition folder reads its

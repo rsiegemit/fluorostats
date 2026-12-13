@@ -19,7 +19,7 @@ import { installChromeMenuGuard } from "@/lib/chromeMenu";
 import { installFocusRescue, landOnView, takeOwnMove } from "@/lib/focusRescue";
 import { SavedNotice } from "@/lib/host/SavedNotice";
 import { MissingNotice } from "@/lib/host/MissingNotice";
-import { useHostShell } from "@/lib/host/useHostShell";
+import { useHostShell } from "./useHostShell";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { openSettings, SettingsHost } from "./SettingsSheet";
 import { HelpHost } from "./HelpSheet";
@@ -50,7 +50,7 @@ export function documentName(stackPath: string | null, folderPath: string | null
 }
 
 /** "19 Nov 2026" for a file time in seconds. */
-export const fileDate = (seconds: number) => fmtDate(new Date(seconds * 1000));
+const fileDate = (seconds: number) => fmtDate(new Date(seconds * 1000));
 
 /** The date of the open stack's file, from its folder's listing. */
 function useStackDate(stackPath: string | null): string | null {

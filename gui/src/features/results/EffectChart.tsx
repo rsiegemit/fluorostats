@@ -5,6 +5,7 @@ import { fmtP, notTested } from "./ContrastsTable";
 import { DELTA_ZONES, effectRows, severalPairs } from "./statsRows";
 import { DELTA_THRESHOLDS, contrastLabel, deltaSize, type Contrast, type MetricSpec } from "./summaryModel";
 import s from "./charts.module.css";
+import { MISSING } from "@/lib/format";
 
 const signed = deltaText;
 
@@ -24,9 +25,9 @@ export function EffectChart({ tests, metrics, title = "How far apart the conditi
     rows: tests.map((t) => [
       contrastLabel(t, metrics),
       `${t.a} vs ${t.b}`,
-      `${t.nA ?? "—"} vs ${t.nB ?? "—"}`,
+      `${t.nA ?? MISSING} vs ${t.nB ?? MISSING}`,
       signed(t.delta),
-      t.p === null ? notTested(t) : t.delta === null ? "—" : deltaSize(t.delta),
+      t.p === null ? notTested(t) : t.delta === null ? MISSING : deltaSize(t.delta),
       fmtP(t.p),
       fmtP(t.q),
     ]),

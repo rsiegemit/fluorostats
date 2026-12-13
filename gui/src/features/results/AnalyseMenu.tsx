@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { CommandId, Table } from "@/api/types";
 import { ActionMenu, type ActionItem, type SettingValues } from "@/components";
-import { CommandDialog, type ParentRun } from "@/features/commands/CommandDialog";
+import { CommandDialog } from "@/features/commands/CommandDialog";
 import { TABLE_COMMANDS } from "@/features/commands/TableActions";
 import { trendMinGroups } from "@/lib/trendMin";
-import { TOOLS } from "./board/tools";
+import { TOOLS } from "@/lib/tools";
 import { isResultsTable, resultFigure } from "./tableModel";
+import type { ParentRun } from "@/features/commands/commandModel";
 
 interface Chosen {
   command: CommandId;

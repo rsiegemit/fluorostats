@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Entry, EntryKind, Listing } from "@/api/types";
 import { useApp } from "@/app/store";
-import { RECENT_KEY } from "@/features/jobs/paletteModel";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { RecentScreen, mosaicCount } from "./RecentScreen";
+import { RECENT_KEY } from "@/lib/recent";
 
 describe("a Home tile's pictures", () => {
   it("are one filling the tile until four make a mosaic, never a 2 × 2 with an empty quarter", () => {

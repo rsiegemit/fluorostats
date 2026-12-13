@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { ICON_STRONG } from "@/components/icon";
 import type { Pair } from "./compare";
 import s from "./Board.module.css";
-import { columnLabel } from "../columnNames";
+import { columnLabel } from "@/lib/columnLabel";
 
 interface Props {
   /** The words around the two choices: "Compare A with B", "Plan for A against B". */

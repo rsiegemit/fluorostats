@@ -4,11 +4,12 @@
 import { type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/api/types";
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
-import { asFinite, belowAlpha } from "@/lib/format";
+import { asFinite, belowAlpha, realMinus } from "@/lib/format";
 import { columnMetric, DEPTH_ONLY, labelWithUnit, metricInfo, shownUnits, twinShownInstead, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
-import { naturalCompare } from "@/features/library/libraryModel";
-import { SIGNIFICANT } from "./board/words";
+import { ALPHA } from "@/lib/copy";
+import { naturalCompare } from "@/lib/names";
+import { col } from "./tableCells";
 
 export type { SummarySpec, ValueFormat };
 
@@ -86,7 +87,7 @@ export function tickDecimals(ticks: readonly number[], scale = 1): number {
 /** An axis tick in a metric's format at a fixed number of decimals, without its unit (the axis title has it once: `withUnit`). */
 export function formatTick(v: number, format: ValueFormat, decimals: number): string {
   const nf = new Intl.NumberFormat("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-  return nf.format(format === "percent" ? v * 100 : v).replace(/^-/, "−");
+  return realMinus(nf.format(format === "percent" ? v * 100 : v));
 }
 
 /** An axis title with the unit its ticks leave out: "Viability (%)", "Fold change (×)"; unchanged when it already says it. */
@@ -139,7 +140,6 @@ export interface StripGroup {
   files?: number;
 }
 
-const col = (table: Table, name: string) => table.columns.indexOf(name);
 
 /** Group names in the order they first appear, after any given order (the manifest's). */
 export function groupOrder(names: readonly string[], preferred: readonly string[] = []): string[] {
@@ -153,7 +153,7 @@ export function groupOrder(names: readonly string[], preferred: readonly string[
  * dictionary's `validWhen`, e.g. lambda_fit_ok) is not 1: the run's own summaries and
  * tests leave such a value out, and so does every chart.
  */
-export function validValue(table: Table, metric: string, mi = col(table, metric)): (r: Scalar[]) => number | null {
+function validValue(table: Table, metric: string, mi = col(table, metric)): (r: Scalar[]) => number | null {
   const vi = (() => {
     const valid = columnMetric(metric).info.validWhen;
     return valid ? col(table, valid) : -1;
@@ -428,7 +428,7 @@ export function parseFailures(table: Table): Failure[] {
 
 /** Where |δ| turns small, medium and large (Romano et al. 2006). */
 export const DELTA_THRESHOLDS = [0.147, 0.33, 0.474] as const;
-export type DeltaSize = "negligible" | "small" | "medium" | "large";
+type DeltaSize = "negligible" | "small" | "medium" | "large";
 
 /** The size of a Cliff's δ in words, by its absolute value. */
 export function deltaSize(delta: number): DeltaSize {
@@ -444,7 +444,7 @@ export function deltaWords(delta: number | null, a: string, b: string, q: number
   const size = deltaSize(delta);
   const higher = delta > 0 ? a : b;
   // a test chosen after seeing a run's results is a lead, not a finding: never called clear
-  if (q !== null && belowAlpha(q, SIGNIFICANT) && delta !== 0) return afterRun ? `${higher} higher (${size}), q below ${SIGNIFICANT} in a test chosen after the run` : `${higher} higher (${size}), a clear difference`;
+  if (q !== null && belowAlpha(q, ALPHA) && delta !== 0) return afterRun ? `${higher} higher (${size}), q below ${ALPHA} in a test chosen after the run` : `${higher} higher (${size}), a clear difference`;
   return size === "negligible" ? "no clear tendency" : `${higher} tends higher (${size})`;
 }
 

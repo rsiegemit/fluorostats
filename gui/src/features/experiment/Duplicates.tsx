@@ -4,9 +4,9 @@ import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
 import { Button, Notice, NoticeActions } from "@/components";
 import { basename, dirname, listed } from "@/lib/format";
-import type { Draft } from "./model";
 import ws from "./ExperimentWorkspace.module.css";
 import rp from "./RunPanel.module.css";
+import type { Draft } from "./draft";
 
 export interface DuplicateGroup {
   paths: string[];
@@ -24,16 +24,16 @@ export function useDuplicates(paths: readonly string[]): { groups: DuplicateGrou
 }
 
 /** Every file of each group but the one kept (where a linked file lives, else the first): the copies a run would count again. */
-export const copiesOf = (groups: readonly DuplicateGroup[]) => groups.flatMap((g) => (g.real && g.paths.includes(g.real) ? g.paths.filter((p) => p !== g.real) : g.paths.slice(1)));
+const copiesOf = (groups: readonly DuplicateGroup[]) => groups.flatMap((g) => (g.real && g.paths.includes(g.real) ? g.paths.filter((p) => p !== g.real) : g.paths.slice(1)));
 
 /** The links across conditions, when the server says where each file lives: one answer keeps every file there. */
-export const linksLive = (across: readonly AcrossBucket[]): DuplicateGroup[] | null => {
+const linksLive = (across: readonly AcrossBucket[]): DuplicateGroup[] | null => {
   const groups = across.filter((b) => b.how === "link").flatMap((b) => b.groups.map(({ group }) => group));
   return groups.length > 0 && groups.every((g) => g.real && g.paths.includes(g.real)) ? groups : null;
 };
 
 /** Copies that sit in more than one condition, with the condition of each path. */
-export interface AcrossGroup {
+interface AcrossGroup {
   group: DuplicateGroup;
   at: [path: string, condition: string][];
 }
@@ -45,7 +45,7 @@ export interface AcrossBucket {
   groups: AcrossGroup[];
 }
 
-export interface PlacedDuplicates {
+interface PlacedDuplicates {
   /** Byte-identical copies within one condition: a run can count them (the user's choice). */
   copies: DuplicateGroup[];
   /** One file reached through a link, within one condition: a run reads it once, so the link must go. */
@@ -89,7 +89,7 @@ export function useDuplicateQuestion(groups: readonly DuplicateGroup[], draft: D
   return { ...placed, copiesOpen, open: copiesOpen || placed.links.length > 0 || placed.across.length > 0, keep: () => setKept(copiesKey) };
 }
 
-export type DuplicateQuestion = ReturnType<typeof useDuplicateQuestion>;
+type DuplicateQuestion = ReturnType<typeof useDuplicateQuestion>;
 
 /** Every file the question is about. */
 export const duplicatePaths = (q: DuplicateQuestion): string[] =>

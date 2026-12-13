@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
-    "lint": "eslint src",
-    "test": "vitest run",
+    "lint": "eslint src e2e && npm run cycles",
+    "cycles": "madge --circular --extensions ts,tsx --ts-config tsconfig.app.json src",
+    "test": "npm run cycles && vitest run",
     "e2e": "playwright test"
   },
   "dependencies": {
@@ -45,6 +46,7 @@
     "eslint-plugin-react-hooks": "^5.1.0",
     "globals": "^15.14.0",
     "jsdom": "^25.0.1",
+    "madge": "^8.0.0",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.1",
     "vite": "^6.0.5",

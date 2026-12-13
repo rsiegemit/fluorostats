@@ -1,6 +1,6 @@
 // The control condition, found by name in any language or at the zero of a dose or time series; asked for when none is.
-import type { Condition } from "./model";
 import { controlQuestion, isControlName, withControl } from "./fill";
+import type { Condition } from "./draft";
 
 const cond = (name: string): Condition => ({ id: name, name, color: 0, blanks: [], stacks: [] });
 const controlOf = (names: string[]) => withControl(names.map(cond), "/d").control;
