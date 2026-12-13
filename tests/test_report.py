@@ -363,7 +363,7 @@ def test_a_runs_folder_names_are_written_once():
     other library module names one as a string (a second copy would drift)."""
     import re
 
-    from fluorostats.cli_quant import QUANT_OUTPUTS
+    from fluorostats.report import QUANT_OUTPUTS
 
     assert QUANT_OUTPUTS["comparisons"] == f"{report.PLOTS_DIR}/pvalues.csv"
     pkg = Path(fluorostats.__file__).parent
