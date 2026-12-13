@@ -145,7 +145,7 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
 }
 
 /** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default; a sample is a `noun` ("image" for single-plane images). */
-function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = "", meansChart: string | null = null, noun = "stack"): string {
+function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = "", meansChart: string | null = null, noun = "stack", censoringSaid = false): string {
   if (conditions.length === 0) return "";
   // the condition tables give the SEM; the condition-means chart draws the SEM, or the SD worked back from it when
   // every condition has fewer than SD_BELOW_N samples (`smallSampleSpread`); an analysis with no such chart says what
@@ -164,7 +164,7 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
   const note = /mann.?whitney/i.test(test) ? exact : "";
-  const after = `${note}${untestedPairsSentence(tested?.untested, analysis)}`;
+  const after = `${note}${untestedPairsSentence(tested?.untested, analysis, censoringSaid)}`;
   if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}${after}`;
   return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}${after}`;
 }
@@ -298,6 +298,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   const reducer = str(m.reducer);
   const nSurf = asFinite(m.n_surface);
   const r2 = asFinite(m.fit_r2_threshold);
+  const censoring = censoredSentence(r.censored ?? null, windows.includes(windowTitle("full")), rejectedPhrase(r.rejected, r.censored).includes("right-censored"));
   return [
     `Signal intensity against depth was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     skippedSentence(r.skipped ?? []),
@@ -308,12 +309,12 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
     // the fit sentence counted the censored stacks when it read the fits: the rule only, never the count twice (r13 paper N5)
-    censoredSentence(r.censored ?? null, windows.includes(windowTitle("full")), rejectedPhrase(r.rejected, r.censored).includes("right-censored")),
+    censoring,
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
     // depth_figures: the profiles' band and each window's whisker are ± SEM (no whisker below SEM_MIN_N stacks)
-    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM"),
+    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM", "stack", /not tested/.test(censoring)),
   ];
 };
 
