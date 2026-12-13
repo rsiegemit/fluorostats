@@ -70,6 +70,17 @@ describe("RunPanel settings carried from Explore", () => {
     expect(screen.queryByText(/changed/)).toBeNull();
   });
 
+  it("offers the time-lapse setting only where a stack has time points (r14 walk-6 L11)", () => {
+    const DYE = { name: "dye", label: "Dye name on figures", help: "", kind: "text", default: null, advanced: true };
+    const TIME = { name: "time_points", label: "Time-lapse files", help: "", kind: "choice", choices: ["first", "max", "each"], default: "first", advanced: true };
+    const ex = (timeLapse: boolean) => ({ ...experiment(vi.fn()), params: [DYE, TIME], settings: {}, timeLapse, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+    const { unmount } = render(<RunPanel ex={ex(false)} onJump={() => {}} />);
+    expect(screen.getByText(/^1 more setting/)).toBeInTheDocument();
+    unmount();
+    render(<RunPanel ex={ex(true)} onJump={() => {}} />);
+    expect(screen.getByText(/^2 more settings/)).toBeInTheDocument();
+  });
+
   it("says before any stack is added that the depth ranges are fitted to the stacks then (r12 desktop N8)", () => {
     const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "", kind: "text", default: [[0, 200], "full"], advanced: true };
     const depth = (samples: number) =>
