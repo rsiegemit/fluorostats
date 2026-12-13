@@ -51,9 +51,9 @@ def test_find_inputs_leaves_out_previews_beside_raw_stacks_and_earlier_outputs(t
     for d in (mixed, pngs, old / "overlays"):
         d.mkdir(parents=True)
     for f in (mixed / "s1.oib", mixed / "s1.png", mixed / "s2 render.JPG", pngs / "p.png"):
-        f.write_bytes(b"")
+        f.write_bytes(b"x")
     (old / "run_config.json").write_text("{}")
-    (old / "overlays" / "s1_overlay.png").write_bytes(b"")
+    (old / "overlays" / "s1_overlay.png").write_bytes(b"x")
     found, left_out = find_inputs(tmp_path, {".oib", ".png", ".jpg"})
     assert found == [mixed / "s1.oib", pngs / "p.png"]  # a folder of images only keeps them
     assert left_out == [

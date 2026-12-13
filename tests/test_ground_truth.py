@@ -108,7 +108,7 @@ def test_samples_leave_out_label_images_and_say_so(tmp_path, capsys):
         tifffile.imwrite(tmp_path / f"image-labels_{i}.tif", labels_stack(i))
         tifffile.imwrite(tmp_path / f"labels_{i}.tif", intensity_stack(i))  # a condition
         tifffile.imwrite(tmp_path / f"thresholded_{i}.tif", labels_stack(i))  # measured as asked
-    found, left = cli_paths.find_samples(tmp_path, volumes=True)
+    found, left, _ = cli_paths.find_samples(tmp_path, volumes=True)
     assert [p.name for p in left] == ["image-labels_0.tif", "image-labels_1.tif"]
     assert [p.name for p in found] == [
         "image-final_0.tif",
@@ -135,17 +135,17 @@ def test_a_lone_mask_is_a_sample_unless_every_label_image_is_left_out(tmp_path, 
             tifffile.imwrite(tmp_path / cond / f"{cond} {i} mask.tif", labels_stack(i) > 0)
         tifffile.imwrite(tmp_path / cond / f"{cond} 3.tif", intensity_stack(3))
     tifffile.imwrite(tmp_path / "Control" / "Control 3 mask.tif", labels_stack(3))
-    found, left = cli_paths.find_samples(tmp_path, volumes=True)
+    found, left, _ = cli_paths.find_samples(tmp_path, volumes=True)
     assert [p.name for p in left] == ["Control 3 mask.tif"]
     assert len(found) == 6
     out = capsys.readouterr().out
     assert "each beside the image it labels" in out
     assert "Measured 4 file(s) named like a label image or mask as samples" in out
     assert "--label-images all leaves them out" in out
-    found, left = cli_paths.find_samples(tmp_path, volumes=True, label_mode="all")
+    found, left, _ = cli_paths.find_samples(tmp_path, volumes=True, label_mode="all")
     assert len(left) == 5 and [p.name for p in found] == ["Control 3.tif", "Treated 3.tif"]
     assert "(--label-images all)" in capsys.readouterr().out
-    found, left = cli_paths.find_samples(tmp_path, volumes=True, label_mode="none")
+    found, left, _ = cli_paths.find_samples(tmp_path, volumes=True, label_mode="none")
     assert left == [] and len(found) == 7
     assert "(--label-images none)" in capsys.readouterr().out
     assert ground_truth.label_partners([tmp_path / "x.oib"]) == {}
