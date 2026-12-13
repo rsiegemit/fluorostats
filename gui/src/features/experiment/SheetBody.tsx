@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { Analysis } from "@/api/types";
 import { Button, Notice, Skeleton } from "@/components";
 import { useApp } from "@/app/store";
@@ -82,6 +83,12 @@ function SheetContent({ ex }: { ex: Experiment }) {
   const { sheetKind, loading, showSheet } = ex;
   // the stack open in Explore names its dataset, so its Fill is offered however Experiment was reached
   const openStack = useApp((st) => st.stackPath);
+  // an experiment already set up is kept as it is: Set up the experiment fills only an empty one (`StartPanel`)
+  const setFillOnArrival = useApp((st) => st.setFillOnArrival);
+  const sheet = !!sheetKind && showSheet;
+  useEffect(() => {
+    if (sheet) setFillOnArrival(false);
+  }, [sheet, setFillOnArrival]);
   if (loading) return <LoadingGhost label={loading} />;
   if (!sheetKind || !showSheet)
     return (
