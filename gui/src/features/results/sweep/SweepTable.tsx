@@ -49,11 +49,13 @@ export function SweepTable({ sweep, measure, values, info, ordered }: { sweep: S
   const varies = nVaries(sweep, measure);
   const usual = usualN(sweep, measure);
   // a condition whose n is the same at every value says it once, in its head, never on each row
-  const ownN = (c: string) => {
+  const steadyN = (c: string) => {
     const ns = new Set(sweep.means.filter((x) => x.measure === measure && x.condition === c && x.mean !== null).map((x) => x.n));
-    const [n] = [...ns];
-    return varies && ns.size === 1 && n !== usual ? n! : null;
+    return ns.size === 1 ? [...ns][0]! : null;
   };
+  // once one condition's head gives its n, every steady one's does: never n beside one condition and not the other (r13 walk-3 L-i)
+  const headsN = varies && sweep.conditions.some((c) => steadyN(c) !== null && steadyN(c) !== usual);
+  const ownN = (c: string) => (headsN ? steadyN(c) : null);
   const cell = (value: number, c: string) => {
     const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
     const beyond = mn?.censored ? `${mn.censored} beyond the depths sampled` : "";
