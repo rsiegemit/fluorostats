@@ -7,14 +7,15 @@ import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, Te
 import { basename, listed } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 import { RUNS_FOLDER } from "@/lib/copy";
+import { setPixelUnits } from "@/lib/metrics";
+import { uncalibratedAxes } from "@/features/viewer/maths";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { checkingText, runTime } from "./runEstimate";
-import { unreadableIds } from "./runReadiness";
-import { isPlanesReason, otherPlanesAnalysis } from "./imagingChecks";
+import { BlockedNotice } from "./BlockedNotice";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
 import { useRunQuestions } from "./useRunQuestions";
@@ -33,6 +34,7 @@ import { dataFolder, shownConditionNames } from "./naming";
 
 /** The notebook column: the analysis, its settings, the control, where results go, and Run. */
 export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId: string) => void }) {
+  useDepthInSlices(ex);
   return (
     <div className={s.panel}>
       <div className={s.scroll}>
@@ -55,6 +57,14 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
       <RunFooter ex={ex} onJump={onJump} />
     </div>
   );
+}
+
+/** Units in pixels (slices along z) while the stacks record no z-step and none is given: the depth windows' help says "px",
+    as the run measures them and as Explore says them (r15 ood L4). */
+function useDepthInSlices(ex: Experiment) {
+  const source = ex.meta?.data?.voxel_size_source;
+  setPixelUnits(!!ex.analysis?.fits_windows && !!source && uncalibratedAxes(source).has("z") && !ex.settings?.z_step_um);
+  useEffect(() => () => setPixelUnits(false), []);
 }
 
 /** The settings the form offers: a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11). */
@@ -233,53 +243,6 @@ function ExtrasQuestion({ n, left, thin, onMark, onRun }: { n: number; left: str
       <span id="run-extras">{`${extrasLine(n)} would be counted as samples.`}</span>{" "}
       {left.length > 0 && <span id="run-extras-left">{`Marking ${n === 1 ? "it" : "them"} would leave ${left.join(", ")}.`} </span>}
       <NoticeActions alert>{thin ? [runAnyway, mark] : [mark, runAnyway]}</NoticeActions>
-    </Notice>
-  );
-}
-
-/** Why Run waits, with its one-click ways on: leave out the files that cannot be read, or show the first condition to fix. */
-function BlockedNotice({ ex, onJump, onLeftOut }: { ex: Experiment; onJump: (conditionId: string) => void; onLeftOut: () => void }) {
-  const first = ex.checklist.find((item) => item.condition)?.condition;
-  // the stacks leaving out lets the rest run: never a whole condition, nor stacks that fail only for their blank
-  const unreadable = unreadableIds(ex.mapped.filter((p) => !p.whole && !p.blankless));
-  // files of the other shape (z-stacks under an analysis of single 2D images, or the other way round): the analysis of their shape is the other way on
-  const fitting = ex.unreadable && [...ex.unreadable.values()].some(isPlanesReason) ? otherPlanesAnalysis(ex.analyses, ex.analysis) : undefined;
-  return (
-    <Notice>
-      <span id="run-blocked">{ex.blocked}</span>
-      {(unreadable.length > 0 || first || fitting) && (
-        <NoticeActions>
-          {fitting && (
-            <Button
-              size="sm"
-              aria-describedby="run-blocked"
-              onClick={() => {
-                ex.setAnalysisId(fitting.id);
-                ex.clearSubmitError();
-              }}
-            >
-              {`Use ${fitting.title}`}
-            </Button>
-          )}
-          {unreadable.length > 0 && (
-            <Button
-              size="sm"
-              aria-describedby="run-blocked"
-              onClick={() => {
-                ex.leaveOutUnreadable(unreadable);
-                onLeftOut();
-              }}
-            >
-              {unreadable.length === 1 ? "Leave it out" : "Leave them out"}
-            </Button>
-          )}
-          {first && (
-            <Button size="sm" onClick={() => onJump(first.id)} aria-describedby="run-blocked">
-              Show {first.name || "it"}
-            </Button>
-          )}
-        </NoticeActions>
-      )}
     </Notice>
   );
 }

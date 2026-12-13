@@ -91,6 +91,20 @@ describe("RunPanel settings carried from Explore", () => {
     render(<RunPanel ex={depth(4)} onJump={() => {}} />);
     expect(screen.queryByText(/fitted to the stacks once/)).toBeNull();
   });
+
+  it("says the depth ranges in px while the stacks record no z-step and none is given (r15 ood L4)", () => {
+    const WINDOWS = { name: "auc_windows_um", label: "Depth windows", help: "Ranges below the surface in µm.", kind: "windows", default: [[0, 200], "full"] };
+    const depth = (source: string, settings: Record<string, unknown> = {}) =>
+      ({ ...experiment(vi.fn()), analysis: { id: "depth", title: "Dye penetration", summary: "", fits_windows: true }, meta: { data: { voxel_size_source: source } }, params: [WINDOWS], settings: { auc_windows_um: [[0, 10], "full"], ...settings }, counts: { conditions: 1, suggestions: 0, samples: 4 }, setSetting: () => {}, resetSettings: () => {} }) as unknown as Experiment;
+    const { unmount } = render(<RunPanel ex={depth("z:default,y:default,x:default")} onJump={() => {}} />);
+    expect(screen.getByText("Ranges below the surface in px.")).toBeInTheDocument();
+    unmount();
+    const given = render(<RunPanel ex={depth("z:default,y:default,x:default", { z_step_um: "2" })} onJump={() => {}} />);
+    expect(screen.getByText("Ranges below the surface in µm.")).toBeInTheDocument();
+    given.unmount();
+    render(<RunPanel ex={depth("z:file,y:file,x:file")} onJump={() => {}} />);
+    expect(screen.getByText("Ranges below the surface in µm.")).toBeInTheDocument();
+  });
 });
 
 describe("RunPanel before the run can start", () => {
@@ -277,6 +291,26 @@ describe("RunPanel: files that cannot be read", () => {
     render(<RunPanel ex={ex} onJump={() => {}} />);
     expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
     expect(screen.getByText(blocked)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Leave them out" }));
+    expect(leaveOut).toHaveBeenCalledWith(["b", "c"]);
+  });
+
+  it("gives a condition with nothing to measure and files that cannot be read each their own notice and answer (r15 ood N9)", async () => {
+    const leaveOut = vi.fn();
+    const removeConditions = vi.fn();
+    const draft = { conditions: [{ ...OK_DRAFT.conditions[0]!, id: "c1", name: "Good A" }, { id: "c2", name: "Only broken", color: 1, blanks: [], stacks: [stack("x")] }], folder: null, control: null };
+    const files = { text: "", conditionId: "c1", conditionIds: ["c1"], stackIds: ["b", "c"], blank: false, unreadable: true };
+    const whole = { text: "", conditionId: "c2", conditionIds: ["c2"], stackIds: ["x"], blank: false, unreadable: true, whole: true };
+    const blocked = "Nothing in Only broken can be measured: remove it to run the rest. 2 files cannot be read. Leave them out to run the rest.";
+    const ex = { ...experiment(vi.fn(() => Promise.resolve()), draft), blocked, mapped: [files, whole], checklist: [{ key: "1", text: "", condition: { id: "c1", name: "Good A", color: "" } }], leaveOutUnreadable: leaveOut, out: { removeConditions } } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    const broken = screen.getByText("Nothing in Only broken can be measured: remove it to run the rest.");
+    const unread = screen.getByText("2 files cannot be read. Leave them out to run the rest.");
+    expect(broken).not.toBe(unread);
+    // never "Show Good A" nor "Leave them out" beside the sentence about Only broken
+    expect(screen.queryByRole("button", { name: "Show Good A" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Remove Only broken" }));
+    expect(removeConditions).toHaveBeenCalledWith(["c2"]);
     await userEvent.click(screen.getByRole("button", { name: "Leave them out" }));
     expect(leaveOut).toHaveBeenCalledWith(["b", "c"]);
   });

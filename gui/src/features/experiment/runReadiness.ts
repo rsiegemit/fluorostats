@@ -36,17 +36,35 @@ export const unreadableIds = (mapped: readonly MappedProblem[]) => mapped.filter
 
 const fixSentence = (n: number) => `Fix the ${n === 1 ? "problem" : `${n} problems`} marked beside the conditions to run.`;
 
-/** The files that cannot run, in one line: "A file cannot be read…", "2 files cannot be used…" (`unusable`). */
-const unreadableSentence = (mapped: readonly MappedProblem[], draft: Draft) => {
-  const named = (kind: "whole" | "blankless") => mapped.filter((p) => p[kind]).map((p) => draft.conditions.find((c) => c.id === p.conditionId)?.name.trim() || "a condition");
-  const blankless = named("blankless");
-  if (blankless.length) return `The blank of ${listed(blankless)} leaves no signal to normalise to: remove it to run.`;
-  const whole = named("whole");
-  if (whole.length) return `Nothing in ${listed(whole)} can be measured: remove ${whole.length === 1 ? "it" : "them"} to run the rest.`;
-  const n = unreadableIds(mapped).length;
-  const verb = unusable(n, mapped.reduce((a, p) => a + (p.unfit ?? 0), 0));
-  return n === 1 ? `A file ${verb}. Leave it out to run the rest.` : `${n} files ${verb}. Leave them out to run the rest.`;
-};
+/** One reason the files hold the run back, with what answers it: the blank of conditions to remove, whole conditions to
+    remove, or files to leave out (`ids`: conditions, or stacks by draft id). */
+export interface BlockedPart {
+  kind: "blankless" | "whole" | "files";
+  text: string;
+  ids: string[];
+}
+
+/** The files that cannot run, one sentence for each kind of answer, so each carries its own buttons and never another's
+    (r15 ood N9): "The blank of A leaves no signal…", "Nothing in B can be measured…", "2 files cannot be read…". */
+export function blockedParts(mapped: readonly MappedProblem[], draft: Draft): BlockedPart[] {
+  const of = (kind: "whole" | "blankless") => mapped.filter((p) => p[kind]).flatMap((p) => (p.conditionId ? [p.conditionId] : []));
+  const named = (ids: readonly string[]) => listed(ids.map((id) => draft.conditions.find((c) => c.id === id)?.name.trim() || "a condition"));
+  const blankless = of("blankless");
+  const whole = of("whole");
+  const files = unreadableIds(mapped.filter((p) => !p.whole && !p.blankless));
+  const verb = unusable(files.length, mapped.filter((p) => !p.whole && !p.blankless).reduce((a, p) => a + (p.unfit ?? 0), 0));
+  const parts: BlockedPart[] = [];
+  if (blankless.length) parts.push({ kind: "blankless", ids: blankless, text: `The blank of ${named(blankless)} leaves no signal to normalise to: remove it to run.` });
+  if (whole.length) parts.push({ kind: "whole", ids: whole, text: `Nothing in ${named(whole)} can be measured: remove ${whole.length === 1 ? "it" : "them"} to run the rest.` });
+  if (files.length) parts.push({ kind: "files", ids: files, text: files.length === 1 ? `A file ${verb}. Leave it out to run the rest.` : `${files.length} files ${verb}. Leave them out to run the rest.` });
+  return parts;
+}
+
+/** The files that cannot run, in one line (`blockedParts`). */
+const unreadableSentence = (mapped: readonly MappedProblem[], draft: Draft) =>
+  blockedParts(mapped, draft)
+    .map((p) => p.text)
+    .join(" ");
 
 /** No stack of any condition can be measured: the first condition's own sentence (its files and why), then the others. */
 const nothingMeasurable = (mapped: readonly MappedProblem[], draft: Draft) => {
