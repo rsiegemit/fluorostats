@@ -57,6 +57,14 @@
   overflow: hidden;
   border-radius: var(--radius-xs);
 }
+/* a glyph in the picture's room, so a folder's or file's name starts where a stack's does */
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--thumb-xs);
+  height: var(--thumb-xs);
+}
 .thumb img {
   display: block;
   width: 100%;
@@ -79,11 +87,12 @@
   flex: 1;
   display: flex;
   min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
 }
 /* a long name is cut in its middle: its start ellipsised, its end (what tells like names apart) kept */
 .nameHead {
-  min-width: 0;
+  min-width: 6ch; /* a start that still reads, never "G1…" before a long end (r13 aes X16) */
   overflow: hidden;
   text-overflow: ellipsis;
   /* its last space kept: "Sample 1 day (1)", never "Sample 1 day(1)" where the two parts meet */
