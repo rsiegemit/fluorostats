@@ -115,7 +115,7 @@ describe("a board panel", () => {
     const three = [group("A", 0, [1, 2, 3]), group("B", 1, [4, 5, 6]), group("C", 2, [7, 8, 9])].map((g, i) => ({ ...g, nPrimary: 3, mean: 2 + 3 * i }));
     const tested = { ...board(), control: null, groupsOf: () => three, testsOf: () => [{ a: "C", b: "A", q: 0.2, p: 0.2, delta: 1 }], omnibusOf: () => omnibus } as unknown as Board;
     const { unmount } = render(<ResultPanel board={tested} metric={metric({})} />, { wrapper: MemoryRouter });
-    const line = screen.getByText("Kruskal–Wallis across 3 conditions · p 0.0013 · q 0.0041");
+    const line = screen.getByText("Kruskal–Wallis across 3 conditions · p = 0.0013 · q = 0.0041");
     expect(line).toHaveAttribute("title", expect.stringContaining("H = 21.8 (df 2), permutation p, seeded"));
     // the lead gives its pair's q: the pair's statistics are on its hover, not a second line
     expect(screen.getByText(/^Highest in C, lowest in A · /)).toHaveAttribute("title", expect.stringMatching(/^Highest vs lowest: C vs A · δ/));

@@ -241,11 +241,11 @@
    "objects": "objects.csv"
   },
   "output_labels": {
-   "per_sample": "Per stack",
+   "per_sample": "Per image",
    "group_summary": "Per condition",
    "comparisons": "Comparisons",
    "omnibus": "Across all conditions",
-   "failures": "Stacks not measured",
+   "failures": "Images not measured",
    "objects": "Per object"
   },
   "blank_is_dye": false,

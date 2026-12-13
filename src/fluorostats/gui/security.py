@@ -117,9 +117,9 @@ def refusal(path: Path, allowed: tuple[Path, ...]) -> str:
     """Why ``path`` is not read, and how to let it be: the folders that may be read, by name."""
     # the app's own hidden work folder is no folder the user chose
     shown = [r for r in allowed if not any(part.startswith(".") for part in r.parts)]
-    folders = ", ".join(f"‘{root.name or root}’" for root in shown)
+    folders = ", ".join(f"“{root.name or root}”" for root in shown)
     return (
-        f"‘{path.name or path}’ is outside the folders {APP_NAME} may read ({folders or 'none'}). "
+        f"“{path.name or path}” is outside the folders {APP_NAME} may read ({folders or 'none'}). "
         f"To read it, open its folder with File ▸ Open Folder… in the app{CLI_REMEDY}."
     )
 

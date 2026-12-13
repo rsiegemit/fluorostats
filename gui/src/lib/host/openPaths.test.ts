@@ -60,7 +60,7 @@ describe("deniedHelp", () => {
     const downloads = deniedHelp("/Users/me/Downloads/Gel dextran", "mac", true);
     expect(downloads.title).toBe("Allow FluoroStats to read Downloads");
     expect(downloads.message).toBe(
-      "macOS hasn't let FluoroStats read your Downloads folder. In System Settings › Privacy & Security › Files and Folders, turn on Downloads Folder under FluoroStats, then open ‘Gel dextran’ again.",
+      "macOS hasn't let FluoroStats read your Downloads folder. In System Settings › Privacy & Security › Files and Folders, turn on Downloads Folder under FluoroStats, then open “Gel dextran” again.",
     );
     expect(downloads.settings).toBe("x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders");
     expect(deniedHelp("/Users/me/Desktop", "mac", true).message).toContain("turn on Desktop Folder under FluoroStats");
@@ -69,7 +69,7 @@ describe("deniedHelp", () => {
 
   it("sends any other folder to Full Disk Access", () => {
     const other = deniedHelp("/Users/me/Library/Gels", "mac", true);
-    expect(other.message).toBe("macOS hasn't let FluoroStats read ‘Gels’. In System Settings › Privacy & Security › Full Disk Access, turn on FluoroStats, then open ‘Gels’ again.");
+    expect(other.message).toBe("macOS hasn't let FluoroStats read “Gels”. In System Settings › Privacy & Security › Full Disk Access, turn on FluoroStats, then open “Gels” again.");
     expect(other.settings).toBe("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
   });
 
@@ -78,7 +78,7 @@ describe("deniedHelp", () => {
     expect(deniedHelp("/Users/me/Downloads/Gels", "mac", false).message).toContain("allow the app you started FluoroStats from");
     expect(deniedHelp("C:/Users/me/Gels", "windows", true)).toEqual({
       title: "Allow FluoroStats to read Gels",
-      message: "The system did not let FluoroStats read ‘Gels’. Check that your account may open it, then open it again.",
+      message: "The system did not let FluoroStats read “Gels”. Check that your account may open it, then open it again.",
       settings: null,
     });
   });
@@ -100,13 +100,13 @@ describe("chooseTarget", () => {
 
 describe("refusal", () => {
   it("says why a path cannot be opened, in the app's words", () => {
-    expect(refusal({ kind: "outside", path: "/Volumes/usb/saved" }, ["/Users/me"])).toBe("‘saved’ is outside your home folder; FluoroStats can open files and folders only inside it.");
-    expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/Users/me", "/data"])).toBe("‘a.oib’ is outside your home folder and ‘data’; FluoroStats can open files and folders only inside those.");
+    expect(refusal({ kind: "outside", path: "/Volumes/usb/saved" }, ["/Users/me"])).toBe("“saved” is outside your home folder; FluoroStats can open files and folders only inside it.");
+    expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/Users/me", "/data"])).toBe("“a.oib” is outside your home folder and “data”; FluoroStats can open files and folders only inside those.");
     expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/home/me/"])).toContain("outside your home folder;");
     expect(refusal({ kind: "outside", path: "D:\\a.oib" }, ["C:\\Users\\me"])).toContain("outside your home folder;");
-    expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/srv/lab", "/data", "/scratch"])).toContain("outside ‘lab’, ‘data’ and ‘scratch’;");
+    expect(refusal({ kind: "outside", path: "/x/a.oib" }, ["/srv/lab", "/data", "/scratch"])).toContain("outside “lab”, “data” and “scratch”;");
     expect(refusal({ kind: "unsupported", path: "/Users/me/n.pdf" }, ["/Users/me"])).toBe("n.pdf is not a stack or a folder FluoroStats can open.");
-    expect(refusal({ kind: "unreadable", path: "/Users/me/gone" }, ["/Users/me"])).toBe("‘gone’ could not be read. Check that it is still there, then open it again.");
+    expect(refusal({ kind: "unreadable", path: "/Users/me/gone" }, ["/Users/me"])).toBe("“gone” could not be read. Check that it is still there, then open it again.");
     expect(refusal({ kind: "denied", path: "/Users/me/Downloads/Gels" }, ["/Users/me"])).toContain("Gels");
     expect(refusal({ kind: "stack", path: "/Users/me/a.oib" }, ["/Users/me"])).toBeNull();
   });
@@ -176,7 +176,7 @@ describe("folders chosen in the app", () => {
     const silent = vi.fn(async () => Promise.reject(new ApiError(401, "Unauthorized")));
     const unanswered = rootsFor(["/Volumes/Lab"], true, ["/Users/me"], silent, 0);
     await expect(unanswered).rejects.toBeInstanceOf(GrantUnanswered);
-    await expect(unanswered).rejects.toThrow("FluoroStats could not open ‘Lab’: its engine did not answer. Open it again.");
+    await expect(unanswered).rejects.toThrow("FluoroStats could not open “Lab”: its engine did not answer. Open it again.");
     expect(silent).toHaveBeenCalledTimes(2);
   });
 });

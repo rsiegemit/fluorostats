@@ -2,8 +2,9 @@
 // measures switched on for the run in a family of their own, and the measures it did not test.
 
 import type { Analysis, AnalysisId } from "@/api/types";
-import { SINGLE_TEST } from "./copy";
+import { SINGLE_TEST, SWITCHED_ON } from "./copy";
 import { countWord, list } from "./methods";
+import { SECONDARY } from "./families";
 import { inProse, metricInfo } from "./metrics";
 
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures
@@ -24,11 +25,8 @@ export interface Omnibus {
 export function secondaryNoun(metrics: readonly string[], analysis: Analysis | undefined): string {
   const one = metrics.length === 1;
   const own = analysis?.secondary_built_in === true && metrics.every((m) => analysis.secondary_metrics?.includes(m));
-  return own ? `the analysis's secondary measure${one ? "" : "s"}` : `the measure${one ? "" : "s"} switched on for this run`;
+  return own ? `the analysis's secondary measure${one ? "" : "s"}` : `the measure${one ? "" : "s"} ${SWITCHED_ON}`;
 }
-
-/** omnibus.csv's family of the measures a run switched on (`stats_omnibus.omnibus_table`). */
-const SECONDARY = "secondary";
 
 /** An omnibus.csv's rows as Methods reads them; null for a table that tested no measure and refused none (an older run has none at all). */
 export function omnibusOf(rows: readonly { test: string; p: number | null; metric?: string; reason?: string; family?: string }[]): Omnibus | null {

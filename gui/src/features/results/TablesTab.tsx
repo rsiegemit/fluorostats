@@ -38,7 +38,7 @@ export function TablesTab({ files, tool = null, run, measures = [] }: { files: R
   const tests = spec?.comparisons ? (fileNamed(files, spec.comparisons) ?? null) : null;
   const file = files.find((f) => f.path === chosen) ?? tests ?? files[0] ?? null;
   if (!file) return <EmptyState title="No tables">This run wrote no CSV files.</EmptyState>;
-  const picker = <TablePicker files={files} chosen={file} onChoose={setChosen} />;
+  const picker = <TablePicker files={files} chosen={file} onChoose={setChosen} tool={tool} />;
   return <DataTable key={file.path} file={file} tool={tool} perSample={perSample} run={run} picker={picker} measures={measures} />;
 }
 
@@ -66,11 +66,11 @@ function useSegmentsFit(box: RefObject<HTMLElement | null>, on: boolean): [boole
 /** The tables a run wrote, chosen in the toolbar as Numbers chooses a sheet: a segmented control while
     they fit in one (2–4, and the toolbar's width at any zoom), a pop-up button past that, the open
     table's name alone when there is one. */
-function TablePicker({ files, chosen, onChoose }: { files: RunFile[]; chosen: RunFile; onChoose: (path: string) => void }) {
+function TablePicker({ files, chosen, onChoose, tool }: { files: RunFile[]; chosen: RunFile; onChoose: (path: string) => void; tool: AnalysisId | null }) {
   const box = useRef<HTMLSpanElement>(null);
   const few = files.length > 1 && files.length <= TABLE_SEGMENTS;
   const [fits, measure] = useSegmentsFit(box, few);
-  const labels = useFileLabels();
+  const labels = useFileLabels(tool);
   if (files.length === 1)
     return (
       <span className={s.name} title={chosen.name}>
@@ -87,13 +87,13 @@ function TablePicker({ files, chosen, onChoose }: { files: RunFile[]; chosen: Ru
     );
   return (
     <span ref={box} className={s.picker}>
-      <TableSelect files={files} chosen={chosen} onChoose={onChoose} />
+      <TableSelect files={files} chosen={chosen} onChoose={onChoose} tool={tool} />
     </span>
   );
 }
 
-function TableSelect({ files, chosen, onChoose }: { files: RunFile[]; chosen: RunFile; onChoose: (path: string) => void }) {
-  const labels = useFileLabels();
+function TableSelect({ files, chosen, onChoose, tool }: { files: RunFile[]; chosen: RunFile; onChoose: (path: string) => void; tool: AnalysisId | null }) {
+  const labels = useFileLabels(tool);
   return (
     <Select quiet aria-label="Tables" className={s.tableSelect} value={chosen.path} onChange={(e) => onChoose(e.target.value)}>
       {files.map((f) => (
@@ -167,6 +167,9 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
     </div>
   );
 }
+
+/** A number column is written with thousands grouped (12,345) once any of its values reaches this. */
+const GROUP_THOUSANDS_FROM = 10_000;
 
 /** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once (walk-4 N15). */
 export const orientedNote = (swapped: number) =>
@@ -311,7 +314,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore,
   const [scrollRef, moreRight, checkMore] = useMoreRight();
   const indexOf = useMemo(() => new Map(columns.map((c) => [c.name, c.index])), [columns]);
   // named as the table chooser names it (a11y L5)
-  const label = fileLabel(file.name, useFileLabels());
+  const label = fileLabel(file.name, useFileLabels(tool));
   // each column of measured values at one number of decimals, its largest value's, so a column reads as one; in a long
   // table each measure's rows of a statistic column apart (its own scale and size)
   const decimals = useMemo(() => {
@@ -325,7 +328,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore,
       }
     return new Map([...values].map(([k, v]) => [k, columnDecimals(v)]));
   }, [visible, rows, tool, metricAt]);
-  const thousands = useMemo(() => new Set(visible.filter((c) => c.type === "number" && rows.some((r) => typeof r[c.index] === "number" && Math.abs(r[c.index] as number) >= 10000)).map((c) => c.index)), [visible, rows]);
+  const thousands = useMemo(() => new Set(visible.filter((c) => c.type === "number" && rows.some((r) => typeof r[c.index] === "number" && Math.abs(r[c.index] as number) >= GROUP_THOUSANDS_FROM)).map((c) => c.index)), [visible, rows]);
   const resize = (name: string, w: number | null) =>
     setWidths((m) => {
       const next = new Map(m);
