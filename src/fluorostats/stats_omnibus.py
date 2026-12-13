@@ -182,6 +182,17 @@ def omnibus_table(
     if not extra or main.empty:
         return main
     more = _family_table(df, extra, group, method, refused, SECONDARY_NOUN)
+    # a switched-on measure with the very values of a main one names it too (its q stays
+    # its own family's): "objects counted" is "separate pieces" (r13 corr, r12 L5)
+    labelled = df[df[group].notna()]
+
+    def values(m: str) -> tuple:
+        return tuple(map(repr, pd.to_numeric(labelled[m], errors="coerce").tolist()))
+
+    mains: dict[tuple, str] = {}
+    for m in main["metric"]:
+        mains.setdefault(values(m), m)
+    more["same_as"] = [s or mains.get(values(m), "") for m, s in zip(more["metric"], more["same_as"])]  # fmt: skip
     return pd.concat(
         [main.assign(family="main"), more.assign(family="secondary")], ignore_index=True
     )
