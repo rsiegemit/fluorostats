@@ -680,14 +680,19 @@ def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_o
     said = c.get(f"/api/jobs/{parent.id}/sweep/folder").json()
     assert said["missing"] == str(env["root"]) and said["folder"] is None
     assert said["refused"] == (
-        f"the 2 stacks and 2 blanks this run read in {env['root']} are no longer there: "
+        f"the 2 stacks and 1 blank this run read in {env['root']} are no longer there: "
         "choose where that folder is now"
     )
     body = {"setting": "enrich", "values": [2.0]}
     # a folder chosen that does not hold them, or one the app may not read, is said
     elsewhere = {"input": str(tmp_path / "out")}
     said = c.get(f"/api/jobs/{parent.id}/sweep/folder", params=elsewhere).json()
-    assert "not in “out” either (first: a1.tif)" in said["refused"] and said["missing"] is None
+    # Regression (r13 walk-6 M3, M4): a wrong folder was a dead end (no way to choose again),
+    # and the blank the conditions share was counted once per condition
+    assert said["refused"].endswith(
+        "3 files this run read are not in “out” either (first: a1.tif): choose another folder"
+    )
+    assert said["missing"] == str(env["root"])
     outside = c.get(f"/api/jobs/{parent.id}/sweep/folder", params={"input": "/"}).json()
     assert outside["refused"] and outside["missing"] is None
     refused = c.post(f"/api/jobs/{parent.id}/sweep", json=body)

@@ -15,6 +15,15 @@ import { SweepView } from "./SweepView";
 const { api } = vi.hoisted(() => ({ api: { sweep: vi.fn(), files: vi.fn(), startSweep: vi.fn(), startRecordSweep: vi.fn(), recordRepeat: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api: { ...(await orig<typeof import("@/api/client")>()).api, ...api } }));
 
+// the folder chooser itself is the library's; here it says where it opened and answers with one folder
+vi.mock("@/features/library/FolderPicker", () => ({
+  FolderPicker: ({ start, mode }: { start: string; mode: { onPick: (path: string) => void } }) => (
+    <button type="button" onClick={() => mode.onPick("/data/wrong")}>
+      {`pick in ${start}`}
+    </button>
+  ),
+}));
+
 const threshold = { name: "threshold", label: "Signal threshold", kind: "choice", default: "li", choices: ["otsu", "li", "triangle"], choice_labels: { otsu: "Otsu (most stacks)", li: "Li (fainter structures)" }, advanced: false, unit: null } as unknown as Param;
 const nuclei = { ...(catalog.find((a) => a.id === "quant2d") as Analysis), params: [threshold] } as Analysis;
 vi.mock("@/api/hooks", async (orig) => ({
@@ -111,5 +120,24 @@ describe("D10: the Repeat dialog names the run's own value of the setting, not t
     fireEvent.click(within(choices).getByLabelText("Li (fainter structures)"));
     expect(within(dialog).getByText(/^This run uses Otsu \(most stacks\); this starts 1 linked run, at Li \(fainter structures\)\./)).toBeInTheDocument();
     expect(within(dialog).queryByText(/This run uses Li/)).toBeNull();
+  });
+});
+
+describe("r13 walk-6 M3: a folder chosen for the moved one that does not hold it is never a dead end", () => {
+  const run = { path: "/runs/nuclei", tool: "quant2d", files: [], truncated: false, config: { tool: "quant2d", status: "complete" } } as unknown as Run;
+  it("keeps the way to choose again, the picker opening beside the folder last chosen", async () => {
+    api.recordRepeat.mockImplementation(async (_path: string, input?: string) =>
+      input
+        ? { folder: null, folder_why: null, why: "3 files this run read are not in “wrong” either (first: a1.tif): choose another folder", missing: "/old/Gels" }
+        : { folder: null, folder_why: null, why: "the input folder /old/Gels is not there: choose where the stacks are now", missing: "/old/Gels" },
+    );
+    wrap(<RepeatButton run={run} autoOpen />, "/?sweep=1");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Choose the folder…" }));
+    fireEvent.click(screen.getByRole("button", { name: "pick in /old" }));
+    expect(await within(dialog).findByText(/choose another folder\.$/)).toBeInTheDocument();
+    expect(api.recordRepeat).toHaveBeenLastCalledWith("/runs/nuclei", "/data/wrong");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Choose the folder…" }));
+    expect(screen.getByRole("button", { name: "pick in /data" })).toBeInTheDocument();
   });
 });

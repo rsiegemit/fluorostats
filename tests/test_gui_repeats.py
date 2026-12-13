@@ -103,7 +103,12 @@ def test_a_manifest_run_whose_data_moved_asks_for_the_folder_once(env):
     c = client([env["tmp"]], env["tmp"] / "work")
     said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
     assert said["missing"] == str(env["root"])
-    assert said["why"].startswith("the 2 stacks and 2 blanks this run read in ")
+    assert said["why"].startswith("the 2 stacks and 1 blank this run read in ")
+    # a folder that does not hold them keeps the way to choose another (r13 walk-6 M3)
+    empty = env["tmp"] / "empty"
+    empty.mkdir()
+    wrong = c.get("/api/run/repeat", params={"path": str(folder), "input": str(empty)}).json()
+    assert wrong["missing"] == str(env["root"]) and wrong["why"].endswith("choose another folder")
     now = c.get("/api/run/repeat", params={"path": str(folder), "input": str(moved)}).json()
     assert now["why"] is None and now["missing"] is None
     body = {"path": str(folder), "setting": "enrich", "values": [1.3], "input_dir": str(moved)}
