@@ -1,11 +1,16 @@
 # Pinned dependency versions — reproducibility lockfile for fluorostats.
 #
-# These are the exact versions used to produce the benchmark tables and figures
-# in benchmarks/ (each table's .run.json records them too). pyproject.toml carries permissive lower bounds (>=) for
-# normal installation; this file records the tested, frozen environment so the
-# published results can be reproduced bit-for-bit.
+# These are the exact versions of the current tested environment: the test suite
+# passes on them. pyproject.toml carries permissive lower bounds (>=) for normal
+# installation; this file records one tested, frozen environment.
 #
-# Environment: CPython 3.13.  Install with:
+# The published benchmark tables and figures in benchmarks/ were made with the
+# v0.9.1 release (tag v0.9.1, DOI 10.5281/zenodo.23461861); its own
+# requirements.lock reproduces them exactly (each table's .run.json records the
+# versions used).
+#
+# Environment: CPython 3.13 (fluorostats needs Python >= 3.11 and
+# matplotlib >= 3.11).  Install with:
 #     python -m pip install -r requirements.lock
 # then `pip install -e .` for fluorostats itself.
 
@@ -16,7 +21,7 @@ scikit-image==0.26.0
 tifffile==2026.3.3
 imageio==2.37.2
 imagecodecs==2026.3.6
-matplotlib==3.10.8
+matplotlib==3.11.2
 pandas==3.0.2
 skan==0.13.1
 click==8.3.1
