@@ -394,3 +394,16 @@ describe("Save experiment…, dimmed", () => {
     );
   });
 });
+
+describe("files left out because they cannot be read are files, never stacks (r14 walk-1 N-3)", () => {
+  it("says so in the conditions' sentence, and stacks left out by choice stay stacks", () => {
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "Gel A" });
+    const id = d.conditions[0]!.id;
+    d = reducer(d, { type: "addStacks", id, paths: ["/d/s1.tif", "/d/s2.tif", "/d/s3.tif", "/d/corrupt.tif", "/d/empty.tif"] });
+    const ids = d.conditions[0]!.stacks.slice(3).map((st) => st.id);
+    const unreadable = reducer(d, { type: "removeStacks", stackIds: ids, why: Object.fromEntries(ids.map((i) => [i, "could not be read: cut short or damaged"])) });
+    expect(sheetSentence(unreadable)).toMatch(/ 2 files are left out, listed below\.$/);
+    const chosen = reducer(d, { type: "removeStacks", stackIds: ids });
+    expect(sheetSentence(chosen)).toMatch(/ 2 stacks are left out, listed below\.$/);
+  });
+});

@@ -8,6 +8,7 @@ import { useModKey } from "@/lib/useModKey";
 import { count, type Draft, stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
 import { sampleNoun } from "@/lib/sampleNoun";
+import { leftOutNoun } from "@/lib/leftOutNoun";
 import { DatasetSwitch } from "./DatasetSwitch";
 import type { MappedProblem } from "./problems";
 import { SaveForm } from "./SaveForm";
@@ -70,7 +71,9 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
   const control = draft.conditions.length > 1 ? draft.conditions.find((c) => c.id === draft.control) : undefined;
   const lead = `${stacks.charAt(0).toUpperCase()}${stacks.slice(1)}${from}, in ${count(draft.conditions.length, "condition", undefined, true)}.`;
   const gone = draft.leftOutStacks?.length ?? 0;
-  const out = gone ? ` ${gone === 1 ? `One ${uses.noun ?? "stack"} is` : `${gone} ${uses.noun ?? "stack"}s are`} left out, listed below.` : "";
+  // files that could not be read or measured are files, never stacks, once left out too (r14 walk-1 N-3)
+  const noun = leftOutNoun((draft.leftOutStacks ?? []).map((x) => x.stack.path), draft.leftOutWhy, uses.noun ?? "stack");
+  const out = gone ? ` ${gone === 1 ? `One ${noun} is` : `${gone} ${noun}s are`} left out, listed below.` : "";
   return `${control ? `${lead} ${control.name || "The first"} is the control.` : lead}${out}`;
 }
 
