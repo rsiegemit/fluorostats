@@ -19,6 +19,24 @@ describe("a stats run on a depth table whose stacks reach different depths", () 
     expect(notComparable(t, []).notComparable).toEqual(["auc_normalized_full", "window_covered_um_full"]); // none chosen: every column
     expect(notComparable(null, [])).toEqual({});
   });
+
+  it("reads a full-depth test between two conditions whose stacks reach one depth, as the run does (r14 walk-6 N2)", () => {
+    const t = {
+      columns: ["group", "auc_normalized_full", "window_covered_um_full", "voxel_z_um"],
+      rows: [
+        ["4h", 10, 475.2, 4.8],
+        ["12h", 20, 480, 4.8],
+        ["72h", 30, 499.2, 4.8],
+        ["72h", null, 300, 4.8],
+      ],
+      truncated: false,
+    };
+    const { sameDepth } = notComparable(t, ["auc_normalized_full"], "group");
+    expect(sameDepth?.("auc_normalized_full", "4h", "12h")).toBe(true);
+    expect(sameDepth?.("auc_normalized_full", "12h", "72h")).toBe(false);
+    // no such group column: no pair is read
+    expect(notComparable(t, ["auc_normalized_full"], "condition").sameDepth?.("auc_normalized_full", "4h", "12h")).toBe(false);
+  });
 });
 
 describe("why a censored measure's trend was not tested", () => {

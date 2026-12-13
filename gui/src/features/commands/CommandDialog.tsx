@@ -86,7 +86,7 @@ export function CommandDialog(props: CommandDialogProps) {
 function useCommandValues(cmd: Command, table: Table | null, variant: Variant | null, asked?: SettingValues, parent?: ParentRun) {
   const columns = table?.columns ?? [];
   // a trend never starts ticked on a measure it would call unreliable (censored samples)
-  const given = asked && trendGiven(table, asked);
+  const given = asked && trendGiven(table, asked, cmd.id);
   const control = parent?.control ?? null;
   // the groups the filters leave with a value: a group with none (no accepted fit) is never in the order
   const groupsOf = (v: SettingValues) => {
@@ -117,7 +117,7 @@ function useCommandValues(cmd: Command, table: Table | null, variant: Variant | 
       if (name === "group") return { ...next, ...orderStart(cmd, groupsOf(next), control), ...colorsOf(next) };
       return name === "label" ? { ...next, ...colours(next, variant) } : next;
     });
-  return { values, change, reset: (vt: Variant | null) => setValues(start(vt)), guessed, unticked: untickedNote(asked, given, table) };
+  return { values, change, reset: (vt: Variant | null) => setValues(start(vt)), guessed, unticked: untickedNote(asked, given, table, cmd.id) };
 }
 
 /** Join's "Match rows on": the columns both tables have (null until the other table is read; undefined for

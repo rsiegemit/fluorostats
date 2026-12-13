@@ -29,6 +29,8 @@ export interface Conditions {
   controlColor?: string | null;
   /** Measures whose values do not compare between the table's samples (`notComparable`): never in an answer. */
   notComparable?: readonly string[];
+  /** Whether a pair of conditions' stacks reach one depth for a `notComparable` column: their test compares like with like. */
+  sameDepth?: (column: string, a: string, b: string) => boolean;
   /** Why, as the board says it. */
   depthNote?: string | null;
 }
@@ -57,19 +59,27 @@ export function useSourceConditions(config: Run["config"], path: string | null =
   const origin = isRun ? folder : originRun(jobs, path);
   const source = useRun(origin).data?.config ?? null;
   const read = useTable(table).data ?? null;
-  return { order: conditionOrder(source), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source), ...notComparable(read, config?.metrics) };
+  return { order: conditionOrder(source), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source), ...notComparable(read, config?.metrics, config?.group) };
 }
 
 /**
- * The measures a stats run tested whose values do not compare between samples in the table it read (`comparesAcross`:
- * a full depth over stacks of different depths, which its depth run itself did not test), and the board's note on them.
- * Their tests stay in the tables, never in the answer above them.
+ * The measures a stats run tested whose values do not compare between all samples in the table it read (`comparesAcross`:
+ * a full depth over stacks of different depths, which its depth run itself tests only between stacks of one depth), the
+ * board's note on them, and which pairs of conditions (in `group`) do reach one depth: only their tests are read in the
+ * answer above the tables, as the run reads its own (r14 walk-6 N2).
  */
-export function notComparable(table: Table | null, metrics: unknown): Pick<Conditions, "notComparable" | "depthNote"> {
+export function notComparable(table: Table | null, metrics: unknown, group: unknown = "group"): Pick<Conditions, "notComparable" | "depthNote" | "sameDepth"> {
   if (!table) return {};
   const asked = Array.isArray(metrics) && metrics.length ? metrics.map(String) : table.columns;
   const out = asked.filter((m) => table.columns.includes(m) && !comparesAcross(table, m));
-  return out.length ? { notComparable: out, depthNote: mixedDepthNote(table, out[0]!) } : {};
+  if (!out.length) return {};
+  const gi = table.columns.indexOf(typeof group === "string" ? group : "group");
+  const sameDepth = (column: string, a: string, b: string) => {
+    const ci = table.columns.indexOf(column);
+    const rows = table.rows.filter((r) => [a, b].includes(String(r[gi])) && typeof r[ci] === "number" && Number.isFinite(r[ci]));
+    return gi >= 0 && comparesAcross({ columns: table.columns, rows }, column);
+  };
+  return { notComparable: out, depthNote: mixedDepthNote(table, out[0]!), sameDepth };
 }
 
 /** A stats run's note when it tested a full depth over stacks of different depths (`notComparable`): read only in its table. */
@@ -79,7 +89,7 @@ export function DepthNote({ conditions, tool }: { conditions: Conditions; tool: 
   const names = out.map((m) => metricInfo(m, tool).label).join("; ");
   return (
     <div className={st.noticeInset}>
-      <Notice title="Full-depth values do not compare">{`${conditions.depthNote} ${names}: tested below as asked, but left out of the answers above the tables.`}</Notice>
+      <Notice title="Full-depth values do not compare">{`${conditions.depthNote} ${names}: the answers above the tables read only tests between conditions whose stacks reach one depth.`}</Notice>
     </div>
   );
 }
