@@ -35,3 +35,6 @@ export const SINGLE_TEST = "a single test, not corrected";
 
 /** The title of the question a run whose input folder moved asks before it runs again (Repeat, Run again). */
 export const MOVED_INPUT = "The folder this run read has moved";
+
+/** Why Run left a file out of a run, recorded with it: a label image or mask (Experiment's Run question), counted as such on the run's header. */
+export const LABELS_WHY = "a label image or mask, not an image to measure";

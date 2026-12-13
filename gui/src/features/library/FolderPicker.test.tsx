@@ -110,6 +110,8 @@ describe("FolderPicker", () => {
     expect(screen.getByRole("note")).toHaveTextContent("“Gel set” holds the data this run reads: FluoroStats asks before writing into it.");
     const save = screen.getByRole("button", { name: "Save in “Gel set”" });
     expect(save).not.toHaveClass("primary");
+    // the warning is the button's description, heard where the choice is made (r13 a11y L7)
+    expect(save).toHaveAccessibleDescription("“Gel set” holds the data this run reads: FluoroStats asks before writing into it.");
   });
 
   it("opens where a run is written at the folder last chosen, which is suggested unless the server calls it data", async () => {

@@ -3,11 +3,12 @@ import { isAnalysisId } from "@/lib/analyses";
 import { basename, fileStem } from "@/lib/format";
 import { datasetName } from "@/lib/runName";
 
-/** The run that wrote a command's input: the listed run whose folder holds that file. */
+/** The run that wrote a command's input: the listed run whose folder holds that file, or is that folder (a score of a
+    run reads its whole folder, so its window is named after the run's data, never "output": r13 walk-4). */
 const parentRun = (source: string, jobs: readonly Job[]) =>
   jobs.find((j) => {
     const dir = j.output_dir?.replace(/[\\/]+$/, "");
-    return !!dir && (source.startsWith(`${dir}/`) || source.startsWith(`${dir}\\`));
+    return !!dir && (source.replace(/[\\/]+$/, "") === dir || source.startsWith(`${dir}/`) || source.startsWith(`${dir}\\`));
   });
 
 /** The analysis run whose data a job's document is named after: itself, or for a command the run that wrote its
@@ -36,7 +37,7 @@ export function resultsDataFolder(params: URLSearchParams, jobs: readonly Job[] 
     run's data's dataset (`dataset`, the engine's dataset folder of `resultsDataFolder`, once known; else that folder),
     a command whose run is gone by its file, a run that recorded no source by its own name; else a results folder
     opened from disk; null while nothing is open or the run is not yet listed. */
-export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[] | undefined, dataset: string | null = null): string | null {
+export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[] | undefined, dataset: string | null = null, title: string | null = null): string | null {
   const table = params.get("tablePath");
   if (table) return fileStem(basename(table));
   if (params.get("job")) {
@@ -47,5 +48,13 @@ export function resultsDocumentName(params: URLSearchParams, jobs: readonly Job[
     return job.source ? fileStem(basename(job.source)) : job.label || null;
   }
   const path = params.get("path");
-  return path ? datasetName(path) : null;
+  // a folder opened from disk by its record's title, its folder's name only without one (r13 walk-1 M-k)
+  return path ? title || datasetName(path) : null;
+}
+
+/** The title a run's record gives it (a manifest run's `title`, at its top or in what it resolved), or null. */
+export function recordTitle(config: Record<string, unknown> | null | undefined): string | null {
+  const resolved = config?.resolved;
+  const own = (o: unknown) => (o && typeof o === "object" && typeof (o as { title?: unknown }).title === "string" ? (o as { title: string }).title.trim() : "");
+  return own(resolved) || own(config) || null;
 }

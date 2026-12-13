@@ -60,6 +60,8 @@ describe("BlankNotices", () => {
     const row = (group: string, stack: string, blank: number, depth: number) => ({ group, stack, blankDepth: blank, stackDepth: depth });
     expect(shortTitle([row("Gel A", "a1", 475.2, 480), row("Gel B", "b1", 475.2, 499.2), row("Gel B", "b1", 475.2, 499.2)])).toBe("The blanks are shallower than 2 of the stacks (by 4.8–24\u00a0µm)");
     expect(shortTitle([row("Gel A", "a1", 400, 480), row("Gel A", "a2", 400, 480)])).toBe("Gel A\u2019s blank is shallower than 2 of its stacks (by 80\u00a0µm)");
+    // blanks every condition shares are never one condition's (r13 paper N8)
+    expect(shortTitle([row("Gel A", "a2", 400, 480)], 6)).toBe("The shared blanks are shallower than 1 stack (by 80\u00a0µm)");
   });
 
   it("says a shortfall of 2 % or less in one quiet line, each stack named once", () => {

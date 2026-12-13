@@ -7,6 +7,7 @@ import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
 import type { Experiment } from "./useExperiment";
 import { NO_DYE_WHY, type OddChannels } from "./useChannelCheck";
+import { LABELS_WHY } from "@/lib/copy";
 
 /** The experiment's stacks named like label images or masks (marked by the fill): Run asks whether to measure them. */
 const labelFiles = (ex: Experiment): string[] => flatStacks(ex.draft).flatMap(({ stack }) => (stack.labels ? [stack.path] : []));
@@ -36,8 +37,7 @@ function stackIdsAt(draft: Draft, paths: readonly string[]): string[] {
   return flatStacks(draft).flatMap(({ stack }) => (set.has(stack.path) ? [stack.id] : []));
 }
 
-/** Why Run's questions left stacks out, for the run's record: a label image or mask, a blank for an analysis that takes none. */
-const LABELS_WHY = "a label image or mask, not an image to measure";
+/** Why Run's questions left stacks out, for the run's record: a label image or mask (`LABELS_WHY`), a blank for an analysis that takes none. */
 const BLANK_WHY = "named like a blank (no-dye) stack, and this analysis takes no blank";
 
 /** `why` for each of the draft's stacks at `paths`, by id. */

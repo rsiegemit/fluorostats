@@ -208,7 +208,7 @@ function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Ta
         Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).
       </p>
       {means && found.map((tr) => <TrendChart key={tr.metric} means={means} metric={tr.metric} trend={tr} tool={tool} conditions={conditions} />)}
-      <PlainTable table={tests} tool={tool} />
+      <PlainTable table={tests} caption="Trend tests of each measure" tool={tool} />
     </>
   );
 }

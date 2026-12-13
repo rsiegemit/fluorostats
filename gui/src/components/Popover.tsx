@@ -84,9 +84,11 @@ export function Menu<T extends string>({ label, value, items, onChange, children
                 type="button"
                 role="menuitemradio"
                 aria-checked={i.value === value}
-                disabled={i.disabled}
+                // a choice that does not fit stays in the arrow order, so it is heard with why (APG), but does nothing (r13 a11y L9)
+                aria-disabled={i.disabled || undefined}
                 className={s.item}
                 onClick={() => {
+                  if (i.disabled) return;
                   onChange(i.value);
                   setOpen(false);
                   trigger.current?.focus();

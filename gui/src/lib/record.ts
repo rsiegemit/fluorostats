@@ -1,6 +1,7 @@
 // run_config.json in plain words: what ran, with which settings, on which files,
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
+import { columnLabel } from "@/features/results/columnNames";
 import { ROLE, type Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
 import { commonFolder } from "./format";
@@ -460,6 +461,8 @@ function commandFact(config: Obj, key: string, v: Json): Setting | null {
   if (config.tool !== "stats") return null;
   if (key === "metrics" && Array.isArray(v)) return { key, label: "Measures", value: v.map((m) => metricInfo(String(m)).label).join("; ") };
   if (key === "analyses" && trendOnly(config)) return { key, label: "Tests", value: "A trend along the order of the groups" };
+  // the group column in the dialog's and Methods' words ("Condition"), never its file name "group" (r13 paper L1)
+  if (key === "group" && typeof v === "string") return { key, label: "Groups come from", value: columnLabel(v, null, false) };
   return null;
 }
 
