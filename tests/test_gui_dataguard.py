@@ -615,7 +615,9 @@ def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):
         _stacks(raw / condition, "a.ims", "b.lsm")
     assert "‘Ctrl’ and ‘Drug’, and FluoroStats never" in _asked(home, raw / "run", raw)
     assert "holds 2 microscope files," in _asked(home, raw / "Ctrl" / "x", raw / "Ctrl")
-    notes = _stacks(home / "Notes", "a.txt", "b.pdf")  # nothing a microscope writes or the app reads
+    notes = _stacks(
+        home / "Notes", "a.txt", "b.pdf"
+    )  # nothing a microscope writes or the app reads
     _free(home, notes / "run")
 
 
