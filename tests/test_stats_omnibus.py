@@ -212,22 +212,34 @@ def test_a_measure_refused_is_listed_untested_and_kept_out_of_the_correction():
     assert t.loc[0, "reason"] == "values in fewer than 3 conditions; c censored"
 
 
-@pytest.mark.parametrize("drop", [False, True])
-def test_a_measure_identical_to_an_earlier_one_is_named(monkeypatch, drop):
-    # Regression (ood L4): a window every stack fills alike ("full" = "0-130 µm") is
-    # named; it leaves the BH family only when the owner switches that on
-    monkeypatch.setattr(stats_omnibus, "DROP_SAME_FROM_FAMILY", drop)
+def test_a_measure_identical_to_an_earlier_one_is_tested_once():
+    # Regression (ood L4, r15 correctness N4): a measure with the very values of an
+    # earlier one in every sample (a window the stacks fill alike, a count equal to
+    # another) is the same test: named, not tested and left out of the BH family
     rng = np.random.default_rng(3)
     df = pd.DataFrame({"condition": np.repeat(list("abc"), 4), "m1": rng.normal(size=12)})
     df["m2"] = rng.normal(size=12) + np.repeat([0.0, 1.0, 2.0], 4)
+    df["m3"] = rng.normal(size=12) + np.repeat([0.0, 0.5, 1.0], 4)
     df["copy"] = df["m2"]
-    t = stats_omnibus.omnibus_table(df, ["m1", "m2", "copy"], "condition").set_index("metric")
-    ref = stats_omnibus.omnibus_table(df, ["m1", "m2"], "condition").set_index("metric")
-    assert list(t["same_as"]) == ["", "", "m2"]
-    assert t.loc["copy", "p"] == t.loc["m2", "p"] and t.loc["copy", "q"] == t.loc["m2", "q"]
-    k = 2 if drop else 3
-    assert set(t.correction) == {f"Benjamini-Hochberg FDR across {k} measures"}
-    assert (list(t.loc[["m1", "m2"], "q"]) == list(ref["q"])) == drop
+    t = stats_omnibus.omnibus_table(df, ["m1", "m2", "copy", "m3"], "condition")
+    t = t.set_index("metric")
+    assert list(t["same_as"]) == ["", "", "m2", ""]
+    assert np.isnan(t.loc["copy", ["H", "p", "q"]].astype(float)).all()
+    assert t.loc["copy", "reason"] == "same values as m2"
+    assert set(t.correction) == {"Benjamini-Hochberg FDR across 3 measures"}
+    # the family is the other three: their q are scipy's BH over m = 3
+    kept = ["m1", "m2", "m3"]
+    want = sps.false_discovery_control(t.loc[kept, "p"].to_numpy(float), method="bh")
+    assert np.allclose(t.loc[kept, "q"].to_numpy(float), want, rtol=0, atol=1e-15)
+    # NaN equals NaN; a measure that differs in one sample is no twin
+    df.loc[0, ["m2", "copy"]] = np.nan
+    df["near"] = df["m3"].where(df.index != 5, df["m3"] + 1e-12)
+    t = stats_omnibus.omnibus_table(df, ["m2", "copy", "m3", "near"], "condition")
+    assert list(t["same_as"]) == ["", "m2", "", ""]
+    # a measure the test refuses keeps its own reason, never the twin's
+    tied = df.assign(c1=1.0, c2=1.0)
+    t = stats_omnibus.omnibus_table(tied, ["c1", "c2"], "condition")
+    assert list(t["reason"]) == ["all values tied"] * 2 and list(t["same_as"]) == ["", "c1"]
 
 
 def test_the_omnibus_file_is_written_only_with_three_conditions(tmp_path):
@@ -278,12 +290,11 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family(tmp_path):
     rows = df.rename(columns={"condition": "group"}).to_dict("records")
     assert stats_omnibus.write_omnibus_csv(tmp_path / "o.csv", rows, ["m1"], secondary=["x1"])
     assert list(pd.read_csv(tmp_path / "o.csv")["family"]) == ["main", "secondary"]
-    # Regression (r13 corr, r12 L5): a switched-on measure with a main one's very values
-    # names it, its q its own family's
+    # Regression (r13 corr, r12 L5; r15 correctness N4): a switched-on measure with a main
+    # one's very values names it and is not tested again: its family is the rest
     copy = df.assign(x1=df["m2"])
     named = stats_omnibus.omnibus_table(copy, ["m1", "m2"], "condition", secondary=["x1", "x2"])
-    apart = named[named["family"] == "secondary"]
-    assert list(apart["same_as"]) == ["m2", ""]
-    assert np.allclose(
-        apart["q"], stats_omnibus.omnibus_table(copy, ["x1", "x2"], "condition")["q"]
-    )
+    apart = named[named["family"] == "secondary"].set_index("metric")
+    assert list(apart["same_as"]) == ["m2", ""] and apart.loc["x1", "reason"] == "same values as m2"
+    assert np.isnan(apart.loc["x1", "q"]) and apart.loc["x2", "q"] == apart.loc["x2", "p"]
+    assert set(apart["correction"]) == {"Benjamini-Hochberg FDR across 1 secondary measure"}

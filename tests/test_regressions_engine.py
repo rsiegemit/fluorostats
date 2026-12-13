@@ -55,12 +55,14 @@ def test_an_omnibus_table_of_three_conditions_assigns_nothing_through_an_empty_m
     strict_empty_assignment, metrics
 ):
     """``a_again`` holds the same values as ``a`` (a duplicate window): its row names
-    ``a`` and is not copied from it, so there is no row to assign."""
+    ``a`` and is not tested, so there is no row to assign."""
     values = np.random.default_rng(0).normal(size=9)
     frame = pd.DataFrame({"group": np.repeat(["A", "B", "C"], 3), "a": values, "a_again": values})
     table = stats_omnibus.omnibus_table(frame, metrics, "group")
     assert list(table["metric"]) == metrics
-    assert table["q"].dtype == np.float64 and table["q"].notna().all()
+    assert (
+        table["q"].dtype == np.float64 and list(table["q"].notna()) == [True, False][: len(metrics)]
+    )
     assert list(table["same_as"]) == ["", "a"][: len(metrics)]
 
 

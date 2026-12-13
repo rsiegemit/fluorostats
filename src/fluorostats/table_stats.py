@@ -315,7 +315,8 @@ def _with_bh(rows: list[dict], across: str, apart: Sequence[str] = ()) -> list[d
 
 def pairwise(d: Design) -> dict[str, pd.DataFrame]:
     """``pairwise.csv``: `mann_whitney_contrasts` over every metric and pair of groups,
-    one BH family."""
+    one BH family; a metric with the very values of one before it (`stats.twins`, the
+    main ones first) is listed not tested."""
 
     def entries(metrics):
         return [
@@ -326,9 +327,11 @@ def pairwise(d: Design) -> dict[str, pd.DataFrame]:
     across = "metric x group-pair tests"
     main = [m for m in d.metrics if m not in d.apart]
     refuse = _depth_refusal(d)
-    rows = mann_whitney_contrasts(entries(main), across=across, refuse=refuse)
+    labelled = d.df[d.df[d.group].isin(d.groups)]
+    twin_of = stats.twins({m: labelled[m] for m in [*main, *d.apart]})
+    rows = mann_whitney_contrasts(entries(main), across, refuse, twin_of)
     if d.apart:
-        more = mann_whitney_contrasts(entries(d.apart), f"secondary {across}", refuse)
+        more = mann_whitney_contrasts(entries(d.apart), f"secondary {across}", refuse, twin_of)
         rows = [{**r, "family": "main"} for r in rows] + [
             {**r, "family": "secondary"} for r in more
         ]
