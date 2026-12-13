@@ -17,6 +17,7 @@ from skimage.measure._regionprops_utils import EULER_COEFS3D_26
 
 from . import notes
 from .distance import chunk_slices
+from .metrics_2d import area_fraction
 from .segment import label_compact, label_sizes
 
 # skimage's 2x2x2 configuration weights: each voxel's configuration index is the sum
@@ -30,9 +31,9 @@ _EULER_CONFIG = np.array(
 )
 
 
-def volume_fraction(mask: np.ndarray) -> float:
-    """Fraction of voxels that are foreground (``mask > 0``), in [0, 1] (not a percent)."""
-    return float(np.count_nonzero(np.asarray(mask) > 0) / mask.size)
+# Fraction of voxels that are foreground (``mask > 0``), in [0, 1] (not a percent): the
+# one foreground fraction (SIN-1), by its 3D name.
+volume_fraction = area_fraction
 
 
 def connectivity_metrics(mask: np.ndarray) -> dict:

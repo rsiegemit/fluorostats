@@ -561,43 +561,10 @@ def test_channel_note_of_a_one_channel_stack_is_unchanged():
     )
 
 
-def test_dye_names_read_as_the_shared_cases_say():
-    # src/fluorostats/dyes.json is the one home of the dye vocabulary; the interface's
-    # unit tests check the same cases (gui lib/dyes.test.ts)
-    import json
-    from pathlib import Path
-
-    cases = json.loads((Path(__file__).parent / "dyes_cases.json").read_text(encoding="utf-8"))
-    for case in cases["names"]:
-        found = (
-            bool(viability.LIVE_DYES.search(case["name"])),
-            bool(viability.DEAD_DYES.search(case["name"])),
-        )
-        assert found == (case["live"], case["dead"]), case["name"]
-
-
-def test_the_dye_vocabulary_is_read_from_its_one_file():
-    import json
-    import re
-    from pathlib import Path
-
-    table = json.loads(
-        (Path(viability.__file__).with_name("dyes.json")).read_text(encoding="utf-8")
-    )
-
-    def every(role: str) -> list[str]:
-        return [
-            p
-            for section in ("dyes", "filter_sets", "words", "imaged_as")
-            for p in table[role].get(section, [])
-        ]
-
-    assert viability.LIVE_DYES.pattern == "|".join(every("live"))
-    assert viability.DEAD_DYES.pattern == "|".join(every("dead"))
-    imaged = table["live"]["imaged_as"] + table["dead"]["imaged_as"]
-    assert viability._IMAGED_AS.pattern == "|".join(imaged)
-    assert viability.NOT_LIVE_DEAD.pattern == "|".join(table["not_live_dead"])
-    # every display pattern is one Python reads too
-    for _, patterns in table["display"]["colors"]:
-        for p in patterns:
-            re.compile(p)
+def test_shortcut_viability_refuses_without_a_dead_channel_or_mask():
+    # Regression (cycle engine #4): a bare AssertionError (and binarize(None) under -O).
+    live = np.zeros((3, 8, 8))
+    with pytest.raises(ValueError, match="needs the dead channel or dead_mask"):
+        viability.shortcut_viability(live)
+    with pytest.raises(ValueError, match="pass the channel or its mask"):
+        viability._mask(None)

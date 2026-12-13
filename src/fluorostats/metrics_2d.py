@@ -7,8 +7,8 @@ from scipy.ndimage import label
 
 
 def area_fraction(mask: np.ndarray) -> float:
-    """Fraction of pixels that are foreground (cell-covered, ``mask > 0``), in [0, 1]
-    (not a percent)."""
+    """Fraction of pixels (or voxels) that are foreground (cell-covered, ``mask > 0``),
+    in [0, 1] (not a percent); `metrics_3d.volume_fraction` is this function."""
     return float(np.count_nonzero(np.asarray(mask) > 0) / mask.size)
 
 

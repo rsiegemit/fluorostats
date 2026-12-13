@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import shutil
 import tempfile
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
@@ -32,13 +34,16 @@ AUTO_CROP_SAMPLE_PATCH = 9
 # Keyence BZ-X tube channel (2748 x 3664 x 106) is 8.5 GB of float64.
 DISK_BACKED_BYTES = 2**30
 
-# Real dye/fluorophore names that indicate the green / F-actin channel. Deliberately
-# NOT a positional token like "ch2": the loader pads missing channel names with
-# placeholders "Ch1", "Ch2", … (always placeholders for Leica), so a "ch2" pattern would
-# match invented metadata as if it were a real dye. The "channel 2 is green" convention is
-# instead handled by the positional fallback below (n_ch == 2 → index 1).
+# Real dye/fluorophore names that indicate the green / F-actin channel: dyes.json's
+# "signal", the vocabulary the interface reads too. Deliberately NOT a positional token
+# like "ch2": the loader pads missing channel names with placeholders "Ch1", "Ch2", …
+# (always placeholders for Leica), so a "ch2" pattern would match invented metadata as
+# if it were a real dye. The "channel 2 is green" convention is instead handled by the
+# positional fallback below (n_ch == 2 → index 1).
 _GREEN_PATTERNS = re.compile(
-    r"(alexa.*488|fitc|gfp|green|factin|f-actin|488)",
+    "|".join(
+        json.loads(Path(__file__).with_name("dyes.json").read_text(encoding="utf-8"))["signal"]
+    ),
     re.IGNORECASE,
 )
 
