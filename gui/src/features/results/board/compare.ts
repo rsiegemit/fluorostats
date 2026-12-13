@@ -2,9 +2,10 @@
 // note on small samples, and the other pairs strongest first. Reads the run's own
 // tests (contrasts.csv) and per-sample values; runs no test.
 
+import { isClear } from "@/lib/format";
 import { deltaSize, deltaWords, minimumP, type Contrast, type MetricSpec, type StripGroup } from "../summaryModel";
 import { eachText, notTestedText, shortGroups, shortTests, whyUntested } from "./findings";
-import { above, deltaOf, deltaText, higherOf, isClear, meanText, runTest, qText, said, saidFirst, samplesText, statText, strongestFirst, type TestFamily, familyText } from "./words";
+import { above, deltaOf, deltaText, higherOf, meanText, runTest, qText, said, saidFirst, samplesText, statText, strongestFirst, type TestFamily, familyText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit">;
 

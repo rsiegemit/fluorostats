@@ -1,3 +1,4 @@
+import { isClear } from "@/lib/format";
 import { useState } from "react";
 import type { TOOLS } from "@/lib/tools";
 import { useSearchParams } from "react-router-dom";
@@ -11,7 +12,7 @@ import { useChosenMetrics } from "./useChosenMetrics";
 import { CONDITION_COLOURS, conditionColors } from "@/lib/color";
 import { defaultPair, type Pair } from "./compare";
 import { omnibusFromTable, useOmnibus } from "./omnibus";
-import { familyOf, isClear, isSecondary, testsOf, type TestFamily } from "./words";
+import { familyOf, isSecondary, testsOf, type TestFamily } from "./words";
 import { comparesAcross, filesPerCondition, findingPair, pseudoReplicated, strongestMeasures, testColumn } from "./findings";
 import { twinTests } from "./twinTests";
 import { reasonInWords, sameValuesColumn, sameValuesWords } from "@/lib/sameValues";
