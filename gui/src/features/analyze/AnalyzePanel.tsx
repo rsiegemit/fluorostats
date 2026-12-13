@@ -10,7 +10,8 @@ import { pyG } from "@/lib/windows";
 import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes } from "@/lib/domainScale";
 import { basename, dirname, fileStem } from "@/lib/format";
-import { setPixelUnits, shownUnits } from "@/lib/metrics";
+import { shownUnits } from "@/lib/metrics";
+import { usePixelUnits } from "@/lib/usePixelUnits";
 import { useDefaultAnalysis } from "@/features/experiment/useDefaultAnalysis";
 import { useDatasetOf } from "@/features/jobs/useTreeStacks";
 import { uncalibratedAxes } from "@/features/viewer/maths";
@@ -122,8 +123,7 @@ const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: 
     as a run of it does. An analysis of depth (`depthwise`) measures along z, so its z-step is the size that counts. */
 function useStackUnits(meta: StackMeta | undefined, depthwise = false): boolean {
   const uncalibrated = !!meta && uncalibratedAxes(meta.voxel_size_source).has(depthwise ? "z" : "x");
-  setPixelUnits(uncalibrated);
-  useEffect(() => () => setPixelUnits(false), []);
+  usePixelUnits(uncalibrated);
   return uncalibrated;
 }
 

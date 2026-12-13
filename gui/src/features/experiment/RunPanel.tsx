@@ -7,7 +7,7 @@ import { Button, Field, Menu, Notice, NoticeActions, Segmented, SettingsForm, Te
 import { basename, listed } from "@/lib/format";
 import { APP_NAME } from "@/lib/appName";
 import { RUNS_FOLDER } from "@/lib/copy";
-import { setPixelUnits } from "@/lib/metrics";
+import { usePixelUnits } from "@/lib/usePixelUnits";
 import { uncalibratedAxes } from "@/features/viewer/maths";
 import { rememberAnalysis } from "@/lib/defaultAnalysis";
 import { useMenuFlag } from "@/lib/host/menuState";
@@ -68,8 +68,7 @@ export function RunPanel({ ex, onJump }: { ex: Experiment; onJump: (conditionId:
     as the run measures them and as Explore says them (r15 ood L4). */
 function useDepthInSlices(ex: Experiment) {
   const source = ex.meta?.data?.voxel_size_source;
-  setPixelUnits(!!ex.analysis?.fits_windows && !!source && uncalibratedAxes(source).has("z") && !ex.settings?.z_step_um);
-  useEffect(() => () => setPixelUnits(false), []);
+  usePixelUnits(!!ex.analysis?.fits_windows && !!source && uncalibratedAxes(source).has("z") && !ex.settings?.z_step_um);
 }
 
 /** The settings the form offers (`offeredSettings`, as Explore's): a folder run's condition source only without a sheet, and "Time-lapse files" only where a stack has time points (r14 walk-6 L11), and no 2D shortcuts to compare on single planes (r15 ood L10). */
