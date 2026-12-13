@@ -583,14 +583,25 @@ def claim_output_dir(
     return removed
 
 
+def read_record(folder: str | Path) -> dict:
+    """The run record (`RUN_RECORD`) in ``folder``; ValueError saying why when it cannot be
+    read or holds no JSON object."""
+    try:
+        data = json.loads((Path(folder) / RUN_RECORD).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
+        raise ValueError(f"{RUN_RECORD} cannot be read: {e}") from e
+    if not isinstance(data, dict):
+        raise ValueError(f"{RUN_RECORD} does not hold a run record")
+    return data
+
+
 def _read_record(record: Path) -> dict | None:
-    """A run_config.json's contents; None when it is unreadable or not a JSON object
+    """The record in the file ``record``; None when it is unreadable or not a JSON object
     (the caller then treats the folder as not this tool's)."""
     try:
-        data = json.loads(record.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        return read_record(record.parent)
+    except ValueError:
         return None
-    return data if isinstance(data, dict) else None
 
 
 def _whose(record: dict | None) -> str:

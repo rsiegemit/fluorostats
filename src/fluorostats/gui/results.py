@@ -4,7 +4,6 @@ its tables (or a sample sheet beside the stacks) and any file as it is."""
 from __future__ import annotations
 
 import csv
-import json
 import os
 import re
 import time
@@ -19,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-from ..report import RUN_RECORD  # what makes a folder a run
+from ..report import RUN_RECORD, read_record  # what makes a folder a run
 from ..table_io import clean_header, number, read_rows
 from .catalog import catalog
 from .jobs import (
@@ -126,11 +125,9 @@ def get_run(request: Request, path: str) -> Run:
         return _unrecorded_run(folder)
     config, warning = None, None
     try:
-        config = json.loads(record.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        warning = f"{RUN_RECORD} cannot be read: {e}"
-    if config is not None and not isinstance(config, dict):
-        config, warning = None, f"{RUN_RECORD} does not hold a run record"
+        config = read_record(folder)
+    except ValueError as e:
+        warning = str(e)
     files, truncated = run_files(folder)
     tool = (config or {}).get("tool")
     inferred = config is not None and not tool and (tool := inferred_tool(folder)) is not None

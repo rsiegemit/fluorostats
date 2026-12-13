@@ -23,7 +23,7 @@ import click
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .jobs import _OWN, GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind, option_args
+from .jobs import OWN_OPTIONS, GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind, option_args
 from .manifests import blank_problems, check_manifest, confine_manifest
 from .relocate import MissingInput, NotInChosen, gone_folder, inputs, moved, relocated
 from .results import inferred_tool
@@ -32,7 +32,7 @@ from .sweeps import (
     IS_REPEAT,
     NOT_WHOLE,
     SweepIn,
-    _record,
+    run_record,
     repeat_run,
     setting_value,
     sweep_param,
@@ -45,7 +45,7 @@ router = APIRouter(prefix="/api", tags=["sweeps"])
 # a folder analysis's recorded options that are not given again: the conditions file of
 # the run's own job (its groups are given instead) and the processes it ran in (the
 # repeat chooses its own)
-NOT_GIVEN = (*_OWN, "conditions", "workers", "leave_out")
+NOT_GIVEN = (*OWN_OPTIONS, "conditions", "workers", "leave_out")
 NOT_RECORDED = "this run did not record what it read, so it cannot be repeated"
 NO_TOOL = "this run's record does not say which analysis made it, so it cannot be repeated"
 
@@ -61,7 +61,7 @@ def record_spec(
     repeated: no readable record, not an analysis of conditions, itself a repeat, or an
     input that is missing (`MissingInput` for a folder run's folder) or cannot be read.
     HTTP 403 for an input outside ``readable``."""
-    record = _record(folder)
+    record = run_record(folder)
     tool = record.get("tool") or inferred_tool(folder)
     if tool is None:
         raise ValueError(NO_TOOL)
@@ -207,7 +207,7 @@ def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     # the stacks the run left out stay out of its repeats, with why, as its record says
-    why = _record(folder).get("left_out_why")
+    why = run_record(folder).get("left_out_why")
     why = {str(k): str(v) for k, v in why.items()} if isinstance(why, dict) else {}
     notes = {"left_out": list(why), "left_out_why": why}
     # the repeats are named by the run's own title, as its record gives it, never its folder's

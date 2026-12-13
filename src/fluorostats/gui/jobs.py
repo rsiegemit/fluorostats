@@ -245,12 +245,12 @@ def option_args(kind: str, params: dict[str, Any]) -> list[str]:
         raise ValueError(f"{kind} has no setting(s) {', '.join(unknown)}")
     out: list[str] = []
     for p in every:  # the input, output folder and --overwrite are the GUI's own
-        if p.name in params and isinstance(p, click.Option) and p.name not in _OWN:
+        if p.name in params and isinstance(p, click.Option) and p.name not in OWN_OPTIONS:
             out += _option(p, params[p.name], p.name in inverted)
     return out
 
 
-_OWN = ("input_dir", "output_dir", "overwrite")
+OWN_OPTIONS = ("input_dir", "output_dir", "overwrite")
 
 
 def _option(p: click.Option, v: Any, inverted: bool) -> list[str]:

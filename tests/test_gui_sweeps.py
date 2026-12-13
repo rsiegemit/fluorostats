@@ -353,10 +353,10 @@ def test_the_sweep_record_is_checked_and_recorded(tmp_path):
 
 def test_unreadable_records_and_numbers(tmp_path):
     with pytest.raises(ValueError, match="no readable run record"):
-        sweeps._record(tmp_path)
+        sweeps.run_record(tmp_path)
     (tmp_path / "run_config.json").write_text("[1]")
     with pytest.raises(ValueError, match="no readable run record"):
-        sweeps._record(tmp_path)
+        sweeps.run_record(tmp_path)
     assert sweeps._num("x") is None and sweeps._num(float("inf")) is None
     assert sweeps.measures_of("depth", ["auc_normalized_0_100um", "lambda_um", "other"]) == [
         "auc_normalized_0_100um",
@@ -581,7 +581,7 @@ def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch
     import pandas as pd
 
     outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
-    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "quant3d"})
+    monkeypatch.setattr(sweeps, "run_record", lambda folder: {"tool": "quant3d"})
     monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     # six conditions of one sample each: a perfect order (exact p 2/720), yet no pairwise test
     groups = [f"d{i}" for i in range(6)]
@@ -627,7 +627,7 @@ def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
     import pandas as pd
 
     outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
-    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "depth"})
+    monkeypatch.setattr(sweeps, "run_record", lambda folder: {"tool": "depth"})
     monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     groups = ["A", "A", "B", "C"]
     # full depth other than the window: never its twin (r15 correctness N4)
@@ -679,7 +679,7 @@ def test_a_twins_trend_is_not_read_and_says_which_measure_was_tested(tmp_path, m
     import pandas as pd
 
     outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
-    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "depth"})
+    monkeypatch.setattr(sweeps, "run_record", lambda folder: {"tool": "depth"})
     monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
     values = [1.0, 2.0, 3.0, 4.0]
     table = {"group": ["A", "A", "B", "C"], "role": "primary"}
