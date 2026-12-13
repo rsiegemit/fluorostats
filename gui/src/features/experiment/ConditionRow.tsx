@@ -19,6 +19,7 @@ import s from "./ConditionRow.module.css";
 import { ROLE } from "@/api/types";
 import { shownConditionNames, withoutCondition, withoutSharedWords } from "./naming";
 import { distinctNames, fitNames } from "@/lib/distinctNames";
+import { canvasFont, textMeasurer } from "@/lib/textFit";
 
 /** About as many characters of a caption as a tile shows: on its 96 px tile, and on the 56 px tile of a short window. */
 const TILE_CHARS = 14;
@@ -35,9 +36,6 @@ const subscribeCompact = (on: () => void) => {
 /** Whether the tiles are compact, so their captions are cut apart at the width they have. */
 const useCompactTiles = () => useSyncExternalStore(subscribeCompact, () => !!window.matchMedia?.(COMPACT).matches);
 
-/** One canvas to measure caption text with. */
-let measurer: CanvasRenderingContext2D | null = null;
-
 /** The room a tile's caption has, as its label field draws it: its text width in px and its font. Null until laid out. */
 function useCaptionRoom(tiles: RefObject<HTMLDivElement | null>, compact: boolean): { width: number; font: string } | null {
   const [room, setRoom] = useState<{ width: number; font: string } | null>(null);
@@ -46,8 +44,12 @@ function useCaptionRoom(tiles: RefObject<HTMLDivElement | null>, compact: boolea
       const field = tiles.current?.querySelector<HTMLInputElement>("input[aria-label^=\"Label for\"]");
       if (!field || !field.clientWidth) return;
       const css = getComputedStyle(field);
-      const width = field.clientWidth - parseFloat(css.paddingLeft || "0") - parseFloat(css.paddingRight || "0");
-      setRoom((was) => (was && was.width === width && was.font === css.font ? was : { width, font: css.font }));
+      const inField = field.clientWidth - parseFloat(css.paddingLeft || "0") - parseFloat(css.paddingRight || "0");
+      // the caption is drawn in the field's box, which the full layout's field overhangs (a compact box has no width of its own)
+      const box = field.parentElement?.clientWidth ?? 0;
+      const width = box > 0 ? Math.min(inField, box) : inField;
+      const font = canvasFont(css);
+      setRoom((was) => (was && was.width === width && was.font === font ? was : { width, font }));
     };
     read();
     window.addEventListener("resize", read);
@@ -58,10 +60,9 @@ function useCaptionRoom(tiles: RefObject<HTMLDivElement | null>, compact: boolea
 
 /** `names` cut to the px the caption has (`room`), measured as drawn; by `chars` characters before it is laid out. */
 function fittedCaptions(names: readonly string[], room: { width: number; font: string } | null, chars: number): string[] {
-  measurer ??= room ? document.createElement("canvas").getContext("2d") : null;
-  if (!room || !measurer) return distinctNames(names, chars);
-  measurer.font = room.font;
-  const ctx = measurer;
+  const ctx = room ? textMeasurer() : null;
+  if (!room || !ctx) return distinctNames(names, chars);
+  ctx.font = room.font;
   const fits = (s: string) => ctx.measureText(s).width <= room.width;
   // from about as many characters as the width holds, so only a few lengths are tried
   const sample = "abcdefghijklmnopqrstuvwxyz 0123456789_";
