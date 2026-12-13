@@ -746,3 +746,13 @@ def test_an_analysis_of_single_2d_images_calls_its_samples_images():
     assert in_images("Stacks not measured, two stacks at once") == (
         "Images not measured, two images at once"
     )
+
+
+def test_the_2d_threshold_says_which_suits_separate_objects():
+    # r14 paper L5: the 2D default (Li) stays the CLI's; where it is chosen, the help says Otsu suits nuclei
+    from fluorostats.gui.catalog import catalog
+
+    flat = next(a for a in catalog() if a.id == "quant2d")
+    threshold = next(p for p in flat.params if p.name == "threshold")
+    assert threshold.default == "li"
+    assert "Otsu suits bright, separate objects such as nuclei" in threshold.help
