@@ -11,8 +11,9 @@ import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 import { columnMetric, inProse, shownUnits } from "@/lib/metrics";
 import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
+import { pyG } from "@/lib/windows";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, meanText, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText, withUnitText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -131,7 +132,7 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
   const censored = censoredSentence(metric, groups);
   if (order.length === 0) return [NO_SAMPLE_VALUE, censored].filter(Boolean).join(" ");
   const top = order[0]!;
-  const v = (g: StripGroup) => valueText(g.mean, metric);
+  const v = (g: StripGroup) => meanText(g.mean, metric);
   if (order.length === 1) {
     // the others' values lie beyond the depths sampled: censored, so there is something to compare with, only not as a mean
     const beyond = censoredGroups(groups).filter((g) => g.n === 0);
@@ -198,15 +199,15 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   const groups = shortGroups(fullGroups);
   const order = ranked(groups);
   const censored = censoredGroups(groups);
-  const at = (g: StripGroup) => `${said(g.name)} (${valueText(g.mean, metric)})`;
+  const at = (g: StripGroup) => `${said(g.name)} (${meanText(g.mean, metric)})`;
   const beyond = censored.length ? `${SEP}${beyondText(metric, censored)}` : "";
   if (order.length === 0) return censored.length ? capitalFirst(beyondText(metric, censored)) : NO_SAMPLE_VALUE;
   if (order.length === 1) return censored.length ? `Measurable only in ${at(order[0]!)}${beyond}` : findingSentence(metric, fullGroups, fullTests);
   const [top, bottom] = [order[0]!, order[order.length - 1]!];
-  if (valueText(top.mean, metric) === valueText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
+  if (meanText(top.mean, metric) === meanText(bottom.mean, metric)) return findingSentence(metric, fullGroups, fullTests);
   if (censored.length) return `Highest measurable in ${at(top)}${beyond}`;
   const pairTest = runTest(shortTests(fullTests), top.name, bottom.name);
-  const v = (g: StripGroup) => valueText(g.mean, metric);
+  const v = (g: StripGroup) => meanText(g.mean, metric);
   // conditions that share the highest or lowest mean as shown are counted, never one named for them all (paper L17)
   const tied = (g: StripGroup) => order.filter((x) => v(x) === v(g));
   const named = (g: StripGroup) => (tied(g).length > 1 ? `${tied(g).length} conditions (${v(g)})` : said(g.name));
@@ -228,7 +229,7 @@ export function leadHasQ(metric: Metric, groups: readonly StripGroup[], tests: r
   const order = ranked(shortGroups(groups));
   if (order.length < 2 || censoredGroups(groups).length) return false;
   const [top, bottom] = [order[0]!, order[order.length - 1]!];
-  return valueText(top.mean, metric) !== valueText(bottom.mean, metric) && (runTest(shortTests(tests), top.name, bottom.name)?.q ?? null) !== null;
+  return meanText(top.mean, metric) !== meanText(bottom.mean, metric) && (runTest(shortTests(tests), top.name, bottom.name)?.q ?? null) !== null;
 }
 
 /** "A, B and C". */
@@ -474,7 +475,8 @@ export function mixedDepthNote(table: { columns: string[]; rows: unknown[][] }, 
   if (depthsAlike(stacks)) return null;
   const depths = stacks.map(([d]) => d);
   const [lo, hi] = [Math.min(...depths), Math.max(...depths)];
-  const span = boundSpan(lo, hi, (v) => valueText(v, { format: "number", unit: shownUnits("µm") }));
+  // the depths as the run's chip and Methods write them ("475.2–499.2 µm", `pyG`), never rounded apart (r13 corr L8)
+  const span = boundSpan(lo, hi, (v) => withUnitText(pyG(v), { format: "number", unit: shownUnits("µm") }));
   return `The full depth spans ${span} across the samples, and a deeper stack sums more: full-depth values are compared only between stacks that reach one depth (${SAME_DEPTH_RULE}), and not across all conditions at once.`;
 }
 
