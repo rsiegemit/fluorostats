@@ -203,9 +203,14 @@ describe("RunPanel", () => {
     const leaveOut = vi.fn();
     const text = "The 0–200 µm window reaches past 2 stacks (a, b): their area covers only their own depth, so it is not comparable with deeper stacks.";
     const base = experiment(vi.fn(() => Promise.resolve()));
-    const ex = { ...base, channelNotes: [text], shallow: [{ window: "0–200", ids: ["a", "b"], text }], out: { ...base.out, leaveOut } } as Experiment;
+    // with other notes folded beside it (r13 paper M6): the sentence and its remedy stay in view, never in the fold
+    const ex = { ...base, warning: "First note.", designNote: "Second note.", channelNotes: [text], shallow: [{ window: "0–200", ids: ["a", "b"], text }], out: { ...base.out, leaveOut } } as Experiment;
     render(<RunPanel ex={ex} onJump={() => {}} />);
-    await userEvent.click(screen.getByRole("button", { name: "Leave out the 2 stacks shallower than 0–200 µm" }));
+    expect(screen.getByText("2 notes on the stacks")).toBeInTheDocument();
+    const remedy = screen.getByRole("button", { name: "Leave these 2 stacks out" });
+    expect(remedy.closest("details")).toBeNull();
+    expect(screen.getByText(text).closest("details")).toBeNull();
+    await userEvent.click(remedy);
     expect(leaveOut).toHaveBeenCalledWith(["a", "b"], "shallower than the 0–200 µm window");
   });
 

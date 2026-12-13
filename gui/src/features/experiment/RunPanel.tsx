@@ -297,14 +297,18 @@ const noteCount = (ex: Experiment, lines: readonly string[]) =>
 
 /** The footer's standing notes: a warning, memory, channel sentences the channel question doesn't already say, and the
     blanks' notes. Two or more fold under one line ("3 notes on the stacks"), so the footer never covers the settings and
-    the place results go; the questions about copies and empty conditions always show, as they hold the run back. */
+    the place results go; the questions about copies and empty conditions always show, as they hold the run back, and
+    so does a sentence with its own remedy (a window reaching past shallow stacks, stacks on other stains). */
 function FooterNotes({ ex, lines, inFold = false }: { ex: Experiment; lines: readonly string[]; inFold?: boolean }) {
-  const n = noteCount(ex, lines);
-  const notes = <StandingNotes ex={ex} lines={lines} />;
+  const acted = inFold || ex.blocked ? [] : lines.filter((line) => ex.shallow.some((sh) => sh.text === line) || notedStacks(ex.oddChannels ?? [], line).length > 0);
+  const rest = lines.filter((line) => !acted.includes(line));
+  const n = noteCount(ex, rest);
+  const notes = <StandingNotes ex={ex} lines={rest} />;
   return (
     <>
       {!ex.blocked && <DuplicatesQuestion question={ex.duplicateQuestion} onLeaveOut={ex.leaveOutPaths} />}
       {!ex.blocked && <EmptyConditions ex={ex} />}
+      <ChannelNotes ex={ex} lines={acted} />
       {n > 1 && !inFold ? (
         <details className={s.noteMore}>
           <summary>{`${n} notes on the stacks`}</summary>
@@ -323,19 +327,23 @@ function StandingNotes({ ex, lines }: { ex: Experiment; lines: readonly string[]
       {ex.warning && !ex.blocked && <Notice>{ex.warning}</Notice>}
       {ex.designNote && !ex.blocked && <Notice>{ex.designNote}</Notice>}
       {ex.memoryNote && !ex.blocked && <Notice title={ex.memoryNote.title}>{ex.memoryNote.text}</Notice>}
-      {lines.map((line) => (
-        <ChannelNote
-          key={line}
-          line={line}
-          stacks={notedStacks(ex.oddChannels ?? [], line)}
-          shallow={ex.shallow.find((sh) => sh.text === line)}
-          onLeaveOut={(ids) => ex.out.leaveOut(ids, NO_DYE_WHY)}
-          onLeaveShallow={(sh) => ex.out.leaveOut(sh.ids, shallowWhy(sh.window))}
-        />
-      ))}
+      <ChannelNotes ex={ex} lines={lines} />
       <BlankNoteList notes={ex.blankNotes ?? []} onSwap={(blanks) => ex.dispatch({ type: "useBlanks", blanks })} />
     </>
   );
+}
+
+function ChannelNotes({ ex, lines }: { ex: Experiment; lines: readonly string[] }) {
+  return lines.map((line) => (
+    <ChannelNote
+      key={line}
+      line={line}
+      stacks={notedStacks(ex.oddChannels ?? [], line)}
+      shallow={ex.shallow.find((sh) => sh.text === line)}
+      onLeaveOut={(ids) => ex.out.leaveOut(ids, NO_DYE_WHY)}
+      onLeaveShallow={(sh) => ex.out.leaveOut(sh.ids, shallowWhy(sh.window))}
+    />
+  ));
 }
 
 /** The channel and imaging sentences the footer shows: each once, and none the question about stacks on other channels says itself. */
@@ -386,7 +394,8 @@ function ChannelNote({ line, stacks, shallow, onLeaveOut, onLeaveShallow }: { li
         <>
           {" "}
           <Button variant="quiet" size="sm" className={s.noteButton} onClick={() => onLeaveShallow(shallow)}>
-            {shallow.ids.length === 1 ? `Leave out the stack shallower than ${shallow.window} µm` : `Leave out the ${shallow.ids.length} stacks shallower than ${shallow.window} µm`}
+            {/* the sentence names the window and the stacks: the remedy stays short enough for one line of the column */}
+            {shallow.ids.length === 1 ? "Leave this stack out" : `Leave these ${shallow.ids.length} stacks out`}
           </Button>
         </>
       )}
