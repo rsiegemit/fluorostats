@@ -124,6 +124,18 @@ export function chartDecimals(values: readonly number[]): number {
   return finite.length ? sigFigureDecimals(Math.max(...finite.map(Math.abs))) : 0;
 }
 
+/**
+ * The decimals a measure's means and their spreads share wherever they are shown (r14 walk-3 R14-6): two significant figures
+ * of its smallest standard error, so "34.8 % · 1.0 %" and "6.4 %" in the tables as on the board, never "34.77 % · 1.05 %"
+ * beside a "34.8 %"; undefined with no standard error, or one too small or too large for fixed decimals.
+ */
+export function spreadDecimals(sems: readonly (number | null | undefined)[]): number | undefined {
+  const finite = sems.filter(isFiniteNumber).map(Math.abs).filter((v) => v > 0);
+  if (!finite.length) return undefined;
+  const least = Math.min(...finite);
+  return least < 1e-3 || least >= 1e7 ? undefined : Math.max(0, 1 - Math.floor(Math.log10(least)));
+}
+
 /** A measurement (never a count), to three significant figures even when it lands on a whole number: 39 → "39.0". */
 export const fmtMeasure = (v: number | null | undefined): string => fmtValue(v, isFiniteNumber(v) ? sigDecimals(v) : undefined);
 

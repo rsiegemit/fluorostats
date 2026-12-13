@@ -4,7 +4,7 @@
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { shownUnits } from "@/lib/metrics";
-import { chartDecimals, fmtSig, sig3 } from "@/lib/format";
+import { chartDecimals, fmtSig, sig3, spreadDecimals } from "@/lib/format";
 import { boundSpan } from "./words";
 import { tickDecimals, type StripGroup, type ValueFormat } from "../summaryModel";
 import { DOMAIN_PAD, TICKS } from "../chartMargins";
@@ -91,8 +91,19 @@ const COMPACT: readonly [number, number, string, number][] = [
   [1e5, 1e3, "k", 1e3],
 ];
 
-/** The notation of a chart of `groups` (`ChartNumbers`). */
-export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat): ChartNumbers {
+/** Each group's standard error of the mean, from its primary samples (null with fewer than two). */
+export function groupSems(groups: readonly StripGroup[]): (number | null)[] {
+  return groups.map((g) => {
+    const v = g.points.filter((p) => !p.aux && Number.isFinite(p.value)).map((p) => p.value);
+    if (v.length < 2) return null;
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    return Math.sqrt(v.reduce((a, x) => a + (x - mean) ** 2, 0) / (v.length - 1) / v.length);
+  });
+}
+
+/** The notation of a chart of `groups` (`ChartNumbers`); its means at the decimals of their standard errors (`sems`, by
+    default the groups' own: `spreadDecimals`), as the tables write them, where the values are written as they are. */
+export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat, sems: readonly (number | null)[] = groupSems(groups)): ChartNumbers {
   const k = format === "percent" ? 100 : 1;
   const largest = Math.max(0, ...drawnValues(groups).filter(Number.isFinite).map((v) => Math.abs(v * k)));
   // one prefix for the panel, and never a value below 1 with it ("80 k", never "0.080 M"): the largest prefix that
@@ -105,7 +116,8 @@ export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat)
   // the largest's three figures, and at least two of the smallest (never "0.05 M" for 51,200 beside 1.15 M), at most MOST_DECIMALS more
   const smallest = Math.min(...means.map(Math.abs).filter((v) => v > 0));
   const twoOfSmallest = Number.isFinite(smallest) && smallest < 1 ? Math.min(MOST_DECIMALS, Math.ceil(-Math.log10(smallest)) + 1) : 0;
-  const decimals = counts && div === 1 ? (means.every(Number.isInteger) ? 0 : 1) : Math.max(chartDecimals(means), div > 1 ? twoOfSmallest : 0);
+  const own = div === 1 ? spreadDecimals(sems.map((s) => (s === null ? null : s * k))) : undefined;
+  const decimals = own ?? (counts && div === 1 ? (means.every(Number.isInteger) ? 0 : 1) : Math.max(chartDecimals(means), div > 1 ? twoOfSmallest : 0));
   return { div, suffix, decimals };
 }
 

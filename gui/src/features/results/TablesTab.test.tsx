@@ -209,8 +209,24 @@ describe("a long table of condition summaries (walk-4 N1, lead decision 6)", () 
     render(<TablesTab files={[file("long_group_summary.csv")]} tool="quant3d" />);
     const cells = within(screen.getByRole("table")).getAllByRole("cell").map((c) => c.textContent);
     expect(cells).toContain("50.3 %");
-    expect(cells).toContain("3.96 %");
+    expect(cells).toContain("4.0 %");
     expect(cells).toContain("8,385");
     expect(cells).toContain("12,426");
+  });
+
+  it("writes a measure's means at its SEMs' precision, as the board does (r14 walk-3 R14-6)", () => {
+    TABLES["/run/coverage_group_summary.csv"] = {
+      columns: ["group", "n", "metric", "mean", "sem"],
+      rows: [
+        ["Day 1", 7, "volume_fraction", 0.06381, 0.01208],
+        ["Day 5", 6, "volume_fraction", 0.34765, 0.0105],
+        ["Day 1", 7, "n_components", 216.1, 23.23],
+      ],
+      truncated: false,
+    };
+    render(<TablesTab files={[file("coverage_group_summary.csv")]} tool="quant3d" />);
+    const cells = within(screen.getByRole("table")).getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).toEqual(expect.arrayContaining(["6.4\u00a0%", "1.2\u00a0%", "34.8\u00a0%", "1.1\u00a0%", "216", "23"]));
+    expect(cells).not.toContain("6.38\u00a0%");
   });
 });

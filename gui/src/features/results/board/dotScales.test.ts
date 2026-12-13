@@ -67,14 +67,19 @@ describe("the dot chart's numbers", () => {
 describe("one notation and one precision per chart (D7: aes A8/A15, walk-5 L7, walk-2 L6/M6)", () => {
   const grp = (name: string, values: number[]): StripGroup => ({ name, series: 0, points: values.map((value, i) => ({ label: `${name} ${i}`, value, aux: false })), mean: values.reduce((a, v) => a + v, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
 
-  it("writes every mean of a chart to the decimals of its largest", () => {
-    const groups = [grp("A", [6.5, 6.9]), grp("B", [14.6, 14.8]), grp("C", [9.9, 10.1])];
+  it("writes every mean of a chart to the decimals of its smallest standard error, as the tables do (r14 walk-3 R14-6)", () => {
+    // SEMs 1.0, 1.5 and 2.0: two figures of the smallest is one decimal
+    const groups = [grp("A", [5.7, 7.7]), grp("B", [13.2, 16.2]), grp("C", [8, 12])];
     const n = chartNumbers(groups, "number");
     expect(groups.map((g) => meanText(g, "number", n))).toEqual(["6.7", "14.7", "10.0"]);
+    // a share's standard error in points: 6.381 % ± 1.208 and 34.77 % ± 1.05 read 6.4 % and 34.8 %, never 6.38 %
+    expect(chartNumbers([grp("D1", [0.05, 0.07813]), grp("D5", [0.3372, 0.3582])], "percent").decimals).toBe(1);
+    // the standard errors given (a summary table's) rather than the samples'
+    expect(chartNumbers(groups, "number", [0.5, null]).decimals).toBe(2);
   });
 
-  it("gives counts' means one decimal when any is a fraction, none when all are whole", () => {
-    const counts = [grp("A", [10, 10]), grp("B", [6, 7]), grp("C", [11, 11])];
+  it("gives counts' means the decimals of the largest when no standard error is known, none when all are whole", () => {
+    const counts = [grp("A", [10]), grp("B", [6.5]), grp("C", [11])];
     expect(counts.map((g) => meanText(g, "number", chartNumbers(counts, "number")))).toEqual(["10.0", "6.5", "11.0"]);
     const whole = [grp("A", [10, 10]), grp("B", [6, 6])];
     expect(whole.map((g) => meanText(g, "number", chartNumbers(whole, "number")))).toEqual(["10", "6"]);
