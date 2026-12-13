@@ -13,7 +13,7 @@ import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
 import { SEPARATELY } from "@/lib/copy";
 import { pyG } from "@/lib/windows";
-import { fmtSig } from "@/lib/format";
+import { belowAlpha, fmtSig } from "@/lib/format";
 import { deltaSize, minimumP } from "../summaryModel";
 import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, meanText, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, strongestFirst, uText, valueText, withUnitText } from "./words";
 
@@ -183,7 +183,7 @@ function leadClarity(hi: StripGroup, lo: StripGroup, t: Contrast | null, overall
   if (isClear(t.q)) return [every ? "no overlap" : "", `clear, ${q}`];
   // samples that do not overlap yet no clear q: one phrase on every card, "no overlap · not resolved, q = 0.1", whatever the
   // test across all conditions says ("differ overall" is the rail's word); the sample size when no test of it can be clear
-  const few = minimumP(hi.n, lo.n) >= SIGNIFICANT ? ` (${nText(hi, lo)})` : "";
+  const few = !belowAlpha(minimumP(hi.n, lo.n), SIGNIFICANT) ? ` (${nText(hi, lo)})` : "";
   // one template for every pair that is not clear, overlapping or not (r13 walk-2 L18): "not resolved, q = 0.22", never
   // "not clear" (the board's header says that of every test: r10 aesthetic N26)
   return [every ? "no overlap" : "samples overlap", `not resolved${noneSaid || isClear(overallQ) ? "" : few}, ${q}`];
@@ -445,7 +445,7 @@ export function pseudoReplicated(tests: readonly Contrast[], files: ReadonlyMap<
     if (t.q === null) return t;
     const [fa, fb] = [files.get(t.a) ?? 0, files.get(t.b) ?? 0];
     const floor = minimumP(fa, fb);
-    const reach = fa && fb ? `: ${fa} and ${fb} independent files, whose own test cannot go below ${qText(floor, "p")}${floor >= SIGNIFICANT ? ", so none can be clear" : ""}` : "";
+    const reach = fa && fb ? `: ${fa} and ${fb} independent files, whose own test cannot go below ${qText(floor, "p")}${!belowAlpha(floor, SIGNIFICANT) ? ", so none can be clear" : ""}` : "";
     return { ...t, q: null, reason: `its time points were counted as samples, but they are repeated measures of one file${reach}` };
   });
 }
