@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { X } from "lucide-react";
 import { ICON } from "@/components/icon";
-import { ActionMenu, Button, IconButton } from "@/components";
+import { ActionMenu, announce, Button, IconButton } from "@/components";
+import { land } from "@/lib/focusRescue";
 import { useModKey } from "@/lib/useModKey";
 import { type Action, count, type Draft, leftOutHome, stackName } from "./model";
 import { flatStacks } from "./stackEdits";
@@ -14,6 +15,8 @@ const UNDO_MS = 10_000;
 interface Undo {
   draft: Draft;
   text: string;
+  /** Where focus goes once undone (a CSS selector): what came back, never the page's heading. */
+  focus: string;
 }
 
 /** Leave stacks out of the run, or remove a whole condition, in one step, with the draft as it
@@ -29,7 +32,8 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
   const leaveOut = (ids: string[], why?: string | Readonly<Record<string, string>>) => {
     const gone = flatStacks(draft).filter(({ stack }) => ids.includes(stack.id));
     if (!gone.length) return;
-    setUndo({ draft, text: gone.length === 1 ? `${stackName(gone[0]!.stack)} left out` : `${gone.length} stacks left out` });
+    const text = gone.length === 1 ? `${stackName(gone[0]!.stack)} left out` : `${gone.length} stacks left out`;
+    setUndo({ draft, text, focus: `[data-stack="${CSS.escape(gone[0]!.stack.id)}"] [role="button"]` });
     const reasons = typeof why === "string" ? Object.fromEntries(ids.map((id) => [id, why])) : why;
     dispatch({ type: "removeStacks", stackIds: ids, ...(reasons ? { why: reasons } : {}) });
   };
@@ -41,12 +45,21 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
     const name = c.name.trim() || "The condition";
     const stacks = gone.reduce((n, x) => n + x.stacks.length, 0);
     const text = gone.length > 1 ? `${gone.length} conditions removed${stacks ? `, with their ${count(stacks, "stack")}` : ""}` : stacks ? `${name} removed, with its ${count(stacks, "stack")}` : `${name} removed`;
-    setUndo({ draft, text });
+    setUndo({ draft, text, focus: `#${CSS.escape(`cond-${c.id}`)} input` });
     for (const x of gone) dispatch({ type: "removeCondition", id: x.id });
   };
   const removeCondition = (id: string) => removeConditions([id]);
+  /** Undo: the draft as it was, said aloud, and focus on what came back once it is drawn (r13 a11y L3). */
   const restore = () => {
-    if (undo) dispatch({ type: "load", draft: undo.draft });
+    if (undo) {
+      dispatch({ type: "load", draft: undo.draft });
+      announce(`Undone: ${undo.text}`);
+      const { focus } = undo;
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(focus);
+        if (el) land(el);
+      });
+    }
     setUndo(null);
   };
   /** Put a left-out stack back where it came from, or in the condition `into`, with an Undo. */
@@ -54,7 +67,7 @@ export function useLeaveOut(draft: Draft, dispatch: (a: Action) => void) {
     const kept = (draft.leftOutStacks ?? []).find((x) => x.stack.path === path);
     const home = kept && (into ? draft.conditions.find((c) => c.id === into) : leftOutHome(draft, kept));
     if (!kept || !home) return;
-    setUndo({ draft, text: `${stackName(kept.stack)} put back in ${home.name.trim() || "its condition"}` });
+    setUndo({ draft, text: `${stackName(kept.stack)} put back in ${home.name.trim() || "its condition"}`, focus: "#left-out-title" });
     dispatch({ type: "restoreStack", path, ...(into ? { into } : {}) });
   };
   useModKey("z", () => undo && restore());

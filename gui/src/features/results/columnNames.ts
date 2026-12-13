@@ -38,7 +38,8 @@ const COLUMN_WORDS: Record<string, string> = {
   correction: "Correction",
   reason: "Why not tested",
   not_measured_why: "Why not measured",
-  n_partial: "Partial samples",
+  // samples whose stack ends inside the window: their area covers only part of it (r13 paper N18)
+  n_partial: "Samples short of the window",
   same_as: "Same test as",
   n: "n",
   mean: "Mean",
@@ -269,6 +270,8 @@ export const correctionText = (v: string) =>
     .replace(/across (\d+) stratum x metric x group-pair tests/, (_, n: string) => `across ${n} tests (stratum × measure × condition pair)`)
     .replace(/across (\d+) metric x group-pair tests/, (_, n: string) => `across ${n} tests (measure × condition pair)`)
     .replace(/across (\d+) window x group-pair tests/, (_, n: string) => `across ${n} tests (window × condition pair)`)
+    // any other family's grid ("switched-on measure x group-pair tests") in the same words, never ASCII "x" (r13 paper N18)
+    .replace(/across (\d+) (.+?) x group-pair tests/, (_, n: string, noun: string) => `across ${n} tests (${noun} × condition pair)`)
     .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`)
     // one noun for a pair everywhere: "condition pair", never "group pairs" beside it (r13 corr, r12 L9)
     .replace(/across (\d+) group pairs/, "across $1 condition pairs")

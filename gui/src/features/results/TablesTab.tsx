@@ -111,6 +111,8 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
   const [chosenHidden, setHidden] = useState<Set<number> | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [charting, setCharting] = useState(false);
+  // the chart's region named as the table chooser names the file, never by its path (r13 a11y L4)
+  const fileName = fileLabel(file.name, useFileLabels());
   // tests between conditions read treated against control, as on the board; the file keeps its own order
   const oriented = useMemo(() => (table.data ? orientTable(table.data, run?.order ?? [], run?.control ?? null) : null), [table.data, run?.order, run?.control]);
   const data = oriented?.table;
@@ -128,7 +130,7 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
       <TableToolbar picker={picker} file={file} tool={tool} perSample={perSample} run={run} data={table.data} columns={columns} hidden={hidden} onHide={setHidden} charting={charting} onChart={setCharting} />
       {data && columns.length > 0 && <TableCaption id={methodId} said={said} rows={data.rows.length} columns={columns.length} swapped={oriented?.swapped ?? 0} />}
       {charting && data && (
-        <div className={s.chart} role="region" aria-label={`Chart of ${file.name}`}>
+        <div className={s.chart} role="region" aria-label={`Chart of ${fileName}`}>
           <TableChart table={data} tool={tool} conditions={run} />
         </div>
       )}
@@ -329,7 +331,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore,
       return next;
     });
   return (
-    <div ref={scrollRef} className={clsx(s.scroll, moreRight && s.moreRight)} tabIndex={0} aria-label={`${file.name} table`} onScroll={checkMore}>
+    <div ref={scrollRef} className={clsx(s.scroll, moreRight && s.moreRight)} tabIndex={0} role="region" aria-label={`${label} table`} onScroll={checkMore}>
       <table className={s.table} aria-label={label} aria-describedby={describedBy}>
         <TableHead visible={visible} tool={tool} sort={sort} onSort={onSort} widths={widths} onResize={resize} />
         <tbody>
@@ -451,7 +453,12 @@ interface SortProps {
 export const DELTA_READ = "δ > 0: first condition higher";
 
 /** A column header's tooltip: its name in the file, and for Cliff's δ which way it reads. */
-export const headTitle = (name: string) => (name === "cliffs_delta" ? `${name} · ${DELTA_READ}` : name);
+/** What a heading's tooltip adds to the file's own column name: how to read δ, what a sample short of its window is. */
+const HEAD_READ: Record<string, string> = {
+  cliffs_delta: DELTA_READ,
+  n_partial: "samples whose stack ends before the window does, so their area covers only part of it",
+};
+export const headTitle = (name: string) => (HEAD_READ[name] ? `${name} · ${HEAD_READ[name]}` : name);
 
 function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
   const hint = useId();

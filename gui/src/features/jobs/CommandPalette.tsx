@@ -10,11 +10,13 @@ import s from "./CommandPalette.module.css";
 
 /** The palette's keys: arrows move, Enter runs the highlighted command, Esc closes
     (here rather than through the dialog's cancel, which WebKit on Linux does not
-    always fire). */
+    always fire). Tab keeps focus on the search field, the palette's one stop: the list
+    is moved through with the arrows, and Tab never leaves for the page or the bare dialog. */
 function onPaletteKey(e: ReactKeyboardEvent, on: { move: (by: 1 | -1) => void; enter: () => void; close: () => void }) {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") on.move(e.key === "ArrowDown" ? 1 : -1);
   else if (e.key === "Enter") on.enter();
   else if (e.key === "Escape") on.close();
+  else if (e.key === "Tab") e.currentTarget.querySelector<HTMLElement>("[role='combobox']")?.focus();
   else return;
   e.preventDefault();
 }

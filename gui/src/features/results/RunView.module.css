@@ -300,9 +300,14 @@
 .stackNote summary::marker {
   content: "";
 }
-.stackNote p {
+.stackNote p,
+.stackList {
   margin-top: var(--space-1);
   padding-left: var(--space-4);
+}
+.stackList {
+  margin-bottom: 0;
+  list-style: none;
 }
 .warnGlyph {
   flex: none;

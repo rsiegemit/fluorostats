@@ -448,6 +448,14 @@ def test_load_auto_single_plane_drops_z_from_calibration_record(tmp_path):
     assert arr.shape == (2, 8, 8)
     assert meta["voxel_size_um"] == (0.5, 0.5)
     assert meta["voxel_size_source"] == "y:file,x:file"
+    # read as a volume (or its layout only), one plane is never said to lack a z calibration
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        warnings.filterwarnings("ignore", ".*there is no contrast", DataNote)
+        _, meta = load_volume(p)
+        shape, layout = io.read_volume_layout(p)
+    assert shape[1] == 1 and meta["voxel_size_source"].startswith("z:default,")
+    assert layout["voxel_size_source"] == meta["voxel_size_source"]
 
 
 def test_load_auto_falls_back_to_image_on_volume_error(monkeypatch, tmp_path):
