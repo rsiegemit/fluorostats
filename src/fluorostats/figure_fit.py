@@ -1,7 +1,8 @@
 """Fitting a figure's text to its room, only when it does not fit: condition names under
 the bars that would run into each other are wrapped or angled (`fit_names`), a legend
-that would cover the plot is moved below it (`fit_legend`), and a y-axis title taller
-than the plot is wrapped (`fit_ylabel`). A figure whose text already
+that would cover the plot is moved below it (`fit_legend`), a y-axis title taller
+than the plot is wrapped (`fit_ylabel`), and a title wider than its room is wrapped
+(`fit_width`, `fit_titles`). A figure whose text already
 fits is left exactly as it is, so its files do not change.
 """
 
@@ -34,11 +35,14 @@ def fit_names(fig, ax) -> bool:
     as they are; whether any was changed."""
     texts = [t.get_text() for t in ax.get_xticklabels()]
     ticks = list(ax.get_xticks())
-    if len(ticks) < 2:
+    if not ticks:
         return False
     renderer = fig.canvas.get_renderer()
     xs = ax.transData.transform([(x, 0) for x in ticks])[:, 0]
-    room = float(np.min(np.diff(np.sort(xs)))) - _NAME_GAP_PX
+    if len(ticks) > 1:
+        room = float(np.min(np.diff(np.sort(xs)))) - _NAME_GAP_PX
+    else:  # a lone name, centred under its place, may take the figure's width there
+        room = 2 * min(xs[0] - fig.bbox.x0, fig.bbox.x1 - xs[0])
 
     def fits() -> bool:
         return all(t.get_window_extent(renderer).width <= room for t in ax.get_xticklabels())
@@ -73,6 +77,8 @@ def _angle_names(fig, ax, ticks: list, texts: list[str]) -> None:
     cut, said = short_names(texts, _NAME_CHARS)
     name_axis(ax.xaxis, said)
     ax.set_xticks(ticks, cut, rotation=_NAME_ANGLE, ha="right", rotation_mode="anchor")
+    if len(ticks) < 2:  # a lone name has no neighbour to stand apart from
+        return
     line = max(t.get_fontsize() for t in ax.get_xticklabels()) * fig.dpi / pubfig.PT_PER_INCH
     xs = ax.transData.transform([(x, 0) for x in ticks])[:, 0]
     step = float(np.min(np.diff(np.sort(xs))))
@@ -179,6 +185,41 @@ def _balanced(text: str, lines: int) -> str:
     widths = range(-(-len(text) // lines), len(text) + 1)
     wraps = (textwrap.wrap(text, w, break_long_words=False, break_on_hyphens=False) for w in widths)
     return "\n".join(next(w for w in wraps if len(w) <= lines))
+
+
+# Each step of making a title smaller to fit goes this much under its room.
+_SHRINK_MARGIN = 0.97
+# The most steps it takes.
+_SHRINK_STEPS = 8
+
+
+def fit_width(text, room: float) -> bool:
+    """Wrap ``text`` (a title) between words into as few lines as keep it within ``room``
+    px, when it is wider (a long condition name); when even a word a line is wider, make
+    its type smaller until it fits. A title that fits is left as it is. Whether it changed."""
+    renderer = text.figure.canvas.get_renderer()
+    said = text.get_text()
+    if text.get_window_extent(renderer).width <= room:
+        return False
+    for lines in range(2, said.count(" ") + 2):
+        text.set_text(_balanced(said, lines))
+        if text.get_window_extent(renderer).width <= room:
+            return True
+    # type does not scale quite in step with its size (hinting): a little under, until it
+    # fits, in at most `_SHRINK_STEPS` steps (no room at all is never reached)
+    for _ in range(_SHRINK_STEPS):
+        width = text.get_window_extent(renderer).width
+        if width <= room:
+            break
+        text.set_fontsize(text.get_fontsize() * _SHRINK_MARGIN * max(room, 0.0) / width)
+    return True
+
+
+def fit_titles(fig, axes) -> bool:
+    """Fit the title over each of ``axes`` (a panel's name) to the panel's width
+    (`fit_width`); titles that fit are left as they are. Whether any changed."""
+    renderer = fig.canvas.get_renderer()
+    return any([fit_width(ax.title, ax.get_window_extent(renderer).width) for ax in axes])
 
 
 # ---------------------------------------------------------------------------
@@ -358,7 +399,9 @@ __all__ = [
     "distinct_names",
     "fit_legend",
     "fit_names",
+    "fit_titles",
     "fit_value_ticks",
+    "fit_width",
     "fit_ylabel",
     "name_axis",
     "short_names",

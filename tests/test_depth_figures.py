@@ -810,3 +810,100 @@ def test_the_y_title_is_fitted_again_only_while_wrapping_makes_it_shorter(
     plot_depth_curves(rows, aggs, colors, "bg_subtracted", "A B C", None, tmp_path / "c")
     assert _saved(tmp_path / "c") == [True, True]
     assert last_axes().get_ylabel() == "A B\nC"  # the wrap that was no shorter is undone
+
+
+_SWEEP_NAMES = [
+    "Hydrogel formulation with 10 % w/v crosslinker, day {i}",
+    "µ-slide 5 µm channel, 37 °C, replicate series {i}",
+    "Sample set {i}",
+    "Ünïcödé — tracer ⟨{i}⟩ in a very long condition name that keeps going past any label width",
+]
+
+
+def _sweep_names(n):
+    return [_SWEEP_NAMES[i % 4].format(i=i + 1) for i in range(n)]
+
+
+@pytest.mark.parametrize("n", [1, 2, 7])
+@pytest.mark.parametrize("normalized", [True, False])
+def test_long_auc_names_and_the_value_title_stay_inside_the_figure(
+    tmp_path, last_axes, n, normalized
+):
+    # r16 figure sweep: a lone long name was never fitted and ran past both sides; names
+    # angled under the plot shortened it after its title was fitted, which then ran past the top
+    window = parse_window([0, 12])
+    names = _sweep_names(n)
+    rows = [
+        _auc_row(g, i, [window], 0.3 + 0.1 * k + 0.05 * i)
+        for k, g in enumerate(names)
+        for i in range(2)
+    ]
+    plot_auc(rows, dict.fromkeys(names, "#3F6AB3"), window, tmp_path / "a", normalized)
+    ax = last_axes()
+    fig = ax.figure
+    fig.canvas.draw()
+    assert _outside(_axis_texts(ax), fig.bbox, fig.canvas.get_renderer()) == []
+
+
+def test_thirty_long_panel_titles_wrap_to_their_panels_inside_the_figure(tmp_path, last_axes):
+    # r16 figure sweep: the right column's long names ran up to 22 px past the figure
+    names = _sweep_names(30)
+    z = np.linspace(0, 20, 11)
+    aggs = {
+        n: {"depth_um": z, "norm_mean": np.exp(-z / (8 + i)), "norm_sem": np.zeros(11), "n": 2}
+        for i, n in enumerate(names)
+    }
+    curves = [
+        {"group": n, "stack": "s", "role": "primary", "result": {"depth_um": z, "normalized": a}}
+        for n, a in ((n, aggs[n]["norm_mean"]) for n in names)
+    ]
+    colors = group_colours([{"name": n} for n in names])
+    plot_depth_curves(curves, aggs, colors, "normalized", "Normalised", None, tmp_path / "c")
+    fig = last_axes().figure
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    panels = [ax for ax in fig.axes if ax.axison]
+    assert _outside([ax.title for ax in panels], fig.bbox, renderer) == []
+    for ax in panels:
+        assert ax.title.get_window_extent(renderer).width <= ax.get_window_extent(renderer).width
+    assert any("\n" in ax.get_title() for ax in panels)
+
+
+def test_a_title_of_one_word_too_wide_is_made_smaller():
+    from fluorostats import figure_fit
+
+    fig, ax = plt.subplots(figsize=(2, 2))
+    ax.set_title("Supercalifragilisticexpialidocious" * 2)
+    size = ax.title.get_fontsize()
+    fig.canvas.draw()
+    assert figure_fit.fit_titles(fig, [ax])
+    renderer = fig.canvas.get_renderer()
+    assert ax.title.get_fontsize() < size
+    assert ax.title.get_window_extent(renderer).width <= ax.get_window_extent(renderer).width + 1
+    assert not figure_fit.fit_titles(fig, [ax])  # fits now: left as it is
+    plt.close(fig)
+
+
+def test_a_title_with_no_room_at_all_is_fitted_in_a_bounded_number_of_steps():
+    from fluorostats import figure_fit
+
+    fig, ax = plt.subplots(figsize=(2, 2))
+    title = ax.set_title("Supercalifragilisticexpialidocious")
+    fig.canvas.draw()
+    assert figure_fit.fit_width(title, 0.0)  # returns: no endless shrinking toward no room
+    plt.close(fig)
+
+
+def test_a_lone_unbreakable_auc_name_too_wide_is_angled_without_widening(tmp_path, last_axes):
+    ax, texts, width = _auc_names(tmp_path, last_axes, ["Supercalifragilistic" * 4], "lone")
+    assert {t.get_rotation() for t in ax.get_xticklabels()} == {40.0}
+    assert width == pytest.approx(3.6)  # no neighbour to stand apart from
+
+
+def test_an_axis_with_no_names_has_none_to_fit():
+    from fluorostats import figure_fit
+
+    fig, ax = plt.subplots()
+    ax.set_xticks([])
+    assert not figure_fit.fit_names(fig, ax)
+    plt.close(fig)

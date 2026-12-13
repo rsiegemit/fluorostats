@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.colors import to_hex
+from mpl_toolkits.mplot3d import proj3d
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from fluorostats.metrics_3d import (
@@ -297,3 +298,52 @@ def test_mesh_export_refuses_an_empty_mask_and_an_unknown_format(tmp_path):
     verts, faces = isosurface_mesh(_solid_mask(), smooth_iter=1)
     with pytest.raises(ValueError, match="mesh format"):
         save_mesh(verts, faces, tmp_path / "m.ply")
+
+
+@pytest.mark.parametrize(
+    ("extent", "bar"), [(32.0, 10.0), (1200.0, 200.0), (600.0, 200.0), (150.0, 50.0), (1.5, 0.5)]
+)
+def test_the_scale_bar_is_the_longest_round_length_within_a_third_of_the_volume(extent, bar):
+    from fluorostats.render3d import scalebar_length
+
+    assert scalebar_length(extent) == bar
+
+
+def _scalebar(ax):
+    """The scale bar's line and its label on a rendered isosurface axis."""
+    label = next(t for t in ax.texts if t.get_text().endswith(" µm"))
+    line = next(ln for ln in ax.get_lines() if ln.get_linewidth() == 3.0)
+    return line, label
+
+
+@pytest.mark.parametrize(
+    ("shape", "voxel", "bar"),
+    [((12, 40, 40), (2.0, 0.8, 0.8), 10.0), ((40, 200, 200), (10.0, 6.0, 6.0), 200.0)],
+)
+def test_the_scale_bar_stays_in_the_box_and_its_label_clear_of_the_ticks(shape, voxel, bar):
+    # r16 figure sweep: a 200 µm bar on a 32 µm volume ran off the frame, and on a real-size
+    # volume its label sat on the "0" tick
+    mask = np.zeros(shape, dtype=bool)
+    mask[2:8, 10:20, 10:20] = True
+    fig = plt.figure(figsize=(6, 5))
+    ax = fig.add_subplot(111, projection="3d")
+    render_isosurface(mask, voxel_size_um=voxel, ax=ax, downsample=(1, 1, 1), scalebar_um=bar)
+    line, label = _scalebar(ax)
+    xs, _, _ = line.get_data_3d()
+    assert 0 <= min(xs) and max(xs) <= shape[2] * voxel[2]
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    # where the drawn label stands: its 3D place projected (drawing puts it back after)
+    x, y, _ = proj3d.proj_transform(*label.get_position_3d(), ax.get_proj())
+    label.set_position((x, y))
+    box = label.get_window_extent(renderer)
+    plot = ax.get_window_extent(renderer)
+    assert plot.contains(box.x0, box.y0) and plot.contains(box.x1, box.y1)
+    # above the bar, not on it: its foot over the bar's middle
+    ends = proj3d.proj_transform(*map(np.asarray, line.get_data_3d()), ax.get_proj())[:2]
+    middle = ax.transData.transform((np.mean(ends[0]), np.mean(ends[1])))
+    assert box.y0 >= middle[1]
+    ticks = [t for axis in (ax.xaxis, ax.yaxis, ax.zaxis) for t in axis.get_ticklabels()]
+    assert not any(t.get_text() and box.overlaps(t.get_window_extent(renderer)) for t in ticks)
+    assert label.get_text() == f"{bar:g} µm"
+    plt.close(fig)
