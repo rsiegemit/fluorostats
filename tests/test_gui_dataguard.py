@@ -130,8 +130,8 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
 
 
 def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client, tmp_path):
-    """edge/conditions_1: the stacks lie in the one condition's folder, the folder above it is
-    their dataset (as the interface names it) and holds no stack itself: saving there asks."""
+    """edge/conditions_1: the stacks lie in one folder, their dataset (as the interface names it);
+    the folder above holds it and no stack itself: saving there asks."""
     _, _, p = client
     lib = tmp_path / "library"
     dataset = lib / "edge" / "conditions_1"
@@ -148,7 +148,8 @@ def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client
     ]
     out = str(dataset)
     run = {"kind": "domains", "manifest": manifest, "output_dir": out}
-    assert "a folder this run reads its data from" in _refused(c.post("/api/jobs", json=run))
+    # the one folder of stacks is the dataset; the folder holding it is asked about all the same
+    assert "holds the dataset ‘Only condition’" in _refused(c.post("/api/jobs", json=run))
     folder = {"kind": "quant3d", "input_dir": str(cond), "output_dir": str(dataset / "results")}
     _refused(c.post("/api/jobs", json=folder))
     assert sorted(x.name for x in dataset.iterdir()) == ["Only condition"]
@@ -289,9 +290,9 @@ def test_a_library_of_datasets_is_data_where_a_run_is_made_in_it(home):
     # a dataset in it is data all through; a folder of the library's own, beside them, is not
     _asked(home, library / "Dataset 3" / "results" / "run", library / "Dataset 3")
     _free(home, library / "results" / "cmp")
-    one = home / "Solo"  # one condition: a singular noun
+    one = home / "Solo"  # one folder of stacks: a dataset of its own, a singular noun
     _stacks(one / "Cond", "s.tif")
-    assert "which holds the condition ‘Cond’," in _asked(home, one / "x", one)
+    assert "which holds the dataset ‘Cond’," in _asked(home, one / "x", one)
 
 
 def test_a_system_place_is_data_only_for_the_stacks_loose_in_it(home):

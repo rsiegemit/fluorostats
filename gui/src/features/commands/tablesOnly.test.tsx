@@ -4,17 +4,71 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Entry, Table } from "@/api/types";
 import { firstPresent, guessGroupColumn } from "./commandModel";
 import { isWorkFile, showsTables } from "@/features/library/libraryModel";
-import { TableDialog, TablePage, tableProblem } from "./TableActions";
+import { TABLE_COMMANDS, TableDialog, TablePage, tableProblem } from "./TableActions";
 
 describe("a table nothing can be run on", () => {
   // Regression (ood M5): empty, text-only and group-less tables opened with every tool on, then failed with raw errors
   it("says why, and leaves on only what can run (adding another table's columns)", () => {
-    expect(tableProblem({ columns: [], rows: [], truncated: false })).toEqual({ why: expect.stringMatching(/^This table is empty/), join: false });
+    expect(tableProblem({ columns: [], rows: [], truncated: false })).toEqual({ why: expect.stringMatching(/^This table is empty/), allowed: new Set() });
     const text: Table = { columns: ["name", "note"], rows: [["a", "x"], ["b", "y"]], truncated: false };
-    expect(tableProblem(text)).toEqual({ why: expect.stringMatching(/^This table has no column of numbers/), join: true });
+    expect(tableProblem(text)).toEqual({ why: expect.stringMatching(/^This table has no column of numbers/), allowed: new Set(["join"]) });
     const lone: Table = { columns: ["value"], rows: [[1], [2], [3]], truncated: false };
-    expect(tableProblem(lone)?.why).toMatch(/^This table has no column naming each row's group/);
+    expect(tableProblem(lone)).toEqual({ why: expect.stringMatching(/^No column names each row's group.*Add another table's columns that name them\.$/), allowed: new Set(["join"]) });
     expect(tableProblem(de)).toBeNull();
+  });
+});
+
+// Regression (r13 paper R1): a table with no group column switched off every tool but the join, Agreement too
+describe("each table tool asks only what it needs of the table", () => {
+  // one row per image, one column per method: a method comparison has no groups
+  const methods: Table = {
+    columns: ["image", "reference", "method_a", "method_b"],
+    rows: [
+      ["img01", 0.12, 0.13, 0.2],
+      ["img02", 0.31, 0.29, 0.4],
+      ["img03", 0.07, 0.08, 0.1],
+      ["img04", 0.55, 0.52, 0.61],
+    ],
+    truncated: false,
+  };
+  const on = (t: Table) => {
+    const problem = tableProblem(t);
+    return TABLE_COMMANDS.filter((c) => !problem || problem.allowed.has(c.key)).map((c) => c.key);
+  };
+
+  it("Agree with another measure needs two measures of the same rows, and no groups", () => {
+    expect(on(methods)).toEqual(["agreement", "join"]);
+    expect(tableProblem(methods)?.why).toMatch(/can still be checked with Agree with another measure/);
+    // one measure alone has nothing to agree with
+    expect(on({ ...methods, columns: ["image", "reference"], rows: methods.rows.map((r) => r.slice(0, 2)) })).toEqual(["join"]);
+  });
+
+  it("Compare, Trend, Plan and a per-sample figure need a column naming each row's group", () => {
+    const grouped: Table = { ...methods, columns: ["group", ...methods.columns], rows: methods.rows.map((r, i) => [i < 2 ? "A" : "B", ...r]) };
+    expect(on(grouped)).toEqual(["compare", "trend", "figure", "power", "agreement", "join"]);
+    // with groups but one measure, everything except the agreement of two
+    expect(on({ ...de, columns: de.columns.slice(0, 3), rows: de.rows.map((r) => r.slice(0, 3)) })).toEqual(["compare", "trend", "figure", "power", "join"]);
+  });
+
+  it("Add another table's columns needs only rows (the shared key is chosen with the other table)", () => {
+    expect(on({ columns: ["name"], rows: [["a"]], truncated: false })).toEqual(["join"]);
+    expect(on({ columns: ["name"], rows: [], truncated: false })).toEqual([]);
+  });
+
+  it("leaves Agreement on in the table's page and dialog, with the rest off and why", async () => {
+    table.data = methods;
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <TablePage path="/d/methods.csv" onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("No groups to compare.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Agree with another measure…" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add another table's columns…" })).toBeEnabled();
+    for (const name of ["Compare conditions…", "Test a trend…", "Make a figure…"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Agree with another measure…" }));
+    expect(screen.getByTestId("command")).toHaveTextContent("agreement null");
   });
 });
 import { TOOLS } from "@/features/results/board/tools";

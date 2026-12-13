@@ -5,6 +5,9 @@ import { conditionOrder, controlOf } from "./board/runFacts";
 import { figureCommandColors } from "./board/figure";
 import { scatterGroups } from "./chartModel";
 import { sizeGroups } from "./domainsModel";
+import { boardColour } from "./GroupSummarySection";
+import { boardColours } from "./board/useBoard";
+import { conditionColors } from "@/lib/color";
 import { trendMeans } from "./methodsModel";
 import { profileSeries, stripGroups } from "./summaryModel";
 import { lineSeries } from "./tableChartModel";
@@ -74,5 +77,17 @@ describe("one colour per condition on every surface", () => {
       order: 'Control, "A, B"',
       colors: `Control=#abcdef, "A, B"=${paper[board.A!]}`,
     });
+  });
+
+  it("colours an ordered series' trend in the board's ramp steps, whatever the trend's own order (r13 walk-6 M1)", () => {
+    const series = ["2 h", "6 h", "12 h", "48 h"];
+    const board = Object.fromEntries(boardColours(series.map((name) => ({ name, series: 0, points: [] }) as unknown as Parameters<typeof boardColours>[0][number]), series, null, null, conditionColors).map((g) => [g.name, g.color]));
+    const means = table(
+      ["metric", "group", "position", "mean", "sem", "n"],
+      [...series].reverse().map((g, i) => ["v", g, i + 1, i, 0.1, 3]),
+    );
+    const rows = trendMeans(means, series, null, boardColour(series, null, null))[0]!.rows;
+    expect(new Set(Object.values(board)).size).toBe(4);
+    expect(Object.fromEntries(rows.map((r) => [r.label.replace(/^\d+\. /, ""), r.color]))).toEqual(board);
   });
 });
