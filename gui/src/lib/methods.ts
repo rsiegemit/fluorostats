@@ -6,11 +6,13 @@
 
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
+import { SINGLE_TEST } from "./copy";
 import { asFinite, basename } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
-import { conditionsSentence } from "./methodsConditions";
+import { conditionsSentence, withTimePoints } from "./methodsConditions";
+import { autoLeftOutSentences } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
 import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
@@ -145,12 +147,17 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
 }
 
 /** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default; a sample is a `noun` ("image" for single-plane images). */
+/** The correction after the measures, in parentheses, or after a semicolon when the last measure ends in one ("viability (by area)") (r14 corr L-b). */
+const aside = (on: string, inner: string) => (on.endsWith(")") ? `${on}; ${inner}` : `${on} (${inner})`);
+
 function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = "", meansChart: string | null = null, noun = "stack"): string {
   if (conditions.length === 0) return "";
   // the condition tables give the SEM; the condition-means chart draws the SEM, or the SD worked back from it when
   // every condition has fewer than SD_BELOW_N samples (`smallSampleSpread`); an analysis with no such chart says what
   // draws its means (`meansChart`: a depth run's profiles shade ± SEM, r13 walk-6 M7); the board's per-measure charts draw every sample and no spread; the run's own figures as `figures` says
-  const sd = conditions.every((c) => c.primary > 0 && c.primary < SD_BELOW_N);
+  // a condition with no sample does not decide it, as the chart leaves out a condition with no value (r14 corr M-A)
+  const sampled = conditions.filter((c) => c.primary > 0);
+  const sd = sampled.length > 0 && sampled.every((c) => c.primary < SD_BELOW_N);
   const chart = meansChart ?? `the condition-means chart draws each mean ${sd ? `± SD (the SEM × √n, as every condition has fewer than ${SD_BELOW_N} samples)` : "± SEM"}`;
   const base = `Values are reported per ${noun} and, per condition, as the mean with its SEM in the tables; ${chart}, the per-measure charts every ${noun}'s value${figures ? `, and ${figures}` : ""}.`;
   if (conditions.length < 2) return base;
@@ -160,13 +167,13 @@ function statsSentence(conditions: Condition[], analysis: Analysis | undefined, 
   const on = measures ? ` on ${measures}` : "";
   const exact = EXACT_SENTENCE;
   const delta = "effect sizes are given as Cliff's δ.";
-  if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${on} (Benjamini–Hochberg false-discovery-rate correction ${across}); ${delta}${exact}`;
+  if (!tested) return `${base} ${who} compared with two-sided Mann–Whitney U tests${aside(on, `Benjamini–Hochberg false-discovery-rate correction ${across}`)}; ${delta}${exact}`;
   const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
   const note = /mann.?whitney/i.test(test) ? exact : "";
   const after = `${note}${untestedPairsSentence(tested?.untested, analysis)}`;
-  if (!fix) return `${base} ${who} compared with a ${test} test${on} (a single test, not corrected); ${delta}${after}`;
-  return `${base} ${who} compared with ${test} tests${on} (${fix}); ${delta}${after}`;
+  if (!fix) return `${base} ${who} compared with a ${test} test${aside(on, SINGLE_TEST)}; ${delta}${after}`;
+  return `${base} ${who} compared with ${test} tests${aside(on, fix)}; ${delta}${after}`;
 }
 
 export const versionPhrase = (r: RecordView) =>
@@ -540,13 +547,14 @@ function quantSentences(is3d: boolean): SentenceFn {
     const by = sheet ? "as the experiment assigned them" : from ? `by ${BY[from] ?? from}` : "";
     // a folder run's record does not list its conditions (a linked folder's files are recorded at their targets): its
     // per-sample table counts them, when the caller read it
-    const conditions = sheet ? r.conditions : (r.counted ?? []).map(([name, n]) => ({ name, primary: n, aux: 0, background: [] }));
+    const conditions = withTimePoints(sheet ? r.conditions : (r.counted ?? []).map(([name, n]) => ({ name, primary: n, aux: 0, background: [] })), r);
     const ch = asFinite(typeof m.channel === "string" && /^\d+$/.test(m.channel) ? Number(m.channel) : m.channel);
     return [
       `${is3d ? "Three-dimensional" : "Two-dimensional"} structure was quantified with ${versionPhrase(r)}${files !== null ? ` on ${files} ${unit}` : ""}${channelPhrase(ch, ch === null ? null : r.channelNames[ch], r.channelsUsed)}, grouped into conditions${by ? ` ${by}` : ""}.`,
       skippedSentence(skipped),
       blanksLeftOutSentence(r.blanksLeftOut),
       labelsLeftOutSentence(r.labelsLeftOut),
+      ...autoLeftOutSentences(r.autoLeftOut),
       segmentationSentence(m, analysis, is3d),
       is3d
         ? `Volume fraction, connectivity${skeleton ? `, skeleton length and branching${prune}` : ""} and coverage uniformity${tilesPhrase(m)} were measured per stack.`
@@ -577,7 +585,7 @@ function quantTestSentence(analysis: Analysis | undefined, tested: Tested | null
   const fix = correctionWords(tested.families, analysis);
   const test = testWords(tested.test);
   const note = /mann.?whitney/i.test(test) ? EXACT_SENTENCE : "";
-  return `Every pair of conditions was compared with ${fix ? `${test} tests${on} (${fix})` : `a ${test} test${on} (a single test, not corrected)`}; effect sizes are given as Cliff's δ.${note}${untestedPairsSentence(tested.untested, analysis)}`;
+  return `Every pair of conditions was compared with ${fix ? `${test} tests${aside(on, fix)}` : `a ${test} test${aside(on, SINGLE_TEST)}`}; effect sizes are given as Cliff's δ.${note}${untestedPairsSentence(tested.untested, analysis)}`;
 }
 
 export { depthSentences, domainsSentences, quantSentences, viabilitySentences };
