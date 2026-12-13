@@ -2,7 +2,7 @@
 // and the reasons its comparisons table gives (`methods.ts` statsSentence and quantTestSentence say them).
 
 import type { Analysis } from "@/api/types";
-import { upperFirst } from "./format";
+import { upperFirst, numberWord } from "./format";
 import { inProse, metricInfo } from "./metrics";
 import type { Condition } from "./record";
 import { reasonInWords } from "./sameValues";
@@ -54,7 +54,7 @@ export function untestedPairsSentence(untested: readonly Untested[] | undefined,
       // the tests' shorthand for a group below the minimum n ("n<2") in words, as the tables say it (r13 corr L5)
       // and a twin's ("same values as …") with the measure it names, which the family counts in its place (r15 correctness N4)
       const reasons = u.reasons
-        .map((r) => reasonInWords(r, u.metric, analysis?.id, !!info.perWindow).replace(/\bn<(\d+)/g, (_, n: string) => `fewer than ${n === "2" ? "two" : n} samples with a value`))
+        .map((r) => reasonInWords(r, u.metric, analysis?.id, !!info.perWindow).replace(/\bn<(\d+)/g, (_, n: string) => `fewer than ${numberWord(Number(n))} samples with a value`))
         .join("; ");
       const why = said ? ", as the censoring rule above says" : u.reasons.length ? ` (${reasons})` : "";
       if (u.tested === 0) return `${name} was not tested${why}.`;

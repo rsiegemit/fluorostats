@@ -252,9 +252,13 @@ export const rootOf = (path: string, roots: readonly string[]): string | null =>
 /** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
 export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
 
-const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+/** The one table of numbers in words: up to ten in words ("two", "ten"), larger in digits ("12"). */
+export const numberWord = (n: number) => NUMBER_WORDS[n] ?? String(n);
 /** A count that starts a sentence ("Two", "12"). */
-export const countWord = (n: number) => WORDS[n] ?? String(n);
+export const countWord = (n: number) => upperFirst(numberWord(n));
+/** A count of a thing: "3 stacks", "1 extra field"; `words` writes it as `numberWord` does ("one extra field", "12 stacks"). */
+export const count = (n: number, one: string, many = `${one}s`, words = false) => `${words ? numberWord(n) : n} ${n === 1 ? one : many}`;
 
 /** Up to three files by name, in parentheses (" (a.tif and b.tif)"), a name two share with its folder ("A/z.tif and B/z.tif"); more are only counted. */
 export const fileNames = (paths: readonly string[]) =>

@@ -1,12 +1,12 @@
 import { type ReactNode, useState } from "react";
-import { listed } from "@/lib/format";
+import { listed, count } from "@/lib/format";
 import { Plus } from "lucide-react";
 import { ICON } from "@/components/icon";
 import { Button, Tooltip } from "@/components";
 import { useMenuFlag } from "@/lib/host/menuState";
 import { datasetName } from "@/lib/runName";
 import { useModKey } from "@/lib/useModKey";
-import { count, stacksSentence, type Uses } from "./model";
+import { stacksSentence, type Uses } from "./model";
 import { usesExtras } from "./manifest";
 import { leftOutNoun } from "@/lib/leftOutNoun";
 import { DatasetSwitch } from "./DatasetSwitch";

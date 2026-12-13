@@ -1,4 +1,4 @@
-import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, MISSING, rootOf, sig3, trimSep, unitAfter, within } from "./format";
+import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, count, countWord, MISSING, numberWord, rootOf, sig3, trimSep, unitAfter, within } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -104,6 +104,14 @@ describe("format", () => {
     expect([1, 0, Number.NaN, Infinity, "3", null, undefined].map(isFiniteNumber)).toEqual([true, true, false, false, false, false, false]);
     expect(asFinite(2.5)).toBe(2.5);
     expect(asFinite(Number.NaN)).toBeNull();
+  });
+});
+
+describe("one table of numbers in words", () => {
+  it("writes up to ten in words and larger counts in digits, alike at a sentence's start and inside it", () => {
+    expect([0, 2, 10, 11, 12].map(numberWord)).toEqual(["no", "two", "ten", "11", "12"]);
+    expect([0, 1, 10, 12].map(countWord)).toEqual(["No", "One", "Ten", "12"]);
+    expect([count(1, "stack"), count(3, "extra field"), count(10, "stack", undefined, true), count(1, "copy", "copies", true)]).toEqual(["1 stack", "3 extra fields", "ten stacks", "one copy"]);
   });
 });
 

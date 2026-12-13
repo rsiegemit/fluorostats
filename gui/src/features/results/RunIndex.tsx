@@ -23,7 +23,7 @@ import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist } from "@/lib/runName";
 import { sideRunKind } from "@/features/commands/commandModel";
 import { runLabel } from "@/features/jobs/runLabel";
-import { basename } from "@/lib/format";
+import { basename, count, numberWord } from "@/lib/format";
 import { SAVE_VERB } from "@/lib/download";
 import { useCopy } from "@/lib/useCopy";
 import { ariaKeys } from "@/lib/shortcuts";
@@ -60,8 +60,6 @@ function useCancelRun(job: Job | null) {
   return { cancel, cancelling, cancelError };
 }
 
-const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-const counted = (n: number, noun: string) => `${NUMBER_WORDS[n] ?? n} ${noun}${n === 1 ? "" : "s"}`;
 
 /** "15 stacks in four conditions", "four conditions", or null when the record names none. A folder run's
     conditions and stacks are its per-sample table's (`perSample`, its condition column `group`): the samples
@@ -89,7 +87,7 @@ export function runSize(config: Run["config"] | null, perSample: Table | null = 
   // a time-lapse whose time points were counted as samples: its files, and the time points they hold (corr L7)
   const files = timePointsCounted(config) && whole && label && perSample.columns.includes(label) && group ? [...filesPerCondition(perSample, group, label).values()].reduce((a, n) => a + n, 0) : 0;
   const head = of || (files && stacks ? `${files} ${files === 1 ? "file" : "files"} (${stacks} time points) in ` : stacks ? `${stacks} ${noun}${stacks === 1 ? "" : "s"} in ` : "");
-  return `${head}${counted(order.length, "condition")}${empty ? `, ${NUMBER_WORDS[empty] ?? empty} with nothing measured` : ""}`;
+  return `${head}${count(order.length, "condition", undefined, true)}${empty ? `, ${numberWord(empty)} with nothing measured` : ""}`;
 }
 
 /** The run's per-sample table, when its analysis has one (its stacks' channels are checked from it), and its condition column. */
