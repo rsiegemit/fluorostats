@@ -5,7 +5,7 @@ import { type AnalysisId, ROLE, type RunFile, type Scalar, type Table } from "@/
 import { ANALYSES, type SummarySpec } from "@/lib/analyses";
 import { conditionSeries } from "@/lib/color";
 import { asFinite, belowAlpha } from "@/lib/format";
-import { columnMetric, DEPTH_ONLY, labelWithUnit, metricInfo, shownUnits, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
+import { columnMetric, DEPTH_ONLY, labelWithUnit, metricInfo, shownUnits, twinShownInstead, windowedLabel, type MetricInfo, type ValueFormat } from "@/lib/metrics";
 import { windowTitle } from "@/lib/windows";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { SIGNIFICANT } from "./board/words";
@@ -24,6 +24,8 @@ const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec 
 /** The Summary's metrics present in a run's per-sample table; a per-window metric once per window found. */
 export function metricsFor(tool: AnalysisId, columns: readonly string[]): MetricSpec[] {
   return ANALYSES[tool].summary.metrics.flatMap((column) => {
+    // an area whose twin in the other unit is the one shown (`twinShownInstead`) is listed by that twin
+    if (twinShownInstead(column, columns)) column = column.endsWith("_um2") ? `${column.slice(0, -"_um2".length)}_px` : `${column.slice(0, -"_px".length)}_um2`;
     const info = metricInfo(column, tool);
     if (!info.perWindow) return columns.includes(column) ? [spec(column, info)] : [];
     return columns.filter((c) => c.startsWith(`${column}_`)).map((c) => spec(c, info, windowedLabel(info, c.slice(column.length + 1))));
@@ -68,7 +70,7 @@ export function chartableMetrics(tool: AnalysisId, table: Table): MetricSpec[] {
     if (column === groupColumn || column === labelColumn || column === "role") return [];
     if (planar && DEPTH_ONLY.has(column)) return [];
     if (!table.rows.some((r) => asFinite(r[i]) !== null)) return [];
-    if (columnMetric(column, tool).info.bookkeeping) return [];
+    if (columnMetric(column, tool).info.bookkeeping || twinShownInstead(column, table.columns)) return [];
     return [columnSpec(tool, column)];
   });
 }
