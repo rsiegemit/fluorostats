@@ -111,6 +111,7 @@ describe("what a run noted about its data", () => {
         { code: "no_contrast", text: "c.tif: every voxel holds 0." },
         { code: "lossy", text: "d.jpg: a JPEG." },
         { code: "index_axis", text: "e.nd2: keeping only position 0 of 3." },
+        { code: "read_as_2d", text: "f.tif could not be read as a stack (ValueError: bad IFD); reading it as one 2D image." },
       ],
     };
     expect(dataNoteSentences(given)).toEqual([
@@ -121,8 +122,10 @@ describe("what a run noted about its data", () => {
       "One file held one value everywhere (no contrast).",
       "One lossily compressed JPEG file was measured; JPEG intensities are not those imaged.",
       "One file held several positions or steps; only the first was read.",
+      "One file could not be read as a stack, so it was read as one 2D image.",
     ]);
     expect(dataNoteWarnings(given).map((w) => w.summary)).toContain("2 time-lapse files: the maximum over time was measured");
+    expect(dataNoteWarnings(given).map((w) => w.summary)).toContain("1 file that could not be read as a stack, read as one 2D image");
     expect(dataNoteSentences({ notes: [{ code: "negative", text: "a.tif: values go down to -4, below zero." }] })).toEqual(["One file held values below zero (signed data)."]);
   });
 });
