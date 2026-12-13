@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from .. import io as fio
 from ..cli_paths import is_companion_folder
 from .files import SYSTEM_FOLDERS, classify
-from .security import confine
+from .security import confine, within
 
 router = APIRouter(prefix="/api")
 
@@ -162,7 +162,7 @@ def dataset_folder(
         if folder in granted or folder in roots:
             break
         up = folder.parent
-        readable = any(up == r or r in up.parents for r in roots)
+        readable = within(up, roots)
         if (
             up == folder
             or not readable

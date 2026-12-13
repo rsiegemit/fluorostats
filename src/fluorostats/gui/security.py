@@ -107,10 +107,15 @@ def confine(path: str | Path, allowed: tuple[Path, ...]) -> Path:
         p = Path(os.path.realpath(Path(path).expanduser()))
     except (OSError, ValueError) as e:  # e.g. a NUL byte in the path
         raise HTTPException(400, f"invalid path: {e}") from e
-    if not any(p == root or root in p.parents for root in allowed):
+    if not within(p, allowed):
         # names, not whole paths: the message reaches the user as it is
         raise HTTPException(403, refusal(p, allowed))
     return p
+
+
+def within(resolved: Path, allowed: tuple[Path, ...]) -> bool:
+    """Whether ``resolved`` (a path with its links resolved) lies within one of ``allowed``."""
+    return any(resolved == root or root in resolved.parents for root in allowed)
 
 
 def refusal(path: Path, allowed: tuple[Path, ...]) -> str:
@@ -141,4 +146,5 @@ __all__ = [
     "LocalOnlyMiddleware",
     "confine",
     "token_cookie",
+    "within",
 ]
