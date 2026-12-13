@@ -2,7 +2,7 @@
 // and how well each stack's exponential fit and surface detection went (auc_per_stack.csv).
 
 import { ROLE, type Scalar, type Table } from "@/api/types";
-import { asFinite, fmtNumber } from "@/lib/format";
+import { asFinite, fmtNumber, MISSING } from "@/lib/format";
 import { conditionSeries } from "@/lib/color";
 import { startsAboveGel } from "@/lib/depthSurface";
 import { shownUnits } from "@/lib/metrics";
@@ -115,7 +115,7 @@ export function fitRows(table: Table, order: readonly string[] = []): FitRow[] {
 /** Whether a stack's fit was accepted, and if not, why (`depth.fit_penetration`'s rules): the fit did not
     converge, λ fell outside the depths sampled (longer than the stack or shorter than a step), or R² was below `threshold`. */
 export function fitVerdict(row: FitRow, threshold: number | null): string {
-  if (row.ok === null) return "—";
+  if (row.ok === null) return MISSING;
   if (row.ok) return "Yes";
   if (row.tooFewSlices) return `No: too few slices to fit λ (at least ${MIN_FIT_SLICES} are needed)`;
   if (row.r2 === null) return "No: the fit did not converge";

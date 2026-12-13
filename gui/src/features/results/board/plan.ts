@@ -1,7 +1,7 @@
 // Plan sample size, in words: what the power command's curve says for one pair. The
 // curve (power_curve.csv) is the command's; this only reads it at the chosen chance.
 
-import { belowAlpha, fmtPercent } from "@/lib/format";
+import { belowAlpha, fmtPercent, MISSING } from "@/lib/format";
 import type { Fact } from "./compare";
 import { inProse, metricInfo } from "@/lib/metrics";
 import { minimumP, type MetricSpec, type StripGroup } from "../summaryModel";
@@ -142,7 +142,7 @@ export function planFailure(reason: string, metric: Pick<MetricSpec, "column" | 
 /** The facts: n for the chosen chance, n for 95 %, and the chance with the samples there are now. */
 export function planFacts(points: readonly CurvePoint[], target: number, nA: number, nB: number, alpha = PLAN_ALPHA): Fact[] {
   const at = (n: number | null, chance: number): Fact => ({
-    value: n === null ? `over ${points[points.length - 1]?.n ?? "—"}` : atSmallest(points, n) ? `${n} or fewer` : String(n),
+    value: n === null ? `over ${points[points.length - 1]?.n ?? MISSING}` : atSmallest(points, n) ? `${n} or fewer` : String(n),
     label: `samples per condition for ${pct(chance)}`,
   });
   const facts = [at(neededN(points, target), target)];

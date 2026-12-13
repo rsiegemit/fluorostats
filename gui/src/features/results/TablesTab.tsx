@@ -19,7 +19,7 @@ import { metricInfo } from "@/lib/metrics";
 import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 import { exportName, useRunSaveName } from "./runSaveName";
-import { dirname, sigFigureDecimals } from "@/lib/format";
+import { dirname, sigFigureDecimals, MISSING, unitAfter } from "@/lib/format";
 import { columnLabel } from "@/lib/columnLabel";
 import type { ParentRun } from "@/features/commands/commandModel";
 
@@ -388,9 +388,9 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
                 const cell = (name: string) => (indexOf.has(name) ? row[indexOf.get(name)!] : undefined);
                 const raw = cellText(row[c.index], at, tool, meanDecimals(c, row, indexOf, shownScale(at, tool)) ?? decimals.get(`${c.index}|${at.name}`), cell, analysis);
                 const both = thousands.has(c.index) ? grouped(raw) : raw;
-                const text = unit && both !== "—" ? `${both}\u00a0${unit}` : c.name === "correction" ? shortCorrection(both) : c.name === "family" ? shortFamily(both) : both;
+                const text = unit ? unitAfter(both, unit) : c.name === "correction" ? shortCorrection(both) : c.name === "family" ? shortFamily(both) : both;
                 return (
-                  <td key={c.index} style={widthStyle(widths.get(c.name))} className={clsx(c.type === "number" && s.num, text === "—" && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? both : undefined)}>
+                  <td key={c.index} style={widthStyle(widths.get(c.name))} className={clsx(c.type === "number" && s.num, text === MISSING && s.missing)} title={titleOf(row[c.index], text) ?? (c.type === "text" ? both : undefined)}>
                     {text}
                   </td>
                 );

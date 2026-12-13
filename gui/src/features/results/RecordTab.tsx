@@ -11,7 +11,7 @@ import { Badge, Button, Disclosure, EmptyState, PathValue, type Tone } from "@/c
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { runHeading, useRunLabel } from "@/features/jobs/runLabel";
 import { useKindLabel } from "@/lib/kindLabel";
-import { asFinite, basename, dirname } from "@/lib/format";
+import { asFinite, basename, dirname, MISSING } from "@/lib/format";
 import { channelUsed } from "@/lib/channelName";
 import { channelSets, channelSetsSentence } from "@/lib/channelSets";
 import { imagedAtPhrase, pixelSizePhrase } from "@/lib/methodsScales";
@@ -351,7 +351,7 @@ function ConditionsSection({ conditions, root }: { conditions: RecordView["condi
             <tr key={c.name}>
               <th scope="row">{c.name}</th>
               <td className={s.r}>{c.primary}</td>
-              <td className={s.r}>{c.aux || "—"}</td>
+              <td className={s.r}>{c.aux || MISSING}</td>
               <td>{shared ? <span className={s.muted}>Shared (see below)</span> : <Blanks paths={c.background} root={root} />}</td>
             </tr>
           ))}

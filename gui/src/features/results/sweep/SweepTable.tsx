@@ -5,6 +5,7 @@ import { reasonInWords } from "@/lib/sameValues";
 import { valueText } from "../board/words";
 import { conditionsWithValue, nameOf, partialTrend, pText, rhoText } from "./sweepModel";
 import s from "./Sweep.module.css";
+import { MISSING } from "@/lib/format";
 
 /** A condition's name in a column head, cut in its middle past this many characters (its whole name on hover). */
 const HEAD_CHARS = 24;
@@ -28,7 +29,7 @@ export function trendCell(sweep: Sweep, measure: string, value: number, t: Sweep
   if (partialTrend(sweep, measure, value)) return `— (${conditionsWithValue(sweep, measure, value).length} of ${sweep.conditions.length} conditions)`;
   // a full-depth window over stacks of different depths: not tested, as the run's own tests say (r13 walk-1 M-d)
   if (t?.reason) return `— (not tested: ${reasonInWords(t.reason, measure)})`;
-  if (!t || t.rho === null) return "—";
+  if (!t || t.rho === null) return MISSING;
   // a measure the run did not test has its ρ read, with no p claimed for it
   if (t.p == null && t.q == null) return `${rhoText(t.rho)}, not tested in the run`;
   return `${rhoText(t.rho)}, ${pText(t.q ?? t.p).replace(/^p/, t.q == null ? "p" : "q")}`;
@@ -59,7 +60,7 @@ export function SweepTable({ sweep, measure, values, info, ordered }: { sweep: S
   const cell = (value: number, c: string) => {
     const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);
     const beyond = mn?.censored ? `${mn.censored} beyond the depths sampled` : "";
-    if (!mn || mn.mean === null) return beyond || "—";
+    if (!mn || mn.mean === null) return beyond || MISSING;
     const shown = `${valueText(mn.mean, info)}${varies && mn.n !== usual && ownN(c) === null ? ` (n = ${mn.n})` : ""}`;
     return beyond ? `${shown} (+ ${beyond})` : shown;
   };

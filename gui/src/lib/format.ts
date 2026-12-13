@@ -42,7 +42,7 @@ const crossesAlpha = (shown: number, v: number) => (shown === ALPHA ? !atAlpha(v
  * for a value that is not 0.05) (r13 corr R1).
  */
 export function fmtStat(v: number | null | undefined): string {
-  if (!isFiniteNumber(v)) return "—";
+  if (!isFiniteNumber(v)) return MISSING;
   if (v === 0) return ZERO_P;
   if (Math.abs(v) < P_SCI_BELOW) return sciText(v, 1);
   let figures = 2;
@@ -57,9 +57,15 @@ const nf = (digits: number, pad = false) => {
   return { format: (v: number) => f.format(v).replace(/^-(0(\.0+)?)$/, "$1") };
 };
 
+/** The one mark a missing value is shown as: tables, stat lists, charts and sentences test for it by this name. */
+export const MISSING = "—";
+
+/** A shown value with its unit after a no-break space ("12.3 µm"); a missing value takes no unit. */
+export const unitAfter = (text: string, unit: string | null | undefined) => (unit && text !== MISSING ? `${text}\u00a0${unit}` : text);
+
 /** A number with sensible precision for its size; em dash for missing values. */
 export function fmtNumber(v: number | null | undefined, digits?: number): string {
-  if (!isFiniteNumber(v)) return "—";
+  if (!isFiniteNumber(v)) return MISSING;
   const a = Math.abs(v);
   const d = digits ?? (a >= 1000 ? 0 : a >= 100 ? 1 : a >= 10 ? 1 : a >= 1 ? 2 : 3);
   return nf(d).format(v);
@@ -72,7 +78,7 @@ export function fmtNumber(v: number | null | undefined, digits?: number): string
  * stays whole; `digits` fixes the decimals instead.
  */
 export function fmtValue(v: number | null | undefined, digits?: number): string {
-  if (!isFiniteNumber(v)) return "—";
+  if (!isFiniteNumber(v)) return MISSING;
   const d = digits ?? (Number.isInteger(v) ? 0 : sigDecimals(v));
   return nf(d, true).format(v);
 }
@@ -129,19 +135,19 @@ export const fmtMeasure = (v: number | null | undefined): string => fmtValue(v, 
 
 /** A fraction in [0, 1] as a percentage ("13.5 %"); `pad` keeps trailing zeros ("13.0 %"). */
 export function fmtPercent(fraction: number | null | undefined, digits = 1, pad = false): string {
-  if (!isFiniteNumber(fraction)) return "—";
+  if (!isFiniteNumber(fraction)) return MISSING;
   return `${nf(digits, pad).format(fraction * 100)} %`;
 }
 
 /** A ratio as a fold-change ("1.86×"); `pad` keeps trailing zeros ("1.80×"). */
 export function fmtFold(v: number | null | undefined, digits = 2, pad = false): string {
-  if (!isFiniteNumber(v)) return "—";
+  if (!isFiniteNumber(v)) return MISSING;
   return `${nf(digits, pad).format(v)}×`;
 }
 
 /** Bytes as a file size ("1.2 GB"). */
 export function fmtBytes(bytes: number | null | undefined): string {
-  if (!isFiniteNumber(bytes)) return "—";
+  if (!isFiniteNumber(bytes)) return MISSING;
   const units = ["B", "KB", "MB", "GB", "TB"];
   let v = bytes;
   let i = 0;
@@ -154,7 +160,7 @@ export function fmtBytes(bytes: number | null | undefined): string {
 
 /** A duration in seconds ("8.2 s", "3 min 05 s"). */
 export function fmtDuration(seconds: number | null | undefined): string {
-  if (!isFiniteNumber(seconds)) return "—";
+  if (!isFiniteNumber(seconds)) return MISSING;
   // Round once, up front, so 119.6 s reads "2 min 00 s", never "1 min 60 s".
   if (Math.round(seconds * 10) / 10 < 60) return `${nf(1).format(seconds)} s`;
   const total = Math.round(seconds);

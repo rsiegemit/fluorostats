@@ -1,7 +1,7 @@
 // CSV tables: column typing, cell formatting and sorting.
 
 import type { Scalar, Table } from "@/api/types";
-import { fmtSig, sciText, sigFigureDecimals } from "@/lib/format";
+import { fmtSig, sciText, sigFigureDecimals, MISSING } from "@/lib/format";
 import { controlSide } from "./summaryModel";
 
 export type ColumnType = "number" | "boolean" | "text";
@@ -95,9 +95,9 @@ export function typeColumns(table: Table): Column[] {
 
 /** One cell for display: numbers at a precision that keeps small values, "—" for missing. */
 export function formatCell(v: Scalar | undefined, column: Pick<Column, "type" | "integer">): string {
-  if (v === null || v === undefined || v === "") return "—";
+  if (v === null || v === undefined || v === "") return MISSING;
   if (typeof v === "number") {
-    if (!Number.isFinite(v)) return "—";
+    if (!Number.isFinite(v)) return MISSING;
     // grouped from 10,000 up, as `sigText` groups every other number ("7403" beside "45,818")
     if (column.integer) return v.toLocaleString("en-US", { maximumFractionDigits: 0, useGrouping: Math.abs(v) >= 10000 });
     return formatNumber(v);

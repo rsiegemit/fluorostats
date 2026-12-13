@@ -1,4 +1,4 @@
-import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, rootOf, sig3, trimSep, within } from "./format";
+import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, MISSING, rootOf, sig3, trimSep, unitAfter, within } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -104,6 +104,13 @@ describe("format", () => {
     expect([1, 0, Number.NaN, Infinity, "3", null, undefined].map(isFiniteNumber)).toEqual([true, true, false, false, false, false, false]);
     expect(asFinite(2.5)).toBe(2.5);
     expect(asFinite(Number.NaN)).toBeNull();
+  });
+});
+
+describe("one missing-value mark", () => {
+  it("is what every formatter gives for no value, and it takes no unit", () => {
+    expect([fmtNumber(null), fmtValue(Number.NaN), fmtStat(undefined), fmtPercent(null)]).toEqual([MISSING, MISSING, MISSING, MISSING]);
+    expect([unitAfter("12.3", "µm"), unitAfter(MISSING, "µm"), unitAfter("4", null)]).toEqual(["12.3 µm", MISSING, "4"]);
   });
 });
 

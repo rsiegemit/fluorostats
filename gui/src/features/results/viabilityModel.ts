@@ -2,7 +2,7 @@
 // by side (count vs area, flat projection vs 3D) and the counting regime per stack.
 
 import { ROLE, type Scalar, type Table } from "@/api/types";
-import { asFinite, fmtFold, fmtPercent } from "@/lib/format";
+import { asFinite, fmtFold, fmtPercent, MISSING } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { conditionSeries } from "@/lib/color";
 import { groupOrder } from "./summaryModel";
@@ -64,7 +64,7 @@ export function groupDifferences(rows: readonly PairRow[]): { group: string; dif
 
 /** A counting method in words, from the dictionary's label of its viability column: "cc" → "separate blobs". */
 export function methodWords(method: string): string {
-  if (!method) return "—";
+  if (!method) return MISSING;
   const label = metricInfo(`viability_${method}`).label;
   return /\((.+)\)$/.exec(label)?.[1] ?? method;
 }

@@ -6,7 +6,7 @@
 import { orderOf } from "@/lib/trendOrder";
 import { type AnalysisId, ROLE, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
-import { asFinite, fmtValue, upperFirst } from "@/lib/format";
+import { asFinite, fmtValue, upperFirst, MISSING } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, isClear, qText, sigText, withFacts } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
@@ -71,7 +71,7 @@ export function agreementVerdict(all: Agreement | undefined, a: string, b: strin
   const ci = low !== null && high !== null ? `, ${CI_WORDS} CI ${signed(low)} to ${signed(high)}${u}` : "";
   const clear = low !== null && high !== null && (low > 0 || high < 0);
   const bias = clear ? `${a} reads ${value > 0 ? "higher" : "lower"} than ${b} on average (bias ${signed(value)}${u}${ci}).` : `No clear bias between ${a} and ${b} (bias ${signed(value)}${u}${ci}).`;
-  const limits = all.lower.value !== null && all.upper.value !== null ? ` For about ${CI_WORDS} of samples, the two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)}${u} (limits of agreement, n = ${all.n ?? "—"}).` : "";
+  const limits = all.lower.value !== null && all.upper.value !== null ? ` For about ${CI_WORDS} of samples, the two values differ by ${signed(all.lower.value)} to ${signed(all.upper.value)}${u} (limits of agreement, n = ${all.n ?? MISSING}).` : "";
   return `${bias}${limits}`;
 }
 
@@ -136,7 +136,7 @@ export function correlationRows(rows: readonly Agreement[]): DotRow[] {
 
 /** "0.12 (0.03 to 0.21)": an estimate and its interval in words. */
 export function estimateText(e: Estimate): string {
-  if (e.value === null) return "—";
+  if (e.value === null) return MISSING;
   const ci = e.low !== null && e.high !== null ? ` (${signed(e.low)} to ${signed(e.high)})` : "";
   return `${signed(e.value)}${ci}`;
 }
@@ -202,7 +202,7 @@ export function validationVerdict(t: Table): string {
   if (!r) return "";
   const { tp, fp, fn, iou } = objectCounts(t);
   const truth = tp !== null && fn !== null ? tp + fn : null;
-  return `Found ${tp ?? "—"} of ${truth ?? "—"} true objects, with ${fp ?? "—"} extra (F1 ${fmtValue(num(t, r, "f1"))}, Dice ${fmtValue(num(t, r, "dice"))} at an overlap of ${iou ?? "—"}).`;
+  return `Found ${tp ?? MISSING} of ${truth ?? MISSING} true objects, with ${fp ?? MISSING} extra (F1 ${fmtValue(num(t, r, "f1"))}, Dice ${fmtValue(num(t, r, "dice"))} at an overlap of ${iou ?? MISSING}).`;
 }
 
 /** The measures of a stats run's source table whose values may lie beyond the depths sampled, by their censoring column. */
@@ -257,8 +257,8 @@ export function batchVerdict(summary: Table, iou: number | null): string {
   const ci = (r: Scalar[]) => interval(num(summary, r, "ci_low"), num(summary, r, "ci_high"));
   const ciText = (r: Scalar[]) => (ci(r) ? `${CI_WORDS} CI ${ci(r)}` : str(summary, r, "ci_note") || `${CI_WORDS} CI —`);
   const dice = of("dice");
-  const tail = dice ? `; Dice ${fmtValue(num(summary, dice, "mean"))} (${ci(dice) ?? (str(summary, dice, "ci_note") || "—")})` : "";
-  return `F1 ${fmtValue(num(summary, f1, "mean"))} (${ciText(f1)}) over ${num(summary, f1, "n_images") ?? "—"} images at an overlap of ${iou ?? "—"}${tail}.`;
+  const tail = dice ? `; Dice ${fmtValue(num(summary, dice, "mean"))} (${ci(dice) ?? (str(summary, dice, "ci_note") || MISSING)})` : "";
+  return `F1 ${fmtValue(num(summary, f1, "mean"))} (${ciText(f1)}) over ${num(summary, f1, "n_images") ?? MISSING} images at an overlap of ${iou ?? MISSING}${tail}.`;
 }
 
 /** validation_summary.csv as dot-chart rows: each score's mean and interval, over every image and per condition. */
@@ -268,7 +268,7 @@ export function summaryScoreRows(summary: Table): DotRow[] {
     const [value, low, high] = [num(summary, r, "mean"), num(summary, r, "ci_low"), num(summary, r, "ci_high")];
     const n = num(summary, r, "n_images");
     // why a mean has no interval is said once under the chart (`summaryNoInterval`), never on every row (r15 quant walk S11)
-    return { key: `${str(summary, r, "measure")}-${condition}`, label: scoreLabel(str(summary, r, "measure")), sub: condition === ALL_IMAGES ? "All images" : condition, value, low, high, note: value === null ? "not measured" : `${fmtValue(value)}, n = ${n ?? "—"}` };
+    return { key: `${str(summary, r, "measure")}-${condition}`, label: scoreLabel(str(summary, r, "measure")), sub: condition === ALL_IMAGES ? "All images" : condition, value, low, high, note: value === null ? "not measured" : `${fmtValue(value)}, n = ${n ?? MISSING}` };
   });
 }
 
@@ -292,7 +292,7 @@ export function apByCondition(t: Table): DotRow[] {
 export function pairedRows(t: Table): DotRow[] {
   return t.rows.map((r) => {
     const [value, low, high] = [num(t, r, "mean_difference"), num(t, r, "ci_low"), num(t, r, "ci_high")];
-    return { key: `paired-${str(t, r, "measure")}`, label: scoreLabel(str(t, r, "measure")), value, low, high, note: value === null ? "—" : `${signed(value)} (${interval(low, high) ?? "—"})` };
+    return { key: `paired-${str(t, r, "measure")}`, label: scoreLabel(str(t, r, "measure")), value, low, high, note: value === null ? MISSING : `${signed(value)} (${interval(low, high) ?? MISSING})` };
   });
 }
 
@@ -302,9 +302,9 @@ export function pairedVerdict(t: Table, other = "the other segmentation"): strin
   if (!r) return "";
   const name = scoreShort(str(t, r, "measure"));
   const [d, low, high] = [num(t, r, "mean_difference"), num(t, r, "ci_low"), num(t, r, "ci_high")];
-  const facts = `Wilcoxon ${qText(num(t, r, "p_value"), "p")}, n = ${num(t, r, "n_images") ?? "—"} images`;
+  const facts = `Wilcoxon ${qText(num(t, r, "p_value"), "p")}, n = ${num(t, r, "n_images") ?? MISSING} images`;
   const clear = d !== null && low !== null && high !== null && (low > 0 || high < 0);
-  if (!clear) return `No clear difference in ${name} from ${other} (${signed(d)}, ${CI_WORDS} CI ${interval(low, high) ?? "—"}; ${facts}).`;
+  if (!clear) return `No clear difference in ${name} from ${other} (${signed(d)}, ${CI_WORDS} CI ${interval(low, high) ?? MISSING}; ${facts}).`;
   return `${name} is ${d > 0 ? "higher" : "lower"} here than in ${other}, by ${fmtValue(Math.abs(d))} (${CI_WORDS} CI ${interval(low, high)}; ${facts}).`;
 }
 
@@ -313,7 +313,7 @@ export function apRows(t: Table): DotRow[] {
   return t.rows.map((r, i) => {
     const iou = num(t, r, "iou_threshold");
     const value = num(t, r, "ap");
-    return { key: `ap-${i}`, label: `IoU ${iou === null ? "—" : iou.toFixed(2)}`, value, note: value === null ? "—" : signed(value) };
+    return { key: `ap-${i}`, label: `IoU ${iou === null ? MISSING : iou.toFixed(2)}`, value, note: value === null ? MISSING : signed(value) };
   });
 }
 
@@ -375,8 +375,8 @@ export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason.replace(/:\s*not a trend$/, ", not a trend")}` : "Not tested"; // one colon (r15 corr N3)
   // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 walk-5 L11)
   const rho = `Spearman ρ ${deltaText(tr.rho)}, ${qText(tr.rhoP, "p")}`;
-  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${tr.z === null ? "—" : fmtValue(tr.z, 2).replace(/^-/, "−")}), ${qText(tr.jtP, "p")}`; // z at two decimals in every row, never "z 1" beside "z 1.22" (r15 ood L3)
-  return `${rho}; ${jt}; n = ${tr.n ?? "—"}`;
+  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${tr.z === null ? MISSING : fmtValue(tr.z, 2).replace(/^-/, "−")}), ${qText(tr.jtP, "p")}`; // z at two decimals in every row, never "z 1" beside "z 1.22" (r15 ood L3)
+  return `${rho}; ${jt}; n = ${tr.n ?? MISSING}`;
 }
 
 /**
@@ -390,7 +390,7 @@ export function trendVerdict(tr: Trend, label: string): string {
   const [q, sign] = jt ? [tr.jtQ, tr.z ?? 0] : [tr.rhoQ, tr.rho ?? 0];
   // each statistic beside its own q: the ordered-trend test's, then Spearman's ρ with ρ's
   const rho = `Spearman ρ ${deltaText(tr.rho)}${jt ? `, ${qText(tr.rhoQ)}` : ""}`;
-  const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, ${rho}, n = ${tr.n ?? "—"}`;
+  const facts = `${jt ? "Jonckheere–Terpstra " : "Spearman "}${qText(q)}, ${rho}, n = ${tr.n ?? MISSING}`;
   if (partialTrend(tr)) return `${label}: no trend along the whole order can be read. ${coverText(tr)} (${facts}).`;
   // a measure as a noun ("share of signal in the largest piece"); a column named by a preposition is not preceded by another "in"
   const noun = inProse(label);
@@ -493,7 +493,7 @@ export function trendMeans(t: Table, order: readonly string[] = [], control: str
       value: mean,
       low: mean !== null && sem !== null ? mean - sem : null,
       high: mean !== null && sem !== null ? mean + sem : null,
-      note: mean === null ? "no values" : `n = ${num(t, r, "n") ?? "—"}`,
+      note: mean === null ? "no values" : `n = ${num(t, r, "n") ?? MISSING}`,
     };
     out.set(metric, [...(out.get(metric) ?? []), row]);
   }
@@ -516,7 +516,7 @@ const isTrue = (v: string) => v.toLowerCase() === "true";
 export const methodName = (column: string, tool: AnalysisId | null = null) => metricInfo(column, tool).label;
 
 /** A ranking's number, as its table shows it: three significant figures, the real minus. */
-const rankNumber = (v: number | null) => (v === null ? "—" : sigText(v));
+const rankNumber = (v: number | null) => (v === null ? MISSING : sigText(v));
 
 /** What a ranked method's bias is, by the two readings the table gives: its one-sample t-test at the Bonferroni level
     across the methods (`unbiased` false: significant), and its 95% interval, which is not corrected (it can exclude 0 when
@@ -596,5 +596,5 @@ export function ratioVerdict(t: Table, a: string, b: string): string {
   const x = (name: string) => `${fmtValue(num(t, r, name), 2)}×`;
   const out = num(t, r, "n_left_out") ?? 0;
   const left = out ? `; ${out} sample${out === 1 ? "" : "s"} with a value not above 0 left out` : "";
-  return `${a} reads ${x("ratio")} ${b} on average (${CI_WORDS} CI ${x("ratio_ci_low")} to ${x("ratio_ci_high")}); for about ${CI_WORDS} of samples the ratio is ${x("loa_ratio_lower")} to ${x("loa_ratio_upper")} (n = ${num(t, r, "n") ?? "—"}${left}).`;
+  return `${a} reads ${x("ratio")} ${b} on average (${CI_WORDS} CI ${x("ratio_ci_low")} to ${x("ratio_ci_high")}); for about ${CI_WORDS} of samples the ratio is ${x("loa_ratio_lower")} to ${x("loa_ratio_upper")} (n = ${num(t, r, "n") ?? MISSING}${left}).`;
 }

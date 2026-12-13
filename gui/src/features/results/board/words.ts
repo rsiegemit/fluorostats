@@ -4,7 +4,7 @@
 
 import { ALPHA, SINGLE_TEST } from "@/lib/copy";
 import { SECONDARY } from "@/lib/families";
-import { P_SCI_BELOW, belowAlpha, fmtSig, fmtStat, fmtValue, isFiniteNumber, sciText, sig3 } from "@/lib/format";
+import { P_SCI_BELOW, belowAlpha, fmtSig, fmtStat, fmtValue, isFiniteNumber, sciText, sig3, MISSING } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
@@ -35,18 +35,18 @@ export function uText(u: number): string {
 }
 
 /** `sigText`, or "—" for a missing value. */
-export const numText = (v: number | null | undefined): string => (isFiniteNumber(v) ? sigText(v) : "—");
+export const numText = (v: number | null | undefined): string => (isFiniteNumber(v) ? sigText(v) : MISSING);
 
 /** A measured value in its measure's format: "309", "15.0 %", "1.68 ×", "36.5 µm". */
 export function valueText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">): string {
-  if (!isFiniteNumber(v)) return "—";
+  if (!isFiniteNumber(v)) return MISSING;
   // a measure with a unit is never a count: its whole values are rounded as any other (r13 walk-6 M6)
   return withUnitText(sigText(metric.format === "percent" ? v * 100 : v, !!metric.unit), metric);
 }
 
 /** A mean in its measure's format, as `valueText` but never kept whole as a count is: "216,000" beside "210,000" (r13 corr L6). */
 export function meanText(v: number | null, metric: Pick<MetricSpec, "format" | "unit">, decimals?: number): string {
-  if (!isFiniteNumber(v)) return "—";
+  if (!isFiniteNumber(v)) return MISSING;
   return withUnitText(fmtSig(metric.format === "percent" ? v * 100 : v, decimals, false), metric);
 }
 
@@ -134,7 +134,7 @@ export const withFacts = (name: string, facts: string) => (name.endsWith(")") ? 
 
 /** Cliff's δ signed to two decimals: "+1.00", "−0.33". */
 export function deltaText(d: number | null): string {
-  if (!isFiniteNumber(d)) return "—";
+  if (!isFiniteNumber(d)) return MISSING;
   const t = Math.abs(d).toFixed(2);
   return d > 0 ? `+${t}` : d < 0 ? `${MINUS}${t}` : t;
 }
