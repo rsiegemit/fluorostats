@@ -37,10 +37,11 @@ from ..io_canonical import planes as planes_read
 from ..io_canonical import time_points as time_points_read
 from ..io_vendors import MissingReader
 from ..viability import channel_note
+from .refusals import RefusalRoute
 from .security import confine
 
 Axis = Literal["z", "y", "x"]
-router = APIRouter(prefix="/api/stack", tags=["stack"])
+router = APIRouter(prefix="/api/stack", tags=["stack"], route_class=RefusalRoute)
 
 
 @dataclass
