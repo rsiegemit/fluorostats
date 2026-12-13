@@ -25,7 +25,7 @@ describe("one number style (r10 aesthetic 10, cells A-b, walk-1 A4)", () => {
   });
 
   it("never breaks a unit of several words from its value or across lines", () => {
-    expect(valueText(37518, { format: "number", unit: "a.u. × µm" })).toBe("37,518\u00a0a.u.\u00a0×\u00a0µm");
+    expect(valueText(37518, { format: "number", unit: "a.u. × µm" })).toBe("37,500\u00a0a.u.\u00a0×\u00a0µm");
   });
 
   it("writes the mean of counts to one decimal at most, any other mean to three significant figures", () => {
@@ -43,6 +43,14 @@ describe("a sample's value in its tooltip (r9 C6)", () => {
     expect(sampleValue(72, { format: "number", unit: "", label: "Separate pieces" })).toBe("72");
     expect(sampleValue(71.6, { format: "number", unit: "", label: "Length" })).toBe("71.6");
     expect(sampleValue(0.5, { format: "percent", unit: "", label: "Share" })).toBe("50.0\u00a0%");
+  });
+
+  it("rounds a whole value of a measure with a unit as any other, never as an exact count (r13 walk-6 M6)", () => {
+    const auc = { format: "number", unit: "a.u. × µm", label: "Absolute AUC" } as const;
+    expect(sampleValue(60087, auc)).toBe("60,100\u00a0a.u.\u00a0×\u00a0µm");
+    expect(sampleValue(42417.8, auc)).toBe("42,400\u00a0a.u.\u00a0×\u00a0µm");
+    expect(sampleValue(39, { format: "number", unit: "µm", label: "Length" })).toBe("39.0\u00a0µm");
+    expect(sampleValue(1_167_100, auc)).toBe("1,170,000\u00a0a.u.\u00a0×\u00a0µm");
   });
 });
 
