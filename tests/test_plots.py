@@ -460,9 +460,10 @@ def kept_figures(monkeypatch):
     plt.close("all")
 
 
-def test_bar_figures_share_one_bar_and_jitter_style(tmp_path, kept_figures):
-    # The bar + jittered-points block was copied into bar_mean_sem and summary_panel
-    # and drifted (jitter 0.12 vs 0.1, capsize 5 vs 4); one helper now draws both.
+def test_bar_figures_share_one_bar_and_dot_style(tmp_path, kept_figures):
+    # The bar + points block was copied into bar_mean_sem and summary_panel and drifted
+    # (jitter 0.12 vs 0.1, capsize 5 vs 4); one helper now draws both. Cycle orch #18:
+    # their dots are the depth figures' beeswarm (`plots.swarm`), the one dot style.
     df = _replicate_df()
     bar_mean_sem(df, "volume_fraction", tmp_path / "bar.png")
     summary_panel(df, ["volume_fraction"], tmp_path / "panel.png")
@@ -478,9 +479,13 @@ def test_bar_figures_share_one_bar_and_jitter_style(tmp_path, kept_figures):
         err = next(c for c in ax.containers if hasattr(c, "has_yerr"))
         return [line.get_markersize() for line in err.lines[1]]
 
-    np.testing.assert_array_equal(points(bar_ax), points(panel_ax))
-    np.testing.assert_allclose(points(box_ax)[:, 0] - 1, points(bar_ax)[:, 0], atol=1e-12)
-    assert np.abs(points(bar_ax)[:, 0] - np.repeat([0, 1], 6)).max() <= 0.05
+    for ax, first in ((bar_ax, 0), (panel_ax, 0), (box_ax, 1)):
+        offsets = points(ax)[:, 0] - np.repeat([first, first + 1], 6)
+        assert np.abs(offsets).max() <= plots._SPREAD
+        sizes = [c.get_sizes()[0] for c in ax.collections if hasattr(c, "get_sizes")]
+        assert set(sizes) == {plots.DOT_S}
+    again = boxplot_by_condition(df, "volume_fraction", tmp_path / "box2.png").axes[0]
+    np.testing.assert_array_equal(points(again), points(box_ax))  # no seed, same dots
     assert caps(bar_ax) == caps(panel_ax) == [8.0, 8.0]  # capsize 4 -> 2 * 4 pt
 
 

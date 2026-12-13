@@ -642,9 +642,9 @@ def test_a_group_of_extra_fields_only_draws_its_open_circles_and_no_mean(tmp_pat
     ax = last_axes()
     assert len([c for c in ax.collections if c.get_facecolor().size == 0]) == 1
     assert len(_means(ax)) == 1  # A's; B has no stack in the mean
-    from fluorostats.depth_figures import _near
+    from fluorostats.plots import dot_spacing
 
-    assert _near([float("nan")], 3.0) == 0.0  # a window no stack reaches
+    assert dot_spacing([float("nan")], 3.0) == 0.0  # a window no stack reaches
 
 
 def _twelve_groups(names, fits=True):
