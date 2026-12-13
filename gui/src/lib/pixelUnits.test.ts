@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { measuredInPixels } from "./dataNotes";
-import { metricInfo, setPixelUnits } from "./metrics";
+import { holdPixelUnits, metricInfo, releasePixelUnits, setPixelUnits } from "./metrics";
 import { columnLabel } from "./columnLabel";
 
 const note = (file: string) => ({ code: "uncalibrated", text: `${file}: no y/x calibration found in the file; assuming 1.0 µm per pixel.` });
@@ -15,6 +15,16 @@ describe("a run of files with no pixel size", () => {
     expect(measuredInPixels({ notes: [note("A/a.png"), { code: "pixel_size_given", text: "B/b.png: given" }], files_read: { files: ["/d/A/a.png"] } })).toBe(false);
     expect(measuredInPixels({ notes: [{ code: "uncalibrated", text: "A/a.tif: no z calibration found in the file" }], files_read: { stacks: ["/d/A/a.tif"] } })).toBe(false);
     expect(measuredInPixels(null)).toBe(false);
+  });
+
+  it("keeps the newest view's units when an older view lets go after it drew (cycle lib #10)", () => {
+    // a route change: the uncalibrated run's view draws, then the view it replaced unmounts
+    holdPixelUnits("experiment", false);
+    holdPixelUnits("run", true);
+    releasePixelUnits("experiment");
+    expect(metricInfo("total_length_um").unit).toBe("px");
+    releasePixelUnits("run");
+    expect(metricInfo("total_length_um").unit).toBe("µm");
   });
 
   it("says its lengths, areas and densities in pixels", () => {
