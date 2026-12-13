@@ -64,7 +64,7 @@ interface Props {
 }
 
 
-/** A row's censored samples as one arrow (tc L18): from the shallowest bound any of them lies beyond, or the stack's end when none is known; null for none. */
+/** A row's censored samples as one arrow (walk-5 L18): from the shallowest bound any of them lies beyond, or the stack's end when none is known; null for none. */
 export function rowArrow(bounds: readonly (number | null)[]): { bound: number | null } | null {
   if (!bounds.length) return null;
   const known = bounds.filter((b): b is number => b !== null);

@@ -83,7 +83,7 @@
   box-shadow: 0 0 0 1px var(--line); /* the hairline every surface takes, never a white frame */
   object-fit: contain;
 }
-/* a name takes two lines before it is cut, so a title reads whole at 1280 (r10 timecourse L12) */
+/* a name takes two lines before it is cut, so a title reads whole at 1280 (r10 walk-5 L12) */
 .rowName {
   display: -webkit-box;
   overflow: hidden;

@@ -978,13 +978,13 @@
   },
   "mean_cluster_area_px": {
    "label": "Mean cluster area",
-   "unit": "px",
+   "unit": "px²",
    "format": "number",
    "help": "Average area of one cluster, in pixels."
   },
   "median_cluster_area_px": {
    "label": "Median cluster area",
-   "unit": "px",
+   "unit": "px²",
    "format": "number",
    "help": "Middle value of the cluster areas, in pixels."
   },

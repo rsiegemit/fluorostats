@@ -83,7 +83,7 @@ describe("numbers in sentences group thousands as the axes do (r9 OOD P30)", () 
   });
 });
 
-describe("the board's last panel (r9 timecourse P30, cells A8)", () => {
+describe("the board's last panel (r9 walk-5 P30, cells A8)", () => {
   it("takes what its row leaves, so no row ends half empty (aes A18)", async () => {
     const { boardSpans } = await import("../SummaryTab");
     const none = (n: number) => Array<boolean>(n).fill(false);

@@ -59,7 +59,7 @@ const depth: Table = {
 
 describe("trendDefaults", () => {
   it("ticks every measure but one with right-censored samples (the board's count and the dialog agree)", () => {
-    // Regression (corr L2, tc L9): the board offered a trend "in all 2 measures" and the dialog ticked 1
+    // Regression (corr L2, walk-5 L9): the board offered a trend "in all 2 measures" and the dialog ticked 1
     expect(trendDefaults(["auc_normalized_0_100um", "lambda_um"], depth)).toEqual(["auc_normalized_0_100um"]);
     expect(censoredMeasures(["auc_normalized_0_100um", "lambda_um"], depth)).toEqual(["lambda_um"]);
   });

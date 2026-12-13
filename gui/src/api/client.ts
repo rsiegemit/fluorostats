@@ -153,7 +153,7 @@ export const api = {
   /** A stack's small picture: its plane with the most contrast, as Explore draws planes, its longer side at most `maxDim`. */
   thumbUrl: (path: string, channel: number, maxDim: number) => imageUrl("/stack/thumb", { path, channel, max_dim: maxDim }),
   /** Every channel side by side, for a picture painted in the stage's colours (lib/thumbPicture); a PNG (a saved figure,
-      whose colour planes are no dyes) as its one grey plane, never its red, green and blue painted as channels (r12 ext L15). */
+      whose colour planes are no dyes) as its one grey plane, never its red, green and blue painted as channels (r12 walk-2 L15). */
   pictureUrl: (path: string, maxDim: number) => imageUrl("/stack/thumb", { path, max_dim: maxDim, ...(/\.png$/i.test(path) ? {} : { all_channels: true }) }),
   /** One channel's 8-bit volume; `onProgress` hears the bytes as they arrive. */
   async volume(path: string, channel: number, maxDim?: number, onProgress?: OnBytes): Promise<VolumeData> {

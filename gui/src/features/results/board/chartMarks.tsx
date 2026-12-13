@@ -108,7 +108,7 @@ export function CensoredArrow({ g, bound, from, to, at, along, color, count = 1 
       <title>{count > 1 ? `${count} samples beyond: ${censoredText(g, bound)}` : censoredText(g, bound)}</title>
       <line {...line} />
       <path d={head} />
-      {/* several censored samples of one row: one arrow, their count at its start ("6 >"), never a sawtooth of heads (tc L18) */}
+      {/* several censored samples of one row: one arrow, their count at its start ("6 >"), never a sawtooth of heads (walk-5 L18) */}
       {count > 1 && (
         <text className={s.censoredCount} x={along === "x" ? start : at} y={along === "x" ? at : start} dy={along === "x" ? COUNT_RISE : COUNT_BELOW} textAnchor={along === "x" ? "start" : "middle"} aria-hidden="true">
           {`${count} >`}

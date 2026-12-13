@@ -105,7 +105,7 @@ const shortStack = (path: string) =>
     .join("/")
     .replace(/\.[^./]+$/, "");
 
-/** Stack files by their names alone ("stack 2_2"); a name two of them share keeps its folder ("Sample B/stack 2_2") (r12 ld L3). */
+/** Stack files by their names alone ("stack 2_2"); a name two of them share keeps its folder ("Sample B/stack 2_2") (r12 walk-4 L3). */
 const stackNames = (paths: readonly string[]): string[] => {
   const stems = paths.map((p) => fileStem(basename(p)));
   return paths.map((p, i) => (stems.filter((s) => s === stems[i]).length > 1 ? shortStack(p) : stems[i]!));

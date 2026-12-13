@@ -25,7 +25,7 @@ export interface OddChannels {
 /** Why a stack on other channels was left out (the channel question or note), for the run's record. */
 export const NO_DYE_WHY = "no live or dead dye in its channel names";
 
-/** A stack by its condition and name, the condition once and set apart ("Gelatin › dextran 1", "Day 1 (2)"): two names run together read as one (r12 ext L11). */
+/** A stack by its condition and name, the condition once and set apart ("Gelatin › dextran 1", "Day 1 (2)"): two names run together read as one (r12 walk-2 L11). */
 const fullName = (o: OddChannels) => (o.label.toLowerCase().includes(o.condition.toLowerCase()) ? o.label : `${o.condition} › ${o.label}`);
 
 /** At most this many stacks are named in a grouped note; the rest are counted. */

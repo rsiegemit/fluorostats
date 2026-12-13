@@ -31,7 +31,7 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
   const root = folder ? rootOf(folder, rootList) ?? rootList[0] ?? folder : null;
 
   // The folder being browsed is the project context the top bar shows (not a bare root), and so is a root the user
-  // granted in the desktop app: that is a dataset itself, never a library of them (r12 ext M4)
+  // granted in the desktop app: that is a dataset itself, never a library of them (r12 walk-2 M4)
   const setFolderPath = useApp((st) => st.setFolderPath);
   const granted = roots.data?.granted;
   useEffect(() => {

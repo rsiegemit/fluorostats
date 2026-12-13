@@ -43,7 +43,7 @@ describe("a refusal with a reason", () => {
 });
 
 describe("a stack's picture", () => {
-  it("asks for every channel of a stack, and for a saved figure's PNG only its one plane (r12 ext L15)", () => {
+  it("asks for every channel of a stack, and for a saved figure's PNG only its one plane (r12 walk-2 L15)", () => {
     expect(api.pictureUrl("/d/A/s1.tif", 96)).toContain("all_channels=true");
     expect(api.pictureUrl("/d/run/fig_auc.PNG", 96)).not.toContain("all_channels");
   });
