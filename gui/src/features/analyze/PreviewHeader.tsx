@@ -22,7 +22,8 @@ export function PreviewHeader({ id, preview, error, paused, change }: PreviewHea
   return (
     <>
       <PreviewStatus startedAt={preview.startedAt} expected={preview.expected} timed={preview.timed} seconds={preview.result?.out.seconds ?? null} hasResult={!!preview.result} failed={!!error} onUpdate={preview.update} paused={paused} />
-      <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing || (!preview.result && !error && !paused)} />
+      {/* a preview that failed shows why once, below, never a row of numbers it has none of (r14 walk-3 L-k) */}
+      {!(error && !preview.computing) && <LiveReadout rows={liveReadout(id, preview.result?.out ?? null)} computing={preview.computing || (!preview.result && !error && !paused)} />}
       {caveat && <p className={s.changeSentence}>{caveat}</p>}
       {change && (
         <p className={s.changeSentence} aria-live="polite">

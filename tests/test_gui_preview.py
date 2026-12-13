@@ -14,6 +14,7 @@ pytest.importorskip("fastapi")
 
 from fluorostats import domains_batch  # noqa: E402
 from fluorostats.depth import FIT_R2_THRESHOLD, window_title  # noqa: E402
+from fluorostats.gui.refusals import REFUSAL_HEADER  # noqa: E402
 from fluorostats.gui.preview import (  # noqa: E402
     DomainsIn,
     Quant2DIn,
@@ -329,6 +330,22 @@ def test_viability_preview_runs_the_driver_per_stack_function(env):
     assert c.get(f"/api/preview/{corrected.json()['id']}/overlay").status_code == 200
     odd = c.post("/api/preview/viability", json={**body, "attenuation_correction": "x"})
     assert odd.status_code == 422 and "attenuation_correction" in odd.json()["detail"]
+    # the app asks for a refusal as an answer: no failed request for what is no fault (r14 walk-3 L-q)
+    asked = {REFUSAL_HEADER: "1"}
+    said = c.post(
+        "/api/preview/viability", json={**body, "attenuation_correction": "x"}, headers=asked
+    )
+    assert said.status_code == 200 and said.headers[REFUSAL_HEADER] == "422"
+    assert said.json()["detail"] == odd.json()["detail"]
+    # a folder since moved is listed as gone the same way; without the header, a 404 as ever
+    gone = {"path": str(env["root"] / "moved away")}
+    listed = c.get("/api/files", params=gone, headers=asked)
+    assert listed.status_code == 200 and listed.headers[REFUSAL_HEADER] == "404"
+    assert "does not exist" in listed.json()["detail"]
+    assert c.get("/api/files", params=gone).status_code == 404
+    # anything but a refusal is answered as ever, header or not
+    assert c.post("/api/preview/viability", json=body, headers=asked).status_code == 200
+    assert REFUSAL_HEADER not in c.post("/api/preview/viability", json=body, headers=asked).headers
     assert "live_frac_3d" in out["summary"] and "overestimate_mip" in out["summary"]
 
 

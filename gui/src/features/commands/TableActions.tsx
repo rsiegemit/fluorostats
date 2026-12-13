@@ -113,10 +113,12 @@ export function tableProblem(table: Table): { why: string; allowed: ReadonlySet<
 /** Why a tool is off on a table that runs the others (it has groups): only the agreement, short of a second measure. */
 const OFF_WHY: Partial<Record<string, string>> = { agreement: "Needs two measures of the same rows" };
 
-/** The page's hint to check the table and choose what to do; none when nothing can be run on it (r13 ood L15). */
+/** The page's hint to check the table and choose what to do; none when nothing can be run on it (r13 ood L15), nor where a notice
+    says what the table lacks (a column of numbers, a column of groups): never "One row per sample…" above "Nothing to analyse yet" (r14 ood L15). */
 function useTableHint(path: string): string | undefined {
   const table = useTable(path).data;
-  return table && tableProblem(table)?.allowed.size === 0 ? undefined : TABLE_HINT;
+  const problem = table ? tableProblem(table) : null;
+  return problem && (problem.allowed.size === 0 || problem.why) ? undefined : TABLE_HINT;
 }
 
 /** What can be run on the table, each opening its settings; none until the table is read, and none it cannot run on (`tableProblem`), with why. */

@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { ExplorePlanes } from "./PlanesQuestion";
 import { useNavigate } from "react-router-dom";
 import { useAnalyses, useDataset, useFiles, useHealth, useMeta, useRoots } from "@/api/hooks";
 import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/types";
@@ -117,7 +118,7 @@ const stackDefaults = (analysis: Analysis, meta: StackMeta | undefined, depthUm:
   withFieldScale(withDepthWindows(defaultValues(analysis.params), depthUm ?? (meta ? stackDepthUm(meta) : null), meta ? referenceDepthUm(meta) : 0), meta ? fieldOf(meta) : null);
 /** The catalog's AUC windows of `analysis`, or undefined for an analysis without them. */
 /** Where windows fitted to a folder came from, as "Set from …" says it. */
-const windowsFrom = (depthUm: number) => `the shallowest stack in this folder (${pyG(depthUm)} µm)`;
+const windowsFrom = (depthUm: number) => shownUnits(`the shallowest stack in this folder (${pyG(depthUm)} µm)`);
 const catalogWindows = (analysis: Analysis) => analysis.params.find((p) => p.name === "auc_windows_um")?.default;
 /** Each channel's name at its index ("" where the stack names none). */
 const namesByIndex = (channels: readonly ChannelInfo[]) => Array.from({ length: channels.length }, (_, i) => channels.find((c) => c.index === i)?.name ?? "");
@@ -181,7 +182,8 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
 
   const uncalibrated = useStackUnits(meta.data, !!analysis.fits_windows) ? stackPath : null;
   const record = analyzeRecord(analysis, values, { channelNames: namesByIndex(meta.data?.channels ?? []), blank, version: health.data?.version ?? null, result: preview.result, uncalibrated, slices: meta.data?.shape[1] ?? null });
-  const methods = methodsParagraph(record, analyses);
+  // a stack of no more slices than the reference: its reference is shorter, as a run says (r14 ood L8)
+  const methods = methodsParagraph(record, analyses, undefined, [], { fewestSlices: meta.data?.shape[1] ?? null });
   const warnings = uniqueWarnings(preview.result?.out.warnings, meta.data?.warnings, sizeNotes(analysis.params, defaultValues(analysis.params), values, meta.data ? fieldOf(meta.data) : null).map(shownUnits));
   const error = mismatch ?? (preview.error ? previewErrorText(preview.error, analysis.params, [stackPath, blank ?? ""]) : null);
   const paused = !blankSettled ? "Waiting for the folder listing" : !budget.settled ? "Checking the size of the stack" : !folderDepth.settled ? "Reading how deep the folder's stacks reach" : null;
@@ -194,6 +196,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
+        <ExplorePlanes path={stackPath} meta={meta.data} />
         {/* a blank says one sentence: no readout of numbers it never has, no blank of its own, no empty Results (r13 walk-2 L13) */}
         {analysis.previewable && !ownBlank && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}

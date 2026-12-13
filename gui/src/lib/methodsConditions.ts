@@ -20,7 +20,9 @@ export function conditionsSentence(conditions: Condition[], measured = true, fai
   if (conditions.length === 0) return "";
   // a time-lapse counted by time point says both counts, so that n is never read as independent samples (r14 corr M-C)
   const n = (c: Condition) => (c.files === undefined ? `${c.primary}` : `${c.files} file${c.files === 1 ? "" : "s"}, ${c.primary} time point${c.primary === 1 ? "" : "s"}`);
-  const parts = conditions.map((c) => `${conditionName(c.name)} (n = ${n(c)})`);
+  // a name holding brackets or list punctuation ("Contrôle (n=3)") is quoted, so its count is never read as part of it (r14 ood L14)
+  const named = (name: string) => (/[(),;]/.test(name) ? `“${name.trim()}”` : conditionName(name));
+  const parts = conditions.map((c) => `${named(c.name)} (n = ${n(c)})`);
   const aux = conditions.reduce((a, c) => a + c.aux, 0) - (measured ? failed.length : 0);
   let text = `Conditions: ${list(parts)}.`;
   // the control the user named is said, as the board's "Against the control" and the run's title say it (r13 walk-6 M8)

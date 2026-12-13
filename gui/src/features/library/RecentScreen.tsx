@@ -109,7 +109,8 @@ function FolderCard({ card, onBrowse, peek = true }: { card: RecentCard; onBrows
   const inside = Object.keys(thumbs).filter((p) => p.startsWith(`${card.path}/`));
   const first = stacks.slice(0, 4).map((e) => e.path);
   useThumbsOf(first);
-  const shown = [...card.opened, ...first, ...inside];
+  // a folder since moved has no pictures to ask for: never a request for a stack that is gone (r14 walk-3 L-q)
+  const shown = gone ? [] : [...card.opened, ...first, ...inside];
   // breathing until the folders it looks into are read and its first pictures drawn, never a blank tile
   const waiting = useAnyPending(shown) || (peek && !data && !gone) || (!!sub && !inSub) || (!!deeper && !inDeeper) || (!!deepest && !inDeepest);
   const opened = card.opened.length ? `, ${card.opened.length} opened before` : "";

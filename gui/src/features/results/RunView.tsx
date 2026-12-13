@@ -24,6 +24,7 @@ import { OpenRunFolder } from "./OpenRunFolder";
 import { FolderPicker } from "@/features/library/FolderPicker";
 import { runErrorWords } from "@/features/experiment/runErrors";
 import { MOVED_INPUT } from "@/lib/copy";
+import { readsFrom } from "@/lib/missing";
 import { SummaryTab } from "./SummaryTab";
 import { TablesTab } from "./TablesTab";
 import { FiguresTab } from "./FiguresTab";
@@ -217,7 +218,7 @@ export function MovedRun({ job }: { job: Job }) {
         </Notice>
       )}
       {picking && moved && (
-        <FolderPicker title="Where the stacks are now" start={dirname(moved)} mode={{ kind: "folder", onPick: (path: string) => (setPicking(false), void again(path)) }} onCancel={() => setPicking(false)} />
+        <FolderPicker title="Where the stacks are now" start={dirname(moved)} mode={{ kind: "folder", onPick: (path: string) => (setPicking(false), void again(path)), summary: readsFrom }} onCancel={() => setPicking(false)} />
       )}
       {finding && <OpenRunFolder onOpen={(path) => navigate(`/results?path=${encodeURIComponent(path)}`)} onClose={() => setFinding(false)} />}
     </>

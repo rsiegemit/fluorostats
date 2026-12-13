@@ -57,12 +57,19 @@ const GONE = /^(.+) does not exist$/;
 /** The channel names of a Python list in a server message ("['Alexa Fluor 488', 'PI']"). */
 export const listedNames = (list: string) => [...list.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? m[2] ?? "");
 
+/** Only nuclear stains or transmitted light left for a Live/Dead role: the channels left (`said`, joined by ", ") named one by one
+    when the stack's names (`names`) make them several (r14 ood L11), else as one name, quoted when it holds a comma. */
+function nuclearLeft(role: string, names: readonly string[], said: string): string {
+  const several = names.filter((n) => said.includes(n));
+  const many = several.length > 1 && several.join(", ") === said;
+  const which = many ? `the channels left, ${several.map((n) => `“${n}”`).join(", ")}, are nuclear or structural stains or transmitted light, which mark every cell or none` : `the channel left, ${said.includes(",") ? `“${said}”` : said}, is a nuclear stain or transmitted light, which marks every cell or none`;
+  return `No channel name shows a ${role} dye, and ${which}: choose the ${role} channel`;
+}
+
 /** Live/Dead's channel refusals (`viability.resolve_live_dead`) in words; null for any other message. */
 export function liveDeadText(message: string): string | null {
-  const left = /no channel name identifies the (live|dead) channel among .*the channel left by position \((.*)\) is a nuclear stain/.exec(message);
-  // a name holding commas ("DAPI, Phalloidin-488, Ki-67") in quotes, so it never reads as a list of channels
-  const name = left?.[2]?.includes(",") ? `“${left[2]}”` : left?.[2];
-  if (left) return `No channel name shows a ${left[1]} dye, and the channel left, ${name}, is a nuclear stain or transmitted light, which marks every cell or none: choose the ${left[1]} channel`;
+  const left = /no channel name identifies the (live|dead) channel among \[(.*?)\], and the channel left by position \((.*)\) is a nuclear stain/.exec(message);
+  if (left) return nuclearLeft(left[1]!, listedNames(left[2]!), left[3]!);
   const same = /live and dead are both channel (\d+) of \[(.*)\]/.exec(message);
   if (same) return sameChannelProblem({ live_channel: Number(same[1]), dead_channel: Number(same[1]) }, listedNames(same[2]!));
   const short = /channel (\d+) requested but the file has (\d+) channels \[(.*)\]/.exec(message);

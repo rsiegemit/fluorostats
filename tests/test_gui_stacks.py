@@ -315,7 +315,7 @@ def test_concurrent_requests_load_a_stack_once(env, monkeypatch):
 
     real, calls = stacks.load_stack, []
 
-    def slow(path, time_points="first"):
+    def slow(path, time_points="first", planes=None):
         calls.append(path)
         time.sleep(0.3)
         if path.name == "garbage.tif":
@@ -355,7 +355,7 @@ def test_a_stack_that_failed_for_a_passing_reason_is_read_again(env, monkeypatch
 
     calls = []
 
-    def offline(path, time_points="first"):
+    def offline(path, time_points="first", planes=None):
         calls.append(path)
         raise OSError("the drive is not mounted")
 
