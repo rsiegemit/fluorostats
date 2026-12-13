@@ -124,10 +124,10 @@ export function setPixelUnits(on: boolean): void {
   inPixels = on;
 }
 
-/** A measure in pixels whose calibrated twin the table holds too ("mean_cluster_area_px" beside "…_um2"): while a run of
-    uncalibrated files shows, the twin is in pixels as well, so the two are one measure and only the twin is offered. */
-export const pixelTwinShown = (column: string, columns: readonly string[]): boolean =>
-  inPixels && column.endsWith("_px") && columns.includes(`${column.slice(0, -"_px".length)}_um2`);
+/** A measure in pixels whose calibrated twin the table holds too ("mean_cluster_area_px" beside "…_um2"): the two are one
+    measure (the twin is in µm² when the files are calibrated, and in pixels, shown so, when not), so only the twin is
+    offered: a test or trend never counts the one measure twice (r13 ood M4). */
+export const pixelTwinShown = (column: string, columns: readonly string[]): boolean => column.endsWith("_px") && columns.includes(`${column.slice(0, -"_px".length)}_um2`);
 
 // A unit as measured, in the pixels a run of uncalibrated files measured it in (1 µm per pixel was assumed).
 const PIXEL_UNITS: [RegExp, string][] = [

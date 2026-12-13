@@ -67,7 +67,7 @@ const counted = (n: number, noun: string) => `${NUMBER_WORDS[n] ?? n} ${noun}${n
 /** Whether a run counted a time-lapse's time points as samples (its notes say so). */
 const timePointsCounted = (config: Run["config"] | null) => Array.isArray(config?.notes) && config.notes.some((n) => (n as { code?: unknown } | null)?.code === "time_points_as_samples");
 
-export function runSize(config: Run["config"] | null, perSample: Table | null = null, group: string | null = null, label: string | null = null): string | null {
+export function runSize(config: Run["config"] | null, perSample: Table | null = null, group: string | null = null, label: string | null = null, noun = "stack"): string | null {
   const gi = perSample && group ? perSample.columns.indexOf(group) : -1;
   // a table too long to read whole still says how many rows it has (`total`), but not every condition's name
   const whole = !!perSample && !perSample.truncated;
@@ -78,14 +78,14 @@ export function runSize(config: Run["config"] | null, perSample: Table | null = 
   // what was measured, and of how many listed when some could not be: never the list's count for the measured one;
   // with neither, the files a folder run's record lists
   const stacks = measured || listed || filesReadOf(config).length;
-  const of = measured && listed > measured ? `${measured} of ${listed} stacks measured, in ` : "";
+  const of = measured && listed > measured ? `${measured} of ${listed} ${noun}s measured, in ` : "";
   if (!order.length) return null;
   const seen = new Set(names);
   // only a table read whole can say a condition measured nothing
   const empty = names.length && whole ? order.filter((c) => !seen.has(c)).length : 0;
   // a time-lapse whose time points were counted as samples: its files, and the time points they hold (corr L7)
   const files = timePointsCounted(config) && whole && label && perSample.columns.includes(label) && group ? [...filesPerCondition(perSample, group, label).values()].reduce((a, n) => a + n, 0) : 0;
-  const head = of || (files && stacks ? `${files} ${files === 1 ? "file" : "files"} (${stacks} time points) in ` : stacks ? `${stacks} ${stacks === 1 ? "stack" : "stacks"} in ` : "");
+  const head = of || (files && stacks ? `${files} ${files === 1 ? "file" : "files"} (${stacks} time points) in ` : stacks ? `${stacks} ${noun}${stacks === 1 ? "" : "s"} in ` : "");
   return `${head}${counted(order.length, "condition")}${empty ? `, ${NUMBER_WORDS[empty] ?? empty} with nothing measured` : ""}`;
 }
 
@@ -140,6 +140,29 @@ const BreakingTitle = ({ title }: { title: string }) =>
     </Fragment>
   ));
 
+/** One line that warns (or notes a choice); what it names behind a disclosure: a sentence, or a list one item a line,
+    never a run-on paragraph of names (r13 walk-4 N7). */
+function Note({ note: n }: { note: { summary: string; detail: string | readonly string[]; chosen?: boolean } }) {
+  return (
+    <details className={s.stackNote}>
+      <summary>
+        {n.chosen ? <CircleMinus {...ICON_SM} className={s.noteGlyph} aria-hidden="true" /> : <TriangleAlert {...ICON_SM} className={s.warnGlyph} aria-hidden="true" />}
+        {/* one chevron, the app's own on every summary (base.css), never a second after the words (aes 28, walk-4 L13) */}
+        {n.summary}
+      </summary>
+      {typeof n.detail === "string" ? (
+        <p>{n.detail}</p>
+      ) : (
+        <ul className={s.stackList}>
+          {n.detail.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+}
+
 export function RunHeader({ job, path, run, tool }: { job: Job | null; path: string; run: Run | null; tool: string | null }) {
   const now = useNow();
   const kindLabel = useKindLabel();
@@ -158,14 +181,16 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const timing = [when, took && (isActive(job?.status ?? "succeeded") ? `running for ${took}` : took)].filter(Boolean).join(", ");
   // the stacks a run measured on other channels than the rest are said here, never only in the log
   const perSample = usePerSample(run, tool);
-  const facts = [job ? null : folderFact(title, path), gist, runSize(run?.config ?? null, perSample.table, perSample.group, perSample.label), status, timing].filter((f): f is string => !!f);
+  // a run of single 2D images counts its files as images, never stacks (r13 walk-4)
+  const noun = useAnalyses().data?.find((a) => a.id === tool)?.planes === "2d" ? "image" : "stack";
+  const facts = [job ? null : folderFact(title, path), gist, runSize(run?.config ?? null, perSample.table, perSample.group, perSample.label, noun), status, timing].filter((f): f is string => !!f);
   // a Live/Dead run names the stacks whose stains no channel name showed, and whether they were counted
   const unnamed = channelFlagWarnings(run?.config ?? null);
   const odd = perSample.table && !unnamed.length ? channelTableWarning(perSample.table) : null;
   // a depth run from the first slice of stacks that seem to start above the sample: said with its results, not only before the run
   const profiles = useStackProfiles(run, tool);
   const resolved = run?.config?.resolved as { surface?: unknown } | undefined;
-  const notes = [...stackWarnings(job ?? leftOutOfRecord(run?.config ?? null)), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table, perSample.fitsWindows), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
+  const notes = [...stackWarnings(job ?? leftOutOfRecord(run?.config ?? null), noun), ...unnamed, ...(odd ? [odd] : []), ...blankWarnings(run?.config ?? null, perSample.table, perSample.fitsWindows), ...firstSliceWarnings(resolved?.surface, profiles), ...(perSample.table ? windowReachWarnings(perSample.table) : []), ...dataNoteWarnings(run?.config ?? null)];
   const heading = useRef<HTMLHeadingElement>(null);
   // Arriving here (a run that finished, a run opened) leaves focus nowhere when the control
   // that sent us has gone: land on the run's title, never steal it from anything else.
@@ -187,15 +212,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
         ))}
       </p>
       {notes.map((n) => (
-        // one line that warns; the stacks it names behind a disclosure
-        <details key={n.summary} className={s.stackNote}>
-          <summary>
-            {"chosen" in n && n.chosen ? <CircleMinus {...ICON_SM} className={s.noteGlyph} aria-hidden="true" /> : <TriangleAlert {...ICON_SM} className={s.warnGlyph} aria-hidden="true" />}
-            {/* one chevron, the app's own on every summary (base.css), never a second after the words (aes 28, walk-4 L13) */}
-            {n.summary}
-          </summary>
-          <p>{n.detail}</p>
-        </details>
+        <Note key={n.summary} note={n} />
       ))}
       {job && isActive(job.status) && (
         <StopRun size="sm" loading={cancelling} onStop={() => void cancel()} className={s.cancel} />

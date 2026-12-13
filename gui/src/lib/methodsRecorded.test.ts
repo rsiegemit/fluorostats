@@ -53,6 +53,23 @@ describe("Methods say what each chart and figure draws (r10)", () => {
     expect(drawn).toContain(", and the run's box plots each condition's median and quartiles over its stacks (for fewer than 5 stacks, the stacks and their mean).");
     expect(small).not.toContain("± SD in the condition charts");
   });
+
+  it("names the depth-profile chart, ± SEM, for a depth run, which has no other condition-means chart (r13 walk-6 M7)", () => {
+    const depth = { tool: "depth", resolved: { auc_windows_um: [[0, 100]], groups: [{ name: "A", stacks: stacks(3) }, { name: "B", stacks: stacks(3) }] } };
+    const text = methodsParagraph(depth);
+    expect(text).toContain("as the mean with its SEM in the tables; the depth-profile chart shades each condition's mean ± SEM, the per-measure charts every stack's value");
+    expect(text).not.toContain("condition-means chart");
+    expect(text).not.toContain("± SD");
+  });
+
+  it("names the control the user chose, by its flag or the manifest's control, and only then (r13 walk-6 M8)", () => {
+    const groups = [{ name: "B", stacks: stacks(3) }, { name: "A", control: true, stacks: stacks(3) }];
+    const said = "A was taken as the control (for display only; it does not change the tests).";
+    expect(methodsParagraph({ ...viability({}), resolved: { ...(viability({}).resolved as object), groups } })).toContain(said);
+    const named = { ...(viability({}).resolved as object), control: "A", groups: groups.map(({ name, stacks: s }) => ({ name, stacks: s })) };
+    expect(methodsParagraph({ ...viability({}), resolved: named })).toContain(said);
+    expect(methodsParagraph(viability({}, 3))).not.toContain("control (for display");
+  });
 });
 
 describe("Live/Dead channels named only by a laser line or colour (P9)", () => {
@@ -81,7 +98,7 @@ describe("depth Methods on the windows' reach (FC4)", () => {
     const analysis = { id: "depth", input: "manifest", previewable: true, uses_blank: true, tested_metrics: [], params: [{ name: "auc_windows_um", default: [[0, 100], [0, 200], "full"] }] };
     const fitted = { ...depth([[0, 70], [0, 140], "full"], { shallowest: 144, deepest: 144 }), auc_windows_fitted_to_um: 144 };
     const text = methodsParagraph(fitted, [analysis as never]);
-    expect(text).toContain("The AUC windows (0–70 and 0–140 µm and the full profile) were fitted to the shallowest stack, 144 µm deep, as the default windows (0–100 and 0–200 µm) do not all lie within it.");
+    expect(text).toContain("The AUC windows (0–70 and 0–140 µm) were fitted to the shallowest stack, 144 µm deep, as the default windows (0–100 and 0–200 µm) do not all lie within it.");
     expect(text).not.toContain("reaches past");
     // an older run that records no fit says nothing of one, even with the same windows
     expect(methodsParagraph(depth([[0, 70], [0, 140], "full"], null), [analysis as never])).not.toContain("fitted to the shallowest");

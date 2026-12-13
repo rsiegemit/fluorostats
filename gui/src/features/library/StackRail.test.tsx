@@ -147,7 +147,7 @@ describe("LibrarySheet", () => {
     const dir = "/data/Tables";
     LISTINGS[dir] = { path: dir, parent: "/data", entries: [entry(dir, "counts.csv", "other"), entry(dir, "samples.csv", "other")] };
     wrap(<LibrarySheet start={dir} onClose={() => {}} />);
-    expect(await screen.findByText(/^This folder holds tables: choose one to compare groups, plan sample size or make a figure/)).toBeInTheDocument();
+    expect(await screen.findByText(/^This folder holds tables: choose one to compare conditions, plan sample size or make a figure/)).toBeInTheDocument();
   });
 
   it("goes away once a stack is opened from it", async () => {

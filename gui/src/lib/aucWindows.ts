@@ -11,7 +11,7 @@ import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { pyG, windowTitle } from "./windows";
 
 /** The setting that holds the windows. */
-const WINDOWS = "auc_windows_um";
+export const WINDOWS = "auc_windows_um";
 
 /** How deep a stack's profile reaches below its first slice, in µm: (slices − 1) × z step. */
 export const stackDepthUm = (m: Pick<StackMeta, "shape" | "voxel_size_um">) => Math.max(0, m.shape[1] - 1) * m.voxel_size_um[0];

@@ -152,7 +152,8 @@ export const ANALYSES: Record<AnalysisId, AnalysisUi> = {
       metrics: ["viability_area", "live_cov_frac", "dead_cov_frac", "live_density_permm2"],
     },
     readout: ["viability_area", "live_cov_frac", "live_density_permm2"],
-    overlay: () => "Live and dead cells (maximum projection)",
+    // short enough for the channel popover (r13 aes X14): the preview says it measures the maximum projection
+    overlay: () => "Live and dead cells",
     // a stack on other stains is kept out of the statistics as an extra field (still measured and listed)
     extras: true,
     noun: "Live/Dead viability",

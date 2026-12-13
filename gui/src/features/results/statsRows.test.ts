@@ -153,8 +153,10 @@ describe("the answer of a table's tests, first, in words", () => {
       { metric: "count", q: 0.5 },
     ];
     expect(testsVerdict(pairs, metrics, false, overall)).toBe(
-      "The groups differ overall in Area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12).",
+      "The groups differ overall in area (Kruskal–Wallis q = 0.004), but no single pair can be resolved (every pairwise q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12).",
     );
+    // two measures differ: named, with the largest q, as the board's headline words it (r13 walk-4 N5)
+    expect(testsVerdict(pairs, metrics, false, [overall[0]!, { metric: "count", q: 0.029 }])).toMatch(/^The groups differ overall in area and count \(Kruskal–Wallis, largest q 0\.029\), but/);
     // nothing differs overall either: said as before, the across-groups test named once
     expect(testsVerdict(pairs, metrics, false, [{ metric: "area", q: 0.2 }])).toBe("No clear difference (every q ≥ 0.05; the closest: Area, 1 lower than 3, q = 0.12). Kruskal–Wallis across all groups: none clear.");
   });
@@ -220,5 +222,15 @@ describe("a test chosen after the run (r8 cells N7)", () => {
     expect(text).toContain("This is a single test chosen after the run, outside its own tests, so its q is its p: read it as a lead to confirm, not as a finding.");
     expect(testsVerdict([one], [])).toMatch(/^Clear: /);
     expect(effectRows([{ ...one, afterRun: true }], [])[0]!.note).toBe("Day 1 higher (large), q below 0.05 in a test chosen after the run, q = 0.035");
+  });
+
+  it("says when the run made that very test itself, in its family of its own (r13 walk-3 L-e)", () => {
+    const one: Contrast = { metric: "dead_cov", window: "", a: "Day 1", b: "Day 5", nA: 7, nB: 6, p: 0.035, q: 0.035, delta: 0.71, test: "", correction: "", reason: "" };
+    const own: Contrast = { ...one, a: "Day 5", b: "Day 1", delta: -0.71, family: "secondary" };
+    const text = testsVerdict([one], [], true, [], [own]);
+    expect(text).toContain("The run tested it itself (tested separately), with the same p: this repeats that test.");
+    expect(text).not.toContain("outside its own tests");
+    // another p (a filtered table): a test of its own, said so as before
+    expect(testsVerdict([one], [], true, [], [{ ...own, p: 0.2 }])).toContain("outside its own tests");
   });
 });

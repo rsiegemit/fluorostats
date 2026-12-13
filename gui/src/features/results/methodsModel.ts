@@ -435,7 +435,9 @@ const fullDepth = (tr: Trend) => /_full$/.test(tr.metric);
  * in AUC 0–200 (ρ 0.913, q = 7.6×10⁻¹¹); also clear in …; not clear in …". Null for a single measure tested,
  * whose own verdict says it all.
  */
-export function trendHeadline(found: readonly Trend[], labelOf: (metric: string) => string): string | null {
+export function trendHeadline(found: readonly Trend[], labelOfColumn: (metric: string) => string): string | null {
+  // a name in prose without a unit in parentheses ("NN distance (µm)"): its statistics' parentheses follow it (r13 paper N14)
+  const labelOf = (m: string) => labelOfColumn(m).replace(/ \([^(),]{1,12}\)$/, "");
   const ran = found.filter(trendTested);
   // a measure whose tests covered only part of the order is not read as a trend at all: said apart, never "not clear (q …)"
   const partial = ran.filter(partialTrend);

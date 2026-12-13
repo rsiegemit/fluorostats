@@ -76,9 +76,21 @@ def test_a_sweep_repeats_a_run_at_each_value_and_reads_back_as_one_table(env):
     assert r.status_code == 201, r.text
     parent = finished(jobs, r.json()["id"])
     # the run's own value (the default 1.5) is not run again; a repeat is never repeated
-    r = c.post(
-        f"/api/jobs/{parent.id}/sweep", json={"setting": "enrich", "values": [1.3, 1.5, 2.0, 1.3]}
-    )
+    sweep = {"setting": "enrich", "values": [1.3, 1.5, 2.0, 1.3]}
+    # (r13 ood M1) the run's folder was agreed to, inside the data; its repeats' folders beside
+    # it are asked about by name, every one, and agreeing to the run's own never covers them
+    for agreed in ([], [str(out)]):
+        r = c.post(f"/api/jobs/{parent.id}/sweep", json={**sweep, "confirm_output": agreed})
+        assert r.status_code == 409 and r.json()["detail"]["reason"] == "data_folder", r.text
+    named = r.json()["detail"]["outputs"]
+    assert [Path(o).name for o in named] == [
+        "enrich · Brighter than surroundings by 1.3",
+        "enrich · Brighter than surroundings by 2",
+    ]
+    assert sorted(p.name for p in out.parent.iterdir()) == ["enrich"]
+    part = c.post(f"/api/jobs/{parent.id}/sweep", json={**sweep, "confirm_output": named[:1]})
+    assert part.status_code == 409 and part.json()["detail"]["outputs"] == named[1:]
+    r = c.post(f"/api/jobs/{parent.id}/sweep", json={**sweep, "confirm_output": named})
     assert r.status_code == 201, r.text
     started = r.json()
     assert [j["sweep"]["value"] for j in started] == [1.3, 2.0]
@@ -219,6 +231,44 @@ def test_a_sweep_is_refused_with_the_reason(env):
     assert r.status_code == 422 and "settings are gone" in r.text
     jobs.cancel(job.id)
     jobs.cancel(folder.id)
+
+
+def test_a_value_the_stacks_cannot_hold_is_refused_in_words_before_any_run(env, tmp_path):
+    """(r13 ood M2): 50 surface slices on 40-slice stacks ran and was reported as a value."""
+    c = env["client"]
+    jobs = c.app.state.jobs
+    job = jobs.submit("domains", {"manifest": two_by_two(env["paths"]), "params": {}}, None, "d")
+    r = c.post(f"/api/jobs/{job.id}/sweep", json={"setting": "downsample_xy", "values": [2, 96]})
+    assert r.status_code == 422, r.text
+    assert "96 is not less than the narrowest stack, 96 pixels across" in r.text
+    jobs.cancel(job.id)
+    p = env["paths"]
+    depth = {"groups": [{"name": "A", "stacks": [{"path": p["a1"]}, {"path": p["a2"]}]}]}
+    job = jobs.submit("depth", {"manifest": depth, "params": {}}, None, "z")
+    for values, words in [
+        ([5, 50], "50 is more than the 24 slices of the shallowest stack"),
+        ([24], "24 is every one of the 24 slices of the shallowest stack"),
+    ]:
+        r = c.post(f"/api/jobs/{job.id}/sweep", json={"setting": "n_surface", "values": values})
+        assert r.status_code == 422 and words in r.text, r.text
+        assert "can be at most 23 here" in r.text
+    assert len(jobs.list()) == 2  # nothing started
+    jobs.cancel(job.id)
+    # a folder run's stacks are its folder's; none read from its header: nothing is known
+    folder = {"input_dir": str(env["root"]), "params": {"leave_out": [p["blank"]]}}
+    assert sweeps.smallest_sizes("quant3d", folder) == (24, 96)
+    pngs = tmp_path / "pngs"
+    pngs.mkdir()
+    (pngs / "a.png").write_bytes(b"")
+    (pngs / "b.tif").write_bytes(b"not a tiff")
+    gone = {"groups": [{"stacks": [{"path": str(pngs / "a.png")}, {"path": str(pngs / "b.tif")}]}]}
+    assert sweeps.smallest_sizes("depth", gone) is None
+    assert sweeps.smallest_sizes("depth", {}) is None
+    n_surface = sweeps.sweep_param("depth", "n_surface")
+    assert sweeps.fits_stacks(n_surface, 50, None) is None
+    assert sweeps.fits_stacks(n_surface, "x", (24, 96)) is None
+    assert sweeps.fits_stacks(n_surface, 23, (24, 96)) is None
+    assert sweeps.fits_stacks(sweeps.sweep_param("quant3d", "sigma"), 95, (24, 96)) is None
 
 
 def param(**kw) -> Param:
@@ -740,14 +790,19 @@ def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_o
     said = c.get(f"/api/jobs/{parent.id}/sweep/folder").json()
     assert said["missing"] == str(env["root"]) and said["folder"] is None
     assert said["refused"] == (
-        f"the 2 stacks and 2 blanks this run read in {env['root']} are no longer there: "
+        f"the 2 stacks and 1 blank this run read in ‘{env['root'].name}’ are no longer there: "
         "choose where that folder is now"
     )
     body = {"setting": "enrich", "values": [2.0]}
     # a folder chosen that does not hold them, or one the app may not read, is said
     elsewhere = {"input": str(tmp_path / "out")}
     said = c.get(f"/api/jobs/{parent.id}/sweep/folder", params=elsewhere).json()
-    assert "not in “out” either (first: a1.tif)" in said["refused"] and said["missing"] is None
+    # Regression (r13 walk-6 M3, M4): a wrong folder was a dead end (no way to choose again),
+    # and the blank the conditions share was counted once per condition
+    assert said["refused"].endswith(
+        "3 files this run read are not in “out” either (first: a1.tif): choose another folder"
+    )
+    assert said["missing"] == str(env["root"])
     outside = c.get(f"/api/jobs/{parent.id}/sweep/folder", params={"input": "/"}).json()
     assert outside["refused"] and outside["missing"] is None
     refused = c.post(f"/api/jobs/{parent.id}/sweep", json=body)

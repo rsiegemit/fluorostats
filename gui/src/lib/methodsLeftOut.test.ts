@@ -9,9 +9,9 @@ describe("Methods on the stacks left out before a run", () => {
   it("says each reason the run recorded, with how many stacks it left out", () => {
     const unreadable = ["/a/broken.tif"];
     const copies = many(45, "b");
-    const why = Object.fromEntries([...unreadable.map((p) => [p, "could not be read or measured"]), ...copies.map((p) => [p, "the same stack as another in the run"])]);
+    const why = Object.fromEntries([...unreadable.map((p) => [p, "could not be read or measured"]), ...copies.map((p) => [p, "duplicating a stack kept in the run"])]);
     expect(leftOutSentence([...unreadable, ...copies], why)).toBe(
-      "46 stacks were left out of the analysis before it ran: 1 could not be read or measured; 45 the same stack as another in the run.",
+      "46 stacks were left out of the analysis before it ran: 1 could not be read or measured; 45 duplicating a stack kept in the run.",
     );
   });
   it("names one reason once, and adds none for a stack left out by choice", () => {

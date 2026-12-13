@@ -56,7 +56,7 @@ test.describe("a 2D run that measured every object's shape", () => {
     await chooseTable(page, "Per object");
     await page.getByRole("button", { name: "Analyse" }).click();
     await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitemcheckbox", { name: "Chart this table" }).click();
-    const chart = page.getByRole("region", { name: "Chart of objects.csv" });
+    const chart = page.getByRole("region", { name: "Chart of Per object" });
     // a per-object table opens as every object's diameter per condition
     await expect(chart.getByRole("img", { name: /^Diameter\. (Long|Round): mean .*, n = \d+; (Long|Round): mean/ })).toBeVisible();
     await chart.getByRole("combobox", { name: "Across" }).selectOption({ label: "Nothing: how the values spread" });
@@ -78,7 +78,7 @@ test.describe("a statistics run", () => {
 
   test("shows Cliff's δ per measure on −1 … +1 with significance by shape, and the bootstrap intervals, beside the tables", async ({ page }) => {
     await login(page, `/results?path=${encodeURIComponent(outputDir)}`);
-    const pairs = summary(page).getByRole("region", { name: "Every pair of groups" });
+    const pairs = summary(page).getByRole("region", { name: "Every pair of conditions" });
     // Treated always covers more than Control, read treated against control: δ = +1, large
     await expect(pairs.getByRole("img", { name: /^Cliff's δ per measure\. Area fraction: δ \+1\.00, Treated (tends higher \(large\)|higher \(large\), a clear difference), q = / })).toBeVisible();
     await expect(pairs.getByRole("list", { name: "Key" })).toContainText("q < 0.05");

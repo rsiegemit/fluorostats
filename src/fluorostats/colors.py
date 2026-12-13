@@ -163,13 +163,17 @@ def manifest_colors(groups) -> dict[str, str]:
     """The colours a manifest's ``groups`` were given by hand: each group's ``color``
     unless it is one Experiment writes by default (`WRITTEN_BY_DEFAULT`), so a condition
     keeps the board's colour (and a run past twelve conditions, or an ordered series,
-    the board's rule) unless someone chose one."""
+    the board's rule) unless someone chose one. The board's own colour for a group (an
+    ordered series' ramp step, which Experiment writes too) is no choice either."""
+    named = [g for g in groups if isinstance(g, dict) and isinstance(g.get("name"), str)]
+    control = next((g["name"] for g in named if g.get("control") is True), None)
+    board = board_colors([g["name"] for g in named], control)
     return {
         g["name"]: g["color"]
-        for g in groups
-        if isinstance(g, dict)
-        and isinstance(g.get("color"), str)
+        for g in named
+        if isinstance(g.get("color"), str)
         and g["color"].strip().lower() not in WRITTEN_BY_DEFAULT
+        and g["color"].strip().lower() != board[g["name"]].lower()
     }
 
 

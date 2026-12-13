@@ -107,6 +107,11 @@
 .tab:hover {
   color: var(--ink);
 }
+/* the ring inside the tab: the bar's edges would clip one drawn around it (r13 aes X21) */
+.tab:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+  outline-offset: calc(-2 * var(--space-half));
+}
 .tabOn {
   color: var(--ink);
   font-weight: var(--weight-medium);
@@ -119,6 +124,12 @@
   bottom: -1px;
   height: 2px;
   background: var(--accent);
+}
+/* forced colours drop a background: the selected tab keeps its bar as a border (r13 walk-6 L26) */
+@media (forced-colors: active) {
+  .tabOn::after {
+    border-bottom: 2px solid Highlight;
+  }
 }
 
 .stat {
@@ -162,6 +173,14 @@
 .sectionHeading {
   display: contents;
   font: inherit;
+}
+
+/* forced colours draw every background as the page: the selected tab's bar keeps the system's highlight (r13 walk-4) */
+@media (forced-colors: active) {
+  .tabOn::after {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 
 /* Phone-wide (300 % and 400 % zoom): a strip of tabs wider than the window scrolls sideways */

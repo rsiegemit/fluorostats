@@ -9,6 +9,15 @@ import type { Column } from "./tableModel";
 
 const col = (name: string, type: Column["type"] = "number", integer = false): Column => ({ index: 0, name, type, integer });
 
+describe("a depth run's profile tables (r13 walk-6 M5)", () => {
+  it("name every column in words, in the board's spelling, never the CSV's", () => {
+    const columns = ["raw_mean", "bg_subtracted", "normalized", "n_primary_stacks", "bg_subtracted_mean", "bg_subtracted_sem", "normalized_mean", "normalized_sem", "lambda_mean_um", "lambda_sem_um", "n_lambda_ok", "r_squared_mean", "n_partial"];
+    const labels = columns.map((c) => columnLabel(c, "depth"));
+    expect(labels).toEqual(["Raw mean intensity", "Background-subtracted intensity", "Intensity relative to the surface", "Stacks", "Background-subtracted intensity, mean", "Background-subtracted intensity, SEM", "Intensity relative to the surface, mean", "Intensity relative to the surface, SEM", "λ, mean (µm)", "λ, SEM (µm)", "Accepted λ fits", "Mean R² of accepted fits", "Samples short of the window"]);
+    expect(labels.join(" ")).not.toMatch(/Normalized|Lambda|Bg /);
+  });
+});
+
 describe("a Live/Dead run's counting columns", () => {
   it("name the counting method and its reason in the settings' words, never the library's", () => {
     // one name per method, the measures' own ("Live cells (separate blobs)")
@@ -23,14 +32,17 @@ describe("a Live/Dead run's counting columns", () => {
 });
 
 describe("a table column's decimals", () => {
-  it("follow the column's largest value, so 0.14 sits beside 2.31 rather than 0.143 beside 2.31", () => {
+  it("follow the column's smallest value, so no value reads coarser than the board writes it (r13 walk-6 M6b)", () => {
     const area = col("area_um2");
     const values = [0.143, 2.31, -1.2];
     const d = columnDecimals(values);
-    expect(d).toBe(2);
-    expect(values.map((v) => cellText(v, area, null, d))).toEqual(["0.14", "2.31", "−1.20"]);
-    expect(columnDecimals([12.5, 3.25])).toBe(1);
-    expect(columnDecimals([450, 3.25])).toBe(0);
+    expect(d).toBe(3);
+    expect(values.map((v) => cellText(v, area, null, d))).toEqual(["0.143", "2.310", "−1.200"]);
+    // 12 h stacks 89.9–91.0 beside a 101: one decimal, never "90"/"91"
+    expect([101.2, 89.94, 91.04].map((v) => cellText(v, area, null, columnDecimals([101.2, 89.94, 91.04])))).toEqual(["101.2", "89.9", "91.0"]);
+    expect(columnDecimals([12.5, 3.25])).toBe(2);
+    expect(columnDecimals([450, 3.25])).toBe(2);
+    expect(columnDecimals([450, 125])).toBe(0);
     expect(cellText(45818.2, area, null, 0)).toBe("45,818");
   });
 
@@ -72,6 +84,7 @@ describe("a run's tables in words", () => {
     expect(cellText("12.5_200um", col("window", "text"), "depth")).toBe("12.5–200 µm");
     expect(cellText("full", col("window", "text"), "depth")).toBe("full depth");
     expect(cellText("Benjamini-Hochberg FDR across 18 window x group-pair tests", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 18 tests (window × condition pair)");
+    expect(cellText("Benjamini-Hochberg FDR across 6 switched-on measure x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (switched-on measure × condition pair)");
     // one noun for a pair (r13 corr, r12 L9)
     expect(cellText("Benjamini-Hochberg FDR across 6 group pairs", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 6 condition pairs");
   });
@@ -124,6 +137,12 @@ describe("a run's tables in words", () => {
     expect([...quietColumns(columns, [["a", 0], ["b", 2]])]).toEqual([]);
   });
 
+  it("starts Sample or extra field hidden when every row is a sample (r13 walk-3 R13-16)", () => {
+    const columns = [{ ...col("stack", "text"), index: 0 }, { ...col("role", "text"), index: 1 }];
+    expect([...quietColumns(columns, [["a", "primary"], ["b", "primary"]])]).toEqual([1]);
+    expect([...quietColumns(columns, [["a", "primary"], ["b", "aux"]])]).toEqual([]);
+  });
+
   it("keeps one why column in Per stack: the consensus reason beside the chooser's starts hidden", () => {
     const every = "every counting method run; the viability is their median";
     const columns = [{ ...col("regime_reason", "text"), index: 0 }, { ...col("count_reason_live", "text"), index: 1 }, { ...col("count_reason_dead", "text"), index: 2 }];
@@ -161,9 +180,9 @@ describe("a run's tables in words", () => {
   });
 
   it("names a command's tables by its catalog titles, an analysis's words first", () => {
-    const commands = [{ outputs: [{ file: "pairwise.csv", title: "Every pair of groups", analysis: "pairs" }, { file: "contrasts.csv", title: "Other words", analysis: null }] }];
+    const commands = [{ outputs: [{ file: "pairwise.csv", title: "Every pair of conditions", analysis: "pairs" }, { file: "contrasts.csv", title: "Other words", analysis: null }] }];
     const labels = fileLabels(TEST_CATALOG, commands);
-    expect(fileLabel("pairwise.csv", labels)).toBe("Every pair of groups");
+    expect(fileLabel("pairwise.csv", labels)).toBe("Every pair of conditions");
     expect(fileLabel("contrasts.csv", labels)).toBe("Comparisons");
     expect(fileLabels(undefined, undefined)).toEqual({});
   });

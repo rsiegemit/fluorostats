@@ -639,6 +639,23 @@ def test_summary_panel_of_thirty_conditions_names_each_row_once(tmp_path, kept_f
     assert all(t.get_rotation() == 0 for t in first.get_yticklabels())
 
 
+def test_a_summary_panel_is_untitled_as_every_saved_figure_and_leaves_no_hole(
+    tmp_path, kept_figure
+):
+    # r13 aes N13: an in-image title the other figures lack, and two empty cells in its last row
+    df = _many(3)
+    df = df.assign(**{f"m{i}": df["volume_fraction"] + i for i in range(4)})
+    summary_panel(
+        df, ["volume_fraction", "n_components", *(f"m{i}" for i in range(4))], tmp_path / "s.png"
+    )
+    fig = kept_figure()
+    assert fig.get_suptitle() == ""
+    assert [ax.get_visible() for ax in fig.axes].count(False) == 0  # 6 panels in 3 columns
+    summary_panel(df, ["volume_fraction"], tmp_path / "t.png", title="Asked for")
+    assert kept_figure().get_suptitle() == "Asked for"
+    assert [plots._summary_columns(n, 4) for n in (1, 4, 5, 6, 7, 9, 11)] == [1, 4, 3, 3, 4, 3, 4]
+
+
 def test_a_summary_panel_of_many_conditions_and_measures_stays_an_image_a_viewer_opens(tmp_path):
     # aes N13: thirty conditions by eleven measures made a 133 MP PNG
     from PIL import Image
