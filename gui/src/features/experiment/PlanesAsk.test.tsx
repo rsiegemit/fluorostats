@@ -1,12 +1,14 @@
 // Files of a few planes that do not say whether they are z-slices or channels: Explore and Run ask, never take z
 // silently, and the answer goes to the server and with the run (r14 ood M5).
-import { render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
 import type { StackMeta } from "@/api/types";
 import { ExplorePlanes, planesQuestionText } from "@/features/analyze/PlanesQuestion";
-import { planesAsk } from "./ImagingQuestions";
+import { PlanesSaid, planesAsk, useImagingAsk } from "./ImagingQuestions";
 import { RunPanel } from "./RunPanel";
 import type { Imaging } from "./thumbs";
 import type { Experiment } from "./useExperiment";
@@ -64,9 +66,22 @@ describe("files that do not name their planes", () => {
       ["/d/b.tif", im({ unlabelled_planes: 3 })],
       ["/d/c.tif", im({})],
     ]);
-    expect(planesAsk(map)).toEqual({ n: 2, most: 7, paths: ["/d/a.tif", "/d/b.tif"] });
+    expect(planesAsk(map)).toEqual({ n: 2, most: 7, paths: ["/d/a.tif", "/d/b.tif"], all: ["/d/a.tif", "/d/b.tif"], said: null });
     expect(planesQuestionText(1, 7)).toBe("This file does not say whether its 7 planes are z-slices of one stack or channels of one image. Which are they?");
     expect(planesQuestionText(2, 7)).toMatch(/^2 files do not say whether their planes \(up to 7\) are/);
+  });
+
+  it("answered in Explore are not counted again, and an answer all share is the run's (r15 walk N15)", () => {
+    const one = new Map([
+      ["/d/a.tif", im({ unlabelled_planes: 7, planes: "channels" })],
+      ["/d/b.tif", im({ unlabelled_planes: 3 })],
+    ]);
+    expect(planesAsk(one)).toMatchObject({ n: 1, most: 3, paths: ["/d/b.tif"], all: ["/d/a.tif", "/d/b.tif"], said: null });
+    const both = new Map([...one, ["/d/b.tif", im({ unlabelled_planes: 3, planes: "channels" })]]);
+    expect(planesAsk(both)).toMatchObject({ n: 0, paths: [], said: "channels" });
+    // answers that differ cannot both be the run's: every such file is asked about again
+    const differ = new Map([...one, ["/d/b.tif", im({ unlabelled_planes: 3, planes: "z" })]]);
+    expect(planesAsk(differ)).toMatchObject({ n: 2, said: null });
   });
 
   it("are asked about in Explore until answered, the answer told to the server", async () => {
@@ -77,6 +92,16 @@ describe("files that do not name their planes", () => {
     await waitFor(() => expect(said).toHaveBeenCalledWith(["/d/a.tif"], "channels"));
     rerender(<ExplorePlanes path="/d/a.tif" meta={{ ...meta, planes: "channels" }} />);
     expect(screen.queryByRole("button", { name: "Channels of one image" })).toBeNull();
+    said.mockRestore();
+  });
+
+  it("can be answered again in Explore, the new answer told to the server (r15 walk N16)", async () => {
+    const said = vi.spyOn(api, "answerPlanes").mockResolvedValue({ paths: ["/d/a.tif"], planes: "z" });
+    const meta = { unlabelled_planes: 7, planes: "channels" } as unknown as StackMeta;
+    render(<ExplorePlanes path="/d/a.tif" meta={meta} />);
+    expect(screen.getByText("Its 7 planes are read as channels of one image.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Read as z-slices of one stack" }));
+    await waitFor(() => expect(said).toHaveBeenCalledWith(["/d/a.tif"], "z"));
     said.mockRestore();
   });
 
@@ -92,5 +117,39 @@ describe("files that do not name their planes", () => {
     // answered before Run was pressed: nothing runs yet
     expect(ex.run).not.toHaveBeenCalled();
     said.mockRestore();
+  });
+});
+
+const Wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+
+describe("planes answered in Explore (r15 walk N15)", () => {
+  it("go with the run as its planes setting, without asking", () => {
+    const asks = { timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [] }, planes: { n: 0, most: 0, paths: [], all: ["/d/a.tif"], said: "channels" as const } };
+    const draft = { conditions: [] };
+    const { result } = renderHook(() => useImagingAsk({ imagingAsks: asks, settings: {}, setSetting: () => {}, draft }), { wrapper: Wrapper });
+    expect(result.current.due.planes).toBe(false);
+    expect(result.current.remembered).toEqual({ planes: "channels" });
+    const set = renderHook(() => useImagingAsk({ imagingAsks: asks, settings: { planes: "z" }, setSetting: () => {}, draft }), { wrapper: Wrapper });
+    expect(set.result.current.remembered).toEqual({});
+  });
+});
+
+describe("a planes answer in Experiment (r15 walk N16)", () => {
+  it("is said beside the settings and can be changed there, the server and the run told", async () => {
+    const said = vi.spyOn(api, "answerPlanes").mockResolvedValue({ paths: ["/d/a.tif", "/d/b.tif"], planes: "z" });
+    const asks = { timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [] }, planes: { n: 0, most: 0, paths: [], all: ["/d/a.tif", "/d/b.tif"], said: null } };
+    const setSetting = vi.fn();
+    render(<PlanesSaid ex={{ imagingAsks: asks, settings: { planes: "channels" }, setSetting, draft: { conditions: [] } }} />);
+    expect(screen.getByText("The unnamed planes of 2 files are read as channels of one image.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Read as z-slices of one stack" }));
+    await waitFor(() => expect(setSetting).toHaveBeenCalledWith("planes", "z"));
+    expect(said).toHaveBeenCalledWith(["/d/a.tif", "/d/b.tif"], "z");
+    said.mockRestore();
+  });
+
+  it("says nothing before an answer, or where no file leaves its planes unnamed", () => {
+    const asks = { timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [] }, planes: { n: 1, most: 3, paths: ["/d/a.tif"], all: ["/d/a.tif"], said: null } };
+    const { container } = render(<PlanesSaid ex={{ imagingAsks: asks, settings: {}, setSetting: () => {}, draft: { conditions: [] } }} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

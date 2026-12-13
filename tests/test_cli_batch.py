@@ -153,7 +153,7 @@ def test_a_depth_run_that_fails_leaves_no_output_folder(tmp_path):
         json.dumps({"groups": [{"name": "A", "stacks": [{"label": "s0", "path": str(s0)}]}]})
     )
     res = CliRunner().invoke(cli, ["depth", str(m), "--output", str(tmp_path / "out")])
-    assert res.exit_code == 1 and "s0.tif: has 1 z-slice" in res.output
+    assert res.exit_code == 1 and "s0.tif: a single 2D plane, not a z-stack" in res.output
     assert not (tmp_path / "out").exists()
 
 

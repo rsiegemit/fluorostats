@@ -185,8 +185,10 @@ def leave_out(
 
 
 # Why `find_samples` left a file out by itself (`left_out_auto` in run_config.json, each
-# with the file and, for a copy, the file measured in its place).
+# with the file and, for a copy, the file measured in its place); PICTURE: a single
+# picture (PNG, JPEG, BMP) under a z-stack run, which cannot measure it.
 EMPTY, COPY, PREVIEW, EARLIER_OUTPUT = "empty", "copy", "preview", "earlier_output"
+PICTURE = "picture"
 
 
 def find_samples(
@@ -197,8 +199,8 @@ def find_samples(
     2D images; never an empty file, a preview or an earlier output), less the label
     images or masks ``label_mode`` leaves out (`ground_truth.split_labels`: by default
     those with the image they label beside them). The third item records each file it
-    left out by itself, ``{"file", "why"}`` (`EMPTY`, `COPY` with ``"kept"``, `PREVIEW`
-    or `EARLIER_OUTPUT`), for the run's record. With ``echo`` it names on the console
+    left out by itself, ``{"file", "why"}`` (`EMPTY`, `COPY` with ``"kept"``, `PREVIEW`,
+    `EARLIER_OUTPUT` or, for volumes, `PICTURE`), for the run's record. With ``echo`` it names on the console
     the files it left out, and the files named like label images that it measures."""
     found, derived = (
         find_inputs(root, VOLUME_SUFFIXES, DIRECTORY_FORMATS)
@@ -231,6 +233,16 @@ def find_samples(
             f"Left out {len(copies)} picture(s) saved again under the same name in another "
             f"format, so each is measured once, from its lossless file: {pairs}"
         )
+    # a z-stack run's pictures that are no stack's preview: said and recorded, never dropped
+    pictures = find_inputs(root, IMAGE_ONLY_SUFFIXES)[0] if volumes else []
+    if pictures and echo:
+        names = ", ".join(f.relative_to(root).as_posix() for f in pictures)
+        click.echo(f"Left out {len(pictures)} picture(s), single planes, not z-stacks: {names}")
+    others = other_files(root) if echo else []
+    if others:
+        shown = ", ".join(f.relative_to(root).as_posix() for f in others[:_OTHERS_SHOWN])
+        more = f" and {len(others) - _OTHERS_SHOWN} more" if len(others) > _OTHERS_SHOWN else ""
+        click.echo(f"Not measured: {len(others)} file(s) that are no image or stack: {shown}{more}")
     found, labels = ground_truth.split_labels(found, label_mode)
     if echo:
         _say_labels(root, found, labels, label_mode)
@@ -243,7 +255,37 @@ def find_samples(
         {"file": str(f.resolve()), "why": PREVIEW if _is_preview(f) else EARLIER_OUTPUT}
         for f in derived
     ]
+    auto += [{"file": str(f.resolve()), "why": PICTURE} for f in pictures]
     return found, labels, auto
+
+
+# The most of the other files in a folder run (`other_files`) the console names; more are counted.
+_OTHERS_SHOWN = 5
+
+
+def other_files(root: Path) -> list[Path]:
+    """The files under ``root`` no analysis reads (a sample sheet, notes, a CSV), so a
+    folder run says it passed them over: never a hidden file, nor one inside a folder
+    volume, an OIF's companion folder or an earlier run's output folder."""
+    entries = sorted(root.rglob("*"))
+    skipped = [
+        d
+        for d in entries
+        if d.is_dir()
+        and (
+            is_companion_folder(d)
+            or (d / report.RUN_RECORD).is_file()
+            or any(f.probe(d) for f in DIRECTORY_FORMATS)
+        )
+    ]
+    return [
+        f
+        for f in entries
+        if f.is_file()
+        and f.suffix.lower() not in IMAGE_SUFFIXES | VOLUME_SUFFIXES
+        and not any(part.startswith(".") for part in f.relative_to(root).parts)
+        and not any(f.is_relative_to(d) for d in skipped)
+    ]
 
 
 def is_empty(f: Path) -> bool:

@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
+import type { Analysis } from "@/api/types";
 import type { Draft } from "./model";
 import type { ExperimentSetup } from "./useExperimentSetup";
 
@@ -60,5 +61,43 @@ describe("a run name typed for another dataset (r13 walk-3 L-c)", () => {
     expect(setTitleEdit).not.toHaveBeenCalled();
     await act(() => hook.result.current.fill("/two"));
     expect(setTitleEdit).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("a folder of single pictures (r15 hardcoded G2)", () => {
+  it("opens the general analysis of 2D images, says why, and is not filled again for it", async () => {
+    // the analysis chosen is the one rendered next, as the experiment's state does
+    let images = false;
+    const setAnalysisId = vi.fn(() => {
+      images = true;
+    });
+    const setNotes = vi.fn();
+    let draft: Draft = { conditions: [], folder: null, control: null };
+    const none = () => {};
+    const setup = () =>
+      ({
+        draft,
+        dispatch: (a: { draft: Draft }) => {
+          draft = a.draft;
+        },
+        setExtras: none,
+        setInputDir: none,
+        setStarted: none,
+        setLoading: none,
+        setStartError: none,
+        setTitleEdit: none,
+        setNotes,
+        setAnalysisId,
+      }) as unknown as ExperimentSetup;
+    const twoD = { id: "quant2d", title: "2D coverage" } as Analysis;
+    fillFromFolder.mockReset().mockResolvedValueOnce({ ...filled("Low", "/d/Pictures"), pictures: true });
+    const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
+    const hook = renderHook(() => useFillFromFolder(setup(), true, images, twoD), { wrapper });
+    await act(() => hook.result.current.fill("/d/Pictures"));
+    expect(setAnalysisId).toHaveBeenCalledWith("quant2d");
+    expect(setNotes).toHaveBeenCalledWith(["Pictures holds single pictures, no z-stack: they are measured with 2D coverage."]);
+    hook.rerender();
+    expect(hook.result.current.updating).toBe(false);
+    expect(fillFromFolder).toHaveBeenCalledTimes(1);
   });
 });

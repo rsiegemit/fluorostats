@@ -2,6 +2,7 @@
 // stacks): read from each stack's channel names before a run, and from the run's table after.
 
 import type { Table } from "@/api/types";
+import { listed } from "./format";
 
 export interface StackChannels {
   label: string;
@@ -27,7 +28,7 @@ export function channelOutliers(stacks: readonly StackChannels[]): ChannelOutlie
   return stacks.filter((st) => key(st.names) !== top).map((st) => ({ label: st.label, names: st.names, usual }));
 }
 
-const and = (xs: readonly string[]) => (xs.length < 2 ? (xs[0] ?? "no channels") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+const and = (xs: readonly string[]) => (xs.length ? listed(xs) : "no channels");
 
 /** "Day 5 (1) has DAPI and Alexa Fluor 647, not Alexa Fluor 488 and PI like the other stacks: …". */
 export const outlierSentence = (o: ChannelOutlier) => `${o.label} has ${and(o.names)}, not ${and(o.usual)} like the other stacks: its live and dead channels would be wrong.`;

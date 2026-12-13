@@ -88,7 +88,7 @@ export function useExperiment(catalog: Analysis[] | undefined, firstRoot: string
   const analyses = useMemo(() => catalog ?? [], [catalog]);
   const choice = useAnalysisChoice(analyses, setup);
   const { analysis, kind, manifestKind, sheetKind, blanksUsed } = choice;
-  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, analysis?.planes === "2d");
+  const { fill, nesting, updating } = useFillFromFolder(setup, blanksUsed, analysis?.planes === "2d", analyses.find((a) => a.general && a.planes === "2d"));
   const { open, apply } = useOpenManifest(setup);
   useUrlSource(fill, open);
   const { outputBase, setOutputBase, outputDir: outputIn } = useOutputFolder(kind);
