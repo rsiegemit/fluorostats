@@ -11,6 +11,14 @@ describe("a count's tied conditions (r13 paper N13)", () => {
     // samples that differ keep the mean's figures, as a measurement's
     expect(findingLead(count, [group("A", 0, [3, 4]), one("B", 1), group("C", 2, [0, 2])], [])).toMatch(/^Highest in A, lowest in 2 conditions \(1\.00\)/);
   });
+
+  it("give the means of one sentence one precision (r15 ood L3)", () => {
+    const area: MetricSpec = { column: "area", label: "Area", format: "number", help: "" };
+    const at = (name: string, s: number, v: number) => group(name, s, [v - 0.001, v + 0.001]);
+    const four = [at("A", 0, 4), at("B", 1, 4), at("C", 2, 0.5), at("D", 3, 0.5)];
+    expect(findingLead(area, four, [])).toMatch(/^Highest in 2 conditions \(4\.00\), lowest in 2 conditions \(0\.50\)/);
+    expect(findingSentence(area, [at("A", 0, 4), at("B", 1, 2), at("C", 2, 0.5)], [])).toMatch(/^Highest in A \(4\.00\), lowest in C \(0\.50\)\./);
+  });
 });
 
 describe("a run that counted time points as samples (r8 correctness M1)", () => {
