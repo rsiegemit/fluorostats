@@ -93,7 +93,7 @@ describe("remember / recall", () => {
   });
 });
 
-describe("the countdown between items (r10 dextran M7)", () => {
+describe("the countdown between items (r10 walk-1 M7)", () => {
   it("never puts the time left back up while it still runs, and takes a new projection once it ran out", () => {
     // 1 of 4 done at 10 s: 30 s left
     const first = countdown(null, 1, 4, 10, 10);
@@ -106,7 +106,7 @@ describe("the countdown between items (r10 dextran M7)", () => {
   });
 });
 
-describe("a cold run's time left (dex M7, wave 12 re-check)", () => {
+describe("a cold run's time left (walk-1 M7, wave 12 re-check)", () => {
   it("only counts down while the countdown runs, second by second, through a slow first set of stacks", () => {
     // a cold start: the first set of 8 is slow (files read from disk for the first time), the rest twice as fast
     const finishes = [...Array.from({ length: 8 }, (_, i) => 40 + i * 0.2), ...Array.from({ length: 7 }, (_, i) => 60 + i * 2)];

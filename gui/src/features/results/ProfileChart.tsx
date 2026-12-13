@@ -276,7 +276,7 @@ function ProfileLines({ series, geo }: { series: ProfileSeries[]; geo: ProfileGe
       {series.map(
         (sr) =>
           sr.points.length <= MARKED_POINTS &&
-          // a value of one sample is hollow: no mean of several, no band (r10 timecourse P22)
+          // a value of one sample is hollow: no mean of several, no band (r10 walk-5 P22)
           sr.points.map((p) =>
             p.n === 1 ? (
               <circle key={`m-${sr.name}-${p.depth}`} data-value-mark="" data-one="" className={s.hollowMark} cx={x(p.depth)} cy={geo.y(p.mean)} r={MARK_R.point} style={{ stroke: colorOf(sr) }} />

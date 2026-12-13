@@ -44,7 +44,7 @@ export function powerJob(board: Pick<Board, "tests" | "table" | "order" | "perSa
   const where = [...(board.table.columns.includes("role") ? ["role=primary"] : []), ...validityFilters(metrics, board.table.columns), ...others];
   return {
     kind: "power",
-    // named as the panel reads it ("for 2 against 1"); the job itself keeps the run order (r12 ext L32)
+    // named as the panel reads it ("for 2 against 1"); the job itself keeps the run order (r12 walk-2 L32)
     label: `Plan sample size: ${metric.label}, ${pair.a} against ${pair.b}`,
     input_file: board.perSamplePath,
     // opened again (or after a restart), the plan reads the simulation already run

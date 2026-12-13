@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { railTitle } from "./RunsRail";
 
-describe("a run's name in the rail (aes A11, ld L9, paper 13)", () => {
+describe("a run's name in the rail (aes A11, walk-4 L9, paper 13)", () => {
   it("keeps the part that tells runs of one name apart, cut in the middle", () => {
     const original = "Sample A Live Dead viability";
     const repeat = `${original} · Sensitivity 1.3`;

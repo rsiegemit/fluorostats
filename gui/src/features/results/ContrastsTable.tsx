@@ -88,7 +88,7 @@ function ContrastRow({ test: t, metrics, pairs, first }: { test: Contrast; metri
       <td className={s.r}>{fmtP(t.p)}</td>
       <td className={s.r}>{fmtP(t.q)}</td>
       <td className={s.r}>{deltaText(t.delta)}</td>
-      {/* a measure switched on for the run is corrected in its own family: said on its row, as on its panel (ld N5) */}
+      {/* a measure switched on for the run is corrected in its own family: said on its row, as on its panel (walk-4 N5) */}
       <td className={s.words}>{t.p === null ? notTested(t) : isSecondary(t) ? `${inWords(t)} · ${SEPARATELY}` : inWords(t)}</td>
     </tr>
   );

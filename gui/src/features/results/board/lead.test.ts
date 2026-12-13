@@ -181,7 +181,7 @@ describe("why a measure has no test", () => {
   });
 });
 
-describe("Compare opens on the pair the panel's finding names (r9 C6, timecourse P1)", () => {
+describe("Compare opens on the pair the panel's finding names (r9 C6, walk-5 P1)", () => {
   it("prefers the finding's pair, highest against lowest, over another pair that ties on q", () => {
     const tests = [test("24 h", "4 h", 0.0019, 1), test("72 h", "4 h", 0.0019, 1)];
     const groups = [h4, group("24 h", [30, 31, 32]), h72];
