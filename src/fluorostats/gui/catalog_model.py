@@ -10,7 +10,7 @@ from typing import Any, Literal
 import click
 from pydantic import BaseModel, model_validator
 
-from .. import stats_trend
+from .. import stats, stats_omnibus, stats_trend
 from ..cli import cli as _cli
 from ..manifest import (
     READING_FIELDS,
@@ -79,6 +79,14 @@ class Analysis(BaseModel):
     saves_labels: bool = False
     # the fewest ordered conditions a trend over its results is tested across (`stats_trend.MIN_GROUPS`):
     trend_min_groups: int = stats_trend.MIN_GROUPS
+    # the engine's rank-test limits: the fewest groups a test across all of them (Kruskal–Wallis) is
+    # run on, the most values a rank test's p is exact for, and the fewest values in every group
+    # Kruskal–Wallis's χ² approximation takes beyond that:
+    test_limits: dict[str, int] = {
+        "omnibus_min_groups": stats_omnibus.MIN_GROUPS,
+        "exact_max_n": stats.EXACT_MAX_N,
+        "chi2_min_size": stats_omnibus.MIN_CHI2_SIZE,
+    }
     # the measures its run tests in a family of their own, apart from the main ones:
     secondary_metrics: list[str] = []
     # those are the analysis's own secondary measures, tested in every run (not switched on for one):
