@@ -13,7 +13,7 @@ import type { DotRow } from "./DotChart";
 import { fmtP } from "./ContrastsTable";
 import { columnLabel } from "./columnNames";
 import { CI_WORDS } from "@/lib/copy";
-import { TREND_MIN_GROUPS } from "@/features/commands/commandModel";
+import { trendMinGroups } from "@/lib/trendMin";
 
 /** Values under this are written to three significant figures (`signed`), at most `MAX_DECIMALS` decimals. */
 const SMALL = 0.1;
@@ -405,8 +405,8 @@ function midSentence(label: string): string {
   return title ? label.replace(/\p{L}+/gu, (w) => (/^\p{Lu}\p{Ll}+$/u.test(w) ? w.toLowerCase() : w)) : inProse(label);
 }
 
-/** The tests ran over fewer than three groups, or left groups of the order out: what they show is not a trend along the order. */
-const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? tr.order.split(" < ").length : TREND_MIN_GROUPS)) < TREND_MIN_GROUPS;
+/** The tests ran over fewer groups than a trend needs, or left groups of the order out: what they show is not a trend along the order. */
+const partialTrend = (tr: Trend) => (tr.missing?.length ?? 0) > 0 || (tr.nGroups ?? (tr.order ? tr.order.split(" < ").length : trendMinGroups())) < trendMinGroups();
 /** Why a measure's groups had no value: λ may lie beyond the stack (right-censored) or have no accepted fit. */
 const missingWhy = (tr: Trend) => (metricInfo(tr.metric).censored ? " (λ beyond the depths sampled, right-censored, or no accepted fit)" : "");
 
@@ -417,7 +417,7 @@ function coverText(tr: Trend): string {
   const total = ran.length + missing.length;
   const covered = `The tests covered ${ran.length} of the ${total} groups (${ran.join(", ")})`;
   const out = missing.length ? `; ${missing.join(", ")} had no value${missingWhy(tr)}, so ${missing.length === 1 ? "it was" : "they were"} left out` : "";
-  return `${covered}${out}${ran.length < TREND_MIN_GROUPS ? ", and over two groups the test compares two groups, not a trend" : ""}`;
+  return `${covered}${out}${ran.length < trendMinGroups() ? `, fewer than the ${trendMinGroups()} a trend needs` : ""}`;
 }
 
 const trendTested = (tr: Trend) => tr.rhoP !== null || tr.jtP !== null;

@@ -1,7 +1,7 @@
 // The Methods sentence on a run's test across all its conditions at once (its omnibus.csv): the main family, the
 // measures switched on for the run in a family of their own, and the measures it did not test.
 
-import type { Analysis } from "@/api/types";
+import type { Analysis, AnalysisId } from "@/api/types";
 import { SINGLE_TEST } from "./copy";
 import { countWord, list } from "./methods";
 import { inProse, metricInfo } from "./metrics";
@@ -46,10 +46,11 @@ function omnibusTestWords(test: string): { name: string; how: string } {
   return { name, how: m?.[3] ?? "" };
 }
 
-/** The omnibus sentence: each measure tested across all conditions at once, and its correction across the measures; "" when none ran. */
-export function omnibusSentence(o: Omnibus | null | undefined, analysis?: Analysis): string {
+/** The omnibus sentence: each measure tested across all conditions at once, and its correction across the measures; "" when none ran.
+    Each measure in its analysis's (`tool`) words, as the pairs sentence names it (r13 corr L11). */
+export function omnibusSentence(o: Omnibus | null | undefined, tool: AnalysisId | null = null, analysis?: Analysis): string {
   if (!o) return "";
-  const refused = `${secondarySentence(o.secondary ?? [], analysis)}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric).label)} (${r.reason})`).join("; ")}.` : ""}`;
+  const refused = `${secondarySentence(o.secondary ?? [], tool, analysis)}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric, tool).label)} (${r.reason})`).join("; ")}.` : ""}`;
   if (o.n === 0) return refused.trim();
   const words = o.tests.map(omnibusTestWords);
   const hows = [...new Set(words.map((w) => w.how).filter(Boolean))];
@@ -61,9 +62,9 @@ export function omnibusSentence(o: Omnibus | null | undefined, analysis?: Analys
 }
 
 /** The run's secondary measures (its analysis's own, or switched on for it), tested across all conditions in a family of their own, or "". */
-function secondarySentence(metrics: readonly string[], analysis: Analysis | undefined): string {
+function secondarySentence(metrics: readonly string[], tool: AnalysisId | null, analysis: Analysis | undefined): string {
   if (metrics.length === 0) return "";
-  const names = list(metrics.map((m) => inProse(metricInfo(m).label)));
+  const names = list(metrics.map((m) => inProse(metricInfo(m, tool).label)));
   const one = metrics.length === 1;
   // one test has nothing to correct: never "corrected separately … (a single test, not corrected)" (r13 walk-1 M-a)
   const fix = one ? "a single test, so no correction" : `Benjamini–Hochberg correction across these ${metrics.length} measures`;

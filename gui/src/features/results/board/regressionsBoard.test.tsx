@@ -125,11 +125,16 @@ describe("D3: a measure switched on for the run is tested, not 'Not tested'", ()
   const sample = [group("Sample A", [0.4, 0.5, 0.6, 0.7]), group("Sample B", [0.1, 0.12, 0.14, 0.16])];
   const DEAD = metric("dead_coverage", "Dead coverage");
 
-  it("is listed with its verdict among the tested measures, its q coming from the run's secondary family", () => {
+  it("is listed with its verdict under Tested separately, never ranked with the main measures (lead decision 1)", () => {
     const secondary = pair(DEAD.column, "Sample A", "Sample B", 0.03, "secondary");
-    render(<ResultList board={board({ shown: [DEAD], all: [DEAD], optedIn: new Set([DEAD.column]), groupsOf: () => sample as never, testsOf: (c: string) => (c === DEAD.column ? [secondary] : []) })} onShow={vi.fn()} />);
-    const row = screen.getByRole("button", { name: /^Dead coverage/ });
-    expect(within(row).getByText("Higher in A · tested separately")).toBeInTheDocument();
+    const main = pair(SHARE.column, "Sample A", "Sample B", 0.5);
+    render(<ResultList board={board({ shown: [DEAD, SHARE], all: [DEAD, SHARE], optedIn: new Set([DEAD.column]), groupsOf: () => sample as never, testsOf: (c: string) => (c === DEAD.column ? [secondary] : [main]) })} onShow={vi.fn()} />);
+    const apart = screen.getByRole("list", { name: "Tested separately" });
+    const row = within(apart).getByRole("button", { name: /^Dead coverage/ });
+    // the heading says it once: the row gives its verdict alone
+    expect(within(row).getByText("Higher in A")).toBeInTheDocument();
+    expect(screen.getByText("Strongest first")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Share of gel volume/ }).some((b) => !apart.contains(b))).toBe(true);
     expect(screen.queryByText("Not tested")).toBeNull();
     expect(screen.queryByRole("list", { name: "Not tested" })).toBeNull();
   });
@@ -147,7 +152,7 @@ describe("D4: 'Test these N' opens the trend for an ordered series, Compare grou
 
   it("opens the stats dialog on the trend, with the untested measures ticked, for conditions that form a time course", () => {
     render(<ResultList board={board({ groupsOf: () => course as never })} onShow={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Test a trend in the 2 untested" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test a trend in 2 measures" }));
     expect(given()).toEqual({ command: "stats", given: { group: "group", metrics: [SHARE.column, COUNT.column], analyses: ["trend"] } });
   });
 
