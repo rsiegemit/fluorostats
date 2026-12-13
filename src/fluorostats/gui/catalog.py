@@ -94,6 +94,8 @@ class Analysis(BaseModel):
     trend_min_groups: int = stats_trend.MIN_GROUPS
     # the measures its run tests in a family of their own, apart from the main ones:
     secondary_metrics: list[str] = []
+    # those are the analysis's own secondary measures, tested in every run (not switched on for one):
+    secondary_built_in: bool = False
     # the most general analysis for its planes, opened when the data suits no other:
     general: bool = False
 
@@ -517,6 +519,7 @@ def _domains_analysis() -> Analysis:
         fits_field_scale=True,
         tested_metrics=list(domains_batch.CONTRAST_METRICS),
         secondary_metrics=list(domains_batch.SECONDARY_METRICS),
+        secondary_built_in=True,
         manifest_fields=list(domains_batch.FIELDS),
         group_fields=list(domains_batch.GROUP_FIELDS),
         roles=list(domains_batch.ROLES),
@@ -817,6 +820,7 @@ def _viability_analysis() -> Analysis:
         found_classes=["live", "dead"],
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
         secondary_metrics=list(viability_batch.SECONDARY_METRICS),
+        secondary_built_in=True,
         manifest_fields=list(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
         roles=list(viability_batch.STACK_ROLES),
