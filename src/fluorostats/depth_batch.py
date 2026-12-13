@@ -102,7 +102,7 @@ from typing import Any
 import numpy as np
 
 from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
-from .io import READ_ERRORS, frame_of, load_volume
+from .io import frame_of, load_volume
 from .manifest import ROLE_PRIMARY, check_depth, note_repeated_samples, require_groups
 from .manifest import resolve_paths, retention_depths
 from . import pubfig, report
@@ -434,7 +434,7 @@ def run(
     aggregates = {g: aggregate_group(ps) for g, ps in per_group_primary.items()}
     report.mark_output_dir(out_dir, "depth")  # only now: a failed run leaves no new folder
     if failures:
-        _write_failures(out_dir / OUTPUT_FILES["failures"], failures)
+        report.write_failures(out_dir / OUTPUT_FILES["failures"], failures)
 
     write_profiles_csv(out_dir / OUTPUT_FILES["stack_profiles"], rows)
     write_auc_csv(out_dir / OUTPUT_FILES["per_sample"], rows, windows, cfg["retention_depths_um"])
@@ -468,12 +468,7 @@ def run(
         print(line)
     print(f"\nOutputs written to {out_dir}/")
     if failures:
-        total = len(failures) + len(rows)
-        listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
-        raise ValueError(
-            f"{len(failures)} of {total} file(s) could not be measured "
-            f"({OUTPUT_FILES['failures']}):{listed}"
-        )
+        raise ValueError(report.failures_error(failures, len(failures) + len(rows)))
     return out_dir
 
 
@@ -485,25 +480,6 @@ def stack_depths(rows: list[dict]) -> dict:
     if not reach:
         return {}
     return {"stack_depth_um": {"shallowest": min(reach), "deepest": max(reach)}}
-
-
-def _write_failures(path: Path, failures: list[dict]) -> None:
-    """``failures.csv``: each skipped stack's file, condition, label and why."""
-    import csv
-
-    with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["file", "condition", "stack", "error"])
-        w.writeheader()
-        w.writerows(failures)
-
-
-def analyse_or_failure(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> dict:
-    """`analyse_stack`, or ``{"error": why, "exception": e}`` for a stack that cannot
-    be read or analysed, so one bad stack never stops the others (module docstring)."""
-    try:
-        return analyse_stack(path, blank, cfg)
-    except READ_ERRORS as e:
-        return {"error": str(e).removeprefix(f"{Path(path).name}: "), "exception": e}
 
 
 def _files_read(groups: list[dict], out_dir: Path) -> dict:
@@ -549,8 +525,11 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
         grp, st, _ = jobs[i]
         report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
 
-    args = [(frame_of(st["path"], st.get("time_point")), blank, cfg) for _, st, blank in jobs]
-    results = parallel.map_stacks(analyse_or_failure, args, n_workers, announce)
+    args = [
+        (analyse_stack, frame_of(st["path"], st.get("time_point")), blank, cfg)
+        for _, st, blank in jobs
+    ]
+    results = parallel.map_stacks(report.measure_or_failure, args, n_workers, announce)
     failed = [(grp, st, res) for (grp, st, _), res in zip(jobs, results) if "error" in res]
     if failed and len(failed) == len(jobs):
         # nothing to write: the run fails as it always has, on the first stack's own error

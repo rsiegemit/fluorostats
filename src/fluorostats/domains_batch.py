@@ -39,7 +39,10 @@ Manifest schema (all fields except groups/stacks optional)::
     }
 
 ``aux`` stacks are analysed and written but left out of the group summary and
-the contrasts. Validation is strict: unknown fields are refused. Relative paths
+the contrasts. A stack that cannot be read or measured is skipped, not the run, as in
+`depth_batch`: ``failures.csv`` (``file``, ``condition``, ``stack``, ``error``) and
+``run_config.json`` (under ``failures``) name it, and the run ends with an error naming
+it; when every stack fails, the run fails on the first one's error. Validation is strict: unknown fields are refused. Relative paths
 resolve against the manifest's folder (`manifest.resolve_path`).
 
 Outputs: ``domains_per_stack.csv``, ``domains_per_domain.csv``,
@@ -132,6 +135,8 @@ OUTPUT_FILES = {
     "comparisons": "contrasts.csv",
     # written only with three or more groups (`stats_omnibus.write_omnibus_csv`)
     "omnibus": report.OMNIBUS_FILE,
+    # written only when a stack could not be measured
+    "failures": report.FAILURES_FILE,
 }
 _OUTPUTS = (*OUTPUT_FILES.values(), report.RUN_RECORD)
 
@@ -316,44 +321,26 @@ def run(
     out = Path(output_override or m["output_dir"])
     owned = [out / n for n in _OUTPUTS]
     report.claim_output_dir(out, "domains", owned, overwrite)
-    cfg = {k: m[k] for k in ("channel", "surface", "downsample_xy", "params", "large_diameter_um")}
-    blanks = [blank_level(grp.get("background"), cfg["channel"]) for grp in m["groups"]]
-    jobs = [(grp, st, blank) for grp, blank in zip(m["groups"], blanks) for st in grp["stacks"]]
-    n_workers = parallel.resolve_workers(workers, [st["path"] for _, st, _ in jobs])
-
-    def announce(i: int) -> None:
-        grp, st, _ = jobs[i]
-        report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
-
-    fig_dir = out / "figures" if m["figures"] else None  # drawn by the worker of each stack
-    stems = report.figure_stems([(grp["name"], st["label"]) for grp, st, _ in jobs])
-    args = [
-        (frame_of(st["path"], st.get("time_point")), blank, cfg, fig_dir, stem, st["label"])
-        for (_, st, blank), stem in zip(jobs, stems)
-    ]
-    results = parallel.map_stacks(_analyse_for_run, args, n_workers, announce)
-    rows, tables, parts = [], [], []
-    channel_names: list[str] = []
-    for (grp, st, _), res in zip(jobs, results):
-        channel_names = channel_names or res["channel_names"]
-        tag = {"group": grp["name"], "stack": st["label"], "role": st.get("role", ROLE_PRIMARY)}
-        rows.append({**tag, **res["row"]})
-        tables.append((tag, res["table"]))
-        parts.append((tag, res["partition"]))
+    jobs, stems, results, n_workers = _measure(m, out, workers)
+    failures = [
+        {"file": Path(st["path"]).name, "condition": grp["name"], "stack": st["label"], "error": r["error"]}
+        for (grp, st, _), r in zip(jobs, results)
+        if "error" in r
+    ]  # fmt: skip
+    if len(failures) == len(jobs):
+        # nothing to write: the run fails on the first stack's own error
+        raise results[0]["exception"]
+    # the stacks measured, and only theirs: a skipped stack has no row or figure
+    kept = [i for i, r in enumerate(results) if "error" not in r]
+    jobs, stems, results = (
+        [jobs[i] for i in kept],
+        [stems[i] for i in kept],
+        [results[i] for i in kept],
+    )
     report.mark_output_dir(out, "domains")
-    _write_rows(out / OUTPUT_FILES["per_sample"], rows)
-    _write_tagged(out / OUTPUT_FILES["per_object"], tables)
-    _write_tagged(out / OUTPUT_FILES["partition"], parts)
-    groups = [g["name"] for g in m["groups"]]
-    primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
-    report.write_group_mean_sem_csv(
-        out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
-    )
-    write_contrasts_csv(out / OUTPUT_FILES["comparisons"], contrasts(primary, groups))
-    # with three or more groups, whether any differs at all (the board's omnibus line)
-    stats_omnibus.write_omnibus_csv(
-        out / OUTPUT_FILES["omnibus"], primary, CONTRAST_METRICS, secondary=SECONDARY_METRICS
-    )
+    if failures:
+        report.write_failures(out / OUTPUT_FILES["failures"], failures)
+    channel_names = _write_tables(out, [g["name"] for g in m["groups"]], jobs, results)
     report.write_run_config(
         out,
         # the count it ran with, and whether the run chose it (r15 walk-6 L20)
@@ -371,11 +358,61 @@ def run(
             "figure_labels": (
                 {stem: st["label"] for stem, (_, st, _) in zip(stems, jobs)} if m["figures"] else {}
             ),
+            # the stacks it could not measure (failures.csv): read, never among the results
+            **({"failures": failures} if failures else {}),
         },
         tool="domains",
     )
     print(f"\nOutputs written to {out}/")
+    if failures:
+        raise ValueError(report.failures_error(failures, len(failures) + len(jobs)))
     return out
+
+
+def _measure(m: dict, out: Path, workers: int | str) -> tuple[list, list[str], list[dict], int]:
+    """Every stack's `report.measure_or_failure` of `_analyse_for_run`, ``workers`` at
+    once: the ``(group, stack, blank)`` jobs, their figure stems, results and worker count."""
+    cfg = {k: m[k] for k in ("channel", "surface", "downsample_xy", "params", "large_diameter_um")}
+    blanks = [blank_level(grp.get("background"), cfg["channel"]) for grp in m["groups"]]
+    jobs = [(grp, st, blank) for grp, blank in zip(m["groups"], blanks) for st in grp["stacks"]]
+    n_workers = parallel.resolve_workers(workers, [st["path"] for _, st, _ in jobs])
+
+    def announce(i: int) -> None:
+        grp, st, _ = jobs[i]
+        report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
+
+    fig_dir = out / "figures" if m["figures"] else None  # drawn by the worker of each stack
+    stems = report.figure_stems([(grp["name"], st["label"]) for grp, st, _ in jobs])
+    args = [
+        (_analyse_for_run, frame_of(st["path"], st.get("time_point")), blank, cfg, fig_dir, stem, st["label"])
+        for (_, st, blank), stem in zip(jobs, stems)
+    ]  # fmt: skip
+    results = parallel.map_stacks(report.measure_or_failure, args, n_workers, announce)
+    return jobs, stems, results, n_workers
+
+
+def _write_tables(out: Path, groups: list[str], jobs: list, results: list[dict]) -> list[str]:
+    """The per-stack, per-domain, partition, summary, contrast and omnibus tables of the
+    measured stacks; returns the first stack's channel names."""
+    rows, tables, parts = [], [], []
+    for (grp, st, _), res in zip(jobs, results):
+        tag = {"group": grp["name"], "stack": st["label"], "role": st.get("role", ROLE_PRIMARY)}
+        rows.append({**tag, **res["row"]})
+        tables.append((tag, res["table"]))
+        parts.append((tag, res["partition"]))
+    _write_rows(out / OUTPUT_FILES["per_sample"], rows)
+    _write_tagged(out / OUTPUT_FILES["per_object"], tables)
+    _write_tagged(out / OUTPUT_FILES["partition"], parts)
+    primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
+    report.write_group_mean_sem_csv(
+        out / OUTPUT_FILES["group_summary"], primary, groups, ("group", "stack", "role")
+    )
+    write_contrasts_csv(out / OUTPUT_FILES["comparisons"], contrasts(primary, groups))
+    # with three or more groups, whether any differs at all (the board's omnibus line)
+    stats_omnibus.write_omnibus_csv(
+        out / OUTPUT_FILES["omnibus"], primary, CONTRAST_METRICS, secondary=SECONDARY_METRICS
+    )
+    return results[0]["channel_names"]
 
 
 def _analyse_for_run(

@@ -155,7 +155,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .io import READ_ERRORS, frame_of, load_volume
+from .io import frame_of, load_volume
 from . import stats, stats_omnibus
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
 from .colors import color_problems, manifest_colors
@@ -600,7 +600,7 @@ def run(
     primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
     report.mark_output_dir(out, "viability")  # only now: a failed run leaves no new folder
     if failures:
-        _write_failures(out / OUTPUT_FILES["failures"], failures)
+        report.write_failures(out / OUTPUT_FILES["failures"], failures)
 
     # per-stack CSV (load_manifest guarantees every group has stacks)
     fields = list(rows[0].keys())
@@ -676,26 +676,22 @@ def run(
     )
     print(f"\nOutputs written to {out}/")
     if failures:
-        listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
-        raise ValueError(
-            f"{len(failures)} of {len(missed) + len(rows)} file(s) could not be measured "
-            f"({OUTPUT_FILES['failures']}):{listed}"
-        )
+        raise ValueError(report.failures_error(failures, len(missed) + len(rows)))
     return out
 
 
 def _measure(
     jobs: list[tuple[str, dict]], cfg: dict, figures: list[str | None], n_workers: int
 ) -> list[dict]:
-    """`analyse_or_failure` of every job, ``n_workers`` at once; then each measured stack's
+    """`report.measure_or_failure` of `analyse_stack` for every job, ``n_workers`` at once; then each measured stack's
     figure at its ``figures`` path (`_livedead_figures`), its projections kept meanwhile in
     a scratch folder that goes when they are drawn."""
     with tempfile.TemporaryDirectory(prefix="fluorostats-") as scratch:
         mips = [str(Path(scratch) / f"{i}.npz") if f else None for i, f in enumerate(figures)]
         results = parallel.map_stacks(
-            analyse_or_failure,
+            report.measure_or_failure,
             [
-                (frame_of(st["path"], st.get("time_point")), {**cfg, "figure": mip})
+                (analyse_stack, frame_of(st["path"], st.get("time_point")), {**cfg, "figure": mip})
                 for (_, st), mip in zip(jobs, mips)
             ],
             n_workers,
@@ -705,15 +701,6 @@ def _measure(
         if drawn:
             _livedead_figures(drawn)
     return results
-
-
-def analyse_or_failure(path: Path, cfg: dict) -> dict:
-    """`analyse_stack`, or ``{"error": why, "exception": e}`` for a stack that cannot be
-    read or measured, so one such stack never stops the others (module docstring)."""
-    try:
-        return analyse_stack(path, cfg)
-    except READ_ERRORS as e:
-        return {"error": str(e).removeprefix(f"{Path(path).name}: "), "exception": e}
 
 
 def _failures(
@@ -734,14 +721,6 @@ def _failures(
         for (g, st), r in zip(jobs, results)
         if "error" in r
     ]
-
-
-def _write_failures(path: Path, failures: list[dict]) -> None:
-    """``failures.csv``: each skipped stack's file, condition, label and why."""
-    with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["file", "condition", "stack", "error"])
-        w.writeheader()
-        w.writerows(failures)
 
 
 def write_depth_tables(out: Path, profiles: list[tuple[str, str, dict]], groups: list[str]) -> None:

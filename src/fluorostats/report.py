@@ -16,7 +16,7 @@ import pandas as pd
 import scipy.stats as sps
 
 from . import measures, notes, stats
-from .io import OPTIONAL_READERS, reading_record
+from .io import OPTIONAL_READERS, READ_ERRORS, reading_record
 from .manifest import READING_FIELDS, names_time_points
 
 
@@ -356,6 +356,35 @@ def figure_stems(jobs: list[tuple[str, str]], suffix: str = "") -> list[str]:
         seen[stem] = seen.get(stem, 0) + 1
         stems.append(stem if seen[stem] == 1 else f"{stem}_{seen[stem]}")
     return stems
+
+
+# failures.csv's columns, for every analysis: ``stack`` (the label) is empty where the run
+# names files, not stacks (quant).
+FAILURE_COLUMNS = ["file", "condition", "stack", "error"]
+
+
+def measure_or_failure(measure, path, *args) -> dict:
+    """``measure(path, *args)``, or ``{"error": why, "exception": e}`` for a file that
+    cannot be read or measured (`io.READ_ERRORS`), so one bad file never stops the others."""
+    try:
+        return measure(path, *args)
+    except READ_ERRORS as e:
+        return {"error": str(e).removeprefix(f"{Path(path).name}: "), "exception": e}
+
+
+def write_failures(path: Path, failures: list[dict]) -> None:
+    """``failures.csv``: each skipped file's name, condition, stack label and why."""
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=FAILURE_COLUMNS, restval="", extrasaction="ignore")
+        w.writeheader()
+        w.writerows(failures)
+
+
+def failures_error(failures: list[dict], total: int) -> str:
+    """The message a run that skipped files exits with: how many of ``total``, and each
+    one's condition, file and why."""
+    listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
+    return f"{len(failures)} of {total} file(s) could not be measured ({FAILURES_FILE}):{listed}"
 
 
 # the libraries whose versions a run records (beside fluorostats' own); the desktop

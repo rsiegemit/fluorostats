@@ -133,6 +133,9 @@ def test_a_file_that_cannot_be_measured_is_listed_and_the_run_exits_1(tmp_path):
     assert "1 of 7 file(s) could not be measured" in res.output and "broken.tif" in res.output
     failed = pd.read_csv(out / "failures.csv")
     assert failed[["file", "condition"]].values.tolist() == [["broken.tif", "Glass"]]
+    # cycle orch #6: every analysis's failures.csv has one schema; quant names no stack
+    assert list(failed.columns) == ["file", "condition", "stack", "error"]
+    assert failed["stack"].isna().all()
     assert len(pd.read_csv(out / "per_file.csv")) == 6
     record = json.loads((out / "run_config.json").read_text())
     assert record["tool"] == "quant2d"

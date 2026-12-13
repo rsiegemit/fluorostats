@@ -105,14 +105,12 @@ def _plot_order(df: pd.DataFrame, given: str | list[str] | None) -> list[str] | 
 
 
 def finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
-    """Write ``failures.csv`` (file, condition, error) when files of the ``n`` failed;
+    """Write ``failures.csv`` (`report.write_failures`) when files of the ``n`` failed;
     unless all failed, record the run, the absolute paths it read and those --leave-out
     left out, if any (last: the record replaces the "incomplete" marker); name the earlier outputs
     it removed and did not write again; then exit 1 naming the failed files."""
     if failures:
-        pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
-            output_path / QUANT_OUTPUTS["failures"], index=False
-        )
+        report.write_failures(output_path / QUANT_OUTPUTS["failures"], failures)
     if len(failures) < n:
         read = {
             "files": [str(f.resolve()) for f in config["files"]],
@@ -135,10 +133,7 @@ def finish(output_path: Path, config: dict, previous: list[Path], tool: str, fai
     for line in report.stale_notices(previous):
         click.echo(line)
     if failures:
-        listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
-        raise click.ClickException(
-            f"{len(failures)} of {n} file(s) could not be measured (failures.csv):{listed}"
-        )
+        raise click.ClickException(report.failures_error(failures, n))
 
 
 # The plots as before the --plot-* options: sorted, the theme's colours, fractions as 0-1.
