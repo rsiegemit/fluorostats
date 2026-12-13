@@ -11,8 +11,6 @@ data (`dataguard`).
 
 from __future__ import annotations
 
-import json
-import os
 from pathlib import Path
 from typing import Any, cast
 
@@ -20,14 +18,21 @@ import click
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .jobs import _OWN, GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind, option_args
+from .. import domains_batch, viability_batch
+from ..cli import cli
+from ..manifest import DEPTH_FIELDS
+from .catalog import click_defaults, inverted
+from .jobs import GROUPED_KINDS, MANIFEST_KINDS, OWN_OPTIONS, Job, Kind, option_args
+from .manifests import blank_problems, check_manifest, confine_manifest
+from .relocate import MissingInput, NotInChosen, gone_folder, inputs, moved, relocated
+from .results import inferred_tool
 from .security import confine
 from .sweeps import (
     IS_REPEAT,
     NOT_WHOLE,
     SweepIn,
-    _record,
     repeat_run,
+    run_record,
     setting_value,
     sweep_param,
     values_problem,
@@ -39,130 +44,9 @@ router = APIRouter(prefix="/api", tags=["sweeps"])
 # a folder analysis's recorded options that are not given again: the conditions file of
 # the run's own job (its groups are given instead) and the processes it ran in (the
 # repeat chooses its own)
-NOT_GIVEN = (*_OWN, "conditions", "workers", "leave_out")
+NOT_GIVEN = (*OWN_OPTIONS, "conditions", "workers", "leave_out")
 NOT_RECORDED = "this run did not record what it read, so it cannot be repeated"
 NO_TOOL = "this run's record does not say which analysis made it, so it cannot be repeated"
-
-
-class MissingInput(ValueError):
-    """The folder a run read is not where its record says (moved, renamed, on another
-    computer): the user can say where it is now. ``what``: what it read there, in words
-    ("26 stacks and 6 blanks")."""
-
-    def __init__(self, folder: Path, what: str | None = None) -> None:
-        super().__init__(
-            f"the {what} this run read in “{folder.name}” are no longer there: choose where that "
-            "folder is now"
-            if what
-            else f"the input folder “{folder.name}” is not there: choose where the stacks are now"
-        )
-        self.folder = folder
-
-
-class NotInChosen(ValueError):
-    """What the run read is not in the folder the user chose for the one gone
-    (``folder``) either: they can choose another, never a dead end (r13 walk-6 M3)."""
-
-    def __init__(self, message: str, folder: Path) -> None:
-        super().__init__(message)
-        self.folder = folder
-
-
-def _count(n: int, noun: str) -> str:
-    return f"{n} {noun}{'s' * (n != 1)}"
-
-
-def _blanks(group: dict) -> list[str]:
-    background = group.get("background") or []
-    return [background] if isinstance(background, str) else [str(b) for b in background]
-
-
-def _stack_path(st: Any) -> str:
-    return str(st.get("path") if isinstance(st, dict) else st)
-
-
-def inputs(held: dict) -> tuple[list[str], list[str]]:
-    """The stacks and blanks a run's ``held`` settings read (a manifest's groups, or a
-    folder run's experiment groups) by path, each once (blanks shared by several groups
-    are one file read)."""
-    groups = [g for g in held.get("groups") or [] if isinstance(g, dict)]
-    stacks = [_stack_path(st) for g in groups for st in g.get("stacks") or []]
-    blanks = [b for g in groups for b in _blanks(g)]
-    return list(dict.fromkeys(stacks)), list(dict.fromkeys(blanks))
-
-
-def gone_folder(files: list[str], folders: list[str] = []) -> Path | None:
-    """The folder that held every one of ``files`` (and ``folders``) that is gone, when
-    one folder is gone (moved or renamed): the highest missing folder above them. None
-    when nothing is gone, or when files went missing from a folder still there."""
-    missing = [str(Path(p).parent) for p in files if p and not Path(p).exists()]
-    missing += [p for p in folders if p and not Path(p).exists()]
-    if not missing:
-        return None
-    try:
-        common = Path(os.path.commonpath(missing))
-    except ValueError:
-        return None
-    if common.exists():
-        return None
-    while not common.parent.exists() and common.parent != common:
-        common = common.parent
-    return common
-
-
-def relocated(held: dict, readable: tuple[Path, ...], input_dir: str | None = None) -> dict:
-    """``held`` (a manifest, or a folder run's job spec) with every stack and blank it
-    read inside a folder now gone read from ``input_dir`` instead (that folder where it
-    is now). `MissingInput` when such a folder is gone and ``input_dir`` is not given (the
-    user says where it is), ValueError when stacks are still missing there."""
-    stacks, blanks = inputs(held)
-    recorded = held.get("input_dir")
-    folder_read = [str(recorded)] if isinstance(recorded, str) and recorded else []
-    root = gone_folder([*stacks, *blanks], folder_read)
-    if root is None:
-        return held
-    if not input_dir:
-        gone = (
-            [p for p in stacks if not Path(p).exists()],
-            [b for b in blanks if not Path(b).exists()],
-        )
-        parts = [
-            _count(len(gone[0]), "stack") if gone[0] else "",
-            _count(len(gone[1]), "blank") if gone[1] else "",
-        ]
-        raise MissingInput(root, " and ".join(p for p in parts if p) or None)
-    now = confine(input_dir, readable)
-    at = str(root)
-
-    def move(path: Any) -> str:
-        return moved(path, at, now)
-
-    groups = [
-        {
-            **g,
-            "stacks": [
-                {**st, "path": move(st.get("path"))} if isinstance(st, dict) else move(st)
-                for st in g.get("stacks") or []
-            ],
-            **({"background": [move(b) for b in _blanks(g)] if isinstance(g.get("background"), list) else move(g["background"])} if g.get("background") else {}),
-        }
-        for g in held.get("groups") or []
-    ]  # fmt: skip
-    out = {**held, **({"groups": groups} if "groups" in held else {})}
-    if folder_read:
-        out["input_dir"] = move(recorded)
-    params = held.get("params")
-    if isinstance(params, dict) and isinstance(params.get("leave_out"), list):
-        # a folder run's files left out lay in the folder too (r13 walk-2 M1)
-        out["params"] = {**params, "leave_out": [move(f) for f in params["leave_out"]]}
-    still = [p for p in inputs(out)[0] + inputs(out)[1] if not Path(p).exists()]
-    if still:
-        raise NotInChosen(
-            f"{_count(len(still), 'file')} this run read {'is' if len(still) == 1 else 'are'} "
-            f"not in “{now.name}” either (first: {Path(still[0]).name}): choose another folder",
-            root,
-        )
-    return out
 
 
 def record_spec(
@@ -172,13 +56,11 @@ def record_spec(
     manifest analysis's manifest, or a folder analysis's ``{input_dir, params[,
     groups]}`` as a job keeps them, read from ``input_dir`` when given (the folder it
     read, since moved). A record from before runs named their analysis has it read from
-    its tables (`routes.inferred_tool`). ValueError, in plain words, when it cannot be
+    its tables (`results.inferred_tool`). ValueError, in plain words, when it cannot be
     repeated: no readable record, not an analysis of conditions, itself a repeat, or an
     input that is missing (`MissingInput` for a folder run's folder) or cannot be read.
     HTTP 403 for an input outside ``readable``."""
-    from .routes import inferred_tool
-
-    record = _record(folder)
+    record = run_record(folder)
     tool = record.get("tool") or inferred_tool(folder)
     if tool is None:
         raise ValueError(NO_TOOL)
@@ -197,8 +79,6 @@ def _manifest(
 ) -> dict[str, Any]:
     """A manifest run's manifest as it resolved it, its stacks and blanks checked, read
     from ``input_dir`` when the folder that held them is gone (`relocated`)."""
-    from .routes import blank_problems, check_manifest, confine_manifest
-
     resolved = record.get("resolved")
     if not isinstance(resolved, dict) or not isinstance(resolved.get("groups"), list):
         raise ValueError(NOT_RECORDED)
@@ -216,10 +96,8 @@ def _manifest(
 
 def manifest_fields(kind: str) -> tuple[str, ...]:
     """The fields a ``kind`` manifest may hold, as its driver checks them."""
-    from .. import domains_batch, manifest, viability_batch
-
     known = {
-        "depth": manifest.DEPTH_FIELDS,
+        "depth": DEPTH_FIELDS,
         "domains": domains_batch.FIELDS,
         "viability": viability_batch.FIELDS,
     }
@@ -257,21 +135,11 @@ def _folder_spec(
     return spec
 
 
-def moved(path: Any, recorded: str, folder: Path) -> str:
-    """A stack's ``path`` as recorded, at its place in ``folder`` when it lay in the
-    folder the run recorded (that folder since moved); any other path as it is."""
-    p = Path(str(path or ""))
-    return str(folder / p.relative_to(recorded)) if p.is_relative_to(recorded) else str(p)
-
-
 def recorded_options(kind: str, record: dict) -> dict[str, Any]:
     """The options a folder run's record holds that differ from the command's default,
     as the interface names them (a switch it shows inverted flipped back), and the
     files it left out (``blanks_left_out``, its --leave-out)."""
-    from ..cli import cli
-    from .catalog import catalog, click_defaults
-
-    inverted = {p.name for a in catalog() if a.id == kind for p in a.params if p.invert}
+    flipped = inverted(kind)
     # as click resolves them: newer click holds a flag given no default as an unset marker
     defaults = click_defaults(kind)
     out: dict[str, Any] = {}
@@ -281,7 +149,7 @@ def recorded_options(kind: str, record: dict) -> dict[str, Any]:
         v = record[p.name]
         if v is None or v == defaults[p.name]:
             continue
-        out[str(p.name)] = (not v) if p.name in inverted else v
+        out[str(p.name)] = (not v) if p.name in flipped else v
     left = record.get("blanks_left_out")
     if isinstance(left, list) and left:
         out["leave_out"] = [str(f) for f in left]
@@ -338,7 +206,7 @@ def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     # the stacks the run left out stay out of its repeats, with why, as its record says
-    why = _record(folder).get("left_out_why")
+    why = run_record(folder).get("left_out_why")
     why = {str(k): str(v) for k, v in why.items()} if isinstance(why, dict) else {}
     notes = {"left_out": list(why), "left_out_why": why}
     # the repeats are named by the run's own title, as its record gives it, never its folder's
@@ -374,9 +242,7 @@ def check_sweep(request: Request, body: SweepCheckIn) -> SweepCheck:
             job = jobs.get(body.job)
             if job is None:  # nothing to check: Start says it is gone
                 return SweepCheck()
-            kind = job.kind
-            kept = "manifest.json" if kind in MANIFEST_KINDS else SPEC_FILE
-            held = json.loads((jobs.dir(body.job) / kept).read_text(encoding="utf-8"))
+            kind, held = job.kind, jobs.held(job)
         else:
             kind, held = record_spec(confine(body.path or "", s.readable), s.readable)
         param = sweep_param(kind, body.setting)
@@ -393,8 +259,11 @@ __all__ = [
     "MissingInput",
     "NotInChosen",
     "RecordRepeat",
+    "gone_folder",
+    "inputs",
     "moved",
     "record_spec",
     "recorded_options",
+    "relocated",
     "router",
 ]

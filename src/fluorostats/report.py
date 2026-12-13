@@ -24,6 +24,7 @@ from .run_record import (  # noqa: F401  (re-exported: every command reads them 
     claim_output_dir,
     environment,
     mark_output_dir,
+    read_record,
     record_left_out_why,
     record_skipped,
     record_windows_fitted,
