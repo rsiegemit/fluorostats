@@ -257,8 +257,7 @@ def write_per_condition_csv(
     """Write per-condition summary statistics to CSV: each measure's count, mean, SD
     and median per condition. An angle (`measures.circular_period`) is never averaged
     as a number (179° and 1° are close, their mean 90° is not): its mean is the
-    circular mean, its SD the circular SD, in degrees, and it has no median (r14 corr
-    M-B)."""
+    circular mean, its SD the circular SD, in degrees, and it has no median."""
     _, metrics, _ = _mode(mode)
     optional = OBJECT_METRICS[mode] + DENSITY_METRICS[mode] + _OPTIONAL
     available = [c for c in metrics + optional if c in df.columns]

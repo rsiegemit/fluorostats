@@ -365,7 +365,7 @@ def plot_retention(
 ) -> None:
     """Every primary stack's signal left at ``depth_um`` (its surface-normalised profile
     there, in % as the board shows it) and its group's mean, drawn as `plot_auc` draws an
-    AUC; a stack shorter than the depth has none (r14 paper L9)."""
+    AUC; a stack shorter than the depth has none."""
     value_title = in_unit(measures.axis_title(retention_column(depth_um)), unit)
     _plot_dots(rows, colors, lambda res: 100 * res["retention"][depth_um], value_title, out_base)
 
@@ -543,7 +543,7 @@ def _save(
         # before wrapped or angled names took room under it; laid out again the plot is
         # shorter, so a title now taller than it is wrapped until it fits the plot as
         # finally laid out, or wrapping makes it no shorter (a word taller than the plot),
-        # when the last wrap is kept (r14 desktop G1, r16 figure sweep)
+        # when the last wrap is kept
         while ylabel_on is not None:
             label, said = ylabel_on.yaxis.label, ylabel_on.get_ylabel()
             tall = label.get_window_extent(fig.canvas.get_renderer()).height

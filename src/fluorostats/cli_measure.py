@@ -100,7 +100,7 @@ def reading_options(f, planes_help: str = PLANES_HELP):
     """--time-points, --pixel-size-um and --z-step-um, which every analysis command
     shares: how its files are read (`io.reading`), for the whole run and its worker
     processes. A manifest's own reading fields (`manifest.READING_FIELDS`) stand for the
-    options not given, so a saved experiment runs again as it ran (r14 ood N2). The
+    options not given, so a saved experiment runs again as it ran. The
     run's notes (`notes.DataNote`) say what they changed."""
 
     @functools.wraps(f)

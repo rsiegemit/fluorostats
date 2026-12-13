@@ -66,7 +66,7 @@ def _qc_figure(label: str, volume: np.ndarray, seg: DomainSegmentation, path: Pa
         f"{label}: bright regions (magenta), darker regions (cyan)", fontsize=_QC_TITLE_PT
     )
     tight_layout(fig)
-    # the file is the figure, not a tight crop: a long name wraps to its width (r16 figure sweep)
+    # the file is the figure, not a tight crop: a long name wraps to its width
     if fit_width(title, fig.bbox.width * _QC_TITLE_SHARE):
         tight_layout(fig)
     save_figure(fig, {path: 110})

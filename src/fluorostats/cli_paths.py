@@ -450,7 +450,7 @@ _REPLICATE = re.compile(r"\d+|[^\W\d_]{1,2}\d*|[ivx]+", re.IGNORECASE)
 
 def _replicate(word: str) -> bool:
     """Whether ``word`` (`_words`) may name a replicate: names told apart by such words
-    are samples of one series, not a stack and its preview (r15 walk N12)."""
+    are samples of one series, not a stack and its preview."""
     return _REPLICATE.fullmatch(word) is not None
 
 
