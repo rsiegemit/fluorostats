@@ -153,7 +153,7 @@ function Ranking({ table, tool }: { table: Table; tool: AnalysisId | null }) {
       <ChartFrame title={columnLabel("mae", null)} help={`Each method's mean absolute error against the reference, best first; the line spans ± the SD of its errors. Filled: no bias detected, neither by the one-sample t-test at a Bonferroni level nor by the ${CI_WORDS} CI of the mean error (not proof of none). Hollow: a bias by either.`} data={tableData(table)}>
         <DotChart rows={rows} axis={{ title: columnLabel("mae", null), format: "number", reference: 0 }} ariaLabel={`${title}. ${rows.map((r) => `${r.label}: ${r.note}`).join("; ")}`} />
       </ChartFrame>
-      <PlainTable table={rankingTable(table, tool)} tool={tool} />
+      <PlainTable table={rankingTable(table, tool)} caption={title} tool={tool} />
     </section>
   );
 }
@@ -336,7 +336,7 @@ function ValidateBody({ run, scores, ap, summary, paired, iou }: { run: Run; sco
       )}
       <section className={st.section} aria-label="Scores of each image">
         <h2 className={st.h2}>{summary ? "Scores of each image" : "Scores"}</h2>
-        <WithTable file={scores}>{(t) => <PlainTable table={t} />}</WithTable>
+        <WithTable file={scores}>{(t) => <PlainTable table={t} caption={summary ? "Scores of each image" : "Scores"} />}</WithTable>
       </section>
     </div>
   );
