@@ -62,7 +62,7 @@ def test_domains_job_runs_the_cli_and_streams(env):
     per = pd.read_csv(out / "domains_per_stack.csv")
     assert list(per["n_domains"]) == [0, 2]
     log = c.get(f"/api/jobs/{job['id']}/log").json()
-    assert "Done. Outputs in" in log["text"] and log["offset"] > 0
+    assert "Outputs written to" in log["text"] and log["offset"] > 0
     assert (
         c.get(f"/api/jobs/{job['id']}/log", params={"offset": log["offset"]}).json()["text"] == ""
     )
