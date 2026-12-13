@@ -54,7 +54,7 @@ from .jobs import (
 )
 from .preview import preview_fields
 from .refusals import RefusalRoute
-from .security import confine
+from .security import confine, within
 
 router = APIRouter(prefix="/api", tags=["analyses"], route_class=RefusalRoute)
 
@@ -701,7 +701,9 @@ def get_run_zip(request: Request, path: str, name: str = "") -> StreamingRespons
     spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
     with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
         for f in files:
-            archive.write(f.path, arcname=str(Path(name) / f.name))
+            # what /raw refuses (a link out of the readable folders) is never zipped either
+            if within(Path(os.path.realpath(f.path)), request.app.state.settings.readable):
+                archive.write(f.path, arcname=str(Path(name) / f.name))
     spool.seek(0)
 
     def chunks():

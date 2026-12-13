@@ -419,6 +419,22 @@ def test_a_run_downloads_whole_as_one_zip(env):
     assert c.get("/api/run/zip", params={"path": "/"}).status_code in (400, 403)
 
 
+def test_a_run_zip_never_follows_a_link_out_of_the_readable_folders(env, tmp_path):
+    """(cycle server #2) A link inside a run folder to a file outside every readable folder
+    is refused by /raw, so the .zip leaves it out too."""
+    c, run = env["client"], env["paths"]["run"]
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "s.txt").write_text("secret\n")
+    os.symlink(outside / "s.txt", os.path.join(run, "link.txt"))
+    os.symlink(os.path.join(run, "table.csv"), os.path.join(run, "inside.csv"))
+    assert c.get("/api/raw", params={"path": os.path.join(run, "link.txt")}).status_code == 403
+    with zipfile.ZipFile(io.BytesIO(c.get("/api/run/zip", params={"path": run}).content)) as z:
+        names = {n.split("/", 1)[1] for n in z.namelist()}
+    # a link within the readable folders is kept
+    assert "link.txt" not in names and "inside.csv" in names and "table.csv" in names
+
+
 def test_a_run_records_its_flagged_and_left_out_stacks(env):
     """Possible extra fields counted as samples, and stacks left out, are part of the run's record."""
     c, p = env["client"], env["paths"]

@@ -36,7 +36,7 @@ from ..report import RUN_RECORD  # what makes a folder a run
 from . import prefs
 from .prefs import PREFS_FILE, read_prefs, write_prefs
 from .refusals import RefusalRoute
-from .security import confine
+from .security import confine, within
 from .settings import GuiSettings
 
 Kind = Literal["folder", "volume", "image", "manifest", "run", "other"]
@@ -404,7 +404,7 @@ def grant_roots(request: Request, body: Grant) -> Roots:
         raise HTTPException(403, "only the desktop app opens folders outside its roots")
     folders = [chosen_folder(p) for p in body.paths]
     for folder in folders:
-        if not any(folder == r or r in folder.parents for r in s.browsable):
+        if not within(folder, s.browsable):
             s.granted.append(folder)
     with prefs.LOCK:
         path = s.workdir / PREFS_FILE
