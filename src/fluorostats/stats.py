@@ -1,6 +1,6 @@
 """Statistical comparisons for multi-condition experiments.
 
-A pragmatic non-parametric toolkit:
+Non-parametric tests and summaries:
 
   - `bh_fdr` — Benjamini–Hochberg q-values from p-values.
   - `cliffs_delta` — non-parametric effect size in [-1, 1].

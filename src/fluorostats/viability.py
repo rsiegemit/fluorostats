@@ -186,12 +186,13 @@ def choose_count_method(channel: np.ndarray, **seg) -> dict:
 
     Transparent heuristic (returns its reasoning; always overridable):
 
-    - low SNR (< `LOW_SNR`): ``"cc"`` — connected-component counting is the most
-      noise-robust; peak finding would count noise.
+    - low SNR (< `LOW_SNR`): ``"cc"``: noise does not split connected pieces, and
+      peak finding would count it.
     - crowded touching cells (crowding = peaks / connected components > `CROWDED`)
       with a clean image (SNR >= `CLEAN_SNR`): ``"maxima"`` (with auto
-      ``smooth_sigma`` ≈ radius/1.5) — peaks separate overlapping cells that CC merges.
-    - otherwise (well-separated): ``"cc"`` — exact and robust.
+      ``smooth_sigma`` ≈ radius/1.5): peaks separate touching cells that one connected
+      piece holds.
+    - otherwise ``"cc"``, exact for separated cells.
 
     NOTE: ``"maxima"`` counts local intensity maxima above a fraction of the image
     maximum (`objects.count_local_maxima`, skimage ``peak_local_max``). With its
@@ -215,14 +216,23 @@ def choose_count_method(channel: np.ndarray, **seg) -> dict:
     elif r["snr"] >= CLEAN_SNR and r["crowding"] > CROWDED:
         method, reason = (
             "maxima",
-            (f"clean (SNR {r['snr']:.1f}) and crowded (peaks/CC {r['crowding']:.2f})"),
+            (
+                f"clean (SNR {r['snr']:.1f}) and crowded ({r['crowding']:.2f} peaks per "
+                "piece): intensity peaks counted"
+            ),
         )
     elif r["snr"] < LOW_SNR:
-        method, reason = "cc", f"low SNR ({r['snr']:.1f}) — CC is noise-robust"
+        method, reason = (
+            "cc",
+            f"low SNR ({r['snr']:.1f}): connected pieces counted, which noise does not split",
+        )
     else:
         method, reason = (
             "cc",
-            (f"defaulting to robust CC (SNR {r['snr']:.1f}, crowding {r['crowding']:.2f})"),
+            (
+                f"connected pieces counted (SNR {r['snr']:.1f}, crowding {r['crowding']:.2f}: "
+                "neither clean and crowded nor noisy)"
+            ),
         )
     smooth = r["radius"] / RADIUS_PER_SIGMA if _COUNTERS[method].smoothed else 0.0
     return {"method": method, "smooth_sigma": smooth, "reason": reason, **r}
@@ -285,7 +295,7 @@ def live_dead_by_count(
     threshold: str = DEFAULT_SEG_METHOD,
     **seg,
 ) -> dict:
-    """Viability from per-object COUNTS rather than area — robust to crowding.
+    """Viability from object counts instead of area, so touching cells still count one each.
 
     ``live_dead_fractions`` reports area-based viability, which under-reports in
     dense fields where cells overlap (merged blobs). Counting objects tracks the
@@ -301,9 +311,9 @@ def live_dead_by_count(
     - ``method="cc"`` — connected components; exact for separated cells, noise-robust.
     - ``method="all"`` — run every mode (they are cheap) and return each viability
       plus a ``consensus`` (median) and ``spread`` (max−min). Large spread flags a
-      hard regime where the counting choice matters. NOTE: without ground truth you
-      cannot know which single method is "best" for a given image, so ``all`` reports
-      a consensus and a disagreement flag rather than silently picking one.
+      hard regime where the counting choice matters. Without ground truth no single
+      method can be called best for an image, so ``all`` reports their median and their
+      spread.
 
     ``min_distance`` and ``smooth_sigma`` are in voxels (pixels in 2D) on every
     axis, so they assume isotropic voxels.
