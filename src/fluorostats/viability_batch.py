@@ -158,7 +158,7 @@ import pandas as pd
 from .io import READ_ERRORS, frame_of, load_volume
 from . import stats, stats_omnibus
 from .depth_contrasts import by_group, metric_contrasts, write_contrasts_csv
-from .colors import manifest_colors
+from .colors import color_problems, manifest_colors
 from .table_stats import OMNIBUS_FILE
 from .depth_tables import common_grid
 from .manifest import (
@@ -294,7 +294,7 @@ def _validate(m: dict) -> None:
         problems.append(f"live_channel and dead_channel are both {m['live_channel']}")
     if m["count_method"] not in COUNT_MODES:
         problems.append(f"count_method must be one of {COUNT_MODES}, got {m['count_method']!r}")
-    problems += _check_seg(m["seg"]) + _option_problems(m) + _color_problems(m["groups"])
+    problems += _check_seg(m["seg"]) + _option_problems(m) + color_problems(m["groups"])
     problems += check_groups(
         m["groups"], roles=STACK_ROLES, group_keys=GROUP_FIELDS, stack_keys=_STACK_FIELDS
     )
@@ -316,17 +316,6 @@ def _option_problems(m: dict) -> list[str]:
             f"got {ac!r}"
         )
     return problems
-
-
-def _color_problems(groups) -> list[str]:
-    """Problems with the groups' optional ``color`` (any matplotlib colour)."""
-    from matplotlib.colors import is_color_like
-
-    return [
-        f"group {g.get('name')!r}: color {g['color']!r} is not a matplotlib colour"
-        for g in groups
-        if isinstance(g, dict) and g.get("color") is not None and not is_color_like(g["color"])
-    ]
 
 
 def _check_seg(seg) -> list[str]:

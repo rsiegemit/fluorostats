@@ -17,6 +17,7 @@ from pathlib import Path
 import click
 
 from . import ground_truth, report
+from .colors import color_problems
 from .io import (
     DIRECTORY_FORMATS,
     IMAGE_ONLY_SUFFIXES,
@@ -92,6 +93,9 @@ def condition_groups(
         groups = json.loads(source.read_text(encoding="utf-8"))["groups"]
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise refuse(f"not a JSON object with a list of groups ({e})") from e
+    bad_colors = color_problems(groups if isinstance(groups, list) else [])
+    if bad_colors:  # before any file is measured: the plots would fail only at the end
+        raise refuse("; ".join(bad_colors))
     found = {f.resolve(): f for f in files}
     # each file or time point by its condition (a list: an `io.Frame` equals its file)
     of: list[tuple[Path, str]] = []

@@ -176,6 +176,18 @@ def manifest_colors(groups) -> dict[str, str]:
     }
 
 
+def color_problems(groups) -> list[str]:
+    """Problems with the groups' optional ``color`` (any matplotlib colour), for a
+    manifest's or --conditions' check before any image loads."""
+    from matplotlib.colors import is_color_like  # matplotlib only when a check runs
+
+    return [
+        f"group {g.get('name')!r}: color {g['color']!r} is not a matplotlib colour"
+        for g in groups
+        if isinstance(g, dict) and g.get("color") is not None and not is_color_like(g["color"])
+    ]
+
+
 def board_colors(names, control: str | None = None, overrides: dict | None = None) -> dict:
     """Each condition's colour as the board draws it, ``names`` in the run's order: the
     control (when named) in the grey; when the others form an ordered series (a dose or a
