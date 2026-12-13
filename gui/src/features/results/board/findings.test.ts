@@ -194,6 +194,8 @@ describe("finding sentences", () => {
     const tests = [test("Gel B 1.5%", "Gel A", 0.3, 0.6), test("Gel B 0.5%", "Gel A", 0.01, 1)];
     expect(effectText(tests, [gel, low, high])).toBe("large effect");
     expect(effectText(tests)).toBe("samples don't overlap");
+    // the panel's pair (highest vs lowest) not tested: the pair the effect is of is named (r13 walk-6 L16)
+    expect(effectText([test("Gel B 0.5%", "Gel A", 0.01, 1)], [gel, low, high])).toBe("Gel B 0.5% vs Gel A: samples don't overlap");
   });
 
   it("gives an older run's p when it recorded no q, never 'could not be run' (r8 injection N10)", () => {
