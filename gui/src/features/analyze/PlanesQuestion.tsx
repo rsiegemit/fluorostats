@@ -51,7 +51,7 @@ export function PlanesQuestion({ n, planes, onAnswer, error = null }: { n: numbe
   );
 }
 
-const PLANES_WORDS: Record<Planes, string> = { z: "z-slices of one stack", channels: "channels of one image" };
+export const PLANES_WORDS: Record<Planes, string> = { z: "z-slices of one stack", channels: "channels of one image" };
 
 /** Explore's question on the open stack, while its planes are unnamed and unanswered; once answered, the answer with a
     way to change it, which reads the stack and its previews again (r15 walk N16). */
