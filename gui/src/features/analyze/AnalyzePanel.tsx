@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { ExplorePlanes } from "./PlanesQuestion";
 import { useNavigate } from "react-router-dom";
-import { useAnalyses, useDataset, useFiles, useHealth, useMeta, useRoots } from "@/api/hooks";
+import { useAnalyses, useDataset, useHealth, useMeta } from "@/api/hooks";
 import type { Analysis, ChannelInfo, PreviewEstimate, StackMeta } from "@/api/types";
 import { useApp } from "@/app/store";
 import { Button, Notice, Section, Skeleton, Tooltip, defaultValues, type SettingValues } from "@/components";
@@ -9,7 +9,7 @@ import { methodsParagraph } from "@/lib/analyses";
 import { pyG } from "@/lib/windows";
 import { WINDOWS, fittedWindowsNote } from "@/lib/aucWindows";
 import { fieldOf, sizeNotes } from "@/lib/domainScale";
-import { basename, dirname, fileStem } from "@/lib/format";
+import { basename, fileStem } from "@/lib/format";
 import { shownUnits } from "@/lib/metrics";
 import { usePixelUnits } from "@/lib/usePixelUnits";
 import { useDefaultAnalysis } from "@/features/experiment/useDefaultAnalysis";
@@ -80,12 +80,10 @@ function Loading({ label }: { label: string }) {
     data's default (`useDefaultAnalysis`) when the stack and its folder have been read; then kept, so another stack of
     the same dataset never swaps it, while another dataset opens on its own. */
 function Opening({ stackPath, analyses }: { stackPath: string; analyses: Analysis[] }) {
-  // the dataset once the engine has said it (or could not) and the roots and the stack's folder are read: before, it may name another folder
-  const roots = useRoots();
-  const beside = useFiles(dirname(stackPath));
+  // the dataset once the engine has said it (or could not): before, it may name another folder
   const engine = useDataset(stackPath);
   const datasetOf = useDatasetOf(stackPath);
-  const dataset = roots.isPending || beside.isPending || engine.isPending ? null : datasetOf;
+  const dataset = engine.isPending ? null : datasetOf;
   const { analysis: shown, owner, claim, chosenFor, settleAnalysis } = useAnalyze();
   const settling = !!dataset && !(shown && (owner === dataset || claim)) && !chosenFor[dataset];
   const opening = useDefaultAnalysis(analyses, settling ? stackPath : null).analysis;
