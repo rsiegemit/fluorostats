@@ -10,7 +10,7 @@ import { formatCell, typeColumns } from "@/features/results/tableModel";
 import { columnLabel } from "@/features/results/columnNames";
 import { TOOLS } from "@/features/results/board/tools";
 import { CommandDialog } from "./CommandDialog";
-import { groupingColumns } from "./commandModel";
+import { groupingColumns, tableContext } from "./commandModel";
 import s from "./Commands.module.css";
 import t from "@/features/results/TablesTab.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
@@ -90,21 +90,28 @@ function TableBody({ path, limit }: { path: string; limit?: number }) {
 /**
  * Why a table read cannot run every tool, in words, and the keys of the tools it can (each command's `needs`): an
  * empty table (no rows or no columns) runs none; one with no column of numbers only takes another table's columns;
- * one with no column naming each row's group (`groupingColumns`) can still check two measures' agreement. Null when
- * every tool can run on it.
+ * one with no column naming each row's group (`groupingColumns`) can still check two measures' agreement. A column
+ * numbering or naming each row (`tableContext` ids) is no measure (r14 paper G3). A table with groups and a single
+ * measure runs all but the agreement of two, with no notice: `why` is empty and the button says why it is off
+ * (r14 paper R2). Null when every tool can run on it.
  */
 export function tableProblem(table: Table): { why: string; allowed: ReadonlySet<string> } | null {
   if (table.columns.length === 0 || table.rows.length === 0) return { why: "This table is empty: it has no rows to analyse.", allowed: new Set() };
-  const numbers = typeColumns(table).filter((c) => c.type === "number" && table.rows.some((r) => typeof r[c.index] === "number")).length;
+  const ids = new Set(tableContext(table, null).ids);
+  const numbers = typeColumns(table).filter((c) => c.type === "number" && !ids.has(c.name) && table.rows.some((r) => typeof r[c.index] === "number")).length;
   const groups = groupingColumns(table).length;
   const allowed = new Set(TABLE_COMMANDS.filter((c) => c.needs(numbers, groups)).map((c) => c.key));
   if (allowed.size === TABLE_COMMANDS.length) return null;
   if (!numbers) return { why: "This table has no column of numbers, so there is nothing to test or draw. Add another table's columns, or open a table of measurements.", allowed };
+  if (groups > 0) return { why: "", allowed };
   const noGroups = "No column names each row's group (a column of a few names, each shared by several rows), so there are no groups to compare";
   if (allowed.has("agreement"))
     return { why: `${noGroups}. Two measures of the same rows (two methods, one row per image) can still be checked with ${TOOLS.agreement.name}; to compare groups, add another table's columns that name them.`, allowed };
   return { why: `${noGroups}. Add another table's columns that name them.`, allowed };
 }
+
+/** Why a tool is off on a table that runs the others (it has groups): only the agreement, short of a second measure. */
+const OFF_WHY: Partial<Record<string, string>> = { agreement: "Needs two measures of the same rows" };
 
 /** The page's hint to check the table and choose what to do; none when nothing can be run on it (r13 ood L15). */
 function useTableHint(path: string): string | undefined {
@@ -118,10 +125,17 @@ function TableCommands({ path, onChoose }: { path: string; onChoose: (c: TableCo
   const problem = table ? tableProblem(table) : null;
   return (
     <>
-      {problem && <Notice title={problem.allowed.has("agreement") ? "No groups to compare" : "Nothing to analyse yet"}>{problem.why}</Notice>}
+      {problem?.why && <Notice title={problem.allowed.has("agreement") ? "No groups to compare" : "Nothing to analyse yet"}>{problem.why}</Notice>}
       <div className={s.actions}>
         {TABLE_COMMANDS.map((a) => (
-          <Button key={a.key} variant="secondary" icon={a.icon} onClick={() => onChoose(a)} disabled={!table || (!!problem && !problem.allowed.has(a.key))}>
+          <Button
+            key={a.key}
+            variant="secondary"
+            icon={a.icon}
+            onClick={() => onChoose(a)}
+            disabled={!table || (!!problem && !problem.allowed.has(a.key))}
+            title={problem && !problem.why && !problem.allowed.has(a.key) ? OFF_WHY[a.key] : undefined}
+          >
             {a.text}
           </Button>
         ))}

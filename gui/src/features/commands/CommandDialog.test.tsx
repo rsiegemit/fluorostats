@@ -4,10 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Analysis, Command, Run, Table } from "@/api/types";
+import type { Analysis, Command, Listing, Run, Table } from "@/api/types";
 import { CommandDialog, type ParentRun } from "./CommandDialog";
 
-const { api } = vi.hoisted(() => ({ api: { commands: vi.fn(), table: vi.fn(), jobs: vi.fn(), analyses: vi.fn(), palette: vi.fn(), roots: vi.fn(), run: vi.fn() } }));
+const { api } = vi.hoisted(() => ({ api: { commands: vi.fn(), table: vi.fn(), jobs: vi.fn(), analyses: vi.fn(), palette: vi.fn(), roots: vi.fn(), run: vi.fn(), files: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api: { ...(await orig<typeof import("@/api/client")>()).api, ...api } }));
 
 // jsdom has no <dialog> methods
@@ -53,10 +53,20 @@ describe("the table a command dialog reads, in words", () => {
   });
 
   it("reads the record beside a table opened on its own", async () => {
+    api.files.mockResolvedValue({ path: RUN, parent: "/work/runs", entries: [], kind: "run" } as Listing);
     api.run.mockResolvedValue({ path: RUN, tool: "quant2d", config: { tool: "quant2d" }, files: [], truncated: false, warning: null } as unknown as Run);
     open();
     expect(await screen.findByText(/On the per image table\./)).toBeInTheDocument();
     expect(api.run).toHaveBeenCalledWith(RUN);
+  });
+
+  // Regression: a table in a plain folder asked for a run record that is not there (a 404 in the console)
+  it("never asks for a record a plain folder of tables does not hold", async () => {
+    api.files.mockResolvedValue({ path: RUN, parent: "/work/runs", entries: [], kind: "folder" } as Listing);
+    open();
+    expect(await screen.findByText(/On the per stack table\./)).toBeInTheDocument();
+    expect(api.files).toHaveBeenCalledWith(RUN);
+    expect(api.run).not.toHaveBeenCalled();
   });
 
   it("keeps a 3D run's words", async () => {

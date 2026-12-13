@@ -7,6 +7,7 @@ import { dirname } from "@/lib/format";
 import { columnMetric, metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { trendMinGroups } from "@/lib/trendMin";
+import { trendCorrectionText } from "./trendCorrection";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
 import { boardColour } from "./GroupSummarySection";
@@ -206,7 +207,7 @@ function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Ta
       {tested && <p className={st.lede}>{tested}</p>}
       <p className={st.lede}>
         Whether each measure rises or falls with the groups' order: Spearman's ρ between each value and its group's place in the order, and the Jonckheere–Terpstra test of an ordered trend.
-        Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).
+        Both are two-sided; {trendCorrectionText(tests)}.
       </p>
       {means && found.map((tr) => <TrendChart key={tr.metric} means={means} metric={tr.metric} trend={tr} tool={tool} conditions={conditions} />)}
       <PlainTable table={tests} caption="Trend tests of each measure" tool={tool} />
