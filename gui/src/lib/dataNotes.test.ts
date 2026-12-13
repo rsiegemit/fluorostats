@@ -138,3 +138,16 @@ describe("planes read as nobody said (r15 correctness N2)", () => {
     expect(dataNoteSentences(unsaid)).toEqual(["Two files did not say whether their planes were z-slices or channels; nothing was chosen, so they were read as z-slices."]);
   });
 });
+
+describe("the numbers a note carries as fields (cycle lib #15)", () => {
+  // the number is read from its field, whatever the note's text words it; the tests above hold the text of older runs
+  const reworded = (file: string, code: string, fields: Record<string, unknown>) => ({ code, text: `${file}: reworded.`, ...fields });
+
+  it("are read from the fields, never from the text", () => {
+    const crops = { notes: [reworded("A/a.tif", "cropped", { cropped_pct: 12 }), reworded("B/b.tif", "cropped", { cropped_pct: 40 })] };
+    expect(dataNoteSentences(crops)).toEqual(["Uniform borders were cropped from 2 files before measuring (up to 40 % of an image)."]);
+    expect(dataNoteSentences({ notes: [reworded("b1.oib", "blanks_common_depth", { common_depth_um: 139.2 })] })).toEqual(["Blanks of different depths were averaged slice by slice over their common depth, 0–139.2 µm."]);
+    expect(dataNoteWarnings({ notes: [reworded("a.png", "empty_channel", { channel: 2 })] })[0]!.summary).toBe("1 file with channel 3 holding one value everywhere, beside channels that vary");
+    expect(dataNoteSentences({ notes: [reworded("a.png", "pixel_size_given", { size_um: { y: 0.5, x: 0.5 } })] })).toEqual(["One file recorded no pixel size and was measured with the size given for the run (y 0.5 µm, x 0.5 µm)."]);
+  });
+});
