@@ -3,6 +3,8 @@ import type { CommandId, Table } from "@/api/types";
 import { ActionMenu, type ActionItem, type SettingValues } from "@/components";
 import { CommandDialog, type ParentRun } from "@/features/commands/CommandDialog";
 import { TABLE_COMMANDS } from "@/features/commands/TableActions";
+import { trendMinGroups } from "@/lib/trendMin";
+import { TOOLS } from "./board/tools";
 import { isResultsTable, resultFigure } from "./tableModel";
 
 interface Chosen {
@@ -23,17 +25,30 @@ interface AnalyseMenuProps {
   onChart: (on: boolean) => void;
 }
 
+/** The groups of a table the commands run on (its condition or group column's values); null when it names none. */
+function groupsIn(table: Table): number | null {
+  const at = ["group", "condition"].map((c) => table.columns.indexOf(c)).find((i) => i >= 0);
+  return at === undefined ? null : new Set(table.rows.map((r) => String(r[at] ?? ""))).size;
+}
+
+/** "Test a trend (needs 3 or more conditions)" when `groups` are known and too few for a trend; else null. */
+export function tooFewForTrend(groups: number | null): string | null {
+  return groups !== null && groups < trendMinGroups() ? `${TOOLS.trend.name} (needs ${trendMinGroups()} or more conditions)` : null;
+}
+
 /**
  * The menu items: the table commands, then the chart switch under a hairline. There is one
  * "Make a figure…": on a table of test results it draws that table (a forest, heatmap or
  * lollipop of its estimate), on any other the per-sample figure.
  */
-function analyseItems({ file, table, target, charting, onChart }: AnalyseMenuProps, choose: (c: Chosen) => void): ActionItem[] {
+function analyseItems({ file, table, target, run, charting, onChart }: AnalyseMenuProps, choose: (c: Chosen) => void): ActionItem[] {
   const preset = isResultsTable(file.name, table) ? resultFigure(table) : null;
   const ofResults: Chosen | null = preset ? { command: "figure", input: file.path, variant: preset.variant, given: preset.values } : null;
   const commands: ActionItem[] = TABLE_COMMANDS.flatMap((c) => {
     const chosen = c.id === "figure" && ofResults ? ofResults : target ? { command: c.id, input: target, given: c.given } : null;
-    return chosen ? [{ key: c.key, label: c.text, onSelect: () => choose(chosen) }] : [];
+    // a trend across too few conditions is refused by its dialog: the item says so and is not offered (r14 walk-3 R13-14)
+    const few = c.key === "trend" && target ? tooFewForTrend(target === file.path ? groupsIn(table) : (run?.order?.length ?? null)) : null;
+    return chosen ? [{ key: c.key, label: few ?? c.text, disabled: !!few, onSelect: () => choose(chosen) }] : [];
   });
   return [...commands, { key: "chart", label: "Chart this table", checked: charting, group: commands.length > 0, onSelect: () => onChart(!charting) }];
 }
