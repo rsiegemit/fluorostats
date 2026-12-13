@@ -79,17 +79,18 @@ export function readableLog(log: string): string {
     .map((line) => {
       const m = STACK_LINE.exec(line.replace(/\r$/, ""));
       if (!m) return line;
-      // an image scored against its truth (`cli_methods._score_folder`): which, never its raw scores, which its tables hold
+      // an image scored against its truth (`cli_methods._score_folder`): which, in which condition (its tag; an older
+      // log's tag is the image), never its raw scores, which its tables hold (r15 quant walk S11)
       const score = SCORE_LINE.exec(m[2]!.trim());
-      if (score) return `Scored ${m[1]} against ${score[1]}`;
+      if (score) return score[1] ? `${m[1]}: scored ${score[1]} against ${score[2]}` : `Scored ${m[1]} against ${score[2]}`;
       const [group, role] = m[1]!.split("/");
       return `Measured ${m[2]!.trim()} (${group}${role === ROLE.aux ? ", extra field" : ""})`;
     })
     .join("\n");
 }
 
-/** A scored image's line after its name: "vs truth.tif: dice=0.9, f1=…". */
-const SCORE_LINE = /^vs (.+?): dice=/;
+/** A scored image's line after its condition: "s1.tif vs truth.tif: dice=0.9, f1=…" (an older log: "vs truth.tif: …" after the image). */
+const SCORE_LINE = /^(?:(.+?) )?vs (.+?): dice=/;
 
 /** Whether the log has named this stack (its tag is its group, or "group/role"). */
 const named = (lines: { tag: string; label: string }[], st: PlannedStack) =>
