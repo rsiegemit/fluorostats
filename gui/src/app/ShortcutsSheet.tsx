@@ -34,6 +34,10 @@ const LISTED = new Set(
     .map(keysOf),
 );
 
+/** ⌘? in the Mac app: macOS keeps it for the Help menu's search (FluoroStats Help listed there), so the window never
+    sees it (r13 desktop X4); the browser and other systems open Help on it. */
+const MAC_APP_HELP: Shortcut = { ...SHORTCUTS.help, label: "Search the Help menu" };
+
 /** One shortcut: what it does, then its keys (and the other key that does the same). */
 function Row({ shortcut }: { shortcut: Shortcut }) {
   return (
@@ -94,7 +98,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
             </h3>
             <ul className={s.list}>
               {g.items.map((id) => (
-                <Row key={id} shortcut={SHORTCUTS[id]} />
+                <Row key={id} shortcut={id === "help" && host.desktop && host.platform === "mac" ? MAC_APP_HELP : SHORTCUTS[id]} />
               ))}
             </ul>
           </section>
