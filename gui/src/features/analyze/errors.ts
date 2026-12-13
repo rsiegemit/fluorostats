@@ -23,6 +23,9 @@ function sentence(m: string, paths: readonly string[] = []): string {
 
 /** 2D coverage refuses a z-stack (gui/preview.py): no setting fixes that. */
 const Z_STACK_FOR_2D = /has \d+ slices; 2D coverage measures 2D images/;
+/** A field smaller than the squares the surface is found in (`surface.surface_map`): only reading the first slice as
+    the surface measures it. */
+const SURFACE_SQUARES = /the surface is found in squares of \d+ pixels, larger than the image/i;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -103,7 +106,12 @@ function dataProblem(message: string, paths: readonly string[]): string | null {
 
 /** What to do about a refused preview: a z-stack under 2D coverage needs another analysis; a refused setting
     names the blank stack only when the preview has one (`paths`: the stack, then its blank). */
-function fixFor(err: ApiError, paths: readonly string[]): string {
+function fixFor(err: ApiError, paths: readonly string[], params: readonly Param[]): string {
+  if (SURFACE_SQUARES.test(err.message)) {
+    // the setting by the name the form gives it, never a vague "change the settings" (r15 ood L11)
+    const surface = params.find((p) => p.name === "surface");
+    return `Set ${surface?.label ?? "Sample surface"} to ${surface?.choice_labels?.first_slice ?? "First slice"}, then update the preview.`;
+  }
   if (Z_STACK_FOR_2D.test(err.message)) return "Choose 3D network and coverage for a z-stack, or open a single-slice image, such as a projection saved as a 2D file.";
   if (NOT_NUMBERS.test(err.message)) return "No setting changes this: export the stack again without masked or empty values, or open another stack.";
   if (ONE_VALUE.test(err.message)) return "No setting changes this: the stack holds one value throughout. Open another stack.";
@@ -120,9 +128,9 @@ export function previewErrorText(err: unknown, params: readonly Param[] = [], pa
   if (err instanceof ApiError) {
     const gone = err.status === 404 ? GONE.exec(err.message.trim())?.[1] : undefined;
     const plain = dataProblem(err.message, paths);
-    if (plain) return { message: plain, fix: fixFor(err, paths) };
+    if (plain) return { message: plain, fix: fixFor(err, paths, params) };
     const said = gone ? missingText(gone) : withNames(windowProblem(err.message) ?? liveDeadText(err.message) ?? plainSettingNames(err.message, params), paths);
-    return { message: sentence(said, paths), fix: fixFor(err, paths) };
+    return { message: sentence(said, paths), fix: fixFor(err, paths, params) };
   }
   return { message: `The ${APP_NAME} server did not answer.`, fix: `Check that ${APP_NAME} is still running, then update the preview.` };
 }
