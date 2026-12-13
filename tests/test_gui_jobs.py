@@ -544,7 +544,7 @@ def test_progress_never_counts_past_the_total(env):
 
 
 def test_run_listing_is_bounded_and_survives_a_bad_record(env, monkeypatch):
-    from fluorostats.gui import routes
+    from fluorostats.gui import results
 
     c, run = env["client"], env["paths"]["run"]
     deep = os.path.join(run, "a", "b", "c", "d")
@@ -558,7 +558,7 @@ def test_run_listing_is_bounded_and_survives_a_bad_record(env, monkeypatch):
     names = {f["name"] for f in info["files"]}
     assert "a/b/c/f.txt" in names and "a/b/c/d/f.txt" not in names and info["truncated"]
     assert "dangling.txt" not in names and info["warning"] is None
-    monkeypatch.setattr(routes, "RUN_MAX_FILES", 2)
+    monkeypatch.setattr(results, "RUN_MAX_FILES", 2)
     capped = c.get("/api/run", params={"path": run}).json()
     assert len(capped["files"]) == 2 and capped["truncated"]
     record = os.path.join(run, "run_config.json")
