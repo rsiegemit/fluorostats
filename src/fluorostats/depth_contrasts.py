@@ -436,14 +436,16 @@ def _pair(by_group: dict[str, list[float]], c: dict) -> dict[str, list[float]]:
 
 
 def print_auc_summary(
-    rows: list[dict], windows: list[tuple], parametric: bool, tests: list[dict]
+    rows: list[dict], windows: list[tuple], parametric: bool, tests: list[dict], unit: str = "µm"
 ) -> None:
     """Per-window normalised AUC by group; with two or more groups, the Mann–Whitney
-    contrasts of ``tests``, one per pair (each preceded by Welch when ``parametric``)."""
+    contrasts of ``tests``, one per pair (each preceded by Welch when ``parametric``).
+    Windows are said in ``unit`` (px when no stack gave a z-step)."""
     auc = [c for c in tests if c["metric"] == AUC_METRIC]
     for w in windows:
         by_group = _auc_by_group(rows, w)
-        print(f"\n=== AUC {window_title(w)} (normalised) ===")
+        title = window_title(w) if unit == "µm" else window_title(w).replace("µm", unit)
+        print(f"\n=== AUC {title} (normalised) ===")
         for g, vals in by_group.items():
             d = stats.describe(vals)
             print(
@@ -471,10 +473,17 @@ def print_auc_summary(
                 print(f"  ({which} only part of the window: {its} over the depth reached)")
 
 
-def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) -> None:
+def print_lambda_summary(
+    rows: list[dict], parametric: bool, tests: list[dict], unit: str = "µm"
+) -> None:
     """Per-group penetration constant λ and its Mann–Whitney contrasts from ``tests``,
-    one per pair of groups with accepted fits (Welch too when ``parametric``)."""
-    print("\n=== Penetration constant λ (single-exponential fit, absolute profile) ===")
+    one per pair of groups with accepted fits (Welch too when ``parametric``), λ in
+    ``unit`` (px when no stack gave a z-step)."""
+
+    def say(text: str) -> None:
+        print(text if unit == "µm" else text.replace("µm", unit))
+
+    say("\n=== Penetration constant λ (single-exponential fit, absolute profile) ===")
     for r in rows:
         fit = r["result"]["fit"]
         flag = "" if fit.fit_ok else "  [fit_ok=False]"
@@ -488,15 +497,15 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
             )
         # a λ with no value (censored, not fitted) is said by its flag, never printed as "nan" (r13 walk-6 L27)
         lam = f"{fit.lambda_um:7.2f} µm" if np.isfinite(fit.lambda_um) else "    —"
-        print(f"  [{r['group']}/{r['role']}] {r['stack']}: λ={lam}  R²={fit.r_squared:.4f}{flag}")
+        say(f"  [{r['group']}/{r['role']}] {r['stack']}: λ={lam}  R²={fit.r_squared:.4f}{flag}")
     by_group = _lambda_by_group(rows)
     for g, vals in by_group.items():
         d = stats.describe(vals)
         if not d["n"]:
-            print(f"  {g:8s} n=0  no measured λ (no accepted fit, or every λ beyond the stack)")
+            say(f"  {g:8s} n=0  no measured λ (no accepted fit, or every λ beyond the stack)")
             continue
         sem = f"{d['sem']:5.2f}" if np.isfinite(d["sem"]) else "—"
-        print(
+        say(
             f"  {g:8s} n={d['n']}  λ mean={d['mean']:7.2f} µm  SEM={sem}  "
             f"values={[round(v, 1) for v in vals]}"
         )
@@ -508,7 +517,7 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
         }
     )
     if above:
-        print(
+        say(
             f"  WARNING λ is longer than the stack in some stacks of {', '.join(above)}: "
             "right-censored, so their λ means (accepted fits only) are biased low and a "
             "λ ranking or trend is not reliable; compare the AUC, which is not censored."
