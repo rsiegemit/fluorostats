@@ -19,7 +19,7 @@ import { useFileLabels, useSummarySpec } from "./hooks";
 import { metricInfo } from "@/lib/metrics";
 import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
-import { exportName } from "./RunIndex";
+import { exportName, useRunSaveName } from "./runSaveName";
 import { dirname, sigFigureDecimals } from "@/lib/format";
 
 const PAGE = 300;
@@ -235,12 +235,13 @@ interface ToolbarProps {
 /** One row: the choice of table, then the Analyse menu, the column picker and the download link. */
 function TableToolbar({ picker, file, tool, perSample, run, data, columns, hidden, onHide, charting, onChart }: ToolbarProps) {
   const label = fileLabel(file.name, useFileLabels());
+  const runName = useRunSaveName(run?.path ?? dirname(file.path));
   return (
     <div className={s.toolbar} role="group" aria-label="Table">
       <div className={s.what}>{picker}</div>
       {data && <AnalyseMenu file={file} table={data} run={run} target={commandTarget(file, data, perSample)} charting={charting} onChart={onChart} />}
       {data && <ColumnPicker columns={columns.map((c) => ({ ...c, label: c.label ?? columnLabel(c.name, tool) }))} hidden={hidden} onChange={onHide} />}
-      <SaveLink className={s.download} href={api.rawUrl(file.path, true)} filename={exportName(run?.path ?? dirname(file.path), label, file.name)}>
+      <SaveLink className={s.download} href={api.rawUrl(file.path, true)} filename={exportName(runName, label, file.name)}>
         <Download {...ICON} aria-hidden="true" />
         {SAVE_VERB} CSV
       </SaveLink>

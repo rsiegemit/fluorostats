@@ -17,6 +17,7 @@ import { overallQs, testsVerdict, type OverallQ } from "./statsRows";
 import { figureGroups, formatName, neededText, powerSeries, powerVerdict, samplesNeeded, smallestTried, stratifiedContrasts, type SamplesNeeded } from "./commandModel";
 import { pilotCaveat } from "./board/plan";
 import { figureTitle, savedName } from "./figures";
+import { inRun, useRunSaveName } from "./runSaveName";
 import { PowerChart, seriesName } from "./PowerChart";
 import { columnSpec, fileNamed, orientContrasts, parseContrasts, type Contrast } from "./summaryModel";
 import { tableTool } from "@/lib/analyses";
@@ -213,10 +214,11 @@ function PowerSummary({ run }: { run: Run }) {
 
 /** Each file to save, as a button; a figure's file named by the figure's shown title (`savedName`). */
 function DownloadLinks({ files, title = "" }: { files: RunFile[]; title?: string }) {
+  const runName = useRunSaveName();
   return (
     <span className={s.links}>
       {files.map((f) => (
-        <SaveLink key={f.path} className={s.link} href={api.rawUrl(f.path, true)} filename={savedName(title, f.name)}>
+        <SaveLink key={f.path} className={s.link} href={api.rawUrl(f.path, true)} filename={inRun(runName, savedName(title, f.name))}>
           <Download {...ICON} aria-hidden="true" />
           {formatName(f)}
         </SaveLink>

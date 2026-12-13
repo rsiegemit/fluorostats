@@ -26,6 +26,7 @@ import { trendMinGroups } from "@/lib/trendMin";
 import { PANEL_CHART_H, TOOLS } from "./tools";
 import { parentRunOf, runSettingsFor, stackKey } from "./runFacts";
 import { isSecondary } from "./words";
+import { inRun, useRunSaveName } from "../runSaveName";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
@@ -135,6 +136,7 @@ interface ActionsProps {
  * "⋯" menu. Both stay in place, quiet until the panel is hovered or focused.
  */
 export function PanelActions({ metric, groups, open, tested, onTest, samples, onTool, onFigure, onTrend, onAgree, onSamples }: ActionsProps) {
+  const runName = useRunSaveName();
   const lead = tested ? { tool: TOOLS.compare, on: open === "compare", run: () => onTool("compare") } : onTest ? { tool: TOOLS.test, on: false, run: onTest } : null;
   const items: ActionItem[] = [
     ...(tested ? [{ key: "plan", label: TOOLS.plan.name, checked: open === "plan", onSelect: () => onTool("plan") }] : []),
@@ -145,7 +147,7 @@ export function PanelActions({ metric, groups, open, tested, onTest, samples, on
     {
       key: "csv",
       label: "Download values as CSV",
-      onSelect: () => void downloadBlob(new Blob([samplesCsv(metric, groups)], { type: "text/csv" }), `${chartFileName(metric.label)}.csv`),
+      onSelect: () => void downloadBlob(new Blob([samplesCsv(metric, groups)], { type: "text/csv" }), `${chartFileName(inRun(runName, metric.label))}.csv`),
     },
   ];
   return (

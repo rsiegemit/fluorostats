@@ -18,6 +18,7 @@ import { boardColours, type Board } from "./useBoard";
 import { conditionFigureColors } from "@/lib/color";
 import { qText, runTest, strongestFirst } from "./words";
 import { TOOLS } from "./tools";
+import { inRun, useRunSaveName } from "../runSaveName";
 import s from "./FigureSheet.module.css";
 
 const pairKey = (p: Pair | null) => (p ? `${p.a}\u0000${p.b}` : "");
@@ -161,12 +162,14 @@ function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; 
   };
   const wider = widerFigure(o, (width) => namesCut(drawnAt(width)));
   const title = `${metric.label} figure`;
+  // named after the run too, as its tables are, so two runs' figures never collide (r14 desktop L12)
+  const file = inRun(useRunSaveName(), metric.label);
 
   const save = () => {
     const svg = art.current?.querySelector<SVGSVGElement>("svg[role='img']");
     if (!svg) return setError("Nothing to export yet.");
     setError(null);
-    exportFigure(svg, metric.label, o.format, size).catch((e: unknown) =>
+    exportFigure(svg, file, o.format, size).catch((e: unknown) =>
       setError(`Could not export: ${e instanceof Error ? e.message : String(e)}.`),
     );
   };

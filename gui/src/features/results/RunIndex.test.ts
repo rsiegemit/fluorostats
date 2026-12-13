@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { exportName, folderFact, titleParts } from "./RunIndex";
+import { folderFact, titleParts } from "./RunIndex";
+import { exportName } from "./runSaveName";
 
 describe("where a run's title may break", () => {
   it("after an underscore and before a dot, so a name keeps its extension whole", () => {
@@ -18,8 +19,8 @@ describe("an opened run's header", () => {
 
 describe("the name a run's file saves as", () => {
   it("is the run's, then the file as the menu names it, never its machine name alone (r13 desktop X3)", () => {
-    expect(exportName("/w/runs/Gel run — Dye penetration", "Per stack", "auc_per_stack.csv")).toBe("Gel run — Dye penetration — Per stack.csv");
-    expect(exportName("/w/runs/Gel run", "record", "run_config.json")).toBe("Gel run — record.json");
-    expect(exportName("/w/runs/Gel run", "A/B: ratio", "ratio")).toBe("Gel run — A-B- ratio");
+    expect(exportName("Gel run — Dye penetration", "Per stack", "auc_per_stack.csv")).toBe("Gel run — Dye penetration — Per stack.csv");
+    expect(exportName("Gel run", "record", "run_config.json")).toBe("Gel run — record.json");
+    expect(exportName("Gel run", "A/B: ratio", "ratio")).toBe("Gel run — A-B- ratio");
   });
 });

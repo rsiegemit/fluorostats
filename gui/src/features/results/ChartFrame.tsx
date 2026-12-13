@@ -6,6 +6,7 @@ import { composeSvg, savePng, saveSvg, type ChartSource } from "@/lib/chartExpor
 import s from "./charts.module.css";
 import ct from "./ContrastsTable.module.css";
 import { useTallied } from "./chartTally";
+import { inRun, useRunSaveName } from "./runSaveName";
 
 /** The chart's SVG: the first drawing with an image role inside the nearest chart frame (`data-chart`). */
 const chartSvg = (e: MouseEvent<HTMLElement>) => e.currentTarget.closest("[data-chart]")?.querySelector<SVGSVGElement>("svg[role='img']") ?? null;
@@ -23,6 +24,8 @@ function setSource(e: MouseEvent<HTMLElement>): ChartSource | null {
 /** Save buttons for the chart they sit in (any element marked `data-chart`), or with `set` for the whole set of small multiples: SVG as drawn, or PNG at twice the size. */
 export function ChartActions({ title, set = false }: { title: string; set?: boolean }) {
   const [error, setError] = useState<string | null>(null);
+  // saved under the run's name too, as its tables and figure files are (r14 desktop L12)
+  const file = inRun(useRunSaveName(), title);
   const run = (e: MouseEvent<HTMLButtonElement>, save: (svg: SVGSVGElement | ChartSource) => void | Promise<void>) => {
     const svg = set ? setSource(e) : chartSvg(e);
     setError(null);
@@ -31,10 +34,10 @@ export function ChartActions({ title, set = false }: { title: string; set?: bool
   };
   return (
     <span className={s.actions}>
-      <Button variant="quiet" size="sm" icon={<Download {...ICON} />} aria-label={`Save ${title} as SVG`} onClick={(e) => run(e, (svg) => saveSvg(svg, title))}>
+      <Button variant="quiet" size="sm" icon={<Download {...ICON} />} aria-label={`Save ${title} as SVG`} onClick={(e) => run(e, (svg) => saveSvg(svg, file))}>
         SVG
       </Button>
-      <Button variant="quiet" size="sm" icon={<Download {...ICON} />} aria-label={`Save ${title} as PNG`} onClick={(e) => run(e, (svg) => savePng(svg, title))}>
+      <Button variant="quiet" size="sm" icon={<Download {...ICON} />} aria-label={`Save ${title} as PNG`} onClick={(e) => run(e, (svg) => savePng(svg, file))}>
         PNG
       </Button>
       {error && (

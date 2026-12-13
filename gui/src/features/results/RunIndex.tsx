@@ -22,7 +22,7 @@ import { useNow } from "@/features/jobs/useNow";
 import { useKindLabel } from "@/lib/kindLabel";
 import { isAnalysisKind, runGist } from "@/lib/runName";
 import { sideRunKind } from "@/features/commands/commandModel";
-import { runHeading, runLabel } from "@/features/jobs/runLabel";
+import { runLabel } from "@/features/jobs/runLabel";
 import { basename } from "@/lib/format";
 import { SAVE_VERB } from "@/lib/download";
 import { useCopy } from "@/lib/useCopy";
@@ -35,6 +35,7 @@ import { dataNoteWarnings } from "@/lib/dataNotes";
 import { fileLabel } from "./columnNames";
 import { useFileLabels } from "./hooks";
 import { useMenuFlag } from "@/lib/host/menuState";
+import { exportName, shownRunTitle, useRunSaveName, zipName } from "./runSaveName";
 import s from "./RunView.module.css";
 
 /** Stop a job, keeping the jobs list current with the server's answer. */
@@ -168,9 +169,8 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
   const now = useNow();
   const kindLabel = useKindLabel();
   const { cancel, cancelling, cancelError } = useCancelRun(job);
-  const resolvedTitle = (run?.config?.resolved as { title?: unknown } | undefined)?.title;
   // a side run (a plan, a comparison) is titled with what it ran on, in full; a run by its dataset
-  const title = job ? runHeading(job, kindLabel(job.kind)) : (typeof resolvedTitle === "string" && resolvedTitle) || basename(path);
+  const title = shownRunTitle(job, run, path, kindLabel);
   const kind = tool ? sideRunKind(tool, run?.config, kindLabel) : null;
   // a side run whose title already names its kind ("Compare groups: …", "Trend: …") gets no subtitle saying it again
   const gist = tool && isAnalysisKind(tool) ? runGist(title, tool, kindLabel(tool)) : kind && !title.startsWith(kind) && !title.startsWith(`${kind.split(" ")[0]}:`) ? kind : null;
@@ -231,17 +231,6 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
 /** The one name, in both menus that offer it, for saving a whole run (desktop X3): a sheet follows in the app, so its ellipsis. */
 export const ZIP_LABEL = `${SAVE_VERB} everything as a .zip${host.desktop ? "…" : ""}`;
 
-/** The .zip a run saves as: named after its folder, so a save that fails names it (desktop X1). */
-export const zipName = (path: string) => `${basename(path)}.zip`;
-
-/** The name one of a run's files saves as: the run's folder, then the file as the menu names it, then its own extension
-    ("Gel run — Per stack.csv"), never the machine name (auc_per_stack.csv) out of its run (r13 desktop X3). */
-export function exportName(runPath: string, label: string, file: string): string {
-  const ext = /\.[^.]+$/.exec(file)?.[0] ?? "";
-  // a label's slash or colon would start a folder, or be refused, in a file name
-  return `${basename(runPath)} — ${label.replace(/[\\/:]/g, "-")}${ext}`;
-}
-
 /** The one export menu: the run's main tables and record to download, and its folder's path to copy. */
 export function ExportMenu({ run, path, state }: { run: Run | null; path: string; state: [boolean, Dispatch<SetStateAction<boolean>>] }) {
   // held by the run's view, so a board that arrives while the menu is open does not shut it
@@ -251,6 +240,7 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
   const { copy, copied } = useCopy();
   const files = (run?.files ?? []).filter((f) => f.kind === "table" || f.kind === "record").slice(0, 8);
   const labels = useFileLabels(run?.tool ?? null);
+  const runName = useRunSaveName(path);
   // the menu bar's Export Tables… (⌘E) opens this menu, so it is dimmed while there is none
   useMenuFlag("canExport", run !== null);
   useModKey("e", () => setOpen((o) => !o));
@@ -266,13 +256,13 @@ export function ExportMenu({ run, path, state }: { run: Run | null; path: string
       {open && (
         <ExportPanel panel={panel} anchor={anchor} onClose={close}>
           {files.map((f) => (
-            <SaveLink key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} filename={exportName(path, fileLabel(f.name, labels), f.name)} title={f.name} onClick={close}>
+            <SaveLink key={f.path} role="menuitem" className={s.menuItem} href={api.rawUrl(f.path, true)} filename={exportName(runName, fileLabel(f.name, labels), f.name)} title={f.name} onClick={close}>
               {/* a Save sheet follows in the app, so its ellipsis, as the .zip's item has */}
               {`${fileLabel(f.name, labels)}${host.desktop ? "…" : ""}`}
             </SaveLink>
           ))}
           <span role="separator" className={s.menuRule} />
-          <SaveLink role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} filename={zipName(path)} title="Every table, figure and the record, as one .zip named after the run" onClick={close}>
+          <SaveLink role="menuitem" className={s.menuItem} href={api.runZipUrl(path)} filename={zipName(runName)} title="Every table, figure and the record, as one .zip named after the run" onClick={close}>
             {ZIP_LABEL}
           </SaveLink>
           {host.revealLabel ? (

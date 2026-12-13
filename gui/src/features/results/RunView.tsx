@@ -38,6 +38,8 @@ import { ChannelSetsNotice } from "./ChannelSetsNotice";
 import { ExtraFieldsNotice, FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
+import { RunSaveName, shownRunTitle } from "./runSaveName";
+import { useKindLabel } from "@/lib/kindLabel";
 import { ResultList } from "./board/ResultList";
 import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
 import { SweepView } from "./sweep/SweepView";
@@ -100,6 +102,7 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   const finished = !job || job.status === "succeeded" || partialRun(job) !== null;
   const run = useRun(finished ? path : null);
   const tool = (run.data?.tool ?? job?.kind ?? null) as string | null;
+  const kindLabel = useKindLabel();
   // units go back to µm when the run's view goes (another run sets its own)
   useEffect(() => () => setPixelUnits(false), []);
   // Viewing a run never changes the window's open dataset: the top bar names the run's own (`resultsDocumentName`),
@@ -118,7 +121,12 @@ export function RunView({ job, path, runs }: { job: Job | null; path: string; ru
   if (!run.data) return layout(null);
   // a run of files with no pixel size: every unit below says pixels, not the 1 µm placeholder (set before they draw)
   setPixelUnits(measuredInPixels(run.data.config));
-  return <Finished run={run.data} path={path} runs={runs} header={header} tool={isAnalysisId(tool) ? tool : null} command={isCommandId(tool) ? tool : null} />;
+  // every save in its view is named after the run, as its header names it, never its folder (r14 desktop X18)
+  return (
+    <RunSaveName.Provider value={shownRunTitle(job, run.data, path, kindLabel)}>
+      <Finished run={run.data} path={path} runs={runs} header={header} tool={isAnalysisId(tool) ? tool : null} command={isCommandId(tool) ? tool : null} />
+    </RunSaveName.Provider>
+  );
 }
 
 function Loading() {

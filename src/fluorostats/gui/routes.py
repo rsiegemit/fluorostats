@@ -681,15 +681,18 @@ def _unrecorded_run(folder: Path) -> Run:
 
 @router.get("/run/zip")
 def get_run_zip(request: Request, path: str) -> StreamingResponse:
-    """Every file a run folder lists (`run_files`), as one .zip download named after the folder."""
+    """Every file a run folder lists (`run_files`), as one .zip download named after the
+    run (`zip_name`), its files in a folder of that name: never the "output" every run in
+    the app's runs folder is kept in."""
     folder = confine(path, request.app.state.settings.readable)
     if not (folder / RUN_RECORD).is_file() and inferred_tool(folder) is None:
         raise HTTPException(404, f"{folder} is not a run folder (no {RUN_RECORD})")
     files, _ = run_files(folder)
+    name = zip_name(folder, request.app.state.jobs.list())
     spool = tempfile.SpooledTemporaryFile(max_size=64 * 2**20)
     with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
         for f in files:
-            archive.write(f.path, arcname=str(Path(folder.name) / f.name))
+            archive.write(f.path, arcname=str(Path(name) / f.name))
     spool.seek(0)
 
     def chunks():
@@ -697,7 +700,6 @@ def get_run_zip(request: Request, path: str) -> StreamingResponse:
             while block := spool.read(2**20):
                 yield block
 
-    name = zip_name(folder, request.app.state.jobs.list())
     headers = {"Content-Disposition": attachment(f"{name}.zip")}
     return StreamingResponse(chunks(), media_type="application/zip", headers=headers)
 
