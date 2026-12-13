@@ -6,6 +6,7 @@ import { ROLE, type Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
 import { commonFolder, upperFirst } from "./format";
 import { kindLabel } from "./kindLabel";
+import { OMNIBUS_MIN } from "./omnibusMin";
 import { metricInfo, shownUnits } from "./metrics";
 import { TOOLS } from "@/features/results/board/tools";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
@@ -480,7 +481,7 @@ const unusedIn = (source: Obj, key: string) =>
 
 /** Each test a table command runs (`cli_stats --analysis`) in words; pairs of three or more groups are tested across all of them too. */
 const TEST_WORDS: Record<string, (groups: number) => string> = {
-  pairs: (n) => `every pair of groups (Mann–Whitney U)${n >= 3 ? ", and across all groups (Kruskal–Wallis)" : ""}`,
+  pairs: (n) => `every pair of groups (Mann–Whitney U)${n >= OMNIBUS_MIN ? ", and across all groups (Kruskal–Wallis)" : ""}`,
   omnibus: () => "across all groups at once (Kruskal–Wallis)",
   welch: () => "every pair of groups (Welch t-test)",
   stratified: () => "every pair within each stratum, pooled across strata (Stouffer)",

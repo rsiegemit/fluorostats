@@ -27,6 +27,8 @@ const EXACT_MAX_N = 50;
 const EXACT_SENTENCE = ` Mann–Whitney p-values are exact (the permutation distribution of the ranks, ties included) for up to ${EXACT_MAX_N} samples per comparison.`;
 /** `depth_figures._SEM_MIN_N`: the fewest stacks a window's ± SEM whisker is drawn from; held equal by tests/test_literals.py (r14 hc R4). */
 const SEM_MIN_N = 3;
+/** `plots._BOX_MIN_N`: the fewest samples a box plot draws a box (median and quartiles) from; held equal by tests/test_literals.py (r15 hc G6). */
+const BOX_MIN_N = 5;
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
@@ -463,8 +465,8 @@ const viabilitySentences: SentenceFn = (r, m, analysis, tested) => {
       ? "Live and dead area fractions and viability were also measured in every z slice of the thresholded stack, and averaged per condition (mean ± SEM) against depth from the first slice."
       : "",
     conditionsSentence(r.conditions, true, r.auxNotMeasured),
-    // plots.boxplot_by_condition: a box (median and quartiles) from 5 stacks, else the stacks and their mean
-    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots each condition's median and quartiles over its ${noun}s (for fewer than 5 ${noun}s, the ${noun}s and their mean)` : "", null, noun),
+    // plots.boxplot_by_condition: a box (median and quartiles) from BOX_MIN_N stacks, else the stacks and their mean
+    statsSentence(r.conditions, analysis, "across these measures", tested, m.figures === true ? `the run's box plots each condition's median and quartiles over its ${noun}s (for fewer than ${BOX_MIN_N} ${noun}s, the ${noun}s and their mean)` : "", null, noun),
   ];
 };
 
