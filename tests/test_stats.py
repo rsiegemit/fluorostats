@@ -608,6 +608,32 @@ def test_welch_t_follows_the_minimum_n_rule(x, y):
     assert stats.welch_t([1.0, 2.0], [3.0, 5.0])["reason"] == ""
 
 
+@pytest.mark.parametrize(
+    "x,y,reason",
+    [
+        ([1.0, 1.0], [2.0, 2.0], "no variance in either group"),
+        ([1.0, 1.0], [1.0, 1.0], "no variance in either group"),
+        ([1.0, np.nan], [2.0, 3.0], "test not computable"),
+    ],
+)
+def test_welch_t_reports_an_untestable_pair_instead_of_p_0(x, y, reason):
+    # Regression (cycle engine #1): two constant groups gave t = -inf, p = 0.0 and no
+    # reason, so the row joined the BH family with q = 0; equal constants gave p NaN
+    # with no reason.
+    res = stats.welch_t(x, y)
+    assert np.isnan(res["t"]) and np.isnan(res["p"]) and res["reason"] == reason
+
+
+def test_welch_t_matches_scipy_when_testable():
+    x, y = [4.1, 5.3, 6.0, 5.5, 4.8], [2.0, 2.0, 2.0]  # one constant group is testable
+    res, ref = stats.welch_t(x, y), sps.ttest_ind(x, y, equal_var=False)
+    assert (res["t"], res["p"], res["reason"]) == (
+        pytest.approx(ref.statistic),
+        pytest.approx(ref.pvalue),
+        "",
+    )
+
+
 def test_welch_t_gives_the_mean_difference_with_scipys_interval_and_df():
     x, y = [4.1, 5.3, 6.0, 5.5, 4.8], [2.0, 3.1, 2.4, 6.5]
     res = stats.welch_t(x, y)
