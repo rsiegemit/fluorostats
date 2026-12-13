@@ -35,11 +35,14 @@ export function scrollToCard(id: string, waitMs = CARD_WAIT_MS): void {
   requestAnimationFrame(look);
 }
 
-/** Each measure `analysis` reports, as a command opening the board of the run `runQuery` ("job=…") on its card. */
-export function measureCommands(analysis: Analysis | undefined, runQuery: string | null, group: string, go: Go): Command[] {
+/** Each measure `analysis` reports, as a command opening the board of the run `runQuery` ("job=…") on its card: the
+    board's own measures (`columns`, its table's: every window, the absolute AUC beside the normalised: r14 walk-6 L23)
+    once read, else the catalog's. */
+export function measureCommands(analysis: Analysis | undefined, runQuery: string | null, group: string, go: Go, columns: readonly string[] = []): Command[] {
   if (!analysis || !runQuery) return [];
   // every measure the run tests: the main family, those tested separately, and those a setting switches on
-  const measures = [...new Set([...analysis.tested_metrics, ...(analysis.secondary_metrics ?? []), ...Object.values(analysis.optional_metrics ?? {}).flat()])];
+  const catalog = [...analysis.tested_metrics, ...(analysis.secondary_metrics ?? []), ...Object.values(analysis.optional_metrics ?? {}).flat()];
+  const measures = [...new Set(columns.length ? columns : catalog)];
   return measures.map((column, i) => {
     const info = metricInfo(column, analysis.id);
     const extra = MEASURE_WORDS.filter(([re]) => re.test(column)).map(([, words]) => words);
