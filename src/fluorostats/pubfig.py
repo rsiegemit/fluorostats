@@ -437,12 +437,12 @@ def tight_layout(fig: plt.Figure, **kwargs) -> None:
     # matplotlib's own figure dpi, without the screen's pixel ratio a window canvas adds
     own = getattr(fig, "_original_dpi", dpi)
     FigureCanvasAgg(fig)  # becomes the figure's canvas while it is laid out
-    fig._set_dpi(own, forward=False)
+    fig._set_dpi(own, forward=False)  # type: ignore[attr-defined]
     try:
         figure_text.make_drawable(fig)
         fig.tight_layout(**kwargs)
     finally:
-        fig._set_dpi(dpi, forward=False)
+        fig._set_dpi(dpi, forward=False)  # type: ignore[attr-defined]
         fig._original_dpi = own  # type: ignore[attr-defined]
         fig.set_canvas(canvas)
 
