@@ -183,10 +183,7 @@ describe("readRecord", () => {
 
   it("says a library version the run could not read is not recorded, never null (r13 desktop D2)", () => {
     const r = readRecord({ ...depth, _environment: { ...env, packages: { fluorostats: "0.9.1", scipy: null } } })!;
-    expect(r.packages).toEqual([
-      ["fluorostats", "0.9.1"],
-      ["scipy", "not recorded"],
-    ]);
+    expect(r.packages.map((p) => p.join(" "))).toEqual(["fluorostats 0.9.1", "scipy not recorded"]);
   });
 
   it("reads a folder run's flat settings", () => {
