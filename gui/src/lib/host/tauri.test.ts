@@ -306,6 +306,8 @@ describe("the menu bar", () => {
       ["Zoom Out", "CmdOrCtrl+-"],
     ]);
     expect(view.items.at(-1)).toMatchObject({ item: "Fullscreen" });
+    // worded as a Mac app's, never the library's "Toggle Full Screen" (r13 desktop L6)
+    expect(calls.predefinedNew).toHaveBeenCalledWith({ item: "Fullscreen", text: "Enter Full Screen" });
     calls.invoke.mockResolvedValue(1.1);
     own[1]!.o!.action();
     own[2]!.o!.action();
