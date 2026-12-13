@@ -41,6 +41,8 @@ export async function asDesktopApp(page: Page): Promise<void> {
       invoke: async (cmd: string, args: Record<string, unknown> | undefined) => {
         switch (cmd) {
           case "plugin:dialog|open":
+          case "choose_folder":
+            // the system's sheets: an Open sheet, or the Mac's for a folder to put results in (choose.rs)
             return w.__picks.shift() ?? null;
           case "plugin:window|set_title":
             w.__title = String(args?.value ?? "");
@@ -53,6 +55,8 @@ export async function asDesktopApp(page: Page): Promise<void> {
             return [];
           case "plugin:app|version":
             return "0.0.0";
+          case "plugin:app|name":
+            return "FluoroStats";
           default:
             return null;
         }
