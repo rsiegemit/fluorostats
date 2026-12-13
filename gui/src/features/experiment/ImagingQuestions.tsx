@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Notice, NoticeActions, TextInput } from "@/components";
-import type { Planes } from "@/api/types";
+import type { Planes, StackHeader } from "@/api/types";
+import { filesAndBlanks } from "@/lib/dataNotes";
 import { useAnswerPlanes } from "@/features/analyze/PlanesQuestion";
 import type { Imaging } from "./thumbs";
 import { filesKey, folderAnswers, rememberAnswers, type FolderAnswers, type SizeAnswer, type TimeAnswer } from "./imagingMemory";
@@ -11,8 +12,9 @@ import s from "./RunPanel.module.css";
 export interface ImagingAsks {
   /** The time-lapse files, the most time points one has, and each one's time points by path. */
   timeLapse: { n: number; points: number; byPath: Record<string, number> };
-  /** The files that record no voxel size on some axis, whether any is a z-stack (a z-step to give too), and their paths. */
-  uncalibrated: { n: number; z: boolean; paths: string[] };
+  /** The files that record no voxel size on some axis, whether any is a z-stack (a z-step to give too), and their paths;
+      `blanks`: how many of the run's blanks record none too, counted apart (r15 desktop L15). */
+  uncalibrated: { n: number; z: boolean; paths: string[]; blanks?: number };
   /** The files of a few planes that do not say whether they are z-slices or channels, the most planes one has, and their
       paths: asked over every stack, also those an analysis cannot measure as read (r14 ood M5). */
   planes?: { n: number; most: number; paths: string[] };
@@ -23,6 +25,10 @@ export function planesAsk(imaging: ReadonlyMap<string, Imaging>): NonNullable<Im
   const unnamed = [...imaging].filter(([, im]) => (im.unlabelled_planes ?? 0) > 0);
   return { n: unnamed.length, most: Math.max(0, ...unnamed.map(([, im]) => im.unlabelled_planes ?? 0)), paths: unnamed.map(([p]) => p) };
 }
+
+/** How many of the blanks `paths` their headers say record no pixel size. */
+export const uncalibratedBlanks = (paths: readonly string[], headers: ReadonlyMap<string, StackHeader>): number =>
+  [...new Set(paths)].filter((p) => headers.get(p)?.imaging?.calibrated === false).length;
 
 /** The time-lapses and the files without a pixel size among the stacks read (`stacks.imaging`). */
 export function imagingAsks(imaging: ReadonlyMap<string, Imaging>): ImagingAsks {
@@ -198,7 +204,7 @@ const size = (text: string) => {
  * Run's question when files record no pixel size: their lengths, areas and densities would be in pixels.
  * The size can be given here (used only for files without one), or the run measures in pixels, as it says.
  */
-export function CalibrationQuestion({ n, z, onGive, onPixels }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void }) {
+export function CalibrationQuestion({ n, z, onGive, onPixels, blanks = 0 }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void; blanks?: number }) {
   const [pixel, setPixel] = useState("");
   const [step, setStep] = useState("");
   const given = size(pixel) ?? (z ? size(step) : null);
@@ -206,7 +212,7 @@ export function CalibrationQuestion({ n, z, onGive, onPixels }: { n: number; z: 
   useEffect(() => document.getElementById("run-pixel-size")?.focus(), []);
   return (
     <Notice>
-      <span id="run-calibration">{`${files(n)} without a pixel size: lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels.`}</span>
+      <span id="run-calibration">{`${filesAndBlanks(n + blanks, blanks)} ${n + blanks === 1 ? "is" : "are"} without a pixel size: lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels.`}</span>
       <span className={s.answers}>
         <TextInput id="run-pixel-size" aria-label="Pixel size (µm)" placeholder="Pixel size, µm" value={pixel} onChange={setPixel} />
         {z && <TextInput id="run-z-step" aria-label="Z-step (µm)" placeholder="Z-step, µm" value={step} onChange={setStep} />}
