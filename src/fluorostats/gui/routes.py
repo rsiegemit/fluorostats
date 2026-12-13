@@ -93,8 +93,16 @@ def _driver(kind: str) -> Any:
 
 def check_manifest(kind: str, manifest: dict[str, Any]) -> tuple[dict | None, list[str]]:
     """The manifest as the batch driver reads it (defaults filled, paths resolved) and
-    every problem the driver finds in it (None and the problems when it would not run)."""
+    every problem the driver finds in it (None and the problems when it would not run). A
+    manifest sent here has no folder of its own to resolve a relative path against (the check
+    and the run would each use another), so every stack and blank is named by its whole path."""
     mod = _driver(kind)
+    relative = [p for p in manifest_paths(manifest) if not Path(p).expanduser().is_absolute()]
+    if relative:
+        return None, [
+            f"“{p}” is not a whole path: name each stack and blank by its full path"
+            for p in relative
+        ]
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "manifest.json"
         p.write_text(json.dumps(manifest), encoding="utf-8")

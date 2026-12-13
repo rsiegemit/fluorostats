@@ -66,3 +66,29 @@ def test_the_pre_check_says_what_the_run_would_refuse_and_passes_a_blank_of_anot
 
 def test_only_depth_runs_check_their_blanks_up_front():
     assert blank_problems("domains", {"groups": [{"name": "A", "background": "/nope.tif"}]}) == []
+
+
+def test_a_manifest_naming_a_stack_by_a_relative_path_is_refused(tmp_path, monkeypatch):
+    """(cycle server #7) A relative path was checked against the check's own temporary folder
+    and run from the job's: what was confined was not what the run read. A manifest sent to
+    the server has no folder of its own, so every stack and blank is named by its whole path."""
+    root = tmp_path / "data"
+    root.mkdir()
+    stack = write_stack(root / "s1.tif", droplets(1))
+    blank = write_stack(root / "blank.tif", np.full(SHAPE, 100.0))
+    monkeypatch.chdir(root)  # the relative paths are there, read from here
+    settings = GuiSettings.create([root], tmp_path / "work")
+    client = TestClient(create_app(settings), base_url="http://localhost")
+    client.headers[TOKEN_HEADER] = settings.token
+    group = {"name": "A", "background": "blank.tif", "stacks": [{"label": "a", "path": "s1.tif"}]}
+    r = client.post("/api/jobs", json={"kind": "depth", "manifest": {"groups": [group]}})
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"]["problems"] == [
+        f"“{name}” is not a whole path: name each stack and blank by its full path"
+        for name in ("s1.tif", "blank.tif")
+    ]
+    assert client.get("/api/jobs").json() == []  # nothing was queued
+    group = {**group, "background": blank, "stacks": [{"label": "a", "path": stack}]}
+    r = client.post("/api/jobs", json={"kind": "depth", "manifest": {"groups": [group]}})
+    assert r.status_code == 201, r.text
+    client.app.state.jobs.cancel(r.json()["id"])
