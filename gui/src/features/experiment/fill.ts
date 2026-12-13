@@ -208,6 +208,8 @@ export interface Filled {
   sheet?: string;
   /** The data folder holds sub-folders of stacks: only then can folders, first or deeper, name the conditions. */
   folders?: boolean;
+  /** No z-stack was found, so its single pictures were filled as images: they are measured by a 2D analysis. */
+  pictures?: boolean;
 }
 
 function conditionFrom(name: string, color: number, volumes: string[], sharedBlanks: string[], blanksOf: BlanksOf): Condition {
