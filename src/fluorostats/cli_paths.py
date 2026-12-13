@@ -410,7 +410,7 @@ def same_picture(files: Iterable[Path]) -> dict[Path, Path]:
     its place (`_picture_rank`: lossless before lossy). A file that cannot be opened
     (`opens`) is nobody's copy, and none is its."""
     by_name: dict[tuple[Path, str], list[Path]] = {}
-    for f in (f for f in files if f.is_dir() or opens(f)):
+    for f in (f for f in files if not (f.is_file() and not opens(f))):
         by_name.setdefault((f.parent, _stem(f).casefold()), []).append(f)
     copies = {}
     for group in (g for g in by_name.values() if len(g) > 1):
