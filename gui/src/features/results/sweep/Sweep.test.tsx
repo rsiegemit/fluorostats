@@ -78,6 +78,11 @@ describe("Repeat at other values", () => {
     expect(screen.queryByRole("option", { name: /^Folder/ })).toBeNull();
   });
 
+  it("names the folder chosen for moved stacks once it is used (r15 Live/Dead R13-12)", () => {
+    wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} relocated={{ folder: "/data/Copy LD moved", stacks: 6 }} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
+    expect(screen.getByText("Reads the 6 stacks from “Copy LD moved”.")).toBeInTheDocument();
+  });
+
   it("says why a run opened from its record cannot be repeated, and starts nothing", () => {
     wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} refused="what it read cannot be read now: a1.tif does not exist" truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
     expect(screen.getByText("What it read cannot be read now: a1.tif does not exist.")).toBeInTheDocument();
