@@ -98,20 +98,22 @@ test.describe("on a run's results", () => {
   });
 
   test("the palette's trend and score stay on the run on screen, and say so", async ({ page }) => {
-    await open(page);
     for (const [tool, param] of [
       ["Test a trend", "trend=1"],
       ["Score against ground truth", "score=1"],
     ] as const) {
+      await open(page);
+      // the shortcut listener is live once the shell has rendered
+      await expect(page.getByRole("banner").getByRole("button", { name: "Keyboard shortcuts" })).toBeVisible();
       await page.keyboard.press("ControlOrMeta+k");
       const palette = page.getByRole("dialog", { name: "Command palette" });
+      await expect(palette).toBeVisible();
       await palette.getByRole("combobox").fill(tool);
       const option = palette.getByRole("option", { name: new RegExp(`^${tool}…`) });
       await expect(option).toContainText("this run");
       await option.click();
       await expect(page).toHaveURL(new RegExp(`job=${shown}.*${param}`));
       expect(page.url()).not.toContain(latest);
-      await page.goto(`/results?job=${shown}`);
     }
   });
 });
