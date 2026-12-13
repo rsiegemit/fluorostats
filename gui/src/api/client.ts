@@ -109,6 +109,25 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Asks the server to answer an expected refusal (HTTP 404 or 422) as HTTP 200 marked with this header, its status the
+    header's value (`gui/refusals.py`): the browser then logs no failed request for what is no fault (r14 walk-3 L-q). */
+const REFUSAL_HEADER = "X-Refusal-As-Answer";
+
+/** A response to a request sent with `REFUSAL_HEADER`: its body, or the refusal it carries thrown as the error it is. */
+async function answered<T>(res: Response): Promise<T> {
+  if (!res.ok) return fail(res);
+  const refused = res.headers.get(REFUSAL_HEADER);
+  if (refused) return fail(new Response(await res.text(), { status: Number(refused) || 422 }));
+  return res.json() as Promise<T>;
+}
+
+/** A preview, whose refusal (a stack the analysis cannot read) is expected: an answer, thrown as its refusal. */
+const previewPost = async <T,>(path: string, body: unknown): Promise<T> =>
+  answered<T>(await fetch(`/api${path}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", [REFUSAL_HEADER]: "1" }, body: JSON.stringify(body) }));
+
+/** A folder's listing, whose refusal (a folder since moved: a recent one, a session's) is expected: thrown as its 404. */
+const listing = async (path: string): Promise<Listing> => answered<Listing>(await fetch(`/api/files?${q({ path })}`, { credentials: "same-origin", headers: { [REFUSAL_HEADER]: "1" } }));
+
 /** URL of an API image (plane, projection, overlay) for an <img> or texture. */
 export const imageUrl = (path: string, params: Record<string, string | number | boolean | undefined | null>) =>
   `/api${path}?${q(params)}`;
@@ -144,7 +163,7 @@ export const api = {
   roots: () => get<Roots>("/roots"),
   /** The desktop app: make the folders the user chose (its Open dialog, a drop) readable; the roots after. */
   grantRoots: (paths: string[]) => post<Roots>("/roots/grant", { paths }),
-  files: (path: string) => get<Listing>("/files", { path }),
+  files: (path: string) => listing(path),
   /** The dataset folder of the stack at `path`, by the engine's one rule (gui/datasets.py). */
   dataset: (path: string) => get<{ path: string }>("/dataset", { path }),
   /** Whether a run kept in the folder at `path` would ask first, and why (the data guard, gui/dataguard.py). */
@@ -183,7 +202,7 @@ export const api = {
   commands: () => get<Command[]>("/commands"),
   palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
-  preview: (id: AnalysisId, body: Record<string, unknown>) => post<PreviewOut | DepthOut>(`/preview/${id}`, body),
+  preview: (id: AnalysisId, body: Record<string, unknown>) => previewPost<PreviewOut | DepthOut>(`/preview/${id}`, body),
   /** Why a depth run with these settings and blanks would skip the stack, or null (`preview.check_depth`). */
   checkDepth: (body: Record<string, unknown>) => post<{ problem: string | null }>("/preview/depth/check", body),
   /** What a preview of `kind` on the stack would need; null for an analysis whose previews are light. */
