@@ -37,7 +37,7 @@ from .. import report, stats, stats_trend
 from ..cli import quant_inputs
 from ..cli_methods import BATCH_TABLES
 from ..cli_paths import get_condition
-from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
+from ..depth_contrasts import AUC_METRIC, DEPTHS_DIFFER, LAMBDA_METRIC
 from ..manifest import ROLE_PRIMARY
 from ..natural_order import natural_sorted
 from ..stats_trend import (
@@ -730,19 +730,6 @@ def _censored(per_sample: pd.DataFrame, measure: str, condition: str) -> int:
     return int((rows.loc[rows["group"] == condition, "lambda_censored"] == "above").sum())
 
 
-# Why a full-depth window over stacks of different depths has no trend: the run's own reason.
-DEPTHS_DIFFER = "depths differ"
-
-
-def _depths_differ(rows: pd.DataFrame, measure: str) -> bool:
-    """Whether ``measure`` is a full-depth window whose samples in ``rows`` reach
-    different depths (`depth_contrasts.depths_alike` on each stack's covered depth and
-    z-step): a deeper stack sums more, so its values do not compare and the run tests
-    none across them (r13 walk-1 M-d); the one rule a side test applies too
-    (`table_stats.depths_differ`)."""
-    return depths_differ(rows, measure)
-
-
 def _per_sample(folder: Path) -> tuple[str, pd.DataFrame]:
     """A run's analysis and its per-sample table."""
     tool = str(run_record(folder).get("tool"))
@@ -866,7 +853,8 @@ def _read_run(
     means, trends, differ = [], [], set()
     for m in measures:
         rows = _samples(per_sample, m)
-        if _depths_differ(rows[rows[col].astype(str).isin(order)], m):
+        # a deeper stack sums more: its full-depth values do not compare (r13 walk-1 M-d)
+        if depths_differ(rows[rows[col].astype(str).isin(order)], m):
             differ.add(m)
         by = [
             pd.to_numeric(rows.loc[rows[col].astype(str) == c, m], errors="coerce").dropna()
