@@ -284,6 +284,20 @@ def test_check_options_refusals(analyses, strata, factor, message):
         table_stats.check_options(_table(), analyses, strata, factor)
 
 
+@pytest.mark.parametrize(
+    "analyses,strata,factor,message",
+    [
+        (["srh"], [], "group", "the second factor must be another column than the groups"),
+        (["stratified"], ["group"], None, "a stratum must be another column than the groups"),
+    ],
+)
+def test_check_options_refuse_the_group_column_as_a_second_grouping(
+    analyses, strata, factor, message
+):  # r15 Live/Dead R15-2: said in words, never a pandas error
+    with pytest.raises(ValueError, match=message):
+        table_stats.check_options(_table(), analyses, strata, factor, group="group")
+
+
 def test_check_options_accepts_a_complete_set():
     table_stats.check_options(_table(), ["stratified", "srh"], ["day"], "day")
 
