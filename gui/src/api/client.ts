@@ -31,6 +31,7 @@ import type {
   Axis,
   JobKind,
 } from "./types";
+import { takeTrendMin } from "@/lib/trendMin";
 
 export class ApiError extends Error {
   constructor(
@@ -39,6 +40,8 @@ export class ApiError extends Error {
     readonly problems: string[] = [],
     /** Why, when the engine names a reason of its own ("permission": the system would not let it read the folder). */
     readonly reason: string | null = null,
+    /** The folder the refusal is about (the folder a run read, since moved: reason "inputs_moved"). */
+    readonly folder: string | null = null,
   ) {
     super(message);
   }
@@ -65,6 +68,7 @@ async function fail(res: Response): Promise<never> {
   let message = `${res.status} ${res.statusText}`;
   let problems: string[] = [];
   let reason: string | null = null;
+  let folder: string | null = null;
   try {
     const body = await res.json();
     const detail = body?.detail;
@@ -72,6 +76,7 @@ async function fail(res: Response): Promise<never> {
     else if (typeof detail?.reason === "string") {
       reason = detail.reason;
       message = String(detail.message ?? message);
+      folder = typeof detail.folder === "string" ? detail.folder : null;
     } else if (detail?.problems) {
       problems = detail.problems;
       message = problems.join("\n");
@@ -79,7 +84,7 @@ async function fail(res: Response): Promise<never> {
   } catch {
     /* not JSON */
   }
-  throw new ApiError(res.status, message, problems, reason);
+  throw new ApiError(res.status, message, problems, reason, folder);
 }
 
 async function get<T>(path: string, params: Record<string, string | number | boolean | undefined | null> = {}): Promise<T> {
@@ -164,7 +169,12 @@ export const api = {
     return { data: await readBytes(res, onProgress), shape, spacing_um: spacing };
   },
 
-  analyses: () => get<Analysis[]>("/analyses"),
+  // the trend minimum every view reads (`lib/trendMin`) is the one the catalog serves
+  analyses: () =>
+    get<Analysis[]>("/analyses").then((all) => {
+      takeTrendMin(all);
+      return all;
+    }),
   commands: () => get<Command[]>("/commands"),
   palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */
@@ -204,7 +214,7 @@ export const api = {
   /** Repeat job `id` at each of `values` of one setting, reading `input` when the folder it read moved. */
   startSweep: (id: string, setting: string, values: (number | string)[], score = false, input?: string) => post<Job[]>(`/jobs/${id}/sweep`, { setting, values, score, ...(input && { input_dir: input }) }),
   /** Run a job again without the stacks it could not measure (each by condition and file name, as failures.csv names them), with `settings` changed (e.g. saving its objects). */
-  rerunJob: (id: string, skip: { condition: string; file: string }[], settings: Record<string, unknown> = {}) => post<Job>(`/jobs/${id}/rerun`, { skip, settings }),
+  rerunJob: (id: string, skip: { condition: string; file: string }[], settings: Record<string, unknown> = {}, inputDir?: string) => post<Job>(`/jobs/${id}/rerun`, { skip, settings, input_dir: inputDir }),
   sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),
   /** Whether job `id` can be repeated on other folders, and whether what it read is still there (`input`: where its folder is now). */
   sweepFolder: (id: string, input?: string) => get<FolderSweep>(`/jobs/${id}/sweep/folder`, input ? { input } : undefined),

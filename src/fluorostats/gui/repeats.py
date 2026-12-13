@@ -128,6 +128,10 @@ def relocated(held: dict, readable: tuple[Path, ...], input_dir: str | None = No
     out = {**held, **({"groups": groups} if "groups" in held else {})}
     if folder_read:
         out["input_dir"] = move(recorded)
+    params = held.get("params")
+    if isinstance(params, dict) and isinstance(params.get("leave_out"), list):
+        # a folder run's files left out lay in the folder too (r13 walk-2 M1)
+        out["params"] = {**params, "leave_out": [move(f) for f in params["leave_out"]]}
     still = [p for p in inputs(out)[0] + inputs(out)[1] if not Path(p).exists()]
     if still:
         raise ValueError(
