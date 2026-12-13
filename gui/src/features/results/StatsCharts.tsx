@@ -3,12 +3,13 @@ import { metricInfo, labelWithUnit } from "@/lib/metrics";
 import { ChartFrame, type ChartData } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
 import type { SamplesNeeded } from "./commandModel";
-import { SIGNIFICANT, foldRows, meanForests, neededRows, rowsVerdict, statisticRows, welchEffects, welchForests, welchVerdict } from "./statsRows";
+import { foldRows, meanForests, neededRows, rowsVerdict, statisticRows, welchEffects, welchForests, welchVerdict } from "./statsRows";
 import st from "./SummaryTab.module.css";
 import { formatCell, typeColumns } from "./tableModel";
 import s from "./charts.module.css";
 import { CI_WORDS } from "@/lib/copy";
 import { PILOT_SAMPLES, columnLabel } from "@/lib/columnLabel";
+import { SIGNIFICANT } from "@/features/results/board/words";
 
 /** A results table's own cells as the chart's data table, each column under its name in words (`rename` first). */
 const tableData = (t: Table, rename: Record<string, string> = {}, first: readonly string[] = []): ChartData => {
