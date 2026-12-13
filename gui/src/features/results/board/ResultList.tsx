@@ -220,6 +220,9 @@ function ShownItem({ board, metric: m, sameAs, apart = false, underSeparate = fa
     <li className={s.item}>
       <button type="button" data-go className={clsx(s.row, (open || making) && s.on)} aria-current={open || making ? "true" : undefined} aria-label={`${measureText(m)} ${words}${more}`.trim()} onClick={onGo}>
         <MeasureName metric={m} className={s.name} unitClass={s.unit} />
+        {/* a space between the two as the label has it (the grid lays it out as nothing): without it the visible words run
+            together ("mm³No clear difference") and an engine matching the label to them finds a mismatch (WCAG 2.5.3) */}
+        {words ? " " : null}
         <span className={s.gist} title={more ? `${words}${more}` : undefined}>
           {words}
           {more && <span className="visually-hidden">{more}</span>}
