@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Analysis } from "@/api/types";
 import { measureCommands } from "./boardMeasures";
-import { actionCommands } from "./paletteCommands";
+import { actionCommands, analysisCommands, stackCommands } from "./paletteCommands";
 import { groupRanked, rank } from "./paletteModel";
 import { withMoreRows } from "./usePaletteResults";
 
@@ -125,5 +125,17 @@ describe("a group cut short", () => {
     last.run();
     expect(show).toHaveBeenCalledWith("Stacks in Gel A");
     expect(withMoreRows(groupRanked(rank(items, "sample"), "sample", new Set(["Stacks in Gel A"])), show)[0]!.entries).toHaveLength(9);
+  });
+});
+
+// r15 timecourse L23: "blank" found only "Run an experiment"
+describe("the palette's blanks", () => {
+  it("finds the analyses that take a blank, and the stacks named like one, by \"blank\"", () => {
+    const depth = { id: "depth", title: "Dye penetration with depth", summary: "How deep the dye gets.", uses_blank: true, params: [], tested_metrics: [], optional_metrics: {} } as unknown as Analysis;
+    const live = { id: "viability", title: "Live/Dead viability", summary: "Live and dead cells.", uses_blank: false, params: [], tested_metrics: [], optional_metrics: {} } as unknown as Analysis;
+    const ids = (query: string) => rank([...analysisCommands([depth, live], () => () => {}), ...stackCommands(["/d/A/no fluoro.oib", "/d/A/s1.oib"], "Stacks", () => {}, () => {})], query).map((r) => r.item.id);
+    expect(ids("blank")).toEqual(expect.arrayContaining(["analysis:depth", "stack:/d/A/no fluoro.oib"]));
+    expect(ids("blank")).not.toContain("analysis:viability");
+    expect(ids("blank")).not.toContain("stack:/d/A/s1.oib");
   });
 });

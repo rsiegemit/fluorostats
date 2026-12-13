@@ -15,6 +15,7 @@ import { metricInfo } from "@/lib/metrics";
 import { useApp } from "@/app/store";
 import { Badge } from "@/components";
 import { basename, dirname } from "@/lib/format";
+import { isBlankName } from "@/features/library/libraryModel";
 import { focusStageNext } from "@/lib/stageFocus";
 import { fmtWhen, resultsHref, runStart, sortJobs, jobStatusLabel, jobStatusTone } from "./jobModel";
 import { readRecent, withRecent, writeRecent, type PaletteItem } from "./paletteModel";
@@ -221,6 +222,9 @@ function unfitFor(a: Analysis, open: OpenStackShape): string | undefined {
   return undefined;
 }
 
+/** The words people type for a blank: an analysis that takes one, a stack named like one. */
+const BLANK_WORDS = "blank blanks no dye background";
+
 /** Words people type for what an analysis reports that its catalog names otherwise (λ, AUC, a censored fit), by
     what the catalog says it does, never by its id: its id itself is a word too. */
 const synonyms = (a: Analysis): string =>
@@ -229,13 +233,15 @@ const synonyms = (a: Analysis): string =>
     a.fits_windows ? "lambda λ penetration constant decay length auc area under the curve censored beyond the stack" : "",
     a.found_classes?.includes("live") && a.found_classes.includes("dead") ? "live dead viability cells survival" : "",
     a.planes === "2d" ? "2d image plane" : a.planes === "3d" ? "3d z-stack volume" : "",
+    // its Blank setting found by the word (r15 timecourse L23)
+    a.uses_blank ? BLANK_WORDS : "",
   ].join(" ");
 
 /**
  * Each analysis, found by its name, what it does, its settings and the measures it reports ("lambda",
  * "volume fraction", "smallest structure"): chosen, it opens on the open stack in Explore.
  */
-const analysisCommands = (analyses: readonly Analysis[], go: Go, open: OpenStackShape | null = null): Command[] =>
+export const analysisCommands = (analyses: readonly Analysis[], go: Go, open: OpenStackShape | null = null): Command[] =>
   analyses.map((a) => {
     const measures = [...a.tested_metrics, ...Object.values(a.optional_metrics ?? {}).flat()];
     const words = [a.summary, synonyms(a), ...a.params.map((p) => p.label), ...measures.map((m) => `${metricInfo(m, a.id).label} ${m.replace(/_/g, " ")}`)];
@@ -256,13 +262,15 @@ const analysisCommands = (analyses: readonly Analysis[], go: Go, open: OpenStack
 
 /** Stacks to open. Under a dataset's own group a row names only its condition (the group names the dataset),
     and only the group's first row carries the stack mark: never one glyph repeated down the list. */
-const stackCommands = (paths: string[], group: string, openStack: (path: string) => void, navigate: (to: string) => void, inDataset = false): Command[] =>
+export const stackCommands = (paths: string[], group: string, openStack: (path: string) => void, navigate: (to: string) => void, inDataset = false): Command[] =>
   paths.map((path, i) => ({
     id: `stack:${path}`,
     group,
     title: basename(path),
     detail: inDataset ? basename(dirname(path)) : `${datasetName(dirname(dirname(path)))} › ${basename(dirname(path))}`,
     icon: i === 0 ? <FileStack {...ICON} /> : null,
+    // a stack named like a blank ("no fluoro") found by the word, as Experiment takes it (r15 timecourse L23)
+    ...(isBlankName(path) && { keywords: BLANK_WORDS }),
     run: () => {
       focusStageNext();
       openStack(path);
