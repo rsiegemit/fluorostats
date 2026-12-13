@@ -80,6 +80,8 @@ function AnalysisHead({ ex }: { ex: Experiment }) {
         </Menu>
       </div>
       {ex.analysis && <p className={s.summary}>{ex.analysis.summary}</p>}
+      {/* first in the column, under what the run measures: never below the fold of a short window (r13 walk-3 L-a) */}
+      <RunNameField ex={ex} />
     </section>
   );
 }
@@ -146,7 +148,7 @@ function RunNameField({ ex }: { ex: Experiment }) {
   );
 }
 
-/** The run's name, and where results go: the app's runs folder (`RUNS_FOLDER`), or one the user picks. */
+/** Where results go: the app's runs folder (`RUNS_FOLDER`), or one the user picks. */
 function ResultsLocation({ ex }: { ex: Experiment }) {
   const [pickOut, setPickOut] = useState(false);
   const { outputBase, setOutputBase, outputPreview } = ex;
@@ -155,7 +157,6 @@ function ResultsLocation({ ex }: { ex: Experiment }) {
       <h3 id="exp-output" className={s.h}>
         Output
       </h3>
-      <RunNameField ex={ex} />
       <Field label="Save in">
         <Segmented
           label="Save results in"

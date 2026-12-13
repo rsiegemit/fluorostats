@@ -405,6 +405,14 @@ test("long tile labels are cut apart by the width their caption draws at 1680×1
   expect(texts[0]).not.toBe(texts[1]);
 });
 
+// the Run name field is in view on opening a filled experiment at 1280×800, whatever the footer holds (r13 walk-3 L-a)
+test("the Run name field is in view without scrolling at 1280×800", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await login(page, experimentFolder());
+  await expect(side(page).getByText("Ready to run.")).toBeVisible();
+  await expect(side(page).getByRole("textbox", { name: "Run name" })).toBeInViewport({ ratio: 1 });
+});
+
 // the Output section's "Save in" names the runs folder in full and fits the notebook column, at both sizes
 for (const viewport of [
   { width: 1280, height: 800 },
