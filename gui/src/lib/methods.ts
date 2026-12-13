@@ -275,8 +275,9 @@ function sizedBlankSentence(sized: readonly SizedBlank[]): string {
   return `${which}, the blank was imaged at another size${blank}; only its per-slice level was subtracted, so its size did not enter the result.`;
 }
 
-/** Up to three files by name, in parentheses (" (a.tif and b.tif)"); more are only counted. */
-export const fileNames = (paths: readonly string[]) => (paths.length <= 3 ? ` (${list(paths.map(basename))})` : "");
+/** Up to three files by name, in parentheses (" (a.tif and b.tif)"), a name two share with its folder ("A/z.tif and B/z.tif"); more are only counted. */
+export const fileNames = (paths: readonly string[]) =>
+  paths.length <= 3 ? ` (${list(paths.map((p, _, all) => (all.filter((q) => basename(q) === basename(p)).length > 1 ? p.split(/[\\/]/).slice(-2).join("/") : basename(p))))})` : "";
 
 /** Files measured as samples although their names look like blanks (no-dye controls), or "". */
 export function blankNamedSentence(r: RecordView): string {

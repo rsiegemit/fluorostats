@@ -324,6 +324,8 @@ def _about_the_file(read: Callable[[str | Path], T]) -> Callable[[str | Path], T
     @functools.wraps(read)
     def reader(path: str | Path) -> T:
         frame = getattr(path, "frame", None)
+        if (file := Path(str(path))).is_file() and file.stat().st_size == 0:  # in every format
+            raise ValueError(f"{file.name}: the file is empty (0 bytes)")
         with notes.about(path), contextlib.ExitStack() as stack:
             if frame is not None:
                 stack.enter_context(time_points(frame))
