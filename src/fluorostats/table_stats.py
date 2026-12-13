@@ -33,6 +33,10 @@ The analyses, by name (:data:`ANALYSES`), and the tables they return:
   test (`stats_trend`), each BH-FDR across the metrics; ``trend_means.csv``: each
   group's mean and SEM by its position in the order.
 
+Measures named ``secondary`` (an analysis's secondary measure, or one switched on for the
+run) are corrected in a family of their own in every table, apart from the others, and
+each row then names its ``family`` ("main" or "secondary"), as a run's own tables do.
+
 In the two-group tables ``cliffs_delta`` > 0 means ``group_a`` tends to be larger.
 Pairs follow the order in which the groups first appear in the table.
 """
@@ -230,6 +234,16 @@ class Design:
     n_boot: int = 5000
     seed: int = 0
     order: tuple[str, ...] = ()
+    secondary: tuple[str, ...] = ()
+
+    @property
+    def apart(self) -> list[str]:
+        """The ``secondary`` measures among the metrics: corrected in a family of their own."""
+        return [m for m in self.metrics if m in self.secondary]
+
+    def family_columns(self) -> list[str]:
+        """``["family"]`` when some measures are corrected apart, else none."""
+        return ["family"] if self.apart else []
 
     def values(self, group: str, metric: str) -> np.ndarray:
         """``metric``'s non-NaN values in ``group``."""
@@ -240,9 +254,18 @@ class Design:
         return list(combinations(self.groups, 2))
 
 
-def _with_bh(rows: list[dict], across: str) -> list[dict]:
+def _with_bh(rows: list[dict], across: str, apart: Sequence[str] = ()) -> list[dict]:
     """``rows`` with BH ``q`` across them and the ``correction`` naming the family
-    (its size counts the rows with a p-value, which `stats.bh_fdr` corrects)."""
+    (its size counts the rows with a p-value, which `stats.bh_fdr` corrects). With
+    ``apart`` (`Design.apart`), the rows of those metrics are a family of their own, and
+    every row names its ``family``; the main rows first."""
+    if apart:
+        main = [r for r in rows if r["metric"] not in apart]
+        more = [r for r in rows if r["metric"] in apart]
+        return [
+            *({**r, "family": "main"} for r in _with_bh(main, across)),
+            *({**r, "family": "secondary"} for r in _with_bh(more, f"secondary {across}")),
+        ]
     qs = stats.bh_fdr([r["p"] for r in rows])
     n_tested = sum(r["p"] == r["p"] for r in rows)
     correction = family_correction(n_tested, across)
@@ -252,13 +275,23 @@ def _with_bh(rows: list[dict], across: str) -> list[dict]:
 def pairwise(d: Design) -> dict[str, pd.DataFrame]:
     """``pairwise.csv``: `mann_whitney_contrasts` over every metric and pair of groups,
     one BH family."""
-    entries = [
-        (m, "", {a: list(d.values(a, m)), b: list(d.values(b, m))})
-        for m, (a, b) in product(d.metrics, d.pairs())
-    ]
-    rows = mann_whitney_contrasts(entries, across="metric x group-pair tests")
+
+    def entries(metrics):
+        return [
+            (m, "", {a: list(d.values(a, m)), b: list(d.values(b, m))})
+            for m, (a, b) in product(metrics, d.pairs())
+        ]
+
+    across = "metric x group-pair tests"
+    main = [m for m in d.metrics if m not in d.apart]
+    rows = mann_whitney_contrasts(entries(main), across=across)
+    if d.apart:
+        more = mann_whitney_contrasts(entries(d.apart), across=f"secondary {across}")
+        rows = [{**r, "family": "main"} for r in rows] + [
+            {**r, "family": "secondary"} for r in more
+        ]
     tests = pd.DataFrame([{**r, "statistic": r["U"]} for r in rows])
-    pairs = tests[[*TWO_GROUP_COLUMNS, "same_as"]]
+    pairs = tests[[*TWO_GROUP_COLUMNS, "same_as", *d.family_columns()]]
     # with three or more groups, whether any differs at all, beside every pair
     many = len(d.groups) >= stats_omnibus.MIN_GROUPS
     return {"pairwise.csv": pairs, **(omnibus(d) if many else {})}
@@ -267,7 +300,8 @@ def pairwise(d: Design) -> dict[str, pd.DataFrame]:
 def omnibus(d: Design) -> dict[str, pd.DataFrame]:
     """``omnibus.csv``: `stats_omnibus.omnibus_table`, the Kruskal–Wallis test of each
     metric across every group, BH-FDR across the metrics."""
-    return {OMNIBUS_FILE: stats_omnibus.omnibus_table(d.df, d.metrics, d.group)}
+    main = [m for m in d.metrics if m not in d.apart]
+    return {OMNIBUS_FILE: stats_omnibus.omnibus_table(d.df, main, d.group, secondary=d.apart)}
 
 
 def welch(d: Design) -> dict[str, pd.DataFrame]:
@@ -292,8 +326,9 @@ def welch(d: Design) -> dict[str, pd.DataFrame]:
                 **{k: r[k] for k in WELCH_EFFECT},
             }
         )
-    welch_rows = _with_bh(rows, "metric x group-pair tests")
-    return {"welch.csv": pd.DataFrame(welch_rows)[TWO_GROUP_COLUMNS + WELCH_EFFECT]}
+    welch_rows = _with_bh(rows, "metric x group-pair tests", d.apart)
+    cols = TWO_GROUP_COLUMNS + WELCH_EFFECT + d.family_columns()
+    return {"welch.csv": pd.DataFrame(welch_rows)[cols]}
 
 
 def stratified(d: Design) -> dict[str, pd.DataFrame]:
@@ -309,7 +344,9 @@ def stratified(d: Design) -> dict[str, pd.DataFrame]:
     ]
     tab = pd.concat(frames, ignore_index=True).rename(columns={"u": "statistic"})
     rows = _with_bh(
-        tab.drop(columns=["q", "sig_q05"]).to_dict("records"), "stratum x metric x group-pair tests"
+        tab.drop(columns=["q", "sig_q05"]).to_dict("records"),
+        "stratum x metric x group-pair tests",
+        d.apart,
     )
     cols = (
         strata
@@ -317,13 +354,14 @@ def stratified(d: Design) -> dict[str, pd.DataFrame]:
     )
     out = pd.DataFrame(rows).assign(test=MANN_WHITNEY_TEST)
     return {
-        "stratified.csv": out[cols + ["test", "correction", "reason"]],
-        "stouffer.csv": _stouffer(out, strata),
+        "stratified.csv": out[cols + ["test", "correction", "reason", *d.family_columns()]],
+        "stouffer.csv": _stouffer(out, d),
     }
 
 
-def _stouffer(strat: pd.DataFrame, strata: list[str]) -> pd.DataFrame:
+def _stouffer(strat: pd.DataFrame, d: Design) -> pd.DataFrame:
     """Per metric and pair, `stats.stouffer_combine` of the per-stratum p-values."""
+    strata = list(d.strata)
     rows = []
     for (m, a, b), sub in strat.groupby(["metric", "group_a", "group_b"], sort=False):
         res = stats.stouffer_combine(sub["p"].to_numpy(float))
@@ -340,7 +378,8 @@ def _stouffer(strat: pd.DataFrame, strata: list[str]) -> pd.DataFrame:
             }
         )
     cols = "metric group_a group_b n_strata z p q strata test correction".split()
-    return pd.DataFrame(_with_bh(rows, "metric x group-pair tests"))[cols]
+    out = _with_bh(rows, "metric x group-pair tests", d.apart)
+    return pd.DataFrame(out)[cols + d.family_columns()]
 
 
 def scheirer_ray_hare(d: Design) -> dict[str, pd.DataFrame]:
@@ -352,8 +391,9 @@ def scheirer_ray_hare(d: Design) -> dict[str, pd.DataFrame]:
         n = int(d.df[[m, d.group, d.factor]].dropna().shape[0])
         res = stats.scheirer_ray_hare(d.df, m, d.group, d.factor)
         rows += [{"metric": m, **r, "n": n, "test": SRH_TEST} for r in res.to_dict("records")]
-    cols = "metric source df H p q n test correction".split()
-    return {"scheirer_ray_hare.csv": pd.DataFrame(_with_bh(rows, "metric x source tests"))[cols]}
+    cols = "metric source df H p q n test correction".split() + d.family_columns()
+    out = _with_bh(rows, "metric x source tests", d.apart)
+    return {"scheirer_ray_hare.csv": pd.DataFrame(out)[cols]}
 
 
 def bootstrap(d: Design) -> dict[str, pd.DataFrame]:
@@ -445,8 +485,9 @@ def trend(d: Design) -> dict[str, pd.DataFrame]:
             )
     spearman = [r for r in rows if r["test"].startswith("Spearman")]
     by_test = [spearman, [r for r in rows if not r["test"].startswith("Spearman")]]
-    tested = [r for family in by_test for r in _with_bh(family, "metrics")]
+    tested = [r for family in by_test for r in _with_bh(family, "metrics", d.apart)]
     cols = "metric order n n_groups statistic z p q test correction reason".split()
+    cols += d.family_columns()
     return {"trend.csv": pd.DataFrame(tested)[cols], "trend_means.csv": pd.DataFrame(means)}
 
 

@@ -574,6 +574,66 @@ def test_a_measure_the_board_does_not_test_claims_no_trend(tmp_path, monkeypatch
     assert trends["n_obj"].p == pytest.approx(exact)
 
 
+@pytest.mark.parametrize(
+    ("depths", "z", "read"),
+    [
+        ([470.4, 470.4, 475.2, 480.0], [4.8] * 4, False),  # two z-steps apart: refused
+        ([475.2, 475.2, 480.0, 480.0], [4.8] * 4, True),  # one z-step: one depth
+        ([100.0, 100.0, 120.0, 120.0], None, False),  # no z-step known: beyond 1 %
+    ],
+)
+def test_a_full_depth_trend_follows_the_runs_same_depth_rule(
+    tmp_path, monkeypatch, depths, z, read
+):
+    # Regression (r13 walk-1 M-d): Sweep read a full-depth trend across stacks of
+    # different depths, which the run itself refuses to compare ("depths differ")
+    import types
+
+    import pandas as pd
+
+    outputs = {"per_sample": "per_sample.csv", "comparisons": "tests.csv"}
+    monkeypatch.setattr(sweeps, "_record", lambda folder: {"tool": "depth"})
+    monkeypatch.setattr(sweeps, "_analysis", lambda tool: types.SimpleNamespace(outputs=outputs))
+    groups = ["A", "A", "B", "C"]
+    table = {"group": groups, "role": "primary", "auc_normalized_full": [1.0, 2.0, 3.0, 4.0]}
+    table |= {"auc_normalized_0_100um": [1.0, 2.0, 3.0, 4.0], "window_covered_um_full": depths}
+    table |= {"voxel_z_um": z} if z else {}
+    # an extra field of another depth is not a sample: it never decides the rule
+    extra = {
+        "group": ["C"],
+        "role": "aux",
+        "auc_normalized_full": [9.0],
+        "window_covered_um_full": [900.0],
+    }
+    pd.concat([pd.DataFrame(table), pd.DataFrame(extra)]).to_csv(
+        tmp_path / "per_sample.csv", index=False
+    )
+    test = {
+        "metric": "auc_normalized",
+        "group_a": "A",
+        "group_b": "B",
+        "cliffs_delta": -1,
+        "p": 0.3,
+        "q": 0.3,
+    }
+    pd.DataFrame([{**test, "window": "full"}, {**test, "window": "0_100um"}]).to_csv(
+        tmp_path / "tests.csv", index=False
+    )
+    measures = ["auc_normalized_full", "auc_normalized_0_100um"]
+    trends = {
+        t.measure: t for t in sweeps._read_run(tmp_path, 1.0, ["A", "B", "C"], measures)["trends"]
+    }
+    assert (
+        trends["auc_normalized_0_100um"].p is not None
+        and trends["auc_normalized_0_100um"].reason is None
+    )
+    full = trends["auc_normalized_full"]
+    if read:
+        assert full.rho is not None and full.p is not None and full.reason is None
+    else:
+        assert (full.rho, full.p, full.q, full.reason) == (None, None, None, sweeps.DEPTHS_DIFFER)
+
+
 def write_run(folder: Path, rows: dict, settings: dict, **nested) -> Path:
     """A finished 2D run's folder as the GUI reads it back: its record (``settings`` at
     its top, as a folder analysis records them), per-file table and tests."""

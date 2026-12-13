@@ -196,6 +196,13 @@ STATS_TEXT = {
         needs="analyses=trend",
         required=True,
     ),
+    "secondary": Text(
+        "Measures corrected apart",
+        "Set from the run: a measure it tested in a family of its own is corrected apart "
+        "here too, so the other measures' q-values stay those of the run.",
+        kind="metrics",
+        fixed=True,
+    ),
     "n_boot": Text(
         "Resamples",
         "Bootstrap resamples per interval.",
