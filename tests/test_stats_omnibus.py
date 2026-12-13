@@ -8,9 +8,13 @@ from itertools import combinations, permutations
 import numpy as np
 import pandas as pd
 import pytest
+import tifffile
+from click.testing import CliRunner
 from scipy import stats as sps
 
+from cli_data import blob_2d
 from fluorostats import stats_omnibus
+from fluorostats.cli import cli
 
 
 def test_h_is_scipys_and_a_tiny_design_has_the_exact_p():
@@ -307,3 +311,59 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family(tmp_path):
     assert list(apart["same_as"]) == ["m2", ""] and apart.loc["x1", "reason"] == "same values as m2"
     assert np.isnan(apart.loc["x1", "q"]) and apart.loc["x2", "q"] == apart.loc["x2", "p"]
     assert set(apart["correction"]) == {"Benjamini-Hochberg FDR across 1 secondary measure"}
+
+
+# ---------------------------------------------------------------------------
+# A run of three or more conditions built its omnibus table with an empty
+# ``.loc`` assignment that pandas 3.1 refuses
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def strict_empty_assignment(monkeypatch):
+    """Make ``.loc`` refuse what pandas 3.1 refuses, whatever pandas is installed: an
+    empty Series assigned through a mask that selects no row ("TypeError: Invalid value
+    '[]' for dtype 'float64'")."""
+    loc = type(pd.DataFrame().loc)
+    real = loc.__setitem__
+
+    def refuse(self, key, value):
+        rows = key[0] if isinstance(key, tuple) else key
+        mask = np.asarray(rows)
+        if mask.dtype == bool and not mask.any() and isinstance(value, pd.Series):
+            raise TypeError("Invalid value '[]' for dtype 'float64'")
+        return real(self, key, value)
+
+    monkeypatch.setattr(loc, "__setitem__", refuse)
+
+
+@pytest.mark.parametrize("metrics", [["a"], ["a", "a_again"]])
+def test_an_omnibus_table_of_three_conditions_assigns_nothing_through_an_empty_mask(
+    strict_empty_assignment, metrics
+):
+    """``a_again`` holds the same values as ``a`` (a duplicate window): its row names
+    ``a`` and is not tested, so there is no row to assign."""
+    values = np.random.default_rng(0).normal(size=9)
+    frame = pd.DataFrame({"group": np.repeat(["A", "B", "C"], 3), "a": values, "a_again": values})
+    table = stats_omnibus.omnibus_table(frame, metrics, "group")
+    assert list(table["metric"]) == metrics
+    assert (
+        table["q"].dtype == np.float64 and list(table["q"].notna()) == [True, False][: len(metrics)]
+    )
+    assert list(table["same_as"]) == ["", "a"][: len(metrics)]
+
+
+def test_a_quant2d_run_of_three_conditions_finishes_and_writes_its_omnibus_table(
+    strict_empty_assignment, tmp_path
+):
+    root = tmp_path / "in"
+    for ci, condition in enumerate(("A", "B", "C")):
+        (root / condition).mkdir(parents=True)
+        for i in range(3):
+            tifffile.imwrite(root / condition / f"s{i}.tif", blob_2d(10 * ci + i))
+    out = tmp_path / "out"
+    args = ["quant2d", "--input", str(root), "--output", str(out), "--no-overlays"]
+    result = CliRunner().invoke(cli, [*args, "--workers", "1"])
+    assert result.exit_code == 0, result.output
+    omnibus = pd.read_csv(out / "plots" / "omnibus.csv")
+    assert omnibus["n_groups"].eq(3).all() and omnibus["q"].notna().any()
