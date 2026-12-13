@@ -2,7 +2,8 @@
 // real size, so the PNG scale that reaches EXPORT_DPI follows from it.
 
 import { figureHexOf, figureSeriesHex } from "@/lib/color";
-import type { Variant } from "@/api/types";
+import type { Analysis, Variant } from "@/api/types";
+import { secondaryNoun } from "@/lib/secondaryNoun";
 import { joinItems, listItem } from "@/lib/listItems";
 import { axisTitle } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
@@ -95,7 +96,7 @@ export function foldOn(metric: MetricSpec, groups: readonly StripGroup[], refere
 }
 
 /** The caption saved beside the figure: what is drawn, the sizes, and the marked test as the run reported it. */
-export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[], test: Contrast | null, family: TestFamily, o: Pick<FigureOptions, "kind" | "dots"> = { kind: "dots", dots: true }): string {
+export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[], test: Contrast | null, family: TestFamily, o: Pick<FigureOptions, "kind" | "dots"> = { kind: "dots", dots: true }, analysis?: Analysis): string {
   const size = (g: StripGroup) => {
     const lacking = g.nPrimary - g.n;
     // a value beyond the depths sampled is right-censored, not missing: said apart, with its bound
@@ -112,7 +113,7 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
   const lead = `${dots}${marks}${hollow}`;
   const lines = [`${title}. ${lead.charAt(0).toUpperCase()}${lead.slice(1)}. ${groups.map(size).join("; ")}.`];
   if (test) {
-    lines.push(`${test.a} against ${test.b}: ${testText(test.test || MANN_WHITNEY)}, Cliff's δ ${deltaText(test.delta)}, ${qText(test.p, "p")}, ${qText(test.q)} (${correctionPhrase(family)}${isSecondary(test) ? ", this switched-on measure's tests corrected apart from the main ones" : ""}).`);
+    lines.push(`${test.a} against ${test.b}: ${testText(test.test || MANN_WHITNEY)}, Cliff's δ ${deltaText(test.delta)}, ${qText(test.p, "p")}, ${qText(test.q)} (${correctionPhrase(family)}${isSecondary(test) ? `, ${secondaryNoun([metric.column], analysis)}, its tests corrected apart from the main ones` : ""}).`);
   }
   return `${lines.join(" ")}\n`;
 }

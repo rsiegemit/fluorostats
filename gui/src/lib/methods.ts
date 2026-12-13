@@ -16,7 +16,7 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export { rejectedFits } from "./methodsDepth";
 export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
-import { secondaryNoun } from "./methodsOmnibus";
+import { secondaryNoun } from "./secondaryNoun";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
