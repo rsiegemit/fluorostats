@@ -2,7 +2,9 @@
 
 Depth-vs-intensity curves (group mean ± SEM over faint individual stacks, with
 the group's fitted λ curve), per-window AUC dot plots (every stack and its group's
-mean, as the board draws them), and the multi-window retention summary. Each writes
+mean, as the board draws them), the signal left at each depth asked for, and the
+multi-window retention summary. A saved figure carries no title over its plot: its file
+and the Figures list name it. Each writes
 ``<out_base>.png`` (`pubfig.EXPORT_DPI`) and ``.pdf``, with a caption under the plot saying
 what its marks are (the mean and its SEM, extra fields drawn apart). Depths are in µm, or in px (slices) when no
 stack's file gave a z-step (`depth_unit`).
@@ -18,6 +20,7 @@ import numpy as np
 from . import figure_fit, measures, stats
 from .colors import CONDITION_COLOURS, PAPER, board_colors, manifest_colors
 from .depth import window_label, window_title
+from .depth_tables import retention_column
 from .manifest import ROLE_PRIMARY
 from .pubfig import EXPORT_DPI, PALETTE, ROW_IN, lighten, save_figure, tight_layout
 
@@ -88,12 +91,13 @@ def plot_depth_curves(
     colors: dict[str, str],
     ykey: str,
     ylabel: str,
-    title: str,
+    title: str | None,
     out_base: Path,
     auc_window: tuple[float, float] | None = None,
     unit: str = "µm",
 ) -> None:
-    """One line per group (mean ± SEM band) + faint individual stacks.
+    """One line per group (mean ± SEM band) + faint individual stacks; ``title`` over it
+    when given (a saved run figure has none: its file and the Figures list name it).
 
     On the absolute curves each group's fitted λ curve is drawn (the mean of its
     accepted fits, I0·exp(−z/λ) + floor), and its legend entry says how many fits were
@@ -112,7 +116,8 @@ def plot_depth_curves(
     ax.set_xlabel(f"Depth ({unit})")
     ax.set_ylabel(ylabel)
     figure_fit.thousands(ax.yaxis)
-    ax.set_title(title)
+    if title:
+        ax.set_title(title)
     if ax.get_legend_handles_labels()[1]:  # no legend for a plot with no named curve
         ax.legend()
     _depth_axis(ax, rows)
@@ -144,7 +149,8 @@ def _curves_panels(rows, aggregates, colors, ykey, ylabel, title, auc_window, un
     figure_fit.thousands(axes[0][0].yaxis)
     fig.supxlabel(f"Depth ({unit})" + (f"; {said}" if said else ""))
     fig.supylabel(ylabel)
-    fig.suptitle(title)
+    if title:
+        fig.suptitle(title)
     return fig
 
 
@@ -343,21 +349,6 @@ def plot_auc(
     eight groups, one row each."""
     metric = "normalized" if use_normalized else "absolute"
     lab = window_label(window)
-    groups = list(colors.keys())
-    rows_layout = len(groups) >= figure_fit.ROWS_FROM
-    rows_size = (_ROWS_WIDTH_IN, _ROWS_FRAME_IN + ROW_IN * len(groups))
-    size = rows_size if rows_layout else _AUC_IN
-    fig, ax = plt.subplots(figsize=size)
-
-    def auc(res):
-        return res["auc"][lab][metric]
-
-    every = [auc(r["result"]) for r in rows if r["group"] in colors]
-    near = _near(every, size[0] if rows_layout else size[1])
-    for i, g in enumerate(groups):
-        vals = _primary_values(rows, g, auc)
-        extra = _primary_values(rows, g, auc, primary=False)
-        _dots_and_mean(ax, i, vals, colors[g], rows_layout, _MEAN_HALF, near, extra)
     measure = f"auc_{metric}"
     # the window in the value axis's title, not over the plot: a saved per-measure figure
     # carries no title of its own (the file and the Figures list name it). The unit follows
@@ -365,6 +356,33 @@ def plot_auc(
     # labelWithUnit): "Normalised AUC (µm), 0–200 µm", never a window's µm then "(µm)"
     window_words = measures.label(f"{measure}_{lab}").removeprefix(measures.label(measure))
     value_title = in_unit(measures.axis_title(measure) + window_words, unit)
+    _plot_dots(rows, colors, lambda res: res["auc"][lab][metric], value_title, out_base)
+
+
+def plot_retention(
+    rows: list[dict], colors: dict[str, str], depth_um: float, out_base: Path, unit: str = "µm"
+) -> None:
+    """Every primary stack's signal left at ``depth_um`` (its surface-normalised profile
+    there, in % as the board shows it) and its group's mean, drawn as `plot_auc` draws an
+    AUC; a stack shorter than the depth has none (r14 paper L9)."""
+    value_title = in_unit(measures.axis_title(retention_column(depth_um)), unit)
+    _plot_dots(rows, colors, lambda res: 100 * res["retention"][depth_um], value_title, out_base)
+
+
+def _plot_dots(rows: list[dict], colors: dict[str, str], value, value_title: str, out_base: Path):
+    """`plot_auc`'s figure of one measure (``value`` of a stack's result), its value axis
+    titled ``value_title``."""
+    groups = list(colors.keys())
+    rows_layout = len(groups) >= figure_fit.ROWS_FROM
+    rows_size = (_ROWS_WIDTH_IN, _ROWS_FRAME_IN + ROW_IN * len(groups))
+    size = rows_size if rows_layout else _AUC_IN
+    fig, ax = plt.subplots(figsize=size)
+    every = [value(r["result"]) for r in rows if r["group"] in colors]
+    near = _near(every, size[0] if rows_layout else size[1])
+    for i, g in enumerate(groups):
+        vals = _primary_values(rows, g, value)
+        extra = _primary_values(rows, g, value, primary=False)
+        _dots_and_mean(ax, i, vals, colors[g], rows_layout, _MEAN_HALF, near, extra)
     if rows_layout:
         shown, said = figure_fit.short_names(groups, figure_fit.ROW_CHARS)
         ax.set_yticks(range(len(groups)), shown)
@@ -386,7 +404,7 @@ def plot_retention_multiwindow(
     colors: dict[str, str],
     windows: list[tuple],
     out_base: Path,
-    title: str = "Fraction retained per window",
+    title: str | None = None,
     ylabel: str = "Fraction retained",
     unit: str = "µm",
 ) -> None:
@@ -425,14 +443,17 @@ def plot_retention_multiwindow(
         ax.scatter([], [], color=colors[g], edgecolors=PAPER, s=_DOT_S, label=g)  # legend key
     ax.set_xticks(x, [in_unit(window_title(w), unit) for w in windows])
     ax.set_ylabel(ylabel)
-    ax.set_title(title)
+    if title:
+        ax.set_title(title)
     ax.set_ylim(0, top * _HEADROOM)
     if ax.get_legend_handles_labels()[1]:  # no legend for a plot with no named curve
         ax.legend()
     _save(fig, out_base, legend_on=ax, ylabel_on=ax, caption=_dots_caption(rows))
 
 
-def _retention_rows(rows, colors, windows, out_base: Path, title: str, xlabel: str, unit: str):
+def _retention_rows(
+    rows, colors, windows, out_base: Path, title: str | None, xlabel: str, unit: str
+):
     """`plot_retention_multiwindow` for many groups: a panel per window, a row per group
     (named once, at the left), the retained fraction across."""
     groups = list(colors.keys())
@@ -463,7 +484,8 @@ def _retention_rows(rows, colors, windows, out_base: Path, title: str, xlabel: s
     first.set_ylim(len(groups) - 0.5, -0.5)
     figure_fit.name_axis(first.yaxis, said)
     fig.supxlabel(xlabel)
-    fig.suptitle(title)
+    if title:
+        fig.suptitle(title)
     _save(fig, out_base, caption=_dots_caption(rows))
 
 

@@ -7,6 +7,7 @@ import { scaleLinear } from "d3-scale";
 import type { Scalar, Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
 import { asFinite } from "@/lib/format";
+import { metricInfo } from "@/lib/metrics";
 import { groupOrder } from "./summaryModel";
 import { DOMAIN_PAD, TICKS } from "./chartMargins";
 
@@ -152,11 +153,16 @@ function longSummaries(table: Table, order: readonly string[], control: string |
   }));
 }
 
-/** A wide condition table (condition, <metric>_count, _mean, _std, _median): the quant commands' per_condition.csv. */
+/** A wide condition table (condition, <metric>_count, _mean, _std, _median): the quant commands' per_condition.csv.
+    An angle is left out: a mean ± SD on a straight axis does not read on a circle (179° and 1° lie close), whose own
+    chart draws it (r14 corr M-B). */
 function wideSummaries(table: Table, order: readonly string[], control: string | null): GroupSummary[] {
   const gi = col(table, "condition");
   const groups = groupOrder(table.rows.map((r) => text(r[gi])), order);
-  const metrics = table.columns.filter((c) => c.endsWith("_mean")).map((c) => c.slice(0, -"_mean".length));
+  const metrics = table.columns
+    .filter((c) => c.endsWith("_mean"))
+    .map((c) => c.slice(0, -"_mean".length))
+    .filter((m) => !metricInfo(m).circular);
   const colours = conditionSeries(groups, control, order);
   return metrics.map((metric) => {
     const at = (r: Scalar[], stat: string) => {
@@ -184,12 +190,14 @@ export const SD_BELOW_N = 10;
 
 /**
  * `summary` with each SEM turned back into the SD it came from (SEM × √n, the run's own
- * numbers rearranged) when every condition has fewer than SD_BELOW_N samples; unchanged otherwise.
+ * numbers rearranged) when every condition with a value has fewer than SD_BELOW_N samples; unchanged otherwise.
+ * A condition with no value for the measure (n = 0) does not decide it, as Methods counts only conditions with samples (r14 corr M-A).
  */
 export function smallSampleSpread(summary: GroupSummary): GroupSummary {
-  const small = summary.points.every((p) => p.n !== null && p.n > 0 && p.n < SD_BELOW_N);
+  const valued = summary.points.filter((p) => p.n !== null && p.n > 0);
+  const small = summary.points.every((p) => p.n !== null) && valued.length > 0 && valued.every((p) => p.n! < SD_BELOW_N);
   if (summary.spread !== "SEM" || !small) return summary;
-  return { ...summary, spread: "SD", points: summary.points.map((p) => ({ ...p, spread: p.spread === null ? null : p.spread * Math.sqrt(p.n!) })) };
+  return { ...summary, spread: "SD", points: summary.points.map((p) => ({ ...p, spread: p.spread === null || !p.n ? null : p.spread * Math.sqrt(p.n) })) };
 }
 
 export function groupSummaries(table: Table, order: readonly string[] = [], control: string | null = null): GroupSummary[] {

@@ -111,6 +111,7 @@ from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary,
 from .depth_contrasts import write_omnibus_csv
 from .depth_tables import (
     aggregate_group,
+    retention_column,
     write_auc_csv,
     write_group_summary_csv,
     write_profiles_csv,
@@ -519,6 +520,8 @@ def _owned_outputs(out_dir: Path) -> list[Path]:
     for kind in ("normalized", "absolute"):
         figs += out_dir.glob(f"fig_auc_{kind}_*.png")
         figs += out_dir.glob(f"fig_auc_{kind}_*.pdf")
+    figs += out_dir.glob("fig_retention_*.png")
+    figs += out_dir.glob("fig_retention_*.pdf")
     return [*(out_dir / t for t in OUTPUT_FILES.values()), *figs, out_dir / report.RUN_RECORD]
 
 
@@ -681,7 +684,7 @@ def _write_figures(
         colors,
         "bg_subtracted",
         f"Mean {mid} intensity ({_blank_words(groups)})",
-        f"{sig} intensity against depth",
+        None,  # untitled, as every saved figure: its file and the Figures list name it
         out_dir / "fig_depth_absolute",
         auc_window=shade_window,
         unit=unit,
@@ -692,7 +695,7 @@ def _write_figures(
         colors,
         "normalized",
         f"Normalised intensity ({surface})",
-        f"Normalised {mid} intensity against depth",
+        None,
         out_dir / "fig_depth_normalized",
         auc_window=shade_window,
         unit=unit,
@@ -705,13 +708,16 @@ def _write_figures(
         )
         depth_figures.plot_auc(rows, colors, w, out_norm, use_normalized=True, unit=unit)
         depth_figures.plot_auc(rows, colors, w, out_abs, use_normalized=False, unit=unit)
+    # the signal left at each depth asked for, as the AUC windows are drawn (r14 paper L9)
+    for d in cfg.get("retention_depths_um", []):
+        out_ret = out_dir / f"fig_{retention_column(d)}"
+        depth_figures.plot_retention(rows, colors, d, out_ret, unit=unit)
     if len(windows) > 1:
         depth_figures.plot_retention_multiwindow(
             rows,
             colors,
             windows,
             out_dir / "fig_auc_retention_multiwindow",
-            title=f"{sig}: fraction retained (normalised AUC ÷ window)",
             ylabel=f"Fraction retained ({surface})",
             unit=unit,
         )

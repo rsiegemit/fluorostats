@@ -7,6 +7,7 @@ import { dirname } from "@/lib/format";
 import { columnMetric, metricInfo } from "@/lib/metrics";
 import { ChartFrame } from "./ChartFrame";
 import { trendMinGroups } from "@/lib/trendMin";
+import { orderedSeries } from "@/features/commands/commandModel";
 import { trendCorrectionText } from "./trendCorrection";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
@@ -29,6 +30,8 @@ export interface Conditions {
   controlColor?: string | null;
   /** Measures whose values do not compare between the table's samples (`notComparable`): never in an answer. */
   notComparable?: readonly string[];
+  /** Whether a pair of conditions' stacks reach one depth for a `notComparable` column: their test compares like with like. */
+  sameDepth?: (column: string, a: string, b: string) => boolean;
   /** Why, as the board says it. */
   depthNote?: string | null;
 }
@@ -46,6 +49,17 @@ export function originRun(jobs: readonly Job[], path: string | null): string | n
   return null;
 }
 
+/**
+ * A stats run's own order of its groups, for a table no run of this app wrote: the order it was given (a trend's, as
+ * its dialog set it), else its groups as a series in the order that dialog offers (the base first: `orderedSeries`), so
+ * every pair reads the later group against the earlier, as the dialog says (r14 walk-4). Empty when neither applies.
+ */
+export function ownOrder(config: Run["config"]): string[] {
+  const listed = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  const given = listed(config?.order);
+  return given.length ? given : (orderedSeries(listed(config?.groups), null) ?? []);
+}
+
 /** The conditions of the run a stats run read its table from (a run of this app whose folder holds it); none for any other table. */
 export function useSourceConditions(config: Run["config"], path: string | null = null): Conditions {
   const table = typeof config?.table === "string" ? config.table : null;
@@ -57,19 +71,28 @@ export function useSourceConditions(config: Run["config"], path: string | null =
   const origin = isRun ? folder : originRun(jobs, path);
   const source = useRun(origin).data?.config ?? null;
   const read = useTable(table).data ?? null;
-  return { order: conditionOrder(source), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source), ...notComparable(read, config?.metrics) };
+  const order = conditionOrder(source);
+  return { order: order.length ? order : ownOrder(config), control: controlOf(source), afterRun: isRun, controlColor: controlColor(source), ...notComparable(read, config?.metrics, config?.group) };
 }
 
 /**
- * The measures a stats run tested whose values do not compare between samples in the table it read (`comparesAcross`:
- * a full depth over stacks of different depths, which its depth run itself did not test), and the board's note on them.
- * Their tests stay in the tables, never in the answer above them.
+ * The measures a stats run tested whose values do not compare between all samples in the table it read (`comparesAcross`:
+ * a full depth over stacks of different depths, which its depth run itself tests only between stacks of one depth), the
+ * board's note on them, and which pairs of conditions (in `group`) do reach one depth: only their tests are read in the
+ * answer above the tables, as the run reads its own (r14 walk-6 N2).
  */
-export function notComparable(table: Table | null, metrics: unknown): Pick<Conditions, "notComparable" | "depthNote"> {
+export function notComparable(table: Table | null, metrics: unknown, group: unknown = "group"): Pick<Conditions, "notComparable" | "depthNote" | "sameDepth"> {
   if (!table) return {};
   const asked = Array.isArray(metrics) && metrics.length ? metrics.map(String) : table.columns;
   const out = asked.filter((m) => table.columns.includes(m) && !comparesAcross(table, m));
-  return out.length ? { notComparable: out, depthNote: mixedDepthNote(table, out[0]!) } : {};
+  if (!out.length) return {};
+  const gi = table.columns.indexOf(typeof group === "string" ? group : "group");
+  const sameDepth = (column: string, a: string, b: string) => {
+    const ci = table.columns.indexOf(column);
+    const rows = table.rows.filter((r) => [a, b].includes(String(r[gi])) && typeof r[ci] === "number" && Number.isFinite(r[ci]));
+    return gi >= 0 && comparesAcross({ columns: table.columns, rows }, column);
+  };
+  return { notComparable: out, depthNote: mixedDepthNote(table, out[0]!), sameDepth };
 }
 
 /** A stats run's note when it tested a full depth over stacks of different depths (`notComparable`): read only in its table. */
@@ -79,7 +102,7 @@ export function DepthNote({ conditions, tool }: { conditions: Conditions; tool: 
   const names = out.map((m) => metricInfo(m, tool).label).join("; ");
   return (
     <div className={st.noticeInset}>
-      <Notice title="Full-depth values do not compare">{`${conditions.depthNote} ${names}: tested below as asked, but left out of the answers above the tables.`}</Notice>
+      <Notice title="Full-depth values do not compare">{`${conditions.depthNote} ${names}: the answers above the tables read only tests between conditions whose stacks reach one depth.`}</Notice>
     </div>
   );
 }
@@ -91,7 +114,8 @@ export function censoredTrendReason(trend: Table | null | undefined): string | n
   // the table API sends an empty cell as "" (r13 corr M6), a hand-built table may hold null
   const blank = (v: unknown) => v === null || v === undefined || v === "";
   const row = trend.rows.find((r) => !!columnMetric(String(r[at("metric")] ?? "")).info.censored && blank(r[at("p")]) && !blank(r[at("reason")]));
-  return row ? String(row[at("reason")]) : null;
+  // the banner says "not tested as a trend" itself: the reason's own ": not a trend" is not said twice in its parenthesis (r14 corr L-b)
+  return row ? String(row[at("reason")]).replace(/:\s*not a trend$/, "") : null;
 }
 
 /** A stats run's note on λ values beyond the depths sampled in its source table (right-censored, so left out of its tests); none when there are none.

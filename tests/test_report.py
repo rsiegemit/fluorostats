@@ -378,3 +378,33 @@ def test_the_angles_left_unranked_are_the_dictionarys_circular_measures():
     angles = {c for c in opt_in if table.get(c, {}).get("circular")}
     assert angles == {c for c in report._NOT_RANKED if not table.get(c, {}).get("bookkeeping")}
     assert not angles & set(report.SWITCHED_ON_TESTED)
+
+
+def test_per_condition_averages_an_angle_on_the_circle(tmp_path):
+    # r14 corr M-B: 179° and 1° are close axes; their arithmetic mean, 90°, is the other way
+    df = pd.DataFrame(
+        {
+            "condition": ["a", "a", "b", "b", "b", "c"],
+            "file": list("uvwxyz"),
+            "volume_fraction": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            "object_mean_orientation_deg": [179.0, 1.0, 10.0, 20.0, np.nan, np.nan],
+            "angular_dominant_deg": [350.0, 10.0, 90.0, 90.0, 90.0, 45.0],
+        }
+    )
+    out = report.write_per_condition_csv(df, tmp_path / "per_condition.csv").set_index("condition")
+    assert out.loc["a", "object_mean_orientation_deg_mean"] == pytest.approx(0.0, abs=1e-9)
+    assert out.loc["a", "object_mean_orientation_deg_std"] == pytest.approx(1.0, abs=0.01)
+    assert out.loc["b", "object_mean_orientation_deg_mean"] == pytest.approx(15.0)
+    assert np.isnan(out.loc["c", "object_mean_orientation_deg_mean"])
+    assert out.loc["a", "angular_dominant_deg_mean"] == pytest.approx(0.0, abs=1e-9)
+    assert out.loc["b", "angular_dominant_deg_mean"] == pytest.approx(90.0)
+    assert np.isnan(out.loc["c", "angular_dominant_deg_std"])  # one angle: no spread
+    assert (
+        out[["object_mean_orientation_deg_median", "angular_dominant_deg_median"]]
+        .isna()
+        .all()
+        .all()
+    )
+    # every other measure as before
+    assert out.loc["b", "volume_fraction_mean"] == pytest.approx(0.4)
+    assert out.loc["b", "volume_fraction_median"] == pytest.approx(0.4)

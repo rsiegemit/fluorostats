@@ -11,6 +11,7 @@ import { asFinite, fmtNumber } from "./format";
 import { blankNamedSentence, depthSentences, domainsSentences, omnibusSentence, quantSentences, viabilitySentences, type Omnibus, type SentenceFn, type Tested } from "./methods";
 import { leftOutSentence } from "./methodsLeftOut";
 import { spatialAgreementSentence } from "./methodsSpatial";
+import { scalesSentence } from "./methodsScales";
 import { commandSentences, refusedSentence, type Refused } from "./methodsCommands";
 import { isObj, readRecord, withoutLeftOut, withoutSkipped, type SkippedFile } from "./record";
 
@@ -214,7 +215,7 @@ export function methodsParagraph(
   // the stacks left out before the run are said as left out, never as blanks its --leave-out recorded (`withoutLeftOut`)
   const measured = withoutSkipped(withoutLeftOut(config, facts.leftOut), failed);
   const read = readRecord(measured, catalog);
-  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, fewestSlices: facts.fewestSlices ?? null, rejected: facts.rejected ?? null, counted: facts.conditions ?? [], channelsUsed: facts.channelsUsed ?? [] };
+  const r = read && { ...read, skipped: failed, leftOut: facts.leftOut ?? [], censored: facts.censored ?? null, fewestSlices: facts.fewestSlices ?? null, rejected: facts.rejected ?? null, counted: facts.conditions ?? [], countedFiles: facts.conditionFiles ?? [], channelsUsed: facts.channelsUsed ?? [] };
   if (!r || !isObj(measured)) return "";
   // a manifest run's settings are its resolved manifest; a folder run on an experiment's conditions records its
   // settings at the top level and only its conditions under `resolved` ({groups})
@@ -224,7 +225,7 @@ export function methodsParagraph(
   // the omnibus test across every condition, when the run recorded one (an older run has no omnibus table: nothing said)
   // the spatial statistics compared with one another (the Summary's "Do the spatial statistics agree?"), when it measured them
   const spatial = spatialAgreementSentence(r, m, catalog?.find((a) => a.id === r.tool));
-  const analysis = [...sentences, facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null, catalog?.find((a) => a.id === r.tool)), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
+  const analysis = [...sentences, scalesSentence(facts.imagedAt, m, r.tool === "quant3d"), facts.mixedChannels ?? "", omnibusSentence(facts.omnibus, isAnalysisId(r.tool) ? r.tool : null, catalog?.find((a) => a.id === r.tool)), refusedSentence(facts.refused ?? []), spatial].filter(Boolean).map((s) => (measuredInPixels(config) ? inPixelWords(s) : s));
   // why each was left out: as the job says, else as the run's record does (`left_out_why`)
   const recordedWhy = isObj(config) && isObj(config.left_out_why) ? (config.left_out_why as Record<string, string>) : {};
   const notes = [leftOutSentence(r.leftOut, facts.leftOutWhy ?? recordedWhy), ...dataNoteSentences(config), blankNamedSentence(r)];
@@ -245,10 +246,14 @@ export interface RunFacts {
   rejected?: { n: number; of: number } | null;
   /** Each condition's n from the per-sample table (primary rows), for a run whose record does not list its conditions. */
   conditions?: readonly (readonly [string, number])[];
+  /** Each condition's files, when the run counted a time-lapse's time points as samples (`conditions` then counts time points). */
+  conditionFiles?: readonly (readonly [string, number])[];
   /** The channels a 2D or 3D run measured when it chose them itself, by name (its per-sample table's `channel_used`). */
   channelsUsed?: readonly string[];
   /** Conditions measured on different channels, in a sentence (`channelSets`), for Methods to say; "" when one channel. */
   mixedChannels?: string;
+  /** The pixel sizes and z-steps the samples were imaged at when they differ (`imagedAtPhrase`), for Methods to say. */
+  imagedAt?: string;
   /** The omnibus test across all conditions the run recorded (its omnibus.csv), for its Methods sentence. */
   omnibus?: Omnibus | null;
   /** The measures the run did not test, with why (a stats run's results: its trend.csv), for its Methods. */
