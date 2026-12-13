@@ -48,7 +48,7 @@ primary stacks), ``contrasts.csv`` (two-sided Mann–Whitney on the
 `CONTRAST_METRICS` for every pair of groups, BH-FDR across them, or with more than
 two groups across the metric × pair grid; header only with one group),
 ``figures/`` (when ``figures``) and, last, ``run_config.json`` (its
-``figure_labels`` maps each figure file stem, `report.safe_name`, to its stack label). Counts and
+``figure_labels`` maps each figure file stem, `report.figure_stems`, to its stack label). Counts and
 densities are per *usable* volume (`domains.segment_domains`), which differs
 between stacks.
 """
@@ -325,9 +325,10 @@ def run(
         report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
 
     fig_dir = out / "figures" if m["figures"] else None  # drawn by the worker of each stack
+    stems = report.figure_stems([(grp["name"], st["label"]) for grp, st, _ in jobs])
     args = [
-        (frame_of(st["path"], st.get("time_point")), blank, cfg, fig_dir, st["label"])
-        for _, st, blank in jobs
+        (frame_of(st["path"], st.get("time_point")), blank, cfg, fig_dir, stem, st["label"])
+        for (_, st, blank), stem in zip(jobs, stems)
     ]
     results = parallel.map_stacks(_analyse_for_run, args, n_workers, announce)
     rows, tables, parts = [], [], []
@@ -367,9 +368,7 @@ def run(
             "channel_names": channel_names,
             # figures/<stem>_qc.png and _3d.png: the stack label each stem was made from
             "figure_labels": (
-                {report.safe_name(st["label"]): st["label"] for _, st, _ in jobs}
-                if m["figures"]
-                else {}
+                {stem: st["label"] for stem, (_, st, _) in zip(stems, jobs)} if m["figures"] else {}
             ),
         },
         tool="domains",
@@ -378,7 +377,9 @@ def run(
     return out
 
 
-def _analyse_for_run(path: Path, blank: float, cfg: dict, fig_dir: Path | None, label: str) -> dict:
+def _analyse_for_run(
+    path: Path, blank: float, cfg: dict, fig_dir: Path | None, stem: str, label: str
+) -> dict:
     """`analyse_stack`, then (when ``fig_dir``) the stack's figures, drawn here in the
     worker that has its segmentation; only the summary tables and the figures' paths are
     returned, so the volume and segmentation are not sent back."""
@@ -388,7 +389,7 @@ def _analyse_for_run(path: Path, blank: float, cfg: dict, fig_dir: Path | None, 
         return kept
     from .domains_figures import write_stack_figures  # matplotlib only when asked
 
-    return {**kept, "figures": write_stack_figures(fig_dir, label, res["volume"], res["seg"])}
+    return {**kept, "figures": write_stack_figures(fig_dir, stem, label, res["volume"], res["seg"])}
 
 
 def blank_level(background, channel: int) -> float:

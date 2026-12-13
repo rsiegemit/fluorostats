@@ -339,6 +339,25 @@ def safe_name(label: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", label).strip("_") or "stack"
 
 
+def figure_stems(jobs: list[tuple[str, str]], suffix: str = "") -> list[str]:
+    """One figure file stem per ``(group, label)`` job, ending in ``suffix``: the label
+    alone when the run's labels tell its stacks apart (the figures are named as the run
+    names its samples), else ``<group>_<label>``, the group left out when the label already
+    starts with it ("Day 1 (1)" in "Day 1"); µ written u so a dose keeps its unit ("1_uM",
+    not "1_M"). A stem that came before takes "_2", "_3", …: labels a file name cannot hold
+    ("処理群 1", "対照组 1" both "1") never overwrite each other."""
+    labels = [str(label) for _, label in jobs]
+    alone = len(set(labels)) == len(labels)
+    seen: dict[str, int] = {}
+    stems = []
+    for (group, _), label in zip(jobs, labels):
+        named = label if alone or label.lower().startswith(group.lower()) else f"{group} {label}"
+        stem = f"{safe_name(named.replace('µ', 'u').replace('μ', 'u'))}{suffix}"
+        seen[stem] = seen.get(stem, 0) + 1
+        stems.append(stem if seen[stem] == 1 else f"{stem}_{seen[stem]}")
+    return stems
+
+
 # the libraries whose versions a run records (beside fluorostats' own); the desktop
 # build copies each one's metadata into the frozen engine (build-sidecar.sh)
 RECORDED_PACKAGES = ("numpy", "scipy", "scikit-image", "tifffile", "pandas", "matplotlib", "skan")

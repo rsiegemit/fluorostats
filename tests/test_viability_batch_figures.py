@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fluorostats import viability, viability_batch
+from fluorostats import report, viability, viability_batch
 from test_viability_batch import _manifest
 
 
@@ -159,14 +159,15 @@ def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
 
 def test_stack_figure_names_say_the_condition_once_and_never_collide():
     # P45: "Staurosporine_1_M_Staurosporine_1_M_1"; names in other scripts became one stem
-    stems = viability_batch._figure_stems(
+    stems = report.figure_stems(
         [
-            ("Staurosporine 1 µM", {"label": "Staurosporine 1 µM 1"}),
-            ("Day 1", {"label": "S1"}),
-            ("Day 2", {"label": "S1"}),
-            ("処理群", {"label": "処理群 1"}),
-            ("対照组", {"label": "対照组 1"}),
-        ]
+            ("Staurosporine 1 µM", "Staurosporine 1 µM 1"),
+            ("Day 1", "S1"),
+            ("Day 2", "S1"),
+            ("処理群", "処理群 1"),
+            ("対照组", "対照组 1"),
+        ],
+        "_livedead",
     )
     assert stems == [
         "Staurosporine_1_uM_1_livedead",
@@ -179,8 +180,8 @@ def test_stack_figure_names_say_the_condition_once_and_never_collide():
 
 def test_stack_figures_are_named_as_the_run_names_its_samples():
     # r15 Live/Dead A-a: "Day_1_Gel_1_day_1_livedead" for the sample the run calls "Gel 1 day (1)"
-    stems = viability_batch._figure_stems(
-        [("Day 1", {"label": "Gel 1 day (1)"}), ("Day 5", {"label": "Gel 5 days (1)"})]
+    stems = report.figure_stems(
+        [("Day 1", "Gel 1 day (1)"), ("Day 5", "Gel 5 days (1)")], "_livedead"
     )
     assert stems == ["Gel_1_day_1_livedead", "Gel_5_days_1_livedead"]
 

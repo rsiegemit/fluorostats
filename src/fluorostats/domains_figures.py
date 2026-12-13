@@ -20,7 +20,6 @@ from .figure_fit import fit_width
 from .pubfig import save_figure, tight_layout
 from .qc import FOUND_COLOR
 from .render3d import render_isosurface, scalebar_length
-from .report import safe_name
 
 FOUND_RGBA = to_rgba(FOUND_COLOR)
 # The QC overlay: two panels a row, each this many inches square, labelled in type that
@@ -32,11 +31,11 @@ _QC_TITLE_SHARE = 0.96
 
 
 def write_stack_figures(
-    out_dir: Path, label: str, volume: np.ndarray, seg: DomainSegmentation
+    out_dir: Path, stem: str, label: str, volume: np.ndarray, seg: DomainSegmentation
 ) -> list[Path]:
-    """Write the QC overlay and the 3D render for one stack; return their paths."""
-    stem = Path(out_dir) / safe_name(label)
-    qc, render = stem.with_name(stem.name + "_qc.png"), stem.with_name(stem.name + "_3d.png")
+    """Write the QC overlay and the 3D render for one stack (``<stem>_qc.png``,
+    ``<stem>_3d.png``, titled ``label``); return their paths."""
+    qc, render = Path(out_dir) / f"{stem}_qc.png", Path(out_dir) / f"{stem}_3d.png"
     _qc_figure(label, volume, seg, qc)
     _render_figure(label, seg, render)
     return [qc, render]
