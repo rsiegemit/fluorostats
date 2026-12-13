@@ -26,9 +26,6 @@ import sys
 import threading
 import time
 import uuid
-from ..cli import cli, quant_inputs
-from ..cli_paths import get_condition
-from ..validate_batch import label_files, prediction_root
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal
@@ -37,10 +34,19 @@ import click
 from pydantic import BaseModel
 
 from .. import parallel
+from ..cli import cli, quant_inputs
+from ..cli_paths import get_condition
 from ..gui_defaults import APP_NAME
 from ..manifest import READING_FIELDS, names_time_points
-from ..report import LABELS_DIR, RUN_RECORD, STACK_LINE, record_left_out_why, record_skipped
-from ..report import record_windows_fitted
+from ..report import (
+    LABELS_DIR,
+    RUN_RECORD,
+    STACK_LINE,
+    record_left_out_why,
+    record_skipped,
+    record_windows_fitted,
+)
+from ..validate_batch import label_files, prediction_root
 from .catalog import catalog
 from .commands import COMMAND_KINDS, SECOND_INPUTS
 

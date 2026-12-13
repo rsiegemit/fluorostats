@@ -6,9 +6,9 @@ from __future__ import annotations
 import csv
 import os
 import re
+import tempfile
 import time
 import unicodedata
-import tempfile
 import zipfile
 from pathlib import Path, PurePath
 from typing import Any
