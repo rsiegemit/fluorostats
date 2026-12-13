@@ -82,7 +82,7 @@ describe("FolderPicker", () => {
     api.dataFolder.mockResolvedValue({ folder: ctrl, holds: "2 images" });
     wrap(<FolderPicker title="Save results in" start={ctrl} mode={{ kind: "folder", action: "Save in", onPick: () => {}, data: null }} onCancel={() => {}} />);
     expect(await screen.findByText(/It holds 2 images and 1 other file, and no sub-folders\.$/)).toBeInTheDocument();
-    expect(screen.queryByText(/You can still use it/)).toBeNull();
+    expect(screen.queryByText(/You can still choose/)).toBeNull();
     expect(await screen.findByRole("note")).toHaveTextContent("“Ctrl” holds 2 images: FluoroStats asks before writing into it.");
   });
 
