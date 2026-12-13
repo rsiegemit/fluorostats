@@ -15,11 +15,11 @@ describe("the figure palette", () => {
     expect(figureRampStops()).toEqual(rampStops());
   });
 
-  it.each([1, 7, 12, 30])("gives each of %i conditions its screen colour on paper", (n) => {
+  it.each([1, 7, 10, 11, 30])("gives each of %i conditions its screen colour on paper", (n) => {
     const names = Array.from({ length: n }, (_, i) => `Gel ${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}`);
     expect(conditionFigureColors(names, false)).toEqual(conditionColors(names, false));
     expect(conditionFigureColors(["Ctrl", ...names], false, "Ctrl")).toEqual(conditionColors(["Ctrl", ...names], false, "Ctrl"));
-    if (n === 12) expect(conditionFigureColors(names, false)[11]).toBe("#f63075");
+    if (n === 11) expect(new Set(conditionFigureColors(names, false))).toEqual(new Set([palette.series[0]])); // past ten: the first colour
   });
 
   it("draws an ordered series along the screen's ramp", () => {
