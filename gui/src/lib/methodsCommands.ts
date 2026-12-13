@@ -49,7 +49,8 @@ function rowsPhrase(c: Obj): string {
   return [
     n !== null ? `${n} ${n === 1 ? "row" : "rows"}` : "",
     // a long list of groups is counted: each named would bury the sentence
-    str(c.group) && groups.length ? `groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? ` (${groups.length} groups)` : `: ${list(groups.map(conditionName))}`}` : "",
+    // counted before the column, never in a parenthesis inside the sentence's own ("(30 groups))", r14 walk-4)
+    str(c.group) && groups.length ? `${groups.length > MAX_NAMED ? `${groups.length} ` : ""}groups from the column “${columnLabel(str(c.group)!, null)}”${groups.length > MAX_NAMED ? "" : `: ${list(groups.map(conditionName))}`}` : "",
     where.length ? `rows kept where ${list(where.map(filterWords))}` : "",
     each.length ? list(each.map(measureFilterWords)) : "",
   ]
