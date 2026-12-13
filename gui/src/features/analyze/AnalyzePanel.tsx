@@ -196,7 +196,7 @@ function Analyze({ stackPath, analyses, analysis }: { stackPath: string; analyse
       <div className={s.top}>
         <AnalysisPicker analyses={analyses} value={id} onChange={setAnalysis} slices={meta.data?.shape[1]} channels={meta.data?.shape[0]} />
         <TopNotes comparing={comparing} stackPath={stackPath} fromRunName={ofRun?.name ?? null} blanks={runBlanks.length} />
-        <ExplorePlanes path={stackPath} meta={meta.data} />
+        <ExplorePlanes path={stackPath} meta={meta.data} analyses={analyses} analysis={analysis} choose={setAnalysis} />
         {/* a blank says one sentence: no readout of numbers it never has, no blank of its own, no empty Results (r13 walk-2 L13) */}
         {analysis.previewable && !ownBlank && <PreviewHeader id={id} preview={preview} error={error} paused={paused} change={change} />}
         {ownBlank && <p className={s.comparing}>{BLANK_OPEN}</p>}

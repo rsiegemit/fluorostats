@@ -1,7 +1,8 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import type { Planes, StackMeta } from "@/api/types";
+import type { Analysis, AnalysisId, Planes, StackMeta } from "@/api/types";
+import { analysisUnfit } from "./requests";
 import { Button, Notice, NoticeActions } from "@/components";
 import { recheck } from "@/features/experiment/thumbs";
 
@@ -52,9 +53,28 @@ export function PlanesQuestion({ n, planes, onAnswer, error = null }: { n: numbe
 }
 
 /** Explore's question on the open stack, while its planes are unnamed and unanswered. */
-export function ExplorePlanes({ path, meta }: { path: string; meta: StackMeta | undefined }) {
+export function ExplorePlanes({ path, meta, analyses, analysis, choose }: { path: string; meta: StackMeta | undefined; analyses: readonly Analysis[]; analysis: Analysis; choose: (id: AnalysisId) => void }) {
   const { answer, error } = useAnswerPlanes();
+  const refit = useRefitAfterPlanes(analyses, analysis, meta, choose);
   const n = meta?.unlabelled_planes ?? 0;
   if (!n || meta?.planes) return null;
-  return <PlanesQuestion n={1} planes={n} error={error} onAnswer={(planes) => void answer([path], planes)} />;
+  return <PlanesQuestion n={1} planes={n} error={error} onAnswer={(planes) => void answer([path], planes).then((ok) => ok && refit(planes))} />;
+}
+
+/**
+ * Once the open stack's planes are answered and it is read again: an analysis it no longer fits as read (3D network on
+ * channels of one image) gives way to the first that does, never kept selected with no word of why (r15 ood N19).
+ * Returns what the question's answer calls.
+ */
+export function useRefitAfterPlanes(analyses: readonly Analysis[], analysis: Analysis, meta: StackMeta | undefined, choose: (id: AnalysisId) => void) {
+  const [asked, setAsked] = useState<Planes | null>(null);
+  useEffect(() => {
+    if (!asked || !meta?.shape || meta.planes !== asked) return;
+    setAsked(null);
+    const [channels, slices] = meta.shape;
+    if (!analysisUnfit(analysis, slices, channels)) return;
+    const fits = analyses.find((a) => a.previewable && !analysisUnfit(a, slices, channels));
+    if (fits) choose(fits.id);
+  }, [asked, meta, analysis, analyses, choose]);
+  return setAsked;
 }
