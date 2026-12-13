@@ -28,6 +28,21 @@ from .colors import CHROME
 from .pubfig import DARK_PALETTE, PALETTE, save_figure, tight_layout
 
 
+# Where a scale bar starts, as a share of the box from its corner, and how far behind
+# it (further along y) its label sits, as a share of the box's y extent.
+_BAR_INSET, _LABEL_LIFT = 0.1, 0.03
+# A scale bar takes at most this share of the box's width.
+_BAR_SHARE = 1 / 3
+
+
+def scalebar_length(extent_um: float) -> float:
+    """The longest round scale bar (1, 2 or 5 × a power of ten, in µm) at most `_BAR_SHARE`
+    of ``extent_um``, so a bar on a small volume stays inside its box (r16 figure sweep)."""
+    most = extent_um * _BAR_SHARE
+    power = 10.0 ** np.floor(np.log10(most))
+    return float(max(m * power for m in (1, 2, 5) if m * power <= most))
+
+
 # ---------------------------------------------------------------------------
 # Downsampling
 # ---------------------------------------------------------------------------
@@ -122,16 +137,20 @@ def render_isosurface(
     _style_mesh_axes(ax, box, theme, grid)
     ax.view_init(elev=elev, azim=azim)
     if scalebar_um:
+        # on the floor, set in from the corner, its label above it: clear of the axis's
+        # tick labels and its "0" (r16 figure sweep)
+        x0, y0 = box[0] * _BAR_INSET, box[1] * _BAR_INSET
         ax.plot(
-            [10, 10 + scalebar_um], [10, 10], [0, 0], color=scalebar_color, linewidth=3.0, zorder=10
+            [x0, x0 + scalebar_um], [y0, y0], [0, 0], color=scalebar_color, linewidth=3.0, zorder=10
         )
         ax.text(
-            10 + scalebar_um / 2,
-            10,
-            -box[2] * 0.05,
-            f"{int(scalebar_um)} µm",
+            x0 + scalebar_um / 2,
+            y0 + box[1] * _LABEL_LIFT,
+            0,
+            f"{scalebar_um:g} µm",
             color=scalebar_color,
             ha="center",
+            va="bottom",
             fontsize=10,
             fontweight="semibold",
         )
@@ -453,4 +472,5 @@ __all__ = [
     "save_isosurface",
     "save_mesh",
     "save_voxel_cloud",
+    "scalebar_length",
 ]

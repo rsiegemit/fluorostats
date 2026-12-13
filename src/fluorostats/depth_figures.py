@@ -107,7 +107,8 @@ def plot_depth_curves(
     caption = _CAPTION_CURVES + ("; dashed: extra fields, not in the mean" if faint else "")
     if len(aggregates) > CONDITION_COLOURS:
         fig = _curves_panels(rows, aggregates, colors, ykey, ylabel, title, auc_window, unit)
-        _save(fig, out_base, caption=caption)
+        panels = [ax for ax in fig.axes if ax.axison]
+        _save(fig, out_base, caption=caption, titles_on=panels)
         return
     fig, ax = plt.subplots(figsize=_CURVES_IN)
     _shade_window(ax, rows, auc_window)
@@ -510,27 +511,39 @@ def _room(fig, note) -> dict:
     return {"rect": (0, height / fig.bbox.height + 0.01, 1, 1)}
 
 
-def _save(fig, out_base: Path, *, caption: str, names_on=None, legend_on=None, ylabel_on=None):
+def _save(
+    fig,
+    out_base: Path,
+    *,
+    caption: str,
+    names_on=None,
+    legend_on=None,
+    ylabel_on=None,
+    titles_on=(),
+):
     """Lay out and save ``fig`` as ``<out_base>.png`` and ``.pdf``, ``caption`` under it."""
     # Append, not with_suffix: a fractional window label ("0.5_100um") has a dot.
     note = _caption(fig, caption)
     tight_layout(fig, **_room(fig, note))
     # names that run into each other are wrapped or angled, a legend that would cover the
-    # plot goes below it, a y title taller than the plot is wrapped; only then is the
-    # figure laid out again (one that fits is untouched), the caption's room measured at
-    # the figure's new size
+    # plot goes below it, a y title taller than the plot is wrapped, a panel's title wider
+    # than the panel is wrapped; only then is the figure laid out again (one that fits is
+    # untouched), the caption's room measured at the figure's new size
     names = names_on is not None and figure_fit.fit_names(fig, names_on)
     legend = legend_on is not None and figure_fit.fit_legend(fig, legend_on)
     ylabel = ylabel_on is not None and figure_fit.fit_ylabel(fig, ylabel_on)
     numbers = any([figure_fit.fit_value_ticks(fig, ax) for ax in fig.axes])
-    if names or legend or ylabel or numbers:
+    titles = figure_fit.fit_titles(fig, titles_on)
+    if names or legend or ylabel or numbers or titles:
         tight_layout(fig, **_room(fig, note))
     if legend:
         _close_gap(fig, legend_on.get_legend(), note)
-        # the y title was fitted while the moved legend's room still stretched the plot;
-        # laid out again the plot is shorter, so a title now taller than it is wrapped
-        # until it fits the plot as finally laid out, or wrapping makes it no shorter (a
-        # word taller than the plot), when the last wrap is kept (r14 desktop G1)
+    if names or legend:
+        # the y title was fitted while the moved legend's room still stretched the plot, or
+        # before wrapped or angled names took room under it; laid out again the plot is
+        # shorter, so a title now taller than it is wrapped until it fits the plot as
+        # finally laid out, or wrapping makes it no shorter (a word taller than the plot),
+        # when the last wrap is kept (r14 desktop G1, r16 figure sweep)
         while ylabel_on is not None:
             label, said = ylabel_on.yaxis.label, ylabel_on.get_ylabel()
             tall = label.get_window_extent(fig.canvas.get_renderer()).height
@@ -540,7 +553,8 @@ def _save(fig, out_base: Path, *, caption: str, names_on=None, legend_on=None, y
                 label.set_text(said)
                 break
             tight_layout(fig, **_room(fig, note))
-            _close_gap(fig, legend_on.get_legend(), note)
+            if legend:
+                _close_gap(fig, legend_on.get_legend(), note)
     save_figure(
         fig,
         {

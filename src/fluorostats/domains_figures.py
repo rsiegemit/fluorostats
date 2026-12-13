@@ -16,9 +16,10 @@ import numpy as np
 from skimage.segmentation import find_boundaries
 
 from .domains import DomainSegmentation
+from .figure_fit import fit_width
 from .pubfig import save_figure, tight_layout
 from .qc import FOUND_COLOR
-from .render3d import render_isosurface
+from .render3d import render_isosurface, scalebar_length
 from .report import safe_name
 
 FOUND_RGBA = to_rgba(FOUND_COLOR)
@@ -26,6 +27,8 @@ FOUND_RGBA = to_rgba(FOUND_COLOR)
 # still reads when the Figures tab shows the image at a third of its size.
 _QC_PANEL_IN = 4.4
 _QC_LABEL_PT, _QC_TITLE_PT = 13, 15
+# The share of the figure's width its title may take.
+_QC_TITLE_SHARE = 0.96
 
 
 def write_stack_figures(
@@ -60,8 +63,13 @@ def _qc_figure(label: str, volume: np.ndarray, seg: DomainSegmentation, path: Pa
     xz.set_title("XZ section (depth ↓)", fontsize=_QC_LABEL_PT)
     for ax in axes[len(zs) :]:
         ax.axis("off")
-    fig.suptitle(f"{label}: bright regions (magenta), darker regions (cyan)", fontsize=_QC_TITLE_PT)
+    title = fig.suptitle(
+        f"{label}: bright regions (magenta), darker regions (cyan)", fontsize=_QC_TITLE_PT
+    )
     tight_layout(fig)
+    # the file is the figure, not a tight crop: a long name wraps to its width (r16 figure sweep)
+    if fit_width(title, fig.bbox.width * _QC_TITLE_SHARE):
+        tight_layout(fig)
     save_figure(fig, {path: 110})
 
 
@@ -82,7 +90,7 @@ def _render_figure(label: str, seg: DomainSegmentation, path: Path) -> None:
             downsample=(1, 1, 1),
             smooth_iter=2,
             color=FOUND_COLOR,
-            scalebar_um=200.0,
+            scalebar_um=scalebar_length(seg.labels.shape[2] * seg.voxel_size_um[2]),
             title=label,
         )
     else:
