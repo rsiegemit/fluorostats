@@ -6,7 +6,7 @@
 import { orderOf } from "@/lib/trendOrder";
 import { type AnalysisId, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
-import { fmtValue, upperFirst, MISSING } from "@/lib/format";
+import { fmtValue, upperFirst, MISSING, realMinus } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, isClear, qText, sigText, withFacts } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
@@ -26,7 +26,7 @@ export function signed(v: number | null | undefined): string {
   // below 0.1 the decimals reach three significant figures, so a small bound reads "0.000340", never "0"
   const a = Math.abs(v ?? 0);
   const t = fmtValue(v, a > 0 && a < SMALL ? Math.min(MAX_DECIMALS, Math.ceil(-Math.log10(a)) + 2) : undefined);
-  return /^-?0(\.0*)?$/.test(t) ? "0" : t.replace(/^-/, "−");
+  return /^-?0(\.0*)?$/.test(t) ? "0" : realMinus(t);
 }
 
 /** An estimate with its confidence interval. */
@@ -368,7 +368,7 @@ export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason.replace(/:\s*not a trend$/, ", not a trend")}` : "Not tested"; // one colon (r15 corr N3)
   // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 walk-5 L11)
   const rho = `Spearman ρ ${deltaText(tr.rho)}, ${qText(tr.rhoP, "p")}`;
-  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${tr.z === null ? MISSING : fmtValue(tr.z, 2).replace(/^-/, "−")}), ${qText(tr.jtP, "p")}`; // z at two decimals in every row, never "z 1" beside "z 1.22" (r15 ood L3)
+  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${tr.z === null ? MISSING : realMinus(fmtValue(tr.z, 2))}), ${qText(tr.jtP, "p")}`; // z at two decimals in every row, never "z 1" beside "z 1.22" (r15 ood L3)
   return `${rho}; ${jt}; n = ${tr.n ?? MISSING}`;
 }
 

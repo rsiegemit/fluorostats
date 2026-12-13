@@ -1,4 +1,4 @@
-import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, count, countWord, MISSING, numberWord, rootOf, sig3, trimSep, unitAfter, within } from "./format";
+import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, count, countWord, MISSING, numberWord, realMinus, rootOf, sig3, trimSep, unitAfter, within } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -112,6 +112,12 @@ describe("one table of numbers in words", () => {
     expect([0, 2, 10, 11, 12].map(numberWord)).toEqual(["no", "two", "ten", "11", "12"]);
     expect([0, 1, 10, 12].map(countWord)).toEqual(["No", "One", "Ten", "12"]);
     expect([count(1, "stack"), count(3, "extra field"), count(10, "stack", undefined, true), count(1, "copy", "copies", true)]).toEqual(["1 stack", "3 extra fields", "ten stacks", "one copy"]);
+  });
+});
+
+describe("one real minus", () => {
+  it("writes U+2212 for a negative value and no sign for one that rounds to zero", () => {
+    expect(["-0.079", "-0.00", "-0", "0.5", "-12,300"].map(realMinus)).toEqual(["−0.079", "0.00", "0", "0.5", "−12,300"]);
   });
 });
 

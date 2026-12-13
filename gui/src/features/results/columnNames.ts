@@ -7,7 +7,7 @@ import { RUN_RECORD } from "@/lib/analyses";
 import { metricInfo, metricValue, shownUnits } from "@/lib/metrics";
 import { COLUMN_WORDS, columnLabel, knownColumn, summaryColumn } from "@/lib/columnLabel";
 import { channelUsed } from "@/lib/channelName";
-import { sciText, testText } from "@/lib/format";
+import { sciText, testText, realMinus } from "@/lib/format";
 import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
 import { SEPARATELY, SWITCHED_ON } from "@/lib/copy";
@@ -19,7 +19,6 @@ export function pickerLabels(columns: readonly string[], tool: AnalysisId | null
   return Object.fromEntries(columns.filter((c) => knownColumn(c, tool)).map((c) => [c, columnLabel(c, tool, false)]));
 }
 
-const MINUS = "−";
 
 /** A stack's role in a run's tables, in words: a sample the tests count, or an extra field drawn beside them. */
 export const ROLE_WORDS: Record<string, string> = { [ROLE.primary]: "Sample", [ROLE.aux]: "Extra field" };
@@ -147,7 +146,7 @@ function isAngle(column: Column, tool: AnalysisId | null): boolean {
 
 /** `n` with exactly `decimals` decimals, grouped from 10,000 up, with the real minus. */
 const fixedText = (n: number, decimals: number) =>
-  n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: Math.abs(n) >= 10000 }).replace(/^-/, MINUS);
+  realMinus(n.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: Math.abs(n) >= 10000 }));
 
 /** What a number column's values are multiplied by on screen: 100 for a share, shown in % as the board
     shows it (a condition summary's statistic of one too, its count aside); else 1. */
@@ -217,16 +216,16 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (column.name === "measure" && typeof v === "string" && v) return COLUMN_WORDS[v] ?? v;
   if (n !== null && column.name === "ci") return `${Math.round(n * 100)}%`;
   // a fit's R² at its two decimals, as every view gives it: a fit of no use is 0.00, never −0.0000000536 (r14 ood L7)
-  if (n !== null && column.name === "lambda_r_squared") return metricValue(metricInfo(column.name, tool), n).value.replace(/^-/, MINUS);
+  if (n !== null && column.name === "lambda_r_squared") return realMinus(metricValue(metricInfo(column.name, tool), n).value);
   // the file keeps "<0-based index> (<name>)"; the screen names the channel as the menus do
   if (column.name === "channel_used") return channelUsed(v) ?? formatCell(v, column);
   // a share in %, as the board shows it (the file keeps the fraction); a measured value, at its column's decimals when given
   const scale = shownScale(column, tool);
   if (n !== null && !column.integer && decimals === SCIENTIFIC) return n === 0 ? "0" : sciText(n * scale, 2);
   if (n !== null && !column.integer && decimals !== undefined) return fixedText(n * scale, decimals);
-  if (n !== null && scale !== 1) return formatNumber(n * scale).replace(/^-/, MINUS);
+  if (n !== null && scale !== 1) return realMinus(formatNumber(n * scale));
   const text = formatCell(v, column);
-  return column.type === "number" ? text.replace(/^-/, MINUS) : text;
+  return column.type === "number" ? realMinus(text) : text;
 }
 
 /** The columns with no value in any row (e.g. a window column of a run without windows). */
