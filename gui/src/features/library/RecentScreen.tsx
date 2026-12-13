@@ -54,8 +54,8 @@ export const mosaicCount = (pictures: number) => (pictures >= 4 ? 4 : Math.min(p
     named alike ("Run results statistics 2", "… 3") keep the end that tells them apart. */
 const CARD_NAME_CHARS = 30;
 
-/** Up to four pictures of a folder's stacks (`mosaicCount`), each in its place as it is drawn; breathing while the
-    first is drawn; a folder's mark when it holds no stack to picture. */
+/** Up to four pictures of a folder's stacks (`mosaicCount`), each in its place as it is drawn; the folder's mark until
+    then (breathing while the first is drawn), and when it holds no stack to picture. */
 function Mosaic({ paths, waiting, results = false }: { paths: string[]; waiting: boolean; results?: boolean }) {
   const thumbs = useThumbs();
   const drawn = [...new Set(paths)].map((p) => thumbs[p]).filter((t): t is string => !!t);
@@ -63,7 +63,9 @@ function Mosaic({ paths, waiting, results = false }: { paths: string[]; waiting:
   if (pictures.length === 0)
     return (
       <span className={waiting ? s.markWaiting : s.mark} aria-hidden="true">
-        {!waiting && (results ? <ChartColumn {...ICON_XL} className={s.folderGlyph} /> : <Folder {...ICON_XL} className={s.folderGlyph} />)}
+        {/* the folder's mark while its pictures are looked for too: a folder that never yields one (an edge case, a
+            file no reader opens) is never an empty square (r13 aes N22) */}
+        {results ? <ChartColumn {...ICON_XL} className={s.folderGlyph} /> : <Folder {...ICON_XL} className={s.folderGlyph} />}
       </span>
     );
   return (
