@@ -58,6 +58,13 @@ describe("condition names under their columns", () => {
     expect(l.depth).toBe(1);
     for (const line of l.lines.flat()) expect(line.length * 0.58 * 12).toBeLessThanOrEqual(80);
   });
+  it("keep what tells long names apart, the control's too, when they share a long start (r15 ood N20)", () => {
+    const pre = "Treatment with compound XYZ-1234 at 10 µM for 24 h in serum-free medium";
+    const names = [`${pre} — vehicle`, `${pre} — batch A`, `${pre} — batch B`];
+    const l = nameLayout(names, 150, 12);
+    expect(l.cut).toBe(true);
+    expect(l.lines.map((x) => x.join(" "))).toEqual(["vehicle", "batch A", "batch B"]);
+  });
   it("lean and cut a long unicode name, its whole text kept for its tooltip", () => {
     const l = nameLayout(NINE, 40, 12);
     expect(l.mode).toBe("angled");
