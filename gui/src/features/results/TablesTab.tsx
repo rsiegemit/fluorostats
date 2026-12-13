@@ -451,7 +451,12 @@ interface SortProps {
 export const DELTA_READ = "δ > 0: first condition higher";
 
 /** A column header's tooltip: its name in the file, and for Cliff's δ which way it reads. */
-export const headTitle = (name: string) => (name === "cliffs_delta" ? `${name} · ${DELTA_READ}` : name);
+/** What a heading's tooltip adds to the file's own column name: how to read δ, what a sample short of its window is. */
+const HEAD_READ: Record<string, string> = {
+  cliffs_delta: DELTA_READ,
+  n_partial: "samples whose stack ends before the window does, so their area covers only part of it",
+};
+export const headTitle = (name: string) => (HEAD_READ[name] ? `${name} · ${HEAD_READ[name]}` : name);
 
 function SortButton({ c, tool, on, sort, onSort, width, onResize }: SortProps) {
   const hint = useId();
