@@ -3,7 +3,7 @@
 // window's title. Saving goes through the shell's `save_file` command, which shows the
 // Save dialog itself, so the page can write only where the user chose.
 
-import { getVersion } from "@tauri-apps/api/app";
+import { getName, getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
@@ -163,7 +163,6 @@ export function tauriHost(): Host {
   // the data folders go with it: a save into one is asked about first, and never remembered as the next start
   const saveFile = async (data: Blob, name: string) =>
     thenRefocus(invoke<string | null>(IPC.save, new Uint8Array(await data.arrayBuffer()), { headers: { [NAME_HEADER]: encodeURIComponent(name), [DATA_HEADER]: dataFoldersHeader() } }));
-
   return {
     desktop: true,
     platform,
@@ -192,6 +191,7 @@ export function tauriHost(): Host {
     copyText: (text) => navigator.clipboard.writeText(text),
     reconnect: () => void invoke(IPC.restart),
     version: () => getVersion(),
+    appName: () => getName(),
     setTitle: (title) => void getCurrentWindow().setTitle(title),
     setBusy: (busy) => void invoke(IPC.busy, { busy }),
     runFinished: (id, title, body) => void invoke(IPC.finished, { id, title, body }),
