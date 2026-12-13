@@ -251,6 +251,13 @@ def test_resolve_metrics_default_leaves_out_ids_flags_and_excluded():
     assert table_stats.resolve_metrics(df, ["m2"], []) == ["m2"]
 
 
+def test_resolve_metrics_default_leaves_out_empty_columns():
+    # an empty text or bookkeeping column (a note, a method name) reads as all-NaN numbers:
+    # never a measure when none is named (r13 walk-3 R13-2)
+    df = _table().assign(note=np.nan, n_live=np.nan)
+    assert table_stats.resolve_metrics(df, [], ["group", "day"]) == ["m1", "m2"]
+
+
 def test_resolve_metrics_refusals():
     df = _table()
     with pytest.raises(ValueError, match="no numeric metric column"):
