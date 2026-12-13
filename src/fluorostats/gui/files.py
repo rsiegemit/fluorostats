@@ -366,8 +366,12 @@ def load_granted(settings: GuiSettings) -> None:
     except ValueError:
         saved = []
     for p in saved if isinstance(saved, list) else []:
-        if isinstance(p, str) and Path(p).is_dir() and Path(p) not in settings.granted:
-            settings.granted.append(Path(p))
+        try:  # what the app's grant refuses (a whole disk) is refused here too
+            folder = chosen_folder(p) if isinstance(p, str) and Path(p).is_dir() else None
+        except HTTPException:
+            folder = None
+        if folder is not None and folder not in settings.granted:
+            settings.granted.append(folder)
 
 
 def chosen_folder(path: str) -> Path:
