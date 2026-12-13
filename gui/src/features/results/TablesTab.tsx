@@ -10,7 +10,7 @@ import { useAnalyses, useTable } from "@/api/hooks";
 import type { Analysis, AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { commandTarget, conditionRows, liftedColumns, measureRows, nextSort, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
-import { cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, quietColumns, shownScale } from "./columnNames";
+import { cellText, columnLabel, emptyColumns, fileLabel, quietColumns, shownScale, tableDecimals } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
 import type { ParentRun } from "@/features/commands/CommandDialog";
@@ -330,7 +330,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
         const v = r[c.index];
         if (typeof v === "number") values.set(`${c.index}|${at.name}`, [...(values.get(`${c.index}|${at.name}`) ?? []), v * shownScale(at, tool)]);
       }
-    return new Map([...values].map(([k, v]) => [k, columnDecimals(v)]));
+    return new Map([...values].map(([k, v]) => [k, tableDecimals(v)]));
   }, [visible, rows, tool, metricAt]);
   const thousands = useMemo(() => new Set(visible.filter((c) => c.type === "number" && rows.some((r) => typeof r[c.index] === "number" && Math.abs(r[c.index] as number) >= GROUP_THOUSANDS_FROM)).map((c) => c.index)), [visible, rows]);
   const resize = (name: string, w: number | null) =>
