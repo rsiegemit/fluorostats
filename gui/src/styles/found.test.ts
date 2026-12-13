@@ -38,9 +38,9 @@ const deltaE = (a: string, b: string, view: number[][]) => {
 describe("the found colours", () => {
   const found = [token("--found")!, token("--found-2")!];
 
-  it("are read from tokens.css, beside all thirteen condition colours", () => {
+  it("are read from tokens.css, beside all eleven condition colours (ten and the control's grey)", () => {
     expect(found.every(Boolean)).toBe(true);
-    expect(CONDITIONS).toHaveLength(13);
+    expect(CONDITIONS).toHaveLength(11);
   });
 
   it("keep 15 or more CIELAB ΔE from every condition colour, as seen and under each simulated deficiency", () => {

@@ -75,29 +75,23 @@
   --warn: #e0b066;
   --err: #e58a7a;
 
-  /* Conditions: the control is always neutral grey; the rest after Okabe–Ito, lifted for dark (each slot's name: lib/color.ts SERIES):
-     sky blue, bluish green, reddish purple, vermillion, yellow, then a lime in place of Okabe–Ito's
-     orange (it sat too close to the vermillion and the yellow, ΔE 29 and 31). No violet or indigo:
-     that is every web framework's default accent, and a third condition is on almost every board.
-     The first six, the grey included, are CIELAB ΔE ≥ 26 apart as seen and ≥ 15 under simulated
-     deuteranopia and protanopia (Machado 2009). Each is ≥ 4.5:1 on --paper. The grey is light
-     because a mid grey and the bluish green look alike to deuteranopes. The reddish purple never
-     meets --found: conditions are charted where no analysis outline is. Figures follow the screen: every
-     figure draws each condition in its board colour. The values, --c-1 to --c-12, --c-ctrl and the ramp's
-     --ramp-1 to --ramp-4, live in src/fluorostats/condition_colors.json, the one palette the engine's figures
-     read too; lib/conditionTokens.ts sets them on the root before the interface shows. */
+  /* Conditions: the control is always neutral grey; ten colours for the others (each slot's name: lib/color.ts SERIES):
+     sky blue, green, reddish purple, vermillion, mustard, olive, then crimson, brown, teal and slate. No violet or indigo:
+     that is every web framework's default accent, and a third condition is on almost every board. One palette for the
+     board and every figure: each colour is ≥ 3:1 on white and on --paper, every two are CIELAB ΔE 2000 ≥ 20 apart on
+     white and ≥ 12 apart under simulated deuteranopia, protanopia and tritanopia (Machado 2009), and each has a hue
+     family of its own (≥ 18° apart). The reddish purple never meets --found: conditions are charted where no analysis
+     outline is. The values, --c-1 to --c-10, --c-ctrl and the ramp's --ramp-1 to --ramp-4, live in
+     src/fluorostats/condition_colors.json, which the engine's figures read too; lib/conditionTokens.ts sets them on the
+     root before the interface shows. */
   /* The control's greys as runs before the palettes changed wrote them into their files: the screen grey and the paper
      grey (--fig-c-ctrl before its 2026-12 contrast check). Read from old run files to know a control, never drawn. */
   --legacy-control: #a39e95;
   --legacy-paper-grey: #5e5a54;
-  /* Conditions 7 to 12, past the six above (named in lib/color.ts SERIES), each a hue family of its own: coral, amber, green,
-     aqua, blue, rose, set in the gaps between the first six (CIELAB hue ≥ 18° from every other
-     slot, so no two read as one family). Each is ≥ 4.5:1 on --paper and CIELAB ΔE ≥ 10 from every
-     other slot, the grey included, as seen and under simulated deuteranopia, protanopia and
-     tritanopia (Machado 2009), and 20 or more apart as seen. Past 12 conditions every one but the control takes --c-1: the names tell them apart (lib/color.ts MANY_SERIES).
+  /* Past 10 conditions every one but the control takes --c-1: the names tell them apart (lib/color.ts MANY_SERIES).
      An ordered series of conditions (a dose or time course): a sequential ramp through four stops,
      gold, green, teal and blue, every step between evenly in sRGB (lib/color.ts rampHex, colors.py
-     ordered_ramp), each step ≥ 6:1 on --paper. */
+     ordered_ramp), each step ≥ 3:1 on white and ≥ 4.5:1 on --paper. */
 
   /* Exported figures: light paper, the conditions in their screen colours. */
   --fig-paper: #ffffff;

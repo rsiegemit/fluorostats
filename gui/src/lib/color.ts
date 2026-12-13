@@ -18,24 +18,21 @@ export function cssVar(name: string, root: Element | null = documentRoot()): str
 }
 
 /**
- * The condition colours' tokens (set from condition_colors.json: lib/conditionTokens.ts), as slots, each with its name: after Okabe–Ito,
- * lifted for dark; the control's neutral grey (slot 6, where earlier drafts saved it); then
- * conditions 7 to 12.
+ * The condition colours' tokens (set from condition_colors.json: lib/conditionTokens.ts), as slots, each with its name: conditions 1 to 6,
+ * the control's neutral grey (slot 6, where earlier drafts saved it); then conditions 7 to 10.
  */
 export const SERIES = [
   { token: "--c-1", name: "Sky blue" },
-  { token: "--c-2", name: "Bluish green" },
+  { token: "--c-2", name: "Green" },
   { token: "--c-3", name: "Reddish purple" },
   { token: "--c-4", name: "Vermillion" },
-  { token: "--c-5", name: "Yellow" },
-  { token: "--c-6", name: "Lime" },
+  { token: "--c-5", name: "Mustard" },
+  { token: "--c-6", name: "Olive" },
   { token: "--c-ctrl", name: "Grey" },
-  { token: "--c-7", name: "Coral" },
-  { token: "--c-8", name: "Amber" },
-  { token: "--c-9", name: "Green" },
-  { token: "--c-10", name: "Aqua" },
-  { token: "--c-11", name: "Blue" },
-  { token: "--c-12", name: "Rose" },
+  { token: "--c-7", name: "Crimson" },
+  { token: "--c-8", name: "Brown" },
+  { token: "--c-9", name: "Teal" },
+  { token: "--c-10", name: "Slate" },
 ] as const;
 
 const SERIES_TOKENS: readonly string[] = SERIES.map((s) => s.token);
