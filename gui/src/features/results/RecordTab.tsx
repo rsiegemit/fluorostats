@@ -31,6 +31,7 @@ import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
 import { primaryOnly } from "./tableCells";
 import { trends } from "./trendModel";
+import { sampleNoun } from "@/lib/sampleNoun";
 
 /** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without
     one; `NO_TESTS` for a table that holds none (a header alone), so that Methods never claims a test the run did not save. */
@@ -118,8 +119,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
 
 /** What a run's files are called: "image" for a run of single 2D images, as its header counts them (r14 ood L10), else "stack". */
 function useFileNoun(run: Run): string {
-  const twoD = useAnalyses().data?.find((a) => a.id === run.tool)?.planes === "2d" || (!!run.config && planar(run.config));
-  return twoD ? "image" : "stack";
+  return sampleNoun(useAnalyses().data?.find((a) => a.id === run.tool), !!run.config && planar(run.config));
 }
 
 /** run_config.json in plain words, a methods paragraph to copy, and the record itself. */
