@@ -118,3 +118,16 @@ describe("a row's censored samples (walk-5 L18)", () => {
     expect(rowArrow([null, null])).toEqual({ bound: null });
   });
 });
+
+describe("a chart past a million (r13 aes N8)", () => {
+  const g = (mean: number) => ({ name: String(mean), series: 0, points: [{ label: "s", value: mean, aux: false }], mean, n: 1, nPrimary: 1, nAux: 0, missing: 0 }) as StripGroup;
+  it("writes millions down to 0.1 M, never 1,149 k on a 1,500 k axis", () => {
+    const groups = [g(1_149_000), g(612_000)];
+    const n = chartNumbers(groups, "number");
+    expect(n.suffix).toBe("M");
+    expect(meanText(groups[0]!, "number", n)).toBe("1.15\u00a0M");
+  });
+  it("keeps thousands while a mean is below 0.1 M", () => {
+    expect(chartNumbers([g(1_149_000), g(80_000)], "number").suffix).toBe("k");
+  });
+});

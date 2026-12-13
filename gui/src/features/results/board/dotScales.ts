@@ -83,10 +83,12 @@ const MOST_DECIMALS = 3;
 /** A chart's numbers as they are, each mean in its own three figures: what a single value is written in. */
 export const PLAIN: ChartNumbers = { div: 1, suffix: "", decimals: -1 };
 
-/** From this largest value a chart writes thousands ("k"), and from the next millions ("M"). */
-const COMPACT: readonly [number, number, string][] = [
-  [1e6, 1e6, "M"],
-  [1e5, 1e3, "k"],
+/** From this largest value a chart writes thousands ("k"), and from the next millions ("M"); the last: the least value
+    the notation writes (millions down to 0.1 M, so "1.15 M" sits on a "1.5 M" axis, never "1,149 k" on "1,500 k": r13
+    aes N8; never "0.080 M"). */
+const COMPACT: readonly [number, number, string, number][] = [
+  [1e6, 1e6, "M", 1e5],
+  [1e5, 1e3, "k", 1e3],
 ];
 
 /** The notation of a chart of `groups` (`ChartNumbers`). */
@@ -97,7 +99,7 @@ export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat)
   // every non-zero mean and the first tick above 0 reach (r12 walk-2 L22)
   const firstTick = scaleLinear().domain([0, largest]).nice(TICKS.journal).ticks(TICKS.journal).find((t) => t > 0) ?? largest;
   const least = Math.min(firstTick, ...groups.flatMap((g) => (g.mean === null || g.mean === 0 ? [] : [Math.abs(g.mean * k)])));
-  const [, div, suffix] = COMPACT.find(([at, by]) => largest >= at && least >= by) ?? [0, 1, ""];
+  const [, div, suffix] = COMPACT.find(([at, , , floor]) => largest >= at && least >= floor) ?? [0, 1, ""];
   const means = groups.flatMap((g) => (g.mean === null ? [] : [(g.mean * k) / div]));
   const counts = format === "number" && groups.some((g) => g.points.length > 0) && groups.every((g) => g.points.every((p) => Number.isInteger(p.value)));
   // the largest's three figures, and at least two of the smallest (never "0.05 M" for 51,200 beside 1.15 M), at most MOST_DECIMALS more
