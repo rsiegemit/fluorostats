@@ -67,11 +67,12 @@ export function FileSetting({ param: p, folder = false, value, onChange, start, 
 /** What the run list offers, or why it offers nothing (`count` runs listed, `saved` of them with label images). */
 export function runChoiceHelp(count: number, saved: number): string {
   if (count === 0) return "No other run of these images saved its objects as label images yet: run the analysis again with “Save the objects as label images” on (under More settings) to compare with it.";
-  if (saved === 0) return "None of these runs saved its objects as label images: run one again with “Save the objects as label images” on (under More settings).";
+  if (saved === 0) return "No other run saved its objects as label images: run one again with “Save the objects as label images” on (under More settings) to compare with it.";
   return "Another run of this app that saved its objects as label images, e.g. the same images with other settings, or a repeat at another threshold method.";
 }
 
-/** "Or one of your runs": the app's 2D and 3D runs that saved label images, those on the same images first; one that saved none is left out (the help says why, r12 paper L22). */
+/** "Or one of your runs": the app's 2D and 3D runs that saved label images, those on the same images first; one that saved none is left out (the help says why, r12 paper L22).
+    With none to choose, only the sentence saying so and how to make one, never an empty "None" list (r13 walk-4 N1). */
 function RunChoice({ runs, chosen, onChange }: { runs: ReturnType<typeof segmentationRuns>; chosen: string; onChange: (v: string) => void }) {
   const id = useId();
   const label = useRunLabel();
@@ -84,9 +85,10 @@ function RunChoice({ runs, chosen, onChange }: { runs: ReturnType<typeof segment
     </option>
   );
   const [same, other] = [runs.same.filter((j) => j.labels), runs.other.filter((j) => j.labels)];
+  if (saved === 0) return <p className={s.note}>{help}</p>;
   return (
     <Field label="Or one of your runs" help={help} htmlFor={id}>
-      <Select id={id} value={chosen} onChange={(e) => onChange(e.target.value)} disabled={saved === 0}>
+      <Select id={id} value={chosen} onChange={(e) => onChange(e.target.value)}>
         <option value="">None</option>
         {same.length > 0 && <optgroup label="On the same images">{same.map(option)}</optgroup>}
         {other.length > 0 && <optgroup label={same.length ? "On other images" : "Your runs"}>{other.map(option)}</optgroup>}

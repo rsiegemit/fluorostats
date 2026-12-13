@@ -9,6 +9,7 @@ import { fmtDuration } from "@/lib/format";
 import { fmtWhen, isAnalysisKind } from "@/lib/runName";
 import { sameDay } from "@/lib/dates";
 import { APP_NAME } from "@/lib/appName";
+import { DATASET_LAYOUT } from "@/lib/copy";
 
 export const FINAL_STATUSES: readonly JobStatus[] = ["succeeded", "failed", "cancelled", "interrupted"];
 
@@ -238,7 +239,7 @@ export function failureAdvice(job: Pick<Job, "status" | "error"> & { kind?: stri
   if (job.status === "interrupted") return `${APP_NAME} was closed while this ran, so it stopped part-way. ${again}`;
   const error = job.error ?? "";
   if (!side && /no (volume|image) files found/i.test(error)) {
-    return "Choose a folder that holds the stacks themselves (one subfolder per condition), and check that their file type is supported.";
+    return `Choose a folder that holds ${DATASET_LAYOUT}, and check that the stacks' file type is supported.`;
   }
   if (/not found|no such file|does not exist/i.test(error)) {
     return `A file the run needs was moved, renamed or is on a drive that is not connected. ${side ? "Check the files where you set it up" : "Check the paths in Experiment"} and run again.`;

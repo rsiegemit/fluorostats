@@ -33,6 +33,7 @@ import { strongestMeasures } from "./board/findings";
 import { RecordTab } from "./RecordTab";
 import { ScoreRun } from "./ScoreRun";
 import { BlankNotices } from "./BlankNotices";
+import { ChannelSetsNotice } from "./ChannelSetsNotice";
 import { ExtraFieldsNotice, FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
@@ -363,7 +364,7 @@ function FinishedLayout({ run, path, runs, header, tool, command, summary, list,
         ) : (
           <>
             {tab === "summary" && (charted ? <ChartTally.Provider value={tally.say}>{summary()}</ChartTally.Provider> : summary())}
-            {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} />}
+            {tab === "tables" && <TablesTab files={tables} tool={tool} run={parentRunOf(run)} measures={measures} />}
             {tab === "figures" && (charted ? <ChartTally.Provider value={tally.say}><ChartedFigures run={run} command={command} files={figures} /></ChartTally.Provider> : <FiguresTab files={figures} names={sampleNames(run.config)} order={{ measures, conditions: conditionOrder(run.config) }} />)}
             {tab === "record" && <RecordTab run={run} />}
             {tab === "sweep" && <SweepView path={path} order={conditionOrder(run.config)} control={controlOf(run.config)} jobs={jobs} />}
@@ -383,15 +384,19 @@ function RunNotices({ run }: { run: Run }) {
     warning && `${warning}${run.config ? "" : " The settings that made these tables are unknown."}`,
     unfinished && `This run's record is marked “${String(run.config!.status)}”, so some outputs may be missing.`,
   ].filter((n): n is string => typeof n === "string");
-  if (notes.length === 0) return null;
   return (
-    <div className={s.pad}>
-      {notes.map((n) => (
-        <Notice key={n} tone="warn">
-          {n}
-        </Notice>
-      ))}
-    </div>
+    <>
+      {notes.length > 0 && (
+        <div className={s.pad}>
+          {notes.map((n) => (
+            <Notice key={n} tone="warn">
+              {n}
+            </Notice>
+          ))}
+        </div>
+      )}
+      <ChannelSetsNotice run={run} className={s.pad} />
+    </>
   );
 }
 

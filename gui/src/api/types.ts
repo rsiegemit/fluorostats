@@ -498,6 +498,8 @@ export interface Sweep {
   /** Why no test or trend of the sweep is read (time points counted as samples), and the independent files behind each condition then. */
   untested?: string | null;
   files?: Record<string, number>;
+  /** A value's exact trend count is still being made: its trend is a preview's meanwhile (labelled), and the sweep is read again. */
+  pending?: boolean;
 }
 
 /** Before a repeat or re-run writes among the user's data: the very folders named, agreed; or kept with the app's runs. */
