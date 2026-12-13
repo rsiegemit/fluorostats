@@ -16,12 +16,13 @@ import { comparesAcross, mixedDepthNote } from "./board/findings";
 import { chartNumbers, meanText, type ChartNumbers } from "./board/dotScales";
 import type { DotRow } from "./DotChart";
 import type { StripGroup, ValueFormat } from "./summaryModel";
-import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
 import { deltaText, isClear, statText } from "./board/words";
 import st from "./SummaryTab.module.css";
 import tt from "./TablesTab.module.css";
 import s from "./charts.module.css";
 import { orderedSeries } from "@/lib/series";
+import { metricAxis } from "./estimates";
+import { censoredNote, censoredSamples, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./trendModel";
 
 /** The conditions of the run whose table a stats run read: its order and control, so each keeps its colour from there. */
 export interface Conditions {

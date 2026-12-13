@@ -6,9 +6,10 @@ import type { Scalar, Table } from "@/api/types";
 import { conditionColors, conditionSeries } from "@/lib/color";
 import { fmtValue, listed, MISSING } from "@/lib/format";
 import type { DotRow } from "./DotChart";
-import { ALL_IMAGES, batchVerdict, type Estimate } from "./methodsModel";
 import { orderedSeries } from "@/lib/series";
 import { num, str } from "./tableCells";
+import { type Estimate } from "./estimates";
+import { ALL_IMAGES, batchVerdict } from "./scoringModel";
 
 /** The pooled answer of a folder scored in several conditions, said after each condition's own (`seriesVerdict`). */
 export const pooledText = (summary: Table, iou: number | null): string => {

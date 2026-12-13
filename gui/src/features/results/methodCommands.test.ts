@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
-import { agreementRows, agreementVerdict, apRows, biasRows, blandAltmanGroups, concordanceRows, correlationRows, estimateText, objectCounts, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, censoredNote, censoredSamples, isBatch, pairingNote, validationVerdict, trendHeadline, trendMeans, trendText, trendVerdict, trends, trendMeansText } from "./methodsModel";
 import { trendNumbers } from "./TrendSection";
 import { meanText } from "./board/dotScales";
 import { anyInterval, conditionScores, conditionScoreRows, noIntervalNote, seriesVerdict, pooledText, summaryNoInterval } from "./scoreSeries";
+import { estimateText } from "./estimates";
+import { agreementRows, agreementVerdict, biasRows, blandAltmanGroups, concordanceRows, correlationRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict } from "./agreementModel";
+import { apRows, objectCounts, pairedRows, pairedVerdict, scoreRows, summaryScoreRows, apByCondition, batchVerdict, isBatch, pairingNote, validationVerdict } from "./scoringModel";
+import { censoredNote, censoredSamples, trendHeadline, trendMeans, trendText, trendVerdict, trends, trendMeansText } from "./trendModel";
 
 const table = (columns: string[], rows: (string | number | null)[][]): Table => ({ columns, rows, total_rows: rows.length, truncated: false }) as unknown as Table;
 
@@ -429,7 +432,7 @@ describe("several methods against one reference, and ratios", () => {
 
 describe("an agreement of two shares, and its colours", () => {
   it("is in percentage points, as every other screen shows a share", async () => {
-    const { inPoints, pointsInPercent } = await import("./methodsModel");
+    const { inPoints, pointsInPercent } = await import("./agreementModel");
     const e = (value: number) => ({ value, low: value - 0.01, high: value + 0.01 });
     const r = { subset: "All samples", a: "x", b: "y", n: 13, bias: e(-0.1504), lower: e(-0.429), upper: e(0.128), ccc: e(0.9), icc: e(0.9), pearson: 0.9, spearman: 0.9 };
     const p = inPoints(r);

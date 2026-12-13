@@ -1,10 +1,10 @@
 import type { Sweep } from "@/api/types";
 import { DotChart, type DotRow } from "../DotChart";
-import { SCORES } from "../methodsModel";
 import { bestScore, nameOf, SCORE_DECIMALS, scoreMeasures, scoreText, scoringText } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { CI_WORDS } from "@/lib/copy";
 import { MISSING } from "@/lib/format";
+import { SCORES } from "@/features/results/scoringModel";
 
 /** A score's name as the score run's own summary says it. */
 const scoreName = (m: string) => SCORES.find((x) => x.column === m)?.label ?? m;

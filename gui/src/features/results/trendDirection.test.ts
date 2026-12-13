@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Trend } from "./methodsModel";
 import { censoredTrendReason, notComparable, trendDirection, trendQText, trendRowLabel } from "./TrendSection";
+import { type Trend } from "./trendModel";
 
 describe("a stats run on a depth table whose stacks reach different depths", () => {
   it("keeps the full depth out of its answers, and says why as the board does", () => {

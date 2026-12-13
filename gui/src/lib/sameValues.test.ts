@@ -5,9 +5,9 @@ import { reasonInWords, sameValuesColumn } from "./sameValues";
 import { untestedPairsSentence } from "./methodsUntested";
 import type { Sweep } from "@/api/types";
 import { notTested } from "@/features/results/ContrastsTable";
-import { trends } from "@/features/results/methodsModel";
 import { welchEffects, welchText } from "@/features/results/statsRows";
 import { trendCell } from "@/features/results/sweep/SweepTable";
+import { trends } from "@/features/results/trendModel";
 
 const MW = "Mann-Whitney U, two-sided";
 const KW = "Kruskal-Wallis H, tie-corrected (exact permutation p)";
