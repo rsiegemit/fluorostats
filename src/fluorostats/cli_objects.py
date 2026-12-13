@@ -31,6 +31,7 @@ OPTION_NAMES = (
 )
 
 
+# exception MOD-6: one click option per flag; the options are the interface
 def options(dims: int):
     """quant2d's (``dims`` 2) or quant3d's (3; no --object-shape, which is 2D) options."""
 
