@@ -5,7 +5,7 @@
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { asDesktopApp, choose, windowTitle } from "./desktopHost";
-import { dataRoot, expect, fileRow, libraryList, login, openStack, showLibrary, test } from "./fixtures";
+import { dataRoot, expect, fileRow, libraryList, login, openStack, runExperimentJob, showLibrary, test } from "./fixtures";
 
 const workspace = (page: Page, name: string) => page.getByRole("navigation", { name: "Workspaces" }).getByRole("link", { name, exact: true });
 const condition = (page: Page, name: string) => page.getByRole("region", { name: `Condition ${name}` });
@@ -83,6 +83,24 @@ test("File › Open Folder… in the desktop app opens that dataset: the title, 
   await expect(page.getByText("This experiment is from experiment.")).toBeVisible();
   await page.getByRole("button", { name: "Start from Series A" }).click();
   await expect(condition(page, "48 h")).toBeVisible();
+});
+
+test("viewing a run of another dataset leaves the open dataset as it was (r14 walk-3 R13-8b)", async ({ page }) => {
+  // Regression: viewing a run set the window's open dataset to the run's, so Experiment then asked "X is open now"
+  test.setTimeout(180_000);
+  const id = await runExperimentJob(`E2E open dataset ${Date.now()}`);
+  await login(page);
+  await openStack(page, ["Series A"], "2h_1.tif");
+  await expect(documentName(page)).toHaveText("Series A");
+  // into the run in the same window (no reload), as the runs rail goes there
+  await page.evaluate((to) => {
+    history.pushState({}, "", to);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, `/results?job=${id}`);
+  await expect(page.getByRole("tablist", { name: "Result views" })).toBeVisible();
+  await expect(documentName(page)).toHaveText("experiment");
+  await workspace(page, "Explore").click();
+  await expect(documentName(page)).toHaveText("Series A");
 });
 
 test("a folder of tables opened in the desktop app is never offered as a dataset to start from", async ({ page }) => {
