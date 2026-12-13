@@ -32,6 +32,7 @@ import { strongestMeasures } from "./board/findings";
 import { RecordTab } from "./RecordTab";
 import { ScoreRun } from "./ScoreRun";
 import { BlankNotices } from "./BlankNotices";
+import { ChannelSetsNotice } from "./ChannelSetsNotice";
 import { ExtraFieldsNotice, FailuresNotice } from "./FailuresNotice";
 import { CommandSummary } from "./CommandSummary";
 import { ExportMenu, RunHeader } from "./RunIndex";
@@ -381,15 +382,19 @@ function RunNotices({ run }: { run: Run }) {
     warning && `${warning}${run.config ? "" : " The settings that made these tables are unknown."}`,
     unfinished && `This run's record is marked “${String(run.config!.status)}”, so some outputs may be missing.`,
   ].filter((n): n is string => typeof n === "string");
-  if (notes.length === 0) return null;
   return (
-    <div className={s.pad}>
-      {notes.map((n) => (
-        <Notice key={n} tone="warn">
-          {n}
-        </Notice>
-      ))}
-    </div>
+    <>
+      {notes.length > 0 && (
+        <div className={s.pad}>
+          {notes.map((n) => (
+            <Notice key={n} tone="warn">
+              {n}
+            </Notice>
+          ))}
+        </div>
+      )}
+      <ChannelSetsNotice run={run} className={s.pad} />
+    </>
   );
 }
 
