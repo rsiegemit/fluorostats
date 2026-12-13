@@ -319,7 +319,7 @@ function ConditionsSection({ conditions, root }: { conditions: RecordView["condi
               <th scope="row">{c.name}</th>
               <td className={s.r}>{c.primary}</td>
               <td className={s.r}>{c.aux || "—"}</td>
-              <td>{shared ? <span className={s.muted}>shared, below</span> : <Blanks paths={c.background} root={root} />}</td>
+              <td>{shared ? <span className={s.muted}>Shared (see below)</span> : <Blanks paths={c.background} root={root} />}</td>
             </tr>
           ))}
         </tbody>
