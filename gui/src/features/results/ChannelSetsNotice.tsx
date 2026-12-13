@@ -15,7 +15,7 @@ export function ChannelSetsNotice({ run, className }: { run: Run; className?: st
   if (!spec || !table) return null;
   const role = table.columns.indexOf("role");
   const rows = table.rows.filter((r) => role < 0 || r[role] !== ROLE.aux);
-  const said = channelSetsSentence(channelSets(table.columns, rows, spec.groupColumn));
+  const said = channelSetsSentence(channelSets(table.columns, rows, spec.groupColumn), false); // the title is its lead
   if (!said) return null;
   return (
     <div className={className}>
