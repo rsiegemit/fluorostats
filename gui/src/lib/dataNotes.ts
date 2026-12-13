@@ -54,6 +54,10 @@ function emptyChannels(texts: readonly string[]): string {
   return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${at.slice(0, -1).join(", ")} and ${at[at.length - 1]}` : "a channel";
 }
 
+/** What a run's unlabelled planes were read as, as its notes say: "z-slices", "channels", or both. */
+const planesAs = (texts: readonly string[]) =>
+  [...new Set(texts.map((t) => (/read as channels/.test(t) ? "channels" : "z-slices")))].join(" or ");
+
 /** The largest share of an image the run's crop notes say was cropped ("up to 40 % of an image"), or "". */
 function mostCropped(texts: readonly string[]): string {
   const shares = texts.flatMap((t) => /cropped (\d+) %/.exec(t)?.[1] ?? []).map(Number);
@@ -74,6 +78,7 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> =
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
   cropped: (n, texts) => `${files(n)} cropped of a uniform border${mostCropped(texts)}`,
   blanks_common_depth: (_, texts) => `Blanks averaged over their common depth${commonDepth(texts)}`,
+  planes_unsaid: (n, texts) => `${files(n)} not saying whether ${n === 1 ? "its" : "their"} planes are z-slices or channels: read as ${planesAs(texts)}`,
   time_points_as_samples: (n) => `${files(n, "time-lapse")} counted as several samples: repeated measures of one sample; the run's tables test them as independent (flagged); not tested here`,
   time_points_as_conditions: (n) => `${files(n)} in every time-point condition: the comparisons do not pair them`,
 };
@@ -123,6 +128,7 @@ const SENTENCE: Record<string, (n: number, texts: readonly string[]) => string> 
   lossy: (n) => `${Files(n, "lossily compressed JPEG")} ${was(n)} measured; JPEG intensities are not those imaged.`,
   cropped: (n, texts) => `Uniform borders were cropped from ${files(n)} before measuring${mostCropped(texts)}.`,
   blanks_common_depth: (_, texts) => `Blanks of different depths were averaged slice by slice over their common depth${commonDepth(texts)}.`,
+  planes_unsaid: (n, texts) => `${Files(n)} did not say whether ${n === 1 ? "its" : "their"} planes were z-slices or channels; nothing was chosen, so they were read as ${planesAs(texts)}.`,
   time_points_as_samples: (n) =>
     `The time points of ${n === 1 ? "one time-lapse file were" : `${n} time-lapse files were each`} counted as samples of one condition; they are repeated measures of the same sample, and the tests treated them as independent samples (pseudo-replication), so their p-values are too small.`,
   time_points_as_conditions: (n) =>

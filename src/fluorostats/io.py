@@ -44,6 +44,7 @@ import tifffile
 
 from . import io_tiff, io_vendors, keyence, notes
 from .io_canonical import (
+    NOT_2D,
     PLANES_ENV,
     TIME_POINTS_ENV,
     canonicalize_image,
@@ -419,10 +420,7 @@ def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
     if loader is None:  # a format read only as a volume
         arr, meta = cast(Callable, cast(Format, fmt).volume)(path)
         if arr.shape[1] != 1:
-            raise ValueError(
-                f"{path.name} is a z-stack of {arr.shape[1]} planes, not a 2D image; "
-                "measure it with the 3D network and coverage analysis, or export one plane."
-            )
+            raise ValueError(NOT_2D.format(name=path.name, n=arr.shape[1]))
         arr, meta = _single_plane(arr, meta)
     else:
         arr, meta = loader(path)
