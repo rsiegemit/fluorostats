@@ -83,7 +83,9 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   };
   // under "Strongest first" only what was tested; the rest under their own heading, never ranked with them (r10 cells U-h)
   const ranked = title === "Strongest first";
-  const tested = ranked ? ordered.filter((m) => testedHere(board, m.column) || same.has(m.column) || testedElsewhere(board, m) !== null) : ordered;
+  // a twin of a measure above ("Same as …") sits with it: ranked only when that one was tested (r14 ood L21)
+  const twinTested = (m: MetricSpec) => { const twin = same.get(m.column); return !!twin && (testedHere(board, twin.column) || testedElsewhere(board, twin) !== null); };
+  const tested = ranked ? ordered.filter((m) => testedHere(board, m.column) || twinTested(m) || testedElsewhere(board, m) !== null) : ordered;
   // a measure tested only in its own family (switched on, or secondary by the analysis) is never ranked with the main ones (lead decision 1)
   const separate = ranked ? tested.filter((m) => separately(board, m.column)) : [];
   const first = tested.filter((m) => !separate.includes(m));

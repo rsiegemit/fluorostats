@@ -105,6 +105,17 @@ describe("the results index", () => {
     expect(within(row("Objects counted")).getByText("Same as Separate pieces")).toBeInTheDocument();
   });
 
+  it("lists a twin of an untested measure with it under Not tested, never ranked above it (r14 ood L21)", () => {
+    const PIECES = metric("n_components", "Separate pieces");
+    const OBJECTS = metric("n_objects", "Objects counted");
+    const table = { columns: ["volume_fraction", "n_components", "n_objects"], rows: [[1, 3, 3], [2, 5, 5]] };
+    const t = { metric: "volume_fraction", window: "", a: "A", b: "B", nA: 3, nB: 3, p: 0.01, q: 0.01, delta: 1, test: "", correction: "", reason: "" };
+    render(<ResultList board={board({ shown: [SHARE, PIECES, OBJECTS], all: [SHARE, PIECES, OBJECTS], table, testsOf: (c: string) => (c === SHARE.column ? [t] : []) } as never)} onShow={vi.fn()} />);
+    const untested = screen.getByRole("list", { name: "Not tested" });
+    expect(within(untested).getByRole("button", { name: /^Separate pieces/ })).toBeInTheDocument();
+    expect(within(untested).getByRole("button", { name: /^Objects counted/ })).toBeInTheDocument();
+  });
+
   it("marks one tool in progress at a time: the figure sheet, while it is up, not the comparison under it", () => {
     render(<ResultList board={board({ open: { column: SHARE.column, tool: "compare" }, figure: COUNT.column })} onShow={vi.fn()} />);
     expect(screen.getAllByRole("button", { current: true })).toHaveLength(1);

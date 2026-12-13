@@ -268,7 +268,8 @@ function PickerList({ browse, mode, onOpen }: { browse: Browse; mode: Mode; onOp
       onBack={canUp ? up : undefined}
       autoFocus={tookFocus}
       mark={(e) => (mode.kind === "stacks" && ticked.includes(e.path) ? <Check {...ICON_STRONG} className={s.tick} aria-label="Chosen" /> : null)}
-      onPoint={(e) => browse.setPointed(mode.kind === "folder" && e.kind === "folder" ? e.path : null)}
+      // only a plain "Use" chooser (a moved folder's) takes the sub-folder chosen; Fill from and Save in act on the folder in view
+      onPoint={(e) => browse.setPointed(mode.kind === "folder" && !mode.action && e.kind === "folder" ? e.path : null)}
     />
   );
 }
