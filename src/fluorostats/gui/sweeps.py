@@ -48,6 +48,7 @@ from ..stats_trend import (
 from ..validate_batch import ALL_IMAGES
 from .catalog import Analysis, catalog
 from .commands import commands
+from .dataguard import guard_new_outputs
 from .forms import Param
 from .jobs import GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind
 from .security import confine
@@ -92,6 +93,11 @@ class SweepIn(BaseModel):
     score: bool = False
     # where the folder the run read is now, when it moved (`repeats.relocated`)
     input_dir: str | None = None
+    # the repeats' new folders the user agreed, in a dialog that named them, to write among
+    # their data (`dataguard.guard_new_outputs`: agreeing to the run's own never covers them)
+    confirm_output: list[str] = []
+    # write the repeats among FluoroStats's runs instead of beside the run
+    in_runs: bool = False
 
 
 class SweepRun(BaseModel):
@@ -252,6 +258,57 @@ def check_value(param: Param, value: Value) -> str | None:
         return f"{value:g} is below what {param.label.lower()} accepts"
     if hi is not None and (value > hi or (param.highest_open and value == hi)):
         return f"{value:g} is above what {param.label.lower()} accepts"
+    return None
+
+
+# Settings a value of which the run's stacks may not hold: a count of slices, bounded by the
+# shallowest stack's; a width in pixels, by the narrowest stack's.
+SLICES_BOUNDED = frozenset({"n_surface"})
+SIZE_BOUNDED = SLICES_BOUNDED | {"downsample_xy", "sigma", "bg_radius"}
+
+
+def smallest_sizes(kind: str, held: dict) -> tuple[int, int] | None:
+    """The fewest slices and fewest pixels across among the stacks the run read (its
+    manifest's, its conditions', or its folder's), from their headers; None when none
+    can be read so (`fio.read_volume_layout`)."""
+    from .. import io as fio
+    from ..cli import quant_inputs
+    from .dataguard import manifest_paths
+
+    paths = [Path(p) for p in manifest_paths(held)]
+    if not paths and isinstance(held.get("input_dir"), str) and kind in GROUPED_KINDS:
+        params = held.get("params") or {}
+        paths = quant_inputs(kind, Path(held["input_dir"]), params.get("leave_out") or [])
+    shapes = []
+    for p in paths:
+        try:
+            shapes.append(fio.read_volume_layout(p)[0])
+        except NotImplementedError:
+            continue
+        except fio.READ_ERRORS:
+            continue
+    if not shapes:
+        return None
+    return min(int(s[1]) for s in shapes), min(min(int(s[2]), int(s[3])) for s in shapes)
+
+
+def fits_stacks(param: Param, value: Value, fewest: tuple[int, int] | None) -> str | None:
+    """Why ``value`` of ``param`` (`SIZE_BOUNDED`) is more than the run's stacks hold
+    (``fewest``: their fewest slices and pixels across, `smallest_sizes`), in words; else None."""
+    if fewest is None or isinstance(value, str):
+        return None
+    slices, across = fewest
+    if param.name in SLICES_BOUNDED and value >= slices:
+        return (
+            f"{value:g} is {'more than' if value > slices else 'every one of'} the {slices} "
+            f"slices of the shallowest stack, so no slice would be left below them: "
+            f"{param.label.lower()} can be at most {slices - 1} here"
+        )
+    if param.name not in SLICES_BOUNDED and value >= across:
+        return (
+            f"{value:g} is not less than the narrowest stack, {across} pixels across: "
+            f"{param.label.lower()} must be smaller than that here"
+        )
     return None
 
 
@@ -439,6 +496,9 @@ def repeat_run(
         )
     values = [v for v in dict.fromkeys(given) if current is None or v != current]
     problems = [p for p in (check_value(param, v) for v in values) if p and not folder]
+    if not problems and param.name in SIZE_BOUNDED:  # what the run's stacks can hold
+        fewest = smallest_sizes(kind, held)
+        problems = [p for p in (fits_stacks(param, v, fewest) for v in values) if p]
     if not values or len(values) > MAX_VALUES or problems:
         raise HTTPException(
             422, problems[0] if problems else f"give 1 to {MAX_VALUES} values the run does not have"
@@ -453,7 +513,10 @@ def repeat_run(
             if scored
             else {}
         )
-        targets = [repeat_folder(out, param, v) if beside else None for v in values]
+        targets: list[Path | None] = []
+        for v in values:  # each the very folder written, not taken by the one before
+            free = jobs.free_output(repeat_folder(out, param, v), [t for t in targets if t])
+            targets.append(free if beside and not body.in_runs else None)
         for v in values:  # every score checked before any run starts
             if scored:
                 score_spec(held_score, "", current if folder else None, str(v) if folder else None)
@@ -461,6 +524,9 @@ def repeat_run(
         raise HTTPException(422, "this run's score settings are gone: score it again") from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+    settings = request.app.state.settings  # a repeat on another folder reads that one too
+    reads = [Path(str(v)) for v in values] if folder else []
+    guard_new_outputs(targets, held, settings, body.confirm_output, reads)
     started = []
     for v, target in zip(values, targets):
         label = f"{parent_label} · {param.label} {shown_value(param, v)}"

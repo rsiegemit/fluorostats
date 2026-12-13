@@ -73,9 +73,13 @@
   width: 16px;
   color: var(--accent);
 }
-.item:disabled {
+.item:disabled,
+.item[aria-disabled="true"] {
   color: var(--ink-off);
   background: transparent;
+}
+.item[aria-disabled="true"]:focus-visible {
+  background: var(--raise);
 }
 .group {
   margin-top: var(--space-1);

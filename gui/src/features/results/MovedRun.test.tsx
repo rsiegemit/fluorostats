@@ -60,7 +60,7 @@ describe("a run whose results folder was moved (r12 walk-2 M2)", () => {
     api.rerunJob.mockResolvedValueOnce({ id: "j2" });
     show();
     await userEvent.click(screen.getByRole("button", { name: "Run again" }));
-    expect(api.rerunJob).toHaveBeenCalledWith("j1", [], {}, undefined);
+    expect(api.rerunJob).toHaveBeenCalledWith("j1", [], {}, undefined, {});
     expect((await screen.findByTestId("where")).textContent).toBe("/experiment?job=j2");
   });
 
@@ -73,7 +73,7 @@ describe("a run whose results folder was moved (r12 walk-2 M2)", () => {
     expect(document.body.textContent).not.toMatch(/\/tmp/);
     await userEvent.click(screen.getByRole("button", { name: "Choose the folder…" }));
     await userEvent.click(screen.getByRole("button", { name: "pick folder" }));
-    expect(api.rerunJob).toHaveBeenLastCalledWith("j1", [], {}, "/tmp/y/data");
+    expect(api.rerunJob).toHaveBeenLastCalledWith("j1", [], {}, "/tmp/y/data", {});
     expect((await screen.findByTestId("where")).textContent).toBe("/experiment?job=j3");
   });
 

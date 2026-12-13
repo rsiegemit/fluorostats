@@ -223,9 +223,13 @@ export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun
   return [control ? "control" : "", counted, g.nAux ? `+${g.nAux} extra` : "", short, beyond, empty ? `${empty} no usable volume` : "", other ? `${other} ${why}` : ""].filter(Boolean);
 }
 
-/** The bound a censored value lies beyond: "> 475 µm" (λ's, in µm), or "> the stack" when the run did not record it. */
-const boundText = (g: Pick<StripGroup, "censorBound" | "censorBoundTop">) =>
-  `> ${g.censorBound != null ? `${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(Number(v.toPrecision(3))))} ${shownUnits("µm")}` : "the stack"}`;
+/** The bound a censored value lies beyond: "> 475 µm" (λ's, in µm); stacks of different depths by their depths, never a
+    range as a bound ("beyond their stacks' depths, 139–475 µm": r13 walk-2 L16); "> the stack" when the run did not record it. */
+const boundText = (g: Pick<StripGroup, "censorBound" | "censorBoundTop">) => {
+  if (g.censorBound == null) return "> the stack";
+  const span = `${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(Number(v.toPrecision(3))))} ${shownUnits("µm")}`;
+  return span.includes("–") ? `beyond their stacks' depths, ${span}` : `> ${span}`;
+};
 
 /**
  * What a condition with samples but no mean shows in place of its mean: the bound its values lie

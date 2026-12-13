@@ -1,5 +1,6 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Announcer } from "@/components";
 import type { Draft } from "./model";
 import { LeftOutList, UndoBar, useLeaveOut } from "./LeaveOut";
 import { unusableWhy, useLeaveOutFiles } from "./useStackChecks";
@@ -22,6 +23,24 @@ describe("leaving stacks out", () => {
     expect(result.current.undo).toBeNull();
   });
 
+  it("says the Undo aloud, and lands focus on the stack that came back (r13 a11y L3)", async () => {
+    render(
+      <>
+        <Announcer />
+        <div data-stack="s1">
+          <div role="button" tabIndex={0}>
+            a1
+          </div>
+        </div>
+      </>,
+    );
+    const { result } = renderHook(() => useLeaveOut(draft, vi.fn()));
+    act(() => result.current.leaveOut(["s1"]));
+    act(() => result.current.restore());
+    expect(await screen.findByText("Undone: a1 left out")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "a1" })).toHaveFocus());
+  });
+
   it("passes on why a step left them out, one reason for all or one per stack", () => {
     const dispatch = vi.fn();
     const { result } = renderHook(() => useLeaveOut(draft, dispatch));
@@ -41,7 +60,7 @@ describe("leaving stacks out", () => {
     act(() => result.current.leaveOutUnreadable(["s1", "s2"]));
     expect(leaveOut).toHaveBeenLastCalledWith(["s1", "s2"], { s1: "could not be read: not a TIFF file", s2: "could not be measured: a 2D image" });
     act(() => result.current.leaveOutPaths(["/d/A/a2.tif"]));
-    expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "the same stack as another in the run" });
+    expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "duplicating a stack kept in the run" });
     expect(unusableWhy("empty", false)).toBe("could not be read: empty");
   });
 

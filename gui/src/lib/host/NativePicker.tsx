@@ -4,7 +4,7 @@ import type { FileFormat } from "@/api/types";
 import type { PickerMode } from "@/features/library/FolderPicker";
 import { rootOf } from "@/features/library/libraryModel";
 import { host } from "./index";
-import { refusal, stackExtensions, useGrantChosen } from "./openPaths";
+import { GrantUnanswered, refusal, stackExtensions, useGrantChosen } from "./openPaths";
 import { safeLocalStorage } from "@/lib/storage";
 import type { FileFilter } from "./types";
 
@@ -78,7 +78,11 @@ export function NativePicker({ title, mode, start, onCancel }: { title: string; 
         }
         deliver(mode, paths);
       })
-      .catch(onCancel);
+      .catch((e: unknown) => {
+        // a choice the engine could not make readable is said so, never dropped without a word
+        if (e instanceof GrantUnanswered) void host.notify(e.message);
+        onCancel();
+      });
   }, [formats, roots, grant, mode, title, start, onCancel]);
 
   return null;

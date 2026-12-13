@@ -1,6 +1,7 @@
 import type { PreviewEstimate } from "@/api/types";
 import { Tooltip } from "@/components";
 import { estimateText } from "@/features/experiment/runEstimate";
+import { useHeaders } from "@/features/experiment/headers";
 import { useTreeStacks } from "@/features/jobs/useTreeStacks";
 import { looksLikeBlank } from "@/features/library/libraryModel";
 import { costLine, memoryText } from "./budgetText";
@@ -14,7 +15,10 @@ export function RunCost({ kind, estimate, planes = null }: { kind: string; estim
   const noun = planes === 1 ? "image" : "stack";
   // what a run would measure: the stacks a reader opens, never a blank, an empty file or one no reader opens
   const tree = useTreeStacks();
-  const stacks = tree.readable.filter((p) => !looksLikeBlank(p)).length;
+  const opened = tree.readable.filter((p) => !looksLikeBlank(p));
+  // and whose header reads, as Experiment counts them (`useHeaders`): a broken file opens no stack (r13 ood M6)
+  const headers = useHeaders(opened);
+  const stacks = opened.filter((p) => headers.get(p)?.state !== "unreadable").length;
   const unreadable = tree.paths.filter((p) => !looksLikeBlank(p)).length - stacks;
   const time = estimateText(kind, stacks);
   const count = stacks < 1 ? null : `${stacks} ${stacks === 1 ? noun : `${noun}s`}`;

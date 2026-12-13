@@ -48,6 +48,12 @@ const unreadableSentence = (mapped: readonly MappedProblem[], draft: Draft) => {
   return n === 1 ? `A file ${verb}. Leave it out to run the rest.` : `${n} files ${verb}. Leave them out to run the rest.`;
 };
 
+/** No stack of any condition can be measured: the first condition's own sentence (its files and why), then the others. */
+const nothingMeasurable = (mapped: readonly MappedProblem[], draft: Draft) => {
+  const names = mapped.slice(1).map((p) => draft.conditions.find((c) => c.id === p.conditionId)?.name.trim() || "a condition");
+  return names.length ? `${mapped[0]!.text} Nothing in ${listed(names)} can be measured either.` : mapped[0]!.text;
+};
+
 /** Why the conditions' names cannot name a run's groups: one without a name, or two alike; null when they can. */
 function nameProblem(draft: Draft): string | null {
   const names = draft.conditions.filter((c) => c.stacks.length).map((c) => c.name.trim());
@@ -61,7 +67,8 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
   if (!analysis || !sheetKind) blocked = "Loading the analyses…";
   else {
     if (!counts.conditions) blocked = "Add a condition with stacks first.";
-    else if (!counts.samples && !counts.extras) blocked = "Add stacks to a condition first.";
+    // every stack refused (one value throughout, unreadable): why, never "add stacks" (r13 ood L9)
+    else if (!counts.samples && !counts.extras) blocked = mapped.length && mapped.every((p) => p.unreadable) ? nothingMeasurable(mapped, draft) : "Add stacks to a condition first.";
     else if (!usesExtras(sheetKind) && !counts.samples) blocked = "Every stack is marked extra: mark at least one as a sample to run.";
     // a folder analysis is not checked by the server before it runs: names it cannot tell apart are refused here
     else if (!isManifestAnalysis(analysis) && nameProblem(draft)) blocked = nameProblem(draft);

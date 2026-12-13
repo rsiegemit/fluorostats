@@ -67,6 +67,13 @@
   box-shadow: var(--focus-ring);
   outline: var(--focus-outline);
 }
+/* forced colours drop the chosen row's fill: it keeps a mark the system paints */
+@media (forced-colors: active) {
+  .row[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 .rowThumb {
   display: grid;
   place-items: center;

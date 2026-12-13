@@ -3,11 +3,12 @@ import { isAnalysisId } from "@/lib/analyses";
 import { basename, fileStem } from "@/lib/format";
 import { datasetName } from "@/lib/runName";
 
-/** The run that wrote a command's input: the listed run whose folder holds that file. */
+/** The run that wrote a command's input: the listed run whose folder holds that file, or is that folder (a score of a
+    run reads its whole folder, so its window is named after the run's data, never "output": r13 walk-4). */
 const parentRun = (source: string, jobs: readonly Job[]) =>
   jobs.find((j) => {
     const dir = j.output_dir?.replace(/[\\/]+$/, "");
-    return !!dir && (source.startsWith(`${dir}/`) || source.startsWith(`${dir}\\`));
+    return !!dir && (source.replace(/[\\/]+$/, "") === dir || source.startsWith(`${dir}/`) || source.startsWith(`${dir}\\`));
   });
 
 /** The analysis run whose data a job's document is named after: itself, or for a command the run that wrote its

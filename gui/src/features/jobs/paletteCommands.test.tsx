@@ -36,6 +36,21 @@ describe("the palette's commands", () => {
     expect(to).toEqual(["/results?job=7&tool=compare", "/results?job=7&tool=plan", "/results?job=7&tool=figure", "/results?tool=plan"]);
   });
 
+  it("sets up a trend or a score on the run on screen, and says which run (r13 a11y M4)", () => {
+    const to: string[] = [];
+    const go = (t: string) => () => void to.push(t);
+    const here = actionCommands(go, "job=7", true);
+    for (const id of ["trend", "score"]) here.find((c) => c.id === id)!.run();
+    expect(to).toEqual(["/results?job=7&trend=1", "/results?job=7&score=1"]);
+    expect(here.find((c) => c.id === "trend")!.detail).toBe("On this run's board");
+    expect(here.find((c) => c.id === "score")!.detail).toBe("Of this run");
+    // from elsewhere: the trend on the latest run named, the score on the latest run that can be scored (Results picks it)
+    const elsewhere = actionCommands(go, "job=latest", false);
+    for (const id of ["trend", "score"]) elsewhere.find((c) => c.id === id)!.run();
+    expect(to.slice(2)).toEqual(["/results?job=latest&trend=1", "/results?score=1"]);
+    expect(elsewhere.find((c) => c.id === "score")!.detail).toBe("Of the latest 2D or 3D run");
+  });
+
   it("names the latest run in the address from Explore, so the tool asked for is never dropped on the way, and says which run", () => {
     const to: string[] = [];
     const go = (t: string) => () => void to.push(t);

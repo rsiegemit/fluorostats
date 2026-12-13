@@ -88,7 +88,8 @@
 
 /* as wide as its numbers, never spread over a wide window (each condition's column right-aligned by its head) */
 .table {
-  width: auto;
+  /* fit-content: a table placed in a grid or flex column would otherwise stretch its columns over the panel (r13 walk-3 N7) */
+  width: fit-content;
   max-width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;

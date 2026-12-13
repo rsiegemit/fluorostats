@@ -43,6 +43,9 @@ test("a run repeated at two other values shows each measure against the setting"
   if (await noPair.count()) await expect(noPair).toHaveText(/^No pair of conditions differs clearly at this run's own value \((the two conditions|the highest mean against the lowest), q [=<] [^;)]+(; Kruskal–Wallis q [=<] [^;)]+)?\)/);
   await expect(panel.getByText(/Settings tried after seeing the data are not independent tests/)).toBeVisible();
   await expect(share.getByRole("table").getByRole("row")).toHaveCount(4);
+  // as wide as its numbers, never spread over the panel (r13 walk-3 N7)
+  const [tableBox, shareBox] = [await share.getByRole("table").boundingBox(), await share.boundingBox()];
+  expect(tableBox!.width).toBeLessThan(shareBox!.width * 0.75);
 
   // a repeat opens from the list, and has the Sweep tab too
   await runs.getByRole("link", { name: "2 ×" }).click();
