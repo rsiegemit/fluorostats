@@ -171,8 +171,9 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
   // depths), and the label counts those (r13 corr L3)
   const ticked = trend ? trendTicked(testable.map((m) => m.column), board.table) : testable.map((m) => m.column);
   const chosen = testable.filter((m) => ticked.includes(m.column));
-  // fewer testable than listed under Not tested (a censored λ): said so, never "the 3 untested" under 4 (L16, L19, L23)
-  const these = chosen.length === 1 ? chosen[0]!.label : chosen.length < listed ? `the ${chosen.length} that can be ${trend ? "compared" : "tested"}` : `the ${chosen.length} untested`;
+  // fewer testable than listed under Not tested (a censored λ), or than untested when the run tested none (a full depth
+  // left unticked): said so, never "the 3 untested" under 4 (L16, L19, L23, r13 paper N3)
+  const these = chosen.length === 1 ? chosen[0]!.label : chosen.length < Math.max(listed, testable.length) ?`the ${chosen.length} that can be ${trend ? "compared" : "tested"}` : `the ${chosen.length} untested`;
   return (
     <>
       <button
