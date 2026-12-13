@@ -236,11 +236,12 @@ def gui_cmd(roots, port, no_browser, workdir, max_jobs, previews):
 
 def _run_driver(run, manifest: str, *args) -> Path:
     """A batch driver's ``run``. A problem with the manifest or the data it names (a
-    ValueError, which JSON syntax errors and file-format errors are too) is printed as
-    ``Error: <message>`` with exit status 1, not as a traceback."""
+    ValueError, which JSON syntax errors are too, or a file that cannot be read:
+    `io.READ_ERRORS`) is printed as ``Error: <message>`` with exit status 1, not as a
+    traceback."""
     try:
         return run(Path(manifest), *args)
-    except ValueError as e:
+    except iq_io.READ_ERRORS as e:
         raise click.ClickException(str(e)) from e
 
 
