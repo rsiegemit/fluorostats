@@ -68,7 +68,8 @@ def _mask(
 ) -> np.ndarray:
     if mask is not None:
         return mask > 0
-    assert channel is not None  # callers pass a channel whenever they pass no mask
+    if channel is None:
+        raise ValueError("nothing to segment: pass the channel or its mask")
     return binarize(
         channel, method=method, threshold_scale=threshold_scale, min_size=min_size, opening=opening
     )
@@ -650,7 +651,10 @@ def shortcut_viability(
     as `shortcut_fractions`) and the mean of every slice's own viability
     (``viability_mean_slices``, over the slices with a live or dead pixel). NaN where
     nothing is live or dead. The masks are ``live_mask`` / ``dead_mask``, else
-    ``live`` / ``dead`` segmented with ``seg``."""
+    ``live`` / ``dead`` segmented with ``seg``; ValueError without ``dead`` or
+    ``dead_mask``."""
+    if dead is None and dead_mask is None:
+        raise ValueError("shortcut_viability needs the dead channel or dead_mask")
     lm = _mask(live, live_mask, **seg)
     dm = _mask(dead, dead_mask, **seg)
     nz = lm.shape[z_axis]

@@ -601,3 +601,12 @@ def test_the_dye_vocabulary_is_read_from_its_one_file():
     for _, patterns in table["display"]["colors"]:
         for p in patterns:
             re.compile(p)
+
+
+def test_shortcut_viability_refuses_without_a_dead_channel_or_mask():
+    # Regression (cycle engine #4): a bare AssertionError (and binarize(None) under -O).
+    live = np.zeros((3, 8, 8))
+    with pytest.raises(ValueError, match="needs the dead channel or dead_mask"):
+        viability.shortcut_viability(live)
+    with pytest.raises(ValueError, match="pass the channel or its mask"):
+        viability._mask(None)
