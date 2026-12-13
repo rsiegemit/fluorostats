@@ -7,6 +7,13 @@ import type { SettingValues } from "@/components";
 /** The setting that also reads each stack from its middle slice, its brightest slice and the mean of its slices. */
 export const SHORTCUTS_2D = "shortcuts_2d";
 
+/** Explore's settings as a tune carries them to Experiment: the 2D shortcuts only when switched on, never left off, which a
+    single stack never needs: the experiment's stacks decide it (`withShortcuts`) (r14 paper L4). */
+export function carriedShortcuts(values: SettingValues): SettingValues {
+  const { [SHORTCUTS_2D]: shortcuts, ...rest } = values;
+  return shortcuts === true ? { ...rest, [SHORTCUTS_2D]: true } : rest;
+}
+
 /** `settings` with the 2D shortcuts compared when the analysis offers it, the user has not set it (`overrides`), and every
     one of `paths` is known (`imaging`) to have more than one slice; else `settings` as they are. */
 export function withShortcuts(settings: SettingValues, params: readonly Param[], overrides: SettingValues | undefined, paths: readonly string[], imaging: ReadonlyMap<string, Imaging>): SettingValues {
