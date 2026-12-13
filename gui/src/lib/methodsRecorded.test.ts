@@ -53,6 +53,23 @@ describe("Methods say what each chart and figure draws (r10)", () => {
     expect(drawn).toContain(", and the run's box plots each condition's median and quartiles over its stacks (for fewer than 5 stacks, the stacks and their mean).");
     expect(small).not.toContain("± SD in the condition charts");
   });
+
+  it("names the depth-profile chart, ± SEM, for a depth run, which has no other condition-means chart (r13 walk-6 M7)", () => {
+    const depth = { tool: "depth", resolved: { auc_windows_um: [[0, 100]], groups: [{ name: "A", stacks: stacks(3) }, { name: "B", stacks: stacks(3) }] } };
+    const text = methodsParagraph(depth);
+    expect(text).toContain("as the mean with its SEM in the tables; the depth-profile chart shades each condition's mean ± SEM, the per-measure charts every stack's value");
+    expect(text).not.toContain("condition-means chart");
+    expect(text).not.toContain("± SD");
+  });
+
+  it("names the control the user chose, by its flag or the manifest's control, and only then (r13 walk-6 M8)", () => {
+    const groups = [{ name: "B", stacks: stacks(3) }, { name: "A", control: true, stacks: stacks(3) }];
+    const said = "A was taken as the control (for display only; it does not change the tests).";
+    expect(methodsParagraph({ ...viability({}), resolved: { ...(viability({}).resolved as object), groups } })).toContain(said);
+    const named = { ...(viability({}).resolved as object), control: "A", groups: groups.map(({ name, stacks: s }) => ({ name, stacks: s })) };
+    expect(methodsParagraph({ ...viability({}), resolved: named })).toContain(said);
+    expect(methodsParagraph(viability({}, 3))).not.toContain("control (for display");
+  });
 });
 
 describe("Live/Dead channels named only by a laser line or colour (P9)", () => {
