@@ -19,6 +19,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -51,6 +52,7 @@ FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
 MANIFEST_KINDS = tuple(a.id for a in catalog() if a.input == "manifest")
 GROUPED_KINDS = tuple(a.id for a in catalog() if a.input == "folder")
 SPEC_FILE = "spec.json"  # what a job ran, kept in its folder
+JOB_ID = re.compile(r"[\w-]+")  # a job's id: one plain name, its folder's (`JobManager.dir`)
 KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
 # why a run failed when it ended on a Python traceback (an error inside FluoroStats, not a
 # problem with the data or settings, which the CLI states on an "Error:" line)
@@ -386,6 +388,10 @@ class JobManager:
             self._jobs[job.id] = job
 
     def dir(self, job_id: str) -> Path:
+        """Job ``job_id``'s folder; ValueError for an id that is no plain name ("../x"), so
+        an id a request gives never names a path outside the jobs folder."""
+        if not JOB_ID.fullmatch(job_id):
+            raise ValueError(f"no job {job_id}")
         return self.root / job_id
 
     def free_output(self, requested: Path, taken: Iterable[Path] = ()) -> Path:
