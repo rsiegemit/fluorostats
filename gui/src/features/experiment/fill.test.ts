@@ -103,7 +103,22 @@ describe("conditionsFromFolders", () => {
       ["A", ["/d/blank.tif"]],
       ["B", ["/d/B/b no fluo.tif"]],
     ]);
-    expect(out.notes).toEqual(["Empty has no stacks, so it was left out.", "stray.tif beside the condition folders was left out."]);
+    expect(out.notes).toEqual(["Empty has no stacks, so it was left out.", "stray.tif beside the condition folders was left out: it is in none of them."]);
+  });
+
+  it("makes loose files beside one folder a condition of their own, as Explore counts them (r14 ood N5)", () => {
+    const pics = listing("/d/Pictures", ["Ctrl_1.png", "Ctrl_2.png", "Ctrl_3.png"]);
+    const r: Listing = { ...pics, entries: [...pics.entries, e("/d/Pictures", "Scans", "folder")] };
+    const out = conditionsFromFolders(r, [listing("/d/Pictures/Scans", ["s1.jpg", "s2.jpg"])]);
+    expect(out.draft.conditions.map((c) => [c.name, c.stacks.length])).toEqual([
+      ["Scans", 2],
+      ["Pictures", 3],
+    ]);
+    expect(out.notes).toContain("3 images beside the folder Scans are a condition of their own, “Pictures”.");
+    // beside two condition folders they are said as images, and why they are left out
+    const two: Listing = { ...pics, entries: [...r.entries, e("/d/Pictures", "Other", "folder")] };
+    const left = conditionsFromFolders(two, [listing("/d/Pictures/Scans", ["s1.jpg"]), listing("/d/Pictures/Other", ["o1.jpg"])]);
+    expect(left.notes).toContain("3 images beside the condition folders were left out: they are in none of them.");
   });
 
   it("makes a single condition from a folder of stacks", () => {

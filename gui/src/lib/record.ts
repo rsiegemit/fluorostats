@@ -185,6 +185,9 @@ const UNITS: Record<string, string> = {
 /** Steps a 0 switches off (no smoothing, no background subtraction, no splitting, no pruning): said "Off", never "0 µm". */
 const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smooth_sigma_um", "min_branch_length"]);
 
+/** How a run read its files (`manifest.READING_FIELDS`): a manifest may keep them, and the record has them beside it. */
+const READING = new Set(["time_points", "pixel_size_um", "z_step_um"]);
+
 /** Keys that are not settings: identity, inputs, outputs, bookkeeping. */
 const NOT_SETTINGS = new Set([
   "figure_labels", // the names the run's figures gave each condition: output, not a setting
@@ -551,7 +554,8 @@ export function readRecord(
   if (resolved) {
     // Extra facts the driver recorded next to the manifest (e.g. which count method ran).
     for (const [key, v] of Object.entries(config)) {
-      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key)) continue;
+      // a reading choice the manifest kept is recorded beside it too (`io.reading_record`): said once
+      if (NOT_SETTINGS.has(key) || key.startsWith("_") || isObj(v) || twin(key) || (READING.has(key) && key in resolved)) continue;
       settings.push(recordedFact(key, v) ?? describe(key, v));
     }
   }
