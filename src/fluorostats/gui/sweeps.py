@@ -485,6 +485,22 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
 IS_REPEAT = "this run is itself a repeat: repeat the run it repeats"
 
 
+def values_problem(kind: str, held: dict, param: Param, values: list[Value]) -> str | None:
+    """Why the run (analysis ``kind``, its manifest or spec ``held``) cannot be repeated at
+    ``values`` (new to it) of ``param``: one the setting does not accept or the run's stacks
+    cannot hold, or none or too many; None when it can."""
+    folder = param.kind == "folder"
+    problems = [p for p in (check_value(param, v) for v in values) if p and not folder]
+    if not problems and param.name in SIZE_BOUNDED:  # what the run's stacks can hold
+        fewest = smallest_sizes(kind, held)
+        problems = [p for p in (fits_stacks(param, v, fewest) for v in values) if p]
+    if problems:
+        return problems[0]
+    if not values or len(values) > MAX_VALUES:
+        return f"give 1 to {MAX_VALUES} values the run does not have"
+    return None
+
+
 def repeat_run(
     request: Request,
     kind: Kind,
@@ -518,14 +534,9 @@ def repeat_run(
             body.values,
         )
     values = [v for v in dict.fromkeys(given) if current is None or v != current]
-    problems = [p for p in (check_value(param, v) for v in values) if p and not folder]
-    if not problems and param.name in SIZE_BOUNDED:  # what the run's stacks can hold
-        fewest = smallest_sizes(kind, held)
-        problems = [p for p in (fits_stacks(param, v, fewest) for v in values) if p]
-    if not values or len(values) > MAX_VALUES or problems:
-        raise HTTPException(
-            422, problems[0] if problems else f"give 1 to {MAX_VALUES} values the run does not have"
-        )
+    problem = values_problem(kind, held, param, values)
+    if problem:
+        raise HTTPException(422, problem)
     out = Path(parent_out)
     scored = latest_score(jobs.list(), parent_out, done=True) if body.score else None
     if body.score and scored is None:

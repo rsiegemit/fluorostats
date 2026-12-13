@@ -38,6 +38,8 @@ interface Props {
   /** Start the runs (numbers, choices or folders), each scored as the run was with `score`; a refusal comes back as an Error and is shown. */
   /** `answer`: to the question before the repeats write among the data, once asked. */
   onStart: (setting: string, values: (number | string)[], score: boolean, answer?: DataAnswer) => Promise<void>;
+  /** Why the server would refuse these values (`POST /api/sweep/check`), or null; absent: Start alone says. */
+  check?: (setting: string, values: readonly number[]) => Promise<string | null>;
 }
 
 const runs = (n: number) => `${n} linked run${n === 1 ? "" : "s"}`;
@@ -86,7 +88,17 @@ function useStart(onStart: Props["onStart"], onClose: () => void) {
 }
 
 /** Choose one setting (a number, a choice such as the threshold method, or a folder run's folder) and its values: one linked run per value, same everything else. */
-export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, truth, onClose, onStart }: Props) {
+/** The values typed, checked by the server as Start would check them (a bound, what the run's stacks hold): its refusal
+    is said and Start waits, never offering "this starts 2 linked runs" for values Start refuses (r15 ood N11), and never
+    a refusal left in the console (L26). */
+function useValuesCheck(check: Props["check"], setting: string, values: readonly number[]) {
+  const on = !!check && values.length > 0;
+  const said = useQuery({ queryKey: ["sweep-check", setting, values], queryFn: () => check!(setting, values), enabled: on, staleTime: Infinity });
+  const why = on ? (said.data ?? null) : null;
+  return { refused: why && `${why[0]!.toUpperCase()}${why.slice(1)}.`, checking: on && said.isPending };
+}
+
+export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy = null, refused = null, missing = null, onRelocate, truth, onClose, onStart, check }: Props) {
   const params = [...sweepable(analysis), ...(folder ? [FOLDER_PARAM] : [])];
   const notSwept = notSweptText(analysis);
   const [setting, setSetting] = useState(defaultSetting(params));
@@ -102,7 +114,9 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
   const numbers = parsed.values.filter((v) => v !== current);
   const values: (number | string)[] = kind === "number" ? numbers : ticked;
   const tooMany = kind !== "number" && ticked.length > MAX_VALUES ? `At most ${MAX_VALUES} at once.` : null;
-  const problem = kind === "number" ? (text.trim() ? parsed.error : null) : tooMany;
+  const typed = kind === "number" ? (text.trim() ? parsed.error : null) : tooMany;
+  const asked = useValuesCheck(check, setting, kind === "number" && !typed ? numbers : []);
+  const problem = typed ?? asked.refused;
   const named = (v: number | string) => (typeof v === "number" ? valueText(v) : kind === "folder" ? basename(v) : choiceName(param!, v));
   const currentName = kind === "folder" ? basename(folder ?? "") : current === null ? null : named(current);
   const choose = (name: string) => {
@@ -114,7 +128,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
   const footer = (
     <>
       <Button onClick={onClose}>Cancel</Button>
-      <Button variant="primary" loading={busy} disabled={!count || !!problem || !!refused} onClick={() => void run(setting, values, !!truth && score)}>
+      <Button variant="primary" loading={busy} disabled={!count || !!problem || asked.checking || !!refused} onClick={() => void run(setting, values, !!truth && score)}>
         {count ? `Start ${count} run${count === 1 ? "" : "s"}` : "Start"}
       </Button>
     </>
@@ -132,7 +146,7 @@ export function SweepDialog({ analysis, resolved, of, runName, folder, folderWhy
           <SettingField params={params} setting={setting} onSetting={choose} />
           {folderWhy && <p className={s.note}>Other folders are not offered: {folderWhy}.</p>}
           {notSwept && <p className={s.note}>{notSwept}</p>}
-          {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} error={text.trim() !== "" ? parsed.error : null} />}
+          {kind === "number" && <NumberValues text={text} onText={setText} current={typeof current === "number" ? current : null} error={text.trim() !== "" ? problem : null} />}
           {kind === "choice" && param && <Picks legend="Choices" options={(param.choices ?? []).filter((c) => c !== current)} name={(c) => choiceName(param, c)} ticked={ticked} onTicked={setTicked} />}
           {kind === "folder" && <FolderValues siblings={siblings} ticked={ticked} onTicked={setTicked} />}
           <p className={s.note} aria-live="polite">

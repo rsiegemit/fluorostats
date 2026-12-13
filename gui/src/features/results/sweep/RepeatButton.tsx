@@ -113,6 +113,7 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
           truth={score ? (truth ?? "the ground truth it was scored against") : null}
           onClose={close}
           onStart={start}
+          check={(setting, values) => api.checkSweep(job ? { job: job.id } : { path: run.path }, setting, values)}
         />
       )}
     </>
