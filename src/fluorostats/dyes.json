@@ -1,5 +1,5 @@
 {
-  "_about": "Channel names read as dyes, in one place: viability.py takes a stack's live and dead channels by them, and the interface (gui lib/dyes.ts) chooses the Live/Dead analysis and a channel's display colour by them. Every entry is a case-insensitive regular expression read alike by Python and JavaScript; a digit never touches a matched number ('1488' is no 488). tests/dyes_cases.json holds both sides to the same answers.",
+  "_about": "Channel names read as dyes, in one place: viability.py takes a stack's live and dead channels by them, preprocess.py the green / F-actin signal channel by 'signal', and the interface (gui lib/dyes.ts) chooses the Live/Dead analysis and a channel's display colour by them. Every entry is a case-insensitive regular expression read alike by Python and JavaScript; a digit never touches a matched number ('1488' is no 488). tests/dyes_cases.json holds both sides to the same answers.",
   "live": {
     "dyes": ["calcein", "fitc", "fluorescein", "alexa.*488", "af\\s*488", "cf\\s*488"],
     "words": ["\\blive\\b"],
@@ -11,6 +11,8 @@
     "words": ["\\bdead\\b"],
     "imaged_as": ["(?<!\\d)(?:561|594|640)(?!\\d)", "\\bred\\b"]
   },
+  "signal": ["alexa.*488", "fitc", "gfp", "green", "factin", "f-actin", "488"],
+  "signal_why": "The channel the coverage and network analyses measure when none is chosen: the first whose name matches. Real dye or colour names only, never a position such as 'ch2', which the readers invent for unnamed channels. Unlike the Live/Dead sections, '488' here matches inside a longer number.",
   "imaged_as": "A laser line or colour is how a microscope names a channel, not its dye: a match there is the likely role, never proof, and a dye's own name outranks it ('SYTOX Green' is dead).",
   "chooses_analysis": {
     "sections": ["dyes"],
