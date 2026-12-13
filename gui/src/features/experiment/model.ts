@@ -264,9 +264,11 @@ const acceptSuggestions = (d: Draft): Draft => ({
 });
 
 /** What marking every suggested extra field leaves each condition that has one: "4 h with 1 sample", and whether any keeps fewer than three. */
-export function afterMarking(d: Draft): { left: string[]; thin: boolean } {
+export function afterMarking(d: Draft, blankNamed: readonly string[] = []): { left: string[]; thin: boolean } {
+  // a file named like a blank, its question still to come, is never counted as a sample here (r14 walk-1 M-j)
+  const asked = new Set(blankNamed);
   const affected = d.conditions.filter((c) => c.stacks.some((s) => s.suggestion));
-  const kept = affected.map((c) => c.stacks.filter((s) => s.role === ROLE.primary && !s.suggestion).length);
+  const kept = affected.map((c) => c.stacks.filter((s) => s.role === ROLE.primary && !s.suggestion && !asked.has(s.path)).length);
   return { left: affected.map((c, i) => `${c.name} with ${count(kept[i]!, "sample")}`), thin: kept.some((n) => n < 3) };
 }
 
