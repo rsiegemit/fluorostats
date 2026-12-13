@@ -89,7 +89,7 @@ describe("D1: the board's headline agrees with the test across all conditions", 
 
   it("takes each measure's Kruskal-Wallis q from the board, so the headline names the conditions that differ overall", () => {
     const parts = boardCaveat(wired((c) => overall(c)));
-    expect(parts?.head).toBe("The conditions differ overall in Share of gel volume, structures found and total length (Kruskal–Wallis, largest q 0.0076), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).");
+    expect(parts?.head).toBe("The conditions differ overall in share of gel volume, structures found and total length (Kruskal–Wallis, largest q 0.0076), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).");
     expect(parts?.why).toBe("The tests compare 3 samples per condition, so the smallest p any pair can reach before correction is 0.100.");
   });
 
@@ -104,7 +104,7 @@ describe("D1: the board's headline agrees with the test across all conditions", 
         <BoardBar board={wired((c) => overall(c))} />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/The conditions differ overall in Share of gel volume, structures found and total length \(Kruskal–Wallis, largest q 0\.0076\)/)).toBeInTheDocument();
+    expect(screen.getByText(/The conditions differ overall in share of gel volume, structures found and total length \(Kruskal–Wallis, largest q 0\.0076\)/)).toBeInTheDocument();
     expect(screen.queryByText(/No difference in this run is clear/)).toBeNull();
   });
 
