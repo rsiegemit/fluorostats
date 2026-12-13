@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useAnalyses, useCommandCatalog, useJobs, usePalette, useTable } from "@/api/hooks";
+import { useAnalyses, useCommandCatalog, useJobs, usePalette, useRun, useTable } from "@/api/hooks";
 import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
-import { toolOfTable } from "@/lib/analyses";
+import { isAnalysisId, toolOfTable } from "@/lib/analyses";
 import { metricInfo } from "@/lib/metrics";
 import { useFileLabels } from "@/features/results/hooks";
 import { basename, dirname } from "@/lib/format";
@@ -140,6 +140,16 @@ function useJoinColumns(cmd: Command, table: Table | null, values: SettingValues
 /** A setting that is a second input (a file, table or folder), chosen in the library's browser. */
 const isPath = (p: Param) => p.kind === "file" || p.kind === "table" || p.kind === "folder";
 
+/** The analysis that wrote `input`: the run the dialog was opened from, else the record beside the table, else the
+    table's file name. A file two analyses write (per_file.csv) is then named in its own analysis's words, as the
+    Tables tab names it ("Per image" for a 2D run, never "Per stack") (r14 hc R1). */
+function useTableTool(input: string, parent: ParentRun | undefined): AnalysisId | null {
+  const byName = toolOfTable(input, useAnalyses().data);
+  const own = parent?.tool ?? null;
+  const recorded = useRun(own || byName ? null : dirname(input)).data?.tool;
+  return own ?? byName ?? (isAnalysisId(recorded) ? recorded : null);
+}
+
 /** The dialog's title and subtitle: what the command does, on what. */
 const headingOf = ({ title, summary }: { title: string; summary: string }, on: string) => ({ title, subtitle: `${summary} On ${on}.` });
 
@@ -163,7 +173,7 @@ function CommandForm({ cmd, table, input, onClose, given, channels, run: parent,
   const inputName = useRunName(input);
   const shared = useJoinColumns(cmd, table, values, change);
   const params = formParams(cmd, variant).filter((p) => p.name !== "keys" || shared);
-  const tool = toolOfTable(input, useAnalyses().data);
+  const tool = useTableTool(input, parent);
   const files = useFileLabels(tool);
   // a measure is named alike in a pick list and a switch list ("Manual GT" in Agreement's two methods and in Also rank)
   const measureLabels = table ? Object.fromEntries(tableContext(table, null).numeric.map((c) => [c, metricInfo(c, tool).label])) : {};
