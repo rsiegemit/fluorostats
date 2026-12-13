@@ -901,7 +901,7 @@ def _print_contrast(rows: list[dict], groups: list[str], tests: list[dict]) -> N
     _print_contrast_rows(rows, main)
     if len(main) < len(tests):
         print(
-            f"\n=== Switched-on measures, tested separately; correction: {tests[-1]['correction']} ==="
+            f"\n=== Secondary measures, tested separately; correction: {tests[-1]['correction']} ==="
         )
         _print_contrast_rows(rows, tests[len(main) :])
 
