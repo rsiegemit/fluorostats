@@ -116,7 +116,7 @@ describe("the results index", () => {
     const g = (name: string) => ({ name, series: 0, points: [], mean: 1, n: 3, nPrimary: 3, nAux: 0, missing: 0 });
     const course = [g("1 day"), g("2 days"), g("3 days")];
     const { unmount } = render(<ResultList board={board({ control: null, groupsOf: () => course as never })} onShow={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Test a trend in the 2 untested" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Test a trend in 2 measures" })).toBeInTheDocument();
     unmount();
     render(<ResultList board={board({ control: null, groupsOf: () => [g("Gel A"), g("Gel B")] as never })} onShow={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Test the 2 untested" })).toBeInTheDocument();
