@@ -49,6 +49,13 @@ export function channelMismatch(analysis: Shape, name: string, channels: number 
   return { message: `${name} has one channel, so it has no live and dead channels to count.`, fix: "Choose an analysis of one stain." };
 }
 
+/** Why an analysis is greyed in a list of analyses for stacks of `slices` and `channels` ("needs a z-stack", "needs two
+    channels"), null when it fits: one rule for Explore's and Experiment's lists (r14 walk-6 N5). */
+export function analysisUnfit(analysis: Shape, slices: number | null | undefined, channels: number | null | undefined): string | null {
+  if (sliceMismatch(analysis, "", slices)) return slices === 1 ? "needs a z-stack" : "needs 2D images";
+  return channelMismatch(analysis, "", channels) ? "needs two channels" : null;
+}
+
 /** Why `analysis` cannot measure the stack (its slices, else its channels), undefined until its slices are known. */
 export function stackMismatch(analysis: Shape, name: string, slices: number | null | undefined, channels: number | null | undefined) {
   const slice = sliceMismatch(analysis, name, slices);
