@@ -45,7 +45,7 @@ const COLUMN_WORDS: Record<string, string> = {
   not_measured_why: "Why not measured",
   // samples whose stack ends inside the window: their area covers only part of it (r13 paper N18)
   n_partial: "Samples short of the window",
-  same_as: "Same test as",
+  same_as: "Same values as",
   n: "n",
   mean: "Mean",
   sem: "SEM",
@@ -251,7 +251,9 @@ const SWITCHED = `${SWITCHED_ON.charAt(0).toUpperCase()}${SWITCHED_ON.slice(1)}`
  * The secondary family of a row's measure (`metric`) as Methods names it (`secondaryNoun`): the analysis's own secondary
  * measure (`secondary_built_in`), or one switched on for the run; "Secondary" when the analysis is not known yet.
  */
-export function familyText(v: string, analysis?: Analysis, metric?: Scalar): string {
+export function familyText(v: string, analysis?: Analysis, metric?: Scalar, correction?: Scalar): string {
+  // a family of one test corrects nothing together: "Main" beside "none (single test; q = p)" (r15 paper T3)
+  if (v === "main" && typeof correction === "string" && /^none\b/i.test(correction)) return "Main";
   if (v !== SECONDARY) return FAMILY_WORDS[v] ?? v;
   if (!analysis) return `Secondary (${SEPARATELY})`;
   const own = analysis.secondary_built_in === true && typeof metric === "string" && (analysis.secondary_metrics ?? []).includes(metric);
@@ -392,6 +394,8 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (n !== null && column.name === "cliffs_delta") return deltaText(n);
   // Mann–Whitney U counts pairs: a whole number or a half, never "2.00" beside "0"
   if (n !== null && (column.name === "U" || column.name === "u")) return uText(n);
+  // so is a statistic column's Jonckheere–Terpstra J or U beside a ρ: "241", never "241.000" (r15 paper N24)
+  if (n !== null && column.name === "statistic" && /^(Jonckheere|Mann)/.test(String(row?.("test") ?? ""))) return uText(n);
   if (["metric", "reference", "method_a", "method_b"].includes(column.name) && typeof v === "string" && v) return metricInfo(v, tool).label;
   if (column.name === "correction" && typeof v === "string") return correctionText(v);
   // the tests' shorthand for a group below the minimum n ("n<2"), in words
@@ -402,7 +406,7 @@ export function cellText(v: Scalar | undefined, column: Column, tool: AnalysisId
   if (COUNT_REASON.test(column.name) && typeof v === "string") return countReasonText(v);
   if (column.name === "test" && typeof v === "string") return testText(v);
   if (column.name === "role" && typeof v === "string") return ROLE_WORDS[v] ?? v;
-  if (column.name === "family" && typeof v === "string") return familyText(v, analysis, row?.("metric"));
+  if (column.name === "family" && typeof v === "string") return familyText(v, analysis, row?.("metric"), row?.("correction"));
   if (column.name === "voxel_size_source" && typeof v === "string") return voxelSourceText(v);
   if (column.name === "paired_by" && typeof v === "string") return PAIRED_WORDS[v] ?? v;
   if (typeof v === "string" && Object.hasOwn(VALUE_WORDS, v) && column.type === "text") return VALUE_WORDS[v]!;

@@ -108,7 +108,7 @@ test("a method comparison with no groups (one row per image, one column per meth
 });
 
 // Regression (r14 paper R2): a grouped table with one measure was told no column named its groups
-test("a grouped table with one measure opens with no notice, every group tool on and Agreement off with why", async ({ page }) => {
+test("a grouped table with one measure opens with no notice, the group tools on, and a two-group trend and Agreement off with why", async ({ page }) => {
   await login(page);
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
@@ -120,7 +120,10 @@ test("a grouped table with one measure opens with no notice, every group tool on
   const opened = page.getByRole("region", { name: "one_measure.csv" });
   await expect(opened.getByRole("heading", { level: 1, name: "one_measure.csv" })).toBeVisible();
   await expect(opened.getByText(/Nothing to analyse yet|No groups to compare|No column names/)).toHaveCount(0);
-  for (const name of ["Compare conditions…", "Test a trend…", "Make a figure…", "Plan sample size…", "Add another table's columns…"]) await expect(opened.getByRole("button", { name })).toBeEnabled();
+  for (const name of ["Compare conditions…", "Make a figure…", "Plan sample size…", "Add another table's columns…"]) await expect(opened.getByRole("button", { name })).toBeEnabled();
+  // two groups (ctrl, treated) are no trend: greyed with its dialog's reason (r15 paper G7)
+  await expect(opened.getByRole("button", { name: "Test a trend…" })).toBeDisabled();
+  await expect(opened.getByRole("button", { name: "Test a trend…" })).toHaveAttribute("title", "A trend needs 3 or more groups");
   const agree = opened.getByRole("button", { name: "Agree with another measure…" });
   await expect(agree).toBeDisabled();
   await expect(agree).toHaveAttribute("title", "Needs two measures of the same rows");

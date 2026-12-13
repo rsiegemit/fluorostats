@@ -14,6 +14,7 @@ import type { DotRow } from "./DotChart";
 import { columnLabel } from "./columnNames";
 import { CI_WORDS } from "@/lib/copy";
 import { trendMinGroups } from "@/lib/trendMin";
+import { reasonInWords } from "@/lib/sameValues";
 
 /** Values under this are written to three significant figures (`signed`), at most `MAX_DECIMALS` decimals. */
 const SMALL = 0.1;
@@ -344,7 +345,7 @@ export function trends(t: Table, groups: readonly string[] = []): Trend[] {
     const order = str(t, r, "order");
     const ran = orderOf({ order });
     const prev = out.get(metric) ?? {
-      metric, order, n: num(t, r, "n"), rho: null, rhoP: null, rhoQ: null, j: null, z: null, jtP: null, jtQ: null, reason: str(t, r, "reason"),
+      metric, order, n: num(t, r, "n"), rho: null, rhoP: null, rhoQ: null, j: null, z: null, jtP: null, jtQ: null, reason: reasonInWords(str(t, r, "reason"), metric),
       nGroups: num(t, r, "n_groups"), missing: groups.filter((g) => !ran.includes(g)),
     };
     const spearman = str(t, r, "test").startsWith("Spearman");
@@ -374,8 +375,7 @@ export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
   // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 walk-5 L11)
   const rho = `Spearman ρ ${deltaText(tr.rho)}, ${qText(tr.rhoP, "p")}`;
-  const z = tr.z === null ? "—" : fmtValue(tr.z, 2).replace(/^-/, "−"); // two decimals in every row: "z 1.00", never "z 1" beside "z 1.22" (r15 ood L3)
-  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${z}), ${qText(tr.jtP, "p")}`;
+  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${tr.z === null ? "—" : fmtValue(tr.z, 2).replace(/^-/, "−")}), ${qText(tr.jtP, "p")}`; // z at two decimals in every row, never "z 1" beside "z 1.22" (r15 ood L3)
   return `${rho}; ${jt}; n = ${tr.n ?? "—"}`;
 }
 

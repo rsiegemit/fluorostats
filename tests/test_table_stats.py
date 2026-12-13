@@ -163,6 +163,14 @@ def test_a_windows_encoded_table_and_a_plain_one_read_as_pandas_reads_them(tmp_p
         ValueError, match="^empty.csv is empty: it has no header row and no values$"
     ):
         table_io.read_table(empty)
+    # r15 paper G5: a file of binary data was read (as Latin-1) into a table of noise
+    binary = tmp_path / "corrupt.csv"
+    binary.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x01,\x02\n")
+    for read in (table_io.read_table, table_io.read_rows):
+        with pytest.raises(
+            ValueError, match="^corrupt.csv could not be read as a table: it is not text$"
+        ):
+            read(binary)
 
 
 @pytest.mark.parametrize(
@@ -569,6 +577,39 @@ def test_a_secondary_measure_is_corrected_apart_and_leaves_the_main_q_unchanged(
     assert all(
         ("secondary" in c or "switched-on" in c or c.startswith("none")) for c in more.correction
     )
+
+
+@pytest.mark.parametrize(
+    ("analysis", "file", "stat"),
+    [
+        ("pairwise", "pairwise.csv", "statistic"),
+        ("omnibus", "omnibus.csv", "H"),
+        ("welch", "welch.csv", "statistic"),
+        ("stratified", "stratified.csv", "statistic"),
+        ("stratified", "stouffer.csv", "z"),
+        ("scheirer_ray_hare", "scheirer_ray_hare.csv", "H"),
+        ("trend", "trend.csv", "statistic"),
+    ],
+)
+@pytest.mark.parametrize("secondary", [(), ("twin",)])
+def test_every_analysis_tests_a_twin_once(analysis, file, stat, secondary):
+    # Regression (r15 correctness N4): a measure with the very values of one before it in
+    # every row is the same test: not tested, its reason naming that one, and out of its
+    # family (main or secondary), in every analysis's table alike
+    df = _table()
+    df["twin"] = df["m1"]
+    kw = {"strata": ("day",), "factor": "day", "order": ("A", "B", "C"), "secondary": secondary}
+    groups = ["A", "B", "C"]
+    run = getattr(table_stats, analysis)
+    out = run(Design(df, "group", groups, ["m1", "twin", "m2"], **kw))[file]
+    alone = run(Design(df, "group", groups, ["m1", "m2"], **kw))[file]
+    twin, rest = out[out.metric == "twin"], out[out.metric != "twin"]
+    assert len(twin) and twin[["p", "q", stat]].isna().all().all()
+    if "reason" in out:
+        assert set(twin.reason) == {"same values as m1"}
+    # the others' q are those of the run without the twin: it is not counted
+    assert list(rest.q) == pytest.approx(list(alone.q), nan_ok=True)
+    assert set(rest.correction) == set(alone.correction)
 
 
 def test_a_secondary_measure_not_analysed_adds_no_family_column():

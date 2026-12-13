@@ -8,6 +8,7 @@ fits is left exactly as it is, so its files do not change.
 
 from __future__ import annotations
 
+import re
 import textwrap
 
 import numpy as np
@@ -96,12 +97,25 @@ _LEGEND_WIDTH = 0.95
 _LEGEND_PAD = 0.03
 
 
+# A legend name's sample count ("Gel (n=3)"), kept whole when the name before it is cut.
+_COUNT = re.compile(r" \(n=[^()]*\)$")
+
+
+def _counted(name: str) -> tuple[str, str]:
+    """``name`` without its sample count, and the count ("" when it has none)."""
+    m = _COUNT.search(name)
+    return (name[: m.start()], m.group()) if m else (name, "")
+
+
 def _cut_entries(labels: list[str]) -> list[str]:
     """Legend entries with their first lines (the conditions' names) cut to `_LEGEND_CHARS`
-    so they stay apart (`distinct_names`)."""
+    so they stay apart (`distinct_names`); a name's "(n=…)" is kept after its cut name."""
     split = [label.split("\n") for label in labels]
-    firsts = distinct_names([s[0] for s in split], _LEGEND_CHARS)
-    return ["\n".join([first, *s[1:]]) for first, s in zip(firsts, split)]
+    parts = [_counted(s[0]) for s in split]
+    firsts = distinct_names([name for name, _ in parts], _LEGEND_CHARS)
+    return [
+        "\n".join([first + count, *s[1:]]) for first, (_, count), s in zip(firsts, parts, split)
+    ]
 
 
 def _covers_data(legend, ax, renderer) -> bool:

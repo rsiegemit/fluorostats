@@ -125,7 +125,7 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
   const lifted = useMemo(() => liftedColumns(columns, data?.rows ?? []), [columns, data]);
   const hidden = useMemo(() => chosenHidden ?? hiddenAtFirst(columns, data?.rows ?? [], lifted), [chosenHidden, columns, lifted, data]);
   const visible = columns.filter((c) => !hidden.has(c.index));
-  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool));
+  const said = lifted.filter((c) => hidden.has(c.index)).map((c) => cellText(data?.rows[0]?.[c.index], c, tool, undefined, (name) => data?.rows[0]?.[data.columns.indexOf(name)]));
   const methodId = useId();
 
   return (

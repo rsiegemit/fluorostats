@@ -3,8 +3,9 @@
 
 import type { Analysis } from "@/api/types";
 import { upperFirst } from "./format";
-import { metricInfo } from "./metrics";
+import { inProse, metricInfo } from "./metrics";
 import type { Condition } from "./record";
+import { reasonInWords } from "./sameValues";
 
 /** One measure's comparisons: how many were tested, how many not, and why not (the rows' `reason`s). */
 export interface Untested {
@@ -48,10 +49,13 @@ export function untestedPairsSentence(untested: readonly Untested[] | undefined,
   return (untested ?? [])
     .map((u) => {
       const info = metricInfo(u.metric, analysis?.id);
-      const name = upperFirst(info.label);
+      const name = upperFirst(inProse(info.label)); // a label that is a place ("In the largest piece") by its noun (r15 depth walk N4)
       const said = censoringSaid && u.reasons.length > 0 && u.reasons.every((r) => CENSORED.test(r));
       // the tests' shorthand for a group below the minimum n ("n<2") in words, as the tables say it (r13 corr L5)
-      const reasons = u.reasons.map((r) => r.replace(/\bn<(\d+)/g, (_, n: string) => `fewer than ${n === "2" ? "two" : n} samples with a value`)).join("; ");
+      // and a twin's ("same values as …") with the measure it names, which the family counts in its place (r15 correctness N4)
+      const reasons = u.reasons
+        .map((r) => reasonInWords(r, u.metric, analysis?.id, !!info.perWindow).replace(/\bn<(\d+)/g, (_, n: string) => `fewer than ${n === "2" ? "two" : n} samples with a value`))
+        .join("; ");
       const why = said ? ", as the censoring rule above says" : u.reasons.length ? ` (${reasons})` : "";
       if (u.tested === 0) return `${name} was not tested${why}.`;
       const what = info.perWindow ? "comparisons" : "pairs";
