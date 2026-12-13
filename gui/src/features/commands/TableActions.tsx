@@ -106,6 +106,12 @@ export function tableProblem(table: Table): { why: string; allowed: ReadonlySet<
   return { why: `${noGroups}. Add another table's columns that name them.`, allowed };
 }
 
+/** The page's hint to check the table and choose what to do; none when nothing can be run on it (r13 ood L15). */
+function useTableHint(path: string): string | undefined {
+  const table = useTable(path).data;
+  return table && tableProblem(table)?.allowed.size === 0 ? undefined : TABLE_HINT;
+}
+
 /** What can be run on the table, each opening its settings; none until the table is read, and none it cannot run on (`tableProblem`), with why. */
 function TableCommands({ path, onChoose }: { path: string; onChoose: (c: TableCommand) => void }) {
   const table = useTable(path).data;
@@ -127,9 +133,10 @@ function TableCommands({ path, onChoose }: { path: string; onChoose: (c: TableCo
 /** A table picked in the library or opened from Search: see it as it was read, then choose what to run on it and set it up. */
 export function TableDialog({ path, onClose }: { path: string; onClose: () => void }) {
   const [chosen, setChosen] = useState<TableCommand | null>(null);
+  const hint = useTableHint(path);
   if (chosen) return <CommandDialog command={chosen.id} input={path} given={chosen.given} onClose={onClose} />;
   return (
-    <Dialog wide title={basename(path)} subtitle={TABLE_HINT} onClose={onClose}>
+    <Dialog wide title={basename(path)} subtitle={hint} onClose={onClose}>
       <TableBody path={path} limit={PREVIEW_ROWS} />
       <TableCommands path={path} onChoose={setChosen} />
     </Dialog>
@@ -140,6 +147,7 @@ export function TableDialog({ path, onClose }: { path: string; onClose: () => vo
     on it above them, and the way back to the runs. A command's settings open over the page, which stays. */
 export function TablePage({ path, onClose }: { path: string; onClose: () => void }) {
   const [chosen, setChosen] = useState<TableCommand | null>(null);
+  const hint = useTableHint(path);
   return (
     <section className={s.page} aria-labelledby="table-page-title">
       <header className={s.pageHead}>
@@ -147,7 +155,7 @@ export function TablePage({ path, onClose }: { path: string; onClose: () => void
           <h1 id="table-page-title" className={s.pageTitle} title={path}>
             {basename(path)}
           </h1>
-          <p className={s.note}>{TABLE_HINT}</p>
+          {hint && <p className={s.note}>{hint}</p>}
         </div>
         <Button size="sm" variant="quiet" icon={<X {...ICON} />} onClick={onClose} aria-label="Close the table">
           Close
