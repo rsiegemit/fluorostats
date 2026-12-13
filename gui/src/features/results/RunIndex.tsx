@@ -191,7 +191,7 @@ export function RunHeader({ job, path, run, tool }: { job: Job | null; path: str
         <details key={n.summary} className={s.stackNote}>
           <summary>
             {"chosen" in n && n.chosen ? <CircleMinus {...ICON_SM} className={s.noteGlyph} aria-hidden="true" /> : <TriangleAlert {...ICON_SM} className={s.warnGlyph} aria-hidden="true" />}
-            {/* one chevron, the app's own on every summary (base.css), never a second after the words (aes 28, huv L13) */}
+            {/* one chevron, the app's own on every summary (base.css), never a second after the words (aes 28, ld L13) */}
             {n.summary}
           </summary>
           <p>{n.detail}</p>

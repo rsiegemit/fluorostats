@@ -191,7 +191,7 @@ def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch)
 def test_box_plots_are_of_the_compared_measures_and_the_switched_on_family_prints_apart(
     tmp_path, capsys
 ):
-    # walk huv N16/N17: an untested measure drawn, the tested dead coverage not; the dead
+    # walk ld N16/N17: an untested measure drawn, the tested dead coverage not; the dead
     # coverage printed under the main family's BH heading though tested on its own
     assert viability_batch.FIGURE_METRICS == (
         *viability_batch.CONTRAST_METRICS,

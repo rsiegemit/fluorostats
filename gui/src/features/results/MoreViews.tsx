@@ -41,7 +41,7 @@ export function MoreViews({ views, ...owner }: { views: readonly MoreView[]; cho
   const shown = chosen && present.includes(chosen) ? chosen : (present[0] ?? null);
   const options = views.filter((v) => present.includes(v.key)).map((v) => ({ value: v.key, label: v.label }));
   const section = useRef<HTMLElement>(null);
-  // a view chosen below the fold comes into view, never a tab that changes nothing the user can see (huv N4)
+  // a view chosen below the fold comes into view, never a tab that changes nothing the user can see (ld N4)
   const choose = (key: string) => {
     setChosen(key);
     requestAnimationFrame(() => section.current?.scrollIntoView?.({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));

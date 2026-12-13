@@ -34,7 +34,7 @@ const THREE_COLUMNS_W = 1320;
  * column, never a narrow chart in a stretched card (r10 cells A-d). A measure whose values can lie beyond the stack
  * (`full`: λ, its bound and censored arrows) takes a whole row wherever it falls; the grid fills the gap it leaves.
  */
-/** Panels up to this many sit two a row on any width: four in three columns would leave a lone card beside a 2/3-wide hole (aes A18, huv A-d). */
+/** Panels up to this many sit two a row on any width: four in three columns would leave a lone card beside a 2/3-wide hole (aes A18, ld A-d). */
 const TWO_ROWS_UP_TO = 4;
 
 /** The board's columns: three on a wide board of more than `TWO_ROWS_UP_TO` panels, else two. */

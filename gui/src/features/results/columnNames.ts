@@ -369,7 +369,7 @@ export const emptyColumns = (columns: readonly Column[], rows: readonly Scalar[]
 
 /** Columns that hold values but say nothing a reader needs, so they start hidden: a count of partial samples that is 0
     in every row (r12 paper L10); a per-channel counting reason that only repeats the consensus mode beside the
-    chooser's own reason, so Per stack has one "why" column (r12 huv N10). */
+    chooser's own reason, so Per stack has one "why" column (r12 ld N10). */
 export function quietColumns(columns: readonly Column[], rows: readonly Scalar[][]): Set<number> {
   const all = (c: Column, ok: (v: Scalar | undefined) => boolean) => rows.length > 0 && rows.every((r) => ok(r[c.index]));
   const chooser = columns.some((c) => c.name === "regime_reason");

@@ -241,7 +241,7 @@ def test_the_omnibus_file_is_written_only_with_three_conditions(tmp_path):
 
 
 def test_switched_on_measures_are_tested_in_their_own_labelled_family(tmp_path):
-    # Regression (paper 2, huv U-k): the main family's q unchanged; the switched-on
+    # Regression (paper 2, ld U-k): the main family's q unchanged; the switched-on
     # measures corrected among themselves only, each row naming its family
     rng = np.random.default_rng(5)
     df = pd.DataFrame({"condition": np.repeat(list("abc"), 4)})

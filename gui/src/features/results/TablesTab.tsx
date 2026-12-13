@@ -163,7 +163,7 @@ function DataTable({ file, tool, perSample, run, picker }: { file: RunFile; tool
   );
 }
 
-/** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once (huv N15). */
+/** Under a test table whose pairs read the other way round from its file (the control second, as on the board): said once (ld N15). */
 export const orientedNote = (swapped: number) =>
   `${swapped} ${swapped === 1 ? "row reads" : "rows read"} as the board does (the control or the earlier condition second); ${SAVE_VERB.toLowerCase()} CSV keeps the file's own order.`;
 
@@ -248,7 +248,7 @@ const COL_STEP = 8;
 const widthStyle = (w: number | undefined): CSSProperties | undefined => (w === undefined ? undefined : { width: w, minWidth: w, maxWidth: w });
 
 /** A long table's statistic columns (a condition summary's mean and SEM, a test's medians): each row's value is of the
-    measure its `metric` cell names, so its scale, decimals and unit are that measure's, never one for the column (huv N1). */
+    measure its `metric` cell names, so its scale, decimals and unit are that measure's, never one for the column (ld N1). */
 const ROW_MEASURE_STAT = /^(mean|sem|sd|std|median|min|max|iqr)(_[ab])?$/;
 
 /** The measure whose value a cell holds: its own column's, or in a long table the row's `metric` (`ROW_MEASURE_STAT`). */
@@ -267,7 +267,7 @@ export function cellUnit(c: Column, at: Column, tool: AnalysisId | null): string
 /** A correction cell short enough for its column ("BH across 2 windows"), its words in full on hover (aes A7). */
 export const shortCorrection = (text: string) => text.replace(/^Benjamini–Hochberg FDR\b/, "BH");
 
-/** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (huv L-m). */
+/** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (ld L-m). */
 const grouped = (text: string) => text.replace(/^(−?)(\d)(\d{3})(?=$|\.|\s)/, "$1$2,$3");
 
 /** The sortable table of the first `shown` rows, with a button for more. Each column's right edge drags to resize it, as in Numbers. */
