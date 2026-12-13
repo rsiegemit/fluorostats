@@ -22,6 +22,15 @@ export function untestedOf(rows: readonly { metric: string; p: number | null; re
   });
 }
 
+/** Live/Dead's refusal of a stack whose channel names show no live or dead dye (`viability` channel picking). */
+const NO_DYE = /no channel name identifies the (live|dead) channel/;
+
+/** Why a field could not be measured, in a Methods clause: never the engine's own message with its setting's name (r13 corr L4). */
+export const failedWhy = (error: string): string => {
+  const dye = NO_DYE.exec(error);
+  return dye ? `no channel name identifies its ${dye[1]} dye` : error;
+};
+
 /** Why a run whose comparisons hold no test reports none: too few samples (two a side, `depth_contrasts.contrasts`), else that it saved none. */
 export function untestedSentence(conditions: readonly Condition[]): string {
   return conditions.filter((c) => c.primary >= 2).length < 2
