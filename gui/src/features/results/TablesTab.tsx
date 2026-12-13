@@ -20,7 +20,7 @@ import { metricInfo } from "@/lib/metrics";
 import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 import { exportName } from "./RunIndex";
-import { dirname, spreadDecimals } from "@/lib/format";
+import { dirname, sigFigureDecimals } from "@/lib/format";
 
 const PAGE = 300;
 /** The most tables the toolbar shows side by side as segments; more are chosen from a pop-up button. */
@@ -308,23 +308,17 @@ function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => vo
 }
 
 /**
- * Each measure's statistics at one precision, the decimals of its smallest SEM (`spreadDecimals`), so a mean reads with its
- * SEM ("34.8 % · 1.0 %") and as the board writes it ("6.4 %", never "6.38 %": r14 walk-3 R14-6): a long table's mean, SEM,
- * SD… of the measure its rows name, a wide table's `<measure>_mean`, `_sem`…; any other column as `decimals` gives it.
- * `values`: the shown values by the same keys (`<column index>|<measure or column>`).
+ * A condition summary's mean and the statistics beside it (its SEM, SD, median…) at the decimals of the row's mean as the
+ * board writes it, three figures ("6.38 % · 1.21 %", "34.8 % · 1.1 %"): never a spread finer than its mean, nor a mean
+ * other than the board's (r14 walk-3 R14-6). A long table's `mean`, `sem`… or a wide one's `<measure>_mean`, `_sem`…;
+ * undefined for any other cell, or a mean of 0 or too small or large for fixed decimals. `scale`: the shown scale (100 for %).
  */
-export function withSpreadDecimals(decimals: ReadonlyMap<string, number | undefined>, values: ReadonlyMap<string, number[]>, numbers: readonly Column[]): Map<string, number | undefined> {
-  const out = new Map(decimals);
-  for (const sem of numbers.filter((c) => c.name === "sem" || c.name.endsWith("_sem"))) {
-    const wide = sem.name.endsWith("_sem") ? sem.name.slice(0, -"_sem".length) : null;
-    const stats = numbers.filter((c) => (wide ? c.name.startsWith(`${wide}_`) && ROW_MEASURE_STAT.test(c.name.slice(wide.length + 1)) : ROW_MEASURE_STAT.test(c.name)));
-    for (const [key, v] of values) {
-      const measure = key.slice(key.indexOf("|") + 1);
-      const d = key.startsWith(`${sem.index}|`) ? spreadDecimals(v) : undefined;
-      if (d !== undefined) for (const c of stats) out.set(`${c.index}|${wide ? c.name : measure}`, d);
-    }
-  }
-  return out;
+export function meanDecimals(c: Column, row: readonly Scalar[], indexOf: ReadonlyMap<string, number>, scale: number): number | undefined {
+  const wide = /^(.+)_(mean|sem|sd|std|median|min|max)$/.exec(c.name);
+  const meanAt = indexOf.get(/^(mean|sem|sd|std|median|min|max)$/.test(c.name) ? "mean" : wide ? `${wide[1]}_mean` : "");
+  const mean = meanAt === undefined ? null : row[meanAt];
+  const a = typeof mean === "number" ? Math.abs(mean * scale) : 0;
+  return a >= 1e-3 && a < 1e7 ? sigFigureDecimals(a) : undefined;
 }
 
 /** A column grouped in thousands as a whole when any of its values reaches 10,000, so "7,123" sits beside "12,426" (ld L-m). */
@@ -350,7 +344,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
         const v = r[c.index];
         if (typeof v === "number") values.set(`${c.index}|${at.name}`, [...(values.get(`${c.index}|${at.name}`) ?? []), v * shownScale(at, tool)]);
       }
-    return withSpreadDecimals(new Map([...values].map(([k, v]) => [k, columnDecimals(v)])), values, numbers);
+    return new Map([...values].map(([k, v]) => [k, columnDecimals(v)]));
   }, [visible, rows, tool, metricAt]);
   const thousands = useMemo(() => new Set(visible.filter((c) => c.type === "number" && rows.some((r) => typeof r[c.index] === "number" && Math.abs(r[c.index] as number) >= GROUP_THOUSANDS_FROM)).map((c) => c.index)), [visible, rows]);
   const resize = (name: string, w: number | null) =>
@@ -371,7 +365,7 @@ function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, o
                 const at = cellColumn(c, row, metricAt);
                 const unit = cellUnit(c, at, tool);
                 const cell = (name: string) => (indexOf.has(name) ? row[indexOf.get(name)!] : undefined);
-                const raw = cellText(row[c.index], at, tool, decimals.get(`${c.index}|${at.name}`), cell, analysis);
+                const raw = cellText(row[c.index], at, tool, meanDecimals(c, row, indexOf, shownScale(at, tool)) ?? decimals.get(`${c.index}|${at.name}`), cell, analysis);
                 const both = thousands.has(c.index) ? grouped(raw) : raw;
                 const text = unit && both !== "—" ? `${both}\u00a0${unit}` : c.name === "correction" ? shortCorrection(both) : c.name === "family" ? shortFamily(both) : both;
                 return (

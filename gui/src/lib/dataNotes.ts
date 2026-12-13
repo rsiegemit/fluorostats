@@ -48,6 +48,12 @@ const commonDepth = (texts: readonly string[]) => {
   return depth ? `, ${depth}` : "";
 };
 
+/** The empty channels the notes name, once each ("channel 3", "channels 1 and 3"): an unused channel, not a file with no contrast (r14 ood N3). */
+function emptyChannels(texts: readonly string[]): string {
+  const at = [...new Set(texts.flatMap((t) => /: channel (\d+) holds /.exec(t)?.[1] ?? []))].sort((a, b) => Number(a) - Number(b));
+  return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${at.slice(0, -1).join(", ")} and ${at[at.length - 1]}` : "a channel";
+}
+
 /** The largest share of an image the run's crop notes say was cropped ("up to 40 % of an image"), or "". */
 function mostCropped(texts: readonly string[]): string {
   const shares = texts.flatMap((t) => /cropped (\d+) %/.exec(t)?.[1] ?? []).map(Number);
@@ -64,6 +70,7 @@ const SUMMARY: Record<string, (n: number, texts: readonly string[]) => string> =
   nan: (n) => `${files(n)} with voxels that are not a number`,
   negative: (n) => `${files(n)} with values below zero`,
   no_contrast: (n) => `${files(n)} with no contrast (one value everywhere)`,
+  empty_channel: (n, texts) => `${files(n)} with ${emptyChannels(texts)} holding one value everywhere, beside channels that vary`,
   lossy: (n) => `${files(n, "lossy JPEG")} measured`,
   cropped: (n, texts) => `${files(n)} cropped of a uniform border${mostCropped(texts)}`,
   blanks_common_depth: (_, texts) => `Blanks averaged over their common depth${commonDepth(texts)}`,
