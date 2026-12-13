@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { listed } from "@/lib/format";
 import { createPortal } from "react-dom";
 import { Button, Dialog, Field, Notice, Segmented, Select, Switch, Tooltip } from "@/components";
 import { useAnalyses, useCommandCatalog, useTable } from "@/api/hooks";
@@ -120,12 +121,12 @@ export function FigureSheet({ board, metric, onClose, onShowTests }: { board: Bo
  */
 function OtherKinds({ kinds, onShow }: { kinds: Variant[]; onShow: (() => void) | null }) {
   const names = kinds.map((k) => k.label);
-  const listed = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const named = listed(names);
   return (
     // the link alone (aes T4 #4): which kinds it leads to is its tooltip, never a sentence on the sheet
     <p className={s.kindNote}>
       {onShow ? (
-        <button type="button" className={s.link} title={`${listed}: charts of the run’s effect sizes`} onClick={onShow}>
+        <button type="button" className={s.link} title={`${named}: charts of the run’s effect sizes`} onClick={onShow}>
           Effect-size charts →
         </button>
       ) : (

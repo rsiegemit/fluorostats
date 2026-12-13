@@ -71,6 +71,26 @@ describe("Methods on the files a folder run left out by itself", () => {
     expect(text).toContain("One file (o.png) in an earlier run's output folder was left out.");
     expect(methodsParagraph(quant3d)).not.toContain("left out");
   });
+
+  it("names a file the user left out once, as the user's, never again as the run's own (r15 hardcoded G1)", () => {
+    const why = { "/d/x/empty.tif": "could not be read: the file is empty (0 bytes)", "/d/x/broken.tif": "could not be read or measured" };
+    const config = { ...quant3d, left_out_auto: [{ file: "/d/x/empty.tif", why: "empty" }, { file: "/d/B/other.tif", why: "empty" }], left_out_why: why };
+    expect(readRecord(config)!.autoLeftOut).toEqual([{ file: "/d/B/other.tif", why: "empty" }]);
+    const text = methodsParagraph(config, undefined, undefined, [], { leftOut: Object.keys(why), leftOutWhy: why });
+    expect(text).not.toContain("(empty.tif) of 0 bytes");
+    expect(text).toContain("One file (other.tif) of 0 bytes");
+    expect(text).toContain("Two files (empty.tif and broken.tif) were left out of the analysis before it ran");
+    // files of one name in two conditions are told apart by their folder (r15 paper RG1)
+    const twins = { ...quant3d, left_out_auto: [{ file: "/d/A/zero.tif", why: "empty" }, { file: "/d/B/zero.tif", why: "empty" }] };
+    expect(methodsParagraph(twins)).toContain("Two files (A/zero.tif and B/zero.tif) of 0 bytes");
+    const empty = { "/d/A/zero.tif": "could not be read: the file is empty (0 bytes)", "/d/B/zero.tif": "could not be read: the file is empty (0 bytes)" };
+    const left = methodsParagraph({ ...twins, left_out_why: empty }, undefined, undefined, [], { leftOut: Object.keys(empty), leftOutWhy: empty });
+    expect(left).not.toContain("of 0 bytes, with nothing to read");
+    expect(left).toContain("Two files (A/zero.tif and B/zero.tif) were left out of the analysis before it ran: could not be read, the file is empty (0 bytes).");
+    expect(left).not.toContain("/d/");
+    const jobOnly = { ...quant3d, left_out_auto: [{ file: "/d/x/empty.tif", why: "empty" }] };
+    expect(methodsParagraph(jobOnly, undefined, undefined, [], { leftOut: ["/d/x/empty.tif"] })).not.toContain("of 0 bytes");
+  });
 });
 
 describe("Methods on a time-lapse counted by time point (r14 corr M-C)", () => {

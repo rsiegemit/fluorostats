@@ -13,7 +13,7 @@ import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
 import { SEPARATELY } from "@/lib/copy";
 import { pyG } from "@/lib/windows";
-import { SIG_FIGS, belowAlpha, fmtSig } from "@/lib/format";
+import { SIG_FIGS, belowAlpha, fmtSig, listed } from "@/lib/format";
 import { deltaSize, minimumP } from "../summaryModel";
 import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, meanText, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, strongestFirst, uText, valueText, withUnitText } from "./words";
 
@@ -255,7 +255,7 @@ export function leadHasQ(metric: Metric, groups: readonly StripGroup[], tests: r
 }
 
 /** "A, B and C". */
-const listText = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+const listText = listed;
 
 /** Between the statistics of a caption, listed on one line as a results sheet lists them. */
 const SEP = " · ";

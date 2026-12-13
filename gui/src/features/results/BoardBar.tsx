@@ -28,7 +28,7 @@ export function sameCountText(board: Pick<Board, "shown" | "groupsOf">): string 
   if (board.shown.some((m) => board.groupsOf(m.column).some((g) => g.files !== undefined))) return null;
   const said = new Set(board.shown.map((m) => countCaption(board.groupsOf(m.column), m.missingWhy)));
   const [only] = [...said];
-  return board.shown.length > 1 && said.size === 1 && only && /^\d+ samples? in each condition$/.test(only) ? only : null;
+  return board.shown.length > 1 && said.size === 1 && only && /^\d+ samples?( in each condition)?$/.test(only) ? only : null;
 }
 
 /** An ordered series longer than this is said by its ends ("Group 01 → … → Group 12"), the whole on hover. */

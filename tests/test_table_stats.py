@@ -166,11 +166,32 @@ def test_a_windows_encoded_table_and_a_plain_one_read_as_pandas_reads_them(tmp_p
     # r15 paper G5: a file of binary data was read (as Latin-1) into a table of noise
     binary = tmp_path / "corrupt.csv"
     binary.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x01,\x02\n")
+    # UTF-16 without decodable text after its byte-order mark is no table either
+    broken = tmp_path / "broken.csv"
+    broken.write_bytes(b"\xff\xfea\x00,\x00b")  # an odd byte left over
+    nul = tmp_path / "nul.csv"
+    nul.write_bytes(b"\xff\xfea\x00\x00\x00")  # UTF-32: a NUL character
     for read in (table_io.read_table, table_io.read_rows):
-        with pytest.raises(
-            ValueError, match="^corrupt.csv could not be read as a table: it is not text$"
-        ):
-            read(binary)
+        for bad in (binary, broken, nul):
+            with pytest.raises(
+                ValueError, match=f"^{bad.name} could not be read as a table: it is not text$"
+            ):
+                read(bad)
+
+
+@pytest.mark.parametrize("codec", ["utf-16-le", "utf-16-be"])
+@pytest.mark.parametrize("sep", [",", "\t"])
+def test_a_utf16_table_with_its_byte_order_mark_reads_as_text(tmp_path, codec, sep):
+    # Excel saves "Unicode text" and UTF-16 CSV with a byte-order mark: never refused as binary
+    from fluorostats import table_io
+
+    bom = b"\xff\xfe" if codec == "utf-16-le" else b"\xfe\xff"
+    text = sep.join(["Gruppe", "Fläche [µm²]"]) + "\n" + sep.join(["Käse", "1.5"]) + "\n"
+    path = tmp_path / "excel.csv"
+    path.write_bytes(bom + text.encode(codec))
+    assert table_io.table_format(path) == table_io.TableFormat("utf-16", sep, ".")
+    assert table_io.read_table(path).iloc[0].tolist() == ["Käse", 1.5]
+    assert table_io.read_rows(path)[:2] == (["Gruppe", "Fläche [µm²]"], [["Käse", "1.5"]])
 
 
 @pytest.mark.parametrize(
@@ -290,6 +311,20 @@ def test_resolve_metrics_refusals():
 def test_check_options_refusals(analyses, strata, factor, message):
     with pytest.raises(ValueError, match=message):
         table_stats.check_options(_table(), analyses, strata, factor)
+
+
+@pytest.mark.parametrize(
+    "analyses,strata,factor,message",
+    [
+        (["srh"], [], "group", "the second factor must be another column than the groups"),
+        (["stratified"], ["group"], None, "a stratum must be another column than the groups"),
+    ],
+)
+def test_check_options_refuse_the_group_column_as_a_second_grouping(
+    analyses, strata, factor, message
+):  # r15 Live/Dead R15-2: said in words, never a pandas error
+    with pytest.raises(ValueError, match=message):
+        table_stats.check_options(_table(), analyses, strata, factor, group="group")
 
 
 def test_check_options_accepts_a_complete_set():

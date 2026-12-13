@@ -27,6 +27,23 @@ describe("the experiment's check", () => {
     expect(validateManifest).toHaveBeenCalledTimes(2);
   });
 
+  it("is asked again, quietly, when the window comes back: a folder moved meanwhile is said at once (r15 Live/Dead R15-9)", async () => {
+    validateManifest.mockResolvedValueOnce({ ok: true, problems: [] }).mockResolvedValueOnce({ ok: false, problems: ["group 'A': stack /d/A/a.tif does not exist"] });
+    const moved = { ...manifest, title: "M" };
+    const seen: string[] = [];
+    const hook = renderHook(() => {
+      const v = useValidation("depth", moved, [], 0);
+      seen.push(v.state);
+      return v;
+    });
+    await waitFor(() => expect(hook.result.current.state).toBe("ok"));
+    const before = seen.length;
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => expect(hook.result.current.state).toBe("problems"));
+    expect(seen.slice(before)).not.toContain("checking");
+    hook.unmount();
+  });
+
   it("never keeps a failure to ask: the next visit asks again", async () => {
     validateManifest.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ ok: false, problems: ["x is missing"] });
     const other = { ...manifest, title: "U" };

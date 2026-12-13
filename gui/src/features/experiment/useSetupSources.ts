@@ -10,6 +10,9 @@ import { basename, dirname } from "@/lib/format";
 import { DATASET_LAYOUT } from "@/lib/copy";
 import { type NestMode, nothingFound } from "./fill";
 import type { Draft } from "./model";
+
+/** A sentence as the middle of another: its first letter lowered, a format's capitals ("TIFF") kept. */
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 import { dataFolder } from "./naming";
 import { fillFromFolder } from "./fillFromFolder";
 import { loadManifest, type ManifestKind, resolveKind } from "./manifest";
@@ -29,8 +32,14 @@ export interface Nesting {
 /** Fill the experiment from a data folder: one condition per sub-folder (`mode`: how stacks in sub-folders of those are read),
     blanks taken by name only when the analysis `usesBlanks`. Choosing an analysis that does the other before the filled
     conditions are changed fills them again, so blanks come and go with the analysis; so do pictures (PNG, JPEG), taken
-    as stacks by an analysis of single-plane pictures (`images`). */
-export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit }: ExperimentSetup, usesBlanks: boolean, images = false) {
+    as stacks by an analysis of single-plane pictures (`images`). A folder of single pictures and no z-stack opens the
+    general analysis of 2D images (`twoD`), which measures them, and says so. */
+export function useFillFromFolder(
+  { draft, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId }: ExperimentSetup,
+  usesBlanks: boolean,
+  images = false,
+  twoD?: Analysis,
+) {
   const setFolderPath = useApp((st) => st.setFolderPath);
   const [nesting, setNesting] = useState<Nesting | null>(null);
   const [last, setLast] = useState<{ folder: string; mode: NestMode; usesBlanks: boolean; images: boolean; draft: Draft } | null>(null);
@@ -43,7 +52,9 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
       setStartError(null);
       try {
         const out = await fillFromFolder(folder, mode, usesBlanks, images);
-        setLast({ folder, mode, usesBlanks, images, draft: out.draft });
+        const pictures = !!out.pictures && !!twoD;
+        if (pictures) setAnalysisId(twoD.id);
+        setLast({ folder, mode, usesBlanks, images: images || pictures, draft: out.draft });
         // a run name typed for another dataset's stacks never carries into these: they get their own (r13 walk-3 L-c)
         const was = dataFolder(before.current);
         if (was !== null && was !== dataFolder(out.draft)) setTitleEdit(null);
@@ -51,7 +62,7 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
         // a double-click that opened the folder must not leave the new rows selected
         window.getSelection()?.removeAllRanges();
         setExtras({});
-        setNotes(out.notes);
+        setNotes(pictures ? [`${basename(folder)} holds single pictures, no z-stack: they are measured with ${twoD.title}.`, ...out.notes] : out.notes);
         setNesting(
           out.nested || out.sheet
             ? { folder, mode: out.nested ?? "split", folders: out.folders ?? true, ...(out.levels ? { levels: out.levels } : {}), ...(out.sheet ? { sheet: out.sheet } : {}) }
@@ -60,14 +71,14 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
         setInputDir(folder);
         setFolderPath(folder);
         setStarted(true);
-        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${nothingFound(out).toLowerCase()}. Choose the folder that holds ${DATASET_LAYOUT}.`);
+        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${lowerFirst(nothingFound(out))}. ${out.picturesOnly ? "Choose an analysis of 2D images, or a folder of stacks" : `Choose the folder that holds ${DATASET_LAYOUT}`}.`);
       } catch (e) {
         setStartError(`Could not read ${basename(folder)}: ${(e as Error).message}`);
       } finally {
         setLoading(null);
       }
     },
-    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, usesBlanks, images],
+    [setFolderPath, dispatch, setExtras, setNotes, setInputDir, setStarted, setLoading, setStartError, setTitleEdit, setAnalysisId, usesBlanks, images, twoD],
   );
   // the conditions were filled for an analysis that does the other with blanks (or pictures), and are unchanged since:
   // filled again, and `updating` until then, so Run waits for them

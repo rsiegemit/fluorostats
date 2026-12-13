@@ -1,7 +1,7 @@
 // Figures of a run folder: PNG/PDF pairs grouped by what they show.
 
 import type { RunFile } from "@/api/types";
-import { fileStem } from "@/lib/format";
+import { fileStem, listed } from "@/lib/format";
 import { humanise, metricInfo } from "@/lib/metrics";
 
 export interface Figure {
@@ -264,8 +264,7 @@ export function unplottedNote(switchedOn: readonly { column: string; label: stri
   const missing = stems.length ? switchedOn.filter((m) => !stems.some((s) => s === m.column || s.startsWith(`${m.column}_`) || s.endsWith(`_${m.column}`))) : [];
   if (!missing.length) return "";
   const names = missing.map((m) => m.label);
-  const list = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `${missing.length === 1 ? "One measure" : `${missing.length} measures`} switched on for this run ${missing.length === 1 ? "has" : "have"} no figure here: ${list}. The Summary charts ${missing.length === 1 ? "it" : "them"}.`;
+  return `${missing.length === 1 ? "One measure" : `${missing.length} measures`} switched on for this run ${missing.length === 1 ? "has" : "have"} no figure here: ${listed(names)}. The Summary charts ${missing.length === 1 ? "it" : "them"}.`;
 }
 
 /** Lightbox navigation over the figures that have an image, wrapping. */
