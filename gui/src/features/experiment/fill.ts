@@ -584,7 +584,7 @@ export function controlQuestion(draft: Draft): string | null {
   const parts = (c: Condition) => c.name.split(" › ").map((p) => p.trim());
   const like = draft.conditions.filter((c) => parts(c).some(isControlName)).map((c) => c.name.trim());
   if (like.length < 2) return CONTROL_QUESTION;
-  const named = `${like.slice(0, -1).join(", ")} and ${like[like.length - 1]}`;
+  const named = listed(like);
   return `${named} each look like a control. ${CONTROL_QUESTION.slice(CONTROL_ASK_AT)}`;
 }
 

@@ -7,7 +7,7 @@
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
 import { SINGLE_TEST } from "./copy";
-import { asFinite, namesApart } from "./format";
+import { asFinite, namesApart, listed } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
@@ -37,8 +37,7 @@ const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eig
 /** A count that starts a sentence ("Two", "12"). */
 export const countWord = (n: number) => WORDS[n] ?? String(n);
 
-export const list = (items: string[]) =>
-  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+export const list = listed;
 
 /** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
     comparisons (`tested`), only those it records a test of (λ with no accepted fit is not tested). */

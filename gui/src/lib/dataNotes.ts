@@ -4,6 +4,7 @@
 // record and its Methods paragraph, never only in its log.
 
 import { isObj } from "./record";
+import { listed } from "./format";
 
 export interface DataNote {
   code: string;
@@ -51,7 +52,7 @@ const commonDepth = (texts: readonly string[]) => {
 /** The empty channels the notes name, once each ("channel 3", "channels 1 and 3"): an unused channel, not a file with no contrast (r14 ood N3). */
 function emptyChannels(texts: readonly string[]): string {
   const at = [...new Set(texts.flatMap((t) => /: channel (\d+) holds /.exec(t)?.[1] ?? []))].sort((a, b) => Number(a) - Number(b));
-  return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${at.slice(0, -1).join(", ")} and ${at[at.length - 1]}` : "a channel";
+  return at.length === 1 ? `channel ${at[0]}` : at.length ? `channels ${listed(at)}` : "a channel";
 }
 
 /** What a run's unlabelled planes were read as, as its notes say: "z-slices", "channels", or both. */
@@ -98,7 +99,7 @@ export function recordNoteLines(config: unknown): string[] {
     const summary = SUMMARY[code];
     if (!summary) return texts.join(" ");
     const named = [...new Set(texts.map(noteFile))].filter((f) => !texts.includes(f));
-    const said = named.length && named.length <= MAX_FILES_NAMED ? ` (${named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`})` : "";
+    const said = named.length && named.length <= MAX_FILES_NAMED ? ` (${listed(named)})` : "";
     return `${summary(n, texts)}${said}.`;
   });
 }

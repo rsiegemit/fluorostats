@@ -1,4 +1,4 @@
-import { atAlpha, basename, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, sig3 } from "./format";
+import { atAlpha, basename, listed, namesApart, belowAlpha, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, sig3 } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -81,6 +81,8 @@ describe("format", () => {
   });
   it("formats paths", () => {
     expect(basename("/a/b/c.oib")).toBe("c.oib");
+    expect(listed(["a", "b", "c"])).toBe("a, b and c");
+    expect(listed([".tif", ".lif", ".czi"], "or")).toBe(".tif, .lif or .czi");
     // a name two files share is told apart by its folder (r15 walk R3)
     expect(namesApart(["/d/A/pic.bmp", "/d/B/pic.bmp", "/d/B/other.bmp"])).toEqual(["A/pic.bmp", "B/pic.bmp", "other.bmp"]);
     expect(dirname("/a/b/c.oib")).toBe("/a/b");

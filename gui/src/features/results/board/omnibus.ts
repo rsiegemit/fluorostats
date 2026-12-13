@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Omnibus, Scalar, Table } from "@/api/types";
-import { asFinite, sig3 } from "@/lib/format";
+import { asFinite, sig3, listed } from "@/lib/format";
 import { OMNIBUS_MIN } from "@/lib/omnibusMin";
 import type { StripGroup } from "../summaryModel";
 import { censoredWho, primaryValues, qText, statCeil } from "./words";
@@ -19,7 +19,7 @@ const HOW: Record<string, string> = { exact: "exact permutation p", permutation:
 const NOT_TESTED = "Kruskal–Wallis not tested";
 
 /** "A, B and C". */
-const listText = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+const listText = listed;
 
 /**
  * Why a measure of three or more conditions is not tested across them, or null when it can be: values beyond the
