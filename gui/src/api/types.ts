@@ -11,8 +11,8 @@ export interface Entry {
   modified: number;
   format: string | null;
   reader_missing: string | null;
-  /** An image beside a raw stack in its folder: a preview, which no analysis reads. */
-  derived?: boolean;
+  /** An image named after a raw stack beside it, or a picture saved again lossier: never read; `derived_from` names that file. */
+  derived?: boolean; derived_from?: string | null;
   /** Named like a label image or mask: ground truth to score a segmentation against, so Run asks before measuring it. */
   labels?: boolean;
   /** The image beside it that it labels: a folder run leaves it out of its samples unless told otherwise. */
