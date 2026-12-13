@@ -79,6 +79,8 @@ export interface Host {
   /** Connect again: reload the page, or (desktop) restart the engine. */
   reconnect(): void;
   version(): Promise<string>;
+  /** The running build's name, as its menus and window say it ("FluoroStats Dev" in a development build of the app). */
+  appName(): Promise<string>;
   /** The window's title (the open dataset). */
   setTitle(title: string): void;
   /** Whether an analysis is running, so closing the window can ask first. */
