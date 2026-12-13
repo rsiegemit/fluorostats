@@ -58,6 +58,8 @@ export function SweepView({ path, order, control, jobs }: Props) {
   const progress = progressText(sw);
   const parentValue = sw.runs.find((r) => r.parent)?.value ?? null;
   const ordered = series !== null;
+  const apart = sw.separate ?? [];
+  const one = (m: string) => <MeasureSweep key={m} sweep={sw} measure={m} parentValue={parentValue} ordered={ordered} control={control} order={order} />;
   const jobOf = (p: string, id: string | null) => id ?? jobs.find((j) => j.output_dir === p)?.id ?? null;
   return (
     <div className={s.view}>
@@ -79,9 +81,15 @@ export function SweepView({ path, order, control, jobs }: Props) {
         <p className={s.note}>{SWEEP_CAVEAT}</p>
       </div>
       {scoreMeasures(sw).length > 0 && <ScoresSweep sweep={sw} parentValue={parentValue} />}
-      {sw.measures.map((m) => (
-        <MeasureSweep key={m} sweep={sw} measure={m} parentValue={parentValue} ordered={ordered} control={control} order={order} />
-      ))}
+      {sw.measures.filter((m) => !apart.includes(m)).map(one)}
+      {/* the run's secondary or switched-on measures, corrected in their own family: shown too, so a conclusion they reverse is seen (r14 walk-3 R14-1) */}
+      {apart.length > 0 && (
+        <>
+          <h2 className={s.leadTitle}>Tested separately</h2>
+          <p className={s.note}>Corrected for multiple testing apart from the main measures, as the run tested them.</p>
+          {apart.map(one)}
+        </>
+      )}
     </div>
   );
 }

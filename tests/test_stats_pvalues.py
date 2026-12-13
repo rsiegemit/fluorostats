@@ -151,3 +151,51 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family():
     assert set(extra["correction"]) == {stats.SECONDARY_PAIRS_CORRECTION}
     # no switched-on measure: the table as before, without a family column
     assert "family" not in stats.compute_pvalues(df, ["m1"], secondary=["m1"]).columns
+
+
+# BH over 7 measures makes p = 1/70 at rank 2 exactly 0.05, stored a hair below it (r14 corr H-A).
+_PS_AT_LEVEL = [1 / 70, 1 / 70, 0.5, 0.6, 0.7, 0.8, 0.9]
+_Q_AT_LEVEL = stats.bh_fdr(_PS_AT_LEVEL)[1]
+
+
+def test_a_q_of_exactly_the_level_is_not_clear():
+    assert _Q_AT_LEVEL < stats.ALPHA  # the floating-point residue the rule absorbs
+    assert not stats.below_alpha(_Q_AT_LEVEL)
+    assert stats.significance_stars(_Q_AT_LEVEL) == "ns"
+    assert stats.stat_text(_Q_AT_LEVEL) == "0.0500"
+    assert stats.below_alpha(0.0499) and not stats.below_alpha(0.0501)
+    assert stats.significance_stars(0.0499) == "*"
+    assert stats.significance_stars(0.0501) == "ns"
+    assert stats.below_alpha([0.0499, _Q_AT_LEVEL, np.nan]).tolist() == [True, False, False]
+
+
+def _seven_measures():
+    return pd.DataFrame({"condition": ["a", "b"] * 3, **{f"m{i}": range(6) for i in range(7)}})
+
+
+def _mw_with(ps):
+    it = iter(ps)
+    return lambda a, b, **kw: {
+        "u": 1.0,
+        "p": next(it),
+        "cliffs_delta": 1.0,
+        "n_x": 3,
+        "n_y": 3,
+        "reason": "",
+    }
+
+
+def test_tables_do_not_flag_a_q_of_exactly_the_level(monkeypatch):
+    cols = [f"m{i}" for i in range(7)]
+    monkeypatch.setattr(stats, "mann_whitney", _mw_with(_PS_AT_LEVEL))
+    grid = stats.stratified_mann_whitney(_seven_measures(), cols, "condition", "a", "b")
+    assert grid["q"].iloc[1] == _Q_AT_LEVEL
+    assert not grid["sig_q05"].any()
+    monkeypatch.setattr(stats, "mann_whitney", _mw_with(_PS_AT_LEVEL))
+    table = stats.compute_pvalues(_seven_measures(), cols)
+    assert (table["significance"] == "ns").all()
+    # 0.0499 is clear, 0.0501 is not
+    for p, clear in ((0.0499, True), (0.0501, False)):
+        monkeypatch.setattr(stats, "mann_whitney", _mw_with([p]))
+        grid = stats.stratified_mann_whitney(_seven_measures(), ["m0"], "condition", "a", "b")
+        assert grid["sig_q05"].tolist() == [clear]

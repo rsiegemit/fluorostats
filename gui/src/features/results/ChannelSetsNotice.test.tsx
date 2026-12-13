@@ -14,14 +14,14 @@ describe("the board says when conditions were measured on different channels (r1
       columns: ["condition", "shape", "channel_used", "role"],
       rows: [
         ["Stained", "(3, 4, 8, 8)", "1 (Alexa Fluor 488)", "primary"],
-        ["Dyed", "(2, 4, 8, 8)", "0 (Alexa Fluor 488)", "primary"],
+        ["Dyed", "(2, 4, 8, 8)", "0 (Alexa Fluor 568)", "primary"],
         // an extra field is never measured: it says nothing of the conditions' channels
         ["Dyed", "(4, 4, 8, 8)", "3 (DAPI)", "aux"],
       ],
     };
     render(<ChannelSetsNotice run={run} />);
-    expect(screen.getByText("Conditions measured on different channels.")).toBeInTheDocument();
-    expect(screen.getByText(/Stained on channel 2 of 3 \(Alexa Fluor 488\); Dyed on channel 1 of 2 \(Alexa Fluor 488\)\./)).toBeInTheDocument();
+    expect(screen.getByText("Conditions measured on different channels or stains.")).toBeInTheDocument();
+    expect(screen.getByText(/Stained on channel 2 of 3 \(Alexa Fluor 488\); Dyed on channel 1 of 2 \(Alexa Fluor 568\)\./)).toBeInTheDocument();
   });
 
   it("says nothing when they share one", () => {

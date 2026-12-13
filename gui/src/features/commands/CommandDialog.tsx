@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useAnalyses, useCommandCatalog, useJobs, usePalette, useRun, useTable } from "@/api/hooks";
+import { useAnalyses, useCommandCatalog, useFiles, useJobs, usePalette, useRun, useTable } from "@/api/hooks";
 import type { AnalysisId, ChannelInfo, Command, CommandId, Param, Table, Variant } from "@/api/types";
 import { Button, Dialog, Field, Notice, SettingsForm, Skeleton, TextInput, needsMet, settingProblems, shownParams, valuesToSend, type SettingValues } from "@/components";
 import { pickerLabels, ROLE_WORDS } from "@/features/results/columnNames";
@@ -146,7 +146,10 @@ const isPath = (p: Param) => p.kind === "file" || p.kind === "table" || p.kind =
 function useTableTool(input: string, parent: ParentRun | undefined): AnalysisId | null {
   const byName = toolOfTable(input, useAnalyses().data);
   const own = parent?.tool ?? null;
-  const recorded = useRun(own || byName ? null : dirname(input)).data?.tool;
+  // the record is read only where the folder's listing shows one: a plain folder of tables has none to ask for
+  const folder = own || byName ? null : dirname(input);
+  const isRun = useFiles(folder).data?.kind === "run";
+  const recorded = useRun(isRun ? folder : null).data?.tool;
   return own ?? byName ?? (isAnalysisId(recorded) ? recorded : null);
 }
 
