@@ -26,7 +26,8 @@ interface Props {
   folderWhy?: string | null;
   /** Why the run cannot be repeated at all (an input it read is gone), said instead of the form; null when it can. */
   refused?: string | null;
-  /** The folder the run read, when it is gone (moved): the dialog offers to choose where it is now (`onRelocate`). */
+  /** The folder the run read, when it is gone (moved), or the last folder chosen for it that did not hold it: the dialog
+      offers to choose where it is now (`onRelocate`), its picker opening beside this folder. */
   missing?: string | null;
   onRelocate?: (folder: string) => void;
   /** The ground truth the run was last scored against (its repeats can be scored the same way); null when it was not scored. */
