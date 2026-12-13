@@ -754,7 +754,8 @@
    "partition": "domains_depth_partition.csv",
    "group_summary": "domains_group_summary.csv",
    "comparisons": "contrasts.csv",
-   "omnibus": "omnibus.csv"
+   "omnibus": "omnibus.csv",
+   "failures": "failures.csv"
   },
   "output_labels": {
    "per_sample": "Per stack",
@@ -762,7 +763,8 @@
    "partition": "Depth profile",
    "group_summary": "Per condition",
    "comparisons": "Comparisons",
-   "omnibus": "Across all conditions"
+   "omnibus": "Across all conditions",
+   "failures": "Stacks not measured"
   },
   "blank_is_dye": false,
   "several_blanks": false,

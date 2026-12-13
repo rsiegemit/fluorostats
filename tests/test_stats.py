@@ -451,10 +451,13 @@ def test_all_lists_every_public_function():
         for n, f in inspect.getmembers(stats, inspect.isfunction)
         if f.__module__ == stats.__name__ and not n.startswith("_")
     }
-    # plus the constants and the pooled/two-factor tests re-exported from stats_combine
-    reexported = set(stats_combine.__all__)
+    # plus the constants, and what stats re-exports: the pooled/two-factor tests
+    # (stats_combine), the descriptive summaries and the bootstrap intervals
+    from fluorostats import stats_bootstrap, stats_describe
+
+    moved = (stats_combine, stats_describe, stats_bootstrap)
+    reexported = {n for m in moved for n in m.__all__}
     constants = {
-        "REDUCERS",
         "MIN_N",
         "MWU_METHODS",
         "MWU_METHOD_ENV",
@@ -462,7 +465,7 @@ def test_all_lists_every_public_function():
         "SAME_VALUES_REASON",
     }
     assert set(stats.__all__) - constants == public | reexported
-    assert all(getattr(stats, n) is getattr(stats_combine, n) for n in reexported)
+    assert all(getattr(stats, n) is getattr(m, n) for m in moved for n in m.__all__)
 
 
 def test_bootstrap_mean_ci_drops_nan_like_the_fold_change_bootstrap():
@@ -608,6 +611,32 @@ def test_welch_t_follows_the_minimum_n_rule(x, y):
     assert stats.welch_t([1.0, 2.0], [3.0, 5.0])["reason"] == ""
 
 
+@pytest.mark.parametrize(
+    "x,y,reason",
+    [
+        ([1.0, 1.0], [2.0, 2.0], "no variance in either group"),
+        ([1.0, 1.0], [1.0, 1.0], "no variance in either group"),
+        ([1.0, np.nan], [2.0, 3.0], "test not computable"),
+    ],
+)
+def test_welch_t_reports_an_untestable_pair_instead_of_p_0(x, y, reason):
+    # Regression (cycle engine #1): two constant groups gave t = -inf, p = 0.0 and no
+    # reason, so the row joined the BH family with q = 0; equal constants gave p NaN
+    # with no reason.
+    res = stats.welch_t(x, y)
+    assert np.isnan(res["t"]) and np.isnan(res["p"]) and res["reason"] == reason
+
+
+def test_welch_t_matches_scipy_when_testable():
+    x, y = [4.1, 5.3, 6.0, 5.5, 4.8], [2.0, 2.0, 2.0]  # one constant group is testable
+    res, ref = stats.welch_t(x, y), sps.ttest_ind(x, y, equal_var=False)
+    assert (res["t"], res["p"], res["reason"]) == (
+        pytest.approx(ref.statistic),
+        pytest.approx(ref.pvalue),
+        "",
+    )
+
+
 def test_welch_t_gives_the_mean_difference_with_scipys_interval_and_df():
     x, y = [4.1, 5.3, 6.0, 5.5, 4.8], [2.0, 3.1, 2.4, 6.5]
     res = stats.welch_t(x, y)
@@ -674,13 +703,18 @@ def test_mann_whitney_above_the_exact_size_uses_the_normal_approximation():
     assert stats.mann_whitney(x, y)["p"] == sps.mannwhitneyu(x, y).pvalue
 
 
-def test_mann_whitney_method_follows_the_environment(monkeypatch):
+def test_mann_whitney_method_follows_the_entry_points_choice(monkeypatch):
+    monkeypatch.setitem(stats._MWU_DEFAULT, "method", "exact")  # put back after the test
+    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")  # read by entry points only (CFG-3)
     tied = ([0.0, 0.0, 0.0], [1.0, 2.0, 3.0])
-    monkeypatch.setenv(stats.MWU_METHOD_ENV, "scipy")
+    assert stats.mwu_method() == "exact" and stats.method_record() == {}
+    stats.use_mwu_method("scipy")
     assert stats.mwu_method() == "scipy" and stats.mann_whitney(*tied)["p"] < 0.1
+    assert stats.method_record() == {"mwu_method": "scipy"}
     assert stats.mann_whitney(*tied, method="exact")["p"] == pytest.approx(0.1)  # given wins
-    monkeypatch.setenv(stats.MWU_METHOD_ENV, "")
+    stats.use_mwu_method("")
     assert stats.mwu_method() == "exact"
-    monkeypatch.setenv(stats.MWU_METHOD_ENV, "asymptotic")
     with pytest.raises(ValueError, match="Mann–Whitney method must be one of"):
-        stats.mann_whitney(*tied)
+        stats.use_mwu_method("asymptotic")
+    with pytest.raises(ValueError, match="Mann–Whitney method must be one of"):
+        stats.mann_whitney(*tied, method="asymptotic")

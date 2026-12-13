@@ -15,13 +15,15 @@ from unittest.mock import patch
 from fluorostats import plots
 from fluorostats.plots import (
     _add_pvalue_annotations,
-    effect_size_heatmap,
-    forest_plot,
-    condition_strip,
-    modality_panel,
     bar_mean_sem,
     boxplot_by_condition,
     summary_panel,
+)
+from fluorostats.stats_plots import (
+    condition_strip,
+    effect_size_heatmap,
+    forest_plot,
+    modality_panel,
 )
 
 

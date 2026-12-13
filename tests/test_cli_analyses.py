@@ -280,5 +280,5 @@ def test_object_analyses_imply_counting_and_help_says_what_changes():
         "quant3d": ["intensity_morphometry"],
     }.items():
         params = {p.name: p for p in cli.commands[kind].params}
-        assert all(params[name].help.endswith("(adds columns only)") for name in adds + own)
-        assert params["exclude_border_objects"].help.endswith("(CHANGES THE COUNTS)")
+        assert all(params[name].help.endswith(report.ADDS_COLUMNS) for name in adds + own)
+        assert params["exclude_border_objects"].help.endswith(report.CHANGES_RESULTS)

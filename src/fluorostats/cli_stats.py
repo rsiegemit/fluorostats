@@ -9,12 +9,13 @@ it read in ``run_config.json``, last.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import click
 import pandas as pd
 
-from . import cli_options, plots, pubfig, report, stats, table_power, table_stats
+from . import cli_options, pubfig, report, stats, stats_plots, table_power, table_stats
 from .table_io import read_table
 
 STATS_OUTPUTS = tuple(dict.fromkeys(f for _, fs in table_stats.ANALYSES.values() for f in fs)) + (
@@ -67,6 +68,26 @@ def _load(table: Path, output_dir: Path, owned: list[Path], group: str | None, w
     return df, group_col, groups
 
 
+def _run_rows(table: Path, where: tuple, measure_where: tuple) -> tuple[tuple, tuple, str | None]:
+    """--where and --measure-where, each, when not given, the filters the run that wrote
+    ``table`` used for its own contrasts (its record's `report.CONTRAST_ROWS`: primary
+    stacks, and a depth run's λ only where its fit was accepted), so the tests agree with
+    the run's; with the record they came from, or None when they did not."""
+    record = table.parent / report.RUN_RECORD
+    try:
+        rows = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return where, measure_where, None
+    rows = rows.get(report.CONTRAST_ROWS) if isinstance(rows, dict) else None
+    if not isinstance(rows, dict) or rows.get("table") != table.name or (where and measure_where):
+        return where, measure_where, None
+    where = where or tuple(rows["where"])
+    measure_where = measure_where or tuple(rows["measure_where"])
+    said = [*(f"--where {w}" for w in where), *(f"--measure-where {w}" for w in measure_where)]
+    click.echo(f"The rows the run's own contrasts tested ({record}): {', '.join(said)}")
+    return where, measure_where, str(record.resolve())
+
+
 def _emptied(table: Path, group_col: str, groups: list[str], order: str | None) -> list[str]:
     """The groups of ``order`` the table has but --where left without a row, said to be
     left out of the order."""
@@ -93,7 +114,7 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     click.echo(f"Done. Outputs in {output_dir}/")
 
 
-@click.command("stats")
+@click.command("stats", short_help="Statistics on a results table")
 @table_argument
 @output_option
 @_group_option
@@ -106,8 +127,9 @@ def _record(output_dir: Path, tool: str, table: Path, params: dict, nested: dict
     metavar="METRIC:COLUMN=VALUE",
     help="Use only rows whose COLUMN equals VALUE for METRIC alone (repeatable; changes "
     "results): every other measure keeps all its rows, e.g. lambda_um:lambda_fit_ok=1 "
-    "tests only the accepted fits' penetration depth. Pass it (or --where) for lambda_um: "
-    "without it, rejected fits' values are tested too",
+    "tests only the accepted fits' penetration depth. On a depth, viability or domains "
+    "run's own per-stack table, --where and --measure-where default to the rows the run's "
+    "contrasts tested (its primary stacks; λ only where the fit was accepted)",
 )
 @click.option(
     "--analysis",
@@ -182,6 +204,7 @@ def stats_cmd(
     """
     analyses = list(dict.fromkeys(analyses))
     owned = [output_dir / n for n in STATS_OUTPUTS]
+    where, measure_where, rows_from = _run_rows(table, where, measure_where)
     try:
         df, group_col, groups = _load(table, output_dir, owned, group, where)
         df = table_stats.measure_where(df, measure_where)
@@ -208,7 +231,7 @@ def stats_cmd(
     for name in analyses:
         for fname, tab in table_stats.ANALYSES[name][0](design).items():
             tab.to_csv(output_dir / fname, index=False)
-            tag = "omnibus" if fname == table_stats.OMNIBUS_FILE else name
+            tag = "omnibus" if fname == report.OMNIBUS_FILE else name
             for row in tab.to_dict("records"):
                 keys = [k for k in design.strata if k in row]
                 report.print_stack_line(tag, table_stats.summary_line(row, keys))
@@ -219,12 +242,14 @@ def stats_cmd(
         nested.update(order=ordered)
     if measure_where:
         nested.update(measure_where=list(measure_where))
+    if rows_from:  # only a run on a run's own table records whose rows it took
+        nested.update(rows_from=rows_from)
     if design.apart:  # only a run with measures corrected apart records them
         nested.update(secondary=design.apart)
     _record(output_dir, "stats", table, params, nested, previous)
 
 
-@click.command("power")
+@click.command("power", short_help="Replicates needed, from a pilot table")
 @table_argument
 @output_option
 @_group_option
@@ -322,7 +347,7 @@ def power_cmd(
         need = "not reached" if pd.isna(r["n_required"]) else f"n={r['n_required']}"
         click.echo(f"{r['metric']} ({r['group_b']} vs {r['group_a']}): power {target} {need}")
     pubfig.apply_style("house")
-    plots.power_curve_plot(curve, output_dir / "power_curve.png", target)
+    stats_plots.power_curve_plot(curve, output_dir / "power_curve.png", target)
     params = {"group": group_col, "reference": pairs[0][0], "ns": ns, "alpha": alpha}
     params.update(fdr=fdr, target=target, n_boot=n_boot, seed=seed)
     nested = {"metrics": metric_list, "groups": groups, "where": list(where), "rows_used": len(df)}

@@ -102,6 +102,8 @@ def test_run_writes_every_table_and_separates_groups(data, tmp_path):
     assert "B0_qc.png" in figs and "B_aux_3d.png" in figs and "C0_3d.png" in figs
     cfg = json.loads((out / "run_config.json").read_text())
     assert cfg["tool"] == "domains" and len(cfg["files_read"]["backgrounds"]) == 3
+    assert cfg["contrast_rows"]["table"] == "domains_per_stack.csv"
+    assert cfg["contrast_rows"]["where"] == ["role=primary"]
     assert isinstance(cfg["channel_names"], list) and len(cfg["channel_names"]) == 1
     assert cfg["figure_labels"]["B_aux"] == "B aux" and cfg["figure_labels"]["C0"] == "C0"
     assert {f"{s}_qc.png" for s in cfg["figure_labels"]} == {
@@ -203,6 +205,49 @@ def test_manifest_validation_lists_problems(data, tmp_path, extra, msg):
         domains_batch.load_manifest(_manifest(data, tmp_path, **extra))
 
 
+def test_a_stack_that_cannot_be_read_is_skipped_and_named_not_the_run(data, tmp_path):
+    # cycle orch #5: one bad stack aborted the run; depth and Live/Dead skip it and name it
+    bad = tmp_path / "bad.tif"
+    bad.write_bytes(b"not a tiff")
+    path = _manifest(data, tmp_path)
+    m = json.loads(path.read_text())
+    m["groups"][0]["stacks"].append({"label": "C bad", "path": str(bad)})
+    path.write_text(json.dumps(m))
+    with pytest.raises(ValueError, match=r"^1 of 6 file\(s\) could not be measured"):
+        domains_batch.run(path)
+    out = tmp_path / "out"
+    assert list(pd.read_csv(out / "domains_per_stack.csv")["stack"]) == [
+        "C0", "C1", "B0", "B1", "B aux"
+    ]  # fmt: skip
+    failed = pd.read_csv(out / "failures.csv")
+    assert list(failed.columns) == report.FAILURE_COLUMNS
+    assert list(failed[["file", "condition", "stack"]].iloc[0]) == ["bad.tif", "Control", "C bad"]
+    cfg = json.loads((out / "run_config.json").read_text())
+    assert [f["stack"] for f in cfg["failures"]] == ["C bad"]
+    assert "C_bad" not in cfg["figure_labels"]
+
+
+def test_a_run_whose_every_stack_fails_raises_the_first_error(tmp_path):
+    bad = tmp_path / "bad.tif"
+    bad.write_bytes(b"not a tiff")
+    p = tmp_path / "m.json"
+    groups = [{"name": "A", "stacks": [{"label": "a", "path": str(bad)}]}]
+    p.write_text(json.dumps({"output_dir": str(tmp_path / "out"), "groups": groups}))
+    with pytest.raises(ValueError, match="bad.tif"):
+        domains_batch.run(p)
+    assert not (tmp_path / "out" / "failures.csv").exists()
+
+
+def test_a_group_colour_matplotlib_cannot_draw_is_refused(data, tmp_path):
+    # cycle orch #2/#9: domains took any colour; the check is the one depth and Live/Dead use
+    path = _manifest(data, tmp_path)
+    m = json.loads(path.read_text())
+    m["groups"][0]["color"] = "blurple"
+    path.write_text(json.dumps(m))
+    with pytest.raises(ValueError, match="color 'blurple' is not a matplotlib colour"):
+        domains_batch.load_manifest(path)
+
+
 def test_channel_out_of_range_names_the_file(data, tmp_path):
     with pytest.raises(ValueError, match="ctrl0.tif: channel 3"):
         domains_batch.analyse_stack(data["ctrl"][0], 0.0, {
@@ -253,10 +298,12 @@ def test_a_worker_draws_its_figures_and_sends_back_only_their_paths(data, tmp_pa
         "channel": 0, "surface": "detect", "downsample_xy": 2,
         "params": PARAMS, "large_diameter_um": 50.0,
     }  # fmt: skip
-    drawn = domains_batch._analyse_for_run(data["dom"][0], 100.0, cfg, tmp_path / "figs", "B 0")
+    drawn = domains_batch._analyse_for_run(
+        data["dom"][0], 100.0, cfg, tmp_path / "figs", "B_0", "B 0"
+    )
     assert [p.name for p in drawn["figures"]] == ["B_0_qc.png", "B_0_3d.png"]
     assert all(p.is_file() for p in drawn["figures"])
-    plain = domains_batch._analyse_for_run(data["dom"][0], 100.0, cfg, None, "B 0")
+    plain = domains_batch._analyse_for_run(data["dom"][0], 100.0, cfg, None, "B_0", "B 0")
     assert "figures" not in plain
     for res in (drawn, plain):
         assert {"seg", "volume"}.isdisjoint(res)  # the arrays stay in the worker
@@ -270,3 +317,22 @@ def test_a_worker_draws_its_figures_and_sends_back_only_their_paths(data, tmp_pa
 def test_a_stack_says_once_why_its_region_measures_are_empty(usable, n, why):
     said = domains_batch._not_measured_why(usable, n)
     assert said.startswith(why) and bool(said) == bool(why)
+
+
+def test_figures_of_groups_that_share_a_stack_label_never_overwrite(data, tmp_path):
+    # cycle orch #1: group A's "1" and group B's "1" wrote one figure pair between them
+    m = {
+        "params": PARAMS,
+        "output_dir": str(tmp_path / "out"),
+        "groups": [
+            {"name": "A", "stacks": [{"label": "1", "path": data["ctrl"][0]}]},
+            {"name": "B", "stacks": [{"label": "1", "path": data["dom"][0]}]},
+        ],
+    }
+    p = tmp_path / "m.json"
+    p.write_text(json.dumps(m))
+    out = domains_batch.run(p, workers=2)
+    figs = sorted(f.name for f in (out / "figures").iterdir())
+    assert figs == ["A_1_3d.png", "A_1_qc.png", "B_1_3d.png", "B_1_qc.png"]
+    labels = json.loads((out / "run_config.json").read_text())["figure_labels"]
+    assert labels == {"A_1": "1", "B_1": "1"}

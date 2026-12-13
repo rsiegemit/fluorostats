@@ -35,7 +35,10 @@ def test_isosurface_voxels_and_mesh_are_written(tmp_path, stack):
     assert_figure(out, "voxels")
     obj = (out / "isosurface.obj").read_text().splitlines()
     assert obj[0].startswith("#") and any(ln.startswith("f ") for ln in obj)
-    written = [line.removeprefix("Wrote ") for line in res.output.splitlines()]
+    lines = res.output.splitlines()
+    # a 2-channel stack with no channel names: which one was taken is said (ERR-2)
+    assert sum("taken by position" in line for line in lines) == 1
+    written = [line.removeprefix("Wrote ") for line in lines if line.startswith("Wrote ")]
     assert written == [str(out / f"{k}.{e}") for k in ("isosurface", "voxels") for e in MAGIC] + [
         str(out / "isosurface.obj"),
         str(out / "run_config.json"),

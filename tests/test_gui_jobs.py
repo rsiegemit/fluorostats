@@ -544,7 +544,7 @@ def test_progress_never_counts_past_the_total(env):
 
 
 def test_run_listing_is_bounded_and_survives_a_bad_record(env, monkeypatch):
-    from fluorostats.gui import routes
+    from fluorostats.gui import results
 
     c, run = env["client"], env["paths"]["run"]
     deep = os.path.join(run, "a", "b", "c", "d")
@@ -558,7 +558,7 @@ def test_run_listing_is_bounded_and_survives_a_bad_record(env, monkeypatch):
     names = {f["name"] for f in info["files"]}
     assert "a/b/c/f.txt" in names and "a/b/c/d/f.txt" not in names and info["truncated"]
     assert "dangling.txt" not in names and info["warning"] is None
-    monkeypatch.setattr(routes, "RUN_MAX_FILES", 2)
+    monkeypatch.setattr(results, "RUN_MAX_FILES", 2)
     capped = c.get("/api/run", params={"path": run}).json()
     assert len(capped["files"]) == 2 and capped["truncated"]
     record = os.path.join(run, "run_config.json")
@@ -1149,3 +1149,15 @@ def test_jobs_import_the_servers_own_fluorostats(monkeypatch):
     # the desktop app's frozen engine carries its own package: nothing to point at
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     assert "PYTHONPATH" not in job_env({})
+
+
+def test_the_job_kinds_are_the_catalogs_analyses_and_the_commands():
+    """(cycle server #16) `Kind` is typed out for pydantic and mypy: a new analysis in the
+    catalog or a new command must be added to it, or its jobs are refused with no reason."""
+    from typing import get_args
+
+    from fluorostats.gui.catalog import catalog
+    from fluorostats.gui.commands import COMMAND_KINDS
+    from fluorostats.gui.jobs import Kind
+
+    assert set(get_args(Kind)) == {a.id for a in catalog()} | set(COMMAND_KINDS)

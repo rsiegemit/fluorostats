@@ -215,7 +215,7 @@ def metric_contrasts(
     if not extra or not main:
         return main
     more = _metric_family(rows, groups, extra, "secondary measures", twin_of)
-    return [{**c, "family": "main"} for c in main] + [{**c, "family": "secondary"} for c in more]
+    return stats.tag_families(main, more)
 
 
 def _metric_family(
@@ -264,7 +264,7 @@ def contrasts(rows: list[dict], windows: list[tuple]) -> list[dict]:
     switched_on = _retention_contrasts(rows, n_groups)
     if not switched_on:
         return main
-    return [{**c, "family": "main"} for c in main] + switched_on
+    return stats.tag_families(main, switched_on)
 
 
 def _retention_depths(rows) -> list[float]:
@@ -276,7 +276,7 @@ def _retention_depths(rows) -> list[float]:
 def _retention_contrasts(rows, n_groups: int) -> list[dict]:
     """The switched-on family of `contrasts`: the retention at each depth the run asked
     for (`depth_tables.retention_column`), every pair, BH-corrected among these alone
-    (the main family's q unchanged), each row's ``family`` "secondary"."""
+    (the main family's q unchanged): `contrasts`' secondary family."""
     entries = []
     for d in _retention_depths(rows):
         values: dict[str, list[float]] = {}
@@ -288,7 +288,7 @@ def _retention_contrasts(rows, n_groups: int) -> list[dict]:
                     values[r["group"]].append(v)
         entries.append((retention_column(d), "", values))
     across = across_pairs("switched-on measures", n_groups)
-    return [{**c, "family": "secondary"} for c in mann_whitney_contrasts(entries, across=across)]
+    return mann_whitney_contrasts(entries, across=across)
 
 
 def _full_refusal(rows) -> Callable[[dict], str]:
@@ -348,7 +348,7 @@ _CONTRAST_COLUMNS = [
 ]
 
 
-# no parenthesis inside: it is said in one (r14 corr L-b)
+# no parenthesis inside: it is said in one
 LAMBDA_CENSORED = (
     "some samples' λ lie beyond what their stack can measure, "
     "so they are right-censored and their order is not known"
@@ -495,7 +495,7 @@ def print_lambda_summary(
             flag += (
                 f"  [too few slices for λ: {fit.n_points}, at least {depth.MIN_FIT_SLICES} needed]"
             )
-        # a λ with no value (censored, not fitted) is said by its flag, never printed as "nan" (r13 walk-6 L27)
+        # a λ with no value (censored, not fitted) is said by its flag, never printed as "nan"
         lam = f"{fit.lambda_um:7.2f} µm" if np.isfinite(fit.lambda_um) else "    —"
         say(f"  [{r['group']}/{r['role']}] {r['stack']}: λ={lam}  R²={fit.r_squared:.4f}{flag}")
     by_group = _lambda_by_group(rows)
@@ -526,7 +526,7 @@ def print_lambda_summary(
     if not lam_tests:
         _print_skipped(len(by_group), " with an accepted λ fit")
         return
-    # each λ pair with its q, as contrasts.csv has it (r13 corr L14): BH across the pairs
+    # each λ pair with its q, as contrasts.csv has it: BH across the pairs
     # tested, a single test's q its p
     n_tested = sum(c["p"] == c["p"] for c in lam_tests)
     for c in lam_tests:

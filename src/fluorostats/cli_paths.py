@@ -17,6 +17,7 @@ from pathlib import Path
 import click
 
 from . import ground_truth, report
+from .colors import color_problems
 from .io import (
     DIRECTORY_FORMATS,
     IMAGE_ONLY_SUFFIXES,
@@ -92,6 +93,9 @@ def condition_groups(
         groups = json.loads(source.read_text(encoding="utf-8"))["groups"]
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise refuse(f"not a JSON object with a list of groups ({e})") from e
+    bad_colors = color_problems(groups if isinstance(groups, list) else [])
+    if bad_colors:  # before any file is measured: the plots would fail only at the end
+        raise refuse("; ".join(bad_colors))
     found = {f.resolve(): f for f in files}
     # each file or time point by its condition (a list: an `io.Frame` equals its file)
     of: list[tuple[Path, str]] = []
@@ -132,15 +136,19 @@ def condition_groups(
             taken = [c for k, c in (*of, *extras) if _at(k) == _at(f)]
             if taken:
                 raise refuse(f"{said} is in both {taken[0]} and {name}")
-            at = {} if t is None else {"time_point": t}
-            if role == ROLE_AUX:
-                extras.append((f, name))
-                recorded_stacks.append({"path": str(f.resolve()), "role": ROLE_AUX, **at})
-            else:
-                of.append((f, name))
-                recorded_stacks.append({"path": str(f.resolve()), **at})
+            (extras if role == ROLE_AUX else of).append((f, name))
+            tags = {"role": ROLE_AUX} if role == ROLE_AUX else {}
+            tags.update({} if t is None else {"time_point": t})
+            recorded_stacks.append({"path": str(f.resolve()), **tags})
         kept = {k: g[k] for k in ("control", "color") if k in g}
         recorded.append({"name": name, **kept, "stacks": recorded_stacks})
+    _say_unmeasured(files, [f for f, _ in of], [f for f, _ in extras])
+    return [f for f, _ in of], {_at(f): c for f, c in of}, recorded
+
+
+def _say_unmeasured(files: list[Path], measured: list[Path], extras: list[Path]) -> None:
+    """Name on the console the extra fields --conditions records without measuring, and
+    count (naming the first few) the ``files`` in no condition."""
 
     # each file by its path in the folder read, so files of one name in two folders are
     # two names, never one said twice
@@ -149,15 +157,14 @@ def condition_groups(
         return ", ".join(f.relative_to(root).as_posix() for f in paths)
 
     if extras:
-        click.echo(f"Extra fields, recorded and not measured: {listed([f for f, _ in extras])}")
-    named = {str(f) for f, _ in (*of, *extras)}
+        click.echo(f"Extra fields, recorded and not measured: {listed(extras)}")
+    named = {str(f) for f in (*measured, *extras)}
     unnamed = [f for f in files if str(f) not in named]
     if unnamed:  # a count, and the first few by name: never a wall of paths in the run's log
         n = len(unnamed)
         first = listed(unnamed[:UNNAMED_LISTED]) + (", …" if n > UNNAMED_LISTED else "")
         how_many = f"{n} file{'s' * (n != 1)} in the folder {'are' if n != 1 else 'is'}"
         click.echo(f"{how_many} in no condition, so not measured: {first}")
-    return [f for f, _ in of], {_at(f): c for f, c in of}, recorded
 
 
 # How many of the files in no condition the console names; the others are counted.
@@ -191,6 +198,46 @@ EMPTY, COPY, PREVIEW, EARLIER_OUTPUT = "empty", "copy", "preview", "earlier_outp
 PICTURE = "picture"
 
 
+def _say_left_out(
+    root: Path, empty: list[Path], derived: list[Path], copies: dict, pictures: list[Path]
+) -> None:
+    """Name on the console the files `find_samples` left out by itself, and the files
+    under ``root`` that are no image or stack."""
+
+    def names(paths) -> str:
+        return ", ".join(f.relative_to(root).as_posix() for f in paths)
+
+    if empty:
+        click.echo(
+            f"Left out {len(empty)} empty file(s) (0 bytes), with nothing to read: {names(empty)}"
+        )
+    if derived:
+        click.echo(
+            f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
+            f"stack, or an earlier run's outputs): {names(derived)}"
+        )
+    if copies:
+        pairs = ", ".join(
+            f"{f.relative_to(root).as_posix()} ({kept.name} measured)" for f, kept in copies.items()
+        )
+        click.echo(
+            f"Left out {len(copies)} picture(s) saved again under the same name in another "
+            f"format, so each is measured once, from its lossless file: {pairs}"
+        )
+    # a z-stack run's pictures that are no stack's preview: said and recorded, never dropped
+    if pictures:
+        click.echo(
+            f"Left out {len(pictures)} picture(s), single planes, not z-stacks: {names(pictures)}"
+        )
+    others = other_files(root)
+    if others:
+        more = f" and {len(others) - _OTHERS_SHOWN} more" if len(others) > _OTHERS_SHOWN else ""
+        click.echo(
+            f"Not measured: {len(others)} file(s) that are no image or stack: "
+            f"{names(others[:_OTHERS_SHOWN])}{more}"
+        )
+
+
 def find_samples(
     root: Path, volumes: bool, echo: bool = True, label_mode: str = "beside"
 ) -> tuple[list[Path], list[Path], list[dict[str, str]]]:
@@ -222,34 +269,9 @@ def find_samples(
         if f in derived and preview_of(f, raw_stacks(f.parent)) is None
     }
     derived = [f for f in derived if f not in copies]
-    if empty and echo:
-        names = ", ".join(f.relative_to(root).as_posix() for f in empty)
-        click.echo(f"Left out {len(empty)} empty file(s) (0 bytes), with nothing to read: {names}")
-    if derived and echo:
-        names = ", ".join(f.relative_to(root).as_posix() for f in derived)
-        click.echo(
-            f"Left out {len(derived)} image(s) derived from raw data (previews beside a raw "
-            f"stack, or an earlier run's outputs): {names}"
-        )
-    if copies and echo:
-        pairs = ", ".join(
-            f"{f.relative_to(root).as_posix()} ({kept.name} measured)" for f, kept in copies.items()
-        )
-        click.echo(
-            f"Left out {len(copies)} picture(s) saved again under the same name in another "
-            f"format, so each is measured once, from its lossless file: {pairs}"
-        )
-    # a z-stack run's pictures that are no stack's preview: said and recorded, never dropped
-    if pictures and echo:
-        names = ", ".join(f.relative_to(root).as_posix() for f in pictures)
-        click.echo(f"Left out {len(pictures)} picture(s), single planes, not z-stacks: {names}")
-    others = other_files(root) if echo else []
-    if others:
-        shown = ", ".join(f.relative_to(root).as_posix() for f in others[:_OTHERS_SHOWN])
-        more = f" and {len(others) - _OTHERS_SHOWN} more" if len(others) > _OTHERS_SHOWN else ""
-        click.echo(f"Not measured: {len(others)} file(s) that are no image or stack: {shown}{more}")
     found, labels = ground_truth.split_labels(found, label_mode)
     if echo:
+        _say_left_out(root, empty, derived, copies, pictures)
         _say_labels(root, found, labels, label_mode)
         _say_unopened(root, found)
     auto = [{"file": str(f.resolve()), "why": EMPTY} for f in empty]
@@ -428,7 +450,7 @@ _REPLICATE = re.compile(r"\d+|[^\W\d_]{1,2}\d*|[ivx]+", re.IGNORECASE)
 
 def _replicate(word: str) -> bool:
     """Whether ``word`` (`_words`) may name a replicate: names told apart by such words
-    are samples of one series, not a stack and its preview (r15 walk N12)."""
+    are samples of one series, not a stack and its preview."""
     return _REPLICATE.fullmatch(word) is not None
 
 
@@ -534,22 +556,17 @@ def claim_output(output_path: Path, tool: str, overwrite: bool, mark: bool) -> l
     ``mark`` (the run writes overlays as it measures) creates and marks the folder
     now (`report.mark_output_dir`), not only when it already exists.
 
-    Only names this tool writes are touched (``per_file.csv``, ``per_condition.csv``,
-    ``failures.csv``, ``objects.csv``,
-    any reported metric's ``_bar``/``_box`` PNG, the summary panel, ``pvalues.csv``,
-    ``*_overlay.png`` under ``overlays/``, the ``.tif`` label images under
-    ``labels/``, ``run_config.json``), so an earlier run's
-    results never sit next to this run's and nothing else in the folder is removed.
-    """
+    Only names this tool writes are touched (`report.QUANT_OUTPUTS`, any reported metric's
+    ``_bar``/``_box`` PNG, the summary panel, ``*_overlay.png`` under ``overlays/``, the
+    ``.tif`` label images under ``labels/``, ``run_config.json``), so an earlier run's
+    results never sit next to this run's and nothing else in the folder is removed."""
     plot_dir = output_path / report.PLOTS_DIR
     owned = [
         plot_dir / f"{m}_{kind}.png"
         for m in {*report.METRICS_2D, *report.METRICS_3D}
         for kind in ("bar", "box")
     ]
-    from .cli_quant import QUANT_OUTPUTS  # the tables it writes (cli_quant imports this module)
-
-    owned += [output_path / f for f in QUANT_OUTPUTS.values()]
+    owned += [output_path / f for f in report.QUANT_OUTPUTS.values()]
     owned += [plot_dir / report.SUMMARY_PANEL, output_path / report.RUN_RECORD]
     owned += (output_path / report.OVERLAYS_DIR).rglob("*_overlay.png")
     owned += (output_path / report.LABELS_DIR).rglob("*.tif")

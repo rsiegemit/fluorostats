@@ -10,6 +10,7 @@ import click
 import pandas as pd
 
 from . import (
+    cli_measure,
     cli_options,
     cli_paths,
     colors,
@@ -20,16 +21,8 @@ from . import (
     stats,
     stats_omnibus,
 )
+from .report import QUANT_OUTPUTS  # importable from here, where quant runs write them
 
-# The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
-QUANT_OUTPUTS = {
-    "per_sample": "per_file.csv",
-    "group_summary": "per_condition.csv",
-    "comparisons": f"{report.PLOTS_DIR}/pvalues.csv",
-    "omnibus": f"{report.PLOTS_DIR}/{report.OMNIBUS_FILE}",
-    "failures": report.FAILURES_FILE,
-    "objects": "objects.csv",
-}
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
 _OMNIBUS = Path(QUANT_OUTPUTS["omnibus"])
 
@@ -104,15 +97,31 @@ def _plot_order(df: pd.DataFrame, given: str | list[str] | None) -> list[str] | 
     return named + [c for c in present if c not in named]
 
 
+def measure_and_report(kind: str, config: dict, measure, previous: list[Path], metrics) -> None:
+    """quant3d's or quant2d's (``kind``) shared sequence once its files are found and its
+    folder claimed: measure ``config["files"]`` with ``measure``, mark the folder, write
+    the tables and plots of the ``metrics`` (when any file was measured; else the
+    marker stays), then `finish`."""
+    out = config["output_path"]
+    paths = paths_from(config["input_path"], config["conditions"])  # per_file.csv's paths
+    label = "Processing volumes" if kind == "quant3d" else "Processing images"
+    rows, failures = cli_measure.quantify_files(
+        config["files"], config["condition_of"], label, measure, config["workers"], paths
+    )
+    report.mark_output_dir(out, kind)  # before the first table
+    if rows:
+        look = plot_look(config, config["groups"])
+        report_and_plot(rows, out, kind[-2:], metrics, config["no_plots"], look)
+    finish(out, config, previous, kind, failures, len(config["files"]))
+
+
 def finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:
-    """Write ``failures.csv`` (file, condition, error) when files of the ``n`` failed;
+    """Write ``failures.csv`` (`report.write_failures`) when files of the ``n`` failed;
     unless all failed, record the run, the absolute paths it read and those --leave-out
     left out, if any (last: the record replaces the "incomplete" marker); name the earlier outputs
     it removed and did not write again; then exit 1 naming the failed files."""
     if failures:
-        pd.DataFrame(failures, columns=["file", "condition", "error"]).to_csv(
-            output_path / QUANT_OUTPUTS["failures"], index=False
-        )
+        report.write_failures(output_path / QUANT_OUTPUTS["failures"], failures)
     if len(failures) < n:
         read = {
             "files": [str(f.resolve()) for f in config["files"]],
@@ -135,10 +144,7 @@ def finish(output_path: Path, config: dict, previous: list[Path], tool: str, fai
     for line in report.stale_notices(previous):
         click.echo(line)
     if failures:
-        listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
-        raise click.ClickException(
-            f"{len(failures)} of {n} file(s) could not be measured (failures.csv):{listed}"
-        )
+        raise click.ClickException(report.failures_error(failures, n))
 
 
 # The plots as before the --plot-* options: sorted, the theme's colours, fractions as 0-1.

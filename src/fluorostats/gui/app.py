@@ -14,7 +14,23 @@ from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
 from ..gui_defaults import APP_NAME
-from . import datasets, duplicates, files, omnibus, prefs, preview, repeats, routes, stacks, sweeps
+from . import (
+    datasets,
+    duplicates,
+    files,
+    manifests,
+    omnibus,
+    prefs,
+    preview,
+    preview_store,
+    repeats,
+    results,
+    routes,
+    stack_headers,
+    stacks,
+    sweep_start,
+    sweeps,
+)
 from .jobs import JobManager
 from .security import LocalOnlyMiddleware, without_cli_remedy
 from .settings import LOOPBACK, GuiSettings
@@ -42,6 +58,13 @@ DESKTOP_CSP = "; ".join(
         "frame-ancestors 'none'",
     )
 )
+
+
+# the modules whose routes make the API, each with its own router
+API_MODULES = (
+    files, datasets, duplicates, stacks, stack_headers, preview, preview_store, prefs, routes, manifests, results,
+    sweep_start, sweeps, repeats, omnibus,
+)  # fmt: skip
 
 
 def help_url() -> str:
@@ -73,18 +96,7 @@ def create_app(settings: GuiSettings) -> FastAPI:
             words = HTTPException(exc.status_code, without_cli_remedy(exc.detail), exc.headers)
             return await http_exception_handler(request, words)
 
-    for module in (
-        files,
-        datasets,
-        duplicates,
-        stacks,
-        preview,
-        prefs,
-        routes,
-        sweeps,
-        repeats,
-        omnibus,
-    ):
+    for module in API_MODULES:
         app.include_router(module.router)
 
     @app.get("/api/health")
