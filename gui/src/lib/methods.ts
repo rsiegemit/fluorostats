@@ -9,7 +9,8 @@ import { asFinite, basename } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
-import { failedWhy, untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
+import { conditionsSentence } from "./methodsConditions";
+import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
 import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
@@ -26,24 +27,6 @@ export const countWord = (n: number) => WORDS[n] ?? String(n);
 
 export const list = (items: string[]) =>
   items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-
-/** The conditions and their n; extra fields as the analysis treats them: measured but kept out of the means and tests, or (`measured` false, a 2D or 3D run) recorded with their condition and not measured; `failed`: extra fields the run could not measure, and why. */
-function conditionsSentence(conditions: Condition[], measured = true, failed: readonly { file: string; error: string }[] = []): string {
-  if (conditions.length === 0) return "";
-  const parts = conditions.map((c) => `${conditionName(c.name)} (n = ${c.primary})`);
-  const aux = conditions.reduce((a, c) => a + c.aux, 0) - (measured ? failed.length : 0);
-  let text = `Conditions: ${list(parts)}.`;
-  if (aux > 0) {
-    const fate = measured ? "analysed but excluded from the condition means and tests" : "recorded with their condition but not measured";
-    text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} ${fate}.`;
-  }
-  if (measured && failed.length) {
-    const why = [...new Set(failed.map((f) => failedWhy(f.error)).filter(Boolean))];
-    const n = failed.length;
-    text += ` ${countWord(n)} additional ${n === 1 ? "field" : "fields"}${fileNames(failed.map((f) => f.file))} ${n === 1 ? "was" : "were"} recorded but could not be measured${why.length ? ` (${why.join("; ")})` : ""}.`;
-  }
-  return text;
-}
 
 /** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
     comparisons (`tested`), only those it records a test of (λ with no accepted fit is not tested). */
@@ -158,14 +141,14 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
 }
 
 /** The comparison sentence: the run's recorded test and correction when given (`tested`), else what the analysis runs by default. */
-function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = ""): string {
+function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = "", meansChart: string | null = null): string {
   if (conditions.length === 0) return "";
   // the condition tables give the SEM; the condition-means chart draws the SEM, or the SD worked back from it when
-  // every condition has fewer than SD_BELOW_N samples (`smallSampleSpread`); the board's per-measure charts draw every
-  // sample and no spread; the run's own figures as `figures` says
+  // every condition has fewer than SD_BELOW_N samples (`smallSampleSpread`); an analysis with no such chart says what
+  // draws its means (`meansChart`: a depth run's profiles shade ± SEM, r13 walk-6 M7); the board's per-measure charts draw every sample and no spread; the run's own figures as `figures` says
   const sd = conditions.every((c) => c.primary > 0 && c.primary < SD_BELOW_N);
-  const chart = sd ? `± SD (the SEM × √n, as every condition has fewer than ${SD_BELOW_N} samples)` : "± SEM";
-  const base = `Values are reported per stack and, per condition, as the mean with its SEM in the tables; the condition-means chart draws each mean ${chart}, the per-measure charts every stack's value${figures ? `, and ${figures}` : ""}.`;
+  const chart = meansChart ?? `the condition-means chart draws each mean ${sd ? `± SD (the SEM × √n, as every condition has fewer than ${SD_BELOW_N} samples)` : "± SEM"}`;
+  const base = `Values are reported per stack and, per condition, as the mean with its SEM in the tables; ${chart}, the per-measure charts every stack's value${figures ? `, and ${figures}` : ""}.`;
   if (conditions.length < 2) return base;
   if (tested && tested.families.length === 0) return `${base} ${untestedSentence(conditions)}`;
   const measures = testedMetrics(analysis, tested);
@@ -327,7 +310,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
     // depth_figures: the profiles' band and each window's whisker are ± SEM (no whisker below 3 stacks)
-    statsSentence(r.conditions, analysis, "across windows", tested, "the run's figures each condition's mean ± SEM (no whisker for fewer than 3 stacks)"),
+    statsSentence(r.conditions, analysis, "across windows", tested, "the run's figures each condition's mean ± SEM (no whisker for fewer than 3 stacks)", "the depth-profile chart shades each condition's mean ± SEM"),
   ];
 };
 

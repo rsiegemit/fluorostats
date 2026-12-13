@@ -35,6 +35,8 @@ export interface Condition {
   primary: number;
   aux: number;
   background: string[];
+  /** The condition the user named the control (a reference for display: grey, the others set against it); never changes a test. */
+  control?: boolean;
 }
 
 export interface RecordView {
@@ -325,6 +327,7 @@ function conditionsOf(resolved: Obj | null): Condition[] {
       primary: stacks.length - aux,
       aux,
       background: typeof bg === "string" ? [bg] : Array.isArray(bg) ? bg.filter((b): b is string => typeof b === "string") : [],
+      ...((g.control === true || (typeof resolved?.control === "string" && resolved.control === g.name)) && { control: true }),
     };
   });
 }
