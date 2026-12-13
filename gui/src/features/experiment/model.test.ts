@@ -189,7 +189,7 @@ describe("reducer", () => {
     expect(stackLabel(c, c.stacks[1]!, sharedStems(d))).toBe("Best");
   });
 
-  it("labels a stack by its stem alone unless another file in the run has the same stem", () => {
+  it("labels every stack by its stem alone unless two files in the run share one, then every stack with its condition (r14 walk-1 L-7)", () => {
     let d = withTwo();
     const [a, b] = d.conditions.map((c) => c.id);
     d = reducer(d, { type: "renameCondition", id: a!, name: "Day 1" });
@@ -198,13 +198,14 @@ describe("reducer", () => {
     d = reducer(d, { type: "addStacks", id: b!, paths: ["/x/d5/1.tif", "/x/d5/5.tif", "/x/d5/ÜNÏCØDÉ, ÜND 2.tif"] });
     const shared = sharedStems(d);
     const labels = d.conditions.flatMap((c) => c.stacks.map((s) => stackLabel(c, s, shared)));
+    // one rule for all: a stack whose stem no other file has carries its condition too, never some with and some without
     expect(labels).toEqual([
-      "Gel B 1 day (1)",
+      "Day 1 Gel B 1 day (1)",
       "Day 1 1",
       "Day 1 Ünïcødé, ünd 2",
-      "long".repeat(30),
+      `Day 1 ${"long".repeat(30)}`,
       "Tag 5 – Gel B, 1 % 1",
-      "5",
+      "Tag 5 – Gel B, 1 % 5",
       "Tag 5 – Gel B, 1 % ÜNÏCØDÉ, ÜND 2",
     ]);
     // unique, also as file names on a case-blind disk
