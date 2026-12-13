@@ -6,8 +6,9 @@ import type { Table } from "@/api/types";
 import { upperFirst } from "@/lib/format";
 import { humanise, metricInfo } from "@/lib/metrics";
 import { jobLabel, shownLabels } from "@/features/commands/commandModel";
-import { columnLabel, pickerLabels } from "./columnNames";
+import { pickerLabels } from "./columnNames";
 import { numeratorFirst, typeColumns } from "./tableModel";
+import { columnLabel } from "@/lib/columnLabel";
 
 const table = (columns: string[], row: (string | number)[]): Table => ({ columns, rows: [row, row], truncated: false });
 const labels = (t: Table) => numeratorFirst(typeColumns(t)).map((c) => c.label ?? columnLabel(c.name, null));

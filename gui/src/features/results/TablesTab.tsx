@@ -10,10 +10,9 @@ import { useAnalyses, useTable } from "@/api/hooks";
 import type { Analysis, AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { commandTarget, conditionRows, liftedColumns, measureRows, nextSort, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
-import { cellText, columnLabel, emptyColumns, fileLabel, quietColumns, shownScale, tableDecimals } from "./columnNames";
+import { cellText, emptyColumns, fileLabel, quietColumns, shownScale, tableDecimals } from "./columnNames";
 import { TableChart } from "./TableChart";
 import { AnalyseMenu } from "./AnalyseMenu";
-import type { ParentRun } from "@/features/commands/CommandDialog";
 import { fileNamed } from "./summaryModel";
 import { useFileLabels, useSummarySpec } from "./hooks";
 import { metricInfo } from "@/lib/metrics";
@@ -21,6 +20,8 @@ import s from "./TablesTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
 import { exportName, useRunSaveName } from "./runSaveName";
 import { dirname, sigFigureDecimals } from "@/lib/format";
+import { columnLabel } from "@/lib/columnLabel";
+import type { ParentRun } from "@/features/commands/commandModel";
 
 const PAGE = 300;
 /** A comparisons table's U as the table gives it (`orientTable`): the smaller of the pair's two, never the file's U of its first condition. */

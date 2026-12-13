@@ -7,14 +7,15 @@ import type { CommandId, Table } from "@/api/types";
 import { Button, Dialog, Notice, Skeleton, type SettingValues } from "@/components";
 import { basename, upperFirst } from "@/lib/format";
 import { formatCell, typeColumns } from "@/features/results/tableModel";
-import { cellText, columnLabel } from "@/features/results/columnNames";
-import { TOOLS } from "@/features/results/board/tools";
+import { cellText } from "@/features/results/columnNames";
+import { TOOLS } from "@/lib/tools";
 import { CommandDialog } from "./CommandDialog";
 import { distinct, groupingColumns, tableContext } from "./commandModel";
 import { trendMinGroups } from "@/lib/trendMin";
 import s from "./Commands.module.css";
 import t from "@/features/results/TablesTab.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
+import { columnLabel } from "@/lib/columnLabel";
 
 /** What can be run on a table: statistics (and a trend across ordered groups), sample-size planning, a figure,
     the agreement of two methods, a join; `given` starts the command's settings. `needs` is what each asks of the

@@ -5,10 +5,11 @@ import { basename, listed } from "@/lib/format";
 import { pyG } from "@/lib/windows";
 import { isManifestAnalysis, usesExtras } from "./manifest";
 import { draftColors } from "./draftColors";
-import { type Counts, countDraft, type Draft } from "./model";
+import { type Counts, countDraft } from "./model";
 import type { MappedProblem } from "./problems";
 import { unusable } from "./unreadable";
 import type { Validation } from "./useValidation";
+import type { Draft } from "./draft";
 
 /** A problem to fix before running, with the condition it is about (for a jump link). */
 export interface ChecklistItem {

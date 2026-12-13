@@ -3,13 +3,11 @@
 
 import { useApp } from "@/app/store";
 import { useRoots } from "@/api/hooks";
-import { rootOf } from "@/features/library/libraryModel";
 import { useDatasetOf, useStacksUnder } from "@/features/jobs/useTreeStacks";
 import { browsedElsewhere } from "@/lib/dataset";
+import { rootOf, trimSep, within } from "@/lib/format";
 import type { Roots } from "@/api/types";
-import type { Draft } from "./model";
-
-const within = (path: string, folder: string) => path === folder || path.startsWith(`${folder.replace(/[\\/]+$/, "")}/`) || path.startsWith(`${folder.replace(/[\\/]+$/, "")}\\`);
+import type { Draft } from "./draft";
 
 /** The dataset open now, the one the window's title names: the open stack's dataset (`useDatasetOf`), else the folder
     the library shows, which is also the one open once the library has gone to another dataset (`browsedElsewhere`);
@@ -44,18 +42,16 @@ const SYSTEM_PLACES = new Set(
 /** Whether `path` is a place that holds datasets rather than one: a library root, the home folder or a system place in
     it (`SYSTEM_PLACES`). Never filled, offered as an experiment, or offered a draft for, on its own. */
 export function libraryFolder(path: string, roots: readonly string[]): boolean {
-  const trim = (p: string) => p.replace(/[\\/]+$/, "");
   const home = IN_HOME.exec(path);
   const place = home && (home[1] === undefined || SYSTEM_PLACES.has(home[1].normalize("NFC").toLowerCase()));
-  return !!place || roots.some((r) => trim(r) === trim(path));
+  return !!place || roots.some((r) => trimSep(r) === trimSep(path));
 }
 
 /** The roots that are libraries of datasets: every root but the folders the user opened as datasets (`granted`, in the
     desktop app) and the dataset open now (`open`: a browser launched on the dataset itself), which are each one dataset. */
 export function libraryRoots(roots: Roots | undefined, open: string | null = null): string[] {
-  const trim = (p: string) => p.replace(/[\\/]+$/, "");
-  const datasets = new Set([...(roots?.granted ?? []), ...(open ? [open] : [])].map(trim));
-  return (roots?.roots ?? []).filter((r) => !datasets.has(trim(r)));
+  const datasets = new Set([...(roots?.granted ?? []), ...(open ? [open] : [])].map(trimSep));
+  return (roots?.roots ?? []).filter((r) => !datasets.has(trimSep(r)));
 }
 
 /** The roots that are libraries of datasets now (`libraryRoots`, the dataset open now aside). */

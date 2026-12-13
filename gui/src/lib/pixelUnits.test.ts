@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { measuredInPixels } from "./dataNotes";
 import { metricInfo, setPixelUnits } from "./metrics";
-import { columnLabel } from "@/features/results/columnNames";
+import { columnLabel } from "./columnLabel";
 
 const note = (file: string) => ({ code: "uncalibrated", text: `${file}: no y/x calibration found in the file; assuming 1.0 µm per pixel.` });
 

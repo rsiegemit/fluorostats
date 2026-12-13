@@ -1,4 +1,5 @@
-import { SCORE, fuzzyMatch, groupRanked, highlight, rank, readRecent, step, withRecent, writeRecent, type PaletteItem, wordsMatch } from "./paletteModel";
+import { SCORE, fuzzyMatch, groupRanked, highlight, rank, step, type PaletteItem, wordsMatch } from "./paletteModel";
+import { readRecent, withRecent, writeRecent } from "@/lib/recent";
 
 describe("fuzzyMatch", () => {
   it("scores from the named weights alone", () => {

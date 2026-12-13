@@ -5,9 +5,9 @@
 // data that arrives later, and other stacks opened later, never switch what the user already sees.
 
 import type { Analysis, AnalysisId, Entry } from "@/api/types";
-import { looksLikeBlank } from "@/features/library/libraryModel";
 import { namesLiveDead } from "./liveDeadDyes";
 import { safeLocalStorage } from "./storage";
+import { looksLikeBlank } from "./names";
 
 const LAST_KEY = "fluorostats.lastAnalysis";
 

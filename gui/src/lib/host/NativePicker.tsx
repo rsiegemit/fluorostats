@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useFormats, useRoots } from "@/api/hooks";
 import type { FileFormat } from "@/api/types";
-import type { PickerMode } from "@/features/library/FolderPicker";
-import { rootOf } from "@/features/library/libraryModel";
 import { host } from "./index";
 import { GrantUnanswered, refusal, stackExtensions, useGrantChosen } from "./openPaths";
 import { safeLocalStorage } from "@/lib/storage";
 import type { FileFilter } from "./types";
+import type { PickerMode } from "./types";
+import { rootOf } from "@/lib/format";
 
 /** What the system's chooser asks for in each picker mode. */
 export function chooserFor(mode: PickerMode["kind"], formats: FileFormat[]): { folder: true } | { folder: false; filter: FileFilter; multiple: boolean } {

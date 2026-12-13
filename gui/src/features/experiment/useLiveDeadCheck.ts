@@ -1,9 +1,9 @@
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
-import type { Draft } from "./model";
 import { type LiveDeadSettings, liveDeadProblems, sameChannelProblem, stainProblem } from "./liveDead";
 import type { MappedProblem } from "./problems";
+import type { Draft } from "./draft";
 
 const NONE = { problems: [] as MappedProblem[], setting: null as string | null };
 

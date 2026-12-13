@@ -4,17 +4,17 @@ import { useJobs, useRun } from "@/api/hooks";
 import type { Job } from "@/api/types";
 import { sortJobs } from "@/features/jobs/jobModel";
 import { defaultRun } from "@/features/jobs/runLabel";
-import { readRecent, withRecent, writeRecent } from "@/features/jobs/paletteModel";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { safeLocalStorage } from "@/lib/storage";
 import { RunsRail } from "./RunsRail";
-import { useScorable } from "./ScoreRun";
 import { OpenTable } from "@/features/commands/OpenTable";
 import { TablePage } from "@/features/commands/TableActions";
 import { RunView } from "./RunView";
 import { RunsToggle } from "./RunIndex";
 import s from "./ResultsWorkspace.module.css";
 import v from "./RunView.module.css";
+import { useScorable } from "@/features/experiment/savedObjects";
+import { readRecent, withRecent, writeRecent } from "@/lib/recent";
 
 const RECENT_FOLDERS = "fluorostats.recentRunFolders";
 

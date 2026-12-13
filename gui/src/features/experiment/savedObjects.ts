@@ -1,11 +1,12 @@
 // An experiment holding label images (ground truth to score a segmentation against): the run saves its
 // objects as label images by default, so it can be scored afterwards without running it again.
 
-import type { Param } from "@/api/types";
+import type { Analysis, Param } from "@/api/types";
+import { useAnalyses } from "@/api/hooks";
 import type { SettingValues } from "@/components";
-import type { Draft } from "./model";
+import type { Draft } from "./draft";
 
-/** The setting that saves a run's objects as label images. */
+/** The setting that saves a run's objects as label images: an analysis that has it is one whose runs can be scored (hc M1). */
 export const SAVE_LABELS = "save_labels";
 
 /** Said when the setting was turned on for the label images found. */
@@ -20,3 +21,9 @@ export function withSavedObjects(settings: SettingValues, draft: Draft, params: 
   if (!labelled || !can || overrides?.[SAVE_LABELS] !== undefined || settings[SAVE_LABELS] === true) return { settings, note: null };
   return { settings: { ...settings, [SAVE_LABELS]: true }, note: SAVED_OBJECTS_NOTE };
 }
+
+/** The analyses whose runs can be scored against a ground truth, from the catalog: those that can save their objects as label images. */
+export const scorableIn = (catalog: readonly Pick<Analysis, "id" | "params">[] | undefined): string[] => (catalog ?? []).filter((a) => a.params.some((p) => p.name === SAVE_LABELS)).map((a) => a.id);
+
+/** `scorableIn` the app's catalog. */
+export const useScorable = () => scorableIn(useAnalyses().data);

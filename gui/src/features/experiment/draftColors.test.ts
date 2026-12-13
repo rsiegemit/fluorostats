@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES, pickConditionColors } from "@/lib/color";
 import { draftColors } from "./draftColors";
-import type { Draft } from "./model";
+import type { Draft } from "./draft";
 
 const SERIES = Array.from({ length: 14 }, (_, i) => `#0000${i.toString(16).padStart(2, "0")}`);
 const RAMP = ["#000000", "#ffffff"];

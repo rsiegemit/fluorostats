@@ -2,7 +2,7 @@
 // when the shared depth runs past a shorter stack. Pure functions.
 
 import { basename, dirname, fileStem } from "@/lib/format";
-import { naturalCompare } from "@/features/library/libraryModel";
+import { naturalCompare } from "@/lib/names";
 
 /**
  * Columns and rows of the compare grid. With the room and the image's width / height

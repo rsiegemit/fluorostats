@@ -7,8 +7,8 @@ import { SIGNIFICANT, foldRows, meanForests, neededRows, rowsVerdict, statisticR
 import st from "./SummaryTab.module.css";
 import { formatCell, typeColumns } from "./tableModel";
 import s from "./charts.module.css";
-import { PILOT_SAMPLES, columnLabel } from "./columnNames";
 import { CI_WORDS } from "@/lib/copy";
+import { PILOT_SAMPLES, columnLabel } from "@/lib/columnLabel";
 
 /** A results table's own cells as the chart's data table, each column under its name in words (`rename` first). */
 const tableData = (t: Table, rename: Record<string, string> = {}, first: readonly string[] = []): ChartData => {

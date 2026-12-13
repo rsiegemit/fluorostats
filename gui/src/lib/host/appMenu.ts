@@ -2,12 +2,14 @@
 // keyboard shortcut (lib/shortcuts.ts) presses that shortcut, so the menu and the keys
 // run the same handlers; the menu's accelerators are the shortcuts' keys.
 
-import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { APP_NAME } from "@/lib/appName";
 import { basename, dirname, fileStem } from "../format";
 import { isMac, SHORTCUTS, WORKSPACES, type ShortcutId } from "../shortcuts";
 import { CLOSE_WINDOW, ZOOM_KEYS } from "./menuKeys";
 import type { AppMenu, MenuCommand, MenuEntry, RecentGroup } from "./types";
+
+/** Where "Open a table…" (File menu, ⌘K) opens: Results, with the table picker over it. */
+export const OPEN_TABLE_ROUTE = "/results?table=1";
 
 /** A shortcut as a menu accelerator ("CmdOrCtrl+K"); none for keys a menu cannot carry (sequences, single keys). */
 export function accelerator(id: ShortcutId): string | undefined {

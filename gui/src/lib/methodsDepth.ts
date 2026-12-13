@@ -3,8 +3,7 @@
 
 import type { Analysis } from "@/api/types";
 import { depthSpanText } from "./aucWindows";
-import { fmtNumber } from "./format";
-import { countWord, list } from "./methods";
+import { fmtNumber, countWord, listed } from "./format";
 import type { RecordView, ShortBlank } from "./record";
 import { SAME_DEPTH } from "./sameDepth";
 import { pyG, windowLabelOf } from "./windows";
@@ -73,14 +72,14 @@ export function windowsReachSentence(r: RecordView, windows: unknown, analysis: 
   // an older record holds the depth fitted to beside the default windows it did not change: nothing was fitted
   const isDefault = Array.isArray(defaults) && JSON.stringify(defaults) === JSON.stringify(windows);
   if (r.windowsFittedTo !== null && !isDefault) {
-    const shown = Array.isArray(defaults) ? list(defaults.map(bounds).filter((b): b is [number, number] => b !== null).map(range)) : "";
+    const shown = Array.isArray(defaults) ? listed(defaults.map(bounds).filter((b): b is [number, number] => b !== null).map(range)) : "";
     // the full profile is never fitted: only the windows with an end are (r13 walk-2 L24)
-    const ranges = numeric.length ? ` (${list(numeric.map(range))} µm)` : "";
+    const ranges = numeric.length ? ` (${listed(numeric.map(range))} µm)` : "";
     sentences.push(`The AUC windows${ranges} were fitted to the shallowest stack, ${pyG(r.windowsFittedTo)} µm deep, as the default windows${shown ? ` (${shown}${inPixels ? ", in pixels here" : " µm"})` : ""} do not all lie within it.`);
   } else if (d) {
     const past = numeric.filter((b) => b[1] > d.shallowest).map((b) => `${range(b)} µm`);
     if (past.length) {
-      const which = past.length === 1 ? `The ${past[0]} window reaches` : `The ${list(past)} windows reach`;
+      const which = past.length === 1 ? `The ${past[0]} window reaches` : `The ${listed(past)} windows reach`;
       sentences.push(`${which} past the shallowest stack (${pyG(d.shallowest)} µm deep): each stack's area covers only the depth it reaches, so those areas are over different depths.`);
     }
   }

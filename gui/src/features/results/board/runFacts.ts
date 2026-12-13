@@ -2,17 +2,17 @@
 // is the control, and where each sample's stack lives.
 
 import { type Analysis, ROLE, type Run, type Table } from "@/api/types";
-import type { ParentRun } from "@/features/commands/CommandDialog";
 import { isObj } from "@/lib/record";
 import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
 import { basename, namesApart } from "@/lib/format";
 import { CONTROL_SERIES, cssVar, seriesHex } from "@/lib/color";
 import { LEGACY_PAPER_GREY } from "@/lib/conditionTokens";
-import { naturalCompare } from "@/features/library/libraryModel";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { LABELS_WHY } from "@/lib/copy";
 import { leftOutNoun } from "@/lib/leftOutNoun";
+import { naturalCompare } from "@/lib/names";
+import { orderedSeries } from "@/lib/series";
+import type { ParentRun } from "@/features/commands/commandModel";
 
 type Config = Run["config"];
 

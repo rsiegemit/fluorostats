@@ -5,7 +5,8 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Analysis, Command, Listing, Run, Table } from "@/api/types";
-import { CommandDialog, type ParentRun } from "./CommandDialog";
+import { CommandDialog } from "./CommandDialog";
+import type { ParentRun } from "./commandModel";
 
 const { api } = vi.hoisted(() => ({ api: { commands: vi.fn(), table: vi.fn(), jobs: vi.fn(), analyses: vi.fn(), palette: vi.fn(), roots: vi.fn(), run: vi.fn(), files: vi.fn() } }));
 vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api: { ...(await orig<typeof import("@/api/client")>()).api, ...api } }));

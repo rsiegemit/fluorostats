@@ -1,5 +1,5 @@
-import { CHANNEL_COLORS, defaultChannels } from "@/app/store";
-import { cssVar } from "@/lib/color";
+import { defaultChannels } from "@/app/store";
+import { cssVar, CHANNEL_COLORS } from "@/lib/color";
 import { foundClasses, overlayKey, overlayName, overlayOpacity } from "./overlayDisplay";
 
 const title = (kind: string) => `Title of ${kind}`;

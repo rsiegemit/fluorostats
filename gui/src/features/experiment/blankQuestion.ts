@@ -3,9 +3,9 @@
 // A "Control" condition's "Control 1", "Control 2" are samples; "blank.tif" beside them may not be.
 
 import { basename, dirname } from "@/lib/format";
-import { isBlankName, isLabelName, isLoneControl, mayBeBlankName, namesControl } from "@/features/library/libraryModel";
-import type { Draft } from "./model";
 import { ROLE } from "@/api/types";
+import type { Draft } from "./draft";
+import { isBlankName, isLabelName, isLoneControl, mayBeBlankName, namesControl } from "@/lib/names";
 
 /** The user's answer: the files are blanks, or samples. */
 export type BlankAnswer = "blanks" | "samples";

@@ -3,11 +3,10 @@
 
 import type { Analysis, AnalysisId } from "@/api/types";
 import { SINGLE_TEST } from "./copy";
-import { countWord, list } from "./methods";
 import { secondaryNoun } from "./secondaryNoun";
 import { SECONDARY } from "./families";
 import { inProse, metricInfo } from "./metrics";
-import { upperFirst } from "./format";
+import { upperFirst, countWord, listed } from "./format";
 import { reasonInWords } from "./sameValues";
 
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures
@@ -57,7 +56,7 @@ export function omnibusSentence(o: Omnibus | null | undefined, tool: AnalysisId 
 /** The run's secondary measures (its analysis's own, or switched on for it), tested across all conditions in a family of their own, or "". */
 function secondarySentence(metrics: readonly string[], tool: AnalysisId | null, analysis: Analysis | undefined): string {
   if (metrics.length === 0) return "";
-  const names = list(metrics.map((m) => inProse(metricInfo(m, tool).label)));
+  const names = listed(metrics.map((m) => inProse(metricInfo(m, tool).label)));
   const one = metrics.length === 1;
   // one test has nothing to correct: never "corrected separately … (a single test, not corrected)" (r13 walk-1 M-a)
   // a count in the paragraph's one style: "these six measures", as "ten measures were also tested" (r15 quant walk N-L2)

@@ -3,15 +3,10 @@
 // the folders opened before.
 
 import type { Entry } from "@/api/types";
-import { basename, dirname, fileStem, listed } from "@/lib/format";
-import { countsAsStack, isTableName, looksLikeBlank, naturalCompare } from "./libraryModel";
-
-/** The stacks of a folder listing: blanks first, then natural order by name. */
-export function folderStacks(entries: readonly Entry[]): Entry[] {
-  return entries
-    .filter(countsAsStack)
-    .sort((a, b) => Number(looksLikeBlank(b.path)) - Number(looksLikeBlank(a.path)) || naturalCompare(fileStem(a.name), fileStem(b.name)));
-}
+import { basename, dirname, listed } from "@/lib/format";
+import { isTableName } from "./libraryModel";
+import { looksLikeBlank, naturalCompare } from "@/lib/names";
+import { countsAsStack } from "@/lib/stacks";
 
 /** The folders of a listing other than `except`, in natural order (the sibling conditions). */
 export function siblingFolders(entries: readonly Entry[], except: string): Entry[] {

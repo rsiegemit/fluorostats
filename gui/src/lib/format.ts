@@ -215,3 +215,29 @@ export const listed = (xs: readonly string[], word = "and") => (xs.length < 2 ? 
 
 /** The folder holding a path. */
 export const dirname = (path: string) => path.replace(/[\\/]+$/, "").replace(/[\\/][^\\/]*$/, "") || "/";
+
+/** A path without its trailing separators; a root ("/", "\") stays itself. */
+export const trimSep = (path: string) => (path.length > 1 ? path.replace(/[\\/]+$/, "") || path.charAt(0) : path);
+
+/** Whether `path` is `folder` or inside it, with either separator: a server on Windows writes "C:\data\A". The one rule
+    every screen asks, so a stack is never inside a dataset on one screen and outside it on another. */
+export function within(path: string, folder: string): boolean {
+  const base = trimSep(folder);
+  if (trimSep(path) === base) return true;
+  return /[\\/]$/.test(base) ? path.startsWith(base) : path.startsWith(`${base}/`) || path.startsWith(`${base}\\`);
+}
+
+/** The root that holds `path` (the longest match), or null. */
+export const rootOf = (path: string, roots: readonly string[]): string | null =>
+  roots.filter((r) => within(path, r)).sort((a, b) => b.length - a.length)[0] ?? null;
+
+/** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
+export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
+
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+/** A count that starts a sentence ("Two", "12"). */
+export const countWord = (n: number) => WORDS[n] ?? String(n);
+
+/** Up to three files by name, in parentheses (" (a.tif and b.tif)"), a name two share with its folder ("A/z.tif and B/z.tif"); more are only counted. */
+export const fileNames = (paths: readonly string[]) =>
+  paths.length <= 3 ? ` (${listed(namesApart(paths))})` : "";

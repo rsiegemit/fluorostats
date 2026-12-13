@@ -13,16 +13,16 @@ import { DotChart, KeyItem } from "./DotChart";
 import { ScatterChart, type ReferenceLine } from "./ScatterChart";
 import { agreementRows, agreementVerdict, apByCondition, apRows, batchVerdict, pairingNote, biasRows, blandAltmanGroups, concordanceRows, inPoints, pointsInPercent, correlationRows, estimateText, isBatch, methodName, objectCounts, pairedRows, rankingRows, rankingTable, rankingVerdict, ratioVerdict, pairedVerdict, scoreRows, signed, summaryScoreRows, validationVerdict, type Agreement } from "./methodsModel";
 import { fileNamed } from "./summaryModel";
-import { columnLabel } from "./columnNames";
 import { useSourceConditions, type Conditions } from "./TrendSection";
 import { conditionOrder, controlOf, parentRunOf } from "./board/runFacts";
 import { anyInterval, conditionScoreRows, conditionScores, noIntervalNote, pooledText, seriesVerdict, summaryNoInterval } from "./scoreSeries";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./charts.module.css";
-import { TOOLS } from "./board/tools";
+import { TOOLS } from "@/lib/tools";
 import { CI_WORDS } from "@/lib/copy";
 import { trendMinGroups } from "@/lib/trendMin";
+import { columnLabel } from "@/lib/columnLabel";
 
 /** A chart's key: its dot, and its interval only when one is drawn (r15 quant walk S11). */
 const IntervalKey = ({ value, interval = true }: { value: string; interval?: boolean }) => (

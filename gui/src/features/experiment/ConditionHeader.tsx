@@ -5,10 +5,11 @@ import { ICON } from "@/components/icon";
 import { Button, IconButton, Notice, NoticeActions } from "@/components";
 import { BlankLine } from "./BlankLine";
 import { ColorDot } from "./ColorDot";
-import { type Action, type Condition, conditionSummary } from "./model";
+import { type Action, conditionSummary } from "./model";
 import type { MappedProblem } from "./problems";
 import { recheck } from "./thumbs";
 import s from "./ConditionRow.module.css";
+import type { Condition } from "./draft";
 
 export interface HeaderProps {
   condition: Condition;

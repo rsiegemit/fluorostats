@@ -123,7 +123,7 @@ describe("each table tool asks only what it needs of the table", () => {
     expect(screen.getByTestId("command")).toHaveTextContent("agreement null");
   });
 });
-import { TOOLS } from "@/features/results/board/tools";
+import { TOOLS } from "@/lib/tools";
 
 const de: Table = {
   columns: ["Probe", "Gruppe", "Fläche [µm²]", "Zellzahl"],

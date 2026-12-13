@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, AnalysisId } from "@/api/types";
-import type { Draft } from "./model";
 import { describeRun, type RunState, windowInReference } from "./runReadiness";
 import type { Imaging } from "@/api/types";
 import { unreadableProblems } from "./unreadable";
+import type { Draft } from "./draft";
 
 const analysis = (id: AnalysisId, title: string) => ({ id, title, planes: id === "quant2d" ? "2d" : "3d" }) as Analysis;
 const stack = (id: string, path: string) => ({ id, path, label: null, role: "primary" as const, suggestion: null });

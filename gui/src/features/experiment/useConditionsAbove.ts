@@ -1,15 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { keys, useRoots } from "@/api/hooks";
 import type { Listing } from "@/api/types";
-import { basename, dirname } from "@/lib/format";
+import { basename, dirname, within } from "@/lib/format";
 import { conditionsFromFolders } from "./fill";
 import { listTree } from "./fillFromFolder";
 import { libraryFolder } from "./openDataset";
 
 /** The most conditions a folder above is offered with: more is a library of datasets, not one experiment. */
 const MAX_CONDITIONS = 20;
-
-const within = (path: string, root: string) => path === root || path.startsWith(`${root.replace(/[\\/]+$/, "")}/`);
 
 /**
  * Whether the folder above `folder` holds the experiment `folder` is one condition of: its fill makes two to

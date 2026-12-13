@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "@/api/types";
-import type { Draft } from "./model";
 import { SAVED_OBJECTS_NOTE, withSavedObjects } from "./savedObjects";
+import type { Draft } from "./draft";
 
 const stack = (path: string, labels = false) => ({ id: path, path, label: null, role: "primary" as const, suggestion: null, ...(labels ? { labels: true } : {}) });
 const draft = (labels: boolean): Draft => ({ folder: "/d", control: null, conditions: [{ id: "a", name: "A", color: 0, blanks: [], stacks: [stack("/d/A/s1.tif"), stack("/d/A/s1_mask.tif", labels)] }] });

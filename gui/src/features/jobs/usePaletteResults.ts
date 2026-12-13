@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Command } from "./paletteCommands";
-import { groupRanked, rank, type Group } from "./paletteModel";
+import { groupRanked, rank, type Group, type Command } from "./paletteModel";
 import { optionId } from "./PaletteResults";
 
 const NONE_WHOLE: ReadonlySet<string> = new Set();

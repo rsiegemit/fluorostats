@@ -5,12 +5,13 @@ import { ICON } from "@/components/icon";
 import { Button, Notice, Skeleton, Slider, Switch } from "@/components";
 import { useHistogram } from "@/api/hooks";
 import type { ChannelInfo } from "@/api/types";
-import { CHANNEL_COLORS, channelCss, useApp, type ChannelColor, type ChannelDisplay } from "@/app/store";
+import { useApp, type ChannelDisplay } from "@/app/store";
 import { fmtNumber } from "@/lib/format";
 import { Histogram } from "./Histogram";
 import { percentileRange } from "./maths";
 import s from "./DisplayPanel.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
+import { CHANNEL_COLORS, channelCss, type ChannelColor } from "@/lib/color";
 
 const COLOR_NAMES: Record<ChannelColor, string> = {
   green: "Green",

@@ -3,7 +3,8 @@ import type { Analysis, AnalysisId } from "@/api/types";
 import { catalogEntry } from "@/test/catalog";
 import { buildManifest, detectKind, loadManifest, resolveKind } from "./manifest";
 import { CONDITION_COLOURS, CONTROL_SERIES, SERIES_COUNT } from "@/lib/color";
-import { type Draft, emptyDraft, reducer } from "./model";
+import { emptyDraft, reducer } from "./model";
+import type { Draft } from "./draft";
 
 // The drivers' accepted keys as the catalog serves them (pinned server-side in
 // tests/test_gui_server.py against domains_batch, manifest and viability_batch).

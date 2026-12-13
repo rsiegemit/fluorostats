@@ -1,5 +1,6 @@
 import type { Entry, EntryKind } from "@/api/types";
-import { contentsText, folderStacks, positionText, recentFolders, shortNames, siblingFolders, stacksText, stepStack } from "./stackModel";
+import { contentsText, positionText, recentFolders, shortNames, siblingFolders, stacksText, stepStack } from "./stackModel";
+import { folderStacks } from "@/lib/stacks";
 
 const entry = (name: string, kind: EntryKind = "volume"): Entry => ({ name, path: `/d/${name}`, kind, size: 1, modified: 0, format: null, reader_missing: null });
 

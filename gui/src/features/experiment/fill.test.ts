@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Listing } from "@/api/types";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, labelsNote, noteHolds, PICTURE_WHY, suggestExtras } from "./fill";
+import { conditionsFromFolders, controlQuestion, fillSummary, isControlName, labelsNote, noteHolds, PICTURE_WHY } from "./fill";
 import { withPictures } from "./fillFromFolder";
+import { suggestExtras } from "@/lib/sampleNames";
 
 const ROOT = "/data/Dextran";
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({

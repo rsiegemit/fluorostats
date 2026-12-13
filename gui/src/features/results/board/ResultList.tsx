@@ -12,14 +12,16 @@ import { listNames } from "./conditionNames";
 import { Link } from "react-router-dom";
 import { trendTicked, useLastTrend } from "../BoardBar";
 import { fmtWhen, resultsHref, runStart } from "@/features/jobs/jobModel";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { compareDefaults } from "@/features/commands/trendDefaults";
-import { MeasureName, measureText, NoBreakRanges, panelId, TestSetup } from "./ResultPanel";
+import { TestSetup } from "./ResultPanel";
 import { sameAsEarlier, testedAs } from "../SummaryTab";
 import { primaryRows } from "../ViabilitySections";
 import type { Board, PanelTool } from "./useBoard";
-import { TOOLS } from "./tools";
+import { TOOLS } from "@/lib/tools";
 import s from "./ResultList.module.css";
+import { MeasureName, measureText, NoBreakRanges } from "./MeasureName";
+import { panelId } from "./WidePanel";
+import { orderedSeries } from "@/lib/series";
 
 const OPEN_GIST: Record<PanelTool, string> = { compare: "Comparing conditions", plan: "Planning sample size" };
 

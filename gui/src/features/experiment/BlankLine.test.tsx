@@ -3,7 +3,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { BlankLine } from "./BlankLine";
-import { type Action, type Draft, experimentBlanks, reducer } from "./model";
+import { type Action, experimentBlanks, reducer } from "./model";
+import type { Draft } from "./draft";
 
 // a flat time course filled with every blank pooled onto every time point (the paper's case)
 const blanks = ["/d/4h/blank.tif", "/d/12 h/blank.tif", "/d/24h/no dye.tif"];

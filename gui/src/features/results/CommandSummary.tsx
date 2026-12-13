@@ -24,7 +24,7 @@ import { tableTool } from "@/lib/analyses";
 import st from "./SummaryTab.module.css";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
-import { PILOT_SAMPLES, columnLabel } from "./columnNames";
+import { PILOT_SAMPLES, columnLabel } from "@/lib/columnLabel";
 
 type StatsView = "contrasts" | "welch" | "stratified" | "stouffer" | "srh" | "fold" | "mean" | "trend";
 // How each stats analysis's tables are shown (a chart, then the table), in the order the

@@ -238,3 +238,14 @@ export const missingValue = (g: StripGroup, why = NO_VALUE): string =>
 
 /** A condition's colour: the one the user chose, else its place among the condition colours. */
 export const colorOf = (g: Pick<StripGroup, "series" | "color"> | undefined): string => g?.color ?? seriesVar(g?.series ?? 0);
+
+/** What a dot chart draws: dots or boxes, and which of its values and counts it labels. */
+export interface DotOptions {
+  kind: "dots" | "box";
+  dots: boolean;
+  values: boolean;
+  counts: boolean;
+  /** The board's header already says every chart's count ("2 samples in each condition"): the caption under the
+      names leaves it out and says only the rest (r12 aes N11). */
+  countsSaid?: boolean;
+}

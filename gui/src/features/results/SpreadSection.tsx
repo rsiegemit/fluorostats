@@ -7,10 +7,11 @@ import { ScatterChart } from "./ScatterChart";
 import { scatterGroups } from "./chartModel";
 import { countedRows } from "./domainsModel";
 import { columnSpec, type SummarySpec } from "./summaryModel";
-import { CONSENSUS, alignedRho, separations, spearman, spreadCorrelations, withConsensus, type SpreadCorrelation } from "./spreadModel";
+import { CONSENSUS, separations, spearman, spreadCorrelations, withConsensus, type SpreadCorrelation } from "./spreadModel";
 import { asFinite } from "@/lib/format";
 import { rhoText } from "./board/words";
 import st from "./SummaryTab.module.css";
+import { alignedRho } from "@/lib/clustering";
 
 /** The settings whose measures are compared: the spread (its first measure, the Gini) against each clustering statistic. */
 const SPREAD = "object_homogeneity";

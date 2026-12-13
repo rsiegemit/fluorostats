@@ -6,8 +6,8 @@
 
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
-import { SINGLE_TEST } from "./copy";
-import { asFinite, namesApart, listed } from "./format";
+import { SINGLE_TEST, SD_BELOW_N } from "./copy";
+import { asFinite, countWord, fileNames, listed, testText } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
@@ -15,7 +15,6 @@ import { conditionsSentence, withTimePoints } from "./methodsConditions";
 import { measuredInPixels } from "./dataNotes";
 import { autoLeftOutSentences, blanksLeftOutSentence, labelsLeftOutSentence } from "./methodsLeftOut";
 import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
-import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export { rejectedFits } from "./methodsDepth";
@@ -34,18 +33,12 @@ const BOX_MIN_N = 5;
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
 
-const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-/** A count that starts a sentence ("Two", "12"). */
-export const countWord = (n: number) => WORDS[n] ?? String(n);
-
-export const list = listed;
-
 /** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
     comparisons (`tested`), only those it records a test of (λ with no accepted fit is not tested). */
 function testedMetrics(analysis: Analysis | undefined, tested?: Tested | null): string {
   if (!analysis) return "";
   const recorded = tested ? new Set(tested.families.flatMap((f) => f.metrics)) : null;
-  return list(
+  return listed(
     analysis.tested_metrics.filter((column) => !recorded || recorded.has(column)).map((column) => {
       const info = metricInfo(column, analysis.id);
       return `${inProse(info.label)}${info.perWindow ? " of each window" : ""}`;
@@ -102,9 +95,6 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
 /** A run's comparisons table read and holding no test (a header alone): its Methods says no test ran, never an assumed one. */
 export const NO_TESTS: Tested = { test: "", families: [] };
 
-/** A test as the commands write it, in words: the en dash between its authors' names ("Mann–Whitney U"). */
-export const testText = (v: string) => v.replace(/\b(Mann|Kruskal|Scheirer|Ray|Jonckheere)-(?=[A-Z])/g, "$1–");
-
 /** The recorded test in prose: "two-sided Mann–Whitney U" for the commands' "Mann-Whitney U, two-sided"; any other as written. */
 export function testWords(test: string): string {
   const m = /^(.*?),\s*(two-sided|one-sided)$/.exec(test.trim());
@@ -140,17 +130,17 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   const corrected = families.filter((f) => f.n > 1);
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
-  const listed = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
+  const measuresOf = (f: CorrectionFamily) => listed(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
   // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is (r13 walk-1 M-a); every family named by its measures, never "the 1 main measure" (r13 corr R4), with no parenthesis inside the sentence's own
   const switched = (f: CorrectionFamily) => f.family === SECONDARY;
   const noun = (f: CorrectionFamily) => (switched(f) ? secondaryNoun(f.metrics, analysis) : "");
   // the one main family's measures were named just before, as the measures tested (r14 walk-4: never listed twice)
   const main = families.filter((f) => !switched(f));
-  const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${listed(f)}` : named && main.length === 1 && f === main[0] ? "these measures" : listed(f));
+  const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${measuresOf(f)}` : named && main.length === 1 && f === main[0] ? "these measures" : measuresOf(f));
   const across = corrected.map((f, i) => familyCorrection(f, ` of ${names(f)}`, correctionName(corrected[i - 1]))).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
   const closed = singles.length && noun(singles[singles.length - 1]!) ? "," : "";
-  const single = singles.length ? `; ${list(singles.map(names))}${closed} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
+  const single = singles.length ? `; ${listed(singles.map(names))}${closed} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
   return `${across}${single}`;
 }
 
@@ -202,7 +192,7 @@ const isPlaceholder = (name: string) => PLACEHOLDER.test(name.trim());
 
 /** " (FITC)" by the channel's recorded name; " (first channel)" when no name, or only a placeholder, was recorded; " (FITC, chosen automatically)" by the names a run that chose it itself measured (`chosen`); "" else. */
 function channelPhrase(ch: number | null, name: string | null | undefined, chosen: readonly string[] = []): string {
-  if (ch === null) return chosen.length ? ` (${list([...chosen])}, chosen automatically)` : "";
+  if (ch === null) return chosen.length ? ` (${listed([...chosen])}, chosen automatically)` : "";
   return name && !isPlaceholder(name) ? ` (${name})` : ` (${channelOrdinal(ch)})`;
 }
 
@@ -238,7 +228,7 @@ export const DOMAIN_SETTING_NAMES: Record<string, string> = {
 function settingsWords(params: unknown, analysis: Analysis | undefined): string {
   if (!isObj(params) || Object.keys(params).length === 0) return "";
   const byName = new Map((analysis?.params ?? []).map((p) => [p.name, p]));
-  return list(
+  return listed(
     flatten(params).map(([k, v]) => {
       const value = byName.has(k) ? describeSetting(k, v, byName).value : settingValue(k, v);
       return `${(byName.has(k) ? settingLabel(k, byName) : (DOMAIN_SETTING_NAMES[k] ?? settingLabel(k, byName))).toLowerCase()} ${value}`;
@@ -248,7 +238,7 @@ function settingsWords(params: unknown, analysis: Analysis | undefined): string 
 
 /** The conditions a run had no blank for, when others had one: ", except in Hollow, which had no blank stack and was not background-subtracted". */
 const blankExcept = (r: RecordView) =>
-  r.unblanked.length ? `, except in ${list(r.unblanked.map(conditionName))}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
+  r.unblanked.length ? `, except in ${listed(r.unblanked.map(conditionName))}, which had no blank stack and ${r.unblanked.length === 1 ? "was" : "were"} not background-subtracted` : "";
 
 /**
  * Which blank stacks were subtracted: one shared by every condition, each condition's own, and how replicate blanks
@@ -278,10 +268,6 @@ function sizedBlankSentence(sized: readonly SizedBlank[]): string {
   return `${which}, the blank was imaged at another size${blank}; only its per-slice level was subtracted, so its size did not enter the result.`;
 }
 
-/** Up to three files by name, in parentheses (" (a.tif and b.tif)"), a name two share with its folder ("A/z.tif and B/z.tif"); more are only counted. */
-export const fileNames = (paths: readonly string[]) =>
-  paths.length <= 3 ? ` (${list(namesApart(paths))})` : "";
-
 /** Files measured as samples although their names look like blanks (no-dye controls), or "". */
 export function blankNamedSentence(r: RecordView): string {
   const n = r.blankNamedSamples.length;
@@ -293,7 +279,7 @@ export function blankNamedSentence(r: RecordView): string {
 function retentionSentence(depths: unknown): string {
   const ds = (Array.isArray(depths) ? depths : []).filter((d): d is number => typeof d === "number");
   if (ds.length === 0) return "";
-  return `The signal left at ${list(ds.map((d) => pyG(d)))} µm was read from each normalised profile: the signal there as a share of the surface signal (none for a stack that does not reach that depth).`;
+  return `The signal left at ${listed(ds.map((d) => pyG(d)))} µm was read from each normalised profile: the signal there as a share of the surface signal (none for a stack that does not reach that depth).`;
 }
 
 const depthSentences: SentenceFn = (r, m, analysis, tested) => {
@@ -310,7 +296,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     `Signal intensity against depth was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     skippedSentence(r.skipped ?? []),
     `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
-    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${list(windows)}` : ""}.`,
+    `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${listed(windows)}` : ""}.`,
     retentionSentence(m.retention_depths_um),
     windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null, measuredInPixels(m)),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
@@ -413,7 +399,7 @@ function takenWord(r: RecordView, roles: readonly ("live" | "dead")[]): string {
 function byPositionSentence(flags: readonly ChannelFlag[], noun = "stack"): string {
   if (flags.length === 0) return "";
   const n = flags.length;
-  const names = n <= 3 ? ` (${list(flags.map((f) => f.stack))})` : "";
+  const names = n <= 3 ? ` (${listed(flags.map((f) => f.stack))})` : "";
   const out = flags.filter((f) => !f.kept).length;
   const fate = out === n ? (n === 1 ? "it was kept out of the condition means and tests" : "they were kept out of the condition means and tests") : out === 0 ? (n === 1 ? "it was counted in the condition means and tests" : "they were counted in the condition means and tests") : `${countWord(out).toLowerCase()} of them ${out === 1 ? "was" : "were"} kept out of the condition means and tests`;
   return `For ${n === 1 ? `one ${noun}` : `${countWord(n).toLowerCase()} ${noun}s`}${names}, no channel name identified the live or dead dye, so the channels were taken by position; ${fate}.`;
@@ -520,7 +506,7 @@ function extrasSentence(r: RecordView, m: Obj, is3d: boolean): string {
     m.intensity_morphometry === true ? "the spread of the signal without a threshold (how evenly it covers the field and how deep it reaches)" : "",
     m.densities === true ? `network length, junctions and branches per ${is3d ? "mm³" : "mm²"}` : "",
   ].filter(Boolean);
-  return parts.length ? `Also measured: ${list(parts)}.` : "";
+  return parts.length ? `Also measured: ${listed(parts)}.` : "";
 }
 
 /** How coverage uniformity was measured: the tile grid and how each tile's coverage was summarised, or "". */

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { TOOLS } from "./tools";
+import type { TOOLS } from "@/lib/tools";
 import { useSearchParams } from "react-router-dom";
 import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
@@ -8,7 +8,6 @@ import type { AnalysisId, Omnibus, Run, Table } from "@/api/types";
 import { boardMetrics, chartableMetrics, optInColumns, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
 import { conditionOrder, controlColor, controlOf, stackPaths } from "./runFacts";
 import { useChosenMetrics } from "./useChosenMetrics";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { CONDITION_COLOURS, conditionColors } from "@/lib/color";
 import { defaultPair, type Pair } from "./compare";
 import { omnibusFromTable, useOmnibus } from "./omnibus";
@@ -16,6 +15,7 @@ import { familyOf, isClear, isSecondary, testsOf, type TestFamily } from "./word
 import { comparesAcross, filesPerCondition, findingPair, pseudoReplicated, strongestMeasures, testColumn } from "./findings";
 import { twinTests } from "./twinTests";
 import { reasonInWords, sameValuesColumn, sameValuesWords } from "@/lib/sameValues";
+import { orderedSeries } from "@/lib/series";
 
 /** A tool opened in place on one result's panel. */
 export type PanelTool = "compare" | "plan";

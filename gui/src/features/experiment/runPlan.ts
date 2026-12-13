@@ -6,8 +6,9 @@ import { sampleNoun } from "@/lib/sampleNoun";
 import { create } from "zustand";
 import { type Analysis, type ChannelInfo, type Param, ROLE } from "@/api/types";
 import { formatWindows } from "@/lib/windows";
-import { type Draft, sharedStems, stackLabel, stackName } from "./model";
+import { sharedStems, stackLabel, stackName } from "./model";
 import { draftColors } from "./draftColors";
+import type { Draft } from "./draft";
 
 export interface PlannedStack {
   /** The manifest group (condition) name and stack label, as the run's log names them. */

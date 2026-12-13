@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { browserHost } from "./browser";
 import { host, inDesktopApp, installHost } from "./index";
-import { windowTitle } from "./useHostShell";
+import { windowTitle } from "@/app/useHostShell";
 import type { Host } from "./types";
 
 describe("the host", () => {

@@ -1,14 +1,10 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useState } from "react";
 import clsx from "clsx";
-import { useNavigate } from "react-router-dom";
 import { MoreHorizontal } from "lucide-react";
 import { ICON_LG } from "@/components/icon";
-import { ActionMenu, defaultValues, type ActionItem } from "@/components";
-import { useApp } from "@/app/store";
+import { ActionMenu, type ActionItem } from "@/components";
 import { useAnalyses } from "@/api/hooks";
-import { ANGLE_NOT_RANKED, labelWithUnit } from "@/lib/metrics";
-import { useAnalyze } from "@/features/analyze/analyzeStore";
-import { dirname } from "@/lib/format";
+import { ANGLE_NOT_RANKED } from "@/lib/metrics";
 import { downloadBlob } from "@/lib/download";
 import { chartFileName } from "@/lib/chartExport";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
@@ -20,11 +16,13 @@ import { COUNTS_SAID, JournalDots } from "./JournalDots";
 import { RoseOnly, type AngleGroup } from "../RoseChart";
 import { ComparePanel } from "./ComparePanel";
 import { PlanPanel } from "./PlanPanel";
+import { PanelHead } from "./MeasureName";
+import { atStyle, panelId, useOpenInExplore, type PanelContext } from "./WidePanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { trendMinGroups } from "@/lib/trendMin";
-import { PANEL_CHART_H, TOOLS } from "./tools";
-import { parentRunOf, runSettingsFor, stackKey } from "./runFacts";
+import { PANEL_CHART_H, TOOLS } from "@/lib/tools";
+import { parentRunOf, stackKey } from "./runFacts";
 import { isSecondary } from "./words";
 import { listedAs } from "./conditionNames";
 import { inRun, useRunSaveName } from "../runSaveName";
@@ -33,90 +31,6 @@ import s from "./Board.module.css";
 /** Each condition's primary samples as angles, for the rose. */
 const angleGroups = (groups: StripGroup[]): AngleGroup[] =>
   groups.map((g) => ({ name: g.name, series: g.series, color: g.color, values: g.points.filter((p) => !p.aux).map((p) => p.value) }));
-
-/** Open a sample's stack in Explore under the run's own analysis and settings, so its numbers are the dot's (r7 H2). */
-export function useOpenInExplore(board: Pick<Board, "run" | "tool">) {
-  const navigate = useNavigate();
-  const openStack = useApp((st) => st.openStack);
-  const applyRun = useAnalyze((st) => st.applyRun);
-  const analysis = useAnalyses().data?.find((a) => a.id === board.tool);
-  return (path: string) => {
-    if (analysis) {
-      const { values, blank, blanks, name } = runSettingsFor(analysis, board.run, path);
-      applyRun({ name, analysis: analysis.id, stack: path, ...(blanks && { blanks }) }, { ...defaultValues(analysis.params), ...values }, blank === undefined ? null : { folder: dirname(path), path: blank });
-    }
-    openStack(path);
-    navigate("/");
-  };
-}
-
-/**
- * A measure's name with its unit as `labelWithUnit` writes it everywhere, split where the unit goes in: the name
- * before and after it, and the unit's own text (" (µm)", ", %"), "" when the name says its unit already.
- */
-export function unitParts(label: string, unit: string | null | undefined): [string, string, string] {
-  // one form everywhere, the axis's: a name that ends in brackets takes its unit inside them, "Viability (by area, %)" (aes R2, walk-4 N12)
-  const full = labelWithUnit(label, unit);
-  let head = 0;
-  while (head < label.length && label[head] === full[head]) head++;
-  let tail = 0;
-  while (tail < label.length - head && label[label.length - 1 - tail] === full[full.length - 1 - tail]) tail++;
-  return [label.slice(0, head), full.slice(head, full.length - tail), label.slice(label.length - tail)];
-}
-
-/** A range in a name ("0–100 µm"): kept on one line, never broken after its dash (r12 desktop X11). */
-const RANGE = /(\d[\d.,]*–\d[\d.,]*(?:\s(?:µm|px|slices|h|%))?)/;
-
-/** Text with each range held on one line (`RANGE`), its words otherwise as they are. */
-export function NoBreakRanges({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(RANGE).map((part, i) =>
-        i % 2 ? (
-          <span key={i} className={s.range}>
-            {part}
-          </span>
-        ) : (
-          part
-        ),
-      )}
-    </>
-  );
-}
-
-/** A measure's name with its unit in one form wherever the board names it (panel heads, the results list), the unit in grey. */
-const unitOf = (metric: Pick<MetricSpec, "format" | "unit">) => (metric.format === "percent" ? "%" : metric.format === "fold" ? "×" : metric.unit);
-
-/** `MeasureName`'s words as one plain text, for a control's accessible name: its drawn spans would be joined with a stray
-    space before the comma ("(µm) , 0–50 µm") in WebKit (r14 desktop L5). */
-export const measureText = (metric: Pick<MetricSpec, "label" | "format" | "unit">) => unitParts(metric.label, unitOf(metric)).join("");
-
-export function MeasureName({ metric, className, unitClass }: { metric: Pick<MetricSpec, "label" | "format" | "unit">; className?: string; unitClass?: string }) {
-  const [before, unit, after] = unitParts(metric.label, unitOf(metric));
-  return (
-    <span className={className}>
-      <NoBreakRanges text={before} />
-      {unit && <span className={unitClass}>{unit}</span>}
-      <NoBreakRanges text={after} />
-    </span>
-  );
-}
-
-/** The panel's head: the measure and its unit, one pattern for every measure ("Penetration constant λ (µm)", "Normalised AUC (µm), 0–100 µm"), as its axis reads; the unit in grey. */
-export function PanelHead({ id, metric, onTitle }: { id: string; metric: MetricSpec; onTitle?: () => void }) {
-  const title = <MeasureName metric={metric} className={s.title} unitClass={s.unit} />;
-  return (
-    <h2 id={id} className={s.head} aria-label={onTitle ? undefined : measureText(metric)}>
-      {onTitle ? (
-        <button type="button" className={s.titleButton} aria-label={measureText(metric)} onClick={onTitle}>
-          {title}
-        </button>
-      ) : (
-        title
-      )}
-    </h2>
-  );
-}
 
 interface ActionsProps {
   metric: MetricSpec;
@@ -168,24 +82,6 @@ export function PanelActions({ metric, groups, open, tested, onTest, samples, on
     </div>
   );
 }
-
-/** The state a panel shares with its tools: its measure, its samples and tests, and its actions. */
-export interface PanelContext {
-  board: Board;
-  metric: MetricSpec;
-  headId: string;
-  groups: StripGroup[];
-  actions: ReactNode;
-  samples: ReactNode;
-  onClose: () => void;
-  /** The panel's place on the board, which keeps it in its cell and puts an opened tool under its row. */
-  index: number;
-  /** The board columns it spans (the last panel takes what its row leaves). */
-  span: number;
-}
-
-/** A panel's place on the board as the CSS its grid orders by (Board.module.css, .panel and .expansion), and the columns it spans. */
-const atStyle = (index: number, span = 1) => ({ "--at": index, "--span": span }) as CSSProperties;
 
 /**
  * The board's measures the run tested in a family of their own (a secondary measure, one switched on for the run): a test
@@ -346,66 +242,6 @@ function PanelBody({ board, metric, groups, tests, tested, onOpen }: { board: Bo
           {omnibus}
         </p>
       )}
-    </>
-  );
-}
-
-/** The element id of a measure's panel, which the results list scrolls to. */
-export const panelId = (column: string) => `result-${column}`;
-
-/**
- * A panel opened in place: the result stays in its cell, and the tool opens as a row of
- * its own under the panel's row, across the board. No other panel changes column; the
- * rows below move down by the tool's height.
- */
-/** How long after a tool opens a closing palette may still hand focus back to the page. */
-const FOCUS_SETTLE_MS = 150;
-
-export function WidePanel({ ctx, tool, left, onCopy, copyState, children }: { ctx: PanelContext; tool: string; left: ReactNode; onCopy: () => void; copyState: string; children: ReactNode }) {
-  const ref = useRef<HTMLElement>(null);
-  const head = useRef<HTMLSpanElement>(null);
-  // the tool opens under the row: keep it in view; opened from the palette or an address (focus on nothing, or on the
-  // run's title that arrival gave it), focus moves to the tool's head, never away from a control the user is on (a11y R6)
-  useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest" });
-    const lost = () => {
-      const at = document.activeElement;
-      return !at || at === document.body || at.tagName === "H1";
-    };
-    const land = () => lost() && head.current?.focus({ preventScroll: true });
-    land();
-    // a palette that closed as the tool opened hands focus back a moment later (Firefox): landed again then, once
-    const later = window.setTimeout(land, FOCUS_SETTLE_MS);
-    return () => window.clearTimeout(later);
-  }, []);
-  const { onClose } = ctx;
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && e.target instanceof HTMLElement && e.target.tagName !== "SELECT") onClose();
-  };
-  return (
-    <>
-      <section id={panelId(ctx.metric.column)} className={clsx(s.panel, s.opened)} style={atStyle(ctx.index, ctx.span)} aria-labelledby={ctx.headId} onKeyDown={onKeyDown}>
-        <div className={s.headRow}>
-          <PanelHead id={ctx.headId} metric={ctx.metric} />
-          {ctx.actions}
-        </div>
-        {left}
-        {ctx.samples}
-      </section>
-      <section ref={ref} className={s.expansion} style={{ ...atStyle(ctx.index), "--row-end": ctx.index | 1 } as CSSProperties} aria-label={tool} onKeyDown={onKeyDown}>
-        <div className={s.toolHead}>
-          <span ref={head} className={s.toolName} tabIndex={-1}>
-            {tool}
-          </span>
-          <button type="button" className={s.quiet} onClick={onCopy}>
-            {copyState}
-          </button>
-          <button type="button" className={s.quiet} onClick={ctx.onClose}>
-            Close
-          </button>
-        </div>
-        {children}
-      </section>
     </>
   );
 }

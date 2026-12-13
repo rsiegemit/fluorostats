@@ -3,8 +3,8 @@
 import { distinctNames, withoutSharedPrefix } from "@/lib/distinctNames";
 import { dirname } from "@/lib/format";
 import { NEST_SEPARATOR } from "./fill";
-import type { Draft } from "./model";
 import { APP_NAME } from "@/lib/appName";
+import type { Draft } from "./draft";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Tooltip } from "@/components";
-import { basename } from "@/lib/format";
+import { basename, trimSep, within } from "@/lib/format";
 import { DATASET_LAYOUT } from "@/lib/copy";
 import { useAnalyses } from "@/api/hooks";
 import type { AnalysisId } from "@/api/types";
@@ -12,9 +12,9 @@ import { NEST_LEVELS } from "./fill";
 import { libraryFolder, usableDataset, useLibraryRoots, useOpenDataset } from "./openDataset";
 import { FillCount } from "./FillCount";
 import { useConditionsAbove } from "./useConditionsAbove";
-import type { Draft } from "./model";
 import { draftSummary, draftToOffer, restorable, useSavedDrafts } from "./savedDrafts";
 import s from "./StartPanel.module.css";
+import type { Draft } from "./draft";
 
 interface StartPanelProps {
   startFolder: string | null;
@@ -34,10 +34,9 @@ const fillRules = (usesBlanks: boolean) =>
 
 /** `opened` when it holds `folder` at most `NEST_LEVELS` folders down (as deep as a fill reads) and is no library root. */
 export function openedDataset(opened: string | null, folder: string | null, roots: readonly string[]): string | null {
-  const trim = (p: string) => p.replace(/[\\/]+$/, "");
-  if (!opened || !folder || roots.some((r) => trim(r) === trim(opened))) return null;
-  const rest = folder.startsWith(`${trim(opened)}/`) ? folder.slice(trim(opened).length + 1) : null;
-  return rest !== null && rest.split("/").length <= NEST_LEVELS ? opened : null;
+  if (!opened || !folder || roots.some((r) => trimSep(r) === trimSep(opened))) return null;
+  const inside = within(folder, opened) && trimSep(folder) !== trimSep(opened);
+  return inside && folder.slice(trimSep(opened).length + 1).split(/[\\/]/).length <= NEST_LEVELS ? opened : null;
 }
 
 /** The folder holding the whole experiment `folder` is part of, offered first: the folder the library shows holding

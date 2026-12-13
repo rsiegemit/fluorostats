@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { newId, type Draft } from "@/features/experiment/model";
+import { newId } from "@/features/experiment/model";
 import { freshIds, readSession, recallExperiment, rememberExperiment, SESSION_KEY, writeSession } from "./session";
+import type { Draft } from "@/features/experiment/draft";
 
 const memory = () => {
   const values = new Map<string, string>();

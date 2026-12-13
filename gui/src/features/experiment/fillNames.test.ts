@@ -1,9 +1,11 @@
 // Filling from folders named in many ways, beyond any one lab's naming.
 import { describe, expect, it } from "vitest";
 import { differentSamples, eachSampleACondition } from "./fill";
-import { makeStack as stackAt, type Draft as SampleDraft } from "./model";
+import { makeStack as stackAt } from "./model";
 import type { Entry, Listing } from "@/api/types";
-import { conditionsFromFolders, splitsByName } from "./fill";
+import { conditionsFromFolders } from "./fill";
+import type { Draft as SampleDraft } from "./draft";
+import { splitsByName } from "@/lib/sampleNames";
 
 const e = (dir: string, name: string, kind: Entry["kind"] = "volume"): Entry => ({ name, path: `${dir}/${name}`, kind, size: null, modified: 0, format: null, reader_missing: null });
 const listing = (path: string, files: string[]): Listing => ({ path, parent: null, entries: files.map((n) => e(path, n)) });

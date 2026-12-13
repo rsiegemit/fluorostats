@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useOneSheet } from "@/components";
-import { useCommands, type Command } from "./paletteCommands";
-import { step } from "./paletteModel";
+import { useCommands } from "./paletteCommands";
+import { step, type Command } from "./paletteModel";
 import { optionId, PaletteResults } from "./PaletteResults";
 import { PaletteSearch } from "./PaletteSearch";
 import { usePaletteShortcuts } from "./usePaletteShortcuts";

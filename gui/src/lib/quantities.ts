@@ -2,7 +2,7 @@
 // what the numbers mean ("4 h" before "1 day", "1 µM" after "10 nM", "-20 °C" first) and a clone
 // or batch number ("KO1", "batch 3") is never taken for a dose.
 
-import unitTable from "../../../../src/fluorostats/units.json";
+import unitTable from "../../../src/fluorostats/units.json";
 
 /** What a quantity measures; values of one kind compare once converted, values of two kinds never do. */
 export type QuantityKind = "time" | "concentration" | "percent" | "temperature" | "plain";

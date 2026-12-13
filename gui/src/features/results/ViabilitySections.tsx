@@ -14,7 +14,8 @@ import { DotChart } from "./DotChart";
 import s from "./SummaryTab.module.css";
 import t from "./ContrastsTable.module.css";
 import x from "./extras.module.css";
-import { columnLabel, countReasonText } from "./columnNames";
+import { countReasonText } from "./columnNames";
+import { columnLabel } from "@/lib/columnLabel";
 
 /** A pair of readouts of the same stacks, as a paired chart with the mean difference in words. */
 /**

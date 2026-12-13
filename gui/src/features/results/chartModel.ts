@@ -6,6 +6,7 @@
 import { scaleLinear } from "d3-scale";
 import type { Scalar, Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
+import { SD_BELOW_N } from "@/lib/copy";
 import { asFinite } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { groupOrder } from "./summaryModel";
@@ -186,9 +187,6 @@ function wideSummaries(table: Table, order: readonly string[], control: string |
  * spread as the table states them (SEM in the long tables, SD and the median in
  * per_condition.csv); metrics with no mean anywhere are left out. Empty for another layout.
  */
-/** Below this many samples a condition's spread reads as SD, not SEM: an SEM bar that small hides how far samples scatter. */
-export const SD_BELOW_N = 10;
-
 /**
  * `summary` with each SEM turned back into the SD it came from (SEM × √n, the run's own
  * numbers rearranged) when every condition with a value has fewer than SD_BELOW_N samples; unchanged otherwise.

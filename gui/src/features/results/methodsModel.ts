@@ -3,7 +3,7 @@
 // truth (validation.csv, validation_ap.csv) and a trend across ordered groups
 // (trend.csv, trend_means.csv). Pure functions; every number is the table's own.
 
-import { orderOf } from "./trendOrder";
+import { orderOf } from "@/lib/trendOrder";
 import { type AnalysisId, ROLE, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
 import { asFinite, fmtValue, upperFirst } from "@/lib/format";
@@ -11,10 +11,10 @@ import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, isClear, qText, sigText, withFacts } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
 import type { DotRow } from "./DotChart";
-import { columnLabel } from "./columnNames";
 import { CI_WORDS } from "@/lib/copy";
 import { trendMinGroups } from "@/lib/trendMin";
 import { reasonInWords } from "@/lib/sameValues";
+import { columnLabel } from "@/lib/columnLabel";
 
 /** Values under this are written to three significant figures (`signed`), at most `MAX_DECIMALS` decimals. */
 const SMALL = 0.1;

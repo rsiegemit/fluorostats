@@ -3,8 +3,8 @@
 
 import { basename, listed } from "@/lib/format";
 import { FLAT_FOR_3D, isPlanesReason, isZStackFor2d } from "./imagingChecks";
-import type { Draft } from "./model";
 import type { MappedProblem } from "./problems";
+import type { Draft } from "./draft";
 
 /** "not a TIFF file (it has no TIFF header)" → "not a TIFF file, it has no TIFF header": a reason inside brackets reads once. */
 const flat = (reason: string) => reason.replace(/ \(([^()]*)\)$/, ", $1");

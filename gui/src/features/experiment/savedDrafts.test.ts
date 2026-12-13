@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Draft } from "./model";
 import { MAX_SAVED_DRAFTS, draftSummary, draftToOffer, parseDrafts, restorable, withDraft } from "./savedDrafts";
+import type { Draft } from "./draft";
 
 const draft = (folder: string, stacks = 2): Draft => ({
   folder,

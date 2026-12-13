@@ -3,8 +3,8 @@
 // slots in run order. Keyed by condition id, so a colour follows its condition through a rename, move or removal.
 
 import { conditionColors, CONTROL_SERIES } from "@/lib/color";
-import { orderedSeries } from "@/features/commands/commandModel";
-import type { Draft } from "./model";
+import type { Draft } from "./draft";
+import { orderedSeries } from "@/lib/series";
 
 type Pick = (names: readonly string[], ordered: boolean, control: string | null) => string[];
 

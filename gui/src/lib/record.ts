@@ -1,17 +1,17 @@
 // run_config.json in plain words: what ran, with which settings, on which files,
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
-import { columnLabel } from "@/features/results/columnNames";
 import { ROLE, type Param } from "@/api/types"; import { PLANES_WORDS } from "@/api/planes"; // prettier-ignore
-import { isBlankName } from "@/features/library/libraryModel";
 import { commonFolder, upperFirst } from "./format";
 import { kindLabel } from "./kindLabel";
 import { OMNIBUS_MIN } from "./omnibusMin";
 import { metricInfo, shownUnits } from "./metrics";
-import { TOOLS } from "@/features/results/board/tools";
+import { TOOLS } from "./tools";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 import { isObj, str, type Json, type Obj } from "./jsonValues";
 import { autoLeftOutOf, type AutoLeftOut, type SkippedFile } from "./recordLeftOut";
+import { columnLabel } from "./columnLabel";
+import { isBlankName } from "./names";
 
 /** The record keys naming stacks a finished run did not measure (`report.MISSED_KEYS`). */
 const MISSED_KEYS = ["failures", "skipped"] as const;

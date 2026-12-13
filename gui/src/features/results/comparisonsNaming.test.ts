@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { columnLabel } from "./columnNames";
 import { orientedNote } from "./TablesTab";
+import { columnLabel } from "@/lib/columnLabel";
 
 describe("one naming for every comparisons table (r14 walk-2 L-g)", () => {
   it("names the quant commands' condition_a/b as a depth run's group_a/b, beside n (first)/n (second)", () => {

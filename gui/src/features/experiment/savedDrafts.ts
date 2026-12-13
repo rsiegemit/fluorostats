@@ -7,9 +7,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { loadPrefs, sendPrefs } from "@/lib/host/prefsStorage";
-import { freshIds } from "@/lib/host/session";
-import type { Draft } from "./model";
+import { freshIds } from "@/app/session";
 import { dataFolder } from "./naming";
+import type { Draft } from "./draft";
 
 /** The engine's key for every saved draft, as one JSON value. */
 export const DRAFTS_KEY = "fluorostats.experimentDrafts";

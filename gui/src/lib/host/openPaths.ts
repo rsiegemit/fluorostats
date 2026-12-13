@@ -10,14 +10,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { keys, useFormats, useRoots } from "@/api/hooks";
 import type { FileFormat, Listing, Roots } from "@/api/types";
 import { useApp } from "@/app/store";
-import { looksLikeBlank, naturalCompare, rootOf } from "@/features/library/libraryModel";
-import { folderStacks } from "@/features/library/stackModel";
-import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/features/jobs/paletteModel";
 import { safeLocalStorage } from "../storage";
 import { basename, dirname, listed } from "../format";
 import { host } from "./index";
 import type { Platform } from "./types";
 import { APP_NAME } from "@/lib/appName";
+import { looksLikeBlank, naturalCompare } from "@/lib/names";
+import { rootOf } from "@/lib/format";
+import { readRecent, RECENT_DATASETS_KEY, withRecent, writeRecent } from "@/lib/recent";
+import { folderStacks } from "@/lib/stacks";
 
 export type OpenTarget =
   | { kind: "stack" | "folder" | "run"; path: string }

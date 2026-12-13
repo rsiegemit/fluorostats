@@ -2,8 +2,8 @@
 // range in on-screen order, Cmd/Ctrl-click adds or removes one.
 
 import { useCallback, useMemo, useState } from "react";
-import type { Draft } from "./model";
 import { flatStacks } from "./stackEdits";
+import type { Draft } from "./draft";
 
 export interface Selection {
   ids: string[];

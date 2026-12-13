@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildManifest, loadManifest } from "./manifest";
-import { eachTimePoint, makeStack, sharedStems, stackLabel, timeAsCondition, type Draft } from "./model";
+import { eachTimePoint, makeStack, sharedStems, stackLabel, timeAsCondition } from "./model";
 import { catalogEntry } from "@/test/catalog";
+import type { Draft } from "./draft";
 
 const depth = { ...catalogEntry("depth"), manifest_fields: ["title", "groups"], group_fields: ["name", "stacks"] };
 

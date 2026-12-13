@@ -7,8 +7,8 @@ import { imagingAsks, planesAsk, uncalibratedBlanks } from "./ImagingQuestions";
 import type { Imaging, StackHeader } from "@/api/types";
 import { useHeaders } from "./headers";
 import { useImaging, useStackReads, useUnreadable } from "./thumbs";
-import type { Draft } from "./model";
 import { useDuplicates } from "./Duplicates";
+import type { Draft } from "./draft";
 
 /** The settings a depth run analyses each stack with, as its check takes them (`preview.DepthIn`). */
 const DEPTH_CHECKED = ["channel", "surface", "n_surface", "reducer"] as const;

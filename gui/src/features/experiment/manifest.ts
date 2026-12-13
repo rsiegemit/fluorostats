@@ -4,12 +4,13 @@
 // what the interface writes for each analysis from the registry (lib/analyses).
 
 import { type Analysis, type AnalysisId, type Manifest, type ManifestGroup, ROLE } from "@/api/types";
-import { type Condition, type Draft, type DraftStack, makeStack, newId, sharedStems, stackLabel } from "./model";
+import { makeStack, newId, sharedStems, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
 import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
 import { CONDITION_COLOURS, CONTROL_SERIES, figureHexOf, figureRampStops, pickConditionColors } from "@/lib/color";
-import { orderedSeries } from "@/features/commands/commandModel";
 import { colorAt } from "./stackEdits";
+import type { Condition, Draft, DraftStack } from "./draft";
+import { orderedSeries } from "@/lib/series";
 
 /** An analysis run from a batch manifest (catalog `input: "manifest"`). */
 export type ManifestKind = AnalysisId;
