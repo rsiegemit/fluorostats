@@ -6,7 +6,11 @@ import { CONDITION_COLOURS, CONTROL_SERIES, MANY_SERIES, SERIES, SERIES_NAMES, c
 const SLOTS = ["1", "2", "3", "4", "5", "6", "ctrl", "7", "8", "9", "10", "11", "12"];
 
 const tokens = readFileSync(join(process.cwd(), "src/styles/tokens.css"), "utf8");
-const token = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(tokens)?.[1];
+// the condition colours' one palette, which lib/conditionTokens.ts sets as --c-* and --ramp-* (and colors.py reads)
+const palette = JSON.parse(readFileSync(join(process.cwd(), "../src/fluorostats/condition_colors.json"), "utf8")) as { series: string[]; ramp: string[] };
+const conditionToken = (name: string) =>
+  /^--c-/.test(name) ? palette.series[SLOTS.indexOf(name.slice(4))] : /^--ramp-\d$/.test(name) ? palette.ramp[Number(name.slice(7)) - 1] : undefined;
+const token = (name: string) => conditionToken(name) ?? new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(tokens)?.[1];
 
 describe("hexToRgb", () => {
   it("parses six-digit hex", () => expect(hexToRgb("#ff40d0")).toEqual([1, 64 / 255, 208 / 255]));
@@ -20,12 +24,12 @@ describe("colors", () => {
   it("reads the token hex values and names the CSS variable", () => {
     expect(seriesHex()).toEqual(SLOTS.map((slot) => token(`--c-${slot}`)));
     expect(seriesHex(null)).toEqual(Array(13).fill(""));
-    // a manifest gives matplotlib the paper palette, never the colours lifted for the dark screen
-    expect(figureSeriesHex()).toEqual(SLOTS.map((slot) => token(`--fig-c-${slot}`)));
+    // a manifest gives matplotlib the board's colours: figures follow the screen (r15 desktop N5)
+    expect(figureSeriesHex()).toEqual(SLOTS.map((slot) => token(`--c-${slot}`)));
     expect(seriesVar(7)).toBe("var(--c-7)");
     expect(seriesVar(12)).toBe("var(--c-12)");
     expect(seriesVar(13)).toBe("var(--c-1)"); // past the twelve colours: the first again, as a square
-    expect(figureHexOf(figureSeriesHex(), 13)).toBe(token("--fig-c-1"));
+    expect(figureHexOf(figureSeriesHex(), 13)).toBe(token("--c-1"));
     expect(seriesVar(CONTROL_SERIES)).toBe("var(--c-ctrl)");
   });
   it("gives the control the neutral grey and the others the colours in turn", () => {
@@ -73,15 +77,6 @@ describe("colors", () => {
   });
 });
 
-// HSV hue in degrees; the grey's hue is its warm cast, held to the band like any other slot.
-function hue(hex: string): number {
-  const [r, g, b] = hexToRgb(hex);
-  const max = Math.max(r, g, b);
-  const d = max - Math.min(r, g, b);
-  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return (h * 60 + 360) % 360;
-}
-
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const luminance = (hex: string) => hexToRgb(hex).map(linear).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
 
@@ -105,24 +100,15 @@ const simulated = (hex: string, m: number[][]) => {
   return lab(m.map((row) => row.reduce((sum, k, i) => sum + k * rgb[i]!, 0)));
 };
 
-describe("the figure palette", () => {
+describe("the condition palette", () => {
   const screen = SLOTS.map((slot) => token(`--c-${slot}`)!);
-  const paper = SLOTS.map((slot) => token(`--fig-c-${slot}`)!);
-
-  it("keeps each slot's screen hue, only darker, so a condition is one colour on the board and in print (never a yellow turned ochre)", () => {
-    SLOTS.forEach((slot, i) => {
-      const gap = Math.abs(hue(screen[i]!) - hue(paper[i]!));
-      // the grey's hue is only its warm cast
-      expect(Math.min(gap, 360 - gap), `slot ${slot}: ${screen[i]} on screen, ${paper[i]} in figures`).toBeLessThan(slot === "ctrl" ? 15 : 6);
-    });
-  });
 
   it("keeps every pair apart, the grey included, for readers with a colour-vision deficiency", () => {
     for (const [name, m] of Object.entries(CVD)) {
-      paper.forEach((a, i) =>
-        paper.slice(i + 1).forEach((b) => {
+      screen.forEach((a, i) =>
+        screen.slice(i + 1).forEach((b) => {
           const [p, q] = [simulated(a, m), simulated(b, m)];
-          expect(Math.hypot(...p.map((v, k) => v - q[k]!)), `${a} and ${b} under ${name}`).toBeGreaterThanOrEqual(12);
+          expect(Math.hypot(...p.map((v, k) => v - q[k]!)), `${a} and ${b} under ${name}`).toBeGreaterThanOrEqual(10); // the screen palette's bar (tokens.css)
         }),
       );
     }
@@ -131,7 +117,7 @@ describe("the figure palette", () => {
   it("keeps the colours added for conditions 7 to 12 apart from every slot, as seen and under each simulated deficiency, and readable", () => {
     const seen = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     const extended = SLOTS.map((slot, i) => [slot, i] as const).filter(([slot]) => Number(slot) > 6);
-    for (const palette of [screen, paper])
+    for (const palette of [screen])
       for (const [slot, i] of extended)
         palette.forEach((other, j) => {
           if (j === i) return;
@@ -143,7 +129,6 @@ describe("the figure palette", () => {
     const ratio = (a: string, b: string) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
     for (const [slot, i] of extended) {
       expect(ratio(screen[i]!, token("--paper")!), `screen slot ${slot} on --paper`).toBeGreaterThanOrEqual(4.5);
-      expect(ratio(paper[i]!, "#ffffff"), `figure slot ${slot} on white`).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -184,23 +169,19 @@ describe("the figure palette", () => {
   });
 
   it("holds no violet or indigo, on screen or in print: the web's default accent reads as generated (T1)", () => {
-    for (const hex of [...screen, ...paper]) {
+    for (const hex of screen) {
       const [, a, b] = simulated(hex, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
       const h = ((Math.atan2(b!, a!) * 180) / Math.PI + 360) % 360;
       expect(Math.hypot(a!, b!) < 15 || h < 290 || h > 330, `${hex} at CIELAB hue ${h.toFixed(0)}°`).toBe(true);
     }
   });
-
-  it("draws every slot, the yellow included, at 3:1 or more on white paper, so no dot fades into the page", () => {
-    const contrast = (hex: string) => 1.05 / (luminance(hex) + 0.05);
-    SLOTS.forEach((slot, i) => expect(contrast(paper[i]!), `figure slot ${slot} (${paper[i]}) on white`).toBeGreaterThanOrEqual(3));
-  });
 });
 
 describe("the series slots", () => {
-  it("are one list of a token and its name, each token in tokens.css and each name once", () => {
+  it("are one list of a token and its name, each token set from the palette and each name once", () => {
     expect(SERIES.map((s) => s.token)).toEqual(SLOTS.map((n) => `--c-${n}`));
-    for (const { token } of SERIES) expect(tokens).toMatch(new RegExp(`^\\s*${token}:`, "m"));
+    expect(palette.series).toHaveLength(SERIES.length);
+    for (const { token: name } of SERIES) expect(cssVar(name)).toBe(token(name));
     expect(new Set(SERIES_NAMES).size).toBe(SERIES.length);
     expect(SERIES_NAMES[CONTROL_SERIES]).toBe("Grey");
   });
@@ -209,9 +190,9 @@ describe("the series slots", () => {
 describe("the ordered-series ramp", () => {
   const cases = JSON.parse(readFileSync(join(process.cwd(), "../tests/ramp_cases.json"), "utf8")) as { steps: Record<string, string[]> };
 
-  it("reads its stops from tokens.css, on screen and on paper", () => {
+  it("reads its stops from the palette, the same on screen and on paper", () => {
     expect(rampStops()).toEqual([1, 2, 3, 4].map((i) => token(`--ramp-${i}`)));
-    expect(figureRampStops()).toEqual([1, 2, 3, 4].map((i) => token(`--fig-ramp-${i}`)));
+    expect(figureRampStops()).toEqual(rampStops());
     expect(rampStops(null)).toEqual(["", "", "", ""]);
   });
 

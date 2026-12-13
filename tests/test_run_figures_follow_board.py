@@ -28,14 +28,11 @@ def _house():
     plt.rcdefaults()
 
 
-def test_figure_palette_is_the_boards_paper_palette():
-    # one palette with tokens.css: --fig-c-1..6, the control's grey, --fig-c-7..12
+def test_tokens_css_holds_no_second_copy_of_the_condition_colours():
+    # one palette, condition_colors.json, which the interface sets as its tokens at start-up
+    # (tests/test_condition_colors_one_source.py): no condition or ramp colour in tokens.css
     css = TOKENS.read_text(encoding="utf-8")
-    slots = [f"--fig-c-{i}" for i in range(1, 7)] + ["--fig-c-ctrl"]
-    slots += [f"--fig-c-{i}" for i in range(7, 13)]
-    found = [re.search(rf"{s}:\s*(#[0-9a-fA-F]{{6}})", css)[1].lower() for s in slots]
-    assert list(colors.FIGURE_SERIES) == found
-    assert colors.FIGURE_SERIES[colors.CONTROL_SLOT] == found[6]
+    assert not re.search(r"--(fig-)?(c-(\d+|ctrl)|ramp-\d):\s*#", css)
 
 
 def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
@@ -69,39 +66,12 @@ def test_board_colours_put_the_control_in_grey_and_the_others_in_turn():
     assert colors.board_colors(["a"], None, {"a": "#123456"}) == {"a": "#123456"}
 
 
-def test_the_figure_palette_keeps_every_pair_apart_on_white_paper():
-    # ΔE 2000 >= 20 between every two of the twelve colours and the grey on white: no two
-    # olives or ochres in one legend (the CIE 1976 distance passed pairs that read alike)
-    from skimage.color import deltaE_ciede2000, rgb2lab
-
-    lab = rgb2lab(np.array([[to_rgb_255(h) for h in colors.FIGURE_SERIES]]) / 255)[0]
-    pairs = [(a, b) for a in range(len(lab)) for b in range(a + 1, len(lab))]
-    gaps = {(a, b): float(deltaE_ciede2000(lab[a], lab[b])) for a, b in pairs}
-    assert min(gaps.values()) >= 20, min(gaps.items(), key=lambda kv: kv[1])
-
-
-def to_rgb_255(hex_colour: str) -> list[int]:
-    return [int(hex_colour[i : i + 2], 16) for i in (1, 3, 5)]
-
-
-def test_the_ordered_ramp_is_the_boards_and_reads_on_paper():
-    css = TOKENS.read_text(encoding="utf-8")
-    found = [
-        re.search(rf"--fig-ramp-{i}:\s*(#[0-9a-fA-F]{{6}})", css)[1].lower() for i in range(1, 5)
-    ]
-    assert list(colors.FIGURE_RAMP) == found
+def test_the_ordered_ramp_is_the_boards():
     assert colors.ordered_ramp(4) == list(colors.FIGURE_RAMP)
     assert colors.ordered_ramp(1) == [colors.FIGURE_RAMP[0]] and colors.ordered_ramp(0) == []
     seven = colors.ordered_ramp(7)
     assert seven[0] == colors.FIGURE_RAMP[0] and seven[-1] == colors.FIGURE_RAMP[-1]
     assert seven[2] == colors.FIGURE_RAMP[1] and len(set(seven)) == 7  # through every stop
-
-    def lum(h):
-        c = np.array(to_rgb_255(h)) / 255
-        c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-        return float(c @ [0.2126, 0.7152, 0.0722])
-
-    assert all(1.05 / (lum(h) + 0.05) >= 3 for h in colors.ordered_ramp(30))
     # the board computes the same steps (gui/src/lib/color.test.ts reads the same cases)
     cases = json.loads((Path(__file__).parent / "ramp_cases.json").read_text(encoding="utf-8"))
     for n, steps in cases["steps"].items():

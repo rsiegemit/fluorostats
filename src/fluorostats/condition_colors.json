@@ -1,0 +1,8 @@
+{
+  "_about": "The condition colours, in one place: the board draws them (the interface sets them as --c-1 to --c-12, --c-ctrl and --ramp-1 to --ramp-4, gui/src/lib/conditionTokens.ts) and every figure draws the same (colors.py FIGURE_SERIES, FIGURE_RAMP), so a condition is one colour on screen and on paper. series: the slots in order, --c-1 to --c-6, the control's grey (control_slot), --c-7 to --c-12. ramp: the stops of an ordered series (a dose or a time course), gold, green, teal, blue. legacy_paper_series and legacy_paper_ramp: the darker figure palette runs wrote into their manifests before the figures followed the screen, read only to know a colour no one chose.",
+  "series": ["#62b6e8", "#2fb58a", "#d58cb8", "#e3743c", "#e8dc5a", "#b9e280", "#c9c4bb", "#f7635e", "#dea138", "#009c34", "#3ad8d8", "#4d97fd", "#f63075"],
+  "control_slot": 6,
+  "ramp": ["#e3bc4c", "#86c66f", "#45bcb4", "#6a9ff0"],
+  "legacy_paper_series": ["#2084c7", "#009e73", "#cc79a7", "#e17540", "#ab9200", "#558000", "#464541", "#be4147", "#785418", "#0d5428", "#1c7278", "#1b4995", "#520018"],
+  "legacy_paper_ramp": ["#b07800", "#3d8a3e", "#137480", "#1d3f80"]
+}

@@ -32,7 +32,7 @@
   fill: var(--fig-paper);
 }
 .bar {
-  fill: var(--fig-c-1);
+  fill: var(--c-1);
   fill-opacity: 0.65;
   stroke: var(--fig-ink);
   stroke-width: 0.5;
