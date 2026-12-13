@@ -14,6 +14,7 @@ import type { DotRow } from "./DotChart";
 import { columnLabel } from "./columnNames";
 import { CI_WORDS } from "@/lib/copy";
 import { trendMinGroups } from "@/lib/trendMin";
+import { reasonInWords } from "@/lib/sameValues";
 
 /** Values under this are written to three significant figures (`signed`), at most `MAX_DECIMALS` decimals. */
 const SMALL = 0.1;
@@ -344,7 +345,7 @@ export function trends(t: Table, groups: readonly string[] = []): Trend[] {
     const order = str(t, r, "order");
     const ran = orderOf({ order });
     const prev = out.get(metric) ?? {
-      metric, order, n: num(t, r, "n"), rho: null, rhoP: null, rhoQ: null, j: null, z: null, jtP: null, jtQ: null, reason: str(t, r, "reason"),
+      metric, order, n: num(t, r, "n"), rho: null, rhoP: null, rhoQ: null, j: null, z: null, jtP: null, jtQ: null, reason: reasonInWords(str(t, r, "reason"), metric),
       nGroups: num(t, r, "n_groups"), missing: groups.filter((g) => !ran.includes(g)),
     };
     const spearman = str(t, r, "test").startsWith("Spearman");

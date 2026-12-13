@@ -99,6 +99,12 @@ describe("a trend side run says which measure it corrected apart (r13 walk-1 M-c
     expect(text).toContain("Typical diameter was tested in a family of its own");
     expect(methodsParagraph({ ...record, metrics: [...record.metrics, "n_objects"], secondary: ["median_eq_diameter_um", "n_objects"] })).toContain("were corrected in a family of their own");
   });
+  it("lists two windowed measures with 'and' alone, three or more apart by semicolons (r15 paper N22)", () => {
+    const two = methodsParagraph({ ...record, metrics: ["auc_normalized_0_200um", "retention_240um"] });
+    expect(two).toContain("for normalised AUC, 0–200 µm and signal left at 240 µm:");
+    const three = methodsParagraph({ ...record, metrics: ["auc_normalized_0_100um", "auc_normalized_0_200um", "retention_240um"] });
+    expect(three).toContain("for normalised AUC, 0–100 µm; normalised AUC, 0–200 µm; and signal left at 240 µm:");
+  });
   it("says nothing of it for a run with one family, and a lone measure is a single test", () => {
     expect(methodsParagraph(record)).not.toMatch(/family of its own/);
     expect(methodsParagraph(record)).toContain("each corrected across the measures (Benjamini–Hochberg)");

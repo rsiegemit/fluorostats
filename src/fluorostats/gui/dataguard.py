@@ -205,15 +205,20 @@ def _named(noun: str, names: list[str]) -> str:
     return f"the {noun if len(quoted) == 1 else plural} {shown}"
 
 
-def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | None:
+def _holds_data_below(
+    out: Path, folder: Path, tops: tuple[Path, ...], home: Path, read: frozenset[Path] = frozenset()
+) -> str | None:
     """What ``folder`` holds in its sub-folders, in words ("the conditions “Ctrl” and “Drug”",
     "the datasets “A”, “B” and 45 more"), when that makes it data for ``out``: a dataset's root or a
     folder inside a dataset (as `dataset_folder` of a stack below it finds) is data all through; a
     library of datasets is data as the folder a run is made in (``out`` is it, or in it), not for a
-    results folder of its own further down. None when no sub-folder holds data."""
+    results folder of its own further down. Sub-folders the run ``read``s, two or more, are its
+    conditions, whatever else they may be. None when no sub-folder holds data."""
     kids = _data_kids(folder)
     if not kids:
         return None
+    if len(kids) > 1 and all(sub in read for sub in kids.values()):  # r15 depth walk L-b
+        return _named("condition", [top.name for top in sorted(kids)])
     dataset = _dataset_of(next(iter(kids.items())), tops, home)
     if not inside(folder, dataset) and folder not in (out, out.parent):
         return None
@@ -222,11 +227,14 @@ def _holds_data_below(out: Path, folder: Path, tops: tuple[Path, ...], home: Pat
         return _named("condition" if conditions else "folder", [top.name for top in sorted(kids)])
 
     # a library of datasets: each sub-folder a dataset, or a library holding datasets of its own;
-    # a sub-folder of tables alone (another run's results) is a folder, never a dataset (r13 walk-2 L7)
+    # a sub-folder of tables alone (another run's results) is a folder, never a dataset (r13 walk-2 L7);
+    # so is one holding nothing but a chain of single folders down to its stacks, when nothing
+    # beside them tells a dataset from a condition (r15 depth walk L-b)
     def noun(top: Path, sub: Path) -> str:
         if _library(top, sub, tops, home):
             return "library"
-        return "dataset" if holdings(sub, tables=False) else "folder"
+        alone = sub != top and _unit(top, sub) == top and len(kids) == 1
+        return "dataset" if holdings(sub, tables=False) and not alone else "folder"
 
     nouns = {top: noun(top, sub) for top, sub in kids.items()}
     named = [
@@ -260,7 +268,9 @@ def _dataset_of(kid: tuple[Path, Path], tops: tuple[Path, ...], home: Path) -> P
     return dataset_folder(_unit(*kid) / "_", tops, home=home)
 
 
-def _held(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | None:
+def _held(
+    out: Path, folder: Path, tops: tuple[Path, ...], home: Path, read: frozenset[Path]
+) -> str | None:
     """What makes ``folder`` data for ``out``, in words, else None: the stacks and tables in it, or
     the data in its sub-folders (`_holds_data_below`). A system place directly in the home folder
     (Desktop, Downloads) holds datasets rather than being one: only stacks loose in it make it
@@ -270,16 +280,20 @@ def _held(out: Path, folder: Path, tops: tuple[Path, ...], home: Path) -> str | 
         return OTHER_RUN
     if is_home_or_system_place(folder, home):
         return holdings(folder, tables=False)
-    return holdings(folder) or _holds_data_below(out, folder, tops, home)
+    return holdings(folder) or _holds_data_below(out, folder, tops, home, read)
 
 
-def data_holder(out: Path, roots: Iterable[Path]) -> tuple[Path, str] | None:
+def data_holder(
+    out: Path, roots: Iterable[Path], read: Iterable[Path] = ()
+) -> tuple[Path, str] | None:
     """The nearest folder that is ``out`` or holds it, within the ``roots`` (a root included,
     unless it is too wide), that is data (`_held`: it holds stacks or tables, or is a dataset's
-    root or a library of datasets), with what it holds; else None."""
+    root or a library of datasets), with what it holds (sub-folders the run ``read``s named as
+    its conditions); else None."""
     tops, home = tuple(real(r) for r in roots), real(Path.home())
+    reads = frozenset(real(f) for f in read)
     near = (f for f in (out, *out.parents) if any(inside(f, t) for t in tops) and not _broad(f))
-    return next(((f, held) for f in near if (held := _held(out, f, tops, home))), None)
+    return next(((f, held) for f in near if (held := _held(out, f, tops, home, reads))), None)
 
 
 def data_folder_of(out: PurePath, data: Iterable[PurePath], workdir: PurePath) -> PurePath | None:
@@ -340,8 +354,9 @@ def guard(
     target, work = real(out), real(workdir)
     if inside(target, work) or (confirmed and real(confirmed) == target):
         return
-    read = data_folder_of(target, [real(f) for f in data], work)
-    found = (read, None) if read else data_holder(target, roots)
+    folders = [real(f) for f in data]
+    read = data_folder_of(target, folders, work)
+    found = (read, None) if read else data_holder(target, roots, folders)
     if found is None:
         return
     folder, held = found

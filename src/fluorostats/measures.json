@@ -244,7 +244,8 @@
    "unit": "µm",
    "format": "number",
    "help": "How much of this depth window the stack actually reaches.",
-   "perWindow": true
+   "perWindow": true,
+   "check": true
   },
   "window_complete": {
    "label": "Window fully imaged",

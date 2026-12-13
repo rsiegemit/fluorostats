@@ -29,4 +29,10 @@ describe("facts of a run beside its settings", () => {
     expect(deep.settings.map((s) => s.key)).toContain("shortcuts_2d");
     expect(deep.inputs.map((i) => i.label)).toEqual(["Stacks"]);
   });
+
+  it("names a trend's measures corrected apart by their labels, never their column ids (r15 paper N25)", () => {
+    const catalog = [{ id: "stats", title: "Test a trend", params: [{ name: "secondary", label: "Measures corrected apart", help: "", kind: "metrics", default: [] } as unknown as Param] }];
+    const r = readRecord({ tool: "stats", secondary: ["retention_240um", "auc_normalized_0_200um"] }, catalog)!;
+    expect(r.settings.find((s) => s.key === "secondary")).toMatchObject({ label: "Measures corrected apart", value: "Signal left at 240 µm; Normalised AUC, 0–200 µm" });
+  });
 });

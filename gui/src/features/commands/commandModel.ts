@@ -431,7 +431,7 @@ export function initialValues(cmd: Command, variant: Variant | null, columns: re
 }
 
 /** The distinct non-empty values of column `i`, as text, in order of first appearance. */
-function distinct(table: Table, i: number): string[] {
+export function distinct(table: Table, i: number): string[] {
   const out: string[] = [];
   if (i >= 0)
     for (const r of table.rows) {
