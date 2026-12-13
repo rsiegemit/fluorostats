@@ -873,14 +873,14 @@ def _read_run(
             for c in order
         ]
         for c, v in zip(order, by):
-            sem = float(v.std(ddof=1) / math.sqrt(len(v))) if len(v) > 1 else None
+            d = stats.describe(v)
             means.append(
                 Mean(
                     value=value,
                     measure=m,
                     condition=c,
-                    mean=_num(v.mean()),
-                    sem=sem,
+                    mean=_num(d["mean"]),
+                    sem=_num(d["sem"]),
                     n=len(v),
                     censored=_censored(per_sample, m, c),
                 )  # fmt: skip
