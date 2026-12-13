@@ -16,6 +16,14 @@ describe("exploreTune", () => {
     expect(exploreTune("/data/Set A/s1.tif")?.settings).toEqual({ threshold: "otsu", save_labels: true });
   });
 
+  it("never carries the 2D shortcuts' comparison left off, so the experiment's stacks set it as a fill does (r13 walk-3 R13-4)", () => {
+    useAnalyze.getState().setValues("viability", { threshold: "otsu", shortcuts_2d: false });
+    useAnalyze.setState({ analysis: "viability" });
+    expect(exploreTune("/data/Set A/s1.tif")?.settings).toEqual({ threshold: "otsu" });
+    useAnalyze.getState().setValues("viability", { threshold: "otsu", shortcuts_2d: true });
+    expect(exploreTune("/data/Set A/s1.tif")?.settings).toEqual({ threshold: "otsu", shortcuts_2d: true });
+  });
+
   it("says the settings are unchanged once they were put back to the stack's", () => {
     useAnalyze.getState().setValues("depth", { channel: 0 }, false);
     expect(exploreTune("/data/Set A/cond 1/s1.tif")?.changed).toBe(false);
