@@ -107,15 +107,15 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
     with pytest.raises(HTTPException) as e:
         guard(one, [], work, roots=[tmp_path])
     assert e.value.detail["message"].startswith("‘Sample C’ holds 1 table,")
-    # a results folder's tables are a run's, not data; its stacks (if any) would be
+    # a results folder's tables are a run's, not data; it is asked about as another run's
+    # results all the same (r13 walk-2 L8)
     run = tmp_path / "results" / "run1"
     run.mkdir(parents=True)
     (run / "run_config.json").write_text("{}")
     (run / "per_stack.csv").write_text("x\n")
-    guard(run, [], work, roots=[tmp_path])
-    (run / "mask.tif").write_bytes(b"")
-    with pytest.raises(HTTPException):
+    with pytest.raises(HTTPException) as e:
         guard(run / "again", [], work, roots=[tmp_path])
+    assert "which holds the results of another run," in e.value.detail["message"]
     # outside the roots nothing is looked at; the work folder and a confirmed folder pass
     guard(other / "out", [], work, roots=[tmp_path / "elsewhere"])
     guard(work / "jobs" / "1", [], work, roots=[tmp_path])
@@ -130,8 +130,8 @@ def test_a_folder_holding_stacks_or_tables_is_data_whoever_reads_it(tmp_path):
 
 
 def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client, tmp_path):
-    """edge/conditions_1: the stacks lie in the one condition's folder, the folder above it is
-    their dataset (as the interface names it) and holds no stack itself: saving there asks."""
+    """edge/conditions_1: the stacks lie in one folder, their dataset (as the interface names it);
+    the folder above holds it and no stack itself: saving there asks."""
     _, _, p = client
     lib = tmp_path / "library"
     dataset = lib / "edge" / "conditions_1"
@@ -148,7 +148,8 @@ def test_a_one_condition_experiment_never_writes_into_its_dataset_unasked(client
     ]
     out = str(dataset)
     run = {"kind": "domains", "manifest": manifest, "output_dir": out}
-    assert "a folder this run reads its data from" in _refused(c.post("/api/jobs", json=run))
+    # the one folder of stacks is the dataset; the folder holding it is asked about all the same
+    assert "holds the dataset ‘Only condition’" in _refused(c.post("/api/jobs", json=run))
     folder = {"kind": "quant3d", "input_dir": str(cond), "output_dir": str(dataset / "results")}
     _refused(c.post("/api/jobs", json=folder))
     assert sorted(x.name for x in dataset.iterdir()) == ["Only condition"]
@@ -289,9 +290,30 @@ def test_a_library_of_datasets_is_data_where_a_run_is_made_in_it(home):
     # a dataset in it is data all through; a folder of the library's own, beside them, is not
     _asked(home, library / "Dataset 3" / "results" / "run", library / "Dataset 3")
     _free(home, library / "results" / "cmp")
-    one = home / "Solo"  # one condition: a singular noun
+    one = home / "Solo"  # one folder of stacks: a dataset of its own, a singular noun
     _stacks(one / "Cond", "s.tif")
-    assert "which holds the condition ‘Cond’," in _asked(home, one / "x", one)
+    assert "which holds the dataset ‘Cond’," in _asked(home, one / "x", one)
+
+
+def test_another_runs_results_are_asked_about_and_a_folder_of_tables_is_no_dataset(home):
+    # Regression (r13 walk-2 L8): a results folder opened as its own root was not data, so a
+    # run was saved among another run's results silently; (L7) folders of results tables were
+    # named "datasets"
+    results = home / "Stats copy"
+    results.mkdir()
+    (results / "run_config.json").write_text("{}", encoding="utf-8")
+    (results / "pvalues.csv").write_text("a,p\n1,0.5\n", encoding="utf-8")
+    said = _asked(home, results / "new run", results)
+    assert said.startswith(
+        "‘new run’ is inside ‘Stats copy’, which holds the results of another run,"
+    )
+    outputs = home / "All results"
+    for name in ("first", "second"):
+        (outputs / name).mkdir(parents=True)
+        (outputs / name / "table.csv").write_text("a\n1\n", encoding="utf-8")
+    _stacks(outputs / "stacks")
+    said = _asked(home, outputs / "run", outputs)
+    assert "holds the dataset ‘stacks’ and the folders ‘first’ and ‘second’," in said
 
 
 def test_a_system_place_is_data_only_for_the_stacks_loose_in_it(home):
@@ -579,3 +601,87 @@ def test_a_command_on_a_runs_table_never_writes_into_the_runs_data_unasked(clien
     assert c.post("/api/jobs", json={**body, "output_dir": work}).status_code == 201
     there = c.post("/api/jobs", json={**body, "output_dir": into, "confirm_output": into})
     assert there.status_code == 201 and there.json()["output_dir"] == into
+
+
+def test_folders_of_2d_images_are_data_in_every_format_the_app_reads(home, monkeypatch):
+    """(r13 ood H1): a dataset of PNG images, loose PNGs in Pictures and JPEG/BMP folders were not
+    data, so runs and saved experiments were written among them without asking."""
+    monkeypatch.setenv("HOME", str(home))
+    root = home / "Gel images"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(root / condition, f"{condition}_1.png", f"{condition}_2.png", f"{condition}_3.png")
+    assert "which holds the conditions ‘Ctrl’ and ‘Drug’," in _asked(home, root / "run", root)
+    said = _asked(home, root / "Ctrl" / "run", root / "Ctrl")
+    assert "which holds 3 images," in said
+    for suffix in (".jpg", ".jpeg", ".bmp", ".JPG"):
+        loose = _stacks(home / "Scans" / suffix.strip("."), f"a{suffix}")
+        assert "holds 1 image," in _asked(home, loose / "run", loose)
+    tiff = _stacks(home / "Tiffs", "a.tiff", "b.tif", "c.png", "d.csv")
+    said = _asked(home, tiff / "run", tiff)
+    assert "which holds 2 image stacks, 1 image and 1 table," in said
+    pictures = _stacks(home / "Pictures", *(f"shot {i}.png" for i in range(6)))
+    assert "which holds 6 images," in _asked(home, pictures / "exp", pictures)
+    _asked(home, pictures, pictures)
+    # a run's own figures are its results, not data: it is asked about as another run's results
+    run = _stacks(home / "Old run", "fig.png", "plot.jpg")
+    (run / "run_config.json").write_text("{}")
+    assert "which holds the results of another run," in _asked(home, run / "again", run)
+
+
+def test_folders_of_microscope_files_the_app_cannot_read_are_data(home):
+    """(r13 ood L18): a folder of Imaris files was not data."""
+    raw = home / "Raw"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(raw / condition, "a.ims", "b.lsm")
+    assert "‘Ctrl’ and ‘Drug’, and FluoroStats never" in _asked(home, raw / "run", raw)
+    assert "holds 2 microscope files," in _asked(home, raw / "Ctrl" / "x", raw / "Ctrl")
+    notes = _stacks(
+        home / "Notes", "a.txt", "b.pdf"
+    )  # nothing a microscope writes or the app reads
+    _free(home, notes / "run")
+
+
+def test_a_dataset_behind_many_folders_or_far_down_is_found(home):
+    """(r13 ood L16): a dataset after 250 empty folders, and one five folders down, were missed."""
+    many = home / "Many"
+    for k in range(250):
+        (many / f"a{k:03d}").mkdir(parents=True)
+    for condition in ("Ctrl", "Drug"):
+        _stacks(many / "zz dataset" / condition, "s.tif")
+    assert "which holds the dataset ‘zz dataset’," in _asked(home, many / "run", many)
+    deep = home / "Deep"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(deep / "l1" / "l2" / "l3" / "l4" / condition, "s.tif")
+    _asked(home, deep / "run", deep)
+
+
+def test_a_library_inside_a_folder_is_named_as_a_library(home):
+    """(r13 ood L17): a folder holding a library and a dataset named the library a dataset."""
+    top = home / "Projects"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(top / "lib" / "ds one" / condition, "s.tif")
+        _stacks(top / "lib" / "ds two" / condition, "s.tif")
+        _stacks(top / "pngs" / condition, "s.png")
+    said = _asked(home, top / "run", top)
+    assert "which holds the dataset ‘pngs’ and the library ‘lib’," in said
+    for condition in ("Ctrl", "Drug"):
+        _stacks(top / "lib2" / "ds" / condition, "s.tif")
+    said = _asked(home, top / "run", top)
+    assert "which holds the dataset ‘pngs’ and the libraries ‘lib’ and ‘lib2’," in said
+
+
+def test_runs_and_saved_experiments_ask_before_a_folder_of_images(client):
+    """(r13 ood H1) through the API: a run kept in a PNG dataset and an experiment saved among
+    its images ask first, and the chooser says what the folder holds."""
+    c, root, p = client
+    pngs = root / "pngs"
+    for condition in ("Ctrl", "Drug"):
+        _stacks(pngs / condition, "1.png", "2.png")
+    run = {"kind": "quant3d", "input_dir": str(root / "B"), "output_dir": str(pngs / "Ctrl" / "r")}
+    assert "‘r’ is inside ‘Ctrl’, which holds 2 images," in _refused(c.post("/api/jobs", json=run))
+    assert not (pngs / "Ctrl" / "r").exists()
+    save = {"kind": "domains", "manifest": domains_manifest(p), "path": str(pngs / "e.json")}
+    _refused(c.post("/api/manifests/save", json=save))
+    assert not (pngs / "e.json").exists()
+    said = c.get("/api/data-folder", params={"path": str(pngs / "Drug")}).json()
+    assert said == {"folder": str(pngs / "Drug"), "holds": "2 images"}

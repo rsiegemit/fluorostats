@@ -86,7 +86,7 @@
   max-width: 100%;
   max-height: 100%;
   border-radius: var(--radius-hair);
-  background: var(--fig-paper);
+  background: var(--sunk); /* dark while it loads, never a white square (r13 aes X13); the figure brings its own paper */
   box-shadow: 0 0 0 1px var(--line); /* the hairline every surface takes, never a white frame */
   object-fit: contain;
 }

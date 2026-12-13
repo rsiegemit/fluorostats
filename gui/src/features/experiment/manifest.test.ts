@@ -215,10 +215,10 @@ describe("the control", () => {
 
   it("past the condition colours, writes every condition but the control in the first colour, as the board draws them", () => {
     const paper = Array.from({ length: SERIES_COUNT }, (_, i) => `#${String(i).padStart(6, "0")}`);
-    const many = (n: number) => {
+    const many = (n: number, name = (i: number) => `Gel ${String.fromCharCode(65 + i)}`) => {
       let d = emptyDraft();
       for (let i = 0; i < n; i += 1) {
-        d = reducer(d, { type: "addCondition", name: `Day ${i + 1}` });
+        d = reducer(d, { type: "addCondition", name: name(i) });
         d = reducer(d, { type: "addStacks", id: d.conditions[i]!.id, paths: [`/d/${i}/a.tif`, `/d/${i}/b.tif`] });
       }
       return reducer(d, { type: "setControl", id: d.conditions[0]!.id });
@@ -232,5 +232,9 @@ describe("the control", () => {
     const more = colours(CONDITION_COLOURS + 2);
     expect(more[0]).toBe(paper[CONTROL_SERIES]);
     expect(new Set(more.slice(1))).toEqual(new Set([paper[0]]));
+    // a dose or time series is written along the board's ramp, so the spec gives each condition the board's colour (r13 walk-4 N3)
+    const ramp = ["#000000", "#ffffff"];
+    const series = buildManifest({ kind: "domains", analysis: analysis("domains"), draft: many(4, (i) => `Day ${i + 1}`), settings: DOMAIN_SETTINGS, title: "T", colors: paper, ramp }).groups.map((g) => g.color);
+    expect(series).toEqual([paper[CONTROL_SERIES], "#000000", "#808080", "#ffffff"]);
   });
 });

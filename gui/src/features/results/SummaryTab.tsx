@@ -17,10 +17,12 @@ import { fileNamed, type Contrast, type MetricSpec, type StripGroup } from "./su
 import type { Table } from "@/api/types";
 import { columnMetric } from "@/lib/metrics";
 import { FigureSheet } from "./board/FigureSheet";
+import { BoardOrientation, useBoardOrientation } from "./board/JournalDots";
 import { OneSampleTable } from "./board/SamplesTable";
 import { oneSampleEach } from "./board/oneSample";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
 import { strongestMeasures } from "./board/findings";
+import { isSecondary } from "./board/words";
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
@@ -100,8 +102,9 @@ function oneSampleMeasures(panels: readonly MetricSpec[], board: Board, same: Re
 /** The results board: one docked panel per measure, then the analysis's own views, then every test the run made. */
 export function SummaryTab({ board }: { board: Board }) {
   const [boardRef, boardW] = useWidth<HTMLDivElement>();
+  const orientation = useBoardOrientation();
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
-  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
+  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn, (c) => board.testsOf(c).some(isSecondary));
   // the panels in the results list's order (strongest first), so the board and its index read alike; a measure no
   // sample has a value for and no test is no panel (an empty card): its line in the results list says so (r10 ood L1)
   const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null).filter((m) => hasPanel(board.groupsOf(m.column), board.testsOf(m.column)));
@@ -130,12 +133,14 @@ export function SummaryTab({ board }: { board: Board }) {
       {n === 0 ? (
         <p className={s.empty}>{board.shown.length ? "No sample has a value for the measures on the board; add another from the list on the left." : "No measure is on the board; add one from the list on the left."}</p>
       ) : (
-        <div ref={boardRef} className={s.board} style={{ "--board-cols": cols } as CSSProperties}>
-          {/* the last panel of a row left short takes the rest of it (`boardSpans`) */}
-          {panels.map((m, i) => (
-            <ResultPanel key={m.column} board={board} metric={m} index={i} span={spans[i]} sameAs={same.get(m.column)} />
-          ))}
-        </div>
+        <BoardOrientation.Provider value={orientation}>
+          <div ref={boardRef} className={s.board} style={{ "--board-cols": cols } as CSSProperties}>
+            {/* the last panel of a row left short takes the rest of it (`boardSpans`) */}
+            {panels.map((m, i) => (
+              <ResultPanel key={m.column} board={board} metric={m} index={i} span={spans[i]} sameAs={same.get(m.column)} />
+            ))}
+          </div>
+        </BoardOrientation.Provider>
       )}
       <MoreViews views={moreViews(board)} chosen={view} onChoose={setView} />
       {figure && <FigureSheet board={board} metric={figure} onClose={() => board.setFigure(null)} onShowTests={board.tests.length > 0 ? showTests : null} />}
