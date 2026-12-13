@@ -61,6 +61,15 @@ describe("a sample in a tooltip or table", () => {
     expect(sampleName("Gel B 1%", "Gel B 1%")).toBe("Gel B 1%");
   });
 
+  // r15 timecourse P15: "(1), 12 h" beside "4h_1, 4h": one rule for every way a file adds its number
+  it("drops it whatever joins the number to it, and gives that number as the Experiment's captions do", () => {
+    expect(sampleName("12 h (1)", "12 h")).toBe("1");
+    expect(sampleName("4h_1", "4h")).toBe("1");
+    expect(sampleName("Ctrl-2", "Ctrl")).toBe("2");
+    expect(sampleName("4h_", "4h")).toBe("4h_");
+    expect(sampleName("Gel-like 1", "Gel")).toBe("Gel-like 1");
+  });
+
   it("always gives the value's unit, a per-volume one from the measure's name", () => {
     expect(valueWithUnit(112, { label: "Structures per mm³", format: "number" })).toBe("112 per mm³");
     expect(valueWithUnit(36.54, { label: "Typical diameter", format: "number", unit: "µm" })).toBe("36.5 µm");
