@@ -34,8 +34,9 @@ test("files that cannot be read are named before the run, never counted, and lef
 
   await side(page).getByRole("button", { name: "Leave them out" }).click();
   await expect(mixed.getByRole("button", { name: /unreadable$/ })).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "3 stacks left out" })).toBeVisible();
-  await expect(page.getByText("4 stacks from corrupt, in two conditions.")).toBeVisible();
+  // files that cannot be read are files once left out too, never stacks (r14 walk-1 N-3)
+  await expect(page.getByRole("status").filter({ hasText: "3 files left out" })).toBeVisible();
+  await expect(page.getByText("4 stacks from corrupt, in two conditions. 3 files are left out, listed below.")).toBeVisible();
   await expect(run).toBeEnabled({ timeout: 15_000 });
 });
 
