@@ -374,7 +374,8 @@ export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
   // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 walk-5 L11)
   const rho = `Spearman ρ ${deltaText(tr.rho)}, ${qText(tr.rhoP, "p")}`;
-  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), ${qText(tr.jtP, "p")}`;
+  const z = tr.z === null ? "—" : fmtValue(tr.z, 2).replace(/^-/, "−"); // two decimals in every row: "z 1.00", never "z 1" beside "z 1.22" (r15 ood L3)
+  const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${z}), ${qText(tr.jtP, "p")}`;
   return `${rho}; ${jt}; n = ${tr.n ?? "—"}`;
 }
 
