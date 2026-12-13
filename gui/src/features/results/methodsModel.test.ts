@@ -294,6 +294,8 @@ describe("trend", () => {
     // ρ beside its own q, never the ordered-trend test's
     expect(trendHeadline([{ ...t("a100", -0.442, 0.17), rhoQ: 0.082 }, t("a200", -0.2, 0.3)], label)).toContain("(Jonckheere–Terpstra q = 0.17; ρ −0.44, q = 0.082)");
     expect(trendHeadline([t("a200", -0.913, 0.001)], label)).toBeNull();
+    // a unit in parentheses is left out of the name, so the statistics' parentheses never follow another pair (r13 paper N14)
+    expect(trendHeadline([t("nn", -0.97, 0.001), t("x", 0.1, 0.5)], (m) => (m === "nn" ? "NN distance (µm)" : "Other"))).toMatch(/^Clear falling trend in NN distance \(Jonckheere/);
     expect(trendHeadline([t("a200", -0.913, 0.001), { ...t("x", 0, 1), rhoP: null, jtP: null }], label)).toBe("Clear falling trend in AUC 0–200 (Jonckheere–Terpstra q = 0.001; ρ −0.91, q = 0.001).");
     expect(trendHeadline([{ ...t("a200", -0.913, 0.001), jtQ: null, jtP: null }, t("x", 0.1, 0.5)], label)).toContain("(ρ −0.91, q = 0.001)");
     // a measure named mid-sentence reads in sentence case, never in Title Case (r12 S14)
