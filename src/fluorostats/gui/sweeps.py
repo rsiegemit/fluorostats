@@ -633,19 +633,17 @@ def _finished(folder: Path) -> bool:
     error leaves the marker of a run under way (`report.mark_output_dir`: its tool and
     status alone), whatever tables it wrote before."""
     try:
-        return bool(set(_record(folder)) - {"tool", "status"})
+        return bool(set(run_record(folder)) - {"tool", "status"})
     except ValueError:
         return False
 
 
-def _record(folder: Path) -> dict:
+def run_record(folder: Path) -> dict:
+    """The run record in ``folder`` (`report.read_record`); ValueError naming the folder."""
     try:
-        config = json.loads((folder / report.RUN_RECORD).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
+        return report.read_record(folder)
+    except ValueError as e:
         raise ValueError(f"{folder.name} has no readable run record") from e
-    if not isinstance(config, dict):
-        raise ValueError(f"{folder.name} has no readable run record")
-    return config
 
 
 def _family(jobs: list[Job], folder: Path, sweep: dict | None) -> tuple[str, list[Job]]:
@@ -749,7 +747,7 @@ def _depths_differ(rows: pd.DataFrame, measure: str) -> bool:
 
 def _per_sample(folder: Path) -> tuple[str, pd.DataFrame]:
     """A run's analysis and its per-sample table."""
-    tool = str(_record(folder).get("tool"))
+    tool = str(run_record(folder).get("tool"))
     return tool, pd.read_csv(folder / _analysis(tool).outputs["per_sample"])
 
 
@@ -857,7 +855,7 @@ def _read_run(
     a trend whose p is read is counted exactly (`_kept_trend`, in the background with
     ``background``); any other has its ρ alone. The trends of the ``separate`` measures
     are corrected in a family of their own, as the run's tests of them are."""
-    pseudo = counts_time_points(_record(folder))
+    pseudo = counts_time_points(run_record(folder))
     tool, per_sample = _per_sample(folder)
     outputs = _analysis(tool).outputs
     col = _group_column(tool)
@@ -1067,14 +1065,14 @@ def sweep_summary(
     from the runs' own tables (module docstring). ValueError when it is not one. With
     ``background``, exact trend counts not yet kept are made in the background
     (`_kept_trend`), the sweep then ``pending``."""
-    config = _record(folder)
+    config = run_record(folder)
     # a manifest run records the repeat it is; a folder analysis's repeat is known by its job
     own = next((j.sweep for j in jobs if j.output_dir == str(folder) and j.sweep), None)
     parent, family = _family(jobs, folder, config.get("sweep") or own)
     if not family:
         raise ValueError("this run has not been repeated at other values")
     children = _newest(family)
-    head = _record(Path(parent))
+    head = run_record(Path(parent))
     tool = str(head.get("tool"))
     # a manifest run's settings and conditions are its resolved manifest's; a folder analysis
     # records its settings at the top of its record, and under resolved only an experiment's

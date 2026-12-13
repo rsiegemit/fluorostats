@@ -15,7 +15,6 @@ a dialog that named it (``confirmed``: that very folder, sent back).
 
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Iterable
 from pathlib import Path, PurePath
@@ -27,7 +26,7 @@ from fastapi import HTTPException
 from .. import io as fio
 from ..cli_paths import is_empty
 from ..gui_defaults import APP_NAME
-from ..report import RUN_RECORD
+from ..report import RUN_RECORD, read_record
 from .datasets import (
     MICROSCOPE_SUFFIXES,
     TABLE_SUFFIXES,
@@ -98,10 +97,9 @@ def _record(base: Path) -> dict[str, Any]:
     is there and reads as a record; else empty."""
     for folder in (base, base.parent):
         try:
-            record = json.loads((folder / RUN_RECORD).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            return read_record(folder)
+        except ValueError:
             continue
-        return record if isinstance(record, dict) else {}
     return {}
 
 
