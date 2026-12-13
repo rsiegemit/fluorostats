@@ -8,6 +8,7 @@ import { ChartFrame } from "./ChartFrame";
 import { trendMinGroups } from "@/lib/trendMin";
 import { PlainTable, WithTable, tableData } from "./CommandTables";
 import { DotChart, KeyItem } from "./DotChart";
+import { boardColour } from "./GroupSummarySection";
 import { conditionOrder, controlColor, controlOf } from "./board/runFacts";
 import { comparesAcross, mixedDepthNote } from "./board/findings";
 import { censoredNote, censoredSamples, metricAxis, orderTested, trendHeadline, trendMeans, trendMeansText, trendText, trendVerdict, trends, type Trend } from "./methodsModel";
@@ -108,7 +109,7 @@ export function CensoringNote({ config, trend = null }: { config: Run["config"];
 
 /** One measure's group means in their order, each ± its SEM, with the trend tests above the plot. */
 function TrendChart({ means, metric, trend, tool, conditions }: { means: Table; metric: string; trend: Trend; tool: AnalysisId | null; conditions: Conditions }) {
-  const rows = trendMeans(means, conditions.order, conditions.control).find((m) => m.metric === metric)?.rows ?? [];
+  const rows = trendMeans(means, conditions.order, conditions.control, boardColour(conditions.order, conditions.control, conditions.controlColor ?? null)).find((m) => m.metric === metric)?.rows ?? [];
   const title = `${metricInfo(metric, tool).label}: means in order`;
   const tests = trendText(trend);
   const legend = (
@@ -207,7 +208,7 @@ function TrendBody({ tests, means, tool, conditions }: { tests: Table; means: Ta
         Both are two-sided; q corrects each test across the measures (Benjamini–Hochberg).
       </p>
       {means && found.map((tr) => <TrendChart key={tr.metric} means={means} metric={tr.metric} trend={tr} tool={tool} conditions={conditions} />)}
-      <PlainTable table={tests} tool={tool} />
+      <PlainTable table={tests} caption="Trend tests of each measure" tool={tool} />
     </>
   );
 }

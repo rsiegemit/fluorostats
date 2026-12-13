@@ -6,6 +6,7 @@ import { keys } from "@/api/hooks";
 import type { Job, Sweep } from "@/api/types";
 import { Button, Notice, Skeleton } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
+import { useDataAsk } from "@/features/commands/useDataAsk";
 import { resultsHref } from "@/features/jobs/jobModel";
 import { conditionColors, conditionSeries } from "@/lib/color";
 import { axisTitle, labelWithUnit, metricInfo } from "@/lib/metrics";
@@ -19,6 +20,9 @@ import { SweepTable } from "./SweepTable";
 import { finishedText, inSentence, missingRuns, nameOf, progressText, readings, runText, scoreMeasures, sweepJobs, SWEEP_CAVEAT, unchangedBySetting, untestedText, verdict, waitingFor } from "./sweepModel";
 import s from "./Sweep.module.css";
 import { PLACEHOLDER } from "@/features/results/chartMargins";
+
+/** How often a sweep whose exact trend counts are still being made is read again. */
+const PENDING_POLL_MS = 3000;
 
 interface Props {
   /** The run on screen: the repeated run or one of its repeats. */
@@ -34,11 +38,13 @@ export function SweepView({ path, order, control, jobs }: Props) {
   // a dose or time series is read along its order (a base gel first), so its trend is the series'
   const series = orderedSeries(order, control);
   const along = series ?? order;
-  // read again once per change of its runs' jobs (a value started or finished), the last reading shown meanwhile
+  // read again once per change of its runs' jobs (a value started or finished), the last reading shown meanwhile, and
+  // while an exact trend count is being made in the background, until it is (r13 corr M7)
   const q = useQuery({
     queryKey: ["sweep", path, along, sweepJobs(jobs, path)],
     queryFn: () => api.sweep(path, along),
     placeholderData: keepPreviousData,
+    refetchInterval: (query) => (query.state.data?.pending ? PENDING_POLL_MS : false),
   });
   if (q.isPending) return <Skeleton height={PLACEHOLDER.sweep} />;
   if (q.isError)
@@ -85,26 +91,25 @@ function RunMissing({ sweep, parentJob }: { sweep: Sweep; parentJob: string | nu
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { attempt, asking } = useDataAsk((e) => setError(e instanceof Error ? e.message : String(e)));
   const missing = missingRuns(sweep);
   if (!missing.length || !parentJob) return null;
   const again = async () => {
     setBusy(true);
     setError(null);
-    try {
-      await api.startSweep(parentJob, sweep.setting, missing.map((r) => r.setting_value!), missing.some((r) => r.score));
+    await attempt(async (answer) => {
+      await api.startSweep(parentJob, sweep.setting, missing.map((r) => r.setting_value!), missing.some((r) => r.score), undefined, answer);
       await queryClient.invalidateQueries({ queryKey: keys.jobs });
       await queryClient.invalidateQueries({ queryKey: ["sweep"] });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
+    });
+    setBusy(false);
   };
   return (
     <div className={s.again}>
       <Button size="sm" variant="secondary" loading={busy} onClick={() => void again()}>
         Run the missing {missing.length === 1 ? "value" : `${missing.length} values`}
       </Button>
+      {asking}
       {error && (
         <p className={s.error} role="alert">
           {error}

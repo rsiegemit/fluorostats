@@ -28,8 +28,8 @@ interface DialogProps {
 export const InDialog = createContext(false);
 
 /** Tab wraps inside the dialog (last control to first, and back), so the <dialog> itself, which
-    WebKit would otherwise make a stop, never takes focus without a ring. */
-function wrapTab(e: KeyboardEvent, d: HTMLDialogElement): void {
+    WebKit would otherwise make a stop, never takes focus without a ring. Any modal panel (`d`) wraps with it. */
+export function wrapTab(e: KeyboardEvent, d: HTMLElement): void {
   if (e.key !== "Tab" || e.defaultPrevented) return;
   const stops = tabStops(d);
   const from = e.target as HTMLElement;

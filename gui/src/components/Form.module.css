@@ -52,7 +52,7 @@
 /* where a value came from, under its label: quiet, never a warning */
 .note {
   display: block;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }

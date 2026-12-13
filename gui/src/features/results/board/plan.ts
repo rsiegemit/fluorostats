@@ -3,7 +3,7 @@
 
 import { fmtPercent } from "@/lib/format";
 import type { Fact } from "./compare";
-import { inProse } from "@/lib/metrics";
+import { inProse, metricInfo } from "@/lib/metrics";
 import { minimumP, type MetricSpec, type StripGroup } from "../summaryModel";
 import { familyText, SIGNIFICANT, statText, type TestFamily } from "./words";
 
@@ -124,9 +124,14 @@ export function floorText(points: readonly CurvePoint[], alpha: number): string 
   return `With ${n} per condition${blocked.length > 1 ? " or fewer" : ""} the smallest exact p is ${statText(minimumP(n, n))}, not below ${statText(alpha)}, so no experiment that size can be clear, however large the difference.`;
 }
 
-/** Why the simulation could not run: the power command's own reason, with the measure's column in words. */
+/** Why the simulation could not run: the power command's own reason, with the measure's column, and any other a
+    reason names ("n_live"), in words (r13 walk-3 R13-2). */
 export function planFailure(reason: string, metric: Pick<MetricSpec, "column" | "label">): string {
-  const said = reason.trim().replace(/\.$/, "").replaceAll(metric.column, inProse(metric.label));
+  const said = reason
+    .trim()
+    .replace(/\.$/, "")
+    .replaceAll(metric.column, inProse(metric.label))
+    .replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (column) => inProse(metricInfo(column).label));
   return said ? `The simulation could not run: ${said}.` : "The simulation could not run.";
 }
 

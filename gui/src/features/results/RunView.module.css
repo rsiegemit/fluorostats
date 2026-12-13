@@ -262,6 +262,24 @@
     box-shadow: var(--e2);
   }
 }
+/* At 200 % zoom and beyond the run's notices scroll away with its results, only the tab bar staying pinned: pinned
+   above the results they took two thirds of a 300 % window (r13 walk-2 M6). */
+@media (max-width: 999px) {
+  .main {
+    overflow-y: auto;
+  }
+  .main > [role="tablist"] {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-raised);
+    background: var(--sunk);
+  }
+  .tabBody {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
+}
 /* what the run counted or left out beyond its manifest: said where the run is named */
 /* A one-line warning under the run's facts; the stacks it names open below it. */
 .stackNote {
@@ -282,9 +300,14 @@
 .stackNote summary::marker {
   content: "";
 }
-.stackNote p {
+.stackNote p,
+.stackList {
   margin-top: var(--space-1);
   padding-left: var(--space-4);
+}
+.stackList {
+  margin-bottom: 0;
+  list-style: none;
 }
 .warnGlyph {
   flex: none;

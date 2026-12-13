@@ -23,6 +23,8 @@ import hashlib
 import json
 import math
 import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Literal
 
@@ -32,13 +34,21 @@ from pydantic import BaseModel
 
 from .. import report, stats
 from ..cli_methods import BATCH_TABLES
-from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC
+from ..depth import FULL_WINDOW
+from ..depth_contrasts import AUC_METRIC, LAMBDA_METRIC, depths_alike
 from ..manifest import ROLE_PRIMARY
 from ..natural_order import natural_sorted
-from ..stats_trend import SPEARMAN_BATCH_MAX_WORK, spearman_trend
+from .. import stats_trend
+from ..stats_trend import (
+    SPEARMAN_BATCH_MAX_WORK,
+    SPEARMAN_MAX_WORK,
+    SPEARMAN_PERMUTATION,
+    spearman_trend,
+)
 from ..validate_batch import ALL_IMAGES
 from .catalog import Analysis, catalog
 from .commands import commands
+from .dataguard import guard_new_outputs
 from .forms import Param
 from .jobs import GROUPED_KINDS, MANIFEST_KINDS, SPEC_FILE, Job, Kind
 from .security import confine
@@ -83,6 +93,11 @@ class SweepIn(BaseModel):
     score: bool = False
     # where the folder the run read is now, when it moved (`repeats.relocated`)
     input_dir: str | None = None
+    # the repeats' new folders the user agreed, in a dialog that named them, to write among
+    # their data (`dataguard.guard_new_outputs`: agreeing to the run's own never covers them)
+    confirm_output: list[str] = []
+    # write the repeats among FluoroStats's runs instead of beside the run
+    in_runs: bool = False
 
 
 class SweepRun(BaseModel):
@@ -140,6 +155,7 @@ class Trend(BaseModel):
     q: float | None = None  # p corrected over the run's measures at this value (BH)
     n: int
     method: str | None = None  # how its p was found (exact, t approximation, …)
+    reason: str | None = None  # why no trend is read, as the run's own tests say it
 
 
 class Score(BaseModel):
@@ -177,6 +193,9 @@ class Sweep(BaseModel):
     # independent files behind each condition then
     untested: str | None = None
     files: dict[str, int] = {}
+    # a value's exact trend count is still being made: its trend is read from random
+    # arrangements meanwhile, labelled so, and the sweep is to be read again
+    pending: bool = False
 
 
 class SummaryIn(BaseModel):
@@ -239,6 +258,57 @@ def check_value(param: Param, value: Value) -> str | None:
         return f"{value:g} is below what {param.label.lower()} accepts"
     if hi is not None and (value > hi or (param.highest_open and value == hi)):
         return f"{value:g} is above what {param.label.lower()} accepts"
+    return None
+
+
+# Settings a value of which the run's stacks may not hold: a count of slices, bounded by the
+# shallowest stack's; a width in pixels, by the narrowest stack's.
+SLICES_BOUNDED = frozenset({"n_surface"})
+SIZE_BOUNDED = SLICES_BOUNDED | {"downsample_xy", "sigma", "bg_radius"}
+
+
+def smallest_sizes(kind: str, held: dict) -> tuple[int, int] | None:
+    """The fewest slices and fewest pixels across among the stacks the run read (its
+    manifest's, its conditions', or its folder's), from their headers; None when none
+    can be read so (`fio.read_volume_layout`)."""
+    from .. import io as fio
+    from ..cli import quant_inputs
+    from .dataguard import manifest_paths
+
+    paths = [Path(p) for p in manifest_paths(held)]
+    if not paths and isinstance(held.get("input_dir"), str) and kind in GROUPED_KINDS:
+        params = held.get("params") or {}
+        paths = quant_inputs(kind, Path(held["input_dir"]), params.get("leave_out") or [])
+    shapes = []
+    for p in paths:
+        try:
+            shapes.append(fio.read_volume_layout(p)[0])
+        except NotImplementedError:
+            continue
+        except fio.READ_ERRORS:
+            continue
+    if not shapes:
+        return None
+    return min(int(s[1]) for s in shapes), min(min(int(s[2]), int(s[3])) for s in shapes)
+
+
+def fits_stacks(param: Param, value: Value, fewest: tuple[int, int] | None) -> str | None:
+    """Why ``value`` of ``param`` (`SIZE_BOUNDED`) is more than the run's stacks hold
+    (``fewest``: their fewest slices and pixels across, `smallest_sizes`), in words; else None."""
+    if fewest is None or isinstance(value, str):
+        return None
+    slices, across = fewest
+    if param.name in SLICES_BOUNDED and value >= slices:
+        return (
+            f"{value:g} is {'more than' if value > slices else 'every one of'} the {slices} "
+            f"slices of the shallowest stack, so no slice would be left below them: "
+            f"{param.label.lower()} can be at most {slices - 1} here"
+        )
+    if param.name not in SLICES_BOUNDED and value >= across:
+        return (
+            f"{value:g} is not less than the narrowest stack, {across} pixels across: "
+            f"{param.label.lower()} must be smaller than that here"
+        )
     return None
 
 
@@ -426,6 +496,9 @@ def repeat_run(
         )
     values = [v for v in dict.fromkeys(given) if current is None or v != current]
     problems = [p for p in (check_value(param, v) for v in values) if p and not folder]
+    if not problems and param.name in SIZE_BOUNDED:  # what the run's stacks can hold
+        fewest = smallest_sizes(kind, held)
+        problems = [p for p in (fits_stacks(param, v, fewest) for v in values) if p]
     if not values or len(values) > MAX_VALUES or problems:
         raise HTTPException(
             422, problems[0] if problems else f"give 1 to {MAX_VALUES} values the run does not have"
@@ -440,7 +513,10 @@ def repeat_run(
             if scored
             else {}
         )
-        targets = [repeat_folder(out, param, v) if beside else None for v in values]
+        targets: list[Path | None] = []
+        for v in values:  # each the very folder written, not taken by the one before
+            free = jobs.free_output(repeat_folder(out, param, v), [t for t in targets if t])
+            targets.append(free if beside and not body.in_runs else None)
         for v in values:  # every score checked before any run starts
             if scored:
                 score_spec(held_score, "", current if folder else None, str(v) if folder else None)
@@ -448,6 +524,9 @@ def repeat_run(
         raise HTTPException(422, "this run's score settings are gone: score it again") from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+    settings = request.app.state.settings  # a repeat on another folder reads that one too
+    reads = [Path(str(v)) for v in values] if folder else []
+    guard_new_outputs(targets, held, settings, body.confirm_output, reads)
     started = []
     for v, target in zip(values, targets):
         label = f"{parent_label} · {param.label} {shown_value(param, v)}"
@@ -611,6 +690,27 @@ def _censored(per_sample: pd.DataFrame, measure: str, condition: str) -> int:
     return int((rows.loc[rows["group"] == condition, "lambda_censored"] == "above").sum())
 
 
+# Why a full-depth window over stacks of different depths has no trend: the run's own reason.
+DEPTHS_DIFFER = "depths differ"
+
+
+def _depths_differ(rows: pd.DataFrame, measure: str) -> bool:
+    """Whether ``measure`` is a full-depth window whose samples in ``rows`` reach
+    different depths (`depth_contrasts.depths_alike` on each stack's covered depth and
+    z-step): a deeper stack sums more, so its values do not compare and the run tests
+    none across them (r13 walk-1 M-d)."""
+    covered = f"window_covered_um_{FULL_WINDOW}"
+    if not measure.endswith(f"_{FULL_WINDOW}") or covered not in rows:
+        return False
+    depth = pd.to_numeric(rows[covered], errors="coerce")
+    z = (
+        pd.to_numeric(rows["voxel_z_um"], errors="coerce")
+        if "voxel_z_um" in rows
+        else depth * math.nan
+    )
+    return not depths_alike([(float(d), float(s)) for d, s in zip(depth, z) if d == d])
+
+
 def _per_sample(folder: Path) -> tuple[str, pd.DataFrame]:
     """A run's analysis and its per-sample table."""
     tool = str(_record(folder).get("tool"))
@@ -644,11 +744,44 @@ def _batch_trend(samples: tuple[tuple[float, ...], ...]) -> dict:
     return spearman_trend([list(v) for v in samples], max_work=SPEARMAN_BATCH_MAX_WORK)
 
 
-def _kept_trend(samples: tuple[tuple[float, ...], ...], cache: Path | None) -> dict:
+# the exact counts being made in the background (`_kept_trend`), by their cache file,
+# one at a time so that a sweep's counts never crowd out the app's other requests
+_COUNTING: set[Path] = set()
+_COUNTING_LOCK = threading.Lock()
+_COUNTER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sweep-trend")
+# said after a trend's method while its exact count is being made
+PENDING = "exact count pending"
+
+
+def _keep(f: Path, t: dict) -> None:
+    """Write trend ``t`` to cache file ``f``; an unwritable cache only costs the count."""
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(t), encoding="utf-8")
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+def _count_into(samples: tuple[tuple[float, ...], ...], f: Path) -> None:
+    """Make the exact count of ``samples`` (`_batch_trend`) and keep it in ``f``."""
+    try:
+        _keep(f, _batch_trend(samples))
+    finally:
+        with _COUNTING_LOCK:
+            _COUNTING.discard(f)
+
+
+def _kept_trend(
+    samples: tuple[tuple[float, ...], ...], cache: Path | None, background: bool = False
+) -> dict:
     """`_batch_trend`, kept in ``cache`` (a folder of the app's own, never a run's or the
     data's) under a hash of the samples and the count's budget, so a sweep opened again
     after the app restarts is not counted again (corr M7: ~50 s cold for a 7-condition
-    sweep). An unreadable or unwritable cache only costs the count."""
+    sweep). An unreadable or unwritable cache only costs the count. With ``background``
+    a count not yet kept is made in the background (r13 corr M7: a first open took
+    minutes): meanwhile the trend is a preview's (`SPEARMAN_MAX_WORK`), marked
+    ``pending`` when its p came from random arrangements; any other p is the batch
+    count's own (an exact count within a preview's budget, or the t approximation)."""
     if cache is None:
         return _batch_trend(samples)
     key = hashlib.sha256(json.dumps([SPEARMAN_BATCH_MAX_WORK, samples]).encode()).hexdigest()
@@ -657,13 +790,19 @@ def _kept_trend(samples: tuple[tuple[float, ...], ...], cache: Path | None) -> d
         return dict(json.loads(f.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         pass
-    t = _batch_trend(samples)
-    try:
-        cache.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(t), encoding="utf-8")
-    except (OSError, TypeError, ValueError):
-        pass
-    return t
+    if not background:
+        t = _batch_trend(samples)
+        _keep(f, t)
+        return t
+    quick = spearman_trend([list(v) for v in samples], max_work=SPEARMAN_MAX_WORK)
+    if quick.get("p_method") != SPEARMAN_PERMUTATION:
+        _keep(f, quick)
+        return quick
+    with _COUNTING_LOCK:
+        if f not in _COUNTING:
+            _COUNTING.add(f)
+            _COUNTER.submit(_count_into, samples, f)
+    return {**quick, "pending": True}
 
 
 def _read_run(
@@ -673,19 +812,28 @@ def _read_run(
     measures: list[str],
     rename: dict[str, str] | None = None,
     cache: Path | None = None,
+    background: bool = False,
 ) -> dict:
     """One value's means, contrasts and trends, from the tables its run wrote (its
     conditions renamed by ``rename``). A run that counted time points as samples has no
-    test or trend read (pseudo-replication), only the files behind each condition."""
+    test or trend read (pseudo-replication), only the files behind each condition. Only
+    a trend whose p is read is counted exactly (`_kept_trend`, in the background with
+    ``background``); any other has its ρ alone."""
     pseudo = counts_time_points(_record(folder))
     tool, per_sample = _per_sample(folder)
     outputs = _analysis(tool).outputs
     col = _group_column(tool)
     if rename:
         per_sample = per_sample.assign(**{col: per_sample[col].astype(str).replace(rename)})
-    means, trends = [], []
+    contrasts = _read_contrasts(folder / outputs["comparisons"], value, measures)
+    # a measure the board says is not tested (no comparison of it has a p: too few samples)
+    # has no trend claimed either
+    tested = {c.measure for c in contrasts if c.p is not None} if not pseudo else set()
+    means, trends, differ = [], [], set()
     for m in measures:
         rows = _samples(per_sample, m)
+        if _depths_differ(rows[rows[col].astype(str).isin(order)], m):
+            differ.add(m)
         by = [
             pd.to_numeric(rows.loc[rows[col].astype(str) == c, m], errors="coerce").dropna()
             for c in order
@@ -703,8 +851,16 @@ def _read_run(
                     censored=_censored(per_sample, m, c),
                 )  # fmt: skip
             )
-        # a finished run's trend: the batch run's exact count, as trend.csv's
-        t = _kept_trend(tuple(tuple(v.astype(float)) for v in by), cache)
+        samples = tuple(tuple(v.astype(float)) for v in by)
+        # a finished run's trend: the batch run's exact count, as trend.csv's; ρ alone
+        # (scipy's, no count) for one whose p is never read
+        t = (
+            _kept_trend(samples, cache, background)
+            if m in tested and m not in differ
+            else stats_trend.spearman_trend([list(v) for v in samples], method="scipy")
+        )
+        # a permutation p no arrangement reached is only an upper bound: say so
+        method = f"{t['p_method']}, upper bound" if t.get("p_bound") else t.get("p_method")
         trends.append(
             Trend(
                 value=value,
@@ -712,36 +868,14 @@ def _read_run(
                 rho=_num(t["rho"]),
                 p=_num(t["p"]),
                 n=t["n"],
-                # a permutation p no arrangement reached is only an upper bound: say so
-                method=f"{t['p_method']}, upper bound" if t.get("p_bound") else t.get("p_method"),
+                method=f"{method}, {PENDING}" if t.get("pending") else method,
             )
         )
-    tests_file = folder / outputs["comparisons"]
-    # a folder run of one condition draws no tests: no table, no contrast
-    tests = (
-        pd.read_csv(tests_file, keep_default_na=False) if tests_file.is_file() else pd.DataFrame()
-    )
-    contrasts = []
-    for r in tests.to_dict("records"):
-        window = r.get("window")
-        measure = f"{r['metric']}_{window}" if window else str(r["metric"])
-        if measure in measures:
-            contrasts.append(
-                SweepContrast(
-                    value=value,
-                    measure=measure,
-                    group_a=str(_first(r, "group_a", "condition_a")),
-                    group_b=str(_first(r, "group_b", "condition_b")),
-                    cliffs_delta=_num(r["cliffs_delta"]),
-                    p=_num(_first(r, "p", "p_value")),
-                    q=_num(_first(r, "q", "q_value")),
-                )  # fmt: skip
-            )
-    # a measure the board says is not tested (no comparison of it has a p: too few samples)
-    # has no trend claimed either
-    tested = {c.measure for c in contrasts if c.p is not None}
     none = {"p": None, "q": None, "method": None}
     trends = [t if t.measure in tested else t.model_copy(update=none) for t in trends]
+    # nor has a full-depth window over stacks of different depths, which no single test compares
+    depths = {"rho": None, **none, "reason": DEPTHS_DIFFER}
+    trends = [t.model_copy(update=depths) if t.measure in differ else t for t in trends]
     qs = stats.bh_fdr([math.nan if t.p is None else t.p for t in trends])
     trends = [t.model_copy(update={"q": _num(q)}) for t, q in zip(trends, qs)]
     omnibus = _read_omnibus(folder, outputs.get("omnibus"), value, measures)
@@ -761,6 +895,31 @@ def _read_run(
         "omnibus": [o.model_copy(update=untested) for o in omnibus],
         "files": files_per_condition(per_sample, col),
     }
+
+
+def _read_contrasts(tests_file: Path, value: float, measures: list[str]) -> list[SweepContrast]:
+    """The run's comparisons of ``measures`` (its comparisons table); none when a folder
+    run of one condition wrote no table."""
+    tests = (
+        pd.read_csv(tests_file, keep_default_na=False) if tests_file.is_file() else pd.DataFrame()
+    )
+    contrasts = []
+    for r in tests.to_dict("records"):
+        window = r.get("window")
+        measure = f"{r['metric']}_{window}" if window else str(r["metric"])
+        if measure in measures:
+            contrasts.append(
+                SweepContrast(
+                    value=value,
+                    measure=measure,
+                    group_a=str(_first(r, "group_a", "condition_a")),
+                    group_b=str(_first(r, "group_b", "condition_b")),
+                    cliffs_delta=_num(r["cliffs_delta"]),
+                    p=_num(_first(r, "p", "p_value")),
+                    q=_num(_first(r, "q", "q_value")),
+                )  # fmt: skip
+            )
+    return contrasts
 
 
 def _read_omnibus(
@@ -837,10 +996,16 @@ def _series(
 
 
 def sweep_summary(
-    folder: Path, jobs: list[Job], order: list[str] | None = None, cache: Path | None = None
+    folder: Path,
+    jobs: list[Job],
+    order: list[str] | None = None,
+    cache: Path | None = None,
+    background: bool = False,
 ) -> Sweep:
     """The sweep ``folder`` (a parent run or one of its repeats) belongs to, read
-    from the runs' own tables (module docstring). ValueError when it is not one."""
+    from the runs' own tables (module docstring). ValueError when it is not one. With
+    ``background``, exact trend counts not yet kept are made in the background
+    (`_kept_trend`), the sweep then ``pending``."""
     config = _record(folder)
     # a manifest run records the repeat it is; a folder analysis's repeat is known by its job
     own = next((j.sweep for j in jobs if j.output_dir == str(folder) and j.sweep), None)
@@ -906,7 +1071,7 @@ def sweep_summary(
         for r in read
     }
     conditions, rename = _series(kind, own_conditions, groups, order)
-    parts = [_read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path), cache) for r in read]  # fmt: skip
+    parts = [_read_run(Path(r.path), r.value, conditions, measures, rename.get(r.path), cache, background) for r in read]  # fmt: skip
     scores = [
         s
         for r in runs
@@ -925,6 +1090,7 @@ def sweep_summary(
         scores=scores,
         untested=PSEUDO_REPLICATED if files else None,
         files=files,
+        pending=any(t.method and t.method.endswith(PENDING) for p in parts for t in p["trends"]),
     )  # fmt: skip
 
 
@@ -933,7 +1099,7 @@ def get_sweep(request: Request, body: SummaryIn) -> Sweep:
     folder = confine(body.path, request.app.state.settings.readable)
     try:
         cache = request.app.state.settings.workdir / TREND_CACHE
-        return sweep_summary(folder, request.app.state.jobs.list(), body.order, cache)
+        return sweep_summary(folder, request.app.state.jobs.list(), body.order, cache, True)
     except (ValueError, OSError, KeyError, StopIteration) as e:
         raise HTTPException(422, str(e)) from e
 

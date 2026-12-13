@@ -3,7 +3,8 @@
 
 import { trendMinGroups } from "@/lib/trendMin";
 import type { Scalar, Table } from "@/api/types";
-import { conditionSeries } from "@/lib/color";
+import { conditionColors, conditionSeries } from "@/lib/color";
+import { orderedSeries } from "@/features/commands/commandModel";
 import { fmtValue } from "@/lib/format";
 import type { DotRow } from "./DotChart";
 import { ALL_IMAGES, batchVerdict, num, str, type Estimate } from "./methodsModel";
@@ -77,10 +78,22 @@ export function seriesVerdict(scores: readonly ConditionScore[], iou: number | n
 const list = (items: readonly string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 
 /** One score of each condition as dot-chart rows, in the conditions' order, each in its run colour, with its interval. */
-export function conditionScoreRows(scores: readonly ConditionScore[], measure: "f1" | "dice", order: readonly string[], control: string | null): DotRow[] {
-  const colours = conditionSeries(scores.map((c) => c.condition), control, order);
+export function conditionScoreRows(scores: readonly ConditionScore[], measure: "f1" | "dice", order: readonly string[], control: string | null, pick: (names: readonly string[], ordered: boolean, control: string | null) => string[] = conditionColors): DotRow[] {
+  const names = scores.map((c) => c.condition);
+  const colours = conditionSeries(names, control, order);
+  // an ordered series along the board's ramp, so a condition is one colour on the board and here (r13 walk-4 N3)
+  const ramp = orderedSeries(names, control) ? pick(names, true, control) : [];
   return scores.map((c, i) => {
     const e = c[measure];
-    return { key: `${measure}-${c.condition}`, label: c.condition, series: colours[i], value: e.value, low: e.low, high: e.high, note: e.value === null ? "not measured" : `${score(e.value)}, n = ${c.n ?? "—"}${c.why ? ` (${c.why})` : ""}` };
+    const color = c.condition === control ? "" : (ramp[i] ?? "");
+    return { key: `${measure}-${c.condition}`, label: c.condition, series: colours[i], ...(color ? { color } : {}), value: e.value, low: e.low, high: e.high, note: e.value === null ? "not measured" : `${score(e.value)}, n = ${c.n ?? "—"}` };
   });
+}
+
+/** Why scores have no interval, said once under their chart rather than on every row: "" when every condition has one. */
+export function noIntervalNote(scores: readonly ConditionScore[]): string {
+  const without = scores.filter((c) => c.why);
+  if (!without.length) return "";
+  const why = [...new Set(without.map((c) => c.why.replace(/^no interval:\s*/i, "")))].join("; ");
+  return without.length === scores.length ? `No interval for any condition: ${why}.` : `No interval for ${list(without.map((c) => c.condition))}: ${why}.`;
 }

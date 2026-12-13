@@ -30,6 +30,8 @@ describe("what each condition's count counts", () => {
     // a value beyond the depths sampled is censored at its bound, not a failed fit
     expect(countLines({ ...g(1, 0, 3), censoredAbove: 2, censorBound: 92.04 }, false, "no accepted fit")).toEqual(["1 of 4 samples", "2 > 92 µm (right-censored)", "1 no accepted fit"]);
     expect(countLines({ ...g(0, 0, 2), censoredAbove: 2, censorBound: null }, false, "no accepted fit")).toEqual(["0 of 2 samples", "2 > the stack (right-censored)"]);
+    // stacks of different depths: beyond their own depths, never a range read as one bound (r13 walk-2 L16)
+    expect(countLines({ ...g(0, 0, 3), censoredAbove: 3, censorBound: 139.2, censorBoundTop: 475.2 }, false)[1]).toBe("3 beyond their stacks' depths, 139–475 µm (right-censored)");
     // no usable volume is said as that, not as a value missing for no reason
     expect(countLines({ ...g(0, 0, 3), noVolume: 3 }, false)).toEqual(["0 of 3 samples", "3 no usable volume"]);
     expect(countLines({ ...g(1, 0, 2), noVolume: 1 }, false)).toEqual(["1 of 3 samples", "1 no usable volume", "1 no value"]);

@@ -22,6 +22,7 @@ import { OneSampleTable } from "./board/SamplesTable";
 import { oneSampleEach } from "./board/oneSample";
 import { ResultPanel, TrendSetup } from "./board/ResultPanel";
 import { strongestMeasures } from "./board/findings";
+import { isSecondary } from "./board/words";
 import { EVERY_MEASURE, trendMetrics, type Board } from "./board/useBoard";
 import s from "./SummaryTab.module.css";
 import { PLACEHOLDER } from "./chartMargins";
@@ -103,7 +104,7 @@ export function SummaryTab({ board }: { board: Board }) {
   const [boardRef, boardW] = useWidth<HTMLDivElement>();
   const orientation = useBoardOrientation();
   const figure = board.shown.find((m) => m.column === board.figure) ?? board.all.find((m) => m.column === board.figure);
-  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn);
+  const metrics = trendMetrics(board.shown, (c) => board.testsOf(c).length > 0, board.optedIn, (c) => board.testsOf(c).some(isSecondary));
   // the panels in the results list's order (strongest first), so the board and its index read alike; a measure no
   // sample has a value for and no test is no panel (an empty card): its line in the results list says so (r10 ood L1)
   const panels = strongestMeasures(board.shown, board.testsOf, (c) => board.omnibusOf(c)?.q ?? null).filter((m) => hasPanel(board.groupsOf(m.column), board.testsOf(m.column)));
@@ -185,7 +186,7 @@ function EveryTestBody({ tests, metrics }: { tests: Contrast[]; metrics: MetricS
   return (
     <>
       <EffectChart tests={tests} metrics={metrics} />
-      <ContrastsTable tests={tests} metrics={metrics} />
+      <ContrastsTable tests={tests} metrics={metrics} caption="Every test, by measure and pair" />
     </>
   );
 }

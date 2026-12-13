@@ -77,7 +77,18 @@ def test_stats_all_analyses_write_tables_lines_and_record(table, tmp_path):
 def test_stats_records_no_order_without_trend(table, tmp_path):
     res = _run("stats", table, "--output", tmp_path / "o")
     assert res.exit_code == 0, res.output
-    assert "order" not in json.loads((tmp_path / "o" / "run_config.json").read_text())
+    record = json.loads((tmp_path / "o" / "run_config.json").read_text())
+    assert "order" not in record and "secondary" not in record
+
+
+def test_stats_secondary_corrects_a_measure_apart_and_records_it(table, tmp_path):
+    out = tmp_path / "o"
+    args = ["--analysis", "trend", "--order", "A,B,C", "--secondary", "m2", "--secondary", "zz"]
+    res = _run("stats", table, "--output", out, *args)
+    assert res.exit_code == 0, res.output
+    assert json.loads((out / "run_config.json").read_text())["secondary"] == ["m2"]
+    trend = pd.read_csv(out / "trend.csv")
+    assert dict(zip(trend.metric, trend.family)) == {"day": "main", "m1": "main", "m2": "secondary"}
 
 
 def test_stats_tests_three_groups_across_all_of_them_and_refuses_two(table, tmp_path):

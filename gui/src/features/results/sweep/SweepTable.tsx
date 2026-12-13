@@ -21,10 +21,12 @@ export function usualN(sweep: Sweep, measure: string): number | null {
 }
 
 /** A value's trend in the table: ρ and its q, or why there is none to read ("— (2 of 4 conditions)", as the trend test says). */
-function trendCell(sweep: Sweep, measure: string, value: number, t: Sweep["trends"][number] | undefined): string {
+export function trendCell(sweep: Sweep, measure: string, value: number, t: Sweep["trends"][number] | undefined): string {
   const censored = sweep.means.filter((m) => m.measure === measure && m.value === value).reduce((n, m) => n + (m.censored ?? 0), 0);
   if (censored) return `— (${censored} beyond the depths sampled)`;
   if (partialTrend(sweep, measure, value)) return `— (${conditionsWithValue(sweep, measure, value).length} of ${sweep.conditions.length} conditions)`;
+  // a full-depth window over stacks of different depths: not tested, as the run's own tests say (r13 walk-1 M-d)
+  if (t?.reason) return `— (not tested: ${t.reason})`;
   if (!t || t.rho === null) return "—";
   // a measure the run did not test has its ρ read, with no p claimed for it
   if (t.p == null && t.q == null) return `${rhoText(t.rho)}, not tested in the run`;
@@ -46,11 +48,12 @@ function caption(sweep: Sweep, measure: string, ordered: boolean, varies: boolea
 export function SweepTable({ sweep, measure, values, info, ordered }: { sweep: Sweep; measure: string; values: number[]; info: Info; ordered: boolean }) {
   const varies = nVaries(sweep, measure);
   const usual = usualN(sweep, measure);
-  // a condition whose n is the same at every value says it once, in its head, never on each row
+  // a condition whose n is the same at every value says it once, in its head, never on each row; when n differs anywhere
+  // every such head says it, the usual n too, never some conditions' n and not others' (r13 paper N19)
   const ownN = (c: string) => {
     const ns = new Set(sweep.means.filter((x) => x.measure === measure && x.condition === c && x.mean !== null).map((x) => x.n));
     const [n] = [...ns];
-    return varies && ns.size === 1 && n !== usual ? n! : null;
+    return varies && ns.size === 1 ? n! : null;
   };
   const cell = (value: number, c: string) => {
     const mn = sweep.means.find((x) => x.measure === measure && x.value === value && x.condition === c);

@@ -38,7 +38,8 @@ const COLUMN_WORDS: Record<string, string> = {
   correction: "Correction",
   reason: "Why not tested",
   not_measured_why: "Why not measured",
-  n_partial: "Partial samples",
+  // samples whose stack ends inside the window: their area covers only part of it (r13 paper N18)
+  n_partial: "Samples short of the window",
   same_as: "Same test as",
   n: "n",
   mean: "Mean",
@@ -228,19 +229,20 @@ export function voxelSourceText(v: string): string {
 /** A test's correction family (`stats_omnibus` / `stats` `family`) in the board's words. */
 const FAMILY_WORDS: Record<string, string> = { main: "Main (corrected together)", secondary: "Switched on (tested separately)" };
 
-/** The counting methods a Live/Dead run records (`viability._COUNTERS`), as its settings name them (`catalog.COUNT_LABELS`). */
-const COUNT_WORDS: Record<string, string> = { cc: "Separate objects", watershed: "Split touching cells", maxima: "Brightness peaks" };
+/** The counting methods a Live/Dead run records (`viability._COUNTERS`), as its settings (`catalog.COUNT_LABELS`) and its
+    measures ("Live cells (separate blobs)") name them: one name per method (r13 walk-3 R13-6). */
+const COUNT_WORDS: Record<string, string> = { cc: "Separate blobs", watershed: "Blobs split", maxima: "Bright peaks" };
 const COUNT_METHOD = /^(count_method(_live|_dead)?|regime_method)$/;
 const COUNT_REASON = /^(count_reason_(live|dead)|regime_reason)$/;
 
 /** Why a counting method suits an image (`viability.choose_count_method`'s reason), in the settings' words, not the library's. */
 export function countReasonText(v: string): string {
   const clean = /^clean \(SNR ([\d.]+)\) and crowded \(peaks\/CC ([\d.]+)\)$/.exec(v);
-  if (clean) return `Clean (signal-to-noise ${clean[1]}) and crowded (${clean[2]} brightness peaks per object): brightness peaks count crowded cells`;
+  if (clean) return `Clean (signal-to-noise ${clean[1]}) and crowded (${clean[2]} bright peaks per blob): bright peaks count crowded cells`;
   const low = /^low SNR \(([\d.]+)\)\s*[—-]\s*CC is noise-robust$/.exec(v);
-  if (low) return `Low signal-to-noise (${low[1]}): separate objects resist noise`;
+  if (low) return `Low signal-to-noise (${low[1]}): separate blobs resist noise`;
   const robust = /^defaulting to robust CC \(SNR ([\d.]+), crowding ([\d.]+)\)$/.exec(v);
-  if (robust) return `Separate objects suit this image: signal-to-noise ${robust[1]}, crowding ${robust[2]}`;
+  if (robust) return `Separate blobs suit this image: signal-to-noise ${robust[1]}, crowding ${robust[2]}`;
   return v === "no cells detected" ? "No cells found" : v;
 }
 
@@ -268,7 +270,11 @@ export const correctionText = (v: string) =>
     .replace(/across (\d+) stratum x metric x group-pair tests/, (_, n: string) => `across ${n} tests (stratum × measure × condition pair)`)
     .replace(/across (\d+) metric x group-pair tests/, (_, n: string) => `across ${n} tests (measure × condition pair)`)
     .replace(/across (\d+) window x group-pair tests/, (_, n: string) => `across ${n} tests (window × condition pair)`)
+    // any other family's grid ("switched-on measure x group-pair tests") in the same words, never ASCII "x" (r13 paper N18)
+    .replace(/across (\d+) (.+?) x group-pair tests/, (_, n: string, noun: string) => `across ${n} tests (${noun} × condition pair)`)
     .replace(/across (\d+) metrics?/, (_, n: string) => `across ${n} measure${n === "1" ? "" : "s"}`)
+    // one noun for a pair everywhere: "condition pair", never "group pairs" beside it (r13 corr, r12 L9)
+    .replace(/across (\d+) group pairs/, "across $1 condition pairs")
     .replace(/across 1 (test|window|measure|source|pair)s\b/, "across 1 $1");
 
 export { testText } from "@/lib/methods";

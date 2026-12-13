@@ -11,6 +11,7 @@ import { emptyDraft, inRunOrder, reducer, type Draft } from "./model";
 import { saveDraft } from "./savedDrafts";
 import { draftPaths, fromElsewhere } from "./openDataset";
 import { SAVE_LABELS } from "./savedObjects";
+import { SHORTCUTS_2D } from "./shortcuts2d";
 
 /** A saved experiment that would run as more than one analysis, waiting for the user's pick. */
 export interface KindChoice {
@@ -121,8 +122,10 @@ export function exploreTune(stackPath: string | null): PendingRun | null {
   const ofOwner = (p: string) => !owner || p === owner || p.startsWith(`${owner.replace(/[\\/]+$/, "")}/`) || p.startsWith(`${owner.replace(/[\\/]+$/, "")}\\`);
   if (!stackPath || !id || !ofOwner(stackPath)) return null;
   // saving the objects off is the run's default, never a tune: carried, it would read as the user's choice
-  const { [SAVE_LABELS]: save, ...rest } = values[id] ?? {};
-  const settings = save === false || save === undefined ? rest : { ...rest, [SAVE_LABELS]: save };
+  // nor comparing the 2D shortcuts left off, which a single stack never needs: the experiment's stacks decide it, as on
+  // a fill from a folder (r13 walk-3 R13-4)
+  const { [SAVE_LABELS]: save, [SHORTCUTS_2D]: shortcuts, ...rest } = values[id] ?? {};
+  const settings = { ...rest, ...(save === false || save === undefined ? {} : { [SAVE_LABELS]: save }), ...(shortcuts === true ? { [SHORTCUTS_2D]: true } : {}) };
   return { analysis: id, settings, stackPath, changed: values[id] !== undefined && changed[id] !== false };
 }
 

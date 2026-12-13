@@ -118,8 +118,9 @@ def depth_cmd(manifest, output_dir, overwrite, workers):
     """
     from . import depth_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(depth_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo(f"Done. Outputs in {out}/")
+    # the driver says where its outputs went: said once (r13 walk-2 L30)
+    _run_driver(depth_batch.run, manifest, output_dir, overwrite, workers)
+    click.echo("Done.")
 
 
 # ---------------------------------------------------------------------------
@@ -144,8 +145,9 @@ def viability_cmd(manifest, output_dir, overwrite, workers):
     """
     from . import viability_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(viability_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo(f"Done. Outputs in {out}/")
+    # the driver says where its outputs went: said once (r13 walk-2 L30)
+    _run_driver(viability_batch.run, manifest, output_dir, overwrite, workers)
+    click.echo("Done.")
 
 
 # ---------------------------------------------------------------------------
@@ -170,8 +172,9 @@ def domains_cmd(manifest, output_dir, overwrite, workers):
     """
     from . import domains_batch  # on use: the other commands never load the batch driver
 
-    out = _run_driver(domains_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo(f"Done. Outputs in {out}/")
+    # the driver says where its outputs went: said once (r13 walk-2 L30)
+    _run_driver(domains_batch.run, manifest, output_dir, overwrite, workers)
+    click.echo("Done.")
 
 
 # ---------------------------------------------------------------------------
