@@ -678,3 +678,24 @@ def test_empty_files_are_left_out_up_front_and_recorded_under_several_workers(tm
     )
     assert res.exit_code == 0, res.output
     assert len(pd.read_csv(tmp_path / "named" / "per_file.csv")) == 6
+
+
+@pytest.mark.parametrize("kind", ["depth", "viability", "domains"])
+@pytest.mark.parametrize(
+    "error", [PermissionError(13, "Permission denied"), ImportError("no reader")]
+)
+def test_a_manifest_command_reports_an_unreadable_file_without_a_traceback(
+    tmp_path, monkeypatch, kind, error
+):
+    # cycle orch #3: only ValueError was a clean message; the rest ended in a traceback
+    import importlib
+
+    def fail(*_):
+        raise error
+
+    monkeypatch.setattr(importlib.import_module(f"fluorostats.{kind}_batch"), "run", fail)
+    manifest = tmp_path / "m.json"
+    manifest.write_text("{}")
+    res = CliRunner().invoke(cli, [kind, str(manifest)])
+    assert res.exit_code == 1 and res.output.startswith("Error: ")
+    assert str(error) in res.output and res.exception.__class__ is SystemExit
