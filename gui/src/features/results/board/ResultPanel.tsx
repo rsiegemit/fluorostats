@@ -25,6 +25,7 @@ import { CommandDialog } from "@/features/commands/CommandDialog";
 import { TREND_MIN_GROUPS } from "@/features/commands/commandModel";
 import { PANEL_CHART_H, TOOLS } from "./tools";
 import { parentRunOf, runSettingsFor, stackKey } from "./runFacts";
+import { isSecondary } from "./words";
 import s from "./Board.module.css";
 
 /** Each condition's primary samples as angles, for the rose. */
@@ -178,6 +179,15 @@ export interface PanelContext {
 /** A panel's place on the board as the CSS its grid orders by (Board.module.css, .panel and .expansion), and the columns it spans. */
 const atStyle = (index: number, span = 1) => ({ "--at": index, "--span": span }) as CSSProperties;
 
+/**
+ * The board's measures the run tested in a family of their own (a secondary measure, one switched on for the run): a test
+ * or trend of them on its table corrects them apart too, so the main measures' q stay the run's (r13 walk-1 M-c).
+ */
+export function apart(board: Pick<Board, "all" | "testsOf">): { secondary?: string[] } {
+  const own = board.all.filter((m) => board.testsOf(m.column).some(isSecondary)).map((m) => m.column);
+  return own.length ? { secondary: own } : {};
+}
+
 /** A trend of one measure across the conditions: Compare groups with its trend test, set up on this run's per-sample table. */
 export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly string[] }) {
   return (
@@ -185,7 +195,7 @@ export function TrendSetup({ board, metrics }: { board: Board; metrics: readonly
       command="stats"
       input={board.perSamplePath}
       run={parentRunOf(board.run)}
-      given={{ group: board.spec.groupColumn, metrics: [...metrics], analyses: ["trend"] }}
+      given={{ group: board.spec.groupColumn, metrics: [...metrics], analyses: ["trend"], ...apart(board) }}
       onClose={() => board.setTrend(null)}
     />
   );
@@ -198,7 +208,7 @@ export function TestSetup({ board, metrics, trend = false, onClose }: { board: B
       command="stats"
       input={board.perSamplePath}
       run={parentRunOf(board.run)}
-      given={{ group: board.spec.groupColumn, metrics: [...metrics], ...(trend && { analyses: ["trend"] }) }}
+      given={{ group: board.spec.groupColumn, metrics: [...metrics], ...(trend && { analyses: ["trend"] }), ...apart(board) }}
       onClose={onClose}
     />
   );

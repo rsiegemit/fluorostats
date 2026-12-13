@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { methodsParagraph } from "./analyses";
+import type { Analysis } from "@/api/types";
 import { omnibusOf, omnibusSentence, testedOf } from "./methods";
 
 const KW = "Kruskal-Wallis H, tie-corrected (permutation p: 100,000 random arrangements, seed 0)";
@@ -26,12 +27,20 @@ describe("the omnibus sentence corrects each family apart", () => {
     const text = omnibusSentence(o);
     expect(text).toContain("two measures were also tested");
     expect(text).toContain("across the 2 measures.");
-    expect(text).toContain("switched on for this run, were tested across all conditions the same way and corrected separately from the measures above (Benjamini–Hochberg correction across these 2 measures).");
+    expect(text).toContain("the measures switched on for this run, were tested across all conditions the same way, in a family of their own apart from the measures above (Benjamini–Hochberg correction across these 2 measures).");
   });
 
-  it("says a single switched-on measure was not corrected", () => {
+  it("says a single switched-on measure needed no correction, never 'corrected … not corrected'", () => {
     const text = omnibusSentence(omnibusOf([...rows.slice(0, 2), rows[3]!])!);
-    expect(text).toContain("was tested across all conditions the same way and corrected separately from the measures above (a single test, not corrected).");
+    expect(text).toContain("the measure switched on for this run, was tested across all conditions the same way, in a family of its own apart from the measures above (a single test, so no correction).");
+    expect(text).not.toMatch(/corrected separately/);
+  });
+
+  it("calls an analysis's built-in secondary measure what it is, never 'switched on for this run' (r13 walk-1 M-a)", () => {
+    const own = { id: "domains", secondary_metrics: ["median_eq_diameter_um"], secondary_built_in: true } as unknown as Analysis;
+    const text = omnibusSentence(omnibusOf([...rows.slice(0, 2), { metric: "median_eq_diameter_um", test: KW, p: 0.01, family: "secondary" }])!, own);
+    expect(text).toContain("Typical diameter, the analysis's secondary measure, was tested across all conditions the same way, in a family of its own");
+    expect(text).not.toMatch(/switched on/);
   });
 
   it("reads a table with no family column as one family", () => {
@@ -47,7 +56,7 @@ describe("the pairwise sentence lists the main measures once and names the switc
     const tested = testedOf([row("volume_fraction", main), row("euler_number", main), row("n_objects", more), row("n_objects", more)]);
     const record = { tool: "quant3d", resolved: { groups: [{ name: "A", stacks: stacks(2) }, { name: "B", stacks: stacks(2) }] } };
     const text = methodsParagraph(record, undefined, tested);
-    expect(text).toContain("across the 2 tests of volume fraction and Euler number and, separately, Benjamini–Hochberg false-discovery-rate correction across the 2 tests of the measure switched on for this run (objects counted)");
+    expect(text).toContain("across the 2 tests of volume fraction and Euler number and, separately, Benjamini–Hochberg false-discovery-rate correction across the 2 tests of the measure switched on for this run, objects counted)");
     expect(text).not.toMatch(/the 1 /);
   });
 
@@ -59,6 +68,16 @@ describe("the pairwise sentence lists the main measures once and names the switc
     const text = methodsParagraph(record, undefined, tested);
     expect(text).not.toMatch(/main measure|the 1 /);
     expect(text).toMatch(/across the 2 tests of normalised AUC[^;]*; penetration constant λ was a single test, not corrected/);
+  });
+});
+
+describe("a trend side run says which measure it corrected apart (r13 walk-1 M-c)", () => {
+  const record = { tool: "stats", table: "/d/per_stack.csv", analyses: ["trend"], order: ["A", "B", "C"], metrics: ["volume_fraction", "median_eq_diameter_um"] };
+  it("names the secondary measure's own family", () => {
+    expect(methodsParagraph({ ...record, secondary: ["median_eq_diameter_um"] })).toContain("Typical diameter was corrected in a family of its own, apart from the other measures, as in the run the table came from.");
+  });
+  it("says nothing of it for a run with one family", () => {
+    expect(methodsParagraph(record)).not.toMatch(/family of its own/);
   });
 });
 

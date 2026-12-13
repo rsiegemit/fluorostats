@@ -1,6 +1,7 @@
 // The Methods sentence on a run's test across all its conditions at once (its omnibus.csv): the main family, the
 // measures switched on for the run in a family of their own, and the measures it did not test.
 
+import type { Analysis } from "@/api/types";
 import { SINGLE_TEST } from "./copy";
 import { countWord, list } from "./methods";
 import { inProse, metricInfo } from "./metrics";
@@ -14,6 +15,16 @@ export interface Omnibus {
   refused?: { metric: string; reason: string }[];
   /** The measures switched on for the run (family `secondary`) it tested: corrected among themselves, apart from the main family. */
   secondary?: string[];
+}
+
+/**
+ * A secondary family's measures as a noun: the analysis's own secondary measures (`secondary_built_in`, tested in every
+ * run) or those switched on for this run, which only a run setting adds (r13 walk-1 M-a).
+ */
+export function secondaryNoun(metrics: readonly string[], analysis: Analysis | undefined): string {
+  const one = metrics.length === 1;
+  const own = analysis?.secondary_built_in === true && metrics.every((m) => analysis.secondary_metrics?.includes(m));
+  return own ? `the analysis's secondary measure${one ? "" : "s"}` : `the measure${one ? "" : "s"} switched on for this run`;
 }
 
 /** omnibus.csv's family of the measures a run switched on (`stats_omnibus.omnibus_table`). */
@@ -36,9 +47,9 @@ function omnibusTestWords(test: string): { name: string; how: string } {
 }
 
 /** The omnibus sentence: each measure tested across all conditions at once, and its correction across the measures; "" when none ran. */
-export function omnibusSentence(o: Omnibus | null | undefined): string {
+export function omnibusSentence(o: Omnibus | null | undefined, analysis?: Analysis): string {
   if (!o) return "";
-  const refused = `${secondarySentence(o.secondary ?? [])}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric).label)} (${r.reason})`).join("; ")}.` : ""}`;
+  const refused = `${secondarySentence(o.secondary ?? [], analysis)}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric).label)} (${r.reason})`).join("; ")}.` : ""}`;
   if (o.n === 0) return refused.trim();
   const words = o.tests.map(omnibusTestWords);
   const hows = [...new Set(words.map((w) => w.how).filter(Boolean))];
@@ -49,11 +60,12 @@ export function omnibusSentence(o: Omnibus | null | undefined): string {
   return `Across all conditions at once, ${o.n === 1 ? "one measure was" : `${countWord(o.n).toLowerCase()} measures were`} also tested with ${test}${fix}.${refused}`;
 }
 
-/** The measures switched on for a run, tested across all conditions in a family of their own, or "". */
-function secondarySentence(metrics: readonly string[]): string {
+/** The run's secondary measures (its analysis's own, or switched on for it), tested across all conditions in a family of their own, or "". */
+function secondarySentence(metrics: readonly string[], analysis: Analysis | undefined): string {
   if (metrics.length === 0) return "";
   const names = list(metrics.map((m) => inProse(metricInfo(m).label)));
   const one = metrics.length === 1;
-  const fix = one ? SINGLE_TEST : `Benjamini–Hochberg correction across these ${metrics.length} measures`;
-  return ` ${names.charAt(0).toUpperCase()}${names.slice(1)}, switched on for this run, ${one ? "was" : "were"} tested across all conditions the same way and corrected separately from the measures above (${fix}).`;
+  // one test has nothing to correct: never "corrected separately … (a single test, not corrected)" (r13 walk-1 M-a)
+  const fix = one ? "a single test, so no correction" : `Benjamini–Hochberg correction across these ${metrics.length} measures`;
+  return ` ${names.charAt(0).toUpperCase()}${names.slice(1)}, ${secondaryNoun(metrics, analysis)}, ${one ? "was" : "were"} tested across all conditions the same way, in a family of ${one ? "its" : "their"} own apart from the measures above (${fix}).`;
 }

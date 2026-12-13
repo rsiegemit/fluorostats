@@ -530,3 +530,41 @@ def test_summary_line():
     # Regression (corr L10): a p no random arrangement reached prints as a bound
     bound = {"metric": "m1", "H": 27.0, "p": 1e-5, "q": 2e-5, "p_is_upper_bound": True}
     assert table_stats.summary_line(bound) == "m1: H=27, p≤1e-05, q≤2e-05"
+
+
+@pytest.mark.parametrize(
+    ("analysis", "file"),
+    [
+        ("pairwise", "pairwise.csv"),
+        ("omnibus", "omnibus.csv"),
+        ("welch", "welch.csv"),
+        ("stratified", "stratified.csv"),
+        ("stratified", "stouffer.csv"),
+        ("scheirer_ray_hare", "scheirer_ray_hare.csv"),
+        ("trend", "trend.csv"),
+    ],
+)
+def test_a_secondary_measure_is_corrected_apart_and_leaves_the_main_q_unchanged(analysis, file):
+    # Regression (r13 walk-1 M-c): a trend side run corrected an analysis's secondary
+    # measure together with the main ones, so the main measures' q depended on it
+    df = _table()
+    df["m3"] = df["m1"] * 2 + 1
+    kw = {"strata": ("day",), "factor": "day", "order": ("A", "B", "C")}
+    groups = ["A", "B", "C"]
+    run = getattr(table_stats, analysis)
+    both = run(Design(df, "group", groups, ["m1", "m2", "m3"], secondary=("m3", "x"), **kw))[file]
+    alone = run(Design(df, "group", groups, ["m1", "m2"], **kw))[file]
+    main, more = both[both.family == "main"], both[both.family == "secondary"]
+    assert list(main.q) == pytest.approx(list(alone.q), nan_ok=True)
+    assert set(more.metric) == {"m3"} and set(main.metric) == {"m1", "m2"}
+    assert len(both) == len(main) + len(more)
+    # one secondary measure per test (a trend's) is a single test, so not corrected
+    assert all(
+        ("secondary" in c or "switched-on" in c or c.startswith("none")) for c in more.correction
+    )
+
+
+def test_a_secondary_measure_not_analysed_adds_no_family_column():
+    d = Design(_table(), "group", ["A", "B", "C"], ["m1", "m2"], secondary=("m3",))
+    assert d.apart == [] and d.family_columns() == []
+    assert "family" not in table_stats.pairwise(d)["pairwise.csv"].columns
