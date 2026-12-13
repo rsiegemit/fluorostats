@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import defaultdict
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Literal
 
@@ -20,8 +21,11 @@ router = APIRouter(prefix="/api", tags=["files"])
 
 MAX_PATHS = 5000
 _CHUNK = 2**20
-# a file's digest by (path, size, mtime): asked again as the experiment changes
-_DIGESTS: dict[tuple[str, int, int], str] = {}
+# the bytes read of every file of a shared size (its header among them): only files whose
+# beginnings match are read whole, as stacks of one acquisition often share a size
+HEAD_BYTES = 2**20
+# a file's digest by (path, size, mtime, bytes read; None: all): asked again as the experiment changes
+_DIGESTS: dict[tuple[str, int, int, int | None], str] = {}
 
 
 class DuplicatesIn(BaseModel):
@@ -52,38 +56,49 @@ def _real(paths: list[str]) -> str | None:
     return paths[counts.index(fewest)] if counts.count(fewest) == 1 else None
 
 
-def _digest(p: Path) -> str:
+def _digest(p: Path, limit: int | None = None) -> str:
+    """The SHA-256 of ``p``'s first ``limit`` bytes (None: of all of it)."""
     st = p.stat()
-    key = (str(p), st.st_size, st.st_mtime_ns)
+    key = (str(p), st.st_size, st.st_mtime_ns, limit)
     if key not in _DIGESTS:
         h = hashlib.sha256()
         with p.open("rb") as f:
-            while chunk := f.read(_CHUNK):
-                h.update(chunk)
+            if limit is not None:
+                h.update(f.read(limit))
+            else:
+                while chunk := f.read(_CHUNK):
+                    h.update(chunk)
         _DIGESTS[key] = h.hexdigest()
     return _DIGESTS[key]
 
 
+def _head(p: Path) -> str:
+    return _digest(p, HEAD_BYTES)
+
+
+def _alike(files: Iterable[Path], key: Callable[[Path], object]) -> list[list[Path]]:
+    """The groups of two or more of ``files`` with one ``key``, in the order given."""
+    groups: dict[object, list[Path]] = defaultdict(list)
+    for f in files:
+        groups[key(f)].append(f)
+    return [g for g in groups.values() if len(g) > 1]
+
+
 def duplicates(paths: list[str], files: list[Path]) -> list[Duplicate]:
     """The groups of ``paths`` (as given; ``files`` the same, confined) that are one file
-    through links, or hold the same bytes; only files of equal size are read."""
+    through links, or hold the same bytes; only files of equal size are read, and only
+    those whose first `HEAD_BYTES` match are read whole."""
     by_real: dict[Path, list[str]] = defaultdict(list)
     for given, f in zip(paths, files):
         if f.is_file():
             by_real[f.resolve()].append(given)
     found = [Duplicate(paths=v, how="link", real=_real(v)) for v in by_real.values() if len(v) > 1]
-    by_size: dict[int, list[Path]] = defaultdict(list)
-    for real in by_real:
-        by_size[real.stat().st_size].append(real)
-    for same in (s for s in by_size.values() if len(s) > 1):
-        by_digest: dict[str, list[Path]] = defaultdict(list)
-        for real in same:
-            by_digest[_digest(real)].append(real)
-        found += [
-            Duplicate(paths=[g for real in reals for g in by_real[real]], how="copy")
-            for reals in by_digest.values()
-            if len(reals) > 1
-        ]
+    for same_size in _alike(by_real, lambda f: f.stat().st_size):
+        for same_head in _alike(same_size, _head):
+            found += [
+                Duplicate(paths=[g for real in reals for g in by_real[real]], how="copy")
+                for reals in _alike(same_head, _digest)
+            ]
     return found
 
 

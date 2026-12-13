@@ -19,6 +19,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -51,6 +52,7 @@ FINAL: tuple[Status, ...] = ("succeeded", "failed", "cancelled", "interrupted")
 MANIFEST_KINDS = tuple(a.id for a in catalog() if a.input == "manifest")
 GROUPED_KINDS = tuple(a.id for a in catalog() if a.input == "folder")
 SPEC_FILE = "spec.json"  # what a job ran, kept in its folder
+JOB_ID = re.compile(r"[\w-]+")  # a job's id: one plain name, its folder's (`JobManager.dir`)
 KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
 # why a run failed when it ended on a Python traceback (an error inside FluoroStats, not a
 # problem with the data or settings, which the CLI states on an "Error:" line)
@@ -386,6 +388,10 @@ class JobManager:
             self._jobs[job.id] = job
 
     def dir(self, job_id: str) -> Path:
+        """Job ``job_id``'s folder; ValueError for an id that is no plain name ("../x"), so
+        an id a request gives never names a path outside the jobs folder."""
+        if not JOB_ID.fullmatch(job_id):
+            raise ValueError(f"no job {job_id}")
         return self.root / job_id
 
     def free_output(self, requested: Path, taken: Iterable[Path] = ()) -> Path:
@@ -424,26 +430,30 @@ class JobManager:
         # them (a switch the interface shows inverted, e.g. no_skeleton, flipped back)
         kept = {**spec, "args": option_args(kind, spec.get("params", {}))}
         (job_dir / SPEC_FILE).write_text(json.dumps(kept, indent=2), encoding="utf-8")
+        # what reads the stacks (their headers, on a network share for seconds) is done
+        # before the lock, which every request asking for a job waits on
+        source = job_source(kind, spec)
+        # the folder the experiment was filled from names the run when it holds what it reads
+        held = (notes or {}).get("dataset")
+        if held and source and Path(source).is_relative_to(held):
+            source = str(held)
+        # what a waiting job reads is not written yet: counted when it starts
+        total = None if after else count_stacks(kind, spec)
+        workers = count_workers(kind, spec)
         with self._lock:
             if output_dir is None:
                 out = job_dir / "output"
             else:
                 pending = {j.output_dir for j in self._jobs.values() if j.status not in FINAL}
                 out = unique_output_dir(output_dir, pending)
-            source = job_source(kind, spec)
-            # the folder the experiment was filled from names the run when it holds what it reads
-            held = (notes or {}).get("dataset")
-            if held and source and Path(source).is_relative_to(held):
-                source = str(held)
             job = Job(
                 id=job_id,
                 kind=kind,
                 label=label,
                 created=time.time(),
                 output_dir=str(out),
-                # what a waiting job reads is not written yet: counted when it starts
-                total=None if after else count_stacks(kind, spec),
-                workers=count_workers(kind, spec),
+                total=total,
+                workers=workers,
                 source=source,
                 parent=self._parent_of(source) if kind in COMMAND_KINDS else None,
                 key=key,

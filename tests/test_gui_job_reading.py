@@ -1,6 +1,6 @@
 """How a GUI run read its files (a time-lapse's maximum over time, a pixel size given)
 goes into the experiment file it keeps and its record, so the command line runs that
-file again to the same numbers with no extra option (r14 ood N2)."""
+file again to the same numbers with no extra option."""
 
 from __future__ import annotations
 

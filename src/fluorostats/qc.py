@@ -1,13 +1,17 @@
-"""Quality-control overlay images for visual verification."""
+"""Quality control: overlay images for visual verification, and the checks of a loaded
+array's values an analysis cannot see past (saturation, NaN, negative values, no
+contrast), which `io` runs on every file it reads and re-exports."""
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import imageio.v3 as iio
 import numpy as np
 
-from .colors import FOUND_COLOR, FOUND_RGB  # noqa: F401  (FOUND_COLOR: domains figures)
+from . import notes
+from .colors import FOUND_RGB
 
 # The colour a mask is drawn in over its image: what an analysis found, as on screen.
 MASK_OVERLAY_RGB: tuple[int, int, int] = (FOUND_RGB[0], FOUND_RGB[1], FOUND_RGB[2])
@@ -107,3 +111,79 @@ def _save_overlay(
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     iio.imwrite(str(out_path), legible(overlay_rgb(intensity, mask, alpha=alpha)))
+
+
+# A channel with at least this fraction of its pixels at the largest value its data
+# type holds is saturated: its brightest structures are clipped.
+SATURATED_FRACTION = 1e-3
+
+
+def check_values(arr: np.ndarray, path: Path) -> None:
+    """Note what an analysis cannot see in a loaded array (`notes.DataNote`): channels
+    with saturated pixels (`SATURATED_FRACTION` at the data type's maximum), voxels that
+    are not a number, values below zero, and one value everywhere: a file with no contrast
+    when every channel holds one, else an empty channel beside channels that vary (an RGB
+    picture's unused blue), which says nothing of a measure of the others (r14 ood N3)."""
+    named = [
+        f"{path.name}: channel {c + 1}" if len(arr) > 1 else path.name for c in range(len(arr))
+    ]
+    flat = [_check_channel(channel, which) for channel, which in zip(arr, named)]
+    site = "voxel" if arr.ndim > 3 else "pixel"
+    for which, value in zip(named, flat):
+        if value is None:
+            continue
+        if all(v is not None for v in flat):
+            notes.note(
+                f"{which}: every {site} holds {value:g}: there is no contrast to measure.",
+                "no_contrast",
+                stacklevel=3,
+            )
+        else:
+            notes.note(
+                f"{which} holds {value:g} at every {site}; the file's other channels vary, "
+                "so this says nothing of a measure of them.",
+                "empty_channel",
+                stacklevel=3,
+            )
+
+
+def value_range(arr: np.ndarray) -> tuple[float, float]:
+    """The lowest and highest value of ``arr``, voxels that are not a number left out
+    ((nan, nan) when every one is NaN). Read plane by plane, so it warns of nothing and
+    touches no warning filter (not thread-safe, and requests run in threads), and it
+    never holds a mask of the whole array."""
+    if arr.dtype.kind != "f":
+        return float(arr.min()), float(arr.max())
+    lo, hi = math.inf, -math.inf
+    for plane in arr.reshape(-1, *arr.shape[-2:]) if arr.ndim > 1 else [arr]:
+        if not np.isnan(plane).all():
+            lo, hi = min(lo, float(np.nanmin(plane))), max(hi, float(np.nanmax(plane)))
+    return (lo, hi) if lo <= hi else (math.nan, math.nan)
+
+
+def _check_channel(channel: np.ndarray, which: str) -> float | None:
+    """Note saturated, missing and negative values; the one value ``channel`` holds
+    everywhere, else None."""
+    if channel.dtype.kind in "ui":
+        top = np.iinfo(channel.dtype).max
+        # plane by plane: a comparison of a whole channel would copy it
+        share = sum(np.count_nonzero(plane == top) for plane in channel) / channel.size
+        if share >= SATURATED_FRACTION:
+            notes.note(
+                f"{which}: {share:.2%} of the pixels are at {top}, the largest value the "
+                "file's data type holds: they are saturated, so the brightest intensities "
+                "are clipped.",
+                "saturated",
+                stacklevel=4,
+            )
+    elif channel.dtype.kind == "f" and (missing := sum(np.isnan(p).sum() for p in channel)):
+        notes.note(
+            f"{which}: {missing / channel.size:.2%} of the voxels are not a number (NaN: "
+            "masked, or outside a registered field).",
+            "nan",
+            stacklevel=4,
+        )
+    lo, hi = value_range(channel)
+    if lo < 0:
+        notes.note(f"{which}: values go down to {lo:g}, below zero.", "negative", stacklevel=4)
+    return lo if lo == hi else None
