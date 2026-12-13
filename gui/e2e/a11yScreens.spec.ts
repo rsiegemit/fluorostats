@@ -1,37 +1,13 @@
-// Accessibility of what the round-13 review found: small text clears 4.5:1, the Library drawer holds Tab, focus shows
+// Accessibility screen by screen: small text clears 4.5:1, the Library drawer holds Tab, focus shows
 // under forced colours on the table's sort buttons and the chosen figure, the palette's trend and score stay on the
 // run on screen and its Tab stays in the field, text spacing (WCAG 1.4.12) keeps the Experiment's Analysis header in
 // its column, Undo is said and lands focus, and controls and tables are named apart.
 
 import path from "node:path";
-import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
-import { chooseTable, dataRoot, expect, login, runExperimentJob, test } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { chooseTable, dataRoot, expect, focusShows, login, runExperimentJob, test, violations } from "./fixtures";
 
 const JOB_TIMEOUT = 120_000;
-
-/** Serious and critical axe violations on the page as it is, as "rule: target" lines. */
-async function violations(page: Page): Promise<string[]> {
-  const { violations: found } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  return found.filter((v) => v.impact === "serious" || v.impact === "critical").flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
-}
-
-/** Whether focusing `target` by the keyboard visibly changes the pixels around it. */
-async function focusShows(page: Page, target: Locator, pad = 6): Promise<boolean> {
-  // WebKit, like Safari, tabs to every control only with Option held
-  const tab = page.context().browser()?.browserType().name() === "webkit" ? "Alt+Tab" : "Tab";
-  await target.evaluate((el) => (el as HTMLElement).blur());
-  const box = (await target.boundingBox())!;
-  const clip = { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + 2 * pad, height: box.height + 2 * pad };
-  const before = await page.screenshot({ clip, animations: "disabled" });
-  await target.focus();
-  await page.keyboard.press(tab);
-  await page.keyboard.press(`Shift+${tab}`);
-  await expect(target).toBeFocused();
-  expect(await target.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
-  const after = await page.screenshot({ clip, animations: "disabled" });
-  return !before.equals(after);
-}
 
 const experiment = () => `/experiment?folder=${encodeURIComponent(path.join(dataRoot(), "experiment"))}`;
 const side = (page: Page) => page.getByRole("complementary", { name: "Analysis and run" });
