@@ -14,7 +14,7 @@ import { DotChart } from "./DotChart";
 import s from "./SummaryTab.module.css";
 import t from "./ContrastsTable.module.css";
 import x from "./extras.module.css";
-import { columnLabel } from "./columnNames";
+import { columnLabel, countReasonText } from "./columnNames";
 
 /** A pair of readouts of the same stacks, as a paired chart with the mean difference in words. */
 /**
@@ -210,7 +210,7 @@ function RegimeTable({ rows }: { rows: RegimeRow[] }) {
                 <td className={t.r}>{metricValue(metricInfo("regime_snr"), r.snr).value}</td>
                 <td className={t.r}>{metricValue(metricInfo("regime_crowding"), r.crowding).value}</td>
                 <td className={t.r}>{fmtPercent(r.spread, 1, true)}</td>
-                {reasons && <td className={t.text}>{r.reason || "—"}</td>}
+                {reasons && <td className={t.text}>{r.reason ? countReasonText(r.reason) : "—"}</td>}
               </tr>
             ))}
           </tbody>
