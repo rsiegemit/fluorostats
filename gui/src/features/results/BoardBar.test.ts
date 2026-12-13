@@ -5,7 +5,7 @@ import { TOOLS } from "./board/tools";
 import type { Contrast } from "./summaryModel";
 import type { Table } from "@/api/types";
 
-describe("the board's trend offer (corr L2, paper 5, tc L9, S8, aes N15)", () => {
+describe("the board's trend offer (corr L2, paper 5, walk-5 L9, S8, aes N15)", () => {
   it("counts the measures the trend dialog will tick, in one label", () => {
     expect(trendButtonText(3)).toBe("Test a trend in 3 measures");
     expect(trendButtonText(4)).toBe("Test a trend in 4 measures");

@@ -8,7 +8,7 @@ vi.mock("@/api/hooks", () => ({
   useFiles: () => ({ data: { entries: [], parent: null } }),
 }));
 
-describe("the library's open dataset (r12 ext M4)", () => {
+describe("the library's open dataset (r12 walk-2 M4)", () => {
   beforeEach(() => useApp.getState().setFolderPath(null));
 
   it("counts a folder the user granted as the open dataset, though it is a root", async () => {

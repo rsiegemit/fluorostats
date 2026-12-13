@@ -77,7 +77,7 @@ describe("the exported figure's width", () => {
 });
 
 describe("the counts line of a chart with censored values", () => {
-  it("counts values beyond the stack apart from rejected fits (r8 timecourse H1)", () => {
+  it("counts values beyond the stack apart from rejected fits (r8 walk-5 H1)", () => {
     const g = (n: number, nPrimary: number, censoredAbove = 0) => ({ n, nPrimary, nAux: 0, censoredAbove });
     expect(countCaption([g(4, 7, 0), g(6, 6), g(0, 6, 6), g(0, 7, 7)], "no accepted fit")).toBe(
       "0–6 samples per condition · 13 beyond the stack · 3 no accepted fit",

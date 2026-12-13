@@ -62,7 +62,7 @@ describe("the dot chart's numbers", () => {
   });
 });
 
-describe("one notation and one precision per chart (D7: aes A8/A15, tc L7, ext L6/M6)", () => {
+describe("one notation and one precision per chart (D7: aes A8/A15, walk-5 L7, walk-2 L6/M6)", () => {
   const grp = (name: string, values: number[]): StripGroup => ({ name, series: 0, points: values.map((value, i) => ({ label: `${name} ${i}`, value, aux: false })), mean: values.reduce((a, v) => a + v, 0) / values.length, n: values.length, nPrimary: values.length, nAux: 0, missing: 0 });
 
   it("writes every mean of a chart to the decimals of its largest", () => {
@@ -81,7 +81,7 @@ describe("one notation and one precision per chart (D7: aes A8/A15, tc L7, ext L
   it("writes a chart of large values in one compact notation, its ticks and means alike", () => {
     const groups = [grp("A", [367_000.5, 368_541.3]), grp("B", [51_000.2, 51_396.6]), grp("C", [1_140_000.1, 1_160_000.3])];
     const sc = dotScales(groups, "number", 300, 200, { top: 10, right: 10, bottom: 10, left: 40 });
-    // one prefix for the panel, never a value below 1 with it: thousands, since 51,200 and the first tick are below a million (r12 ext L22)
+    // one prefix for the panel, never a value below 1 with it: thousands, since 51,200 and the first tick are below a million (r12 walk-2 L22)
     expect(sc.numbers.suffix).toBe("k");
     const means = groups.map((g) => meanText(g, "number", sc.numbers));
     expect(means).toEqual(["368\u00a0k", "51\u00a0k", "1,150\u00a0k"]);
@@ -107,7 +107,7 @@ describe("the journal chart's one layout", () => {
   });
 });
 
-describe("a row's censored samples (tc L18)", () => {
+describe("a row's censored samples (walk-5 L18)", () => {
   it("are one arrow from the shallowest known bound, or the stack's end when none is known", async () => {
     const { rowArrow } = await import("./JournalRows");
     expect(rowArrow([])).toBeNull();

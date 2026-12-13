@@ -1,5 +1,5 @@
 // Tile pictures are asked for two at a time; a tile on screen goes before those out of sight, and a picture dropped
-// because the page was left is asked for again, never kept as "no picture" (r12 ext L14/L15).
+// because the page was left is asked for again, never kept as "no picture" (r12 walk-2 L14/L15).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { fetchPicture } = vi.hoisted(() => ({ fetchPicture: vi.fn() }));

@@ -24,7 +24,7 @@ describe("the day's count", () => {
   const run = job({ id: "run", created: at(11), started: at(11) });
   const side = (id: string) => job({ id, kind: "power", parent: "run", created: at(11), started: at(11) });
 
-  it("counts the runs the list shows, and only those: a side analysis listed under its run is not one (r10 dextran L7)", () => {
+  it("counts the runs the list shows, and only those: a side analysis listed under its run is not one (r10 walk-1 L7)", () => {
     expect(todayText([run, side("p1"), side("p2")], now)).toBe("1 run today");
     expect(todayText([run, job({ id: "b", created: at(9), started: at(9) })], now)).toBe("2 runs today");
     expect(todayText([job({ id: "old", created: at(9, 8), started: at(9, 8) })], now)).toBe("");
