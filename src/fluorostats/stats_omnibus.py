@@ -171,17 +171,20 @@ def omnibus_table(
     method: str | None = None,
     refused: Mapping[str, str] | None = None,
     secondary: Sequence[str] = (),
+    secondary_noun: str = "",
 ) -> pd.DataFrame:
-    """`_family_table` of ``metrics`` and, when the run switched on measures of its own
+    """`_family_table` of ``metrics`` and, when the run has secondary measures
     (``secondary``: those of them in ``df`` and not in ``metrics``), theirs after it, each
     family corrected only among its own measures, and each row naming its ``family``
-    ("main" or "secondary"): the main family's q are those without them. Without
-    switched-on measures, the main table alone, with no ``family`` column."""
+    ("main" or "secondary"): the main family's q are those without them. Their
+    correction names them ``secondary_noun``: `SECONDARY_NOUN` (the analysis's own) by
+    default, `SWITCHED_ON_NOUN` for those a run option added. Without secondary
+    measures, the main table alone, with no ``family`` column."""
     extra = [m for m in dict.fromkeys(secondary) if m in df.columns and m not in metrics]
     main = _family_table(df, metrics, group, method, refused)
     if not extra or main.empty:
         return main
-    more = _family_table(df, extra, group, method, refused, SECONDARY_NOUN)
+    more = _family_table(df, extra, group, method, refused, secondary_noun or SECONDARY_NOUN)
     # a switched-on measure with the very values of a main one names it too (its q stays
     # its own family's): "objects counted" is "separate pieces" (r13 corr, r12 L5)
     labelled = df[df[group].notna()]
@@ -198,8 +201,11 @@ def omnibus_table(
     )
 
 
-# How the correction of the switched-on measures' own family names them.
-SECONDARY_NOUN = "switched-on measure"
+# How the correction of a secondary family names its measures: an analysis's own secondary
+# measures, tested in every run (never "switched-on": the user switched nothing on), and
+# those a run option added (r14 walk-1 N-1).
+SECONDARY_NOUN = "secondary measure"
+SWITCHED_ON_NOUN = "switched-on measure"
 
 
 def _family_table(
@@ -273,13 +279,21 @@ def write_omnibus_csv(
     metrics: Sequence[str],
     refused: Mapping[str, str] | None = None,
     secondary: Sequence[str] = (),
+    secondary_noun: str = "",
 ) -> bool:
     """Write `omnibus_table` of a manifest run's per-sample ``rows`` (each with its
     ``group``; primary samples only, as the pairwise contrasts) to ``path``, with the
-    run's switched-on measures (``secondary``) in their own family; whether it was
-    written: nothing is with fewer than `MIN_GROUPS` conditions."""
+    run's secondary measures (``secondary``, named ``secondary_noun``) in their own
+    family; whether it was written: nothing is with fewer than `MIN_GROUPS` conditions."""
     rows_df = pd.DataFrame(list(rows))
-    table = omnibus_table(rows_df, metrics, "group", refused=refused, secondary=secondary)
+    table = omnibus_table(
+        rows_df,
+        metrics,
+        "group",
+        refused=refused,
+        secondary=secondary,
+        secondary_noun=secondary_noun,
+    )
     if table.empty:
         return False
     table.to_csv(path, index=False)

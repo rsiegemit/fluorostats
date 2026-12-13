@@ -5,7 +5,8 @@ import { OPEN_TABLE_ROUTE } from "@/features/commands/OpenTable";
 import { openSettings } from "@/app/SettingsSheet";
 import { pressShortcut } from "@/lib/host/appMenu";
 import { ICON_LG } from "@/components/icon";
-import { useAnalyses, useJobs, useMeta } from "@/api/hooks";
+import { useAnalyses, useJobs, useMeta, useRun, useTable } from "@/api/hooks";
+import { chartableMetrics, fileNamed } from "@/features/results/summaryModel";
 import type { Analysis, Job } from "@/api/types";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { channelMismatch, sliceMismatch } from "@/features/analyze/requests";
@@ -316,13 +317,17 @@ export function useCommands(): Command[] {
   const targetJob = (jobs ?? []).find((j) => j.id === (onScreenJob ?? (onScreen ? null : latest?.id)));
   const measuresOf = targetJob?.status === "succeeded" ? (analyses ?? []).find((a) => a.id === targetJob.kind) : undefined;
   const measureRun = measuresOf && targetJob ? `job=${encodeURIComponent(targetJob.id)}` : null;
+  // the board's measures, from the run's per-sample table, as its cards name them
+  const runFiles = useRun(measureRun ? (targetJob?.output_dir ?? null) : null).data?.files ?? [];
+  const boardTable = useTable(measuresOf ? (fileNamed(runFiles, measuresOf.outputs.per_sample ?? "")?.path ?? null) : null).data;
+  const boardColumns = useMemo(() => (measuresOf && boardTable ? chartableMetrics(measuresOf.id, boardTable).map((m) => m.column) : []), [measuresOf, boardTable]);
 
   return useMemo<Command[]>(() => {
     const go: Go = (to) => () => navigate(to);
     return [
       ...actionCommands(go, target, onScreen !== null),
       ...analysisCommands(analyses ?? [], go, shape),
-      ...measureCommands(measuresOf, measureRun, onScreen ? "Measures of this run" : "Measures of the latest run", go),
+      ...measureCommands(measuresOf, measureRun, onScreen ? "Measures of this run" : "Measures of the latest run", go, boardColumns),
       ...stackCommands(recent, "Recent stacks", openStack, navigate),
       ...[tree, second, third].flatMap((t) =>
         // every condition's stacks a reader is installed for: never a file that would only fail to open
@@ -330,7 +335,7 @@ export function useCommands(): Command[] {
       ),
       ...runCommands(jobs ?? [], go, label),
     ];
-  }, [recent, tree, second, third, jobs, navigate, openStack, label, analyses, onScreen, target, shape, measuresOf, measureRun]);
+  }, [recent, tree, second, third, jobs, navigate, openStack, label, analyses, onScreen, target, shape, measuresOf, measureRun, boardColumns]);
 }
 
 /** Recent stacks, kept in localStorage and updated whenever a stack is opened. */

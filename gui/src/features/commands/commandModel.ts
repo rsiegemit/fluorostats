@@ -18,7 +18,7 @@ import { figureCommandColors } from "@/features/results/board/figure";
 import { TOOLS } from "@/features/results/board/tools";
 import type { ParentRun } from "./CommandDialog";
 import { type Quantity, quantitiesIn } from "./quantities";
-import { censoredRows, trendDefaults, trendLeftOut, type LeftOut } from "./trendDefaults";
+import { censoredRows, compareDefaults, trendDefaults, trendLeftOut, type LeftOut } from "./trendDefaults";
 
 const COMMAND_IDS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"] satisfies CommandId[];
 
@@ -366,14 +366,19 @@ export function censoredNote(table: Table, values: SettingValues): string | null
 /**
  * The values a trend starts from, without the measures the dialog would call unreliable: a measure with
  * right-censored samples (λ beyond the stack) is never ticked for the user; they can still tick it, and are told why.
- * Any other form's values as given.
+ * Compare groups (`command` "stats", not its trend alone) starts without a full depth over stacks of different depths
+ * (`compareDefaults`), as the run tests it (r14 walk-6 N2). Any other form's values as given.
  */
-export function trendGiven(table: Table | null, given: SettingValues = {}): SettingValues {
-  if (!table || !trendOnly(given) || !Array.isArray(given.metrics)) return given;
+export function trendGiven(table: Table | null, given: SettingValues = {}, command?: string): SettingValues {
+  if (!table || !Array.isArray(given.metrics)) return given;
   const asked = given.metrics.filter((m): m is string => typeof m === "string");
   // every measure censored: kept as asked (no measure ticked would test every column), and the note says why
-  return { ...given, metrics: trendDefaults(asked, table) };
+  if (trendOnly(given)) return { ...given, metrics: trendDefaults(asked, table) };
+  return comparesPairs(command, given) ? { ...given, metrics: compareDefaults(asked, table) } : given;
 }
+
+/** Whether a form compares pairs of groups: Compare groups, not its trend alone. */
+const comparesPairs = (command: string | undefined, values: SettingValues) => command === "stats" && !trendOnly(values);
 
 /** Why `trendLeftOut` leaves measures unticked, said of `one` or several. */
 const LEFT_OUT_WHY: Record<LeftOut["why"], (one: boolean) => string> = {
@@ -382,23 +387,32 @@ const LEFT_OUT_WHY: Record<LeftOut["why"], (one: boolean) => string> = {
   copy: (one) => `${one ? "its values are" : "their values are"} the same as another measure's in every sample, which would count one test twice`,
 };
 
-/** What the dialog says of the measures `trendGiven` left unticked, a sentence per reason; null when none was. */
-export function untickedNote(given: SettingValues = {}, start: SettingValues = {}, table: Table | null = null): string | null {
+/** Why a Compare of a full depth over stacks of different depths tests only some pairs: the run's same-depth rule. */
+const DEPTH_PAIRS = "the stacks reach different depths, so full-depth values are compared only between conditions whose stacks reach one depth";
+
+/**
+ * What the dialog says of the measures `trendGiven` left unticked, a sentence per reason, and, in Compare groups (`command`
+ * "stats"), of a full depth over stacks of different depths left ticked (the only measure asked); null when neither.
+ */
+export function untickedNote(given: SettingValues = {}, start: SettingValues = {}, table: Table | null = null, command?: string): string | null {
   const asked = Array.isArray(given.metrics) ? given.metrics.map(String) : [];
   const ticked = Array.isArray(start.metrics) ? start.metrics.map(String) : [];
   const left = asked.filter((m) => !ticked.includes(m));
-  if (!left.length) return null;
+  const pairs = comparesPairs(command, given);
   const why = new Map(trendLeftOut(asked, table).map((l) => [l.m, l.why]));
+  const kept = pairs ? ticked.filter((m) => why.get(m) === "depths") : [];
+  if (!left.length && !kept.length) return null;
   const reasons = [...new Set(left.map((m) => why.get(m) ?? "censored"))];
   // each with its window ("normalised AUC, full depth"), never the measure alone beside its other windows ticked (r13 corr L2)
   const label = (m: string) => inProse(metricInfo(m).label);
-  return reasons
-    .map((r) => {
-      const names = andList(left.filter((m) => (why.get(m) ?? "censored") === r).map(label));
-      const one = !names.includes(" and ");
-      return `${upperFirst(names)} ${one ? "is" : "are"} not ticked: ${LEFT_OUT_WHY[r](one)}. Tick ${one ? "it" : "them"} to test anyway.`;
-    })
-    .join(" ");
+  const sentences = reasons.map((r) => {
+    const names = andList(left.filter((m) => (why.get(m) ?? "censored") === r).map(label));
+    const one = !names.includes(" and ");
+    if (pairs && r === "depths") return `${upperFirst(names)} ${one ? "is" : "are"} not ticked: ${DEPTH_PAIRS}. Tick ${one ? "it" : "them"} to test those pairs.`;
+    return `${upperFirst(names)} ${one ? "is" : "are"} not ticked: ${LEFT_OUT_WHY[r](one)}. Tick ${one ? "it" : "them"} to test anyway.`;
+  });
+  const also = kept.length ? [`${upperFirst(andList(kept.map(label)))}: ${DEPTH_PAIRS}; the other pairs are listed as not tested.`] : [];
+  return [...sentences, ...also].join(" ");
 }
 
 /** A form's first values: the catalog defaults, column settings preset to the column the command would use, an order to the table's groups, then `starts` (e.g. `rowFilterStart`) and what the caller gives. */
@@ -462,8 +476,9 @@ const MIN_MEASURED = 2;
 /** The most levels a column of whole numbers (a day, a batch) has to be offered as groups. */
 const MAX_NUMBER_LEVELS = 12;
 /** Columns of a run's tables that say something about each sample in words, never a group: a channel's note, why a count was not
-    made, and the record of each sample's file and how it was imaged (its file, size, voxel size, channel; r14 walk-4). */
-const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason|file|path|shape|voxel_size_um|voxel_size_source|channel_used|auto_crop_box)$/;
+    made, and the record of each sample's file and how it was imaged (its file, size, voxel size, channel; r14 walk-4), and
+    whether a row is a sample or an extra field (`role`), which a row filter keeps, never a group (r14 walk-1 L-19). */
+const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason|file|path|shape|voxel_size_um|voxel_size_source|channel_used|auto_crop_box|role)$/;
 
 /**
  * The columns that can name each sample's group ("Groups come from", "Also within each", a second factor): a text

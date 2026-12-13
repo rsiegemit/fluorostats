@@ -338,11 +338,13 @@ def list_folder(folder: Path, roots: tuple[Path, ...]) -> Listing:
 
 
 def roots_of(s: GuiSettings) -> Roots:
+    """The readable roots, those still there: a root moved or deleted since it was chosen is
+    not offered (r14 walk-2 L-i); the work folder always."""
     return Roots(
-        roots=[str(r) for r in s.browsable],
+        roots=[str(r) for r in s.browsable if r == s.workdir or r.is_dir()],
         workdir=str(s.workdir),
         start=str(start_folder(s.roots)),
-        granted=[str(g) for g in s.granted],
+        granted=[str(g) for g in s.granted if g.is_dir()],
     )
 
 

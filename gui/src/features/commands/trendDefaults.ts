@@ -58,3 +58,14 @@ export function trendDefaults(measures: readonly string[], table: Table | null):
   const kept = measures.filter((m) => !out.has(m));
   return kept.length ? kept : [...measures];
 }
+
+/**
+ * The measures of `measures` Compare groups starts ticked on: every one but a full-depth window over stacks of different
+ * depths (`trendLeftOut` "depths"), whose test compares only the pairs of one depth (r14 walk-6 N2). When every one is
+ * such a window, all are kept, and the dialog says which pairs are tested.
+ */
+export function compareDefaults(measures: readonly string[], table: Table | null): string[] {
+  const out = new Set(trendLeftOut(measures, table).flatMap((l) => (l.why === "depths" ? [l.m] : [])));
+  const kept = measures.filter((m) => !out.has(m));
+  return kept.length ? kept : [...measures];
+}

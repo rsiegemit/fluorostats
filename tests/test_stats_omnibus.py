@@ -257,7 +257,19 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family(tmp_path):
     alone = stats_omnibus.omnibus_table(df, ["x1", "x2", "x3"], "condition")
     assert list(extra["metric"]) == ["x1", "x2", "x3"]
     assert np.allclose(extra["q"], alone["q"])
-    assert set(extra["correction"]) == {"Benjamini-Hochberg FDR across 3 switched-on measures"}
+    # an analysis's own secondary measures are never called "switched-on"; those a run
+    # option added are (r14 walk-1 N-1)
+    assert set(extra["correction"]) == {"Benjamini-Hochberg FDR across 3 secondary measures"}
+    opted = stats_omnibus.omnibus_table(
+        df,
+        ["m1"],
+        "condition",
+        secondary=["x1", "x2"],
+        secondary_noun=stats_omnibus.SWITCHED_ON_NOUN,
+    )
+    assert set(opted.loc[opted["family"] == "secondary", "correction"]) == {
+        "Benjamini-Hochberg FDR across 2 switched-on measures"
+    }
     assert (
         "family"
         not in stats_omnibus.omnibus_table(df, ["m1"], "condition", secondary=["m1"]).columns

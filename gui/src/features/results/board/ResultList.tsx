@@ -11,6 +11,7 @@ import { isSecondary } from "./words";
 import { withoutSharedPrefix } from "@/lib/distinctNames";
 import { trendTicked } from "../BoardBar";
 import { orderedSeries } from "@/features/commands/commandModel";
+import { compareDefaults } from "@/features/commands/trendDefaults";
 import { MeasureName, NoBreakRanges, panelId, TestSetup } from "./ResultPanel";
 import { sameAsEarlier } from "../SummaryTab";
 import { primaryRows } from "../ViabilitySections";
@@ -169,8 +170,8 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
   const trend = orderedSeries(board.groupsOf(board.spec.labelColumn).map((g) => g.name), board.control) !== null;
   const what = trend ? "a trend in " : "";
   // a trend's dialog opens with the measures it ticks (`trendTicked`: never a full depth over stacks of different
-  // depths), and the label counts those (r13 corr L3)
-  const ticked = trend ? trendTicked(testable.map((m) => m.column), board.table) : testable.map((m) => m.column);
+  // depths), and the label counts those (r13 corr L3); Compare's never a full depth over stacks of different depths either (r14 walk-6 N3)
+  const ticked = trend ? trendTicked(testable.map((m) => m.column), board.table) : compareDefaults(testable.map((m) => m.column), board.table);
   const chosen = testable.filter((m) => ticked.includes(m.column));
   // fewer testable than listed under Not tested (a censored λ), or than untested when the run tested none (a full depth
   // left unticked): said so, never "the 3 untested" under 4 (L16, L19, L23, r13 paper N3)
