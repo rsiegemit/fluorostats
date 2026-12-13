@@ -15,10 +15,15 @@ export function chooserFor(mode: PickerMode["kind"], formats: FileFormat[]): { f
   return { folder: false, filter: { name: "Stacks", extensions: stackExtensions(formats) }, multiple: mode === "stacks" };
 }
 
-async function choose(title: string, mode: PickerMode["kind"], formats: FileFormat[], start: string | null | undefined): Promise<string[] | null> {
-  const chooser = chooserFor(mode, formats);
+/** The word on the chooser's button for a folder to put results in: it is chosen, not opened (r13 desktop R17). */
+export const CHOOSE_PROMPT = "Choose";
+
+async function choose(title: string, mode: PickerMode, formats: FileFormat[], start: string | null | undefined): Promise<string[] | null> {
+  const chooser = chooserFor(mode.kind, formats);
   if (chooser.folder) {
-    const path = await host.pickFolder({ title, start });
+    // a folder picked to put something in (its in-app button says so: "Save in")
+    const destination = mode.kind === "folder" && !!mode.action;
+    const path = await host.pickFolder({ title, start, ...(destination ? { prompt: CHOOSE_PROMPT } : {}) });
     return path ? [path] : null;
   }
   return host.pickFiles({ title, filter: chooser.filter, multiple: chooser.multiple, start });
@@ -58,7 +63,7 @@ export function NativePicker({ title, mode, start, onCancel }: { title: string; 
     // only a results chooser remembers its folder
     const store = mode.kind === "folder" && mode.data ? safeLocalStorage() : undefined;
     const last = store?.getItem(LAST_OUTPUT_KEY) ?? null;
-    void choose(title, mode.kind, formats, chooserStart(mode, start, last, roots.start ?? null))
+    void choose(title, mode, formats, chooserStart(mode, start, last, roots.start ?? null))
       .then(async (paths) => {
         if (!paths?.length) return onCancel();
         // chosen in the system's dialog: readable wherever it is (an external drive)

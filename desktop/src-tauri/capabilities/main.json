@@ -34,6 +34,7 @@
     "allow-restart-engine",
     "allow-take-opened",
     "allow-zoom-window",
-    "allow-run-finished"
+    "allow-run-finished",
+    "allow-choose-folder"
   ]
 }
