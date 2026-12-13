@@ -1,21 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { railTitle } from "./RunsRail";
 
-describe("a run's name in the rail (aes A11, walk-4 L9, paper 13)", () => {
-  it("keeps the part that tells runs of one name apart, cut in the middle", () => {
+describe("a run's name in the rail (aes A11, ld L9, paper 13; r13 aes X2)", () => {
+  it("keeps the part that tells runs of one name apart whole, the rest left to the column's one end ellipsis", () => {
     const original = "Sample A Live Dead viability";
-    const repeat = `${original} · Sensitivity 1.3`;
-    expect(railTitle(original)).toBe(original);
-    const cut = railTitle(repeat);
-    expect(cut.length).toBeLessThanOrEqual(30);
-    expect(cut).toMatch(/…/);
-    expect(cut.endsWith("· Sensitivity 1.3")).toBe(true);
-    expect(railTitle("Absolute AUC (a.u. × µm) of every stack, 0–10 µm").endsWith("0–10 µm")).toBe(true);
+    expect(railTitle(original)).toEqual({ head: original, tail: "" });
+    expect(railTitle(`${original} · Sensitivity 1.3`)).toEqual({ head: original, tail: " · Sensitivity 1.3" });
+    expect(railTitle("Absolute AUC (a.u. × µm) of every stack, 0–10 µm").tail).toBe(", 0–10 µm");
   });
 
-  it("cuts a name with no such end in its middle", () => {
+  it("never cuts a name itself: no middle ellipsis, and an end too long to keep whole is not split off", () => {
     const long = "A very long experiment name written in full by its author";
-    expect(railTitle(long).length).toBeLessThanOrEqual(30);
-    expect(railTitle(long)).toMatch(/^A very long.*…/);
+    expect(railTitle(long)).toEqual({ head: long, tail: "" });
+    expect(railTitle(`${long} · a second part that is long as well`).tail).toBe("");
+    expect(Object.values(railTitle(`${long} · Sensitivity 1.3`)).join("")).not.toMatch(/…/);
   });
 });
