@@ -1,6 +1,7 @@
 // The Methods sentence on a run's test across all its conditions at once (its omnibus.csv): the main family, the
 // measures switched on for the run in a family of their own, and the measures it did not test.
 
+import type { AnalysisId } from "@/api/types";
 import { SINGLE_TEST } from "./copy";
 import { countWord, list } from "./methods";
 import { inProse, metricInfo } from "./metrics";
@@ -35,10 +36,11 @@ function omnibusTestWords(test: string): { name: string; how: string } {
   return { name, how: m?.[3] ?? "" };
 }
 
-/** The omnibus sentence: each measure tested across all conditions at once, and its correction across the measures; "" when none ran. */
-export function omnibusSentence(o: Omnibus | null | undefined): string {
+/** The omnibus sentence: each measure tested across all conditions at once, and its correction across the measures; "" when none ran.
+    Each measure in its analysis's (`tool`) words, as the pairs sentence names it (r13 corr L11). */
+export function omnibusSentence(o: Omnibus | null | undefined, tool: AnalysisId | null = null): string {
   if (!o) return "";
-  const refused = `${secondarySentence(o.secondary ?? [])}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric).label)} (${r.reason})`).join("; ")}.` : ""}`;
+  const refused = `${secondarySentence(o.secondary ?? [], tool)}${o.refused?.length ? ` Not tested across all conditions: ${o.refused.map((r) => `${inProse(metricInfo(r.metric, tool).label)} (${r.reason})`).join("; ")}.` : ""}`;
   if (o.n === 0) return refused.trim();
   const words = o.tests.map(omnibusTestWords);
   const hows = [...new Set(words.map((w) => w.how).filter(Boolean))];
@@ -50,9 +52,9 @@ export function omnibusSentence(o: Omnibus | null | undefined): string {
 }
 
 /** The measures switched on for a run, tested across all conditions in a family of their own, or "". */
-function secondarySentence(metrics: readonly string[]): string {
+function secondarySentence(metrics: readonly string[], tool: AnalysisId | null): string {
   if (metrics.length === 0) return "";
-  const names = list(metrics.map((m) => inProse(metricInfo(m).label)));
+  const names = list(metrics.map((m) => inProse(metricInfo(m, tool).label)));
   const one = metrics.length === 1;
   const fix = one ? SINGLE_TEST : `Benjamini–Hochberg correction across these ${metrics.length} measures`;
   return ` ${names.charAt(0).toUpperCase()}${names.slice(1)}, switched on for this run, ${one ? "was" : "were"} tested across all conditions the same way and corrected separately from the measures above (${fix}).`;

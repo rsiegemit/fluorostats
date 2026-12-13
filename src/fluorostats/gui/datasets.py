@@ -122,10 +122,9 @@ def _alike(up: Path, here: Path) -> bool:
         return False
     same = sum(s == kids[here] for s in kids.values())
     if 0 in kids[here]:
-        # a lone folder of stacks beside other folders (runs, notes) is a dataset kept in a project
-        # folder; alone in its parent, it is that dataset's one condition
-        lone = len(kids) == 1 and len(subs) > 1
-        return not lone and same * 4 >= len(kids) * 3 and not _holds_table(here)
+        # a lone folder of stacks, beside other folders (runs, notes) or alone in its parent, is a
+        # dataset kept there: one folder is never a condition of its parent (r13 walk-3 R13-8)
+        return len(kids) > 1 and same * 4 >= len(kids) * 3 and not _holds_table(here)
     if same != len(kids) or len(kids) < 2:
         return False
     inner = {tuple(p.name for p in sub_folders(sub) if shape(p)) for sub in kids}

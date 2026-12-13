@@ -1,4 +1,4 @@
-import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtValue, isFiniteNumber, asFinite } from "./format";
+import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -21,6 +21,11 @@ describe("one p and q style everywhere", () => {
     expect(fmtStat(0.0512)).toBe("0.051");
     expect(fmtStat(0.05)).toBe("0.05");
     expect(fmtStat(0.0494)).toBe("0.049");
+  });
+  it("rounds a whole-number mean to three figures as any other, a count kept exact (r13 corr L6)", () => {
+    expect(fmtSig(216005, undefined, false)).toBe("216,000");
+    expect(fmtSig(210443.5, undefined, false)).toBe("210,000");
+    expect(fmtSig(3581)).toBe("3,581");
   });
   it("draws no other level, so a p near 0.01 or 0.001 keeps its two figures", () => {
     expect(fmtStat(0.00996)).toBe("0.01");

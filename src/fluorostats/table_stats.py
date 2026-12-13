@@ -181,16 +181,21 @@ def split_groups(df: pd.DataFrame, group_col: str) -> tuple[pd.DataFrame, list[s
 
 def resolve_metrics(df: pd.DataFrame, metrics: Sequence[str], exclude: Sequence[str]) -> list[str]:
     """``metrics``, checked to be numeric columns; when empty, every numeric column but
-    :data:`ID_COLUMNS` and ``exclude`` (the group, strata and factor columns).
-    True/False columns are not metrics. ValueError naming the numeric columns
-    otherwise."""
+    :data:`ID_COLUMNS` and ``exclude`` (the group, strata and factor columns) that holds
+    a value (an empty text or bookkeeping column reads as an all-NaN number column, and
+    is no measure). True/False columns are not metrics. ValueError naming the numeric
+    columns otherwise."""
     numeric = [
         c
         for c in df.columns
         if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])
     ]
     if not metrics:
-        found = [c for c in numeric if c not in ID_COLUMNS and c not in exclude]
+        found = [
+            c
+            for c in numeric
+            if c not in ID_COLUMNS and c not in exclude and bool(df[c].notna().any())
+        ]
         if not found:
             raise ValueError("the table has no numeric metric column to test")
         return found

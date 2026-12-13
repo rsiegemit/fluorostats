@@ -23,6 +23,10 @@ time course and a label image with its ground truth::
     tables/counts.csv: day (d1, d3, d7), sample, auto_count, manual_count
     labels/{pred,truth}.tif
 
+and a method comparison with no groups, one row per image and one column per method::
+
+    tables/per_image_methods.csv: image, reference, method_a, method_b
+
 and a two-condition Live/Dead folder, two-channel stacks (live 0, dead 1) whose
 dead cells grow with depth and with the culture day::
 
@@ -160,7 +164,19 @@ def make_methods(root: Path) -> dict[str, str]:
     pred[36:56, 36:56] = 0
     tifffile.imwrite(folder / "truth.tif", truth_labels)
     tifffile.imwrite(folder / "pred.tif", pred)
-    return {"tables/counts": str(table), "labels/pred": str(folder / "pred.tif")}
+    # a method comparison: one row per image, one column per method, no column of groups
+    compare = ["image,reference,method_a,method_b"]
+    for i in range(10):
+        truth = 0.05 + 0.04 * i + rng.normal(0, 0.01)
+        a, b = truth + rng.normal(0, 0.01), 1.3 * truth + rng.normal(0, 0.01)
+        compare.append(f"img{i + 1:02d},{truth:.4f},{a:.4f},{b:.4f}")
+    per_image = root / "tables" / "per_image_methods.csv"
+    per_image.write_text("\n".join(compare) + "\n", encoding="utf-8")
+    return {
+        "tables/counts": str(table),
+        "tables/per_image_methods": str(per_image),
+        "labels/pred": str(folder / "pred.tif"),
+    }
 
 
 def make_join(root: Path) -> dict[str, str]:
