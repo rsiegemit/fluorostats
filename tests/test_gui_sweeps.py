@@ -790,7 +790,7 @@ def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_o
     said = c.get(f"/api/jobs/{parent.id}/sweep/folder").json()
     assert said["missing"] == str(env["root"]) and said["folder"] is None
     assert said["refused"] == (
-        f"the 2 stacks and 2 blanks this run read in {env['root']} are no longer there: "
+        f"the 2 stacks and 2 blanks this run read in ‘{env['root'].name}’ are no longer there: "
         "choose where that folder is now"
     )
     body = {"setting": "enrich", "values": [2.0]}
