@@ -94,6 +94,13 @@ describe("shownConditionNames", () => {
     expect(withoutSharedWords(["only one"])).toEqual(["only one"]);
   });
 
+  it("drops the shared words of most captions when one, such as a blank, starts otherwise (r13 walk-1 tiles)", () => {
+    expect(withoutSharedWords(["dextran 1", "dextran 2", "control"])).toEqual(["1", "2", "control"]);
+    // never two alike after the cut
+    expect(withoutSharedWords(["dextran control", "dextran 2", "control"])).toEqual(["dextran control", "dextran 2", "control"]);
+    expect(withoutSharedWords(["a 1", "b 2", "c 3"])).toEqual(["a 1", "b 2", "c 3"]);
+  });
+
   it("names a stack with its condition once, never twice", () => {
     expect(inCondition("Gelatin Dextran 1", "Gelatin")).toBe("Gelatin Dextran 1");
     expect(inCondition("1_2", "1")).toBe("1_2");
