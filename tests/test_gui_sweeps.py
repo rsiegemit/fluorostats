@@ -724,6 +724,33 @@ def test_a_repeat_that_stopped_on_an_error_is_never_read_as_a_result(tmp_path):
     assert [r.reason for r in body.runs if r.status == "failed"] == [sweeps.STOPPED] * 2
 
 
+def test_a_measure_tested_separately_is_swept_in_its_own_family(tmp_path):
+    """Regression (r14 walk-3 R14-1): a sweep showed the main measures only, so a
+    secondary measure whose conclusion reverses at another value was never shown. It is
+    read too, named apart, its trend's q corrected in its own family as the run's tests."""
+    import pandas as pd
+
+    rows3 = {**ROWS3, "dead": [9, 8, 5, 4, 2, 1]}
+    parent = write_run(tmp_path / "run", rows3, {"threshold_scale": 1.0})
+    child = write_run(tmp_path / "low", rows3, {"threshold_scale": 0.8})
+    test = {"condition_a": "A", "condition_b": "B", "cliffs_delta": 1.0}
+    tests = [
+        {**test, "metric": "n_components", "p_value": 0.01, "q_value": 0.01, "family": "main"},
+        {**test, "metric": "dead", "p_value": 0.02, "q_value": 0.02, "family": "secondary"},
+        {**test, "metric": "absent", "p_value": 0.5, "q_value": 0.5, "family": "secondary"},
+    ]
+    for run in (parent, child):
+        pd.DataFrame(tests).to_csv(run / "plots" / "pvalues.csv", index=False)
+    body = sweeps.sweep_summary(parent, [repeat_of(parent, child, "threshold_scale", 0.8)])
+    assert body.measures == ["n_components", "dead"] and body.separate == ["dead"]
+    assert {c.measure for c in body.contrasts} == {"n_components", "dead"}
+    # each family is corrected on its own: one trend in each, so q equals p in each
+    for t in body.trends:
+        assert t.p is not None and t.q == pytest.approx(t.p)
+    # a run without families (or without a comparisons table) has nothing apart
+    assert sweeps.separate_of(tmp_path / "none", "quant2d", ["dead"], []) == []
+
+
 def test_time_points_counted_as_samples_are_never_tested_in_a_sweep(tmp_path, monkeypatch):
     """A run that counted a time-lapse's time points as samples: its tests and trends are
     pseudo-replicated, so the sweep reads none of them, and says why with the files."""

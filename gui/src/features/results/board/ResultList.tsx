@@ -175,9 +175,10 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
   // fewer testable than listed under Not tested (a censored λ), or than untested when the run tested none (a full depth
   // left unticked): said so, never "the 3 untested" under 4 (L16, L19, L23, r13 paper N3)
   const untested = Math.max(listed, testable.length);
-  const these = chosen.length === 1 ? chosen[0]!.label : chosen.length < untested ? `the ${chosen.length} that can be ${trend ? "compared" : "tested"}` : `the ${chosen.length} untested`;
-  // a trend's label as the board's header words its own ("Test a trend in 3 measures"); which measures, in its tooltip (r13 aes X8)
-  const label = trend && chosen.length > 1 ? `${TOOLS.trend.name} in ${chosen.length} measures` : `Test ${what}${these}`;
+  const these = chosen.length === 1 ? chosen[0]!.label : chosen.length < untested ? (trend ? `the ${chosen.length} of the ${untested} untested` : `the ${chosen.length} that can be tested`) :`the ${chosen.length} untested`;
+  // the untested said so ("Test a trend in the 2 untested"), never worded as the header's trend in the measures the run
+  // compared, which ticks others (r14 paper T2); which measures, in its tooltip (r13 aes X8)
+  const label = `Test ${what}${these}`;
   const which = !trend || chosen.length < 2 ? "" : chosen.length < untested ? ` (the ${chosen.length} of the ${untested} untested that can be compared)` : ` (the ${chosen.length} the run did not test)`;
   return (
     <>

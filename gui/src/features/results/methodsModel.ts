@@ -6,7 +6,7 @@
 import { orderOf } from "./trendOrder";
 import { type AnalysisId, ROLE, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
-import { asFinite, fmtValue } from "@/lib/format";
+import { asFinite, fmtValue, upperFirst } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, isClear, qText, sigText } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
@@ -394,7 +394,7 @@ export function trendVerdict(tr: Trend, label: string): string {
   // a measure as a noun ("share of signal in the largest piece"); a column named by a preposition is not preceded by another "in"
   const noun = inProse(label);
   if (!isClear(q) || sign === 0) return `No clear trend ${/^in\b/i.test(noun) ? "" : "in "}${noun} along the order (${facts}).`;
-  return `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
+  return `${upperFirst(noun)} ${sign > 0 ? "rises" : "falls"} along the order: a clear trend (${facts}).`;
 }
 
 /** A measure named mid-sentence: in prose, and a name in Title Case (every word capitalised, as a table's column may be:
@@ -424,6 +424,8 @@ function coverText(tr: Trend): string {
 const trendTested = (tr: Trend) => tr.rhoP !== null || tr.jtP !== null;
 /** The q a trend is called by (the ordered-trend test's; Spearman's when it alone ran) and its direction. */
 const trendQ = (tr: Trend) => (tr.jtQ !== null ? tr.jtQ : tr.rhoQ);
+/** The raw p of the test a trend is called by: breaks ties in q, which BH can give several measures (r14 ood N4). */
+const trendP = (tr: Trend) => (tr.jtQ !== null ? tr.jtP : tr.rhoP);
 const trendSign = (tr: Trend) => Math.sign((tr.jtQ !== null ? tr.z : tr.rho) ?? 0);
 const isClearTrend = (tr: Trend) => isClear(trendQ(tr)) && trendSign(tr) !== 0 && !partialTrend(tr);
 /** ρ as each measure's line and the table give it: two decimals, signed (one precision for one statistic). */
@@ -431,18 +433,15 @@ const rhoText = (rho: number | null) => deltaText(rho);
 /** A full-depth window (its AUC over each stack's own depth): compared after any fixed window, so a trend leads with a window all stacks share. */
 const fullDepth = (tr: Trend) => /_full$/.test(tr.metric);
 
-/**
- * Several measures' trends in one line, the strongest first (smallest q, then largest |ρ|): "Clear rising trend
- * in AUC 0–200 (ρ 0.913, q = 7.6×10⁻¹¹); also clear in …; not clear in …". Null for a single measure tested,
- * whose own verdict says it all.
- */
+/** Several measures' trends in one line, the strongest first (smallest q, then smallest raw p, then largest |ρ|): "Clear rising trend
+ * in AUC 0–200 (ρ 0.913, q = 7.6×10⁻¹¹); also clear in …; not clear in …". Null for a single measure tested, whose own verdict says it all. */
 export function trendHeadline(found: readonly Trend[], labelOfColumn: (metric: string) => string): string | null {
   // a name in prose without a unit in parentheses ("NN distance (µm)"): its statistics' parentheses follow it (r13 paper N14)
   const labelOf = (m: string) => labelOfColumn(m).replace(/ \([^(),]{1,12}\)$/, "");
   const ran = found.filter(trendTested);
   // a measure whose tests covered only part of the order is not read as a trend at all: said apart, never "not clear (q …)"
   const partial = ran.filter(partialTrend);
-  const strongest = ran.filter((tr) => !partialTrend(tr)).sort((a, b) => (trendQ(a) ?? 1) - (trendQ(b) ?? 1) || Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0));
+  const strongest = ran.filter((tr) => !partialTrend(tr)).sort((a, b) => (trendQ(a) ?? 1) - (trendQ(b) ?? 1) || (trendP(a) ?? 1) - (trendP(b) ?? 1) || (a.rhoP ?? 1) - (b.rhoP ?? 1) || Math.abs(b.rho ?? 0) - Math.abs(a.rho ?? 0));
   // a clear fixed window leads before a full depth, whose areas may span different depths
   const lead = strongest.find((tr) => isClearTrend(tr) && !fullDepth(tr));
   const tested = lead ? [lead, ...strongest.filter((tr) => tr !== lead)] : strongest;

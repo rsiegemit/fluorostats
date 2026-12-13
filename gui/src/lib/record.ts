@@ -4,7 +4,7 @@
 import { columnLabel } from "@/features/results/columnNames";
 import { ROLE, type Param } from "@/api/types";
 import { isBlankName } from "@/features/library/libraryModel";
-import { commonFolder } from "./format";
+import { commonFolder, upperFirst } from "./format";
 import { kindLabel } from "./kindLabel";
 import { metricInfo, shownUnits } from "./metrics";
 import { TOOLS } from "@/features/results/board/tools";
@@ -219,7 +219,7 @@ export function settingLabel(key: string, params?: ParamsByName): string {
   const leaf = key.split(".").pop() ?? key;
   const known = params?.get(leaf)?.label ?? RECORD_LABELS[leaf];
   const text = known ?? leaf.replace(/_um$/, "").replace(/_/g, " ");
-  const label = text.charAt(0).toUpperCase() + text.slice(1);
+  const label = upperFirst(text);
   const parent = key.includes(".") ? key.split(".")[0] : null;
   return parent && parent !== "params" && parent !== "seg" ? `${label} (${parent})` : label;
 }
