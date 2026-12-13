@@ -357,6 +357,10 @@ def test_the_retention_switched_on_is_tested_in_its_own_family(tmp_path):
 
     o = pd.read_csv(tmp_path / "o.csv")
     assert list(o.loc[o.family == "secondary", "metric"]) == ["retention_12p5um", "retention_240um"]
+    # the retention depths are a run option: switched on, unlike an analysis's own secondary
+    assert set(o.loc[o.family == "secondary", "correction"]) == {
+        "Benjamini-Hochberg FDR across 2 switched-on measures"
+    }
 
 
 def test_welch_print_says_why_a_pair_is_not_tested(capsys):
@@ -374,7 +378,7 @@ def test_metric_contrasts_drop_nan_and_skip_a_metric_with_an_empty_group():
     assert depth_contrasts.metric_contrasts(rows, ["a"], ["m"]) == []
 
 
-def test_metric_contrasts_test_switched_on_measures_in_their_own_family():
+def test_metric_contrasts_test_secondary_measures_in_their_own_family():
     rng = np.random.default_rng(2)
     rows = [
         {"group": g, "m": rng.normal(), "n": rng.normal(), "x": rng.normal()} for g in "aabbbcc"
@@ -386,7 +390,7 @@ def test_metric_contrasts_test_switched_on_measures_in_their_own_family():
     assert [(c["metric"], c["family"]) for c in extra] == [("x", "secondary")] * 3
     assert (
         extra[0]["correction"]
-        == "Benjamini-Hochberg FDR across 3 switched-on measure x group-pair tests"
+        == "Benjamini-Hochberg FDR across 3 secondary measure x group-pair tests"
     )
     alone = depth_contrasts.metric_contrasts(rows, ["a", "b", "c"], ["m"])
     assert depth_contrasts.metric_contrasts(rows, ["a", "b", "c"], ["m"], secondary=["m"]) == alone
