@@ -43,10 +43,12 @@ from ..qc import FOUND_RGB
 from ..render3d import _laplacian_smooth
 from ..report import OBJECT_DIAMETERS
 from .catalog import GUI_AUC_WINDOWS, click_bounds, click_defaults
+from .refusals import RefusalRoute
 from .security import confine
 from .stacks import MISSING_PART, Axis, Stack, png, request_stack, take_plane, user_notes
 
-router = APIRouter(prefix="/api/preview", tags=["preview"])
+# a stack the analysis cannot read is said in words under the preview: an answer, never a failed request
+router = APIRouter(prefix="/api/preview", tags=["preview"], route_class=RefusalRoute)
 
 
 @dataclass
