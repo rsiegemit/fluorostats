@@ -48,8 +48,12 @@ function statsSections(outputs: readonly CommandOutput[], files: readonly RunFil
   });
 }
 
-/** The tests an answer may read: never one of a measure whose values do not compare between samples (`notComparable`). */
-const comparable = (tests: readonly Contrast[], conditions: Conditions) => tests.filter((t) => !conditions.notComparable?.includes(t.window ? `${t.metric}_${t.window}` : t.metric));
+/** The tests an answer may read: of a measure whose values do not compare between all samples (`notComparable`), only those of two conditions whose stacks reach one depth. */
+const comparable = (tests: readonly Contrast[], conditions: Conditions) =>
+  tests.filter((t) => {
+    const column = t.window ? `${t.metric}_${t.window}` : t.metric;
+    return !conditions.notComparable?.includes(column) || !!conditions.sameDepth?.(column, t.a, t.b);
+  });
 
 /** The tests the run whose table a side run read made itself (its comparisons table); none for a table of no run. */
 function useOwnTests(config: Run["config"], tool: AnalysisId | null, afterRun: boolean | undefined): Contrast[] {
@@ -71,7 +75,7 @@ function StatsView({ table: t, title, view, tool, conditions, overall = [], own 
     return (
       <>
         {/* the pairs' answer leads with the test across all groups when it says more (S3); never beside stratified tests */}
-        <p className={st.verdict}>{testsVerdict(comparable(tests, conditions), metrics, conditions.afterRun, view === "contrasts" ? overall.filter((o) => !conditions.notComparable?.includes(o.metric)) : [], own)}</p>
+        <p className={st.verdict}>{testsVerdict(comparable(tests, conditions), metrics, conditions.afterRun, view === "contrasts" ? overall.filter((o) => !conditions.notComparable?.includes(o.metric)) : [], own, tests)}</p>
         <EffectChart tests={tests} metrics={metrics} title={view === "stratified" ? "Cliff's δ within each stratum" : undefined} />
         <ContrastsTable tests={tests} metrics={metrics} caption={title} />
       </>

@@ -65,17 +65,24 @@ function sameAsOwn(ran: readonly Contrast[], own: readonly Contrast[]): Contrast
 /**
  * A table's tests answered first, in words: each clear difference (q < 0.05) with the condition
  * that is higher, its Cliff's δ and q; how many are not clear; or, when none is, the closest test.
+ * `table`: every test of the table, `tests` among them the ones the answer reads (never a full depth over stacks of
+ * different depths): the correction family is the table's, and those left out are said so.
  */
-export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false, overall: readonly OverallQ[] = [], own: readonly Contrast[] = []): string {
+export function testsVerdict(tests: readonly Contrast[], metrics: readonly MetricSpec[], afterRun = false, overall: readonly OverallQ[] = [], own: readonly Contrast[] = [], table: readonly Contrast[] = tests): string {
   const ran = tests.filter((t) => t.q !== null).sort((x, y) => x.q! - y.q!);
-  if (ran.length === 0) return "No comparison could be tested.";
+  // the tests BH corrected together: every one of the table with a q, read in the answer or not (r14 walk-6 N3)
+  const family = Math.max(ran.length, table.filter((t) => t.q !== null).length);
+  const unread = family - ran.length;
+  // tested rows the answer leaves out are never "could not be tested" above them (r14 walk-6 N2)
+  if (ran.length === 0) return unread ? "None of these is answered here: full-depth values do not compare across stacks of different depths (see the table)." : "No comparison could be tested.";
+  const notRead = unread ? ` (${unread} of them, ${unread === 1 ? "a full depth" : "full depths"} over stacks of different depths, ${unread === 1 ? "is" : "are"} not read here)` : "";
   // a test chosen after seeing a run's results is not one of its tests: its q is corrected across this run's tests only,
   // unless the run made that very test itself, which is then said (r13 walk-3 L-e)
   const again = afterRun ? sameAsOwn(ran, own) : null;
   const after = again
     ? ` The run tested ${ran.length === 1 ? "it" : "these"} itself${again.every((t) => t.family === SECONDARY) ? " (tested separately)" : ""}, with the same p: this repeats ${ran.length === 1 ? "that test" : "those tests"}.`
     : afterRun
-      ? ` ${ran.length === 1 ? "This is a single test" : `These ${ran.length} tests were`} chosen after the run, outside its own tests, so ${ran.length === 1 ? "its q is its p" : `q is corrected across these ${ran.length} only`}: read ${ran.length === 1 ? "it" : "them"} as a lead to confirm, not as a finding.`
+      ? ` ${family === 1 ? "This is a single test" : `These ${family} tests were`} chosen after the run, outside its own tests, so ${family === 1 ? "its q is its p" : `q is corrected across these ${family} only${notRead}`}: read ${ran.length === 1 ? "it" : "them"} as a lead to confirm, not as a finding.`
       : "";
   const clear = ran.filter((t) => significant(t.q));
   const across = overall.filter((o) => o.q !== null);
