@@ -51,15 +51,8 @@
       { "ext": ["lif"], "name": "Leica LAS X (LIF)", "role": "Viewer", "rank": "Alternate" },
       { "ext": [], "contentTypes": ["public.folder"], "name": "Folder", "role": "Viewer", "rank": "Alternate" }
     ],
-    "createUpdaterArtifacts": false,
     "macOS": {
       "minimumSystemVersion": "11.0"
-    }
-  },
-  "plugins": {
-    "updater": {
-      "pubkey": "",
-      "endpoints": []
     }
   }
 }
