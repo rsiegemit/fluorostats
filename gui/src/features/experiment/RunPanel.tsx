@@ -375,7 +375,7 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
     case "time":
       return <TimeLapseQuestion n={q.time.n} points={q.time.points} onChoose={q.time.onChoose} asConditions={q.time.asConditions} series={q.time.series} />;
     case "calibration":
-      return <CalibrationQuestion n={q.calibration.n} z={q.calibration.z} onGive={q.calibration.onGive} onPixels={q.calibration.onPixels} />;
+      return <CalibrationQuestion n={q.calibration.n} blanks={q.calibration.blanks} z={q.calibration.z} onGive={q.calibration.onGive} onPixels={q.calibration.onPixels} />;
     case "noBlank":
       return <NoBlankQuestion conditions={q.noBlank.conditions} onRun={q.noBlank.onRun} onShow={showCondition} />;
     case "surface":
