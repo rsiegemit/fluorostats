@@ -221,24 +221,25 @@ function choiceWord(analysis: Analysis | undefined, name: string, value: string)
   return label ? label.replace(/\s*\(.*\)$/, "") : value;
 }
 
-// The Methods paragraph names bright-region settings as a paper would; the form uses plainer labels.
-const METHODS_TERMS: Record<string, string> = {
-  enrich: "enrichment threshold",
-  n_sigma: "noise threshold",
-  min_signal_fraction: "minimum signal fraction",
-  min_diameter_um: "minimum region diameter",
-  background_sigma_um: "local-background scale",
-  split_min_distance_um: "split distance",
+/** The bright-region settings by the names the settings form and the Record give them (`catalog.DOMAIN_SETTINGS`), for
+    a record read before the catalog is: one name per setting everywhere (r15 paper N16). */
+export const DOMAIN_SETTING_NAMES: Record<string, string> = {
+  enrich: "Brighter than surroundings by",
+  n_sigma: "Noise margin",
+  min_signal_fraction: "Minimum signal fraction",
+  min_diameter_um: "Smallest structure",
+  background_sigma_um: "Surroundings scale",
+  split_min_distance_um: "Split touching structures",
 };
 
-/** The recorded segmentation settings, with the form's units when the catalog is loaded. */
+/** The recorded segmentation settings, with the form's units when the catalog is loaded, each by its one name. */
 function settingsWords(params: unknown, analysis: Analysis | undefined): string {
   if (!isObj(params) || Object.keys(params).length === 0) return "";
   const byName = new Map((analysis?.params ?? []).map((p) => [p.name, p]));
   return list(
     flatten(params).map(([k, v]) => {
       const value = byName.has(k) ? describeSetting(k, v, byName).value : settingValue(k, v);
-      return `${METHODS_TERMS[k] ?? settingLabel(k, byName).toLowerCase()} ${value}`;
+      return `${(byName.has(k) ? settingLabel(k, byName) : (DOMAIN_SETTING_NAMES[k] ?? settingLabel(k, byName))).toLowerCase()} ${value}`;
     }),
   );
 }
