@@ -287,6 +287,8 @@ def refusal_of(p: Path, e: Exception) -> HTTPException:
 
 
 UNREADABLE_HEADER = "X-Unreadable"
+# Why a file that is gone has no picture, as Experiment says it of a moved stack.
+GONE = "it is no longer there"
 # why a stack cannot be read or measured when this install lacks a part it needs (an app
 # build without one of the decoders a file's compression asks for)
 MISSING_PART = (
@@ -438,14 +440,17 @@ def get_thumb(
     most contrast, at the display range Explore draws planes with, strided so neither
     side exceeds ``max_dim``. A maximum projection of a deep stack is near white
     wherever any slice is bright, so it makes a poor picture. A stack that cannot be
-    read has no picture: 204, so a list showing it logs no error, with why in its
-    ``X-Unreadable`` header (percent-encoded: "the file is empty (0 bytes)"). A picture
+    read, or is gone (moved or renamed), has no picture: 204, so a list showing it logs no
+    error, with why in its ``X-Unreadable`` header (percent-encoded: "the file is empty (0
+    bytes)", "it is no longer there"). A picture
     carries how the stack was imaged in its ``X-Imaging`` header (`imaging`), so a list
     of stacks is checked before a run without reading each again. With ``all_channels``,
     every channel side by side (``_all_channels_thumb``)."""
     try:
         st = request_stack(request, path)
     except HTTPException as e:
+        if e.status_code == 404:  # a tile of a moved file: no console error (r15 Live/Dead L-q)
+            return Response(status_code=204, headers={UNREADABLE_HEADER: quote(GONE)})
         if e.status_code != 422 and not isinstance(e.detail, dict):
             raise
         return Response(status_code=204, headers={UNREADABLE_HEADER: quote(unreadable_reason(e))})
