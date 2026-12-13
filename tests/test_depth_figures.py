@@ -647,9 +647,9 @@ def test_a_group_of_extra_fields_only_draws_its_open_circles_and_no_mean(tmp_pat
     assert _near([float("nan")], 3.0) == 0.0  # a window no stack reaches
 
 
-def _twelve_groups(names):
+def _twelve_groups(names, fits=True):
     """Depth rows and aggregates of ``names``, each group's curve decaying more slowly,
-    with an accepted λ fit (its legend entry then takes a second line)."""
+    with an accepted λ fit when ``fits`` (its legend entry then takes a second line)."""
     z = np.arange(0.0, 93.0, 4.0)
     rows, aggs = [], {}
     for g, name in enumerate(names):
@@ -657,7 +657,8 @@ def _twelve_groups(names):
         curve = 600 * np.exp(-z / lam)
         fit = PenetrationFit(lam, 600.0, None, 0.99, 1.0, z.size, True)
         for i in range(2):
-            result = {"depth_um": z, "bg_subtracted": curve, "normalized": curve / 600, "fit": fit}
+            result = {"depth_um": z, "bg_subtracted": curve, "normalized": curve / 600}
+            result.update({"fit": fit} if fits else {})
             rows.append({"group": name, "stack": f"s{i}", "role": "primary", "result": result})
         aggs[name] = {
             "depth_um": z,
@@ -666,11 +667,16 @@ def _twelve_groups(names):
             "norm_mean": curve / 600,
             "norm_sem": np.zeros_like(z),
             "n": 2,
-            "lambda_mean_um": lam,
-            "lambda_sem_um": 1.0,
-            "n_lambda_ok": 2,
-            "r_squared_mean": 0.99,
         }
+        if fits:
+            aggs[name].update(
+                {
+                    "lambda_mean_um": lam,
+                    "lambda_sem_um": 1.0,
+                    "n_lambda_ok": 2,
+                    "r_squared_mean": 0.99,
+                }
+            )
     return rows, aggs
 
 
@@ -727,3 +733,80 @@ def test_twelve_condition_depth_curves_keep_their_axis_text_inside_the_saved_fil
         fig.canvas.draw()
         texts = _axis_texts(ax)
         assert _outside(texts, _saved_canvas(fig), fig.canvas.get_renderer()) == []
+
+
+_LONG_NAMES = [f"Formulation number {g + 1} with a long crosslinker name" for g in range(12)]
+
+
+@pytest.mark.parametrize("theme", [None, "house"])
+@pytest.mark.parametrize(
+    ("names", "fits", "ylabel"),
+    [
+        ([f"Group {g + 1:02d}" for g in range(12)], True, _TWELVE_YLABELS["bg_subtracted"]),
+        (_LONG_NAMES, False, "Background-subtracted intensity (a.u.)"),
+        (_LONG_NAMES, True, _TWELVE_YLABELS["normalized"]),
+    ],
+)
+def test_a_y_title_fitted_before_the_legend_moved_below_is_fitted_again(
+    tmp_path, last_axes, theme, names, fits, ylabel
+):
+    # r14 desktop G1: moving the legend below the plot made the figure taller, so the y
+    # title was measured against a stretched plot; laid out again the plot was shorter and
+    # the title ran past it, out of a default save and above the plot of a tight one
+    from fluorostats import pubfig
+
+    rows, aggs = _twelve_groups(names, fits)
+    rc = pubfig.THEMES[theme](1.0) if theme else {}
+    with matplotlib.rc_context(rc):
+        plot_depth_curves(
+            rows,
+            aggs,
+            dict.fromkeys(names, "#3F6AB3"),
+            "bg_subtracted",
+            ylabel,
+            None,
+            tmp_path / "c",
+        )
+        ax = last_axes()
+        fig = ax.figure
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        texts = _axis_texts(ax)
+        assert _outside(texts, fig.bbox, renderer) == []  # within the laid-out figure
+        assert _outside(texts, _saved_canvas(fig), renderer) == []
+        title, plot = ax.yaxis.label.get_window_extent(renderer), ax.get_window_extent(renderer)
+        assert "\n" in ax.get_ylabel()  # wrapped, and so no taller than the plot
+        assert title.y0 >= plot.y0 - 1 and title.y1 <= plot.y1 + 1
+        assert ax.get_legend().get_window_extent(renderer).y1 < plot.y0  # still below it
+
+
+def test_a_y_title_no_wrap_fits_keeps_its_wrap_and_the_figure_is_saved(tmp_path, last_axes):
+    names = [f"Group {g + 1:02d}" for g in range(12)]
+    rows, aggs = _twelve_groups(names)
+    ylabel = " ".join(f"{i}" * 80 for i in range(1, 4))  # every word taller than the plot
+    colors = dict.fromkeys(names, "#3F6AB3")
+    plot_depth_curves(rows, aggs, colors, "bg_subtracted", ylabel, None, tmp_path / "c")
+    assert last_axes().get_ylabel() == "\n".join(ylabel.split())
+    assert _saved(tmp_path / "c") == [True, True]
+
+
+def test_the_y_title_is_fitted_again_only_while_wrapping_makes_it_shorter(
+    tmp_path, last_axes, monkeypatch
+):
+    # a title whose wraps alternated at one height (a word taller than the plot) was
+    # fitted again and laid out again without end, and the figure never saved
+    from fluorostats import figure_fit
+
+    wraps = iter(["A B\nC", "A\nB C"] * 50)
+
+    def alternate(fig, ax):
+        ax.set_ylabel(next(wraps))
+        return True
+
+    names = [f"Group {g + 1:02d}" for g in range(12)]
+    rows, aggs = _twelve_groups(names)
+    monkeypatch.setattr(figure_fit, "fit_ylabel", alternate)
+    colors = dict.fromkeys(names, "#3F6AB3")
+    plot_depth_curves(rows, aggs, colors, "bg_subtracted", "A B C", None, tmp_path / "c")
+    assert _saved(tmp_path / "c") == [True, True]
+    assert last_axes().get_ylabel() == "A B\nC"  # the wrap that was no shorter is undone
