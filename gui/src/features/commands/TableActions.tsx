@@ -4,7 +4,7 @@ import { Calculator, ChartColumn, Columns3, Scale, TrendingUp, Users, X } from "
 import { ICON } from "@/components/icon";
 import { useTable } from "@/api/hooks";
 import type { CommandId, Table } from "@/api/types";
-import { Button, Dialog, Notice, Skeleton, type SettingValues } from "@/components";
+import { Button, Notice, Skeleton, type SettingValues } from "@/components";
 import { basename, upperFirst } from "@/lib/format";
 import { formatCell, typeColumns } from "@/features/results/tableModel";
 import { cellText } from "@/features/results/columnNames";
@@ -33,20 +33,16 @@ export const TABLE_COMMANDS: { id: CommandId; key: string; text: string; icon: R
   { id: "join", key: "join", text: "Add another table's columns…", icon: <Columns3 {...ICON} />, needs: () => true },
 ];
 
-/** Rows shown before choosing what to run: enough to see the columns are read right. */
-const PREVIEW_ROWS = 6;
-
-/** The table as it was read (`table_io`: any separator, decimal commas, units in its headers): its first `limit`
-    rows, or (on its own page) every row read. */
-function TablePreview({ table, limit }: { table: Table; limit?: number }) {
+/** The table as it was read (`table_io`: any separator, decimal commas, units in its headers): every row read. */
+function TablePreview({ table }: { table: Table }) {
   const columns = typeColumns(table);
   const total = table.total ?? table.rows.length;
-  const shown = Math.min(limit ?? table.rows.length, table.rows.length);
+  const shown = table.rows.length;
   const size = `${total} ${total === 1 ? "row" : "rows"} and ${columns.length} ${columns.length === 1 ? "column" : "columns"}`;
   return (
     <>
-      <p className={s.note}>{shown < total ? `${size}; the first ${shown} rows:` : limit === undefined ? size : `${size}:`}</p>
-      <div className={clsx(t.scroll, limit === undefined && s.pageTable)} tabIndex={0} role="region" aria-label={shown < total ? "The table's first rows" : "The table"}>
+      <p className={s.note}>{shown < total ? `${size}; the first ${shown} rows:` : size}</p>
+      <div className={clsx(t.scroll, s.pageTable)} tabIndex={0} role="region" aria-label={shown < total ? "The table's first rows" : "The table"}>
         <table className={t.table}>
           <thead>
             <tr>
@@ -79,8 +75,8 @@ function TablePreview({ table, limit }: { table: Table; limit?: number }) {
 const TABLE_HINT = "One row per sample, with a column naming its group: check it reads right, then choose what to do.";
 type TableCommand = (typeof TABLE_COMMANDS)[number];
 
-/** The table as read (or why it could not be), its first `limit` rows or all of them. */
-function TableBody({ path, limit }: { path: string; limit?: number }) {
+/** The table as read, or why it could not be. */
+function TableBody({ path }: { path: string }) {
   const table = useTable(path);
   // the engine's words after its "cannot read <name>: ", which the title already says (r15 paper G5)
   if (table.isError)
@@ -89,7 +85,7 @@ function TableBody({ path, limit }: { path: string; limit?: number }) {
         {table.error.message.replace(/^cannot read [^:]+: /, "")}
       </Notice>
     );
-  return table.data ? <TablePreview table={table.data} limit={limit} /> : <Skeleton height={PLACEHOLDER.table} />;
+  return table.data ? <TablePreview table={table.data} /> : <Skeleton height={PLACEHOLDER.table} />;
 }
 
 /**
@@ -159,19 +155,6 @@ function TableCommands({ path, onChoose }: { path: string; onChoose: (c: TableCo
         ))}
       </div>
     </>
-  );
-}
-
-/** A table picked in the library or opened from Search: see it as it was read, then choose what to run on it and set it up. */
-export function TableDialog({ path, onClose }: { path: string; onClose: () => void }) {
-  const [chosen, setChosen] = useState<TableCommand | null>(null);
-  const hint = useTableHint(path);
-  if (chosen) return <CommandDialog command={chosen.id} input={path} given={chosen.given} onClose={onClose} />;
-  return (
-    <Dialog wide title={basename(path)} subtitle={hint} onClose={onClose}>
-      <TableBody path={path} limit={PREVIEW_ROWS} />
-      <TableCommands path={path} onChoose={setChosen} />
-    </Dialog>
   );
 }
 

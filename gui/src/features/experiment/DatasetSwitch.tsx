@@ -4,7 +4,6 @@ import { dataFolder } from "./naming";
 import type { Experiment } from "./useExperiment";
 import s from "./ExperimentWorkspace.module.css";
 
-export { fromElsewhere, openDataset } from "./openDataset";
 
 /**
  * When the experiment being set up comes from another dataset than the one open now (the

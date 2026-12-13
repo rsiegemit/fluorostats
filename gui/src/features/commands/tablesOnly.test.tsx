@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Entry, Table } from "@/api/types";
 import { firstPresent, guessGroupColumn } from "./commandModel";
 import { isWorkFile, showsTables } from "@/features/library/libraryModel";
-import { TABLE_COMMANDS, TableDialog, TablePage, tableProblem } from "./TableActions";
+import { TABLE_COMMANDS, TablePage, tableProblem } from "./TableActions";
 
 describe("a table nothing can be run on", () => {
   // Regression (ood M5): empty, text-only and group-less tables opened with every tool on, then failed with raw errors
@@ -177,14 +177,14 @@ describe("a table written elsewhere", () => {
     expect(showsTables([entry("export.csv"), entry("paper.pdf"), entry("photo.png", "image")], false)).toBe(false);
   });
 
-  it("opens as it was read, its first rows shown, then Compare, Trend or Figure on it", async () => {
+  it("opens as it was read, its rows shown, then Compare, Trend or Figure on it", async () => {
     table.data = de3;
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <TableDialog path="/d/measurements_de.csv" onClose={() => {}} />
+        <TablePage path="/d/measurements_de.csv" onClose={() => {}} />
       </QueryClientProvider>,
     );
-    expect(screen.getByText("6 rows and 4 columns:")).toBeTruthy();
+    expect(screen.getByText("6 rows and 4 columns")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Fläche [µm²]" })).toBeTruthy();
     expect(screen.getAllByRole("row")).toHaveLength(7);
     await userEvent.click(screen.getByRole("button", { name: `${TOOLS.trend.name}…` }));
@@ -197,7 +197,7 @@ describe("a table written elsewhere", () => {
     table.error = new Error("cannot read x.csv: [Errno 13] Permission denied");
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <TableDialog path="/d/x.csv" onClose={() => {}} />
+        <TablePage path="/d/x.csv" onClose={() => {}} />
       </QueryClientProvider>,
     );
     expect(screen.getByText("x.csv could not be read.")).toBeTruthy();

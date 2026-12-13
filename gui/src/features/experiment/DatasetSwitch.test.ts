@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromElsewhere, openDataset } from "./DatasetSwitch";
+import { fromElsewhere, openDataset } from "./openDataset";
 
 describe("an experiment from another dataset", () => {
   it("takes the open stack's dataset (the one the window's title names), else the library's folder", () => {

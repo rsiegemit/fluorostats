@@ -357,16 +357,6 @@ export interface OverallTest {
   bound?: boolean;
 }
 
-/**
- * The run's one caveat, said once above its panels: no difference is clear, and with
- * fewer than five samples per condition, how low p can go at all. Null when a test is
- * clear (its panel says so) or nothing was tested.
- */
-export function runCaveat(tests: readonly Contrast[], overall: readonly OverallTest[] = []): string | null {
-  const parts = runCaveatParts(tests, overall);
-  return parts && [parts.head, parts.why].filter(Boolean).join(" ");
-}
-
 /** The most measures the headline names; past it, it counts them (their names are on the panels). */
 const NAMED_OVERALL = 3;
 
