@@ -11,9 +11,8 @@ import { asFinite } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { groupOrder } from "./summaryModel";
 import { DOMAIN_PAD, TICKS } from "./chartMargins";
+import { col, text } from "./tableCells";
 
-const col = (table: Table, name: string | null) => (name === null ? -1 : table.columns.indexOf(name));
-const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
 
 // --- angles --------------------------------------------------------------------------
 

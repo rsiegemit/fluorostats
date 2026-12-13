@@ -4,9 +4,9 @@
 // (trend.csv, trend_means.csv). Pure functions; every number is the table's own.
 
 import { orderOf } from "@/lib/trendOrder";
-import { type AnalysisId, ROLE, type Scalar, type Table } from "@/api/types";
+import { type AnalysisId, type Scalar, type Table } from "@/api/types";
 import { conditionSeries, CONTROL_SERIES } from "@/lib/color";
-import { asFinite, fmtValue, upperFirst, MISSING } from "@/lib/format";
+import { fmtValue, upperFirst, MISSING } from "@/lib/format";
 import { inProse, metricInfo, labelWithUnit } from "@/lib/metrics";
 import { deltaText, isClear, qText, sigText, withFacts } from "./board/words";
 import type { ScatterGroup } from "./chartModel";
@@ -15,6 +15,7 @@ import { CI_WORDS } from "@/lib/copy";
 import { trendMinGroups } from "@/lib/trendMin";
 import { reasonInWords } from "@/lib/sameValues";
 import { columnLabel } from "@/lib/columnLabel";
+import { col, isAux, num, str } from "./tableCells";
 
 /** Values under this are written to three significant figures (`signed`), at most `MAX_DECIMALS` decimals. */
 const SMALL = 0.1;
@@ -27,13 +28,6 @@ export function signed(v: number | null | undefined): string {
   const t = fmtValue(v, a > 0 && a < SMALL ? Math.min(MAX_DECIMALS, Math.ceil(-Math.log10(a)) + 2) : undefined);
   return /^-?0(\.0*)?$/.test(t) ? "0" : t.replace(/^-/, "−");
 }
-
-export const col = (t: Table, name: string) => t.columns.indexOf(name);
-export const num = (t: Table, r: Scalar[], name: string) => (col(t, name) < 0 ? null : asFinite(r[col(t, name)]));
-export const str = (t: Table, r: Scalar[], name: string) => {
-  const v = col(t, name) < 0 ? null : r[col(t, name)];
-  return v === null || v === undefined ? "" : String(v);
-};
 
 /** An estimate with its confidence interval. */
 export interface Estimate {
@@ -213,8 +207,7 @@ const CENSORED_BY: Record<string, string> = { lambda_um: "lambda_censored" };
 export function censoredSamples(t: Table, metrics: unknown): number {
   const tested = Array.isArray(metrics) ? metrics.map(String) : [];
   const columns = tested.flatMap((m) => (CENSORED_BY[m] ? [t.columns.indexOf(CENSORED_BY[m]!)] : [])).filter((i) => i >= 0);
-  const role = t.columns.indexOf("role");
-  return t.rows.filter((r) => (role < 0 || r[role] !== ROLE.aux) && columns.some((i) => r[i] === "above")).length;
+  return t.rows.filter((r) => !isAux(t, r) && columns.some((i) => r[i] === "above")).length;
 }
 
 /** The note on a stats run whose λ values lie beyond the depths sampled in `n` samples: left out of its tests and trends;

@@ -1,7 +1,7 @@
 // How a trend board's q stands to its p, read from trend.csv's own `correction` column (r14 paper T1).
 
 import type { Table } from "@/api/types";
-import { num, str } from "./methodsModel";
+import { num, str } from "./tableCells";
 
 /**
  * How the trend tests' q stands to their p, from trend.csv's `correction` of each test made: across the measures

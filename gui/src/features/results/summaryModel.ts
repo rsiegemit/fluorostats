@@ -9,6 +9,7 @@ import { columnMetric, DEPTH_ONLY, labelWithUnit, metricInfo, shownUnits, twinSh
 import { windowTitle } from "@/lib/windows";
 import { ALPHA } from "@/lib/copy";
 import { naturalCompare } from "@/lib/names";
+import { col } from "./tableCells";
 
 export type { SummarySpec, ValueFormat };
 
@@ -139,7 +140,6 @@ export interface StripGroup {
   files?: number;
 }
 
-const col = (table: Table, name: string) => table.columns.indexOf(name);
 
 /** Group names in the order they first appear, after any given order (the manifest's). */
 export function groupOrder(names: readonly string[], preferred: readonly string[] = []): string[] {

@@ -7,9 +7,8 @@ import { conditionSeries } from "@/lib/color";
 import { startsAboveGel } from "@/lib/depthSurface";
 import { shownUnits } from "@/lib/metrics";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
+import { col, primaryOnly, text } from "./tableCells";
 
-const col = (table: Table, name: string) => table.columns.indexOf(name);
-const text = (v: Scalar | undefined) => (v === null || v === undefined ? "" : String(v));
 
 /**
  * A per-stack, per-depth table (depth_profiles_long.csv, viability_depth_per_stack.csv)
@@ -147,8 +146,7 @@ export function fitVerdictHelp(row: FitRow, threshold: number | null = null): st
  */
 export function firstSliceWarnings(surface: unknown, profiles: Table | null): { summary: string; detail: string }[] {
   if (surface !== "first_slice" || !profiles) return [];
-  const ri = col(profiles, "role");
-  const primaries = { ...profiles, rows: profiles.rows.filter((r) => ri < 0 || r[ri] !== ROLE.aux) };
+  const primaries = primaryOnly(profiles);
   const above = stackCurves(primaries, "raw_mean")
     .filter((c) => startsAboveGel(c.points.map((p) => p.mean)))
     .map((c) => c.name);

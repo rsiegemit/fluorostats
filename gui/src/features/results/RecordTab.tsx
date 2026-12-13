@@ -6,7 +6,7 @@ import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
 import { useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
-import { type Job, ROLE, type Run } from "@/api/types";
+import { type Job, type Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState, PathValue, type Tone } from "@/components";
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { runHeading, useRunLabel } from "@/features/jobs/runLabel";
@@ -30,6 +30,7 @@ import { RepeatButton } from "./sweep/RepeatButton";
 import { exportName, useRunSaveName } from "./runSaveName";
 import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
+import { primaryOnly } from "./tableCells";
 
 /** The test and correction the run's comparisons table records, for its Methods paragraph; null until read, or for a run without
     one; `NO_TESTS` for a table that holds none (a header alone), so that Methods never claims a test the run did not save. */
@@ -87,8 +88,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
   const table = useTable(file?.path ?? null).data;
   // a table read only in part cannot be counted
   if (!spec || !table || table.truncated) return {};
-  const role = table.columns.indexOf("role");
-  const rows = table.rows.filter((r) => role < 0 || r[role] !== ROLE.aux);
+  const { rows } = primaryOnly(table);
   const at = table.columns.indexOf("lambda_censored");
   const group = table.columns.indexOf(spec.groupColumn);
   const counts = new Map<string, number>();
