@@ -124,3 +124,13 @@ def test_depth_refuses_planes_read_as_channels_as_a_single_plane(two_planes):
     with pytest.raises(ValueError, match=r"^two.tif: a single 2D plane, not a z-stack") as refused:
         depth_batch.analyse_volume(vol, meta, None, {}, "two.tif")
     assert "λ fit" not in str(refused.value)
+
+
+def test_a_colour_z_stack_of_unnamed_planes_is_no_2d_image(tmp_path):
+    """Its colour samples are its channels, so its unnamed planes are left to the shape rule,
+    which refuses it as a 2D image."""
+    p = tmp_path / "rgb.tif"
+    tifffile.imwrite(p, np.zeros((6, 16, 16, 3), np.uint8), photometric="rgb")
+    assert tifffile.TiffFile(p).series[0].axes == "QYXS"
+    with pytest.raises(ValueError, match="measure it with a 3D analysis"):
+        io.load_image(p)

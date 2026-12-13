@@ -72,7 +72,7 @@ def test_depth_workers_skip_the_stacks_one_process_skips(tmp_path):
         out = tmp_path / f"out{workers}"
         with pytest.raises(ValueError, match="2 of 4 file\\(s\\) could not be measured") as e:
             depth_batch.run(mpath, str(out), workers=workers)
-        assert "\n  slow/slow_0.tif: has 1 z-slice" in str(e.value)
+        assert "\n  slow/slow_0.tif: a single 2D plane, not a z-stack" in str(e.value)
     _same_csvs(tmp_path / "out1", tmp_path / "out2")
     assert (tmp_path / "out1" / "failures.csv").read_text() == (
         tmp_path / "out2" / "failures.csv"

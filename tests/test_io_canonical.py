@@ -33,6 +33,13 @@ def test_canonicalize_image_bad_ndim_raises():
         io_canonical.canonicalize_image(np.zeros((2, 2, 2, 2)), {"channel_names": []})
 
 
+def test_canonicalize_image_of_many_unnamed_planes_says_they_are_channels():
+    # a reader that names no axes (a TIFF's are named, `image_axes`): the shape rule, said
+    with pytest.warns(RuntimeWarning, match="its 6 planes are treated as channels"):
+        img, _ = io_canonical.canonicalize_image(np.zeros((6, 8, 8)), {"channel_names": []})
+    assert img.shape == (6, 8, 8)
+
+
 def test_squeeze_trailing_singleton():
     arr = np.zeros((2, 3, 8, 8, 1), dtype=np.uint16)
     out = io_canonical.squeeze_singleton_dims(arr)
