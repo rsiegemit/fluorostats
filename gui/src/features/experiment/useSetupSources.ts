@@ -7,6 +7,7 @@ import { keys } from "@/api/hooks";
 import type { Analysis, Manifest } from "@/api/types";
 import { useApp } from "@/app/store";
 import { basename, dirname } from "@/lib/format";
+import { DATASET_LAYOUT } from "@/lib/copy";
 import { type NestMode, nothingFound } from "./fill";
 import type { Draft } from "./model";
 import { fillFromFolder } from "./fillFromFolder";
@@ -52,7 +53,7 @@ export function useFillFromFolder({ draft, dispatch, setExtras, setNotes, setInp
         setInputDir(folder);
         setFolderPath(folder);
         setStarted(true);
-        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${nothingFound(out).toLowerCase()}. Choose the folder that holds one sub-folder per condition, or one folder of stacks named by condition (A_1, A_2, B_1).`);
+        if (!out.draft.conditions.length) setStartError(`${basename(folder)}: ${nothingFound(out).toLowerCase()}. Choose the folder that holds ${DATASET_LAYOUT}.`);
       } catch (e) {
         setStartError(`Could not read ${basename(folder)}: ${(e as Error).message}`);
       } finally {

@@ -163,6 +163,9 @@ describe("words and levels have one home", () => {
   it("writes the interval level and the significance level only in lib/copy.ts (held to stats.py by tests/test_literals.py)", () => {
     expect(offenders(except(join("lib", "copy.ts")), /\b95 ?%|(<|&lt;|≥|>=|≤)\s*0\.05\b/)).toEqual([]);
   });
+  it("says how a dataset is laid out only through lib/copy.ts's DATASET_LAYOUT (hardcoded r13 N6)", () => {
+    expect(offenders(except(join("lib", "copy.ts")), /(sub-?folder|folder) per condition|named by condition \(/i)).toEqual([]);
+  });
   it("names the app only through lib/appName.ts", () => {
     expect(offenders(except(join("lib", "appName.ts")), /FluoroStats/)).toEqual([]);
   });
