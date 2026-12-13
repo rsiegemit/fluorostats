@@ -1,5 +1,5 @@
 {
-  "_about": "Channel names and what both sides read in them (src/fluorostats/dyes.json): live / dead as viability.py's LIVE_DYES / DEAD_DYES match, the display colour as the interface shows the channel (null: no colour of its own), and whether a stack's names choose the Live/Dead analysis in the interface. Checked by tests/test_viability.py and gui lib/dyes.test.ts.",
+  "_about": "Channel names and what both sides read in them (src/fluorostats/dyes.json): live / dead as viability.py's LIVE_DYES / DEAD_DYES match, the display colour as the interface shows the channel (null: no colour of its own), whether a stack's names choose the Live/Dead analysis in the interface, and whether a name only numbers its channel (`placeholder`: the engine's gui/stacks.channel_label and the interface's lib/channelName.ts then name it by its place). Checked by tests/test_viability.py and gui lib/dyes.test.ts.",
   "names": [
     {"name": "Calcein AM", "live": true, "dead": false, "color": "green"},
     {"name": "AF488", "live": true, "dead": false, "color": "green"},
@@ -37,5 +37,25 @@
     {"names": ["GFP", "mCherry"], "live_dead": false},
     {"names": ["SYTOX Green"], "live_dead": false},
     {"names": [], "live_dead": false}
+  ],
+  "placeholders": [
+    {"name": "Ch1", "placeholder": true},
+    {"name": "Ch_01", "placeholder": true},
+    {"name": "C1", "placeholder": true},
+    {"name": "Channel 2", "placeholder": true},
+    {"name": "CH0", "placeholder": true},
+    {"name": "ch 3", "placeholder": true},
+    {"name": "C-2", "placeholder": true},
+    {"name": "channel_04", "placeholder": true},
+    {"name": "AF488", "placeholder": false},
+    {"name": "DAPI", "placeholder": false},
+    {"name": "Channel", "placeholder": false},
+    {"name": "C", "placeholder": false},
+    {"name": "Cy5", "placeholder": false},
+    {"name": "Ch1 GFP", "placeholder": false},
+    {"name": "Ch2-488", "placeholder": false},
+    {"name": "C2C12", "placeholder": false},
+    {"name": "Chromeo 488", "placeholder": false},
+    {"name": "CF488", "placeholder": false}
   ]
 }

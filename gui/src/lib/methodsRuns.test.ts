@@ -196,7 +196,7 @@ describe("an Explore preview's Methods paragraph is true for the preview", () =>
   it("says which Live/Dead channel was taken by position, never that dye names identified it", () => {
     const record = analyzeRecord(viability, {}, { channelNames: ["C1", "C2"], blank: null, version: null, result: result("viability", [warning("live", 0, "'C1', 'C2'"), warning("dead", 1, "'C1', 'C2'")]) });
     const text = methodsParagraph(record);
-    expect(text).toContain("(live and dead channels taken by position (live: channel 1, named “C1”; dead: channel 2, named “C2”), as no channel name showed a live or dead dye)");
+    expect(text).toContain("(live and dead channels taken by position (live: channel 1; dead: channel 2), as no channel name showed a live or dead dye)");
     expect(text).not.toMatch(/identified by|dye names/);
     // only the live one by position: the dead one by its channel name
     const one = methodsParagraph(analyzeRecord(viability, {}, { channelNames: ["Hoechst", "PI"], blank: null, version: null, result: result("viability", [warning("live", 0, "'Hoechst', 'PI'")]) }));

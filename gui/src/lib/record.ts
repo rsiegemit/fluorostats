@@ -5,6 +5,7 @@ import { ROLE, type Param } from "@/api/types"; import { PLANES_WORDS } from "@/
 import { commonFolder, upperFirst, withoutAside } from "./format";
 import { kindLabel } from "./kindLabel";
 import { omnibusMinGroups } from "./omnibusMin";
+import { isPlaceholderChannel } from "./channelName";
 import { metricInfo, shownUnits } from "./metrics";
 import { TOOLS } from "./tools";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
@@ -281,7 +282,7 @@ const channelText = (v: Json, names: readonly string[], leaf = ""): string => {
   if (typeof v !== "number") return v === null ? "Chosen automatically" : settingValue("channel", v);
   const name = names[v];
   // as the settings form names it: the dye, else its place counted from 1 (a reader's "Ch2" is no dye)
-  return name && !/^(ch|c)\s*\d+$/i.test(name.trim()) ? name : `Channel ${v + 1}`;
+  return name && !isPlaceholderChannel(name) ? name : `Channel ${v + 1}`;
 };
 
 /** One recorded setting, labelled as the analysis form labels it (catalog `Param`), else humanised. */
