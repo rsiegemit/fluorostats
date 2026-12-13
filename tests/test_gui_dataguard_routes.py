@@ -1,5 +1,5 @@
-"""Release regressions of the data guard: every HIGH finding of review rounds 9-11 that let a run
-or a side run write into a folder the user keeps data in, without asking.
+"""The data guard on the routes that write: a run or a side run never writes into a folder the
+user keeps data in without asking.
 
 Each test sends the request the interface sends and expects the server's question (HTTP 409,
 reason ``data_folder``), naming the folder that is data. They stand beside tests/test_gui_dataguard.py,

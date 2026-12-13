@@ -69,7 +69,7 @@ head="$(git rev-parse --short HEAD)"  # the commit checked, named again in the t
 echo "release check of $head ($(git rev-parse --abbrev-ref HEAD)); logs in $logs"
 started=$(date +%s)
 
-step "ruff" bash -c 'ruff check src tests benchmarks examples gui/scripts scripts && ruff format --check src tests scripts'
+step "ruff" bash -c 'ruff check src tests benchmarks examples scripts gui/scripts desktop/scripts desktop/sidecar && ruff format --check src tests scripts'
 step "mypy" uvx --python 3.13 --with-editable '.[gui]' mypy==2.4.0 src/fluorostats
 step "pytest (100% coverage)" "$dev_python" -m pytest -q -p no:cacheprovider --cov=fluorostats --cov-fail-under=100
 if [[ -f "$papers/benchmarks/check_fig6.py" ]]; then

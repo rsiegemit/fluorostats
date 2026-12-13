@@ -1,6 +1,5 @@
 """A dye front at different depths across the field (a tilted sample, or dye that came
-in from a side) is said beside the depth preview, never averaged in silence (r15
-walk-6 L3)."""
+in from a side) is said beside the depth preview, never averaged in silence."""
 
 from __future__ import annotations
 

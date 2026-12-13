@@ -8,7 +8,7 @@
 
 ---
 
-FluoroStats is a Python CLI tool and library that converts microscopy images — confocal z-stacks, widefield fluorescence, any major microscope format — into the numbers, statistics, and figures needed for publication. No ImageJ macros, no manual thresholding, no spreadsheet wrangling.
+FluoroStats is a Python library and command-line tool, with a point-and-click interface and a desktop app. It reads confocal z-stacks and widefield images in the major microscope formats and writes the measurements, statistics and figures a paper needs, with no ImageJ macros, no manual thresholding and no spreadsheet work.
 
 ## Why FluoroStats?
 
@@ -80,9 +80,10 @@ pip install "fluorostats[all] @ git+https://github.com/rsiegemit/fluorostats.git
 
 TIFF, OME-TIFF, PNG, JPEG, and BMP are supported out of the box.
 
-`requirements.lock` pins the current tested environment; install it first with
-`pip install -r requirements.lock`. The published benchmark numbers were made
-with the v0.9.1 release (tag `v0.9.1`, DOI
+`desktop/engine-requirements.txt` pins one tested environment for Python 3.13: every
+extra, at the versions the desktop app ships, which the test suite runs on before each
+app build. Install it first with `pip install -r desktop/engine-requirements.txt`. The published
+benchmark numbers were made with the v0.9.1 release (tag `v0.9.1`, DOI
 [10.5281/zenodo.23461861](https://doi.org/10.5281/zenodo.23461861)), whose own
 `requirements.lock` reproduces them exactly.
 
@@ -200,7 +201,7 @@ options:
 
 | Option | What it does |
 |---|---|
-| `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers` |
+| `--workers N` | Stacks analysed at once, each in its own process. Default `auto`: the smallest of the CPU count, the number of stacks and a memory cap (half the computer's physical memory divided by 56 × the largest stack's size on disk, the measured peak memory of analysing one stack; 1 where the memory size is unknown). `--workers 1` analyses them one after another. Results are identical whatever it is; the count used is recorded in `run_config.json` as `workers`, and whether it was chosen automatically as `workers_auto` |
 | `--overwrite` | Replace files in the output folder that another tool or the user wrote (default: refuse) |
 
 ### Review Results
@@ -255,7 +256,7 @@ FluoroStats also has a point-and-click interface that runs in your web browser o
 own computer. Install it with the `gui` extra and start it from a terminal:
 
 ```bash
-pip install "fluorostats[gui]"
+pip install "fluorostats[gui] @ git+https://github.com/rsiegemit/fluorostats.git"
 fluorostats gui
 ```
 
@@ -557,7 +558,7 @@ A parallel manifest-driven driver quantifies **Live/Dead viability** across many
 fluorostats viability manifest.json   # or: from fluorostats.viability_batch import run
 ```
 
-With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`, and viability (live / (live + dead)) as the 3D masks and each 2D reduction of them read it: `viability_3d`, `viability_mip`, `viability_midplane`, `viability_brightest` and `viability_mean_slices` (the mean of every slice's own viability; `viability.shortcut_viability`); `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns. (The six CLI subcommands are `quant3d`, `quant2d`, `depth`, `viability`, `domains`, and `formats`.)
+With `"depth_profile": true` the run also writes viability against depth (`viability_depth_per_stack.csv`, one row per stack and z slice, and `viability_depth_group.csv`, group mean ± SEM per depth, both from `viability_depth_profile`); `"attenuation_correction": "max"` (or `"first"`, `"mean"`) scales every z slice to that reference with `attenuation_correct` before anything is measured, which changes every readout. Both are off by default. Two more opt-in switches add, and change, nothing else: `"shortcuts_2d": true` adds `live_frac_midplane` and `live_frac_brightest` to `viability_per_stack.csv` (the 3D live mask's middle slice and its brightest slice, `viability.shortcut_fractions`), the single-slice 2D shortcuts to set beside `live_frac_mip` and `live_frac_3d`, and viability (live / (live + dead)) as the 3D masks and each 2D reduction of them read it: `viability_3d`, `viability_mip`, `viability_midplane`, `viability_brightest` and `viability_mean_slices` (the mean of every slice's own viability; `viability.shortcut_viability`); `"figures": true` writes `figures/<group>_<label>_livedead.png` (each stack's live/dead projection, `projections.live_dead_mip`) and `figures/<measure>_box.png` (a box plot by condition of live coverage, live density, viability by area and the 3D live fraction). See [`fluorostats.viability_batch`](https://github.com/rsiegemit/fluorostats/blob/main/src/fluorostats/viability_batch.py) for the schema and columns.
 
 ### Per-object measurements
 
@@ -848,6 +849,9 @@ plots and lollipops from a results table (All CLI Options).
 
 ## All CLI Options
 
+`fluorostats --help` lists every command, and `fluorostats <command> --help` lists its
+options and their defaults.
+
 <details>
 <summary>fluorostats quant3d</summary>
 
@@ -1120,8 +1124,8 @@ Files: `isosurface.*`, `voxels.*`, `isosurface.obj|stl`.
 ```bash
 pip install -e ".[dev]"
 pytest --cov=fluorostats          # the suite runs at 100% line coverage
-ruff check src tests benchmarks examples
-ruff format --check src tests
+ruff check src tests benchmarks examples scripts gui/scripts desktop/scripts desktop/sidecar
+ruff format --check src tests scripts
 mypy                              # configured in pyproject.toml
 ```
 
