@@ -76,8 +76,9 @@ describe("TablesTab", () => {
   it("puts every action in one Analyse menu: the table's commands, then its chart", async () => {
     render(<TablesTab files={[file("domains_per_stack.csv")]} tool="domains" />);
     await analyse();
+    // its two conditions are too few for a trend: the item says so (r14 walk-3 R13-14)
     const items = [...screen.getByRole("menu", { name: "Analyse" }).querySelectorAll("[role^='menuitem']")].map((i) => i.textContent);
-    expect(items).toEqual([`${TOOLS.compare.name}…`, `${TOOLS.trend.name}…`, `${TOOLS.figure.name}…`, `${TOOLS.plan.name}…`, `${TOOLS.agreement.name}…`, "Add another table's columns…", "Chart this table"]);
+    expect(items).toEqual([`${TOOLS.compare.name}…`, `${TOOLS.trend.name} (needs 3 or more conditions)`, `${TOOLS.figure.name}…`, `${TOOLS.plan.name}…`, `${TOOLS.agreement.name}…`, "Add another table's columns…", "Chart this table"]);
     await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Chart this table" }));
     expect(screen.getByRole("region", { name: "Chart of Per stack" })).toBeInTheDocument();
     await analyse();
