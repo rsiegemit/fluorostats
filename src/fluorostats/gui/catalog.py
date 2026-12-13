@@ -29,6 +29,7 @@ from ..manifest import (
     DEPTH_BOUNDS,
     DEPTH_FIELDS,
     DEPTH_GROUP_FIELDS,
+    READING_FIELDS,
     STACK_ROLES,
     SURFACE_MODES,
     Bound,
@@ -45,6 +46,13 @@ from .forms import (
     Text,
     click_params,
 )
+
+
+def _form_fields(fields: tuple[str, ...]) -> list[str]:
+    """A batch manifest's keys the settings form writes: how a run reads its files
+    (`manifest.READING_FIELDS`) goes as its job options, which the job's manifest then
+    keeps (`jobs.cli_args`)."""
+    return [f for f in fields if f not in READING_FIELDS]
 
 
 class Analysis(BaseModel):
@@ -542,7 +550,7 @@ def _domains_analysis() -> Analysis:
         tested_metrics=list(domains_batch.CONTRAST_METRICS),
         secondary_metrics=list(domains_batch.SECONDARY_METRICS),
         secondary_built_in=True,
-        manifest_fields=list(domains_batch.FIELDS),
+        manifest_fields=_form_fields(domains_batch.FIELDS),
         group_fields=list(domains_batch.GROUP_FIELDS),
         roles=list(domains_batch.ROLES),
         outputs=domains_batch.OUTPUT_FILES,
@@ -607,7 +615,7 @@ def _depth_analysis() -> Analysis:
     return Analysis(
         id="depth",
         title="Dye penetration with depth",
-        summary="How far a dye gets into a material: intensity against depth below the surface, area under the curve, and the penetration constant λ.",
+        summary="How far a signal reaches below the surface (a dye into a material, a stain into a sample): intensity against depth, area under the curve, and the penetration constant λ.",
         input="manifest",
         needs="Stacks grouped by condition, with a blank (no-dye) stack per condition.",
         params=[
@@ -681,7 +689,7 @@ def _depth_analysis() -> Analysis:
         surface_check=True,
         blank_check=True,
         tested_metrics=list(depth_contrasts.CONTRAST_METRICS),
-        manifest_fields=list(DEPTH_FIELDS),
+        manifest_fields=_form_fields(DEPTH_FIELDS),
         group_fields=list(DEPTH_GROUP_FIELDS),
         roles=list(STACK_ROLES),
         outputs=depth_batch.OUTPUT_FILES,
@@ -844,7 +852,7 @@ def _viability_analysis() -> Analysis:
         tested_metrics=list(viability_batch.CONTRAST_METRICS),
         secondary_metrics=list(viability_batch.SECONDARY_METRICS),
         secondary_built_in=True,
-        manifest_fields=list(viability_batch.FIELDS),
+        manifest_fields=_form_fields(viability_batch.FIELDS),
         group_fields=list(viability_batch.GROUP_FIELDS),
         roles=list(viability_batch.STACK_ROLES),
         outputs=viability_batch.OUTPUT_FILES,

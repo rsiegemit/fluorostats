@@ -158,8 +158,8 @@ def cli_args(kind: Kind, job_dir: Path, output_dir: Path, spec: dict[str, Any]) 
 
 def _reading_value(name: str, value: Any) -> Any:
     """A reading setting as its manifest field holds it: a size as a number (the form
-    sends text), a time-lapse choice as it is."""
-    return value if name == "time_points" else float(value)
+    sends text), a choice (a time-lapse's, the planes') as it is."""
+    return float(value) if name.endswith("_um") else value
 
 
 def rerun_spec(

@@ -92,11 +92,12 @@ function blanksAmongCopies(ex: Experiment): boolean {
   return ex.duplicateQuestion.open && !!ex.blankAsk?.files.some((p) => copies.has(p));
 }
 
-type Step = "labels" | "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
-const ORDER: readonly Step[] = ["labels", "extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
+type Step = "planes" | "labels" | "extras" | "blanks" | "channels" | "time" | "calibration" | "noBlank" | "surface";
+const ORDER: readonly Step[] = ["planes", "labels", "extras", "blanks", "channels", "time", "calibration", "noBlank", "surface"];
 
 /** What each question is about, in a few words, for the footer's "Run asks 2 questions first (extra fields, …)". */
 const TOPICS: Record<Step, string> = {
+  planes: "z-slices or channels",
   labels: "label images",
   extras: "extra fields",
   blanks: "files named like blanks",
@@ -153,7 +154,7 @@ export function useRunQuestions(ex: Experiment) {
   const firstSlice = useFirstSliceAsk(ex);
   const imaging = useImagingAsk(ex);
   const goOn = useGoOn(setStep, { checking: ex.checking, blocked: ex.blocked }, (from) => next(from));
-  const due: Record<Step, boolean> = { labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
+  const due: Record<Step, boolean> = { planes: imaging.due.planes, labels: labels.length > 0, extras: extras > 0, blanks: !!blanks && !answered, channels: odd.length > 0, time: imaging.due.time, calibration: imaging.due.calibration, noBlank: noBlank.length > 0, surface: firstSlice.due };
   const go = (choice: BlankAnswer | null, set: SettingValues = {}) => {
     setStep(null);
     // a folder analysis's run leaves the files chosen as blanks out of its samples (--leave-out); settings a question
@@ -187,11 +188,10 @@ export function useRunQuestions(ex: Experiment) {
   const answerLabels = labelAnswerer(ex, labels, next, goOn);
   const markExtras = () => (ex.dispatch({ type: "acceptSuggestions" }), goOn("extras"));
   const keepOutOdd = () => (ex.dispatch(leaveOutNoDye(odd)), goOn("channels"));
-
   // detecting goes on with the surface detected; running from the first slice is not asked again
   const surface = { n: firstSlice.n, onDetect: () => firstSlice.detect(() => goOn("surface")), onRun: () => firstSlice.accept(() => next("surface")) };
 
-  const shown = step && due[step] ? step : due.blanks && blanksAmongCopies(ex) ? "blanks" : null;
+  const shown = step && due[step] ? step : due.planes ? "planes" : due.blanks && blanksAmongCopies(ex) ? "blanks" : null;
   return {
     shown,
     of: order.of(shown, due),
@@ -209,5 +209,6 @@ export function useRunQuestions(ex: Experiment) {
     // an answer changes the settings: the checks it starts settle first, so the questions they raise are never skipped
     time: imaging.time(() => goOn("time"), () => setStep(null)),
     calibration: imaging.calibration(() => goOn("calibration")),
+    planes: imaging.planes(() => (step === "planes" ? goOn("planes") : setStep(null))),
   };
 }

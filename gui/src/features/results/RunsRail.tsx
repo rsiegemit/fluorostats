@@ -109,6 +109,8 @@ function RunList({ jobs, loading, failed, selectedJob, onSelect }: RunListProps)
 
 /** The most characters of a run's distinguishing end the rail keeps whole. */
 const RAIL_TAIL = 18;
+/** The most words of a repeat's suffix read as a setting and its value ("Signal threshold Li"), whose value is kept. */
+const SETTING_WORDS = 4;
 
 /**
  * A run's name as the rail shows it: its distinguishing end, the part after its last " · " ("· Sensitivity 1.3") or a
@@ -120,7 +122,10 @@ export function railTitle(title: string): { head: string; tail: string } {
   const dot = title.lastIndexOf(" · ");
   const comma = title.lastIndexOf(", ");
   const at = dot >= 0 ? dot : comma >= 0 && /\d/.test(title.slice(comma)) ? comma : -1;
-  return at > 0 && title.length - at <= RAIL_TAIL ? { head: title.slice(0, at), tail: title.slice(at) } : { head: title, tail: "" };
+  if (at > 0 && title.length - at <= RAIL_TAIL) return { head: title.slice(0, at), tail: title.slice(at) };
+  // a setting too long to keep whole keeps its value, its last word ("Copy run · Signal thr… Li"), never cut away (r14 walk-3 L9)
+  const value = dot > 0 && title.slice(dot + 3).split(" ").length <= SETTING_WORDS ? title.lastIndexOf(" ") : -1;
+  return value > dot + 3 && title.length - value <= RAIL_TAIL ? { head: title.slice(0, value), tail: title.slice(value) } : { head: title, tail: "" };
 }
 
 function JobItem({ job, selected: on, label, onSelect }: { job: Job; selected: boolean; label: ReturnType<typeof useRunLabel>; onSelect: Props["onSelect"] }) {

@@ -138,6 +138,23 @@ describe("FolderPicker", () => {
     expect(api.dataFolder).not.toHaveBeenCalled();
   });
 
+  it("starts above a folder that is gone, uses the sub-folder chosen in the list, and says what it reads (r14 walk-3 R13-13, R13-12)", async () => {
+    const { ApiError } = await import("@/api/client");
+    api.roots.mockResolvedValue({ roots: ["/lab"], workdir: "/work" });
+    api.files.mockImplementation((p: string) =>
+      p === "/lab/out/Copy A" ? Promise.reject(new ApiError(404, "/lab/out/Copy A does not exist")) : Promise.resolve({ path: p, parent: p === "/lab" ? null : "/lab", entries: p === "/lab/out" ? [entry(p, "Copy A moved", "folder"), entry(p, "Other", "folder")] : [] }),
+    );
+    const onPick = vi.fn();
+    wrap(<FolderPicker title="Where the stacks are now" start="/lab/out/Copy A" mode={{ kind: "folder", onPick, summary: (f) => `Reads the stacks from “${f.split("/").pop()}”.` }} onCancel={() => {}} />);
+    const list = await screen.findByRole("listbox", { name: "Folders in out" });
+    expect(screen.getByRole("button", { name: "Use “out”" })).toBeEnabled();
+    fireEvent.mouseDown(within(list).getByRole("option", { name: /Copy A moved/ }));
+    expect(await screen.findByRole("button", { name: "Use “Copy A moved”" })).toBeInTheDocument();
+    expect(screen.getByText("Reads the stacks from “Copy A moved”.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use “Copy A moved”" }));
+    expect(onPick).toHaveBeenCalledWith("/lab/out/Copy A moved");
+  });
+
   it("opens a folder of tables a script wrote (no run record) as its tables, never a dead end (r14 walk-1 M-l)", async () => {
     api.roots.mockResolvedValue({ roots: ["/data"], workdir: "/work" });
     const onPick = vi.fn();

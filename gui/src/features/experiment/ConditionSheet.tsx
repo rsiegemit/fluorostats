@@ -37,8 +37,10 @@ export function ConditionSheet({ ex, sheetKind }: { ex: Experiment; sheetKind: A
   const { clear } = selection;
   // no condition has a blank: one sentence over the sheet, not the same one under every row
   const noBlank = blanksUsed && draft.conditions.length > 1 && draft.conditions.every((c) => c.stacks.length > 0 && !c.blanks.length);
+  // a file that cannot be read keeps its reason for the run's record and Methods ("not a TIFF file"), never only
+  // "could not be read or measured" (r14 walk-3 R14-3); any other is left out by choice (`leaveOutUnreadable`)
   const leaveOut = (ids: string[]) => {
-    out.leaveOut(ids);
+    ex.leaveOutUnreadable(ids);
     clear();
   };
 

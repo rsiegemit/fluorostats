@@ -35,11 +35,13 @@ from ..io_vendors import install_hint
 from ..report import RUN_RECORD  # what makes a folder a run
 from . import prefs
 from .prefs import PREFS_FILE, read_prefs, write_prefs
+from .refusals import RefusalRoute
 from .security import confine
 from .settings import GuiSettings
 
 Kind = Literal["folder", "volume", "image", "manifest", "run", "other"]
-router = APIRouter(prefix="/api", tags=["files"])
+# a folder since moved is listed as gone, an answer, never a failed request (`refusals`)
+router = APIRouter(prefix="/api", tags=["files"], route_class=RefusalRoute)
 
 RUN_DEPTH = 3  # folder levels below a run whose tables still belong to it
 # File systems served over the network (the mount table's names on Linux and macOS;

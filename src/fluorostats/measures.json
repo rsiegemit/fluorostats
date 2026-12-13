@@ -257,7 +257,7 @@
    "check": true,
    "label": "Fit quality (R²)",
    "format": "number",
-   "digits": 3,
+   "digits": 2,
    "help": "How closely the exponential fit follows the profile: 1 is perfect. Fits below the run's threshold are not accepted."
   },
   "lambda_rmse": {

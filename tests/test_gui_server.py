@@ -407,9 +407,15 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert by_id["viability"].tested_metrics == list(viability_batch.CONTRAST_METRICS)
     assert by_id["depth"].tested_metrics == ["auc_normalized", "lambda_um"]
     assert "n_branches" not in by_id["quant3d"].tested_metrics
-    # the manifest keys each driver accepts, so the interface can tell manifests apart
-    assert by_id["domains"].manifest_fields == list(domains_batch.FIELDS)
-    assert by_id["viability"].manifest_fields == list(viability_batch.FIELDS)
+    # the manifest keys each driver accepts, so the interface can tell manifests apart; how
+    # a run reads its files goes as its job options (r14 ood N2)
+    from fluorostats.manifest import READING_FIELDS
+
+    def form(fields):
+        return [f for f in fields if f not in READING_FIELDS]
+
+    assert by_id["domains"].manifest_fields == form(domains_batch.FIELDS)
+    assert by_id["viability"].manifest_fields == form(viability_batch.FIELDS)
     assert {"auc_windows_um", "reducer"} <= set(by_id["depth"].manifest_fields)
     assert by_id["quant3d"].manifest_fields == []
     # a viability group takes a colour for its box plots, never a blank

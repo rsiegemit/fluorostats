@@ -55,6 +55,9 @@ describe("preview errors", () => {
     expect(nuclear.fix).toBe("");
     const listed = previewErrorText(new ApiError(422, "no channel name identifies the live channel among ['x'], and the channel left by position (DAPI, Ki-67) is a nuclear stain"));
     expect(listed.message).toContain("the channel left, “DAPI, Ki-67”, is a nuclear stain");
+    // several channels left, each named as the stack names it (r14 ood L11)
+    const three = previewErrorText(new ApiError(422, "no channel name identifies the live channel among ['DAPI', 'Phalloidin-488', 'Ki-67 (Cy5)'], and the channel left by position (DAPI, Phalloidin-488, Ki-67 (Cy5)) is a nuclear stain or transmitted light, not a live dye; set live_channel to choose it"));
+    expect(three.message).toBe("No channel name shows a live dye, and the channels left, “DAPI”, “Phalloidin-488”, “Ki-67 (Cy5)”, are nuclear or structural stains or transmitted light, which mark every cell or none: choose the live channel.");
   });
 
   it("gives an unreadable stack's reason once, with no setting to change (S17)", () => {

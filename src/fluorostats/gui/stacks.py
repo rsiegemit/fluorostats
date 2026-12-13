@@ -33,6 +33,7 @@ from pydantic import BaseModel
 from .. import io as fio
 from ..gui_defaults import APP_NAME
 from ..notes import collecting
+from ..io_canonical import planes as planes_read
 from ..io_canonical import time_points as time_points_read
 from ..io_vendors import MissingReader
 from ..viability import channel_note
@@ -111,10 +112,11 @@ def user_notes(caught: Iterable[warnings.WarningMessage]) -> list[str]:
     return list(dict.fromkeys(notes))
 
 
-def load_stack(path: Path, time_points: str = "first") -> Stack:
+def load_stack(path: Path, time_points: str = "first", planes: str | None = None) -> Stack:
     """A volume (or a 2D image, as one z-slice) with its display ranges and the
-    reader's warnings; a time-lapse read by ``time_points`` (`io_canonical.time_points`)."""
-    with collecting() as caught, time_points_read(time_points):
+    reader's warnings; a time-lapse read by ``time_points`` (`io_canonical.time_points`),
+    unlabelled planes as ``planes`` (`io_canonical.planes`)."""
+    with collecting() as caught, time_points_read(time_points), planes_read(planes):
         if path.is_dir() or path.suffix.lower() in fio.VOLUME_SUFFIXES:
             data, meta = fio.load_volume(path)
         else:
@@ -149,18 +151,23 @@ class StackCache:
     ``max_bytes`` (`Stack.nbytes`; the newest stack is kept even when larger). A
     stack requested while it is loading is loaded once: later callers wait for it. A file
     whose content cannot be read (`UNREADABLE_CONTENT`) is refused again from memory until
-    it changes, never read again for every thumbnail and check that asks."""
+    it changes, never read again for every thumbnail and check that asks. ``planes``
+    holds what the user said the unlabelled planes of a file are (`io_canonical.PLANES`),
+    by path, for this launch: every read of that file takes it."""
 
     def __init__(self, max_bytes: int | None = None):
         self.max_bytes = default_budget() if max_bytes is None else max_bytes
-        self._items: OrderedDict[tuple[str, int, str], Stack] = OrderedDict()
-        self._loading: dict[tuple[str, int, str], Future[Stack]] = {}
-        self._failed: dict[tuple[str, int, str], Exception] = {}
+        self._items: OrderedDict[tuple[str, int, str, str | None], Stack] = OrderedDict()
+        self._loading: dict[tuple[str, int, str, str | None], Future[Stack]] = {}
+        self._failed: dict[tuple[str, int, str, str | None], Exception] = {}
         self._lock = threading.Lock()
+        self.planes: dict[str, str] = {}
 
     def get(self, path: Path, time_points: str = "first") -> Stack:
-        """The stack at ``path`` (a time-lapse read by ``time_points``)."""
-        key = (str(path), path.stat().st_mtime_ns, time_points)
+        """The stack at ``path`` (a time-lapse read by ``time_points``, its unlabelled
+        planes as the user said, `planes`)."""
+        planes = self.planes.get(str(path))
+        key = (str(path), path.stat().st_mtime_ns, time_points, planes)
         with self._lock:
             if key in self._items:
                 self._items.move_to_end(key)
@@ -175,7 +182,7 @@ class StackCache:
         if pending is not None:
             return pending.result()
         try:
-            stack = load_stack(path, time_points)
+            stack = load_stack(path, time_points, planes)
         except BaseException as e:
             future.set_exception(e)
             if isinstance(e, UNREADABLE_CONTENT):
@@ -220,6 +227,10 @@ class StackMeta(BaseModel):
     live_dead_note: str = ""
     # the time points of a time-lapse file (1: not a time-lapse); one of them is shown
     time_points: int = 1
+    # the planes of a file that does not say whether they are z-slices or channels (0:
+    # none such), and what the user said they are (None: not asked yet, read as z)
+    unlabelled_planes: int = 0
+    planes: str | None = None
 
 
 def png(arr: np.ndarray) -> Response:
@@ -347,6 +358,8 @@ def get_meta(request: Request, path: str) -> StackMeta:
         # them ("Channel 1", not the reader's "Ch1")
         live_dead_note=live_dead_note(names, st.data.shape[0]),
         time_points=int(st.meta.get("time_points", 1)),
+        unlabelled_planes=int(st.meta.get("unlabelled_planes", 0)),
+        planes=request.app.state.stacks.planes.get(str(st.path)),
     )
 
 
@@ -494,6 +507,7 @@ def _imaging(
         "channels": [str(n) for n in meta.get("channel_names") or []],
         "constant": constant,
         "time_points": int(meta.get("time_points", 1)),
+        "unlabelled_planes": int(meta.get("unlabelled_planes", 0)),
         "snr": snrs,
     }
 
@@ -529,7 +543,7 @@ class Header(BaseModel):
     live_dead_note: str = ""
 
 
-def _header(path: str, readable: tuple[Path, ...]) -> Header:
+def _header(path: str, readable: tuple[Path, ...], said: dict[str, str]) -> Header:
     try:
         p = confine(path, readable)
     except HTTPException:  # outside the folders read: its picture says why
@@ -537,7 +551,7 @@ def _header(path: str, readable: tuple[Path, ...]) -> Header:
     if not p.exists():
         return Header(path=path, state="unreadable", reason="it is no longer there")
     try:
-        with collecting():  # its notes are said when it is read
+        with collecting(), planes_read(said.get(str(p))):  # its notes are said when read
             shape, meta = fio.read_volume_layout(p)
     except NotImplementedError:
         return Header(path=path, state="unknown")
@@ -559,7 +573,24 @@ def post_headers(request: Request, body: HeadersIn) -> list[Header]:
     alone (`fio.read_volume_layout`): an experiment of hundreds of stacks is checked in
     seconds, before their pictures (each a whole read) are drawn."""
     readable = request.app.state.settings.readable
-    return [_header(path, readable) for path in body.paths]
+    said = request.app.state.stacks.planes
+    return [_header(path, readable, said) for path in body.paths]
+
+
+class PlanesIn(BaseModel):
+    paths: list[str]
+    planes: Literal["z", "channels"]  # `io_canonical.PLANES`
+
+
+@router.post("/planes")
+def post_planes(request: Request, body: PlanesIn) -> dict:
+    """What the unlabelled planes of these files are, as the user said (`PLANES`): every
+    read of them in this launch takes it (`StackCache.planes`), its pictures, previews
+    and headers alike (r14 ood M5)."""
+    readable = request.app.state.settings.readable
+    paths = [str(confine(p, readable)) for p in body.paths]
+    request.app.state.stacks.planes.update(dict.fromkeys(paths, body.planes))
+    return {"paths": paths, "planes": body.planes}
 
 
 @router.get("/volume")

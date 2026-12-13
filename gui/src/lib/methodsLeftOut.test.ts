@@ -66,4 +66,9 @@ describe("Methods on a time-lapse counted by time point (r14 corr M-C)", () => {
     expect(withTimePoints(conditions, { counted: [["A", 10]] })).toBe(conditions);
     expect(conditionsSentence(conditions, false)).toBe("Conditions: A (n = 2) and B (n = 2).");
   });
+
+  it("quotes a name holding brackets or commas, so its own count is never read as the run's (r14 ood L14)", () => {
+    const odd = [{ name: "Contrôle (n=3)", primary: 3, aux: 0, background: [] }, { name: "batch.1", primary: 3, aux: 0, background: [] }];
+    expect(conditionsSentence(odd, false)).toBe("Conditions: “Contrôle (n=3)” (n = 3) and batch.1 (n = 3).");
+  });
 });

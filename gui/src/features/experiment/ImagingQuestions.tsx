@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Notice, NoticeActions, TextInput } from "@/components";
+import type { Planes } from "@/api/types";
+import { useAnswerPlanes } from "@/features/analyze/PlanesQuestion";
 import type { Imaging } from "./thumbs";
 import { filesKey, folderAnswers, rememberAnswers, type FolderAnswers, type SizeAnswer, type TimeAnswer } from "./imagingMemory";
 import { commonFolder } from "./naming";
@@ -11,6 +13,15 @@ export interface ImagingAsks {
   timeLapse: { n: number; points: number; byPath: Record<string, number> };
   /** The files that record no voxel size on some axis, whether any is a z-stack (a z-step to give too), and their paths. */
   uncalibrated: { n: number; z: boolean; paths: string[] };
+  /** The files of a few planes that do not say whether they are z-slices or channels, the most planes one has, and their
+      paths: asked over every stack, also those an analysis cannot measure as read (r14 ood M5). */
+  planes?: { n: number; most: number; paths: string[] };
+}
+
+/** The files among `imaging` that do not say whether their planes are z-slices or channels (`unlabelled_planes`). */
+export function planesAsk(imaging: ReadonlyMap<string, Imaging>): NonNullable<ImagingAsks["planes"]> {
+  const unnamed = [...imaging].filter(([, im]) => (im.unlabelled_planes ?? 0) > 0);
+  return { n: unnamed.length, most: Math.max(0, ...unnamed.map(([, im]) => im.unlabelled_planes ?? 0)), paths: unnamed.map(([p]) => p) };
 }
 
 /** The time-lapses and the files without a pixel size among the stacks read (`stacks.imaging`). */
@@ -56,6 +67,8 @@ export function useImagingAsk(ex: AskingExperiment) {
   // (a single plane over time, TYX, as much as a z-stack over time)
   const conditions = manifest || !!ex.sheetKind;
   const lapses = Object.keys(asks.timeLapse.byPath);
+  const unnamed = asks.planes?.paths ?? [];
+  const planes = usePlanesAnswer(unnamed, ex.settings?.planes);
   const folder = commonFolder([...lapses, ...asks.uncalibrated.paths]);
   const [, rerender] = useState(0);
   const memory = folderAnswers(folder);
@@ -75,6 +88,7 @@ export function useImagingAsk(ex: AskingExperiment) {
     due: {
       time: lapses.length > 0 && (!time || (((time === "each" && manifest) || (time === "conditions" && conditions)) && unsplit)),
       calibration: asks.uncalibrated.n > 0 && !ex.settings.pixel_size_um && !ex.settings.z_step_um && !size,
+      planes: unnamed.length > 0 && !ex.settings?.planes, // never read as z silently: asked until answered
     },
     /** The remembered answers' settings, for a run that asks nothing. */
     remembered: { ...(lapses.length ? timeSet(time, manifest) : {}), ...(asks.uncalibrated.n ? sizeSet(size) : {}) },
@@ -101,7 +115,33 @@ export function useImagingAsk(ex: AskingExperiment) {
       },
       onPixels: () => settle({ sizeFiles, size: "pixels" }, then, {}),
     }),
+    planes: (then: (set: Record<string, unknown>) => void) => planesQuestion(ex, asks, planes, then),
   };
+}
+
+/** Run's question on the planes files do not name: the server is told, and the run (`--planes`) given the answer. */
+function planesQuestion(ex: AskingExperiment, asks: ImagingAsks, planes: ReturnType<typeof useAnswerPlanes>, then: (set: Record<string, unknown>) => void) {
+  const paths = asks.planes?.paths ?? [];
+  const onAnswer = (answer: Planes) =>
+    void planes.answer(paths, answer).then((ok) => {
+      if (!ok) return;
+      ex.setSetting("planes", answer);
+      then({ planes: answer });
+    });
+  return { n: paths.length, most: asks.planes?.most ?? 0, error: planes.error, onAnswer };
+}
+
+/** The server told what the experiment's unnamed planes are, as its settings say (a page opened again, the server
+    started again: it reads them as z until told), once per answer and files. */
+function usePlanesAnswer(paths: readonly string[], said: unknown) {
+  const planes = useAnswerPlanes();
+  const key = `${String(said)}\n${filesKey(paths)}`;
+  useEffect(() => {
+    if (paths.length && (said === "z" || said === "channels")) void planes.answer(paths, said);
+    // the answer and the files are the key
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return planes;
 }
 
 /** The first answer of a question takes the focus when it shows, so the keyboard is where the choice is. */

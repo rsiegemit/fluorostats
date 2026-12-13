@@ -31,6 +31,25 @@ describe("readBytes", () => {
   });
 });
 
+describe("a preview the server refuses (r14 walk-3 L-q)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("asks for the refusal as an answer, so no failed request is logged, and throws it as the refusal it is", async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ detail: "a.tif: no live or dead dye" }), { headers: { "X-Refusal-As-Answer": "422" } }));
+    vi.stubGlobal("fetch", fetch);
+    const err = await api.preview("viability", { path: "/d/a.tif" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 422, message: "a.tif: no live or dead dye" });
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "X-Refusal-As-Answer": "1" });
+  });
+
+  it("lists a folder since moved as gone the same way: a 404, as the app has always read it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "/d/Copy A does not exist" }), { headers: { "X-Refusal-As-Answer": "404" } })));
+    expect(await api.files("/d/Copy A").catch((e: unknown) => e)).toMatchObject({ status: 404, message: "/d/Copy A does not exist" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ path: "/d", parent: null, entries: [] }))));
+    expect(await api.files("/d")).toEqual({ path: "/d", parent: null, entries: [] });
+  });
+});
+
 describe("a refusal with a reason", () => {
   afterEach(() => vi.unstubAllGlobals());
   it("keeps the engine's reason beside its message", async () => {

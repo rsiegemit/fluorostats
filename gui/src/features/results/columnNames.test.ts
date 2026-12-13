@@ -288,6 +288,12 @@ describe("a depth fit's cells read with their row", () => {
     expect(cellText(0, ok, "depth", undefined, row({ lambda_censored: "above", lambda_bound_um: 475.2 }))).toBe("Beyond the stack (> 475 µm)");
     expect(cellText(0, ok, "depth", undefined, row({}))).toBe("No");
   });
+  it("give R² at two decimals, a useless fit 0.00 (r14 ood L7)", () => {
+    const r2 = col("lambda_r_squared");
+    expect(cellText(-5.36e-8, r2, "depth", undefined, row({}))).toBe("0.00");
+    expect(cellText(0.98765, r2, "depth", 3, row({}))).toBe("0.99");
+    expect(cellText(-0.25, r2, "depth", undefined, row({}))).toBe("−0.25");
+  });
   it("leave a rejected fit's λ blank, and show a censored λ as its bound", () => {
     const lam = col("lambda_um");
     expect(cellText(138.2, lam, "depth", 1, row({ lambda_fit_ok: 0 }))).toBe("");

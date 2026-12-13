@@ -288,6 +288,8 @@ function Lead({ lead, full, groups, title }: { lead: string; full: string; group
     <>
       <p className={s.finding} title={title}>
         {lead}
+        {/* a space before "Why", so the sentence never reads "(censored)Why" when copied or read aloud (r14 ood L14) */}
+        {more && " "}
         {more && (
           <button type="button" className={s.why} aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? "Less" : "Why"}

@@ -33,13 +33,16 @@ function previewFacts(a: Analysis, result: PreviewResult | null): Record<string,
   return { ...(out.scale !== 1 && { downsample_xy: out.scale }), ...(large !== null && { large_diameter_um: large }) };
 }
 
-/** The Live/Dead channels the newest preview took by position (its warnings say which), as a run records them (`channel_flags`). */
+/** The Live/Dead channels the newest preview took by position (its warnings say which), as a run records them (`channel_flags`),
+    and those only a laser line or colour named ("488 nm": the preview's `imaged_as_only`), as a run records them (`channel_guesses`). */
 function previewFlags(a: Analysis, result: PreviewResult | null): Record<string, unknown> {
   if (!result || result.kind !== a.id) return {};
+  const guessed = isProfile(result.out) ? null : result.out.summary.imaged_as_only;
+  const guesses = guessed && typeof guessed === "object" && Object.keys(guessed).length ? { channel_guesses: [{ stack: "", role: ROLE.primary, guessed }] } : {};
   const taken = (result.out.warnings ?? []).flatMap((w) => byPositionOf(w) ?? []);
-  if (!taken.length) return {};
+  if (!taken.length) return guesses;
   const note = `no channel name shows a ${taken.map((t) => t.role).join(" or ")} dye; taken by position`;
-  return { channel_flags: [{ stack: "", role: ROLE.primary, note, taken: Object.fromEntries(taken.map((t) => [t.role, t.index])) }] };
+  return { ...guesses, channel_flags: [{ stack: "", role: ROLE.primary, note, taken: Object.fromEntries(taken.map((t) => [t.role, t.index])) }] };
 }
 
 /** The run record these settings would make: a manifest's keys under `resolved`, a folder run's flat. */

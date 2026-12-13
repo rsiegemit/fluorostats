@@ -285,6 +285,11 @@ describe("nested folders", () => {
     expect(nested).toBe("split");
     expect(notes).toContain("Control and Treated hold their stacks in sub-folders, so each sub-folder is a condition.");
     expect(fillSummary(filled)).toBe("4 conditions, 8 stacks");
+    // two conditions under Control: neither is guessed, both are named in the question (r14 ood M8)
+    const asked = controlQuestion(draft)!;
+    expect(asked).toBe("Control › day 1 and Control › day 7 each look like a control. Choose one under Control condition, or leave none.");
+    expect(noteHolds(asked, draft)).toBe(true);
+    expect(noteHolds(asked, { ...draft, control: draft.conditions[0]!.id })).toBe(false);
   });
 
   it("or, when chosen, groups everything under each first folder into one condition, its stacks labelled by sub-folder", () => {
