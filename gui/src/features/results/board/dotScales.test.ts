@@ -86,8 +86,11 @@ describe("one notation and one precision per chart (D7: aes A8/A15, walk-5 L7, w
     // one prefix for the panel, never a value below 1 with it: thousands, since 51,200 and the first tick are below a million (r12 walk-2 L22)
     expect(sc.numbers.suffix).toBe("k");
     const means = groups.map((g) => meanText(g, "number", sc.numbers));
-    expect(means).toEqual(["368\u00a0k", "51\u00a0k", "1,150\u00a0k"]);
-    expect(sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers)).every((t) => t === "0" || t.endsWith("\u00a0k"))).toBe(true); // zero is "0", never "0 k"
+    // past 999 k a value is written in millions, never "1,150 k" (r13 walk-6 M6)
+    expect(means).toEqual(["368\u00a0k", "51\u00a0k", "1.15\u00a0M"]);
+    const ticks = sc.ticks.map((t) => tickText(t, "number", sc.decimals, sc.numbers));
+    expect(ticks.every((t) => t === "0" || /\u00a0[kM]$/.test(t))).toBe(true); // zero is "0", never "0 k"
+    expect(ticks.filter((t) => t.endsWith("M"))).toEqual(sc.ticks.filter((t) => t >= 1e6).map((t) => `${t / 1e6}\u00a0M`));
     // millions when every mean and the first tick reach one
     const big = [grp("A", [3_000_000, 3_200_000]), grp("B", [8_000_000, 8_400_000])];
     const bs = dotScales(big, "number", 300, 200, { top: 10, right: 10, bottom: 10, left: 40 });

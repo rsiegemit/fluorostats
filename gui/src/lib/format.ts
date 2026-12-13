@@ -94,7 +94,8 @@ export const sigFigureDecimals = (v: number): number => {
  * "45.6"), from 100 a whole number rounded to three figures and grouped ("368", "51,200", "368,000", "1,150,000"), never
  * "1.15 M" beside full numbers; a whole number (a count) exact ("3,581"); from a billion "1.15×10⁹"; the real minus. `decimals` fixes the decimals instead (one
  * precision for every value of a chart: `chartDecimals`). `count` false: the value is never a count (a mean), so a whole
- * one is rounded as any other ("216,000" beside "210,000", never "216,005": r13 corr L6).
+ * one is rounded as any other ("216,000" beside "210,000", never "216,005": r13 corr L6), as is a measure with a unit
+ * ("60,100" beside "42,400", never "60,087": r13 walk-6 M6).
  */
 export function fmtSig(v: number, decimals?: number, count = true): string {
   const a = Math.abs(v);

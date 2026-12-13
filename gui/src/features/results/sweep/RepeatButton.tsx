@@ -107,7 +107,8 @@ export function RepeatButton({ job, run, autoOpen = false, footer = false }: { j
           folder={folders.data?.folder ?? null}
           folderWhy={folders.data?.why ?? null}
           refused={folders.data?.refused ?? null}
-          missing={folders.data?.missing ?? null}
+          // after a folder that did not hold them, the picker opens beside that folder to choose another (r13 walk-6 M3)
+          missing={folders.data?.missing ? (input ?? folders.data.missing) : null}
           onRelocate={setInput}
           truth={score ? (truth ?? "the ground truth it was scored against") : null}
           onClose={close}

@@ -8,7 +8,7 @@ import { metricInfo, labelWithUnit, shownUnits } from "@/lib/metrics";
 import { channelUsed } from "@/lib/channelName";
 import { deltaText, statText, uText } from "./board/words";
 import { formatCell, formatNumber, type Column } from "./tableModel";
-import { CI_WORDS } from "@/lib/copy";
+import { CI_WORDS, PROFILE_AXES } from "@/lib/copy";
 import { windowTitle } from "@/lib/windows";
 import { testText } from "@/lib/methods";
 
@@ -46,6 +46,19 @@ const COLUMN_WORDS: Record<string, string> = {
   sem: "SEM",
   sd: "SD",
   depth_um: "Depth (µm)",
+  // a depth run's profile tables (depth_tables): in the board's words, never "Bg subtracted", "Normalized", "Lambda" (r13 walk-6 M5)
+  raw_mean: "Raw mean intensity",
+  bg_subtracted: PROFILE_AXES.bg_subtracted,
+  normalized: PROFILE_AXES.normalized,
+  n_primary_stacks: "Stacks",
+  bg_subtracted_mean: `${PROFILE_AXES.bg_subtracted}, mean`,
+  bg_subtracted_sem: `${PROFILE_AXES.bg_subtracted}, SEM`,
+  normalized_mean: `${PROFILE_AXES.normalized}, mean`,
+  normalized_sem: `${PROFILE_AXES.normalized}, SEM`,
+  lambda_mean_um: "λ, mean (µm)",
+  lambda_sem_um: "λ, SEM (µm)",
+  n_lambda_ok: "Accepted λ fits",
+  r_squared_mean: "Mean R² of accepted fits",
   error: "Error",
   order: "Order",
   n_groups: "Groups",
@@ -280,14 +293,15 @@ export const correctionText = (v: string) =>
 export { testText } from "@/lib/methods";
 
 /** A cell for display: p and q to two significant figures, δ signed, a measure's name in words, true minus signs. */
-/** The decimals a column of measured values is shown with, all alike: its largest value's three
-    significant figures ("2.31" makes "0.14" beside it, never "0.143"); undefined when a value is tiny
-    or huge (each keeps its scientific form) or there is none. */
+/** The decimals a column of measured values is shown with, all alike: its smallest value's three
+    significant figures, at most 3 decimals, so no value reads coarser than the board writes it ("101.0" beside
+    "88.1", never "101" beside "88": r13 walk-6 M6b); undefined when a value is tiny or huge (each keeps its
+    scientific form) or there is none. */
 export function columnDecimals(values: readonly number[]): number | undefined {
   const finite = values.filter((v) => Number.isFinite(v) && v !== 0).map(Math.abs);
   if (finite.length === 0 || finite.some((a) => a < 1e-3 || a >= 1e7)) return undefined;
-  const top = Math.max(...finite);
-  return top >= 100 ? 0 : top >= 10 ? 1 : top >= 1 ? 2 : 3;
+  const least = Math.min(...finite);
+  return least >= 100 ? 0 : least >= 10 ? 1 : least >= 1 ? 2 : 3;
 }
 
 /** `n` with exactly `decimals` decimals, grouped from 10,000 up, with the real minus. */
