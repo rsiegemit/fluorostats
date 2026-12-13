@@ -500,6 +500,9 @@ export interface Sweep {
   files?: Record<string, number>;
 }
 
+/** Before a repeat or re-run writes among the user's data: the very folders named, agreed; or kept with the app's runs. */
+export type DataAnswer = { confirm_output?: string[]; in_runs?: boolean };
+
 export interface JobIn {
   kind: JobKind;
   label?: string;

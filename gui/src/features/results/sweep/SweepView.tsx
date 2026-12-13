@@ -6,6 +6,7 @@ import { keys } from "@/api/hooks";
 import type { Job, Sweep } from "@/api/types";
 import { Button, Notice, Skeleton } from "@/components";
 import { orderedSeries } from "@/features/commands/commandModel";
+import { useDataAsk } from "@/features/commands/useDataAsk";
 import { resultsHref } from "@/features/jobs/jobModel";
 import { conditionColors, conditionSeries } from "@/lib/color";
 import { axisTitle, labelWithUnit, metricInfo } from "@/lib/metrics";
@@ -85,26 +86,25 @@ function RunMissing({ sweep, parentJob }: { sweep: Sweep; parentJob: string | nu
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { attempt, asking } = useDataAsk((e) => setError(e instanceof Error ? e.message : String(e)));
   const missing = missingRuns(sweep);
   if (!missing.length || !parentJob) return null;
   const again = async () => {
     setBusy(true);
     setError(null);
-    try {
-      await api.startSweep(parentJob, sweep.setting, missing.map((r) => r.setting_value!), missing.some((r) => r.score));
+    await attempt(async (answer) => {
+      await api.startSweep(parentJob, sweep.setting, missing.map((r) => r.setting_value!), missing.some((r) => r.score), undefined, answer);
       await queryClient.invalidateQueries({ queryKey: keys.jobs });
       await queryClient.invalidateQueries({ queryKey: ["sweep"] });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
+    });
+    setBusy(false);
   };
   return (
     <div className={s.again}>
       <Button size="sm" variant="secondary" loading={busy} onClick={() => void again()}>
         Run the missing {missing.length === 1 ? "value" : `${missing.length} values`}
       </Button>
+      {asking}
       {error && (
         <p className={s.error} role="alert">
           {error}
