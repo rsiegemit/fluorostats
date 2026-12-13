@@ -208,7 +208,7 @@ def stats_cmd(
     for name in analyses:
         for fname, tab in table_stats.ANALYSES[name][0](design).items():
             tab.to_csv(output_dir / fname, index=False)
-            tag = "omnibus" if fname == table_stats.OMNIBUS_FILE else name
+            tag = "omnibus" if fname == report.OMNIBUS_FILE else name
             for row in tab.to_dict("records"):
                 keys = [k for k in design.strata if k in row]
                 report.print_stack_line(tag, table_stats.summary_line(row, keys))

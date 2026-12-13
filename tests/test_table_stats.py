@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fluorostats import stats, stats_trend, table_stats
+from fluorostats import report, stats, stats_trend, table_stats
 from fluorostats.table_stats import Design
 
 
@@ -701,7 +701,7 @@ def test_a_full_depth_pair_is_tested_only_over_stacks_of_one_depth():
 def test_a_full_depth_across_all_groups_is_refused_when_depths_differ():
     """The test across all groups of a full depth over stacks of different depths is
     refused, as the depth run's omnibus.csv refuses it; the fixed window is tested."""
-    out = table_stats.omnibus(_depth_design(_depth_table()))[table_stats.OMNIBUS_FILE]
+    out = table_stats.omnibus(_depth_design(_depth_table()))[report.OMNIBUS_FILE]
     by = out.set_index("metric")
     assert np.isnan(by.loc["auc_absolute_full", "p"])
     assert table_stats.DEPTHS_DIFFER in by.loc["auc_absolute_full", "reason"]
