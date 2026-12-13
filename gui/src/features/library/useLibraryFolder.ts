@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFiles, useRoots } from "@/api/hooks";
 import { useApp } from "@/app/store";
-import { breadcrumbs, filterEntries, isWorkFile, recallFolder, rememberFolder, rootOf, showsTables, sortEntries } from "./libraryModel";
+import { breadcrumbs, countsAsStack, filterEntries, isWorkFile, recallFolder, rememberFolder, rootOf, showsTables, sortEntries } from "./libraryModel";
 
 /** The folder the library shows: where it starts, how it moves, and its filtered listing. */
 export function useLibraryFolder(startFolder: string | null | undefined) {
@@ -31,12 +31,14 @@ export function useLibraryFolder(startFolder: string | null | undefined) {
   const root = folder ? rootOf(folder, rootList) ?? rootList[0] ?? folder : null;
 
   // The folder being browsed is the project context the top bar shows (not a bare root), and so is a root the user
-  // granted in the desktop app: that is a dataset itself, never a library of them (r12 walk-2 M4)
+  // granted in the desktop app: that is a dataset itself, never a library of them (r12 walk-2 M4); and so is a root
+  // chosen in the library that holds stacks itself, a flat dataset (r13 walk-2 M3)
   const setFolderPath = useApp((st) => st.setFolderPath);
   const granted = roots.data?.granted;
+  const flat = folder === root && (files.data?.entries ?? []).some(countsAsStack);
   useEffect(() => {
-    if (folder) setFolderPath(folder === root && !(granted ?? []).includes(folder) ? null : folder);
-  }, [folder, root, granted, setFolderPath]);
+    if (folder) setFolderPath(folder === root && !(granted ?? []).includes(folder) && !flat ? null : folder);
+  }, [folder, root, granted, flat, setFolderPath]);
 
   const go = (path: string) => {
     setKeepFocus(!!bodyRef.current?.contains(document.activeElement));
