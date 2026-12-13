@@ -27,6 +27,9 @@ const COLUMN_WORDS: Record<string, string> = {
   window: "Window",
   group_a: "First condition",
   group_b: "Second condition",
+  // the quant commands' plots/pvalues.csv names the same facts so: one naming for every comparisons table (r14 walk-2 L-g)
+  condition_a: "First condition",
+  condition_b: "Second condition",
   n_a: "n (first)",
   n_b: "n (second)",
   U: "Mann–Whitney U",

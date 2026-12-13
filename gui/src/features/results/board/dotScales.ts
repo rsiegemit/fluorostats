@@ -4,7 +4,7 @@
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { shownUnits } from "@/lib/metrics";
-import { chartDecimals, fmtSig, sig3 } from "@/lib/format";
+import { fmtSig, sig3 } from "@/lib/format";
 import { boundSpan } from "./words";
 import { tickDecimals, type StripGroup, type ValueFormat } from "../summaryModel";
 import { DOMAIN_PAD, TICKS } from "../chartMargins";
@@ -65,20 +65,17 @@ export interface DotScales {
 
 /**
  * One notation for every number a chart writes, its ticks and its mean labels alike: from a largest value of 100,000 in
- * thousands ("368 k", "51.2 k"), from a million in millions ("1.15 M", "0.99 M"), else the values as they are; and one
- * precision for the means (three significant figures of the largest, `chartDecimals`; a mean of counts to one decimal at
- * most, none when every mean is whole).
+ * thousands ("368 k", "51.2 k"), from a million in millions ("1.15 M", "0.990 M"), else the values as they are; and the
+ * means at the precision the headline writes them, each to three significant figures ("304" beside "92.8", never "93":
+ * r14 walk-2 L-e); a mean of counts to one decimal at most, none when every mean is whole.
  */
 export interface ChartNumbers {
   /** What each value is divided by, and the multiple's letter after it ("" for none). */
   div: number;
   suffix: string;
-  /** The decimals every mean label takes. */
+  /** The decimals every mean label takes; -1: each its own three significant figures. */
   decimals: number;
 }
-
-/** The most decimals a compact chart's means take to keep the smallest readable. */
-const MOST_DECIMALS = 3;
 
 /** A chart's numbers as they are, each mean in its own three figures: what a single value is written in. */
 export const PLAIN: ChartNumbers = { div: 1, suffix: "", decimals: -1 };
@@ -102,10 +99,7 @@ export function chartNumbers(groups: readonly StripGroup[], format: ValueFormat)
   const [, div, suffix] = COMPACT.find(([at, , , floor]) => largest >= at && least >= floor) ?? [0, 1, ""];
   const means = groups.flatMap((g) => (g.mean === null ? [] : [(g.mean * k) / div]));
   const counts = format === "number" && groups.some((g) => g.points.length > 0) && groups.every((g) => g.points.every((p) => Number.isInteger(p.value)));
-  // the largest's three figures, and at least two of the smallest (never "0.05 M" for 51,200 beside 1.15 M), at most MOST_DECIMALS more
-  const smallest = Math.min(...means.map(Math.abs).filter((v) => v > 0));
-  const twoOfSmallest = Number.isFinite(smallest) && smallest < 1 ? Math.min(MOST_DECIMALS, Math.ceil(-Math.log10(smallest)) + 1) : 0;
-  const decimals = counts && div === 1 ? (means.every(Number.isInteger) ? 0 : 1) : Math.max(chartDecimals(means), div > 1 ? twoOfSmallest : 0);
+  const decimals = counts && div === 1 ? (means.every(Number.isInteger) ? 0 : 1) : -1;
   return { div, suffix, decimals };
 }
 

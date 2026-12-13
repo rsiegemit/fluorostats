@@ -9,10 +9,12 @@ import { useAnalyses, useCommandCatalog, useJobs, useTable } from "@/api/hooks";
 import { type Job, ROLE, type Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState, PathValue, type Tone } from "@/components";
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
-import { useRunLabel } from "@/features/jobs/runLabel";
+import { runHeading, useRunLabel } from "@/features/jobs/runLabel";
+import { useKindLabel } from "@/lib/kindLabel";
 import { asFinite, basename, dirname } from "@/lib/format";
 import { channelUsed } from "@/lib/channelName";
 import { channelSets, channelSetsSentence } from "@/lib/channelSets";
+import { imagedAtPhrase } from "@/lib/methodsScales";
 import { useCopy } from "@/lib/useCopy";
 import { RUN_RECORD, isAnalysisId, methodsParagraph, type RunFacts } from "@/lib/analyses";
 import { NO_TESTS, omnibusOf, rejectedFits, testedOf, type Omnibus, type Tested } from "@/lib/methods";
@@ -77,7 +79,7 @@ function useRecordCatalogs() {
 
 /** How many of the run's measured stacks had λ beyond the depths sampled (right-censored), from its per-stack table; null for a
     run without λ, or until read. */
-function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices" | "channelsUsed" | "mixedChannels"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
+function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "conditions" | "fewestSlices" | "channelsUsed" | "mixedChannels" | "imagedAt"> & { usedChannels?: { live: string[]; dead: string[]; channel: string[] } } {
   const spec = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null);
   const file = spec?.perSample ? fileNamed(run.files, spec.perSample) : null;
   const table = useTable(file?.path ?? null).data;
@@ -104,6 +106,7 @@ function usePerSampleFacts(run: Run): Pick<RunFacts, "censored" | "rejected" | "
     fewestSlices: counted.length ? Math.min(...counted) : null,
     ...(usedChannels.channel.length ? { channelsUsed: usedChannels.channel } : {}),
     mixedChannels: channelSetsSentence(channelSets(table.columns, rows, spec.groupColumn)),
+    imagedAt: imagedAtPhrase(table.columns, rows),
     ...(usedChannels.live.length || usedChannels.dead.length || usedChannels.channel.length ? { usedChannels } : {}),
   };
 }
@@ -221,7 +224,7 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
   const recordFile = fileNamed(run.files, RUN_RECORD);
   const failures = useSummarySpec(isAnalysisId(run.tool) ? run.tool : null)?.failures;
   const status = runStatus(record, job, !!failures && !!fileNamed(run.files, failures));
-  const runName = useRunLabel();
+  const kindLabel = useKindLabel();
   return (
     <section aria-labelledby="run-title" className={s.block}>
       <h2 id="run-title" className={s.h2}>
@@ -235,8 +238,9 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
         <Fact label="Status">
           <Badge tone={status.tone}>{status.label}</Badge>
         </Fact>
-        {/* the run's one name, as the rail and its header give it; a folder this app did not run by its record */}
-        {(job || record.title) && <Fact label="Title">{job ? runName(job).title : record.title}</Fact>}
+        {/* the run's one name, as its header gives it (a side run's in full, never "Trend" alone: r14 paper L1); a
+            folder this app did not run by its record */}
+        {(job || record.title) && <Fact label="Title">{job ? runHeading(job, kindLabel(job.kind)) : record.title}</Fact>}
         {record.sweep && <SweepFacts sweep={record.sweep} />}
         <Fact label={`${APP_NAME} version`}>{record.version ?? "not recorded"}</Fact>
         {record.commit && <Fact label="Source revision">{record.commit}</Fact>}

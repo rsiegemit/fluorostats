@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "@/api/types";
-import { defaultRun, groupRuns, runLabel, runStart, todayText, topRuns } from "./runLabel";
+import { defaultRun, groupRuns, runHeading, runLabel, runStart, todayText, topRuns } from "./runLabel";
 
 const job = (over: Partial<Job>): Job => ({
   id: "x",
@@ -77,5 +77,14 @@ describe("runs and their side runs", () => {
     expect(runLabel(old, "Dye penetration with depth")).toEqual({ title: "Gels", detail: "Dye penetration · 15 stacks" });
     expect(runLabel(job({ total: 1, label: "One" }), "Bright regions in a material").detail).toBe("Bright regions · 1 stack");
     expect(runLabel(plan, "Plan sample size")).toEqual({ title: "Plan sample size", detail: "Density, A against B" });
+  });
+});
+
+// Regression (r14 paper L1): a trend's Record said "Title Trend" while its header said what the trend was of
+describe("a run's one name, as its header and Record give it", () => {
+  it("names a side run in full, never by its kind alone", () => {
+    expect(runHeading(job({ kind: "stats", label: "Trend: 2 measures across 4 h → 72 h" }), "Compare groups")).toBe("Trend: 2 measures across 4 h → 72 h");
+    expect(runHeading(job({ kind: "stats", label: "" }), "Compare groups")).toBe("Compare groups");
+    expect(runHeading(job({ kind: "domains", label: "Lab gel — Bright regions" }), "Bright regions")).toBe("Lab gel — Bright regions");
   });
 });
