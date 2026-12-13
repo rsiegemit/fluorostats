@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button, Dialog, Field, Notice, Segmented, Select, Switch, Tooltip } from "@/components";
-import { useCommandCatalog, useTable } from "@/api/hooks";
+import { useAnalyses, useCommandCatalog, useTable } from "@/api/hooks";
 import type { Variant } from "@/api/types";
 import { CommandDialog } from "@/features/commands/CommandDialog";
 import { VariantPicker } from "@/features/commands/VariantPicker";
@@ -137,6 +137,8 @@ function OtherKinds({ kinds, onShow }: { kinds: Variant[]; onShow: (() => void) 
 /** A dot or box plot, drawn live as it will be saved; its format and Export in the sheet's `footer`. */
 function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; metric: MetricSpec; kind: FigureOptions["kind"]; footer: HTMLElement | null }) {
   const tests = board.testsOf(measured.column);
+  // the run's analysis, so the caption names a secondary family as Methods does
+  const analysis = useAnalyses().data?.find((a) => a.id === board.tool);
   // an ordered series in the paper ramp's steps, as the run's own figures draw it
   const raw = boardColours(board.groupsOf(measured.column), board.order, board.control, null, conditionFigureColors);
   // many conditions start wider, so their names fit under their columns; no gridlines, as a journal prints
@@ -182,7 +184,7 @@ function DrawnFigure({ board, metric: measured, kind, footer }: { board: Board; 
       {wider && <CrowdedNotice label={wider.label} onWiden={() => set("width", wider.width)} />}
       {error && <Notice tone="error">{error}</Notice>}
       <FigureOptionsForm o={o} set={set} tests={tests} order={raw.map((g) => g.name)} />
-      {footer && createPortal(<FigureFooter format={o.format} onFormat={(v) => set("format", v)} onSave={save} tested={!!marked} caption={figureCaption(metric, groups, marked, board.familyOf(metric.column), o)} />, footer)}
+      {footer && createPortal(<FigureFooter format={o.format} onFormat={(v) => set("format", v)} onSave={save} tested={!!marked} caption={figureCaption(metric, groups, marked, board.familyOf(metric.column), o, analysis)} />, footer)}
     </>
   );
 }

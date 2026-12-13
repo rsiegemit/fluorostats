@@ -6,8 +6,8 @@ import { api } from "@/api/client";
 import { SaveLink } from "@/lib/host/SaveLink";
 import { SAVE_VERB } from "@/lib/download";
 import { isMac } from "@/lib/shortcuts";
-import { useTable } from "@/api/hooks";
-import type { AnalysisId, RunFile, Scalar, Table } from "@/api/types";
+import { useAnalyses, useTable } from "@/api/hooks";
+import type { Analysis, AnalysisId, RunFile, Scalar, Table } from "@/api/types";
 import { Button, EmptyState, Notice, Segmented, Select, Skeleton, usePopoverDismissal, usePopoverPosition } from "@/components";
 import { commandTarget, conditionRows, liftedColumns, measureRows, nextSort, numeratorFirst, orientTable, sortRows, typeColumns, type Column, type Sort } from "./tableModel";
 import { cellText, columnDecimals, columnLabel, emptyColumns, fileLabel, quietColumns, shownScale } from "./columnNames";
@@ -107,6 +107,7 @@ function TableSelect({ files, chosen, onChoose }: { files: RunFile[]; chosen: Ru
 
 function DataTable({ file, tool, perSample, run, picker, measures }: { file: RunFile; tool: AnalysisId | null; perSample: string | null; run?: ParentRun; picker: ReactNode; measures: readonly string[] }) {
   const table = useTable(file.path);
+  const analysis = useAnalyses().data?.find((a) => a.id === tool);
   const [sort, setSort] = useState<Sort | null>(null);
   // until the user chooses, columns with no value at all (or nothing to say, `quietColumns`) start hidden, and so do the method columns
   // the caption says once
@@ -154,6 +155,7 @@ function DataTable({ file, tool, perSample, run, picker, measures }: { file: Run
         <TableGrid
           file={file}
           tool={tool}
+          analysis={analysis}
           visible={visible}
           rows={rows}
           shown={shown}
@@ -241,6 +243,8 @@ interface GridProps {
   columns: Column[];
   /** The method line, by id: the table's description (a11y L5). */
   describedBy?: string;
+  /** The run's analysis, once loaded: a family column names its secondary measure as Methods does (`familyText`). */
+  analysis?: Analysis;
 }
 
 /** The narrowest a column is dragged to (px): its heading's first letters and the sort arrow still show. */
@@ -304,7 +308,7 @@ function useMoreRight(): [(el: HTMLDivElement | null) => void, boolean, () => vo
 const grouped = (text: string) => text.replace(/^(−?)(\d)(\d{3})(?=$|\.|\s)/, "$1$2,$3");
 
 /** The sortable table of the first `shown` rows, with a button for more. Each column's right edge drags to resize it, as in Numbers. */
-function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore, columns, describedBy }: GridProps) {
+function TableGrid({ file, tool, analysis, visible, rows, shown, sort, onSort, onShowMore, columns, describedBy }: GridProps) {
   // by column name, so a width outlives hiding or sorting; a new file starts at natural widths
   const [widths, setWidths] = useState<ReadonlyMap<string, number>>(new Map());
   const metricAt = columns.find((c) => c.name === "metric" && c.type === "text")?.index ?? null;
@@ -344,7 +348,7 @@ function TableGrid({ file, tool, visible, rows, shown, sort, onSort, onShowMore,
                 const at = cellColumn(c, row, metricAt);
                 const unit = cellUnit(c, at, tool);
                 const cell = (name: string) => (indexOf.has(name) ? row[indexOf.get(name)!] : undefined);
-                const raw = cellText(row[c.index], at, tool, decimals.get(`${c.index}|${at.name}`), cell);
+                const raw = cellText(row[c.index], at, tool, decimals.get(`${c.index}|${at.name}`), cell, analysis);
                 const both = thousands.has(c.index) ? grouped(raw) : raw;
                 const text = unit && both !== "—" ? `${both}\u00a0${unit}` : c.name === "correction" ? shortCorrection(both) : c.name === "family" ? shortFamily(both) : both;
                 return (

@@ -4,6 +4,7 @@
 import type { Analysis, AnalysisId } from "@/api/types";
 import { SINGLE_TEST } from "./copy";
 import { countWord, list } from "./methods";
+import { secondaryNoun } from "./secondaryNoun";
 import { inProse, metricInfo } from "./metrics";
 
 /** The omnibus test a run recorded across all its conditions (its omnibus.csv): the tests named, and how many measures
@@ -17,15 +18,6 @@ export interface Omnibus {
   secondary?: string[];
 }
 
-/**
- * A secondary family's measures as a noun: the analysis's own secondary measures (`secondary_built_in`, tested in every
- * run) or those switched on for this run, which only a run setting adds (r13 walk-1 M-a).
- */
-export function secondaryNoun(metrics: readonly string[], analysis: Analysis | undefined): string {
-  const one = metrics.length === 1;
-  const own = analysis?.secondary_built_in === true && metrics.every((m) => analysis.secondary_metrics?.includes(m));
-  return own ? `the analysis's secondary measure${one ? "" : "s"}` : `the measure${one ? "" : "s"} switched on for this run`;
-}
 
 /** omnibus.csv's family of the measures a run switched on (`stats_omnibus.omnibus_table`). */
 const SECONDARY = "secondary";
