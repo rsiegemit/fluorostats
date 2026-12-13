@@ -269,5 +269,5 @@ function ConditionPicker({ kind, condition: c, dispatch, start, noun, onClose }:
     onClose();
   };
   if (kind === "blank") return <FolderPicker title={`Blank for ${name}`} start={start} mode={{ kind: "stack", onPick: pickBlank }} onCancel={onClose} />;
-  return <FolderPicker title={`Add ${noun}s to ${name}`} start={start} mode={{ kind: "stacks", onPick: pickStacks }} onCancel={onClose} />;
+  return <FolderPicker title={`Add ${noun}s to ${name}`} start={start} mode={{ kind: "stacks", onPick: pickStacks, noun }} onCancel={onClose} />;
 }
