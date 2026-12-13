@@ -166,7 +166,8 @@ export function foldRows(t: Table, tool: AnalysisId | null = null): DotRow[] {
       value: at(t, r, "fold_change_median"),
       low: lo,
       high: hi,
-      note: `${fmtFold(at(t, r, "fold_change_median"))} (${ci} interval ${fmtFold(lo)} to ${fmtFold(hi)})`,
+      // two decimals with their trailing zeros, as the strip plot writes a fold ("1.10×", "1.50×"): r13 corr L7
+      note: `${fmtFold(at(t, r, "fold_change_median"), 2, true)} (${ci} interval ${fmtFold(lo, 2, true)} to ${fmtFold(hi, 2, true)})`,
     };
   });
 }
