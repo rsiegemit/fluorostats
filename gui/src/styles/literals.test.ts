@@ -192,14 +192,15 @@ describe("words and levels have one home", () => {
   it("writes an analysis id only where a view is of that one analysis (hardcoded r12 M1)", () => {
     const ids = Object.keys(ANALYSES).join("|");
     const literal = new RegExp(`["'\`](${ids})["'\`]`);
-    const allowed = new Set([...ID_HOMES, ...ID_VIEWS, ...ID_PENDING].map((f) => join(...f.split("/"))));
+    const allowed = new Set([...ID_HOMES, ...ID_VIEWS].map((f) => join(...f.split("/"))));
     const found = offenders(
       code.filter((p) => !allowed.has(relative(SRC, p))),
       literal,
     );
     expect(found).toEqual([]);
-    // every allowed file still exists: a stale entry would let a new file slip by under its name
+    // every allowed file still exists and still names an id: a stale entry would let a new literal slip by under its name
     expect([...allowed].filter((f) => !code.includes(join(SRC, f)))).toEqual([]);
+    expect(ID_VIEWS.filter((f) => !literal.test(readFileSync(join(SRC, ...f.split("/")), "utf8")))).toEqual([]);
   });
 });
 
@@ -215,10 +216,4 @@ const ID_VIEWS = [
   "features/results/ViabilitySections.tsx",
   "features/results/SummaryTab.tsx",
   "features/results/ProfileChart.tsx",
-];
-/** Still to read a catalog flag instead (hardcoded r12 M1): remove each as its owner converts it. */
-const ID_PENDING = [
-  "features/experiment/useChannelCheck.ts",
-  "features/results/ScoreRun.tsx",
-  "lib/defaultAnalysis.ts",
 ];
