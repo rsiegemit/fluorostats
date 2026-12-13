@@ -370,12 +370,15 @@ export const emptyColumns = (columns: readonly Column[], rows: readonly Scalar[]
 
 /** Columns that hold values but say nothing a reader needs, so they start hidden: a count of partial samples that is 0
     in every row (r12 paper L10); a per-channel counting reason that only repeats the consensus mode beside the
-    chooser's own reason, so Per stack has one "why" column (r12 walk-4 N10). */
+    chooser's own reason, so Per stack has one "why" column (r12 walk-4 N10); "Sample or extra field" when every row is a
+    sample (r13 walk-3 R13-16). */
 export function quietColumns(columns: readonly Column[], rows: readonly Scalar[][]): Set<number> {
   const all = (c: Column, ok: (v: Scalar | undefined) => boolean) => rows.length > 0 && rows.every((r) => ok(r[c.index]));
   const chooser = columns.some((c) => c.name === "regime_reason");
   const quiet = (c: Column) =>
-    (c.name === "n_partial" && all(c, (v) => v === 0)) || (chooser && /^count_reason_(live|dead)$/.test(c.name) && all(c, (v) => v === CONSENSUS_REASON || v === "" || v === null));
+    (c.name === "n_partial" && all(c, (v) => v === 0)) ||
+    (c.name === "role" && all(c, (v) => v === ROLE.primary)) ||
+    (chooser && /^count_reason_(live|dead)$/.test(c.name) && all(c, (v) => v === CONSENSUS_REASON || v === "" || v === null));
   return new Set(columns.filter(quiet).map((c) => c.index));
 }
 
