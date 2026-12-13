@@ -152,6 +152,18 @@ describe("a table written elsewhere", () => {
 });
 
 describe("a table opened on its own page", () => {
+  it("never asks to check a table nothing can be run on and choose what to do (r13 ood L15)", () => {
+    table.data = { columns: [], rows: [], truncated: false };
+    table.isError = false;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TablePage path="/d/empty.csv" onClose={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(/This table is empty/)).toBeTruthy();
+    expect(screen.queryByText(/check it reads right/)).toBeNull();
+  });
+
   it("is a page, not a dialog: its name, every row it read, what to run on it, and a way back", async () => {
     const rows = Array.from({ length: 20 }, (_, i) => [`S${i + 1}`, i % 2 ? "Kontrolle" : "Behandelt", 100 + i, 50 + i]);
     table.data = { ...de, rows, total: 20 };

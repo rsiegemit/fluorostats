@@ -97,7 +97,10 @@ def surface_map(
         raise ValueError(f"smooth_slices must be a positive odd integer, got {smooth_slices}")
     nz, ny, nx = volume.shape
     if block_px > min(ny, nx):
-        raise ValueError(f"block_px={block_px} is larger than the image ({ny}x{nx})")
+        raise ValueError(
+            f"the surface is found in squares of {block_px} pixels, larger than the image "
+            f"({ny} × {nx} pixels)"
+        )
     by, bx = -(-ny // block_px), -(-nx // block_px)
     pad = ((0, by * block_px - ny), (0, bx * block_px - nx))
     cols = np.empty((nz, by, bx))

@@ -186,7 +186,7 @@ function EveryTestBody({ tests, metrics }: { tests: Contrast[]; metrics: MetricS
   return (
     <>
       <EffectChart tests={tests} metrics={metrics} />
-      <ContrastsTable tests={tests} metrics={metrics} />
+      <ContrastsTable tests={tests} metrics={metrics} caption="Every test, by measure and pair" />
     </>
   );
 }

@@ -103,7 +103,7 @@ export function testedOf(rows: readonly TestRow[]): Tested | null {
     const f = families.get(key) ?? { metrics: [], n: 0, correction: r.correction };
     families.set(key, { ...f, metrics: f.metrics.includes(r.metric) ? f.metrics : [...f.metrics, r.metric], n: f.n + 1 });
   }
-  const untested = untestedOf(rows);
+  const untested = untestedOf(rows).filter((u) => !(u.reasons.length && u.reasons.every((r) => DEPTHS_DIFFER.test(r)))); // said once, by the full-depth rule (r13 walk-1 L-8)
   const depthsDiffer = rows.filter((r) => r.p === null && DEPTHS_DIFFER.test(r.reason ?? "")).length;
   return { test: first.test, families: [...families.values()], ...(untested.length ? { untested } : {}), ...(depthsDiffer ? { depthsDiffer } : {}) };
 }
@@ -146,8 +146,7 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
   const listed = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
-  // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is (r13 walk-1 M-a); every family named by its
-  // measures, never "the 1 main measure" (r13 corr R4), with no parenthesis inside the sentence's own
+  // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is (r13 walk-1 M-a); every family named by its measures, never "the 1 main measure" (r13 corr R4), with no parenthesis inside the sentence's own
   const switched = (f: CorrectionFamily) => /switched-on/i.test(f.correction ?? "");
   const noun = (f: CorrectionFamily) => (switched(f) ? secondaryNoun(f.metrics, analysis) : "");
   const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${listed(f)}` : listed(f));

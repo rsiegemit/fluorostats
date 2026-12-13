@@ -120,6 +120,9 @@ interface AppState {
 
   pendingRun: PendingRun | null;
   setPendingRun: (r: PendingRun | null) => void;
+  /** Set up the experiment was chosen in Explore: an empty experiment fills from the dataset at hand on arrival, once. */
+  fillOnArrival: boolean;
+  setFillOnArrival: (on: boolean) => void;
 
   /** The 3D view's camera as a 3D render takes it (degrees), once the view has moved. */
   camera3d: { elev: number; azim: number } | null;
@@ -175,6 +178,8 @@ export const useApp = create<AppState>((set) => ({
 
   pendingRun: null,
   setPendingRun: (pendingRun) => set({ pendingRun }),
+  fillOnArrival: false,
+  setFillOnArrival: (fillOnArrival) => set({ fillOnArrival }),
 
   camera3d: null,
   setCamera3d: (camera3d) => set({ camera3d }),

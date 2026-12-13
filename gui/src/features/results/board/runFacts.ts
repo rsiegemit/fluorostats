@@ -10,6 +10,7 @@ import { basename, dirname, fileStem } from "@/lib/format";
 import { CONTROL_SERIES, cssVar, figureSeriesHex, seriesHex } from "@/lib/color";
 import { naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
+import { LABELS_WHY } from "@/lib/copy";
 
 type Config = Run["config"];
 
@@ -126,22 +127,39 @@ export function stackNotes(job: { flagged?: readonly string[]; left_out?: readon
   ];
 }
 
-/** The same notes as one-line warnings for the run's header, each with the stacks it names to disclose. */
-export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[]; skipped?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }): { summary: string; detail: string; chosen?: boolean }[] {
+/** A run header's note: one line, and what it names behind a disclosure: a sentence, or a list read one item a line. */
+export interface HeaderNote {
+  summary: string;
+  detail: string | readonly string[];
+  chosen?: boolean;
+}
+
+/**
+ * The same notes as one-line warnings for the run's header, each with the files it names to disclose, one a line: a
+ * reason every one of them shares said once before them, else each with its own, those of one reason together. Files
+ * are counted by their kind: label images as such, else `noun` ("image" for a run of single 2D images) (r13 walk-4 N7).
+ */
+export function stackWarnings(job: { flagged?: readonly string[]; left_out?: readonly string[]; skipped?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }, noun = "stack"): HeaderNote[] {
   const flagged = job.flagged ?? [];
   const skipped = job.skipped ?? [];
   // a run read from its record alone names its left-out stacks by their reasons
   const why = job.left_out_why ?? {};
   const chosen = (job.left_out ?? Object.keys(why)).filter((p) => !skipped.includes(p));
   const s = (n: number) => (n === 1 ? "" : "s");
-  // each stack with why it was left out, when the run recorded it (an older job did not)
-  const named = (paths: readonly string[]) => stackNames(paths).map((name, i) => (why[paths[i]!] ? `${name} (${why[paths[i]!]})` : name)).join(", ");
+  const count = (paths: readonly string[]) => `${paths.length} ${paths.every((p) => why[p] === LABELS_WHY) ? "label image" : noun}${s(paths.length)}`;
+  // each file with why it was left out, when the run recorded it (an older job did not); a shared reason said once
+  const named = (paths: readonly string[]): string[] => {
+    const names = stackNames(paths);
+    const reasons = [...new Set(paths.map((p) => why[p] ?? ""))];
+    if (reasons.length === 1) return [...(reasons[0] && reasons[0] !== LABELS_WHY ? [`${reasons[0].charAt(0).toUpperCase()}${reasons[0].slice(1)}:`] : []), ...names];
+    return reasons.flatMap((r) => paths.flatMap((p, i) => ((why[p] ?? "") === r ? [r ? `${names[i]} (${r})` : names[i]!] : [])));
+  };
   return [
     ...(flagged.length ? [{ summary: `${flagged.length} possible extra field${s(flagged.length)} counted as sample${s(flagged.length)}`, detail: flagged.join(", ") }] : []),
     // left out by choice: a plain note, never the warning an unreadable file gets (r10 injection L5/I6)
-    ...(chosen.length ? [{ summary: `${chosen.length} stack${s(chosen.length)} left out`, detail: named(chosen), chosen: true }] : []),
+    ...(chosen.length ? [{ summary: `${count(chosen)} left out`, detail: named(chosen), chosen: true }] : []),
     // left out because it could not be read or measured: the warning, with its reason
-    ...(skipped.length ? [{ summary: `${skipped.length} stack${s(skipped.length)} left out (could not be read or measured)`, detail: named(skipped) }] : []),
+    ...(skipped.length ? [{ summary: `${count(skipped)} left out (could not be read or measured)`, detail: named(skipped) }] : []),
   ];
 }
 

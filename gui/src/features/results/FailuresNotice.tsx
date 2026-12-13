@@ -7,6 +7,7 @@ import type { AnalysisId, Run } from "@/api/types";
 import { Button, Notice, NoticeActions } from "@/components";
 import { runningHref } from "@/features/experiment/useSubmitRun";
 import { runErrorWords } from "@/features/experiment/runErrors";
+import { useDataAsk } from "@/features/commands/useDataAsk";
 import { fileNamed, parseFailures, type Failure } from "./summaryModel";
 import { useSummarySpec } from "./hooks";
 import x from "./extras.module.css";
@@ -17,21 +18,19 @@ function useRerun(jobId: string | null) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { attempt, asking } = useDataAsk((e) => setError(`The run did not start again: ${(e as Error).message}.`));
   const rerun = async (failures: readonly Failure[]) => {
     if (!jobId) return;
     setBusy(true);
     setError(null);
-    try {
-      const job = await api.rerunJob(jobId, failures.map((f) => ({ condition: f.condition, file: f.file })));
+    await attempt(async (answer) => {
+      const job = await api.rerunJob(jobId, failures.map((f) => ({ condition: f.condition, file: f.file })), {}, undefined, answer);
       void queryClient.invalidateQueries({ queryKey: keys.jobs });
       navigate(runningHref(job.id));
-    } catch (e) {
-      setError(`The run did not start again: ${(e as Error).message}.`);
-    } finally {
-      setBusy(false);
-    }
+    });
+    setBusy(false);
   };
-  return { rerun, error, busy };
+  return { rerun, error, busy, asking };
 }
 
 /** The run record's list of extra fields (aux stacks) it could not measure (`viability_batch.AUX_NOT_MEASURED`). */
@@ -78,7 +77,7 @@ export function FailuresNotice({ run, tool, className }: { run: Run; tool: Analy
   const file = name ? fileNamed(run.files, name) : null;
   const table = useTable(file?.path ?? null);
   const job = useJobs().data?.find((j) => j.output_dir === run.path) ?? null;
-  const { rerun, error, busy } = useRerun(job?.id ?? null);
+  const { rerun, error, busy, asking } = useRerun(job?.id ?? null);
   if (!file) return null;
   const failures = table.data ? parseFailures(table.data) : [];
   const n = failures.length;
@@ -111,6 +110,7 @@ export function FailuresNotice({ run, tool, className }: { run: Run; tool: Analy
             </Button>
           </NoticeActions>
         )}
+        {asking}
         {error && <p role="alert">{error}</p>}
       </Notice>
     </div>
