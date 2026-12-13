@@ -5,10 +5,8 @@ mean-intensity-versus-depth profile, subtracting a matched blank/no-fluo
 control, normalising to the near-surface signal, and integrating the
 profile over a physical depth window (area under the curve).
 
-Everything here is pure: functions take arrays and return arrays or
-dataclasses, so they compose freely and are trivial to unit-test. Nothing
-is specific to any single experiment — the caller supplies the volume, the
-voxel spacing, and the analysis window.
+Every function here takes arrays and returns arrays or dataclasses. The caller
+supplies the volume, the voxel spacing and the window.
 
 Typical use::
 
