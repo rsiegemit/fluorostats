@@ -596,8 +596,14 @@
   /* the tag is its 24 px dot alone, in the tile's left corner, clear of Leave out in the right one and
      inside its own tile (2.5.8): its word is its accessible name already ("Extra field: …"), so it is not drawn */
   .extra {
+    top: 0;
     right: auto;
+    bottom: auto;
     left: var(--space-1);
+  }
+  /* both corner buttons flush with the tile's top: no sliver of the pick left above them (2.5.8, r13 a11y L8) */
+  .leaveOut {
+    top: 0;
   }
   .extra > button {
     width: var(--hit-min);

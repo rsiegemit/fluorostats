@@ -41,6 +41,15 @@
   padding: 0 var(--space-4);
   border-bottom: 1px solid var(--line-soft);
 }
+/* the field holds focus while the arrows move through the list: its row is underlined in the focus colour */
+.searchRow:focus-within {
+  box-shadow: inset 0 -2px 0 var(--focus);
+}
+@media (forced-colors: active) {
+  .searchRow:focus-within {
+    border-bottom: 2px solid Highlight;
+  }
+}
 .searchIcon {
   flex: none;
   color: var(--ink-2);

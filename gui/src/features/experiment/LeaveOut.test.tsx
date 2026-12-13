@@ -1,5 +1,6 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Announcer } from "@/components";
 import type { Draft } from "./model";
 import { LeftOutList, UndoBar, useLeaveOut } from "./LeaveOut";
 import { unusableWhy, useLeaveOutFiles } from "./useStackChecks";
@@ -20,6 +21,24 @@ describe("leaving stacks out", () => {
     act(() => result.current.restore());
     expect(dispatch).toHaveBeenLastCalledWith({ type: "load", draft });
     expect(result.current.undo).toBeNull();
+  });
+
+  it("says the Undo aloud, and lands focus on the stack that came back (r13 a11y L3)", async () => {
+    render(
+      <>
+        <Announcer />
+        <div data-stack="s1">
+          <div role="button" tabIndex={0}>
+            a1
+          </div>
+        </div>
+      </>,
+    );
+    const { result } = renderHook(() => useLeaveOut(draft, vi.fn()));
+    act(() => result.current.leaveOut(["s1"]));
+    act(() => result.current.restore());
+    expect(await screen.findByText("Undone: a1 left out")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "a1" })).toHaveFocus());
   });
 
   it("passes on why a step left them out, one reason for all or one per stack", () => {
