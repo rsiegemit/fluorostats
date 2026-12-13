@@ -17,12 +17,12 @@ from .security import confine
 class MissingInput(ValueError):
     """The folder a run read is not where its record says (moved, renamed, on another
     computer): the user can say where it is now. ``what``: what it read there, in words
-    ("26 stacks and 6 blanks")."""
+    ("26 stacks and 6 blanks"), ``n`` files in all."""
 
-    def __init__(self, folder: Path, what: str | None = None) -> None:
+    def __init__(self, folder: Path, what: str | None = None, n: int = 2) -> None:
         super().__init__(
-            f"the {what} this run read in “{folder.name}” are no longer there: choose where that "
-            "folder is now"
+            f"the {what} this run read in “{folder.name}” {'is' if n == 1 else 'are'} no longer "
+            "there: choose where that folder is now"
             if what
             else f"the input folder “{folder.name}” is not there: choose where the stacks are now"
         )
@@ -87,7 +87,8 @@ def relocated(held: dict, readable: tuple[Path, ...], input_dir: str | None = No
             counted(len(gone[0]), "stack") if gone[0] else "",
             counted(len(gone[1]), "blank") if gone[1] else "",
         ]
-        raise MissingInput(root, " and ".join(p for p in parts if p) or None)
+        what = " and ".join(p for p in parts if p) or None
+        raise MissingInput(root, what, len(gone[0]) + len(gone[1]))
     now = confine(input_dir, readable)
     at = str(root)
 

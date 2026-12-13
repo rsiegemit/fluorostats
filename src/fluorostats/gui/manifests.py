@@ -25,6 +25,7 @@ from .dataguard import (
     real,
     stack_folders,
 )
+from .job_spec import title_of
 from .jobs import (
     MANIFEST_KINDS,
     Kind,
@@ -38,7 +39,7 @@ router = APIRouter(prefix="/api", tags=["analyses"], route_class=RefusalRoute)
 def _driver(kind: str) -> Any:
     """The batch driver module that reads ``kind`` manifests."""
     if kind not in MANIFEST_KINDS:
-        raise HTTPException(400, f"{kind} takes a folder, not a manifest")
+        raise HTTPException(400, f"{title_of(kind)} reads a folder, not an experiment file.")
     return importlib.import_module(f"..{kind}_batch", __package__)
 
 
@@ -143,7 +144,7 @@ def save_manifest(request: Request, body: SaveIn) -> dict[str, str]:
     s = request.app.state.settings
     p = confine(body.path, s.readable)
     if p.suffix.lower() != ".json":
-        raise HTTPException(400, "a manifest is saved as a .json file")
+        raise HTTPException(400, "An experiment is saved as a .json file.")
     data = stack_folders(manifest_paths(body.manifest))
     guard(p.parent, data, s.workdir, body.confirm_output, SAVE_REMEDY, s.readable)
     p.parent.mkdir(parents=True, exist_ok=True)

@@ -67,7 +67,7 @@ KILL_AFTER = 10.0  # seconds a cancelled job has to stop before it is killed
 TRACEBACK_LINE = "Traceback (most recent call last):"
 INTERNAL_ERROR = (
     f"{APP_NAME} stopped on an error of its own, not one in your data or settings. "
-    "Run it again; if it fails again, report it with the log"
+    "Run it again. If it fails again, report it with the log."
 )
 # matplotlib's notice when it indexes the system's fonts (once per cache folder): about
 # the app's start, not the run, so it is kept out of the run's log
@@ -387,7 +387,7 @@ class JobManager:
         except Exception as e:
             # exception ERR-2: whatever breaks the follow (e.g. a full disk), the job must
             # end recorded with the reason and its slot freed, never hang as "running"
-            error = f"the GUI lost track of the analysis: {e}"
+            error = f"{APP_NAME} lost track of the analysis: {e}"
             _terminate(proc, _SIGKILL)
         finally:
             log.close()

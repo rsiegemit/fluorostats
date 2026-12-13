@@ -220,9 +220,9 @@ def test_a_sweep_is_refused_with_the_reason(env):
     for body, words in [
         ({"setting": "surface", "values": [1]}, "not a choice of"),
         ({"setting": "channel", "values": [1]}, "not a setting this analysis"),
-        ({"setting": "enrich", "values": []}, "give 1 to"),
+        ({"setting": "enrich", "values": []}, "Give 1 to"),
         ({"setting": "enrich", "values": [0.0]}, "below what"),
-        ({"setting": "enrich", "values": list(np.arange(13) + 2.0)}, "give 1 to"),
+        ({"setting": "enrich", "values": list(np.arange(13) + 2.0)}, "Give 1 to"),
     ]:
         r = c.post(f"/api/jobs/{job.id}/sweep", json=body)
         assert r.status_code == 422 and words in r.text, (body, r.text)
@@ -259,7 +259,7 @@ def test_a_value_the_stacks_cannot_hold_is_refused_in_words_before_any_run(env, 
     assert r.status_code == 200 and "50 is more than the 24 slices" in r.json()["problem"]
     assert c.post("/api/sweep/check", json={**check, "values": [2, 5]}).json()["problem"] is None
     said = c.post("/api/sweep/check", json={**check, "values": []}).json()["problem"]
-    assert said.startswith("give 1 to")
+    assert said.startswith("Give 1 to")
     for other in ({"job": "nope"}, {"job": job.id, "setting": "bogus"}, {"setting": "n_surface"}):
         r = c.post("/api/sweep/check", json={**check, **other, "values": [2]})
         assert r.status_code == 200 and r.json()["problem"] is None, other  # left to Start

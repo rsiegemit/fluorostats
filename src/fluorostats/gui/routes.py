@@ -38,6 +38,7 @@ from .dataguard import (
     run_data_folders,
     stack_folders,
 )
+from .job_spec import title_of
 from .jobs import (
     FINAL,
     GROUPED_KINDS,
@@ -120,7 +121,7 @@ def _command_spec(request: Request, body: JobIn) -> dict[str, Any]:
     """The job spec of a table or stack command: its input confined to the roots,
     its kind and settings checked."""
     if not body.input_file:
-        raise HTTPException(400, f"a {body.kind} job needs a table or stack")
+        raise HTTPException(400, f"{title_of(body.kind)} needs a table or stack to read.")
     source = confine(body.input_file, request.app.state.settings.readable)
     if not source.exists():
         raise HTTPException(404, f"{source} does not exist")
@@ -225,7 +226,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         data = input_folders(files) + run_data_folders(files)  # and the run's own data
     elif body.kind in MANIFEST_KINDS:
         if body.manifest is None:
-            raise HTTPException(400, f"a {body.kind} job needs a manifest")
+            raise HTTPException(400, f"{title_of(body.kind)} needs an experiment file.")
         loaded, problems = check_manifest(body.kind, body.manifest)
         if loaded is None:
             raise HTTPException(422, {"problems": problems})
@@ -241,7 +242,7 @@ def submit_job(request: Request, body: JobIn) -> Job:
         data = stack_folders(manifest_paths(loaded))
     else:
         if not body.input_dir:
-            raise HTTPException(400, f"a {body.kind} job needs an input folder")
+            raise HTTPException(400, f"{title_of(body.kind)} needs a folder to read.")
         folder = confine(body.input_dir, s.readable)
         if not folder.is_dir():
             raise HTTPException(404, f"{folder} is not a folder")
