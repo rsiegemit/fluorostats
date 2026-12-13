@@ -7,10 +7,10 @@ import { asFinite, belowAlpha, fmtFold, fmtNumber, fmtPercent } from "@/lib/form
 import { metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
-import { SECONDARY, SIGNIFICANT, deltaText, numText, qText, sigText } from "./board/words";
+import { SECONDARY, SIGNIFICANT, deltaText, isSecondary, numText, qText, sigText } from "./board/words";
 import { neededText, type SamplesNeeded } from "./commandModel";
 import { DELTA_THRESHOLDS, contrastLabel, controlSide, deltaWords, groupOrder, type Contrast, type MetricSpec } from "./summaryModel";
-import { CI_WORDS } from "@/lib/copy";
+import { CI_WORDS, SEPARATELY } from "@/lib/copy";
 import { overallText } from "./board/findings";
 
 /** The q (BH-adjusted p) below which a test counts as significant, as the tables' words say. */
@@ -45,7 +45,8 @@ export function effectRows(tests: readonly Contrast[], metrics: readonly MetricS
     sub: pairs ? `${t.a} vs ${t.b}` : undefined,
     value: t.p === null ? null : t.delta,
     mark: significant(t.q) ? "filled" : "hollow",
-    note: t.p === null ? notTested(t) : `${deltaWords(t.delta, t.a, t.b, t.q, t.afterRun)}, ${qText(t.q)}`,
+    // a measure tested in its own family says so, as its table row does (r14 walk-3 R13-10)
+    note: t.p === null ? notTested(t) : `${deltaWords(t.delta, t.a, t.b, t.q, t.afterRun)}, ${qText(t.q)}${isSecondary(t) ? ` · ${SEPARATELY}` : ""}`,
   }));
 }
 
