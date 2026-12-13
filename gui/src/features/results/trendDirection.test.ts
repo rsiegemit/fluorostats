@@ -29,6 +29,10 @@ describe("why a censored measure's trend was not tested", () => {
     expect(censoredTrendReason({ ...untested, rows: [["lambda_um", "Spearman", 0.2, ""]] })).toBeNull();
     expect(censoredTrendReason(null)).toBeNull();
   });
+  it("reads the table API's empty cell (\"\") as no p, as the server sends it (r13 corr M6)", () => {
+    const api = { columns: ["metric", "test", "p", "reason"], rows: [["lambda_um", "Spearman", "", "values in 2 of the 4 ordered groups: not a trend"], ["auc_normalized_0_100um", "Spearman", 0.01, ""]], truncated: false };
+    expect(censoredTrendReason(api)).toBe("values in 2 of the 4 ordered groups: not a trend");
+  });
 });
 
 const base: Trend = { metric: "m", order: "4 h < 12 h < 24 h", n: 12, rho: 0.6, rhoP: 0.01, rhoQ: 0.02, j: 40, z: 2.5, jtP: 0.01, jtQ: 0.02, reason: "", nGroups: 3, missing: [] };

@@ -145,12 +145,10 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
   const listed = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
-  // the measures switched on for the run (`stats_omnibus.SECONDARY_NOUN`) form their own family: the main measures, listed
-  // where the sentence names what was compared, are counted, never listed twice
+  // the measures switched on for the run (`stats_omnibus.SECONDARY_NOUN`) form their own family, said as such; every family
+  // is named by its measures, so a reader can tell which is which, never "the 1 main measure" (r13 corr R4)
   const switched = (f: CorrectionFamily) => /switched-on/i.test(f.correction ?? "");
-  const anySwitched = families.some(switched);
-  const count = (f: CorrectionFamily, what: string) => `${f.metrics.length === 1 ? `the 1 ${what.replace("measures", "measure")}` : `the ${f.metrics.length} ${what}`}`;
-  const names = (f: CorrectionFamily) => (!anySwitched ? listed(f) : switched(f) ? `${count(f, "measures switched on for this run")} (${listed(f)})` : count(f, "main measures"));
+  const names = (f: CorrectionFamily) => (switched(f) ? `the ${f.metrics.length === 1 ? "measure" : `${f.metrics.length} measures`} switched on for this run (${listed(f)})` : listed(f));
   const across = corrected.map((f) => familyCorrection(f, ` of ${names(f)}`)).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
   const single = singles.length ? `; ${list(singles.map(names))} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";

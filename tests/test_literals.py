@@ -287,3 +287,40 @@ def test_prose_joins_two_names_with_an_en_dash():
     # the rule itself: a hyphen is caught in prose, an en dash and a table's value are not
     assert _HYPHENATED_NAMES.search("two-sided Mann-Whitney U")
     assert not _HYPHENATED_NAMES.search("two-sided Mann–Whitney U")
+
+
+def _id_branches(tree: ast.AST, ids: set[str]) -> list[int]:
+    """Lines comparing with an analysis id (`== "<id>"`, `!= "<id>"`, `in ("<id>", …)`)."""
+    out = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Compare):
+            continue
+        sides = [node.left, *node.comparators]
+        named = [
+            e
+            for s in sides
+            for e in (s.elts if isinstance(s, ast.Tuple | ast.List | ast.Set) else [s])
+            if isinstance(e, ast.Constant) and e.value in ids
+        ]
+        if named:
+            out.append(node.lineno)
+    return out
+
+
+def test_the_server_decides_by_catalog_flags_never_by_an_analysis_id():
+    # hardcoded r13 N4: a branch on an id (`kind != "depth"`) decides what a catalog flag says
+    from fluorostats.gui.catalog import catalog
+
+    ids = {a.id for a in catalog()}
+    gui = SRC / "gui"
+    found = [
+        f"{p.name}:{line}"
+        for p in sorted(gui.glob("*.py"))
+        if p.name != "catalog.py"  # the ids' home
+        for line in _id_branches(ast.parse(p.read_text(encoding="utf-8")), ids)
+    ]
+    assert not found, found
+    first = sorted(ids)[0]
+    assert _id_branches(ast.parse(f"x = kind in ({first!r}, 'other')"), ids) == [1]
+    assert _id_branches(ast.parse(f"x = kind != {first!r}"), ids) == [1]
+    assert _id_branches(ast.parse("x = kind == 'other'"), ids) == []

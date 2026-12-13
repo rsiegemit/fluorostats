@@ -12,7 +12,7 @@ import { columnMetric, inProse, shownUnits } from "@/lib/metrics";
 import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
 import { deltaSize, minimumP } from "../summaryModel";
-import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statText, strongestFirst, uText, valueText } from "./words";
+import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, statText, strongestFirst, uText, valueText } from "./words";
 
 type Metric = Pick<MetricSpec, "format" | "unit"> & { column?: string };
 
@@ -322,6 +322,8 @@ const rangeText = (ns: number[]) => (Math.min(...ns) === Math.max(...ns) ? `${ns
 export interface OverallTest {
   label: string;
   q: number | null;
+  /** Whether q is an upper bound (no random arrangement reached H): said "q ≤", as its panel says it. */
+  bound?: boolean;
 }
 
 /**
@@ -340,12 +342,15 @@ const NAMED_OVERALL = 3;
 /**
  * "Volume fraction (Kruskal–Wallis q = 0.0034)", "NN distance and nucleus volume CV (Kruskal–Wallis, largest q 0.029)",
  * "6 measures (…)": the measures that differ across all conditions, named up to `NAMED_OVERALL`; the largest q
- * rounded as each panel rounds it, so the header and the cards say one number (paper M1).
+ * rounded as each panel rounds it, so the header and the cards say one number (paper M1). A bound keeps its "≤" and is
+ * rounded up as the panel rounds it (r13 corr R2); every label reads in prose, as it follows "in" (r13 corr R5).
  */
 function overallText(clear: readonly OverallTest[]): string {
-  if (clear.length === 1) return `${clear[0]!.label} (Kruskal–Wallis ${qText(clear[0]!.q)})`;
-  const which = clear.length <= NAMED_OVERALL ? listText(clear.map((o, i) => (i === 0 ? o.label : inProse(o.label)))) : `${clear.length} measures`;
-  return `${which} (Kruskal–Wallis, largest q ${statText(Math.max(...clear.map((o) => o.q!)))})`;
+  const qWords = (o: OverallTest) => (o.bound ? `≤ ${statCeil(o.q)}` : statText(o.q));
+  if (clear.length === 1) return `${inProse(clear[0]!.label)} (Kruskal–Wallis ${clear[0]!.bound ? `q ${qWords(clear[0]!)}` : qText(clear[0]!.q)})`;
+  const which = clear.length <= NAMED_OVERALL ? listText(clear.map((o) => inProse(o.label))) : `${clear.length} measures`;
+  const largest = clear.reduce((a, b) => (b.q! > a.q! || (b.q === a.q && b.bound) ? b : a));
+  return `${which} (Kruskal–Wallis, largest q ${qWords(largest)})`;
 }
 
 /**
