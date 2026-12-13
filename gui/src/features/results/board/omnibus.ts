@@ -5,11 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { Omnibus, Scalar, Table } from "@/api/types";
 import { asFinite, sig3 } from "@/lib/format";
+import { OMNIBUS_MIN } from "@/lib/omnibusMin";
 import type { StripGroup } from "../summaryModel";
 import { censoredWho, primaryValues, qText, statCeil } from "./words";
 
-/** The fewest conditions an omnibus test is for: two are the pairwise test itself. */
-export const OMNIBUS_MIN = 3;
+export { OMNIBUS_MIN };
 
 /** A measure's conditions as the test reads them: each one's primary samples, the conditions with none left out. */
 export const omnibusGroups = (groups: readonly StripGroup[]): number[][] => groups.map(primaryValues).filter((v) => v.length > 0);
