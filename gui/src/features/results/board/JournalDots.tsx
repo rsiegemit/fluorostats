@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import type { ScaleLinear } from "d3-scale";
 
@@ -161,13 +161,46 @@ function columnPlaces({ groups, metric, options = SCREEN, pair = null }: Props, 
   return cols.map((c, i) => ({ ...c, label: labels[i] ?? null }));
 }
 
+/** A board's one chart orientation: each chart on it says whether it would draw rows (`say`), and every one draws rows when any does (`any`). */
+interface Orientation {
+  any: boolean;
+  say: (chart: string, rows: boolean) => void;
+}
+
+/** The board's charts' one orientation (r13 aes X4); none outside a board (a figure, a tool's chart alone). */
+export const BoardOrientation = createContext<Orientation | null>(null);
+
+/** The orientation a board gives its charts (`BoardOrientation`). */
+export function useBoardOrientation(): Orientation {
+  const [rowed, setRowed] = useState<ReadonlySet<string>>(new Set());
+  const say = useCallback(
+    (chart: string, rows: boolean) =>
+      setRowed((prev) => {
+        if (prev.has(chart) === rows) return prev;
+        return rows ? new Set([...prev, chart]) : new Set([...prev].filter((c) => c !== chart));
+      }),
+    [],
+  );
+  return useMemo(() => ({ any: rowed.size > 0, say }), [rowed, say]);
+}
+
 /** The journal dot chart: one column per condition (rows, past MOST_COLUMNS), every sample a dot, the mean a bar with its value, direct labels. */
 export function JournalDots(props: Props) {
   // its place's width, measured here (the columns' own measure is gone while rows are drawn)
   const [ref, measured] = useWidth<HTMLDivElement>();
-  const rows = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? chartWidth(measured, MIN_WIDTH.journal)) === "angled";
+  const own = props.groups.length > MOST_COLUMNS || nameLayoutAt(props, props.width ?? chartWidth(measured, MIN_WIDTH.journal)) === "angled";
+  // on a board, rows when any of its charts draws rows: one orientation for every panel, a wide panel too (r13 aes X4)
+  const board = useContext(BoardOrientation);
+  const say = board?.say;
+  const chart = useId();
+  useEffect(() => {
+    if (!say) return;
+    say(chart, own);
+    return () => say(chart, false);
+  }, [say, chart, own]);
+  const rows = own || (!props.width && !!board?.any);
   // names that would have to lean (long, or many for the width) read level in rows instead: never angled
-  return <div ref={ref}>{rows ? <JournalRows {...props} options={props.options ?? SCREEN} /> : <JournalColumns {...props} />}</div>;
+  return <div ref={ref} data-layout={rows ? "rows" : "columns"}>{rows ? <JournalRows {...props} options={props.options ?? SCREEN} /> : <JournalColumns {...props} />}</div>;
 }
 
 /**

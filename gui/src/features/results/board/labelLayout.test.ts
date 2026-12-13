@@ -12,6 +12,20 @@ describe("condition names under their columns", () => {
     expect(ellipsis(a, 30).length).toBeLessThanOrEqual(30);
     expect(ellipsis("short", 30)).toBe("short");
   });
+  it("cut a name between its words, never inside one (r13 aes A12)", () => {
+    const name = "Primary human dermal fibroblasts passage 3 with vehicle";
+    for (const chars of [12, 16, 20, 26, 34]) {
+      const cut = ellipsis(name, chars);
+      expect(cut.length).toBeLessThanOrEqual(chars);
+      const [head, tail] = cut.split("…") as [string, string];
+      expect(name.startsWith(head) && /^\S+( \S+)*$/.test(head)).toBe(true);
+      expect(name.split(" ")).toEqual(expect.arrayContaining(head.split(" ")));
+      if (tail) expect(name.endsWith(` ${tail}`)).toBe(true);
+    }
+    expect(ellipsis("passage 3 with vehicle", 14)).toBe("passage 3…");
+    // one word longer than the room is still cut in its middle
+    expect(ellipsis("x".repeat(40), 10)).toMatch(/^x+…x+$/);
+  });
   it("drop the start every name shares before cutting, so long sibling names never cut to the same text (11+ conditions)", () => {
     const names = ["Basic", "Mixgel", "Basic 14D immuno middle", "Mixgel 14D immuno middle"].map((n) => `_immuno_14D › ${n}`);
     const short = shortNames(names, 18);

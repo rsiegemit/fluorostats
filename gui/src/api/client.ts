@@ -31,6 +31,7 @@ import type {
   Axis,
   JobKind,
 } from "./types";
+import { takeTrendMin } from "@/lib/trendMin";
 
 export class ApiError extends Error {
   constructor(
@@ -168,7 +169,12 @@ export const api = {
     return { data: await readBytes(res, onProgress), shape, spacing_um: spacing };
   },
 
-  analyses: () => get<Analysis[]>("/analyses"),
+  // the trend minimum every view reads (`lib/trendMin`) is the one the catalog serves
+  analyses: () =>
+    get<Analysis[]>("/analyses").then((all) => {
+      takeTrendMin(all);
+      return all;
+    }),
   commands: () => get<Command[]>("/commands"),
   palette: () => get<Swatch[]>("/palette"),
   /** A live preview: `DepthOut` for depth, `PreviewOut` (what was found) otherwise. */

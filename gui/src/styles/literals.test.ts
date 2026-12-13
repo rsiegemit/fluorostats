@@ -163,6 +163,9 @@ describe("words and levels have one home", () => {
   it("writes the interval level and the significance level only in lib/copy.ts (held to stats.py by tests/test_literals.py)", () => {
     expect(offenders(except(join("lib", "copy.ts")), /\b95 ?%|(<|&lt;|≥|>=|≤)\s*0\.05\b/)).toEqual([]);
   });
+  it("says how a dataset is laid out only through lib/copy.ts's DATASET_LAYOUT (hardcoded r13 N6)", () => {
+    expect(offenders(except(join("lib", "copy.ts")), /(sub-?folder|folder) per condition|named by condition \(/i)).toEqual([]);
+  });
   it("names the app only through lib/appName.ts", () => {
     expect(offenders(except(join("lib", "appName.ts")), /FluoroStats/)).toEqual([]);
   });
@@ -192,14 +195,15 @@ describe("words and levels have one home", () => {
   it("writes an analysis id only where a view is of that one analysis (hardcoded r12 M1)", () => {
     const ids = Object.keys(ANALYSES).join("|");
     const literal = new RegExp(`["'\`](${ids})["'\`]`);
-    const allowed = new Set([...ID_HOMES, ...ID_VIEWS, ...ID_PENDING].map((f) => join(...f.split("/"))));
+    const allowed = new Set([...ID_HOMES, ...ID_VIEWS].map((f) => join(...f.split("/"))));
     const found = offenders(
       code.filter((p) => !allowed.has(relative(SRC, p))),
       literal,
     );
     expect(found).toEqual([]);
-    // every allowed file still exists: a stale entry would let a new file slip by under its name
+    // every allowed file still exists and still names an id: a stale entry would let a new literal slip by under its name
     expect([...allowed].filter((f) => !code.includes(join(SRC, f)))).toEqual([]);
+    expect(ID_VIEWS.filter((f) => !literal.test(readFileSync(join(SRC, ...f.split("/")), "utf8")))).toEqual([]);
   });
 });
 
@@ -215,10 +219,4 @@ const ID_VIEWS = [
   "features/results/ViabilitySections.tsx",
   "features/results/SummaryTab.tsx",
   "features/results/ProfileChart.tsx",
-];
-/** Still to read a catalog flag instead (hardcoded r12 M1): remove each as its owner converts it. */
-const ID_PENDING = [
-  "features/experiment/useChannelCheck.ts",
-  "features/results/ScoreRun.tsx",
-  "lib/defaultAnalysis.ts",
 ];

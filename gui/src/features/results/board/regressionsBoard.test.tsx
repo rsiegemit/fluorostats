@@ -89,7 +89,7 @@ describe("D1: the board's headline agrees with the test across all conditions", 
 
   it("takes each measure's Kruskal-Wallis q from the board, so the headline names the conditions that differ overall", () => {
     const parts = boardCaveat(wired((c) => overall(c)));
-    expect(parts?.head).toBe("The conditions differ overall in Share of gel volume, structures found and total length (Kruskal–Wallis, largest q 0.0076), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).");
+    expect(parts?.head).toBe("The conditions differ overall in share of gel volume, structures found and total length (Kruskal–Wallis, largest q 0.0076), but no single pair can be resolved at this sample size (every pairwise q ≥ 0.05).");
     expect(parts?.why).toBe("The tests compare 3 samples per condition, so the smallest p any pair can reach before correction is 0.100.");
   });
 
@@ -104,7 +104,7 @@ describe("D1: the board's headline agrees with the test across all conditions", 
         <BoardBar board={wired((c) => overall(c))} />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/The conditions differ overall in Share of gel volume, structures found and total length \(Kruskal–Wallis, largest q 0\.0076\)/)).toBeInTheDocument();
+    expect(screen.getByText(/The conditions differ overall in share of gel volume, structures found and total length \(Kruskal–Wallis, largest q 0\.0076\)/)).toBeInTheDocument();
     expect(screen.queryByText(/No difference in this run is clear/)).toBeNull();
   });
 
@@ -125,11 +125,16 @@ describe("D3: a measure switched on for the run is tested, not 'Not tested'", ()
   const sample = [group("Sample A", [0.4, 0.5, 0.6, 0.7]), group("Sample B", [0.1, 0.12, 0.14, 0.16])];
   const DEAD = metric("dead_coverage", "Dead coverage");
 
-  it("is listed with its verdict among the tested measures, its q coming from the run's secondary family", () => {
+  it("is listed with its verdict under Tested separately, never ranked with the main measures (lead decision 1)", () => {
     const secondary = pair(DEAD.column, "Sample A", "Sample B", 0.03, "secondary");
-    render(<ResultList board={board({ shown: [DEAD], all: [DEAD], optedIn: new Set([DEAD.column]), groupsOf: () => sample as never, testsOf: (c: string) => (c === DEAD.column ? [secondary] : []) })} onShow={vi.fn()} />);
-    const row = screen.getByRole("button", { name: /^Dead coverage/ });
-    expect(within(row).getByText("Higher in A · tested separately")).toBeInTheDocument();
+    const main = pair(SHARE.column, "Sample A", "Sample B", 0.5);
+    render(<ResultList board={board({ shown: [DEAD, SHARE], all: [DEAD, SHARE], optedIn: new Set([DEAD.column]), groupsOf: () => sample as never, testsOf: (c: string) => (c === DEAD.column ? [secondary] : [main]) })} onShow={vi.fn()} />);
+    const apart = screen.getByRole("list", { name: "Tested separately" });
+    const row = within(apart).getByRole("button", { name: /^Dead coverage/ });
+    // the heading says it once: the row gives its verdict alone
+    expect(within(row).getByText("Higher in A")).toBeInTheDocument();
+    expect(screen.getByText("Strongest first")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Share of gel volume/ }).some((b) => !apart.contains(b))).toBe(true);
     expect(screen.queryByText("Not tested")).toBeNull();
     expect(screen.queryByRole("list", { name: "Not tested" })).toBeNull();
   });
