@@ -604,7 +604,7 @@ def run(
 
     # per-stack CSV (load_manifest guarantees every group has stacks)
     fields = list(rows[0].keys())
-    with open(out / "viability_per_stack.csv", "w", newline="", encoding="utf-8") as f:
+    with open(out / OUTPUT_FILES["per_sample"], "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
@@ -648,6 +648,7 @@ def run(
     params = {"manifest": Path(manifest_path), "count_seg_method": count_seg, "workers": n_workers}
     params = {**params, "workers_auto": auto}
     nested: dict = {"resolved": m, "mip_columns": MIP_COLUMNS, "files_read": _files_read(m, out)}
+    nested.update(report.contrast_rows(OUTPUT_FILES["per_sample"], [report.PRIMARY_ROWS]))
     if drawn:  # only a run asked for figures records them, so other records are unchanged
         nested["figures"] = [str(p.relative_to(out)) for p in drawn]
         # figures/<stem>.png per stack: the stack label each stem was made from

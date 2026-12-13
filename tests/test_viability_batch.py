@@ -627,6 +627,11 @@ def test_a_channel_named_only_by_its_laser_line_is_recorded_as_a_guess(tmp_path,
     ]
     assert "channel_flags" not in cfg
     assert cfg["n_slices"] == {"min": 4, "max": 4}
+    assert cfg["contrast_rows"] == {
+        "table": "viability_per_stack.csv",
+        "where": ["role=primary"],
+        "measure_where": [],
+    }
     per = pd.read_csv(tmp_path / "o" / "viability_per_stack.csv")
     assert "imaged_as_only" not in per.columns
 

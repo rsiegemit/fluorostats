@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from click.testing import CliRunner
 
-from fluorostats import cli_stats, stats, stats_trend
+from fluorostats import cli_stats, report, stats, stats_trend
 from fluorostats.cli import cli
 
 
@@ -180,6 +180,59 @@ def test_stats_trend_leaves_out_groups_the_filter_empties(table, tmp_path):
         click.command()(lambda: cli_stats._emptied(table, "group", ["A"], "A,B,C"))
     )
     assert "B and C have no rows after --where and are left out of --order" in out.output
+
+
+def _run_table(tmp_path, contrast_rows):
+    """A run's own per-stack table: A's last stack is aux and B's first λ fit rejected."""
+    run = tmp_path / "run"
+    run.mkdir()
+    rows = [
+        {"group": g, "stack": f"{g}{i}", "role": "aux" if (g, i) == ("A", 5) else "primary",
+         "auc": gi + 0.1 * i, "lambda_um": 50.0 * gi + i,
+         "lambda_fit_ok": int((g, i) != ("B", 0))}
+        for gi, g in enumerate("AB")
+        for i in range(6)
+    ]  # fmt: skip
+    pd.DataFrame(rows).to_csv(run / "auc_per_stack.csv", index=False)
+    (run / "run_config.json").write_text(json.dumps({"tool": "depth", **contrast_rows}))
+    return run / "auc_per_stack.csv"
+
+
+def test_stats_on_a_runs_own_table_tests_the_rows_its_contrasts_tested(tmp_path):
+    # cycle orch #4: stats tested the aux stack and the rejected fit the run left out
+    rows = report.contrast_rows(
+        "auc_per_stack.csv", [report.PRIMARY_ROWS], ["lambda_um:lambda_fit_ok=1"]
+    )
+    table = _run_table(tmp_path, rows)
+    res = _run("stats", table, "--output", tmp_path / "o")
+    assert res.exit_code == 0, res.output
+    assert "--where role=primary, --measure-where lambda_um:lambda_fit_ok=1" in res.output
+    pairs = pd.read_csv(tmp_path / "o" / "pairwise.csv").set_index("metric")
+    assert (pairs.loc["auc", "n_a"], pairs.loc["auc", "n_b"]) == (5, 6)
+    assert (pairs.loc["lambda_um", "n_a"], pairs.loc["lambda_um", "n_b"]) == (5, 5)
+    config = json.loads((tmp_path / "o" / "run_config.json").read_text())
+    assert config["where"] == ["role=primary"]
+    assert config["measure_where"] == ["lambda_um:lambda_fit_ok=1"]
+    assert config["rows_from"] == str((table.parent / "run_config.json").resolve())
+    # a filter given by hand is used as given; the other still defaults to the run's
+    res = _run("stats", table, "--output", tmp_path / "w", "--where", "role!=x")
+    pairs = pd.read_csv(tmp_path / "w" / "pairwise.csv").set_index("metric")
+    assert (pairs.loc["auc", "n_a"], pairs.loc["lambda_um", "n_b"]) == (6, 5)
+
+
+@pytest.mark.parametrize(
+    "record",
+    [{}, {"contrast_rows": {"table": "other.csv", "where": ["role=primary"]}}, None],
+)
+def test_stats_on_another_table_takes_every_row(tmp_path, record):
+    table = _run_table(tmp_path, record or {})
+    if record is None:
+        (table.parent / "run_config.json").write_text("[not json")
+    res = _run("stats", table, "--output", tmp_path / "o")
+    assert res.exit_code == 0 and "contrasts tested" not in res.output, res.output
+    pairs = pd.read_csv(tmp_path / "o" / "pairwise.csv").set_index("metric")
+    assert (pairs.loc["auc", "n_a"], pairs.loc["lambda_um", "n_b"]) == (6, 6)
+    assert "rows_from" not in json.loads((tmp_path / "o" / "run_config.json").read_text())
 
 
 def test_stats_help_says_to_filter_lambda():

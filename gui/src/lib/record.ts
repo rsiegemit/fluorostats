@@ -222,6 +222,8 @@ const NOT_SETTINGS = new Set([
   "workers_auto", // the stacks at once the run chose (`--workers auto`): said with their count, "Automatic (8)" (r15 walk-6 L20)
   "failures", // the files it could not measure: said as skipped, never as a setting
   "extra_fields_not_measured", // extra fields it could not measure: said in Methods, never as a setting
+  "contrast_rows", // the rows the run's contrasts tested, which `fluorostats stats` reads: bookkeeping, not a setting
+  "rows_from", // the run record a stats run took those rows from: said by its where filters
 ]);
 
 /** A recorded key in words: the catalog's label when a catalog setting names it (`params`), else `RECORD_LABELS`, else humanised. */

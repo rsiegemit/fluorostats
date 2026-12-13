@@ -459,6 +459,10 @@ def run(
         **stack_depths(rows),
         # the stacks it could not measure (failures.csv): read, never among the results
         **({"failures": failures} if failures else {}),
+        # the rows its contrasts tested: primary stacks, and λ only where its fit was accepted
+        **report.contrast_rows(
+            OUTPUT_FILES["per_sample"], [report.PRIMARY_ROWS], ["lambda_um:lambda_fit_ok=1"]
+        ),
     }
     # the count it ran with, and whether the run chose it (`--workers auto`: r15 walk-6 L20)
     auto = workers == parallel.AUTO
