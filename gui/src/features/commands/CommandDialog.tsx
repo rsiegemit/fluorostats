@@ -241,7 +241,7 @@ function Embedded({ body, footer, slot }: { body: ReactNode; footer: ReactNode; 
 
 /** What the dialog does unasked, one line each: extra fields, groups with no value, censored or rejected values left out. */
 function FormNotes({ values, notes }: { values: SettingValues; notes: (string | null | undefined)[] }) {
-  const lines = [...(leavesExtraOut(values) ? ["Extra fields are left out, as in the run’s own tests (see “Only rows where”)."] : []), ...notes.flatMap((n) => (n ? [n] : [])), ...rejectedOut(values)];
+  const lines = [...(leavesExtraOut(values) ? ["Extra fields are left out, as in the run's own tests (see “Only rows where”)."] : []), ...notes.flatMap((n) => (n ? [n] : [])), ...rejectedOut(values)];
   return lines.map((line) => (
     <p key={line} className={s.note}>
       {line}
