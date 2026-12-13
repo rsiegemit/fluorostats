@@ -614,5 +614,6 @@ test("each stack the experiment left out is named on the run with why", async ({
   await login(page, `/results?job=${run.id}`);
   const note = page.getByRole("region", { name: "Run" }).locator("details").filter({ hasText: "2 stacks left out" });
   await note.locator("summary").click();
-  await expect(note).toContainText("Treated/t2 (no live or dead dye in its channel names), Control/c2 (left out by you)");
+  // by name alone, as the Record names them; a name two stacks shared would keep its folder
+  await expect(note).toContainText("t2 (no live or dead dye in its channel names), c2 (left out by you)");
 });

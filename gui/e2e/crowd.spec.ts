@@ -1,7 +1,7 @@
 // Seven and twelve conditions whose means sit among their own samples and whose neighbours
 // share their means: on every chart of the board, no mean value may sit on a dot, on a
-// mean bar or on another value; a value with no room is said by its bar's tooltip; the
-// counts under angled names are said once, in one style.
+// mean bar or on another value; a value with no room is said by its bar's tooltip; a count
+// every chart shares is said once for the board (r12 aes N11), in one style.
 
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
@@ -57,8 +57,10 @@ async function expectClear(page: Page, n: number) {
     }
     // one style of count: words, never "n = 2" under one column and "2 samples" under another
     for (const line of m.counts) expect(line).not.toMatch(/n = /);
-    if (n === 12) expect(m.counts.join(" ")).toContain("3 samples in each condition");
+    // the count every chart shares is the board's, never repeated under a chart
+    if (n === 12) expect(m.counts.join(" ")).not.toContain("in each condition");
   }
+  if (n === 12) await expect(page.getByRole("region", { name: "Run" }).getByText("3 samples in each condition", { exact: true })).toHaveCount(1);
 }
 
 test("the comparisons of twelve conditions are a dense table: one line a row, no column squeezed into a sliver", async ({ page }) => {
