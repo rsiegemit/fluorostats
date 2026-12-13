@@ -62,10 +62,21 @@ describe("the results index", () => {
     const tests = { volume_fraction: [t("volume_fraction", 0.3, 0.4)], density_per_mm3: [t("density_per_mm3", 0.094, -1)] } as Record<string, ReturnType<typeof t>[]>;
     render(<ResultList board={board({ shown: [SHARE, COUNT, DENSITY], all: [SHARE, COUNT, DENSITY], testsOf: (c: string) => tests[c] ?? [] })} onShow={vi.fn()} />);
     const names = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go")).map((b) => b.textContent);
-    expect(names).toEqual(["Structures per mm³No clear difference · samples don't overlap", "Share of gel volumeNo clear difference · medium effect", "Structures found"]);
+    expect(names).toEqual(["Structures per mm³ No clear difference · samples don't overlap", "Share of gel volume No clear difference · medium effect", "Structures found"]);
     expect(screen.getByText("Strongest first")).toBeInTheDocument();
     // the untested measure is listed apart, under its own heading, never ranked among the tested (r10 cells U-h)
     expect(within(screen.getByRole("list", { name: "Not tested" })).getByRole("button", { name: /^Structures found/ })).toBeInTheDocument();
+  });
+
+  it("names a row by the words it shows, a space between the measure and its gist, so an engine matching the two finds one (r14 desktop L5, WCAG 2.5.3)", () => {
+    const t = (metricCol: string, q: number, delta: number) => ({ metric: metricCol, window: "", a: "A", b: "B", nA: 3, nB: 3, p: q, q, delta, test: "", correction: "", reason: "" });
+    const DENSITY = metric("density_per_mm3", "Structures per mm³");
+    const SIZE = { ...metric("typical_diameter", "Typical diameter"), unit: "µm" } as MetricSpec;
+    const tests = { volume_fraction: [t("volume_fraction", 0.3, 0.4)], density_per_mm3: [t("density_per_mm3", 0.094, -1)] } as Record<string, ReturnType<typeof t>[]>;
+    render(<ResultList board={board({ shown: [SHARE, DENSITY, SIZE, COUNT], all: [SHARE, DENSITY, SIZE, COUNT], testsOf: (c: string) => tests[c] ?? [] })} onShow={vi.fn()} />);
+    const rows = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-go"));
+    expect(rows).toHaveLength(4);
+    for (const b of rows) expect((b.textContent ?? "").replace(/\s+/g, " ").trim()).toBe(b.getAttribute("aria-label"));
   });
 
   it("names conditions without the start they all share, so the gist keeps the word that tells them apart (r9 I3)", () => {
