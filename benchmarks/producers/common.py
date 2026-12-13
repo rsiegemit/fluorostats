@@ -15,6 +15,7 @@ producer's parameters and package versions.
 from __future__ import annotations
 
 import glob
+import inspect
 import json
 import os
 import platform
@@ -35,7 +36,7 @@ from skimage.segmentation import watershed
 
 import fluorostats
 from fluorostats import io as fs_io
-from fluorostats.objects import label_3d
+from fluorostats.objects import count_local_maxima, label_3d
 from fluorostats.segment import THRESHOLD_METHODS, remove_small, segment_channel
 
 DATA = Path(os.environ.get(
@@ -75,11 +76,13 @@ SBIAD2130_DOWNSAMPLE = 8
 SBIAD2130_SEG = dict(method="otsu", threshold_scale=1.0, min_size=8)
 
 # Peak-counting parameters for the viability benchmarks: peak separation (px) and
-# threshold as a fraction of the image maximum (the library's count_local_maxima
-# defaults, passed explicitly). Not the Kerkhoff Fiji macro's
-# settings: that macro runs Find Maxima with prominence 20 after a mean filter.
-MAXIMA_MIN_DISTANCE = 3
-MAXIMA_THRESHOLD_REL = 0.15
+# threshold as a fraction of the image maximum, read from the library's
+# count_local_maxima defaults and passed explicitly (also to scikit-image's baseline).
+# Not the Kerkhoff Fiji macro's settings: that macro runs Find Maxima with
+# prominence 20 after a mean filter.
+_MAXIMA_DEFAULTS = inspect.signature(count_local_maxima).parameters
+MAXIMA_MIN_DISTANCE = _MAXIMA_DEFAULTS["min_distance"].default
+MAXIMA_THRESHOLD_REL = _MAXIMA_DEFAULTS["threshold_rel"].default
 
 # Side (px) of the square field of the example point patterns.
 EXAMPLE_FIELD = 500
