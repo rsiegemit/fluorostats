@@ -29,6 +29,11 @@ describe("Methods on the stacks left out before a run", () => {
       "Two files (x.tif and y.tif) were left out of the analysis before it ran: 1 could not be read or measured; 1 by choice.",
     );
   });
+  it("says each reason with one colon to the sentence, in words for the count (r15 quant walk N-L2)", () => {
+    const why = { "/a/p.png": "could not be measured: a single picture, not a z-stack", "/a/q.png": "taken by its name for a preview of s.oib", "/a/r.png": "taken by its name for a preview of s.oib" };
+    expect(leftOutSentence(["/a/p.png"], why)).toBe("One file (p.png) was left out of the analysis before it ran: could not be measured, a single picture, not a z-stack.");
+    expect(leftOutSentence(["/a/p.png", "/a/q.png", "/a/r.png"], why)).toContain("; 2 taken by their names for a preview of s.oib.");
+  });
   it("never says a file left out is measured in place of its copy (r15 quant walk RG1)", () => {
     const why = { "/a/m.png": "a copy of m.oif, which is measured instead", "/a/m.oif": "could not be read: its data folder is missing", "/a/n.png": "a copy of n.oib, which is measured instead" };
     const text = leftOutSentence(["/a/m.png", "/a/m.oif", "/a/n.png"], why);
