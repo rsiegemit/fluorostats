@@ -51,6 +51,7 @@ const AUTO_LEFT_OUT: Record<AutoLeftOutWhy, { noun: [string, string]; rest: (one
   },
   preview: { noun: ["picture", "pictures"], rest: (one) => `beside a raw stack ${one ? "was" : "were"} left out as ${one ? "its preview" : "previews"}; the raw stacks were measured` },
   earlier_output: { noun: ["file", "files"], rest: (one) => `in an earlier run's output folder ${one ? "was" : "were"} left out` },
+  picture: { noun: ["picture", "pictures"], rest: (one) => `of a single plane, not a z-stack, ${one ? "was" : "were"} left out` },
 };
 
 /** The files a folder run left out by itself (`left_out_auto`), one sentence per reason (r14 corr M-D, H-B). */
