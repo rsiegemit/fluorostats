@@ -6,7 +6,7 @@ import { TEST_CATALOG } from "@/test/catalog";
 const FILES = fileLabels(TEST_CATALOG);
 import { colourColumnOf, commandHeading, figureLook, emptyGroups, emptyGroupsNote, withoutGroups, firstPresent, followMeasures, formFields, formParams, groupAxis, groupColumnOf, shownLabels, initialValues, isCommandId, jobLabel, seriesNumbers, joinKeys, listedMeasures, leavesExtraOut, orderedSeries, missingColumns, orderStart, referenceStart, runColorsStart, rejectedOut, rowFilterStart, sharedColumns, sideRunKind, baseFirstNote, tableContext, tableName, trendGiven, trendOrder, untickedNote } from "./commandModel";
 import { TOOLS } from "@/features/results/board/tools";
-import { metricInfo, setPixelUnits } from "@/lib/metrics";
+import { setPixelUnits } from "@/lib/metrics";
 
 const param = (name: string, kind: Param["kind"], value: unknown = null): Param => ({
   name,
@@ -98,7 +98,7 @@ describe("command forms", () => {
     expect(tableContext(many, null).continuous).toEqual(["stack_index", "area", "manual_count", "volume_fraction"]);
   });
 
-  it("offers an area once, by its calibrated twin, which is in pixels too in a run of uncalibrated files (r13 hc N2, r13 ood M4)", () => {
+  it("offers an area once: by its calibrated twin, or by its pixel one in a run of uncalibrated files (r13 ood M4, r14 walk-4 G2)", () => {
     const areas: Table = {
       columns: ["condition", "mean_cluster_area_px", "mean_cluster_area_um2"],
       rows: [["A", 10, 10], ["A", 12, 12], ["B", 20, 20]],
@@ -110,8 +110,8 @@ describe("command forms", () => {
     expect(tableContext(alone, "condition").numeric).toEqual(["mean_cluster_area_px", "other_um2"]);
     setPixelUnits(true);
     try {
-      expect(tableContext(areas, "condition").numeric).toEqual(["mean_cluster_area_um2"]);
-      expect(metricInfo("mean_cluster_area_um2").unit).toBe(metricInfo("mean_cluster_area_px").unit);
+      expect(tableContext(areas, "condition").numeric).toEqual(["mean_cluster_area_px"]);
+      expect(tableContext(alone, "condition").numeric).toEqual(["mean_cluster_area_px", "other_um2"]);
     } finally {
       setPixelUnits(false);
     }
