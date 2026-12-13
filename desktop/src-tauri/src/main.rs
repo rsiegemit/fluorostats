@@ -4,6 +4,7 @@
 // interface on 127.0.0.1, and the interface reaches the window through `host` (gui/src/lib/host).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod choose;
 mod close;
 mod engine;
 mod finished;
@@ -88,6 +89,7 @@ fn main() {
         .manage(save::LastSaved::default())
         .invoke_handler(tauri::generate_handler![
             save::save_file,
+            choose::choose_folder,
             close::set_busy,
             engine::restart_engine,
             finished::run_finished,

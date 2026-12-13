@@ -462,6 +462,9 @@ def test_catalog_settings_for_depth_windows_and_viability_counting():
     from fluorostats.manifest import window_problems
 
     by_id = {a.id: {p.name: p for p in a.params} for a in catalog()}
+    # every slice average in words, as the Record says it (r13 walk-6 L10)
+    reducer = by_id["depth"]["reducer"]
+    assert reducer.choice_labels == {c: c.capitalize() for c in reducer.choices}
     windows = by_id["depth"]["auc_windows_um"]
     # one default for the Experiment form and the live preview, and a valid one
     assert windows.kind == "windows" and windows.default == GUI_AUC_WINDOWS

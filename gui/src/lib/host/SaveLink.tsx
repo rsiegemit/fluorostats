@@ -9,10 +9,12 @@ type SaveLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "dow
   filename: string;
 };
 
-/** A link that saves a file the engine serves: the system's Save dialog in the desktop app, a download in a browser. */
+/** A link that saves a file the engine serves: the system's Save dialog in the desktop app, a download in a browser.
+    In the app it is a button to assistive technology, as a native app's (r13 desktop L1), unless given a role. */
 export function SaveLink({ href, filename, onClick, ...rest }: SaveLinkProps) {
   return (
     <a
+      role={host.desktop ? "button" : undefined}
       {...rest}
       href={href}
       download={filename}

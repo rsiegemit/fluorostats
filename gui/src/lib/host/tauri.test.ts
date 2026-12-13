@@ -66,6 +66,19 @@ describe("the desktop host", () => {
     expect(host.revealLabel).toMatch(/^Show in (Finder|Explorer|Files)$/);
   });
 
+  it("chooses a folder to put results in on a sheet whose button says Choose on a Mac, the plugin's elsewhere (r13 desktop R17)", async () => {
+    const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    calls.invoke.mockResolvedValueOnce("/home/me/out");
+    expect(await tauriHost().pickFolder({ title: "Save results in", start: "/home/me", prompt: "Choose" })).toBe("/home/me/out");
+    expect(calls.invoke).toHaveBeenLastCalledWith("choose_folder", { title: "Save results in", start: "/home/me", prompt: "Choose" });
+    expect(calls.open).not.toHaveBeenCalled();
+    platform.mockReturnValue("Win32");
+    calls.open.mockResolvedValueOnce("C:\\out");
+    expect(await tauriHost().pickFolder({ title: "Save results in", prompt: "Choose" })).toBe("C:\\out");
+    expect(calls.open).toHaveBeenLastCalledWith({ directory: true, title: "Save results in", defaultPath: undefined });
+    platform.mockRestore();
+  });
+
   it("picks folders and files with the system's choosers", async () => {
     const host = tauriHost();
     calls.open.mockResolvedValueOnce("/home/me/data");

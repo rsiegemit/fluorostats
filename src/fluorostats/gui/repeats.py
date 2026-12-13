@@ -48,6 +48,15 @@ class MissingInput(ValueError):
         self.folder = folder
 
 
+class NotInChosen(ValueError):
+    """What the run read is not in the folder the user chose for the one gone
+    (``folder``) either: they can choose another, never a dead end (r13 walk-6 M3)."""
+
+    def __init__(self, message: str, folder: Path) -> None:
+        super().__init__(message)
+        self.folder = folder
+
+
 def _count(n: int, noun: str) -> str:
     return f"{n} {noun}{'s' * (n != 1)}"
 
@@ -137,9 +146,10 @@ def relocated(held: dict, readable: tuple[Path, ...], input_dir: str | None = No
         out["params"] = {**params, "leave_out": [move(f) for f in params["leave_out"]]}
     still = [p for p in inputs(out)[0] + inputs(out)[1] if not Path(p).exists()]
     if still:
-        raise ValueError(
+        raise NotInChosen(
             f"{_count(len(still), 'file')} this run read {'is' if len(still) == 1 else 'are'} "
-            f"not in “{now.name}” either (first: {Path(still[0]).name})"
+            f"not in “{now.name}” either (first: {Path(still[0]).name}): choose another folder",
+            root,
         )
     return out
 
@@ -287,7 +297,7 @@ def record_repeat(request: Request, path: str, input: str | None = None) -> Reco
     folder = confine(path, s.readable)
     try:
         kind, held = record_spec(folder, s.readable, input)
-    except MissingInput as e:
+    except (MissingInput, NotInChosen) as e:
         return RecordRepeat(why=str(e), missing=str(e.folder))
     except ValueError as e:
         return RecordRepeat(why=str(e))
@@ -327,4 +337,12 @@ def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
     return repeat_run(request, kind, held, str(folder), name, body, beside=False, notes=notes)
 
 
-__all__ = ["MissingInput", "RecordRepeat", "moved", "record_spec", "recorded_options", "router"]
+__all__ = [
+    "MissingInput",
+    "NotInChosen",
+    "RecordRepeat",
+    "moved",
+    "record_spec",
+    "recorded_options",
+    "router",
+]

@@ -119,9 +119,11 @@ test("2D coverage is greyed for a folder of z-stacks, holds Run back when it was
   // every stack is a z-stack, which 2D coverage cannot measure: Run waits (never Ready, then a failed run), saying
   // why, and offers the analysis of z-stacks
   const run = page.getByRole("button", { name: "Run the experiment" });
-  await expect(page.getByText(/is a z-stack of \d+ planes, and this analysis measures single 2D images/).first()).toBeVisible({ timeout: 15_000 });
+  // several z-stacks are named with the reason said once (r13 walk-4 N6)
+  await expect(page.getByText(/(is a z-stack of \d+ planes|are z-stacks \([\d, and]+ planes\)), and this analysis measures single 2D images/).first()).toBeVisible({ timeout: 15_000 });
   await expect(run).toBeDisabled();
-  await page.getByRole("button", { name: "Use 3D network and coverage" }).click();
+  // offered on each condition's notice and beside Run: any one of them
+  await page.getByRole("button", { name: "Use 3D network and coverage" }).first().click();
   await expect(page.getByRole("heading", { level: 2, name: "3D network and coverage" })).toBeVisible();
   // it takes no blanks, so each condition's blank.tif is a sample, and the two are byte-identical copies: whether they
   // are blanks is asked first, before which copy to keep

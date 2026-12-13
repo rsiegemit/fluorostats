@@ -53,7 +53,10 @@ export function sheetSentence(draft: Draft, uses: Uses = { blanks: false, extras
     ...(labels ? [labels === 1 ? "a label image" : `${labels} label images`] : []),
     ...(named ? [named === 1 ? "a file named like a blank" : `${named} files named like blanks`] : []),
   ];
-  const counted = [stacksSentence(all.filter((st) => !st.labels && !asked.has(st.path)), uses), ...apart].join(apart.length > 1 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1");
+  // one list, "12 stacks, 3 extra fields and 4 files named like blanks", never "… and … and …" (r13 walk-1 L-31)
+  const own = stacksSentence(all.filter((st) => !st.labels && !asked.has(st.path)), uses);
+  const parts = apart.length ? [...own.split(" and "), ...apart] : [own];
+  const counted = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : own;
   // the files gone are said at once, so the count is not read as what the run will read
   const stacks = missing ? `${counted} (${missing} missing)` : counted;
   // files that cannot be read are never counted as stacks (`draft` is without them): said beside the count; `unfit` of

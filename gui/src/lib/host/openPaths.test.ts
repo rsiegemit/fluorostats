@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Entry, FileFormat, Listing } from "@/api/types";
 import { ApiError } from "@/api/client";
-import { chooseTarget, deniedHelp, firstStackOf, refusal, rootsFor, stackExtensions, targetOf } from "./openPaths";
+import { chooseTarget, deniedHelp, firstStackOf, GrantUnanswered, refusal, rootsFor, stackExtensions, targetOf } from "./openPaths";
 import { chooserFor } from "./NativePicker";
 
 const entry = (path: string, kind: Entry["kind"]): Entry => ({ name: path.split("/").pop()!, path, kind, size: null, modified: 0, format: null, reader_missing: null });
@@ -162,6 +162,21 @@ describe("folders chosen in the app", () => {
     expect(await rootsFor(["/Volumes/Lab/a.oib"], false, ["/Users/me"], grant)).toEqual(["/Users/me"]);
     expect(grant).not.toHaveBeenCalled();
     // a chosen path the engine refuses (a whole disk) stays outside, and is said so as before
-    expect(await rootsFor(["/"], true, ["/Users/me"], async () => Promise.reject(new Error("400")))).toEqual(["/Users/me"]);
+    const refuse = vi.fn(async () => Promise.reject(new ApiError(400, "/ is a whole disk")));
+    expect(await rootsFor(["/"], true, ["/Users/me"], refuse, 0)).toEqual(["/Users/me"]);
+    expect(refuse).toHaveBeenCalledTimes(1);
+  });
+
+  it("ask an engine that did not answer once more, then say so rather than call the choice outside (r13 desktop N2)", async () => {
+    // the first request after a restart fails before the window settles; the second is answered
+    const granted = { roots: ["/Users/me", "/Volumes/Lab"], workdir: "/w", start: "/Users/me" };
+    const settling = vi.fn().mockRejectedValueOnce(new TypeError("Load failed")).mockResolvedValueOnce(granted);
+    expect(await rootsFor(["/Volumes/Lab"], true, ["/Users/me"], settling, 0)).toEqual(granted.roots);
+    expect(settling).toHaveBeenCalledTimes(2);
+    const silent = vi.fn(async () => Promise.reject(new ApiError(401, "Unauthorized")));
+    const unanswered = rootsFor(["/Volumes/Lab"], true, ["/Users/me"], silent, 0);
+    await expect(unanswered).rejects.toBeInstanceOf(GrantUnanswered);
+    await expect(unanswered).rejects.toThrow("FluoroStats could not open ‘Lab’: its engine did not answer. Open it again.");
+    expect(silent).toHaveBeenCalledTimes(2);
   });
 });

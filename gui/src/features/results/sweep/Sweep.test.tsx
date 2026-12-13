@@ -91,7 +91,8 @@ describe("Repeat at other values", () => {
     const onRelocate = vi.fn();
     const why = "the input folder /old/Gels is not there: choose where the stacks are now";
     wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} refused={why} missing="/old/Gels" onRelocate={onRelocate} truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
-    expect(screen.getByText(/^The input folder \/old\/Gels is not there: choose where the stacks are now\.$/)).toBeInTheDocument();
+    // by its name and the folder it was in, never its whole path (r13 walk-3 R13-12)
+    expect(screen.getByText(/^The input folder “Gels” in old is not there: choose where the stacks are now\.$/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Choose the folder…" }));
     expect(await screen.findByText("Where the stacks are now")).toBeInTheDocument();
@@ -137,7 +138,7 @@ describe("Repeat at other values", () => {
     wrap(<SweepDialog analysis={undefined} resolved={null} of="this run" runName="Nuclei" folder="/bench/c00" truth="/bench/c00" onClose={vi.fn()} onStart={onStart} />);
     expect(screen.getByRole("combobox", { name: "Setting" })).toHaveValue("input_dir");
     const folders = await screen.findByRole("group", { name: "Folders beside the one this run read" });
-    expect(within(folders).getAllByRole("checkbox").map((c) => c.parentElement?.textContent)).toEqual(["c25", "c75"]);
+    expect(within(folders).getAllByRole("switch").map((c) => c.parentElement?.textContent)).toEqual(["c25", "c75"]);
     expect(api.files).toHaveBeenCalledWith("/bench");
     fireEvent.click(within(folders).getByLabelText("c75"));
     fireEvent.click(within(folders).getByLabelText("c25"));
