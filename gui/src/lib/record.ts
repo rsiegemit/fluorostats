@@ -2,7 +2,7 @@
 // in which environment. The Methods paragraph built from it is `methodsParagraph`.
 
 import { columnLabel } from "@/features/results/columnNames";
-import { ROLE, type Param } from "@/api/types";
+import { ROLE, type Param } from "@/api/types"; import { PLANES_WORDS } from "@/api/planes"; // prettier-ignore
 import { isBlankName } from "@/features/library/libraryModel";
 import { commonFolder, upperFirst } from "./format";
 import { kindLabel } from "./kindLabel";
@@ -152,6 +152,7 @@ export interface SizedBlank {
 /** Names for recorded keys that no catalog setting names (driver-recorded facts, CLI-only options).
     A setting the catalog names is always labelled by the catalog, as the form labels it. */
 export const RECORD_LABELS: Record<string, string> = {
+  planes: "Planes",
   plot_order: "Plots: condition order",
   plot_colors: "Plots: condition colours",
   plot_percent: "Plots: fractions in %",
@@ -186,7 +187,7 @@ const UNITS: Record<string, string> = {
 const ZERO_IS_OFF = new Set(["sigma", "bg_radius", "split_min_distance_um", "smooth_sigma_um", "min_branch_length"]);
 
 /** How a run read its files (`manifest.READING_FIELDS`): a manifest may keep them, and the record has them beside it. */
-const READING = new Set(["time_points", "pixel_size_um", "z_step_um"]);
+const READING = new Set(["time_points", "pixel_size_um", "z_step_um", "planes"]);
 
 /** Keys that are not settings: identity, inputs, outputs, bookkeeping. */
 const NOT_SETTINGS = new Set([
@@ -256,7 +257,7 @@ export function settingValue(key: string, v: Json): string {
   if (typeof v === "number") return leaf === "downsample_xy" ? `${v}×` : withUnit(Number.isInteger(v) ? String(v) : pyG(v));
   // a tile grid as rows × columns ("5,5" → "5 × 5")
   if (leaf === "tile_grid" && typeof v === "string" && /^\s*\d+\s*,\s*\d+\s*$/.test(v)) return v.split(",").map((x) => x.trim()).join(" × ");
-  if (typeof v === "string") return v;
+  if (typeof v === "string") return leaf === "planes" ? (PLANES_WORDS[v] ?? v) : v;
   // an empty list (no retention depths asked for) is none, not a unit alone
   if (Array.isArray(v) && v.length === 0) return "None";
   if (leaf === "auc_windows_um" && Array.isArray(v)) {

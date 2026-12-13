@@ -3,6 +3,9 @@
 /** What the planes of a file that does not name them are. */
 export type Planes = "z" | "channels";
 
+/** What the planes were read as, in the Record's words (r15 Live/Dead R15-7). */
+export const PLANES_WORDS: Record<string, string> = { z: "z-slices of a stack", channels: "channels of one image" };
+
 /** On a stack's meta and header: the planes of a file that does not say whether they are z-slices or channels (0 or
     absent: none such), and (the meta) what the user said they are (null: not asked yet, read as z-slices). */
 export interface PlanesInfo {

@@ -587,3 +587,11 @@ describe("methodsParagraph", () => {
     expect(methodsParagraph(null)).toBe("");
   });
 });
+
+describe("how a run read unnamed planes, in the Record (r15 Live/Dead R15-7)", () => {
+  it("is one row, in words, though the manifest keeps it beside the record's own", () => {
+    const config = { tool: "viability", status: "complete", planes: "channels", resolved: { planes: "channels", groups: [{ name: "A", stacks: [{ label: "a", path: "/d/a.tif" }] }] } };
+    const rows = readRecord(config, CATALOG)!.settings.filter((r) => r.label === "Planes");
+    expect(rows.map((r) => r.value)).toEqual(["channels of one image"]);
+  });
+});
