@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import scipy.stats as sps
 
 from fluorostats import depth_contrasts, stats
 from fluorostats.depth import PenetrationFit
@@ -396,6 +397,28 @@ def test_metric_contrasts_test_secondary_measures_in_their_own_family():
     assert depth_contrasts.metric_contrasts(rows, ["a", "b", "c"], ["m"], secondary=["m"]) == alone
 
 
+def test_metric_contrasts_test_a_twin_once_in_either_family():
+    # Regression (r15 correctness N4): a measure with the very values of one before it in
+    # every sample is not tested and leaves its family, main or secondary
+    rng = np.random.default_rng(4)
+    rows = [{"group": g, "m": rng.normal(), "x": rng.normal()} for g in "aaabbbccc"]
+    rows = [{**r, "n": r["m"], "s": r["m"]} for r in rows]
+    tests = depth_contrasts.metric_contrasts(rows, ["a", "b", "c"], ["m", "n", "x"], ["s"])
+    main = [c for c in tests if c["family"] == "main"]
+    twin = [c for c in main if c["metric"] == "n"]
+    assert {(c["same_as"], c["reason"]) for c in twin} == {("m", "same values as m")}
+    assert all(np.isnan([c["p"], c["q"], c["U"]]).all() for c in twin)
+    kept = [c for c in main if c["metric"] != "n"]
+    want = sps.false_discovery_control([c["p"] for c in kept], method="bh")
+    assert np.allclose([c["q"] for c in kept], want, rtol=0, atol=1e-15)
+    assert {c["correction"] for c in main} == {
+        "Benjamini-Hochberg FDR across 6 metric x group-pair tests"
+    }
+    apart = [c for c in tests if c["family"] == "secondary"]
+    assert {(c["metric"], c["reason"]) for c in apart} == {("s", "same values as m")}
+    assert {c["correction"] for c in apart} == {"none (no test had a p-value)"}
+
+
 def test_metric_contrasts_of_three_groups_test_every_pair_with_bh_across_the_grid():
     vals = {"a": (1.0, 2.0, 3.0), "b": (4.0, 5.0, 6.0), "c": (7.0, 8.0, np.nan)}
     rows = [{"group": g, "m": v, "n": -v, "e": 1.0} for g, vs in vals.items() for v in vs]
@@ -439,13 +462,9 @@ def test_lambda_summary_says_which_side_a_rejected_lambda_fell(capsys):
     assert "WARNING λ is longer than the stack in some stacks of a:" in text  # not aux c
 
 
-@pytest.mark.parametrize("drop", [False, True])
-def test_a_window_identical_to_an_earlier_one_is_named(monkeypatch, drop):
-    # Regression (ood L4): every stack fills "full" as it fills 0-10 µm: the same test,
-    # named in same_as; counted once only when the owner switches that on
-    from fluorostats import stats_omnibus
-
-    monkeypatch.setattr(stats_omnibus, "DROP_SAME_FROM_FAMILY", drop)
+def test_a_window_identical_to_an_earlier_one_is_tested_once():
+    # Regression (ood L4, r15 correctness N4): every stack fills "full" as it fills
+    # 0-10 µm: the same test, named in same_as, not tested and not counted in the family
     rows = [
         _row(g, i, v, 5.0 + i)
         for g, vals in (("a", (1, 2, 3)), ("b", (4, 5, 7)))
@@ -456,9 +475,9 @@ def test_a_window_identical_to_an_earlier_one_is_named(monkeypatch, drop):
     tests = [c for c in depth_contrasts.contrasts(rows, WINDOWS) if c["metric"] == "auc_normalized"]
     first, full = tests
     assert (first["same_as"], full["same_as"]) == ("", "0_10um")
-    assert full["p"] == first["p"] and full["q"] == first["q"]
-    single, two = "none (single test; q = p)", "Benjamini-Hochberg FDR across 2 windows"
-    assert {c["correction"] for c in tests} == {single if drop else two}
+    assert np.isnan([full["U"], full["p"], full["q"], full["cliffs_delta"]]).all()
+    assert full["reason"] == "same values as 0_10um" and first["q"] == first["p"]
+    assert {c["correction"] for c in tests} == {"none (single test; q = p)"}
     # the table command's pairs follow the same rule
     import pandas as pd
 
@@ -468,7 +487,45 @@ def test_a_window_identical_to_an_earlier_one_is_named(monkeypatch, drop):
     df["m2"] = df["m1"]
     pairs = table_stats.pairwise(table_stats.Design(df, "group", ["a", "b"], ["m1", "m2"]))
     tab = pairs["pairwise.csv"]
-    assert list(tab.same_as) == ["", "m1"] and tab.q[0] == tab.q[1]
+    assert list(tab.same_as) == ["", "m1"] and tab.q[0] == tab.p[0] and np.isnan(tab.q[1])
+    assert list(tab.reason) == ["", "same values as m1"]
+
+
+def test_a_full_depth_equal_to_the_last_window_is_tested_once_in_pairs_and_omnibus(tmp_path):
+    # Regression (walk-dextran r15 G-6, r15 correctness N4): every stack ends inside the
+    # last window, so its full depth holds that window's very values: the full-depth tests
+    # leave the BH family, listed "same values as" the last window, in contrasts.csv and
+    # omnibus.csv alike
+    import pandas as pd
+
+    windows = [(0.0, 10.0), (10.0, 20.0), ("full",)]
+    rows = []
+    for gi, g in enumerate("abc"):
+        for i in range(3):
+            r = _row(g, i, 1.0 + 3 * gi + i, 5.0 + i)
+            last = {"normalized": 0.5 + 2 * gi + 0.1 * i, "covered_um": 10.0, "width_um": 10.0}
+            r["result"]["auc"]["10_20um"] = last
+            r["result"]["auc"]["full"] = dict(last)
+            rows.append(r)
+    tests = [c for c in depth_contrasts.contrasts(rows, windows) if c["metric"] == "auc_normalized"]
+    full = [c for c in tests if c["window"] == "full"]
+    kept = [c for c in tests if c["window"] != "full"]
+    assert {(c["same_as"], c["reason"]) for c in full} == {("10_20um", "same values as 10_20um")}
+    assert all(np.isnan([c["p"], c["q"]]).all() for c in full)
+    want = sps.false_discovery_control([c["p"] for c in kept], method="bh")
+    assert np.allclose([c["q"] for c in kept], want, rtol=0, atol=1e-15)
+    assert {c["correction"] for c in tests} == {
+        "Benjamini-Hochberg FDR across 6 window x group-pair tests"
+    }
+    assert depth_contrasts.write_omnibus_csv(tmp_path / "o.csv", rows, windows)
+    omni = pd.read_csv(tmp_path / "o.csv", keep_default_na=False).set_index("metric")
+    twin = omni.loc["auc_normalized_full"]
+    assert (twin["reason"], twin["same_as"], twin["q"]) == (
+        "same values as auc_normalized_10_20um",
+        "auc_normalized_10_20um",
+        "",
+    )
+    assert set(omni["correction"]) == {"Benjamini-Hochberg FDR across 3 measures"}
 
 
 def test_a_lambda_pair_with_a_censored_group_is_refused_and_out_of_the_family():
