@@ -156,6 +156,10 @@ describe("command forms", () => {
     // never a measure, a note, a per-sample reason or an empty column
     // never a column naming every row apart (a stack each): one sample per group is no grouping (walk S10)
     expect(ctx.groupable).toEqual(["condition", "day"]);
+    // nor the record of each sample's file and imaging, shared by several samples as it may be (r14 walk-4)
+    const record = ["file", "shape", "voxel_size_um", "channel_used"];
+    const imaged: Table = { ...wide, columns: [...wide.columns, ...record], rows: wide.rows.map((r, i) => [...r, `f${i % 2}.tif`, "(2, 64, 64)", "(1, 0.5, 0.5)", i % 2 ? "GFP" : "DAPI"]) };
+    expect(tableContext(imaged, "condition").groupable).toEqual(["condition", "day"]);
   });
 
   it("never offers a count with no value, or a measured count as the groups", () => {
