@@ -372,7 +372,9 @@ def check_sweep(request: Request, body: SweepCheckIn) -> SweepCheck:
         if body.job is not None:
             jobs = request.app.state.jobs
             job = jobs.get(body.job)
-            kind = job.kind if job else ""
+            if job is None:  # nothing to check: Start says it is gone
+                return SweepCheck()
+            kind = job.kind
             kept = "manifest.json" if kind in MANIFEST_KINDS else SPEC_FILE
             held = json.loads((jobs.dir(body.job) / kept).read_text(encoding="utf-8"))
         else:

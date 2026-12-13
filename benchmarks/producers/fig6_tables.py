@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 from common import require, write_table
-from fluorostats import depth
+from fluorostats import depth_fit
 
 TIME_H = {"4h": 4, "12h": 12, "24h": 24, "72h": 72}
 DEPTH_TABLES = {"depth_profiles_long": "fig6_depth_profiles_long",
@@ -49,9 +49,9 @@ def driver_record(folder: Path) -> dict:
 def unguarded_lambda(profile: pd.DataFrame) -> tuple[float, float]:
     """λ and R² of the exponential fit with the range guard not applied."""
     z, y = profile.depth_um.to_numpy(float), profile.bg_subtracted.to_numpy(float)
-    i0, lam = depth._initial_guess(z, y, len(z))   # the fit fit_penetration_depth runs
-    model, _, lam_fit, _ = depth._fit_exponential(z, y, False, i0, lam)
-    return float(lam_fit), float(depth._fit_quality(y, model)[0])
+    i0, lam = depth_fit._initial_guess(z, y, len(z))   # the fit fit_penetration_depth runs
+    model, _, lam_fit, _ = depth_fit._fit_exponential(z, y, False, i0, lam)
+    return float(lam_fit), float(depth_fit._fit_quality(y, model)[0])
 
 
 def lambda_timecourse(folder: Path) -> pd.DataFrame:

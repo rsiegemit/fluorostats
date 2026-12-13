@@ -342,3 +342,22 @@ def test_a_folder_runs_record_gives_back_its_changed_options():
         "leave_out": ["/d/blank.tif"],
     }
     assert recorded_options("quant3d", {"blanks_left_out": []}) == {}
+
+
+def test_a_job_id_never_names_a_path_outside_the_jobs_folder(env, monkeypatch):
+    """(cycle server #3) /sweep/check read ``<jobs>/<job>/spec.json`` before asking whether
+    the job is one: an id such as "../../x" read a file outside the jobs folder."""
+    c = client([env["root"]], env["tmp"] / "work")
+    jobs = c.app.state.jobs
+    outside = env["tmp"] / "x"
+    outside.mkdir()
+    (outside / "spec.json").write_text('{"params": {}}')
+    read: list[Path] = []
+    real = Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda p, *a, **k: read.append(p) or real(p, *a, **k))
+    for job in ("../../x", "..", "a/b", ""):
+        with pytest.raises(ValueError, match="no job"):
+            jobs.dir(job)
+        r = c.post("/api/sweep/check", json={"job": job, "setting": "enrich", "values": [2]})
+        assert r.json() == {"problem": None}
+    assert not [p for p in read if p.name == "spec.json"]

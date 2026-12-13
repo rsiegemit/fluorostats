@@ -174,3 +174,52 @@ def test_a_label_image_beside_its_image_is_left_out_and_recorded(tmp_path, cmd, 
     record = json.loads((out / "run_config.json").read_text())
     assert "label_images_left_out" not in record
     assert "s0_mask.tif" in set(pd.read_csv(out / "per_file.csv")["file"])
+
+
+# ---------------------------------------------------------------------------
+# 2D coverage cropped the dark edges of a sparse image as if they were a border
+# ---------------------------------------------------------------------------
+
+
+def _cells_on_zero(seed):
+    """Bright cells scattered over a background of exactly 0: its dark edges are sample."""
+    rng = np.random.default_rng(seed)
+    img = np.zeros((96, 96), np.uint16)
+    for cy, cx in rng.integers(14, 82, (12, 2)):
+        img[cy - 4 : cy + 5, cx - 4 : cx + 5] = rng.poisson(300, (9, 9))
+    return img
+
+
+def _padded(seed):
+    """A noisy sample inside a frame of one constant grey value, as microscope software pads."""
+    img = np.full((96, 96), 60, np.uint16)
+    img[12:84, 16:80] = np.random.default_rng(seed).poisson(300, (72, 64))
+    return img
+
+
+def _quant2d_of(tmp_path, make):
+    root = tmp_path / "in"
+    for ci, condition in enumerate(("A", "B")):
+        (root / condition).mkdir(parents=True)
+        for i in range(3):
+            tifffile.imwrite(root / condition / f"s{i}.tif", make(10 * ci + i))
+    out = tmp_path / "out"
+    args = ["quant2d", "--input", str(root), "--output", str(out), "--no-overlays", "--no-plots"]
+    result = CliRunner().invoke(cli, [*args, "--workers", "1"])
+    assert result.exit_code == 0, result.output
+    record = json.loads((out / "run_config.json").read_text())
+    return pd.read_csv(out / "per_file.csv"), [n["code"] for n in record.get("notes", [])]
+
+
+def test_a_run_never_crops_the_dark_edges_of_a_sparse_image_and_says_nothing_was_cropped(tmp_path):
+    per_file, codes = _quant2d_of(tmp_path, _cells_on_zero)
+    assert per_file["auto_crop_box"].eq("[0:96, 0:96]").all()
+    assert "cropped" not in codes
+
+
+def test_a_run_records_the_crop_of_a_constant_padding_in_each_file_and_in_its_notes(tmp_path):
+    per_file, codes = _quant2d_of(tmp_path, _padded)
+    boxes = per_file["auto_crop_box"].str.extract(r"\[(\d+):(\d+), (\d+):(\d+)\]").astype(int)
+    assert (boxes[0] >= 12).all() and (boxes[1] <= 84).all()  # rows of the sample only
+    assert (boxes[2] >= 16).all() and (boxes[3] <= 80).all()  # columns of the sample only
+    assert "cropped" in codes

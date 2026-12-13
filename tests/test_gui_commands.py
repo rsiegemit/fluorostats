@@ -18,7 +18,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from fluorostats import cli_figures, cli_methods, cli_project, cli_stats, table_stats  # noqa: E402
-from fluorostats import depth_batch, domains_batch, viability_batch  # noqa: E402
+from fluorostats import depth_batch, domains_batch, report, viability_batch  # noqa: E402
 from fluorostats.cli import cli  # noqa: E402
 from fluorostats.cli_quant import QUANT_OUTPUTS  # noqa: E402
 from click.testing import CliRunner  # noqa: E402
@@ -85,7 +85,7 @@ def test_the_catalog_names_each_commands_output_files_from_the_command_itself():
     assert [o.file for o in stats] == list(cli_stats.STATS_OUTPUTS[:-1])
     assert {o.analysis for o in stats} == set(table_stats.ANALYSES) - {"omnibus"}
     titles = {o.file: o.title for o in stats}
-    assert titles[table_stats.OMNIBUS_FILE] == "Across all conditions"
+    assert titles[report.OMNIBUS_FILE] == "Across all conditions"
     assert titles["pairwise.csv"] == "Every pair of conditions"
     # the pairs option says it also runs Kruskal-Wallis with 3+ groups, so an unticked
     # "only whether any differs" never reads as the test being off

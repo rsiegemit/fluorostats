@@ -20,16 +20,8 @@ from . import (
     stats,
     stats_omnibus,
 )
+from .report import QUANT_OUTPUTS  # importable from here, where quant runs write them
 
-# The tables quant3d and quant2d write, by what each holds (the GUI reads them by role).
-QUANT_OUTPUTS = {
-    "per_sample": "per_file.csv",
-    "group_summary": "per_condition.csv",
-    "comparisons": f"{report.PLOTS_DIR}/pvalues.csv",
-    "omnibus": f"{report.PLOTS_DIR}/{report.OMNIBUS_FILE}",
-    "failures": report.FAILURES_FILE,
-    "objects": "objects.csv",
-}
 _PVALUES = Path(QUANT_OUTPUTS["comparisons"])
 _OMNIBUS = Path(QUANT_OUTPUTS["omnibus"])
 
