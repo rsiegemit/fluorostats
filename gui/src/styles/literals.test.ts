@@ -226,3 +226,11 @@ const ID_VIEWS = [
   "features/results/SummaryTab.tsx",
   "features/results/ProfileChart.tsx",
 ];
+
+describe("layout numbers in code are named (r15 hardcoded G10)", () => {
+  it("names the caption slack and the rail's separator length", () => {
+    const read = (p: string) => readFileSync(join(SRC, p), "utf8");
+    expect(read("features/experiment/tileCaptions.ts")).not.toMatch(/sample\.length\)\) \+ \d/);
+    expect(read("features/results/RunsRail.tsx")).not.toMatch(/dot \+ \d/);
+  });
+});
