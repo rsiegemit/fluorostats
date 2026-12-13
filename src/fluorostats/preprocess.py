@@ -182,12 +182,14 @@ def _note_crop(box: tuple[int, int, int, int], h: int, w: int) -> None:
     kept = (y1 - y0) * (x1 - x0)
     if kept == h * w:
         return
+    share = round(100 * (1 - kept / (h * w)))
     notes.note(
-        f"cropped {round(100 * (1 - kept / (h * w)))} % of the image as a uniform border "
+        f"cropped {share} % of the image as a uniform border "
         f"(kept rows {y0}–{y1}, columns {x0}–{x1} of {h} × {w}); turn off cropping "
         "if that was the sample.",
         "cropped",
         stacklevel=3,
+        cropped_pct=share,
     )
 
 

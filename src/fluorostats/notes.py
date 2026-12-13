@@ -6,7 +6,9 @@ position, saturated or NaN pixels) warns with a `DataNote`: a RuntimeWarning tha
 names its kind (``code``). Every command of the command line records the notes
 raised while it runs (`recording`), the ones its worker processes raised
 included, and `report.write_run_config` writes them to ``run_config.json`` under
-``notes``, so the run's results and Methods can say them, not only its log.
+``notes``, so the run's results and Methods can say them, not only its log. A note
+that states a number keeps it as a field too (`DataNote.fields`, recorded beside its
+code and text), so a reader takes the number, never parses it out of the text.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ import warnings
 from collections.abc import Iterator
 from contextvars import ContextVar
 from pathlib import Path
+from typing import Any
 
 __all__ = [
     "CODES",
@@ -57,19 +60,22 @@ CODES = (
 
 
 class DataNote(RuntimeWarning):
-    """A RuntimeWarning that a run records (`recording`); ``code`` is its kind (`CODES`)."""
+    """A RuntimeWarning that a run records (`recording`); ``code`` is its kind (`CODES`)
+    and ``fields`` the numbers its text states, by name (JSON values)."""
 
-    def __init__(self, text: str, code: str):
+    def __init__(self, text: str, code: str, fields: dict[str, Any] | None = None):
         super().__init__(text)
         self.code = code
+        self.fields = dict(fields or {})
 
     def __reduce__(self):  # a worker process sends it back to the run whole
-        return DataNote, (str(self), self.code)
+        return DataNote, (str(self), self.code, self.fields)
 
 
-def note(text: str, code: str, stacklevel: int = 2) -> None:
-    """Warn with a `DataNote` of kind ``code``, attributed ``stacklevel`` frames up."""
-    warn(DataNote(text, code), stacklevel=stacklevel + 1)
+def note(text: str, code: str, stacklevel: int = 2, **fields: Any) -> None:
+    """Warn with a `DataNote` of kind ``code`` and ``fields``, attributed ``stacklevel``
+    frames up."""
+    warn(DataNote(text, code, fields), stacklevel=stacklevel + 1)
 
 
 # What the current call (thread or task) collects (`collecting`), the files it reads
@@ -95,7 +101,9 @@ def warn(
     for label, name in reversed(_files.get()):  # the innermost file first, as read
         text = str(message)
         if isinstance(message, DataNote) and not text.startswith(label):
-            message = DataNote(f"{label}: {text.removeprefix(f'{name}: ')}", message.code)
+            message = DataNote(
+                f"{label}: {text.removeprefix(f'{name}: ')}", message.code, message.fields
+            )
     if any(q is None or q.match(str(message)) for q in _quiet.get()):
         return
     sink = _sink.get()
@@ -186,7 +194,7 @@ def fresh() -> Iterator[None]:
         yield
 
 
-_recorded: list[dict[str, str]] | None = None
+_recorded: list[dict[str, Any]] | None = None
 
 
 @contextlib.contextmanager
@@ -199,7 +207,7 @@ def recording() -> Iterator[None]:
 
     def show(message, category, filename, lineno, file=None, line=None):
         if isinstance(message, DataNote) and _recorded is not None:
-            _recorded.append({"code": message.code, "text": str(message)})
+            _recorded.append({"code": message.code, "text": str(message), **message.fields})
         previous_show(message, category, filename, lineno, file, line)
 
     warnings.showwarning = show
@@ -211,10 +219,10 @@ def recording() -> Iterator[None]:
         _recorded = None
 
 
-def recorded() -> list[dict[str, str]]:
-    """The distinct notes recorded so far (`recording`), in the order first shown;
-    none outside a recording."""
-    seen: dict[tuple[str, str], dict[str, str]] = {}
+def recorded() -> list[dict[str, Any]]:
+    """The distinct notes recorded so far (`recording`), in the order first shown, each
+    its code, text and fields; none outside a recording."""
+    seen: dict[tuple[str, str], dict[str, Any]] = {}
     for n in _recorded or []:
         seen.setdefault((n["code"], n["text"]), n)
     return list(seen.values())

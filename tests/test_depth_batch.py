@@ -143,7 +143,10 @@ def test_load_blank_announces_replicates_cut_to_the_shortest(tmp_path):
         blank = load_blank([str(tmp_path / "b1.tif"), str(tmp_path / "b2.tif")], _CFG)
     np.testing.assert_allclose(blank.mean, np.full(10, 6.0))
     # a note the run records, so its Methods says it
-    assert any(getattr(w.message, "code", None) == "blanks_common_depth" for w in caught)
+    common = [
+        w.message for w in caught if getattr(w.message, "code", None) == "blanks_common_depth"
+    ]
+    assert [n.fields for n in common] == [{"common_depth_um": 9.0}]
 
 
 def test_load_blank_announces_dropped_mid_stack_slices(tmp_path):
