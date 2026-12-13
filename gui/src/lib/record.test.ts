@@ -77,7 +77,7 @@ describe("one name for each setting: the catalog's", () => {
 
   it("says a driver's recorded choice in the catalog's words, and never repeats a setting the catalog already shows", () => {
     const params = new Map([
-      ["method", { name: "method", label: "Threshold method", kind: "choice", choice_labels: { otsu: "Otsu (most stacks)" } }],
+      ["method", { name: "method", label: "Threshold method", kind: "choice", choice_labels: { otsu: "Otsu (most images)" } }],
       ["prune", { name: "prune", label: "Prune short spurs", kind: "boolean" }],
       ["channel", { name: "channel", label: "Channel to measure", kind: "channel" }],
     ] as unknown as [string, Param][]);

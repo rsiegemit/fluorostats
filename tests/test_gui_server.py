@@ -144,7 +144,7 @@ def test_confine_refuses_paths_outside_roots(env, tmp_path):
     assert e.value.status_code == 403
     # it names the folder refused and the folders that may be read, and how to read it
     said = e.value.detail
-    assert "‘elsewhere’" in said and f"‘{env['root'].name}’" in said
+    assert "“elsewhere”" in said and f"“{env['root'].name}”" in said
     assert "Open Folder" in said and "--root" in said
     loop = env["root"] / "loop"
     os.symlink(loop, loop)
@@ -729,3 +729,18 @@ def test_the_interfaces_catalog_labels_fixture_is_what_the_server_serves():
 
     fixture = Path(__file__).parents[1] / "gui" / "src" / "test" / "catalogLabels.json"
     assert json.loads(fixture.read_text(encoding="utf-8")) == _catalog_labels()
+
+
+def test_an_analysis_of_single_2d_images_calls_its_samples_images():
+    # hardcoded r13 L-q: its tables and its "at once" setting say images, a z-stack analysis's stacks
+    from fluorostats.gui.catalog import catalog, in_images
+
+    by_planes = {a.planes: a for a in catalog() if a.general}
+    flat, stacks = by_planes["2d"], by_planes["3d"]
+    assert flat.output_labels["per_sample"] == "Per image"
+    assert stacks.output_labels["per_sample"] == "Per stack"
+    workers = next(p for p in flat.params if p.name == "workers")
+    assert workers.label == "Images at once" and "stacks" not in workers.help
+    assert in_images("Stacks not measured, two stacks at once") == (
+        "Images not measured, two images at once"
+    )

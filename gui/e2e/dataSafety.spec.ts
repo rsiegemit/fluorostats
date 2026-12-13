@@ -45,7 +45,7 @@ test("Test on an opened results folder writes to FluoroStats's runs, and a folde
       expect(refused.status()).toBe(409);
       const detail = ((await refused.json()) as { detail: { reason: string; message: string } }).detail;
       expect(detail.reason).toBe("data_folder");
-      expect(detail.message).toContain("‘mine’ is inside ‘results’, a folder this run reads its data from");
+      expect(detail.message).toContain("“mine” is inside “results”, a folder this run reads its data from");
       expect(readdirSync(results)).toEqual(["spread run"]);
     } finally {
       await api.dispose();
@@ -144,7 +144,7 @@ test("an opened results folder no job ran is repeated at other values among Fluo
     const refused = page.getByRole("dialog", { name: "Repeat “moved run” at other values" });
     // it says the folder moved and offers to choose where the stacks are now; nothing starts until the user has
     await expect(refused).toContainText("The folder this run read has moved");
-    await expect(refused).toContainText(/The input folder ‘no such folder’ is not there: choose where the stacks are now\./);
+    await expect(refused).toContainText(/The input folder “no such folder” is not there: choose where the stacks are now\./);
     await expect(refused.getByRole("button", { name: "Choose the folder…" })).toBeVisible();
     await expect(refused.getByRole("button", { name: "Start" })).toBeDisabled();
   } finally {

@@ -222,7 +222,7 @@ def test_a_run_that_cannot_be_repeated_says_why(env):
         write_record(res / "manifest", tool="domains", resolved=resolved): "gone.tif",
         write_record(
             res / "folder gone", tool="quant3d", input_dir=str(res / "nowhere")
-        ): "‘nowhere’ is not there: choose where the stacks are now",
+        ): "“nowhere” is not there: choose where the stacks are now",
         write_record(
             res / "grouped",
             tool="quant3d",
@@ -280,7 +280,7 @@ def test_an_older_run_whose_folder_moved_is_repeated_on_the_folder_chosen_now(en
     said = c.get("/api/run/repeat", params={"path": str(folder)}).json()
     assert (
         said["why"]
-        == f"the input folder ‘{gone.name}’ is not there: choose where the stacks are now"
+        == f"the input folder “{gone.name}” is not there: choose where the stacks are now"
     )
     assert said["missing"] == str(gone)
     moved = {"path": str(folder), "input": str(env["root"])}

@@ -64,7 +64,7 @@ describe("the Analyze panel's methods", () => {
 
   it("describes quant3d steps in the form's words, the skeleton only when measured", () => {
     const params = [
-      param({ name: "threshold", kind: "choice", choice_labels: { otsu: "Otsu (most stacks)" } }),
+      param({ name: "threshold", kind: "choice", choice_labels: { otsu: "Otsu (most images)" } }),
       param({ name: "opening", kind: "choice", choice_labels: { ball: "3D (removes structures thinner than 3 slices)" } }),
       param({ name: "no_skeleton", kind: "boolean", invert: true }),
     ];
@@ -82,7 +82,7 @@ describe("the Analyze panel's methods", () => {
   it("describes viability from the catalog's defaults", () => {
     const params = [
       param({ name: "live_channel", kind: "channel" }),
-      param({ name: "method", kind: "choice", default: "otsu", choice_labels: { otsu: "Otsu (most stacks)" } }),
+      param({ name: "method", kind: "choice", default: "otsu", choice_labels: { otsu: "Otsu (most images)" } }),
       param({ name: "min_size", kind: "integer", default: 20, unit: "px" }),
     ];
     const text = methods(analysis("viability", params), defaultValues(params));

@@ -95,7 +95,7 @@ const lucideTags = (p: string): string[] => {
 };
 
 /** Glyphs drawn in their own fixed viewBox (a spinner, a mark, the chart-kind sketches): their numbers are the drawing, as path data is. */
-const ARTWORK = new Set(["Spinner.tsx", "Feedback.tsx", "VariantPicker.tsx"]);
+const ARTWORK = new Set(["Spinner.tsx", "Feedback.tsx"]);
 
 /** The geometry attributes of an SVG element. */
 const SVG_ATTR = /\b(r|cx|cy|x|y|x1|x2|y1|y2|width|height|dx|dy)=(\{((?:[^{}]|\{[^{}]*\})*)\}|"([^"]*)")/g;

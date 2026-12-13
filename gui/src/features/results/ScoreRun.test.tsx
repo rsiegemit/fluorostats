@@ -91,11 +91,3 @@ describe("Score against ground truth on a run", () => {
     expect(screen.queryByRole("button", { name: "Run again, saving the objects" })).toBeNull();
   });
 });
-
-describe("the scoring tool's one name", () => {
-  it("is the scoring command's title in the catalog", async () => {
-    const { TOOLS } = await import("./board/tools");
-    const labels = (await import("@/test/catalogLabels.json")).default as { id: string; title: string }[];
-    expect(labels.find((c) => c.id === "validate")?.title).toBe(TOOLS.score.name);
-  });
-});

@@ -58,7 +58,13 @@ _NOISE_SDS = 5.0
 _SPARSE = 1 / 3
 
 
-def display_range(image: np.ndarray, clip: tuple[float, float] = (1, 99.5)) -> tuple[float, float]:
+# the percentiles a picture's grey levels are stretched between (shadows and highlights clipped)
+DISPLAY_CLIP = (1, 99.5)
+
+
+def display_range(
+    image: np.ndarray, clip: tuple[float, float] = DISPLAY_CLIP
+) -> tuple[float, float]:
     """The intensity range a projection is shown over, so a sparse image's background
     stays dark: the image is split into background and signal (Otsu); the floor is the
     higher of the ``clip[0]`` percentile and the background's median plus `_NOISE_SDS`
@@ -85,7 +91,7 @@ _POOLED_PIXELS = 1 << 22
 
 
 def pooled_range(
-    images: Iterable[np.ndarray], count: int, clip: tuple[float, float] = (1, 99.5)
+    images: Iterable[np.ndarray], count: int, clip: tuple[float, float] = DISPLAY_CLIP
 ) -> tuple[float, float]:
     """One `display_range` over the ``count`` ``images`` (projections of one channel, read
     one at a time), each at an even stride so together they give at most `_POOLED_PIXELS`:
@@ -104,7 +110,7 @@ def live_dead_mip(
     *,
     live_color: tuple[int, int, int] = (40, 220, 60),
     dead_color: tuple[int, int, int] = (255, 0, 255),
-    percentile_clip: tuple[float, float] = (1, 99.5),
+    percentile_clip: tuple[float, float] = DISPLAY_CLIP,
     gamma: float = 0.75,
     background: tuple[int, int, int] = (0, 0, 0),
     border: str | None = PALETTE["ink"],
@@ -272,7 +278,7 @@ def depth_coded_mip(
     z_axis: int = 0,
     *,
     cmap: str = "viridis",
-    percentile_clip: tuple[float, float] = (1, 99.5),
+    percentile_clip: tuple[float, float] = DISPLAY_CLIP,
     gamma: float = 0.8,
     background: tuple[int, int, int] = (0, 0, 0),
 ) -> Axes:

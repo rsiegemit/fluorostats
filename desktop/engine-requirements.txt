@@ -11,9 +11,14 @@ annotated-types==0.8.0
 anyio==4.16.0
     # via
     #   fastapi
+    #   httpx
     #   starlette
 beautifulsoup4==4.15.0
     # via readlif
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
 click==8.5.1
     # via
     #   fluorostats (pyproject.toml)
@@ -22,7 +27,9 @@ click==8.5.1
 cloudpickle==3.1.3
     # via dask
 colorama==0.4.6 ; sys_platform == 'win32'
-    # via tqdm
+    # via
+    #   pytest
+    #   tqdm
 contourpy==1.4.0
     # via matplotlib
 cycler==0.12.1
@@ -42,9 +49,17 @@ fonttools==4.69.1
 fsspec==2026.9.0
     # via dask
 h11==0.16.0
-    # via uvicorn
+    # via
+    #   httpcore
+    #   uvicorn
+httpcore==1.0.9
+    # via httpx
+httpx==0.29.0
+    # via -r desktop/scripts/engine-tools.in
 idna==3.22
-    # via anyio
+    # via
+    #   anyio
+    #   httpx
 imagecodecs==2026.11.11
     # via
     #   fluorostats (pyproject.toml)
@@ -54,6 +69,8 @@ imageio==2.38.2
     #   fluorostats (pyproject.toml)
     #   scikit-image
     #   skan
+iniconfig==2.3.1
+    # via pytest
 kiwisolver==1.5.1
     # via matplotlib
 lazy-loader==0.6
@@ -109,6 +126,7 @@ packaging==26.4
     #   matplotlib
     #   pyinstaller
     #   pyinstaller-hooks-contrib
+    #   pytest
     #   scikit-image
 pandas==3.1.2
     # via
@@ -125,6 +143,8 @@ pillow==13.0.0
     #   matplotlib
     #   readlif
     #   scikit-image
+pluggy==1.7.0
+    # via pytest
 pydantic==2.14.4
     # via
     #   fastapi
@@ -137,12 +157,16 @@ pydantic-core==2.50.5
     #   pydantic
 pydantic-extra-types==2.11.1
     # via ome-types
+pygments==2.21.0
+    # via pytest
 pyinstaller==6.22.3
     # via -r desktop/scripts/engine-tools.in
 pyinstaller-hooks-contrib==2026.11
     # via pyinstaller
 pyparsing==3.3.3
     # via matplotlib
+pytest==9.2.0
+    # via -r desktop/scripts/engine-tools.in
 python-dateutil==4.0.0
     # via
     #   matplotlib
