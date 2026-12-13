@@ -41,7 +41,7 @@ describe("leaving stacks out", () => {
     act(() => result.current.leaveOutUnreadable(["s1", "s2"]));
     expect(leaveOut).toHaveBeenLastCalledWith(["s1", "s2"], { s1: "could not be read: not a TIFF file", s2: "could not be measured: a 2D image" });
     act(() => result.current.leaveOutPaths(["/d/A/a2.tif"]));
-    expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "the same stack as another in the run" });
+    expect(leaveOut).toHaveBeenLastCalledWith(["s2"], { s2: "duplicating a stack kept in the run" });
     expect(unusableWhy("empty", false)).toBe("could not be read: empty");
   });
 
