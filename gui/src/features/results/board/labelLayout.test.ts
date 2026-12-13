@@ -80,7 +80,8 @@ describe("condition names under their columns", () => {
   it("say every count once, in a column's words, when the names are angled", () => {
     const g = (n: number, nPrimary = n, nAux = 0, short = 0) => ({ n, nPrimary, nAux, short });
     expect(countCaption([g(2), g(2), g(2)])).toBe("2 samples in each condition");
-    expect(countCaption([g(1)])).toBe("1 sample in each condition");
+    expect(countCaption([g(3)])).toBe("3 samples");
+    expect(countCaption([g(1)])).toBe("1 sample");
     expect(countCaption([g(1, 4), g(3), g(2, 2, 1)])).toBe("1–3 samples per condition · 3 no value · +1 extra");
     expect(countCaption([g(2, 3), g(2, 2, 0, 2)], "no accepted fit")).toBe("2 samples in each condition · 1 no accepted fit · 2 extra stop short");
   });

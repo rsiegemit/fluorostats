@@ -55,7 +55,7 @@ export function blockedParts(mapped: readonly MappedProblem[], draft: Draft): Bl
   const verb = unusable(files.length, mapped.filter((p) => !p.whole && !p.blankless).reduce((a, p) => a + (p.unfit ?? 0), 0));
   const parts: BlockedPart[] = [];
   if (blankless.length) parts.push({ kind: "blankless", ids: blankless, text: `The blank of ${named(blankless)} leaves no signal to normalise to: remove it to run.` });
-  if (whole.length) parts.push({ kind: "whole", ids: whole, text: `Nothing in ${named(whole)} can be measured: remove ${whole.length === 1 ? "it" : "them"} to run the rest.` });
+  if (whole.length) parts.push({ kind: "whole", ids: whole, text: `Nothing in ${named(whole)} can be measured: leave ${whole.length === 1 ? "it" : "them"} out to run the rest.` });
   if (files.length) parts.push({ kind: "files", ids: files, text: files.length === 1 ? `A file ${verb}. Leave it out to run the rest.` : `${files.length} files ${verb}. Leave them out to run the rest.` });
   return parts;
 }

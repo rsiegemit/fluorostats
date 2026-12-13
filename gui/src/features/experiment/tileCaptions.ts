@@ -39,6 +39,8 @@ function withoutSharedEnd(names: readonly string[]): string[] {
   const rest = words.map((w) => w.slice(0, w.length - k).join(" "));
   return k && new Set(rest).size === new Set(names).size ? rest : [...names];
 }
+/** Characters beyond the width's average-character estimate the first fit tries: a name of narrow letters holds a few more. */
+const CAPTION_SLACK = 2;
 
 /** `names` cut to the px the caption has (`room`), measured as drawn; by `chars` characters before it is laid out. */
 function fittedCaptions(names: readonly string[], room: Room, chars: number): string[] {
@@ -48,6 +50,6 @@ function fittedCaptions(names: readonly string[], room: Room, chars: number): st
   const fits = (s: string) => ctx.measureText(s).width <= room.width;
   // from about as many characters as the width holds, so only a few lengths are tried
   const sample = "abcdefghijklmnopqrstuvwxyz 0123456789_";
-  const start = Math.min(Math.max(0, ...names.map((n) => n.length)), Math.ceil(room.width / (ctx.measureText(sample).width / sample.length)) + 2);
+  const start = Math.min(Math.max(0, ...names.map((n) => n.length)), Math.ceil(room.width / (ctx.measureText(sample).width / sample.length)) + CAPTION_SLACK);
   return fitNames(names, start, fits);
 }

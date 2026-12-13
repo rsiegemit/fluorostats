@@ -44,6 +44,16 @@ export function sliceMismatch(analysis: Shape, name: string, slices: number | nu
   return null;
 }
 
+/** The stack files an analysis of z-stacks or Live/Dead reads (`io.VOLUME_SUFFIXES`), in words. */
+export const STACK_FORMATS = "TIFF, OIB, CZI, LIF or ND2 files";
+
+/** Why an analysis that reads stack files cannot read a single picture (PNG, JPEG, BMP: `StackMeta.picture`), which only an
+    analysis of 2D images reads; null when it can (r15 Live/Dead R15-4). */
+export function pictureMismatch(analysis: Shape, name: string, picture: boolean | undefined): { message: string; fix: string } | null {
+  if (!picture || analysis.planes === "2d") return null;
+  return { message: `${name} is a single picture, and ${analysis.title} reads ${STACK_FORMATS}.`, fix: "Choose an analysis of 2D images." };
+}
+
 /** Why a live/dead count cannot count a stack of one channel (`channels`, once read), with what to choose instead; null when it can or counts no live and dead. */
 export function channelMismatch(analysis: Shape, name: string, channels: number | null | undefined): { message: string; fix: string } | null {
   if (!countsLiveDead(analysis) || channels !== 1) return null;
@@ -52,8 +62,9 @@ export function channelMismatch(analysis: Shape, name: string, channels: number 
 
 /** Why an analysis is greyed in a list of analyses for stacks of `slices` and `channels` ("needs a z-stack", "needs two
     channels"), null when it fits: one rule for Explore's and Experiment's lists (r14 walk-6 N5). */
-export function analysisUnfit(analysis: Shape, slices: number | null | undefined, channels: number | null | undefined): string | null {
+export function analysisUnfit(analysis: Shape, slices: number | null | undefined, channels: number | null | undefined, picture?: boolean): string | null {
   if (sliceMismatch(analysis, "", slices)) return slices === 1 ? "needs a z-stack" : "needs 2D images";
+  if (pictureMismatch(analysis, "", picture)) return `needs ${STACK_FORMATS}`;
   return channelMismatch(analysis, "", channels) ? "needs two channels" : null;
 }
 
@@ -77,10 +88,10 @@ export function dyeMismatch(analysis: Shape, name: string, names: readonly strin
   };
 }
 
-/** Why `analysis` cannot measure the stack (its slices, else its channels), undefined until its slices are known. */
-export function stackMismatch(analysis: Shape, name: string, slices: number | null | undefined, channels: number | null | undefined) {
+/** Why `analysis` cannot measure the stack (its slices, else its format or channels), undefined until its slices are known. */
+export function stackMismatch(analysis: Shape, name: string, slices: number | null | undefined, channels: number | null | undefined, picture?: boolean) {
   const slice = sliceMismatch(analysis, name, slices);
-  return slice === null ? channelMismatch(analysis, name, channels) : slice;
+  return slice === null ? (pictureMismatch(analysis, name, picture) ?? channelMismatch(analysis, name, channels)) : slice;
 }
 
 /** A stable key for a request: equal keys mean the same computation. */

@@ -98,10 +98,10 @@ describe("describeRun", () => {
     const p = { text: "x", conditionId: draft.conditions[0]!.id, conditionIds: [draft.conditions[0]!.id], stackIds: ["s2"], blank: false, unreadable: true };
     const name = draft.conditions[0]!.name;
     expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, blankless: true }] })).blocked).toBe(`The blank of ${name} leaves no signal to normalise to: remove it to run.`);
-    expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, whole: true }] })).blocked).toBe(`Nothing in ${name} can be measured: remove it to run the rest.`);
+    expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, whole: true }] })).blocked).toBe(`Nothing in ${name} can be measured: leave it out to run the rest.`);
     // a whole condition beside files of another: each said, never the files' answer under the condition's sentence (r15 ood N9)
     const other = { ...p, conditionId: "elsewhere", conditionIds: ["elsewhere"], stackIds: ["s7", "s8"] };
-    expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, whole: true }, other] })).blocked).toBe(`Nothing in ${name} can be measured: remove it to run the rest. 2 files cannot be read. Leave them out to run the rest.`);
+    expect(describeRun(experimentRun({ ...base, mapped: [{ ...p, whole: true }, other] })).blocked).toBe(`Nothing in ${name} can be measured: leave it out to run the rest. 2 files cannot be read. Leave them out to run the rest.`);
   });
 
   it("holds a folder analysis back, naming the file, until a file it cannot read is left out", () => {

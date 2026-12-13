@@ -475,7 +475,11 @@ def start_sweep(request: Request, job_id: str, body: SweepIn) -> list[Job]:
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     # the stacks the run left out stay out of its repeats, with why, as its record says
-    notes = {"left_out": parent.left_out, "left_out_why": parent.left_out_why}
+    notes = {
+        "left_out": parent.left_out,
+        "left_out_why": parent.left_out_why,
+        "dataset": parent.source,
+    }
     return repeat_run(
         request, parent.kind, held, parent.output_dir, parent.label, body, notes=notes
     )

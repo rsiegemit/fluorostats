@@ -48,7 +48,8 @@ export function browserHost(): Host {
       return name;
     },
     saveUrl: async (url, name) => {
-      download(url, name);
+      // the engine's download names the file itself, which a browser takes over the link's: it is told the name (r15 quant walk N-L1)
+      download(name && /[?&]download=true\b/.test(url) ? `${url}&name=${encodeURIComponent(name)}` : url, name);
       return name;
     },
     openFile: async (_path, url) => {

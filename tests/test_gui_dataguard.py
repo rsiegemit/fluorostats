@@ -396,6 +396,17 @@ def test_a_run_and_a_saved_experiment_ask_before_a_dataset_held_in_folders(tmp_p
     r = c.post("/api/jobs", json=run)
     assert r.status_code == 409 and r.json()["detail"]["folder"] == str(gel)
     assert not Path(mine).exists()
+    # asked as an answer, the question logs no failed request in the browser (r15 quant walk S4)
+    r = c.post("/api/jobs", json=run, headers={"X-Refusal-As-Answer": "1"})
+    assert r.status_code == 200 and r.headers["X-Refusal-As-Answer"] == "409"
+    assert r.json()["detail"]["folder"] == str(gel) and not Path(mine).exists()
+    (gel / "Ctrl" / "gone.oif").write_text("x")  # an OIF without its data folder
+    r = c.get(
+        "/api/stack/meta",
+        params={"path": str(gel / "Ctrl" / "gone.oif")},
+        headers={"X-Refusal-As-Answer": "1"},
+    )
+    assert r.status_code == 200 and r.headers["X-Refusal-As-Answer"] == "422"
     body = {"kind": "domains", "manifest": {"groups": []}, "path": str(lib / "set.json")}
     r = c.post("/api/manifests/save", json=body)  # the library itself: the picker's first root
     assert (

@@ -126,6 +126,11 @@ async function answered<T>(res: Response): Promise<T> {
 const previewPost = async <T,>(path: string, body: unknown): Promise<T> =>
   answered<T>(await fetch(`/api${path}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", [REFUSAL_HEADER]: "1" }, body: JSON.stringify(body) }));
 
+/** A request whose refusal is expected (a stack's header that cannot be read; a run asked to write into its data, asked
+    about first): an answer, thrown as its refusal, so the browser logs no failed request (r15 quant walk S4). */
+const askGet = async <T,>(path: string, params: Record<string, string | number>): Promise<T> =>
+  answered<T>(await fetch(`/api${path}?${q(params)}`, { credentials: "same-origin", headers: { [REFUSAL_HEADER]: "1" } }));
+
 /** A folder's listing, whose refusal (a folder since moved: a recent one, a session's) is expected: thrown as its 404. */
 const listing = async (path: string): Promise<Listing> => answered<Listing>(await fetch(`/api/files?${q({ path })}`, { credentials: "same-origin", headers: { [REFUSAL_HEADER]: "1" } }));
 
@@ -171,12 +176,12 @@ export const api = {
   dataFolder: (path: string) => get<DataFolder>("/data-folder", { path }),
   formats: () => get<FileFormat[]>("/formats"),
 
-  meta: (path: string) => get<StackMeta>("/stack/meta", { path }),
+  meta: (path: string) => askGet<StackMeta>("/stack/meta", { path }),
   /** Whether each stack can be read, and how it was imaged, from its file header alone (seconds for hundreds). */
   stackHeaders: (paths: readonly string[]) => post<StackHeader[]>("/stack/headers", { paths }),
   /** What the unlabelled planes of these files are: every later read of them takes it. */
   answerPlanes: (paths: readonly string[], planes: Planes) => post<{ paths: string[]; planes: Planes }>("/stack/planes", { paths, planes }),
-  histogram: (path: string, channel: number) => get<Histogram>("/stack/histogram", { path, channel }),
+  histogram: (path: string, channel: number) => askGet<Histogram>("/stack/histogram", { path, channel }),
   planeUrl: (path: string, channel: number, axis: Axis, index: number) =>
     imageUrl("/stack/plane", { path, channel, axis, index }),
   /** The maximum projection; `maxDim` (a thumbnail) caps its longer side. */
@@ -235,7 +240,7 @@ export const api = {
 
   jobs: () => get<Job[]>("/jobs"),
   job: (id: string) => get<Job>(`/jobs/${id}`),
-  submitJob: (body: JobIn) => post<Job>("/jobs", body),
+  submitJob: (body: JobIn) => previewPost<Job>("/jobs", body),
   cancelJob: (id: string) => post<Job>(`/jobs/${id}/cancel`, {}),
   /** Repeat a run at other values of one setting (numbers, choices, or folders for `input_dir`): one linked run per value, each then scored as the run was when `score`. */
   /** Repeat job `id` at each of `values` of one setting, reading `input` when the folder it read moved. */

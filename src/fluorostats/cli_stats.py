@@ -185,7 +185,7 @@ def stats_cmd(
     try:
         df, group_col, groups = _load(table, output_dir, owned, group, where)
         df = table_stats.measure_where(df, measure_where)
-        table_stats.check_options(df, analyses, strata, factor, len(groups))
+        table_stats.check_options(df, analyses, strata, factor, len(groups), group_col)
         emptied = _emptied(table, group_col, groups, order) if where else []
         ordered = table_stats.resolve_order(order, analyses, groups, emptied)
         used = [group_col, *strata, *([factor] if factor else [])]

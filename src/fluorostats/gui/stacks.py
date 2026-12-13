@@ -37,10 +37,11 @@ from ..io_canonical import planes as planes_read
 from ..io_canonical import time_points as time_points_read
 from ..io_vendors import MissingReader
 from ..viability import channel_note
+from .refusals import RefusalRoute
 from .security import confine
 
 Axis = Literal["z", "y", "x"]
-router = APIRouter(prefix="/api/stack", tags=["stack"])
+router = APIRouter(prefix="/api/stack", tags=["stack"], route_class=RefusalRoute)
 
 
 @dataclass
@@ -112,6 +113,10 @@ def user_notes(caught: Iterable[warnings.WarningMessage]) -> list[str]:
     return list(dict.fromkeys(notes))
 
 
+# The meta key holding what the user said a stack's unnamed planes are (`StackCache.planes`).
+PLANES_SAID = "planes_said"
+
+
 def load_stack(path: Path, time_points: str = "first", planes: str | None = None) -> Stack:
     """A volume (or a 2D image, as one z-slice) with its display ranges and the
     reader's warnings; a time-lapse read by ``time_points`` (`io_canonical.time_points`),
@@ -125,6 +130,7 @@ def load_stack(path: Path, time_points: str = "first", planes: str | None = None
             vs = meta.get("voxel_size_um", (1.0, 1.0))
             meta = {**meta, "voxel_size_um": (1.0, *tuple(vs)[-2:])}
     notes = user_notes(caught)
+    meta = {**meta, PLANES_SAID: planes} if planes else meta
     return Stack(path, data, meta, [_display_range(data[c]) for c in range(data.shape[0])], notes)
 
 
@@ -231,6 +237,9 @@ class StackMeta(BaseModel):
     # none such), and what the user said they are (None: not asked yet, read as z)
     unlabelled_planes: int = 0
     planes: str | None = None
+    # a single picture (PNG, JPEG, BMP…), read only as a 2D image: an analysis of z-stacks
+    # and Live/Dead read none (`io.VOLUME_SUFFIXES`)
+    picture: bool = False
 
 
 def png(arr: np.ndarray) -> Response:
@@ -284,6 +293,8 @@ def refusal_of(p: Path, e: Exception) -> HTTPException:
 
 
 UNREADABLE_HEADER = "X-Unreadable"
+# Why a file that is gone has no picture, as Experiment says it of a moved stack.
+GONE = "it is no longer there"
 # why a stack cannot be read or measured when this install lacks a part it needs (an app
 # build without one of the decoders a file's compression asks for)
 MISSING_PART = (
@@ -360,6 +371,7 @@ def get_meta(request: Request, path: str) -> StackMeta:
         time_points=int(st.meta.get("time_points", 1)),
         unlabelled_planes=int(st.meta.get("unlabelled_planes", 0)),
         planes=request.app.state.stacks.planes.get(str(st.path)),
+        picture=not st.path.is_dir() and st.path.suffix.lower() not in fio.VOLUME_SUFFIXES,
     )
 
 
@@ -434,14 +446,17 @@ def get_thumb(
     most contrast, at the display range Explore draws planes with, strided so neither
     side exceeds ``max_dim``. A maximum projection of a deep stack is near white
     wherever any slice is bright, so it makes a poor picture. A stack that cannot be
-    read has no picture: 204, so a list showing it logs no error, with why in its
-    ``X-Unreadable`` header (percent-encoded: "the file is empty (0 bytes)"). A picture
+    read, or is gone (moved or renamed), has no picture: 204, so a list showing it logs no
+    error, with why in its ``X-Unreadable`` header (percent-encoded: "the file is empty (0
+    bytes)", "it is no longer there"). A picture
     carries how the stack was imaged in its ``X-Imaging`` header (`imaging`), so a list
     of stacks is checked before a run without reading each again. With ``all_channels``,
     every channel side by side (``_all_channels_thumb``)."""
     try:
         st = request_stack(request, path)
     except HTTPException as e:
+        if e.status_code == 404:  # a tile of a moved file: no console error (r15 Live/Dead L-q)
+            return Response(status_code=204, headers={UNREADABLE_HEADER: quote(GONE)})
         if e.status_code != 422 and not isinstance(e.detail, dict):
             raise
         return Response(status_code=204, headers={UNREADABLE_HEADER: quote(unreadable_reason(e))})
@@ -508,6 +523,7 @@ def _imaging(
         "constant": constant,
         "time_points": int(meta.get("time_points", 1)),
         "unlabelled_planes": int(meta.get("unlabelled_planes", 0)),
+        "planes": meta.get(PLANES_SAID),  # what the user said they are, else None (asked)
         "snr": snrs,
     }
 
@@ -561,7 +577,7 @@ def _header(path: str, readable: tuple[Path, ...], said: dict[str, str]) -> Head
     return Header(
         path=path,
         state="read",
-        imaging=_imaging(shape, meta, None),
+        imaging=_imaging(shape, {**meta, PLANES_SAID: said.get(str(p))}, None),
         channel_labels=[channel_label(names, c) for c in range(int(shape[0]))],
         live_dead_note=live_dead_note(names, int(shape[0])),
     )

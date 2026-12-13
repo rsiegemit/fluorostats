@@ -193,6 +193,9 @@ def test_measure_names_and_units_come_from_the_shared_dictionary():
     assert measures.label("nucleus_vol_um3_median") == "Nucleus volume median (µm³)"
     assert measures.label("density_per_mm3") == "Density per mm³"
     assert measures.label("nn_dist") == "NN distance"
+    assert (
+        measures.label("condensed_nucleus_frac") == "Condensed nucleus fraction"
+    )  # r15 quant walk S9
     assert measures.label("um") == "µm" and measures.label("_") == ""
     assert measures.label("Fläche [µm²]") == "Fläche [µm²]"
     assert measures.label("weird_window_0_5um") == "Weird window 0 5um"
