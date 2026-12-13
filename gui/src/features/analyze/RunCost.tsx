@@ -36,10 +36,11 @@ export function RunCost({ kind, estimate, planes = null }: { kind: string; estim
   return (
     <Tooltip content={sentence} className={s.costTip}>
       <p className={s.cost}>
-        {/* the count stays whole; what follows it shows whole or not at all, never cut ("29 stacks · 231 …": r13 aes X15) */}
+        {/* the count, then the time or memory on a line of its own under it: both whole, never cut ("24 stacks · un…":
+            r13 desktop X11, aes X15) */}
         <span aria-hidden="true" className={s.costLine}>
           {count && <span className={s.costCount}>{count}</span>}
-          {rest && <span className={s.costRest}>{count ? ` · ${rest}` : rest}</span>}
+          {rest && <span className={s.costRest}>{rest}</span>}
         </span>
         <span className="visually-hidden">{sentence}</span>
       </p>
