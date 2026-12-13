@@ -8,16 +8,19 @@ import type { ExperimentSetup } from "./useExperimentSetup";
 
 /**
  * The analysis Experiment opens on before one is chosen, decided once by Explore's rule (`defaultAnalysis`) from the
- * stack at hand (the one tuned on, or open in Explore) and then kept: stacks read later never switch the analysis shown.
+ * stack at hand (the one tuned on, or open in Explore, else the experiment's first stack once it is filled) and then
+ * kept: stacks read later never switch the analysis shown. With no stack at hand the general default is shown but not
+ * kept, so a dataset filled afterwards (all single 2D images, say) still decides.
  */
-function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnalysisId, tunedOn }: ExperimentSetup) {
+function useOpeningAnalysis(analyses: readonly Analysis[], { analysisId, setAnalysisId, tunedOn, draft }: ExperimentSetup) {
   const openStack = useApp((st) => st.stackPath);
   const pending = useApp((st) => !!st.pendingRun);
-  const atHand = tunedOn ?? openStack;
+  const firstFilled = draft.conditions.flatMap((c) => c.stacks)[0]?.path ?? null;
+  const atHand = tunedOn ?? openStack ?? firstFilled;
   // Explore's rule and reads, the same hook: planes, channels, and no-dye stacks beside it
   const found = useDefaultAnalysis(analyses, analysisId ? null : atHand).analysis;
   const opening = !pending ? found : undefined;
-  const id = analysisId ? null : (opening?.id ?? null);
+  const id = analysisId || !atHand ? null : (opening?.id ?? null);
   useEffect(() => {
     // an analysis chosen meanwhile (or carried from Explore) is never replaced
     if (id) setAnalysisId((current) => current ?? id);

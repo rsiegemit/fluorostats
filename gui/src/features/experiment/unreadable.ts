@@ -1,7 +1,9 @@
 // Stacks the server cannot read (not a TIFF, empty, truncated): known from their thumbnails
 // before the run, so a run never starts that would stop at the first of them.
 
+import type { Analysis, AnalysisId } from "@/api/types";
 import { basename, listed } from "@/lib/format";
+import { isPlanesReason } from "./imagingChecks";
 import type { Draft } from "./model";
 import type { MappedProblem } from "./problems";
 
@@ -50,17 +52,27 @@ function blanklessText(paths: readonly string[], reasons: ReadonlyMap<string, st
   return `The first slices of ${who} hold no signal after the blank is subtracted, so ${one ? "its profile" : "their profiles"} cannot be normalised. Remove the blank to measure ${them} without it.`;
 }
 
-/** Nothing in a condition can be measured: why, file by file, and removing the condition as the way on. */
-function wholeText(condition: string, analysis: string | undefined, paths: readonly string[], reasons: ReadonlyMap<string, string>, blanks: boolean): string {
+/** Nothing in a condition can be measured: why, file by file, and the way on: the analysis that measures files of their
+    shape (`fitting`, when their shape is all that stands in the way), else removing the condition. */
+function wholeText(condition: string, analysis: string | undefined, paths: readonly string[], reasons: ReadonlyMap<string, string>, blanks: boolean, fitting?: string): string {
   const named = paths.map((p) => ({ name: basename(p), why: said(reasons.get(p)!, blanks) }));
   const why = named.length === 1 ? `${named[0]!.name}: ${named[0]!.why}` : listed(named.map((f) => `${f.name} (${flat(f.why)})`));
-  return `Nothing in ${condition || "this condition"} can be measured${analysis ? ` by ${analysis}` : ""}: ${why}. Remove the condition.`;
+  const on = fitting ? `Measure ${named.length === 1 ? "it" : "them"} with ${fitting}, or remove the condition.` : "Remove the condition.";
+  return `Nothing in ${condition || "this condition"} can be measured${analysis ? ` by ${analysis}` : ""}: ${why}. ${on}`;
 }
 
+/** Another analysis offered in a condition's problem: its title, and choosing it. */
+export type SwitchTo = { title: string; use: () => void };
+
+/** `other` (an analysis) as a problem offers it: chosen by `choose`. */
+export const switchTo = (other: Pick<Analysis, "id" | "title"> | undefined, choose: (id: AnalysisId) => void): SwitchTo | undefined =>
+  other && { title: other.title, use: () => choose(other.id) };
+
 /** One problem per condition with stacks that cannot be read or measured (`unfit`): each file by name with why, and the one
-    way on: leave them out; remove the blank when it alone leaves nothing to normalise to; remove the condition when
-    nothing in it can be measured by `analysis` (its title). */
-export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string> = new Set(), analysis?: string): MappedProblem[] {
+    way on: leave them out; remove the blank when it alone leaves nothing to normalise to; when nothing in it can be
+    measured by `analysis` (its title), the analysis that fits the files' shape (`fitting`) when only their shape stands
+    in the way, else removing the condition. */
+export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, string>, unfit: ReadonlySet<string> = new Set(), analysis?: string, fitting?: SwitchTo): MappedProblem[] {
   if (!reasons.size) return [];
   return draft.conditions.flatMap((c) => {
     const bad = c.stacks.filter((s) => reasons.has(s.path));
@@ -69,9 +81,10 @@ export function unreadableProblems(draft: Draft, reasons: ReadonlyMap<string, st
     const blanks = c.blanks.length > 0;
     const blankless = blanks && paths.every((p) => blamesBlank(reasons.get(p)!));
     const whole = !blankless && new Set(paths).size === new Set(c.stacks.map((s) => s.path)).size;
-    const text = blankless ? blanklessText([...new Set(paths)], reasons) : whole ? wholeText(c.name.trim(), analysis, [...new Set(paths)], reasons, blanks) : problemText(paths, reasons, unfit, blanks);
+    const switchTo = whole && fitting && paths.every((p) => isPlanesReason(reasons.get(p)!)) ? fitting : undefined;
+    const text = blankless ? blanklessText([...new Set(paths)], reasons) : whole ? wholeText(c.name.trim(), analysis, [...new Set(paths)], reasons, blanks, switchTo?.title) : problemText(paths, reasons, unfit, blanks);
     const base = { text, conditionId: c.id, conditionIds: [c.id], stackIds: bad.map((s) => s.id), blank: false, unreadable: true, unfit: bad.filter((s) => unfit.has(s.path)).length };
-    return [{ ...base, ...(whole ? { whole } : {}), ...(blankless ? { blankless } : {}) }];
+    return [{ ...base, ...(whole ? { whole } : {}), ...(blankless ? { blankless } : {}), ...(switchTo ? { switchTo } : {}) }];
   });
 }
 

@@ -372,7 +372,7 @@ export function orderTested(found: readonly Trend[], label: (metric: string) => 
 /** "ρ 0.91, p 0.0001; J 120 (z 3.2), p 0.001; n 20" for a trend. */
 export function trendText(tr: Trend): string {
   if (tr.rhoP === null && tr.jtP === null) return tr.reason ? `Not tested: ${tr.reason}` : "Not tested";
-  // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 timecourse L11)
+  // ρ as the verdict beside it says it (two decimals, signed), the test's name with its en dash (r10 walk-5 L11)
   const rho = `Spearman ρ ${deltaText(tr.rho)}, p ${fmtP(tr.rhoP)}`;
   const jt = `Jonckheere–Terpstra J ${signed(tr.j)} (z ${signed(tr.z)}), p ${fmtP(tr.jtP)}`;
   return `${rho}; ${jt}; n = ${tr.n ?? "—"}`;

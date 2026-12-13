@@ -35,7 +35,7 @@ const show = () =>
     </QueryClientProvider>,
   );
 
-describe("a run whose results folder was moved (r12 ext M2)", () => {
+describe("a run whose results folder was moved (r12 walk-2 M2)", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("says so and opens the folder where it is now", async () => {

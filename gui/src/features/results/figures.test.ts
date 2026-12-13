@@ -61,7 +61,7 @@ describe("groupFigures", () => {
   });
 });
 
-describe("the Figures list's order (r10 dextran A5, injection L3, ood P54)", () => {
+describe("the Figures list's order (r10 walk-1 A5, injection L3, ood P54)", () => {
   it("leads with the summary figures in the board's order, the per-stack images last", () => {
     const files = [f("fig_auc_absolute_0_100um.png"), f("fig_depth_absolute.png"), f("fig_auc_normalized_0_100um.png"), f("figures/Gel A_1_qc.png"), f("overlays/Gel A/s1_overlay.png")];
     const groups = groupFigures(files, new Map(), { measures: ["auc_normalized_0_100um", "auc_absolute_0_100um"] });

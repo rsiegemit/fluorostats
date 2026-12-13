@@ -373,7 +373,7 @@ def test_a_run_is_repeated_at_each_threshold_method_and_each_repeat_scored(env):
     assert started[0]["label"] == "Nuclei · Signal threshold Otsu (most stacks)"
     assert started[1]["label"] == f"Score against ground truth: {started[0]['label']}"
     assert started[1]["output_dir"] == started[0]["output_dir"] + "_scores"
-    # Regression (tc L13): named in words, as its job, never "run_threshold-otsu"
+    # Regression (walk-5 L13): named in words, as its job, never "run_threshold-otsu"
     assert (
         Path(started[0]["output_dir"]).name
         == f"{Path(run.output_dir).name} · Signal threshold Otsu (most stacks)"

@@ -55,7 +55,7 @@ describe("a measure's correction family", () => {
     expect(facts[2]!.label).toBe("p = 0.4 from a single test");
     const auc = familyOf(tests, "auc_normalized_0_100um");
     const aucFacts = compareFacts(lambda, g("Gel A"), g("Gel B 1%"), tests.slice(0, 6), auc);
-    // the run's own family named by its measure, never "the tests of the run that tested it" (tc L8)
+    // the run's own family named by its measure, never "the tests of the run that tested it" (walk-5 L8)
     expect(aucFacts[2]!.label).toBe("p = 0.03 before the Benjamini–Hochberg correction over this run's 18 normalised AUC tests");
     const caption = figureCaption(lambda, [g("Gel B 1%"), g("Gel B 1.5%")], tests[18]!, lam);
     expect(caption).toContain("(a single test, not corrected)");

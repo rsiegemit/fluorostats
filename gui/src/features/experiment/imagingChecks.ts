@@ -18,6 +18,20 @@ export const isZStackFor2d = (why: string) => /^it is a z-stack of \d+ planes, a
 export const zStackFor2d = (planes: number) =>
   `it is a z-stack of ${planes} planes, and this analysis measures single 2D images: choose an analysis of z-stacks, or save one plane or a projection of it first`;
 
+/** Why a single 2D image cannot be measured by an analysis of z-stacks. */
+const FLAT_FOR_3D = "it is a single 2D image, and this analysis measures z-stacks";
+
+/** Whether a reason is only the file's shape: a 2D image under an analysis of z-stacks, or the other way round. */
+export const isPlanesReason = (why: string) => why === FLAT_FOR_3D || isZStackFor2d(why);
+
+/** The analysis that measures files of the other shape than `analysis` does (single 2D images for z-stacks, and back),
+    from the same input; the general one first. */
+export function otherPlanesAnalysis<A extends Pick<Analysis, "planes" | "input" | "general">>(analyses: readonly A[], analysis: A | undefined): A | undefined {
+  const other = analysis?.planes === "3d" ? "2d" : analysis?.planes === "2d" ? "3d" : null;
+  const fits = analyses.filter((a) => other && a.planes === other && a.input === analysis?.input);
+  return fits.find((a) => a.general) ?? fits[0];
+}
+
 /**
  * Why each stack cannot be measured by `analysis`, by path: a single 2D image for an analysis of
  * z-stacks (`planes` "3d"), a z-stack for an analysis of single 2D images ("2d"; no `planes`: either
@@ -26,7 +40,7 @@ export const zStackFor2d = (planes: number) =>
 export function unmeasurable(imaging: ReadonlyMap<string, Imaging>, analysis: CheckedAnalysis | null | undefined): Map<string, string> {
   const out = new Map<string, string>();
   for (const [path, im] of imaging) {
-    if (analysis?.planes === "3d" && im.shape[1] === 1) out.set(path, "it is a single 2D image, and this analysis measures z-stacks");
+    if (analysis?.planes === "3d" && im.shape[1] === 1) out.set(path, FLAT_FOR_3D);
     else if (analysis?.planes === "2d" && im.shape[1] > 1) out.set(path, zStackFor2d(im.shape[1]));
     // a file named like a blank may well be flat (no dye): Run asks whether it is a blank, never this
     else if (im.constant !== null && !isBlankName(path)) out.set(path, `every voxel holds ${im.constant}, so there is no signal to measure`);

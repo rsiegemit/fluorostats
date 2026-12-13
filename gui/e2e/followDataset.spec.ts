@@ -15,11 +15,11 @@ test("opening a stack of another dataset, a flat one, offers to start from it", 
   await login(page, experimentFolder());
   await expect(condition(page, "Control")).toBeVisible();
   await workspace(page, "Explore").click();
-  await openStack(page, ["timecourse"], "4h_1.tif");
+  await openStack(page, ["Series A"], "2h_1.tif");
   await workspace(page, "Experiment").click();
   await expect(page.getByText("This experiment is from experiment.")).toBeVisible();
-  await page.getByRole("button", { name: "Start from timecourse" }).click();
-  await expect(condition(page, "72 h")).toBeVisible();
+  await page.getByRole("button", { name: "Start from Series A" }).click();
+  await expect(condition(page, "48 h")).toBeVisible();
 });
 
 test("browsing to another dataset's folder in the library offers to start from it", async ({ page }) => {
@@ -30,13 +30,13 @@ test("browsing to another dataset's folder in the library offers to start from i
   // back up to the library's folder, then into the flat time course, opening none of its stacks
   const dock = await showLibrary(page);
   await dock.getByText("data", { exact: true }).click();
-  await fileRow(libraryList(page, "data"), "timecourse").dblclick();
-  await expect(libraryList(page, "timecourse")).toBeVisible();
+  await fileRow(libraryList(page, "data"), "Series A").dblclick();
+  await expect(libraryList(page, "Series A")).toBeVisible();
   await workspace(page, "Experiment").click();
   await expect(page.getByText("This experiment is from experiment.")).toBeVisible();
   // the folder picker starts in the dataset open, not the experiment's
   await page.getByRole("button", { name: "Fill from a folder…" }).click();
-  await expect(page.getByRole("button", { name: "Fill from “timecourse”" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fill from “Series A”" })).toBeVisible();
 });
 
 /** The dataset the top bar names. */
@@ -49,21 +49,21 @@ test("File › Open Folder… in the desktop app opens that dataset: the title, 
   await login(page, experimentFolder());
   await expect(condition(page, "Control")).toBeVisible();
   await workspace(page, "Explore").click();
-  await choose(page, path.join(dataRoot(), "timecourse"));
+  await choose(page, path.join(dataRoot(), "Series A"));
   await page.keyboard.press("ControlOrMeta+O");
-  await expect(documentName(page)).toHaveText("timecourse");
-  await expect.poll(() => windowTitle(page)).toBe("timecourse — FluoroStats");
+  await expect(documentName(page)).toHaveText("Series A");
+  await expect.poll(() => windowTitle(page)).toBe("Series A — FluoroStats");
   await workspace(page, "Experiment").click();
   await expect(page.getByText("This experiment is from experiment.")).toBeVisible();
   // nothing changes before the answer
   await expect(condition(page, "Control")).toBeVisible();
-  await expect(condition(page, "72 h")).toHaveCount(0);
+  await expect(condition(page, "48 h")).toHaveCount(0);
   // the next launch opens the same dataset, and asks again
   await page.reload();
-  await expect(documentName(page)).toHaveText("timecourse");
+  await expect(documentName(page)).toHaveText("Series A");
   await expect(page.getByText("This experiment is from experiment.")).toBeVisible();
-  await page.getByRole("button", { name: "Start from timecourse" }).click();
-  await expect(condition(page, "72 h")).toBeVisible();
+  await page.getByRole("button", { name: "Start from Series A" }).click();
+  await expect(condition(page, "48 h")).toBeVisible();
 });
 
 test("a folder of tables opened in the desktop app is never offered as a dataset to start from", async ({ page }) => {

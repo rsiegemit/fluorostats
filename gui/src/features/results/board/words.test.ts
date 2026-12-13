@@ -13,7 +13,7 @@ describe("Mann–Whitney U", () => {
   });
 });
 
-describe("one number style (r10 aesthetic 10, cells A-b, dextran A4)", () => {
+describe("one number style (r10 aesthetic 10, cells A-b, walk-1 A4)", () => {
   it("writes a large mean to three significant figures in full, never with an SI multiple beside full numbers (D7)", () => {
     expect(sigText(367_770.9)).toBe("368,000");
     expect(sigText(51_198.4)).toBe("51,200");
