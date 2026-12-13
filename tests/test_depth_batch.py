@@ -294,6 +294,11 @@ def test_the_record_says_how_deep_the_primary_stacks_reach(tmp_path):
     depth_batch.run(mpath)
     cfg = json.loads((out / "run_config.json").read_text())
     assert cfg["stack_depth_um"] == {"shallowest": 7.0, "deepest": 15.0}  # aux c aside
+    assert cfg["contrast_rows"] == {
+        "table": "auc_per_stack.csv",
+        "where": ["role=primary"],
+        "measure_where": ["lambda_um:lambda_fit_ok=1"],
+    }
     assert depth_batch.stack_depths([]) == {}
 
 

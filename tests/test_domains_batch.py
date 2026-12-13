@@ -102,6 +102,8 @@ def test_run_writes_every_table_and_separates_groups(data, tmp_path):
     assert "B0_qc.png" in figs and "B_aux_3d.png" in figs and "C0_3d.png" in figs
     cfg = json.loads((out / "run_config.json").read_text())
     assert cfg["tool"] == "domains" and len(cfg["files_read"]["backgrounds"]) == 3
+    assert cfg["contrast_rows"]["table"] == "domains_per_stack.csv"
+    assert cfg["contrast_rows"]["where"] == ["role=primary"]
     assert isinstance(cfg["channel_names"], list) and len(cfg["channel_names"]) == 1
     assert cfg["figure_labels"]["B_aux"] == "B aux" and cfg["figure_labels"]["C0"] == "C0"
     assert {f"{s}_qc.png" for s in cfg["figure_labels"]} == {

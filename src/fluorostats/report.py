@@ -17,7 +17,7 @@ import scipy.stats as sps
 
 from . import measures, notes, stats
 from .io import OPTIONAL_READERS, READ_ERRORS, reading_record
-from .manifest import READING_FIELDS, names_time_points
+from .manifest import READING_FIELDS, ROLE_PRIMARY, names_time_points
 
 
 # The reported metrics, in CSV column order: the one list every consumer (the
@@ -356,6 +356,19 @@ def figure_stems(jobs: list[tuple[str, str]], suffix: str = "") -> list[str]:
         seen[stem] = seen.get(stem, 0) + 1
         stems.append(stem if seen[stem] == 1 else f"{stem}_{seen[stem]}")
     return stems
+
+
+# The run record's key for the rows a run's own contrasts tested: its per-stack table's
+# name and the `fluorostats stats` --where / --measure-where filters that select those rows,
+# so `stats` on that table tests what the run tested (`contrast_rows`).
+CONTRAST_ROWS = "contrast_rows"
+# A manifest run's contrasts test its primary stacks only, never the extra (aux) ones.
+PRIMARY_ROWS = f"role={ROLE_PRIMARY}"
+
+
+def contrast_rows(table: str, where: list[str], measure_where: Iterable[str] = ()) -> dict:
+    """The `CONTRAST_ROWS` record: the run's per-stack ``table`` and its filters."""
+    return {CONTRAST_ROWS: {"table": table, "where": where, "measure_where": list(measure_where)}}
 
 
 # failures.csv's columns, for every analysis: ``stack`` (the label) is empty where the run
