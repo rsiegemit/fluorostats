@@ -85,3 +85,37 @@ def test_an_intensity_image_is_told_apart_from_labels_and_masks():
     assert validate.changing_neighbours(np.zeros((4, 4))) == 0.0
     noisy = np.random.default_rng(0).integers(1, 4000, (20, 20))
     assert validate.looks_like_intensity(noisy)
+
+
+def _match_by_masks(pred, gt, iou_threshold):
+    """The matcher before cycle engine #2: one full mask per label (the reference)."""
+    pids = sorted((p for p in np.unique(pred) if p != 0), key=lambda p: -int((pred == p).sum()))
+    matched, ious = set(), []
+    for p in pids:
+        pm = pred == p
+        best, bg = 0.0, None
+        for g in np.unique(gt[pm]):
+            if g == 0 or g in matched:
+                continue
+            iou = np.logical_and(pm, gt == g).sum() / np.logical_or(pm, gt == g).sum()
+            if iou > best:
+                best, bg = iou, g
+        if best >= iou_threshold and bg is not None:
+            matched.add(bg)
+            ious.append(float(best))
+    return len(ious), ious
+
+
+@pytest.mark.parametrize("seed", range(6))
+@pytest.mark.parametrize("threshold", [0.0, 0.3, 0.5])
+def test_match_instances_equals_the_mask_by_mask_matcher(seed, threshold):
+    # Regression (cycle engine #2): the overlap-count matcher gives the same greedy
+    # matches as one mask per label, on crowded random labels with gaps in the ids.
+    rng = np.random.default_rng(seed)
+    shape = (3, 12, 12) if seed % 2 else (16, 16)
+    pred = rng.choice([0, 2, 3, 7, 40], size=shape)
+    gt = rng.choice([0, 1, 5, 6, 9, 11], size=shape)
+    r = validate.match_instances(pred, gt, threshold)
+    tp, ious = _match_by_masks(pred, gt, threshold)
+    assert (r["tp"], r["matched_ious"]) == (tp, ious)
+    assert (r["fp"], r["fn"]) == (r["n_pred"] - tp, r["n_gt"] - tp)
