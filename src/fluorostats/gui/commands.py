@@ -12,7 +12,7 @@ the words are authored here.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel
 
@@ -24,16 +24,7 @@ from .forms import MANN_WHITNEY, SEGMENTATION_TEXT, Param, Text, click_params
 CommandId = Literal[
     "stats", "power", "figure", "project", "render", "agreement", "validate", "join"
 ]
-COMMAND_KINDS: tuple[str, ...] = (
-    "stats",
-    "power",
-    "figure",
-    "project",
-    "render",
-    "agreement",
-    "validate",
-    "join",
-)
+COMMAND_KINDS: tuple[str, ...] = get_args(CommandId)
 # The settings that are a command's second input file, by command: a path the job
 # passes after the first input, confined to the library's roots like the first.
 SECOND_INPUTS: dict[str, tuple[str, ...]] = {"validate": ("truth",), "join": ("other",)}
