@@ -16,6 +16,7 @@ import { extrasLine } from "./ConditionHeader";
 import { afterMarking } from "./model";
 import { checkingText, runTime } from "./runEstimate";
 import { BlockedNotice } from "./BlockedNotice";
+import { ChannelAskQuestion } from "./ChannelAskQuestion";
 import { SHORTCUTS_2D } from "./shortcuts2d";
 import type { Experiment } from "./useExperiment";
 import { BlanksQuestion, blanksMeaning } from "./BlanksQuestion";
@@ -336,6 +337,8 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
       return <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft, q.extras.blankNamed)} onMark={q.extras.onMark} onRun={q.extras.onRun} />;
     case "blanks":
       return q.blanks && <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />;
+    case "roles":
+      return q.roles && <ChannelAskQuestion {...q.roles} />;
     case "channels":
       return <ChannelsQuestion {...q.channels} />;
     case "time":

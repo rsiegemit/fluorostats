@@ -177,6 +177,21 @@ describe("RunPanel: standing notes", () => {
 });
 
 describe("RunPanel", () => {
+  it("asks which channel to measure when no name says, before running (r15 ood L22)", async () => {
+    const run = vi.fn(() => Promise.resolve());
+    const setSetting = vi.fn();
+    const ask = { settings: [{ name: "channel", label: "Channel to measure", guess: 1 }], channels: [{ index: 0, name: "C1" }, { index: 1, name: "C2" }] };
+    const ex = { ...experiment(run), counts: { conditions: 2, suggestions: 0 }, channelAsk: ask, setSetting } as unknown as Experiment;
+    render(<RunPanel ex={ex} onJump={() => {}} />);
+    expect(screen.getByText("Ready to run · 1 question first (which channel to measure).")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.getByRole("combobox", { name: "Channel to measure" })).toHaveValue("1");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Channel to measure" }), "0");
+    await userEvent.click(screen.getByRole("button", { name: "Use this channel" }));
+    expect(setSetting).toHaveBeenCalledWith("channel", 0);
+  });
+
   it("asks about possible extra fields before running, says the run waits on it, and moves focus to the answers", async () => {
     const run = vi.fn(() => Promise.resolve());
     render(<RunPanel ex={experiment(run)} onJump={() => {}} />);
