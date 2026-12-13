@@ -15,10 +15,11 @@ describe("a switch the catalog marks is repeated off and on (r14 walk-2 L-j)", (
     expect(offered[0]).toMatchObject({ kind: "choice", choices: SWITCH });
   });
 
+  // r15 timecourse R15-4: never "each condition has its own" blank, which a run of shared blanks contradicts
   it("says plainly which settings are not repeated, and why", () => {
     const depth = { params: [param({ name: "channel", label: "Dye channel", kind: "channel" }), param({ name: "auc_windows_um", label: "Depth ranges for the area under the curve", kind: "windows" })], uses_blank: true } as unknown as Analysis;
     expect(notSweptText(depth)).toBe(
-      "Not repeated here: dye channel, since another channel is another stain, not another way of measuring this one; depth ranges for the area under the curve, since a run reports every range it is given side by side: add the ranges to the run instead; the blank, since each condition has its own, chosen in Experiment: run the experiment again with other blanks.",
+      "Not repeated here: dye channel, since another channel is another stain, not another way of measuring this one; depth ranges for the area under the curve, since a run reports every range it is given side by side: add the ranges to the run instead; the blanks, chosen in Experiment: run the experiment again with other blanks.",
     );
     expect(notSweptText(analysis)).toBeNull();
   });

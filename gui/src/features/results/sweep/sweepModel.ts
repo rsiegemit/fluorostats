@@ -63,7 +63,7 @@ export function notSweptText(analysis: Pick<Analysis, "params" | "uses_blank"> |
       if (p.kind === "channel") return [`${inSentence(p.label)}, since another channel is another stain, not another way of measuring this one`];
       return [];
     }),
-    ...(analysis?.uses_blank ? ["the blank, since each condition has its own, chosen in Experiment: run the experiment again with other blanks"] : []),
+    ...(analysis?.uses_blank ? ["the blanks, chosen in Experiment: run the experiment again with other blanks"] : []),
   ];
   return why.length ? `Not repeated here: ${why.join("; ")}.` : null;
 }
