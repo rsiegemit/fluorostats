@@ -3,7 +3,7 @@
 // decimals. And the lookups the sentences share: a measure's tests, a pair's test.
 
 import { ALPHA, SINGLE_TEST } from "@/lib/copy";
-import { fmtSig, fmtStat, isFiniteNumber } from "@/lib/format";
+import { P_SCI_BELOW, fmtSig, fmtStat, isFiniteNumber, sciText } from "@/lib/format";
 import { inProse, metricInfo } from "@/lib/metrics";
 import type { Contrast, MetricSpec, StripGroup } from "../summaryModel";
 
@@ -103,7 +103,8 @@ export function statCeil(v: number | null): string {
   // a bound rounded up to the clear level or past it while every value is below it takes one more digit
   // ("q ≤ 0.0492", never "q ≤ 0.05" for values that are all clear)
   if (v < ALPHA && up(step) >= ALPHA) return String(Number(up(step / 10).toPrecision(3)));
-  return statText(up(step));
+  // a rounded bound drops a trailing zero as the fixed form does: "≤ 1×10⁻⁵", never "≤ 1.0×10⁻⁵" (r13 aes X10)
+  return up(step) < P_SCI_BELOW ? sciText(up(step), 1, true) : statText(up(step));
 }
 
 /** A q as a chart's label and a panel's line write it: "q 0.0012", "q < 10⁻¹⁵", never "q" at a line's end (aes N10, r13 aes X7). */
