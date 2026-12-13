@@ -469,9 +469,10 @@ function partialText(trs: readonly Trend[], labelOf: (metric: string) => string)
 
 /**
  * trend_means.csv: per measure, each group's mean ± SEM in its order, each in its colour
- * in the run the table came from (its conditions' `order` and `control`), not its place here.
+ * in the run the table came from (its conditions' `order` and `control`), not its place here; `colour` gives a condition the
+ * board's colour (its ramp step in an ordered series: r13 walk-6 M1), else it keeps its series token.
  */
-export function trendMeans(t: Table, order: readonly string[] = [], control: string | null = null): { metric: string; rows: DotRow[] }[] {
+export function trendMeans(t: Table, order: readonly string[] = [], control: string | null = null, colour: (name: string) => string | undefined = () => undefined): { metric: string; rows: DotRow[] }[] {
   const out = new Map<string, DotRow[]>();
   const sorted = [...t.rows].sort((x, y) => (num(t, x, "position") ?? 0) - (num(t, y, "position") ?? 0));
   const groups = [...new Set(sorted.map((r) => str(t, r, "group")))];
@@ -480,10 +481,12 @@ export function trendMeans(t: Table, order: readonly string[] = [], control: str
     const metric = str(t, r, "metric");
     const mean = num(t, r, "mean");
     const sem = num(t, r, "sem");
+    const color = colour(str(t, r, "group"));
     const row: DotRow = {
       key: `${metric}-${str(t, r, "group")}`,
       label: `${num(t, r, "position") ?? ""}. ${str(t, r, "group")}`,
       series: colours[groups.indexOf(str(t, r, "group"))],
+      ...(color && { color }),
       value: mean,
       low: mean !== null && sem !== null ? mean - sem : null,
       high: mean !== null && sem !== null ? mean + sem : null,

@@ -22,6 +22,15 @@ export function untestedOf(rows: readonly { metric: string; p: number | null; re
   });
 }
 
+/** Live/Dead's refusal of a stack whose channel names show no live or dead dye (`viability` channel picking). */
+const NO_DYE = /no channel name identifies the (live|dead) channel/;
+
+/** Why a field could not be measured, in a Methods clause: never the engine's own message with its setting's name (r13 corr L4). */
+export const failedWhy = (error: string): string => {
+  const dye = NO_DYE.exec(error);
+  return dye ? `no channel name identifies its ${dye[1]} dye` : error;
+};
+
 /** Why a run whose comparisons hold no test reports none: too few samples (two a side, `depth_contrasts.contrasts`), else that it saved none. */
 export function untestedSentence(conditions: readonly Condition[]): string {
   return conditions.filter((c) => c.primary >= 2).length < 2
@@ -35,7 +44,8 @@ export function untestedPairsSentence(untested: readonly Untested[] | undefined,
     .map((u) => {
       const info = metricInfo(u.metric, analysis?.id);
       const name = info.label.charAt(0).toUpperCase() + info.label.slice(1);
-      const why = u.reasons.length ? ` (${u.reasons.join("; ")})` : "";
+      // the tests' shorthand for a group below the minimum n ("n<2") in words, as the tables say it (r13 corr L5)
+      const why = u.reasons.length ? ` (${u.reasons.map((r) => r.replace(/\bn<(\d+)/g, (_, n: string) => `fewer than ${n === "2" ? "two" : n} samples with a value`)).join("; ")})` : "";
       if (u.tested === 0) return `${name} was not tested${why}.`;
       const what = info.perWindow ? "comparisons" : "pairs";
       return `${name} was tested for ${u.tested} of the ${u.tested + u.untested} ${what}; the other ${u.untested} ${u.untested === 1 ? "was" : "were"} not tested${why}.`;
