@@ -253,7 +253,7 @@ def test_window_covered_um_is_clamped_at_zero(tmp_path):
         "fit_r2_threshold": 0.85,
         "windows": [(5.0, 20.0), (50.0, 60.0)],
     }
-    with pytest.warns(RuntimeWarning, match="only 0 µm of it"):
+    with pytest.warns(RuntimeWarning, match="only 0 px of it"):
         res = depth_batch.analyse_stack(s0, None, cfg)
     assert res["auc"]["5_20um"]["covered_um"] == 5.0
     assert res["auc"]["50_60um"]["covered_um"] == 0.0
@@ -474,7 +474,7 @@ def test_auc_csv_flags_a_window_the_stack_covers_only_partly(tmp_path):
     s0 = tmp_path / "s0.tif"
     decay_stack(s0, n_z=11)  # 0-10 µm
     cfg = {**_cfg(), "windows": [(0.0, 5.0), (5.0, 20.0)]}
-    with pytest.warns(RuntimeWarning, match="only 5 µm of it"):
+    with pytest.warns(RuntimeWarning, match="only 5 px of it"):
         res = depth_batch.analyse_stack(s0, None, cfg)
     depth_batch.write_auc_csv(
         tmp_path / "auc.csv",
