@@ -373,7 +373,7 @@ export function scoringText(sweep: Sweep): string | null {
 }
 
 /** A score with its interval: "0.91 (95% CI 0.88–0.94)". */
-export const scoreText = (s: SweepScore) => `${s.mean!.toFixed(SCORE_DECIMALS)}${isFiniteNumber(s.ci_low) && isFiniteNumber(s.ci_high) ? ` (${CI_WORDS} CI ${s.ci_low.toFixed(SCORE_DECIMALS)}–${s.ci_high.toFixed(SCORE_DECIMALS)})` : ""}`;
+export const scoreText = (s: SweepScore) => `${s.mean!.toFixed(SCORE_DECIMALS)}${isFiniteNumber(s.ci_low) && isFiniteNumber(s.ci_high) ? ` (${CI_WORDS} CI ${s.ci_low.toFixed(SCORE_DECIMALS)} to ${s.ci_high.toFixed(SCORE_DECIMALS)})` : ""}`;
 
 /**
  * Where `measure` scores highest (a higher score is better for every score), against the run's own value
