@@ -446,16 +446,8 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
 # share thick: the same look on a 800- or a 1024-pixel image.
 _BAR_LABEL_SHARE = 0.03
 _BAR_LINE_SHARE = 0.01
-# A scale bar is about this share of the image's width, rounded down to 1, 2 or 5 × 10ⁿ µm.
+# A scale bar is at most this share of the image's width (`pubfig.scalebar_length`).
 _BAR_SHARE = 0.2
-
-
-def _bar_um(width_um: float) -> float:
-    """A scale bar's length for an image ``width_um`` wide: the longest 1, 2 or 5 × 10ⁿ µm
-    within `_BAR_SHARE` of the width."""
-    target = width_um * _BAR_SHARE
-    power = 10.0 ** np.floor(np.log10(target))
-    return max(k * power for k in (1, 2, 5) if k * power <= target)
 
 
 def _livedead_figures(drawn: list[tuple[str, str]]) -> None:
@@ -493,7 +485,7 @@ def _livedead_figure(
     import matplotlib.pyplot as plt
 
     from .projections import live_dead_mip
-    from .pubfig import EXPORT_DPI, apply_style, save_figure, scalebar
+    from .pubfig import EXPORT_DPI, apply_style, save_figure, scalebar, scalebar_length
 
     dpi = EXPORT_DPI  # the run's one figure resolution, the box plots' too
 
@@ -505,7 +497,7 @@ def _livedead_figure(
     live_dead_mip(live, dead, ax=ax, border=None, levels=levels, mix="max")
     ax.set_axis_off()
     if px_um:
-        bar = _bar_um(nx * px_um)
+        bar = scalebar_length(nx * px_um, _BAR_SHARE)
         width_pt = nx / dpi * 72
         scalebar(
             ax,
