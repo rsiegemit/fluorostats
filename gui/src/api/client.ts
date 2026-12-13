@@ -247,6 +247,8 @@ export const api = {
   sweep: (path: string, order: string[] | null) => post<Sweep>("/sweep", { path, order }),
   /** Whether job `id` can be repeated on other folders, and whether what it read is still there (`input`: where its folder is now). */
   sweepFolder: (id: string, input?: string) => get<FolderSweep>(`/jobs/${id}/sweep/folder`, input ? { input } : undefined),
+  /** Why the run (job `job`, else the one in `path`) would not be repeated at `values` of `setting`, asked as they are typed; null when it would. */
+  checkSweep: (run: { job?: string; path?: string }, setting: string, values: readonly number[]) => post<{ problem: string | null }>("/sweep/check", { ...run, setting, values }).then((r) => r.problem),
   /** Whether the run in `path`, which no job ran (a folder opened from disk), can be repeated from its record. */
   recordRepeat: (path: string, input?: string) => get<RecordRepeat>("/run/repeat", input ? { path, input } : { path }),
   /** Repeat the run in `path`, which no job ran, as `startSweep` does: each repeat among FluoroStats's runs, reading `input` when its folder moved. */

@@ -72,6 +72,20 @@ describe("Repeat at other values", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it("says a value the run's stacks cannot hold as it is typed, and never offers to start it (r15 ood N11)", async () => {
+    const check = vi.fn(async (_s: string, values: readonly number[]) => (values.includes(50) ? "50 is more than the 40 slices of the shallowest stack" : null));
+    wrap(<SweepDialog analysis={domains} resolved={{ params: { enrich: 1.5 } }} of="this run" runName="Gels" folder={null} truth={null} onClose={vi.fn()} onStart={vi.fn()} check={check} />);
+    const box = screen.getByRole("textbox", { name: "Values" });
+    fireEvent.change(box, { target: { value: "2, 50" } });
+    expect(await screen.findByText("50 is more than the 40 slices of the shallowest stack.")).toBeInTheDocument();
+    expect(screen.queryByText(/this starts 2 linked runs/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Start 2 runs" })).toBeDisabled();
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(box, { target: { value: "2, 5" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start 2 runs" })).toBeEnabled());
+    expect(check).toHaveBeenCalledWith("enrich", [2, 5]);
+  });
+
   it("says why a run is not offered on other folders", () => {
     wrap(<SweepDialog analysis={domains} resolved={{}} of="this run" runName="Gels" folder={null} folderWhy="its conditions were chosen in the experiment" truth={null} onClose={vi.fn()} onStart={vi.fn()} />);
     expect(screen.getByText("Other folders are not offered: its conditions were chosen in the experiment.")).toBeInTheDocument();

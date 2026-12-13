@@ -253,6 +253,17 @@ def test_a_value_the_stacks_cannot_hold_is_refused_in_words_before_any_run(env, 
         assert r.status_code == 422 and words in r.text, r.text
         assert "can be at most 23 here" in r.text
     assert len(jobs.list()) == 2  # nothing started
+    # (r15 ood N11, L26) asked as the values are typed: the same refusal, answered (200), nothing started
+    check = {"job": job.id, "setting": "n_surface"}
+    r = c.post("/api/sweep/check", json={**check, "values": [2, 50]})
+    assert r.status_code == 200 and "50 is more than the 24 slices" in r.json()["problem"]
+    assert c.post("/api/sweep/check", json={**check, "values": [2, 5]}).json()["problem"] is None
+    said = c.post("/api/sweep/check", json={**check, "values": []}).json()["problem"]
+    assert said.startswith("give 1 to")
+    for other in ({"job": "nope"}, {"job": job.id, "setting": "bogus"}, {"setting": "n_surface"}):
+        r = c.post("/api/sweep/check", json={**check, **other, "values": [2]})
+        assert r.status_code == 200 and r.json()["problem"] is None, other  # left to Start
+    assert len(jobs.list()) == 2
     jobs.cancel(job.id)
     # a folder run's stacks are its folder's; none read from its header: nothing is known
     folder = {"input_dir": str(env["root"]), "params": {"leave_out": [p["blank"]]}}
@@ -468,6 +479,11 @@ def test_a_folder_run_is_repeated_on_other_folders_against_each_folders_truth(en
     run = scored_run(c, folders["f00"], folders["f00"])
     values = [str(folders["f50"]), str(folders["f25"]), str(folders["f00"])]
     asked = {"setting": "input_dir", "values": values, "score": True}
+    # folders are checked by Start, never as typed (none is typed)
+    said = c.post(
+        "/api/sweep/check", json={"job": run.id, "setting": "input_dir", "values": values}
+    )
+    assert said.json() == {"problem": None}
     r = c.post(f"/api/jobs/{run.id}/sweep", json=asked)
     assert r.status_code == 201, r.text
     started = r.json()
