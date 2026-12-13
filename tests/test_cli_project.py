@@ -9,7 +9,7 @@ import pytest
 import tifffile
 from click.testing import CliRunner
 
-from fluorostats import projections, pubfig
+from fluorostats import notes, projections, pubfig
 from fluorostats.cli import cli
 from gui_data import XY_UM, write_stack
 from test_cli_figures import MAGIC, assert_figure
@@ -34,15 +34,15 @@ def stack(tmp_path):
 
 def test_default_panels_and_their_outputs(tmp_path, stack):
     out = tmp_path / "panels"
-    res = run("project", stack, "--output", out, "--scalebar", 50)
+    # a 2-channel stack with no channel names: which one was taken is said (ERR-2)
+    with pytest.warns(notes.DataNote, match="taken by position"):
+        res = run("project", stack, "--output", out, "--scalebar", 50)
     assert res.exit_code == 0, res.output
     panels = ["mip", "grid", "depth", "layers"]  # livedead needs --dead-channel
     for panel in panels:
         assert_figure(out, panel)
     assert not (out / "livedead.png").exists()
     lines = res.output.splitlines()
-    # a 2-channel stack with no channel names: which one was taken is said (ERR-2)
-    assert sum("taken by position" in line for line in lines) == 1
     written = [line.removeprefix("Wrote ") for line in lines if line.startswith("Wrote ")]
     assert written == [str(out / f"{p}.{e}") for p in panels for e in MAGIC] + [
         str(out / "run_config.json")
