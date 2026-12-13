@@ -43,4 +43,10 @@ describe("the board's trend", () => {
     expect(trendMetrics(shown, tested)).toEqual(["auc_0_100", "auc_0_200"]);
     expect(trendMetrics(shown.slice(1, 3), () => false)).toEqual(["auc_0_100", "auc_0_200"]);
   });
+
+  it("never tests an angle for a trend, switched on or not, as the run never ranks one (r13 corr M-new1)", () => {
+    const angle = { column: "object_mean_orientation_deg", circular: 180 } as MetricSpec;
+    expect(trendMetrics([m("area"), angle], (c) => c === "area", new Set([angle.column]))).toEqual(["area"]);
+    expect(trendMetrics([m("area"), angle], () => false)).toEqual(["area"]);
+  });
 });
