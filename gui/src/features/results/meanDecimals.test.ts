@@ -1,6 +1,5 @@
 import type { Scalar } from "@/api/types";
-import { typeColumns } from "./tableModel";
-import { meanDecimals } from "./TablesTab";
+import { typeColumns, meanDecimals } from "./tableModel";
 
 const columns = ["group", "lambda_mean_um", "lambda_sem_um", "normalized_mean", "normalized_sem"];
 const row: Scalar[] = ["12 h", 126.04, 19.6612, 97.1, 1.234];

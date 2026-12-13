@@ -6,8 +6,7 @@ import { bootstrapPhrase, cellText } from "./columnNames";
 /** The bootstrap settings a table repeats on every row, said once as a phrase (`bootstrapPhrase`). */
 const BOOTSTRAP = ["method", "agg", "ci", "seed", "n_boot"];
 import { Notice, Skeleton } from "@/components";
-import { formatCell, numeratorFirst, typeColumns } from "./tableModel";
-import { cellColumn, cellUnit } from "./TablesTab";
+import { formatCell, numeratorFirst, typeColumns, cellColumn, cellUnit } from "./tableModel";
 import ct from "./ContrastsTable.module.css";
 import s from "./CommandSummary.module.css";
 import { PLACEHOLDER } from "./chartMargins";

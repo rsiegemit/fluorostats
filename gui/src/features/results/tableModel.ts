@@ -1,8 +1,9 @@
 // CSV tables: column typing, cell formatting and sorting.
 
-import type { Scalar, Table } from "@/api/types";
-import { fmtSig, sciText, sigFigureDecimals, MISSING } from "@/lib/format";
+import type { AnalysisId, Scalar, Table } from "@/api/types";
+import { fmtSig, sciText, sigFigureDecimals, MISSING, withoutAside } from "@/lib/format";
 import { controlSide } from "./summaryModel";
+import { metricInfo } from "@/lib/metrics";
 
 export type ColumnType = "number" | "boolean" | "text";
 
@@ -252,4 +253,47 @@ export function resultFigure(table: Table): FigurePreset | null {
 export function nextSort(current: Sort | null, column: number): Sort | null {
   if (!current || current.column !== column) return { column, dir: "asc" };
   return current.dir === "asc" ? { column, dir: "desc" } : null;
+}
+
+/** A long table's statistic columns (a condition summary's mean and SEM, a test's medians): each row's value is of the
+    measure its `metric` cell names, so its scale, decimals and unit are that measure's, never one for the column (walk-4 N1). */
+const ROW_MEASURE_STAT = /^(mean|sem|sd|std|median|min|max|iqr)(_[ab])?$/;
+
+/** The measure whose value a cell holds: its own column's, or in a long table the row's `metric` (`ROW_MEASURE_STAT`). */
+export function cellColumn(c: Column, row: readonly Scalar[], metricAt: number | null): Column {
+  const metric = metricAt === null ? null : row[metricAt];
+  return typeof metric === "string" && metric && c.type === "number" && ROW_MEASURE_STAT.test(c.name) ? { ...c, name: metric, integer: false } : c;
+}
+
+/** The unit a long table's statistic cell carries, since its heading ("Mean") cannot: "%", "µm"; "" for any other cell. */
+export function cellUnit(c: Column, at: Column, tool: AnalysisId | null): string {
+  if (at === c) return "";
+  const info = metricInfo(at.name, tool);
+  return info.format === "percent" ? "%" : info.format === "fold" ? "×" : (info.unit ?? "");
+}
+
+/** A correction cell short enough for its column ("BH, 3 tests", "None, single test"), its words in full on hover (aes A7, r13 aes A7). */
+export function shortCorrection(text: string): string {
+  const bh = /^Benjamini–Hochberg(?: FDR)?(?: across (\d+) (\w+))?/.exec(text);
+  if (bh) return bh[1] ? `BH, ${bh[1]} ${bh[2]}` : "BH";
+  if (/^none \(single test/i.test(text)) return "None, single test";
+  return /^none\b/i.test(text) ? "None" : text;
+}
+
+/** A correction family cell in a word ("Main", "Switched on"), its words in full on hover (r13 aes A7). */
+export const shortFamily = withoutAside;
+
+/**
+ * A condition summary's mean and the statistics beside it (its SEM, SD, median…) at the decimals of the row's mean as the
+ * board writes it, three figures ("6.38 % · 1.21 %", "34.8 % · 1.1 %"): never a spread finer than its mean, nor a mean
+ * other than the board's (r14 walk-3 R14-6). A long table's `mean`, `sem`… or a wide one's `<measure>_mean`, `_sem`…;
+ * undefined for any other cell, or a mean of 0 or too small or large for fixed decimals. `scale`: the shown scale (100 for %).
+ */
+export function meanDecimals(c: Column, row: readonly Scalar[], indexOf: ReadonlyMap<string, number>, scale: number): number | undefined {
+  // a unit after the statistic too ("lambda_sem_um" beside "lambda_mean_um": r15 walk-6 R15-6)
+  const wide = /^(.+)_(mean|sem|sd|std|median|min|max)(_um)?$/.exec(c.name);
+  const meanAt = indexOf.get(/^(mean|sem|sd|std|median|min|max)$/.test(c.name) ? "mean" : wide ? `${wide[1]}_mean${wide[3] ?? ""}` : "");
+  const mean = meanAt === undefined ? null : row[meanAt];
+  const a = typeof mean === "number" ? Math.abs(mean * scale) : 0;
+  return a >= 1e-3 && a < 1e7 ? sigFigureDecimals(a) : undefined;
 }

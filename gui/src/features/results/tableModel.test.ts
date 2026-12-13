@@ -1,6 +1,5 @@
 import type { Table } from "@/api/types";
-import { conditionRows, formatCell, formatNumber, measureRows, nextSort, sortRows, typeColumns } from "./tableModel";
-import { shortCorrection, shortFamily } from "./TablesTab";
+import { conditionRows, formatCell, formatNumber, measureRows, nextSort, sortRows, typeColumns, shortCorrection, shortFamily } from "./tableModel";
 
 const table: Table = {
   columns: ["group", "n", "volume_fraction", "truncated", "empty"],
