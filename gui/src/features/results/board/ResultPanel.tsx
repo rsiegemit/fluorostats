@@ -22,7 +22,7 @@ import { ComparePanel } from "./ComparePanel";
 import { PlanPanel } from "./PlanPanel";
 import { SamplesTable, samplesCsv } from "./SamplesTable";
 import { CommandDialog } from "@/features/commands/CommandDialog";
-import { TREND_MIN_GROUPS } from "@/features/commands/commandModel";
+import { trendMinGroups } from "@/lib/trendMin";
 import { PANEL_CHART_H, TOOLS } from "./tools";
 import { parentRunOf, runSettingsFor, stackKey } from "./runFacts";
 import s from "./Board.module.css";
@@ -217,7 +217,7 @@ export function ResultPanel({ board, metric, index = 0, span = 1, sameAs }: { bo
   const [testing, setTesting] = useState(false);
   const onOpen = useOpenInExplore(board);
   // the fewest conditions with a value a trend needs (a trend of two is their comparison), as the engine serves it
-  const trendMin = useAnalyses().data?.find((a) => a.id === board.tool)?.trend_min_groups ?? TREND_MIN_GROUPS;
+  const trendMin = useAnalyses().data?.find((a) => a.id === board.tool)?.trend_min_groups ?? trendMinGroups();
   const open = board.open?.column === metric.column ? board.open.tool : null;
   const groups = board.groupsOf(metric.column);
   const tests = board.testsOf(metric.column);

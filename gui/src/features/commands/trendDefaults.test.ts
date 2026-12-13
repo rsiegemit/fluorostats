@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/api/types";
 import { censoredMeasures, trendDefaults, trendLeftOut } from "./trendDefaults";
-import { TREND_MIN_GROUPS, orderedSeries } from "./commandModel";
+import { emptyGroupsNote, orderedSeries } from "./commandModel";
+import { takeTrendMin, trendMinGroups } from "@/lib/trendMin";
 import seriesCases from "../../../../tests/ordered_series_cases.json";
 import { CATALOG } from "@/test/catalog";
 
@@ -15,7 +16,21 @@ describe("a dose or time series", () => {
 
 describe("the fewest conditions of a trend", () => {
   it("is the engine's, as the catalog serves it, for every analysis", () => {
-    expect(new Set(CATALOG.map((a) => a.trend_min_groups))).toEqual(new Set([TREND_MIN_GROUPS]));
+    expect(new Set(CATALOG.map((a) => a.trend_min_groups))).toEqual(new Set([trendMinGroups()]));
+  });
+
+  it("is the one the catalog serves once it is read, wherever a view asks (r13 hc N5)", () => {
+    const shipped = trendMinGroups();
+    try {
+      takeTrendMin([{ trend_min_groups: shipped + 1 }]);
+      expect(trendMinGroups()).toBe(shipped + 1);
+      // a dialog's trend refuses fewer groups than the served minimum, and says the served number
+      expect(emptyGroupsNote([], { analyses: ["trend"] }, shipped).problem).toMatch(new RegExp(`^A trend needs ${shipped + 1} or more groups`));
+      takeTrendMin([{}]);
+      expect(trendMinGroups()).toBe(shipped + 1);
+    } finally {
+      takeTrendMin([{ trend_min_groups: shipped }]);
+    }
   });
 });
 
