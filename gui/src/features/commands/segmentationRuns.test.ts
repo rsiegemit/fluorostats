@@ -14,7 +14,7 @@ describe("the runs a score can be compared with", () => {
 
   it("says what is missing in words that fit the run on screen", () => {
     expect(runChoiceHelp(0, 0)).toBe("No other run of these images saved its objects as label images yet: run the analysis again with “Save the objects as label images” on (under More settings) to compare with it.");
-    expect(runChoiceHelp(2, 0)).toMatch(/^None of these runs saved its objects/);
+    expect(runChoiceHelp(2, 0)).toMatch(/^No other run saved its objects/);
     expect(runChoiceHelp(2, 1)).toMatch(/^Another run of this app/);
   });
 });
