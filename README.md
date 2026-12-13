@@ -80,8 +80,11 @@ pip install "fluorostats[all] @ git+https://github.com/rsiegemit/fluorostats.git
 
 TIFF, OME-TIFF, PNG, JPEG, and BMP are supported out of the box.
 
-To reproduce the published benchmarks exactly, install the pinned environment
-first with `pip install -r requirements.lock`.
+`requirements.lock` pins the current tested environment; install it first with
+`pip install -r requirements.lock`. The published benchmark numbers were made
+with the v0.9.1 release (tag `v0.9.1`, DOI
+[10.5281/zenodo.23461861](https://doi.org/10.5281/zenodo.23461861)), whose own
+`requirements.lock` reproduces them exactly.
 
 ### Organize Data
 
