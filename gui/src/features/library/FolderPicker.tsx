@@ -1,5 +1,5 @@
 import { failureText } from "@/lib/missing";
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { Check, CornerLeftUp, X } from "lucide-react";
 import { ICON, ICON_STRONG } from "@/components/icon";
@@ -261,6 +261,8 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
   const holder = !inData && folder && guarded?.folder && guarded.holds ? { folder: guarded.folder, holds: guarded.holds } : null;
   const asks = inData || !!holder;
   const scriptTables = mode.kind === "run" && !!folder && !!files.data && !files.data.in_run && files.data.entries.some((e) => isTableName(e.name));
+  // the data note describes the action button too, so the warning is heard where the choice is made (r13 a11y L7)
+  const dataNote = useId();
   // the platform's order: hints and extras, then Cancel, then the action at the far right
   return (
     <div className={s.foot}>
@@ -275,12 +277,12 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
       )}
       {mode.kind === "folder" && folder && mode.summary && <span className={s.hint}>{mode.summary(folder)}</span>}
       {inData && (
-        <span className={s.hint} role="note">
+        <span id={dataNote} className={s.hint} role="note">
           “{basename(folder)}” holds the data this run reads: {APP_NAME} asks before writing into it.
         </span>
       )}
       {holder && folder && (
-        <span className={s.hint} role="note">
+        <span id={dataNote} className={s.hint} role="note">
           {folder === holder.folder ? `“${basename(folder)}” holds ${holder.holds}` : `“${basename(folder)}” is inside “${basename(holder.folder)}”, which holds ${holder.holds}`}: {APP_NAME} asks before writing into it.
         </span>
       )}
@@ -293,7 +295,7 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
         Cancel
       </Button>
       {mode.kind === "folder" && (
-        <Button variant={asks ? "secondary" : "primary"} disabled={!folder} title={folder ?? undefined} onClick={() => folder && mode.onPick(folder)}>
+        <Button variant={asks ? "secondary" : "primary"} disabled={!folder} title={folder ?? undefined} aria-describedby={asks ? dataNote : undefined} onClick={() => folder && mode.onPick(folder)}>
           {mode.action ?? "Use"} {folder ? `“${shortName(folder)}”` : "this folder"}
         </Button>
       )}
