@@ -319,9 +319,11 @@ def record_sweep(request: Request, body: RecordSweepIn) -> list[Job]:
     why = _record(folder).get("left_out_why")
     why = {str(k): str(v) for k, v in why.items()} if isinstance(why, dict) else {}
     notes = {"left_out": list(why), "left_out_why": why}
-    return repeat_run(
-        request, kind, held, str(folder), folder.name, body, beside=False, notes=notes
-    )
+    # the repeats are named by the run's own title, as its record gives it, never its folder's
+    # name (a script's "depth_surface_registered": r13 walk-1 M-k)
+    title = held.get("title")
+    name = title.strip() if isinstance(title, str) and title.strip() else folder.name
+    return repeat_run(request, kind, held, str(folder), name, body, beside=False, notes=notes)
 
 
 __all__ = ["MissingInput", "RecordRepeat", "moved", "record_spec", "recorded_options", "router"]

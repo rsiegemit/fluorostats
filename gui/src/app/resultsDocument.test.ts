@@ -1,5 +1,5 @@
 import type { Job } from "@/api/types";
-import { resultsDataFolder, resultsDocumentName } from "./resultsDocument";
+import { recordTitle, resultsDataFolder, resultsDocumentName } from "./resultsDocument";
 
 const job = (id: string, kind: string, source: string | null, label = `Run ${id}`, output_dir = `/runs/${id}`) => ({ id, kind, source, label, output_dir }) as unknown as Job;
 const at = (query: string) => new URLSearchParams(query);
@@ -39,6 +39,12 @@ describe("the Results title", () => {
   it("names a results folder opened from disk, and a table opened on its own page", () => {
     expect(resultsDocumentName(at("path=/disk/Old run 2025-01-02"), jobs)).toBe("Old run");
     expect(resultsDocumentName(at("job=a&tablePath=/runs/out/conditions.csv"), jobs)).toBe("conditions");
+  });
+  it("names a results folder opened from disk by its record's title, never a script's folder name (r13 walk-1 M-k)", () => {
+    const title = recordTitle({ tool: "depth", resolved: { title: " Dye penetration: Gel A vs Gel B " } });
+    expect(resultsDocumentName(at("path=/disk/depth_surface_registered"), jobs, null, title)).toBe("Dye penetration: Gel A vs Gel B");
+    expect(recordTitle({ title: "Top" })).toBe("Top");
+    expect([recordTitle({ resolved: { title: "" } }), recordTitle(null), recordTitle({ resolved: 3 })]).toEqual([null, null, null]);
   });
   it("names a one-condition run after its dataset, never its condition's folder, once the engine has said which", () => {
     const one = [job("o", "quant3d", "/data/Lab Gel Dextran/Only condition"), job("t", "stats", "/runs/o/per_file.csv", "Compare", "/runs/t")];
