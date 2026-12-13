@@ -568,7 +568,7 @@ def folder_sweep(request: Request, job_id: str, input: str | None = None) -> Fol
     (`whole_folder`), or why it cannot (neither for an analysis of a manifest); and, for
     any run, the folder it read when that is gone (reading ``input`` when given: where it
     is now), so its repeats never start on stacks no longer there."""
-    from .repeats import MissingInput, relocated
+    from .repeats import MissingInput, NotInChosen, relocated
 
     jobs = request.app.state.jobs
     job = jobs.get(job_id)
@@ -581,7 +581,7 @@ def folder_sweep(request: Request, job_id: str, input: str | None = None) -> Fol
         return FolderSweep(folder=None, why="this run's settings are gone")
     try:
         held = relocated(held, request.app.state.settings.readable, input)
-    except MissingInput as e:
+    except (MissingInput, NotInChosen) as e:
         return FolderSweep(folder=None, refused=str(e), missing=str(e.folder))
     except ValueError as e:
         return FolderSweep(folder=None, refused=str(e))

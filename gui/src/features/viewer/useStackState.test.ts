@@ -5,7 +5,9 @@ import { useApp } from "@/app/store";
 import { useAnalyze } from "@/features/analyze/analyzeStore";
 import { openingSlice, useOpenDefaults, usePeakSlice } from "./useStackState";
 
-vi.mock("@/api/hooks", () => ({ useAnalyses: () => ({ data: [{ id: "depth", fits_windows: true }, { id: "domains" }] }) }));
+// the catalog, loaded unless a test says it is still loading
+const catalog = vi.hoisted(() => ({ loaded: true }));
+vi.mock("@/api/hooks", () => ({ useAnalyses: () => ({ data: catalog.loaded ? [{ id: "depth", fits_windows: true }, { id: "domains" }] : undefined }) }));
 
 const meta = (path: string): StackMeta => ({
   path,
@@ -36,6 +38,30 @@ describe("the plane a stack opens on", () => {
     // its profile lands: the brightest slice, as the user had not moved
     act(() => useApp.setState({ signal: [1, 3, 9, 2, 1] }));
     expect(useApp.getState().index.z).toBe(2);
+    act(() => useAnalyze.setState({ analysis: null }));
+  });
+
+  it("is the first slice for a depth analysis known only once the catalog loads after the stack opened (r13 desktop N3)", () => {
+    act(() => useAnalyze.setState({ analysis: "depth" }));
+    catalog.loaded = false;
+    act(() => useApp.getState().openStack("/f.tif"));
+    const view = open(meta("/f.tif"));
+    expect(useApp.getState().index.z).toBe(2);
+    catalog.loaded = true;
+    view.rerender();
+    expect(useApp.getState().index.z).toBe(0);
+    // then its profile's brightest slice, as the user had not moved
+    act(() => useApp.setState({ signal: [1, 9, 3, 2, 1] }));
+    expect(useApp.getState().index.z).toBe(1);
+
+    // a slice the user chose before the catalog loaded is kept
+    catalog.loaded = false;
+    act(() => useApp.getState().openStack("/g.tif"));
+    const moved = open(meta("/g.tif"));
+    act(() => useApp.getState().setIndex("z", 3));
+    catalog.loaded = true;
+    moved.rerender();
+    expect(useApp.getState().index.z).toBe(3);
     act(() => useAnalyze.setState({ analysis: null }));
   });
 

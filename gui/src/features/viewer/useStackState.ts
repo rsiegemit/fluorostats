@@ -28,21 +28,31 @@ export function useDepthwise(): boolean {
 export const openingSlice = (nz: number, depthwise: boolean) => (depthwise ? 0 : Math.floor(nz / 2));
 
 /** On open: one display setting per channel, every index in the middle (z at `openingSlice`). Returns whether the
-    analysis shown is a depth analysis (`useDepthwise`), for `usePeakSlice`. */
+    analysis shown is a depth analysis (`useDepthwise`), for `usePeakSlice`. The analysis known only after the stack
+    opened (the catalog still loading in a fresh window) moves z to its opening slice, while the user has not moved it. */
 export function useOpenDefaults(meta: StackMeta): boolean {
   const depthwise = useDepthwise();
   const setChannels = useApp((st) => st.setChannels);
   const setIndex = useApp((st) => st.setIndex);
+  const opened = useRef<{ path: string; z: number } | null>(null);
   const nc = meta.shape[0];
   useEffect(() => {
     if (useApp.getState().channels.length !== nc) setChannels(defaultChannels(nc, meta.channels.map((c) => c.name)));
     const [, z, y, x] = meta.shape;
-    setIndex("z", openingSlice(z, depthwise));
+    opened.current = { path: meta.path, z: openingSlice(z, depthwise) };
+    setIndex("z", opened.current.z);
     setIndex("y", Math.floor(y / 2));
     setIndex("x", Math.floor(x / 2));
-    // the analysis settling after the stack opened only moves z while the user has not
+    // the analysis settling after the stack opened is the next effect's
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meta, nc, setChannels, setIndex]);
+  useEffect(() => {
+    const was = opened.current;
+    const z = openingSlice(meta.shape[1], depthwise);
+    if (!was || was.path !== meta.path || was.z === z || useApp.getState().index.z !== was.z) return;
+    opened.current = { path: meta.path, z };
+    setIndex("z", z);
+  }, [depthwise, meta, setIndex]);
   return depthwise;
 }
 

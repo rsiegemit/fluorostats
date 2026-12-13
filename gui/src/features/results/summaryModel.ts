@@ -282,11 +282,8 @@ export interface ProfileSeries {
 export const DASHES = ["", "7 4", "2 3", "9 3 2 3"] as const;
 export const dashFor = (i: number) => DASHES[i % DASHES.length]!;
 
-/** The y-axis title of each depth-profile measure. */
-export const PROFILE_AXES: Record<ProfileMeasure, string> = {
-  normalized: "Intensity relative to the surface",
-  bg_subtracted: "Background-subtracted intensity",
-};
+/** The y-axis title of each depth-profile measure (lib/copy, which the profile tables' columns share). */
+export { PROFILE_AXES } from "@/lib/copy";
 
 /**
  * A per-depth group table as one mean ± SEM series per condition: `<measure>_mean` and

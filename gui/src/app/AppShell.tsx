@@ -169,6 +169,8 @@ export function AppShell() {
           its controls ("deep": the document's name and the empty bar around it too; macOS: its buttons sit in it) */}
       <header className={s.topbar} data-tauri-drag-region="deep">
         <Document />
+        {/* links, kept so on purpose (r13 desktop X15): each workspace is its own page and address (⌘1–⌘3 and Back go
+            there), marked aria-current="page"; tabs would promise a tab panel on this page and arrow keys between them */}
         <nav className={s.modes} aria-label="Workspaces">
           {WORKSPACES.map((w) => (
             <NavLink key={w.to} to={w.to} end={w.end} className={({ isActive }) => clsx(s.mode, isActive && s.modeOn)}>

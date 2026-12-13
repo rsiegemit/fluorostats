@@ -99,6 +99,11 @@ describe("depth Methods states the same-depth rule and what it refused", () => {
     expect(tested?.depthsDiffer).toBe(2);
     const text = methodsParagraph(record, undefined, tested);
     expect(text).toContain("Full-depth areas were compared only between conditions whose stacks reach one depth (within one z-step, or 1 % of the deeper stack; the stacks reach 475.2–499.2 µm); 2 full-depth comparisons were not tested for that reason.");
+    // said once: never again as "tested for 1 of the 3 comparisons; the other 2 were not tested (depths differ)" (r13 walk-1 L-8)
+    expect(text).not.toMatch(/were not tested \(depths differ\)/);
+    // an untested comparison for another reason is still said
+    const few = testedOf([row("0_100um", null, "n<2"), row("full", null, "depths differ"), row("full", 0.2)]);
+    expect(methodsParagraph(record, undefined, few)).toMatch(/not tested \(fewer than two samples with a value/);
   });
 
   it("defines the signal left at the depths the run asked for", () => {

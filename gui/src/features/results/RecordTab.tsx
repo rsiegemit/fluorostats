@@ -10,7 +10,7 @@ import { type Job, ROLE, type Run } from "@/api/types";
 import { Badge, Button, Disclosure, EmptyState, PathValue, type Tone } from "@/components";
 import { jobStatusLabel, jobStatusTone, statusLabel } from "@/features/jobs/jobModel";
 import { useRunLabel } from "@/features/jobs/runLabel";
-import { asFinite, basename } from "@/lib/format";
+import { asFinite, basename, dirname } from "@/lib/format";
 import { channelUsed } from "@/lib/channelName";
 import { channelSets, channelSetsSentence } from "@/lib/channelSets";
 import { useCopy } from "@/lib/useCopy";
@@ -23,6 +23,7 @@ import { stackNotes } from "./board/runFacts";
 import { trends } from "./methodsModel";
 import type { Refused } from "@/lib/methodsCommands";
 import { RepeatButton } from "./sweep/RepeatButton";
+import { exportName } from "./RunIndex";
 import s from "./RecordTab.module.css";
 import { APP_NAME } from "@/lib/appName";
 
@@ -252,7 +253,7 @@ function RunSection({ run, record, job }: { run: Run; record: RecordView; job: J
         </Fact>
       </dl>
       {recordFile && (
-        <SaveLink className={s.download} href={api.rawUrl(recordFile.path, true)} filename={RUN_RECORD}>
+        <SaveLink className={s.download} href={api.rawUrl(recordFile.path, true)} filename={exportName(run.path || dirname(recordFile.path), "record", RUN_RECORD)}>
           <Download {...ICON} aria-hidden="true" />
           {SAVE_VERB} record (JSON)
         </SaveLink>
@@ -332,7 +333,7 @@ function ConditionsSection({ conditions, root }: { conditions: RecordView["condi
               <th scope="row">{c.name}</th>
               <td className={s.r}>{c.primary}</td>
               <td className={s.r}>{c.aux || "—"}</td>
-              <td>{shared ? <span className={s.muted}>shared, below</span> : <Blanks paths={c.background} root={root} />}</td>
+              <td>{shared ? <span className={s.muted}>Shared (see below)</span> : <Blanks paths={c.background} root={root} />}</td>
             </tr>
           ))}
         </tbody>

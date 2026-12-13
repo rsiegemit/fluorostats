@@ -151,8 +151,8 @@ export function PanelActions({ metric, groups, open, tested, onTest, samples, on
   return (
     <div className={s.actions} role="group" aria-label={`What to do with ${metric.label}`}>
       {lead && (
-        // named with its measure: the board holds one Compare per panel (r9 a11y B7)
-        <button type="button" className={clsx(s.action, lead.on && s.actionOn)} aria-pressed={lead.on} aria-label={tested ? `${lead.tool.name} on ${metric.label}` : lead.tool.name} title={lead.tool.name} onClick={lead.run}>
+        // named with its measure: the board holds one Compare, or Test, per panel (r9 a11y B7, r13 walk-6 L17)
+        <button type="button" className={clsx(s.action, lead.on && s.actionOn)} aria-pressed={lead.on} aria-label={tested ? `${lead.tool.name} on ${metric.label}` : lead.tool.name.replace("this measure", metric.label)} title={lead.tool.name} onClick={lead.run}>
           {lead.tool.word}
         </button>
       )}

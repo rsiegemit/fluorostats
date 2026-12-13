@@ -81,8 +81,9 @@ describe("FolderPicker", () => {
     );
     api.dataFolder.mockResolvedValue({ folder: ctrl, holds: "2 images" });
     wrap(<FolderPicker title="Save results in" start={ctrl} mode={{ kind: "folder", action: "Save in", onPick: () => {}, data: null }} onCancel={() => {}} />);
-    expect(await screen.findByText(/It holds 2 images and 1 other file, and no sub-folders\.$/)).toBeInTheDocument();
-    expect(screen.queryByText(/You can still use it/)).toBeNull();
+    expect(await screen.findByText(/It holds 2 images and 1 other file\.$/)).toBeInTheDocument();
+    expect(screen.getByText("No sub-folders")).toBeInTheDocument();
+    expect(screen.queryByText(/You can still choose/)).toBeNull();
     expect(await screen.findByRole("note")).toHaveTextContent("“Ctrl” holds 2 images: FluoroStats asks before writing into it.");
   });
 
@@ -105,7 +106,7 @@ describe("FolderPicker", () => {
     expect(await screen.findByRole("note")).toHaveTextContent("“lab” holds the datasets ‘Gel set’ and ‘out’: FluoroStats asks before writing into it.");
     expect(screen.getByRole("button", { name: "Save in “lab”" })).not.toHaveClass("primary");
     fireEvent.doubleClick(within(lab).getByRole("option", { name: /Gel set/ }));
-    await screen.findByText("No folders inside");
+    await screen.findByText("No sub-folders");
     expect(screen.getByRole("note")).toHaveTextContent("“Gel set” holds the data this run reads: FluoroStats asks before writing into it.");
     const save = screen.getByRole("button", { name: "Save in “Gel set”" });
     expect(save).not.toHaveClass("primary");

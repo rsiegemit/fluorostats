@@ -23,10 +23,11 @@ vi.mock("@/api/hooks", () => ({
 }));
 // the engine makes what the user chose readable (an external drive), unless it refuses it (a whole disk)
 const grantRoots = vi.hoisted(() => vi.fn());
-vi.mock("@/api/client", () => ({ api: { grantRoots } }));
+vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api: { grantRoots } }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ setQueryData: vi.fn() }) }));
 
 import { downloadBlob, SAVED_EVENT } from "../download";
+import { ApiError } from "@/api/client";
 import { NativePicker, chooserStart } from "./NativePicker";
 import { SavedNotice, savedFolder, savedName } from "./SavedNotice";
 import { SaveLink } from "./SaveLink";
@@ -95,13 +96,44 @@ describe("NativePicker", () => {
 
     // one the engine refuses stays outside, and is said so
     const onPick = vi.fn();
-    grantRoots.mockRejectedValueOnce(new Error("a whole disk"));
+    grantRoots.mockRejectedValueOnce(new ApiError(400, "a whole disk"));
     fake.pickFolder.mockResolvedValueOnce("/Volumes/usb");
     const refused = picker({ kind: "folder", onPick });
     await settle();
     expect(onPick).not.toHaveBeenCalled();
     expect(refused).toHaveBeenCalled();
     expect(fake.notify).toHaveBeenCalledWith("‘usb’ is outside your home folder; FluoroStats can open files and folders only inside it.");
+  });
+
+  it("says so when the engine does not answer, never cancelling without a word (r13 desktop N2)", async () => {
+    vi.useFakeTimers();
+    try {
+      grantRoots.mockRejectedValue(new TypeError("Load failed"));
+      fake.pickFolder.mockResolvedValueOnce("/Volumes/Lab drive");
+      const onPick = vi.fn();
+      const cancelled = picker({ kind: "folder", onPick });
+      await act(async () => {
+        await vi.runAllTimersAsync();
+      });
+      expect(grantRoots).toHaveBeenCalledTimes(2);
+      expect(onPick).not.toHaveBeenCalled();
+      expect(cancelled).toHaveBeenCalled();
+      expect(fake.notify).toHaveBeenCalledWith("FluoroStats could not open ‘Lab drive’: its engine did not answer. Open it again.");
+    } finally {
+      grantRoots.mockReset();
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks for a folder to put results in with a Choose button, and for one to open with the system's own (r13 desktop R17)", async () => {
+    fake.pickFolder.mockResolvedValueOnce(null);
+    picker({ kind: "folder", action: "Save in", onPick: vi.fn() });
+    await settle();
+    expect(fake.pickFolder).toHaveBeenLastCalledWith(expect.objectContaining({ prompt: "Choose" }));
+    fake.pickFolder.mockResolvedValueOnce(null);
+    picker({ kind: "folder", onPick: vi.fn() });
+    await settle();
+    expect(fake.pickFolder.mock.lastCall?.[0]).not.toHaveProperty("prompt");
   });
 
   it("cancels when the chooser fails", async () => {
