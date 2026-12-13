@@ -72,7 +72,7 @@ export function boardCaveat(board: Pick<Board, "all" | "shown" | "table" | "test
   const secondary = new Set(board.tests.filter(isSecondary).map(testColumn));
   const overall = board.all.filter((m) => comparesAcross(board.table, m.column) && !secondary.has(m.column)).map((m) => {
     const o = board.omnibusOf(m.column);
-    return { label: m.label, q: o?.q ?? null, bound: !!o?.p_bound };
+    return { label: m.label, column: m.column, q: o?.q ?? null, bound: !!o?.p_bound };
   });
   return board.shown.length > 0 ? runCaveatParts(main, overall) : null;
 }

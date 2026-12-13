@@ -90,7 +90,8 @@ describe("shownConditionNames", () => {
     expect(withoutSharedWords(["dextran 1", "dextran 2", "dextran 3 better"])).toEqual(["1", "2", "3 better"]);
     expect(withoutSharedWords(["dextran 1", "dextran 1_2"])).toEqual(["1", "1_2"]);
     expect(withoutSharedWords(["Gel_top1", "Gel_top2"])).toEqual(["top1", "top2"]);
-    expect(withoutSharedWords(["sample", "sample 2"])).toEqual(["sample", "sample 2"]);
+    // a name that is only the shared words stays whole (r15 paper L18)
+    expect(withoutSharedWords(["sample", "sample 2"])).toEqual(["sample", "2"]);
     expect(withoutSharedWords(["a1", "a2"])).toEqual(["a1", "a2"]);
     expect(withoutSharedWords(["only one"])).toEqual(["only one"]);
   });

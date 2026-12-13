@@ -4,7 +4,7 @@
 
 import type { AnalysisId, Scalar, Table } from "@/api/types";
 import { asFinite, belowAlpha, fmtNumber, fmtPercent } from "@/lib/format";
-import { inProse, metricInfo } from "@/lib/metrics";
+import { columnInProse, metricInfo } from "@/lib/metrics";
 import type { DotRow, Zone } from "./DotChart";
 import { notTested } from "./ContrastsTable";
 import { SECONDARY, SIGNIFICANT, deltaText, isSecondary, numText, qText, sigText } from "./board/words";
@@ -92,7 +92,7 @@ export function testsVerdict(tests: readonly Contrast[], metrics: readonly Metri
   const closest = `the closest: ${testWords(ran[0]!, metrics)}, ${qText(ran[0]!.q)}`;
   // no pair resolved, yet the groups differ across all of them: the headline says so first, as the board's does (r9 S3)
   if (clear.length === 0 && differ.length) return `The groups differ overall ${inMeasures(overallWords(differ, label))}, but no single pair can be resolved (every pairwise q ≥ ${SIGNIFICANT}; ${closest}).${after}`;
-  const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear ${inMeasures(differ.map((o) => `${inProse(label(o.metric))} (${qText(o.q)})`).join(", "))}` : "none clear"}.` : "";
+  const kw = across.length ? ` Kruskal–Wallis across all groups: ${differ.length ? `clear ${inMeasures(differ.map((o) => `${columnInProse(o.metric, label(o.metric))} (${qText(o.q)})`).join(", "))}` : "none clear"}.` : "";
   if (clear.length === 0) return `No clear difference (every q ≥ ${SIGNIFICANT}; ${closest}).${kw}${after}`;
   // δ as the sentence and the table both read it (a against b): "1 lower than 3 (δ −1.00)", never "3 higher than 1 (δ −1.00)"
   const shown = clear.slice(0, VERDICT_TESTS).map((t) => `${testWords(t, metrics)} (Cliff's δ ${deltaText(t.delta)}, ${qText(t.q)})`);
@@ -109,7 +109,7 @@ export interface OverallQ {
 }
 
 /** "area (Kruskal–Wallis q = 0.004)", "NN distance and nucleus volume CV (Kruskal–Wallis, largest q 0.029)": named and worded as the board's headline (`overallText`, r13 walk-4 N5). */
-const overallWords = (differ: readonly OverallQ[], label: (metric: string) => string) => overallText(differ.map((o) => ({ label: label(o.metric), q: o.q })));
+const overallWords = (differ: readonly OverallQ[], label: (metric: string) => string) => overallText(differ.map((o) => ({ label: label(o.metric), column: o.metric, q: o.q })));
 
 /** The measures and q of an omnibus.csv (`stats_omnibus.omnibus_table`): empty for any other table. */
 export function overallQs(t: Table | null | undefined): OverallQ[] {
