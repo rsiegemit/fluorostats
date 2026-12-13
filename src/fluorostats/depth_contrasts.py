@@ -393,7 +393,11 @@ def _print_welch(label: str, by_group: dict[str, list[float]]) -> None:
     when the manifest asks for parametric tests, the default being non-parametric (EXP-2)."""
     (ga, va), (gb, vb) = [(g, [v for v in vals if not np.isnan(v)]) for g, vals in by_group.items()]
     r = stats.welch_t(va, vb)
-    result = f"not tested ({r['reason']})" if r["reason"] else f"t={r['t']:.3f}, p={r['p']:.4f}"
+    result = (
+        f"not tested ({r['reason']})"
+        if r["reason"]
+        else f"t={r['t']:.3f}, p={stats.stat_text(r['p'])}"
+    )
     print(
         f"  {label} {ga} vs {gb}: {result} (n={len(va)},{len(vb)} — underpowered, descriptive only)"
     )
@@ -408,7 +412,7 @@ def _print_mann_whitney(label: str, c: dict, q: str = "") -> None:
         print(f"  {label} {c['group_a']} vs {c['group_b']}: not tested ({why})")
         return
     print(
-        f"  {label} {c['group_a']} vs {c['group_b']}: U={c['U']:.1f}, p={c['p']:.4f}, "
+        f"  {label} {c['group_a']} vs {c['group_b']}: U={c['U']:.1f}, p={stats.stat_text(c['p'])}, "
         f"Cliff's δ={c['cliffs_delta']:+.2f}{q} (n={c['n_a']},{c['n_b']})"
     )
 
@@ -449,7 +453,7 @@ def print_auc_summary(
         for c in pairs:
             if parametric:
                 _print_welch("Welch t-test (parametric, requested)", _pair(by_group, c))
-            _print_mann_whitney("Mann–Whitney", c, f", BH q={c['q']:.4f} {family}")
+            _print_mann_whitney("Mann–Whitney", c, f", BH q={stats.stat_text(c['q'])} {family}")
             # a full-depth pair is tested only over stacks of one depth (`same_depth`), and
             # refused otherwise: neither compares less depth, so only a fixed window says so
             if c["n_partial"] and c["p"] == c["p"] and c["window"] != window_label(depth.FULL):
@@ -505,7 +509,15 @@ def print_lambda_summary(rows: list[dict], parametric: bool, tests: list[dict]) 
     if not lam:
         _print_skipped(len(by_group), " with an accepted λ fit")
         return
+    # each λ pair with its q, as contrasts.csv has it (r13 corr L14): BH across the pairs
+    # tested, a single test's q its p
+    n_tested = sum(c["p"] == c["p"] for c in lam)
     for c in lam:
         if parametric:
             _print_welch("Welch t-test (parametric, requested) on λ,", _pair(by_group, c))
-        _print_mann_whitney("Mann–Whitney on λ,", c)
+        q = (
+            f", BH q={stats.stat_text(c['q'])} across {n_tested} group pairs"
+            if n_tested > 1
+            else ""
+        )
+        _print_mann_whitney("Mann–Whitney on λ,", c, q)
