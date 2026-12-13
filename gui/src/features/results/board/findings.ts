@@ -379,11 +379,14 @@ export function effectText(tests: readonly Contrast[], groups: readonly StripGro
   // the pair the panel's finding is about (highest against lowest), so the list never says "don't overlap" beside a panel that says they do
   const pair = findingPair(groups);
   const headline = pair ? runTest(tests, pair.a, pair.b) : null;
-  const deltas = (headline && headline.q !== null && headline.delta !== null ? [headline] : tests.filter((t) => t.q !== null && t.delta !== null)).map((t) => Math.abs(t.delta!));
-  if (!deltas.length) return "";
+  const own = headline && headline.q !== null && headline.delta !== null;
+  const ran = (own ? [headline] : tests.filter((t) => t.q !== null && t.delta !== null)).sort((x, y) => Math.abs(y.delta!) - Math.abs(x.delta!));
+  if (!ran.length) return "";
   // in words, as the panel explains Cliff's δ: the largest it can be is samples that never overlap
-  const largest = Math.max(...deltas);
-  return largest === 1 ? "samples don't overlap" : `${deltaSize(largest)} effect`;
+  const largest = Math.abs(ran[0]!.delta!);
+  const effect = largest === 1 ? "samples don't overlap" : `${deltaSize(largest)} effect`;
+  // the panel's pair was not tested (stacks of different depths, censored λ): the pair it is about is named (r13 walk-6 L15/L16)
+  return pair && !own ? `${ran[0]!.a} vs ${ran[0]!.b}: ${effect}` : effect;
 }
 
 /**
