@@ -266,3 +266,12 @@ def test_switched_on_measures_are_tested_in_their_own_labelled_family(tmp_path):
     rows = df.rename(columns={"condition": "group"}).to_dict("records")
     assert stats_omnibus.write_omnibus_csv(tmp_path / "o.csv", rows, ["m1"], secondary=["x1"])
     assert list(pd.read_csv(tmp_path / "o.csv")["family"]) == ["main", "secondary"]
+    # Regression (r13 corr, r12 L5): a switched-on measure with a main one's very values
+    # names it, its q its own family's
+    copy = df.assign(x1=df["m2"])
+    named = stats_omnibus.omnibus_table(copy, ["m1", "m2"], "condition", secondary=["x1", "x2"])
+    apart = named[named["family"] == "secondary"]
+    assert list(apart["same_as"]) == ["m2", ""]
+    assert np.allclose(
+        apart["q"], stats_omnibus.omnibus_table(copy, ["x1", "x2"], "condition")["q"]
+    )
