@@ -36,10 +36,12 @@ def test_unlabelled_planes_are_z_until_said_and_marked_for_asking(tmp_path):
         warnings.simplefilter("always")
         arr, meta = io.load_volume(f)
     assert arr.shape == (1, 4, 32, 32) and meta["unlabelled_planes"] == 4
-    assert _said(caught) == [
-        "the file does not say whether its 4 planes are z-slices or channels; they are read "
-        "as z-slices of one stack (nothing said otherwise)."
-    ]
+    # named for its file and recorded, as every note on the data is (r15 correctness N2, walk N18)
+    [said] = _said(caught)
+    assert said.endswith(
+        "/q.tif: the file does not say whether its 4 planes are z-slices or channels; they are "
+        "read as z-slices of one stack (nothing said otherwise)."
+    )
     with warnings.catch_warnings(record=True) as caught, planes("channels"):
         warnings.simplefilter("always")
         arr, meta = io.load_volume(f)

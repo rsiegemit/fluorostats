@@ -229,7 +229,7 @@ def image_axes(axes: str, shape: tuple[int, ...], index_axes: dict[str, str], na
     i = _lone_unlabelled(axes, shape, index_axes)
     n = shape[i] if i is not None else dict(zip(axes, shape)).get("Z", 1)
     mode = planes_mode()
-    if (i is None and len(axes) == len(shape) and n > 1) or (i is not None and mode == "z"):
+    if (i is None and n > 1) or (i is not None and mode == "z"):
         raise ValueError(NOT_2D.format(name=name, n=n))
     if i is None or {"C", "S"} & set(axes):
         return axes

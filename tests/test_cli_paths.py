@@ -156,6 +156,9 @@ def test_a_3d_folder_run_records_the_loose_pictures_it_cannot_measure(tmp_path, 
     said = capsys.readouterr().out
     assert "Left out 2 picture(s), single planes, not z-stacks" in said
     assert "A/unrelated.png" in said
+    # recorded alike when nothing is said on the console
+    assert find_samples(tmp_path, volumes=True, echo=False, label_mode="none")[2] == auto
+    assert capsys.readouterr().out == ""
     # a 2D run measures pictures: none is left out as one
     as_2d = find_samples(tmp_path, volumes=False, echo=False, label_mode="none")[2]
     assert PICTURE not in {e["why"] for e in as_2d}

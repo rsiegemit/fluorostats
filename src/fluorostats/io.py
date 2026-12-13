@@ -324,8 +324,6 @@ def _about_the_file(read: Callable[[str | Path], T]) -> Callable[[str | Path], T
     @functools.wraps(read)
     def reader(path: str | Path) -> T:
         frame = getattr(path, "frame", None)
-        if (file := Path(str(path))).is_file() and file.stat().st_size == 0:  # in every format
-            raise ValueError(f"{file.name}: the file is empty (0 bytes)")
         with notes.about(path), contextlib.ExitStack() as stack:
             if frame is not None:
                 stack.enter_context(time_points(frame))
@@ -528,6 +526,8 @@ def _load_npy_image(path: Path) -> tuple[np.ndarray, dict]:
 
 
 def _load_standard_image(path: Path) -> tuple[np.ndarray, dict]:
+    if path.stat().st_size == 0:  # said as the TIFF reader says it, never imageio's error
+        raise ValueError(f"{path.name}: the file is empty (0 bytes)")
     if path.suffix.lower() in (".jpg", ".jpeg"):
         notes.note(
             f"{path.name}: a JPEG, compressed lossily: its intensities are not the ones "
