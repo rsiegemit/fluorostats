@@ -59,6 +59,14 @@ describe("RecentScreen", () => {
     expect(useApp.getState().stackPath).toBe("/data/Gels/a.oib");
   });
 
+  it("says a recent folder that moved is missing on its tile, before it is clicked (r13 walk-3 R13-11)", async () => {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(["/data/Gone/a.oib"]));
+    api.files.mockImplementation((p: string) => (p === "/data/Gone" ? Promise.reject(new Error("/data/Gone does not exist")) : Promise.resolve(LISTINGS[p] ?? { path: p, parent: null, entries: [] })));
+    wrap(<RecentScreen onBrowse={() => {}} />);
+    const folders = screen.getByRole("list", { name: "Recent" });
+    expect(await within(folders).findByText(/Missing: moved or renamed/)).toBeInTheDocument();
+  });
+
   it("on a first launch offers the folders it may read, with what they hold, and the way in", async () => {
     const onBrowse = vi.fn();
     wrap(<RecentScreen onBrowse={onBrowse} />);
