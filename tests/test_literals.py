@@ -33,11 +33,11 @@ def _strings(path: Path) -> list[tuple[int, str]]:
     ]
 
 
-def test_the_run_record_is_named_only_by_report():
+def test_the_run_record_is_named_only_by_run_record():
     found = [
         f"{p.relative_to(SRC)}:{line}"
         for p in sorted(SRC.rglob("*.py"))
-        if p.name != "report.py"
+        if p.name != "run_record.py"
         for line, s in _strings(p)
         if s == report.RUN_RECORD
     ]
