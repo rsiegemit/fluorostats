@@ -20,8 +20,8 @@ import { useMenuState } from "./menuState";
 import { useOpenPaths, usePickers } from "./openPaths";
 import { useSession } from "./session";
 
-/** `name — <app>`, or the app's name alone. */
-export const windowTitle = (name: string) => (name ? `${name} — ${APP_NAME}` : APP_NAME);
+/** `name — <app>`, or the app's name alone; `app`: the running build's name (r13 desktop L4: a development build's). */
+export const windowTitle = (name: string, app = APP_NAME) => (name ? `${name} — ${app}` : app);
 
 /** The newest run Open Recent was cleared after (its `created`): older runs are not listed again. */
 const CLEARED_KEY = "fluorostats.recentClearedAfter";
@@ -102,6 +102,10 @@ export function useHostShell(documentName: string): void {
   }, [menu]);
   useEffect(() => host.onDrop((paths) => void openPaths(paths)), [openPaths]);
   useEffect(() => host.onOpened((paths) => void openPaths(paths)), [openPaths]);
-  useEffect(() => host.setTitle(windowTitle(documentName)), [documentName]);
+  const [app, setApp] = useState(APP_NAME);
+  useEffect(() => {
+    host.appName().then((name) => name && setApp(name), () => undefined);
+  }, []);
+  useEffect(() => host.setTitle(windowTitle(documentName, app)), [documentName, app]);
   useEffect(() => host.setBusy(running), [running]);
 }
