@@ -161,6 +161,16 @@ def test_blanks_shared_by_several_groups_are_counted_once(tmp_path):
     with pytest.raises(MissingInput) as said:
         relocated({"groups": groups}, (tmp_path,))
     assert str(said.value).startswith("the 3 stacks and 2 blanks this run read in ")
+    assert "” are no longer there" in str(said.value)
+
+
+def test_one_file_gone_is_said_in_the_singular():
+    """(cycle server, prose) "the 1 stack this run read in “gone” are no longer there"."""
+    with pytest.raises(MissingInput) as said:
+        relocated({"groups": [{"name": "A", "stacks": ["/gone/A/s.tif"]}]}, (Path("/"),))
+    assert str(said.value) == (
+        "the 1 stack this run read in “gone” is no longer there: choose where that folder is now"
+    )
 
 
 @pytest.mark.parametrize("grouped", [False, True])

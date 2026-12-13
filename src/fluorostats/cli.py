@@ -5,6 +5,8 @@ cli_project and cli_render)."""
 from __future__ import annotations
 
 import functools
+import importlib
+import os
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -13,7 +15,7 @@ import matplotlib
 
 from . import cli_field, cli_measure, cli_objects, cli_options, cli_paths, cli_quant, cli_stats
 from . import io as iq_io
-from . import notes, parallel, report, segment, skeleton
+from . import notes, parallel, report, segment, skeleton, stats
 from .cli_paths import CONDITION_FROM  # the --condition-from registry, importable from here
 from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
 
@@ -76,8 +78,12 @@ def quant_inputs(
 @click.group()
 @click.pass_context
 def cli(ctx):
-    """FluoroStats — Universal fluorescence microscopy image quantification."""
+    """FluoroStats: measure fluorescence microscopy images and compare conditions."""
     matplotlib.use("Agg")  # every command writes figures to files; none opens a window
+    try:  # the Mann–Whitney p method of the whole run, recorded in run_config.json
+        stats.use_mwu_method(os.environ.get(stats.MWU_METHOD_ENV))
+    except ValueError as exc:
+        raise click.UsageError(f"{stats.MWU_METHOD_ENV}: {exc}") from exc
     # what a run must disclose about its data, recorded in its run_config.json
     ctx.with_resource(notes.recording())
     ctx.with_resource(notes.plain_warnings())  # a log line says the note, not our source
@@ -97,84 +103,64 @@ def formats():
 
 
 # ---------------------------------------------------------------------------
-# depth — probe-penetration / permeability analysis (manifest driven)
+# depth, viability, domains: the manifest-driven analyses
 # ---------------------------------------------------------------------------
 
+# Each manifest command: its name, its driver module (whose ``run`` it calls) and its help.
+MANIFEST_COMMANDS = (
+    (
+        "depth",
+        "depth_batch",
+        """Depth-penetration analysis from a JSON manifest.
 
-@cli.command("depth")
-@click.argument("manifest", type=click.Path(exists=True))
-@_manifest_output_option
-@_overwrite_option
-@cli_measure.reading_options
-@cli_measure.workers_option
-def depth_cmd(manifest, output_dir, overwrite, workers):
-    """Depth-penetration analysis from a JSON manifest.
+Compares how far a fluorescent probe penetrates a material in each condition:
+mean intensity against depth (blank-subtracted, and normalised to the surface)
+and the area under it in each depth window. Writes CSV tables and figures.
+Manifest fields: README, Depth-penetration profiling.""",
+    ),
+    (
+        "viability",
+        "viability_batch",
+        """Live/Dead viability analysis from a JSON manifest.
 
-    Compares how far a fluorescent probe penetrates a material across
-    conditions: blank-subtracted and surface-normalised mean-intensity-vs-
-    depth profiles plus AUC over one or more depth windows. Writes tidy CSVs
-    (for Prism/replotting) and publication figures. See
-    ``fluorostats.depth_batch`` for the manifest schema.
-    """
-    from . import depth_batch  # on use: the other commands never load the batch driver
+Measures two-channel Live/Dead z-stacks grouped by condition: live and dead
+coverage, viability by area and by cell count (connected components, watershed
+and maxima, with their consensus and spread), the counting regime of each stack,
+cells per mm², and how far the 2D projection overstates 3D coverage. Writes CSV
+tables. Manifest fields: README, Live/Dead viability quantification.""",
+    ),
+    (
+        "domains",
+        "domains_batch",
+        """Bright regions in a material, from a JSON manifest.
 
-    # the driver says where its outputs went: said once (r13 walk-2 L30)
-    _run_driver(depth_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo("Done.")
-
-
-# ---------------------------------------------------------------------------
-# viability — Live/Dead viability analysis (manifest driven)
-# ---------------------------------------------------------------------------
-
-
-@cli.command("viability")
-@click.argument("manifest", type=click.Path(exists=True))
-@_manifest_output_option
-@_overwrite_option
-@cli_measure.reading_options
-@cli_measure.workers_option
-def viability_cmd(manifest, output_dir, overwrite, workers):
-    """Live/Dead viability analysis from a JSON manifest.
-
-    Quantifies two-channel Live/Dead z-stacks grouped by condition: area /
-    coverage and count-based viability (cc/watershed/maxima consensus and
-    spread), transparent regime detection, per-FOV cell density, and 2D-MIP-
-    vs-3D coverage bias. Writes tidy CSVs. See ``fluorostats.viability_batch``
-    for the manifest schema.
-    """
-    from . import viability_batch  # on use: the other commands never load the batch driver
-
-    # the driver says where its outputs went: said once (r13 walk-2 L30)
-    _run_driver(viability_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo("Done.")
+Finds regions brighter than the material around them (tracer-enriched domains)
+in tracer-soaked z-stacks, e.g. FITC-dextran in a hydrogel blend, grouped by
+condition: count, density, volume fraction, size, shape, depth and enrichment
+inside vs outside, with QC overlays and 3D renders. Manifest fields: README,
+Tracer-enriched domains.""",
+    ),
+)
 
 
-# ---------------------------------------------------------------------------
-# domains — tracer-enriched domain segmentation (manifest driven)
-# ---------------------------------------------------------------------------
+def _manifest_command(name: str, module: str, doc: str) -> None:
+    """Register ``fluorostats <name> MANIFEST``: the ``module`` driver's ``run``, imported
+    on use, so the other commands never load it. The driver says where its outputs went."""
+
+    @cli.command(name, help=doc)
+    @click.argument("manifest", type=click.Path(exists=True))
+    @_manifest_output_option
+    @_overwrite_option
+    @cli_measure.reading_options
+    @cli_measure.workers_option
+    def command(manifest, output_dir, overwrite, workers):
+        driver = importlib.import_module(f".{module}", __package__)
+        _run_driver(driver.run, manifest, output_dir, overwrite, workers)
+        click.echo("Done.")
 
 
-@cli.command("domains")
-@click.argument("manifest", type=click.Path(exists=True))
-@_manifest_output_option
-@_overwrite_option
-@cli_measure.reading_options
-@cli_measure.workers_option
-def domains_cmd(manifest, output_dir, overwrite, workers):
-    """Bright regions in a material, from a JSON manifest.
-
-    The GUI's "Bright regions in a material" (tracer-enriched domains). Segments phase-separated inclusions brighter than the matrix around them
-    in soaked-tracer z-stacks (e.g. FITC-dextran in a hydrogel blend), grouped
-    by condition: count, density, volume fraction, size, shape, depth and
-    inside-vs-matrix enrichment, with QC overlays and 3D renders. See
-    ``fluorostats.domains_batch`` for the manifest schema.
-    """
-    from . import domains_batch  # on use: the other commands never load the batch driver
-
-    # the driver says where its outputs went: said once (r13 walk-2 L30)
-    _run_driver(domains_batch.run, manifest, output_dir, overwrite, workers)
-    click.echo("Done.")
+for _spec in MANIFEST_COMMANDS:
+    _manifest_command(*_spec)
 
 
 # ---------------------------------------------------------------------------
@@ -182,7 +168,7 @@ def domains_cmd(manifest, output_dir, overwrite, workers):
 # ---------------------------------------------------------------------------
 
 
-@cli.command("gui")
+@cli.command("gui", short_help="Open the local interface in a browser")
 @click.option(
     "--root",
     "roots",
@@ -236,11 +222,12 @@ def gui_cmd(roots, port, no_browser, workdir, max_jobs, previews):
 
 def _run_driver(run, manifest: str, *args) -> Path:
     """A batch driver's ``run``. A problem with the manifest or the data it names (a
-    ValueError, which JSON syntax errors and file-format errors are too) is printed as
-    ``Error: <message>`` with exit status 1, not as a traceback."""
+    ValueError, which JSON syntax errors are too, or a file that cannot be read:
+    `io.READ_ERRORS`) is printed as ``Error: <message>`` with exit status 1, not as a
+    traceback."""
     try:
         return run(Path(manifest), *args)
-    except ValueError as e:
+    except iq_io.READ_ERRORS as e:
         raise click.ClickException(str(e)) from e
 
 
@@ -249,7 +236,7 @@ def _run_driver(run, manifest: str, *args) -> Path:
 # ---------------------------------------------------------------------------
 
 
-@cli.command()
+@cli.command(short_help="Measure a folder of z-stacks")
 @click.option(
     "--input",
     "input_dir",
@@ -276,14 +263,14 @@ def _run_driver(run, manifest: str, *args) -> Path:
     default=False,
     show_default=True,
     help="Prune short skeleton spurs before counting (field-standard branch/junction counts, "
-    "matching Fiji AnalyzeSkeleton / AngioTool / REAVER); off = raw skeleton (CAN AFFECT RESULTS)",
+    f"matching Fiji AnalyzeSkeleton / AngioTool / REAVER); off = raw skeleton {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--min-branch-length",
     type=click.FloatRange(min=0),
     default=skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM,
     show_default=True,
-    help="Minimum branch length in µm for spur pruning when --prune is set (CAN AFFECT RESULTS)",
+    help=f"Minimum branch length in µm for spur pruning when --prune is set {report.CHANGES_RESULTS}",
 )
 @cli_measure.object_options
 @cli_measure.save_labels_option
@@ -387,22 +374,7 @@ def quant3d(
         labels_dir=output_path / report.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
-    paths = cli_quant.paths_from(input_path, conditions)  # per_file.csv's path column
-    rows, failures = cli_measure.quantify_files(
-        files, condition_of, "Processing volumes", measure, workers, paths
-    )
-
-    report.mark_output_dir(output_path, "quant3d")  # before the first table
-    if rows:  # no file measured: no tables, and the marker stays (cli_quant.finish)
-        cli_quant.report_and_plot(
-            rows,
-            output_path,
-            "3d",
-            list(QUANT3D_TESTED),
-            no_plots,
-            cli_quant.plot_look(config, groups),
-        )
-    cli_quant.finish(output_path, config, previous, "quant3d", failures, len(files))
+    cli_quant.measure_and_report("quant3d", config, measure, previous, list(QUANT3D_TESTED))
 
 
 # ---------------------------------------------------------------------------
@@ -410,7 +382,7 @@ def quant3d(
 # ---------------------------------------------------------------------------
 
 
-@cli.command()
+@cli.command(short_help="Measure a folder of 2D images")
 @click.option(
     "--input",
     "input_dir",
@@ -429,35 +401,35 @@ def quant3d(
     type=click.Choice(segment.METHODS),
     default="li",
     show_default=True,
-    help="Threshold algorithm (CAN AFFECT RESULTS); see segment.binarize",
+    help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--threshold-scale",
     type=click.FloatRange(min=0, min_open=True),
     default=1.0,
     show_default=True,
-    help="Scale threshold by this factor (lower=more sensitive; CAN AFFECT RESULTS)",
+    help=f"Scale threshold by this factor; lower = more sensitive {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--min-size",
     type=click.IntRange(min=0),
     default=64,
     show_default=True,
-    help="Remove objects smaller than this, in pixels (CAN AFFECT RESULTS)",
+    help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--sigma",
     type=click.FloatRange(min=0),
     default=1.0,
     show_default=True,
-    help="Gaussian blur sigma in pixels (CAN AFFECT RESULTS)",
+    help=f"Gaussian blur sigma in pixels {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--bg-radius",
     type=click.IntRange(min=0),
     default=15,
     show_default=True,
-    help="Background subtraction disk radius in pixels (0=off; CAN AFFECT RESULTS)",
+    help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
 )
 @click.option(
     "--auto-crop/--no-auto-crop",
@@ -465,7 +437,7 @@ def quant3d(
     show_default=True,
     help="Crop constant padding the microscope software added at image edges; empty "
     "sample between objects is not cropped, a uniform dark margin beside dense sample "
-    "cannot be told from padding (the crop is reported) (CAN AFFECT RESULTS)",
+    f"cannot be told from padding (the crop is reported) {report.CHANGES_RESULTS}",
 )
 @click.option("--no-overlays", is_flag=True, help="Skip QC overlay PNGs")
 @click.option("--no-plots", is_flag=True, help="Skip comparison plots")
@@ -559,21 +531,7 @@ def quant2d(
         labels_dir=output_path / report.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
-    paths = cli_quant.paths_from(input_path, conditions)  # per_file.csv's path column
-    rows, failures = cli_measure.quantify_files(
-        files, condition_of, "Processing images", measure, workers, paths
-    )
-    report.mark_output_dir(output_path, "quant2d")  # before the first table
-    if rows:  # no file measured: no tables, and the marker stays (cli_quant.finish)
-        cli_quant.report_and_plot(
-            rows,
-            output_path,
-            "2d",
-            list(report.METRICS_2D),
-            no_plots,
-            cli_quant.plot_look(config, groups),
-        )
-    cli_quant.finish(output_path, config, previous, "quant2d", failures, len(files))
+    cli_quant.measure_and_report("quant2d", config, measure, previous, list(report.METRICS_2D))
 
 
 def _analyses(config: dict) -> dict:

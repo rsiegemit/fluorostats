@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from click.testing import CliRunner
 
-from fluorostats import plots, pubfig
+from fluorostats import pubfig, stats_plots
 from fluorostats.cli import cli
 
 
@@ -30,9 +30,11 @@ def test_figure_draws_what_the_board_draws_with_where_mean_and_percent(tmp_path,
         }
     ).to_csv(table, index=False)
     drawn = []
-    real = plots.condition_strip
+    real = stats_plots.condition_strip
     monkeypatch.setattr(
-        plots, "condition_strip", lambda df, *a, **k: drawn.append((df, k)) or real(df, *a, **k)
+        stats_plots,
+        "condition_strip",
+        lambda df, *a, **k: drawn.append((df, k)) or real(df, *a, **k),
     )
     metric = ["--metric", "volume_fraction", "--group", "group"]
     board = ["--where", "role=primary", "--where", "valid!=False", "--center", "mean", "--percent"]
@@ -61,5 +63,5 @@ def test_figure_draws_what_the_board_draws_with_where_mean_and_percent(tmp_path,
 def test_condition_strip_draws_the_mean_when_asked():
     pubfig.apply_style("house")
     df = pd.DataFrame({"g": ["A"] * 3, "v": [1.0, 2.0, 6.0]})
-    assert plots.condition_strip(df, "g", "v", center="mean").lines[0].get_ydata()[0] == 3.0
-    assert plots.condition_strip(df, "g", "v").lines[0].get_ydata()[0] == 2.0
+    assert stats_plots.condition_strip(df, "g", "v", center="mean").lines[0].get_ydata()[0] == 3.0
+    assert stats_plots.condition_strip(df, "g", "v").lines[0].get_ydata()[0] == 2.0

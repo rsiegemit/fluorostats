@@ -61,7 +61,7 @@ def test_a_folder_analysis_runs_on_the_experiments_conditions(env):
 @pytest.mark.parametrize(
     "kind, groups, said",
     [
-        ("depth", [], "a depth job needs a manifest"),
+        ("depth", [], "Dye penetration with depth needs an experiment file."),
         ("quant2d", [], "the experiment has no conditions with stacks"),
         ("quant2d", [{"name": "A", "stacks": []}], "every condition needs a name and at least one stack"),
         ("quant2d", [{"stacks": [{"path": "x"}]}], "every condition needs a name"),

@@ -249,58 +249,28 @@ def panel(
     top edge and ``pad[1]``), so row-leading letters across panels with different
     tick-label widths share one page x instead of drifting with each axes frame.
     """
+    coords: Any = "axes fraction"
     if xanchor is None:
-        ax.annotate(
-            label,
-            xy=(0, 1),
-            xycoords="axes fraction",
-            xytext=pad,
-            textcoords="offset points",
-            fontsize=FS["panel"],
-            fontweight="bold",
-            va="baseline",
-            ha="left",
-        )
-        if title:
-            ax.annotate(
-                title,
-                xy=(0, 1),
-                xycoords="axes fraction",
-                xytext=(pad[0] + 9, pad[1]),
-                textcoords="offset points",
-                fontsize=FS["label"],
-                fontweight="regular",
-                color=CHROME["panel_letter"],
-                va="baseline",
-                ha="left",
-            )
-        return
-    fig = ax.get_figure()
-    assert fig is not None  # an Axes is always created inside a figure
-    trans = mtransforms.blended_transform_factory(fig.transFigure, ax.transAxes)
+        xy, x0 = (0.0, 1.0), pad[0]
+    else:
+        fig = ax.get_figure()
+        assert fig is not None  # an Axes is always created inside a figure
+        xy, x0 = (xanchor, 1.0), 0.0
+        coords = mtransforms.blended_transform_factory(fig.transFigure, ax.transAxes)
+    where: dict[str, Any] = {"xy": xy, "xycoords": coords, "textcoords": "offset points"}
+    style: dict[str, Any] = {"va": "baseline", "ha": "left"}
     ax.annotate(
-        label,
-        xy=(xanchor, 1),
-        xycoords=trans,
-        xytext=(0, pad[1]),
-        textcoords="offset points",
-        fontsize=FS["panel"],
-        fontweight="bold",
-        va="baseline",
-        ha="left",
+        label, xytext=(x0, pad[1]), fontsize=FS["panel"], fontweight="bold", **where, **style
     )
     if title:
         ax.annotate(
             title,
-            xy=(xanchor, 1),
-            xycoords=trans,
-            xytext=(9, pad[1]),
-            textcoords="offset points",
+            xytext=(x0 + 9, pad[1]),
             fontsize=FS["label"],
             fontweight="regular",
             color=CHROME["panel_letter"],
-            va="baseline",
-            ha="left",
+            **where,
+            **style,
         )
 
 
@@ -382,6 +352,15 @@ def fill_mask(ax: plt.Axes, mask: np.ndarray, rgb: Sequence[float], alpha: float
     ov = np.zeros((*mask.shape, 4))
     ov[mask > 0] = (*rgb, alpha)
     ax.imshow(ov, interpolation="nearest")
+
+
+def scalebar_length(extent_um: float, share: float = 1 / 3) -> float:
+    """The longest round scale bar (1, 2 or 5 × a power of ten, in µm) at most ``share``
+    of ``extent_um``, so a bar stays inside the image or box it labels: the one rule of
+    every figure's scale bar (a third of a 3D render's box; a fifth of a Live/Dead image)."""
+    most = extent_um * share
+    power = 10.0 ** np.floor(np.log10(most))
+    return float(max(m * power for m in (1, 2, 5) if m * power <= most))
 
 
 def scalebar(

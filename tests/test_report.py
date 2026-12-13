@@ -118,39 +118,6 @@ def _tracked_head(package_dir: Path) -> str | None:
     return run.stdout.strip()
 
 
-def test_git_commit_is_none_outside_a_checkout_and_flags_local_changes(tmp_path, monkeypatch):
-    assert report._git_commit(tmp_path) is None  # not a git checkout
-    monkeypatch.setattr(report.subprocess, "run", _raise(OSError("no git")))
-    assert report._git_commit(Path(report.__file__).parent) is None
-    monkeypatch.setattr(
-        report.subprocess,
-        "run",
-        lambda args, **kw: subprocess.CompletedProcess(
-            args, 0, "M x.py\n" if "status" in args else "abc1234\n"
-        ),
-    )
-    assert report._git_commit(tmp_path) == "abc1234-dirty"
-
-
-def test_a_frozen_engine_records_the_commit_it_was_built_from(tmp_path, monkeypatch):
-    # (r14 desktop D3) no checkout to ask git in: the build's commit file names it
-    assert report._build_commit(tmp_path) is None
-    (tmp_path / report.BUILD_COMMIT_FILE).write_text("\n", encoding="utf-8")
-    assert report._build_commit(tmp_path) is None
-    (tmp_path / report.BUILD_COMMIT_FILE).write_text("abc1234\n", encoding="utf-8")
-    assert report._build_commit(tmp_path) == "abc1234"
-    monkeypatch.setattr(report, "_git_commit", lambda _dir: None)
-    monkeypatch.setattr(report, "_build_commit", lambda _dir: "abc1234")
-    assert report.environment()["fluorostats_commit"] == "abc1234"
-
-
-def _raise(exc):
-    def run(*args, **kwargs):
-        raise exc
-
-    return run
-
-
 def test_write_run_config_keeps_scalars_and_paths_and_nested(tmp_path):
     params = {
         "input_dir": Path("/data/in"),
@@ -363,7 +330,7 @@ def test_a_runs_folder_names_are_written_once():
     other library module names one as a string (a second copy would drift)."""
     import re
 
-    from fluorostats.cli_quant import QUANT_OUTPUTS
+    from fluorostats.report import QUANT_OUTPUTS
 
     assert QUANT_OUTPUTS["comparisons"] == f"{report.PLOTS_DIR}/pvalues.csv"
     pkg = Path(fluorostats.__file__).parent

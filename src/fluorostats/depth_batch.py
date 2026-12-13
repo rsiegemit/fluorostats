@@ -93,25 +93,20 @@ where none does, is unchanged: the first error, or no ``failures.csv``.
 
 from __future__ import annotations
 
-import copy
-import json
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import numpy as np
-from matplotlib.colors import is_color_like
 
 from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
-from .io import READ_ERRORS, frame_of, load_volume
-from .manifest import ROLE_PRIMARY, check_depth, note_repeated_samples, require_groups
-from .manifest import resolve_paths, retention_depths
-from . import pubfig, report
+from .io import axis_sources, frame_of, load_volume
+from .manifest import ROLE_PRIMARY
+from . import depth_run_figures, pubfig, report
+from .depth_manifest import DEFAULTS, load_manifest  # re-exported: the GUI reads them here
 from .depth_contrasts import contrasts, print_auc_summary, print_lambda_summary, write_contrasts_csv
 from .depth_contrasts import write_omnibus_csv
 from .depth_tables import (
     aggregate_group,
-    retention_column,
     write_auc_csv,
     write_group_summary_csv,
     write_profiles_csv,
@@ -131,10 +126,6 @@ __all__ = [
     "DEFAULTS",
 ]
 
-# ---------------------------------------------------------------------------
-# Manifest handling
-# ---------------------------------------------------------------------------
-
 # Every table a run writes, by what it holds (the GUI reads them by role).
 OUTPUT_FILES = {
     "stack_profiles": "depth_profiles_long.csv",
@@ -146,51 +137,6 @@ OUTPUT_FILES = {
     # written only when a stack was skipped (module docstring)
     "failures": report.FAILURES_FILE,
 }
-
-# The value of every optional manifest field a manifest leaves out (``output_dir``,
-# "depth_output", apart: it is filled before paths are resolved).
-DEFAULTS: dict[str, Any] = {
-    "title": "Depth-penetration analysis",
-    "signal_label": "Signal",
-    "channel": 0,
-    "reducer": "mean",
-    "n_surface": 3,
-    "surface": "first_slice",
-    "fit_offset": False,
-    "fit_r2_threshold": depth.FIT_R2_THRESHOLD,
-    "parametric": False,
-    # default [0, 100] µm: no benchmark chose it (REU-5, open)
-    "auc_windows_um": [[0.0, 100.0]],
-    "retention_depths_um": [],
-}
-
-
-def load_manifest(path: Path) -> dict:
-    """Read a depth manifest (see the module docstring), filling defaults, resolving
-    its paths against the manifest's folder (`manifest.resolve_paths`) and parsing windows."""
-    with open(path, encoding="utf-8") as fh:
-        m = json.load(fh)
-    require_groups(m)
-    m.setdefault("output_dir", "depth_output")
-    m = resolve_paths(m, path)
-    note_repeated_samples(m)
-    for k, v in DEFAULTS.items():
-        m.setdefault(k, copy.deepcopy(v))
-    _validate(m)
-    m["windows"] = [depth.parse_window(w) for w in m["auc_windows_um"]]
-    m["retention_depths_um"] = retention_depths(m["retention_depths_um"])
-    return m
-
-
-def _validate(m: dict) -> None:
-    """Check a depth manifest before any image is loaded; raise listing every problem."""
-    problems = check_depth(m)
-    for grp in m["groups"]:
-        c = grp.get("color") if isinstance(grp, dict) else None
-        if c is not None and not is_color_like(c):
-            problems.append(f"group {grp.get('name')!r}: color {c!r} is not a matplotlib colour")
-    if problems:
-        raise ValueError("invalid depth manifest:\n  - " + "\n  - ".join(problems))
 
 
 # ---------------------------------------------------------------------------
@@ -205,8 +151,7 @@ def _calibration(vol: np.ndarray, meta: dict, cfg: dict, name: str) -> tuple[flo
             f"{name}: channel {cfg['channel']} is out of range; the "
             f"stack has {vol.shape[0]} channel(s)"
         )
-    vz = float(meta.get("voxel_size_um", (1.0, 1.0, 1.0))[0])
-    return vz, meta.get("voxel_size_source", "")
+    return float(meta["voxel_size_um"][0]), meta.get("voxel_size_source", "")
 
 
 def _non_negative(vol: np.ndarray, name: str) -> np.ndarray:
@@ -353,22 +298,12 @@ def analyse_volume(
     max_depth = float(raw.depth_um[-1])
     # the slices normalised to: as `depth.normalize_to_surface` takes them
     n_reference = max(1, min(cfg["n_surface"], raw.depth_um.size - 1))
-    unit = "px" if "z:default" in vz_source.split(",") else "µm"
+    unit = "px" if axis_sources({"voxel_size_source": vz_source}).get("z") == "default" else "µm"
     auc = _window_aucs(
         raw.depth_um, subtracted.mean, norm_curve, cfg["windows"], name, n_reference, unit
     )
 
-    # Penetration constant λ from a single-exponential fit of the absolute
-    # (background-subtracted) profile — λ is gain-independent so it is fit on
-    # the absolute, not surface-normalised, curve. Added alongside AUC, not a
-    # replacement; carries r_squared/fit_ok so a poor fit is never hidden.
-    fit = depth.fit_penetration_depth(
-        raw.depth_um,
-        subtracted.mean,
-        offset=cfg["fit_offset"],
-        r2_threshold=cfg["fit_r2_threshold"],
-    )
-
+    fit = _lambda_fit(raw.depth_um, subtracted.mean, cfg)
     return {
         "depth_um": raw.depth_um,
         "raw_mean": raw.mean,
@@ -384,19 +319,41 @@ def analyse_volume(
         "surface_mode": mode,
         "channel_names": list(meta.get("channel_names") or []),
         "blank_depth_um": blank_depth,
-        "retention": {
-            d: float(np.interp(d, raw.depth_um, norm_curve)) if d <= max_depth else float("nan")
-            for d in cfg.get("retention_depths_um", [])
-        },
+        "retention": _retention(raw.depth_um, norm_curve, cfg.get("retention_depths_um", [])),
         "shape_yx": [int(vol.shape[-2]), int(vol.shape[-1])],
         "blank_yx": blank_yx,
         **qc,
     }
 
 
+def _lambda_fit(depth_um: np.ndarray, subtracted: np.ndarray, cfg: dict) -> depth.PenetrationFit:
+    """The penetration constant λ from a single-exponential fit of the absolute
+    (background-subtracted) profile: λ is gain-independent, so it is fit on the absolute,
+    not the surface-normalised, curve. Beside the AUC, not in its place; it carries
+    r_squared/fit_ok, so a poor fit is never hidden."""
+    return depth.fit_penetration_depth(
+        depth_um, subtracted, offset=cfg["fit_offset"], r2_threshold=cfg["fit_r2_threshold"]
+    )
+
+
+def _retention(depth_um: np.ndarray, normalized: np.ndarray, depths: list[float]) -> dict:
+    """The normalised signal left at each of ``depths`` (µm); NaN past the stack's end."""
+    deepest = float(depth_um[-1])
+    return {
+        d: float(np.interp(d, depth_um, normalized)) if d <= deepest else float("nan")
+        for d in depths
+    }
+
+
 # ---------------------------------------------------------------------------
 # Driver
 # ---------------------------------------------------------------------------
+
+# The manifest fields a stack's analysis reads (`analyse_stack`'s ``cfg``).
+_CFG_FIELDS = (
+    "channel", "reducer", "n_surface", "surface", "windows", "fit_offset",
+    "fit_r2_threshold", "retention_depths_um",
+)  # fmt: skip
 
 
 def run(
@@ -418,19 +375,7 @@ def run(
     previous = report.claim_output_dir(out_dir, "depth", _owned_outputs(out_dir), overwrite)
     pubfig.apply_style("house")
 
-    cfg = {
-        k: m[k]
-        for k in (
-            "channel",
-            "reducer",
-            "n_surface",
-            "surface",
-            "windows",
-            "fit_offset",
-            "fit_r2_threshold",
-            "retention_depths_um",
-        )
-    }
+    cfg = {k: m[k] for k in _CFG_FIELDS}
     windows = cfg["windows"]
     rows, colors, per_group_primary, n_workers, failures = _analyse_groups(
         m["groups"], cfg, workers
@@ -438,7 +383,7 @@ def run(
     aggregates = {g: aggregate_group(ps) for g, ps in per_group_primary.items()}
     report.mark_output_dir(out_dir, "depth")  # only now: a failed run leaves no new folder
     if failures:
-        _write_failures(out_dir / OUTPUT_FILES["failures"], failures)
+        report.write_failures(out_dir / OUTPUT_FILES["failures"], failures)
 
     write_profiles_csv(out_dir / OUTPUT_FILES["stack_profiles"], rows)
     write_auc_csv(out_dir / OUTPUT_FILES["per_sample"], rows, windows, cfg["retention_depths_um"])
@@ -446,7 +391,9 @@ def run(
     tests = contrasts(rows, windows)
     write_contrasts_csv(out_dir / OUTPUT_FILES["comparisons"], tests)
     write_omnibus_csv(out_dir / OUTPUT_FILES["omnibus"], rows, windows)
-    _write_figures(rows, aggregates, colors, cfg, m["signal_label"], out_dir, m["groups"])
+    depth_run_figures.write_figures(
+        rows, aggregates, colors, cfg, m["signal_label"], out_dir, m["groups"]
+    )
 
     unit = depth_figures.depth_unit(rows)
     print_auc_summary(rows, windows, m["parametric"], tests, unit)
@@ -463,6 +410,10 @@ def run(
         **stack_depths(rows),
         # the stacks it could not measure (failures.csv): read, never among the results
         **({"failures": failures} if failures else {}),
+        # the rows its contrasts tested: primary stacks, and λ only where its fit was accepted
+        **report.contrast_rows(
+            OUTPUT_FILES["per_sample"], [report.PRIMARY_ROWS], ["lambda_um:lambda_fit_ok=1"]
+        ),
     }
     # the count it ran with, and whether the run chose it (`--workers auto`: r15 walk-6 L20)
     auto = workers == parallel.AUTO
@@ -472,12 +423,7 @@ def run(
         print(line)
     print(f"\nOutputs written to {out_dir}/")
     if failures:
-        total = len(failures) + len(rows)
-        listed = "".join(f"\n  {f['condition']}/{f['file']}: {f['error']}" for f in failures)
-        raise ValueError(
-            f"{len(failures)} of {total} file(s) could not be measured "
-            f"({OUTPUT_FILES['failures']}):{listed}"
-        )
+        raise ValueError(report.failures_error(failures, len(failures) + len(rows)))
     return out_dir
 
 
@@ -489,25 +435,6 @@ def stack_depths(rows: list[dict]) -> dict:
     if not reach:
         return {}
     return {"stack_depth_um": {"shallowest": min(reach), "deepest": max(reach)}}
-
-
-def _write_failures(path: Path, failures: list[dict]) -> None:
-    """``failures.csv``: each skipped stack's file, condition, label and why."""
-    import csv
-
-    with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["file", "condition", "stack", "error"])
-        w.writeheader()
-        w.writerows(failures)
-
-
-def analyse_or_failure(path: Path, blank: depth.DepthProfile | None, cfg: dict) -> dict:
-    """`analyse_stack`, or ``{"error": why, "exception": e}`` for a stack that cannot
-    be read or analysed, so one bad stack never stops the others (module docstring)."""
-    try:
-        return analyse_stack(path, blank, cfg)
-    except READ_ERRORS as e:
-        return {"error": str(e).removeprefix(f"{Path(path).name}: "), "exception": e}
 
 
 def _files_read(groups: list[dict], out_dir: Path) -> dict:
@@ -527,17 +454,8 @@ def _files_read(groups: list[dict], out_dir: Path) -> dict:
 
 def _owned_outputs(out_dir: Path) -> list[Path]:
     """Every file a run writes, which an earlier run may have left: the CSVs, every
-    figure name `_write_figures` can write (any window) and ``run_config.json``."""
-    figs = [
-        out_dir / f"{stem}.{ext}"
-        for ext in ("png", "pdf")
-        for stem in ("fig_depth_absolute", "fig_depth_normalized", "fig_auc_retention_multiwindow")
-    ]
-    for kind in ("normalized", "absolute"):
-        figs += out_dir.glob(f"fig_auc_{kind}_*.png")
-        figs += out_dir.glob(f"fig_auc_{kind}_*.pdf")
-    figs += out_dir.glob("fig_retention_*.png")
-    figs += out_dir.glob("fig_retention_*.pdf")
+    figure `depth_run_figures.write_figures` can write (any window) and ``run_config.json``."""
+    figs = depth_run_figures.owned_figures(out_dir)
     return [*(out_dir / t for t in OUTPUT_FILES.values()), *figs, out_dir / report.RUN_RECORD]
 
 
@@ -553,8 +471,11 @@ def _analyse_groups(groups: list[dict], cfg: dict, workers: int | str = 1):
         grp, st, _ = jobs[i]
         report.print_stack_line(f"{grp['name']}/{st.get('role', 'primary')}", st["label"])
 
-    args = [(frame_of(st["path"], st.get("time_point")), blank, cfg) for _, st, blank in jobs]
-    results = parallel.map_stacks(analyse_or_failure, args, n_workers, announce)
+    args = [
+        (analyse_stack, frame_of(st["path"], st.get("time_point")), blank, cfg)
+        for _, st, blank in jobs
+    ]
+    results = parallel.map_stacks(report.measure_or_failure, args, n_workers, announce)
     failed = [(grp, st, res) for (grp, st, _), res in zip(jobs, results) if "error" in res]
     if failed and len(failed) == len(jobs):
         # nothing to write: the run fails as it always has, on the first stack's own error
@@ -664,76 +585,3 @@ def _note_common_depth(profs: list[depth.DepthProfile], names: list[str], n: int
         "blanks_common_depth",
         stacklevel=3,
     )
-
-
-def _blank_words(groups: list[dict]) -> str:
-    """How the absolute intensity axis says what was subtracted: "a.u." when no group had
-    a blank, "blank-subtracted" when every one did, else where one was given."""
-    blanked = [bool(g.get("background")) for g in groups]
-    if not any(blanked):
-        return "a.u."
-    return "a.u., blank-subtracted" + ("" if all(blanked) else " where a blank was given")
-
-
-def _surface_words(n_surface: int) -> str:
-    """What a normalised intensity of 1 is: the mean of the first ``n_surface`` slices."""
-    return "first slice = 1" if n_surface == 1 else f"mean of the first {n_surface} slices = 1"
-
-
-def _write_figures(
-    rows, aggregates, colors, cfg: dict, sig: str, out_dir: Path, groups: list[dict]
-) -> None:
-    """Depth-vs curves (absolute + normalised), per-window AUC plots, retention summary,
-    in the run's depth unit (`depth_figures.depth_unit`)."""
-    windows = cfg["windows"]
-    unit = depth_figures.depth_unit(rows)
-    # The narrowest fixed window is shaded on the depth-vs curves.
-    fixed = [w for w in windows if w != depth.FULL]
-    shade_window = min(fixed, key=lambda w: w[1]) if fixed else None
-    # the default name is a common noun: "Mean signal intensity", never "Mean Signal intensity";
-    # a dye's own name ("FITC-dextran") keeps its case
-    mid = sig.lower() if sig == DEFAULTS["signal_label"] else sig
-    surface = _surface_words(cfg["n_surface"])
-    depth_figures.plot_depth_curves(
-        rows,
-        aggregates,
-        colors,
-        "bg_subtracted",
-        f"Mean {mid} intensity ({_blank_words(groups)})",
-        None,  # untitled, as every saved figure: its file and the Figures list name it
-        out_dir / "fig_depth_absolute",
-        auc_window=shade_window,
-        unit=unit,
-    )
-    depth_figures.plot_depth_curves(
-        rows,
-        aggregates,
-        colors,
-        "normalized",
-        f"Normalised intensity ({surface})",
-        None,
-        out_dir / "fig_depth_normalized",
-        auc_window=shade_window,
-        unit=unit,
-    )
-    for w in windows:
-        lab = depth.window_label(w)
-        out_norm, out_abs = (
-            out_dir / f"fig_auc_normalized_{lab}",
-            out_dir / f"fig_auc_absolute_{lab}",
-        )
-        depth_figures.plot_auc(rows, colors, w, out_norm, use_normalized=True, unit=unit)
-        depth_figures.plot_auc(rows, colors, w, out_abs, use_normalized=False, unit=unit)
-    # the signal left at each depth asked for, as the AUC windows are drawn (r14 paper L9)
-    for d in cfg.get("retention_depths_um", []):
-        out_ret = out_dir / f"fig_{retention_column(d)}"
-        depth_figures.plot_retention(rows, colors, d, out_ret, unit=unit)
-    if len(windows) > 1:
-        depth_figures.plot_retention_multiwindow(
-            rows,
-            colors,
-            windows,
-            out_dir / "fig_auc_retention_multiwindow",
-            ylabel=f"Fraction retained ({surface})",
-            unit=unit,
-        )

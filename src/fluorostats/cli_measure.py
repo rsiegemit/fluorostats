@@ -81,13 +81,13 @@ def each_time_point(files: list[Path]) -> list[Path]:
 PLANES_HELP = (
     "What the planes of a file that does not name them are (a TIFF of a few "
     "unlabelled planes): z-slices of one stack, or channels of one image. Unset: "
-    "z-slices, said in the run's notes (CAN AFFECT RESULTS)"
+    f"z-slices, said in the run's notes {report.CHANGES_RESULTS}"
 )
 PLANES_HELP_2D = (
     "What the planes of a file that does not name them are (a TIFF of a few "
     "unlabelled planes): channels of one image, or z-slices of one stack, which a 2D "
     "analysis refuses (measure it with quant3d). Unset: channels, said in the run's "
-    "notes (CAN AFFECT RESULTS)"
+    f"notes {report.CHANGES_RESULTS}"
 )
 
 
@@ -100,7 +100,7 @@ def reading_options(f, planes_help: str = PLANES_HELP):
     """--time-points, --pixel-size-um and --z-step-um, which every analysis command
     shares: how its files are read (`io.reading`), for the whole run and its worker
     processes. A manifest's own reading fields (`manifest.READING_FIELDS`) stand for the
-    options not given, so a saved experiment runs again as it ran (r14 ood N2). The
+    options not given, so a saved experiment runs again as it ran. The
     run's notes (`notes.DataNote`) say what they changed."""
 
     @functools.wraps(f)
@@ -133,23 +133,22 @@ def reading_options(f, planes_help: str = PLANES_HELP):
             show_default=True,
             help="A time-lapse file: measure its first time point, the maximum over its "
             "time points voxel by voxel, or (folder analyses) each time point as a sample of "
-            "its own; a manifest names one time point per stack (time_point) (CAN AFFECT "
-            "RESULTS; the run's notes say which)",
+            "its own; a manifest names one time point per stack (time_point); the run's "
+            f"notes say which {report.CHANGES_RESULTS}",
         ),
         click.option(
             "--pixel-size-um",
             type=size,
             default=None,
             help="Pixel size (y and x, µm) for files that do not record one; files that "
-            "do keep theirs. Unset: 1 µm per pixel, said in the run's notes (CAN AFFECT "
-            "RESULTS)",
+            f"do keep theirs. Unset: 1 µm per pixel, said in the run's notes {report.CHANGES_RESULTS}",
         ),
         click.option(
             "--z-step-um",
             type=size,
             default=None,
             help="Z-step (µm) for stacks that do not record one; stacks that do keep "
-            "theirs. Unset: 1 µm, said in the run's notes (CAN AFFECT RESULTS)",
+            f"theirs. Unset: 1 µm, said in the run's notes {report.CHANGES_RESULTS}",
         ),
         click.option(
             "--planes",
@@ -276,7 +275,7 @@ def measure_volume(
     count_objects=False,
     split_min_distance_um=0.0,
     analyses=None,
-    tile_grid=(5, 5),
+    tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
     densities=False,
     labels_dir=None,
@@ -338,7 +337,7 @@ def measure_loaded_volume(
     no_skeleton,
     prune,
     min_branch_length,
-    tile_grid=(5, 5),
+    tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
     densities=False,
     **seg,
@@ -392,7 +391,7 @@ def measure_image(
     count_objects=False,
     split_min_distance_um=0.0,
     analyses=None,
-    tile_grid=(5, 5),
+    tile_grid=spatial.DEFAULT_GRID,
     tile_reducer="mean",
     labels_dir=None,
     **seg,
@@ -443,14 +442,14 @@ def object_options(f):
         show_default=True,
         help="Split touching objects (e.g. nuclei) by a distance-transform watershed before "
         "counting: about the smallest object radius, in µm; 0 = no splitting; implies "
-        "--count-objects (CHANGES THE COUNTS)",
+        f"--count-objects {report.CHANGES_RESULTS}",
     )(f)
     return click.option(
         "--count-objects",
         is_flag=True,
         help="Count the segmented objects (e.g. nuclei): per_file.csv gains n_objects, their "
         "density and median equivalent diameter, and objects.csv lists every object's "
-        "diameter (CAN AFFECT RESULTS: the counts depend on the segmentation)",
+        f"diameter {report.ADDS_COLUMNS}",
     )(f)
 
 

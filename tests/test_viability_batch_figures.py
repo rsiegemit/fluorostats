@@ -9,7 +9,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from fluorostats import viability, viability_batch
+from fluorostats import report, viability, viability_batch, viability_figures
+from fluorostats.pubfig import scalebar_length
 from test_viability_batch import _manifest
 
 
@@ -147,26 +148,27 @@ def test_a_stack_figure_is_the_image_alone_with_a_scale_bar(tmp_path):
     rng = np.random.default_rng(0)
     live, dead = rng.random((3, 64, 96)), rng.random((3, 64, 96))
     path = tmp_path / "s.png"
-    viability_batch._livedead_figure(live, dead, str(path), 0.65)
+    viability_figures.livedead_figure(live, dead, str(path), 0.65)
     assert iio.imread(path).shape[:2] == (64, 96)
     assert round(Image.open(path).info["dpi"][0]) == EXPORT_DPI  # the box plots' too
-    assert viability_batch._bar_um(96 * 0.65) == 10.0
-    assert viability_batch._bar_um(1024 * 1.24) == 200.0
-    assert viability_batch._bar_um(800.0) == 100.0
-    viability_batch._livedead_figure(live, dead, str(tmp_path / "u.png"), None)  # uncalibrated
+    assert scalebar_length(96 * 0.65, 0.2) == 10.0
+    assert scalebar_length(1024 * 1.24, 0.2) == 200.0
+    assert scalebar_length(800.0, 0.2) == 100.0
+    viability_figures.livedead_figure(live, dead, str(tmp_path / "u.png"), None)  # uncalibrated
     assert (tmp_path / "u.png").is_file()
 
 
 def test_stack_figure_names_say_the_condition_once_and_never_collide():
     # P45: "Staurosporine_1_M_Staurosporine_1_M_1"; names in other scripts became one stem
-    stems = viability_batch._figure_stems(
+    stems = report.figure_stems(
         [
-            ("Staurosporine 1 µM", {"label": "Staurosporine 1 µM 1"}),
-            ("Day 1", {"label": "S1"}),
-            ("Day 2", {"label": "S1"}),
-            ("処理群", {"label": "処理群 1"}),
-            ("対照组", {"label": "対照组 1"}),
-        ]
+            ("Staurosporine 1 µM", "Staurosporine 1 µM 1"),
+            ("Day 1", "S1"),
+            ("Day 2", "S1"),
+            ("処理群", "処理群 1"),
+            ("対照组", "対照组 1"),
+        ],
+        "_livedead",
     )
     assert stems == [
         "Staurosporine_1_uM_1_livedead",
@@ -179,8 +181,8 @@ def test_stack_figure_names_say_the_condition_once_and_never_collide():
 
 def test_stack_figures_are_named_as_the_run_names_its_samples():
     # r15 Live/Dead A-a: "Day_1_Gel_1_day_1_livedead" for the sample the run calls "Gel 1 day (1)"
-    stems = viability_batch._figure_stems(
-        [("Day 1", {"label": "Gel 1 day (1)"}), ("Day 5", {"label": "Gel 5 days (1)"})]
+    stems = report.figure_stems(
+        [("Day 1", "Gel 1 day (1)"), ("Day 5", "Gel 5 days (1)")], "_livedead"
     )
     assert stems == ["Gel_1_day_1_livedead", "Gel_5_days_1_livedead"]
 
@@ -188,9 +190,9 @@ def test_stack_figures_are_named_as_the_run_names_its_samples():
 def test_a_runs_stack_figures_share_one_range_per_channel(tmp_path, monkeypatch):
     # aes A2: each figure over its own range washed a sparse stack out; one run, one range
     seen = []
-    real = viability_batch._livedead_figure
+    real = viability_figures.livedead_figure
     monkeypatch.setattr(
-        viability_batch, "_livedead_figure", lambda *a: seen.append(a[4]) or real(*a)
+        viability_figures, "livedead_figure", lambda *a: seen.append(a[4]) or real(*a)
     )
     viability_batch.run(_with(tmp_path, figures=True))
     assert len(seen) == 6 and len(set(seen)) == 1
@@ -225,7 +227,7 @@ def test_a_scale_bar_is_one_share_of_the_image_wide_whatever_its_pixels(monkeypa
     monkeypatch.setattr(pubfig, "scalebar", lambda *a, **kw: sizes.append(kw) or real(*a, **kw))
     for n in (800, 1024):
         live = np.zeros((1, 8, n))
-        viability_batch._livedead_figure(live, live, str(tmp_path / f"{n}.png"), 0.5)
+        viability_figures.livedead_figure(live, live, str(tmp_path / f"{n}.png"), 0.5)
     share = [kw["fontsize"] / (n / pubfig.EXPORT_DPI * 72) for kw, n in zip(sizes, (800, 1024))]
-    assert share[0] == pytest.approx(share[1]) == viability_batch._BAR_LABEL_SHARE
+    assert share[0] == pytest.approx(share[1]) == viability_figures.BAR_LABEL_SHARE
     assert sizes[1]["lw"] > sizes[0]["lw"]

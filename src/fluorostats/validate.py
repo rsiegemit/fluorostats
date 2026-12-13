@@ -15,51 +15,37 @@ import numpy as np
 def match_instances(pred: np.ndarray, gt: np.ndarray, iou_threshold: float = 0.5) -> dict:
     """Greedy one-to-one match of predicted to GT instances at an IoU threshold.
 
+    Predictions are taken largest first (ties by label); each takes the unmatched GT
+    label it overlaps with the highest IoU (ties: the lowest label), if that IoU is at
+    least ``iou_threshold``. Label sizes and pairwise overlaps are counted in one pass,
+    so memory grows with the volume, not with the number of labels.
+
     Returns dict: tp, fp, fn, n_pred, n_gt, matched_ious (list).
     """
-    pids = [p for p in np.unique(pred) if p != 0]
-    gids = [g for g in np.unique(gt) if g != 0]
-    if not gids:
-        return {
-            "tp": 0,
-            "fp": len(pids),
-            "fn": 0,
-            "n_pred": len(pids),
-            "n_gt": 0,
-            "matched_ious": [],
-        }
-    gt_masks = {g: (gt == g) for g in gids}
-    matched_g = set()
-    tp = 0
+    pids, psize = np.unique(pred, return_counts=True)
+    gids, gsize = np.unique(gt, return_counts=True)
+    pids, psize = pids[pids != 0], psize[pids != 0]
+    gids, gsize = gids[gids != 0], gsize[gids != 0]
+    both = (pred != 0) & (gt != 0)
+    pi, gi = np.searchsorted(pids, pred[both]), np.searchsorted(gids, gt[both])
+    pair, inter = np.unique(pi * gids.size + gi, return_counts=True)  # sorted by (p, g)
+    pair_p, pair_g = np.divmod(pair, max(gids.size, 1))
+    starts = np.searchsorted(pair_p, np.arange(pids.size + 1))
+    matched = np.zeros(gids.size, bool)
     ious = []
-    # order predictions by size (larger first) for stable greedy matching
-    pids.sort(key=lambda p: int((pred == p).sum()), reverse=True)
-    for p in pids:
-        pm = pred == p
-        cand = np.unique(gt[pm])
-        cand = cand[cand != 0]
-        best, bg = 0.0, None
-        for g in cand:
-            if g in matched_g:
-                continue
-            gm = gt_masks[g]
-            inter = np.logical_and(pm, gm).sum()
-            union = np.logical_or(pm, gm).sum()
-            iou = inter / union if union else 0.0
-            if iou > best:
-                best, bg = iou, g
-        if best >= iou_threshold and bg is not None:
-            matched_g.add(bg)
-            tp += 1
+    for p in np.argsort(-psize, kind="stable"):
+        g, i = pair_g[starts[p] : starts[p + 1]], inter[starts[p] : starts[p + 1]]
+        iou = np.where(matched[g], 0.0, i / (psize[p] + gsize[g] - i))
+        if iou.size and (best := iou.max()) > 0 and best >= iou_threshold:
+            matched[g[np.argmax(iou)]] = True
             ious.append(float(best))
-    fp = len(pids) - tp
-    fn = len(gids) - tp
+    tp = len(ious)
     return {
         "tp": tp,
-        "fp": fp,
-        "fn": fn,
-        "n_pred": len(pids),
-        "n_gt": len(gids),
+        "fp": int(pids.size) - tp,
+        "fn": int(gids.size) - tp,
+        "n_pred": int(pids.size),
+        "n_gt": int(gids.size),
         "matched_ious": ious,
     }
 

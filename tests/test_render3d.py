@@ -304,7 +304,7 @@ def test_mesh_export_refuses_an_empty_mask_and_an_unknown_format(tmp_path):
     ("extent", "bar"), [(32.0, 10.0), (1200.0, 200.0), (600.0, 200.0), (150.0, 50.0), (1.5, 0.5)]
 )
 def test_the_scale_bar_is_the_longest_round_length_within_a_third_of_the_volume(extent, bar):
-    from fluorostats.render3d import scalebar_length
+    from fluorostats.pubfig import scalebar_length
 
     assert scalebar_length(extent) == bar
 

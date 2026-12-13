@@ -15,7 +15,7 @@ from pathlib import Path
 
 import click
 
-from . import ground_truth, pubfig, segment, stats
+from . import ground_truth, pubfig, report, segment, spatial, stats
 from .items import split_items, split_pairs
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1).
@@ -32,42 +32,44 @@ _SEGMENTATION = (
     click.option(
         "--channel",
         default=None,
-        help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no channel names: use an index); default: the channel named as a green dye, else a positional guess (warned). CAN AFFECT RESULTS",
+        help="Channel to measure, by index (int) or name substring (ImageJ TIFFs carry no "
+        "channel names: use an index); default: the channel named as a green dye, else a "
+        f"positional guess (warned) {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--threshold",
         type=click.Choice(segment.METHODS),
         default="otsu",
         show_default=True,
-        help="Threshold algorithm (CAN AFFECT RESULTS); see segment.binarize",
+        help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--threshold-scale",
         type=click.FloatRange(min=0, min_open=True),
         default=0.9,
         show_default=True,
-        help="Scale threshold by this factor (lower=more sensitive; CAN AFFECT RESULTS)",
+        help=f"Scale threshold by this factor; lower = more sensitive {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--min-size",
         type=click.IntRange(min=0),
         default=64,
         show_default=True,
-        help="Remove objects smaller than this, in voxels (CAN AFFECT RESULTS)",
+        help=f"Remove objects smaller than this, in voxels {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--sigma",
         type=click.FloatRange(min=0),
         default=1.0,
         show_default=True,
-        help="Gaussian blur sigma in pixels, in-plane per z-slice (CAN AFFECT RESULTS)",
+        help=f"Gaussian blur sigma in pixels, in-plane per z-slice {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--bg-radius",
         type=click.IntRange(min=0),
         default=0,
         show_default=True,
-        help="Background subtraction disk radius in pixels (0=off; enabling is recommended for confocal; CAN AFFECT RESULTS)",
+        help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--opening",
@@ -75,7 +77,7 @@ _SEGMENTATION = (
         default="ball",
         show_default=True,
         help="Salt-noise opening after thresholding: ball (3x3x3; erases structures thinner "
-        "than 3 z-slices), disk (per z-slice), none (CAN AFFECT RESULTS)",
+        f"than 3 z-slices), disk (per z-slice), none {report.CHANGES_RESULTS}",
     ),
 )
 
@@ -132,11 +134,11 @@ def parse_tile_grid(value: str) -> tuple[int, int]:
 _COVERAGE_TILING = (
     click.option(
         "--tile-grid",
-        default="5,5",
+        default=",".join(map(str, spatial.DEFAULT_GRID)),
         show_default=True,
         callback=_tile_grid,
         help="Tiles (ROWS,COLUMNS) the field is cut into for coverage uniformity "
-        "(coverage_tile_cv, coverage_morans_i) (CAN AFFECT RESULTS)",
+        f"(coverage_tile_cv, coverage_morans_i) {report.CHANGES_RESULTS}",
     ),
     click.option(
         "--tile-reducer",
@@ -144,7 +146,7 @@ _COVERAGE_TILING = (
         default="mean",
         show_default=True,
         help="Statistic of each tile's coverage map for coverage uniformity: mean (the "
-        "coverage fraction) or median (CAN AFFECT RESULTS)",
+        f"coverage fraction) or median {report.CHANGES_RESULTS}",
     ),
 )
 
@@ -159,14 +161,15 @@ downsample_xy_option = click.option(
     "domains analysis's downsample_xy: about N² times less memory and time for very large "
     "stacks (e.g. a full Keyence BZ-X field); 1 = every pixel. --sigma, --bg-radius and "
     "--min-size then count pooled pixels, and the voxel size is N times larger in x and y "
-    "(CHANGES THE RESULTS)",
+    f"{report.CHANGES_RESULTS}",
 )
 
 # quant3d's zoom-safe densities (metrics_3d.normalise_skeleton_metrics).
 densities_option = click.option(
     "--densities",
     is_flag=True,
-    help="Add zoom-safe densities over the imaged volume: per_file.csv and "
+    help="Add densities per mm³ of the imaged volume, which do not depend on the zoom: "
+    "per_file.csv and "
     "per_condition.csv gain fov_volume_mm3, length_density_um_per_mm3, "
     "junction_density_per_mm3 and branch_density_per_mm3 (NaN with --no-skeleton)",
 )
@@ -181,7 +184,8 @@ def where_option(verb: str, effect: str = ""):
         multiple=True,
         metavar="COLUMN=VALUE",
         help=f"{verb} only rows whose COLUMN equals VALUE (repeatable{effect}), e.g. "
-        "role=primary to leave out reference stacks; COLUMN!=VALUE keeps the rows that differ",
+        "role=primary to leave out the extra (aux) stacks; COLUMN!=VALUE keeps the rows "
+        "that differ",
     )
 
 

@@ -145,7 +145,7 @@ def test_confine_refuses_paths_outside_roots(env, tmp_path):
     # it names the folder refused and the folders that may be read, and how to read it
     said = e.value.detail
     assert "“elsewhere”" in said and f"“{env['root'].name}”" in said
-    assert "Open Folder" in said and "--root" in said
+    assert "--root" in said and "Open Folder" not in said  # the browser build grants nothing
     loop = env["root"] / "loop"
     os.symlink(loop, loop)
     assert confine(loop, allowed) == loop  # a loop stays inside the root; reading it fails later
