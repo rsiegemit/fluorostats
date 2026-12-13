@@ -592,7 +592,36 @@ def test_depth_curves_say_their_band_and_retention_has_one_name(tmp_path, last_a
     windows = [parse_window([0, 10]), parse_window("full")]
     rows = [_auc_row("A", i, windows, 0.5) for i in range(3)]
     plot_retention_multiwindow(rows, {"A": "#3F6AB3"}, windows, tmp_path / "r")
-    assert last_axes().get_title() == "Fraction retained per window"
+    # a saved figure carries no title of its own (r14 paper L9)
+    assert last_axes().get_title() == ""
+
+
+def test_saved_depth_curves_carry_no_title_unless_given(tmp_path, last_axes):
+    # r14 paper L9: titled curves stood apart from the untitled AUC figures
+    rows, aggs, _ = _overlay_case(0.0, False)
+    plot_depth_curves(rows, aggs, {"A": "#3F6AB3"}, "bg_subtracted", "y", None, tmp_path / "c")
+    assert last_axes().get_title() == ""
+    plt.close("all")
+    plot_depth_curves(rows, aggs, {"A": "#3F6AB3"}, "bg_subtracted", "y", "t", tmp_path / "c")
+    assert last_axes().get_title() == "t"
+
+
+def test_the_signal_left_at_a_depth_is_drawn_in_percent_as_the_board_names_it(tmp_path, last_axes):
+    # r14 paper L9: a run that measured the signal left at a depth saved no figure of it
+    from fluorostats.depth_figures import plot_retention
+
+    window = parse_window([0, 10])
+    rows = [_auc_row("A", i, [window], 1.0) for i in range(3)]
+    for i, r in enumerate(rows):
+        r["result"]["retention"] = {12.5: 0.2 + 0.1 * i}
+    plot_retention(rows, {"A": "#3F6AB3"}, 12.5, tmp_path / "fig_retention_12p5um")
+    ax = last_axes()
+    assert ax.get_ylabel() == "Signal left (%) at 12.5 µm"
+    assert ax.get_title() == ""
+    dots = [c for c in ax.collections if isinstance(c, PathCollection) and len(c.get_offsets())]
+    drawn = np.concatenate([c.get_offsets()[:, 1] for c in dots])
+    assert sorted(np.round(drawn, 6)) == [20.0, 30.0, 40.0]
+    assert (tmp_path / "fig_retention_12p5um.png").exists()
 
 
 def test_depth_figures_are_saved_at_the_export_resolution(tmp_path, monkeypatch):

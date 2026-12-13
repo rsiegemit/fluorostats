@@ -11,6 +11,7 @@ import { CONTROL_SERIES, cssVar, figureSeriesHex, seriesHex } from "@/lib/color"
 import { naturalCompare } from "@/features/library/libraryModel";
 import { orderedSeries } from "@/features/commands/commandModel";
 import { LABELS_WHY } from "@/lib/copy";
+import { leftOutNoun } from "@/lib/leftOutNoun";
 
 type Config = Run["config"];
 
@@ -110,13 +111,14 @@ const stackNames = (paths: readonly string[]): string[] => {
  * `left_out`), as sentences for the run's header and record: possible extra fields it
  * still counted as samples, and stacks the user left out.
  */
-export function stackNotes(job: { flagged?: readonly string[]; left_out?: readonly string[] }): string[] {
+export function stackNotes(job: { flagged?: readonly string[]; left_out?: readonly string[]; left_out_why?: Readonly<Record<string, string>> }): string[] {
   const flagged = job.flagged ?? [];
   const gone = job.left_out ?? [];
   const one = flagged.length === 1;
+  const noun = leftOutNoun(gone, job.left_out_why);
   return [
     ...(flagged.length ? [`${flagged.length} ${one ? "sample looked like an extra field but was counted as a sample" : "samples looked like extra fields but were counted as samples"}: ${flagged.join(", ")}.`] : []),
-    ...(gone.length ? [`${gone.length} ${gone.length === 1 ? "stack was" : "stacks were"} left out: ${stackNames(gone).join(", ")}.`] : []),
+    ...(gone.length ? [`${gone.length} ${gone.length === 1 ? `${noun} was` : `${noun}s were`} left out: ${stackNames(gone).join(", ")}.`] : []),
   ];
 }
 
@@ -139,7 +141,9 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
   const why = job.left_out_why ?? {};
   const chosen = (job.left_out ?? Object.keys(why)).filter((p) => !skipped.includes(p));
   const s = (n: number) => (n === 1 ? "" : "s");
-  const count = (paths: readonly string[]) => `${paths.length} ${paths.every((p) => why[p] === LABELS_WHY) ? "label image" : noun}${s(paths.length)}`;
+  // a file that could not be read or measured is no stack: called a file (r14 walk-1 N-3)
+  const count = (paths: readonly string[], unusable = false) =>
+    `${paths.length} ${paths.every((p) => why[p] === LABELS_WHY) ? "label image" : unusable ? "file" : leftOutNoun(paths, why, noun)}${s(paths.length)}`;
   // each file with why it was left out, when the run recorded it (an older job did not); a shared reason said once
   const named = (paths: readonly string[]): string[] => {
     const names = stackNames(paths);
@@ -152,7 +156,7 @@ export function stackWarnings(job: { flagged?: readonly string[]; left_out?: rea
     // left out by choice: a plain note, never the warning an unreadable file gets (r10 injection L5/I6)
     ...(chosen.length ? [{ summary: `${count(chosen)} left out`, detail: named(chosen), chosen: true }] : []),
     // left out because it could not be read or measured: the warning, with its reason
-    ...(skipped.length ? [{ summary: `${count(skipped)} left out (could not be read or measured)`, detail: named(skipped) }] : []),
+    ...(skipped.length ? [{ summary: `${count(skipped, true)} left out (could not be read or measured)`, detail: named(skipped) }] : []),
   ];
 }
 

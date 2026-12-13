@@ -35,6 +35,23 @@ describe("BlankNotices", () => {
     expect(screen.getByText("2 files left out as blanks.")).toBeInTheDocument();
   });
 
+  it("names each file a folder run left out by itself, and why (r14 corr M-D, H-B)", () => {
+    const left_out_auto = [
+      { file: "/d/B/empty.png", why: "empty" },
+      { file: "/d/A/c1.jpg", why: "copy", kept: "/d/A/c1.png" },
+      { file: "/d/C/p.png", why: "preview" },
+    ];
+    render(<BlankNotices analyses={CATALOG} run={run({ tool: "quant2d", left_out_auto })} />);
+    unfold();
+    expect(screen.getByText("3 files in the folder left out by the run itself.")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Files the run left out by itself" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "B/empty.pngempty (0 bytes): nothing to read",
+      "A/c1.jpga copy in another format; c1.png measured",
+      "C/p.pnga preview beside its raw stack",
+    ]);
+  });
+
   it("names each file named like a blank that was measured as a sample", () => {
     const files = ["/d/Control/Control 1.tif", "/d/A/blank 1.tif", "/d/A/blank 2.tif", "/d/B/b1.tif"];
     render(<BlankNotices analyses={CATALOG} run={run({ tool: "quant3d", files_read: { files } })} />);

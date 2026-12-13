@@ -66,7 +66,7 @@ export function ScoresSweep({ sweep, parentValue }: { sweep: Sweep; parentValue:
                 const sc = sweep.scores?.find((x) => x.value === value && x.measure === m);
                 return (
                   <td key={m} className={s.r}>
-                    {sc && sc.mean !== null ? `${sc.mean.toFixed(SCORE_DECIMALS)}${sc.ci_low !== null && sc.ci_high !== null ? ` (${sc.ci_low.toFixed(SCORE_DECIMALS)}–${sc.ci_high.toFixed(SCORE_DECIMALS)})` : ""}` : "—"}
+                    {sc && sc.mean !== null ? `${sc.mean.toFixed(SCORE_DECIMALS)}${sc.ci_low !== null && sc.ci_high !== null ? ` (${sc.ci_low.toFixed(SCORE_DECIMALS)} to ${sc.ci_high.toFixed(SCORE_DECIMALS)})` : ""}` : "—"}
                   </td>
                 );
               })}

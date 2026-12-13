@@ -202,6 +202,10 @@ describe("failure advice", () => {
     // a command's failure is fixed in its dialog, not in Experiment (M5)
     expect(failureAdvice({ status: "failed", error: "Missing option '--b'.", kind: "agreement" })).toMatch(/Change it where you set it up/);
     expect(failureAdvice({ status: "failed", error: "x", kind: "depth" })).toMatch(/in Experiment/);
+    // an error inside the app never sends the user to fix the data or settings (r14 corr L-e)
+    const internal = failureAdvice({ status: "failed", error: "FluoroStats stopped on an error of its own, not one in your data or settings. Run it again", kind: "quant2d" });
+    expect(internal).not.toMatch(/Fix it in Experiment|at fault/);
+    expect(internal).toMatch(/^Nothing in your data or settings needs changing/);
     expect(failureAdvice({ status: "failed", error: "MemoryError" })).toMatch(/out of memory/);
     expect(failureAdvice({ status: "failed", error: "boom" })).toMatch(/last lines of the log/);
     expect(failureAdvice({ status: "cancelled", error: null })).toMatch(/You stopped/);

@@ -499,8 +499,8 @@ export function trendMeans(t: Table, order: readonly string[] = [], control: str
   return [...out].map(([metric, rows]) => ({ metric, rows }));
 }
 
-/** A trend chart's means in words, for its accessible name: each group's mean as the screen formats it, and its n. */
-export const trendMeansText = (rows: readonly DotRow[]): string => rows.map((r) => `${r.label}: ${r.value === null ? (r.note ?? "no value") : `${fmtValue(r.value)} (${r.note})`}`).join("; ");
+/** A trend chart's means in words, for its accessible name: each group's mean as `text` writes it (the chart's notation, "368 k": r14 walk-6 N4), and its n. */
+export const trendMeansText = (rows: readonly DotRow[], text: (v: number) => string = fmtValue): string => rows.map((r) => `${r.label}: ${r.value === null ? (r.note ?? "no value") : `${text(r.value)} (${r.note})`}`).join("; ");
 
 /** A measure's axis title, with its unit. */
 export const metricAxis = (metric: string, tool: AnalysisId | null = null) => {
