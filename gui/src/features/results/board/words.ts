@@ -58,8 +58,15 @@ export function withUnitText(n: string, metric: Pick<MetricSpec, "format" | "uni
   return metric.unit ? `${n}${THIN}${metric.unit.replace(/ /g, "\u00a0")}` : n;
 }
 
-/** A sample's name without its condition's, which the row already gives: "Gel B 1% dextran 1" of Gel B 1% → "dextran 1". */
-export const sampleName = (label: string, group: string) => (label.length > group.length + 1 && label.startsWith(`${group} `) ? label.slice(group.length + 1) : label);
+/** A sample's name without its condition's, which the row already gives: "Gel B 1% dextran 1" of Gel B 1% → "dextran 1";
+    one rule whatever joins a number to it, the number as the Experiment's captions give it: "12 h (1)" and "4h_1" → "1"
+    (r15 timecourse P15). */
+export function sampleName(label: string, group: string): string {
+  // after a space anything; after "_" or "-" a number only ("Gel-like 1" of Gel is no Gel sample "like 1")
+  const joined = label.startsWith(group) ? /^(?: +(.+)|[_-]+(\(?\d.*))$/.exec(label.slice(group.length)) : null;
+  const rest = joined ? (joined[1] ?? joined[2]) : undefined;
+  return rest === undefined ? label : (/^\((\d+)\)$/.exec(rest)?.[1] ?? rest);
+}
 
 /** A value with its unit, taking "per mm³" from a measure that carries it in its name: "112 per mm³". */
 export function valueWithUnit(v: number | null, metric: Pick<MetricSpec, "format" | "unit" | "label">): string {
