@@ -125,6 +125,12 @@
   height: 2px;
   background: var(--accent);
 }
+/* forced colours drop a background: the selected tab keeps its bar as a border (r13 walk-6 L26) */
+@media (forced-colors: active) {
+  .tabOn::after {
+    border-bottom: 2px solid Highlight;
+  }
+}
 
 .stat {
   display: flex;
