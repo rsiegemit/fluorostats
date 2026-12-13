@@ -4,7 +4,7 @@
 import { scaleBand, scaleLinear, type ScaleBand, type ScaleLinear } from "d3-scale";
 import { seriesVar } from "@/lib/color";
 import { shownUnits } from "@/lib/metrics";
-import { chartDecimals, fmtSig } from "@/lib/format";
+import { chartDecimals, fmtSig, sig3 } from "@/lib/format";
 import { boundSpan } from "./words";
 import { tickDecimals, type StripGroup, type ValueFormat } from "../summaryModel";
 import { DOMAIN_PAD, TICKS } from "../chartMargins";
@@ -115,7 +115,7 @@ const inNotation = (v: number, n: ChartNumbers, decimals: number) =>
   v === 0 && n.suffix ? "0" : n.suffix === "k" && Math.abs(v) >= 1e6 ? `${millions(v)}\u00a0M` : `${fmtSig(v / n.div, decimals < 0 ? undefined : decimals)}${n.suffix ? `\u00a0${n.suffix}` : ""}`;
 
 /** `v` in millions to three significant figures, no trailing zeros: "1.15", "1", "1.2". */
-const millions = (v: number) => Number((v / 1e6).toPrecision(3)).toLocaleString("en-US", { maximumFractionDigits: 2 }).replace(/^-/, "−");
+const millions = (v: number) => sig3(v / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }).replace(/^-/, "−");
 
 /** Value (y) and condition (x) scales over every drawn value; zero is kept when nothing is negative. */
 /** The least share of a value's size an axis spans: samples that agree to the third digit (59.001, 59.009) read as one level, never as ticks of 58.995…59.010. */
@@ -230,7 +230,7 @@ export function countLines(g: StripGroup, control: boolean, why = NO_VALUE, noun
     range as a bound ("beyond their stacks' depths, 139–475 µm": r13 walk-2 L16); "> the stack" when the run did not record it. */
 const boundText = (g: Pick<StripGroup, "censorBound" | "censorBoundTop">) => {
   if (g.censorBound == null) return "> the stack";
-  const span = `${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(Number(v.toPrecision(3))))} ${shownUnits("µm")}`;
+  const span = `${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(sig3(v)))} ${shownUnits("µm")}`;
   return span.includes("–") ? `beyond their stacks' depths, ${span}` : `> ${span}`;
 };
 

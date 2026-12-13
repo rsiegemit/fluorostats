@@ -1,4 +1,4 @@
-import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite } from "./format";
+import { basename, commonFolder, dirname, fmtBytes, fmtDuration, fmtFold, fmtStat, fileStem, fmtMeasure, fmtNumber, fmtPercent, fmtSig, fmtValue, isFiniteNumber, asFinite, sig3 } from "./format";
 
 describe("one p and q style everywhere", () => {
   it("writes two significant figures in decimals, scientific only below 1×10⁻⁴ with its second figure kept", () => {
@@ -35,6 +35,9 @@ describe("one p and q style everywhere", () => {
 });
 
 describe("format", () => {
+  it("rounds to three significant figures as a number, its trailing zeros gone (sig3)", () => {
+    expect([sig3(1234.5), sig3(0.012345), sig3(1.2), sig3(-98765)]).toEqual([1230, 0.0123, 1.2, -98800]);
+  });
   it("formats numbers, percents and folds", () => {
     expect(fmtNumber(1234.5)).toBe("1,235");
     expect(fmtNumber(0.12345)).toBe("0.123");

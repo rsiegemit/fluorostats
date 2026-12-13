@@ -12,6 +12,7 @@ import type { Pair } from "./compare";
 import { boundSpan, correctionPhrase, deltaText, isSecondary, qText, samplesText, type TestFamily } from "./words";
 import { testText } from "../columnNames";
 import { WHISKER_IQR } from "./dotScales";
+import { sig3 } from "@/lib/format";
 
 /** The test a run of this app writes between two conditions, named when an older table did not: `stats.MANN_WHITNEY_TEST` as
     written (held equal by tests/test_literals.py), put in words by `testText` where it is shown. */
@@ -103,7 +104,7 @@ export function figureCaption(metric: MetricSpec, groups: readonly StripGroup[],
     const lacking = g.nPrimary - g.n;
     // a value beyond the depths sampled is right-censored, not missing: said apart, with its bound
     const censored = Math.min(lacking, g.censoredAbove ?? 0);
-    const why = [censored ? `${censored} beyond the stack${g.censorBound != null ? `, λ > ${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(Number(v.toPrecision(3))))} µm` : ""}` : "", lacking - censored ? `${lacking - censored} without a value` : ""].filter(Boolean).join("; ");
+    const why = [censored ? `${censored} beyond the stack${g.censorBound != null ? `, λ > ${boundSpan(g.censorBound, g.censorBoundTop, (v) => String(sig3(v)))} µm` : ""}` : "", lacking - censored ? `${lacking - censored} without a value` : ""].filter(Boolean).join("; ");
     const counted = lacking > 0 ? `${g.n} of ${samplesText(g.nPrimary)} (${why})` : samplesText(g.n);
     return `${g.name}, ${counted}${g.nAux ? `, and ${g.nAux} extra field${g.nAux === 1 ? "" : "s"}` : ""}`;
   };

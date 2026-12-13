@@ -83,10 +83,16 @@ const realMinus = (text: string) => text.replace(/^-/, "−");
 /** From here a value is written in scientific notation ("1.15×10⁹"): a whole number of ten digits or more reads as none. */
 const SIG_SCI = 1e9;
 
+/** The significant figures a value is rounded to wherever it is shown in words or on a chart (r14 hc R7). */
+export const SIG_FIGS = 3;
+
+/** `v` to `SIG_FIGS` significant figures, as a number, so its trailing zeros go (1.20 → 1.2). */
+export const sig3 = (v: number): number => Number(v.toPrecision(SIG_FIGS));
+
 /** The decimals three significant figures of `v` take: none from 100, more below 1 (0.0123 → 4). */
 export const sigFigureDecimals = (v: number): number => {
   const a = Math.abs(v);
-  return a >= 100 || a === 0 ? 0 : Math.max(0, 2 - Math.floor(Math.log10(a)));
+  return a >= 10 ** (SIG_FIGS - 1) || a === 0 ? 0 : Math.max(0, SIG_FIGS - 1 - Math.floor(Math.log10(a)));
 };
 
 /**
@@ -102,7 +108,7 @@ export function fmtSig(v: number, decimals?: number, count = true): string {
   if (a >= SIG_SCI) return sciText(v, 2);
   const d = decimals ?? sigFigureDecimals(v);
   // a whole number (a count) stays exact; any other is rounded to its three figures
-  const shown = decimals === undefined && a >= 100 && !(count && Number.isInteger(v)) ? Number(v.toPrecision(3)) : v;
+  const shown = decimals === undefined && a >= 100 && !(count && Number.isInteger(v)) ? sig3(v) : v;
   return realMinus(new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: a >= 1000 }).format(shown)).replace(/^−(0(\.0+)?)$/, "$1");
 }
 

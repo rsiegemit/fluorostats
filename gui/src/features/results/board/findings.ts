@@ -13,7 +13,7 @@ import { SAME_DEPTH_RULE, depthsAlike } from "@/lib/sameDepth";
 import { middleTruncate } from "@/lib/distinctNames";
 import { SEPARATELY } from "@/lib/copy";
 import { pyG } from "@/lib/windows";
-import { fmtSig } from "@/lib/format";
+import { SIG_FIGS, fmtSig } from "@/lib/format";
 import { deltaSize, minimumP } from "../summaryModel";
 import { NO_SAMPLE_VALUE, SIGNIFICANT, above, isSecondary, boundSpan, censoredWho, deltaText, isClear, meanText, qText, runTest, capitalFirst, said, saidFirst, samplesText, sigText, statCeil, strongestFirst, uText, valueText, withUnitText } from "./words";
 
@@ -381,7 +381,7 @@ export function runCaveatParts(tests: readonly Contrast[], overall: readonly Ove
   const floor = Math.min(...sized.map((t) => minimumP(t.nA!, t.nB!)));
   // the range is the tests' own: a measure with fewer samples was not tested, and says so on its panel
   // three significant figures, never rounded to a round number a test can go below (4 v 5: 0.0159, not 0.016)
-  return { head, why: `The tests compare ${rangeText(ns)} samples per condition, so the smallest p any ${clear.length ? "pair " : ""}can reach before correction is ${floor.toPrecision(3)}.` };
+  return { head, why: `The tests compare ${rangeText(ns)} samples per condition, so the smallest p any ${clear.length ? "pair " : ""}can reach before correction is ${floor.toPrecision(SIG_FIGS)}.` };
 }
 
 /** The largest effect among a measure's tests that ran, in words for the results list ("samples don't overlap", "medium effect"); "" when none ran. */
