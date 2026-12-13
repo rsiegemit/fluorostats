@@ -171,11 +171,13 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
   // depths), and the label counts those (r13 corr L3)
   const ticked = trend ? trendTicked(testable.map((m) => m.column), board.table) : testable.map((m) => m.column);
   const chosen = testable.filter((m) => ticked.includes(m.column));
-  // fewer testable than listed under Not tested (a censored λ): said so, never "the 3 untested" under 4 (L16, L19, L23)
-  const these = chosen.length === 1 ? chosen[0]!.label : chosen.length < listed ? `the ${chosen.length} that can be ${trend ? "compared" : "tested"}` : `the ${chosen.length} untested`;
+  // fewer testable than listed under Not tested (a censored λ), or than untested when the run tested none (a full depth
+  // left unticked): said so, never "the 3 untested" under 4 (L16, L19, L23, r13 paper N3)
+  const untested = Math.max(listed, testable.length);
+  const these = chosen.length === 1 ? chosen[0]!.label : chosen.length < untested ? `the ${chosen.length} that can be ${trend ? "compared" : "tested"}` : `the ${chosen.length} untested`;
   // a trend's label as the board's header words its own ("Test a trend in 3 measures"); which measures, in its tooltip (r13 aes X8)
   const label = trend && chosen.length > 1 ? `${TOOLS.trend.name} in ${chosen.length} measures` : `Test ${what}${these}`;
-  const which = !trend || chosen.length < 2 ? "" : chosen.length < listed ? ` (the ${chosen.length} of the ${listed} untested that can be compared)` : ` (the ${chosen.length} the run did not test)`;
+  const which = !trend || chosen.length < 2 ? "" : chosen.length < untested ? ` (the ${chosen.length} of the ${untested} untested that can be compared)` : ` (the ${chosen.length} the run did not test)`;
   return (
     <>
       <button

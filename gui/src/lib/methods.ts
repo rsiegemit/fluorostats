@@ -9,12 +9,14 @@ import { asFinite, basename } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
 import { censoredSentence, noAcceptedFit, rejectedPhrase, shortBlankSentence, shortReference, windowsReachSentence } from "./methodsDepth";
-import { failedWhy, untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
+import { conditionsSentence } from "./methodsConditions";
+import { untestedOf, untestedPairsSentence, untestedSentence, type Untested } from "./methodsUntested";
 import { SD_BELOW_N } from "@/features/results/chartModel";
 import { pyG, windowLabelOf, windowTitle } from "./windows";
 
 export { rejectedFits } from "./methodsDepth";
 export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
+import { secondaryNoun } from "./methodsOmnibus";
 
 /** The sentences of one analysis; `analysis` is its catalog entry, when loaded. */
 export type SentenceFn = (r: RecordView, m: Obj, analysis: Analysis | undefined, tested?: Tested | null) => string[];
@@ -25,27 +27,6 @@ export const countWord = (n: number) => WORDS[n] ?? String(n);
 
 export const list = (items: string[]) =>
   items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-
-/** The conditions and their n; extra fields as the analysis treats them: measured but kept out of the means and tests, or (`measured` false, a 2D or 3D run) recorded with their condition and not measured; `failed`: extra fields the run could not measure, and why. */
-function conditionsSentence(conditions: Condition[], measured = true, failed: readonly { file: string; error: string }[] = []): string {
-  if (conditions.length === 0) return "";
-  const parts = conditions.map((c) => `${conditionName(c.name)} (n = ${c.primary})`);
-  const aux = conditions.reduce((a, c) => a + c.aux, 0) - (measured ? failed.length : 0);
-  let text = `Conditions: ${list(parts)}.`;
-  // the control the user named is said, as the board's "Against the control" and the run's title say it (r13 walk-6 M8)
-  const control = conditions.find((c) => c.control);
-  if (control && conditions.length > 1) text += ` ${conditionName(control.name)} was taken as the control (for display only; it does not change the tests).`;
-  if (aux > 0) {
-    const fate = measured ? "analysed but excluded from the condition means and tests" : "recorded with their condition but not measured";
-    text += ` ${countWord(aux)} additional ${aux === 1 ? "field was" : "fields were"} ${fate}.`;
-  }
-  if (measured && failed.length) {
-    const why = [...new Set(failed.map((f) => failedWhy(f.error)).filter(Boolean))];
-    const n = failed.length;
-    text += ` ${countWord(n)} additional ${n === 1 ? "field" : "fields"}${fileNames(failed.map((f) => f.file))} ${n === 1 ? "was" : "were"} recorded but could not be measured${why.length ? ` (${why.join("; ")})` : ""}.`;
-  }
-  return text;
-}
 
 /** The metrics a run compares between conditions, in the metric dictionary's words: with the run's
     comparisons (`tested`), only those it records a test of (λ with no accepted fit is not tested). */
@@ -148,13 +129,15 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
   if (corrected.length === 0) return null;
   if (families.length === 1) return familyCorrection(corrected[0]!);
   const listed = (f: CorrectionFamily) => list(f.metrics.map((m) => inProse(metricInfo(m, analysis?.id).label)));
-  // the measures switched on for the run (`stats_omnibus.SECONDARY_NOUN`) form their own family, said as such; every family
-  // is named by its measures, so a reader can tell which is which, never "the 1 main measure" (r13 corr R4)
+  // the secondary family (`stats_omnibus.SECONDARY_NOUN`) said as what it is (r13 walk-1 M-a); every family named by its
+  // measures, never "the 1 main measure" (r13 corr R4), with no parenthesis inside the sentence's own
   const switched = (f: CorrectionFamily) => /switched-on/i.test(f.correction ?? "");
-  const names = (f: CorrectionFamily) => (switched(f) ? `the ${f.metrics.length === 1 ? "measure" : `${f.metrics.length} measures`} switched on for this run (${listed(f)})` : listed(f));
+  const noun = (f: CorrectionFamily) => (switched(f) ? secondaryNoun(f.metrics, analysis) : "");
+  const names = (f: CorrectionFamily) => (noun(f) ? `${noun(f)}, ${listed(f)}` : listed(f));
   const across = corrected.map((f) => familyCorrection(f, ` of ${names(f)}`)).join(" and, separately, ");
   const singles = families.filter((f) => f.n <= 1);
-  const single = singles.length ? `; ${list(singles.map(names))} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
+  const closed = singles.length && noun(singles[singles.length - 1]!) ? "," : "";
+  const single = singles.length ? `; ${list(singles.map(names))}${closed} ${singles.length === 1 ? "was a single test" : "were single tests"}, not corrected` : "";
   return `${across}${single}`;
 }
 
@@ -322,7 +305,8 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null),
     `A single-exponential decay${m.fit_offset === true ? " with a constant background floor it levels off at (an additive offset)" : ""} was fitted to each ${r.blanked ? "background-subtracted " : ""}profile to give the penetration constant λ${r2 !== null ? `; fits with R² below ${r2} were rejected` : ""}${rejectedPhrase(r.rejected, r.censored)}.`,
     r.blanked || noAcceptedFit(r) ? "" : "With no blank subtracted, the profiles keep their background, which flattens the decay, so λ is biased high.",
-    censoredSentence(r.censored ?? null, windows.includes(windowTitle("full")), !!r.rejected?.of),
+    // the fit sentence counted the censored stacks when it read the fits: the rule only, never the count twice (r13 paper N5)
+    censoredSentence(r.censored ?? null, windows.includes(windowTitle("full")), rejectedPhrase(r.rejected, r.censored).includes("right-censored")),
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),

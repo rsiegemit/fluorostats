@@ -141,5 +141,9 @@ describe("the λ fits in Methods", () => {
     expect(methodsParagraph(depth, undefined, null, [], { rejected: { n: 0, of: 4 } })).toContain("were rejected; every stack's fit was accepted.");
     expect(methodsParagraph(depth, undefined, null, [], { censored: 13 })).toContain("λ was right-censored in 13 stacks.");
     expect(methodsParagraph(depth, undefined, null, [], { censored: 1 })).toContain("λ was right-censored in one stack.");
+    // read with the fits, the censored stacks are counted once (r13 paper N5)
+    const both = methodsParagraph(depth, undefined, null, [], { rejected: { n: 3, of: 26 }, censored: 13 });
+    expect(both).toContain("3 of 26 stacks had no accepted fit, and 13 more had λ beyond the stack (right-censored).");
+    expect(both).not.toContain("λ was right-censored in");
   });
 });

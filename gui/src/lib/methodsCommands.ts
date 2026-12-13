@@ -118,8 +118,13 @@ export function commandSentences(r: RecordView, c: Obj): string[] {
   const rows = rowsPhrase(c);
   const from = `${fileWord(c.table)}${rows ? ` (${rows})` : ""}`;
   switch (r.tool) {
-    case "stats":
-      return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${list(statsAnalyses(c).map((a) => statsAnalysisWords(a, c)))}.`];
+    case "stats": {
+      // the measures the run it came from tested in a family of their own, corrected apart here too (`--secondary`)
+      const apart = strs(c.secondary);
+      const said = measureWords(apart);
+      const own = apart.length ? ` ${said.charAt(0).toUpperCase()}${said.slice(1)} ${apart.length === 1 ? "was" : "were"} corrected in a family of ${apart.length === 1 ? "its" : "their"} own, apart from the other measures, as in the run the table came from.` : "";
+      return [`Statistics were computed with ${v} on the table ${from}${strs(c.metrics).length ? ` for ${measureWords(c.metrics)}` : ""}: ${list(statsAnalyses(c).map((a) => statsAnalysisWords(a, c)))}.${own}`];
+    }
     case "agreement": {
       const ci = asFinite(c.ci);
       const level = ci !== null ? `${pyG(ci * 100)}%` : "";
