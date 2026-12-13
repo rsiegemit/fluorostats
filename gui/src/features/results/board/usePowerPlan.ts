@@ -11,6 +11,7 @@ import type { Pair } from "./compare";
 import { PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, type CurvePoint, type PlanCorrection } from "./plan";
 import { validityFilters } from "@/lib/metrics";
 import type { Board } from "./useBoard";
+import { isSecondary } from "./words";
 
 export type PlanState = { status: "running"; job: Job | null } | { status: "failed"; message: string } | { status: "ready"; points: CurvePoint[] };
 
@@ -20,6 +21,12 @@ const JOB_POLL_MS = 600;
 /** The measures of the run that have a test with a p, as per-sample columns. */
 export const testedColumns = (board: Pick<Board, "tests" | "table">): string[] =>
   [...new Set(board.tests.filter((t) => t.p !== null).map((t) => (t.window ? `${t.metric}_${t.window}` : t.metric)))].filter((c) => board.table.columns.includes(c));
+
+/** The tested measures of `column`'s own family: the main ones, or those switched on for the run, never both (r13 corr L13). */
+export function familyColumns(board: Pick<Board, "tests" | "table" | "testsOf">, column: string): string[] {
+  const apart = board.testsOf(column).some(isSecondary);
+  return testedColumns({ table: board.table, tests: board.tests.filter((t) => isSecondary(t) === apart) });
+}
 
 /** A pair in the run's condition order, so that either way round it is one simulation (the same resamples, the same answer). */
 export function canonicalPair(order: readonly string[], pair: Pair): Pair {

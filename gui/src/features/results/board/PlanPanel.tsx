@@ -11,7 +11,7 @@ import { PairPicker } from "./PairPicker";
 import { PlanCurve } from "./PlanCurve";
 import { floorText, PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, pilotCaveat, planCorrections, planFacts, planFailure, planNames, planVerdict, type PlanCorrection } from "./plan";
 import { WidePanel, type PanelContext } from "./ResultPanel";
-import { testedColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
+import { familyColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
 import { samplesText } from "./words";
 import { COPY_SENTENCE, TOOLS } from "./tools";
 import s from "./Board.module.css";
@@ -22,7 +22,7 @@ const CURVE_HEIGHT = 330;
 /** The corrections on offer for this board, the run's own first, and the one chosen. */
 function useCorrection(ctx: PanelContext): [PlanCorrection[], PlanCorrection, (id: string) => void] {
   const { board, metric } = ctx;
-  const options = planCorrections(board.familyOf(metric.column), testedColumns(board).length);
+  const options = planCorrections(board.familyOf(metric.column), familyColumns(board, metric.column).length);
   const [id, setId] = useState<string>(options[0]!.id);
   return [options, options.find((o) => o.id === id) ?? options[0]!, setId];
 }
