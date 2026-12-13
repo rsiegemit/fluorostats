@@ -17,6 +17,8 @@ export interface DotRow {
   sub?: string;
   /** The condition colour; none draws in the text colour (rows that are measures, not conditions). */
   series?: number;
+  /** The condition's colour as the board draws it (its ramp step in an ordered series), used instead of `series`. */
+  color?: string;
   value: number | null;
   low?: number | null;
   high?: number | null;
@@ -152,7 +154,7 @@ export function DotChart({ rows, axis, zones = [], ariaLabel }: { rows: DotRow[]
 
 function DotLine({ row: r, y, x, maxChars, noteX, noteChars }: { row: DotRow; y: number; x: ScaleLinear<number, number>; maxChars: number; noteX: number | null; noteChars: number }) {
   const lines = r.note ? noteLines(r.note, noteChars) : [];
-  const color = r.series === undefined ? "var(--ink)" : seriesVar(r.series);
+  const color = r.color || (r.series === undefined ? "var(--ink)" : seriesVar(r.series));
   const [x0] = x.range() as [number, number];
   const labelY = r.sub ? y - ROW.labelRise : y;
   return (

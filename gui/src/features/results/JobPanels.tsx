@@ -10,6 +10,7 @@ import { durationText, errorInWords, failureAdvice, isActive, progress, progress
 import { useNow } from "@/features/jobs/useNow";
 import { useJobStream } from "@/features/jobs/useJobStream";
 import { readableLog } from "@/features/experiment/runProgress";
+import { runErrorWords } from "@/features/experiment/runErrors";
 import { isAnalysisId } from "@/lib/analyses";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import s from "./JobPanels.module.css";
@@ -43,6 +44,9 @@ export function LivePanel({ job }: { job: Job }) {
 
 /** A Python traceback in a run's log: the run failed on an error inside FluoroStats, said in words above it. */
 const TRACEBACK = /^Traceback \(most recent call last\):/m;
+/** A refusal of the run's own manifest (files gone, a bad entry): said whole above its log, whose raw lines (each path
+    in full) add nothing (r13 walk-2 M1). */
+const SAID_WHOLE = /^invalid \w+ manifest:/;
 
 /** A failed, stopped or interrupted job: what happened, what to try, and its log (folded away unless it failed on a
     problem the log explains: a stopped run's log says nothing the summary does not, and a traceback is for a report). */
@@ -60,7 +64,7 @@ export function StoppedPanel({ job }: { job: Job }) {
           tone={failed ? "error" : job.status === "interrupted" ? "warn" : "info"}
           title={failed ? "The run failed" : stopped ? "The run was stopped" : "The run was interrupted"}
         >
-          {failed && job.error && <span className={s.error}>{errorInWords(job.error, params)}</span>}
+          {failed && job.error && <span className={s.error}>{isAnalysisId(job.kind) ? runErrorWords(job.error) : errorInWords(job.error, params)}</span>}
           {stopped && <span className={s.error}>{stoppedSummary(job)}</span>}
           <span className={s.advice}>{failureAdvice(job)}</span>
         </Notice>
@@ -80,7 +84,7 @@ export function StoppedPanel({ job }: { job: Job }) {
         </div>
       </div>
       {stream.log &&
-        (failed && !TRACEBACK.test(stream.log) ? (
+        (failed && !TRACEBACK.test(stream.log) && !SAID_WHOLE.test(job.error ?? "") ? (
           <>
             <h2 className={s.logTitle}>Log</h2>
             <LogView text={readableLog(stream.log)} live={false} />

@@ -32,7 +32,7 @@ const reveal = (column: string) =>
  * tested when the design itself rules it out (one condition, one sample in each).
  */
 export function listTitle(board: Pick<Board, "shown" | "testsOf" | "groupsOf" | "spec">): { title: string; note: string | null } {
-  if (board.shown.some((m) => board.testsOf(m.column).some((t) => t.q !== null))) return { title: "Strongest first", note: null };
+  if (board.shown.some((m) => board.testsOf(m.column).some((t) => t.q !== null && !isSecondary(t)))) return { title: "Strongest first", note: null };
   const sampled = board.groupsOf(board.spec.labelColumn).filter((g) => g.nPrimary > 0);
   const note = sampled.length < 2 ? "One condition: no tests" : sampled.every((g) => g.nPrimary === 1) ? "One sample per condition: no tests" : null;
   return { title: "Measures", note };
@@ -50,6 +50,12 @@ export const testableUntested = (board: Pick<Board, "shown" | "testsOf" | "teste
 
 /** Whether the run tested a measure: a pair's test or its test across all conditions has a q. */
 const testedHere = (board: Pick<Board, "testsOf" | "omnibusOf">, column: string) => board.testsOf(column).some((t) => t.q !== null) || (board.omnibusOf(column)?.q ?? null) !== null;
+
+/** Whether every test the run made of a measure is in a family of its own, apart from the main measures. */
+const separately = (board: Pick<Board, "testsOf">, column: string) => {
+  const ran = board.testsOf(column).filter((t) => t.q !== null);
+  return ran.length > 0 && ran.every(isSecondary);
+};
 
 /**
  * "Tested in px": a measure with no test of its own whose name the run tested in other units (a cluster area shown in µm²,
@@ -75,14 +81,25 @@ export function ResultList({ board, onShow }: { board: Board; onShow: () => void
   };
   // under "Strongest first" only what was tested; the rest under their own heading, never ranked with them (r10 cells U-h)
   const ranked = title === "Strongest first";
-  const first = ranked ? ordered.filter((m) => testedHere(board, m.column) || same.has(m.column) || testedElsewhere(board, m) !== null) : ordered;
-  const untested = ranked ? ordered.filter((m) => !first.includes(m)) : [];
-  const item = (m: MetricSpec) => <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} apart={untested.includes(m)} onGo={() => go(m.column)} />;
+  const tested = ranked ? ordered.filter((m) => testedHere(board, m.column) || same.has(m.column) || testedElsewhere(board, m) !== null) : ordered;
+  // a measure tested only in its own family (switched on, or secondary by the analysis) is never ranked with the main ones (lead decision 1)
+  const separate = ranked ? tested.filter((m) => separately(board, m.column)) : [];
+  const first = tested.filter((m) => !separate.includes(m));
+  const untested = ranked ? ordered.filter((m) => !tested.includes(m)) : [];
+  const item = (m: MetricSpec) => <ShownItem key={m.column} board={board} metric={m} sameAs={same.get(m.column)} apart={untested.includes(m)} underSeparate={separate.includes(m)} onGo={() => go(m.column)} />;
   return (
     <nav className={s.nav} aria-label="Results">
       <p className={s.order}>{title}</p>
       {note && <p className={s.note}>{note}</p>}
       <ul className={s.list}>{first.map(item)}</ul>
+      {separate.length > 0 && (
+        <>
+          <p className={s.order}>Tested separately</p>
+          <ul className={s.list} aria-label="Tested separately">
+            {separate.map(item)}
+          </ul>
+        </>
+      )}
       {untested.length > 0 && (
         <>
           {/* why, once for every row under it (its panels' footers no longer repeat it: aes N3) */}
@@ -171,7 +188,7 @@ function TestUntested({ board, listed }: { board: Board; listed: number }) {
   );
 }
 
-function ShownItem({ board, metric: m, sameAs, apart = false, onGo }: { board: Board; metric: MetricSpec; sameAs?: MetricSpec; apart?: boolean; onGo: () => void }) {
+function ShownItem({ board, metric: m, sameAs, apart = false, underSeparate = false, onGo }: { board: Board; metric: MetricSpec; sameAs?: MetricSpec; apart?: boolean; underSeparate?: boolean; onGo: () => void }) {
   // One tool is in progress at a time in the index: the figure sheet, while it is up, over a tool opened on a panel.
   const making = board.figure === m.column;
   const open = !board.figure && board.open?.column === m.column ? board.open.tool : null;
@@ -186,8 +203,8 @@ function ShownItem({ board, metric: m, sameAs, apart = false, onGo }: { board: B
   const said = open ? OPEN_GIST[open] : making ? "Making a figure" : sameAs ? `Same as ${sameAs.label}` : (testedElsewhere(board, m) ?? gist(named, tests, board.omnibusOf(m.column)?.q ?? null));
   // under the "Not tested" heading a row says only what the heading does not
   const plain = apart && said === "Not tested" ? "" : said;
-  // a measure switched on for the run, tested in its own family, says so as its panel does (correctness L4)
-  const words = plain && !open && !making && tests.some((t) => t.q !== null && isSecondary(t)) ? `${plain} · ${SEPARATELY}` : plain;
+  // a measure switched on for the run, tested in its own family, says so as its panel does (correctness L4), unless its heading does
+  const words = plain && !open && !making && !underSeparate && tests.some((t) => t.q !== null && isSecondary(t)) ? `${plain} · ${SEPARATELY}` : plain;
   // one line each: the effect in words is the row's tooltip (and read out), not a second line
   const more = !open && !making && effect ? ` · ${effect}` : "";
   return (

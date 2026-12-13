@@ -12,6 +12,9 @@ export const OUTSIDE_READABLE = `outside the folders ${APP_NAME} may read`;
     "Save in", the command dialogs and the data ask all say this, never "Results folder" or "the other runs". */
 export const RUNS_FOLDER = `${APP_NAME} runs`;
 
+/** How a dataset is laid out, the one sentence Home, Experiment, the help and a failed run's remedy say it in. */
+export const DATASET_LAYOUT = "one sub-folder per condition, or one folder of stacks named by condition (A_1, A_2, B_1)";
+
 /** The action that opens an earlier run's folder. */
 export const OPEN_RESULTS_FOLDER = "Open a results folder";
 
@@ -29,3 +32,6 @@ export const CI_WORDS = `${Math.round(CI_LEVEL * 100)}%`;
 
 /** The correction of a family of one test. */
 export const SINGLE_TEST = "a single test, not corrected";
+
+/** The title of the question a run whose input folder moved asks before it runs again (Repeat, Run again). */
+export const MOVED_INPUT = "The folder this run read has moved";

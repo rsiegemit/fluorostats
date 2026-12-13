@@ -718,6 +718,45 @@ def test_a_run_whose_data_folder_moved_asks_where_it_is_and_keeps_what_it_left_o
     assert record["left_out_why"] == {left: "left out by you"}
 
 
+def test_running_again_a_run_whose_data_folder_moved_asks_where_it_is_first(env, tmp_path):
+    # Regression (r13 walk-2 M1): "Run again" of a run whose input folder had moved
+    # started a job that failed on the manifest's raw clauses, each path in full
+    settings = GuiSettings.create([tmp_path], tmp_path / "work2")
+    c = TestClient(create_app(settings), base_url="http://localhost")
+    c.headers[TOKEN_HEADER] = settings.token
+    jobs = c.app.state.jobs
+    manifest_run = jobs.submit("domains", {"manifest": domains_manifest(env["paths"])}, None, "M")
+    finished(jobs, manifest_run.id)
+    blank = {"leave_out": [env["paths"]["blank"]]}
+    folder_run = jobs.submit("quant3d", {"input_dir": str(env["root"]), "params": blank}, None, "F")
+    finished(jobs, folder_run.id)
+    moved = env["root"].rename(tmp_path / "data moved")
+    for run in (manifest_run, folder_run):
+        r = c.post(f"/api/jobs/{run.id}/rerun", json={"skip": []})
+        assert r.status_code == 409, r.text
+        detail = r.json()["detail"]
+        assert detail["reason"] == "inputs_moved" and detail["folder"] == str(env["root"])
+    # nothing was started on the folder that is gone
+    assert len(jobs.list()) == 2
+    # the folder chosen that does not hold them is said by its name
+    wrong = c.post(
+        f"/api/jobs/{manifest_run.id}/rerun",
+        json={"skip": [], "input_dir": str(tmp_path / "work2")},
+    )
+    assert wrong.status_code == 422 and "not in “work2” either" in wrong.text
+    r = c.post(f"/api/jobs/{manifest_run.id}/rerun", json={"skip": [], "input_dir": str(moved)})
+    assert r.status_code == 201, r.text
+    held = json.loads((jobs.dir(r.json()["id"]) / "spec.json").read_text())["manifest"]
+    assert {g["background"] for g in held["groups"]} == {str(moved / "blank.tif")}
+    r = c.post(f"/api/jobs/{folder_run.id}/rerun", json={"skip": [], "input_dir": str(moved)})
+    assert r.status_code == 201, r.text
+    spec = json.loads((jobs.dir(r.json()["id"]) / "spec.json").read_text())
+    assert spec["input_dir"] == str(moved)
+    # the blank it left out is left out where it is now
+    assert spec["params"]["leave_out"] == [str(moved / "blank.tif")]
+    assert finished(jobs, r.json()["id"]).status == "succeeded"
+
+
 def test_a_finished_values_trend_is_counted_once_however_often_the_sweep_is_read(
     tmp_path, monkeypatch
 ):
