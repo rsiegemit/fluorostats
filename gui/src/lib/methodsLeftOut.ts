@@ -6,14 +6,15 @@ import { leftOutNoun } from "./leftOutNoun";
 import type { AutoLeftOut, AutoLeftOutWhy } from "./record";
 
 /** Stacks the user left out of the experiment before it ran (the job's `left_out`), by name up to three, or "". */
-export function leftOutSentence(paths: readonly string[] | undefined, why: Readonly<Record<string, string>> = {}): string {
+export function leftOutSentence(paths: readonly string[] | undefined, why: Readonly<Record<string, string>> = {}, sample = "stack"): string {
   const n = paths?.length ?? 0;
   if (!paths || n === 0) return "";
   // each reason the run recorded (`left_out_why`); a stack left out by choice adds none ("left out by you")
   // a file another was left out for, measured in its place, is said so only when it was not itself left out (r15 quant walk RG1)
   const out = new Set(paths.map((p) => p.split(/[\\/]/).pop()));
   const reasonOf = (p: string) => {
-    const r = why[p]?.trim().replace(/ of (.+), which is measured instead$/, (said, file: string) => (out.has(file) ? ` of ${file}` : said));
+    const named = / (?:of|as) (.+?)(?: in another format)?, which is measured instead$/.exec(why[p]?.trim() ?? "");
+    const r = named && out.has(named[1]) ? why[p]!.trim().replace(/, which is measured instead$/, "") : why[p]?.trim();
     return r && !/^left out\b/i.test(r) ? r : null;
   };
   const counts = new Map<string, number>();
@@ -25,7 +26,7 @@ export function leftOutSentence(paths: readonly string[] | undefined, why: Reado
   }
   const given = [...counts.keys()].filter((r) => r !== BY_CHOICE);
   const said = given.length === 0 ? "" : counts.size === 1 ? `: ${reasons(given[0]!, n)}` : `: ${[...counts].map(([r, k]) => `${k} ${reasons(r, k)}`).join("; ")}`;
-  const noun = leftOutNoun(paths, why);
+  const noun = leftOutNoun(paths, why, sample); // "images" for an analysis of single 2D images (r15 walk G-2)
   return `${countWord(n)} ${n === 1 ? noun : `${noun}s`}${fileNames(paths)} ${n === 1 ? "was" : "were"} left out of the analysis before it ran${said}.`;
 }
 

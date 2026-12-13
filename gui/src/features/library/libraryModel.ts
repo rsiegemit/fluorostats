@@ -122,14 +122,14 @@ export const isStack = (e: Entry) => e.kind === "volume" || e.kind === "image";
 export const countsAsStack = (e: Entry) => isStack(e) && !e.derived && !e.labels;
 
 /** The stacks a folder's count leaves out as derived (`derived_from`: a picture saved again under a stack's name, or
-    an image named after a stack, taken for its preview), each with why, in words a left-out list can show ("a copy of
-    sample 1.tif, which is measured instead"); "a copy" only of a file of the same name. */
+    an image named after a stack, taken for its preview), each with why, in words a left-out list can show ("named as
+    sample 1.tif in another format, which is measured instead"), never "a copy", whose pixels may differ. */
 export function leftOutCopies(entries: readonly Entry[]): { path: string; why: string }[] {
   return entries
     .filter((e) => isStack(e) && e.derived)
     .map((e) => {
       const from = e.derived_from ?? entries.find((o) => o !== e && isStack(o) && !o.derived && fileStem(o.name) === fileStem(e.name))?.name;
-      const why = !from ? "taken for a preview of a stack beside it" : fileStem(from) === fileStem(e.name) ? `a copy of ${from}` : `taken by its name for a preview of ${from}`;
+      const why = !from ? "taken for a preview of a stack beside it" : fileStem(from) === fileStem(e.name) ? `named as ${from} in another format` : `taken by its name for a preview of ${from}`;
       return { path: e.path, why: `${why}, which is measured instead` };
     });
 }

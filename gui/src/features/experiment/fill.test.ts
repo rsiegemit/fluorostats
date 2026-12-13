@@ -367,7 +367,7 @@ describe("a copy of a stack beside it", () => {
     const { draft } = conditionsFromFolders(top, [gelA, gelB]);
     expect(draft.conditions.flatMap((c) => names(c.stacks))).not.toContain("sample 1.tiff");
     expect(draft.leftOut).toEqual([copy.path]);
-    expect(draft.leftOutWhy?.[copy.path]).toBe("a copy of sample 1.tif, which is measured instead");
+    expect(draft.leftOutWhy?.[copy.path]).toBe("named as sample 1.tif in another format, which is measured instead");
     // a preview picture beside a raw stack is no stack at all: never listed as left out
     const preview: Entry = { ...e(dir, "sample 2.png", "image"), derived: true };
     const withPreview = conditionsFromFolders(top, [{ ...gelA, entries: [...gelA.entries, preview] }, gelB]);
