@@ -10,6 +10,7 @@ import click
 import pandas as pd
 
 from . import (
+    cli_measure,
     cli_options,
     cli_paths,
     colors,
@@ -95,6 +96,24 @@ def _plot_order(df: pd.DataFrame, given: str | list[str] | None) -> list[str] | 
     names = cli_options.split_items(given) if isinstance(given, str) else given
     named = [c for c in dict.fromkeys(names) if c in present]
     return named + [c for c in present if c not in named]
+
+
+def measure_and_report(kind: str, config: dict, measure, previous: list[Path], metrics) -> None:
+    """quant3d's or quant2d's (``kind``) shared sequence once its files are found and its
+    folder claimed: measure ``config["files"]`` with ``measure``, mark the folder, write
+    the tables and plots of the ``metrics`` (when any file was measured; else the
+    marker stays), then `finish`."""
+    out = config["output_path"]
+    paths = paths_from(config["input_path"], config["conditions"])  # per_file.csv's paths
+    label = "Processing volumes" if kind == "quant3d" else "Processing images"
+    rows, failures = cli_measure.quantify_files(
+        config["files"], config["condition_of"], label, measure, config["workers"], paths
+    )
+    report.mark_output_dir(out, kind)  # before the first table
+    if rows:
+        look = plot_look(config, config["groups"])
+        report_and_plot(rows, out, kind[-2:], metrics, config["no_plots"], look)
+    finish(out, config, previous, kind, failures, len(config["files"]))
 
 
 def finish(output_path: Path, config: dict, previous: list[Path], tool: str, failures, n) -> None:

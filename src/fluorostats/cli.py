@@ -370,22 +370,7 @@ def quant3d(
         labels_dir=output_path / report.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
-    paths = cli_quant.paths_from(input_path, conditions)  # per_file.csv's path column
-    rows, failures = cli_measure.quantify_files(
-        files, condition_of, "Processing volumes", measure, workers, paths
-    )
-
-    report.mark_output_dir(output_path, "quant3d")  # before the first table
-    if rows:  # no file measured: no tables, and the marker stays (cli_quant.finish)
-        cli_quant.report_and_plot(
-            rows,
-            output_path,
-            "3d",
-            list(QUANT3D_TESTED),
-            no_plots,
-            cli_quant.plot_look(config, groups),
-        )
-    cli_quant.finish(output_path, config, previous, "quant3d", failures, len(files))
+    cli_quant.measure_and_report("quant3d", config, measure, previous, list(QUANT3D_TESTED))
 
 
 # ---------------------------------------------------------------------------
@@ -542,21 +527,7 @@ def quant2d(
         labels_dir=output_path / report.LABELS_DIR if save_labels else None,
         input_root=input_path,
     )
-    paths = cli_quant.paths_from(input_path, conditions)  # per_file.csv's path column
-    rows, failures = cli_measure.quantify_files(
-        files, condition_of, "Processing images", measure, workers, paths
-    )
-    report.mark_output_dir(output_path, "quant2d")  # before the first table
-    if rows:  # no file measured: no tables, and the marker stays (cli_quant.finish)
-        cli_quant.report_and_plot(
-            rows,
-            output_path,
-            "2d",
-            list(report.METRICS_2D),
-            no_plots,
-            cli_quant.plot_look(config, groups),
-        )
-    cli_quant.finish(output_path, config, previous, "quant2d", failures, len(files))
+    cli_quant.measure_and_report("quant2d", config, measure, previous, list(report.METRICS_2D))
 
 
 def _analyses(config: dict) -> dict:
