@@ -93,6 +93,9 @@ describe("a run's tables in words", () => {
     expect(cellText("full", col("window", "text"), "depth")).toBe("full depth");
     expect(cellText("Benjamini-Hochberg FDR across 18 window x group-pair tests", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 18 tests (window × condition pair)");
     expect(cellText("Benjamini-Hochberg FDR across 6 switched-on measure x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (switched-on measure × condition pair)");
+    // an analysis's built-in secondary family, as the engine names it (r14 walk-1 N-1)
+    expect(cellText("Benjamini-Hochberg FDR across 6 secondary measure x group-pair tests", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 6 tests (secondary measure × condition pair)");
+    expect(cellText("Benjamini-Hochberg FDR across 1 secondary measure", col("correction", "text"), null)).toBe("Benjamini–Hochberg FDR across 1 secondary measure");
     // one noun for a pair (r13 corr, r12 L9)
     expect(cellText("Benjamini-Hochberg FDR across 6 group pairs", col("correction", "text"), "depth")).toBe("Benjamini–Hochberg FDR across 6 condition pairs");
   });

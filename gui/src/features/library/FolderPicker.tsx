@@ -64,7 +64,7 @@ const asFolder = (path: string, name = basename(path)): Entry => ({ name, path, 
 
 /** The folders a picker may browse: the readable roots, plus the work folder when picking runs. */
 function useRootList(runs: boolean) {
-  const roots = useRoots();
+  const roots = useRoots(true);
   const rootList = useMemo(() => {
     if (!roots.data) return [];
     return runs ? [...new Set([...roots.data.roots, roots.data.workdir])] : roots.data.roots;
@@ -205,7 +205,7 @@ const EMPTY: Record<Mode["kind"], { title: string; body: (formats?: FileFormat[]
   stack: noStacks,
   file: noStacks,
   table: { title: "No tables here", body: () => "Open a folder holding a CSV file." },
-  run: { title: "No results folders here", body: () => `A results folder is one a ${APP_NAME} run wrote, with its run record. Tables a script wrote open one at a time with Open a table…` },
+  run: { title: "No results folders here", body: () => `A results folder is one a ${APP_NAME} run wrote, with its run record, or a folder of tables a script wrote.` },
 };
 
 const LIST_WHAT: Record<Mode["kind"], string> = { folder: "Folders", stacks: "Folders and stacks", stack: "Folders and stacks", file: "Folders and images", table: "Folders and tables", run: "Folders and results" };
@@ -268,7 +268,7 @@ const shortName = (folder: string) => middleTruncate(basename(folder), BUTTON_NA
 
 /** The picker's buttons: what choosing means depends on the mode. */
 function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun }, mode, onCancel }: { browse: Browse; mode: Mode; onCancel: () => void }) {
-  // tables written by a script, not by a FluoroStats run (no run record): say why it does not open, and what does
+  // tables written by a script, not by a FluoroStats run (no run record): said so, and they open as tables (r14 walk-1 M-l)
   // a folder inside the run's data, or any other the server calls data, stays choosable (the server asks first), but is never the suggested answer
   const inData = mode.kind === "folder" && !!folder && !!mode.data && within(folder, mode.data);
   const guarded = useDataFolder(mode.kind === "folder" && mode.data !== undefined ? folder ?? null : null).data;
@@ -286,7 +286,7 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
       {mode.kind === "run" && !isRun && !scriptTables && <span className={s.hint}>Open a results folder to choose it.</span>}
       {scriptTables && (
         <span className={s.hint} role="note">
-          This folder holds tables but no {APP_NAME} run record, so it does not open as a run. Open each table with “Open a table…” from Search in the top bar.
+          A script wrote these tables, not a {APP_NAME} run (no run record): they open as tables, without a board.
         </span>
       )}
       {mode.kind === "folder" && folder && mode.summary && <span className={s.hint}>{mode.summary(folder)}</span>}
@@ -316,6 +316,11 @@ function PickerFoot({ browse: { folder, ticked, setTicked, volumes, files, isRun
       {mode.kind === "stacks" && (
         <Button variant="primary" disabled={!ticked.length} onClick={() => mode.onPick(ticked)}>
           {ticked.length ? `Add ${ticked.length} ${ticked.length === 1 ? "stack" : "stacks"}` : "Choose stacks"}
+        </Button>
+      )}
+      {scriptTables && folder && (
+        <Button variant="primary" title={folder} onClick={() => mode.onPick(folder)}>
+          Open its tables
         </Button>
       )}
       {mode.kind === "run" && isRun && folder && (

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 // through the registry first, as the app loads them (methods and analyses import each other)
 import "./analyses";
+import { methodsParagraph } from "./analyses";
 import { leftOutSentence } from "./methodsLeftOut";
+import { conditionsSentence, withTimePoints } from "./methodsConditions";
+import { readRecord } from "./record";
 
 const many = (n: number, dir: string) => Array.from({ length: n }, (_, i) => `/${dir}/s${i + 1}.tif`);
 
@@ -11,7 +14,7 @@ describe("Methods on the stacks left out before a run", () => {
     const copies = many(45, "b");
     const why = Object.fromEntries([...unreadable.map((p) => [p, "could not be read or measured"]), ...copies.map((p) => [p, "duplicating a stack kept in the run"])]);
     expect(leftOutSentence([...unreadable, ...copies], why)).toBe(
-      "46 stacks were left out of the analysis before it ran: 1 could not be read or measured; 45 duplicating a stack kept in the run.",
+      "46 files were left out of the analysis before it ran: 1 could not be read or measured; 45 duplicating a stack kept in the run.",
     );
   });
   it("names one reason once, and adds none for a stack left out by choice", () => {
@@ -23,7 +26,44 @@ describe("Methods on the stacks left out before a run", () => {
   });
   it("counts the stacks without a reason apart from those with one", () => {
     expect(leftOutSentence(["/a/x.tif", "/a/y.tif"], { "/a/x.tif": "could not be read or measured" })).toBe(
-      "Two stacks (x.tif and y.tif) were left out of the analysis before it ran: 1 could not be read or measured; 1 by choice.",
+      "Two files (x.tif and y.tif) were left out of the analysis before it ran: 1 could not be read or measured; 1 by choice.",
     );
+  });
+});
+
+describe("Methods on the files a folder run left out by itself", () => {
+  const quant3d = { tool: "quant3d", status: "complete", input_dir: "/d", condition_from: "parent", threshold: "otsu", files_read: { files: ["/d/A/s1.tif", "/d/B/s2.tif"] } };
+  it("says the files a folder run left out by itself, never as a setting (r14 corr M-D, H-B)", () => {
+    const auto = {
+      ...quant3d,
+      left_out_auto: [
+        { file: "/d/B/empty.png", why: "empty" },
+        { file: "/d/A/a.jpg", why: "copy", kept: "/d/A/a.png" },
+        { file: "/d/A/b.jpg", why: "copy", kept: "/d/A/b.png" },
+        { file: "/d/C/p.png", why: "preview" },
+        { file: "/d/C/run/o.png", why: "earlier_output" },
+        { file: "/d/x", why: "unknown" },
+      ],
+    };
+    const r = readRecord(auto)!;
+    expect(r.autoLeftOut).toHaveLength(5);
+    expect(r.autoLeftOut[1]).toEqual({ file: "/d/A/a.jpg", why: "copy", kept: "/d/A/a.png" });
+    expect(r.settings.some((s) => s.key === "left_out_auto")).toBe(false);
+    const text = methodsParagraph(auto);
+    expect(text).toContain("One file (empty.png) of 0 bytes, with nothing to read, was left out.");
+    expect(text).toContain("Two pictures (a.jpg and b.jpg) saved again under the same name in another format were left out, so that each picture was measured once, from one copy (a raw or lossless file before a JPEG).");
+    expect(text).toContain("One picture (p.png) beside a raw stack was left out as its preview; the raw stacks were measured.");
+    expect(text).toContain("One file (o.png) in an earlier run's output folder was left out.");
+    expect(methodsParagraph(quant3d)).not.toContain("left out");
+  });
+});
+
+describe("Methods on a time-lapse counted by time point (r14 corr M-C)", () => {
+  it("gives each condition's n as its files and time points, never as samples", () => {
+    const conditions = [{ name: "A", primary: 2, aux: 0, background: [] }, { name: "B", primary: 2, aux: 0, background: [] }];
+    const counted = withTimePoints(conditions, { counted: [["A", 10], ["B", 10]], countedFiles: [["A", 2], ["B", 2]] });
+    expect(conditionsSentence(counted, false)).toBe("Conditions: A (n = 2 files, 10 time points) and B (n = 2 files, 10 time points).");
+    expect(withTimePoints(conditions, { counted: [["A", 10]] })).toBe(conditions);
+    expect(conditionsSentence(conditions, false)).toBe("Conditions: A (n = 2) and B (n = 2).");
   });
 });

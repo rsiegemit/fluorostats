@@ -4,6 +4,7 @@
 
 import type { Analysis, AnalysisId } from "@/api/types";
 import type { SettingValues } from "@/components";
+import { namesRole } from "@/lib/liveDeadDyes";
 import { previewBody } from "@/lib/settingsRequest";
 
 export interface PreviewRequest {
@@ -54,6 +55,26 @@ export function channelMismatch(analysis: Shape, name: string, channels: number 
 export function analysisUnfit(analysis: Shape, slices: number | null | undefined, channels: number | null | undefined): string | null {
   if (sliceMismatch(analysis, "", slices)) return slices === 1 ? "needs a z-stack" : "needs 2D images";
   return channelMismatch(analysis, "", channels) ? "needs two channels" : null;
+}
+
+/** A channel name that says only its place ("C1", "CH0", "Channel 2"), as a file or the loader names an unnamed one. */
+const PLACE_NAME = /^\s*(c|ch|channel)\s*\d+\s*$/i;
+
+/**
+ * Why a live/dead count computes no viability on a stack whose channels are all named, none of them for a live or a dead
+ * stain (an immunostain: AF405, AF488, AF568), while that role is left to the engine: it would take the role's channel by
+ * place and give a viability of stains that are none (r14 walk-2 L-c). Null when it can, when a channel is unnamed (its
+ * stain is unknown: the engine's caveat says so), or the role's channel was chosen in the settings.
+ */
+export function dyeMismatch(analysis: Shape, name: string, names: readonly string[] | undefined, values: Readonly<Record<string, unknown>>): { message: string; fix: string } | null {
+  if (!countsLiveDead(analysis) || !names?.length || names.some((n) => !n.trim() || PLACE_NAME.test(n))) return null;
+  const missing = (["live", "dead"] as const).filter((role) => values[`${role}_channel`] == null && !names.some((n) => namesRole(role, n)));
+  if (!missing.length) return null;
+  const roles = missing.join(" or ");
+  return {
+    message: `No channel of ${name} is named for a ${roles} stain (${names.join(", ")}), so no viability is computed from it.`,
+    fix: `Choose the ${missing.length > 1 ? "live and dead channels" : `${roles} channel`} under Settings if the stack is a Live/Dead stain, or an analysis of other stains.`,
+  };
 }
 
 /** Why `analysis` cannot measure the stack (its slices, else its channels), undefined until its slices are known. */

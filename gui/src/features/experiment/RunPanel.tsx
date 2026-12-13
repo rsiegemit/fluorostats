@@ -368,7 +368,7 @@ function Question({ ex, q, onJump }: { ex: Experiment; q: ReturnType<typeof useR
     case "labels":
       return <LabelsQuestion {...q.labels} conditionOf={new Map(ex.draft.conditions.flatMap((c) => c.stacks.map((st) => [st.path, c.name.trim()] as const)))} />;
     case "extras":
-      return <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft)} onMark={q.extras.onMark} onRun={q.extras.onRun} />;
+      return <ExtrasQuestion n={q.extras.n} {...afterMarking(ex.draft, q.extras.blankNamed)} onMark={q.extras.onMark} onRun={q.extras.onRun} />;
     case "blanks":
       return q.blanks && <BlanksQuestion question={q.blanks.question} meaning={blanksMeaning(!!ex.manifestKind, ex.blanksUsed)} onAnswer={q.blanks.onAnswer} />;
     case "channels":

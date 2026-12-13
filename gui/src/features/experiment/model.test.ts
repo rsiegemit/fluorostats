@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTROL_SERIES } from "@/lib/color";
-import { conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
+import { afterMarking, conditionSummary, countDraft, type Draft, eachTimePoint, emptyDraft, leftOutHome, reducer, sharedStems, stackLabel } from "./model";
 import { missingStacks, sheetSentence, saveWhyNot } from "./ExperimentSheet";
 import { runTitle } from "./runProgress";
 import { sampleNoun } from "@/lib/sampleNoun";
@@ -255,6 +255,15 @@ describe("reducer", () => {
     const dismissed = reducer(one, { type: "dismissSuggestion", id, stackId: one.conditions[0]!.stacks[1]!.id });
     expect(countDraft(dismissed).suggestions).toBe(0);
   });
+
+  it("never counts a file named like a blank, still to be asked about, as a sample left after marking (r14 walk-1 M-j)", () => {
+    let d = withTwo();
+    const id = d.conditions[0]!.id;
+    d = reducer(d, { type: "addStacks", id, paths: ["/x/s1.oib", "/x/s2.oib", "/x/s3.oib", "/x/s3 extra.oib", "/x/blank.oib"] });
+    d = { ...d, conditions: d.conditions.map((c) => (c.id === id ? { ...c, stacks: c.stacks.map((s) => ({ ...s, suggestion: s.path.includes("extra") ? "maybe" : null })) } : c)) };
+    expect(afterMarking(d).left).toEqual(["Gelatin with 4 samples"]);
+    expect(afterMarking(d, ["/x/blank.oib"])).toEqual({ left: ["Gelatin with 3 samples"], thin: false });
+  });
 });
 
 describe("summaries", () => {
@@ -383,5 +392,18 @@ describe("Save experiment…, dimmed", () => {
     expect(saveWhyNot({ counts: counts(2), manifestKind: null, analysis: { title: "3D network and coverage" } as never })).toBe(
       "3D network and coverage is not saved as an experiment file. To run it again, open its run in Results and choose Repeat….",
     );
+  });
+});
+
+describe("files left out because they cannot be read are files, never stacks (r14 walk-1 N-3)", () => {
+  it("says so in the conditions' sentence, and stacks left out by choice stay stacks", () => {
+    let d = reducer(emptyDraft(), { type: "addCondition", name: "Gel A" });
+    const id = d.conditions[0]!.id;
+    d = reducer(d, { type: "addStacks", id, paths: ["/d/s1.tif", "/d/s2.tif", "/d/s3.tif", "/d/corrupt.tif", "/d/empty.tif"] });
+    const ids = d.conditions[0]!.stacks.slice(3).map((st) => st.id);
+    const unreadable = reducer(d, { type: "removeStacks", stackIds: ids, why: Object.fromEntries(ids.map((i) => [i, "could not be read: cut short or damaged"])) });
+    expect(sheetSentence(unreadable)).toMatch(/ 2 files are left out, listed below\.$/);
+    const chosen = reducer(d, { type: "removeStacks", stackIds: ids });
+    expect(sheetSentence(chosen)).toMatch(/ 2 stacks are left out, listed below\.$/);
   });
 });

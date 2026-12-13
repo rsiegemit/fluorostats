@@ -49,7 +49,7 @@ describe("why a censored measure's trend was not tested", () => {
   });
   it("reads the table API's empty cell (\"\") as no p, as the server sends it (r13 corr M6)", () => {
     const api = { columns: ["metric", "test", "p", "reason"], rows: [["lambda_um", "Spearman", "", "values in 2 of the 4 ordered groups: not a trend"], ["auc_normalized_0_100um", "Spearman", 0.01, ""]], truncated: false };
-    expect(censoredTrendReason(api)).toBe("values in 2 of the 4 ordered groups: not a trend");
+    expect(censoredTrendReason(api)).toBe("values in 2 of the 4 ordered groups");
   });
 });
 

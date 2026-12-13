@@ -9,6 +9,10 @@ import { useNow } from "@/features/jobs/useNow";
 import { useRunPlans } from "./runPlan";
 import { rememberRun } from "./runEstimate";
 
+/** What is announced when a run ends on screen, its samples in the run's own word: "1 image measured" for single 2D
+    images, never "1 stack" (r14 walk-4). */
+export const finishedWords = (done: number, noun: string) => `Run finished: ${done} ${noun}${done === 1 ? "" : "s"} measured. Results are open.`;
+
 /** The run shown on the Running screen: its job, live log and plan, the time left, and
     the step to Results when it finishes while it is on screen. */
 export function useRunningJob(jobId: string) {
@@ -18,6 +22,7 @@ export function useRunningJob(jobId: string) {
   const stream = useJobStream(jobId, !listed || isActive(listed.status));
   const job = stream.job ?? listed;
   const plan = useRunPlans((s) => s.plans[jobId]) ?? null;
+  const noun = plan?.noun ?? "stack";
   const now = useNow();
   const navigate = useNavigate();
   // the Running screen may stay mounted while another view is shown: only on screen does it speak or move on
@@ -37,12 +42,12 @@ export function useRunningJob(jobId: string) {
       if (took !== null) rememberRun(job.kind, took, done);
       // off screen, the top bar's finish notice says it (useFinishToasts)
       if (!onScreen.current) return;
-      announce(`Run finished: ${done} ${done === 1 ? "stack" : "stacks"} measured. Results are open.`);
+      announce(finishedWords(done, noun));
       viewWillChange();
       navigate(resultsHref(job.id));
     } else if (watched.current) {
       watched.current = false;
-      if (onScreen.current) announce(job.status === "failed" ? "The run failed. The reason is on screen." : "The run stopped before every stack was measured.");
+      if (onScreen.current) announce(job.status === "failed" ? "The run failed. The reason is on screen." : `The run stopped before every ${noun} was measured.`);
     }
     // the job object changes on every event; only its status matters here
     // eslint-disable-next-line react-hooks/exhaustive-deps
