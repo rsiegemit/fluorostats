@@ -85,10 +85,10 @@ def test_an_image_is_left_out_as_a_preview_only_when_named_after_a_stack_beside_
         f.write_bytes(b"x")
     (empty / "empty.tif").write_bytes(b"")  # no stack: nothing to be a preview of
     assert find_inputs(empty, {".tif", ".png"}) == ([empty / "empty.tif", *pngs], [])
-    # samples saved some as TIFF, some as PNG: numbered alike, none named after another
-    for f in ("day 3 1.tif", "day 3 2.png", "y0.png", "stack.tif"):
+    # samples saved in mixed formats (r14 walk-5 N1): numbered alike, none named after another
+    for f in ("day 3 1.tif", "day 3 2.png", "y0.png", "stack.tif", "s3.jpg", "s4.bmp"):
         (other / f).write_bytes(b"x")
-    assert find_inputs(other, {".tif", ".png"})[1] == []
+    assert find_inputs(other, {".tif", ".png", ".jpg", ".bmp"})[1] == []
     # a render named with the stack's first words, told apart by more than a number
     for f in ("Gel A raw format.oib", "Gel A z-stack merge.png", "Gel A raw format MIP.jpg"):
         (named / f).write_bytes(b"x")
