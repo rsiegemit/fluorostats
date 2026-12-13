@@ -13,6 +13,8 @@ describe("a run's name in the rail (aes A11, walk-3 L9, paper 13; r13 aes X2)", 
     const long = "A very long experiment name written in full by its author";
     expect(railTitle(long)).toEqual({ head: long, tail: "" });
     expect(railTitle(`${long} · a second part that is long as well`).tail).toBe("");
+    // a setting named at length keeps its value whole (r14 walk-3 L9)
+    expect(railTitle("Copy run · Signal threshold Li")).toEqual({ head: "Copy run · Signal threshold", tail: " Li" });
     expect(Object.values(railTitle(`${long} · Sensitivity 1.3`)).join("")).not.toMatch(/…/);
   });
 });
