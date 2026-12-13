@@ -104,12 +104,20 @@ function gapSpan(short: readonly ShortBlank[]): string {
  * The deep stacks' notice, naming the condition whose blank it is: "Gel A's blank is shallower than 2 of its stacks (by
  * 4.8–24 µm)"; for several conditions "The blanks are shallower than 6 of the stacks (by 4.8–24 µm)" (paper 11, fd L9).
  */
-export function shortTitle(short: readonly ShortBlank[]): string {
+export function shortTitle(short: readonly ShortBlank[], shared = 0): string {
   const stacks = eachOnce(short);
   const groups = [...new Set(stacks.map((b) => b.group))];
   const n = stacks.length;
+  // every condition shares the same blanks (`shared` of them): never one condition's "its blank" (r13 paper N8)
+  if (shared > 0) return `The shared ${shared === 1 ? "blank is" : "blanks are"} shallower than ${n === 1 ? "1 stack" : `${n} stacks`} (by ${gapSpan(stacks)})`;
   if (groups.length === 1 && groups[0]) return `${groups[0]}\u2019s blank is shallower than ${n} of its stacks (by ${gapSpan(stacks)})`;
   return `The blanks are shallower than ${n} of the stacks (by ${gapSpan(stacks)})`;
+}
+
+/** How many blanks every condition shares, the same files in each (the Record's "Every condition shares the same 6 blanks"); 0 when they differ. */
+function sharedBlanks(conditions: readonly { background: readonly string[] }[]): number {
+  const key = (c: { background: readonly string[] }) => [...c.background].sort().join("\u0000");
+  return conditions.length > 1 && conditions[0]!.background.length > 0 && conditions.every((c) => key(c) === key(conditions[0]!)) ? conditions[0]!.background.length : 0;
 }
 
 /** Every blank short by a sliver: one quiet line, not a warning. */
@@ -174,7 +182,7 @@ export function BlankNotices({ run, analyses, leftOut, className }: { run: Run; 
       )}
       {short.length > 0 && short.every(tiny) && <ShortNote short={short} />}
       {short.length > 0 && !short.every(tiny) && (
-        <Folded tone="warn" title={shortTitle(short)}>
+        <Folded tone="warn" title={shortTitle(short, sharedBlanks(record?.conditions ?? []))}>
           <p>Below the blank&rsquo;s last slice, that slice&rsquo;s level is subtracted. Image the blank as deep as its samples to measure the background there.</p>
           {/* folded already: the list shows whole once Show opens the notice */}
           {shortList}
