@@ -532,7 +532,7 @@ function quantSentences(is3d: boolean): SentenceFn {
     const found = r.inputs.find((i) => i.label === "Files")?.paths.length ?? null;
     const skipped = r.skipped ?? [];
     const files = found === null ? null : found - skipped.length;
-    const unit = is3d ? "z-stacks" : "images";
+    const unit = `${is3d ? "z-stack" : "image"}${files === 1 ? "" : "s"}`; // "on 1 image" (r15 quant walk RG1)
     const skeleton = is3d && m.no_skeleton !== true;
     const branch = asFinite(m.min_branch_length);
     const prune = skeleton && m.prune === true && branch !== null ? ` (spurs shorter than ${pyG(branch)} µm pruned)` : "";
