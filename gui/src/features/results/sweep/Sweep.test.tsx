@@ -202,6 +202,9 @@ describe("the Sweep view", () => {
     wrap(<SweepView path="/runs/a" order={order} control={null} jobs={[]} />);
     expect(await screen.findByRole("columnheader", { name: "Gel, n = 2" })).toBeInTheDocument();
     expect(screen.queryByText(/\(n = 2\)/)).toBeNull();
+    // every other condition's head says its n too, never some and not others (r13 paper N19)
+    const heads = screen.getAllByRole("columnheader").slice(1).filter((h) => h.textContent !== "Trend ρ");
+    for (const h of heads) expect(h.textContent).toMatch(/, n = \d+$/);
   });
 
   it("says n per value where it varies, and runs a value that did not finish again", async () => {

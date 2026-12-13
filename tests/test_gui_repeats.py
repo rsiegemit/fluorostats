@@ -64,7 +64,9 @@ def test_a_manifest_run_opened_from_disk_is_repeated_among_the_apps_runs(env):
     m = domains_manifest(p)
     m["groups"][0]["stacks"].append({"label": "a2", "path": p["a2"]})
     m["groups"][1]["stacks"].append({"label": "b3", "path": p["b3"]})
-    folder = run_elsewhere(env, {"kind": "domains", "manifest": m}, "Gel run")
+    # named by its record's title, never the folder a script wrote it to (r13 walk-1 M-k)
+    m["title"] = "Gel run"
+    folder = run_elsewhere(env, {"kind": "domains", "manifest": m}, "registered_output")
     c = client([env["root"], env["results"]], env["tmp"] / "work")
     assert c.get("/api/run/repeat", params={"path": str(folder)}).json() == {
         "why": None,
