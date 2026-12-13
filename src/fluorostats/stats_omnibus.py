@@ -187,7 +187,8 @@ def omnibus_table(
     noun = secondary_noun or SECONDARY_NOUN
     more = _family_table(df, extra, group, method, refused, twin_of, noun)
     return pd.concat(
-        [main.assign(family="main"), more.assign(family="secondary")], ignore_index=True
+        [main.assign(family=stats.FAMILY_MAIN), more.assign(family=stats.FAMILY_SECONDARY)],
+        ignore_index=True,
     )
 
 

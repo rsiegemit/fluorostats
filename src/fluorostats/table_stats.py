@@ -334,10 +334,8 @@ def _with_bh(
     if apart:
         main = [r for r in rows if r["metric"] not in apart]
         more = [r for r in rows if r["metric"] in apart]
-        return [
-            *({**r, "family": "main"} for r in _with_bh(main, across)),
-            *({**r, "family": "secondary"} for r in _with_bh(more, f"secondary {across}")),
-        ]
+        secondary = f"{stats.FAMILY_SECONDARY} {across}"
+        return stats.tag_families(_with_bh(main, across), _with_bh(more, secondary))
     qs = stats.bh_fdr([r["p"] for r in rows])
     n_tested = sum(r["p"] == r["p"] for r in rows)
     correction = family_correction(n_tested, across)
@@ -361,10 +359,9 @@ def pairwise(d: Design) -> dict[str, pd.DataFrame]:
     twin_of = d.twins()
     rows = mann_whitney_contrasts(entries(main), across, refuse, twin_of)
     if d.apart:
-        more = mann_whitney_contrasts(entries(d.apart), f"secondary {across}", refuse, twin_of)
-        rows = [{**r, "family": "main"} for r in rows] + [
-            {**r, "family": "secondary"} for r in more
-        ]
+        secondary = f"{stats.FAMILY_SECONDARY} {across}"
+        more = mann_whitney_contrasts(entries(d.apart), secondary, refuse, twin_of)
+        rows = stats.tag_families(rows, more)
     tests = pd.DataFrame([{**r, "statistic": r["U"]} for r in rows])
     pairs = tests[[*TWO_GROUP_COLUMNS, "same_as", *d.family_columns()]]
     # with three or more groups, whether any differs at all, beside every pair
