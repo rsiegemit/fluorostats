@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from ..colors import OKABE
@@ -512,8 +513,9 @@ EVENTS_HEARTBEAT_S = 15.0
 @router.get("/jobs/{job_id}/events")
 async def job_events(request: Request, job_id: str, interval: float = Query(0.25, ge=0.1, le=5)):
     """Server-sent events: ``log`` (new console text) and ``job`` (state), until the
-    job ends; a comment line every `EVENTS_HEARTBEAT_S` when nothing else was sent."""
-    _job(request, job_id)
+    job ends; a comment line every `EVENTS_HEARTBEAT_S` when nothing else was sent. The
+    jobs' lock and the log file are waited on in a worker thread, never the event loop."""
+    await run_in_threadpool(_job, request, job_id)
     jobs = request.app.state.jobs
 
     async def stream():
@@ -521,8 +523,8 @@ async def job_events(request: Request, job_id: str, interval: float = Query(0.25
         while True:
             # state before log: a job is final only after its last line is written,
             # so the log read after a final state is complete
-            job = jobs.get(job_id)
-            text, offset = jobs.log(job_id, offset)
+            job = await run_in_threadpool(jobs.get, job_id)
+            text, offset = await run_in_threadpool(jobs.log, job_id, offset)
             state = job.model_dump_json()
             said = bool(text) or state != last
             if text:

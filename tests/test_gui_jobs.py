@@ -646,6 +646,35 @@ def test_manifest_stacks_and_blanks_must_lie_in_the_roots(env, tmp_path):
     assert c.get("/api/jobs").json() == []  # nothing was queued
 
 
+def test_a_slow_submit_never_holds_up_the_other_requests(tmp_path, sleeper, monkeypatch):
+    """(cycle server #4) Counting a job's stacks and workers reads every stack's header, for
+    seconds on a network share: done while the jobs' lock was held, it stalled every
+    request that asks for a job (the progress streams, the jobs list)."""
+    import threading
+
+    from fluorostats.gui import jobs as gui_jobs
+
+    jm = JobManager(tmp_path / "w", max_jobs=0, python=sleeper)  # nothing starts
+    counting, done = threading.Event(), threading.Event()
+
+    def slow(kind, spec):
+        counting.set()
+        done.wait(10)
+        return 1
+
+    monkeypatch.setattr(gui_jobs, "count_workers", slow)
+    submit = threading.Thread(target=jm.submit, args=("quant3d", {"input_dir": "x"}, None, "a"))
+    submit.start()
+    assert counting.wait(10)
+    listing = threading.Thread(target=jm.list)
+    listing.start()
+    listing.join(2)
+    stalled = listing.is_alive()
+    done.set()
+    submit.join(10)
+    assert not stalled and [j.label for j in jm.list()] == ["a"]
+
+
 def test_jobs_to_one_output_folder_get_distinct_folders(tmp_path, sleeper):
     jm = JobManager(tmp_path / "w", max_jobs=0, python=sleeper)  # nothing starts
     spec = {"input_dir": str(tmp_path)}
