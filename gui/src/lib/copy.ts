@@ -35,3 +35,9 @@ export const SINGLE_TEST = "a single test, not corrected";
 
 /** The title of the question a run whose input folder moved asks before it runs again (Repeat, Run again). */
 export const MOVED_INPUT = "The folder this run read has moved";
+
+/** A depth profile's two measures in words: each chart's axis title and the profile tables' columns (r13 walk-6 M5). */
+export const PROFILE_AXES = {
+  normalized: "Intensity relative to the surface",
+  bg_subtracted: "Background-subtracted intensity",
+} as const;
