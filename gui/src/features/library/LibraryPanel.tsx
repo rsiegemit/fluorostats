@@ -166,7 +166,9 @@ function LibraryBody({ library, filterRef, selectedPath, onOpen, action }: Libra
   const { roots, folder, files, entries, filter, setFilter, keepFocus, up, bodyRef, allFiles, setAllFiles, otherFiles } = library;
   const { data: formats } = useFormats();
   return (
-    <div className={s.body} ref={bodyRef}>
+    // tabIndex -1: Firefox makes a scrolling box a Tab stop, and this one scrolls only while the list holds the
+    // keyboard (its keys hint shows), so Shift+Tab onto it leaves the box, and the dialog, with no stop to rest on
+    <div className={s.body} ref={bodyRef} tabIndex={-1}>
       {roots.isError || files.isError ? (
         <div className={s.pad}>
           <Notice tone="error" title={FOLDER_UNLISTED}>

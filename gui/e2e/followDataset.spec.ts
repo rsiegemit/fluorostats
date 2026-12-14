@@ -69,6 +69,7 @@ test("File › Open Folder… in the desktop app opens that dataset: the title, 
   await expect(condition(page, "Control")).toBeVisible();
   await workspace(page, "Explore").click();
   await choose(page, path.join(dataRoot(), "Series A"));
+  const remembered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/prefs") && !!r.request().postData()?.includes("Series A"));
   await page.keyboard.press("ControlOrMeta+O");
   await expect(documentName(page)).toHaveText("Series A");
   await expect.poll(() => windowTitle(page)).toBe("Series A — FluoroStats");
@@ -77,7 +78,9 @@ test("File › Open Folder… in the desktop app opens that dataset: the title, 
   // nothing changes before the answer
   await expect(condition(page, "Control")).toBeVisible();
   await expect(condition(page, "48 h")).toHaveCount(0);
-  // the next launch opens the same dataset, and asks again
+  // the next launch opens the same dataset, and asks again; the app writes what it remembers 200 ms after a change,
+  // so a relaunch sooner than that is one without it
+  await remembered;
   await page.reload();
   await expect(documentName(page)).toHaveText("Series A");
   await expect(page.getByText("This experiment is from experiment.")).toBeVisible();
