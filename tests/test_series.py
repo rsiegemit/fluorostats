@@ -3,6 +3,7 @@ an input of its own (`io.Frame`), never only the first (gen-engine M2)."""
 
 from __future__ import annotations
 
+import importlib
 import json
 import pickle
 import sys
@@ -16,7 +17,7 @@ import tifffile
 from click.testing import CliRunner
 from cli_data import blob_3d
 
-from fluorostats import cli_measure, cli_paths, io, io_vendors, manifest
+from fluorostats import cli_measure, cli_paths, io, io_vendors, manifest, notes
 from fluorostats.cli import cli
 from fluorostats.io import Frame
 from fluorostats.io_canonical import series, series_at
@@ -222,3 +223,45 @@ def test_an_nd2_position_is_chosen_by_its_series(monkeypatch, tmp_path):
     path.write_bytes(b"")
     assert io.series_names(path) == ["Position 1", "Position 2", "Position 3"]
     assert io.load_volume(Frame(path, frame=None, series=2))[0].max() == 3
+
+
+# --- a container named in a depth, domains or Live/Dead manifest without a series ---
+
+
+@pytest.mark.parametrize("driver", ["depth_manifest", "domains_batch", "viability_manifest"])
+def test_a_manifest_container_without_series_is_each_of_its_images(driver, tmp_path):
+    path = container(tmp_path / "Experiment.ome.tif")
+    single = tmp_path / "single.tif"
+    tifffile.imwrite(single, blob_3d(0))
+    stacks = [
+        {"label": "Exp", "path": str(path)},
+        {"label": "one", "path": str(path), "series": 2},
+        {"label": "plain", "path": str(single)},
+    ]
+    spec = tmp_path / "manifest.json"
+    spec.write_text(json.dumps({"groups": [{"name": "A", "stacks": stacks}]}))
+    load = importlib.import_module(f"fluorostats.{driver}").load_manifest
+    with notes.collecting() as caught:
+        loaded = load(spec)
+    got = loaded["groups"][0]["stacks"]
+    assert [(st["label"], st.get("series")) for st in got] == [
+        *((f"Exp [{n}]", i) for i, n in enumerate(NAMES)),
+        ("one", 2),
+        ("plain", None),
+    ]
+    said = [w.message for w in caught if getattr(w.message, "code", "") == "series_as_samples"]
+    assert len(said) == 1 and "Experiment.ome.tif: its 4 images (series)" in str(said[0])
+
+
+def test_a_depth_run_measures_every_series_and_says_so(tmp_path):
+    path = container(tmp_path / "Experiment.ome.tif")
+    out = tmp_path / "out"
+    stacks = [{"label": "Exp", "path": str(path)}]
+    spec = {"output_dir": str(out), "groups": [{"name": "A", "stacks": stacks}]}
+    (tmp_path / "manifest.json").write_text(json.dumps(spec))
+    res = CliRunner().invoke(cli, ["depth", str(tmp_path / "manifest.json")])
+    assert res.exit_code == 0, res.output
+    stacks = pd.read_csv(out / "auc_per_stack.csv")["stack"].tolist()
+    assert stacks == [f"Exp [{n}]" for n in NAMES]
+    record = json.loads((out / "run_config.json").read_text("utf-8"))
+    assert "series_as_samples" in {n["code"] for n in record["notes"]}

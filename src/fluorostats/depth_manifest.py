@@ -10,8 +10,8 @@ from typing import Any
 
 from . import depth
 from .colors import color_problems
-from .manifest import check_depth, note_repeated_samples, require_groups, resolve_paths
-from .manifest import retention_depths
+from .manifest import check_depth, expand_series, note_repeated_samples, require_groups
+from .manifest import resolve_paths, retention_depths
 
 # The value of every optional manifest field a manifest leaves out (``output_dir``,
 # "depth_output", apart: it is filled before paths are resolved).
@@ -43,6 +43,7 @@ def load_manifest(path: Path) -> dict:
     for k, v in DEFAULTS.items():
         m.setdefault(k, copy.deepcopy(v))
     _validate(m)
+    m = expand_series(m)
     m["windows"] = [depth.parse_window(w) for w in m["auc_windows_um"]]
     m["retention_depths_um"] = retention_depths(m["retention_depths_um"])
     return m

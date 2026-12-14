@@ -87,11 +87,7 @@ def each_series(files: list[Path]) -> list[Path]:
             out.append(f)
             continue
         out += [iq_io.Frame(f, frame=None, series=i, series_name=n) for i, n in enumerate(names)]
-        notes.note(
-            f"{f.parent.name}/{f.name}: its {len(names)} images (series) are measured as "
-            f"{len(names)} samples, each named by its series.",
-            "series_as_samples",
-        )
+        iq_io.note_series_as_samples(f, len(names))
     return out
 
 
