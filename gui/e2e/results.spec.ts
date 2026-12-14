@@ -313,31 +313,35 @@ test.describe("a finished domains run", () => {
     });
   }
 
-  test("Tables › Make a figure keeps the run's condition colours and waits for a measure", async ({ page }) => {
-    await resultTab(page, /^Tables/).click();
-    await chooseTable(resultPanel(page), "Per stack");
-    await resultPanel(page).getByRole("button", { name: "Analyse", exact: true }).click();
-    await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Make a figure…" }).click();
-    const dialog = page.getByRole("dialog", { name: "Make a figure" });
-    const run = dialog.getByRole("button", { name: "Run" });
-    await expect(dialog.getByText("Choose measures to plot.")).toBeVisible();
-    await expect(run).toBeDisabled();
-    await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("switch").first().check();
-    await expect(run).toBeEnabled();
-    // the request is what is checked: it is not sent on, so no figure job runs beside the other tests; the route is in
-    // place before Run is pressed (under load an unawaited route let the request through, and no body ever came)
-    let resolveBody: (body: Record<string, unknown>) => void = () => {};
-    const submitted = new Promise<Record<string, unknown>>((resolve) => (resolveBody = resolve));
-    await page.route("**/api/jobs", (route) => {
-      if (route.request().method() !== "POST") return route.fallback();
-      resolveBody(route.request().postDataJSON() as Record<string, unknown>);
-      return route.abort();
+  test.describe(() => {
+    // the figure request is aborted below, which Chromium may log as a failed load
+    test.use({ expectedConsoleErrors: [/net::ERR_FAILED/] });
+    test("Tables › Make a figure keeps the run's condition colours and waits for a measure", async ({ page }) => {
+      await resultTab(page, /^Tables/).click();
+      await chooseTable(resultPanel(page), "Per stack");
+      await resultPanel(page).getByRole("button", { name: "Analyse", exact: true }).click();
+      await page.getByRole("menu", { name: "Analyse" }).getByRole("menuitem", { name: "Make a figure…" }).click();
+      const dialog = page.getByRole("dialog", { name: "Make a figure" });
+      const run = dialog.getByRole("button", { name: "Run" });
+      await expect(dialog.getByText("Choose measures to plot.")).toBeVisible();
+      await expect(run).toBeDisabled();
+      await dialog.getByRole("group", { name: "Measures to plot" }).getByRole("switch").first().check();
+      await expect(run).toBeEnabled();
+      // the request is what is checked: it is not sent on, so no figure job runs beside the other tests; the route is in
+      // place before Run is pressed (under load an unawaited route let the request through, and no body ever came)
+      let resolveBody: (body: Record<string, unknown>) => void = () => {};
+      const submitted = new Promise<Record<string, unknown>>((resolve) => (resolveBody = resolve));
+      await page.route("**/api/jobs", (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        resolveBody(route.request().postDataJSON() as Record<string, unknown>);
+        return route.abort();
+      });
+      await run.click();
+      const body = (await submitted) as { kind: string; params: Record<string, unknown> };
+      expect(body.kind).toBe("figure");
+      expect(body.params.order).toBe("Control, Treated");
+      expect(body.params.colors).toMatch(/^Control=#[0-9a-f]{6}, Treated=#[0-9a-f]{6}$/);
     });
-    await run.click();
-    const body = (await submitted) as { kind: string; params: Record<string, unknown> };
-    expect(body.kind).toBe("figure");
-    expect(body.params.order).toBe("Control, Treated");
-    expect(body.params.colors).toMatch(/^Control=#[0-9a-f]{6}, Treated=#[0-9a-f]{6}$/);
   });
 
   test("a dot opens its stack in Explore", async ({ page }) => {
