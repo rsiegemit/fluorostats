@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Contrast, MetricSpec } from "../summaryModel";
 import { summarySpec } from "@/lib/analyses";
 import { TEST_CATALOG } from "@/test/catalog";
-import { planCorrections, planNames } from "./plan";
+import { planCorrections, planNames, planSizes } from "./plan";
 import { canonicalPair, familyColumns, powerJob } from "./usePowerPlan";
 
 describe("the measures Plan's 'across measures' correction counts", () => {
@@ -53,6 +53,12 @@ describe("the power job Plan runs", () => {
   it("sends the correction's level and switch, and every setting it states, from named constants", () => {
     expect(powerJob(board, lambda, { a: "Gel A", b: "Gel B 1%" }, run!).params).toMatchObject({ alpha: 0.025, fdr: false, metrics: ["lambda_um"], n_boot: 1000, target: 0.8 });
     expect(powerJob(board, lambda, { a: "Gel A", b: "Gel B 1%" }, measures!).params).toMatchObject({ alpha: 0.05, fdr: true, metrics: ["lambda_um", "auc_normalized_0_100um"] });
+  });
+
+  it("simulates 3 to 12 per condition, or further for a noisy measure that needs 15 (gen-gui 12)", () => {
+    expect(powerJob(board, lambda, { a: "Gel A", b: "Gel B 1%" }, single!).params!.ns).toBe("3,4,5,6,7,8,9,10,11,12");
+    expect(powerJob(board, lambda, { a: "Gel A", b: "Gel B 1%" }, single!, 20).params!.ns).toBe("3,4,5,6,7,8,9,10,11,12,15,20");
+    expect(planSizes(50).at(-1)).toBe(50);
   });
 });
 
