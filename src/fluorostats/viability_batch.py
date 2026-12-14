@@ -290,9 +290,10 @@ def analyse_stack(path: Path, cfg: dict) -> dict:
         dead_mip,
         method=cfg["count_method"],
         threshold=seg.get("method", viab.DEFAULT_SEG_METHOD),
+        sampling=(py, px),
         **seg_count,
     )
-    regime = viab.choose_count_method(live_mip, **seg)  # transparent regime
+    regime = viab.choose_count_method(live_mip, (py, px), **seg)  # transparent regime
     three_d = _three_d_readouts(live, dead, seg, cfg.get("shortcuts_2d", False))
     if cfg.get("figure"):  # the projections, drawn once every stack's are known
         calibrated = axis_sources(meta).get("x") != "default"

@@ -30,7 +30,7 @@ from typing import NamedTuple
 import numpy as np
 
 from . import notes
-from .objects import count_local_maxima, label_3d, watershed_split
+from .objects import count_local_maxima, label_3d, relative_sampling, watershed_split
 from .segment import binarize, label_sizes
 from .viability_channels import (
     DEAD_DYES,
@@ -84,20 +84,22 @@ def _mask(
     )
 
 
-def _count_cc(ch, sig, cseg, min_distance, threshold_rel) -> int:
+def _count_cc(ch, sig, cseg, min_distance, threshold_rel, scale) -> int:
     return label_3d(_mask(ch, **cseg), min_size=COUNT_MIN_SIZE)[1]
 
 
-def _count_watershed(ch, sig, cseg, min_distance, threshold_rel) -> int:
-    return watershed_split(_mask(ch, **cseg), min_distance=min_distance)[1]
+def _count_watershed(ch, sig, cseg, min_distance, threshold_rel, scale) -> int:
+    return watershed_split(_mask(ch, **cseg), min_distance=min_distance, sampling=scale)[1]
 
 
-def _count_maxima(ch, sig, cseg, min_distance, threshold_rel) -> int:
-    return count_local_maxima(ch, min_distance, threshold_rel, smooth_sigma=sig)["count"]
+def _count_maxima(ch, sig, cseg, min_distance, threshold_rel, scale) -> int:
+    found = count_local_maxima(ch, min_distance, threshold_rel, smooth_sigma=sig, sampling=scale)
+    return found["count"]
 
 
 class _Counter(NamedTuple):
-    """A count method: ``count(ch, sigma, seg, min_distance, threshold_rel)`` and
+    """A count method: ``count(ch, sigma, seg, min_distance, threshold_rel, scale)``
+    (``scale``: `objects.relative_sampling`, None for equal axes) and
     whether it takes a smoothing sigma estimated from the cell radius (``smoothed``;
     the others are given 0.0)."""
 
@@ -152,7 +154,7 @@ def live_dead_fractions(
     return out
 
 
-def _estimate_regime(channel: np.ndarray, **seg) -> dict:
+def _estimate_regime(channel: np.ndarray, scale: tuple[float, ...] | None, **seg) -> dict:
     """Estimate cell size, SNR, and crowding to pick a counting method.
 
     Crowding = (smoothed peak count) / (connected-component count): when cells
@@ -160,8 +162,8 @@ def _estimate_regime(channel: np.ndarray, **seg) -> dict:
     so the ratio rises. Gated behind SNR so noise (which inflates peaks) does not
     masquerade as crowding.
 
-    The radius is in voxels, from the median object voxel count, so it assumes
-    isotropic voxels (on anisotropic stacks it is a voxel-count equivalent).
+    The radius is in voxels of the finest axis, from the median object voxel count
+    (each voxel counted as its size relative to the finest axis's, ``scale``).
     """
     seg = {**seg, "min_size": COUNT_MIN_SIZE}  # never let a large min_size hide cells
     mask = _mask(channel, **seg)
@@ -173,18 +175,22 @@ def _estimate_regime(channel: np.ndarray, **seg) -> dict:
     labels, n_cc = label_3d(mask, min_size=COUNT_MIN_SIZE)
     sizes = label_sizes(labels, n_cc)[1:]
     med = float(np.median(sizes)) if sizes.size else 0.0
+    med *= 1.0 if scale is None else float(np.prod(scale))
     radius = (med / np.pi) ** 0.5 if ch.ndim == 2 else (med * 0.75 / np.pi) ** (1 / 3)
     n_pk = count_local_maxima(
         ch,
         min_distance=max(2, int(radius / RADIUS_PER_SIGMA)),
         threshold_rel=REGIME_THRESHOLD_REL,
         smooth_sigma=max(1.0, radius / RADIUS_PER_SIGMA),
+        sampling=scale,
     )["count"]
     crowding = n_pk / max(n_cc, 1)
     return {"radius": radius, "snr": snr, "crowding": float(crowding), "n_cc": n_cc}
 
 
-def choose_count_method(channel: np.ndarray, **seg) -> dict:
+def choose_count_method(
+    channel: np.ndarray, sampling: tuple[float, ...] | None = None, **seg
+) -> dict:
     """Pick a counting method for an intensity channel from its image regime.
 
     Transparent heuristic (returns its reasoning; always overridable):
@@ -207,9 +213,10 @@ def choose_count_method(channel: np.ndarray, **seg) -> dict:
 
     Returns dict: method, smooth_sigma, and the estimated regime metrics (radius,
     snr, crowding: NaN when no cell is segmented; n_cc). The radius and
-    smooth_sigma are in voxels (isotropic voxels assumed).
+    smooth_sigma are in voxels of the finest axis of ``sampling`` (the per-axis voxel
+    size; without it every axis alike).
     """
-    r = _estimate_regime(channel, **seg)
+    r = _estimate_regime(channel, relative_sampling(sampling), **seg)
     # Conservative: default to the noise-robust method (CC), escalate to maxima
     # ONLY when the image is clearly clean AND clearly crowded. Crowding and noise
     # both inflate peak counts and are not cleanly separable from image statistics,
@@ -260,14 +267,18 @@ def _count_record() -> dict:
     return out
 
 
-def _count_every_method(live: np.ndarray, dead: np.ndarray, count_one, rseg: dict) -> dict:
+def _count_every_method(
+    live: np.ndarray, dead: np.ndarray, count_one, rseg: dict, sampling
+) -> dict:
     """``method="all"`` of `live_dead_by_count`: every count method on both channels,
     their median consensus and spread."""
     out = _count_record()
     # auto-smooth the smoothed methods from each channel's estimated radius
     # (no cells -> radius NaN -> no smoothing)
-    sig_l = float(np.nan_to_num(choose_count_method(live, **rseg)["radius"])) / RADIUS_PER_SIGMA
-    sig_d = float(np.nan_to_num(choose_count_method(dead, **rseg)["radius"])) / RADIUS_PER_SIGMA
+    sig_l, sig_d = (
+        float(np.nan_to_num(choose_count_method(ch, sampling, **rseg)["radius"])) / RADIUS_PER_SIGMA
+        for ch in (live, dead)
+    )
     for m in COUNT_METHODS:
         smoothed = _COUNTERS[m].smoothed
         nl = count_one(live, m, sig_l if smoothed else 0.0)
@@ -296,6 +307,7 @@ def live_dead_by_count(
     threshold_rel: float = 0.15,
     smooth_sigma: float = 0.0,
     threshold: str = DEFAULT_SEG_METHOD,
+    sampling: tuple[float, ...] | None = None,
     **seg,
 ) -> dict:
     """Viability from object counts instead of area, so touching cells still count one each.
@@ -318,8 +330,10 @@ def live_dead_by_count(
       method can be called best for an image, so ``all`` reports their median and their
       spread.
 
-    ``min_distance`` and ``smooth_sigma`` are in voxels (pixels in 2D) on every
-    axis, so they assume isotropic voxels.
+    ``min_distance`` and ``smooth_sigma`` are in voxels (pixels in 2D) of the finest
+    axis of ``sampling``, the per-axis voxel size (e.g. ``(z, y, x)`` µm), and
+    proportionally fewer on a coarser axis, so two cells one z-step apart stay two at a
+    5 µm z-step; without ``sampling`` every axis counts alike.
 
     ``threshold`` is the `segment.binarize` method the counts segment with (``method``
     is the counting mode); other ``seg`` keys (``min_size``, ``threshold_scale``)
@@ -344,21 +358,22 @@ def live_dead_by_count(
         raise ValueError(f"unknown method {method!r}; use one of {methods}")
     cseg = {"min_size": COUNT_MIN_SIZE, **seg, "method": threshold}
     rseg = {**seg, "method": threshold}  # regime estimate, same segmentation
+    scale = relative_sampling(sampling)
 
     def _count_one(ch, m, sig):
         # a channel where counting segments nothing (no blob to count) holds no cell: its peaks are noise
         if m == "maxima" and not _mask(ch, **cseg).any():
             return 0
-        return _COUNTERS[m].count(ch, sig, cseg, min_distance, threshold_rel)
+        return _COUNTERS[m].count(ch, sig, cseg, min_distance, threshold_rel, scale)
 
     if method == "all":
-        return _count_every_method(live, dead, _count_one, rseg)
+        return _count_every_method(live, dead, _count_one, rseg, sampling)
 
     out = _count_record()
 
     def _count(ch):
         if method == "auto":
-            info = choose_count_method(ch, **rseg)
+            info = choose_count_method(ch, sampling, **rseg)
             m, sig, reason = info["method"], info["smooth_sigma"], info["reason"]
         else:
             m, sig, reason = method, smooth_sigma, f"{COUNT_METHOD_WORDS[method]}, as the run asked"
