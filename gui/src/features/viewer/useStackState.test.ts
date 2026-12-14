@@ -20,7 +20,7 @@ const meta = (path: string): StackMeta => ({
   warnings: [],
 });
 
-const overlay = (perSlice: number[]) => ({ previewId: "p", analysis: "domains" as const, scale: 1, visible: true, perSlice });
+const overlay = (perSlice: number[]) => ({ previewId: "p", analysis: "domains" as const, scale: 1, shape: [40, 8, 8] as [number, number, number], visible: true, perSlice });
 
 const open = (m: StackMeta) =>
   renderHook(() => {

@@ -16,6 +16,14 @@ describe("a folder run's Methods paragraph", () => {
     expect(methodsParagraph({ ...run, tool: "quant2d", files_read: { files: ["/d/A/1.png"] } })).toContain("on 1 image,");
   });
 
+  // Regression (r21 N10): a container or a plane folder is listed once per image it holds; the count is of what was measured
+  it("counts a stack for each entry the record lists, a container once per series and a plane folder once per stack", () => {
+    const series = ["/d/A/c1.ome.tif", "/d/A/c1.ome.tif", "/d/A/c1.ome.tif", "/d/B/c2.ome.tif", "/d/B/c2.ome.tif", "/d/B/c2.ome.tif"];
+    expect(methodsParagraph({ ...run, files_read: { files: series } })).toContain("on 6 z-stacks");
+    const planes = ["/d/A", "/d/A", "/d/B", "/d/B"];
+    expect(methodsParagraph({ ...run, files_read: { files: planes } })).toContain("on 4 z-stacks");
+  });
+
   it("never counts a depth run's skipped stack among its condition's samples", () => {
     const stacks = (name: string, n: number) => Array.from({ length: n }, (_, i) => ({ label: `${name}${i}`, path: `/d/${name}/sample ${i}.tif`, role: "primary" }));
     const depthRun = { tool: "depth", status: "complete", resolved: { channel: 0, groups: [{ name: "A", stacks: stacks("A", 3) }, { name: "B", stacks: stacks("B", 3) }] } };

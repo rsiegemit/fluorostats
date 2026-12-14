@@ -51,6 +51,7 @@ def test_quant3d_preview_matches_overlay_and_mesh(env):
     out = r.json()
     assert 0 < out["summary"]["volume_fraction"] < 1 and out["scale"] == 1
     assert len(out["per_slice"]) == SHAPE[0] and max(out["per_slice"]) > 0
+    assert out["shape"] == [SHAPE[0], *SHAPE[1:]]  # the overlay's planes along z, y and x
     over = png_array(c.get(f"/api/preview/{out['id']}/overlay", params={"index": 10}))
     assert over.shape == (*SHAPE[1:], 4) and (over[..., 3] == 255).any()
     mesh = c.get(f"/api/preview/{out['id']}/mesh").content
@@ -277,6 +278,9 @@ def test_quant2d_preview_runs_measure_image_and_outlines_the_mask(env):
     assert out["summary"]["area_fraction"] == pytest.approx(direct["area_fraction"])
     over = png_array(c.get(f"/api/preview/{out['id']}/overlay"))
     assert over.shape == (64, 64, 4) and (over[..., 3] > 0).any()
+    # the overlay's own planes, for a viewer whose stack was read another way meanwhile (one z here, never plane 1)
+    assert out["shape"] == [1, 64, 64]
+    assert c.get(f"/api/preview/{out['id']}/overlay", params={"index": 1}).status_code == 400
     counted = c.post("/api/preview/quant2d", json={"path": image, "split_min_distance_um": 2.0})
     assert "n_objects" in counted.json()["summary"]  # a split distance counts objects, as the CLI
     stack = c.post("/api/preview/quant2d", json={"path": env["paths"]["b1"]})

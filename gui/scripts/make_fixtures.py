@@ -589,13 +589,23 @@ def make_channel_files(root: Path) -> dict[str, str]:
     return paths
 
 
+def make_unlabelled_planes(root: Path) -> dict[str, str]:
+    """Plain two-plane TIFFs with no axes metadata: whether the planes are z-slices or channels is the user's to say."""
+    folder = root / "unlabelled" / "Ctrl"
+    folder.mkdir(parents=True)
+    for i in (1, 2, 3):  # one per browser: the answer is kept for the file, on the server they share
+        stack = droplets(seed=90 + i, factor=1.5)
+        tifffile.imwrite(folder / f"pair{i}.tif", np.stack([stack[0], stack[1]]))
+    return {"unlabelled/Ctrl": str(folder)}
+
+
 def make_fixtures(dest: Path) -> dict[str, str]:
     dest.mkdir(parents=True, exist_ok=True)
     if any(dest.iterdir()):
         raise SystemExit(f"{dest} is not empty")
     parts = (make_tree, make_experiment, make_quant, make_table, make_methods, make_livedead)
     parts += (make_cells2d, make_join, make_series, make_edge, make_many)
-    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes, make_channel_files)
+    parts += (make_named_like_blanks, make_layouts, make_crowd, make_stains, make_multiseries, make_planes, make_channel_files, make_unlabelled_planes)
     return {k: v for make in parts for k, v in make(dest).items()}
 
 
