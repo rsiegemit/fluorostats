@@ -245,8 +245,7 @@ def leave_out(
     """``files`` as ``(samples, left_out)``, each in input order: the files ``named``
     (``--leave-out``, e.g. blanks: no-dye controls) are not samples, and are named on the
     console. A named file that is not one of ``files`` is a usage error, so a misspelt
-    name is never measured as a sample. A sample whose name says it holds no dye
-    (`blank_names`) is measured all the same, and said so in a note."""
+    name is never measured as a sample."""
     wanted = {Path(p).resolve() for p in named}
     left = [f for f in files if f.resolve() in wanted]
     missing = sorted(wanted - {f.resolve() for f in left})
@@ -257,15 +256,21 @@ def leave_out(
         click.echo(f"Left out {len(left)} file{s} (--leave-out), not measured as samples:")
         for f in left:
             click.echo(f"  {f.relative_to(root).as_posix()}")
-    samples = [f for f in files if f not in left]
-    for f in filter(blank_names.names_a_blank, samples):
+    return [f for f in files if f not in left], left
+
+
+def note_blank_names(measured: Iterable[Path]) -> None:
+    """A sample whose name says it holds no dye (`blank_names`) is measured all the same,
+    and said so in a note, once for each file. ``measured`` are the files the run measures
+    (`leave_out`'s samples, less those ``--conditions`` does not name): a file it leaves out
+    is no sample to say it of."""
+    for f in dict.fromkeys(Path(f) for f in measured if blank_names.names_a_blank(f)):
         with notes.about(f):
             notes.note(
                 "its name says it holds no dye (a blank), and it is measured as a sample: "
                 "--leave-out leaves it out.",
                 "blank_named",
             )
-    return samples, left
 
 
 # Why `find_samples` left a file out by itself (`left_out_auto` in run_config.json, each

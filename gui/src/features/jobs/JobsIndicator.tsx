@@ -18,7 +18,7 @@ import {
   statusTone,
 } from "./jobModel";
 import { JobsList } from "./JobsList";
-import { todayText, topRuns } from "./runLabel";
+import { todayText, topRuns, useJobNoun } from "./runLabel";
 import { JobToasts } from "./JobToasts";
 import { useCancelJob } from "./useCancelJob";
 import { useFinishToasts } from "./useFinishToasts";
@@ -58,25 +58,26 @@ interface RunsPillProps {
 }
 
 /** How the last run ended, once nothing runs: its state, an icon, and how far a run that did not finish got. */
-function ended(last: Job | null | undefined) {
+function ended(last: Job | null | undefined, noun: (job: Job) => string) {
   const status = last?.status ?? "succeeded";
   const ok = status === "succeeded";
   const tone = statusTone(status);
   const endClass = tone === "error" ? s.endError : tone === "warn" ? s.endWarn : s.endNeutral;
   const icon = ok ? <Check {...ICON_STRONG} className={s.done} aria-hidden="true" /> : <CircleAlert {...ICON_STRONG} className={endClass} aria-hidden="true" />;
-  return { label: statusLabel(status), icon, partial: !ok && last && last.done > 0 ? progressText(last) : "" };
+  return { label: statusLabel(status), icon, partial: !ok && last && last.done > 0 ? progressText(last, noun(last)) : "" };
 }
 
 /** The pill while runs go (and briefly after): a brass ring, or how the last run ended; the state, and the time left. */
 export const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function RunsPill({ running, queued, last, now, open, onToggle }, ref) {
   const lead = running[0];
   const busy = running.length + queued.length > 0;
-  const end = ended(last);
+  const noun = useJobNoun();
+  const end = ended(last, noun);
   return (
     <button ref={ref} type="button" className={clsx(s.trigger, open && s.open)} aria-expanded={open} aria-haspopup="dialog" aria-describedby={busy ? "runs-summary" : undefined} onClick={onToggle}>
       {busy && (
         <span id="runs-summary" hidden>
-          {summary(running, queued)}
+          {summary(running, queued, noun)}
         </span>
       )}
       {/* the name is what the pill shows, after what it is (WCAG 2.5.3) */}
@@ -86,7 +87,7 @@ export const RunsPill = forwardRef<HTMLButtonElement, RunsPillProps>(function Ru
       {/* in a narrow window (200 % zoom and up) the ring alone shows, its words read but not drawn, so the pill
           never covers the workspaces beside it */}
       <span className={s.words}>{busy ? (lead ? "Running" : "Waiting") : end.label}</span>
-      {lead && <span className={clsx(s.left, s.words)}>{remainingText(lead, now) || progressText(lead)}</span>}
+      {lead && <span className={clsx(s.left, s.words)}>{remainingText(lead, now) || progressText(lead, noun(lead))}</span>}
       {!busy && end.partial && <span className={clsx(s.left, s.words)}>{end.partial}</span>}
       {moreText(running, queued) && (
         <span className={clsx(s.more, s.words)} aria-hidden="true">
@@ -185,9 +186,9 @@ export function moreText(running: Job[], queued: Job[]): string {
   return [others ? `and ${others} more` : "", waiting ? `· ${waiting} waiting` : ""].filter(Boolean).join(" ");
 }
 
-function summary(running: Job[], queued: Job[]) {
+function summary(running: Job[], queued: Job[], noun: (job: Job) => string) {
   const parts = [];
-  if (running[0]) parts.push(`${running[0].label}, ${progressText(running[0])}`);
+  if (running[0]) parts.push(`${running[0].label}, ${progressText(running[0], noun(running[0]))}`);
   if (running.length > 1) parts.push(`${running.length - 1} more running`);
   if (queued.length) parts.push(`${queued.length} queued`);
   return parts.join("; ");

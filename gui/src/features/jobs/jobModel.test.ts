@@ -291,3 +291,14 @@ describe("remainingText", () => {
     expect(remainingText({ ...job, started: null }, 1060)).toBe("");
   });
 });
+
+describe("a 2D run's samples are images wherever its progress is said (r15 hardcoded G4)", () => {
+  const run = { done: 2, total: 12, status: "running" as const };
+  it("counts images in the progress and the stopped sentence when told the noun", () => {
+    expect(progressText(run, "image")).toBe("2 of 12 images");
+    expect(progressText({ ...run, total: 1, done: 0 }, "image")).toBe("0 of 1 image");
+    expect(progressText({ ...run, total: null, done: 1 }, "image")).toBe("1 image analysed");
+    expect(stoppedSummary({ ...run, status: "cancelled" }, "image")).toBe("Stopped after 2 of 12 images; no tables were written.");
+    expect(stoppedSummary({ ...run, status: "cancelled", done: 0 }, "image")).toBe("Stopped before any image was measured; no tables were written.");
+  });
+});

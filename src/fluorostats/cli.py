@@ -343,6 +343,7 @@ def quant3d(
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     cli_paths.refuse_channel_files(files, input_path)
+    cli_paths.note_blank_names(files)
     files = cli_measure.each_time_point(files)
     if not files:
         raise cli_paths.nothing_found(input_path, True, auto_out)
@@ -508,6 +509,7 @@ def quant2d(
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     cli_paths.refuse_channel_files(files, input_path)
+    cli_paths.note_blank_names(files)
     files = cli_measure.each_time_point(files)
     if not files:
         raise cli_paths.nothing_found(input_path, False, auto_out)

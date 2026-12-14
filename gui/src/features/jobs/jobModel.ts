@@ -60,10 +60,13 @@ export function progress(job: Pick<Job, "done" | "total">): { done: number; tota
   return { done, total, fraction: total === null ? null : done / total };
 }
 
-/** "2 of 12 stacks", "1 stack analysed", "Waiting to start"; a table or stack command
+/** "1 stack", "12 images". */
+const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/** "2 of 12 stacks", "1 stack analysed", "Waiting to start" (`noun`: what one sample is called, `sampleNoun`); a table or stack command
     (`kind` not an analysis) counts no stacks: "Simulating" for a plan, else "Working"; scoring a folder of
     segmentations counts its images: "3 of 8 images scored" (r14 walk-4). */
-export function progressText(job: Pick<Job, "done" | "total" | "status"> & { kind?: string }): string {
+export function progressText(job: Pick<Job, "done" | "total" | "status"> & { kind?: string }, noun = "stack"): string {
   if (job.status === "queued") return "Waiting to start";
   const scored = progress(job);
   if (job.kind === "validate" && scored.total !== null) return `${scored.done} of ${scored.total} ${scored.total === 1 ? "image" : "images"} scored`;
@@ -71,10 +74,10 @@ export function progressText(job: Pick<Job, "done" | "total" | "status"> & { kin
   const { done, total } = progress(job);
   if (total !== null) {
     if (job.status === "running" && done >= total) return "Writing tables and figures";
-    return `${done} of ${total} ${total === 1 ? "stack" : "stacks"}`;
+    return `${done} of ${counted(total, noun)}`;
   }
-  if (job.status === "running") return done > 0 ? `${done} ${done === 1 ? "stack" : "stacks"} analysed` : "Analysing";
-  return done > 0 ? `${done} ${done === 1 ? "stack" : "stacks"} analysed` : "";
+  if (job.status === "running") return done > 0 ? `${counted(done, noun)} analysed` : "Analysing";
+  return done > 0 ? `${counted(done, noun)} analysed` : "";
 }
 
 /** Seconds the job has run (to now while it runs); null before it starts. */
@@ -228,10 +231,10 @@ export function viewedJob(pathname: string, search: string): string | null {
 const SIDE_RUNS: readonly string[] = ["stats", "power", "figure", "project", "render", "agreement", "validate", "join"];
 
 /** A stopped run in one sentence: how far an analysis got (its tables are written only at the end, so none were), or that a side run did not finish. */
-export function stoppedSummary(job: Pick<Job, "status" | "done" | "total"> & { kind?: string }): string {
+export function stoppedSummary(job: Pick<Job, "status" | "done" | "total"> & { kind?: string }, noun = "stack"): string {
   if (job.kind && !isAnalysisKind(job.kind)) return "Stopped before it finished, so nothing was written.";
   const { done, total } = progress(job);
-  const far = !done ? "before any stack was measured" : total === null ? `after ${done} ${done === 1 ? "stack" : "stacks"}` : `after ${done} of ${total} ${total === 1 ? "stack" : "stacks"}`;
+  const far = !done ? `before any ${noun} was measured` : total === null ? `after ${counted(done, noun)}` : `after ${done} of ${counted(total, noun)}`;
   return `Stopped ${far}; no tables were written.`;
 }
 

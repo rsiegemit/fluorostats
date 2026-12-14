@@ -168,7 +168,8 @@ export function findingSentence(metric: Metric, fullGroups: readonly StripGroup[
     return [same, claritySentence(top, bottom, runTest(tests, top.name, bottom.name))].filter(Boolean).join(" ");
   }
   // a name that ends in brackets takes its value after a colon, never a second pair of brackets (L4)
-  const shown = (g: StripGroup) => meanText(g.mean, metric, sentenceDecimals(metric, [top, bottom]));
+  // a "highest" or "lowest" among several conditions that rests on one sample says so (r17 synthetic S5)
+  const shown = (g: StripGroup) => `${meanText(g.mean, metric, sentenceDecimals(metric, [top, bottom]))}${g.n === 1 && order.length > 2 ? ", 1 sample" : ""}`;
   const at = (g: StripGroup) => (/\)\s*$/.test(g.name) ? `${said(g.name)}: ${shown(g)}` : `${said(g.name)} (${shown(g)})`);
   // a censored condition may lie above any measured mean: never name a highest one then
   const lead = censored
@@ -241,7 +242,13 @@ export function findingLead(metric: Metric, fullGroups: readonly StripGroup[], f
   const close = (g: StripGroup) => order.filter((x) => x.mean !== g.mean && v(x) === v(g)).map((x) => said(x.name));
   const d = sentenceDecimals(metric, [top, bottom]);
   const named = (g: StripGroup) =>
-    tied(g).length > 1 ? `${tied(g).length} conditions (${tiedMeanText(tied(g), metric, d)})` : close(g).length ? `${said(g.name)} (${meanText(g.mean, metric, d)}), with ${listText(close(g))} close` : said(g.name);
+    tied(g).length > 1
+      ? `${tied(g).length} conditions (${tiedMeanText(tied(g), metric, d)})`
+      : close(g).length
+        ? `${said(g.name)} (${meanText(g.mean, metric, d)}), with ${listText(close(g))} close`
+        : g.n === 1
+          ? `${said(g.name)} (1 sample)`
+          : said(g.name);
   // an untested pair of two says its means, never a direction no test stands behind (a 1 % difference: L18)
   const where =
     order.length > 2

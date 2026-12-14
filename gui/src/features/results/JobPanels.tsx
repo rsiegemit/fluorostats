@@ -7,6 +7,7 @@ import type { Job } from "@/api/types";
 import { Button, Disclosure, Notice, ProgressLine } from "@/components";
 import { useCommandCatalog } from "@/api/hooks";
 import { durationText, errorInWords, failureAdvice, isActive, progress, progressText, remainingText, stoppedSummary } from "@/features/jobs/jobModel";
+import { useJobNoun } from "@/features/jobs/runLabel";
 import { useNow } from "@/features/jobs/useNow";
 import { useJobStream } from "@/features/jobs/useJobStream";
 import { readableLog } from "@/features/experiment/runProgress";
@@ -19,6 +20,7 @@ import s from "./JobPanels.module.css";
 export function LivePanel({ job }: { job: Job }) {
   const stream = useJobStream(job.id, isActive(job.status));
   const current = stream.job ?? job;
+  const noun = useJobNoun()(job);
   const p = progress(current);
   const now = useNow();
   const timing = [durationText(current, now) && `${durationText(current, now)} so far`, remainingText(current, now)].filter(Boolean).join(", ");
@@ -26,7 +28,7 @@ export function LivePanel({ job }: { job: Job }) {
     <div className={s.panel}>
       <div className={s.progress}>
         <div className={s.progressText}>
-          <span className={s.big}>{progressText(current)}</span>
+          <span className={s.big}>{progressText(current, noun)}</span>
           {p.fraction !== null && <span className={s.pct}>{Math.round(p.fraction * 100)} %</span>}
         </div>
         {current.status === "running" && timing && <p className={s.timing}>{timing}</p>}
@@ -52,6 +54,7 @@ const SAID_WHOLE = /^invalid \w+ manifest:/;
     problem the log explains: a stopped run's log says nothing the summary does not, and a traceback is for a report). */
 export function StoppedPanel({ job }: { job: Job }) {
   const stream = useJobStream(job.id, false);
+  const noun = useJobNoun()(job);
   const navigate = useNavigate();
   const failed = job.status === "failed";
   const stopped = job.status === "cancelled";
@@ -65,7 +68,7 @@ export function StoppedPanel({ job }: { job: Job }) {
           title={failed ? "The run failed" : stopped ? "The run was stopped" : "The run was interrupted"}
         >
           {failed && job.error && <span className={s.error}>{isAnalysisId(job.kind) ? runErrorWords(job.error) : errorInWords(job.error, params)}</span>}
-          {stopped && <span className={s.error}>{stoppedSummary(job)}</span>}
+          {stopped && <span className={s.error}>{stoppedSummary(job, noun)}</span>}
           <span className={s.advice}>{failureAdvice(job)}</span>
         </Notice>
         <div className={s.actions}>
