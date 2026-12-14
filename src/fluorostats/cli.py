@@ -47,7 +47,8 @@ _condition_option = click.option(
     type=click.Choice(list(CONDITION_FROM)),
     default="parent",
     show_default=True,
-    help="How to assign condition labels",
+    help="How to assign condition labels: the folder a file is in, the folder above it, or "
+    "the file names, replicates of one name together (GelA_1, GelA_2: GelA)",
 )
 _channel_option = cli_options.channel_option
 _leave_out_option = click.option(
