@@ -259,6 +259,7 @@ def series_names(path: str | Path) -> list[str]:
     """The name of each image a container file holds (an OME-TIFF's series, a LIF's
     images, a CZI's scenes, an ND2's positions), read from its header; one name for any
     other file or folder (a folder of several stacks saved plane by plane: each stack)."""
+    fmt: Format | DirectoryFormat | None
     if Path(path).is_dir():
         fmt = next((f for f in DIRECTORY_FORMATS if f.probe(Path(path))), None)
     else:
