@@ -4,6 +4,7 @@ record that replaces the "incomplete" marker."""
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 import click
@@ -62,7 +63,14 @@ def paths_from(input_path: Path, conditions: Path | None) -> Path | None:
 
 def grouped(files: list[Path], conditions: Path | None, condition_from: str):
     """The files to measure and how each one's condition is named: by --condition-from,
-    or by the groups of --conditions (`cli_paths.condition_groups`), then also returned."""
+    or by the groups of --conditions (`cli_paths.condition_groups`), then also returned.
+    By file name, the conditions are read from each folder's names (`cli_paths.name_conditions`)
+    and said on the console."""
+    if conditions is None and condition_from == "filename":
+        of = cli_paths.name_conditions(files)
+        said = ", ".join(f"{c} ({n} file{'s' * (n != 1)})" for c, n in Counter(of.values()).items())
+        click.echo(f"Conditions from the file names: {said}")
+        return files, of, []
     if conditions is None:
         return files, condition_from, []
     source = click.get_current_context().get_parameter_source("condition_from")
@@ -140,6 +148,11 @@ def finish(output_path: Path, config: dict, previous: list[Path], tool: str, fai
         }
         if config.get("groups"):  # --conditions: the conditions as the run resolved them
             nested["resolved"] = {"groups": config["groups"]}
+        elif isinstance(config["condition_of"], dict):  # by file name: the grouping read
+            by_name: dict[str, list[str]] = {}
+            for (path, _), condition in config["condition_of"].items():
+                by_name.setdefault(condition, []).append(str(Path(path).resolve()))
+            nested["conditions_by_name"] = by_name
         report.write_run_config(output_path, config, nested, tool=tool)
     for line in report.stale_notices(previous):
         click.echo(line)

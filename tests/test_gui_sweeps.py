@@ -1131,6 +1131,15 @@ def test_an_experiment_whose_conditions_are_its_folders_is_a_folder_run(tmp_path
     assert not sweeps.whole_folder("quant3d", {**held, "input_dir": str(tmp_path / "nope")})
     assert not sweeps.whole_folder("quant3d", {"groups": groups})  # no folder recorded
     assert sweeps.whole_folder("quant3d", {"input_dir": str(root)})
+    # by file name, the folder's replicates by the package's rule (gen-engine S17)
+    (flat := tmp_path / "flat").mkdir()
+    named = {n: write_stack(flat / f"{n}.tif", droplets(i)) for i, n in enumerate(["G_1", "G_2", "H_1", "H_2"])}  # fmt: skip
+    by_name = [
+        {"name": "G", "stacks": [{"path": named["G_1"]}, {"path": named["G_2"]}]},
+        {"name": "H", "stacks": [{"path": named["H_1"]}, {"path": named["H_2"]}]},
+    ]
+    params = {"condition_from": "filename"}
+    assert sweeps.whole_folder("quant3d", {"input_dir": str(flat), "groups": by_name, "params": params})  # fmt: skip
 
 
 def test_the_folders_a_run_can_be_repeated_on(env):

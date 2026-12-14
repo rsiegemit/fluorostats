@@ -16,7 +16,7 @@ from pathlib import Path
 
 import click
 
-from . import ground_truth, report
+from . import ground_truth, report, sample_names
 from .colors import color_problems
 from .io import (
     DIRECTORY_FORMATS,
@@ -64,6 +64,21 @@ def get_condition(fpath: Path, mode: str | Mapping[tuple[str, int | None], str])
     # a time point named in --conditions has a condition of its own; every other time
     # point of a file (--time-points each) takes the file's
     return mode.get(_at(fpath)) or mode[(str(fpath), None)]
+
+
+def name_conditions(files: list[Path]) -> dict[tuple[str, int | None], str]:
+    """``--condition-from filename``: each file's condition read from the names of the files
+    in its folder (`sample_names.split_by_name`: "GelA_1", "GelA_2" are GelA), keyed as
+    `get_condition` reads them; a file of a folder whose names make no two conditions of two
+    files each is a condition of its own, by its name (`_stem`)."""
+    by_folder: dict[Path, list[str]] = {}
+    for f in files:
+        by_folder.setdefault(f.parent, []).append(str(f))
+    out = {_at(f): _stem(f) for f in files}
+    for paths in by_folder.values():
+        for name, members in sample_names.split_by_name(paths) or []:
+            out.update({(p, None): name for p in members})
+    return out
 
 
 def _at(f: Path) -> tuple[str, int | None]:
