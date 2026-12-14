@@ -19,7 +19,7 @@ Manifest schema (all fields except groups/stacks optional)::
 
     {
       "title": "...",
-      "channel": 0,                 # channel index of the tracer
+      "channel": null,              # the tracer's channel; null: by its name (dyes.json)
       "surface": "detect",          # "detect" | "first_slice" (slice 0 = surface)
       "downsample_xy": 2,           # lateral pooling before segmentation
       "params": {                   # `domains.segment_domains` keyword arguments
@@ -67,7 +67,8 @@ from typing import Any
 
 import numpy as np
 
-from . import domains, fit_defaults, notes, objects, parallel, report, stats_omnibus, surface
+from . import domains, fit_defaults, notes, objects, parallel, preprocess, report
+from . import stats_omnibus, surface
 from .colors import color_problems
 from .depth_contrasts import metric_contrasts, write_contrasts_csv
 from .io import frame_of, load_volume
@@ -93,7 +94,7 @@ from .manifest import (
 
 # The value of every optional manifest field a manifest leaves out (``title`` apart).
 DEFAULTS: dict[str, Any] = {
-    "channel": 0,
+    "channel": None,
     "surface": "detect",
     "downsample_xy": 2,
     "params": {},
@@ -202,9 +203,8 @@ def analyse_stack(path: Path, blank: float, cfg: dict) -> dict:
 def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: str) -> dict:
     """`analyse_stack` on an already loaded (C, Z, Y, X) volume and its metadata
     (``name`` labels errors); ``vol`` is not modified."""
-    ch = cfg["channel"]
-    if ch >= vol.shape[0]:
-        raise ValueError(f"{name}: channel {ch} is out of range ({vol.shape[0]})")
+    names = list(meta.get("channel_names") or [])
+    ch = _channel(cfg["channel"], vol.shape[0], names, name)
     plane = vol[ch].astype(np.float32)  # one float copy, blank-subtracted in place
     if vol.dtype.kind == "f" and not (finite := np.isfinite(plane)).all():
         raise ValueError(
@@ -230,9 +230,8 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
     table = domains.domain_table(seg, sub, surface_z_index=surf)
     part = domains.depth_resolved_partition(seg, sub, surface_z_index=surf)
     row = summarise(seg, table, sub, cfg["large_diameter_um"])
-    names = list(meta.get("channel_names") or [])
     return {
-        "row": row,
+        "row": {**row, "channel_used": preprocess.measured_channel(ch, names)},
         "table": table,
         "partition": part,
         "seg": seg,
@@ -466,17 +465,29 @@ def _analyse_for_run(
     return {**kept, "figures": write_stack_figures(fig_dir, stem, label, res["volume"], res["seg"])}
 
 
-def blank_level(background, channel: int) -> float:
+def _channel(channel: int | None, n: int, names: list[str], name: str) -> int:
+    """The channel to measure among ``n``: ``channel``, checked to exist, or, left to the
+    run (None), the one the names show (`preprocess.green_channel_index`, which says a
+    choice by position)."""
+    if channel is None:
+        return preprocess.green_channel_index(names, n)
+    if channel >= n:
+        raise ValueError(f"{name}: channel {channel} is out of range ({n})")
+    return channel
+
+
+def blank_level(background, channel: int | None) -> float:
     """The group blank's mean intensity (one path or replicate paths); 0 without one."""
     if not background:
         return 0.0
     paths = [background] if isinstance(background, str) else list(background)
     levels = []
     for p in paths:
-        vol, _ = load_volume(Path(p))
-        if channel >= vol.shape[0]:
-            raise ValueError(f"blank {Path(p).name}: channel {channel} is out of range")
-        levels.append(float(vol[channel].mean()))
+        vol, meta = load_volume(Path(p))
+        ch = _channel(
+            channel, vol.shape[0], list(meta.get("channel_names") or []), f"blank {Path(p).name}"
+        )
+        levels.append(float(vol[ch].mean()))
     return float(np.mean(levels))
 
 
