@@ -3,7 +3,7 @@
 // stack without the channels asked for. Each is said where it applies, in words.
 
 import { basename } from "@/lib/format";
-import { IMAGED_AS, NOT_LIVE_DEAD, ROLE_NAME } from "@/lib/liveDeadDyes";
+import { imagedAs, notLiveDead, roleName } from "@/lib/liveDeadDyes";
 import type { MappedProblem } from "./problems";
 import type { Draft } from "./draft";
 
@@ -47,27 +47,28 @@ export function liveDeadProblems(draft: Draft, channels: ReadonlyMap<string, num
   );
 }
 
-// The run's own rules for a channel's role by name, read from the package's dyes.json as the run reads them
+// The run's own rules for a channel's role by name, from the package's dyes.json as the run reads them
 // (`viability.LIVE_DYES` / `DEAD_DYES` / `NOT_LIVE_DEAD`): a stain or laser line named for the role, and the channels it
 // never takes by position.
-const { live: LIVE_NAME, dead: DEAD_NAME } = ROLE_NAME;
+type Role = "live" | "dead";
 
 /** Whether `name` names `role`'s dye, a dye's own name outranking a laser line or colour ("SYTOX Green" is dead); a nuclear or fixed-cell stain never does ("Phalloidin-488"). */
-function namesRole(name: string, role: RegExp, other: RegExp): boolean {
-  if (!role.test(name) || NOT_LIVE_DEAD.test(name)) return false;
-  const dye = name.replace(IMAGED_AS, " ");
-  return role.test(dye) || !other.test(dye);
+function namesRole(name: string, role: Role): boolean {
+  const [own, other] = [roleName(role), roleName(role === "live" ? "dead" : "live")];
+  if (!own.test(name) || notLiveDead().test(name)) return false;
+  const dye = name.replace(imagedAs(), " ");
+  return own.test(dye) || !other.test(dye);
 }
 
 /** Whether a channel's name shows a live dye, or a dead one, by the run's own rules. */
-export const namesLive = (name: string) => namesRole(name, LIVE_NAME, DEAD_NAME);
-export const namesDead = (name: string) => namesRole(name, DEAD_NAME, LIVE_NAME);
+export const namesLive = (name: string) => namesRole(name, "live");
+export const namesDead = (name: string) => namesRole(name, "dead");
 
 /** The channel the run would take by position for a role no channel name shows, as `viability.live_dead_channels` guesses it. */
 function guessed(names: readonly string[], preferred: number, taken: number | null): number {
   const order = [...names.keys()].sort((a, b) => Number(a !== preferred) - Number(b !== preferred));
   const free = order.filter((i) => i !== taken);
-  return (free.filter((i) => !NOT_LIVE_DEAD.test(names[i]!))[0] ?? free[0] ?? preferred);
+  return (free.filter((i) => !notLiveDead().test(names[i]!))[0] ?? free[0] ?? preferred);
 }
 
 /**
@@ -80,12 +81,13 @@ export function stainProblem(settings: LiveDeadSettings, stacks: readonly (reado
   if (index(settings.live_channel) !== null && index(settings.dead_channel) !== null) return null;
   const wrong = stacks.map((names) => {
     if (names.length < 2) return null;
-    const byName = (role: RegExp, other: RegExp) => names.findIndex((n) => namesRole(n, role, other));
-    const liveNamed = byName(LIVE_NAME, DEAD_NAME);
-    const deadNamed = byName(DEAD_NAME, LIVE_NAME);
+    const byName = (role: Role) => names.findIndex((n) => namesRole(n, role));
+    const liveNamed = byName("live");
+    const deadNamed = byName("dead");
     const live = index(settings.live_channel) ?? (liveNamed >= 0 ? liveNamed : guessed(names, 0, deadNamed >= 0 ? deadNamed : null));
     const dead = index(settings.dead_channel) ?? (deadNamed >= 0 ? deadNamed : guessed(names, 1, live));
-    const role = NOT_LIVE_DEAD.test(names[dead] ?? "") ? "dead" : NOT_LIVE_DEAD.test(names[live] ?? "") ? "live" : null;
+    const never = notLiveDead();
+    const role = never.test(names[dead] ?? "") ? "dead" : never.test(names[live] ?? "") ? "live" : null;
     return role ? { role, name: names[role === "dead" ? dead : live]! } : null;
   });
   const first = wrong[0];
