@@ -189,6 +189,27 @@ def test_validate_scores_by_hand(tmp_path):
     )  # IoU 0.43 matches at 0.4
 
 
+def test_validate_reads_ilastiks_simple_segmentation_as_classes(tmp_path):
+    """r16 G1: ilastik numbers its classes from 1 (cells 1, background 2), so a perfect
+    segmentation scored Dice 0.066 against it: the whole field was one object."""
+    labels = np.zeros((40, 40), np.uint8)
+    labels[2:10, 2:10] = 1
+    labels[20:30, 20:34] = 2
+    classes = np.where(labels > 0, 1, 2).astype(np.uint8)
+    tifffile.imwrite(tmp_path / "a2.tif", labels)
+    tifffile.imwrite(tmp_path / "a2_Simple Segmentation.tif", classes)
+    pred, truth = tmp_path / "a2.tif", tmp_path / "a2_Simple Segmentation.tif"
+    res = _run("validate", pred, truth, "--output", tmp_path / "o")
+    assert res.exit_code == 0, res.output
+    assert "the most frequent class, 2, is taken as the background" in res.output
+    row = pd.read_csv(tmp_path / "o" / "validation.csv").iloc[0]
+    assert (row.dice, row.f1, row.n_pred) == (1.0, 1.0, 2)
+    # a class map that is not ilastik's by name is read as it always was
+    tifffile.imwrite(tmp_path / "t.tif", classes)
+    row = _run("validate", pred, tmp_path / "t.tif", "--output", tmp_path / "o2")
+    assert "class" not in row.output and row.exit_code == 0
+
+
 def test_validate_numbers_a_mask_and_reads_stacks(tmp_path):
     truth = np.zeros((3, 20, 20), np.uint8)
     truth[:, 2:6, 2:6] = 1
