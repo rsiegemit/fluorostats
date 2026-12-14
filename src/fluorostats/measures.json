@@ -521,6 +521,12 @@
    "help": "Width of the image in pixels.",
    "bookkeeping": true
   },
+  "downsample_xy": {
+   "label": "Lateral pooling",
+   "format": "number",
+   "help": "Each block of this many pixels across was averaged into one before the domains were found.",
+   "bookkeeping": true
+  },
   "min_size_px": {
    "label": "Smallest object kept",
    "unit": "px",
