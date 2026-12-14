@@ -256,10 +256,8 @@ def _value_axis(ax, rows: bool, label: str) -> None:
 
 
 def _fit(fig, axes, caption: str | None = None) -> None:
-    """Lay the figure out, then wrap or angle names under the plots that run into each
-    other (`figure_fit.fit_names`), thin numbers that touch along an x value axis
-    (`figure_fit.fit_value_ticks`), and lay it out again; ``caption`` is written under
-    the plot, which keeps its room."""
+    """Lay the figure out, fit its names and numbers to their room (`figure_fit`), and lay
+    it out again; ``caption`` is written under the plot, which keeps its room."""
     note = None if caption is None else figure_fit.caption(fig, caption)
 
     def layout() -> None:
@@ -273,8 +271,8 @@ def _fit(fig, axes, caption: str | None = None) -> None:
 
 
 def _whisker_caption(panels: list) -> str:
-    """What a bar figure's marks are, said under it: bars, whiskers (SD or SEM, as `_whiskers`
-    draws them in every panel of ``panels``: each a list of a condition's values) and dots."""
+    """What a bar figure's marks are, said under it: whiskers as `_whiskers` draws them in
+    each of ``panels`` (a list of each condition's values)."""
     kinds = {"SD" if stats.spread_is_sd(len(d) for d in data) else "SEM" for data in panels}
     spread = kinds.pop() if len(kinds) == 1 else f"SD under {stats.SD_BELOW_N} values, else SEM"
     return f"Bars: mean ± {spread} (no whisker under {SEM_MIN_N} values); dots: each sample"
