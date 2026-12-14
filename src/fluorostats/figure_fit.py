@@ -18,22 +18,6 @@ from matplotlib.collections import PathCollection
 
 from . import figure_text, pubfig
 
-def caption(fig, text: str):
-    """Write ``text`` under the plot, at the figure's foot; the text."""
-    note = fig.text(
-        0.01, 0.01, text, ha="left", va="bottom", fontsize="small", color=pubfig.PALETTE["ink"]
-    )
-    note.set_wrap(True)
-    return note
-
-
-def caption_room(fig, note) -> dict:
-    """The layout room the caption ``note`` keeps at the figure's foot (`tight_layout`'s
-    ``rect``), at the figure's present height."""
-    height = note.get_window_extent(fig.canvas.get_renderer()).height
-    return {"rect": (0, height / fig.bbox.height + 0.01, 1, 1)}
-
-
 # Room kept between neighbouring condition names, in px at the figure's dpi.
 _NAME_GAP_PX = 4.0
 # The most lines a wrapped name takes before the names are angled instead.
@@ -422,6 +406,22 @@ def fit_value_ticks(fig, ax) -> bool:
         if not touching():
             break
     return True
+
+
+def caption(fig, text: str):
+    """Write ``text`` under the plot, at the figure's foot; the text."""
+    note = fig.text(
+        0.01, 0.01, text, ha="left", va="bottom", fontsize="small", color=pubfig.PALETTE["ink"]
+    )
+    note.set_wrap(True)
+    return note
+
+
+def caption_room(fig, note) -> dict:
+    """The layout room the caption ``note`` keeps at the figure's foot (`tight_layout`'s
+    ``rect``), at the figure's present height."""
+    height = note.get_window_extent(fig.canvas.get_renderer()).height
+    return {"rect": (0, height / fig.bbox.height + 0.01, 1, 1)}
 
 
 __all__ = [

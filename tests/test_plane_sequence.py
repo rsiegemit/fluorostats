@@ -26,7 +26,9 @@ def _plane(c: int, z: int, offset: int = 0) -> np.ndarray:
     return img
 
 
-def lasx(folder: Path, name: str = "Series001", n_z: int = 4, n_c: int = 2, offset: int = 0) -> Path:
+def lasx(
+    folder: Path, name: str = "Series001", n_z: int = 4, n_c: int = 2, offset: int = 0
+) -> Path:
     """LAS X's "Export TIFF": Series001_z00_ch00.tif … one file per plane."""
     folder.mkdir(parents=True, exist_ok=True)
     for z in range(n_z):
