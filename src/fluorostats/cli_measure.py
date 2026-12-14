@@ -390,7 +390,7 @@ def measure_loaded_volume(
         "shape": str(arr.shape),
         "voxel_size_um": str(voxel_size),
         "voxel_size_source": meta.get("voxel_size_source", ""),
-        "channel_used": _channel_label(ch, meta["channel_names"]),
+        "channel_used": preprocess.measured_channel(ch, meta["channel_names"]),
         "volume_fraction": metrics_3d.volume_fraction(mask),
         **metrics_3d.connectivity_metrics(mask),
         **skel,
@@ -445,7 +445,7 @@ def measure_image(
         "voxel_size_um": str(meta["voxel_size_um"]),
         "voxel_size_source": meta.get("voxel_size_source", ""),
         "auto_crop_box": crop_box,
-        "channel_used": _channel_label(ch, meta["channel_names"]),
+        "channel_used": preprocess.measured_channel(ch, meta["channel_names"]),
         **metrics_2d.coverage_metrics(mask, voxel_size_um=meta["voxel_size_um"]),
         **spatial.coverage_heterogeneity(mask, tile_grid, tile_reducer),
         **counted,
@@ -570,11 +570,6 @@ def object_metrics(mask, meta, labels, n) -> dict:
         "median_eq_diameter_um": float(np.median(diameters)) if n else float("nan"),
         report.OBJECT_DIAMETERS: diameters,
     }
-
-
-def _channel_label(index: int, names: list[str]) -> str:
-    """The measured channel as ``"<index> (<name>)"`` for the per-file record."""
-    return f"{index} ({names[index]})" if index < len(names) else str(index)
 
 
 class _ReplicateCounter:

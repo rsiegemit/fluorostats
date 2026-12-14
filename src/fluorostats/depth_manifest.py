@@ -18,7 +18,7 @@ from .manifest import retention_depths
 DEFAULTS: dict[str, Any] = {
     "title": "Depth-penetration analysis",
     "signal_label": "Signal",
-    "channel": 0,
+    "channel": None,
     "reducer": "mean",
     "n_surface": 3,
     "surface": "first_slice",

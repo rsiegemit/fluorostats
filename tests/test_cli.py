@@ -421,7 +421,26 @@ def test_quant2d_reads_single_plane_vendor_images_and_refuses_stacks(tmp_path, m
     assert "s.czi: ValueError: s.czi is a z-stack of 3 planes, not a 2D image" in res.output
 
 
-@pytest.mark.parametrize("cmd,default", [("quant2d", "[default: 15"), ("quant3d", "[default: 0")])
+def test_quant2d_defaults_measure_large_cells_as_they_are(tmp_path):
+    """gen-engine M4: a 15 px top-hat by default read four 60 px cells (20 µm cells at a 20x
+    objective) as 2.3 times their area; with background subtraction off by default the same
+    cells read their true area whatever the magnification."""
+    yy, xx = np.mgrid[:256, :256]
+    img = np.full((256, 256), 100.0)
+    for cy, cx in ((64, 64), (64, 192), (192, 64), (192, 192)):
+        img[(yy - cy) ** 2 + (xx - cx) ** 2 <= 30**2] = 1000.0
+    img += np.random.default_rng(0).normal(0, 20, img.shape)
+    (tmp_path / "in" / "A").mkdir(parents=True)
+    tifffile.imwrite(tmp_path / "in" / "A" / "cells.tif", img.astype(np.uint16))
+    args = ["quant2d", "--input", str(tmp_path / "in"), "--output", str(tmp_path / "out")]
+    res = CliRunner().invoke(cli, [*args, "--no-plots", "--no-overlays", "--workers", "1"])
+    assert res.exit_code == 0, res.output
+    truth = 4 * np.pi * 30**2 / img.size
+    measured = pd.read_csv(tmp_path / "out" / "per_file.csv")["area_fraction"].iloc[0]
+    assert measured == pytest.approx(truth, abs=0.01)
+
+
+@pytest.mark.parametrize("cmd,default", [("quant2d", "[default: 0"), ("quant3d", "[default: 0")])
 def test_help_states_defaults_and_result_changing_options(cmd, default):
     text = " ".join(CliRunner().invoke(cli, [cmd, "--help"]).output.split())
     assert "Background subtraction disk radius in pixels; 0 = off" in text and default in text

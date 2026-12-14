@@ -3,6 +3,8 @@ The channel choice itself is tested through `viability` in test_viability.py."""
 
 from __future__ import annotations
 
+import pytest
+
 from fluorostats import viability_channels
 
 
@@ -41,8 +43,38 @@ def test_the_dye_vocabulary_is_read_from_its_one_file():
     assert viability_channels.DEAD_DYES.pattern == "|".join(every("dead"))
     imaged = table["live"]["imaged_as"] + table["dead"]["imaged_as"]
     assert viability_channels._IMAGED_AS.pattern == "|".join(imaged)
-    assert viability_channels.NOT_LIVE_DEAD.pattern == "|".join(table["not_live_dead"])
+    never = table["nuclear_or_transmitted"] + table["not_live_dead"]
+    assert viability_channels.NOT_LIVE_DEAD.pattern == "|".join(never)
     # every display pattern is one Python reads too
     for _, patterns in table["display"]["colors"]:
         for p in patterns:
             re.compile(p)
+
+
+def test_a_death_marker_is_never_taken_as_the_live_channel():
+    # Annexin V marks apoptotic cells: its FITC says nothing of a live cell (gen-engine M7)
+    from fluorostats import notes
+
+    note = viability_channels.channel_note(["Annexin V-FITC", "PI"])
+    assert "cannot be measured until its live channel is chosen" in note
+    for name in ("Caspase-3 488", "TUNEL FITC"):
+        with notes.quiet(), pytest.raises(ValueError, match="set live_channel"):
+            viability_channels.live_dead_channels([name, "PI"])
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        (["SYTO 9", "PI"], (0, 1)),  # the bacterial kit
+        (["CFSE", "Zombie NIR"], (0, 1)),
+        (["LIVE/DEAD Fixable Red", "Calcein AM"], (1, 0)),  # the fixable dye is dead
+        (["CellTracker Green CMFDA", "YOYO-1"], (0, 1)),
+    ],
+)
+def test_common_kits_are_taken_by_their_names(names, expected):
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert viability_channels.live_dead_channels(names) == expected
+    assert viability_channels.channel_note(names) == ""

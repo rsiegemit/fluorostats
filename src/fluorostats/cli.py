@@ -20,7 +20,7 @@ from .cli_paths import CONDITION_FROM  # the --condition-from registry, importab
 from .gui_defaults import DEFAULT_MAX_JOBS, DEFAULT_PREVIEWS, WORKDIR_IN_HOME
 
 # REU-5: no committed benchmark table chose these result-changing defaults yet (an
-# open item): quant3d --threshold-scale 0.9, quant2d --threshold li and --bg-radius 15
+# open item): quant3d --threshold-scale 0.9 and quant2d --threshold li
 # (--min-branch-length is skeleton.DEFAULT_MIN_BRANCH_LENGTH_UM, documented there).
 
 # Every command that writes an output folder takes the same --overwrite (CFG-1); the
@@ -403,7 +403,8 @@ def quant3d(
     type=click.Choice(segment.METHODS),
     default="li",
     show_default=True,
-    help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS}",
+    help=f"Threshold algorithm, see segment.binarize {report.CHANGES_RESULTS} "
+    f"{report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--threshold-scale",
@@ -417,21 +418,24 @@ def quant3d(
     type=click.IntRange(min=0),
     default=64,
     show_default=True,
-    help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS}",
+    help=f"Remove objects smaller than this, in pixels {report.CHANGES_RESULTS} "
+    f"{report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--sigma",
     type=click.FloatRange(min=0),
     default=1.0,
     show_default=True,
-    help=f"Gaussian blur sigma in pixels {report.CHANGES_RESULTS}",
+    help=f"Gaussian blur sigma in pixels {report.CHANGES_RESULTS} {report.NOT_BENCHMARKED}",
 )
 @click.option(
     "--bg-radius",
     type=click.IntRange(min=0),
-    default=15,
+    default=0,
     show_default=True,
-    help=f"Background subtraction disk radius in pixels; 0 = off {report.CHANGES_RESULTS}",
+    help="Background subtraction disk radius in pixels; 0 = off. Set it above the radius of "
+    "the largest object, in pixels at this magnification: a smaller disk hollows objects out "
+    f"{report.CHANGES_RESULTS}",
 )
 @click.option(
     "--auto-crop/--no-auto-crop",

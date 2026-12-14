@@ -408,6 +408,10 @@ fluorostats quant3d --input ./data/ --output ./results/ --threshold-scale 0.8
 
 A recommended workflow: run with defaults, review the overlays, then adjust if needed.
 
+A default that `--help` (or the app's help) marks "(default: a documented choice, not
+benchmarked)" was set by hand, not chosen by a benchmark table or a citation: if your
+results depend on it, say so in your Methods, or check it on your own data.
+
 ## Supported Formats
 
 ```bash
@@ -416,7 +420,8 @@ fluorostats formats   # check availability on the current system
 
 | Format | Microscope | Install |
 |--------|-----------|---------|
-| `.tif` `.tiff` | Universal / OME-TIFF / ImageJ | included |
+| `.tif` `.tiff` | Universal / OME-TIFF / ImageJ (a plain TIFF's resolution counts as its pixel size only in cm, mm or µm, never in inches) | included |
+| `.lsm` `.stk` | Zeiss LSM / MetaMorph | included |
 | `.png` `.jpg` `.bmp` | Exported snapshots | included |
 | `.npy` | NumPy arrays | included |
 | `.oib` `.oif` | Olympus FluoView | `pip install oiffile` (extra `olympus`) |
@@ -425,6 +430,9 @@ fluorostats formats   # check availability on the current system
 | `.lif` | Leica LAS X | `pip install readlif` (extra `leica`) |
 | `*_CHF*.ome.tif` folder + `.gci` | Keyence BZ-X (per-slice z-stack export) | included |
 | folder of `name_z00_ch00.tif` … planes | A stack saved plane by plane (LAS X, ZEN "export as TIFF") | included |
+
+Olympus `.oir` and Imaris `.ims` files are refused with the export to make
+(OME-TIFF from cellSens or FV31S, TIFF from Imaris): no installed reader opens them.
 
 `quant2d` reads every format above except Keyence folders: a vendor file
 (`.oib`, `.oif`, `.czi`, `.nd2`, `.lif`) must hold a single z plane, and a z-stack is
@@ -928,7 +936,7 @@ The options from `--object-spacing` on add columns after the others of `per_file
 | `--threshold-scale` | `1.0` | Scale threshold, > 0 (lower = more sensitive) |
 | `--min-size` | `64` | Min object size in pixels (smaller objects are removed) |
 | `--sigma` | `1.0` | Gaussian blur sigma |
-| `--bg-radius` | `15` | Background subtraction radius (0 = off) |
+| `--bg-radius` | `0` | Background subtraction radius in pixels (0 = off); set it above the largest object's radius at this magnification |
 | `--auto-crop/--no-auto-crop` | on | Auto-crop microscope software borders |
 | `--count-objects` | off | Count the segmented objects (e.g. nuclei): adds `n_objects`, `object_density_per_mm2` and `median_eq_diameter_um` (equivalent-circle) to `per_file.csv` and `per_condition.csv`, and writes `objects.csv` with every object's diameter |
 | `--split-min-distance-um` | `0` | Split touching objects by a distance-transform watershed before counting: about the smallest object radius in µm (0 = no splitting); implies `--count-objects`; changes the counts |

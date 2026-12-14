@@ -102,7 +102,8 @@ def write_auc_csv(
     """One row per stack: acquisition, λ fit, absolute/normalised AUC per window,
     ``voxel_size_source`` (which voxel axes were read from the file vs defaulted) and
     ``window_complete_<window>`` (1 when the stack covers the whole window, 0 when
-    its AUC is over only ``window_covered_um`` of it); with ``retention`` depths (opt-in),
+    its AUC is over only ``window_covered_um`` of it), ``channel_used`` (the channel
+    measured, `preprocess.measured_channel`); with ``retention`` depths (opt-in),
     last, the surface-normalised profile at each (`retention_column`)."""
     labels = [depth.window_label(w) for w in windows]
     header = (
@@ -114,7 +115,7 @@ def write_auc_csv(
     # appended last so existing column positions hold
     header += ["voxel_size_source"] + [f"window_complete_{lab}" for lab in labels]
     header += ["surface_mode", "surface_offset_um", "surface_censored_fraction"]
-    header += ["lambda_censored", "lambda_bound_um"]
+    header += ["lambda_censored", "lambda_bound_um", "channel_used"]
     header += [retention_column(d) for d in retention]
     with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
@@ -152,7 +153,10 @@ def write_auc_csv(
             ]
             censor = [fit.censored, "" if fit.bound_um is None else f"{fit.bound_um:.4g}"]
             kept = [f"{res['retention'][d]:.6g}" for d in retention]
-            w.writerow(row + [res["voxel_size_source"], *complete, *surf, *censor, *kept])
+            w.writerow(
+                row
+                + [res["voxel_size_source"], *complete, *surf, *censor, res["channel_used"], *kept]
+            )
 
 
 def write_group_summary_csv(out: Path, aggregates: dict) -> None:
