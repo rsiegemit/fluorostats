@@ -16,7 +16,6 @@ from . import (
     cli_paths,
     colors,
     natural_order,
-    notes,
     plane_sequence,
     plots,
     pubfig,
@@ -33,6 +32,9 @@ _OMNIBUS = Path(QUANT_OUTPUTS["omnibus"])
 def report_and_plot(rows, output_path, mode, metrics, no_plots, look) -> None:
     """Write per-file + per-condition CSVs, echo the summary, then plots/p-values."""
     df = report.write_per_file_csv(rows, output_path / QUANT_OUTPUTS["per_sample"], mode=mode)
+    # files that mix units: the measures in µm stay in per_file.csv, out of what compares files
+    in_pixels = [report.has_pixel_axis(r.get("voxel_size_source")) for r in rows]
+    df = df.drop(columns=report.unit_measures_left_out(df.columns, in_pixels))
     summary = report.write_per_condition_csv(
         df,
         output_path / QUANT_OUTPUTS["group_summary"],
@@ -130,28 +132,9 @@ def measure_and_report(kind: str, config: dict, measure, previous: list[Path], m
     )
     report.mark_output_dir(out, kind)  # before the first table
     if rows:
-        say_unit_mix(rows)
         look = plot_look(config, config["groups"])
         report_and_plot(rows, out, kind[-2:], metrics, config["no_plots"], look)
     finish(out, config, previous, kind, failures, len(config["files"]))
-
-
-def say_unit_mix(rows: list[dict]) -> None:
-    """A note when some of ``rows``' files have a pixel size and some have none (assumed 1 µm
-    per pixel, so theirs are pixels): the run's lengths, areas and densities of the two kinds
-    are in different units and are compared all the same."""
-    in_pixels = sum(report.has_pixel_axis(r.get("voxel_size_source")) for r in rows)
-    if 0 < in_pixels < len(rows):
-        in_um = len(rows) - in_pixels
-        notes.note(
-            f"the files mix units: {in_um} have a pixel size (their lengths, areas and densities "
-            f"are in µm) and {in_pixels} have none (1 µm per pixel is assumed, so theirs are in "
-            "pixels), and the two cannot be compared. Give --pixel-size-um for the files that "
-            "have none, or --leave-out the files of one kind.",
-            "mixed_units",
-            files_in_um=in_um,
-            files_in_pixels=in_pixels,
-        )
 
 
 def _plane_hint(files: list[Path], failures: list[dict]) -> str:

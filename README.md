@@ -253,7 +253,10 @@ two or more different folders (`Ctrl/day 1` and `Drug/day 1`) is one condition, 
 (`Ctrl1_C0.tif`, `Ctrl1_C1.tif`) are refused: each channel would count as a replicate of the
 others; leave out the channels not to measure with `--leave-out`, or name the files with
 `--conditions`. When some files have a pixel size and some have none, a `mixed_units` note
-says the two cannot be compared; a run in which no file has a pixel size has no `_um2`
+says the two cannot be compared: the measures in µm stay in `per_file.csv` (or the
+per-stack table) and are left out of the summaries, plots and tests, while the measures with no
+unit (fractions, counts) are compared; `depth`, whose measures are all in µm, refuses such a
+run. Give the files that have none a pixel size to compare them all. A run in which no file has a pixel size has no `_um2`
 columns (`mean_cluster_area_px` holds its areas).
 To name the conditions yourself, for example in a flat folder, give `--conditions FILE`,
 a JSON file with a manifest's `groups` (each a `name`, its `stacks` as `[{"path": ...}]`,

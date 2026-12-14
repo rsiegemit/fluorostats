@@ -237,6 +237,7 @@ def analyse_volume(vol: np.ndarray, meta: dict, blank: float, cfg: dict, name: s
         "row": {**row, "channel_used": preprocess.measured_channel(ch, names)},
         "table": table,
         "partition": part,
+        "voxel_size_source": meta.get("voxel_size_source", ""),
         "seg": seg,
         "volume": sub,
         "channel_names": names,
@@ -460,6 +461,12 @@ def _write_tables(out: Path, groups: list[str], jobs: list, results: list[dict])
     _write_tagged(out / OUTPUT_FILES["per_object"], tables)
     _write_tagged(out / OUTPUT_FILES["partition"], parts)
     primary = [r for r in rows if r["role"] == ROLE_PRIMARY]
+    in_pixels = [
+        report.has_pixel_axis(res["voxel_size_source"])
+        for r, res in zip(rows, results)
+        if r["role"] == ROLE_PRIMARY
+    ]
+    primary = report.without_unit_measures(primary, in_pixels)  # files that mix units
     report.write_group_mean_sem_csv(
         out / OUTPUT_FILES["group_summary"],
         primary,

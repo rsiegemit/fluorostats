@@ -390,6 +390,16 @@ def run(
     rows, colors, per_group_primary, n_workers, failures = _analyse_groups(
         m["groups"], cfg, workers
     )
+    # λ, the depths and the areas under the curve are all in µm of z: not comparable in pixels
+    report.refuse_unit_mix(
+        [
+            axis_sources({"voxel_size_source": r["result"]["voxel_size_source"]}).get("z")
+            == "default"
+            for r in rows
+            if r["role"] == ROLE_PRIMARY
+        ],
+        "the penetration constant, depths and areas under the curve",
+    )
     aggregates = {g: aggregate_group(ps) for g, ps in per_group_primary.items()}
     report.mark_output_dir(out_dir, "depth")  # only now: a failed run leaves no new folder
     if failures:

@@ -887,3 +887,30 @@ def test_a_dye_channel_no_name_shows_is_taken_by_position_and_said():
 
 def test_the_manifest_leaves_the_dye_channel_to_the_names():
     assert depth_batch.DEFAULTS["channel"] is None
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_stacks_that_mix_units_are_refused_naming_the_fix(tmp_path):
+    groups = []
+    for gname, lam in [("fast", 8.0), ("slow", 40.0)]:
+        stacks = []
+        for i in range(2):
+            p = tmp_path / f"{gname}_{i}.tif"
+            if i:  # a z-step of 1 µm in the file; the other has none
+                z = np.arange(20)[:, None, None]
+                vol = np.broadcast_to(
+                    (200.0 * np.exp(-z / lam) + 10).astype(np.float32), (20, 8, 8)
+                )
+                tifffile.imwrite(
+                    p, np.ascontiguousarray(vol), imagej=True, resolution=(1.0, 1.0),
+                    metadata={"unit": "um", "spacing": 1.0, "axes": "ZYX"},
+                )  # fmt: skip
+            else:
+                _smoke_decay_stack(p, lam=lam)
+            stacks.append({"label": f"{gname} {i}", "path": str(p)})
+        groups.append({"name": gname, "stacks": stacks})
+    mpath = tmp_path / "manifest.json"
+    mpath.write_text(json.dumps({"output_dir": str(tmp_path / "out"), "groups": groups}))
+    with pytest.raises(ValueError, match="cannot be compared.*--pixel-size-um"):
+        depth_batch.run(mpath)
+    assert not (tmp_path / "out").exists()
