@@ -97,6 +97,7 @@ def test_every_result_changing_default_names_its_evidence():
         f"{command} --{p.name}"
         for command, p in _options(cli)
         if report.CHANGES_RESULTS in (getattr(p, "help", "") or "")
+        and (p.default is True or not getattr(p, "is_flag", False))  # a switch off unless given
         and p.default not in (None, False, 0, ())
         and report.NOT_BENCHMARKED not in p.help
         and p.name not in _NEUTRAL_DEFAULTS
