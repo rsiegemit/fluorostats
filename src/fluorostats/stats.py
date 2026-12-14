@@ -34,7 +34,15 @@ from scipy import stats as sps
 
 from . import notes
 from .stats_bootstrap import CI, bootstrap_fold_change_ci, bootstrap_mean_ci
-from .stats_describe import REDUCERS, coefficient_of_variation, describe, gini, reducer
+from .stats_describe import (  # noqa: F401  (SD_BELOW_N, spread_is_sd: stats' API)
+    REDUCERS,
+    SD_BELOW_N,
+    coefficient_of_variation,
+    describe,
+    gini,
+    reducer,
+    spread_is_sd,
+)
 
 
 # ---------------------------------------------------------------------------

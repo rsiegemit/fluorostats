@@ -98,7 +98,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import depth, depth_blanks, depth_figures, notes, parallel, stats, surface
+from . import depth, depth_blanks, depth_figures, fit_defaults, notes, parallel, stats, surface
 from .io import axis_sources, frame_of, load_volume
 from .manifest import ROLE_PRIMARY
 from . import depth_run_figures, pubfig, report
@@ -279,7 +279,11 @@ def analyse_volume(
         raw, blank, qc = _registered_profile(vol, vz, name, blank, cfg)
     else:
         raw = depth.intensity_depth_profile(vol, vz, channel=cfg["channel"], reducer=cfg["reducer"])
-        qc = {"surface_offset_um": None, "surface_censored_fraction": None}
+        qc = {
+            "surface_offset_um": None,
+            "surface_censored_fraction": None,
+            "starts_above_surface": depth.starts_above_surface(raw.mean),
+        }
     need = 3 if cfg["fit_offset"] else 2
     if raw.depth_um.size < need:
         raise ValueError(
@@ -296,8 +300,7 @@ def analyse_volume(
     assert norm_curve is not None  # normalize_to_surface always sets it
 
     max_depth = float(raw.depth_um[-1])
-    # the slices normalised to: as `depth.normalize_to_surface` takes them
-    n_reference = max(1, min(cfg["n_surface"], raw.depth_um.size - 1))
+    n_reference = depth.reference_slices(raw.depth_um.size, cfg["n_surface"])
     unit = "px" if axis_sources({"voxel_size_source": vz_source}).get("z") == "default" else "µm"
     auc = _window_aucs(
         raw.depth_um, subtracted.mean, norm_curve, cfg["windows"], name, n_reference, unit
@@ -370,7 +373,7 @@ def run(
     The output folder must be new or hold an earlier depth run
     (`report.claim_output_dir`); ``overwrite`` replaces another run's files anyway.
     """
-    m = load_manifest(manifest_path)
+    m = _fitted_windows(load_manifest(manifest_path), manifest_path)
     out_dir = Path(output_override or m["output_dir"])
     previous = report.claim_output_dir(out_dir, "depth", _owned_outputs(out_dir), overwrite)
     pubfig.apply_style("house")
@@ -425,6 +428,28 @@ def run(
     if failures:
         raise ValueError(report.failures_error(failures, len(failures) + len(rows)))
     return out_dir
+
+
+def _fitted_windows(m: dict, manifest_path: Path) -> dict:
+    """``m`` with its default AUC windows fitted to its primary stacks (`fit_defaults`), as
+    the interface fits them, said so; windows the manifest names are kept as named."""
+    windows = fit_defaults.WINDOWS
+    if windows in fit_defaults.given_fields(manifest_path):
+        return m
+    paths = [
+        st["path"]
+        for g in m["groups"]
+        for st in g["stacks"]
+        if st.get("role", ROLE_PRIMARY) == ROLE_PRIMARY
+    ]
+    values = {windows: m[windows], "n_surface": m["n_surface"]}
+    fit = fit_defaults.fitted(values, fit_defaults.read_layouts(paths))[windows]
+    if fit is m[windows]:
+        return m
+    parsed = [depth.parse_window(w) for w in fit]
+    said = ", ".join(depth.window_title(w) for w in parsed)
+    print(f"AUC windows fitted to the shallowest stack: {said} (set auc_windows_um to choose)")
+    return {**m, windows: fit, "windows": parsed}
 
 
 def stack_depths(rows: list[dict]) -> dict:

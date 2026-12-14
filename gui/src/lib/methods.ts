@@ -6,7 +6,7 @@
 
 import type { Analysis } from "@/api/types";
 import { SECONDARY } from "./families";
-import { SINGLE_TEST, SD_BELOW_N } from "./copy";
+import { SINGLE_TEST } from "./copy";
 import { asFinite, countWord, fileNames, listed, testText, withoutAside, upperFirst } from "./format";
 import { conditionName, inProse, metricInfo } from "./metrics";
 import { describeSetting, flatten, isObj, settingLabel, settingValue, str, type ChannelFlag, type Condition, type Obj, type RecordView, type SizedBlank, type SkippedFile } from "./record";
@@ -20,7 +20,7 @@ import { pyG, windowLabelOf, windowTitle } from "./windows";
 export { rejectedFits } from "./methodsDepth";
 export { omnibusOf, omnibusSentence, type Omnibus } from "./methodsOmnibus";
 import { secondaryNoun } from "./secondaryNoun";
-import { exactMaxN } from "./omnibusMin";
+import { exactMaxN, sdBelowN } from "./omnibusMin";
 import { isPlaceholderChannel } from "./channelName";
 import { sampleNoun } from "./sampleNoun";
 
@@ -149,15 +149,21 @@ function correctionWords(families: readonly CorrectionFamily[], analysis: Analys
 /** The correction after the measures, in parentheses, or after a semicolon when the last measure ends in one ("viability (by area)") (r14 corr L-b). */
 const aside = (on: string, inner: string) => (on.endsWith(")") ? `${on}; ${inner}` : `${on} (${inner})`);
 
+/** Whether condition means are drawn ± SD rather than ± SEM, on the board and in the run's figures alike
+    (`stats.spread_is_sd`): every condition with a sample has fewer than `sdBelowN`; a condition with no sample does not
+    decide it, as the chart leaves out a condition with no value (r14 corr M-A). */
+const spreadIsSd = (conditions: readonly Condition[]) => {
+  const sampled = conditions.filter((c) => c.primary > 0);
+  return sampled.length > 0 && sampled.every((c) => c.primary < sdBelowN());
+};
+
 function statsSentence(conditions: Condition[], analysis: Analysis | undefined, correction: string, tested?: Tested | null, figures = "", meansChart: string | null = null, noun = "stack", censoringSaid = false): string {
   if (conditions.length === 0) return "";
   // the condition tables give the SEM; the condition-means chart draws the SEM, or the SD worked back from it when
-  // every condition has fewer than SD_BELOW_N samples (`smallSampleSpread`); an analysis with no such chart says what
+  // every condition has fewer than `sdBelowN` samples (`smallSampleSpread`); an analysis with no such chart says what
   // draws its means (`meansChart`: a depth run's profiles shade ± SEM, r13 walk-6 M7); the board's per-measure charts draw every sample and no spread; the run's own figures as `figures` says
-  // a condition with no sample does not decide it, as the chart leaves out a condition with no value (r14 corr M-A)
-  const sampled = conditions.filter((c) => c.primary > 0);
-  const sd = sampled.length > 0 && sampled.every((c) => c.primary < SD_BELOW_N);
-  const chart = meansChart ?? `the condition-means chart draws each mean ${sd ? `± SD (the SEM × √n, as every condition has fewer than ${SD_BELOW_N} samples)` : "± SEM"}`;
+  const sd = spreadIsSd(conditions);
+  const chart = meansChart ?? `the condition-means chart draws each mean ${sd ? `± SD (the SEM × √n, as every condition has fewer than ${sdBelowN()} samples)` : "± SEM"}`;
   const base = `Values are reported per ${noun}, and the tables give each condition's mean with its SEM. ${upperFirst(chart)}; the per-measure charts draw every ${noun}'s value${figures ? `; ${figures}` : ""}.`;
   if (conditions.length < 2) return base;
   if (tested && tested.families.length === 0) return `${base} ${untestedSentence(conditions)}`;
@@ -303,8 +309,8 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
     shortBlankSentence(r.shortBlanks),
     sizedBlankSentence(r.sizedBlanks),
     conditionsSentence(r.conditions),
-    // depth_figures: the profiles' band and each window's whisker are ± SEM (no whisker below SEM_MIN_N stacks)
-    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures draw each condition's mean ± SEM (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM", "stack", /not tested/.test(censoring)),
+    // depth_figures: each window's whisker is ± SEM, or ± SD by the board's rule (`spreadIsSd`); none below SEM_MIN_N stacks
+    statsSentence(r.conditions, analysis, "across windows", tested, `the run's figures draw each condition's mean ± ${spreadIsSd(r.conditions) ? "SD" : "SEM"} (no whisker for fewer than ${SEM_MIN_N} stacks)`, "the depth-profile chart shades each condition's mean ± SEM", "stack", /not tested/.test(censoring)),
   ];
 };
 

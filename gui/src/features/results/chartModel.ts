@@ -6,7 +6,7 @@
 import { scaleLinear } from "d3-scale";
 import type { Scalar, Table } from "@/api/types";
 import { conditionSeries } from "@/lib/color";
-import { SD_BELOW_N } from "@/lib/copy";
+import { sdBelowN } from "@/lib/omnibusMin";
 import { asFinite } from "@/lib/format";
 import { metricInfo } from "@/lib/metrics";
 import { groupOrder } from "./summaryModel";
@@ -188,12 +188,12 @@ function wideSummaries(table: Table, order: readonly string[], control: string |
  */
 /**
  * `summary` with each SEM turned back into the SD it came from (SEM × √n, the run's own
- * numbers rearranged) when every condition with a value has fewer than SD_BELOW_N samples; unchanged otherwise.
+ * numbers rearranged) when every condition with a value has fewer than `sdBelowN` samples (the engine's `stats.spread_is_sd`, its figures' rule too); unchanged otherwise.
  * A condition with no value for the measure (n = 0) does not decide it, as Methods counts only conditions with samples (r14 corr M-A).
  */
 export function smallSampleSpread(summary: GroupSummary): GroupSummary {
   const valued = summary.points.filter((p) => p.n !== null && p.n > 0);
-  const small = summary.points.every((p) => p.n !== null) && valued.length > 0 && valued.every((p) => p.n! < SD_BELOW_N);
+  const small = summary.points.every((p) => p.n !== null) && valued.length > 0 && valued.every((p) => p.n! < sdBelowN());
   if (summary.spread !== "SEM" || !small) return summary;
   return { ...summary, spread: "SD", points: summary.points.map((p) => ({ ...p, spread: p.spread === null || !p.n ? null : p.spread * Math.sqrt(p.n) })) };
 }

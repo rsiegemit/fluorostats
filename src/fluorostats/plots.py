@@ -152,18 +152,26 @@ def _floor(data) -> float:
 
 
 def _whiskers(data, means, sems) -> np.ndarray:
-    """Each condition's (below, above) error-bar lengths: its SEM, none (NaN) under
-    `SEM_MIN_N` values, the lower one held at the measure's floor (`_floor`)."""
+    """Each condition's (below, above) error-bar lengths: its SEM, or its SD (the SEM × √n)
+    when every condition has fewer than `stats.SD_BELOW_N` values (`stats.spread_is_sd`, the
+    board's rule); none (NaN) under `SEM_MIN_N` values, the lower one held at the measure's
+    floor (`_floor`)."""
     floor = _floor(data)
-    sem = np.array([s if len(d) >= SEM_MIN_N else np.nan for d, s in zip(data, sems)])
-    below = np.minimum(sem, np.asarray(means, dtype=float) - floor)
-    return np.vstack([below, sem])
+    sd = stats.spread_is_sd(len(d) for d in data)
+    spread = np.array(
+        [
+            s * (np.sqrt(len(d)) if sd else 1.0) if len(d) >= SEM_MIN_N else np.nan
+            for d, s in zip(data, sems)
+        ]
+    )
+    below = np.minimum(spread, np.asarray(means, dtype=float) - floor)
+    return np.vstack([below, spread])
 
 
 def _bars_with_points(ax, x, data, means, sems, colors, rows: bool = False) -> None:
-    """Mean ± SEM bars with every replicate value on top: the one bar style of
-    `bar_mean_sem` and `summary_panel` (no whisker under three values, none below the
-    measure's floor)."""
+    """Mean ± SEM bars (± SD for few values each, `_whiskers`) with every replicate value on
+    top: the one bar style of `bar_mean_sem` and `summary_panel` (no whisker under three
+    values, none below the measure's floor)."""
     draw = ax.barh if rows else ax.bar
     err = {"xerr" if rows else "yerr": _whiskers(data, means, sems)}
     draw(

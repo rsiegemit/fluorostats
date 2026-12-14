@@ -40,7 +40,8 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
   "saves_labels": true,
   "general": true,
@@ -270,7 +271,8 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
   "saves_labels": true,
   "general": true,
@@ -491,7 +493,8 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
   "saves_labels": false,
   "general": false,
@@ -651,7 +654,8 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
   "saves_labels": false,
   "general": false,
@@ -803,7 +807,8 @@
   "test_limits": {
    "omnibus_min_groups": 3,
    "exact_max_n": 50,
-   "chi2_min_size": 5
+   "chi2_min_size": 5,
+   "sd_below_n": 10
   },
   "saves_labels": false,
   "general": false,

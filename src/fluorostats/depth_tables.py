@@ -102,7 +102,8 @@ def write_auc_csv(
     """One row per stack: acquisition, λ fit, absolute/normalised AUC per window,
     ``voxel_size_source`` (which voxel axes were read from the file vs defaulted) and
     ``window_complete_<window>`` (1 when the stack covers the whole window, 0 when
-    its AUC is over only ``window_covered_um`` of it); with ``retention`` depths (opt-in),
+    its AUC is over only ``window_covered_um`` of it) and ``starts_above_surface``
+    (`depth.starts_above_surface`; blank for a detected surface); with ``retention`` depths (opt-in),
     last, the surface-normalised profile at each (`retention_column`)."""
     labels = [depth.window_label(w) for w in windows]
     header = (
@@ -114,7 +115,7 @@ def write_auc_csv(
     # appended last so existing column positions hold
     header += ["voxel_size_source"] + [f"window_complete_{lab}" for lab in labels]
     header += ["surface_mode", "surface_offset_um", "surface_censored_fraction"]
-    header += ["lambda_censored", "lambda_bound_um"]
+    header += ["lambda_censored", "lambda_bound_um", "starts_above_surface"]
     header += [retention_column(d) for d in retention]
     with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
@@ -151,6 +152,10 @@ def write_auc_csv(
                 ),
             ]
             censor = [fit.censored, "" if fit.bound_um is None else f"{fit.bound_um:.4g}"]
+            # 1 for a stack measured from its first slice that seems to start above the
+            # sample (`depth.starts_above_surface`); blank for a detected surface
+            above = res.get("starts_above_surface")
+            censor.append("" if above is None else int(above))
             kept = [f"{res['retention'][d]:.6g}" for d in retention]
             w.writerow(row + [res["voxel_size_source"], *complete, *surf, *censor, *kept])
 

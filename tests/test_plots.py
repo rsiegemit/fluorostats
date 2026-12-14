@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 
 from unittest.mock import patch
 
-from fluorostats import plots
+from fluorostats import plots, stats
 from fluorostats.plots import (
     _add_pvalue_annotations,
     bar_mean_sem,
@@ -615,10 +615,24 @@ def test_bars_draw_no_error_bar_below_three_values_and_none_below_the_floor(tmp_
     ax = kept_figure().axes[0]
     err = next(c for c in ax.containers if hasattr(c, "has_yerr"))
     segs = [s for s in err.lines[2][0].get_segments() if len(s) and np.isfinite(s).all()]
-    # a: n = 2, no bar; b: mean 2, SEM 2, the lower end held at 0 (counts cannot go below)
+    # a: n = 2, no bar; b: mean 2, SD 2√3 (few values in every condition: SD, as the board
+    # draws them), the lower end held at 0 (counts cannot go below)
     assert len(segs) == 1
     (x0, lo), (x1, hi) = segs[0]
-    assert x0 == x1 == 1 and lo == pytest.approx(0.0) and hi == pytest.approx(4.0)
+    assert x0 == x1 == 1 and lo == pytest.approx(0.0) and hi == pytest.approx(2 + 2 * np.sqrt(3))
+
+
+def test_bars_draw_the_sd_at_few_values_and_the_sem_from_ten_as_the_board(tmp_path, kept_figure):
+    # the one rule (`stats.spread_is_sd`): SD while every condition has fewer than ten values
+    assert stats.SD_BELOW_N == 10
+    assert stats.spread_is_sd([3, 9, 0]) and not stats.spread_is_sd([3, 10])
+    assert not stats.spread_is_sd([0, 0])
+    values = [float(v) for v in range(10)]
+    df = pd.DataFrame({"condition": ["a"] * 10 + ["b"] * 3, "n_components": values + [5.0] * 3})
+    bar_mean_sem(df, "n_components", tmp_path / "b.png")
+    err = next(c for c in kept_figure().axes[0].containers if hasattr(c, "has_yerr"))
+    (_, lo), (_, hi) = err.lines[2][0].get_segments()[0]
+    assert hi - 4.5 == pytest.approx(np.std(values, ddof=1) / np.sqrt(10))  # a: n = 10, its SEM
 
 
 def test_past_the_colours_conditions_share_the_first_and_draw_no_hatches(tmp_path, kept_figure):

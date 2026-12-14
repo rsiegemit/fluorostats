@@ -70,7 +70,10 @@ describe("Methods say what each chart and figure draws (r10)", () => {
     const text = methodsParagraph(depth);
     expect(text).toContain("and the tables give each condition's mean with its SEM. The depth-profile chart shades each condition's mean ± SEM; the per-measure charts draw every stack's value");
     expect(text).not.toContain("condition-means chart");
-    expect(text).not.toContain("± SD");
+    // the run's window figures follow the board's rule: three stacks a condition draw the SD (`stats.spread_is_sd`)
+    expect(text).toContain("the run's figures draw each condition's mean ± SD (no whisker for fewer than 3 stacks)");
+    const many = { ...depth, resolved: { ...depth.resolved, groups: depth.resolved.groups.map((g) => ({ ...g, stacks: stacks(10) })) } };
+    expect(methodsParagraph(many)).toContain("the run's figures draw each condition's mean ± SEM (no whisker");
   });
 
   it("names the control the user chose, by its flag or the manifest's control, and only then (r13 walk-6 M8)", () => {
