@@ -65,7 +65,10 @@ def grouped(files: list[Path], conditions: Path | None, condition_from: str):
     """The files to measure and how each one's condition is named: by --condition-from,
     or by the groups of --conditions (`cli_paths.condition_groups`), then also returned.
     By file name, the conditions are read from each folder's names (`cli_paths.name_conditions`)
-    and said on the console."""
+    and said on the console. A container's images are each a sample (`cli_measure.each_series`;
+    with --conditions, `cli_paths.condition_groups` names them)."""
+    if conditions is None:
+        files = cli_measure.each_series(files)
     if conditions is None and condition_from == "filename":
         of = cli_paths.name_conditions(files)
         said = ", ".join(f"{c} ({n} file{'s' * (n != 1)})" for c, n in Counter(of.values()).items())
@@ -150,7 +153,7 @@ def finish(output_path: Path, config: dict, previous: list[Path], tool: str, fai
             nested["resolved"] = {"groups": config["groups"]}
         elif isinstance(config["condition_of"], dict):  # by file name: the grouping read
             by_name: dict[str, list[str]] = {}
-            for (path, _), condition in config["condition_of"].items():
+            for (path, *_), condition in config["condition_of"].items():
                 by_name.setdefault(condition, []).append(str(Path(path).resolve()))
             nested["conditions_by_name"] = by_name
         report.write_run_config(output_path, config, nested, tool=tool)

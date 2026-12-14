@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import click
@@ -25,6 +25,7 @@ from .io import (
     VOLUME_SUFFIXES,
     DirectoryFormat,
     frame_of,
+    series_names,
     time_point_count,
 )
 from .manifest import ROLE_AUX, ROLE_PRIMARY, STACK_ROLES
@@ -56,39 +57,53 @@ def is_companion_folder(d: Path) -> bool:
     return owner.suffix.lower() in _COMPANION_FOLDER_OWNERS and owner.is_file()
 
 
-def get_condition(fpath: Path, mode: str | Mapping[tuple[str, int | None], str]) -> str:
+# A file, or one image of it (`io.Frame`), as a key: its path, time point and series.
+Key = tuple[str, int | None, int | None]
+
+
+def get_condition(fpath: Path, mode: str | Mapping[Key, str]) -> str:
     """Derive the experimental condition label from the file path (:data:`CONDITION_FROM`),
     or look it up in the groups of ``--conditions`` (`condition_groups`)."""
     if not isinstance(mode, Mapping):
         return CONDITION_FROM[mode](fpath)
     # a time point named in --conditions has a condition of its own; every other time
-    # point of a file (--time-points each) takes the file's
-    return mode.get(_at(fpath)) or mode[(str(fpath), None)]
+    # point of a file or series (--time-points each) takes the file's or series'
+    path, _, series = _at(fpath)
+    return mode.get(_at(fpath)) or mode.get((path, None, series)) or mode[(path, None, None)]
 
 
-def name_conditions(files: list[Path]) -> dict[tuple[str, int | None], str]:
+def name_conditions(files: list[Path]) -> dict[Key, str]:
     """``--condition-from filename``: each file's condition read from the names of the files
-    in its folder (`sample_names.split_by_name`: "GelA_1", "GelA_2" are GelA), keyed as
-    `get_condition` reads them; a file of a folder whose names make no two conditions of two
-    files each is a condition of its own, by its name (`_stem`)."""
-    by_folder: dict[Path, list[str]] = {}
+    in its folder (`sample_names.split_by_name`: "GelA_1", "GelA_2" are GelA), and each
+    series' of a container (`io.Frame`) from the names of its file's series, keyed as
+    `get_condition` reads them; one of names that make no two conditions of two each is a
+    condition of its own, by its name (`_stem`, or its series' name)."""
+    by_place: dict[str, dict[str, Key]] = {}
+    out: dict[Key, str] = {}
     for f in files:
-        by_folder.setdefault(f.parent, []).append(str(f))
-    out = {_at(f): _stem(f) for f in files}
-    for paths in by_folder.values():
-        for name, members in sample_names.split_by_name(paths) or []:
-            out.update({(p, None): name for p in members})
+        series = getattr(f, "series", None)
+        own = (
+            _stem(f)
+            if series is None
+            else (getattr(f, "series_name", "") or f"series {series + 1}")
+        )
+        place, name = (str(f.parent), str(f)) if series is None else (str(f), own)
+        by_place.setdefault(place, {})[name] = _at(f)
+        out[_at(f)] = own
+    for names in by_place.values():
+        for condition, members in sample_names.split_by_name(list(names)) or []:
+            out.update({names[m]: condition for m in members})
     return out
 
 
-def _at(f: Path) -> tuple[str, int | None]:
-    """A file, or one time point of it (`io.Frame`), as a key: a `Frame` equals its file."""
-    return str(f), getattr(f, "frame", None)
+def _at(f: Path) -> Key:
+    """A file, or one image of it (`io.Frame`), as a key: a `Frame` equals its file."""
+    return str(f), getattr(f, "frame", None), getattr(f, "series", None)
 
 
 def condition_groups(
     source: Path, files: list[Path]
-) -> tuple[list[Path], dict[tuple[str, int | None], str], list[dict]]:
+) -> tuple[list[Path], dict[Key, str], list[dict]]:
     """``--conditions``: a JSON file ``{"groups": [{"name", "stacks": [{"path", "role"?,
     "time_point"?}],
     "control"?, "color"?}]}`` (a manifest's groups) naming each condition's files, a relative
@@ -96,10 +111,12 @@ def condition_groups(
     file's condition, and the groups as recorded (name, control, colour, absolute paths, and
     ``role: "aux"`` for an extra field, which is recorded and named on the console, never
     measured). A stack's ``time_point`` (counted from 0) measures that time point of a
-    time-lapse (`io.Frame`), so one file's time points may be the conditions. A file named
-    that is not one of ``files``, a time point it does not have, or one named twice, is a
-    usage error; the files the groups do not name are not measured, and are named on the
-    console. The conditions are keyed by file and time point (`get_condition`)."""
+    time-lapse (`io.Frame`), so one file's time points may be the conditions; its ``series``
+    (counted from 0) that image of a container (`io.series_names`), and a container named
+    without one is each of its images, in that group. A file named that is not one of
+    ``files``, a time point or series it does not have, or one named twice, is a usage
+    error; the files the groups do not name are not measured, and are named on the console.
+    The conditions are keyed by file, time point and series (`get_condition`)."""
 
     def refuse(why: str) -> click.UsageError:
         return click.UsageError(f"--conditions {source}: {why}")
@@ -138,23 +155,35 @@ def condition_groups(
                 continue  # left out before (`find_samples`: nothing to read), and said there
             if f is None:
                 raise refuse(f"{raw} is not one of the files found to measure")
-            t = st.get("time_point")
+            t, s = st.get("time_point"), st.get("series")
+            n_series = len(series_names(f))
+
+            def check(i: object, what: str, count: Callable[[], int]) -> None:
+                key = what.replace(" ", "_")
+                if isinstance(i, bool) or not isinstance(i, int) or i < 0:
+                    raise refuse(f"{key} {i} of {raw} is not a {what} counted from 0")
+                if i >= (n := count()):
+                    many = what if what == "series" else f"{what}s"
+                    raise refuse(f"{raw} has {n} {many}; {key} {i} is not one (counted from 0)")
+
+            if s is not None:
+                check(s, "series", lambda: n_series)
             if t is not None:
-                if isinstance(t, bool) or not isinstance(t, int) or t < 0:
-                    raise refuse(f"time_point {t} of {raw} is not a time point counted from 0")
-                if t >= (n := time_point_count(f)):
-                    raise refuse(
-                        f"{raw} has {n} time points; time_point {t} is not one (counted from 0)"
-                    )
-                f = frame_of(f, t)
-            said = raw if t is None else f"{raw} (time point {t})"
-            taken = [c for k, c in (*of, *extras) if _at(k) == _at(f)]
-            if taken:
-                raise refuse(f"{said} is in both {taken[0]} and {name}")
-            (extras if role == ROLE_AUX else of).append((f, name))
-            tags = {"role": ROLE_AUX} if role == ROLE_AUX else {}
-            tags.update({} if t is None else {"time_point": t})
-            recorded_stacks.append({"path": str(f.resolve()), **tags})
+                check(t, "time point", lambda: time_point_count(frame_of(f, None, s)))
+            each = [s] if s is not None or n_series == 1 else list(range(n_series))
+            for one in each:
+                image = frame_of(f, t, one)
+                said = raw + "".join(
+                    f" ({w} {i})" for w, i in (("series", one), ("time point", t)) if i is not None
+                )
+                taken = [c for k, c in (*of, *extras) if _at(k) == _at(image)]
+                if taken:
+                    raise refuse(f"{said} is in both {taken[0]} and {name}")
+                (extras if role == ROLE_AUX else of).append((image, name))
+                tags: dict[str, object] = {"role": ROLE_AUX} if role == ROLE_AUX else {}
+                tags.update({} if t is None else {"time_point": t})
+                tags.update({} if one is None else {"series": one})
+                recorded_stacks.append({"path": str(image.resolve()), **tags})
         kept = {k: g[k] for k in ("control", "color") if k in g}
         recorded.append({"name": name, **kept, "stacks": recorded_stacks})
     _say_unmeasured(files, [f for f, _ in of], [f for f, _ in extras])
@@ -546,10 +575,14 @@ def find_inputs(
 
 
 def sample_stem(fpath: Path) -> str:
-    """A sample's file name without its format, and its time point when it is one of a
-    time-lapse (`io.Frame`: "s1_t3"), so each time point writes its own files."""
-    frame = getattr(fpath, "frame", None)
-    return fpath.stem if frame is None else f"{fpath.stem}_t{frame + 1}"
+    """A sample's file name without its format, and its series and time point when it is
+    one image of a file (`io.Frame`: "s1_s2", "s1_t3"), so each writes its own files."""
+    series, frame = getattr(fpath, "series", None), getattr(fpath, "frame", None)
+    return (
+        fpath.stem
+        + ("" if series is None else f"_s{series + 1}")
+        + ("" if frame is None else f"_t{frame + 1}")
+    )
 
 
 def sample_name(fpath: Path) -> str:

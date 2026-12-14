@@ -51,7 +51,7 @@ SWITCHES = ("depth_profile", "figures", "shortcuts_2d")
 GROUP_FIELDS = ("name", "color", "control", "stacks")
 
 
-_STACK_FIELDS = ("label", "path", "role", "time_point")
+_STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 
 
 SEG_FIELDS = ("method", "min_size", "threshold_scale", "opening")

@@ -506,7 +506,11 @@ def _measure(
         results = parallel.map_stacks(
             report.measure_or_failure,
             [
-                (analyse_stack, frame_of(st["path"], st.get("time_point")), {**cfg, "figure": mip})
+                (
+                    analyse_stack,
+                    frame_of(st["path"], st.get("time_point"), st.get("series")),
+                    {**cfg, "figure": mip},
+                )
                 for (_, st), mip in zip(jobs, mips)
             ],
             n_workers,

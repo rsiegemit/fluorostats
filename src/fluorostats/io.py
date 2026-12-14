@@ -48,6 +48,7 @@ from .io_canonical import (
     TIME_POINTS_ENV,
     canonicalize_image,
     canonicalize_volume,
+    series,
     time_points,
 )
 from .io_vendors import READER_EXTRAS
@@ -213,31 +214,58 @@ def reading(
 
 
 class Frame(type(Path())):  # type: ignore[misc]
-    """One time point of a time-lapse file, read as a file of its own: the file's path,
-    and ``frame``, the time point (0-based). Paths made from it (its folder, a sibling)
-    are plain paths; `name` stays the file's own, `label` names the time point too."""
+    """One image of a file, read as a file of its own: the file's path, ``frame``, a
+    time point of a time-lapse (0-based; None: read as the run reads time-lapses), and
+    ``series``, one image of a container (an OME-TIFF's series, a LIF's image, a CZI's
+    scene, an ND2's position; 0-based, None: the first), named ``series_name`` as the file
+    names it. Paths made from it (its folder, a sibling) are plain paths; `name` stays the
+    file's own, `label` names the image too."""
 
-    def __init__(self, *segments: str | os.PathLike, frame: int = 0):
+    def __init__(
+        self,
+        *segments: str | os.PathLike,
+        frame: int | None = 0,
+        series: int | None = None,
+        series_name: str = "",
+    ):
         super().__init__(*segments)
         self.frame = frame
+        self.series = series
+        self.series_name = series_name
 
     def with_segments(self, *segments: str | os.PathLike) -> Path:
         return Path(*segments)
 
-    def __reduce__(self):  # a worker process gets the frame too
-        return _frame, (str(self), self.frame)
+    def __reduce__(self):  # a worker process gets the frame and series too
+        return _frame, (str(self), self.frame, self.series, self.series_name)
 
     def __repr__(self) -> str:
-        return f"Frame({str(self)!r}, frame={self.frame})"
+        return f"Frame({str(self)!r}, frame={self.frame}, series={self.series})"
 
     @property
     def label(self) -> str:
-        """The file's name and its time point, counted from 1: "s1.tif [t 3]"."""
-        return f"{self.name} [t {self.frame + 1}]"
+        """The file's name, its series and its time point, counted from 1:
+        "s1.tif [t 3]", "Experiment.lif [Gel A 2]"."""
+        series = [] if self.series is None else [self.series_name or f"series {self.series + 1}"]
+        frame = [] if self.frame is None else [f"t {self.frame + 1}"]
+        return f"{self.name} [{', '.join(series + frame)}]"
 
 
-def _frame(path: str, frame: int) -> Frame:
-    return Frame(path, frame=frame)
+def _frame(path: str, frame: int | None, series: int | None = None, name: str = "") -> Frame:
+    return Frame(path, frame=frame, series=series, series_name=name)
+
+
+def series_names(path: str | Path) -> list[str]:
+    """The name of each image a container file holds (an OME-TIFF's series, a LIF's
+    images, a CZI's scenes, an ND2's positions), read from its header; one name for any
+    other file or folder."""
+    fmt = None if Path(path).is_dir() else FORMATS.get(Path(path).suffix.lower())
+    if fmt is None or fmt.series is None:
+        return [Path(path).name]
+    try:
+        return fmt.series(Path(path))
+    except READ_ERRORS:  # unreadable: one input, whose read fails and is reported as measured
+        return [Path(path).name]
 
 
 def time_point_count(path: str | Path) -> int:
@@ -248,21 +276,33 @@ def time_point_count(path: str | Path) -> int:
         return int(load_auto(path)[1].get("time_points", 1))
 
 
-def frame_of(path: str | os.PathLike, time_point: int | None) -> Path:
-    """``path`` as a `Frame` when ``time_point`` names one, else as a path."""
-    return Path(path) if time_point is None else Frame(path, frame=int(time_point))
+def frame_of(path: str | os.PathLike, time_point: int | None, series: int | None = None) -> Path:
+    """``path`` as a `Frame` when ``time_point`` or ``series`` names one, else as a path."""
+    if time_point is None and series is None:
+        return Path(path)
+    names = [""] if series is None else series_names(Path(path))
+    if series is not None and series >= len(names):
+        raise ValueError(
+            f"{Path(path).name} has {len(names)} images (series); series {series} is not "
+            "one (counted from 0)"
+        )
+    name = names[series or 0]
+    t = None if time_point is None else int(time_point)
+    return Frame(path, frame=t, series=series, series_name=name)
 
 
 def _about_the_file(read: Callable[[str | Path], T]) -> Callable[[str | Path], T]:
     """``read`` with its notes on the data naming the file they are about (`notes.about`);
-    a `Frame` is read at its time point."""
+    a `Frame` is read at its time point and series."""
 
     @functools.wraps(read)
     def reader(path: str | Path) -> T:
-        frame = getattr(path, "frame", None)
+        frame, chosen = getattr(path, "frame", None), getattr(path, "series", None)
         with notes.about(path), contextlib.ExitStack() as stack:
             if frame is not None:
                 stack.enter_context(time_points(frame))
+            if chosen is not None:
+                stack.enter_context(series(chosen))
             return read(Path(str(path)))
 
     return reader
@@ -499,6 +539,8 @@ class Format:
     volume_meta: Callable[[Path], dict] | None = None  # volume meta without pixels
     # (C, Z, Y, X) shape and meta without pixels
     volume_layout: Callable[[Path], tuple[tuple[int, ...], dict]] | None = None
+    # the name of each image a container holds (`series_names`); None: one image
+    series: Callable[[Path], list[str]] | None = None
 
 
 _TIFF = Format(
@@ -507,6 +549,7 @@ _TIFF = Format(
     io_tiff.load_tiff_image,
     volume_meta=io_tiff.read_tiff_volume_meta,
     volume_layout=io_tiff.read_tiff_volume_layout,
+    series=io_tiff.tiff_series_names,
 )
 _JPEG = Format("JPEG", None, _load_standard_image)
 _OLYMPUS = Format(
@@ -528,13 +571,28 @@ FORMATS: dict[str, Format] = {
     ".oib": _OLYMPUS,
     ".oif": replace(_OLYMPUS, description="Olympus FluoView (OIF)"),
     ".czi": Format(
-        "Zeiss ZEN (CZI)", io_vendors.load_czi_volume, None, "czifile", READER_EXTRAS["czifile"]
+        "Zeiss ZEN (CZI)",
+        io_vendors.load_czi_volume,
+        None,
+        "czifile",
+        READER_EXTRAS["czifile"],
+        series=io_vendors.czi_series_names,
     ),
     ".nd2": Format(
-        "Nikon NIS-Elements (ND2)", io_vendors.load_nd2_volume, None, "nd2", READER_EXTRAS["nd2"]
+        "Nikon NIS-Elements (ND2)",
+        io_vendors.load_nd2_volume,
+        None,
+        "nd2",
+        READER_EXTRAS["nd2"],
+        series=io_vendors.nd2_series_names,
     ),
     ".lif": Format(
-        "Leica LAS X (LIF)", io_vendors.load_lif_volume, None, "readlif", READER_EXTRAS["readlif"]
+        "Leica LAS X (LIF)",
+        io_vendors.load_lif_volume,
+        None,
+        "readlif",
+        READER_EXTRAS["readlif"],
+        series=io_vendors.lif_series_names,
     ),
 }
 

@@ -27,7 +27,7 @@ def _make_fake_czifile(xml, arr):
         def __exit__(self, *a):
             return False
 
-        def asarray(self):
+        def asarray(self, **kw):
             return arr
 
         def metadata(self):

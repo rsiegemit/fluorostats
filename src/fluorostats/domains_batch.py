@@ -105,7 +105,7 @@ FIELDS = (
     "figures", "output_dir", "groups", "sweep", *READING_FIELDS,
 )  # fmt: skip
 GROUP_FIELDS = ("name", "color", "background", "control", "stacks")
-_STACK_FIELDS = ("label", "path", "role", "time_point")
+_STACK_FIELDS = ("label", "path", "role", "time_point", "series")
 _NUMBER_PARAMS = (
     "enrich", "n_sigma", "min_signal_fraction", "min_diameter_um",
     "background_sigma_um", "split_min_distance_um",
@@ -385,7 +385,7 @@ def _measure(m: dict, out: Path, workers: int | str) -> tuple[list, list[str], l
     fig_dir = out / "figures" if m["figures"] else None  # drawn by the worker of each stack
     stems = report.figure_stems([(grp["name"], st["label"]) for grp, st, _ in jobs])
     args = [
-        (_analyse_for_run, frame_of(st["path"], st.get("time_point")), blank, cfg, fig_dir, stem, st["label"])
+        (_analyse_for_run, frame_of(st["path"], st.get("time_point"), st.get("series")), blank, cfg, fig_dir, stem, st["label"])
         for (_, st, blank), stem in zip(jobs, stems)
     ]  # fmt: skip
     results = parallel.map_stacks(report.measure_or_failure, args, n_workers, announce)
