@@ -489,6 +489,19 @@ def test_bar_figures_share_one_bar_and_dot_style(tmp_path, kept_figures):
     assert caps(bar_ax) == caps(panel_ax) == [8.0, 8.0]  # capsize 4 -> 2 * 4 pt
 
 
+def test_bar_figures_say_what_their_whiskers_are(tmp_path, kept_figures):
+    """N9: the bars drew SD whiskers at n = 6 and the picture did not say so."""
+    df = _replicate_df()
+    bar_mean_sem(df, "volume_fraction", tmp_path / "bar.png")
+    summary_panel(df, ["volume_fraction", "n_components"], tmp_path / "panel.png")
+    said = [[t.get_text() for t in f.texts] for f in kept_figures()]
+    sd = "Bars: mean ± SD (no whisker under 3 values); dots: each sample"
+    assert said == [[sd], [sd]]
+    many = pd.concat([df] * 2, ignore_index=True)  # 12 values a condition: the SEM
+    bar_mean_sem(many, "volume_fraction", tmp_path / "many.png")
+    assert [t.get_text() for t in kept_figures()[-1].texts] == [sd.replace("SD", "SEM")]
+
+
 @pytest.fixture
 def kept_figure(monkeypatch):
     """Keep the figure a plot function saves open; yield a getter for it."""

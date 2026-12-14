@@ -2,10 +2,11 @@
 file name, as LAS X ("Series001_z00_ch00.tif"), ZEN ("Image_z01c1.tif") and other
 "export as TIFF" commands write it.
 
-A folder holding the planes of one stack and nothing else is that stack
-(`is_plane_folder`, read by `load_plane_sequence`: an `io.DIRECTORY_FORMATS` entry). Plane
-files anywhere else, several stacks' in one folder or planes beside other images, are
-refused by the quant commands (`planes_among`) rather than measured as many samples.
+A folder holding the planes of stacks and nothing else is those stacks
+(`is_plane_folder`, read by `load_plane_sequence`: an `io.DIRECTORY_FORMATS` entry); with
+several, each is an image of the folder (`stack_names`, chosen as a container's series is).
+Plane files anywhere else, beside other images, are refused by the quant commands
+(`planes_among`) rather than measured as many samples.
 """
 
 from __future__ import annotations
@@ -19,9 +20,10 @@ import numpy as np
 import tifffile
 
 from . import io_tiff
-from .io_canonical import canonicalize_volume
+from .io_canonical import canonicalize_volume, chosen_series, series, series_at
+from .io_vendors import warn_first_only
 
-__all__ = ["is_plane_folder", "load_plane_sequence", "plane_index", "planes_among"]
+__all__ = ["is_plane_folder", "load_plane_sequence", "plane_index", "planes_among", "stack_names"]
 
 # The formats a plane is saved in.
 PLANE_SUFFIXES = (".tif", ".tiff", ".png")
@@ -67,12 +69,17 @@ def _files(folder: Path) -> list[Path]:
 
 
 def is_plane_folder(folder: Path) -> bool:
-    """Whether ``folder`` holds the planes of one stack and no other image (names only)."""
+    """Whether ``folder`` holds the planes of stacks and no other image (names only)."""
     if not folder.is_dir():
         return False
     files = _files(folder)
     stacks = planes_among(files)
-    return len(stacks) == 1 and len(next(iter(stacks.values()))) == len(files)
+    return bool(stacks) and sum(len(fs) for fs in stacks.values()) == len(files)
+
+
+def stack_names(folder: Path) -> list[str]:
+    """The name of each stack of a plane folder (`is_plane_folder`), in file order."""
+    return [plane_index(fs[0])[0] for fs in planes_among(_files(folder)).values()]  # type: ignore[index]
 
 
 def _plane(path: Path) -> np.ndarray:
@@ -84,11 +91,15 @@ def _plane(path: Path) -> np.ndarray:
 
 
 def load_plane_sequence(folder: Path) -> tuple[np.ndarray, dict]:
-    """A folder of one stack's planes (`is_plane_folder`) -> ((C, Z, Y, X), meta): planes
-    by their z and channel indexes, the y/x pixel size as the first plane's file records it
-    (the z-step is not in such files: given for the run, else said uncalibrated). A
-    missing plane, planes of several time points or of other sizes are refused."""
-    planes = {tuple(plane_index(f)[1].get(a, 0) for a in "tcz"): f for f in _files(folder)}  # type: ignore[index]
+    """A folder of stacks' planes (`is_plane_folder`) -> ((C, Z, Y, X), meta) of its chosen
+    stack (`io_canonical.series`), else the first, the others announced: planes by their z
+    and channel indexes, the y/x pixel size as the first plane's file records it (the
+    z-step is not in such files: given for the run, else said uncalibrated). A missing
+    plane, planes of several time points or of other sizes are refused."""
+    stacks = list(planes_among(_files(folder)).values())
+    if chosen_series() is None:
+        warn_first_only(folder, len(stacks), "stacks")
+    planes = {tuple(plane_index(f)[1].get(a, 0) for a in "tcz"): f for f in stacks[series_at(len(stacks))]}  # type: ignore[index]  # fmt: skip
     ts, cs, zs = (sorted({k[i] for k in planes}) for i in range(3))
     if len(ts) > 1:
         raise ValueError(
@@ -103,7 +114,8 @@ def load_plane_sequence(folder: Path) -> tuple[np.ndarray, dict]:
     if len({p.shape for ps in stack for p in ps}) > 1:
         raise ValueError(f"{folder.name}: its planes are not all the same size")
     first = planes[(ts[0], cs[0], zs[0])]
-    yx = io_tiff.load_tiff_image(first)[1] if first.suffix.lower() != ".png" else {}
+    with series(None):  # the stack was chosen above; a plane file is one image
+        yx = io_tiff.load_tiff_image(first)[1] if first.suffix.lower() != ".png" else {}
     meta = {
         "voxel_size_um": (1.0, *yx.get("voxel_size_um", (1.0, 1.0))),
         "_read_axes": yx.get("_read_axes", set()),

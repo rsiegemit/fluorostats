@@ -139,6 +139,26 @@ def _cfg(**kw):
     }
 
 
+@pytest.mark.parametrize("suffix", [".png", ".bmp"])
+def test_a_picture_is_a_single_plane_live_dead_image(tmp_path, suffix):
+    """r15-4: a PNG, JPEG or BMP failed with the reader's "Unsupported volume format"; it
+    is one plane, its red, green and blue channels named by their colour."""
+    import imageio.v3 as iio
+
+    from fluorostats import notes
+
+    img = np.zeros((64, 64, 3), np.uint8)
+    img[8:20, 8:20, 1] = 220  # live: green
+    img[40:52, 40:52, 0] = 220  # dead: red
+    path = tmp_path / f"live{suffix}"
+    iio.imwrite(path, img)
+    with notes.quiet():
+        row = viability_batch.analyse_stack(path, _cfg(live_channel=None, dead_channel=None))
+    assert (row["live_channel_name"], row["dead_channel_name"], row["n_z"]) == ("Green", "Red", 1)
+    assert row["live_cov_frac"] > 0 and row["dead_cov_frac"] > 0
+    assert np.isnan(row["overestimate_mip"])  # one plane: no 3D reading
+
+
 def test_fov_area_uses_y_and_x_pixel_sizes(monkeypatch):
     """Non-square pixels: the field of view is (dx * nx) * (dy * ny)."""
     vol = _blob_stack(5, 5)[:, :, :, :80]  # ny = 96, nx = 80
@@ -147,7 +167,7 @@ def test_fov_area_uses_y_and_x_pixel_sizes(monkeypatch):
         "voxel_size_source": "file",
         "channel_names": ["Ch1", "Ch2"],
     }
-    monkeypatch.setattr(viability_batch, "load_volume", lambda p: (vol, meta))
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
     row = viability_batch.analyse_stack(Path("x.npy"), _cfg())
     assert row["fov_mm2"] == pytest.approx((1.0 * 80) * (0.5 * 96) / 1e6)
 
@@ -165,7 +185,7 @@ def _cells_at(px_um, monkeypatch, cell_um=10.0, size=128):
         "voxel_size_source": "z:file,y:file,x:file",
         "channel_names": ["Calcein", "PI"],
     }
-    monkeypatch.setattr(viability_batch, "load_volume", lambda p: (vol, meta))
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", lambda p: (vol, meta))
 
 
 def test_live_dead_coverage_keeps_cells_at_low_magnification(monkeypatch):
@@ -426,13 +446,13 @@ def test_channels_resolved_from_names_and_recorded(tmp_path, monkeypatch):
     # reverse order) and both names are written to the table.
     import csv
 
-    real = viability_batch.load_volume
+    real = viability_batch.load_volume_or_image
 
     def swapped(path):
         vol, meta = real(path)
         return vol[::-1], {**meta, "channel_names": ["PI", "Calcein-AM"]}
 
-    monkeypatch.setattr(viability_batch, "load_volume", swapped)
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", swapped)
     mp = _one_stack_manifest(tmp_path)
     man = json.loads(mp.read_text())
     del man["live_channel"], man["dead_channel"]
@@ -440,7 +460,7 @@ def test_channels_resolved_from_names_and_recorded(tmp_path, monkeypatch):
     out = viability_batch.run(mp)
     row = next(csv.DictReader(open(out / "viability_per_stack.csv")))
     assert (row["live_channel_name"], row["dead_channel_name"]) == ("Calcein-AM", "PI")
-    monkeypatch.setattr(viability_batch, "load_volume", real)
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", real)
     (tmp_path / "r").mkdir()
     ref_out = viability_batch.run(_one_stack_manifest(tmp_path / "r"))
     ref = next(csv.DictReader(open(ref_out / "viability_per_stack.csv")))
@@ -672,7 +692,7 @@ def test_a_channel_named_only_by_its_laser_line_is_recorded_as_a_guess(tmp_path,
     names = {"a": ["488 nm", "PI"], "b": ["Calcein", "PI"]}
     monkeypatch.setattr(
         viability_batch,
-        "load_volume",
+        "load_volume_or_image",
         lambda p: (vol, {**meta, "channel_names": names[Path(str(p)).stem]}),
     )
     for stem in names:
@@ -724,14 +744,14 @@ def test_the_record_names_the_folder_the_run_wrote(tmp_path):
 def _named_by_path(monkeypatch, odd: str):
     """Stacks read with Live/Dead dye names, but ``odd`` (a path's stem) with a nuclear
     stain and a far-red one: no live or dead dye, the nuclear stain left for dead."""
-    real = viability_batch.load_volume
+    real = viability_batch.load_volume_or_image
 
     def named(path):
         vol, meta = real(path)
         names = ["DAPI", "Alexa Fluor 647"] if Path(path).stem == odd else ["Calcein AM", "PI"]
         return vol, {**meta, "channel_names": names}
 
-    monkeypatch.setattr(viability_batch, "load_volume", named)
+    monkeypatch.setattr(viability_batch, "load_volume_or_image", named)
 
 
 def _thirteen_and_one(tmp: Path, with_odd: bool) -> Path:

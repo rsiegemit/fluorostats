@@ -62,6 +62,23 @@ def test_a_death_marker_is_never_taken_as_the_live_channel():
             viability_channels.live_dead_channels([name, "PI"])
 
 
+def test_a_refused_channel_is_named_for_what_it_is():
+    """r16 N10: Annexin V-FITC was refused as "a nuclear stain or transmitted light"."""
+    import re
+
+    from fluorostats import notes
+
+    annexin = "the channel left by position (Annexin V-FITC) is an apoptosis marker"
+    with notes.quiet(), pytest.raises(ValueError, match=re.escape(annexin)) as e:
+        viability_channels.live_dead_channels(["Annexin V-FITC", "PI"])
+    assert str(e.value).endswith(", not a live dye; set live_channel to choose it")
+    assert "channel left for live is an apoptosis marker or a fixed-cell stain, so it cannot" in (
+        viability_channels.channel_note(["Annexin V-FITC", "PI"])
+    )
+    with notes.quiet(), pytest.raises(ValueError, match=viability_channels.NUCLEAR_LEFT):
+        viability_channels.live_dead_channels(["DAPI", "PI"])  # a nuclear stain: as before
+
+
 @pytest.mark.parametrize(
     ("names", "expected"),
     [

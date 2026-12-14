@@ -258,14 +258,29 @@ def _frame(path: str, frame: int | None, series: int | None = None, name: str = 
 def series_names(path: str | Path) -> list[str]:
     """The name of each image a container file holds (an OME-TIFF's series, a LIF's
     images, a CZI's scenes, an ND2's positions), read from its header; one name for any
-    other file or folder."""
-    fmt = None if Path(path).is_dir() else FORMATS.get(Path(path).suffix.lower())
+    other file or folder (a folder of several stacks saved plane by plane: each stack)."""
+    fmt: Format | DirectoryFormat | None
+    if Path(path).is_dir():
+        fmt = next((f for f in DIRECTORY_FORMATS if f.probe(Path(path))), None)
+    else:
+        fmt = FORMATS.get(Path(path).suffix.lower())
     if fmt is None or fmt.series is None:
         return [Path(path).name]
     try:
         return fmt.series(Path(path))
     except READ_ERRORS:  # unreadable: one input, whose read fails and is reported as measured
         return [Path(path).name]
+
+
+def note_series_as_samples(path: Path, n: int) -> None:
+    """Say (`notes.DataNote`) that the ``n`` images of container ``path`` are measured as
+    ``n`` samples, each named by its series."""
+    notes.note(
+        f"{path.parent.name}/{path.name}: its {n} images (series) are measured as {n} "
+        "samples, each named by its series.",
+        "series_as_samples",
+        stacklevel=2,
+    )
 
 
 def time_point_count(path: str | Path) -> int:
@@ -402,6 +417,17 @@ def load_image(path: str | Path) -> tuple[np.ndarray, dict]:
     _record_calibration(meta, "yx", path)
     check_values(arr, path)
     return arr, meta
+
+
+def load_volume_or_image(path: str | Path) -> tuple[np.ndarray, dict]:
+    """Load ``path`` as (array[C,Z,Y,X], metadata): a volume (`load_volume`), or any other
+    image (a PNG, JPEG or BMP picture: `load_image`) as a volume of one z-slice, its z
+    size 1 µm."""
+    if Path(path).is_dir() or Path(path).suffix.lower() in VOLUME_SUFFIXES:
+        return load_volume(path)  # a `Frame` stays one: its time point and series are read
+    img, meta = load_image(path)  # (C, Y, X)
+    vs = meta.get("voxel_size_um", (1.0, 1.0))
+    return img[:, None], {**meta, "voxel_size_um": (1.0, *tuple(vs)[-2:])}
 
 
 def _single_plane(arr: np.ndarray, meta: dict) -> tuple[np.ndarray, dict]:
@@ -620,6 +646,7 @@ class DirectoryFormat:
     description: str
     probe: Callable[[Path], bool]  # True if the folder is this kind
     volume: Callable[[Path], tuple[np.ndarray, dict]]  # -> (C, Z, Y, X)
+    series: Callable[[Path], list[str]] | None = None  # the names of its images, if several
 
 
 DIRECTORY_FORMATS: tuple[DirectoryFormat, ...] = (
@@ -628,6 +655,7 @@ DIRECTORY_FORMATS: tuple[DirectoryFormat, ...] = (
         "stack saved plane by plane",
         plane_sequence.is_plane_folder,
         plane_sequence.load_plane_sequence,
+        plane_sequence.stack_names,
     ),
 )
 

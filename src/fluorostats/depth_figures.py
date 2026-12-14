@@ -475,22 +475,6 @@ def _retained(auc: dict) -> float:
     return auc["normalized"] / auc["covered_um"] if auc["covered_um"] > 0 else float("nan")
 
 
-def _caption(fig, text: str):
-    """Write ``text`` under the plot, at the figure's foot; the text."""
-    note = fig.text(
-        0.01, 0.01, text, ha="left", va="bottom", fontsize="small", color=PALETTE["ink"]
-    )
-    note.set_wrap(True)
-    return note
-
-
-def _room(fig, note) -> dict:
-    """The layout room the caption ``note`` keeps at the figure's foot (`tight_layout`'s
-    ``rect``), at the figure's present height."""
-    height = note.get_window_extent(fig.canvas.get_renderer()).height
-    return {"rect": (0, height / fig.bbox.height + 0.01, 1, 1)}
-
-
 def _save(
     fig,
     out_base: Path,
@@ -503,8 +487,8 @@ def _save(
 ):
     """Lay out and save ``fig`` as ``<out_base>.png`` and ``.pdf``, ``caption`` under it."""
     # Append, not with_suffix: a fractional window label ("0.5_100um") has a dot.
-    note = _caption(fig, caption)
-    tight_layout(fig, **_room(fig, note))
+    note = figure_fit.caption(fig, caption)
+    tight_layout(fig, **figure_fit.caption_room(fig, note))
     # names that run into each other are wrapped or angled, a legend that would cover the
     # plot goes below it, a y title taller than the plot is wrapped, a panel's title wider
     # than the panel is wrapped; only then is the figure laid out again (one that fits is
@@ -515,7 +499,7 @@ def _save(
     numbers = any([figure_fit.fit_value_ticks(fig, ax) for ax in fig.axes])
     titles = figure_fit.fit_titles(fig, titles_on)
     if names or legend or ylabel or numbers or titles:
-        tight_layout(fig, **_room(fig, note))
+        tight_layout(fig, **figure_fit.caption_room(fig, note))
     if legend:
         _close_gap(fig, legend_on.get_legend(), note)
     if names or legend:
@@ -532,7 +516,7 @@ def _save(
             if label.get_window_extent(fig.canvas.get_renderer()).height >= tall:
                 label.set_text(said)
                 break
-            tight_layout(fig, **_room(fig, note))
+            tight_layout(fig, **figure_fit.caption_room(fig, note))
             if legend:
                 _close_gap(fig, legend_on.get_legend(), note)
     save_figure(
@@ -552,4 +536,4 @@ def _close_gap(fig, legend, note) -> None:
     gap = legend.get_window_extent(renderer).y0 - floor - _GAP_PX * fig.dpi / 72
     if gap > 0:
         fig.set_figheight(fig.get_figheight() - gap / fig.dpi)
-        tight_layout(fig, **_room(fig, note))
+        tight_layout(fig, **figure_fit.caption_room(fig, note))

@@ -24,6 +24,10 @@ from skimage.morphology import opening as binary_opening
 from . import notes
 from .preprocess import background_subtract, denoise
 
+# A size limit (``min_size``) that leaves less than this share of a channel's segmented
+# signal is noted (``size_limit``): at a low magnification a cell is fewer pixels than it.
+SIZE_LIMIT_KEPT = 0.5
+
 # Global thresholding algorithms fluorostats implements (all in-library).
 THRESHOLD_METHODS: dict[str, Callable[..., Any]] = {
     "otsu": threshold_otsu,

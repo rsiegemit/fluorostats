@@ -3,7 +3,8 @@ the bars that would run into each other are wrapped or angled (`fit_names`), a l
 that would cover the plot is moved below it (`fit_legend`), a y-axis title taller
 than the plot is wrapped (`fit_ylabel`), and a title wider than its room is wrapped
 (`fit_width`, `fit_titles`). A figure whose text already
-fits is left exactly as it is, so its files do not change.
+fits is left exactly as it is, so its files do not change. A caption under the plot
+(`caption`, its room `caption_room`) says what its marks are.
 """
 
 from __future__ import annotations
@@ -407,9 +408,27 @@ def fit_value_ticks(fig, ax) -> bool:
     return True
 
 
+def caption(fig, text: str):
+    """Write ``text`` under the plot, at the figure's foot; the text."""
+    note = fig.text(
+        0.01, 0.01, text, ha="left", va="bottom", fontsize="small", color=pubfig.PALETTE["ink"]
+    )
+    note.set_wrap(True)
+    return note
+
+
+def caption_room(fig, note) -> dict:
+    """The layout room the caption ``note`` keeps at the figure's foot (`tight_layout`'s
+    ``rect``), at the figure's present height."""
+    height = note.get_window_extent(fig.canvas.get_renderer()).height
+    return {"rect": (0, height / fig.bbox.height + 0.01, 1, 1)}
+
+
 __all__ = [
     "ROWS_FROM",
     "ROW_CHARS",
+    "caption",
+    "caption_room",
     "distinct_names",
     "fit_legend",
     "fit_names",
