@@ -22,7 +22,7 @@ from . import ground_truth, report, stats, table_stats, validate
 
 LABEL_SUFFIXES = (".tif", ".tiff", ".png")
 # Trailing tags a label image's name may carry beside its image's name.
-NAME_TAGS = ("_labels", "_label", "_masks", "_mask", "_gt", "_truth")
+NAME_TAGS = ground_truth.NAME_TAGS
 # The per-image scores summarised, in reading order.
 MEASURES = ("dice", "f1", "precision", "recall", "mAP")
 # The condition of the summary rows over every image.

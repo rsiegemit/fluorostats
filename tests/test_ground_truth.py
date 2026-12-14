@@ -38,10 +38,28 @@ def intensity_stack(seed: int = 0, shape=(6, 48, 48)) -> np.ndarray:
         ("labelled cells.tif", False),
         ("truthful.tif", False),
         ("ground_level.tif", False),
+        # Cellpose's and ilastik's own export names (gen-engine S21)
+        ("a1_cp_masks.png", True),
+        ("a1_Simple Segmentation.tif", True),
+        ("a1_Object Identities.tif", True),
+        ("simple gel.tif", False),
     ],
 )
 def test_a_label_image_is_known_by_a_whole_word_of_its_name(tmp_path, name, named):
     assert ground_truth.named_as_labels(tmp_path / name) is named
+
+
+@pytest.mark.parametrize(
+    "truth", ["a1_cp_masks.png", "a1_Simple Segmentation.tif", "a1_Object Identities.tif"]
+)
+def test_cellpose_and_ilastik_outputs_pair_with_their_image(tmp_path, truth):
+    # gen-engine S21: a1.tif and a1_cp_masks.png were keys a1 and a1_cp, never paired
+    image, label = tmp_path / "a1.tif", tmp_path / truth
+    assert ground_truth.stem_key(label) == ground_truth.stem_key(image) == "a1"
+    assert validate_batch.name_key(label) == validate_batch.name_key(image) == "a1"
+    tifffile.imwrite(image, intensity_stack()[0])
+    (tifffile.imwrite if truth.endswith(".tif") else iio.imwrite)(label, labels_stack()[0])
+    assert ground_truth.label_partners([image, label]) == {label: image}
 
 
 def test_a_truth_is_known_by_its_content_whatever_its_name(tmp_path):
