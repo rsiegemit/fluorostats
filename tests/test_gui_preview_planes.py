@@ -21,3 +21,23 @@ def test_a_2d_preview_after_channels_was_answered_says_one_reading_not_two(tmp_p
     said = [w for w in res.json()["warnings"] if "does not say whether its 5 planes" in w]
     assert len(said) == 1 and "read as channels, as asked" in said[0]
     assert not any("nothing said otherwise" in w for w in res.json()["warnings"])
+
+
+def test_a_2d_preview_says_a_missing_calibration_once_in_the_words_of_2d(tmp_path):
+    # r19 N9: the stack's read and the measurement's re-read each said it, in two wordings
+    env = served(tmp_path)
+    c, path = env["client"], env["root"] / "flat.tif"
+    tifffile.imwrite(path, (np.random.default_rng(0).random((64, 64)) * 4000).astype("uint16"))
+    res = c.post("/api/preview/quant2d", json={"path": str(path)})
+    said = [w for w in res.json()["warnings"] if "calibration found in the file" in w]
+    assert len(said) == 1 and "volumes" not in said[0]
+
+
+def test_a_viability_preview_after_channels_was_answered_counts_the_two_channels(tmp_path):
+    # r19 N3: the preview read the file again without the answer ("one channel (Ch1)")
+    env = served(tmp_path)
+    c, path = env["client"], env["root"] / "live_dead.tif"
+    tifffile.imwrite(path, (np.random.default_rng(0).random((2, 64, 64)) * 4000).astype("uint16"))
+    c.post("/api/stack/planes", json={"paths": [str(path)], "planes": "channels"})
+    res = c.post("/api/preview/viability", json={"path": str(path)})
+    assert res.status_code == 200, res.text

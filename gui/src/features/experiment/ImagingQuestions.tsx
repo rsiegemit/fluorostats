@@ -13,8 +13,9 @@ interface ImagingAsks {
   /** The time-lapse files, the most time points one has, and each one's time points by path. */
   timeLapse: { n: number; points: number; byPath: Record<string, number> };
   /** The files that record no voxel size on some axis, whether any is a z-stack (a z-step to give too), and their paths;
-      `blanks`: how many of the run's blanks record none too, counted apart (r15 desktop L15). */
-  uncalibrated: { n: number; z: boolean; paths: string[]; blanks?: number };
+      `blanks`: how many of the run's blanks record none too, counted apart (r15 desktop L15); `others`: how many
+      stacks do record one, which the run cannot compare with the others in pixels (r19 N8). */
+  uncalibrated: { n: number; z: boolean; paths: string[]; blanks?: number; others?: number };
   /** The files of a few planes that do not say whether they are z-slices or channels, the most planes one has, and their
       paths: asked over every stack, also those an analysis cannot measure as read (r14 ood M5). `paths` are those still
       to answer, `all` every such file (an answer is the run's, so it goes for each), and `said` the answer every one of
@@ -42,7 +43,7 @@ export function imagingAsks(imaging: ReadonlyMap<string, Imaging>): ImagingAsks 
   const bare = [...imaging].filter(([, im]) => !im.calibrated);
   return {
     timeLapse: { n: lapses.length, points: Math.max(0, ...lapses.map(([, im]) => im.time_points ?? 1)), byPath: Object.fromEntries(lapses.map(([p, im]) => [p, im.time_points ?? 1])) },
-    uncalibrated: { n: bare.length, z: bare.some(([, im]) => im.shape[1] > 1), paths: bare.map(([p]) => p) },
+    uncalibrated: { n: bare.length, z: bare.some(([, im]) => im.shape[1] > 1), paths: bare.map(([p]) => p), others: imaging.size - bare.length },
   };
 }
 
@@ -230,7 +231,7 @@ const size = (text: string) => {
  * Run's question when files record no pixel size: their lengths, areas and densities would be in pixels.
  * The size can be given here (used only for files without one), or the run measures in pixels, as it says.
  */
-export function CalibrationQuestion({ n, z, onGive, onPixels, blanks = 0 }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void; blanks?: number }) {
+export function CalibrationQuestion({ n, z, onGive, onPixels, onLeaveOut, blanks = 0, others = 0 }: { n: number; z: boolean; onGive: (pixel: number | null, step: number | null) => void; onPixels: () => void; onLeaveOut?: () => void; blanks?: number; others?: number }) {
   const [pixel, setPixel] = useState("");
   const [step, setStep] = useState("");
   const given = size(pixel) ?? (z ? size(step) : null);
@@ -238,7 +239,7 @@ export function CalibrationQuestion({ n, z, onGive, onPixels, blanks = 0 }: { n:
   useEffect(() => document.getElementById("run-pixel-size")?.focus(), []);
   return (
     <Notice>
-      <span id="run-calibration">{`${filesAndBlanks(n + blanks, blanks)} ${n + blanks === 1 ? "is" : "are"} without a pixel size: lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels.`}</span>
+      <span id="run-calibration">{`${filesAndBlanks(n + blanks, blanks)} ${n + blanks === 1 ? "is" : "are"} without a pixel size${others > 0 ? `, and ${others === 1 ? "1 other has" : `${others} others have`} one: lengths in µm cannot be compared with lengths in pixels. Give the size, or leave ${n + blanks === 1 ? "it" : "them"} out.` : ": lengths, areas and densities would be in pixels, not µm. Give the size, or measure in pixels."}`}</span>
       <span className={s.answers}>
         <TextInput id="run-pixel-size" aria-label="Pixel size (µm)" placeholder="Pixel size, µm" value={pixel} onChange={setPixel} />
         {z && <TextInput id="run-z-step" aria-label="Z-step (µm)" placeholder="Z-step, µm" value={step} onChange={setStep} />}
@@ -247,9 +248,17 @@ export function CalibrationQuestion({ n, z, onGive, onPixels, blanks = 0 }: { n:
         <Button size="sm" disabled={given === null} onClick={() => onGive(size(pixel), z ? size(step) : null)} aria-describedby="run-calibration">
           Use this size
         </Button>
-        <Button size="sm" onClick={onPixels} aria-describedby="run-calibration">
-          Measure in pixels
-        </Button>
+        {others > 0 ? (
+          onLeaveOut && (
+            <Button size="sm" onClick={onLeaveOut} aria-describedby="run-calibration">
+              {n + blanks === 1 ? "Leave it out" : `Leave the ${n + blanks} out`}
+            </Button>
+          )
+        ) : (
+          <Button size="sm" onClick={onPixels} aria-describedby="run-calibration">
+            Measure in pixels
+          </Button>
+        )}
       </NoticeActions>
     </Notice>
   );

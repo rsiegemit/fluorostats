@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, vi } from "vitest";
-import { imagingAsks, TimeLapseQuestion } from "./ImagingQuestions";
+import { CalibrationQuestion, imagingAsks, TimeLapseQuestion } from "./ImagingQuestions";
 import { RunPanel } from "./RunPanel";
 import type { Imaging } from "./thumbs";
 import type { Experiment } from "./useExperiment";
@@ -67,8 +67,8 @@ describe("what the stacks' thumbnails say a run must ask", () => {
       ["b", im({ time_points: 7, calibrated: false, shape: [1, 1, 8, 8] })],
       ["c", im({})],
     ]);
-    expect(imagingAsks(map)).toEqual({ timeLapse: { n: 2, points: 7, byPath: { a: 3, b: 7 } }, uncalibrated: { n: 1, z: false, paths: ["b"] } });
-    expect(imagingAsks(new Map())).toEqual({ timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [] } });
+    expect(imagingAsks(map)).toEqual({ timeLapse: { n: 2, points: 7, byPath: { a: 3, b: 7 } }, uncalibrated: { n: 1, z: false, paths: ["b"], others: 2 } });
+    expect(imagingAsks(new Map())).toEqual({ timeLapse: { n: 0, points: 0, byPath: {} }, uncalibrated: { n: 0, z: false, paths: [], others: 0 } });
   });
 });
 
@@ -202,5 +202,17 @@ describe("Run's question on time-lapses", () => {
     render(<TimeLapseQuestion n={2} points={12} onChoose={() => {}} asConditions series />);
     expect(screen.getByRole("button", { name: "Time as the condition" })).toHaveFocus();
     expect(screen.getByText(/Time as the condition makes each time point a condition/)).toBeInTheDocument();
+  });
+});
+
+// Regression (r19 N8): "Measure in pixels" beside calibrated files led to a run the engine refuses (the files mix units)
+describe("the pixel-size question when other files have one", () => {
+  it("offers the size or leaving the files out, never a run in pixels beside files in µm", async () => {
+    const onLeaveOut = vi.fn();
+    render(<CalibrationQuestion n={3} z={false} others={6} onGive={vi.fn()} onPixels={vi.fn()} onLeaveOut={onLeaveOut} />);
+    expect(screen.getByText(/3 files are without a pixel size, and 6 others have one/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Measure in pixels" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Leave the 3 out" }));
+    expect(onLeaveOut).toHaveBeenCalledOnce();
   });
 });

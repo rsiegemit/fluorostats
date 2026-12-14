@@ -4,6 +4,7 @@
 // record and its Methods paragraph, never only in its log.
 
 import { listed, upperFirst, countWord, numberWord, count } from "./format";
+import { inInterfaceWords } from "./flagWords";
 import { isObj } from "./record";
 import { pyG } from "./windows";
 
@@ -18,6 +19,13 @@ interface DataNote {
 export function runDataNotes(config: unknown): DataNote[] {
   const raw = isObj(config) && Array.isArray(config.notes) ? config.notes.filter(isObj) : [];
   return raw.flatMap((n) => (typeof n.code === "string" && typeof n.text === "string" ? [{ ...n, code: n.code, text: n.text }] : []));
+}
+
+/** The columns a run whose files mix units (some with a pixel size, some without) left out of its summaries, plots and
+    tests: its `mixed_units` note names them (`report.unit_measures_left_out`), so the interface never draws or tests them. */
+export function measuresLeftOut(config: unknown): ReadonlySet<string> {
+  const left = runDataNotes(config).find((n) => n.code === "mixed_units")?.left_out;
+  return new Set(Array.isArray(left) ? left.filter((c): c is string => typeof c === "string") : []);
 }
 
 /** Whether every file the run read records no pixel size and none was given for the run: its lengths, areas and
@@ -49,7 +57,7 @@ function byKind(config: unknown): { code: string; n: number; blanks: number; tex
   for (const note of runDataNotes(config)) kinds.set(note.code, [...(kinds.get(note.code) ?? []), note]);
   const blanks = blankFiles(config);
   return [...kinds].map(([code, notes]) => {
-    const texts = notes.map((note) => note.text);
+    const texts = notes.map((note) => inInterfaceWords(note.text, Array.isArray(note.left_out) ? note.left_out.filter((c): c is string => typeof c === "string") : []));
     const named = new Set(texts.map(noteFile));
     return { code, n: named.size, blanks: [...named].filter((f) => blanks.has(f)).length, texts, notes };
   });

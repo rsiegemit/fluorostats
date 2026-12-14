@@ -111,7 +111,8 @@ export function Stage({ meta, layout, view, onView, onFit, mip, ortho, space, on
 
   const overlayFor = (p: Pane) => {
     if (!overlay?.visible || mip) return null;
-    const url = api.overlayUrl(overlay.previewId, p.axis, overlayIndex(p.axis, index[p.axis], overlay.scale));
+    const extent = meta.shape[1 + "zyx".indexOf(p.axis)]!;
+    const url = api.overlayUrl(overlay.previewId, p.axis, overlayIndex(p.axis, index[p.axis], overlay.scale, extent));
     return failed.has(url) ? null : url;
   };
 

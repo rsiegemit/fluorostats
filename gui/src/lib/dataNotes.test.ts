@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataNoteSentences, dataNoteWarnings, recordNoteLines, runDataNotes } from "./dataNotes";
+import { dataNoteSentences, dataNoteWarnings, measuresLeftOut, recordNoteLines, runDataNotes } from "./dataNotes";
 
 const config = {
   notes: [
@@ -174,4 +174,11 @@ describe("the numbers a note carries as fields (cycle lib #15)", () => {
     expect(dataNoteWarnings({ notes: [reworded("a.png", "empty_channel", { channel: 2 })] })[0]!.summary).toBe("1 file with channel 3 holding one value everywhere, beside channels that vary");
     expect(dataNoteSentences({ notes: [reworded("a.png", "pixel_size_given", { size_um: { y: 0.5, x: 0.5 } })] })).toEqual(["One file recorded no pixel size and was measured with the size given for the run (y 0.5 µm, x 0.5 µm)."]);
   });
+});
+
+// Regression (r19 N2): the board drew and offered to test the µm measures a mixed-units run left out
+describe("the measures a run of mixed units left out", () => {
+  const note = { code: "mixed_units", text: "the files mix units", left_out: ["total_length_um", "mean_branch_length_um"] };
+  it("are the columns its mixed_units note names", () => expect([...measuresLeftOut({ notes: [note] })]).toEqual(["total_length_um", "mean_branch_length_um"]));
+  it("are none for a run whose files share one unit", () => expect(measuresLeftOut({ notes: [] }).size).toBe(0));
 });

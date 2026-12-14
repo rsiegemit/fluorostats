@@ -1,0 +1,15 @@
+import { describe, expect, it } from "vitest";
+import { inInterfaceWords } from "./flagWords";
+
+// Regression (r19 N4): flags were stripped in one place ("(, or each file's reading)", "with ,") and raw in another
+describe("the command line's options in the interface's text", () => {
+  it("rewords an option, never strips it to a bare bracket or comma", () => {
+    const out = inInterfaceWords("Give the files a pixel size (--pixel-size-um, or each file's reading), name them with --conditions, or leave out (--leave-out).");
+    expect(out).toBe("Give the files a pixel size (the pixel size for the run, or each file's reading), name them with the conditions in Experiment, or leave out (the Leave out button).");
+    expect(out).not.toMatch(/\(\s*[,)]|with\s*,|--/);
+  });
+  it("says a raw column name by its label", () => {
+    expect(inInterfaceWords("The measures in µm (voxel_size_um, total_length_um) are left out", ["voxel_size_um", "total_length_um"])).not.toMatch(/_um/);
+  });
+  it("leaves a text with no option as it is", () => expect(inInterfaceWords("Nothing to say.")).toBe("Nothing to say."));
+});

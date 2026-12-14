@@ -2,6 +2,7 @@
 // option or a whole path, and what to do in Experiment.
 
 import { liveDeadText, listedNames } from "@/features/analyze/errors";
+import { inInterfaceWords } from "@/lib/flagWords";
 import { basename, commonFolder } from "@/lib/format";
 
 /** "is not among the stacks…": a file the run was told about and did not find. */
@@ -19,13 +20,12 @@ const KNOWN: [RegExp, (...m: string[]) => string][] = [
 /** Any other refusal: click's "Invalid value for '--x': " dropped, each path said by its name, a list of names
     ("['DAPI', 'Alexa Fluor 647']") as the names. */
 function plain(error: string): string {
-  return error
+  return inInterfaceWords(error
     .replace(/^Invalid value for '[^']*':\s*/, "")
     .replace(/\[((?:\s*(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*,?)+)\]/g, (_, list: string) => listedNames(list).join(", "))
     .replace(/'(\/[^']*)'/g, (_, p: string) => `“${basename(p)}”`)
     .replace(/(^|\s)(\/[^\s:,;]+)/g, (_, space: string, p: string) => `${space}${basename(p)}`)
-    .replace(/--[a-z][a-z-]*\s*/g, "")
-    .trim();
+    .trim());
 }
 
 /** A problem in a manifest that names a file no longer there ("group 'A': stack /x/a.oib does not exist"). */

@@ -31,7 +31,7 @@ from pydantic import BaseModel
 
 from .. import io as fio
 from ..gui_defaults import APP_NAME
-from ..notes import collecting
+from ..notes import DataNote, collecting
 from ..io_canonical import planes as planes_read
 from ..io_canonical import time_points as time_points_read
 from ..io_vendors import MissingReader
@@ -53,6 +53,7 @@ class Stack:
     meta: dict
     display: list[tuple[float, float]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)  # raised while reading (e.g. no calibration)
+    codes: dict[str, str] = field(default_factory=dict)  # the kind (`notes.CODES`) of each, by text
     _bytes: dict[int, np.ndarray] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -113,6 +114,11 @@ def user_notes(caught: Iterable[warnings.WarningMessage]) -> list[str]:
     return list(dict.fromkeys(notes))
 
 
+def note_codes(caught: Iterable[warnings.WarningMessage]) -> dict[str, str]:
+    """The kind (`notes.CODES`) of each note among ``caught``, by its text."""
+    return {str(w.message): w.message.code for w in caught if isinstance(w.message, DataNote)}
+
+
 # The meta key holding what the user said a stack's unnamed planes are (`StackCache.planes`).
 PLANES_SAID = "planes_said"
 
@@ -125,7 +131,8 @@ def load_stack(path: Path, time_points: str = "first", planes: str | None = None
         data, meta = fio.load_volume_or_image(path)
     notes = user_notes(caught)
     meta = {**meta, PLANES_SAID: planes} if planes else meta
-    return Stack(path, data, meta, [_display_range(data[c]) for c in range(data.shape[0])], notes)
+    display = [_display_range(data[c]) for c in range(data.shape[0])]
+    return Stack(path, data, meta, display, notes, note_codes(caught))
 
 
 FALLBACK_BUDGET = 2 * 2**30  # bytes, where physical memory cannot be read
