@@ -408,6 +408,10 @@ fluorostats quant3d --input ./data/ --output ./results/ --threshold-scale 0.8
 
 A recommended workflow: run with defaults, review the overlays, then adjust if needed.
 
+A default that `--help` (or the app's help) marks "(default: a documented choice, not
+benchmarked)" was set by hand, not chosen by a benchmark table or a citation: if your
+results depend on it, say so in your Methods, or check it on your own data.
+
 ## Supported Formats
 
 ```bash
