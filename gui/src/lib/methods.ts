@@ -292,7 +292,7 @@ const depthSentences: SentenceFn = (r, m, analysis, tested) => {
   return [
     `Signal intensity against depth was quantified with ${versionPhrase(r)} using its depth-penetration analysis.`,
     skippedSentence(r.skipped ?? []),
-    `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis))}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
+    `For each z-stack${channelPhrase(ch, name || namedSignal(m.signal_label, analysis), r.channelsUsed)}, the ${reducer ? `${reducer} ` : ""}intensity of every slice was computed${surface}${blank}.`,
     `Profiles were normalised to the mean of the first ${nSurf ?? "few"} slices at the surface${shortReference(nSurf, r.fewestSlices)}${windows.length ? `, and the area under the normalised profile (AUC) was integrated over ${listed(windows)}` : ""}.`,
     retentionSentence(m.retention_depths_um),
     windowsReachSentence(r, m.auc_windows_um, analysis, tested ? { pairs: tested.depthsDiffer ?? 0 } : null, measuredInPixels(m)),
@@ -319,7 +319,7 @@ const domainsSentences: SentenceFn = (r, m, analysis, tested) => {
   return [
     `Regions brighter than the material around them were segmented with ${versionPhrase(r)} using its bright-region analysis.`,
     skippedSentence(r.skipped ?? []),
-    `Each z-stack${channelPhrase(ch, name)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
+    `Each z-stack${channelPhrase(ch, name, r.channelsUsed)} ${blank}${surface}${pool !== null ? `, and was pooled ${pool}× laterally before segmentation` : ""}.`,
     settings ? `Segmentation settings: ${settings}.` : "Segmentation used the library's default settings.",
     large !== null ? `Regions of ${pyG(large)} µm or more in equivalent diameter were counted as large.` : "",
     "Measured per stack: the number of bright regions and their density per usable volume, the volume fraction they occupy, their size and shape, and their signal enrichment over the material around them.",

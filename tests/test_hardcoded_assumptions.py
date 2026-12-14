@@ -10,10 +10,6 @@ from fluorostats import io, report
 from fluorostats.cli import cli
 from fluorostats.gui.catalog import catalog
 
-# Channel settings that default to a position (channel 0) and say nothing when they take
-# it: being fixed to resolve by name or note the position (gen-engine M1).
-_POSITIONAL_CHANNELS = {("depth", "channel"), ("domains", "channel")}
-
 
 def test_every_channel_setting_defaults_to_choosing_by_name():
     """A channel setting defaults to None (found from the file's channel names, a positional
@@ -24,7 +20,7 @@ def test_every_channel_setting_defaults_to_choosing_by_name():
         for p in a.params
         if p.kind == "channel" and p.default is not None
     }
-    assert fixed <= _POSITIONAL_CHANNELS
+    assert not fixed
 
 
 # Settings counted in pixels or voxels: the same number is a different size in the sample

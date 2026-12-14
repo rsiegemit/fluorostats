@@ -3,20 +3,31 @@
 
 import type { ChannelInfo, Param } from "@/api/types";
 import type { SettingValues } from "@/components";
+import { fromVocabulary } from "@/lib/vocabulary";
 import { namesDead, namesLive } from "./liveDead";
 
-/** The quantification's rule for its signal channel by name (`preprocess._GREEN_PATTERNS`; keep in step). */
-const SIGNAL_NAME = /alexa.*488|fitc|gfp|green|factin|f-actin|488/i;
+// The run's rule for its signal channel (`preprocess.green_channel_index`), from the package's dyes.json: a signal dye's
+// name, else the one channel that is no nuclear stain or transmitted light, else a position that passes over those.
+const signal = fromVocabulary(({ dyes }) => ({ name: new RegExp(dyes.signal.join("|"), "i"), not: new RegExp(dyes.nuclear_or_transmitted.join("|"), "i") }));
 
-/** The settings Automatic chooses by name, each with the rule its name is read by. */
-const RULES: Record<string, (name: string) => boolean> = {
-  channel: (name) => SIGNAL_NAME.test(name),
-  live_channel: namesLive,
-  dead_channel: namesDead,
+/** The channels that are no nuclear stain or transmitted light, by index. */
+const stained = (names: readonly string[]) => names.flatMap((n, i) => (signal().not.test(n) ? [] : [i]));
+
+/** The settings Automatic chooses by name, each with whether a stack's channel names answer it. */
+const RULES: Record<string, (names: readonly string[]) => boolean> = {
+  channel: (names) => names.some((n) => signal().name.test(n)) || stained(names).length === 1,
+  live_channel: (names) => names.some(namesLive),
+  dead_channel: (names) => names.some(namesDead),
 };
 
-/** The channel the run takes by position (`preprocess.select_green_channel`, `viability.live_dead_channels`). */
-const byPosition = (setting: string, n: number) => (setting === "dead_channel" ? 1 : setting === "live_channel" ? 0 : n >= 2 && n <= 4 ? 1 : 0);
+/** The channel the run takes by position (`preprocess.green_channel_index`, `viability.live_dead_channels`). */
+function byPosition(setting: string, names: readonly string[]): number {
+  if (setting === "dead_channel") return 1;
+  if (setting === "live_channel") return 0;
+  const at = names.length >= 2 && names.length <= 4 ? 1 : 0;
+  const free = stained(names);
+  return free.length && !free.includes(at) ? free[0]! : at;
+}
 
 export interface ChannelAsk {
   /** Each setting asked: its name, its label and the channel the run would take by position. */
@@ -33,10 +44,10 @@ export interface ChannelAsk {
 export function channelAsk(params: readonly Param[], settings: SettingValues, channels: readonly ChannelInfo[] | null): ChannelAsk | null {
   if (!channels || channels.length < 2) return null;
   const names = channels.map((c) => c.name);
-  const asked = params.filter((p) => p.kind === "channel" && p.default == null && settings[p.name] == null && RULES[p.name] && !names.some(RULES[p.name]!));
+  const asked = params.filter((p) => p.kind === "channel" && p.default == null && settings[p.name] == null && RULES[p.name] && !RULES[p.name]!(names));
   if (!asked.length) return null;
   return {
-    settings: asked.map((p) => ({ name: p.name, label: p.label, guess: byPosition(p.name, channels.length) })),
+    settings: asked.map((p) => ({ name: p.name, label: p.label, guess: byPosition(p.name, names) })),
     channels: channels.map((c) => ({ index: c.index, name: c.name.trim() || `Channel ${c.index + 1}` })),
   };
 }

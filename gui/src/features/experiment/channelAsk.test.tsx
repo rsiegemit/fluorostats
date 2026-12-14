@@ -40,6 +40,16 @@ describe("Run's question when no channel name says which channel to measure", ()
     expect(channelAsk([param("associate_channel", "Distance to a second channel")], {}, channels("C1", "C2"))).toBeNull();
   });
 
+  // gen-engine M1 / M6: depth and bright regions leave their channel to the names, as the run reads them (dyes.json)
+  it("reads the dye channel as the run does: a signal dye's name, the one stain beside nuclear stains, else asks", () => {
+    const DYE = param("channel", "Dye channel");
+    expect(channelAsk([DYE], {}, channels("DAPI", "FITC-dextran"))).toBeNull();
+    expect(channelAsk([DYE], {}, channels("Phalloidin-647", "DAPI"))).toBeNull();
+    expect(channelAsk([DYE], {}, channels("Hoechst", "Texas Red dextran"))).toBeNull();
+    // by position the run passes over the nuclear stain to the first stain
+    expect(channelAsk([DYE], {}, channels("Ch1", "DAPI", "Ch3"))?.settings).toEqual([{ name: "channel", label: "Dye channel", guess: 0 }]);
+  });
+
   it("is answered with a menu of the channels for each setting, at the run's guess", async () => {
     const onAnswer = vi.fn();
     render(<ChannelAskQuestion ask={channelAsk([LIVE, DEAD], {}, channels("GFP", "RFP"))!} onAnswer={onAnswer} />);
