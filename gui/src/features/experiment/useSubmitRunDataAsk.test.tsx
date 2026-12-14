@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Draft } from "./draft";
 
 const { submitJob } = vi.hoisted(() => ({ submitJob: vi.fn() }));
-vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api: { submitJob } }));
+vi.mock("@/api/client", async (orig) => ({ ...(await orig<typeof import("@/api/client")>()), api: { submitJob, savePrefs: vi.fn().mockResolvedValue(undefined) } }));
 const { ApiError } = await import("@/api/client");
 const { useSubmitRun } = await import("./useSubmitRun");
 
