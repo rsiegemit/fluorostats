@@ -153,7 +153,7 @@ describe("command forms", () => {
     const ctx = tableContext(wide, "condition");
     // a measure needs two values to compare; a known measure stays and says why it has none
     expect(ctx.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
-    // groups: any text column of two or more values (13 conditions too), whole numbers with 2–12 levels (a day);
+    // groups: any text column of two or more values (13 conditions too), whole numbers of shared levels (a day);
     // never a measure, a note, a per-sample reason or an empty column
     // never a column naming every row apart (a stack each): one sample per group is no grouping (walk S10)
     expect(ctx.groupable).toEqual(["condition", "day"]);
@@ -168,6 +168,11 @@ describe("command forms", () => {
     const offered = tableContext(run, "condition");
     expect(offered.groupable).toEqual(["condition", "day"]);
     expect(offered.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
+  });
+
+  it("offers whole numbers of many levels as the groups: a time course of days 0 to 20, three samples each (gen-gui 15)", () => {
+    const course: Table = { columns: ["condition", "day", "area"], rows: Array.from({ length: 63 }, (_, i) => ["A", i % 21, 0.5 + i]), truncated: false };
+    expect(tableContext(course, "condition").groupable).toEqual(["condition", "day"]);
   });
 
   it("never offers a count with no value, or a measured count as the groups", () => {
