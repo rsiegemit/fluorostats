@@ -50,6 +50,19 @@ describe("Run's question when no channel name says which channel to measure", ()
     expect(channelAsk([DYE], {}, channels("Ch1", "DAPI", "Ch3"))?.settings).toEqual([{ name: "channel", label: "Dye channel", guess: 0 }]);
   });
 
+  // r16 cells C1: Annexin V marks dying cells, so the run never takes it as live; the question never opens on it
+  it("opens on no channel where the run's guess is a stain it never takes as live or dead, and waits for a choice", async () => {
+    const onAnswer = vi.fn();
+    const ask = channelAsk([LIVE, DEAD], {}, channels("Annexin V-FITC", "PI"))!;
+    expect(ask.settings).toEqual([{ name: "live_channel", label: "Live channel", guess: null }]);
+    render(<ChannelAskQuestion ask={ask} onAnswer={onAnswer} />);
+    expect(screen.getByRole("combobox", { name: "Live channel" })).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Use this channel" })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Live channel" }), "0");
+    await userEvent.click(screen.getByRole("button", { name: "Use this channel" }));
+    expect(onAnswer).toHaveBeenCalledWith({ live_channel: 0 });
+  });
+
   it("is answered with a menu of the channels for each setting, at the run's guess", async () => {
     const onAnswer = vi.fn();
     render(<ChannelAskQuestion ask={channelAsk([LIVE, DEAD], {}, channels("GFP", "RFP"))!} onAnswer={onAnswer} />);

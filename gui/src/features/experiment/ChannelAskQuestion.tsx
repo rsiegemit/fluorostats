@@ -13,18 +13,28 @@ const asked = (ask: ChannelAsk) => listed(ask.settings.map((st) => `the ${st.lab
  */
 export function ChannelAskQuestion({ ask, onAnswer }: { ask: ChannelAsk; onAnswer: (set: Record<string, number>) => void }) {
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  const menus = useRef<HTMLDivElement>(null);
+  // the answer to give first: the button, or, with a channel still to choose, its menu
+  useEffect(() => (first.current?.disabled ? menus.current?.querySelector("select") : first.current)?.focus(), []);
   const id = useId();
-  const [chosen, setChosen] = useState<Record<string, number>>(() => Object.fromEntries(ask.settings.map((st) => [st.name, st.guess])));
+  // a setting with no guess (`guess` null) waits for a choice
+  const [chosen, setChosen] = useState<Record<string, number | null>>(() => Object.fromEntries(ask.settings.map((st) => [st.name, st.guess])));
+  const answer = Object.entries(chosen).flatMap(([name, v]) => (v === null ? [] : [[name, v] as const]));
+  const complete = answer.length === ask.settings.length;
   const one = ask.settings.length === 1;
   const names = ask.channels.map((c) => c.name).join(", ");
   return (
     <Notice>
       <span id={`${id}-q`}>{`No channel name (${names}) shows ${asked(ask)}, so the run would take ${one ? "it" : "them"} by position, a guess. Which ${one ? "channel is it" : "are they"}?`}</span>
-      <div className={s.askList}>
+      <div className={s.askList} ref={menus}>
         {ask.settings.map((st) => (
           <Field key={st.name} label={st.label} htmlFor={`${id}-${st.name}`}>
-            <Select id={`${id}-${st.name}`} value={String(chosen[st.name])} onChange={(e) => setChosen((c) => ({ ...c, [st.name]: Number(e.target.value) }))}>
+            <Select id={`${id}-${st.name}`} value={chosen[st.name] === null ? "" : String(chosen[st.name])} onChange={(e) => setChosen((c) => ({ ...c, [st.name]: Number(e.target.value) }))}>
+              {chosen[st.name] === null && (
+                <option value="" disabled>
+                  Choose a channel
+                </option>
+              )}
               {ask.channels.map((c) => (
                 <option key={c.index} value={c.index}>
                   {c.name}
@@ -35,7 +45,7 @@ export function ChannelAskQuestion({ ask, onAnswer }: { ask: ChannelAsk; onAnswe
         ))}
       </div>
       <NoticeActions alert>
-        <Button size="sm" ref={first} onClick={() => onAnswer(chosen)} aria-describedby={`${id}-q`}>
+        <Button size="sm" ref={first} disabled={!complete} onClick={() => onAnswer(Object.fromEntries(answer))} aria-describedby={`${id}-q`}>
           {one ? "Use this channel" : "Use these channels"}
         </Button>
       </NoticeActions>
