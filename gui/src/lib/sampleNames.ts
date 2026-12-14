@@ -81,17 +81,23 @@ export function sampleGroups(samples: readonly string[]): Map<string, string> {
 /** Names that hold the same words in any order are one group ("middle new" and "new middle"). */
 export const wordBag = (name: string) => name.toLowerCase().split(/\s+/).sort().join(" ");
 
-/** `samples` grouped by `key`, named by their first member's `name`, when that makes two or more groups of at least two stacks each; else null. */
+/** `samples` grouped by `key`, each named by the spelling most of its members use (the first member's when none is commoner), when that makes two or more groups of at least two stacks each; else null. */
 function groupsBy(samples: readonly string[], key: (p: string) => string, name: (p: string) => string): [string, string[]][] | null {
-  const groups = new Map<string, { name: string; paths: string[] }>();
+  const groups = new Map<string, string[]>();
   for (const p of [...samples].sort((a, b) => naturalCompare(fileStem(basename(a)), fileStem(basename(b))))) {
     const k = key(p);
-    const g = groups.get(k);
-    groups.set(k, g ? { ...g, paths: [...g.paths, p] } : { name: name(p), paths: [p] });
+    groups.set(k, [...(groups.get(k) ?? []), p]);
   }
-  const named = [...groups.values()].filter((g) => g.name);
-  if (named.length < 2 || named.length !== groups.size || named.some((g) => g.paths.length < 2)) return null;
-  return named.map((g): [string, string[]] => [g.name, g.paths]).sort(([a], [b]) => naturalCompare(a, b));
+  const named = [...groups.values()].map((paths): [string, string[]] => [commonest(paths.map(name)), paths]).filter(([n]) => n);
+  if (named.length < 2 || named.length !== groups.size || named.some(([, paths]) => paths.length < 2)) return null;
+  return named.sort(([a], [b]) => naturalCompare(a, b));
+}
+
+/** The spelling most files use; the first file's when none is commoner (a Map keeps first-seen order). */
+function commonest(spellings: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const sp of spellings) counts.set(sp, (counts.get(sp) ?? 0) + 1);
+  return [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0];
 }
 
 /** A name's words, split at spaces and underscores ("2024-03-01_WT_rep1" → "2024-03-01", "WT", "rep1"). */

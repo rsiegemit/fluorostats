@@ -1,6 +1,7 @@
 {
   "_about": "One folder's files split into conditions by name: the package's sample_names.split_by_name (--condition-from filename) and the interface's lib/sampleNames.splitByName (an experiment's fill) give each case's split, null when the names make no two conditions of two files each (tests/test_sample_names.py, gui/src/lib/sampleNames.test.ts).",
   "cases": [
+    {"files": ["ctrl_1.tif", "Ctrl_2.tif", "Ctrl_3.tif", "drug_1.tif", "drug_2.tif", "Drug_3.tif"], "split": [["Ctrl", ["ctrl_1.tif", "Ctrl_2.tif", "Ctrl_3.tif"]], ["drug", ["drug_1.tif", "drug_2.tif", "Drug_3.tif"]]]},
     {"files": ["Ctrl1.tif", "Ctrl2.tif", "Ctrl.3.tif", "Drug1.tif", "Drug2.tif", "Drug.3.tif"], "split": [["Ctrl", ["Ctrl1.tif", "Ctrl2.tif", "Ctrl.3.tif"]], ["Drug", ["Drug1.tif", "Drug2.tif", "Drug.3.tif"]]]},
     {"files": ["GelA_1.tif", "GelA_2.tif", "GelB_1.tif", "GelB_2.tif"], "split": [["GelA", ["GelA_1.tif", "GelA_2.tif"]], ["GelB", ["GelB_1.tif", "GelB_2.tif"]]]},
     {"files": ["WT-01.tif", "WT-02.tif", "WT-03.tif", "KO-01.tif", "KO-02.tif", "KO-03.tif"], "split": [["KO", ["KO-01.tif", "KO-02.tif", "KO-03.tif"]], ["WT", ["WT-01.tif", "WT-02.tif", "WT-03.tif"]]]},
