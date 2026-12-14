@@ -173,7 +173,9 @@ class Item:
 
     path: Path
     condition: str  # the condition it belongs to ("" for a loose file)
-    kind: str  # "sample" | "blank" | "empty" | "corrupt"
+    # "sample" | "blank" | "empty" | "corrupt" | "unread" (a folder of plane files beside other
+    # images: the engine refuses plane files there, so no stack of the folder is measured)
+    kind: str
     n_images: int = 1  # images a container holds, each a sample
     px_um: float | None = None  # the file's own pixel size (None: it gives none)
     z_um: float | None = None
@@ -397,6 +399,8 @@ def make(spec: Spec, root: Path, ndim: int) -> Dataset:
         bad.write_bytes(b"II*\x00\x08\x00\x00\x00" + bytes(range(64)))  # a TIFF header, then junk
         notes = first / "notes.txt"
         notes.write_text("imaged on the second day\n", encoding="utf-8")
+        if spec.fmt == "planes_multi":  # its plane files now sit beside other images
+            ds.items = [replace(i, kind="unread") if i.path == first else i for i in ds.items]
         ds.items.append(item_for(empty, conds[0], "empty"))
         ds.items.append(item_for(bad, conds[0], "corrupt"))
         ds.others.append(notes)
