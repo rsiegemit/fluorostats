@@ -14,7 +14,8 @@ const analysis = (id: string, planes: "2d" | "3d", over: Partial<Analysis> = {})
 const FOR_3D = analysis("for-3d", "3d");
 const FOR_2D = analysis("for-2d", "2d");
 const DEPTH = analysis("depth-like", "3d", { general: false, fits_windows: true });
-const CATALOG = [FOR_3D, FOR_2D, DEPTH];
+const LIVE_DEAD = analysis("live-dead-like", "3d", { general: false, found_classes: ["live", "dead"] } as Partial<Analysis>);
+const CATALOG = [FOR_3D, FOR_2D, DEPTH, LIVE_DEAD];
 
 const draftOf = (paths: string[]): Draft => ({
   folder: "/d",
@@ -25,8 +26,11 @@ const draftOf = (paths: string[]): Draft => ({
 const setupOf = (draft: Draft, setAnalysisId = vi.fn()): ExperimentSetup =>
   ({ draft, analysisId: null, setAnalysisId, tunedOn: null, overrides: {}, setOverrides: vi.fn() }) as unknown as ExperimentSetup;
 
-/** A stack's header: one plane for "img" files, 12 for the rest. */
-const planesOf = (path: string | null) => (path ? { data: { shape: [1, path.includes("img") ? 1 : 12, 64, 64] }, isError: false } : { data: undefined, isError: false });
+/** A stack's header: one plane for "img" files, 12 for the rest; the channels a "live" file names as a microscope does. */
+const planesOf = (path: string | null) =>
+  path
+    ? { data: { shape: [1, path.includes("img") ? 1 : 12, 64, 64], channels: path.includes("live") ? [{ name: "SYTO 9" }, { name: "PI" }] : [{ name: "Ch1" }] }, isError: false }
+    : { data: undefined, isError: false };
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -49,9 +53,18 @@ describe("the analysis Experiment opens on with no stack open in Explore (r13 hc
     expect(keep(null)).toBe("for-2d");
   });
 
-  it("decides a filled folder by its planes alone, never by blanks or channels a stack open in Explore would", () => {
+  it("decides a filled folder by its planes and its first stack's channel names, never by blanks a stack open in Explore would", () => {
     const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/c1.tif"]))));
     expect(result.current.kind).toBe("for-3d");
+  });
+
+  // r16 app F2: a folder of a live and a dead dye opened on the general analysis
+  it("opens a filled folder whose first stack names a live and a dead dye on Live/Dead", () => {
+    const setAnalysisId = vi.fn();
+    const { result } = renderHook(() => useAnalysisChoice(CATALOG, setupOf(draftOf(["/d/live_1.tif", "/d/live_2.tif"]), setAnalysisId)));
+    expect(result.current.kind).toBe("live-dead-like");
+    const keep = setAnalysisId.mock.calls[0]![0] as (current: string | null) => string;
+    expect(keep(null)).toBe("live-dead-like");
   });
 
   it("reads the stack open in Explore by the full rule, the experiment's own stacks not at all", () => {
