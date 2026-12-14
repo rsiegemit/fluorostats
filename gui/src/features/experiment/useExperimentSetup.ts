@@ -252,7 +252,8 @@ export function useExperimentSetup(open: string | null = null) {
   const [startError, setStartError] = useState<string | null>(null);
   const [kindChoice, setKindChoice] = useState<KindChoice | null>(null);
   // the experiment comes from another dataset than the one open, and the user has not said which to keep
-  const switchPending = !!open && keptOn !== open && fromElsewhere(draftPaths(draft), open);
+  const elsewhere = fromElsewhere(draftPaths(draft), open);
+  const switchPending = keptOn !== open && elsewhere;
   useTakeTune(switchPending, { setAnalysisId, setOverrides, setTunedOn, setTunedFor, setTuned, setTuneSeen });
 
   /** Keep the experiment as it is beside the open dataset: its tune is passed over, and the question not asked again. */
@@ -275,7 +276,7 @@ export function useExperimentSetup(open: string | null = null) {
     return !!back;
   };
   return {
-    swap, switchPending, keepThisOne,
+    swap, switchPending, elsewhere, keepThisOne,
     // continue an experiment saved earlier (savedDrafts.ts): its conditions, analysis and settings
     restore: (back: Kept) => load(inShownAnalysis(back, analysisId, overrides)),
     draft, dispatch, started, setStarted, analysisId, setAnalysisId, overrides, setOverrides, titleEdit, setTitleEdit,
