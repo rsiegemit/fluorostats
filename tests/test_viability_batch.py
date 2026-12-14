@@ -152,6 +152,68 @@ def test_fov_area_uses_y_and_x_pixel_sizes(monkeypatch):
     assert row["fov_mm2"] == pytest.approx((1.0 * 80) * (0.5 * 96) / 1e6)
 
 
+def _cells_at(px_um, monkeypatch, cell_um=10.0, size=128):
+    """A two-plane Live/Dead stack of 10 µm live and dead cells imaged at ``px_um``."""
+    r = cell_um / 2 / px_um
+    yy, xx = np.mgrid[:size, :size]
+    vol = np.full((2, 2, size, size), 50.0, np.float32)
+    for ch, centres in enumerate(([(30, 30), (30, 90), (90, 30)], [(90, 90)])):
+        for cy, cx in centres:
+            vol[ch, :, (yy - cy) ** 2 + (xx - cx) ** 2 <= r**2] = 2000.0
+    meta = {
+        "voxel_size_um": (5.0, px_um, px_um),
+        "voxel_size_source": "z:file,y:file,x:file",
+        "channel_names": ["Calcein", "PI"],
+    }
+    monkeypatch.setattr(viability_batch, "load_volume", lambda p: (vol, meta))
+
+
+def test_low_magnification_cells_under_the_pixel_default_are_said_not_silently_lost(monkeypatch):
+    """gen-engine M5: at 4x (2.6 µm/px) a 10 µm cell is ~12 px, under the 32 px default, so
+    every cell left the area masks and nothing said why. The run now says so, records the
+    pixels used, and a size in µm keeps the cells at any magnification."""
+    from fluorostats import notes
+
+    _cells_at(2.6, monkeypatch)
+    with notes.collecting() as got:
+        row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg=viability_batch.DEFAULT_SEG))
+    said = [w.message for w in got if getattr(w.message, "code", "") == "size_limit"]
+    assert row["min_size_px"] == 32 and row["live_cov_frac"] == 0
+    assert said and "removed most of the live and dead signal" in str(said[0])
+    with notes.collecting() as got:
+        row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg={"min_diameter_um": 5.0}))
+    assert row["min_size_px"] == 3 and row["viability_area"] == pytest.approx(0.75, abs=0.05)
+    assert not [w for w in got if getattr(w.message, "code", "") == "size_limit"]
+
+
+def test_a_size_in_um_is_the_same_cells_at_every_pixel_size(monkeypatch):
+    for px_um in (0.5, 2.6):
+        _cells_at(px_um, monkeypatch)
+        row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg={"min_diameter_um": 5.0}))
+        assert row["viability_area"] == pytest.approx(0.75, abs=0.05)
+
+
+def test_a_pixel_min_size_still_counts_pixels_and_an_uncalibrated_stack_keeps_the_px_default(
+    monkeypatch,
+):
+    _cells_at(2.6, monkeypatch)
+    row = viability_batch.analyse_stack(Path("x.npy"), _cfg(seg={"min_size": 7}))
+    assert row["min_size_px"] == 7
+    seg = {"min_diameter_um": 6.8}
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "z:default,y:default,x:default"}
+    assert viability_batch.resolved_seg(seg, meta) == {
+        "min_size": viability_batch.viab.AREA_MIN_SIZE
+    }
+
+
+def test_manifest_refuses_a_size_in_both_pixels_and_um(tmp_path):
+    seg = {"min_size": 5, "min_diameter_um": 4.0}
+    with pytest.raises(ValueError, match="seg.min_size or seg.min_diameter_um, not both"):
+        viability_batch.load_manifest(_one_stack_manifest(tmp_path, seg=seg))
+    with pytest.raises(ValueError, match="seg.min_diameter_um must be a non-negative number"):
+        viability_batch.load_manifest(_one_stack_manifest(tmp_path, seg={"min_diameter_um": -1}))
+
+
 def _one_stack_manifest(tmp_path, **over):
     p = tmp_path / "s.npy"
     np.save(p, _blob_stack(3, 3))
@@ -343,7 +405,7 @@ def test_the_two_mip_columns_are_the_documented_definitions(tmp_path):
     out = viability_batch.run(_one_stack_manifest(tmp_path))
     row = next(csv.DictReader(open(out / "viability_per_stack.csv")))
     vol = _blob_stack(3, 3)
-    seg = viability_batch.DEFAULT_SEG
+    seg = {"method": "otsu", "min_size": viability.AREA_MIN_SIZE}  # the default, uncalibrated
     live = vol[0].astype(np.float32)
     intensity_mip = viability.live_dead_fractions(live.max(0), **seg)["live_fraction"]
     mask_mip = binarize(live, **seg).max(0).mean()
@@ -600,7 +662,7 @@ def test_a_channel_named_only_by_its_laser_line_is_recorded_as_a_guess(tmp_path,
     # P9: "488 nm" is how the microscope names the channel, not a live dye: the record says
     # the live channel was a guess by that line, and nothing else is flagged
     vol = _blob_stack(3, 3)
-    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "file"}
+    meta = {"voxel_size_um": (1.0, 1.0, 1.0), "voxel_size_source": "z:file,y:file,x:file"}
     names = {"a": ["488 nm", "PI"], "b": ["Calcein", "PI"]}
     monkeypatch.setattr(
         viability_batch,

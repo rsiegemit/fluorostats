@@ -44,7 +44,10 @@ from .viability_channels import (
 
 # Thresholding method used to segment a channel when none is given.
 DEFAULT_SEG_METHOD = "otsu"
-# Smallest object (voxels) kept when segmenting a channel for area/coverage.
+# Smallest object (voxels) kept when segmenting a channel for area/coverage. Not
+# benchmarked (REU-5): a documented choice, in pixels, so a cell of one size is more
+# pixels at a higher magnification; `viability_batch` records it per stack and says
+# when it removed most of a channel's signal.
 AREA_MIN_SIZE = 32
 # Smallest object (voxels) kept when counting cells: counting keeps small real cells.
 COUNT_MIN_SIZE = 5
