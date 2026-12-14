@@ -3,9 +3,7 @@
 // how they were imaged (the same field, about as many slices).
 
 import { basename, fileStem } from "./format";
-
-/** Words that say a file is a blank, not what it is made of. */
-const NOT_MATERIAL = /^(?:blanks?|control|ctrl|no|fluo|fluoro|fluorescence|dyes?|unstained|background)$/;
+import { NOT_MATERIAL } from "./names";
 
 /**
  * The words of a name that can name its material: its words of letters (the words that say

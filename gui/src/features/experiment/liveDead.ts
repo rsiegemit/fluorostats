@@ -3,6 +3,7 @@
 // stack without the channels asked for. Each is said where it applies, in words.
 
 import { basename } from "@/lib/format";
+import { IMAGED_AS, NOT_LIVE_DEAD, ROLE_NAME } from "@/lib/liveDeadDyes";
 import type { MappedProblem } from "./problems";
 import type { Draft } from "./draft";
 
@@ -46,12 +47,10 @@ export function liveDeadProblems(draft: Draft, channels: ReadonlyMap<string, num
   );
 }
 
-// The run's own rules for a channel's role by name (`viability.LIVE_DYES` / `DEAD_DYES` / `NOT_LIVE_DEAD`; keep in step):
-// a stain or laser line named for the role, and the channels it never takes by position.
-const LIVE_NAME = /calcein|fitc|fluorescein|alexa.*488|af\s*488|cf\s*488|(?<!\d)488(?!\d)|\blive\b|\bgreen\b/i;
-const DEAD_NAME = /propidium|\bpi\b|ethd|ethidium|sytox|7-?aad|draq\s*7|to-?pro|tritc|(?<!\d)(?:561|594|640)(?!\d)|\bdead\b|\bred\b/i;
-const NOT_LIVE_DEAD = /dapi|hoechst|draq\s*5|nucblue|phalloidin|ki-?67|\banti-|bright[\s_-]?field|\bbf\b|\bdic\b|\bphase\b|\btl\b|transmitted|\btrans\b/i;
-const IMAGED_AS = /(?<!\d)(?:488|561|594|640)(?!\d)|\bgreen\b|\bred\b/gi;
+// The run's own rules for a channel's role by name, read from the package's dyes.json as the run reads them
+// (`viability.LIVE_DYES` / `DEAD_DYES` / `NOT_LIVE_DEAD`): a stain or laser line named for the role, and the channels it
+// never takes by position.
+const { live: LIVE_NAME, dead: DEAD_NAME } = ROLE_NAME;
 
 /** Whether `name` names `role`'s dye, a dye's own name outranking a laser line or colour ("SYTOX Green" is dead); a nuclear or fixed-cell stain never does ("Phalloidin-488"). */
 function namesRole(name: string, role: RegExp, other: RegExp): boolean {

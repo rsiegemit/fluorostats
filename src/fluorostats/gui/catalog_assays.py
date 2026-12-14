@@ -188,7 +188,7 @@ def domains_analysis() -> Analysis:
             Param(
                 name="channel",
                 label="Signal channel",
-                help="The channel to measure.",
+                help="The channel to measure; Automatic chooses it from the channel names.",
                 kind="channel",
                 **CHANNEL_BOUND.param(),
                 default=domains_batch.DEFAULTS["channel"],
@@ -310,7 +310,7 @@ def _depth_params() -> list[Param]:
         Param(
             name="channel",
             label="Dye channel",
-            help="The channel with the dye.",
+            help="The channel with the dye; Automatic chooses it from the channel names.",
             kind="channel",
             **CHANNEL_BOUND.param(),
             default=_DEPTH["channel"],

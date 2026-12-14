@@ -31,7 +31,7 @@ Manifest schema (all fields except groups/stacks are optional)::
     {
       "title": "FITC-dextran 2000 kDa penetration",
       "signal_label": "FITC-dextran",  # probe/signal name on figure axes/titles (default "Signal")
-      "channel": 0,                # channel index for 4D stacks
+      "channel": null,             # the dye's channel; null: by its name (dyes.json)
       "reducer": "mean",           # "mean" | "median" (per-slice spatial stat)
       "n_surface": 3,              # slices averaged for surface normalisation
       "surface": "first_slice",    # "first_slice" | "detect" (see below)
@@ -98,7 +98,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import depth, depth_blanks, depth_figures, fit_defaults, notes, parallel, stats, surface
+from . import depth, depth_blanks, depth_figures, fit_defaults, notes, parallel, preprocess
+from . import stats, surface
 from .io import axis_sources, frame_of, load_volume
 from .manifest import ROLE_PRIMARY
 from . import depth_run_figures, pubfig, report
@@ -144,14 +145,18 @@ OUTPUT_FILES = {
 # ---------------------------------------------------------------------------
 
 
-def _calibration(vol: np.ndarray, meta: dict, cfg: dict, name: str) -> tuple[float, str]:
-    """Check the channel exists; the z-step (µm) and where the calibration came from."""
-    if cfg["channel"] >= vol.shape[0]:
+def _calibration(vol: np.ndarray, meta: dict, cfg: dict, name: str) -> tuple[float, str, int]:
+    """The z-step (µm), where the calibration came from and the dye channel: ``cfg``'s,
+    checked to exist, or, left to the run (None), the one its names show
+    (`preprocess.green_channel_index`, which says a choice by position)."""
+    ch = cfg["channel"]
+    if ch is None:
+        ch = preprocess.green_channel_index(list(meta.get("channel_names") or []), vol.shape[0])
+    elif ch >= vol.shape[0]:
         raise ValueError(
-            f"{name}: channel {cfg['channel']} is out of range; the "
-            f"stack has {vol.shape[0]} channel(s)"
+            f"{name}: channel {ch} is out of range; the stack has {vol.shape[0]} channel(s)"
         )
-    return float(meta["voxel_size_um"][0]), meta.get("voxel_size_source", "")
+    return float(meta["voxel_size_um"][0]), meta.get("voxel_size_source", ""), ch
 
 
 def _non_negative(vol: np.ndarray, name: str) -> np.ndarray:
@@ -174,17 +179,17 @@ def _load_profile(path: Path, cfg: dict) -> tuple[depth.DepthProfile, float, str
     with notes.about(Path(path)):
         vol, meta = load_volume(path)
         vol = _non_negative(vol, Path(path).name)
-    vz, source = _calibration(vol, meta, cfg, Path(path).name)
-    prof = depth.intensity_depth_profile(vol, vz, channel=cfg["channel"], reducer=cfg["reducer"])
+    vz, source, ch = _calibration(vol, meta, cfg, Path(path).name)
+    prof = depth.intensity_depth_profile(vol, vz, channel=ch, reducer=cfg["reducer"])
     return prof, vz, source
 
 
 def _registered_profile(
-    vol: np.ndarray, vz: float, name: str, blank: depth.DepthProfile | None, cfg: dict
+    vol: np.ndarray, vz: float, name: str, blank: depth.DepthProfile | None, ch: int
 ):
-    """Surface-registered raw profile (``surface: "detect"``), the scalar blank level
-    to subtract from it and the surface QC values."""
-    plane = vol[cfg["channel"]].astype(np.float32)
+    """Surface-registered raw profile (``surface: "detect"``) of channel ``ch``, the
+    scalar blank level to subtract from it and the surface QC values."""
+    plane = vol[ch].astype(np.float32)
     level = float(np.mean(blank.mean)) if blank is not None else 0.0
     try:
         smap = surface.surface_map(plane - level)
@@ -272,13 +277,13 @@ def analyse_volume(
             f"{name}: a single 2D plane, not a z-stack: dye penetration is measured over z-slices"
         )
     vol = _non_negative(vol, name)
-    vz, vz_source = _calibration(vol, meta, cfg, name)
+    vz, vz_source, ch = _calibration(vol, meta, cfg, name)
     blank_yx = depth_blanks.blank_size(blank, vol)
     mode = cfg.get("surface", "first_slice")
     if mode == "detect":
-        raw, blank, qc = _registered_profile(vol, vz, name, blank, cfg)
+        raw, blank, qc = _registered_profile(vol, vz, name, blank, ch)
     else:
-        raw = depth.intensity_depth_profile(vol, vz, channel=cfg["channel"], reducer=cfg["reducer"])
+        raw = depth.intensity_depth_profile(vol, vz, channel=ch, reducer=cfg["reducer"])
         qc = {
             "surface_offset_um": None,
             "surface_censored_fraction": None,
@@ -321,6 +326,8 @@ def analyse_volume(
         "fit": fit,
         "surface_mode": mode,
         "channel_names": list(meta.get("channel_names") or []),
+        "channel": ch,
+        "channel_used": preprocess.measured_channel(ch, list(meta.get("channel_names") or [])),
         "blank_depth_um": blank_depth,
         "retention": _retention(raw.depth_um, norm_curve, cfg.get("retention_depths_um", [])),
         "shape_yx": [int(vol.shape[-2]), int(vol.shape[-1])],
