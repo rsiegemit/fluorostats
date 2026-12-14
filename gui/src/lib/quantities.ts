@@ -5,15 +5,15 @@
 import unitTable from "../../../src/fluorostats/units.json";
 
 /** What a quantity measures; values of one kind compare once converted, values of two kinds never do. */
-export type QuantityKind = "time" | "concentration" | "percent" | "temperature" | "plain";
+export type QuantityKind = "time" | "concentration" | "mass_concentration" | "fold" | "percent" | "temperature" | "ordinal" | "plain";
 
 export interface Quantity {
-  /** The value in the kind's base unit: hours, mol/L, percent, °C; the number itself when plain. */
+  /** The value in the kind's base unit: hours, mol/L, g/L, fold, percent, °C; a ranking word's rank; the number itself when plain. */
   value: number;
   kind: QuantityKind;
 }
 
-const KINDS = ["time", "concentration", "percent", "temperature"] as const satisfies readonly QuantityKind[];
+const KINDS = ["time", "concentration", "mass_concentration", "fold", "percent", "temperature"] as const satisfies readonly QuantityKind[];
 
 /**
  * Units after a number, each spelling to its kind and its factor to the kind's base unit: one table with the
@@ -30,6 +30,10 @@ const UNITS = new Map<string, [QuantityKind, number]>(
 /** Words before a number that make it a time ("Day 3", "week 2"), each its size in hours (`units.json` time.leading). */
 const TIME_WORDS: Record<string, number> = Object.fromEntries(unitTable.time.leading.map((w) => [w, (unitTable.time.units as Record<string, number>)[w]!]));
 
+/** Words that rank a condition, each to its rank (`units.json` ordinal). */
+const ORDINAL = new Map(unitTable.ordinal.ranks.flatMap((words, rank) => words.map((w) => [w, rank] as const)));
+const ORDINAL_WORD = new RegExp(`(?<![\\p{L}\\p{N}])(${[...ORDINAL.keys()].join("|")})(?![\\p{L}\\p{N}])`, "giu");
+
 /** A whole word of `words`, ignoring case. */
 const wholeWord = (words: readonly string[]) => new RegExp(`^(?:${words.join("|")})$`, "i");
 
@@ -41,7 +45,7 @@ const LABEL_WORDS = wholeWord(unitTable.words.label);
 
 // a sign only where it cannot be a separator ("-20C", "t=-5"; not the hyphen of "1-2"); an exponent ("1e-3");
 // then an optional unit that ends the word ("4C", "10 nM", "37 °C"; not the "C" of "18C1")
-const QUANTITY = /([+\-−]?)(\d+(?:[.,]\d+)?(?:e[+\-−]?\d+)?)(\s*(?:°C|%|[µμ]M|[A-Za-z]+))?(?![\p{L}\p{N}])/gu;
+const QUANTITY = /([+\-−]?)(\d+(?:[.,]\d+)?(?:e[+\-−]?\d+)?)(\s*(?:°C|%|×|[A-Za-zµμ]+\/[A-Za-zµμ]+|[µμ]M|[A-Za-z]+))?(?![\p{L}\p{N}])/gu;
 
 /** A decimal digit of any script as its value: Unicode keeps each script's digits 0–9 in one contiguous run (and
     runs of several sets back to back start each at 0), so the digits before it in its run, modulo 10, are its value. */
@@ -79,7 +83,8 @@ function wordBefore(name: string, at: number): [string, string] {
  */
 export function quantitiesIn(raw: string): Quantity[] {
   const name = asciiDigits(raw);
-  const out: Quantity[] = [];
+  // a ranking word ("Low" < "Medium" < "High": units.json ordinal) is a quantity of its own kind
+  const out: [number, Quantity][] = Array.from(name.matchAll(ORDINAL_WORD), (m) => [m.index, { value: ORDINAL.get(m[1]!.toLowerCase())!, kind: "ordinal" }]);
   for (const m of name.matchAll(QUANTITY)) {
     const at = m.index;
     const [sign, digits, rawUnit = ""] = [m[1]!, m[2]!, m[3]];
@@ -96,7 +101,7 @@ export function quantitiesIn(raw: string): Quantity[] {
     // a bare whole number after a word is an index of a label ("Cond 3", "Gel B 2") unless the word names a quantity
     // ("pH 7", "t=24"); one with decimals is an amount ("Agar 0.5", "Agar 1.0"): no label is numbered 0.5
     if (kind === "plain" && word && gap && !QUANTITY_WORDS.test(word) && !/[.,]/.test(digits)) continue;
-    out.push({ value: number * factor, kind });
+    out.push([at, { value: number * factor, kind }]);
   }
-  return out;
+  return out.sort((a, b) => a[0] - b[0]).map(([, q]) => q);
 }

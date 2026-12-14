@@ -571,6 +571,11 @@ def test_a_sweep_reads_conditions_of_other_names(tmp_path):
     assert sweeps.read_scores(tmp_path, 0.0) == []
     assert sweeps.shown_value(sweeps.FOLDER_PARAM, "/a/b") == "b"
     assert sweeps._places(sweeps.FOLDER_PARAM, ["/d/c10", "/d/c2"])[2] == ["c2", "c10"]
+    # folders named by dose in mixed units, by quantity (gen-engine S20)
+    doses = ["/d/Control", "/d/1 µM", "/d/10 µM", "/d/100 nM"]
+    assert sweeps._places(sweeps.FOLDER_PARAM, doses)[2] == ["Control", "100 nM", "1 µM", "10 µM"]
+    # two folders of one name in two places: reading order of their paths
+    assert sweeps._places(sweeps.FOLDER_PARAM, ["/e/x", "/d/x"])[1] == ["/d/x", "/e/x"]
     choice = Param(name="m", label="M", help="", kind="choice", choices=["a"])
     assert sweeps._places(choice, ["z", "a"]) == ("choice", ["a", "z"], ["a", "z"])
 
