@@ -54,7 +54,8 @@ def green_channel_index(
     """Index of the signal (green / F-actin / dye) channel among ``n_channels``.
 
     Resolution order: an explicit ``override`` (index or name substring); else the
-    first channel whose name matches a signal dye (dyes.json ``signal``); else the one
+    first channel whose name matches a signal dye (dyes.json ``signal``; a note when
+    several do); else the one
     channel that is no nuclear stain or transmitted light (DAPI beside a TRITC
     tracer); else a positional convention (1 channel -> 0; 2, 3 or 4 channels -> 1,
     i.e. the green of RGB/RGBA or the usual confocal second channel; otherwise 0),
@@ -63,9 +64,18 @@ def green_channel_index(
     """
     if override is not None:
         return _resolve_override(override, channel_names, n_channels)
-    for i, name in enumerate(channel_names):
-        if _GREEN_PATTERNS.search(name):
-            return i
+    if green := [i for i, name in enumerate(channel_names) if _GREEN_PATTERNS.search(name)]:
+        if len(green) > 1:
+            dyes = ", ".join(channel_names[i] for i in green)
+            places = ", ".join(str(i + 1) for i in green[:-1]) + f" and {green[-1] + 1}"
+            notes.note(
+                f"channels {places} ({dyes}) all name a green dye; measured channel "
+                f"{green[0] + 1}, the first. Choose the channel to measure if that is not "
+                "the signal.",
+                "channel_first_of_several",
+                stacklevel=2,
+            )
+        return green[0]
     if n_channels == 1:
         return 0
     named = [*channel_names, *[""] * n_channels][:n_channels]

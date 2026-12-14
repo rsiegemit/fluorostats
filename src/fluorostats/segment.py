@@ -69,18 +69,34 @@ def segment_channel(
     sigma: float = 1.0,
     bg_radius: int = 0,
     opening: str = "ball",
+    valid: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """The full single-channel segmentation the CLI runs: Gaussian denoise,
     optional white-top-hat background subtraction (``bg_radius > 0``), then
-    `binarize` (``opening`` as there: the default 3D opening erases structures
-    thinner than 3 z-slices). Returns ``(preprocessed_image, mask)``.
+    `binarize` (``opening`` and ``valid`` as there: the default 3D opening erases
+    structures thinner than 3 z-slices). Returns ``(preprocessed_image, mask)``.
     """
     img = denoise(img, sigma=sigma)
     if bg_radius > 0:
         img = background_subtract(img, radius=bg_radius)
     return img, binarize(
-        img, method=method, min_size=min_size, threshold_scale=threshold_scale, opening=opening
+        img,
+        method=method,
+        min_size=min_size,
+        threshold_scale=threshold_scale,
+        opening=opening,
+        valid=valid,
     )
+
+
+def finite_region(channel: np.ndarray) -> np.ndarray | None:
+    """The voxels of ``channel`` that hold a number, as a boolean array of its shape, or
+    None when every one does (an integer channel always): a field masked with NaN
+    (stitched, registered or rotated images) has a measured region and an outside."""
+    if channel.dtype.kind != "f":
+        return None
+    finite = np.isfinite(channel)
+    return None if finite.all() else finite
 
 
 def choose_threshold_method(arr: np.ndarray) -> dict:
@@ -182,6 +198,7 @@ def binarize(
     min_size: int = 64,
     threshold_scale: float = 1.0,
     opening: str = "ball",
+    valid: np.ndarray | None = None,
 ) -> np.ndarray:
     """Segment fluorescence signal into a binary mask.
 
@@ -207,6 +224,10 @@ def binarize(
         thinner than 3 z-slices (thin sheets, monolayers, vessels on a coarse
         z-step); ``"disk"`` opens each z-slice in 2D and keeps them; ``"none"``
         skips the opening. 2D masks: ``"ball"`` and ``"disk"`` are both disk(1).
+    valid : ndarray[bool], optional
+        The measured region (`finite_region`): the threshold is found from its
+        voxels alone, and the mask is False outside it. ``arr`` must still be finite
+        everywhere (the caller fills what lies outside).
 
     Returns
     -------
@@ -222,12 +243,13 @@ def binarize(
             "binarize: the image has NaN or infinite pixels; thresholds need finite data"
         )
 
-    # Global threshold
+    # Global threshold, from the measured region alone
+    seen = arr_float if valid is None else arr_float[valid]
     if method == "consensus":
         votes = np.zeros(arr_float.shape, dtype=np.uint8)
         for name, fn in THRESHOLD_METHODS.items():
             try:
-                votes += (arr_float > _scaled(fn(arr_float), threshold_scale)).astype(np.uint8)
+                votes += (arr_float > _scaled(fn(seen), threshold_scale)).astype(np.uint8)
             except Exception as exc:
                 # A failed method still counts toward the majority, i.e. it votes
                 # background everywhere; say so rather than skipping it silently.
@@ -240,11 +262,13 @@ def binarize(
         mask = votes >= (len(THRESHOLD_METHODS) // 2 + 1)
     else:
         if method == "auto":
-            method = choose_threshold_method(arr_float)["method"]
+            method = choose_threshold_method(seen)["method"]
         if method not in THRESHOLD_METHODS:
             raise ValueError(f"Unknown threshold method: {method!r}")
-        thresh = _scaled(_threshold(method, arr_float), threshold_scale)
+        thresh = _scaled(_threshold(method, seen), threshold_scale)
         mask = arr_float > thresh
+    if valid is not None:
+        mask &= valid
 
     if opening not in OPENINGS:
         raise ValueError(f"Unknown opening: {opening!r}; choose from {sorted(OPENINGS)}")
