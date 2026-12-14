@@ -7,6 +7,7 @@ tests/sample_names_cases.json.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -64,12 +65,15 @@ def sample_groups(samples: Sequence[str]) -> dict[str, str]:
 def _groups_by(
     samples: Sequence[str], key: Callable[[str], str], name: Callable[[str], str]
 ) -> list[tuple[str, list[str]]] | None:
-    """``samples`` grouped by ``key``, each named by its first member's ``name``, when that
-    makes two or more named groups of at least two files each; else None."""
-    groups: dict[str, tuple[str, list[str]]] = {}
+    """``samples`` grouped by ``key``, each named by the spelling most of its members use
+    (the first member's when none is commoner), when that makes two or more named groups of
+    at least two files each; else None."""
+    members: dict[str, list[str]] = {}
     for p in sorted(samples, key=lambda p: natural_key(stem_of(p))):
-        groups.setdefault(key(p), (name(p), []))[1].append(p)
-    named = [g for g in groups.values() if g[0]]
+        members.setdefault(key(p), []).append(p)
+    # Counter keeps first-seen order, so a tie is named by the first file in sort order
+    groups = [(Counter(name(p) for p in ps).most_common(1)[0][0], ps) for ps in members.values()]
+    named = [g for g in groups if g[0]]
     if len(named) < 2 or len(named) != len(groups) or any(len(ps) < 2 for _, ps in named):
         return None
     return sorted(named, key=lambda g: natural_key(g[0]))
