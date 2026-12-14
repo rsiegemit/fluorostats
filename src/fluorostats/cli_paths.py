@@ -97,6 +97,29 @@ def name_conditions(files: list[Path]) -> dict[Key, str]:
     return out
 
 
+def say_pooled_conditions(files: list[Path], mode: str) -> None:
+    """A note for each condition that ``--condition-from`` ``mode`` (parent or grandparent)
+    names for two or more different folders ("day 1" under Ctrl and under Drug A): their
+    files are one condition, compared as one, which is the lab's layout only when the
+    folders are replicates."""
+    named: dict[str, set[Path]] = {}
+    for f in files:
+        folder = f.parent.parent if mode == "grandparent" else f.parent
+        named.setdefault(folder.name, set()).add(folder)
+    for name, folders in named.items():
+        if len(folders) > 1:
+            root = Path(os.path.commonpath([f.parent for f in files]))
+            where = ", ".join(sorted(d.relative_to(root).as_posix() for d in folders))
+            other = "parent" if mode == "grandparent" else "grandparent"
+            notes.note(
+                f"the condition '{name}' pools the files of {where}, so they are compared as one "
+                f"condition. If they are different conditions, name each with --conditions (or "
+                f"try --condition-from {other}).",
+                "conditions_pooled",
+                condition=name,
+            )
+
+
 def _at(f: Path) -> Key:
     """A file, or one image of it (`io.Frame`), as a key: a `Frame` equals its file."""
     return str(f), getattr(f, "frame", None), getattr(f, "series", None)
@@ -283,6 +306,13 @@ def _say_left_out(
         click.echo(
             f"Left out {len(pictures)} picture(s), single planes, not z-stacks: {names(pictures)}"
         )
+    apple = [f for f in sorted(root.rglob("*")) if f.is_file() and is_apple_metadata(f, root)]
+    if apple:
+        click.echo(
+            f"Left out {len(apple)} macOS metadata file(s) (._ copies and the __MACOSX folder "
+            f"of a zip), which are no images: {names(apple[:_OTHERS_SHOWN])}"
+            + (f" and {len(apple) - _OTHERS_SHOWN} more" if len(apple) > _OTHERS_SHOWN else "")
+        )
     others = other_files(root)
     if others:
         more = f" and {len(others) - _OTHERS_SHOWN} more" if len(others) > _OTHERS_SHOWN else ""
@@ -352,6 +382,13 @@ def nothing_found(root: Path, volumes: bool, auto: list[dict[str, str]]) -> clic
         f"{', '.join(sorted(suffixes))}. Put the files in the folder (one subfolder for each "
         "condition), or give --input the folder that holds them."
     )
+    others = other_files(root)
+    if others:  # what the folder does hold, so "nothing to measure" has its reason
+        s = "" if len(others) == 1 else "s"
+        text += (
+            f" It holds {len(others)} file{s} that {'is' if len(others) == 1 else 'are'} no "
+            f"image or stack: {', '.join(f.relative_to(root).as_posix() for f in others[:_OTHERS_SHOWN])}."
+        )
     if PICTURE in why:
         text += " Its pictures are single planes, not z-stacks: measure them with quant2d."
     if EMPTY in why:
@@ -371,6 +408,23 @@ def refuse_planes(found: list[Path], root: Path) -> None:
             "These look like z-stacks saved plane by plane (their names number the z "
             f"planes), not separate samples: {said}. Put each stack's planes in a folder of "
             "their own: the 3D analyses read such a folder as one stack."
+        )
+
+
+def refuse_channel_files(files: list[Path], root: Path) -> None:
+    """A usage error when ``files`` holds fields saved one file per channel
+    (`plane_sequence.channel_files`): measured as they are, each channel is a replicate of
+    the others, and a nuclear stain pools with the signal."""
+    fields = plane_sequence.channel_files(files)
+    if fields:
+        first = next(iter(fields.values()))
+        e_g = " and ".join(f.relative_to(root).as_posix() for f in first)
+        raise click.UsageError(
+            f"These look like one file per channel, not separate samples: {len(fields)} fields "
+            f"saved as {len(first)} files each (like {e_g}). Measured as they are, each "
+            "channel counts as a replicate of the others. Leave out the files of the channels "
+            "not to measure (--leave-out), name the files to measure with --conditions, or "
+            "export each field as one file holding its channels."
         )
 
 
@@ -399,6 +453,7 @@ def other_files(root: Path) -> list[Path]:
         if f.is_file()
         and f.suffix.lower() not in IMAGE_SUFFIXES | VOLUME_SUFFIXES
         and not any(part.startswith(".") for part in f.relative_to(root).parts)
+        and not is_apple_metadata(f, root)  # said on its own (`_say_left_out`)
         and not any(f.is_relative_to(d) for d in skipped)
     ]
 
@@ -451,6 +506,14 @@ def _say_labels(root: Path, samples: list[Path], labels: list[Path], mode: str) 
         )
 
 
+def is_apple_metadata(f: Path, root: Path) -> bool:
+    """Whether ``f`` under ``root`` is what macOS leaves in a zip or on a foreign volume:
+    an AppleDouble fork ("._s1.tif", a TIFF name with no TIFF in it) or anything in a
+    "__MACOSX" folder. Never an image, whatever its suffix."""
+    rel = f.relative_to(root)
+    return rel.name.startswith("._") or "__MACOSX" in rel.parts
+
+
 def find_files(
     root: Path, suffixes: set[str], directory_formats: Iterable[DirectoryFormat] = ()
 ) -> list[Path]:
@@ -461,7 +524,7 @@ def find_files(
     the files inside it. The files of an OIF's "<name>.oif.files" companion folder
     are the OIF's planes, so they are not returned (the OIF is).
     """
-    entries = [root, *sorted(root.rglob("*"))]
+    entries = [root, *(e for e in sorted(root.rglob("*")) if not is_apple_metadata(e, root))]
     folders = [d for d in entries if d.is_dir() and any(f.probe(d) for f in directory_formats)]
     skipped = folders + [d for d in entries if d.is_dir() and is_companion_folder(d)]
     files = [

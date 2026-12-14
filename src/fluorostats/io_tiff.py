@@ -170,7 +170,10 @@ def _tiff_volume_meta(tif: tifffile.TiffFile, axes: str = "zyx", image: int = 0)
             if unit not in _NO_LENGTH and valid_size(stk.get(key := f"{a.upper()}Calibration"))
         }
         return {**_with_sizes(meta, sizes), "format": "stk"}
-    return _with_sizes(meta, _resolution_xy_um(tif))
+    sizes = _resolution_xy_um(tif)
+    if not sizes and _has_inch_resolution(tif):  # said by the uncalibrated note (`io`)
+        meta = {**meta, "_resolution_in_inches": True}
+    return _with_sizes(meta, sizes)
 
 
 # Units that say the numbers beside them are not a length (ImageJ's and MetaMorph's "pixel").
@@ -194,6 +197,13 @@ def _resolution_xy_um(tif: tifffile.TiffFile) -> dict:
     if um is None or not (x > 0 and y > 0):
         return {}
     return {"y": (um / y, "file"), "x": (um / x, "file")}
+
+
+def _has_inch_resolution(tif: tifffile.TiffFile) -> bool:
+    """Whether a plain TIFF's first page tags a resolution in inches: a print setting, which
+    `_resolution_xy_um` leaves out, so the file has a resolution that is not read."""
+    page = cast(tifffile.TiffPage, tif.pages[0])
+    return page.resolutionunit == tifffile.RESUNIT.INCH and "XResolution" in page.tags
 
 
 def _with_sizes(meta: dict, sizes: dict) -> dict:

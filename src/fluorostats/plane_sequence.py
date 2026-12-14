@@ -12,6 +12,7 @@ Plane files anywhere else, beside other images, are refused by the quant command
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -23,7 +24,15 @@ from . import io_tiff
 from .io_canonical import canonicalize_volume, chosen_series, series, series_at
 from .io_vendors import warn_first_only
 
-__all__ = ["is_plane_folder", "load_plane_sequence", "plane_index", "planes_among", "stack_names"]
+__all__ = [
+    "channel_files",
+    "is_plane_folder",
+    "load_plane_sequence",
+    "numbered_planes",
+    "plane_index",
+    "planes_among",
+    "stack_names",
+]
 
 # The formats a plane is saved in.
 PLANE_SUFFIXES = (".tif", ".tiff", ".png")
@@ -58,6 +67,52 @@ def planes_among(files: Iterable[Path]) -> dict[tuple[Path, str], list[Path]]:
         if found is not None:
             stacks.setdefault((f.parent, found[0].casefold()), []).append(f)
     return {k: fs for k, fs in stacks.items() if len({plane_index(f)[1]["z"] for f in fs}) > 1}  # type: ignore[index]
+
+
+# A name's trailing number ("001" in "001.tif"; "slice_12" has the stem "slice_"), and a
+# channel's tail after a separator ("_C0", "-ch01", " w2"): the separator keeps "SOC1" a name.
+_NUMBER_TAIL = re.compile(r"^(?P<stem>.*?)(?P<n>\d+)$")
+_CHANNEL_TAIL = re.compile(r"^(?P<stem>.+?)[_\-\s.](?:ch|c|w)(?P<n>\d+)$", re.IGNORECASE)
+
+
+def _by_tail(
+    files: Iterable[Path], tail: re.Pattern[str]
+) -> dict[tuple[Path, str], dict[int, Path]]:
+    """The plane-format ``files`` that name no z (`plane_index`) and end in ``tail``, by
+    folder and the name before the number, each by its number."""
+    out: dict[tuple[Path, str], dict[int, Path]] = {}
+    for f in files:
+        m = tail.match(re.sub(r"\.ome$", "", f.stem, flags=re.IGNORECASE))
+        if m and f.suffix.lower() in PLANE_SUFFIXES and plane_index(f) is None:
+            out.setdefault((f.parent, m["stem"].casefold()), {})[int(m["n"])] = f
+    return out
+
+
+def numbered_planes(files: Iterable[Path]) -> dict[tuple[Path, str], list[Path]]:
+    """The files among ``files`` numbered one after another in their names ("001.tif" …
+    "010.tif", an image-sequence export), by folder: three or more consecutive numbers of
+    one name, in number order. No name says z, so they are no plane folder
+    (`planes_among`); they may be the planes of one stack, or replicates."""
+    found = _by_tail(files, _NUMBER_TAIL)
+    return {
+        k: [by_n[n] for n in sorted(by_n)]
+        for k, by_n in found.items()
+        if len(by_n) >= 3 and max(by_n) - min(by_n) == len(by_n) - 1
+    }
+
+
+def channel_files(files: Iterable[Path]) -> dict[tuple[Path, str], list[Path]]:
+    """The fields among ``files`` saved one file per channel ("Ctrl1_C0.tif",
+    "Ctrl1_C1.tif": field Ctrl1), by folder and field, each in channel order: only those of
+    two or more channels that two or more fields share, so one name with numbered tails
+    ("Ctrl_C1", "Ctrl_C2", "Ctrl_C3": replicates) is no channels."""
+    fields = {k: by_n for k, by_n in _by_tail(files, _CHANNEL_TAIL).items() if len(by_n) > 1}
+    shared = Counter(frozenset(by_n) for by_n in fields.values())
+    return {
+        k: [by_n[n] for n in sorted(by_n)]
+        for k, by_n in fields.items()
+        if shared[frozenset(by_n)] > 1
+    }
 
 
 def _files(folder: Path) -> list[Path]:
@@ -120,6 +175,7 @@ def load_plane_sequence(folder: Path) -> tuple[np.ndarray, dict]:
         "voxel_size_um": (1.0, *yx.get("voxel_size_um", (1.0, 1.0))),
         "_read_axes": yx.get("_read_axes", set()),
         "_axis_source": yx.get("_axis_source", {}),
+        "_resolution_in_inches": yx.get("_resolution_in_inches", False),
         "channel_names": [],
         "format": "plane_sequence",
     }

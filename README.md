@@ -212,7 +212,9 @@ Then inspect:
 - `per_file.csv` — measurements for every file, plus which channel was measured
   (`channel_used`) and whether each voxel size came from the file or is the 1.0 µm
   placeholder (`voxel_size_source`)
-- `per_condition.csv` — summary statistics grouped by condition
+- `per_condition.csv` — summary statistics grouped by condition, in the order the plots
+  draw them (`--plot-order`, else the conditions' reading order: `5` before `10`, `10 nM`
+  before `1 µM`)
 - `plots/summary_panel.png` — all metrics in one composite figure
 - `plots/pvalues.csv` — statistical comparisons (available when replicates are present):
   two-sided Mann-Whitney U, Cliff's δ and Benjamini–Hochberg q-values, which the
@@ -243,6 +245,16 @@ the same, and a `blank_named` note in the run record and the log says so, naming
 `--leave-out`; under `--condition-from filename` it stands as a condition of its own, never
 a replicate of another. The interface asks before a run whose files look like blanks, and
 passes the answer this way.
+Some layouts would be measured as something else, so the run says so. The files macOS leaves
+in a zip (`._name.tif` forks, the `__MACOSX` folder) are no images and are left out, named on
+the console. A condition that `--condition-from parent` (or `grandparent`) names for
+two or more different folders (`Ctrl/day 1` and `Drug/day 1`) is one condition, and a
+`conditions_pooled` note says which folders it pools. Fields saved one file per channel
+(`Ctrl1_C0.tif`, `Ctrl1_C1.tif`) are refused: each channel would count as a replicate of the
+others; leave out the channels not to measure with `--leave-out`, or name the files with
+`--conditions`. When some files have a pixel size and some have none, a `mixed_units` note
+says the two cannot be compared; a run in which no file has a pixel size has no `_um2`
+columns (`mean_cluster_area_px` holds its areas).
 To name the conditions yourself, for example in a flat folder, give `--conditions FILE`,
 a JSON file with a manifest's `groups` (each a `name`, its `stacks` as `[{"path": ...}]`,
 and optionally `control` and `color`) in place of `--condition-from`: only the files it
