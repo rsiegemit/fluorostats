@@ -42,16 +42,22 @@ def _offered(run, item: Item) -> bool:
     return item.path.is_dir() or item.path.suffix.lower() not in PICTURE_SUFFIXES
 
 
+def _planes_beside_images(run, item: Item) -> bool:
+    """A folder of the planes of stacks with another image in it: the engine reads no stack of
+    it (plane files beside other images are refused, never measured as samples), so the fill
+    offers none, and says whose planes the files are (the listing's ``plane_of``)."""
+    return item.path.is_dir() and any(o.path.parent == item.path for o in run.ds.items)
+
+
 def counts(lab, run) -> list[str]:
     fill = _fill(lab, run)
     got = {p.resolve() for p in fill.candidates}
     out = []
-    if run.ds.refused_by_quant3d:  # several stacks' plane files in one folder: one stack each
-        stacks = len(run.ds.items)
-        if len(got) != stacks:
-            out.append(f"the fill offers {len(got)} stacks for {stacks} stacks of plane files")
-        return out
-    want = {i.path.resolve() for i in run.ds.items if _offered(run, i)}
+    want = {
+        i.path.resolve()
+        for i in run.ds.items
+        if _offered(run, i) and not _planes_beside_images(run, i)
+    }
     out += [f"the fill does not offer {p.parent.name}/{p.name}" for p in sorted(want - got)]
     out += [
         f"the fill offers {p.parent.name}/{p.name}, no stack of the dataset"
@@ -69,8 +75,6 @@ def counts(lab, run) -> list[str]:
 
 
 def unreadable(lab, run) -> list[str]:
-    if run.ds.refused_by_quant3d:
-        return []
     fill = _fill(lab, run)
     heads = _headers(lab, fill)
     out = []
@@ -89,18 +93,19 @@ def unreadable(lab, run) -> list[str]:
 
 
 def images(lab, run) -> list[str]:
-    fill = _fill(lab, run)
-    heads = _headers(lab, fill)
-    out = []
+    """The header check counts the images each offered input holds (a container's series, a
+    folder's stacks), which the run measures as samples (a manifest analysis as stacks)."""
+    heads = _headers(lab, _fill(lab, run))
+    held: dict[str, tuple[Item, int]] = {}
     for item in run.ds.items:
-        h = heads.get(str(item.path))
-        if item.n_images > 1 and item.readable and h and h["state"] == "read":
-            said = [k for k in (h.get("imaging") or {}) if "series" in k or "image" in k]
-            if not said:
-                out.append(
-                    f"{label(item)} holds {item.n_images} images and the header check gives no count"
-                )
-    return out
+        if item.readable and _offered(run, item):
+            first, n = held.get(str(item.path), (item, 0))
+            held[str(item.path)] = (first, n + item.n_images)
+    return [
+        f"{label(item)} holds {n} images and the header check counts {heads[path]['series']}"
+        for path, (item, n) in held.items()
+        if path in heads and heads[path]["state"] != "unreadable" and heads[path]["series"] != n
+    ]
 
 
 def _first_readable(run) -> Item | None:
@@ -111,7 +116,7 @@ def _first_readable(run) -> Item | None:
 
 def calibration(lab, run) -> list[str]:
     item = _first_readable(run)
-    if item is None or run.ds.refused_by_quant3d:
+    if item is None:
         return []
     r = lab.client.get("/api/stack/meta", params={"path": str(item.path)})
     if r.status_code != 200:
@@ -136,10 +141,10 @@ def calibration(lab, run) -> list[str]:
 
 def blanks(lab, run) -> list[str]:
     """A blank is asked about (or taken) by its name; a sample is never taken for one."""
-    if run.ds.refused_by_quant3d:  # a unit there is a folder of planes, named for no file
-        return []
     out = []
     for item in run.ds.items:
+        if item.path.is_dir():  # a folder of planes is named for no file
+            continue
         kind = harness.blank_kind(item.path.stem, lab.vocab)
         if item.kind == "blank" and kind == "no":
             out.append(

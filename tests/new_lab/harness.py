@@ -110,11 +110,28 @@ def _pictures(entries: list[dict]) -> list[dict]:
     return [e for e in entries if e["kind"] == "image" and not e["derived"] and not e["label_of"]]
 
 
+def _holds_stacks(e: dict) -> bool:
+    """A folder of the planes of several stacks: a folder of stacks, as a condition folder is."""
+    return e["kind"] == "volume" and e["stacks"] > 1
+
+
 def _offered(entries: list[dict], images: bool) -> list[dict]:
     """The entries a fill takes for stacks: volumes (and, for a 2D analysis, pictures), never
-    a preview saved beside a raw file or a label image's partner."""
+    a preview saved beside a raw file, a label image's partner, a plane of a stack saved plane
+    by plane beside other images or a folder of several stacks."""
     kinds = {"volume", "image"} if images else {"volume"}
-    return [e for e in entries if e["kind"] in kinds and not e["derived"] and not e["label_of"]]
+    return [
+        e
+        for e in entries
+        if e["kind"] in kinds
+        and not (e["derived"] or e["label_of"] or e["plane_of"] or _holds_stacks(e))
+    ]
+
+
+def _opened(client, e: dict) -> list[dict]:
+    """What opening the folder ``e`` lists: its entries, or for a folder of several stacks the
+    folder itself, the one input the run reads as each of its stacks."""
+    return [{**e, "stacks": 1}] if _holds_stacks(e) else listing(client, Path(e["path"]))
 
 
 def fill(client, root: Path, analysis: str, vocab: dict, truth: Dataset) -> Fill:
@@ -124,11 +141,11 @@ def fill(client, root: Path, analysis: str, vocab: dict, truth: Dataset) -> Fill
     dataset's own truth: a user knows), files beside the folders are left out."""
     takes_blanks = analysis in ("depth", "domains")
     top = listing(client, root)
-    folders = [e for e in top if e["kind"] == "folder"]
+    folders = [e for e in top if e["kind"] == "folder" or _holds_stacks(e)]
     parts: list[tuple[str, list[dict]]] = []
     pictures = _pictures(top) if analysis != "quant2d" else []
     for f in sorted(folders, key=lambda e: e["name"]):
-        entries = listing(client, Path(f["path"]))
+        entries = _opened(client, f)
         pictures += _pictures(entries) if analysis != "quant2d" else []
         mine = _offered(entries, analysis == "quant2d")
         if mine:
