@@ -16,7 +16,7 @@ from pathlib import Path
 
 import click
 
-from . import ground_truth, report, sample_names
+from . import ground_truth, plane_sequence, report, sample_names
 from .colors import color_problems
 from .io import (
     DIRECTORY_FORMATS,
@@ -300,6 +300,21 @@ def find_samples(
     ]
     auto += [{"file": str(f.resolve()), "why": PICTURE} for f in pictures]
     return found, labels, auto
+
+
+def refuse_planes(found: list[Path], root: Path) -> None:
+    """A usage error when ``found`` holds the plane files of a stack saved plane by plane
+    (`plane_sequence.planes_among`): each would be measured as a sample of its own."""
+    stacks = plane_sequence.planes_among(found)
+    if stacks:
+        said = "; ".join(
+            f"{len(fs)} files like {fs[0].relative_to(root).as_posix()}" for fs in stacks.values()
+        )
+        raise click.UsageError(
+            "These look like z-stacks saved plane by plane (their names number the z "
+            f"planes), not separate samples: {said}. Put each stack's planes in a folder of "
+            "their own: the 3D analyses read such a folder as one stack."
+        )
 
 
 # The most of the other files in a folder run (`other_files`) the console names; more are counted.

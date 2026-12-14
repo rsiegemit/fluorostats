@@ -339,6 +339,7 @@ def quant3d(
     # does not is named as not measured (`cli_paths.condition_groups`)
     label_images = "none" if conditions else label_images
     found, labels_out, auto_out = cli_paths.find_samples(input_path, True, label_mode=label_images)
+    cli_paths.refuse_planes(found, input_path)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     files = cli_measure.each_time_point(files)
@@ -498,6 +499,7 @@ def quant2d(
     # does not is named as not measured (`cli_paths.condition_groups`)
     label_images = "none" if conditions else label_images
     found, labels_out, auto_out = cli_paths.find_samples(input_path, False, label_mode=label_images)
+    cli_paths.refuse_planes(found, input_path)
     files, blanks = cli_paths.leave_out(found, input_path, leave_out)
     files, condition_of, groups = cli_quant.grouped(files, conditions, condition_from)
     files = cli_measure.each_time_point(files)

@@ -41,7 +41,7 @@ import imageio.v3 as iio
 import numpy as np
 import tifffile
 
-from . import io_tiff, io_vendors, keyence, notes
+from . import io_tiff, io_vendors, keyence, notes, plane_sequence
 from .io_canonical import (
     NOT_2D,
     PLANES_ENV,
@@ -550,6 +550,11 @@ class DirectoryFormat:
 
 DIRECTORY_FORMATS: tuple[DirectoryFormat, ...] = (
     DirectoryFormat("Keyence BZ-X export", keyence.is_keyence_folder, _load_keyence_volume),
+    DirectoryFormat(
+        "stack saved plane by plane",
+        plane_sequence.is_plane_folder,
+        plane_sequence.load_plane_sequence,
+    ),
 )
 
 VOLUME_SUFFIXES = {ext for ext, f in FORMATS.items() if f.volume is not None}
