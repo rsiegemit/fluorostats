@@ -166,12 +166,23 @@ def watershed_split(
     return labels, int(labels.max())
 
 
+def relative_sampling(sampling: tuple[float, ...] | None) -> tuple[float, ...] | None:
+    """Each axis's voxel size over the finest axis's (``(5, 0.6, 0.6)`` µm → ``(8.33, 1,
+    1)``), so a distance in voxels of the finest axis is that many fewer voxels on a coarser
+    one; None when ``sampling`` is None or the same on every axis (nothing to scale)."""
+    if sampling is None or len(set(sampling)) == 1:
+        return None
+    finest = min(sampling)
+    return tuple(float(s) / finest for s in sampling)
+
+
 def count_local_maxima(
     intensity: np.ndarray,
     min_distance: int = 3,
     threshold_rel: float = 0.15,
     mask: np.ndarray | None = None,
     smooth_sigma: float = 0.0,
+    sampling: tuple[float, ...] | None = None,
 ) -> dict:
     """Count intensity local maxima — one peak per cell (skimage ``peak_local_max``).
 
@@ -206,19 +217,33 @@ def count_local_maxima(
     smooth_sigma : float
         If > 0, gaussian-smooth before peak finding (suppresses plateau/noise
         over-counting). Recommended ~ cell radius / 1.5 for flat or noisy cells.
+    sampling : optional per-axis voxel size (e.g. ``(z, y, x)`` µm). ``min_distance``
+        and ``smooth_sigma`` are then in voxels of the finest axis, and proportionally
+        fewer on a coarser one (`relative_sampling`); without it every axis counts alike.
 
     Returns dict: {'count', 'coords'} where coords is (n, ndim).
     """
     from skimage.feature import peak_local_max
 
     img = np.asarray(intensity, dtype=float)
+    scale = relative_sampling(sampling)
     if smooth_sigma > 0:
-        img = ndi.gaussian_filter(img, smooth_sigma)
+        img = ndi.gaussian_filter(
+            img, smooth_sigma if scale is None else [smooth_sigma / s for s in scale]
+        )
     if mask is not None:
         img = np.where(np.asarray(mask) > 0, img, 0.0)
     if img.size == 0 or img.max() <= 0:
         return {"count": 0, "coords": np.empty((0, img.ndim), dtype=int)}
-    coords = peak_local_max(img, min_distance=min_distance, threshold_abs=img.max() * threshold_rel)
+    floor = img.max() * threshold_rel
+    if scale is None:
+        coords = peak_local_max(img, min_distance=min_distance, threshold_abs=floor)
+    else:  # the min_distance neighbourhood, in voxels of each axis
+        half = tuple(max(1, round(min_distance / s)) for s in scale)
+        footprint = np.ones([2 * h + 1 for h in half], bool)
+        coords = peak_local_max(
+            img, footprint=footprint, min_distance=1, exclude_border=half, threshold_abs=floor
+        )
     return {"count": int(len(coords)), "coords": coords}
 
 

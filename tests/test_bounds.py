@@ -62,7 +62,11 @@ def test_catalog_and_preview_bounds_are_the_drivers_or_the_commands(analysis, pa
 @pytest.mark.parametrize("analysis", sorted(DRIVER_BOUNDS))
 def test_every_driver_bound_is_shown_by_the_catalog(analysis):
     names = {p.name for a in catalog() if a.id == analysis for p in a.params}
-    assert set(DRIVER_BOUNDS[analysis]) <= names
+    assert set(DRIVER_BOUNDS[analysis]) - _PIXEL_ESCAPES <= names
+
+
+# Manifest-only sizes in µm: the interface shows the size in pixels each stands in for.
+_PIXEL_ESCAPES = {"min_diameter_um"}
 
 
 def test_the_preview_accepts_what_the_run_accepts():

@@ -439,3 +439,90 @@ def test_tifffiles_own_log_lines_never_reach_the_console_raw(tmp_path, capfd):
     with pytest.raises(ValueError, match="bad.tif: the file is truncated or damaged"):
         io.load_volume(bad)
     assert "tifffile" not in capfd.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# Calibration of TIFF flavours other than OME and ImageJ (gen-engine S14, S15)
+# ---------------------------------------------------------------------------
+
+
+def _open_tiff(**flavours):
+    """An open-TIFF stand-in carrying only the metadata `_tiff_volume_meta` reads."""
+    page = types.SimpleNamespace(resolutionunit=tifffile.RESUNIT.INCH, resolution=(72.0, 72.0))
+    base = {
+        "ome_metadata": None,
+        "imagej_metadata": None,
+        "lsm_metadata": None,
+        "stk_metadata": None,
+        "pages": [page],
+    }
+    return types.SimpleNamespace(**{**base, **flavours})
+
+
+def test_zeiss_lsm_voxel_size_is_read_in_metres():
+    lsm = {"VoxelSizeX": 0.415e-6, "VoxelSizeY": 0.415e-6, "VoxelSizeZ": 2.0e-6}
+    meta = io_tiff._tiff_volume_meta(_open_tiff(lsm_metadata=lsm))
+    assert meta["voxel_size_um"] == pytest.approx((2.0, 0.415, 0.415))
+    assert meta["_read_axes"] == {"z", "y", "x"}
+    assert meta["format"] == "lsm"
+
+
+def test_metamorph_stk_calibration_is_read_with_its_unit():
+    stk = {"XCalibration": 0.65, "YCalibration": 0.65, "CalibrationUnits": "um"}
+    meta = io_tiff._tiff_volume_meta(_open_tiff(stk_metadata=stk))
+    assert meta["voxel_size_um"] == pytest.approx((1.0, 0.65, 0.65))
+    assert meta["_read_axes"] == {"y", "x"}
+    assert meta["format"] == "stk"
+
+
+def test_an_uncalibrated_metamorph_stk_stays_uncalibrated():
+    stk = {"XCalibration": 1.0, "YCalibration": 1.0, "CalibrationUnits": "pixel"}
+    meta = io_tiff._tiff_volume_meta(_open_tiff(stk_metadata=stk))
+    assert "_read_axes" not in meta
+    assert meta["format"] == "stk"
+
+
+@pytest.mark.parametrize(
+    ("unit", "per_unit", "um"),
+    [
+        (tifffile.RESUNIT.CENTIMETER, 25_000.0, 0.4),  # LAS X / NIS-Elements "Export TIFF"
+        (tifffile.RESUNIT.MILLIMETER, 2_000.0, 0.5),
+        (tifffile.RESUNIT.MICROMETER, 0.5, 2.0),
+    ],
+)
+def test_a_plain_tiff_resolution_in_a_length_unit_is_calibration(tmp_path, unit, per_unit, um):
+    p = tmp_path / "export.tif"
+    tifffile.imwrite(
+        p, np.zeros((3, 8, 8), np.uint16), resolution=(per_unit, per_unit), resolutionunit=unit
+    )
+    _, meta = io.load_volume(p)
+    assert meta["voxel_size_um"][1:] == pytest.approx((um, um))
+    assert meta["voxel_size_source"] == "z:default,y:file,x:file"
+
+
+@pytest.mark.parametrize("unit", [tifffile.RESUNIT.INCH, tifffile.RESUNIT.NONE])
+def test_a_plain_tiff_resolution_in_inches_or_no_unit_is_not_calibration(tmp_path, unit):
+    # 72 dpi is most writers' default, not a pixel size
+    p = tmp_path / "export.tif"
+    tifffile.imwrite(p, np.zeros((8, 8), np.uint16), resolution=(72, 72), resolutionunit=unit)
+    _, meta = io.load_image(p)
+    assert meta["voxel_size_source"] == "y:default,x:default"
+
+
+@pytest.mark.parametrize("suffix", [".lsm", ".stk"])
+def test_lsm_and_stk_files_are_read_as_tiffs(tmp_path, suffix):
+    vol = np.arange(5 * 8 * 8, dtype=np.uint16).reshape(5, 8, 8)
+    for name in (f"scan{suffix}", "scan.tif"):
+        tifffile.imwrite(tmp_path / name, vol)
+    arr, _ = io.load_volume(tmp_path / f"scan{suffix}")
+    np.testing.assert_array_equal(arr, io.load_volume(tmp_path / "scan.tif")[0])
+    assert suffix in io.VOLUME_SUFFIXES
+
+
+@pytest.mark.parametrize(("suffix", "export"), [(".oir", "OME-TIFF"), (".ims", "TIFF")])
+def test_formats_no_installed_reader_opens_are_refused_naming_an_export(tmp_path, suffix, export):
+    p = tmp_path / f"scan{suffix}"
+    p.write_bytes(b"\0" * 16)
+    for load in (io.load_volume, io.load_image):
+        with pytest.raises(ValueError, match=f"cannot read {suffix}.*{export}"):
+            load(p)

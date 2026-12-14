@@ -273,6 +273,27 @@ def test_safe_name():
     assert report.safe_name("%%%") == "stack"
 
 
+@pytest.mark.parametrize(
+    ("size_um", "source", "pooled"),
+    [
+        ((5.0, 2.5, 2.5), "z:file,y:file,x:file", 2),  # the pooling the default 2 was set for
+        ((5.0, 5.0, 5.0), "z:file,y:file,x:file", 1),  # a low-mag scan: not pooled further
+        ((5.0, 0.3, 0.3), "z:file,y:file,x:file", 8),  # capped
+        ((5.0, 1.0, 1.0), "z:default,y:file,x:file", 1),  # no z-step: no ratio to follow
+    ],
+)
+def test_auto_downsample_follows_each_stacks_own_z_step_to_pixel_ratio(size_um, source, pooled):
+    """gen-engine S11: 2 was one microscope's z-step / pixel ratio."""
+    meta = {"voxel_size_um": size_um, "voxel_size_source": source}
+    assert domains_batch.auto_downsample(meta) == pooled
+
+
+def test_auto_downsample_is_accepted_and_recorded_per_stack(data, tmp_path):
+    out = domains_batch.run(_manifest(data, tmp_path, downsample_xy="auto"))
+    per = pd.read_csv(out / domains_batch.OUTPUT_FILES["per_sample"])
+    assert (per["downsample_xy"] >= 1).all()
+
+
 def test_analyse_volume_matches_analyse_stack_and_leaves_the_volume(data):
     from fluorostats.io import load_volume
 
