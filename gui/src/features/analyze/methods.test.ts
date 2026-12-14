@@ -2,7 +2,7 @@ import type { Analysis, DepthOut, Param, PreviewOut } from "@/api/types";
 import { defaultValues } from "@/components";
 import { methodsParagraph } from "@/lib/analyses";
 import { catalogEntry } from "@/test/catalog";
-import { analyzeRecord, type MethodsContext } from "./methods";
+import { analyzeRecord, previewChannels, type MethodsContext } from "./methods";
 
 const param = (p: Partial<Param> & Pick<Param, "name" | "kind">): Param => ({
   label: p.name,
@@ -121,5 +121,17 @@ describe("the Analyze panel's methods", () => {
     const text = methods(a, { count_objects: true, texture: true });
     expect(text).toMatch(/object/i);
     expect(text).not.toMatch(/texture/i);
+  });
+
+  it("names the channel a preview chose itself, as a run's Methods does, and only that analysis's", () => {
+    const domains = analysis("domains", []);
+    const out = { id: "p", seconds: 1, scale: 1, summary: { channel_used: "1 (FITC)" }, table: [], warnings: [] } satisfies PreviewOut;
+    const result: MethodsContext["result"] = { kind: "domains", out };
+    const text = methodsParagraph(analyzeRecord(domains, { channel: null }, { ...ctx, result }), [domains], undefined, [], { channelsUsed: previewChannels(domains, result) });
+    expect(text).toContain("Each z-stack (FITC, chosen automatically)");
+    expect(previewChannels(analysis("depth", []), result)).toEqual([]);
+    expect(previewChannels(domains, null)).toEqual([]);
+    const profile = { profile: {}, channel_used: "0 (Ch1)" } as unknown as DepthOut;
+    expect(previewChannels(analysis("depth", []), { kind: "depth", out: profile })).toEqual(["Channel 1"]);
   });
 });

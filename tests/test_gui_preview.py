@@ -39,7 +39,9 @@ def test_depth_preview_says_a_stack_of_one_value_has_no_signal(env):
     flat = c.post("/api/preview/depth", json={"path": p["blank"]})
     assert flat.status_code == 200, flat.text
     assert flat.json()["constant"] == 100.0
-    assert c.post("/api/preview/depth", json={"path": p["b1"]}).json()["constant"] is None
+    b1 = c.post("/api/preview/depth", json={"path": p["b1"]}).json()
+    assert b1["constant"] is None
+    assert b1["channel_used"] == "0 (Ch1)"  # the channel it resolved, as a run records it
 
 
 def test_quant3d_preview_matches_overlay_and_mesh(env):
@@ -73,6 +75,7 @@ def test_domains_preview_runs_the_batch_function(env):
     }
     direct = domains_batch.analyse_stack(p["b1"], 100.0, cfg)["row"]
     assert out["summary"]["n_domains"] == direct["n_domains"] == 2
+    assert out["summary"]["channel_used"] == direct["channel_used"]
     assert out["summary"]["volume_fraction"] == pytest.approx(direct["volume_fraction"])
     assert len(out["table"]) == 2 and out["summary"]["blank_level"] == pytest.approx(100.0)
     assert len(out["per_slice"]) == SHAPE[0] and max(out["per_slice"]) == 2
