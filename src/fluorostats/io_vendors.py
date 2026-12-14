@@ -23,7 +23,13 @@ import numpy as np
 import tifffile
 
 from . import notes
-from .io_canonical import canonical_layout, canonicalize_volume, squeeze_singleton_dims
+from .io_canonical import (
+    canonical_layout,
+    canonicalize_volume,
+    chosen_series,
+    series_at,
+    squeeze_singleton_dims,
+)
 
 # Optional vendor reader distribution -> pyproject extra that installs it.
 READER_EXTRAS = {"oiffile": "olympus", "czifile": "zeiss", "nd2": "nikon", "readlif": "leica"}
@@ -288,14 +294,19 @@ def _section_get(section, key: str):
 
 
 def load_czi_volume(path: Path) -> tuple[np.ndarray, dict]:
-    """Zeiss .czi -> ((C, Z, Y, X), meta), first scene; sizes from ``Distance`` (m -> µm)."""
+    """Zeiss .czi -> ((C, Z, Y, X), meta), the chosen scene (`io_canonical.series`), else
+    the first; sizes from ``Distance`` (m -> µm)."""
     czifile = _reader("czifile")
 
     with czifile.CziFile(str(path)) as czi:
-        arr = czi.asarray()
-        axes = _czi_axes(czi)
+        scenes = list(getattr(czi, "scenes", None) or {})
+        if chosen_series() is None:
+            warn_first_only(path, len(scenes), "scenes")
+        # czifile >= 2026 reads one scene; an older one the whole file, its scene axis picked
+        scene = scenes[series_at(len(scenes))] if scenes else None
+        arr = czi.asarray() if scene is None else czi.asarray(scene=scene)
+        axes = _czi_axes(czi, scene)
         meta = _parse_czi_metadata(czi)
-        warn_first_only(path, len(getattr(czi, "scenes", None) or {}), "scenes")
 
     meta["format"] = "zeiss_czi"
     arr, meta = canonicalize_volume(
@@ -320,14 +331,20 @@ _CZI_INDEX_AXES = {
 _LEGACY_CZI_LETTERS = str.maketrans({"S": "s", "0": "S"})
 
 
-def _czi_axes(czi) -> str | None:
-    """Axis letters of ``czi.asarray()``: czifile >= 2026 reads and labels the
-    first scene; older czifile labels the whole file. None if neither is exposed."""
-    scenes = getattr(czi, "scenes", None)
-    if scenes is not None:
-        return next(iter(scenes.values())).axes
+def _czi_axes(czi, scene=None) -> str | None:
+    """Axis letters of the array read: czifile >= 2026 reads and labels one ``scene``;
+    older czifile labels the whole file. None if neither is exposed."""
+    if scene is not None:
+        return czi.scenes[scene].axes
     axes = getattr(czi, "axes", None)
     return axes.translate(_LEGACY_CZI_LETTERS) if axes else None
+
+
+def czi_series_names(path: Path) -> list[str]:
+    """A CZI's scenes, each as "Scene <n>"; one name for a file of one (or no) scene."""
+    with _reader("czifile").CziFile(str(path)) as czi:
+        n = len(getattr(czi, "scenes", None) or {})
+    return [f"Scene {i + 1}" for i in range(max(n, 1))]
 
 
 def _czi_voxel_um(root: ET.Element) -> tuple[tuple[float, float, float], set[str]]:
@@ -403,6 +420,13 @@ def load_nd2_volume(path: Path) -> tuple[np.ndarray, dict]:
     return arr, meta
 
 
+def nd2_series_names(path: Path) -> list[str]:
+    """An ND2's positions (multipoint), each as "Position <n>"; one for a file of one."""
+    with _reader("nd2").ND2File(str(path)) as f:
+        n = dict(getattr(f, "sizes", {})).get("P", 1)
+    return [f"Position {i + 1}" for i in range(n)]
+
+
 def _nd2_calibrated_axes(f, vs) -> set[str]:
     """Axes whose voxel size the ND2 file calibrates. ``voxel_size()`` gives 1 for
     an axis nd2 cannot determine, so the first channel's ``volume.axesCalibrated``
@@ -445,7 +469,8 @@ def _parse_nd2_metadata(f) -> dict:
 
 
 def load_lif_volume(path: Path) -> tuple[np.ndarray, dict]:
-    """Leica .lif -> ((C, Z, Y, X), meta), image 0 at time point 0."""
+    """Leica .lif -> ((C, Z, Y, X), meta), the chosen image (`io_canonical.series`), else
+    image 0, at time point 0."""
     _reader("readlif")  # names the extra when readlif is missing
     # readlif's package holds only __version__; LifFile lives in readlif.reader.
     reader = importlib.import_module("readlif.reader").LifFile(str(path))
@@ -453,11 +478,13 @@ def load_lif_volume(path: Path) -> tuple[np.ndarray, dict]:
     if len(reader.image_list) == 0:
         raise ValueError(f"No images found in LIF file: {path}")
 
-    img = reader.get_image(0)
+    i = series_at(len(reader.image_list))
+    img = reader.get_image(i)
     n_t, n_m = getattr(img.dims, "t", 1), getattr(img.dims, "m", 1)
-    if len(reader.image_list) > 1 or n_t > 1 or n_m > 1:
+    others = len(reader.image_list) > 1 and chosen_series() is None
+    if others or n_t > 1 or n_m > 1:
         notes.warn(
-            f"{path.name}: reading image 0, time point 0, mosaic tile 0 only "
+            f"{path.name}: reading image {i}, time point 0, mosaic tile 0 only "
             f"({len(reader.image_list)} images, {n_t} time points, {n_m} mosaic tiles "
             "in the file).",
             RuntimeWarning,
@@ -484,6 +511,13 @@ def load_lif_volume(path: Path) -> tuple[np.ndarray, dict]:
     arr = np.array(frames).reshape(n_z, n_channels, h, w).transpose(1, 0, 2, 3)
     arr, meta = canonicalize_volume(arr, meta, "CZYX")
     return arr, meta
+
+
+def lif_series_names(path: Path) -> list[str]:
+    """A LIF's images (series), each by the name LAS X gave it."""
+    _reader("readlif")
+    images = importlib.import_module("readlif.reader").LifFile(str(path)).image_list
+    return [d.get("name") or f"Series {i + 1}" for i, d in enumerate(images)] or [""]
 
 
 def _parse_lif_metadata(img) -> dict:

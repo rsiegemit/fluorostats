@@ -63,8 +63,9 @@ def each_time_point(files: list[Path]) -> list[Path]:
     out: list[Path] = []
     for f in files:
         # a time point --conditions named (`cli_paths.condition_groups`) is one sample
-        n = 1 if isinstance(f, iq_io.Frame) else iq_io.time_point_count(f)
-        out += [f] if n == 1 else [iq_io.Frame(f, frame=t) for t in range(n)]
+        n = 1 if getattr(f, "frame", None) is not None else iq_io.time_point_count(f)
+        s, name = getattr(f, "series", None), getattr(f, "series_name", "")
+        out += [f] if n == 1 else [iq_io.Frame(f, frame=t, series=s, series_name=name) for t in range(n)]  # fmt: skip
         if n > 1:
             notes.note(
                 f"{f.parent.name}/{f.name}: its {n} time points are {n} samples of one "
@@ -72,6 +73,25 @@ def each_time_point(files: list[Path]) -> list[Path]:
                 "them as independent samples (pseudo-replication).",
                 "time_points_as_samples",
             )
+    return out
+
+
+def each_series(files: list[Path]) -> list[Path]:
+    """``files``, a container among them (an OME-TIFF of several series, a LIF of several
+    images, a CZI of several scenes, an ND2 of several positions) as each of its images
+    (`io.Frame`), each a sample named by the name the file gives it; said in a note."""
+    out: list[Path] = []
+    for f in files:
+        names = [] if isinstance(f, iq_io.Frame) else iq_io.series_names(f)
+        if len(names) < 2:
+            out.append(f)
+            continue
+        out += [iq_io.Frame(f, frame=None, series=i, series_name=n) for i, n in enumerate(names)]
+        notes.note(
+            f"{f.parent.name}/{f.name}: its {len(names)} images (series) are measured as "
+            f"{len(names)} samples, each named by its series.",
+            "series_as_samples",
+        )
     return out
 
 

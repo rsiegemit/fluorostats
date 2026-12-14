@@ -424,10 +424,17 @@ fluorostats formats   # check availability on the current system
 | `.nd2` | Nikon NIS-Elements | `pip install nd2` (extra `nikon`) |
 | `.lif` | Leica LAS X | `pip install readlif` (extra `leica`) |
 | `*_CHF*.ome.tif` folder + `.gci` | Keyence BZ-X (per-slice z-stack export) | included |
+| folder of `name_z00_ch00.tif` … planes | A stack saved plane by plane (LAS X, ZEN "export as TIFF") | included |
 
 `quant2d` reads every format above except Keyence folders: a vendor file
 (`.oib`, `.oif`, `.czi`, `.nd2`, `.lif`) must hold a single z plane, and a z-stack is
 reported as a failed file (measure stacks with `quant3d`).
+
+A file holding several images (an OME-TIFF's series, a LIF's images, a CZI's scenes, an
+ND2's positions) is measured image by image, each a sample named by the name the file
+gives it; `--condition-from filename` groups them by those names, and a `--conditions` or
+manifest stack takes one with `"series": n` (counted from 0). Plane files that are not in a
+folder of their own are refused, never measured as separate samples.
 
 Keyence BZ-X exports a z-stack as one OME-TIFF per slice (all channels inside each file) plus an `Image .gci` metadata archive. Load the whole stack — pixel size, z-step, and channel names read from the `.gci` — in one call:
 
@@ -860,7 +867,7 @@ options and their defaults.
 |--------|---------|-------------|
 | `--input` | required | Folder containing volume files |
 | `--output` | required | Output folder for results |
-| `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` |
+| `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` (replicates of one name together: `GelA_1`, `GelA_2` are `GelA`) |
 | `--channel` | auto | Force channel by index or name |
 | `--threshold` | `otsu` | `otsu`, `li`, `isodata`, `triangle`, `yen`, `mean`, `auto` (picked from the histogram) or `consensus` (majority vote) |
 | `--threshold-scale` | `0.9` | Scale threshold, > 0 (lower = more sensitive) |
@@ -915,7 +922,7 @@ The options from `--object-spacing` on add columns after the others of `per_file
 |--------|---------|-------------|
 | `--input` | required | Folder containing 2D images (single-plane vendor files included; z-stacks are refused) |
 | `--output` | required | Output folder for results |
-| `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` |
+| `--condition-from` | `parent` | Label source: `parent` folder, `grandparent`, or `filename` (replicates of one name together: `GelA_1`, `GelA_2` are `GelA`) |
 | `--channel` | auto | Force channel by index or name |
 | `--threshold` | `li` | Same choices as quant3d |
 | `--threshold-scale` | `1.0` | Scale threshold, > 0 (lower = more sensitive) |

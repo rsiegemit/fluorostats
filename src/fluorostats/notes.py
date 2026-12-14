@@ -45,6 +45,7 @@ CODES = (
     "index_axis",  # another axis (a position, a lambda step) read at its first index only
     "time_points_as_samples",  # a file's time points measured as samples of one condition
     "time_points_as_conditions",  # a file measured at a time point in each of several conditions
+    "series_as_samples",  # a container's images (series, scenes, positions) measured as samples
     "channel_position",  # the measured channel was taken by its position, not its name
     "saturated",  # pixels at the largest value the file's data type holds
     "nan",  # voxels that are not a number
