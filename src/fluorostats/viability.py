@@ -44,11 +44,13 @@ from .viability_channels import (
 
 # Thresholding method used to segment a channel when none is given.
 DEFAULT_SEG_METHOD = "otsu"
-# Smallest object (voxels) kept when segmenting a channel for area/coverage. Not
-# benchmarked (REU-5): a documented choice, in pixels, so a cell of one size is more
-# pixels at a higher magnification; `viability_batch` records it per stack and says
-# when it removed most of a channel's signal.
+# Smallest object (voxels) kept when segmenting a channel for area/coverage, when no
+# size in µm is given or the stack is uncalibrated. Not benchmarked (REU-5).
 AREA_MIN_SIZE = 32
+# The manifest's default size limit, in the sample: the equivalent diameter of an
+# AREA_MIN_SIZE-pixel disk at 1.06 µm pixels, the pixel size that default was set on.
+# `viability_batch` converts it per stack and records the pixels used. Not benchmarked.
+AREA_MIN_DIAMETER_UM = 6.8
 # Smallest object (voxels) kept when counting cells: counting keeps small real cells.
 COUNT_MIN_SIZE = 5
 # `choose_count_method`'s regime thresholds: SNR at or above CLEAN_SNR is clean, below

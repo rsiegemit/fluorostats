@@ -472,14 +472,17 @@ def _cell_finding_params() -> list[Param]:
             choice_labels=COUNT_LABELS,
         ),
         Param(
-            name="min_size",
+            name="min_diameter_um",
             label="Ignore specks smaller than",
-            help=f"In pixels {report.NOT_BENCHMARKED}.",
-            kind="integer",
-            default=viab.AREA_MIN_SIZE,
+            help="Across, in the sample: each stack turns it into pixels at its own pixel "
+            f"size, so a cell counts the same at any magnification {report.NOT_BENCHMARKED}.",
+            kind="number",
+            default=viab.AREA_MIN_DIAMETER_UM,
             min=0,
-            **viability_batch.BOUNDS["min_size"].param(),
-            unit="px",
+            **viability_batch.BOUNDS["min_diameter_um"].param(),
+            max=50.0,
+            step=0.1,
+            unit="µm",
             advanced=True,
         ),
         Param(

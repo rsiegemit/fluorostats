@@ -89,10 +89,10 @@ describe("the Analyze panel's methods", () => {
     const params = [
       param({ name: "live_channel", kind: "channel" }),
       param({ name: "method", kind: "choice", default: "otsu", choice_labels: { otsu: "Otsu (most images)" } }),
-      param({ name: "min_size", kind: "integer", default: 20, unit: "px" }),
+      param({ name: "min_diameter_um", kind: "number", default: 6.8, unit: "µm" }),
     ];
     const text = methods(analysis("viability", params), defaultValues(params));
-    expect(text).toContain("segmented with Otsu thresholding, removing objects below 20 pixels");
+    expect(text).toContain("segmented with Otsu thresholding, removing objects smaller than a disk 6.8 µm across (converted to pixels at each stack's pixel size)");
     expect(text).not.toContain("live channel");
     expect(text).not.toMatch(/reference slice|every z slice/);
   });

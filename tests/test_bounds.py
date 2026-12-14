@@ -65,8 +65,8 @@ def test_every_driver_bound_is_shown_by_the_catalog(analysis):
     assert set(DRIVER_BOUNDS[analysis]) - _PIXEL_ESCAPES <= names
 
 
-# Manifest-only sizes in µm: the interface shows the size in pixels each stands in for.
-_PIXEL_ESCAPES = {"min_diameter_um"}
+# Manifest-only sizes in pixels: the interface shows the size in µm that stands for each.
+_PIXEL_ESCAPES = {"min_size"}
 
 
 def test_the_preview_accepts_what_the_run_accepts():
