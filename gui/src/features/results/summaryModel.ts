@@ -24,7 +24,7 @@ const spec = (column: string, info: MetricInfo, label = info.label): MetricSpec 
 
 /** The Summary's metrics (the run's tested ones, `usualMeasures`, by the catalog's `analysis`) present in a run's
     per-sample table; a per-window metric once per window found. */
-export function metricsFor(tool: AnalysisId, columns: readonly string[], analysis?: Pick<Analysis, "tested_metrics" | "secondary_metrics">): MetricSpec[] {
+export function metricsFor(tool: AnalysisId, columns: readonly string[], analysis?: Pick<Analysis, "tested_metrics" | "secondary_metrics" | "secondary_built_in">): MetricSpec[] {
   return usualMeasures(tool, analysis).flatMap((column) => {
     // an area whose twin in the other unit is the one shown (`twinShownInstead`) is listed by that twin
     if (twinShownInstead(column, columns)) column = column.endsWith("_um2") ? `${column.slice(0, -"_um2".length)}_px` : `${column.slice(0, -"_px".length)}_um2`;
@@ -46,7 +46,7 @@ const turnedOn = (v: unknown) => v !== undefined && v !== null && v !== false &&
 export const optInColumns = (columns: readonly string[], config: Record<string, unknown> | null | undefined, optional: Record<string, string[]> | undefined): string[] =>
   Object.entries(optional ?? {}).flatMap(([setting, cols]) => (turnedOn(config?.[setting]) ? cols.filter((c) => columns.includes(c)) : []));
 
-export function boardMetrics(tool: AnalysisId, columns: readonly string[], config: Record<string, unknown> | null | undefined, analysis: Pick<Analysis, "tested_metrics" | "secondary_metrics" | "optional_metrics"> | undefined): MetricSpec[] {
+export function boardMetrics(tool: AnalysisId, columns: readonly string[], config: Record<string, unknown> | null | undefined, analysis: Pick<Analysis, "tested_metrics" | "secondary_metrics" | "secondary_built_in" | "optional_metrics"> | undefined): MetricSpec[] {
   const optIn = optInColumns(columns, config, analysis?.optional_metrics);
   const own = metricsFor(tool, columns, analysis);
   return [...optIn.filter((c) => !own.some((m) => m.column === c)).map((c) => columnSpec(tool, c)), ...own];

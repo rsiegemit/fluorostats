@@ -191,13 +191,16 @@ const twinOf = (column: string) => (column.endsWith("_um2") ? `${column.slice(0,
  * an area by either unit's column) and those it writes only when switched on (`switchedOn`), in the layout's order
  * (`summary.metrics`) and then the catalog's. The layout's own list until the catalog is read.
  */
-export function usualMeasures(tool: AnalysisId, analysis: Pick<Analysis, "tested_metrics" | "secondary_metrics"> | undefined): readonly string[] {
+export function usualMeasures(tool: AnalysisId, analysis: Pick<Analysis, "tested_metrics" | "secondary_metrics" | "secondary_built_in"> | undefined): readonly string[] {
   const { metrics: hint, switchedOn = [] } = ANALYSES[tool].summary;
   if (!analysis) return hint;
   const tested = [...analysis.tested_metrics, ...(analysis.secondary_metrics ?? [])];
   const isTested = (m: string) => tested.includes(m) || tested.includes(twinOf(m));
   const kept = hint.filter((m) => isTested(m) || switchedOn.includes(m));
-  return [...kept, ...tested.filter((m) => !kept.includes(m) && !kept.includes(twinOf(m)))];
+  // secondary measures a run switched on (counting objects, the opt-in analyses) lead the board by their setting
+  // (`boardMetrics`), the rest are offered to add; built-in ones are always charted
+  const always = [...analysis.tested_metrics, ...(analysis.secondary_built_in ? (analysis.secondary_metrics ?? []) : [])];
+  return [...kept, ...always.filter((m) => !kept.includes(m) && !kept.includes(twinOf(m)))];
 }
 
 export const isAnalysisId =(t: unknown): t is AnalysisId => typeof t === "string" && Object.hasOwn(ANALYSES, t);
