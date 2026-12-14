@@ -25,6 +25,8 @@ export interface MappedProblem {
   unfit?: number;
   /** They are every stack of the condition: nothing in it can be measured, so removing it is the answer. */
   whole?: boolean;
+  /** Files saved one file per channel (`channelFiles.ts`): for each channel, the stacks to leave out to measure the others. */
+  channels?: { label: string; stackIds: string[] }[];
   /** They fail only because the condition's blank leaves no signal to normalise to: removing the blank is the answer. */
   blankless?: boolean;
 }

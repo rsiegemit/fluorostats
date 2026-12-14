@@ -263,6 +263,8 @@ export const api = {
   /** The groups of `paths` that are one stack: links to one file, or byte-identical copies. */
   pooled: (conditions: { name: string; paths: string[] }[]) => post<{ condition: string; folders: { name: string; paths: string[] }[] }[]>("/conditions/pooled", { conditions }),
   duplicates: (paths: readonly string[]) => post<{ paths: string[]; how: "link" | "copy" }[]>("/files/duplicates", { paths }),
+  /** The fields among `paths` saved one file per channel, each its files in channel order: a run refuses them. */
+  channelFiles: (paths: readonly string[]) => post<{ paths: string[] }[]>("/files/channels", { paths }),
 
   jobs: () => get<Job[]>("/jobs"),
   job: (id: string) => get<Job>(`/jobs/${id}`),
