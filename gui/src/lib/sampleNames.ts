@@ -55,7 +55,7 @@ export function groupOfStem(stem: string): string {
   // one replicate number: "(2)" at the end, else a trailing number
   const numbered = /\(\p{Nd}+\)\s*$/u.test(stem);
   const rest = stem.replace(/\s*\(\p{Nd}+\)\s*$/u, "").replace(/\s+/g, " ").trim();
-  return numbered ? rest : rest.replace(REPLICATE, "").replace(/[\s_-]*\p{Nd}+$/u, "").trim();
+  return numbered ? rest : rest.replace(REPLICATE, "").replace(/[\s_.-]*\p{Nd}+$/u, "").trim();
 }
 
 /** A word after a name's replicate number ("1_3 deep2", "dextran 3 retake"): the name before it ("1_3"). */

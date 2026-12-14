@@ -23,7 +23,7 @@ afterEach(() => {
 
 describe("the package's vocabularies, as the server serves them", () => {
   it("uses the built-in copy until the server answers, then an edited package file's words everywhere", async () => {
-    const read = () => [isBlankName("leerprobe 1.tif"), namesLive("MyLive 1"), namesLiveDead(["MyLive 1", "PI"]), dyeColor("MyLive 1"), quantitiesIn("2 fortnights")[0]?.kind, metricInfo("my_score").label];
+    const read = () => [isBlankName("nulprobe 1.tif"), namesLive("MyLive 1"), namesLiveDead(["MyLive 1", "PI"]), dyeColor("MyLive 1"), quantitiesIn("2 fortnights")[0]?.kind, metricInfo("my_score").label];
     expect(read()).toEqual([false, false, false, null, "plain", "My score"]);
     const { dyes, blank_words: words, units, measures } = SHIPPED;
     const live = { ...dyes.live, dyes: [...dyes.live.dyes, "mylive"] };
@@ -34,7 +34,7 @@ describe("the package's vocabularies, as the server serves them", () => {
       "fetch",
       served({
         dyes: { ...dyes, live, display },
-        blank_words: { ...words, blank: [...words.blank, "leerprobe"] },
+        blank_words: { ...words, blank: [...words.blank, "nulprobe"] },
         units: { ...units, time },
         measures: { ...measures, measures: { ...measures.measures, my_score: myScore } },
       }),
