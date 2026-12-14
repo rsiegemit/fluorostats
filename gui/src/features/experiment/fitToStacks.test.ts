@@ -23,6 +23,19 @@ describe("a depth run's dye name on its figures", () => {
     expect(withSignalLabel(settings, undefined, undefined, "Signal")).toBe(settings);
     expect(withSignalLabel({ channel: 0 }, channels, undefined, "Signal")).toEqual({ channel: 0 });
   });
+
+  // r16 depth D-1: the manifest leaves `channel` to the run's names, so the label follows the channel the run resolves
+  it("is the dye channel the run resolves by name when no channel is set, wherever it sits among the channels", () => {
+    const unset = { signal_label: "Signal" };
+    const stainFirst = [
+      { index: 0, name: "DAPI" },
+      { index: 1, name: "TRITC-dextran 70 kDa" },
+    ];
+    expect(withSignalLabel(unset, stainFirst, undefined, "Signal").signal_label).toBe("TRITC-dextran 70 kDa");
+    expect(withSignalLabel(unset, [...stainFirst].reverse().map((c, index) => ({ ...c, index })), undefined, "Signal").signal_label).toBe("TRITC-dextran 70 kDa");
+    // no signal dye named: the one channel that is no nuclear stain
+    expect(withSignalLabel(unset, [{ index: 0, name: "Hoechst" }, { index: 1, name: "Cy5 tracer" }], undefined, "Signal").signal_label).toBe("Cy5 tracer");
+  });
 });
 
 describe("Live/Dead on stacks of one channel", () => {

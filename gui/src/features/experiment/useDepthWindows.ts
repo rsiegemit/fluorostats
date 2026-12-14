@@ -7,6 +7,7 @@ import { type Param, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
 import { WINDOWS, deepWindowNotes, stackDepthUm } from "@/lib/aucWindows";
 import { pyG } from "@/lib/windows";
+import { signalChannel } from "./channelAsk";
 import { stackName } from "./model";
 import { useHeaders } from "./headers";
 import { inCondition } from "./naming";
@@ -21,7 +22,9 @@ import type { Draft } from "./draft";
 export function withSignalLabel(settings: SettingValues, channels: readonly { index: number; name: string }[] | undefined, overrides: SettingValues | undefined, defaultLabel: unknown): SettingValues {
   const named = overrides?.signal_label !== undefined && overrides.signal_label !== defaultLabel;
   if (named || !("signal_label" in settings)) return settings;
-  const name = channels?.find((c) => c.index === (typeof settings.channel === "number" ? settings.channel : 0))?.name.trim();
+  // the manifest leaves `channel` to the run's names: the label follows the channel it resolves (`signalChannel`)
+  const at = typeof settings.channel === "number" ? settings.channel : signalChannel(channels?.map((c) => c.name) ?? []);
+  const name = channels?.find((c) => c.index === at)?.name.trim();
   return name && informativeNames([name]) ? { ...settings, signal_label: name } : settings;
 }
 
