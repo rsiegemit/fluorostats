@@ -36,9 +36,9 @@ _ROWS_FRAME_IN, _ROWS_WIDTH_IN = 1.4, 4.6
 _RETENTION_FRAME_IN, _RETENTION_WINDOW_IN, _RETENTION_ROWS_WINDOW_IN = 1.6, 1.3, 2.0
 # The fewest of a group's fits that must be accepted for its model curve to stand for it.
 _MODEL_SHARE = 0.5
-# What the marks are, said once under each plot (the Methods says the same: mean ± SEM, no
-# whisker under `SEM_MIN_N` stacks).
-_CAPTION_DOTS = f"Line: mean ± SEM (no whisker under {SEM_MIN_N} stacks)"
+# What the marks are, said once under each plot (the Methods says the same: mean ± SEM, or
+# ± SD for few stacks in every group, `_sd`; no whisker under `SEM_MIN_N` stacks).
+_CAPTION_DOTS = "Line: mean ± {spread} (no whisker under " + f"{SEM_MIN_N} stacks)"
 # Past `CONDITION_COLOURS` groups the depth curves are a small panel per group: at most
 # this many panels across, each this many inches square, in a frame this many inches wide.
 _PANEL_COLS = 6
@@ -242,12 +242,28 @@ def _lambda_note(agg: dict, fits: list, unit: str) -> str:
     return f"\n  no λ fit accepted (0/{n})" if fits else ""
 
 
+def _sd(rows: list[dict]) -> bool:
+    """Whether a dot figure's whiskers are each group's SD rather than its SEM: few primary
+    stacks in every group (`stats.spread_is_sd`), as the board draws condition means."""
+    groups = dict.fromkeys(r["group"] for r in rows)
+    primaries = [r["group"] for r in rows if r["role"] == ROLE_PRIMARY]
+    return stats.spread_is_sd(primaries.count(g) for g in groups)
+
+
 def _dots_and_mean(
-    ax, at: float, vals: list[float], c: str, rows: bool, half: float, near: float, extra=()
+    ax,
+    at: float,
+    vals: list[float],
+    c: str,
+    rows: bool,
+    half: float,
+    near: float,
+    extra=(),
+    sd: bool = False,
 ) -> None:
     """A group's values as dots around ``at`` (set apart only where they would overlap,
     `plots.swarm`), its ``extra`` fields as open circles (not in the mean), its mean as an ink line
-    ``half`` wide either side, and its SEM as a whisker from `SEM_MIN_N` values."""
+    ``half`` wide either side, and its SEM (its SD with ``sd``) as a whisker from `SEM_MIN_N` values."""
     d = stats.describe(vals)  # NaN values (a window past the stack) are dropped
     kept = [v for v in vals if np.isfinite(v)]
     more = [v for v in extra if np.isfinite(v)]
@@ -273,7 +289,7 @@ def _dots_and_mean(
         gid="mean",
     )
     if len(kept) >= SEM_MIN_N:
-        err = {"xerr" if rows else "yerr": d["sem"]}
+        err = {"xerr" if rows else "yerr": d["sd" if sd else "sem"]}
         ax.errorbar(
             *put(at, d["mean"]), fmt="none", ecolor=PALETTE["ink"], capsize=3, lw=1, zorder=4, **err
         )
@@ -290,9 +306,10 @@ def _primary_values(rows: list[dict], group: str, value, primary: bool = True) -
 
 
 def _dots_caption(rows: list[dict]) -> str:
-    """The caption of a dot figure: its mean and whisker, and its open circles if any."""
+    """The caption of a dot figure: its mean and whisker (`_sd`), and its open circles if any."""
+    dots = _CAPTION_DOTS.format(spread="SD" if _sd(rows) else "SEM")
     extra = any(r["role"] != ROLE_PRIMARY for r in rows)
-    return f"{_CAPTION_DOTS}; {_CAPTION_EXTRA}" if extra else _CAPTION_DOTS
+    return f"{dots}; {_CAPTION_EXTRA}" if extra else dots
 
 
 def plot_auc(
@@ -304,7 +321,7 @@ def plot_auc(
     unit: str = "µm",
 ) -> None:
     """Every primary stack's AUC over one window and its group's mean (± SEM from three
-    stacks), its extra fields as open circles, named as the board names the measure; past
+    stacks, ± SD for few in every group: `_sd`), its extra fields as open circles, named as the board names the measure; past
     eight groups, one row each."""
     metric = "normalized" if use_normalized else "absolute"
     lab = window_label(window)
@@ -341,7 +358,7 @@ def _plot_dots(rows: list[dict], colors: dict[str, str], value, value_title: str
     for i, g in enumerate(groups):
         vals = _primary_values(rows, g, value)
         extra = _primary_values(rows, g, value, primary=False)
-        _dots_and_mean(ax, i, vals, colors[g], rows_layout, MEAN_HALF, near, extra)
+        _dots_and_mean(ax, i, vals, colors[g], rows_layout, MEAN_HALF, near, extra, _sd(rows))
     if rows_layout:
         shown, said = figure_fit.short_names(groups, figure_fit.ROW_CHARS)
         ax.set_yticks(range(len(groups)), shown)
@@ -398,9 +415,10 @@ def plot_retention_multiwindow(
             extra = _primary_values(
                 rows, g, lambda res, lab=lab: _retained(res["auc"][lab]), primary=False
             )
-            _dots_and_mean(ax, x[wi] + offset, fr, colors[g], False, width * 0.4, near, extra)
+            sd = _sd(rows)
+            _dots_and_mean(ax, x[wi] + offset, fr, colors[g], False, width * 0.4, near, extra, sd)
             d = stats.describe(fr)
-            top = np.nanmax([top, *fr, *extra, d["mean"] + np.nan_to_num(d["sem"])])
+            top = np.nanmax([top, *fr, *extra, d["mean"] + np.nan_to_num(d["sd" if sd else "sem"])])
         ax.scatter([], [], color=colors[g], edgecolors=PAPER, s=DOT_S, label=g)  # legend key
     ax.set_xticks(x, [in_unit(window_title(w), unit) for w in windows])
     ax.set_ylabel(ylabel)
@@ -437,7 +455,7 @@ def _retention_rows(
             extra = _primary_values(
                 rows, g, lambda res, lab=lab: _retained(res["auc"][lab]), primary=False
             )
-            _dots_and_mean(ax, gi, fr, colors[g], True, MEAN_HALF, near, extra)
+            _dots_and_mean(ax, gi, fr, colors[g], True, MEAN_HALF, near, extra, _sd(rows))
             top = np.nanmax([top, *fr, *extra])
         ax.set_xlim(0, top * _HEADROOM)
         ax.set_title(in_unit(window_title(w), unit))

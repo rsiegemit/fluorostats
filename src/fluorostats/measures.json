@@ -309,6 +309,12 @@
    "help": "Share of the field where the sample's surface lies in or above the first slice, so its true position was not imaged there. 100 % means it does everywhere (start the stack higher to image the surface); blank when the surface was not detected (first-slice mode).",
    "recordedOnly": true
   },
+  "starts_above_surface": {
+   "label": "Starts above the sample",
+   "format": "number",
+   "help": "1 when a stack measured from its first slice has its brightest slice well below the first, so it seems to start above the sample and its area under the curve also counts what lies above it; blank when the surface was detected.",
+   "bookkeeping": true
+  },
   "voxel_z_um": {
    "label": "Slice spacing",
    "unit": "µm",

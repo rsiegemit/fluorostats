@@ -9,15 +9,15 @@ import type { Pair } from "./compare";
 import { Facts } from "./ComparePanel";
 import { PairPicker } from "./PairPicker";
 import { PlanCurve } from "./PlanCurve";
-import { floorText, PLAN_N_BOOT, PLAN_NS, PLAN_TARGET, pilotCaveat, planCorrections, planFacts, planFailure, planNames, planVerdict, type PlanCorrection } from "./plan";
+import { floorText, PLAN_N_BOOT, PLAN_TARGET, PLAN_UP_TO, pilotCaveat, planCorrections, planFacts, planFailure, planNames, planVerdict, type PlanCorrection } from "./plan";
 import { listedAs } from "./conditionNames";
 import { familyColumns, usePowerPlan, type PlanState } from "./usePowerPlan";
+import { planSizes } from "./plan";
 import { samplesText } from "./words";
 import { COPY_SENTENCE, TOOLS } from "@/lib/tools";
 import s from "./Board.module.css";
 import { WidePanel, type PanelContext } from "./WidePanel";
 
-const PLAN_SIZES = PLAN_NS.split(",").map(Number);
 const CURVE_HEIGHT = 330;
 
 /** The corrections on offer for this board, the run's own first, and the one chosen. */
@@ -38,8 +38,9 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
   const pair = board.pairOf(metric.column);
   const setPair = (p: Pair | null) => board.setPair(metric.column, p);
   const [target, setTarget] = useState(PLAN_TARGET);
+  const [upTo, setUpTo] = useState<number>(PLAN_UP_TO[0]);
   const [options, correction, choose] = useCorrection(ctx);
-  const plan = usePowerPlan(board, metric, pair, correction);
+  const plan = usePowerPlan(board, metric, pair, correction, upTo);
   const { copy, label } = useCopy();
   const a = groups.find((g) => g.name === pair?.a);
   const b = groups.find((g) => g.name === pair?.b);
@@ -55,7 +56,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
         {/* one line; what "clear" means under the correction is said beside its setting (r12 aes N4) */}
         Chance of a clear result, by samples per condition, for {pair ? listed.as(pair.a) : "one condition"} against {pair ? listed.as(pair.b) : "another"}.
       </p>
-      <PlanLeft plan={plan} target={target} />
+      <PlanLeft plan={plan} target={target} upTo={upTo} />
       <p className={`${s.caption} ${s.whole}`}>Simulated by resampling the samples you have, {PLAN_N_BOOT} experiments per size.</p>
     </>
   );
@@ -77,6 +78,7 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
             ))}
           </Select>
         </Field>
+        <UpToField value={upTo} onChange={setUpTo} />
       </div>
       {a && b && (
         <p className={s.note} title={whole}>
@@ -89,14 +91,29 @@ export function PlanPanel({ ctx }: { ctx: PanelContext }) {
 }
 
 /** The curve when the simulation has finished; until then one line on its progress (why it failed is the verdict). */
-export function PlanLeft({ plan, target }: { plan: PlanState; target: number }) {
+/** How many samples per condition the simulation reaches: a noisy measure may need more than the first 12. */
+function UpToField({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <Field label="Simulate up to" help="The most samples per condition simulated; more take longer.">
+      <Select quiet value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label="Simulate up to">
+        {PLAN_UP_TO.map((n) => (
+          <option key={n} value={n}>
+            {n} per condition
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+export function PlanLeft({ plan, target, upTo = PLAN_UP_TO[0] }: { plan: PlanState; target: number; upTo?: number }) {
   if (plan.status === "ready") return <PlanCurve points={plan.points} target={target} height={CURVE_HEIGHT} />;
   if (plan.status === "failed") return null;
   const p = plan.job ? progress(plan.job) : null;
   const queued = plan.job?.status === "queued";
   return (
     <div className={s.waiting} role="status">
-      <span>{queued ? <Waiting /> : `Simulating experiments of ${Math.min(...PLAN_SIZES)} to ${Math.max(...PLAN_SIZES)} samples per condition…`}</span>
+      <span>{queued ? <Waiting /> : `Simulating experiments of ${Math.min(...planSizes(upTo))} to ${Math.max(...planSizes(upTo))} samples per condition…`}</span>
       <ProgressLine fraction={queued ? null : (p?.fraction ?? null)} />
     </div>
   );

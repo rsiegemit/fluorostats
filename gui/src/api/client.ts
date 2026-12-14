@@ -36,6 +36,17 @@ import type {
 import { takeTrendMin } from "@/lib/trendMin";
 import { takeTestLimits } from "@/lib/omnibusMin";
 import { takeVocabulary, type Vocabulary } from "@/lib/vocabulary";
+import { applyConditionTokens } from "@/lib/conditionTokens";
+
+/** A stack's (C, Z, Y, X) shape and (z, y, x) voxel size in µm: what the engine fits defaults to (`fit_defaults.Layout`). */
+export type StackLayout = Pick<StackMeta, "shape" | "voxel_size_um">;
+
+/** Settings fitted to stacks (`POST /api/fit`): the values, and with AUC windows each stack's depth of its last
+    reference slice (by the values' surface slices), in the stacks' order. */
+export interface Fitted {
+  values: Record<string, unknown>;
+  reference_um: number[];
+}
 
 export class ApiError extends Error {
   constructor(
@@ -181,6 +192,9 @@ export const api = {
   formats: () => get<FileFormat[]>("/formats"),
 
   meta: (path: string) => askGet<StackMeta>("/stack/meta", { path }),
+  /** `values` with the defaults that suit one scale of stack fitted to these stacks, as the command line fits them
+      (`fit_defaults.fitted`; the settings in `given` kept as set), and each stack's depth of its last reference slice. */
+  fit: (values: Record<string, unknown>, stacks: readonly StackLayout[], given: readonly string[]) => post<Fitted>("/fit", { values, stacks, given }),
   /** Whether each stack can be read, and how it was imaged, from its file header alone (seconds for hundreds). */
   stackHeaders: (paths: readonly string[]) => post<StackHeader[]>("/stack/headers", { paths }),
   /** What the unlabelled planes of these files are: every later read of them takes it. */
@@ -211,7 +225,11 @@ export const api = {
     Promise.all([get<Analysis[]>("/analyses"), get<Vocabulary>("/vocabulary").catch(() => null)]).then(([all, vocabulary]) => {
       takeTrendMin(all);
       takeTestLimits(all);
-      if (vocabulary?.dyes && vocabulary.blank_words && vocabulary.units && vocabulary.measures) takeVocabulary(vocabulary);
+      if (vocabulary?.dyes && vocabulary.blank_words && vocabulary.units && vocabulary.measures) {
+        takeVocabulary(vocabulary);
+        // the palette the engine's figures draw from now, on the board too
+        if (vocabulary.condition_colors) applyConditionTokens(document.documentElement);
+      }
       return all;
     }),
   commands: () => get<Command[]>("/commands"),

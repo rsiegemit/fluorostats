@@ -7,7 +7,8 @@ import { type Analysis, type AnalysisId, type Manifest, type ManifestGroup, ROLE
 import { makeStack, newId, sharedStems, stackLabel } from "./model";
 import { ANALYSES } from "@/lib/analyses";
 import { loadSettings, manifestKeys, manifestPart } from "@/lib/settingsRequest";
-import { CONDITION_COLOURS, CONTROL_SERIES, figureHexOf, figureRampStops, pickConditionColors } from "@/lib/color";
+import { CONDITION_COLOURS, CONTROL_SERIES, figureHexOf, figureRampStops, figureSeriesHex, pickConditionColors } from "@/lib/color";
+import { colorChosen } from "./draftColors";
 import { colorAt } from "./stackEdits";
 import type { Condition, Draft, DraftStack } from "./draft";
 import { orderedSeries } from "@/lib/series";
@@ -39,7 +40,7 @@ export function folderGroups(draft: Draft, colors: string[], leaveOut: readonly 
     return [{ c, extras, samples }];
   });
   const color = groupColors(draft, groups.map((g) => g.c), colors, ramp);
-  return groups.map(({ c, samples, extras }) => ({ name: c.name.trim(), color: color(c), ...(c.id === draft.control ? { control: true } : {}), stacks: [...samples, ...extras] }));
+  return groups.map(({ c, samples, extras }) => ({ name: c.name.trim(), color: color(c), ...(colorChosen(draft, c) && { color_chosen: true }), ...(c.id === draft.control ? { control: true } : {}), stacks: [...samples, ...extras] }));
 }
 
 /**
@@ -52,15 +53,15 @@ function groupColors(draft: Draft, conditions: readonly Condition[], colors: str
   const control = conditions.find((c) => c.id === draft.control)?.name.trim() ?? null;
   const series = new Set(names).size === names.length ? orderedSeries(names, control) : null;
   const hex = series ? pickConditionColors(series, true, control, colors, ramp) : [];
-  return (c) => (series && c.id !== draft.control ? hex[series.indexOf(c.name.trim())] : "") || groupColor(draft, c, colors);
+  return (c) => (series && !colorChosen(draft, c) ? hex[series.indexOf(c.name.trim())] : "") || groupColor(draft, c, colors);
 }
 
 /** The colour a condition's group is written with: its own, or past CONDITION_COLOURS conditions besides the control
     the first colour for every one of them, as the board and the figures draw them (`conditionSeries`, colors.py): colours
-    that repeat would tell a reader nothing the names do not. Only the control's colour can be chosen, so none is lost. */
+    that repeat would tell a reader nothing the names do not. A colour the user chose is kept. */
 function groupColor(draft: Draft, c: Condition, colors: string[]): string {
   const others = draft.conditions.filter((x) => x.id !== draft.control && x.stacks.length > 0).length;
-  const series = c.id !== draft.control && others > CONDITION_COLOURS ? colorAt(0) : c.color;
+  const series = c.id !== draft.control && !colorChosen(draft, c) && others > CONDITION_COLOURS ? colorAt(0) : c.color;
   return figureHexOf(colors, series) || colors[CONTROL_SERIES]!;
 }
 
@@ -81,7 +82,7 @@ function settingsPart(analysis: Analysis, s: Settings, extras: Record<string, un
 }
 
 /** One condition as a manifest group, with only the group keys its driver accepts. */
-function group(kind: ManifestKind, fields: readonly string[], c: Condition, colorHex: string, isControl: boolean, shared: ReadonlySet<string>): ManifestGroup {
+function group(kind: ManifestKind, fields: readonly string[], c: Condition, colorHex: string, isControl: boolean, shared: ReadonlySet<string>, chosen: boolean): ManifestGroup {
   const stacks = c.stacks.map((st: DraftStack) => {
     const label = stackLabel(c, st, shared);
     return ANALYSES[kind].extras ? { label, path: st.path, role: st.role, ...timePointOf(st) } : { label, path: st.path, ...timePointOf(st) };
@@ -89,6 +90,7 @@ function group(kind: ManifestKind, fields: readonly string[], c: Condition, colo
   // spaces around a name (a folder's "   Gel") are not part of it; the stacks' paths keep the folder's own
   const g: ManifestGroup = { name: c.name.trim(), stacks };
   if (fields.includes("color")) g.color = colorHex;
+  if (fields.includes("color_chosen") && chosen) g.color_chosen = true;
   if (fields.includes("background") && c.blanks.length) g.background = c.blanks.length === 1 ? c.blanks[0] : [...c.blanks];
   if (fields.includes("control") && isControl) g.control = true;
   return g;
@@ -119,7 +121,7 @@ export function buildManifest({ kind, analysis, draft, settings, title, colors, 
     title,
     ...keep,
     ...settingsPart(analysis, settings, extras),
-    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, color(c), c.id === draft.control, shared)),
+    groups: draft.conditions.map((c) => group(kind, analysis.group_fields, c, color(c), c.id === draft.control, shared, colorChosen(draft, c))),
   };
 }
 
@@ -178,12 +180,15 @@ export function loadManifest(m: Manifest, folder: string | null, kind: ManifestK
   const extras = Object.fromEntries(Object.entries(m).filter(([k]) => k !== "groups" && k !== "title"));
   const others = (m.groups ?? []).map((g) => g.control !== true);
   const read: Condition[] = (m.groups ?? []).map((g, i) => {
-    // The control keeps the grey; the others count colours among themselves.
+    // The control keeps the grey; the others count colours among themselves; a colour the user chose, one of the
+    // palette's, is kept (a hand-written hex no slot holds takes the next slot in turn)
     const rank = others.slice(0, i).filter(Boolean).length;
+    const slot = g.color_chosen === true && typeof g.color === "string" ? figureSeriesHex().indexOf(g.color.toLowerCase()) : -1;
     const c: Condition = {
       id: newId("c"),
       name: String(g.name ?? ""),
-      color: g.control === true ? CONTROL_SERIES : colorAt(rank),
+      color: slot >= 0 ? slot : g.control === true ? CONTROL_SERIES : colorAt(rank),
+      ...(slot >= 0 && { colorChosen: true }),
       blanks: g.background === undefined ? [] : Array.isArray(g.background) ? [...g.background] : [g.background],
       stacks: [],
     };

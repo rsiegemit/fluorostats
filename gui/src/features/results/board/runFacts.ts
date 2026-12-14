@@ -8,7 +8,7 @@ import { loadSettings } from "@/lib/settingsRequest";
 import { isAnalysisId } from "@/lib/analyses";
 import { basename, namesApart } from "@/lib/format";
 import { CONTROL_SERIES, cssVar, seriesHex } from "@/lib/color";
-import { LEGACY_GREYS } from "@/lib/conditionTokens";
+import { legacyGreys } from "@/lib/conditionTokens";
 import { LABELS_WHY } from "@/lib/copy";
 import { leftOutNoun } from "@/lib/leftOutNoun";
 import { naturalCompare } from "@/lib/names";
@@ -62,24 +62,31 @@ export function controlOf(config: Config): string | null {
 /** The control's default greys as Experiment writes them when the user keeps it: the grey (--c-ctrl), and the older ones. */
 // --legacy-control: the control's grey as Experiment wrote it before 2026-12, when --c-ctrl was darker; --legacy-paper-grey: the paper grey runs wrote before the figure palette's 2026-12 contrast check moved it (hc H-R1, L1);
 // LEGACY_GREYS: the greys of the palettes runs wrote before (condition_colors.json `legacy`)
-const controlGreys = () => [seriesHex()[CONTROL_SERIES], ...LEGACY_GREYS, cssVar("--legacy-control").toLowerCase(), cssVar("--legacy-paper-grey").toLowerCase()];
+const controlGreys = () => [seriesHex()[CONTROL_SERIES], ...legacyGreys(), cssVar("--legacy-control").toLowerCase(), cssVar("--legacy-paper-grey").toLowerCase()];
 
-/**
- * The colour the user chose for the control, when it is not the default grey; null
- * otherwise, and the control then takes the grey that suits the surface (screen or figure).
- */
-export function controlColor(config: Config): string | null {
+/** The colours the user chose, by condition: each group marked `color_chosen` (`colors.COLOR_CHOSEN`, as the run's
+    figures read it), and in a run written before the mark, a control given a colour other than its grey. A condition
+    not named takes the board's colour; the control then takes the grey that suits the surface (screen or figure). */
+export type ChosenColors = Readonly<Record<string, string>>;
+
+export function chosenColors(config: Config): ChosenColors {
   const control = controlOf(config);
-  const color = groupsOf(config).find((g) => g.name === control)?.color;
-  return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && !controlGreys().includes(color.toLowerCase()) ? color : null;
+  return Object.fromEntries(
+    groupsOf(config).flatMap((g) => {
+      const hex = typeof g.color === "string" && /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : null;
+      if (!hex || typeof g.name !== "string") return [];
+      const chosen = g.color_chosen === true || (g.color_chosen === undefined && g.name === control && !controlGreys().includes(hex.toLowerCase()));
+      return chosen ? [[g.name, hex]] : [];
+    }),
+  );
 }
 
-/** The run a command started from one of its tables belongs to: its folder, control, condition order and a recoloured control, so a figure keeps the run's colours. */
+/** The run a command started from one of its tables belongs to: its folder, control, condition order and the colours the user chose, so a figure keeps the run's colours. */
 export const parentRunOf = (run: Pick<Run, "path" | "config">): ParentRun => ({
   path: run.path,
   control: controlOf(run.config),
   order: conditionOrder(run.config),
-  recolour: controlColor(run.config),
+  chosen: chosenColors(run.config),
   tool: isAnalysisId(run.config?.tool) ? run.config.tool : null,
 });
 

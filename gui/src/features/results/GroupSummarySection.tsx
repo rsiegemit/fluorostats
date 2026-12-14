@@ -9,7 +9,7 @@ import { ChartFrame } from "./ChartFrame";
 import { DotChart, KeyItem, type DotRow } from "./DotChart";
 import { groupSummaries, meanNote, smallSampleSpread, type GroupSummary } from "./chartModel";
 import { chartNumbers, meanText } from "./board/dotScales";
-import { controlColor } from "./board/runFacts";
+import { type ChosenColors, chosenColors } from "./board/runFacts";
 import { boardColours } from "./board/useBoard";
 import { samplesText, withUnitText } from "./board/words";
 import { sigFigureDecimals, MISSING } from "@/lib/format";
@@ -113,15 +113,15 @@ export function GroupSummarySection({ run, tool, spec, order, control, timeFiles
       ) : !summary ? (
         <p className={s.lede}>{file.name} holds no condition means.</p>
       ) : (
-        <SummaryChart summary={summary} all={all} tool={tool} onChoose={setChosen} colour={boardColour(order, control, controlColor(run.config))} timeFiles={timeFiles} />
+        <SummaryChart summary={summary} all={all} tool={tool} onChoose={setChosen} colour={boardColour(order, control, chosenColors(run.config))} timeFiles={timeFiles} />
       )}
     </section>
   );
 }
 
-/** Each condition's colour as the board draws it (`boardColours`: its ramp step in an ordered series, one colour past twelve, the recoloured control), else none (its series token). */
-export function boardColour(order: readonly string[], control: string | null, recolour: string | null, pick: Parameters<typeof boardColours>[4] = conditionColors): (name: string) => string | undefined {
-  const coloured = boardColours(order.map((name) => ({ name }) as StripGroup), order, control, recolour, pick);
+/** Each condition's colour as the board draws it (`boardColours`: its ramp step in an ordered series, one colour past twelve, a colour the user chose), else none (its series token). */
+export function boardColour(order: readonly string[], control: string | null, chosen: ChosenColors, pick: Parameters<typeof boardColours>[4] = conditionColors): (name: string) => string | undefined {
+  const coloured = boardColours(order.map((name) => ({ name }) as StripGroup), order, control, chosen, pick);
   return (name) => coloured.find((g) => g.name === name)?.color || undefined;
 }
 

@@ -156,15 +156,21 @@ def test_the_interfaces_test_limits_are_the_catalogs():
     mirror = (REPO / "gui/src/lib/omnibusMin.ts").read_text(encoding="utf-8")
     shipped = re.search(
         r"const SHIPPED: Limits = \{ omnibus_min_groups: (\d+), exact_max_n: (\d+), "
-        r"chi2_min_size: (\d+) \};",
+        r"chi2_min_size: (\d+), sd_below_n: (\d+) \};",
         mirror,
     )
-    engine = (stats_omnibus.MIN_GROUPS, stats.EXACT_MAX_N, stats_omnibus.MIN_CHI2_SIZE)
+    engine = (
+        stats_omnibus.MIN_GROUPS,
+        stats.EXACT_MAX_N,
+        stats_omnibus.MIN_CHI2_SIZE,
+        stats.SD_BELOW_N,
+    )
     assert shipped is not None and tuple(map(int, shipped.groups())) == engine
     limits = [a.test_limits for a in catalog()]
-    assert {(t["omnibus_min_groups"], t["exact_max_n"], t["chi2_min_size"]) for t in limits} == {
-        engine
-    }
+    assert {tuple(t.values()) for t in limits} == {engine}
+    # the SD-or-SEM rule of the board and the run's figures is the engine's alone
+    for path in ("lib/copy.ts", "lib/methods.ts", "features/results/chartModel.ts"):
+        assert "SD_BELOW_N = " not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
     for path in ("components/settingsModel.ts", "features/results/board/omnibus.ts"):
         assert "_MIN = 3" not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
         assert "_MIN_GROUPS = 3" not in (REPO / "gui/src" / path).read_text(encoding="utf-8")
@@ -398,6 +404,29 @@ def _id_branches(tree: ast.AST, ids: set[str]) -> list[int]:
         if named:
             out.append(node.lineno)
     return out
+
+
+def test_the_interfaces_copies_of_engine_words_and_limits_are_the_engines():
+    # gen-gui 18 (SIN-2): words and limits the interface holds as copies of the engine's
+    from fluorostats import ground_truth, natural_order, viability
+    from fluorostats.gui import sweep_start
+
+    gui = REPO / "gui" / "src"
+    names = (gui / "lib/names.ts").read_text(encoding="utf-8")
+    greek = re.search(r'const GREEK = "([a-z ]+)"\.split\(" "\);', names)
+    assert greek is not None and greek[1].split() == natural_order._GREEK
+    # the label words as one alternation, "labels?" for label and labels
+    label = re.search(r"const LABEL_NAME = /\(\?:\^\|\[\^0-9a-z\]\)\(\?:([a-z?|]+)\)", names)
+    assert label is not None
+    alternatives = label[1].split("|")
+    said = {w.rstrip("?") for w in alternatives} | {w[:-2] for w in alternatives if w.endswith("?")}
+    assert said == ground_truth.LABEL_WORDS
+    labels = (gui / "features/analyze/labels.ts").read_text(encoding="utf-8")
+    snr = re.search(r"const PEAKS_LOW_SNR = (\d+(?:\.\d+)?);", labels)
+    assert snr is not None and float(snr[1]) == viability.LOW_SNR
+    sweep = (gui / "features/results/sweep/sweepModel.ts").read_text(encoding="utf-8")
+    most = re.search(r"export const MAX_VALUES = (\d+);", sweep)
+    assert most is not None and int(most[1]) == sweep_start.MAX_VALUES
 
 
 def test_the_server_decides_by_catalog_flags_never_by_an_analysis_id():

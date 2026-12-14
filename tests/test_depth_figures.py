@@ -188,8 +188,8 @@ def test_plot_auc_drops_a_nan_auc_instead_of_drawing_a_nan_bar(tmp_path, last_ax
     plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "auc_nan", use_normalized=True)
     ax = last_axes()
     assert _means(ax) == [pytest.approx(5.0)]
-    (seg,) = ax.containers[0].lines[2][0].get_segments()  # the SEM whisker
-    np.testing.assert_allclose(seg[:, 1], [5.0 - 1 / np.sqrt(3), 5.0 + 1 / np.sqrt(3)])
+    (seg,) = ax.containers[0].lines[2][0].get_segments()  # the SD whisker (three stacks)
+    np.testing.assert_allclose(seg[:, 1], [4.0, 6.0])
 
 
 def test_retention_draws_no_whisker_under_three_stacks_and_holds_every_point(tmp_path, last_axes):
@@ -504,10 +504,23 @@ def test_depth_curves_of_thirty_groups_are_a_panel_each_named_over_it_and_no_leg
     assert (tmp_path / "c.png").is_file()
 
 
-def test_the_dots_caption_says_when_a_whisker_is_left_out():
-    from fluorostats.depth_figures import _CAPTION_DOTS
+def test_the_dots_caption_says_when_a_whisker_is_left_out_and_which_spread_it_is():
+    from fluorostats.depth_figures import _dots_caption
 
-    assert _CAPTION_DOTS == "Line: mean ± SEM (no whisker under 3 stacks)"
+    window = parse_window([0, 10])
+    few = [_auc_row("A", i, [window], 1.0) for i in range(3)]
+    # fewer than ten stacks in every group: the SD, as the board draws condition means
+    assert _dots_caption(few) == "Line: mean ± SD (no whisker under 3 stacks)"
+    many = [_auc_row("A", i, [window], 1.0) for i in range(10)]
+    assert _dots_caption(many) == "Line: mean ± SEM (no whisker under 3 stacks)"
+
+
+def test_the_auc_whisker_is_the_sd_for_few_stacks(tmp_path, last_axes):
+    window = parse_window([0, 10])
+    rows = [_auc_row("A", i, [window], v) for i, v in enumerate((1.0, 1.2, 1.1))]
+    plot_auc(rows, {"A": "#3F6AB3"}, window, tmp_path / "sd", use_normalized=True)
+    (_, lo), (_, hi) = last_axes().containers[0].lines[2][0].get_segments()[0]
+    assert (hi - lo) / 2 == pytest.approx(np.std([10.0, 12.0, 11.0], ddof=1))
 
 
 def test_retention_of_many_groups_is_a_panel_per_window_and_a_row_per_group(tmp_path, monkeypatch):
@@ -577,12 +590,12 @@ def test_extra_fields_are_open_circles_and_the_caption_says_what_is_drawn(tmp_pa
     ]
     assert len(hollow) == 1 and hollow[0].get_offsets()[0][1] == pytest.approx(70.0)
     caption = " ".join(t.get_text() for t in ax.figure.texts)
-    assert "mean ± SEM" in caption and "extra fields" in caption
+    assert "mean ± SD" in caption and "extra fields" in caption  # three stacks: SD
     # no extra field: the caption says only what is drawn
     plt.close("all")
     plot_auc(rows[:3], {"A": "#3F6AB3"}, window, tmp_path / "t")
     caption = " ".join(t.get_text() for t in last_axes().figure.texts)
-    assert "mean ± SEM" in caption and "extra field" not in caption
+    assert "mean ± SD" in caption and "extra field" not in caption
 
 
 def test_depth_curves_say_their_band_and_retention_has_one_name(tmp_path, last_axes):

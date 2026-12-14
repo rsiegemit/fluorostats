@@ -4,10 +4,9 @@
 import { ROLE, type Scalar, type Table } from "@/api/types";
 import { asFinite, fmtNumber, MISSING } from "@/lib/format";
 import { conditionSeries } from "@/lib/color";
-import { startsAboveGel } from "@/lib/depthSurface";
 import { shownUnits } from "@/lib/metrics";
 import { dashFor, groupOrder, type ProfileSeries } from "./summaryModel";
-import { col, primaryOnly, text } from "./tableCells";
+import { col, num, primaryOnly, str, text } from "./tableCells";
 
 
 /**
@@ -141,15 +140,14 @@ export function fitVerdictHelp(row: FitRow, threshold: number | null = null): st
 
 /**
  * A depth run measured from the first slice whose stacks (primaries) seem to start above the
- * gel, by their own raw profile (depth_profiles_long.csv): a caveat naming them, since their
- * area under the curve also measures what is above the sample. Empty otherwise.
+ * sample, as the engine judged each (its per-stack table's `starts_above_surface`, `depth.starts_above_surface`):
+ * a caveat naming them "<stack> (<condition>)", since their area under the curve also measures what is above the
+ * sample. Empty otherwise.
  */
-export function firstSliceWarnings(surface: unknown, profiles: Table | null): { summary: string; detail: string }[] {
-  if (surface !== "first_slice" || !profiles) return [];
-  const primaries = primaryOnly(profiles);
-  const above = stackCurves(primaries, "raw_mean")
-    .filter((c) => startsAboveGel(c.points.map((p) => p.mean)))
-    .map((c) => c.name);
+export function firstSliceWarnings(surface: unknown, perSample: Table | null): { summary: string; detail: string }[] {
+  if (surface !== "first_slice" || !perSample) return [];
+  const primaries = primaryOnly(perSample);
+  const above = primaries.rows.filter((r) => num(primaries, r, "starts_above_surface") === 1).map((r) => `${str(primaries, r, "stack")} (${str(primaries, r, "group")})`);
   if (!above.length) return [];
   const one = above.length === 1;
   return [

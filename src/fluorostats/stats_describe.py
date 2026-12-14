@@ -4,7 +4,7 @@ variation the homogeneity metrics use. Imported from `stats` too."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 import numpy as np
@@ -40,6 +40,20 @@ def describe(values: ArrayLike, axis: int | None = None) -> dict:
         "sd": sd,
         "sem": sd / float(np.sqrt(n)) if n > 1 else nan,
     }
+
+
+# A condition mean's spread is drawn as its SD, not its SEM, when every condition with a
+# value has fewer than this many: an SEM bar that small hides how far the samples scatter.
+# The owner's rule (no benchmark: a display choice) for the board's condition-means chart and
+# the run's figures alike; the interface reads it from the catalog (`test_limits`).
+SD_BELOW_N = 10
+
+
+def spread_is_sd(ns: Iterable[int]) -> bool:
+    """Whether condition means of ``ns`` values each are drawn ± SD rather than ± SEM: when
+    every condition with a value has fewer than `SD_BELOW_N` (and one has a value)."""
+    valued = [n for n in ns if n > 0]
+    return bool(valued) and all(n < SD_BELOW_N for n in valued)
 
 
 def _describe_along(a: np.ndarray, axis: int) -> dict:

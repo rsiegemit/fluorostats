@@ -45,6 +45,28 @@ def test_settings_resolve_roots_and_refuse_missing(tmp_path):
     assert create_app(GuiSettings.create(None, tmp_path / "w", previews=9)).state.previews.size == 9
 
 
+def test_fit_serves_the_engines_defaults_rule(env):
+    c = env["client"]
+    windows = [[0, 100], [0, 200], "full"]
+    stack = {"shape": [1, 13, 64, 64], "voxel_size_um": [5, 1, 1]}  # 60 µm deep
+    body = {"values": {"auc_windows_um": windows, "n_surface": 10}, "stacks": [stack]}
+    r = c.post("/api/fit", json=body)
+    assert r.status_code == 200, r.text
+    # its own surface slices reach 45 µm: no window ending inside them
+    fitted = {"auc_windows_um": [[0, 60], "full"], "n_surface": 10}
+    assert r.json() == {"values": fitted, "reference_um": [45.0]}
+    kept = {"values": {"auc_windows_um": windows}, "stacks": [stack], "given": ["auc_windows_um"]}
+    assert c.post("/api/fit", json=kept).json() == {
+        "values": {"auc_windows_um": windows},
+        "reference_um": [10.0],
+    }
+    small = {"shape": [1, 4, 128, 128], "voxel_size_um": [2, 0.1, 0.1]}
+    sizes = c.post("/api/fit", json={"values": {"min_diameter_um": 20}, "stacks": [small]})
+    assert sizes.json() == {"values": {"min_diameter_um": 0.8}, "reference_um": []}
+    odd = {"values": {}, "stacks": [{"shape": [1], "voxel_size_um": [1]}]}
+    assert c.post("/api/fit", json=odd).status_code == 422
+
+
 def test_api_needs_token_and_local_host(env):
     s, c = env["settings"], env["client"]
     anon = TestClient(c.app, base_url="http://localhost")
@@ -423,7 +445,7 @@ def test_catalog_says_which_analyses_take_a_blank_preview_and_test_what():
     assert {"auc_windows_um", "reducer"} <= set(by_id["depth"].manifest_fields)
     assert by_id["quant3d"].manifest_fields == []
     # a viability group takes a colour for its box plots, never a blank
-    assert by_id["viability"].group_fields == ["name", "color", "control", "stacks"]
+    assert by_id["viability"].group_fields == ["name", "color", "color_chosen", "control", "stacks"]
     assert "background" in by_id["depth"].group_fields and "color" in by_id["domains"].group_fields
     assert "area_fraction" in by_id["quant2d"].tested_metrics
     # each opt-in setting's measures, for the board to show when a run turned it on
@@ -708,6 +730,9 @@ def test_the_interfaces_catalog_fixture_is_what_the_server_serves():
         "found_classes",
         "trend_min_groups",
         "test_limits",
+        "tested_metrics",
+        "secondary_metrics",
+        "secondary_built_in",
         "saves_labels",
         "general",
     )

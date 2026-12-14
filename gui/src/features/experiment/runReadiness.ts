@@ -1,5 +1,4 @@
-import { type Analysis, type AnalysisId, type Imaging, ROLE } from "@/api/types";
-import { referenceDepthUm } from "@/lib/aucWindows";
+import { type Analysis, type AnalysisId, ROLE } from "@/api/types";
 import { seriesVar } from "@/lib/color";
 import { basename, listed } from "@/lib/format";
 import { pyG } from "@/lib/windows";
@@ -104,16 +103,11 @@ function readinessOf({ analysis, sheetKind, draft, validation, mapped, settingPr
 
 /**
  * A depth range that ends inside the slices a profile is normalised to: its AUC is the reference itself, the same for
- * every sample, so a run would compare nothing. Read from each sample's z-step (`imaging`, by path); null when every
- * range ends deeper, or no stack's depth is known.
+ * every sample, so a run would compare nothing. `reach`: each sample's depth of its last reference slice, by the run's
+ * surface slices (the engine's, `useDepthWindows`). Null when every range ends deeper, or no stack's depth is known.
  */
-export function windowInReference(windows: unknown, imaging: ReadonlyMap<string, Imaging>, samples: readonly string[]): string | null {
+export function windowInReference(windows: unknown, reach: readonly number[]): string | null {
   const ranges = (Array.isArray(windows) ? windows : []).filter((w): w is [number, number] => Array.isArray(w) && w.length === 2 && w.every((x) => typeof x === "number"));
-  // the depth of each sample's last reference slice
-  const reach = samples.flatMap((p) => {
-    const im = imaging.get(p);
-    return im && im.shape[1] > 1 ? [referenceDepthUm({ shape: im.shape, voxel_size_um: im.voxel_um })] : [];
-  });
   if (!reach.length) return null;
   for (const [from, to] of ranges) {
     const inside = reach.filter((r) => to <= r);

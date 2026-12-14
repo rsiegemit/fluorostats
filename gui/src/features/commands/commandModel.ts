@@ -24,8 +24,8 @@ export interface ParentRun {
   path: string;
   control: string | null;
   order?: readonly string[];
-  /** The colour the user chose for the control, when not the default grey (`controlColor`). */
-  recolour?: string | null;
+  /** The colours the user chose, by condition (`chosenColors`). */
+  chosen?: Readonly<Record<string, string>>;
   /** The analysis that wrote it, so a measure keeps the board's name on a figure ("Share of material volume"). */
   tool?: AnalysisId | null;
 }
@@ -117,7 +117,7 @@ export const orderStart = (cmd: Command, groups: readonly string[], control: str
  * of the run's conditions, the colours alone: each group in the board's colour for its name,
  * so the library's own palette never draws a figure the GUI starts. None for another command.
  */
-export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "recolour"> | undefined, paper?: readonly string[], paperRamp: readonly string[] = figureRampStops()): SettingValues {
+export function runColorsStart(cmd: Command, groups: readonly string[], run: Pick<ParentRun, "order" | "control" | "chosen"> | undefined, paper?: readonly string[], paperRamp: readonly string[] = figureRampStops()): SettingValues {
   const order = run?.order ?? [];
   if (cmd.id !== "figure" || groups.length === 0) return {};
   // a step of an ordered series takes its ramp colour, as on the board (`seriesSteps`)
@@ -133,7 +133,7 @@ export function runColorsStart(cmd: Command, groups: readonly string[], run: Pic
   const names = groupOrder(groups, order);
   const series = conditionSeries(names, run.control, order);
   const steps = seriesSteps(order, run.control);
-  const colorOf = (name: string) => (run.recolour && name === run.control ? run.recolour : stepColor(steps, name));
+  const colorOf = (name: string) => run.chosen?.[name] ?? stepColor(steps, name);
   return figureCommandColors(
     names.map((name, i) => ({ name, series: series[i]!, color: colorOf(name) })),
     paper,
@@ -429,8 +429,6 @@ export function tableContext(table: Table, groupColumn: string | null): TableCon
 
 /** The fewest values a measure has to be offered for a test. */
 const MIN_MEASURED = 2;
-/** The most levels a column of whole numbers (a day, a batch) has to be offered as groups. */
-const MAX_NUMBER_LEVELS = 12;
 /** Columns of a run's tables that say something about each sample in words, never a group: a channel's note, why a count was not
     made, and the record of each sample's file and how it was imaged (its file, size, voxel size, channel; r14 walk-4), and
     whether a row is a sample or an extra field (`role`), which a row filter keeps, never a group (r14 walk-1 L-19). */
@@ -438,8 +436,8 @@ const SAMPLE_NOTE = /^(channel_note|count_reason_.+|regime_reason|file|path|shap
 
 /**
  * The columns that can name each sample's group ("Groups come from", "Also within each", a second factor): a text
- * column with two or more values (however many conditions), or whole numbers with 2–12 levels each shared by
- * several samples (a day, a batch); never a measure (a count of nuclei differs sample to sample), a per-sample note
+ * column with two or more values (however many conditions), or whole numbers of two or more levels each shared
+ * by several samples (a day, a batch: a time course of 21 days too); never a measure (a count of nuclei differs sample to sample), a per-sample note
  * or reason, a column naming every row apart (a stack each), or a column with no value. The group column chosen
  * always stays.
  */
@@ -453,7 +451,7 @@ export function groupingColumns(table: Table, groupColumn: string | null = null)
       if (levels < 2 || (values.length > 2 && levels === values.length)) return false;
       if (c.type === "text") return true;
       const shared = [...new Set(values)].every((v) => values.indexOf(v) !== values.lastIndexOf(v));
-      return c.type === "number" && c.integer && levels <= MAX_NUMBER_LEVELS && shared;
+      return c.type === "number" && c.integer && shared;
     })
     .map((c) => c.name);
 }

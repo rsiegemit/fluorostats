@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { keys } from "@/api/hooks";
-import { type Param, ROLE, type StackMeta } from "@/api/types";
+import { keys, useFit } from "@/api/hooks";
+import type { StackLayout } from "@/api/client";
+import { type Param, ROLE } from "@/api/types";
 import type { SettingValues } from "@/components";
-import { deepWindowNotes, referenceDepthUm, stackDepthUm, windowsSet, withDepthWindows } from "@/lib/aucWindows";
+import { WINDOWS, deepWindowNotes, stackDepthUm } from "@/lib/aucWindows";
 import { pyG } from "@/lib/windows";
 import { stackName } from "./model";
 import { useHeaders } from "./headers";
@@ -33,43 +34,48 @@ export function useSignalLabel(depth: boolean, settings: SettingValues, channels
 }
 
 /**
- * A depth experiment's settings with its default AUC windows fitted to its shallowest counted stack
- * (`withDepthWindows`), and `deep`: a sentence per window that reaches past counted stacks, naming them. Windows the
- * user set (`overrides`) are kept as set, never changed behind their back; the sentence says what they cover. Any other
- * analysis's settings as they are. Each stack's depth is read from its header (its metadata for a format read only with
- * its pixels), only for a depth run; the windows stay the catalog's until every counted stack's depth is known
- * (`pending`: Run waits). `fittedTo`: the depth the windows were fitted to, which the run's record keeps for its Methods; null when the
- * fit changed nothing (the windows already lie within every counted stack).
+ * A depth experiment's settings with its default AUC windows fitted to its counted stacks by the engine's rule
+ * (`api.fit`, as the command line fits them), and `deep`: a sentence per window that reaches past counted stacks, naming
+ * them. Windows the user set (`overrides`) are kept as set, never changed behind their back; the sentence says what they
+ * cover. Any other analysis's settings as they are. Each stack's depth is read from its header (its metadata for a format
+ * read only with its pixels), only for a depth run; the windows stay the catalog's until every counted stack's depth is
+ * known and the fit is back (`pending`: Run waits). `fittedTo`: the shallowest stack's depth when the fit changed the
+ * windows, which the run's record keeps for its Methods; null when it changed nothing. `reference`: each stack's depth of
+ * its last slice the profile is normalised to, by the run's own surface slices.
  */
-export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[]; shallow: ShallowStacks[]; fittedTo: number | null; pending: boolean } {
+export function useDepthWindows(settings: SettingValues, draft: Draft, depth: boolean, overrides: SettingValues | undefined): { settings: SettingValues; deep: string[]; shallow: ShallowStacks[]; fittedTo: number | null; reference: number[]; pending: boolean } {
   const stacks = depth ? draft.conditions.flatMap((c) => c.stacks.filter((st) => st.role === ROLE.primary).map((st) => ({ id: st.id, path: st.path, name: inCondition(stackName(st), c.name) }))) : [];
   // each stack's depth from its header (seconds for hundreds); a format read only with its pixels from its metadata
   const headers = useHeaders(stacks.map((s) => s.path));
   const byPixels = stacks.filter((s) => headers.get(s.path)?.state === "unknown");
   const metas = useQueries({ queries: byPixels.map((s) => ({ queryKey: keys.meta(s.path), queryFn: () => api.meta(s.path), staleTime: Infinity })) });
   // each stack's shape and voxel size: undefined while unknown, null for a stack that cannot be read
-  const sizeOf = (path: string): Pick<StackMeta, "shape" | "voxel_size_um"> | null | undefined => {
+  const sizeOf = (path: string): StackLayout | null | undefined => {
     const h = headers.get(path);
     if (h?.state === "read" && h.imaging) return { shape: h.imaging.shape, voxel_size_um: h.imaging.voxel_um };
     if (h?.state !== "unknown") return h ? null : undefined;
     const m = metas[byPixels.findIndex((s) => s.path === path)];
-    return m?.data ? m.data : m?.isError ? null : undefined;
+    return m?.data ? { shape: m.data.shape, voxel_size_um: m.data.voxel_size_um } : m?.isError ? null : undefined;
   };
   const sizes = stacks.map((s) => sizeOf(s.path));
   const known = stacks.map((s, i) => ({ name: s.name, depthUm: sizes[i] ? stackDepthUm(sizes[i]) : sizes[i] }));
   const settled = stacks.length > 0 && known.every((d) => d.depthUm !== undefined);
   const depths = settled ? known.flatMap((d, i) => (typeof d.depthUm === "number" ? [{ name: d.name, depthUm: d.depthUm, zStepUm: sizes[i]!.voxel_size_um[0] }] : [])) : [];
   const shallowest = depths.length ? Math.min(...depths.map((d) => d.depthUm)) : null;
-  // a fitted window ends below every stack's normalisation reference, else it reads the reference itself
-  const reference = settled ? Math.max(0, ...sizes.flatMap((m) => (m ? [referenceDepthUm(m)] : []))) : 0;
-  const fitTo = shallowest === null || windowsSet(overrides) ? null : shallowest;
-  const fitted = useMemo(() => (fitTo === null ? settings : withDepthWindows(settings, fitTo, reference)), [settings, fitTo, reference]);
+  const layouts = settled ? sizes.filter((m): m is StackLayout => !!m) : [];
+  const fit = useFit(settings, layouts.length ? layouts : null, setKeys(overrides));
+  const fittedWindows = fit.data?.values[WINDOWS];
+  const fitted = useMemo(() => (fittedWindows === undefined || JSON.stringify(fittedWindows) === JSON.stringify(settings[WINDOWS]) ? settings : { ...settings, [WINDOWS]: fittedWindows }), [settings, fittedWindows]);
   // recorded only when the fit changed the windows: windows already within every stack were not fitted
-  const fittedTo = fitted === settings ? null : fitTo;
+  const fittedTo = fitted === settings ? null : shallowest;
   const deep = deepWindowNotes(fitted, depths);
   const depthById = settled ? stacks.map((s, i) => ({ id: s.id, depthUm: known[i]!.depthUm })) : [];
-  return { settings: fitted, deep, shallow: shallowStacks(fitted, depthById, deep), fittedTo, pending: stacks.length > 0 && !settled };
+  const asking = layouts.length > 0 && !fit.data && !fit.isError;
+  return { settings: fitted, deep, shallow: shallowStacks(fitted, depthById, deep), fittedTo, reference: fit.data?.reference_um ?? [], pending: stacks.length > 0 && (!settled || asking) };
 }
+
+/** The settings the user set (`overrides`): the engine keeps them as set. */
+export const setKeys = (overrides: SettingValues | undefined): string[] => Object.keys(overrides ?? {}).filter((k) => overrides![k] !== undefined);
 
 /** Stacks a window reaches past: the window ("0–200"), its note (`deepWindowNotes`) and the stacks by id. */
 export interface ShallowStacks {

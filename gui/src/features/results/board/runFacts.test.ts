@@ -5,7 +5,7 @@ import { CONTROL_SERIES } from "@/lib/color";
 import { LABELS_WHY } from "@/lib/copy";
 import { stripGroups } from "../summaryModel";
 import { catalogEntry } from "@/test/catalog";
-import { blankWarnings, conditionOrder, leftOutOfRecord, controlColor, controlOf, filesReadOf, parentRunOf, runSettingsFor, stackKey, stackNotes, stackPaths, stackWarnings } from "./runFacts";
+import { blankWarnings, conditionOrder, leftOutOfRecord, chosenColors, controlOf, filesReadOf, parentRunOf, runSettingsFor, stackKey, stackNotes, stackPaths, stackWarnings } from "./runFacts";
 
 describe("what a run's record says it read", () => {
   it("lists a manifest run's stacks or a folder run's files", () => {
@@ -132,14 +132,18 @@ describe("the run's conditions", () => {
     expect(conditionOrder(folder, ["Treated", "Control"])).toEqual(["Control", "Treated"]);
   });
 
-  it("gives the control the grey unless the user recoloured it", () => {
-    expect(controlColor(record({ control: true }))).toBeNull();
-    expect(controlColor(record({ control: true, color: "#c9c4bb" }))).toBeNull();
-    expect(controlColor(record({ control: true, color: "#a39e95" }))).toBeNull(); // the grey of runs before the palette changed
-    expect(controlColor(record({ control: true, color: "#5e5a54" }))).toBeNull(); // a paper grey runs wrote before
-    expect(controlColor(record({ control: true, color: "#464541" }))).toBeNull(); // the paper grey runs wrote before figures followed the screen
-    expect(controlColor(record({ control: true, color: "#E3743C" }))).toBe("#E3743C");
-    expect(controlColor(record({ color: "#e3743c" }))).toBeNull();
+  it("gives the control the grey unless the user recoloured it, in a run written before colours were marked chosen", () => {
+    const control = (c: Record<string, unknown>) => chosenColors(record(c))["Gel A"] ?? null;
+    expect(control({ control: true })).toBeNull();
+    expect(control({ control: true, color: "#c9c4bb" })).toBeNull();
+    expect(control({ control: true, color: "#a39e95" })).toBeNull(); // the grey of runs before the palette changed
+    expect(control({ control: true, color: "#5e5a54" })).toBeNull(); // a paper grey runs wrote before
+    expect(control({ control: true, color: "#464541" })).toBeNull(); // the paper grey runs wrote before figures followed the screen
+    expect(control({ control: true, color: "#E3743C" })).toBe("#E3743C");
+    expect(control({ color: "#e3743c" })).toBeNull();
+    // gen-gui 10: any condition whose colour the user chose (`color_chosen`), a palette colour too, and only that
+    expect(chosenColors(record({ color: "#2f9dd2", color_chosen: true }))).toEqual({ "Gel A": "#2f9dd2" });
+    expect(control({ control: true, color: "#E3743C", color_chosen: false })).toBeNull();
     const table = { columns: ["group", "stack", "x"], rows: [["Gel A", "g1", 1], ["Gel B 1%", "a1", 2]], truncated: false };
     const groups = stripGroups(table, { groupColumn: "group", labelColumn: "stack" }, "x", ["Gel A", "Gel B 1%"], "Gel A");
     expect(groups.map((g) => g.series)).toEqual([CONTROL_SERIES, 0]);
@@ -152,10 +156,10 @@ describe("every command started from a run's table", () => {
       path: "/runs/r1",
       control: "Gel A",
       order: ["Gel B 1%", "Gel A"],
-      recolour: "#e3743c",
+      chosen: { "Gel A": "#e3743c" },
       tool: "domains",
     });
-    expect(parentRunOf({ path: "/runs/r2", config: null })).toEqual({ path: "/runs/r2", control: null, order: [], recolour: null, tool: null });
+    expect(parentRunOf({ path: "/runs/r2", config: null })).toEqual({ path: "/runs/r2", control: null, order: [], chosen: {}, tool: null });
   });
 
   it("takes the run from parentRunOf at every launch, so every figure keeps the run's colours", () => {

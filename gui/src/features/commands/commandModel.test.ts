@@ -153,7 +153,7 @@ describe("command forms", () => {
     const ctx = tableContext(wide, "condition");
     // a measure needs two values to compare; a known measure stays and says why it has none
     expect(ctx.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
-    // groups: any text column of two or more values (13 conditions too), whole numbers with 2–12 levels (a day);
+    // groups: any text column of two or more values (13 conditions too), whole numbers of shared levels (a day);
     // never a measure, a note, a per-sample reason or an empty column
     // never a column naming every row apart (a stack each): one sample per group is no grouping (walk S10)
     expect(ctx.groupable).toEqual(["condition", "day"]);
@@ -170,6 +170,8 @@ describe("command forms", () => {
     expect(offered.numeric).toEqual(["day", "area", "lambda_um", "n_slices"]);
   });
 
+  it("offers whole numbers of many levels as the groups: a time course of days 0 to 20, three samples each (gen-gui 15)", () =>
+    expect(tableContext({ columns: ["condition", "day", "area"], rows: Array.from({ length: 63 }, (_, i) => ["A", i % 21, 0.5 + i]), truncated: false }, "condition").groupable).toEqual(["condition", "day"]));
   it("never offers a count with no value, or a measured count as the groups", () => {
     // Regression (walk S10): live and dead cells offered when every stack was counted as a whole,
     // and a hand-made table's "Nuclei count" offered as "Groups come from"
@@ -415,15 +417,15 @@ describe("figure columns", () => {
 
 describe("a figure's colours from its run", () => {
   const paper = ["#111111", "#222222", "#333333", "#444444", "#555555", "#666666", "#777777"];
-  const run = { order: ["Lab Gel", "Gel A", "Gel B"], control: "Lab Gel", recolour: null };
+  const run = { order: ["Lab Gel", "Gel A", "Gel B"], control: "Lab Gel", chosen: {} };
 
   it("lists the table's groups in the run's order, each in its condition colour, the control in grey", () => {
     expect(runColorsStart(figure, ["Gel B", "Lab Gel", "Gel A"], run, paper)).toEqual({
       order: "Lab Gel, Gel A, Gel B",
       colors: "Lab Gel=#777777, Gel A=#111111, Gel B=#222222",
     });
-    // a control the user recoloured keeps that colour
-    expect(runColorsStart(figure, ["Gel A", "Lab Gel"], { ...run, recolour: "#cc79a7" }, paper).colors).toBe("Lab Gel=#cc79a7, Gel A=#111111");
+    // a colour the user chose, the control's or another condition's, is kept
+    expect(runColorsStart(figure, ["Gel A", "Lab Gel"], { ...run, chosen: { "Lab Gel": "#cc79a7", "Gel A": "#d55e00" } }, paper).colors).toBe("Lab Gel=#cc79a7, Gel A=#d55e00");
   });
 
   it("colours groups outside a run, or not the run's conditions, as the board would (never the library's own palette); none for other commands", () => {
@@ -436,7 +438,7 @@ describe("a figure's colours from its run", () => {
 
   it("colours an ordered series along the paper ramp, as the board and the run's own figures do (the control in grey)", () => {
     const ramp = ["#000000", "#303030", "#606060", "#909090"];
-    const course = { order: ["0 h", "4 h", "12 h", "24 h"], control: "0 h", recolour: null };
+    const course = { order: ["0 h", "4 h", "12 h", "24 h"], control: "0 h", chosen: {} };
     expect(runColorsStart(figure, ["24 h", "0 h", "4 h", "12 h"], course, paper, ramp).colors).toBe("0 h=#777777, 4 h=#000000, 12 h=#484848, 24 h=#909090");
     // a subset keeps each step's colour from the whole run
     expect(runColorsStart(figure, ["24 h"], course, paper, ramp).colors).toBe("24 h=#909090");
