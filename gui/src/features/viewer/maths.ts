@@ -84,9 +84,12 @@ export function niceScaleBar(umPerPx: number, maxPx = 120, pixels = false): Scal
 }
 
 /** The plane of the preview overlay that matches stack plane `index` along
-    `axis`: the overlay grid is pooled by `scale` in Y and X, never in Z. */
-export function overlayIndex(axis: Axis, index: number, scale: number): number {
-  return axis === "z" ? index : Math.floor(index / Math.max(1, scale));
+    `axis`: the overlay grid is pooled by `scale` in Y and X, never in Z. The plane is held to the
+    stack's `extent` along the axis, as the viewer's index is for a render after the stack changed
+    shape (read as channels, one z) and before it is reset: no plane past the stack is asked for. */
+export function overlayIndex(axis: Axis, index: number, scale: number, extent: number): number {
+  const plane = Math.max(0, Math.min(index, extent - 1));
+  return axis === "z" ? plane : Math.floor(plane / Math.max(1, scale));
 }
 
 /** The [lo, hi] bins holding the `lowFrac` and `highFrac` quantiles of a histogram. */

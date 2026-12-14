@@ -16,11 +16,12 @@ from pydantic import BaseModel, Field, field_validator
 from scipy import ndimage as ndi
 
 from ..io import READ_ERRORS, given_size
+from ..io_canonical import planes as planes_read
 from ..io_vendors import MissingReader
 from ..manifest import Bound
 from ..notes import collecting
 from .security import confine
-from .stacks import MISSING_PART, Stack, request_stack, user_notes
+from .stacks import MISSING_PART, Stack, note_codes, request_stack, user_notes
 
 
 def blank_value(request: Request, path: Path, settings: tuple, compute) -> tuple[Any, list[str]]:
@@ -55,10 +56,11 @@ def given_path(request: Request, value: str | None) -> Path | None:
     return p
 
 
-def run_analysis(fn, *args, notes: list[str] | None = None, **kw):
+def run_analysis(fn, *args, notes: list[str] | None = None, again: Stack | None = None, **kw):
     """Run an analysis, turning a data or settings problem into HTTP 422; the
     warnings it raises (missing calibration, a window past the stack) are appended
-    to ``notes`` for the interface to show."""
+    to ``notes`` for the interface to show; ``again`` is the stack ``fn`` reads again, whose own
+    notes of a kind ``fn`` raised are dropped from ``notes``."""
     try:
         with collecting() as caught:
             out = fn(*args, **kw)
@@ -67,6 +69,9 @@ def run_analysis(fn, *args, notes: list[str] | None = None, **kw):
         missing = isinstance(e, ImportError) and not isinstance(e, MissingReader)
         raise HTTPException(422, MISSING_PART if missing else str(e)) from e
     if notes is not None:
+        if again is not None:
+            raised = set(note_codes(caught).values())
+            notes[:] = [n for n in notes if again.codes.get(n) not in raised]
         notes.extend(user_notes(caught))
     return out
 
@@ -137,10 +142,19 @@ def read_stack(request: Request, body: Reading) -> Stack:
     return st if note is None else dataclasses.replace(st, meta=meta, warnings=[*st.warnings, note])
 
 
+def run_on_file(request: Request, st: Stack, fn, *args, notes: list[str], **kw):
+    """`run_analysis` of ``fn``, which reads ``st``'s file again by its path (2D coverage,
+    Live/Dead): its unlabelled planes as the user answered, as ``st`` was read, and the
+    reading notes it raises in place of the stack's own of their kind, so none is said twice."""
+    with planes_read(request.app.state.stacks.planes.get(str(st.path))):
+        return run_analysis(fn, *args, notes=notes, again=st, **kw)
+
+
 __all__ = [
     "PreviewOut",
     "Reading",
     "Region",
+    "run_on_file",
     "blank_value",
     "bounded",
     "clean",

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { liveDeadProblems, namesDead, namesLive, sameChannelProblem, stainProblem } from "./liveDead";
+import { channelCounts, liveDeadProblems, namesDead, namesLive, sameChannelProblem, stainProblem } from "./liveDead";
 import type { Draft } from "./draft";
 
 const names = ["Alexa Fluor 488", "PI"];
@@ -77,5 +77,21 @@ describe("Live/Dead channels, checked before the run", () => {
     expect(stainProblem(none, [["Phalloidin-488", "Ki-67 561"]])).toContain("count Ki-67 561 as dead");
     // said as the engine says it: an apoptosis marker or a fixed-cell stain is no nuclear stain
     expect(stainProblem(none, [["Annexin V-FITC", "Ki-67 561"]])).toContain("which is an apoptosis marker or a fixed-cell stain, not a live or dead dye");
+  });
+});
+
+// Regression (r19 N7): "has one channel, leave it out" beside the question about its planes, which would settle it
+describe("the channel counts before the planes are answered", () => {
+  it("leave out the files whose unlabelled planes are still to be answered, and count the others", () => {
+    const meta = (shape0: number, unlabelled_planes: number, planes: "z" | "channels" | null) => ({ shape: [shape0, 1, 8, 8] as [number, number, number, number], unlabelled_planes, planes });
+    const counts = channelCounts([
+      ["/d/open.tif", meta(1, 2, null)],
+      ["/d/said.tif", meta(2, 2, "channels")],
+      ["/d/named.tif", meta(1, 0, null)],
+    ]);
+    expect([...counts]).toEqual([
+      ["/d/said.tif", 2],
+      ["/d/named.tif", 1],
+    ]);
   });
 });

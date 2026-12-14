@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { keys } from "@/api/hooks";
-import { type LiveDeadSettings, liveDeadProblems, sameChannelProblem, stainProblem } from "./liveDead";
+import { channelCounts, type LiveDeadSettings, liveDeadProblems, sameChannelProblem, stainProblem } from "./liveDead";
 import type { MappedProblem } from "./problems";
 import type { Draft } from "./draft";
 
@@ -19,7 +19,7 @@ export function useLiveDeadCheck(draft: Draft, settings: LiveDeadSettings, on: b
   const read = paths.flatMap((p, i) => (metas[i]?.data ? [[p, metas[i].data] as const] : []));
   const names = read[0]?.[1].channels.map((ch) => ch.name) ?? [];
   return {
-    problems: liveDeadProblems(draft, new Map(read.map(([p, m]) => [p, m.shape[0]])), settings),
+    problems: liveDeadProblems(draft, channelCounts(read), settings),
     setting: sameChannelProblem(settings, names) ?? stainProblem(settings, read.map(([, m]) => m.channels.map((ch) => ch.name))),
   };
 }

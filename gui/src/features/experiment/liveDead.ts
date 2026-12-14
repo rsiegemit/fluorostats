@@ -2,6 +2,7 @@
 // refuse them stack by stack, `viability.resolve_live_dead`): one channel for both, or a
 // stack without the channels asked for. Each is said where it applies, in words.
 
+import type { StackMeta } from "@/api/types";
 import { basename } from "@/lib/format";
 import { imagedAs, notLiveDead, notLiveDeadKind, roleName } from "@/lib/liveDeadDyes";
 import type { MappedProblem } from "./problems";
@@ -34,6 +35,12 @@ function stackProblem(file: string, channels: number, settings: LiveDeadSettings
     if (i !== null && i >= channels) return `${file} has ${channels} channels, so it has no channel ${i + 1} for ${role}. Leave it out, or choose its channels again.`;
   }
   return null;
+}
+
+/** Each stack's channel count, but for the files whose unlabelled planes are still to be answered: the count is as they
+    are read until then (z-slices, so one channel), and says nothing the answer would not change (r19 N7). */
+export function channelCounts(read: readonly (readonly [string, Pick<StackMeta, "shape" | "unlabelled_planes" | "planes">])[]): Map<string, number> {
+  return new Map(read.filter(([, m]) => !((m.unlabelled_planes ?? 0) > 0 && !m.planes)).map(([p, m]) => [p, m.shape[0]]));
 }
 
 /** A problem per stack that has not the channels Live/Dead counts, pinned to its condition and tile. `channels`: each stack's channel count, once read. */

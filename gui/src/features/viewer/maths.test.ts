@@ -82,13 +82,18 @@ describe("niceScaleBar", () => {
 });
 
 describe("overlayIndex", () => {
-  it("never pools z", () => expect(overlayIndex("z", 17, 4)).toBe(17));
+  it("never pools z", () => expect(overlayIndex("z", 17, 4, 40)).toBe(17));
   it("pools y and x by the scale", () => {
-    expect(overlayIndex("y", 17, 4)).toBe(4);
-    expect(overlayIndex("x", 3, 4)).toBe(0);
-    expect(overlayIndex("x", 8, 4)).toBe(2);
+    expect(overlayIndex("y", 17, 4, 64)).toBe(4);
+    expect(overlayIndex("x", 3, 4, 64)).toBe(0);
+    expect(overlayIndex("x", 8, 4, 64)).toBe(2);
   });
-  it("treats scale 1 as identity", () => expect(overlayIndex("y", 9, 1)).toBe(9));
+  // Regression (r19 N1): "Channels of one image" leaves 1 z while the viewer rests on slice 2: a 400
+  it("stays on the stack: a slice past its last is its last, never a plane that is not there", () => {
+    expect(overlayIndex("z", 1, 1, 1)).toBe(0);
+    expect(overlayIndex("y", 70, 2, 64)).toBe(31);
+  });
+  it("treats scale 1 as identity", () => expect(overlayIndex("y", 9, 1, 64)).toBe(9));
 });
 
 describe("percentileRange", () => {

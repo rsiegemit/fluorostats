@@ -4,6 +4,7 @@ import type { TOOLS } from "@/lib/tools";
 import { useSearchParams } from "react-router-dom";
 import { useAnalyses, useTable } from "@/api/hooks";
 import { summarySpec } from "@/lib/analyses";
+import { measuresLeftOut } from "@/lib/dataNotes";
 import { metricInfo } from "@/lib/metrics";
 import type { AnalysisId, Omnibus, Run, Table } from "@/api/types";
 import { boardMetrics, chartableMetrics, optInColumns, contrastLabel, fileNamed, orientContrasts, parseContrasts, smallestN, stripGroups, type Contrast, type MetricSpec, type StripGroup, type SummarySpec } from "../summaryModel";
@@ -226,7 +227,9 @@ export function useBoardState(args: BoardTables): Board {
   const tests = readTests(args, order, control, pseudo);
   // a measure in µm² takes the tests the run made of its twin in pixels, when one pixel size makes them the same (`twinTests`)
   const testsHere = (column: string) => (testsOf(tests, column).length ? testsOf(tests, column) : twinTests(tests, table, column));
-  const all = chartableMetrics(tool, table);
+  // what a run of mixed units left out of its summaries, plots and tests, the interface leaves off the board (r19 N2)
+  const left = measuresLeftOut(run.config);
+  const all = chartableMetrics(tool, table).filter((m) => !left.has(m.column));
   const analysis = useAnalyses().data?.find((a) => a.id === tool);
   const { shown, toggle, reset, withAdded } = useChosenMetrics(tool, all, boardMetrics(tool, table.columns, run.config, analysis));
   const groupsOf = boardGroups(args, order, control, pseudo);
