@@ -37,6 +37,12 @@ export function useRunLabel(): (job: Job) => RunLabel {
   return useCallback((job: Job) => runLabel(job, kindLabel(job.kind), sampleNoun(analyses?.find((a) => a.id === job.kind))), [kindLabel, analyses]);
 }
 
+/** What one sample of a job is called (`sampleNoun`), by its kind's catalog entry: for `progressText` and `stoppedSummary`. */
+export function useJobNoun(): (job: Pick<Job, "kind">) => "image" | "stack" {
+  const { data: analyses } = useAnalyses();
+  return useCallback((job) => sampleNoun(analyses?.find((a) => a.id === job.kind)), [analyses]);
+}
+
 interface RunGroup {
   run: Job;
   /** Its side runs, newest first. */
