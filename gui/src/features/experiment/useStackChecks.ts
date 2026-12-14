@@ -8,6 +8,7 @@ import type { Imaging, StackHeader } from "@/api/types";
 import { useHeaders } from "./headers";
 import { useImaging, useStackReads, useUnreadable } from "./thumbs";
 import { useDuplicates } from "./Duplicates";
+import { useChannelFiles } from "./channelFiles";
 import type { Draft } from "./draft";
 
 /** The settings a depth run analyses each stack with, as its check takes them (`preview.DepthIn`). */
@@ -82,6 +83,8 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   );
   // stacks in the run twice (a linked folder, a copied file): Run asks before counting them again
   const duplicates = useDuplicates(stackPaths);
+  // fields saved one file per channel, which a run refuses: said beside their condition, Run waits until they are left out
+  const channelFiles = useChannelFiles(stackPaths);
   // time-lapses and files without a pixel size: Run asks what to measure, never assumes it
   // files that do not name their planes are asked about even when unfit as read: as channels they may well fit
   // the blanks without a pixel size too, counted apart as the run's header counts them (r15 desktop L15)
@@ -96,7 +99,7 @@ export function useStackChecks(stackPaths: readonly string[], settings: SettingV
   const progress = { done: reads.answered.size, total: new Set(stackPaths).size };
   // the stacks known to be readable, by header or picture: the checks Run waits for start on these at once
   const known = useMemo(() => new Set([...reads.answered].filter((p) => !unreadable.has(p))), [reads.answered, unreadable]);
-  return { readable: pictured.readable, known, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, asks, progress, imaging, images };
+  return { readable: pictured.readable, known, unreadable, unfitPaths, notes, duplicates: duplicates.groups, duplicatesPending: duplicates.pending, channelFiles, asks, progress, imaging, images };
 }
 
 /** Of the stacks left out (`paths`), those known to be unreadable (by header or picture) or that `analysis` cannot

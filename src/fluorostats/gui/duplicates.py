@@ -15,6 +15,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+from .. import plane_sequence
 from .security import confine
 
 router = APIRouter(prefix="/api", tags=["files"])
@@ -106,3 +107,22 @@ def duplicates(paths: list[str], files: list[Path]) -> list[Duplicate]:
 def find_duplicates(request: Request, body: DuplicatesIn) -> list[Duplicate]:
     readable = request.app.state.settings.readable
     return duplicates(body.paths, [confine(p, readable) for p in body.paths])
+
+
+class ChannelFiles(BaseModel):
+    """One field saved one file per channel: its files as given, in channel order."""
+
+    paths: list[str]
+
+
+@router.post("/files/channels", response_model=list[ChannelFiles])
+def find_channel_files(request: Request, body: DuplicatesIn) -> list[ChannelFiles]:
+    """The fields among ``body.paths`` a run refuses as one file per channel
+    (`plane_sequence.channel_files`, as `cli_paths.refuse_channel_files` applies it), asked
+    before the run so Experiment says so beside the condition."""
+    readable = request.app.state.settings.readable
+    given = {confine(p, readable): p for p in body.paths}
+    return [
+        ChannelFiles(paths=[given[f] for f in fs])
+        for fs in plane_sequence.channel_files(given).values()
+    ]
